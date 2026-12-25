@@ -5,6 +5,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
+#include "hid/buttons.h"
 #include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
@@ -74,6 +75,12 @@ public:
 	[[nodiscard]] int32_t battery_millivolts() const override { return batteryMV; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmwareVersion_.view(); }
 	[[nodiscard]] bool ui_mode_none() const override { return isNoUIModeActive(); }
+	[[nodiscard]] bool in_shortcut_pad_modes() const override {
+		static constexpr uint32_t kShortcutPadUIModes[] = {UI_MODE_AUDITIONING,
+		                                                   UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
+		return isUIModeWithinRange(kShortcutPadUIModes);
+	}
+	[[nodiscard]] bool shift_held() const override { return Buttons::isShiftButtonPressed(); }
 	[[nodiscard]] std::optional<deluge::project::PluginParam> automation_selected_param() const override {
 		if (automation_on_arranger_view()) {
 			return currentSong != nullptr ? currentSong->selectedParam : std::nullopt;

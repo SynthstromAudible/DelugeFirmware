@@ -136,6 +136,8 @@ struct FakeUiFacts final : UiFacts {
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
 	bool no_ui_mode{true};                                        ///< what `ui_mode_none` answers
+	bool shortcut_modes{true};                                    ///< what `in_shortcut_pad_modes` answers
+	bool shift{false};                                            ///< what `shift_held` answers
 	std::optional<project::PluginParam> automation_param{};       ///< what `automation_selected_param` answers
 	int64_t sram{0};                                              ///< what `sram_bytes` answers
 	int32_t voices{0};                                            ///< what `voices_sounding` answers
@@ -149,6 +151,8 @@ struct FakeUiFacts final : UiFacts {
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }
 	[[nodiscard]] bool ui_mode_none() const override { return no_ui_mode; }
+	[[nodiscard]] bool in_shortcut_pad_modes() const override { return shortcut_modes; }
+	[[nodiscard]] bool shift_held() const override { return shift; }
 	[[nodiscard]] std::optional<project::PluginParam> automation_selected_param() const override {
 		return automation_param;
 	}

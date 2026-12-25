@@ -28,15 +28,10 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h" // currentSong, getCurrentClip()
-#include "ports/note_edit_seam.h"
 #include "processing/engines/audio_engine.h"
 
 #include "ui/scenes/menu/menu_scene.h"
-#include "ui/scenes/menu/nodes/settings.h" // nodes::firmware_version
-#include "ui/scenes/menu/nodes/sound_actions.h"
-#include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 
 import std.compat;
@@ -78,26 +73,6 @@ ShortcutPadGate shortcutPadGate(bool shift) {
 		return ShortcutPadGate::Swallow;
 	}
 	return shift ? ShortcutPadGate::Shift : ShortcutPadGate::Audition;
-}
-
-bool takeSequenceDirectionShortcut(int32_t x, int32_t y) {
-	const auto& scene = deluge::ui::scenes::menu_scene();
-	const Clip* clip = getCurrentClip();
-	// `main`'s `getNumNoteRowsAuditioning()` counts the clip view's audition pads: none under another root.
-	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || !instrumentClipIs(getRootUI())
-	    || runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) != RuntimeFeatureStateToggle::On
-	    || deluge::ports::note_edit::auditioned_count() != 1) {
-		return false;
-	}
-	const deluge::ui::scenes::menu::MenuContext& ctx = scene.menu_context();
-	const deluge::ui::scenes::menu::Node* item =
-	    deluge::ui::scenes::menu::shortcut_node(ctx.root, deluge::ui::scenes::menu::shortcuts_version(ctx), false,
-		                                        static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-	if (item != &deluge::ui::scenes::menu::nodes::sequence_direction) {
-		return false;
-	}
-	(void)instrumentClipOpenNoteRowEditor(/*play_direction=*/true);
-	return true;
 }
 
 bool renderClipViewSidebarUnderMarker(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],

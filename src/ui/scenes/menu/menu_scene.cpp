@@ -56,6 +56,7 @@
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/settings.h"
+#include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/pads.h"
 #include "ui/scenes/menu/page_buttons.h"
@@ -311,6 +312,53 @@ deluge::ui::shell::Scene* MenuScene::pad_taker(const UiEvent& event, deluge::ui:
 		return this; // a press the views beneath take no part in closes the menu (`handle_handed`)
 	}
 	return nullptr;
+}
+
+deluge::ui::shell::ShortcutPress MenuScene::shortcut_press(const UiEvent& press, deluge::ui::shell::Scene* root) {
+	using deluge::ui::shell::ShortcutPress;
+	const bind::UiFacts* const ui = ctx_.ports.ui;
+	if (ui == nullptr || press.kind != UiEvent::Kind::Pad) {
+		return ShortcutPress::Pass;
+	}
+	const deluge::ui::shell::SceneKind root_kind = root != nullptr ? root->kind() : deluge::ui::shell::SceneKind{};
+	// The automation view's interpolation and pad-selection pads are its own, SHIFT or not.
+	if (root_kind == automation::kAutomationSceneKind && press.x == 0 && (press.y == 6 || press.y == 7)) {
+		return ShortcutPress::Pass;
+	}
+	if (!press.on || press.x >= instrument_clip::kMainColumns) {
+		return ShortcutPress::Pass;
+	}
+	const bool shift = ui->shift_held();
+	const bool clip_root = root_kind == instrument_clip::kInstrumentClipSceneKind;
+	if (!shift && !(ui->auditioning() && clip_root)) {
+		return ShortcutPress::Pass;
+	}
+	// The gate claims the press whatever the tables hold; outside its two UI modes (neither of them a record
+	// count-in's nor a stem export's) it does nothing with it.
+	if (!ui->in_shortcut_pad_modes() || bind::engine_mode_active(&ctx_.ports)) {
+		return ShortcutPress::Swallow;
+	}
+	if (clip_root && open_sequence_direction(press, static_cast<instrument_clip::InstrumentClipScene&>(*root))) {
+		return ShortcutPress::Taken;
+	}
+	return shift ? ShortcutPress::Feed : ShortcutPress::FeedWithoutShift;
+}
+
+bool MenuScene::open_sequence_direction(const UiEvent& press, instrument_clip::InstrumentClipScene& clip) {
+	// `main`'s `getNumNoteRowsAuditioning()` counts the clip view's audition pads.
+	const std::optional<project::ClipAddress> address = clip.clip();
+	if (!address.has_value() || !ctx_.horizontal_menus || ctx_.ports.note_session == nullptr
+	    || ctx_.ports.note_session->auditioned_rows().count() != 1) {
+		return false;
+	}
+	if (shortcut_node(ctx_.root, shortcuts_version(ctx_), false, press.x, press.y) != &nodes::sequence_direction) {
+		return false;
+	}
+	(void)clip.open_note_row_editor(*address, /*play_direction=*/true);
+	base::notify::raise(base::notify::Dirty::GridMain);
+	base::notify::raise(base::notify::Dirty::GridSidebar);
+	base::notify::raise(base::notify::Dirty::Oled);
+	return true;
 }
 
 bool MenuScene::shows_automation_param() const {

@@ -314,6 +314,16 @@ struct Result {
 	static Result unhandled() { return {}; }
 };
 
+/// @brief What a scene claiming `GridPadClaim::ShortcutsOnly` makes of a pad press as it arrives
+///        (`Scene::shortcut_press`).
+enum class ShortcutPress : uint8_t {
+	Pass,             ///< no shortcut: the press goes where the stack hands it (`Scene::hand_on`)
+	Feed,             ///< a shortcut with SHIFT held: fed to the scene, to act on at the tick
+	FeedWithoutShift, ///< a shortcut by an audition held instead of SHIFT: fed, marked so on the event
+	Swallow,          ///< taken, and nothing done: a shortcut outside the UI modes it runs in
+	Taken,            ///< taken and acted on already, at the press
+};
+
 /// @brief How much of the grid a scene consumes while it is the input top -- `Scene::grid_pad_claim()`'s
 ///        return type.
 ///
@@ -321,13 +331,13 @@ struct Result {
 /// `MenuScene` override included) can name it as `deluge::ui::shell::GridPadClaim` rather than
 /// reaching through `Scene::`.
 ///
-/// The three values are legacy's three behaviours, not a design: `SoundEditor::padAction`
+/// `All`, `ShortcutsOnly` and `None` are legacy's three behaviours: `SoundEditor::padAction`
 /// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) tries its shortcut arm only when the menu is not a settings or
 /// note-editor menu, and forwards everything it did not claim to the root view by identity.
 enum class GridPadClaim : uint8_t {
 	/// The scene owns the grid; nothing is forwarded. Every root scene, every browser.
 	All,
-	/// The scene owns only the shortcut gesture -- a pressed main-grid pad with shift held.
+	/// The scene owns only the shortcut gesture, which it decides press by press (`Scene::shortcut_press`).
 	/// Everything else forwards. The port of the shortcut arm running.
 	ShortcutsOnly,
 	/// The scene owns no grid pad. The port of the shortcut arm not running.
@@ -638,10 +648,15 @@ public:
 	/// that existed before this virtual keeps exactly today's behaviour, and a scene that forgets
 	/// to answer forwards nothing rather than forwarding something it meant to keep.
 	///
-	/// @note The exact predicate `ShortcutsOnly` stands for -- pressed, main grid, shift held --
-	///       is applied by the reader, not here: it needs `kDisplayWidth` and the button state,
-	///       neither of which this layer may read. See `ShellHostUI::claimsGridPad`.
+	/// @note Under `ShortcutsOnly` the scene decides each press itself, as it arrives (`shortcut_press`).
 	virtual GridPadClaim grid_pad_claim() const { return GridPadClaim::All; }
+	/// @brief Under `GridPadClaim::ShortcutsOnly`, what this scene makes of the pad press @p press, asked as it
+	///        arrives rather than at the tick: the UI facts it turns on (SHIFT, a held audition) can change before the
+	///        tick drains it. @p root is the root scene beneath, or null.
+	/// @return `Pass` (the default): the press is no shortcut.
+	virtual ShortcutPress shortcut_press([[maybe_unused]] const UiEvent& press, [[maybe_unused]] Scene* root) {
+		return ShortcutPress::Pass;
+	}
 	/// @brief Which pad rows and columns this scene wants greyed out.
 	/// @return The mask; all-zero (the default) greys nothing.
 	virtual widgets::grid::GreyoutMask greyout_mask() const { return {}; }

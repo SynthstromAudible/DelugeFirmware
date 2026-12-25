@@ -2,7 +2,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/support/fake_legacy_hid.h"
 #include "gui/support/fake_legacy_ui.h"
-#include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -17,6 +16,7 @@
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;
+using deluge::ui::shell::ShortcutPress;
 
 // clang-format off
 describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-pad claim", $ {
@@ -119,25 +119,22 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 		}
 	});
 
-	it("under ShortcutsOnly feeds a shift-held main-grid press and hands everything else on", _ {
-		// Main's `SoundEditor::potentialShortcutPadAction` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) returns
-		// `NOT_DEALT_WITH` for a release (`!on`), for a sidebar pad (`x >= kDisplayWidth`) and, with Shift up, for
-		// anything but an audition-held press in the instrument clip view; past that gate it claims
-		// unconditionally (its closing `return ActionResult::DEALT_WITH`).
+	it("under ShortcutsOnly feeds a press the input top calls a shortcut and hands on one it passes", _ {
+		// The scene decides each press as it arrives (`Scene::shortcut_press`); the guest feeds or hands on.
 		Rig r;
 		expect(r.open()).to_be_true();
 		r.stack_handing_over(GridPadClaim::ShortcutsOnly);
 
-		fakelegacyui::shift_button_pressed = true;
 		(void)r.guest.padAction(3, 4, 64);
 		r.guest.shell().tick(1);
 		expect(r.over.seen.size()).to_equal(size_t(1));
 
-		(void)r.guest.padAction(kDisplayWidth + 1, 4, 64); // sidebar: never a shortcut
-		(void)r.guest.padAction(5, 4, 0);                  // the release of a press it never fed
-		fakelegacyui::shift_button_pressed = false;
-		(void)r.guest.padAction(3, 4, 64); // no shift
+		r.over.shortcut = ShortcutPress::Pass;
+		(void)r.guest.padAction(kDisplayWidth + 1, 4, 64);
+		(void)r.guest.padAction(5, 4, 0); // the release of a press it never fed
+		(void)r.guest.padAction(3, 4, 64);
 		expect(r.marker.seen.size()).to_equal(size_t(3));
+		expect(r.over.seen.size()).to_equal(size_t(1));
 	});
 
 	it("under ShortcutsOnly feeds an audition-held press marked as one, and swallows a refused one", _ {
@@ -145,26 +142,25 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 		expect(r.open()).to_be_true();
 		r.stack_handing_over(GridPadClaim::ShortcutsOnly);
 
-		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Audition;
+		r.over.shortcut = ShortcutPress::FeedWithoutShift;
 		(void)r.guest.padAction(3, 4, 64);
 		r.guest.shell().tick(1);
 		expect(r.over.seen.size()).to_equal(size_t(1));
 		expect(r.over.seen.back().ev.shortcut_without_shift).to_be_true();
 
-		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Shift;
+		r.over.shortcut = ShortcutPress::Feed;
 		(void)r.guest.padAction(6, 4, 64);
 		r.guest.shell().tick(2);
 		expect(r.over.seen.size()).to_equal(size_t(2));
 		expect(r.over.seen.back().ev.shortcut_without_shift).to_be_false();
 
-		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Swallow;
+		r.over.shortcut = ShortcutPress::Swallow;
 		(void)r.guest.padAction(5, 4, 64);
 		r.guest.shell().tick(3);
 		expect(r.over.seen.size()).to_equal(size_t(2)); // not fed
 		expect(r.marker.seen.empty()).to_be_true();     // and not handed on
 
-		fakelegacyui::shortcut_gate = deluge::gui::ui::ShortcutPadGate::Shift;
-		fakelegacyui::sequence_direction_answer = true;
+		r.over.shortcut = ShortcutPress::Taken;
 		(void)r.guest.padAction(4, 7, 64);
 		r.guest.shell().tick(4);
 		expect(r.over.seen.size()).to_equal(size_t(2)); // the note-row editor took it
@@ -234,12 +230,10 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 		expect(r.open()).to_be_true();
 		fakelegacyui::reset();
 		r.base.claim = GridPadClaim::ShortcutsOnly;
-		fakelegacyui::shift_button_pressed = true;
 		(void)r.guest.padAction(3, 4, 64);
 		r.guest.shell().tick(1);
 		expect(r.guest.shell().lowering().held_pads().test(3, 4)).to_be_true();
 		(void)r.guest.exitUI(); // the stack empties: the guest closes
-		fakelegacyui::shift_button_pressed = false;
 		expect(r.open()).to_be_true();
 		expect(r.guest.shell().lowering().held_pads().test(3, 4)).to_be_false();
 	});
@@ -269,22 +263,21 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 	});
 
 	it("feeds the release of a pad whose press it fed, and only that release", _ {
-		// The menu claims a Shift + pad press; the release comes with Shift up and fails the claim's gate, but
-		// leaving it with legacy would leave the shell holding the pad for good.
+		// The menu takes a Shift + pad press; the release comes with Shift up and is no shortcut, but leaving it with
+		// the root would leave the shell holding the pad for good.
 		Rig r;
 		expect(r.open()).to_be_true();
 		r.stack_handing_over(GridPadClaim::ShortcutsOnly);
 
-		fakelegacyui::shift_button_pressed = true;
 		(void)r.guest.padAction(3, 4, 64);
-		fakelegacyui::shift_button_pressed = false;
+		r.over.shortcut = ShortcutPress::Pass;
 		(void)r.guest.padAction(3, 4, 0);
 		r.guest.shell().tick(1);
 		expect(r.over.seen.size()).to_equal(size_t(2));
 		expect(r.marker.seen.empty()).to_be_true();
 		expect(r.guest.shell().lowering().held_pads().test(3, 4)).to_be_false(); // the LEARN arm's "no pad held"
 
-		(void)r.guest.padAction(6, 2, 64); // no shift: handed on
+		(void)r.guest.padAction(6, 2, 64); // no shortcut: handed on
 		(void)r.guest.padAction(6, 2, 0);  // and so is its release
 		(void)r.guest.padAction(3, 4, 0);  // a second release of the fed pad is handed on
 		r.guest.shell().tick(2);

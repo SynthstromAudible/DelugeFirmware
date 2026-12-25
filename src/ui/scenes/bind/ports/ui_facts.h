@@ -45,6 +45,11 @@ public:
 	[[nodiscard]] virtual std::string_view firmware_version() const = 0;
 	/// @brief Whether no UI mode is on (`UI_MODE_NONE`): no hold, audition or animation of the root's.
 	[[nodiscard]] virtual bool ui_mode_none() const = 0;
+	/// @brief Whether the UI's modes are within the menu's shortcut pads' (`SoundEditor::potentialShortcutPadAction`):
+	///        none, an audition, or AFFECT_ENTIRE held in the sound editor.
+	[[nodiscard]] virtual bool in_shortcut_pad_modes() const = 0;
+	/// @brief Whether SHIFT is held now, as the press arrives.
+	[[nodiscard]] virtual bool shift_held() const = 0;
 	/// @brief The param the automation view shows: the song's over the arrangement, the current clip's otherwise.
 	/// @return None when that owner has none selected, or there is no song or clip.
 	[[nodiscard]] virtual std::optional<project::PluginParam> automation_selected_param() const = 0;

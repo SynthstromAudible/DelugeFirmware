@@ -60,6 +60,10 @@
 
 import std.compat;
 
+namespace deluge::ui::scenes::instrument_clip {
+class InstrumentClipScene;
+} // namespace deluge::ui::scenes::instrument_clip
+
 namespace deluge::ui::scenes::menu {
 
 /// @brief The param an automation item edits, in its plugin: a cable's is its depth id, the cable
@@ -182,6 +186,12 @@ public:
 		           ? deluge::ui::shell::GridPadClaim::None
 				   : deluge::ui::shell::GridPadClaim::ShortcutsOnly;
 	}
+	/// @brief `SoundEditor::potentialShortcutPadAction`'s gate, at the press: SHIFT held, or an audition held over the
+	///        clip root, makes a main-grid press a shortcut, but not the automation root's (0,6) and (0,7); outside
+	///        its UI modes, or under an engine mode, the shortcut is swallowed. With an audition held on one row of
+	///        the clip root, the sequence direction's pad opens the note-row editor on it, at once.
+	deluge::ui::shell::ShortcutPress shortcut_press(const deluge::ui::shell::UiEvent& press,
+	                                                deluge::ui::shell::Scene* root) override;
 	/// @brief False for every role: a menu covers the Main panel.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }
 	// `input_transparent()` stays at its default false: `MenuScene` IS the `input_top()`
@@ -579,6 +589,9 @@ private:
 	///        (@p note_row_editor) laid over the clip, or neither.
 	deluge::ui::shell::Scene* pad_taker(const deluge::ui::shell::UiEvent& event, deluge::ui::shell::Scene* root,
 	                                    bool note_editor, bool note_row_editor);
+	/// @brief The sequence direction's shortcut pad @p press, with one row auditioned on the clip root @p clip: the
+	///        note-row editor opens on that row, at its play direction. @return Whether it was that pad.
+	bool open_sequence_direction(const deluge::ui::shell::UiEvent& press, instrument_clip::InstrumentClipScene& clip);
 	/// @brief `on_enter`'s landing on @p id, with the note surface already laid.
 	bool enter(const deluge::ui::shell::SceneId& id);
 	/// @brief While stacked at the note editor's or note-row editor's root, that editor takes note edits over the root.

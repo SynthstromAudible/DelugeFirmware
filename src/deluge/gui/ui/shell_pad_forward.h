@@ -65,12 +65,6 @@ enum class ShortcutPadGate : uint8_t {
 /// @param shift Whether SHIFT is held (`Buttons::isShiftButtonPressed()`).
 ShortcutPadGate shortcutPadGate(bool shift);
 
-/// @brief `potentialShortcutPadAction`'s note-row editor shortcut under the menu: on the sequence-direction
-///        pad, over an instrument clip, with HorizontalMenus on and exactly one row auditioning, the note-row editor
-///        opens on PLAY DIRECTION (`InstrumentClipView::enterNoteRowEditor`, which re-roots the open menu).
-/// @return Whether the press was this shortcut's (taken, whatever the editor then did).
-bool takeSequenceDirectionShortcut(int32_t x, int32_t y);
-
 /// @brief `SampleMarkerEditor::padAction`'s audition arm: the audition column to the instrument clip view, press and
 ///        release, when the clip is an instrument clip, whatever the root view; swallowed on an audio clip.
 /// @param x,y The pad, in `MatrixDriver` coordinates.

@@ -1205,7 +1205,8 @@ root views are scenes and the shell is the root (the root-view program, `docs/de
 and `gui/ui/menu_entry.cpp`'s table names all fourteen.
 
 * **Pads.** `ShellHostUI::claimsGridPad` asks the input top's `grid_pad_claim()`: `All` (the shell
-  takes every pad), `ShortcutsOnly` (shift-held main-grid pads), or `None` (the settings and
+  takes every pad), `ShortcutsOnly` (the scene decides each press as it arrives, `Scene::shortcut_press`:
+  the menu's SHIFT or held-audition shortcuts), or `None` (the settings and
   note-editor roots, as legacy's `padAction` gate). A pad the input top leaves goes where a scene
   stacked over the root hands it (`Shell::route_handed`, `Scene::hand_on`): the menu's
   `SoundEditor::padAction` switch hands it to the root or keeps it to close on. The release of a pad

@@ -177,6 +177,9 @@ public:
 	bool input_transparent() const override { return passive; }
 	deluge::ui::widgets::grid::GreyoutMask greyout_mask() const override { return greyout; }
 	GridPadClaim grid_pad_claim() const override { return claim; }
+	deluge::ui::shell::ShortcutPress shortcut_press(const UiEvent& press, Scene*) override {
+		return press.on ? shortcut : deluge::ui::shell::ShortcutPress::Pass;
+	}
 
 	void on_resume() override { resumes++; }
 	void on_exit() override { exits++; }
@@ -207,6 +210,9 @@ public:
 	/// What `grid_pad_claim()` answers. `GridPadClaim::All` -- `Scene`'s own default -- unless an
 	/// example wants `ShellHostUI::claimsGridPad` to see something else.
 	GridPadClaim claim = GridPadClaim::All;
+	/// What `shortcut_press` answers for a press under `GridPadClaim::ShortcutsOnly` (a release passes): SHIFT's
+	/// shortcut, by default.
+	deluge::ui::shell::ShortcutPress shortcut = deluge::ui::shell::ShortcutPress::Feed;
 	bool led_declared = false;
 	deluge::ui::widgets::core::LedId led_id{};
 	deluge::ui::widgets::core::LedState led_state{};

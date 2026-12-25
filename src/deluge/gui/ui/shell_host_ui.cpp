@@ -672,15 +672,7 @@ bool ShellHostUI::claimsGridPad(int32_t x, int32_t y, int32_t velocity) {
 	case deluge::ui::shell::GridPadClaim::AuditionOnly:
 		return x == kDisplayWidth + 1;
 	case deluge::ui::shell::GridPadClaim::ShortcutsOnly:
-		// `SoundEditor::potentialShortcutPadAction`'s gate (`shortcutPadGate`): SHIFT, or an audition held over the
-		// instrument clip view. A pad the root view keeps (`rootKeepsShortcutPad`: the automation view's interpolation
-		// pads) is no shortcut. Past the gate legacy claims unconditionally, even where no shortcut table has an entry,
-		// and swallows the press outside its two UI modes; `padAction` does the swallowing.
-		if (rootKeepsShortcutPad(x, y)) {
-			return false;
-		}
-		return velocity != 0 && x < kDisplayWidth
-		       && shortcutPadGate(Buttons::isShiftButtonPressed()) != ShortcutPadGate::Forward;
+		return false; // the scene decides each press itself, as `padAction` asks it (`Scene::shortcut_press`)
 	}
 	return true; // `-Werror=switch` makes this unreachable; it is here for the enum's future.
 }
@@ -711,27 +703,25 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 			return ActionResult::DEALT_WITH;
 		}
 		const bool release_of_fed = velocity == 0 && fedPads_.test(px, py);
-		if (release_of_fed || claimsGridPad(x, y, velocity)) {
-			// Why the menu may take a press without SHIFT, decided now and carried on the press itself: the audition
-			// can end before the tick that drains it, and two presses drained by one tick each keep their own reason.
-			bool shortcutWithoutShift = false;
-			if (velocity != 0
-			    && shell().stack().input_top().grid_pad_claim() == deluge::ui::shell::GridPadClaim::ShortcutsOnly) {
-				const ShortcutPadGate gate = shortcutPadGate(Buttons::isShiftButtonPressed());
-				if (gate == ShortcutPadGate::Swallow) {
-					shell().note_activity(nowMs());
-					return ActionResult::DEALT_WITH;
-				}
-				if (takeSequenceDirectionShortcut(x, y)) {
-					shell().note_activity(nowMs());
-					refreshRootFacts();
-					armTickSoon();
-					return ActionResult::DEALT_WITH;
-				}
-				shortcutWithoutShift = gate == ShortcutPadGate::Audition;
+		// A scene that takes only shortcuts decides the press now: the SHIFT or audition it turns on can end before the
+		// tick that drains it, and two presses drained by one tick each keep their own reason.
+		using deluge::ui::shell::ShortcutPress;
+		ShortcutPress shortcut = ShortcutPress::Pass;
+		if (!release_of_fed
+		    && shell().stack().input_top().grid_pad_claim() == deluge::ui::shell::GridPadClaim::ShortcutsOnly) {
+			shortcut = shell().stack().input_top().shortcut_press(padEvent(x, y, velocity), shell().stack().root());
+		}
+		if (shortcut == ShortcutPress::Swallow || shortcut == ShortcutPress::Taken) {
+			shell().note_activity(nowMs());
+			if (shortcut == ShortcutPress::Taken) {
+				refreshRootFacts();
+				armTickSoon();
 			}
+			return ActionResult::DEALT_WITH;
+		}
+		if (release_of_fed || shortcut != ShortcutPress::Pass || claimsGridPad(x, y, velocity)) {
 			fedPads_.set(px, py, velocity != 0);
-			feedPad(px, py, velocity, shortcutWithoutShift);
+			feedPad(px, py, velocity, shortcut == ShortcutPress::FeedWithoutShift);
 		}
 		else {
 			// A pad the scenes stacked here claim no part of goes where one of them hands it (`Shell::route_handed`):

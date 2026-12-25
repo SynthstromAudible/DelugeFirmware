@@ -69,8 +69,6 @@ int menu_save_forwards = 0;
 std::optional<ActionResult> menu_save_answer{};
 int menu_view_forwards = 0;
 std::optional<ActionResult> menu_view_answer{};
-std::optional<deluge::gui::ui::ShortcutPadGate> shortcut_gate{};
-bool sequence_direction_answer = false;
 int menu_affect_entire_forwards = 0;
 std::optional<ActionResult> menu_affect_entire_answer{};
 int settings_saves = 0;
@@ -132,8 +130,6 @@ void reset() {
 	menu_save_answer = std::nullopt;
 	menu_view_forwards = 0;
 	menu_view_answer = std::nullopt;
-	shortcut_gate = std::nullopt;
-	sequence_direction_answer = false;
 	menu_affect_entire_forwards = 0;
 	menu_affect_entire_answer = std::nullopt;
 	settings_saves = 0;
@@ -594,23 +590,6 @@ void releaseShellSlicerBeforeClose() {
 void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
 	fakelegacyui::clip_audition_forwards++;
 	fakelegacyui::last_clip_audition = fakelegacyui::PadCall{x, y, velocity};
-}
-
-// The same file's root-UI question for the shortcut gate: no root view keeps a pad here, as none is the automation
-// view.
-ShortcutPadGate shortcutPadGate(bool shift) {
-	if (fakelegacyui::shortcut_gate) {
-		return *fakelegacyui::shortcut_gate;
-	}
-	return shift ? ShortcutPadGate::Shift : ShortcutPadGate::Forward;
-}
-
-bool takeSequenceDirectionShortcut(int32_t, int32_t) {
-	return fakelegacyui::sequence_direction_answer;
-}
-
-bool rootKeepsShortcutPad(int32_t, int32_t) {
-	return false;
 }
 
 bool rootTakesAuditionPad() {

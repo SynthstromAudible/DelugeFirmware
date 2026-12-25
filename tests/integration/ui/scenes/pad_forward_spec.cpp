@@ -723,6 +723,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
+		root_input::open(); // the clip root's scene, under the menu: the audition gate is the clip root's
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 2, 0)).to_be_true(); // OSC1 level: any page but the filters
 		shellHostUI.shell().tick(1);
 		currentUIMode = UI_MODE_AUDITIONING;

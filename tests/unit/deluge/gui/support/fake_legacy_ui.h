@@ -1,6 +1,5 @@
 #pragma once
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_pad_forward.h" // ShortcutPadGate
 #include "gui/ui_timer_manager.h"
 
 #include <cstdint>
@@ -116,11 +115,9 @@ extern bool sd_routine_active;
 
 /// @name Legacy's own shift state, made settable
 ///
-/// `ShellHostUI::claimsGridPad`'s `ShortcutsOnly` arm reads `Buttons::isShiftButtonPressed()`
-/// directly, exactly as `SoundEditor::potentialShortcutPadAction` does
-/// (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) -- not `ctx.shift`, which is the shell's own latch and a
-/// different fact. `hid/buttons.cpp`, where the real function reads a matrix-scan flag, is not in
-/// this suite's link closure (only `hid/button.cpp`, singular, is), so it is defined here over one
+/// The guest seeds the shell's SHIFT latch from `Buttons::isShiftButtonPressed()` as it opens -- legacy's own
+/// fact, not `ctx.shift`, which is the shell's latch. `hid/buttons.cpp`, where the real function reads a matrix-scan
+/// flag, is not in this suite's link closure (only `hid/button.cpp`, singular, is), so it is defined here over one
 /// settable bool, the same pattern as the scheduler's two answers above.
 /// @{
 /// What `Buttons::isShiftButtonPressed()` returns.
@@ -216,8 +213,6 @@ extern int menu_save_forwards;
 extern std::optional<ActionResult> menu_save_answer;
 extern int menu_view_forwards;
 extern std::optional<ActionResult> menu_view_answer;
-extern std::optional<deluge::gui::ui::ShortcutPadGate> shortcut_gate; ///< nullopt: Shift with shift, else Forward
-extern bool sequence_direction_answer;
 extern int menu_affect_entire_forwards;
 extern std::optional<ActionResult> menu_affect_entire_answer;
 
