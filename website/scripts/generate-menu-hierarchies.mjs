@@ -15,7 +15,7 @@ const repoRoot = path.resolve(
 /** Every file the reference is built from, relative to the repository root. */
 export const INPUTS = {
   menuTree: "website/src/data/generated/menu-tree.json",
-  english: "src/deluge/gui/l10n/english.json",
+  english: "src/ui/l10n/catalog/english.json",
   menuTags: "website/src/data/menu-hierarchy-tags.json",
 }
 
@@ -67,16 +67,16 @@ export const UNDOCUMENTED_ROOTS = [
 const CLIP_SETTINGS_MENU = {
   name: "Song Clip Settings",
   children: [
-    { token: "STRING_FOR_CONVERT_TO_AUDIO" },
+    { token: "ConvertToAudio" },
     {
-      token: "STRING_FOR_CLIP_MODE",
+      token: "ClipMode",
       options: [
-        "STRING_FOR_DEFAULT_LAUNCH",
-        "STRING_FOR_FILL_LAUNCH",
-        "STRING_FOR_ONCE_LAUNCH",
+        "DefaultLaunch",
+        "FillLaunch",
+        "OnceLaunch",
       ],
     },
-    { token: "STRING_FOR_CLIP_NAME" },
+    { token: "ClipName" },
   ],
 }
 
@@ -287,12 +287,14 @@ function tagFor(rootKey, key, label, tags) {
   )
 }
 
-/** The clip settings context menu as a dump-shaped tree, its labels read from the English strings. */
+/** The clip settings context menu as a dump-shaped tree, its labels read from the English catalog (an entry is its text, or an object holding it). */
 export function clipSettingsRoot(english) {
   let id = 0
   const text = (token) => {
-    if (!english[token]) throw new Error(`${INPUTS.english} has no ${token}`)
-    return english[token]
+    const entry = english[token]
+    const shown = typeof entry === "object" ? entry?.text : entry
+    if (!shown) throw new Error(`${INPUTS.english} has no ${token}`)
+    return shown
   }
   const build = (entry) => {
     const name = entry.name ?? text(entry.token)
@@ -369,7 +371,7 @@ function readInput(relative) {
 export function main(args) {
   const text = buildReference(
     readInput(INPUTS.menuTree),
-    readInput(INPUTS.english).strings,
+    readInput(INPUTS.english),
     readInput(INPUTS.menuTags),
   )
   const outputPath = path.join(repoRoot, OUTPUT)

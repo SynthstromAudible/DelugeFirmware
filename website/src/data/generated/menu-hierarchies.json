@@ -1,7 +1,7 @@
 {
   "sourceFiles": {
     "menuTree": "website/src/data/generated/menu-tree.json",
-    "english": "src/deluge/gui/l10n/english.json",
+    "english": "src/ui/l10n/catalog/english.json",
     "menuTags": "website/src/data/menu-hierarchy-tags.json"
   },
   "trees": {

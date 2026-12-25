@@ -20,8 +20,8 @@ What it rewrites:
   its bare `String` too, and in the UI's namespace a bare `String::STRING_FOR_…` (the bridge's) as `l10n::TextId::…`;
 - the lookups `get`, `getView`, `shortLabel` and `shortForm` as `c_str`, `text`, `label` and `short_text`;
 - `#include "gui/l10n/strings.h"` as `import deluge.ui.l10n.id;`, and `#include "gui/l10n/l10n.h"` and
-  `#include "gui/l10n/short_label.h"` as `import deluge.ui.l10n;`, the import joining the file's import run (after its module declaration, else after its
-  last include), std first and the rest by name;
+  `#include "gui/l10n/short_label.h"` as `import deluge.ui.l10n;`, the import joining the file's import run (after
+  its module declaration, else after its last include), std first and the rest by name;
 - an assignment of English to `chosenLanguage` is deleted, with a spec hook that held only it (the locale in use is
   English from the start), and `#include "gui/l10n/language.h"` with it once no code in the file names the
   language.

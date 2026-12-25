@@ -13,10 +13,10 @@ Writes two files into --out-dir, each only when its text changes:
   locale over them. No interface unit holds a text, so a text edit rebuilds this one object.
 
 Refuses a duplicate key, a key that is not CamelCase, a catalog whose first key is not Empty, an entry that is neither
-a string nor an object of a string `text`, an optional string `short` and an optional `note`, a text holding a NUL (it would end its C
-string early), an empty short label or one longer than kMaxShortLength, and more than 65,535 bytes of text (the offsets
-are uint16_t). Text bytes outside printable ASCII, and the quote and
-backslash, are written as escapes, never raw.
+a string nor an object of a string `text`, an optional string `short` and an optional `note`, a text holding a NUL
+(it would end its C string early), an empty short label or one longer than kMaxShortLength, and more than 65,535
+bytes of text (the offsets are uint16_t). Text bytes outside printable ASCII, and the quote and backslash, are
+written as escapes, never raw.
 """
 
 from __future__ import annotations

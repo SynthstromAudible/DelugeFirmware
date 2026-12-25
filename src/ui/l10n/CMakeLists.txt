@@ -1,6 +1,7 @@
 # deluge_ui_l10n: deluge.ui.l10n, the strings the UI shows (TextId, Catalog, Locale), with the TextId module
 # (deluge.ui.l10n.id) and the English table generated from catalog/english.json by generate.py. Depends on nothing
-# but the standard library and board_config.h (the tables' SDRAM placement). Rules: README.md; scripts/layers.toml, the ui-l10n library.
+# but the standard library and board_config.h (the tables' SDRAM placement). Rules: README.md; scripts/layers.toml,
+# the ui-l10n library.
 if(NOT Python_EXECUTABLE)
   find_package(Python REQUIRED COMPONENTS Interpreter)
 endif()
