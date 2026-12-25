@@ -29,7 +29,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/l10n/param_names.h"
 #include "gui/ui/shell_host/param_names.h"
 #include "hid/display/display.h"
 #include "libdeluge/board.h"
@@ -38,6 +37,7 @@
 #include "project/lane_write_scope.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/param_names.h"
 
 #include "base/notify/notice_queue.h"
 #include "ui/shell/profile.h"
@@ -315,8 +315,8 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 			    .to_equal(std::string{deluge::gui::shell_host::getParamDisplayName({Kind::Patched, morph}, &sound_fx)});
 		}
 		expect(std::string{deluge::gui::shell_host::getPatchedParamShortName(params::LOCAL_LPF_MORPH, &sound_fx)})
-		    .to_equal(std::string{deluge::l10n::patched_param_short_name_at(params::LOCAL_LPF_MORPH, of_sound.filter->lpf_mode,
-		                                                                    of_sound.filter->hpf_mode)});
+		    .to_equal(std::string{deluge::ui::scenes::services::patched_param_short_name_at(
+		        params::LOCAL_LPF_MORPH, of_sound.filter->lpf_mode, of_sound.filter->hpf_mode)});
 
 		// A chain's: the song's own, its high-pass a ladder.
 		const deluge::model::EffectsOwner master_fx = *synth.song->live.master_channel.effectsOwner();

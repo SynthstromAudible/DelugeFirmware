@@ -10,8 +10,8 @@ add_library(deluge_ui_scenes_bind STATIC dispatch.cpp param_facts.cpp slot_reade
                                       ports/param_info.cpp ports/device_settings.cpp ports/lister.cpp)
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_ui_scenes_bind)
-# src/ for its own and the model's headers; src/deluge for the name table (gui/l10n/setting_names.h, whose definitions
-# the app links, or a spec compiles in).
+# src/ for its own and the model's headers, and the name table's (ui/scenes/services/setting_names.h, whose definitions
+# the scenes build, or a spec compiles in), and src/deluge, legacy's tree.
 target_include_directories(deluge_ui_scenes_bind PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../../.. ${CMAKE_CURRENT_LIST_DIR}/../../../deluge)
 target_compile_features(deluge_ui_scenes_bind PUBLIC cxx_std_23)
 if(DEFINED DELUGE_CXX_STANDARD)

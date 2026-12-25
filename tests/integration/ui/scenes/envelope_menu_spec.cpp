@@ -19,7 +19,6 @@
 /// @brief The envelope pages' mode, curve and follow items, and what the modes do to the page: the segments renamed and
 /// hidden, as main's `envelope::Segment`, `Mode`, `Curve` and `Follow` (`gui/menu_item/envelope/` there).
 
-#include "gui/l10n/param_names.h"
 #include "gui/ui/menu_view_of.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
@@ -32,6 +31,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/sound_env.h"
 #include "ui/scenes/menu/present.h"
+#include "ui/scenes/services/param_names.h"
 
 #include "support/song_fixture.h"
 
@@ -46,6 +46,7 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+import deluge.ui.l10n;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace menu = deluge::ui::scenes::menu;
@@ -156,10 +157,10 @@ describe envelope_param_names("an envelope param's name", ${
 	it("follows the envelope's mode", _ {
 		namespace classic = deluge::instruments::classic;
 		const auto at = [](uint32_t param, EnvelopeMode mode, bool brief) {
-			deluge::l10n::EnvelopeModes modes{};
+			deluge::ui::scenes::services::EnvelopeModes modes{};
 			modes[1] = mode;
-			const auto got = deluge::l10n::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
-			return got ? std::string{*got} : std::string{"(usual)"};
+			const auto got = deluge::ui::scenes::services::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
+			return got ? std::string{got->text()} : std::string{"(usual)"};
 		};
 		const uint32_t decay = uint32_t{classic::runtime_index(classic::param::kEnv1Decay)} + 1;
 		const uint32_t sustain = uint32_t{classic::runtime_index(classic::param::kEnv1Sustain)} + 1;
@@ -167,7 +168,7 @@ describe envelope_param_names("an envelope param's name", ${
 		expect(at(decay, EnvelopeMode::Adsr, false)).to_equal(std::string{"(usual)"});
 		expect(at(decay, EnvelopeMode::Ahd, false)).to_equal(std::string{"Env2 hold"});
 		expect(at(release, EnvelopeMode::Ahd, false))
-		    .to_equal(std::string{deluge::l10n::param_name_at(ParamKind::Patched, decay)});
+		    .to_equal(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::param_name_at(ParamKind::Patched, decay))});
 		expect(at(release, EnvelopeMode::Ahd, true)).to_equal(std::string{"Env2 decay"});
 		expect(at(sustain, EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
 		for (const EnvelopeMode mode : {EnvelopeMode::Ar, EnvelopeMode::Mpe}) {

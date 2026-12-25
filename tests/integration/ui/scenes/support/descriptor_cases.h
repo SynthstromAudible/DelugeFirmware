@@ -17,7 +17,6 @@
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
 
-#include "gui/l10n/setting_names.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -34,6 +33,7 @@
 #include "project/setting_group.h"
 #include "serialization/value.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/setting_names.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
 #include "support/menu_engine.h"
@@ -710,9 +710,9 @@ inline std::string list_of(const std::vector<int32_t>& choices) {
 // ---------------------------------------------------------------------------------------------
 // The host's names for a row.
 
-using deluge::l10n::NamesOwner;
-using deluge::l10n::SettingNames;
 using deluge::project::SettingGroupId;
+using deluge::ui::scenes::services::NamesOwner;
+using deluge::ui::scenes::services::SettingNames;
 namespace plugin = deluge::plugin;
 
 /// @brief The owners whose table a family's rows are in.

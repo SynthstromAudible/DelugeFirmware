@@ -19,7 +19,6 @@
 
 #include "base/error.h"
 #include "board_config.h"
-#include "gui/l10n/language.h"
 #include "libdeluge/tier.h"
 import std.compat;
 #ifdef __cplusplus
@@ -33,7 +32,7 @@ namespace deluge::hid::display {
 
 class OLED : public Display {
 public:
-	OLED() { l10n::chosenLanguage = &l10n::built_in::english; }
+	OLED() {}
 
 	/// Clear the canvas currently being used as the main image.
 	///

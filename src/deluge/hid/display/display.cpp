@@ -1,8 +1,7 @@
 #include "display.h"
 #include "base/notify/message.h"
 #include "deluge/deluge.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/message_text.h"
+#include "gui/ui/shell_host/notice_texts.h"
 import std.compat;
 
 deluge::hid::Display* display = nullptr;
@@ -11,7 +10,7 @@ extern "C" void displayPopup(char const* text) {
 }
 
 void consoleMessageIfAllBootedUp(deluge::base::notify::Message message) {
-	consoleTextIfAllBootedUp(deluge::l10n::get(deluge::l10n::message_string(message)));
+	consoleTextIfAllBootedUp(deluge::gui::shell_host::messageText(message));
 }
 
 extern "C" void consoleTextIfAllBootedUp(char const* text) {

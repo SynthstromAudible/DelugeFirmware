@@ -18,7 +18,6 @@
 #include "util/menu_entry.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/knob_focus.h"
 
 #include "gui/ui/browser_host.h" // publishMenuTarget
@@ -59,6 +58,7 @@
 #include "util/sound_menu_open.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
@@ -361,8 +361,7 @@ bool openMenuAtShortcut(Clip* clip, int32_t x, int32_t y, bool performanceView, 
 		// any other refusal is `setup()`'s, with its popup.
 		const menu::Node* fallback = menu::nodes::dx_shortcut_fallback(*node, ctx, static_cast<uint8_t>(x));
 		if (fallback == nullptr) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE, 0,
-			                                         false);
+			(void)deluge::base::notify::notice_popup(deluge::ui::l10n::TextId::ParameterNotApplicable, 0, false);
 			return false;
 		}
 		return fallback == &menu::nodes::dx_param ? openGuest(*root, ctx, menu::node_id(*fallback), nullptr)
@@ -478,7 +477,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	case services::ShortcutPress::Swallowed:
 		return ActionResult::DEALT_WITH;
 	case services::ShortcutPress::ComingSoon:
-		(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED, 0, false);
+		(void)deluge::base::notify::notice_popup(deluge::ui::l10n::TextId::Unimplemented, 0, false);
 		return ActionResult::DEALT_WITH;
 	case services::ShortcutPress::NoteRowEditorOnPlayDirection:
 		(void)instrumentClipOpenNoteRowEditor(/*play_direction=*/true);

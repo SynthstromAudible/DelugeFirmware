@@ -7,6 +7,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "synth/modulation/patch_source.h"
+#include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
 #include "ui/scenes/bind/param_facts.h"
@@ -16,7 +17,6 @@
 #include "ui/widgets/oled/popup.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/param_names.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "plugin/types/arp_rhythm.h"
@@ -30,6 +30,7 @@ import deluge.ui.l10n;
 namespace deluge::ui::scenes::overlay {
 
 using deluge::synth::PatchSource;
+using services::ParamLabel;
 
 using deluge::project::ParamSpace;
 using deluge::project::PluginParam;
@@ -115,13 +116,19 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		}
 		// The param at the root of the cable's chain of depths
 		const deluge::plugin::ParamId destination = deluge::instruments::classic::cable_root(id);
-		const std::optional<std::string_view> envelope_name =
-		    context.envelopes ? deluge::l10n::envelope_param_name(destination, *context.envelopes, /*brief=*/true)
+		const std::optional<ParamLabel> envelope_name =
+		    context.envelopes ? services::envelope_param_name(destination, *context.envelopes, /*brief=*/true)
 			                  : std::nullopt;
-		out.append(envelope_name    ? *envelope_name
-		           : context.filter ? deluge::l10n::patched_param_short_name(destination, context.filter->lpf_mode,
-		                                                                     context.filter->hpf_mode)
-		                            : deluge::l10n::patched_param_short_name(destination));
+		if (envelope_name) {
+			out.append(envelope_name->text());
+		}
+		else if (context.filter) {
+			out.append(
+			    services::patched_param_short_name(destination, context.filter->lpf_mode, context.filter->hpf_mode));
+		}
+		else {
+			out.append(services::patched_param_short_name(destination));
+		}
 	}
 	else if (context.midi_clip) {
 		// The MIDI-clip CC/expression form. The caller has already resolved
@@ -150,31 +157,37 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		}
 	}
 	else {
-		std::string_view name = deluge::ui::l10n::text(deluge::ui::l10n::TextId::None);
+		std::optional<ParamLabel> name;
 		switch (param.target.space) {
 		case ParamSpace::EXPRESSION:
-			name = deluge::l10n::expression_param_name(id);
+			name = ParamLabel{services::expression_param_name(id)};
 			break;
 		case ParamSpace::MIDI_CC:
 			break;
 		case ParamSpace::ARP:
-			name = deluge::l10n::arp_param_name(id);
+			name = ParamLabel{services::arp_param_name(id)};
 			break;
 		case ParamSpace::ENGINE: {
-			const std::optional<std::string_view> envelope_name =
+			const std::optional<ParamLabel> envelope_name =
 			    context.envelopes && param.plugin == deluge::project::OwnerPlugin::INSTRUMENT
-			        ? deluge::l10n::envelope_param_name(id, *context.envelopes)
+			        ? services::envelope_param_name(id, *context.envelopes)
 			        : std::nullopt;
-			name = envelope_name ? *envelope_name
-			       : context.filter
-			           ? deluge::l10n::param_name(param.plugin, id, context.filter->lpf_mode, context.filter->hpf_mode)
-			           : deluge::l10n::param_name(param.plugin, id);
+			if (envelope_name) {
+				name = envelope_name;
+			}
+			else if (context.filter) {
+				name = ParamLabel{
+				    services::param_name(param.plugin, id, context.filter->lpf_mode, context.filter->hpf_mode)};
+			}
+			else {
+				name = ParamLabel{services::param_name(param.plugin, id)};
+			}
 			break;
 		}
 		}
-		// `param_name` answers the very string `TextId::None` names for a param it does not know, as legacy's did.
-		if (name.data() != deluge::ui::l10n::text(deluge::ui::l10n::TextId::None).data()) {
-			out.append(name);
+		// The maps name a param they do not know `None`, which the popup leaves out, as legacy's did.
+		if (name && name->id() != deluge::ui::l10n::TextId::None) {
+			out.append(name->text());
 		}
 	}
 }

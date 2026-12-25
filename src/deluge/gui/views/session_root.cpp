@@ -25,8 +25,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -65,6 +63,7 @@
 import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.ui.l10n;
 
 namespace {
 
@@ -229,17 +228,17 @@ void sessionEditNumRepeatsTilLaunch(int32_t offset) {
 }
 
 const char* sessionMacroKindName(deluge::project::SessionMacroKind kind) {
-	using deluge::l10n::String;
 	using deluge::project::SessionMacroKind;
+	using deluge::ui::l10n::TextId;
 	switch (kind) {
 	case SessionMacroKind::CLIP_LAUNCH:
-		return deluge::l10n::get(String::STRING_FOR_SONG_MACRO_KIND_CLIP);
+		return deluge::ui::l10n::c_str(TextId::SongMacroKindClip);
 	case SessionMacroKind::OUTPUT_CYCLE:
-		return deluge::l10n::get(String::STRING_FOR_SONG_MACRO_KIND_OUTPUT);
+		return deluge::ui::l10n::c_str(TextId::SongMacroKindOutput);
 	case SessionMacroKind::SECTION:
-		return deluge::l10n::get(String::STRING_FOR_SONG_MACRO_KIND_SECTION);
+		return deluge::ui::l10n::c_str(TextId::SongMacroKindSection);
 	default:
-		return deluge::l10n::get(String::STRING_FOR_SONG_MACRO_KIND_NONE);
+		return deluge::ui::l10n::c_str(TextId::SongMacroKindNone);
 	}
 }
 

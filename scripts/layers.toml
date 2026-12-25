@@ -466,8 +466,7 @@ may_include = [
     "base/containers/",
     # caseless file names
     "base/text/",
-    "gui/l10n/setting_names.h",
-    "gui/l10n/strings.h",
+    "ui/scenes/services/setting_names.h",
 ]
 # The string ids a node and a target name (ui-l10n's generated id module).
 modules = ["deluge.ui.l10n.id"]

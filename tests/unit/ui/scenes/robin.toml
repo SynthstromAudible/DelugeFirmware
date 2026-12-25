@@ -14,5 +14,10 @@ support = [
     "../../../../src/ui/scenes/services/edit_presenter.cpp",
     "../../../../src/ui/scenes/services/song_readouts.cpp",
     "../../../../src/ui/scenes/services/output_type_leds.cpp",
+    "../../../../src/ui/scenes/services/param_names.cpp",
+    "../../../../src/ui/scenes/services/effect_names.cpp",
+    "../../../../src/ui/scenes/services/setting_names.cpp",
+    "../../../../src/ui/scenes/services/error_messages.cpp",
+    "../../../../src/ui/scenes/services/message_text.cpp",
 ]
 deps = ["app_for_specs", "midi", "views_waveform", "widgets_grid", "project", "gfx_grid", "gfx_oled", "music", "deluge_ui_l10n"]

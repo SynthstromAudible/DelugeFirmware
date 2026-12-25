@@ -1,4 +1,3 @@
-#include "gui/l10n/setting_names.h"
 #include "plugin/types/setting.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
@@ -7,6 +6,7 @@
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/setting_context.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include <array>
 #include <cstddef>
@@ -143,7 +143,7 @@ describe bind_model("a model target", ${
 		ModelFixture f;
 		std::array<ChoiceName, 32> out{};
 		const size_t count = choice_names(model(SettingGroupId::SONG, "reverb/model"), &f.song, {}, f.ports(), out);
-		const auto* names = deluge::l10n::setting_names(SettingGroupId::SONG, "reverb/model",
+		const auto* names = deluge::ui::scenes::services::setting_names(SettingGroupId::SONG, "reverb/model",
 		                                                SettingContext{.owner = SettingContext::Owner::Song});
 		expect(names).not_().to_be_null();
 		expect(count).to_equal(names->choices.size());
@@ -187,7 +187,7 @@ describe bind_model("a model target", ${
 		std::array<ChoiceName, 32> out{};
 		const size_t count = choice_names(
 		    priority, &f.song, {.clip = kAudioClip, .track = kAudioTrack, .instrument = Instrument::Audio}, f.ports(), out);
-		const auto* names = deluge::l10n::setting_names(SettingGroupId::AUDIO_CLIP, "priority",
+		const auto* names = deluge::ui::scenes::services::setting_names(SettingGroupId::AUDIO_CLIP, "priority",
 		                                                SettingContext{.owner = SettingContext::Owner::Clip,
 		                                                               .instrument = Instrument::Audio});
 		expect(names).not_().to_be_null();

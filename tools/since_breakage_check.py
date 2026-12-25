@@ -52,7 +52,7 @@ BREAKS: list[Break] = [
         "\tif (slot < note_edit::kSlots) {\n\t\treturn;\n\t}\n\tcaptures[slot]",
     ),
     Break(
-        "src/deluge/gui/l10n/error_messages.cpp",
+        "src/ui/scenes/services/error_messages.cpp",
         "\tswitch (error) {",
         "\tswitch (Error::INSUFFICIENT_RAM) {",
     ),

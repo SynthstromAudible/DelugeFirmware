@@ -21,13 +21,13 @@
 
 #include "ui/scenes/menu/nodes/sound_actions.h"
 
-#include "gui/l10n/setting_names.h"
 #include "plugin/types/setting.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include "ui/scenes/menu/nodes/detail.h"
 import std.compat;
@@ -41,8 +41,8 @@ namespace deluge::ui::scenes::menu::nodes {
 size_t sequence_direction_names(const MenuContext& ctx, std::span<std::string_view> out) {
 	// The names are the note-row play-direction row's own: its first three are the clip's, and its fourth, NONE
 	// (obey-parent), shows only when an individual note row was resolved.
-	const deluge::l10n::SettingNames* names =
-	    deluge::l10n::setting_names(deluge::project::SettingGroupId::NOTE_ROW, "sequenceDirection");
+	const services::SettingNames* names =
+	    services::setting_names(deluge::project::SettingGroupId::NOTE_ROW, "sequenceDirection");
 	// The row is in the table (`note_roots_spec` asserts it, four choices), so a null answer is a missing row and
 	// the item lists nothing.
 	if (names == nullptr) {

@@ -5,7 +5,7 @@ sources = ["**/*_spec.cpp"]
 support = [
     "../../../../../tests/support/mocks/model_hooks_for_tests.cpp",
     "support/model_fixture.cpp",
-    "../../../../../src/deluge/gui/l10n/setting_names.cpp",
+    "../../../../../src/ui/scenes/services/setting_names.cpp",
 ]
 include_dirs = ["../../../../../tests/support/mocks"]
 deps = ["scenes_bind", "scenes_fakes", "host_chains", "midi", "music", "deluge_ui_l10n"]

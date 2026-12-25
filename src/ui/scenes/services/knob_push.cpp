@@ -5,8 +5,6 @@
 #include "effects/setting_params.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/l10n/effect_names.h"
-#include "gui/l10n/param_names.h"
 #include "host/chains/pages.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
@@ -40,6 +38,8 @@
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/services/effect_names.h"
+#include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
 import std.compat;
@@ -62,7 +62,7 @@ constexpr std::array<const char*, 5> kCompParamNames{"ratio", "attack", "release
 struct Reads {
 	effects::EffectStates effects; ///< the owner's effect settings (a new chain's for none)
 	/// the sound's envelopes' modes; all ADSR for no sound
-	l10n::EnvelopeModes envelopes{};
+	EnvelopeModes envelopes{};
 	ui::controls::PageSources pages; ///< the publishers and the device facts (the alternative delay knobs)
 	const bind::SoundFacts* sound{}; ///< the sounds' states, which say which engine's params the knobs reach
 	bool button_held{false};         ///< the mode's mod button is held
@@ -85,7 +85,7 @@ Reads reads_of(const bind::KnobFocus& focus, const PushInputs& gesture) {
 		}
 	}
 	if (sound != nullptr) {
-		out.envelopes = owner_envelope_modes(focus, *sound).value_or(l10n::EnvelopeModes{});
+		out.envelopes = owner_envelope_modes(focus, *sound).value_or(EnvelopeModes{});
 	}
 	return out;
 }
@@ -217,7 +217,7 @@ size_t next_reverb_preset(const project::Song& song) {
 
 /// Reverb preset @p preset's popup name.
 std::string reverb_name(size_t preset) {
-	return std::string{l10n::reverb_preset_name(preset)};
+	return std::string{l10n::text(reverb_preset_name(preset))};
 }
 
 std::string sidechain_reverb_popup(const project::Song& song, const effects::EffectStates& fx) {
@@ -233,8 +233,8 @@ std::string comp_reverb_popup(const project::Song& song, const bind::CompView& c
 }
 
 std::string mod_fx_popup(effects::ModFxType type, effects::ModFxParam param) {
-	return std::string{"Type: "} + std::string{l10n::mod_fx_name(type)}
-	       + "\nParam: " + std::string{l10n::mod_fx_param_name(type, param, false)};
+	return std::string{"Type: "} + std::string{l10n::text(mod_fx_name(type))}
+	       + "\nParam: " + std::string{l10n::text(mod_fx_param_name(type, param, false))};
 }
 
 /// The chain's record, as the focus names it.
@@ -321,7 +321,8 @@ void fix_mod_fx_view(KnobPush& out, const project::Song& song, const bind::KnobF
 	if (param != view) {
 		out.chain_view.emplace("modFXCurrentParam", effects::kModFxParamWords[param]);
 	}
-	say(out, inputs, mod_fx_popup(type, static_cast<effects::ModFxParam>(param)), std::string{l10n::mod_fx_name(type)});
+	say(out, inputs, mod_fx_popup(type, static_cast<effects::ModFxParam>(param)),
+	    std::string{l10n::text(mod_fx_name(type))});
 }
 
 /// A press of knob @p pressed that moved @p focus's section from @p pages's current page to @p page: a sound's filter
@@ -369,7 +370,7 @@ void select_page_push(KnobPush& out, const project::Song& song, const bind::Knob
 			out.chain_view.emplace("modFXCurrentParam", effects::kModFxParamWords[page.page_id]);
 		}
 		say(out, inputs, mod_fx_popup(fx.mod_fx.type, param),
-		    std::string{l10n::mod_fx_param_name(fx.mod_fx.type, param, false)});
+		    std::string{l10n::text(mod_fx_param_name(fx.mod_fx.type, param, false))});
 		out.edited = true;
 		return;
 	}
@@ -459,7 +460,7 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 	}
 	const plugin::ParamId id = address->id;
 	if (address->space == project::ParamSpace::ARP) {
-		return std::string{l10n::arp_param_name(id)};
+		return std::string{l10n::text(arp_param_name(id))};
 	}
 	if (instruments::classic::is_cable_depth(id)) {
 		const int level = instruments::classic::detail::depth_level(id.value);
@@ -477,20 +478,23 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 			out += source_short_name(second);
 			out += " -> ";
 		}
-		out += l10n::envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
-		           .value_or(l10n::patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode));
+		out += envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
+		           .value_or(ParamLabel{patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode)})
+		           .text();
 		return out;
 	}
 	if (assignment.plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
 		return host::chains::kParamBlock.contains(id)
-		           ? std::string{l10n::param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)}
+		           ? std::string{l10n::text(param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode))}
 				   : std::string{};
 	}
 	if (!instruments::classic::runtime_slot(id)) {
 		return {};
 	}
-	return std::string{l10n::envelope_param_name(id, inputs.envelopes)
-	                       .value_or(l10n::param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode))};
+	return std::string{
+	    envelope_param_name(id, inputs.envelopes)
+	        .value_or(ParamLabel{param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)})
+	        .text()};
 }
 
 /// Both knobs' names, the upper first; the stutter button's lower knob has none on the song.
@@ -547,13 +551,13 @@ bind::KnobAssignment playing_assignment(const project::Song& song, const bind::K
 	return assignment;
 }
 
-std::optional<l10n::EnvelopeModes> owner_envelope_modes(const bind::KnobFocus& focus, const bind::SoundFacts& sound) {
+std::optional<EnvelopeModes> owner_envelope_modes(const bind::KnobFocus& focus, const bind::SoundFacts& sound) {
 	const auto* focused = std::get_if<bind::SoundFocus>(&focus.owner);
 	const instruments::classic::SoundState* state = focused != nullptr ? sound.sound_state(focused->slot) : nullptr;
 	if (state == nullptr) {
 		return std::nullopt;
 	}
-	l10n::EnvelopeModes modes{};
+	EnvelopeModes modes{};
 	for (size_t e = 0; e < modes.size(); ++e) {
 		modes[e] = instruments::classic::envelope(*state, e).mode;
 	}

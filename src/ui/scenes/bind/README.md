@@ -9,7 +9,12 @@ arrangement, automation, the card, clips, auditions, …), which the app impleme
 Rules:
 - Include only what its `scripts/layers.toml` row names: `project/`, `arp/`, `ui/controls/`, `plugin/`,
   `instruments/classic/`, `effects/`, `host/chains/`, `serialization/`, `midi/device_id.cppm`, `music/`,
-  `ui/views/waveform/peaks.h`, `base/panic.h`, `base/containers/`, `gui/l10n/setting_names.h`,
-  `gui/l10n/strings.h`, and the standard library.
+  `ui/views/waveform/peaks.h`, `base/panic.h`, `base/containers/`, `ui/scenes/services/setting_names.h`,
+  the `deluge.ui.l10n.id` module (the text ids), and the standard library.
 - A port is an interface: the scenes name it, the app's `ports/` implement it (`docs/dev/code_layout_north_star.md`).
-- The two `gui/l10n/` headers are legacy's string tables, until they move to `ui/l10n/`.
+- `ui/scenes/services/setting_names.h` is the setting rows' name table, and the one upward edge: bind sits below the
+  scenes, yet `dispatch.cpp` asks it for a row's names. It is sanctioned by name in bind's `scripts/layers.toml` row
+  (no other `ui/scenes/` path is), because a row's names are what a menu value's choices show and the table keys them
+  by the same row paths bind resolves. Bind only declares the call: `setting_names.cpp` is compiled into
+  `deluge_ui_scenes`, the library that links bind, and a spec driver that links bind without the scenes lists it in
+  its sources.

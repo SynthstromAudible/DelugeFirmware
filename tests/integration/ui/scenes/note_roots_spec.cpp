@@ -6,7 +6,6 @@
 /// `MenuScene::grid_pad_claim()` for these two roots is `menu_grid_claim_spec.cpp`'s (extended,
 /// not here) -- it already owns every other root's row of that same table.
 
-#include "gui/l10n/setting_names.h"
 #include "gui/ui/menu_view_of.h"
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
@@ -25,6 +24,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/setting_names.h"
 
 #include "gui/ui/ui.h"
 #include "ui/widgets/grid/effects.h"
@@ -282,8 +282,8 @@ describe note_roots_sequence_direction("scenes::menu bindings::read/write_sequen
 	// The case guards the wiring: the menu reads the row's own table. The table's order is pinned by
 	// `setting_names_spec` (against the legacy menu's options) and the play-direction parity script.
 	it("names the play direction's options as the row's own names: three on a clip, NONE fourth on a note row", _ {
-		const deluge::l10n::SettingNames* names =
-		    deluge::l10n::setting_names(deluge::project::SettingGroupId::NOTE_ROW, "sequenceDirection");
+		const deluge::ui::scenes::services::SettingNames* names =
+		    deluge::ui::scenes::services::setting_names(deluge::project::SettingGroupId::NOTE_ROW, "sequenceDirection");
 		expect(names != nullptr).to_equal(true);
 		if (names == nullptr) {
 			return;

@@ -37,7 +37,6 @@
 #include "ui/scenes/services/mod_knobs.h"
 
 #include "effects/reverb_presets.h"
-#include "gui/l10n/effect_names.h"
 #include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -77,6 +76,7 @@
 #include "support/midi_live_group.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
+#include "ui/scenes/services/effect_names.h"
 
 #include "support/played_automation.h"
 #include "support/popup_capture.h"
@@ -895,8 +895,8 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			deluge::model::cycleReverbPreset(*f.song);
 			expect(deluge::model::reverbPresetOf(f.song->project)).to_equal((preset + 1) % deluge::effects::kReverbPresets.size());
 		}
-		expect(std::string{deluge::l10n::reverb_preset_name(0)}).to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::SmallRoomReverb)});
-		expect(std::string{deluge::l10n::reverb_preset_name(2)}).to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::LargeRoomReverb)});
+		expect(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::reverb_preset_name(0))}).to_equal(std::string{deluge::ui::l10n::text(deluge::ui::l10n::TextId::SmallRoomReverb)});
+		expect(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::reverb_preset_name(2))}).to_equal(std::string{deluge::ui::l10n::text(deluge::ui::l10n::TextId::LargeRoomReverb)});
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 

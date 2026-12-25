@@ -69,6 +69,7 @@ constexpr std::array kSampled{
     Message::CantGrabTempoFromClip,
     Message::AudioTrackHasNoInputChannel,
     Message::CreateOverdubFromWhichClip,
+    Message::FactoryReset,
 };
 
 } // namespace
@@ -148,6 +149,9 @@ describe message_text("engine messages", $ {
 	it("says CreateOverdubFromWhichClip", _ {
 		expect(popup_of(Message::CreateOverdubFromWhichClip))
 		    .to_equal(std::string{"popup: Create overdub from which clip?\n"});
+	});
+	it("says FactoryReset", _ {
+		expect(popup_of(Message::FactoryReset)).to_equal(std::string{"popup: Factory Reset\n"});
 	});
 	it("samples every code the engine can raise", _ {
 		expect(static_cast<int>(kSampled.size())).to_equal(static_cast<int>(Message::Count) - 1);

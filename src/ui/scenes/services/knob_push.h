@@ -5,7 +5,6 @@
 ///        write, the knob views they change, and the popup text they show.
 
 #include "effects/state.h"
-#include "gui/l10n/param_names.h"
 #include "project/controller_mapping.h"
 #include "project/song.h"
 #include "serialization/value.h"
@@ -17,6 +16,7 @@
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/services/param_names.h"
 
 import std.compat;
 
@@ -81,7 +81,7 @@ struct KnobPush {
 /// @param focus What the knobs turn.
 /// @param sound The sounds' states.
 /// @return The modes; nullopt where the knobs turn no sound.
-std::optional<l10n::EnvelopeModes> owner_envelope_modes(const bind::KnobFocus& focus, const bind::SoundFacts& sound);
+std::optional<EnvelopeModes> owner_envelope_modes(const bind::KnobFocus& focus, const bind::SoundFacts& sound);
 
 /// @brief What pressing (or releasing, @p on false) gold knob @p knob of @p focus does.
 /// @param song   The song's records.

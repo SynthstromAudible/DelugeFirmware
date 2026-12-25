@@ -2,8 +2,6 @@
 src/deluge/bench/mod_matrix_workload.h	no-param-kind-outside-runtime	24
 src/deluge/bench/stutter_cases.cpp	no-param-kind-outside-runtime	1
 src/deluge/deluge.cpp	notices-outside-ui	1
-src/deluge/gui/l10n/param_names.cpp	no-param-kind-outside-runtime	17
-src/deluge/gui/l10n/param_names.h	no-param-kind-outside-runtime	5
 src/deluge/gui/ui/shell_automation_glue.cpp	no-param-kind-outside-runtime	1
 src/deluge/gui/ui/shell_host/arrangement_edits.cpp	interaction-model-stacks	2
 src/deluge/gui/ui/shell_host/arrangement_scroll.cpp	adapters-no-presentation	1
@@ -244,3 +242,5 @@ src/deluge/storage/load/preset_acquirer.cpp	interaction-model-stacks	3
 src/deluge/storage/load/preset_load_session.cpp	interaction-model-stacks	9
 src/deluge/storage/startup_song.cpp	notices-outside-ui	8
 src/deluge/storage/storage_manager.cpp	notices-outside-ui	4
+src/ui/scenes/services/param_names.cpp	no-param-kind-outside-runtime	17
+src/ui/scenes/services/param_names.h	no-param-kind-outside-runtime	5

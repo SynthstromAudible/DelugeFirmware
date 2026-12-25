@@ -11,8 +11,8 @@ using Language = deluge::ui::l10n::Locale;
 
 /// @brief `l10n::chosenLanguage`: assigning it selects a locale (`ui::l10n::select`), reading it gives the one in use.
 ///
-/// Constant-initialized and stateless, so assigning it from a global's constructor (`OLED()`) is safe whatever the
-/// order of static initialization: the selection itself lives behind `ui::l10n::current()`.
+/// Constant-initialized and stateless, so assigning it from a global's constructor is safe whatever the order of static
+/// initialization: the selection itself lives behind `ui::l10n::current()`.
 ///
 /// Not copyable: a copy would read whatever is selected when it is read, so `auto saved = chosenLanguage;` would
 /// restore nothing; save a `const Language*`. Assigning null selects English.
