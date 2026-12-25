@@ -10,6 +10,7 @@
 #include "base/error.h"
 #include "libdeluge/file_io.h"
 #include "model/note/note.h"
+#include "project/note.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/shell_host/note_clipboard.h"
@@ -52,8 +53,7 @@ inline void add_note(InstrumentClip* clip, int32_t y_note, int32_t pos, int32_t 
 	if (!i.has_value()) {
 		return;
 	}
-	row->notes()[*i].length = length;
-	row->notes()[*i].velocity = static_cast<uint8_t>(64);
+	row->notes()[*i] = deluge::project::new_note(row->notes()[*i].pos, length, static_cast<uint8_t>(64));
 }
 
 /// @brief Put a note of @p length at @p pos on @p drum's row.
@@ -64,8 +64,7 @@ inline void add_drum_note(InstrumentClip* clip, Drum* drum, int32_t pos, int32_t
 	if (!i.has_value()) {
 		return;
 	}
-	row->notes()[*i].length = length;
-	row->notes()[*i].velocity = static_cast<uint8_t>(64);
+	row->notes()[*i] = deluge::project::new_note(row->notes()[*i].pos, length, static_cast<uint8_t>(64));
 }
 
 /// @brief Remove every note from @p clip, as the clip's CLEAR gesture does.

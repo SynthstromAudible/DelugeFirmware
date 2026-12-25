@@ -15,6 +15,7 @@
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note.h"
+#include "project/note.h"
 #include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
 #include "support/note_edit_rig.h"
@@ -108,8 +109,7 @@ inline void prepare_kit_sixteen_rows() {
 		int32_t index = 0;
 		NoteRow* const row = clip->getNoteRowForDrum(drum, &index);
 		if (const auto at = row->notes().insert_sorted((i % 4) * square); at.has_value()) {
-			row->notes()[*at].length = square;
-			row->notes()[*at].velocity = static_cast<uint8_t>(static_cast<uint8_t>(40 + i));
+			row->notes()[*at] = deluge::project::new_note(row->notes()[*at].pos, square, static_cast<uint8_t>(40 + i));
 		}
 	}
 	static_cast<Kit*>(clip->output)->select_drum(first_selected);
