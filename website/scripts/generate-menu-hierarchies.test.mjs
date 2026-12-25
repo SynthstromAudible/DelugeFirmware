@@ -190,32 +190,32 @@ test("every root of the dump is placed or named as undocumented", () => {
   )
 })
 
-test("the clip settings menu reads its labels from the English strings", () => {
+test("the clip settings menu reads its labels from the English catalog, a plain text or an entry's text", () => {
   const english = {
-    STRING_FOR_CONVERT_TO_AUDIO: "Convert to Audio",
-    STRING_FOR_CLIP_MODE: "Clip Mode",
-    STRING_FOR_DEFAULT_LAUNCH: "Infinite",
-    STRING_FOR_FILL_LAUNCH: "Fill",
-    STRING_FOR_ONCE_LAUNCH: "Once",
-    STRING_FOR_CLIP_NAME: "Clip Name",
+    ConvertToAudio: "Convert to Audio",
+    ClipMode: { text: "Clip Mode", short: "MODE" },
+    DefaultLaunch: "Infinite",
+    FillLaunch: "Fill",
+    OnceLaunch: "Once",
+    ClipName: "Clip Name",
   }
   const tree = convertTree(clipSettingsRoot(english), "c", noTags)
   assert.deepEqual(labels(tree), ["Convert to Audio", "Clip Mode", "Clip Name"])
   assert.deepEqual(labels(tree.children[1]), ["Infinite", "Fill", "Once"])
   assert.throws(
     () => clipSettingsRoot({}),
-    /has no STRING_FOR_CONVERT_TO_AUDIO/,
+    /has no ConvertToAudio/,
   )
 })
 
 test("the reference is the sections, the clip settings menu, and its inputs", () => {
   const english = {
-    STRING_FOR_CONVERT_TO_AUDIO: "a",
-    STRING_FOR_CLIP_MODE: "b",
-    STRING_FOR_DEFAULT_LAUNCH: "c",
-    STRING_FOR_FILL_LAUNCH: "d",
-    STRING_FOR_ONCE_LAUNCH: "e",
-    STRING_FOR_CLIP_NAME: "f",
+    ConvertToAudio: "a",
+    ClipMode: "b",
+    DefaultLaunch: "c",
+    FillLaunch: "d",
+    OnceLaunch: "e",
+    ClipName: "f",
   }
   const reference = JSON.parse(buildReference(everyRoot(), english, {}))
   assert.deepEqual(Object.keys(reference.trees), [

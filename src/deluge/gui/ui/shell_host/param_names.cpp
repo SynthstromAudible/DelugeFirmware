@@ -16,8 +16,8 @@ namespace services = deluge::ui::scenes::services;
 
 namespace {
 /// The name an envelope's mode gives @p param of @p owner's sound, or nullopt for its usual one.
-std::optional<services::ParamLabel> envelopeParamName(const bridge::RuntimeParam& param,
-                                                      const deluge::model::EffectsOwner& owner, bool brief) {
+std::optional<ui::l10n::TextId> envelopeParamName(const bridge::RuntimeParam& param,
+                                                  const deluge::model::EffectsOwner& owner, bool brief) {
 	if (owner.sound == nullptr) {
 		return std::nullopt;
 	}
@@ -31,14 +31,14 @@ std::optional<services::ParamLabel> envelopeParamName(const bridge::RuntimeParam
 
 char const* getPatchedParamShortName(uint8_t type, const deluge::model::EffectsOwner* owner) {
 	if (owner == nullptr) {
-		return services::patched_param_short_name_at(type);
+		return ui::l10n::c_str(services::patched_param_short_name_at(type));
 	}
 	const bridge::RuntimeParam patched{modulation::params::kPatchedParams, type};
 	if (const auto name = envelopeParamName(patched, *owner, /*brief=*/true)) {
-		return name->c_str();
+		return ui::l10n::c_str(*name);
 	}
 	const auto& filter = owner->binding->renderEffects().filter;
-	return services::patched_param_short_name_at(type, filter.lpf_mode, filter.hpf_mode);
+	return ui::l10n::c_str(services::patched_param_short_name_at(type, filter.lpf_mode, filter.hpf_mode));
 }
 
 char const* getParamDisplayName(const bridge::RuntimeParam& param, const deluge::model::EffectsOwner* owner) {
@@ -46,7 +46,7 @@ char const* getParamDisplayName(const bridge::RuntimeParam& param, const deluge:
 		return ui::l10n::c_str(services::param_name_at(param.kind, static_cast<uint32_t>(param.index)));
 	}
 	if (const auto name = envelopeParamName(param, *owner, /*brief=*/false)) {
-		return name->c_str();
+		return ui::l10n::c_str(*name);
 	}
 	const auto& filter = owner->binding->renderEffects().filter;
 	return ui::l10n::c_str(

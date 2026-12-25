@@ -156,8 +156,8 @@ void drain_notices() {
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
 
-/// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries (`node.h`: no `gui/l10n` in
-///        the library, so a string id crosses as a number).
+/// @brief An `l10n::TextId` as the plain `uint16_t` a `Node` carries (`node.h` imports no l10n module, so a
+///        string id crosses as a number).
 constexpr uint16_t sid(TextId s) {
 	return std::to_underlying(s);
 }

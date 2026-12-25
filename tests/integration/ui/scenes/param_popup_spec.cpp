@@ -72,6 +72,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::overlay::kParamPopupSceneKind;
 using deluge::ui::scenes::overlay::param_popup_scene;
@@ -315,8 +317,8 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 			    .to_equal(std::string{deluge::gui::shell_host::getParamDisplayName({Kind::Patched, morph}, &sound_fx)});
 		}
 		expect(std::string{deluge::gui::shell_host::getPatchedParamShortName(params::LOCAL_LPF_MORPH, &sound_fx)})
-		    .to_equal(std::string{deluge::ui::scenes::services::patched_param_short_name_at(
-		        params::LOCAL_LPF_MORPH, of_sound.filter->lpf_mode, of_sound.filter->hpf_mode)});
+		    .to_equal(std::string{deluge::ui::l10n::text(deluge::ui::scenes::services::patched_param_short_name_at(
+		        params::LOCAL_LPF_MORPH, of_sound.filter->lpf_mode, of_sound.filter->hpf_mode))});
 
 		// A chain's: the song's own, its high-pass a ladder.
 		const deluge::model::EffectsOwner master_fx = *synth.song->live.master_channel.effectsOwner();

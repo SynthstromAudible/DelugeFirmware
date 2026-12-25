@@ -30,7 +30,6 @@ import deluge.ui.l10n;
 namespace deluge::ui::scenes::overlay {
 
 using deluge::synth::PatchSource;
-using services::ParamLabel;
 
 using deluge::project::ParamSpace;
 using deluge::project::PluginParam;
@@ -116,18 +115,18 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		}
 		// The param at the root of the cable's chain of depths
 		const deluge::plugin::ParamId destination = deluge::instruments::classic::cable_root(id);
-		const std::optional<ParamLabel> envelope_name =
+		const std::optional<deluge::ui::l10n::TextId> envelope_name =
 		    context.envelopes ? services::envelope_param_name(destination, *context.envelopes, /*brief=*/true)
 			                  : std::nullopt;
 		if (envelope_name) {
-			out.append(envelope_name->text());
+			out.append(deluge::ui::l10n::text(*envelope_name));
 		}
 		else if (context.filter) {
-			out.append(
-			    services::patched_param_short_name(destination, context.filter->lpf_mode, context.filter->hpf_mode));
+			out.append(deluge::ui::l10n::text(
+			    services::patched_param_short_name(destination, context.filter->lpf_mode, context.filter->hpf_mode)));
 		}
 		else {
-			out.append(services::patched_param_short_name(destination));
+			out.append(deluge::ui::l10n::text(services::patched_param_short_name(destination)));
 		}
 	}
 	else if (context.midi_clip) {
@@ -157,18 +156,18 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		}
 	}
 	else {
-		std::optional<ParamLabel> name;
+		std::optional<deluge::ui::l10n::TextId> name;
 		switch (param.target.space) {
 		case ParamSpace::EXPRESSION:
-			name = ParamLabel{services::expression_param_name(id)};
+			name = services::expression_param_name(id);
 			break;
 		case ParamSpace::MIDI_CC:
 			break;
 		case ParamSpace::ARP:
-			name = ParamLabel{services::arp_param_name(id)};
+			name = services::arp_param_name(id);
 			break;
 		case ParamSpace::ENGINE: {
-			const std::optional<ParamLabel> envelope_name =
+			const std::optional<deluge::ui::l10n::TextId> envelope_name =
 			    context.envelopes && param.plugin == deluge::project::OwnerPlugin::INSTRUMENT
 			        ? services::envelope_param_name(id, *context.envelopes)
 			        : std::nullopt;
@@ -176,18 +175,17 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 				name = envelope_name;
 			}
 			else if (context.filter) {
-				name = ParamLabel{
-				    services::param_name(param.plugin, id, context.filter->lpf_mode, context.filter->hpf_mode)};
+				name = services::param_name(param.plugin, id, context.filter->lpf_mode, context.filter->hpf_mode);
 			}
 			else {
-				name = ParamLabel{services::param_name(param.plugin, id)};
+				name = services::param_name(param.plugin, id);
 			}
 			break;
 		}
 		}
 		// The maps name a param they do not know `None`, which the popup leaves out, as legacy's did.
-		if (name && name->id() != deluge::ui::l10n::TextId::None) {
-			out.append(name->text());
+		if (name && *name != deluge::ui::l10n::TextId::None) {
+			out.append(deluge::ui::l10n::text(*name));
 		}
 	}
 }

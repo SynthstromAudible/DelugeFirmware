@@ -370,7 +370,7 @@ inline constexpr size_t kMaxNodes = 1024;
 ///
 /// Normally exactly one of `param` or `get`+`set` is set; `names`/`dynamic_names` only matter for
 /// `Kind::Enum`. `names` holds l10n string ids (`uint16_t`), not `l10n::TextId`, so this header
-/// stays free of `gui/l10n`. On a `Kind::Custom` or `Kind::Int` node, which the menu never asks for
+/// imports no l10n module. On a `Kind::Custom` or `Kind::Int` node, which the menu never asks for
 /// names, they are the words its page draws for its values (`with_value_names`), for the menu dump
 /// that the website's menu reference is built from.
 ///

@@ -98,15 +98,14 @@ When introducing a new feature or behavior modification that should be toggleabl
    - In `src/deluge/model/settings/runtime_feature_settings.h`, add the matching identifier to `enum RuntimeFeatureSettingType` before `MaxElement` (e.g. `ShortcutOverlay`); `runtime_feature_settings.cpp` asserts each identifier equal to its `Feature`.
 
 2. **Add Localization (l10n) Strings**:
-   - `src/deluge/gui/l10n/strings.h`: Add a `STRING_FOR_COMMUNITY_FEATURE_...` identifier to `enum class String`.
-   - `src/deluge/gui/l10n/english.json`: Add the key and the OLED display name string.
-   - Run `./dbt build` (or `python3 src/deluge/gui/l10n/generate.py ...`) to regenerate `g_english.cpp`.
+   - `src/ui/l10n/catalog/english.json`: Add a `CommunityFeature...` key (CamelCase; it becomes the `TextId` enumerator) with the OLED display name as its text, beside the other `CommunityFeature` entries.
+   - The build generates `TextId` and the English table from the catalog (`src/ui/l10n/generate.py`); nothing generated is tracked. See `src/ui/l10n/README.md`.
 
 3. **Name the Setting's Row**:
    - In `src/ui/scenes/services/setting_names.cpp`, add the row's names and its `Entry` under `SettingGroupId::DEVICE` at `features/<name>`, keeping `kEntries` sorted. A setting with more states names its choices there, in its values' order. `RuntimeFeatureSettings::init()` gives every feature its factory value from `kFeatures`.
 
 4. **Create the Associated Menu Item**:
-   - In `src/ui/scenes/menu/nodes/settings.h`, in the "Community features" section, declare the node: `feature_item(sid(String::STRING_FOR_COMMUNITY_FEATURE_...), project::Feature::YOUR_SETTING)`, with `Kind::Enum` as a third argument for a setting with more states (see `feature_shortcut_overlay`). A setting that must take effect the moment it is written does so in the host's store, `store_feature` in `src/deluge/gui/ui/shell_host/device_settings.cpp` (see sticky shift); one the open menu lays itself out by also takes `with_after_write` (see `feature_horizontal_menus`).
+   - In `src/ui/scenes/menu/nodes/settings.h`, in the "Community features" section, declare the node: `feature_item(sid(l10n::TextId::CommunityFeature...), project::Feature::YOUR_SETTING)`, with `Kind::Enum` as a third argument for a setting with more states (see `feature_shortcut_overlay`). A setting that must take effect the moment it is written does so in the host's store, `store_feature` in `src/deluge/gui/ui/shell_host/device_settings.cpp` (see sticky shift); one the open menu lays itself out by also takes `with_after_write` (see `feature_horizontal_menus`).
    - Add a pointer to the node at the end of `kRuntimeFeatureChildren`, the list the Community Features menu shows.
    - A setting `main` does not have is an accepted difference from `main`: say so in the setting's doc comment.
    - Then run `./dbt test ui-scenes-spec`, and `./dbt test --update ui-menu-dump` to regenerate `website/src/data/generated/menu-tree.json`: its diff shows the new node with its name, range and display format.

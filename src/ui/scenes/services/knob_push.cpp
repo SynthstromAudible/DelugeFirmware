@@ -478,9 +478,8 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 			out += source_short_name(second);
 			out += " -> ";
 		}
-		out += envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
-		           .value_or(ParamLabel{patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode)})
-		           .text();
+		out += l10n::text(envelope_param_name(destination, inputs.envelopes, /*brief=*/true)
+		                      .value_or(patched_param_short_name(destination, fx.filter.lpf_mode, fx.filter.hpf_mode)));
 		return out;
 	}
 	if (assignment.plugin == project::OwnerPlugin::GLOBAL_EFFECTABLE) {
@@ -492,9 +491,8 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 		return {};
 	}
 	return std::string{
-	    envelope_param_name(id, inputs.envelopes)
-	        .value_or(ParamLabel{param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)})
-	        .text()};
+	    l10n::text(envelope_param_name(id, inputs.envelopes)
+		               .value_or(param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode)))};
 }
 
 /// Both knobs' names, the upper first; the stutter button's lower knob has none on the song.

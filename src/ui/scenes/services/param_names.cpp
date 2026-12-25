@@ -26,7 +26,7 @@
 #include "project/owner_plugin.h"
 #include "synth/modulation/envelope_state.h"
 
-import deluge.ui.l10n;
+import deluge.ui.l10n.id;
 import std.compat;
 
 namespace deluge::ui::scenes::services {
@@ -263,127 +263,127 @@ std::optional<TextId> expression_name(plugin::ParamId id) {
 	return std::nullopt;
 }
 
-/// @brief A patched param's short name, a literal; nullptr for an id that names no param.
-const char* patched_short(plugin::ParamId id) {
+/// @brief A patched param's short name's id; nullopt for an id that names no param.
+std::optional<TextId> patched_short(plugin::ParamId id) {
 	switch (id.value) {
 	case instruments::classic::param::kOscAVolume.value:
-		return "Osc1 level";
+		return TextId::ParamShortOscAVolume;
 	case instruments::classic::param::kOscBVolume.value:
-		return "Osc2 level";
+		return TextId::ParamShortOscBVolume;
 	case instruments::classic::param::kVolume.value:
-		return "Level";
+		return TextId::ParamShortVolume;
 	case instruments::classic::param::kNoiseVolume.value:
-		return "Noise";
+		return TextId::ParamShortNoiseVolume;
 	case instruments::classic::param::kModulator1Volume.value:
-		return "Mod1 level";
+		return TextId::ParamShortModulator1Volume;
 	case instruments::classic::param::kModulator2Volume.value:
-		return "Mod2 level";
+		return TextId::ParamShortModulator2Volume;
 	case instruments::classic::param::kWaveFold.value:
-		return "Wavefold";
+		return TextId::ParamShortWaveFold;
 	case instruments::classic::param::kModulator1Feedback.value:
-		return "Mod1 feed";
+		return TextId::ParamShortModulator1Feedback;
 	case instruments::classic::param::kModulator2Feedback.value:
-		return "Mod2 feed";
+		return TextId::ParamShortModulator2Feedback;
 	case instruments::classic::param::kCarrier1Feedback.value:
-		return "Osc1 feed";
+		return TextId::ParamShortCarrier1Feedback;
 	case instruments::classic::param::kCarrier2Feedback.value:
-		return "Osc2 feed";
+		return TextId::ParamShortCarrier2Feedback;
 	case instruments::classic::param::kLpfResonance.value:
-		return "LPF reso";
+		return TextId::ParamShortLpfResonance;
 	case instruments::classic::param::kHpfResonance.value:
-		return "HPF reso";
+		return TextId::ParamShortHpfResonance;
 	case instruments::classic::param::kEnv1Sustain.value:
-		return "Env1 sus";
+		return TextId::ParamShortEnv1Sustain;
 	case instruments::classic::param::kEnv2Sustain.value:
-		return "Env2 sus";
+		return TextId::ParamShortEnv2Sustain;
 	case instruments::classic::param::kEnv3Sustain.value:
-		return "Env3 sus";
+		return TextId::ParamShortEnv3Sustain;
 	case instruments::classic::param::kEnv4Sustain.value:
-		return "Env4 sus";
+		return TextId::ParamShortEnv4Sustain;
 	case instruments::classic::param::kLpfMorph.value:
-		return "LPF Morph";
+		return TextId::ParamShortLpfMorph;
 	case instruments::classic::param::kHpfMorph.value:
-		return "HPF Morph";
+		return TextId::ParamShortHpfMorph;
 	case instruments::classic::param::kOscAPhaseWidth.value:
-		return "Osc1 PW";
+		return TextId::ParamShortOscAPhaseWidth;
 	case instruments::classic::param::kOscBPhaseWidth.value:
-		return "Osc2 PW";
+		return TextId::ParamShortOscBPhaseWidth;
 	case instruments::classic::param::kOscAWavetablePosition.value:
-		return "Osc1 wave";
+		return TextId::ParamShortOscAWavetablePosition;
 	case instruments::classic::param::kOscBWavetablePosition.value:
-		return "Osc2 wave";
+		return TextId::ParamShortOscBWavetablePosition;
 	case instruments::classic::param::kPan.value:
-		return "Pan";
+		return TextId::ParamShortPan;
 	case instruments::classic::param::kLpfFrequency.value:
-		return "LPf freq";
+		return TextId::ParamShortLpfFrequency;
 	case instruments::classic::param::kPitch.value:
-		return "Pitch";
+		return TextId::ParamShortPitch;
 	case instruments::classic::param::kOscAPitch.value:
-		return "Osc1 pitch";
+		return TextId::ParamShortOscAPitch;
 	case instruments::classic::param::kDx7Level.value:
-		return "DX7 level";
+		return TextId::ParamShortDx7Level;
 	case instruments::classic::param::kDx7AmpMod.value:
-		return "DX7 amp mod";
+		return TextId::ParamShortDx7AmpMod;
 	case instruments::classic::param::kDx7Pitch.value:
-		return "DX7 pitch";
+		return TextId::ParamShortDx7Pitch;
 	case instruments::classic::param::kOscBPitch.value:
-		return "Osc2 pitch";
+		return TextId::ParamShortOscBPitch;
 	case instruments::classic::param::kModulator1Pitch.value:
-		return "Mod1 pitch";
+		return TextId::ParamShortModulator1Pitch;
 	case instruments::classic::param::kModulator2Pitch.value:
-		return "Mod1 pitch";
+		return TextId::ParamShortModulator2Pitch;
 	case instruments::classic::param::kHpfFrequency.value:
-		return "HPF freq";
+		return TextId::ParamShortHpfFrequency;
 	case instruments::classic::param::kLfo2Rate.value:
-		return "LFO2 rate";
+		return TextId::ParamShortLfo2Rate;
 	case instruments::classic::param::kLfo4Rate.value:
-		return "LFO4 rate";
+		return TextId::ParamShortLfo4Rate;
 	case instruments::classic::param::kEnv1Attack.value:
-		return "Env1attack";
+		return TextId::ParamShortEnv1Attack;
 	case instruments::classic::param::kEnv2Attack.value:
-		return "Env2attack";
+		return TextId::ParamShortEnv2Attack;
 	case instruments::classic::param::kEnv3Attack.value:
-		return "Env3attack";
+		return TextId::ParamShortEnv3Attack;
 	case instruments::classic::param::kEnv4Attack.value:
-		return "Env4attack";
+		return TextId::ParamShortEnv4Attack;
 	case instruments::classic::param::kEnv1Decay.value:
-		return "Env1 decay";
+		return TextId::ParamShortEnv1Decay;
 	case instruments::classic::param::kEnv2Decay.value:
-		return "Env2 decay";
+		return TextId::ParamShortEnv2Decay;
 	case instruments::classic::param::kEnv3Decay.value:
-		return "Env3 decay";
+		return TextId::ParamShortEnv3Decay;
 	case instruments::classic::param::kEnv4Decay.value:
-		return "Env4 decay";
+		return TextId::ParamShortEnv4Decay;
 	case instruments::classic::param::kEnv1Release.value:
-		return "Env1 rel";
+		return TextId::ParamShortEnv1Release;
 	case instruments::classic::param::kEnv2Release.value:
-		return "Env2 rel";
+		return TextId::ParamShortEnv2Release;
 	case instruments::classic::param::kEnv3Release.value:
-		return "Env3 rel";
+		return TextId::ParamShortEnv3Release;
 	case instruments::classic::param::kEnv4Release.value:
-		return "Env4 rel";
+		return TextId::ParamShortEnv4Release;
 	case instruments::classic::param::kVolumePostFX.value:
-		return "POSTFXLVL";
+		return TextId::ParamShortVolumePostFx;
 	case instruments::classic::param::kVolumePostReverbSend.value:
-		return "Side level";
+		return TextId::ParamShortVolumePostReverbSend;
 	case instruments::classic::param::kReverbAmount.value:
-		return "Reverb amt";
+		return TextId::ParamShortReverbAmount;
 	case instruments::classic::param::kModFXDepth.value:
-		return "ModFXdepth";
+		return TextId::ParamShortModFxDepth;
 	case instruments::classic::param::kDelayFeedback.value:
-		return "Delay feed";
+		return TextId::ParamShortDelayFeedback;
 	case instruments::classic::param::kDelayRate.value:
-		return "Delay rate";
+		return TextId::ParamShortDelayRate;
 	case instruments::classic::param::kModFXRate.value:
-		return "ModFX rate";
+		return TextId::ParamShortModFxRate;
 	case instruments::classic::param::kLfo1Rate.value:
-		return "LFO1 rate";
+		return TextId::ParamShortLfo1Rate;
 	case instruments::classic::param::kLfo3Rate.value:
-		return "LFO3 rate";
+		return TextId::ParamShortLfo3Rate;
 	case instruments::classic::param::kArpRate.value:
-		return "Arp. rate";
+		return TextId::ParamShortArpRate;
 	}
-	return nullptr;
+	return std::nullopt;
 }
 
 /// @brief Whether the param is a low-pass morph.
@@ -446,14 +446,6 @@ std::optional<TextId> plugin_param_name(project::OwnerPlugin plugin, plugin::Par
 }
 
 } // namespace
-
-const char* ParamLabel::c_str() const {
-	return fixed_ != nullptr ? fixed_ : l10n::c_str(id_);
-}
-
-std::string_view ParamLabel::text() const {
-	return fixed_ != nullptr ? std::string_view{fixed_} : l10n::text(id_);
-}
 
 TextId expression_param_name(plugin::ParamId id) {
 	return expression_name(id).value_or(TextId::None);
@@ -528,32 +520,31 @@ TextId param_name_at(plugin::ParamKind kind, uint32_t index, effects::LpfMode lp
 	return id ? param_name(kind, *id, lpf, hpf) : TextId::None;
 }
 
-const char* patched_param_short_name(plugin::ParamId id) {
-	const char* name = patched_short(id);
-	return name != nullptr ? name : "";
+TextId patched_param_short_name(plugin::ParamId id) {
+	return patched_short(id).value_or(TextId::Empty);
 }
 
-const char* patched_param_short_name(plugin::ParamId id, effects::LpfMode lpf, effects::HpfMode hpf) {
+TextId patched_param_short_name(plugin::ParamId id, effects::LpfMode lpf, effects::HpfMode hpf) {
 	if (id == instruments::classic::param::kLpfMorph
 	    && effects::filter_family(lpf) == effects::FilterFamily::LpLadder) {
-		return "LPF Drive";
+		return TextId::ParamShortLpfDrive;
 	}
 	if (id == instruments::classic::param::kHpfMorph
 	    && effects::filter_family(hpf) == effects::FilterFamily::HpLadder) {
-		return "HPF FM";
+		return TextId::ParamShortHpfFm;
 	}
 	return patched_param_short_name(id);
 }
 
-const char* patched_param_short_name_at(uint32_t index) {
+TextId patched_param_short_name_at(uint32_t index) {
 	return patched_param_short_name(instruments::classic::flat_param_id(index));
 }
 
-const char* patched_param_short_name_at(uint32_t index, effects::LpfMode lpf, effects::HpfMode hpf) {
+TextId patched_param_short_name_at(uint32_t index, effects::LpfMode lpf, effects::HpfMode hpf) {
 	return patched_param_short_name(instruments::classic::flat_param_id(index), lpf, hpf);
 }
 
-std::optional<ParamLabel> envelope_param_name(plugin::ParamId id, const EnvelopeModes& modes, bool brief) {
+std::optional<TextId> envelope_param_name(plugin::ParamId id, const EnvelopeModes& modes, bool brief) {
 	if (!instruments::classic::is_patched(id)) {
 		return std::nullopt;
 	}
@@ -564,25 +555,26 @@ std::optional<ParamLabel> envelope_param_name(plugin::ParamId id, const Envelope
 	const auto envelope_of = [index = id.value](uint32_t first) -> std::optional<uint32_t> {
 		return index >= first && index - first < 4 ? std::optional{index - first} : std::nullopt;
 	};
-	static constexpr std::array<const char*, 4> kHold{"Env1 hold", "Env2 hold", "Env3 hold", "Env4 hold"};
-	static constexpr std::array<const char*, 4> kLevel{"Env1 level", "Env2 level", "Env3 level", "Env4 level"};
+	static constexpr std::array kHold{TextId::ParamLocalEnv0Hold, TextId::ParamLocalEnv1Hold,
+	                                  TextId::ParamLocalEnv2Hold, TextId::ParamLocalEnv3Hold};
+	static constexpr std::array kLevel{TextId::ParamLocalEnv0Level, TextId::ParamLocalEnv1Level,
+	                                   TextId::ParamLocalEnv2Level, TextId::ParamLocalEnv3Level};
 	if (const auto e = envelope_of(kDecay); e && modes[*e] == synth::EnvelopeMode::Ahd) {
-		return ParamLabel{kHold[*e]};
+		return kHold[*e];
 	}
 	if (const auto e = envelope_of(kRelease); e && modes[*e] == synth::EnvelopeMode::Ahd) {
 		const plugin::ParamId decay{kDecay + *e};
-		return brief ? ParamLabel{patched_param_short_name(decay)}
-		             : ParamLabel{param_name(project::OwnerPlugin::INSTRUMENT, decay)};
+		return brief ? patched_param_short_name(decay) : param_name(project::OwnerPlugin::INSTRUMENT, decay);
 	}
 	if (const auto e = envelope_of(kSustain);
 	    e && (modes[*e] == synth::EnvelopeMode::Ar || modes[*e] == synth::EnvelopeMode::Mpe)) {
-		return ParamLabel{kLevel[*e]};
+		return kLevel[*e];
 	}
 	return std::nullopt;
 }
 
-std::optional<ParamLabel> envelope_param_name_at(plugin::ParamKind kind, uint32_t index, const EnvelopeModes& modes,
-                                                 bool brief) {
+std::optional<TextId> envelope_param_name_at(plugin::ParamKind kind, uint32_t index, const EnvelopeModes& modes,
+                                             bool brief) {
 	if (kind != plugin::ParamKind::Patched) {
 		return std::nullopt;
 	}

@@ -1,5 +1,5 @@
 # The app: every source in this folder and below, new ones too. Patterns leave out the folders that have a robin.toml of
-# their own, so no other folder than bench and gui/l10n may have one here. There is no assembly now, and a pattern has to
+# their own, so no other folder than bench may have one here. There is no assembly now, and a pattern has to
 # match something: the first .S file needs "**/*.S" here, which CMake has.
 [library.deluge_app]
 only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]

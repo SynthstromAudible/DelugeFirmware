@@ -7,8 +7,9 @@
 
 Reads strings.h (the ids, in their order), english.json (the texts) and short_label.h (the narrow-column labels), and
 writes src/ui/l10n/catalog/english.json, the catalog keyed by CamelCase id in strings.h's order, and
-src/ui/l10n/catalog/legacy_names.json, each key's legacy enumerator, which the generator turns into alias
-enumerators until the migration's last wave.
+src/ui/l10n/catalog/legacy_names.json, each key's legacy enumerator, which scripts/codemods/l10n_respell.py reads.
+Its inputs, the legacy strings, are deleted, so it no longer runs on the tree: it stays beside the respell as the
+definition of how each key derives from its legacy name, and goes with the respell and legacy_names.json.
 
 A key is the legacy name without its STRING_FOR_ prefix, each underscore-separated word capitalised
 (STRING_FOR_ERROR_SD_CARD -> ErrorSdCard), a leading number word swapped with the next (STRING_FOR_12DB_LADDER ->

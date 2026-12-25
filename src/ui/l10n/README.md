@@ -19,11 +19,14 @@ with `text`, an optional `note` for translators and an optional `short` label (a
 column. Its first key is `Empty`. `src/ui/l10n/generate.py` turns it into the two generated files, at configure
 and build time, into the build tree; nothing generated is tracked. Ids are not saved anywhere, so a key may go anywhere in the file.
 
-While `src/deluge/gui/l10n` is migrated, `catalog/legacy_names.json` gives each key its legacy enumerator, which
-`TextId` also carries as an alias (`STRING_FOR_ERROR_SD_CARD = ErrorSdCard`). They go in the migration's last wave,
-with `src/deluge/gui/l10n` itself.
+`catalog/legacy_names.json` gives each key the legacy enumerator it replaced (`STRING_FOR_ERROR_SD_CARD` for
+`ErrorSdCard`). The generator does not read it: it is the data of `scripts/codemods/l10n_respell.py`, which a branch
+opened before the legacy strings were deleted runs after merging next, to respell their names as these.
 
 Rules (`scripts/layers.toml`, library `ui-l10n`, held `clean = true`):
+- Only the UI includes or imports it: `src/ui`, and the legacy UI under `src/deluge/gui` and `src/deluge/hid`
+  (`scripts/layers.toml`'s `below-ui-no-l10n`, `scripts/check_layer_rules.py`'s `below-ui-no-l10n-import`). A layer
+  below reports an outcome or a code, or names a domain value, and the UI picks the words.
 - Includes only `board_config.h`, for the tables' SDRAM placement; imports only the standard library.
 - No mutable global but the selected locale, a function-local `constinit` static behind `current()`.
 - Never names the domain: a name map (a param's, an effect's) lives in the UI and returns a `TextId`.

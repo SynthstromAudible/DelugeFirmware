@@ -160,7 +160,7 @@ describe envelope_param_names("an envelope param's name", ${
 			deluge::ui::scenes::services::EnvelopeModes modes{};
 			modes[1] = mode;
 			const auto got = deluge::ui::scenes::services::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
-			return got ? std::string{got->text()} : std::string{"(usual)"};
+			return got ? std::string{deluge::ui::l10n::text(*got)} : std::string{"(usual)"};
 		};
 		const uint32_t decay = uint32_t{classic::runtime_index(classic::param::kEnv1Decay)} + 1;
 		const uint32_t sustain = uint32_t{classic::runtime_index(classic::param::kEnv1Sustain)} + 1;

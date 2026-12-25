@@ -307,7 +307,7 @@ Today's directories don't map 1:1 to target libraries; these dissolve:
 | `hid/display/numeric_layer` | gfx-7seg |
 | `hid/led/pad_leds` animations, `gui/colour` | gfx-grid |
 | `hid/buttons`, `encoders`, `matrix` semantics | ui-shell (input routing); raw events already come from libdeluge |
-| `gui/l10n` | ui-tokens (string tables; every user-visible string is an l10n key, §5.4) |
+| `ui/l10n` (`deluge.ui.l10n`) | ui-tokens (string tables; every user-visible string is an l10n key, §5.4) |
 | `io/midi` | engine (midi runtime) + model (learned bindings data) + files (device defs) |
 | `io/debug` | base (diagnostics) |
 | `storage/` | files + stream + xml (the `Serializer` machinery) |
@@ -481,7 +481,7 @@ then and prohibitively churny if done later.
 
 Every user-visible string is an **l10n key resolved at presentation time**
 (in the presenter sets / shell), never embedded English in core libraries.
-String tables live in `deluge-ui-tokens` (today's `gui/l10n`). In particular,
+String tables live in `deluge-ui-tokens` (today's `src/ui/l10n`, `deluge.ui.l10n`). In particular,
 `ParamInfo::display_name` (§7.2) is an l10n key — otherwise the param
 registry bakes English into the engine layer.
 

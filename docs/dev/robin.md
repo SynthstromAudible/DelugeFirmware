@@ -113,7 +113,7 @@ The `robin.toml` beside the code says what a folder's library or program is made
 `CMakeLists.txt` does. Until CMake is gone, both need each change:
 
 - A new source file needs nothing where the `robin.toml` has a pattern such as `*.cpp`, and a line where it lists files.
-  All of `src/deluge` is a pattern, but for `gui/l10n` and `bench`.
+  All of `src/deluge` is a pattern, but for `bench`.
 - A library that imports a module of another has to list it in `deps`. Robin says so where it does not.
 - `src/deluge/sdram_sources.txt` is the one list of what runs from SDRAM, for both.
 - The compilers, builds, options and fetched libraries are in the root `robin.toml`; `robin/` has the scripts and the
