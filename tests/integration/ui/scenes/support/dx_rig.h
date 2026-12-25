@@ -6,8 +6,6 @@
 ///
 /// For the spec files only: it names `gui/` objects, which the scenes library may not.
 
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/browser_host.h"
 #include "gui/ui/menu_view_of.h"
 #include "instruments/classic/words.h"
@@ -32,7 +30,6 @@
 #include "ui/shell/shell.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
 #include "processing/dx7/dx_patch.h"
 #include "processing/sound/sound.h"
 
@@ -46,6 +43,8 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+
+import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::spec::dx_rig {
 
@@ -82,9 +81,8 @@ struct DxRig {
 	}
 };
 
-/// @brief The language the menu's text comes from, and no notice left over from another example.
-inline void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+/// @brief Empties the notice queue, so no notice is left over from another example.
+inline void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -114,7 +112,7 @@ constexpr uint8_t kShiftX = 8, kShiftY = 0;
 
 /// @return Main's read-error popup, in English.
 inline std::string read_error() {
-	return deluge::l10n::get(deluge::l10n::String::STRING_FOR_DX_ERROR_READ_ERROR);
+	return deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::DxErrorReadError);
 }
 
 /// @brief The DX7 synth with the menu over it, on a `Shell` over the fake surfaces. Node ids come from every

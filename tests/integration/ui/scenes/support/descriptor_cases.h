@@ -8,7 +8,6 @@
 
 #include "arp/params.h"
 #include "effects/settings.h"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
 #include "instruments/classic/settings.h"
@@ -18,9 +17,7 @@
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
 
-#include "gui/l10n/l10n.h"
 #include "gui/l10n/setting_names.h"
-#include "gui/l10n/strings.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -61,6 +58,8 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
+
+import deluge.ui.l10n;
 
 namespace spec = deluge::ui::scenes::spec;
 
@@ -111,7 +110,6 @@ struct Synth {
 };
 inline Synth& synth() {
 	static Synth s = [] {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		Synth r;
 		r.song = spec::make_synth_song();
 		deluge::test::make_current(r.song.song); // the app binds through the song it plays
@@ -750,8 +748,8 @@ inline std::vector<NamesOwner> owners_of(Family family) {
 	return {};
 }
 
-inline std::string text(deluge::l10n::String id) {
-	return std::string{deluge::l10n::getView(id)};
+inline std::string text_string(deluge::ui::l10n::TextId id) {
+	return std::string{deluge::ui::l10n::text(id)};
 }
 
 // ---------------------------------------------------------------------------------------------

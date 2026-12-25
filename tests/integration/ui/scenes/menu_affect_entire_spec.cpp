@@ -2,7 +2,6 @@
 /// @brief `MenuScene`'s AFFECT ENTIRE: the hold mode the host enters on a kit row's item that uses it
 ///        (`SoundEditor::buttonAction`'s AFFECT_ENTIRE arm), its fast LED blink, and the whole-kit writes it allows.
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "model/instrument/kit.h"
@@ -95,7 +94,6 @@ bool declared(const deluge::ui::widgets::core::LedState& s) {
 
 // clang-format off
 describe menu_affect_entire("scenes::menu -- AFFECT ENTIRE in a kit row's menu", $ {
-	before_each([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("takes AFFECT ENTIRE as a hold on a kit row's LPF frequency, and not on the root list's submenu row", _ {
 		KitMenu k;

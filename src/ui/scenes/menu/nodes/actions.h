@@ -67,7 +67,6 @@
 ///     ported.** The intent names the action, not a `context_menu::DescriptorId`; when those two
 ///     menus are ported the dispatcher is where the two spellings meet.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -77,6 +76,7 @@
 #include "ui/widgets/core/response.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -125,9 +125,9 @@ private:
 /// `EditingMode::getOptions`, in its own order -- the order IS the `bind::PerformanceEditing` numbering, which is what
 /// makes the page's cursor the value.
 inline constexpr uint16_t kPerformEditingModeNames[] = {
-    sid(deluge::l10n::String::STRING_FOR_DISABLED),
-    sid(deluge::l10n::String::STRING_FOR_PERFORM_EDIT_VALUE),
-    sid(deluge::l10n::String::STRING_FOR_PERFORM_EDIT_PARAM),
+    sid(deluge::ui::l10n::TextId::Disabled),
+    sid(deluge::ui::l10n::TextId::PerformEditValue),
+    sid(deluge::ui::l10n::TextId::PerformEditParam),
 };
 
 /// @brief `performance_session_view::EditingMode` -- pick an editing mode, and enter the performance

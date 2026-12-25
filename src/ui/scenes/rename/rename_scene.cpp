@@ -38,8 +38,6 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/metrics.h"
 
-#include "gui/l10n/strings.h"
-
 #include "project/device_settings.h"
 #include "project/midi_command.h"
 #include "project/setting_group.h"
@@ -50,10 +48,11 @@
 
 import std.compat;
 import deluge.base.text.ascii;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::rename {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -65,8 +64,8 @@ using deluge::ui::widgets::core::kFlashTime;
 
 namespace {
 
-constexpr uint16_t sid(String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t sid(TextId s) {
+	return std::to_underlying(s);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -189,14 +188,18 @@ bool cc_write(const menu::MenuContext& ctx, std::string_view name) {
 
 constexpr std::array<Target, static_cast<size_t>(TargetId::Count)> kTargets{{
     // `RenameClipUI renameClipUI{"Clip Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_clip_ui.cpp`).
-    {sid(String::STRING_FOR_CLIP_NAME), clip_can, clip_read, clip_write, /*allow_empty=*/true},
+    {.title = sid(TextId::ClipName), .can = clip_can, .read = clip_read, .write = clip_write, .allow_empty = true},
     // `RenameOutputUI renameOutputUI{"Track name"}` (`origin/main:src/deluge/gui/ui/rename/rename_output_ui.cpp`).
-    {sid(String::STRING_FOR_TRACK_NAME), output_can, output_read, output_write, /*allow_empty=*/true},
+    {.title = sid(TextId::TrackName),
+	 .can = output_can,
+	 .read = output_read,
+	 .write = output_write,
+	 .allow_empty = true},
     // `RenameDrumUI renameDrumUI{"Drum Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_drum_ui.cpp`), and the one
     // `allowEmpty() = false` in the family (`RenameDrumUI::allowEmpty`).
-    {sid(String::STRING_FOR_DRUM_NAME), drum_can, drum_read, drum_write, /*allow_empty=*/false},
+    {.title = sid(TextId::DrumName), .can = drum_can, .read = drum_read, .write = drum_write, .allow_empty = false},
     // `RenameMidiCCUI renameMidiCCUI{"CC Name"}` (`origin/main:src/deluge/gui/ui/rename/rename_midi_cc_ui.cpp`).
-    {sid(String::STRING_FOR_CC_NAME), cc_can, cc_read, cc_write, /*allow_empty=*/true},
+    {.title = sid(TextId::CcName), .can = cc_can, .read = cc_read, .write = cc_write, .allow_empty = true},
 }};
 
 // ---------------------------------------------------------------------------------------------
@@ -566,7 +569,7 @@ Result RenameScene::enter_key_press() {
 		return close();
 	}
 
-	// The rejection. Legacy raises `STRING_FOR_DUPLICATE_NAMES` from inside `trySetName` itself
+	// The rejection. Upstream raises `STRING_FOR_DUPLICATE_NAMES` from inside `trySetName` itself
 	// (`display->displayPopup(...)` in all three subclasses) and then returns false, which leaves
 	// `enterKeyPress` doing nothing at all -- the editor stays open with the name still typed. The
 	// popup is raised here rather than in `write` because `Action::Kind::Popup` is how a scene
@@ -574,9 +577,8 @@ Result RenameScene::enter_key_press() {
 	// targets raise the same string, so nothing is lost by hoisting it.
 	//
 	// The shell's own popup action is the direct port of `displayPopup`.
-	(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
-	                                     .surface = SurfaceRole::Main,
-	                                     .popup_string = sid(String::STRING_FOR_DUPLICATE_NAMES)});
+	(void)r.actions.try_push_back(
+	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = sid(TextId::DuplicateNames)});
 	return r;
 }
 

@@ -28,7 +28,7 @@ constexpr uint32_t kThresholdLitFromMs = 570;
 /// @}
 
 /// The two words `AudioRecorder::renderOLED` draws. Literals, not l10n ids, because
-/// neither is in `gui/l10n/strings.h` -- exactly `BrowserScene::Descriptor::title`'s and
+/// neither is in the l10n catalog -- exactly `BrowserScene::Descriptor::title`'s and
 /// `MarkerScene`'s situation and answer.
 /// @{
 constexpr std::string_view kWaiting = "Waiting";

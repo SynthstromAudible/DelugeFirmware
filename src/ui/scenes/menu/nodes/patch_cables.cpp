@@ -22,7 +22,6 @@
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "base/notify/dirty_set.h"
 #include "effects/state.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
@@ -67,10 +66,11 @@
 
 import std.compat;
 import deluge.base.text.number_format;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
 namespace {
 /// @brief The per-voice volume, one of the three volume params a patch cable reaches as one destination.
@@ -957,7 +957,7 @@ SourcePress SourceSelectionItem::source_press(const MenuContext& ctx, MenuState&
 	state.walk.patching_param = folded_volume(previous);
 	if (!patching::source_is_allowed(ctx, source, destination_for(state, false))) {
 		state.walk.patching_param = previous;
-		deluge::base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+		deluge::base::notify::notice_string(std::to_underlying(TextId::ParameterNotApplicable));
 		return SourcePress::Unhandled;
 	}
 	state.walk.patch_source = source;
@@ -978,21 +978,21 @@ SourcePress PatchCableStrengthItem::source_press(const MenuContext& /*ctx*/, Men
 // The nodes. Defined here rather than in the header -- see `nodes/patch_cables.h` for why (the chain is
 // cyclic, so at least one edge has to be an `extern` address rather than a `constexpr` initialiser).
 
-const Node source_selection_regular =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_WITH), &kSourceSelectionRegularItem),
-	                  &source_selection_regular_chain, kSourceSelectionRegularChain);
+constexpr Node source_selection_regular =
+    with_select_chain(custom(sid(TextId::ModulateWith), &kSourceSelectionRegularItem), &source_selection_regular_chain,
+	                  kSourceSelectionRegularChain);
 
-const Node patch_cable_strength_regular =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_WITH), &kPatchCableStrengthRegularItem),
-	                  &patch_cable_strength_chain, kPatchCableStrengthChain);
+constexpr Node patch_cable_strength_regular =
+    with_select_chain(custom(sid(TextId::ModulateWith), &kPatchCableStrengthRegularItem), &patch_cable_strength_chain,
+	                  kPatchCableStrengthChain);
 
-const Node source_selection_range =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_DEPTH), &kSourceSelectionRangeItem),
-	                  &source_selection_range_chain, kSourceSelectionRangeChain);
+constexpr Node source_selection_range =
+    with_select_chain(custom(sid(TextId::ModulateDepth), &kSourceSelectionRangeItem), &source_selection_range_chain,
+	                  kSourceSelectionRangeChain);
 
-const Node patch_cable_strength_range =
-    with_select_chain(custom(sid(String::STRING_FOR_MODULATE_DEPTH), &kPatchCableStrengthRangeItem),
-	                  &patch_cable_strength_chain, kPatchCableStrengthChain);
+constexpr Node patch_cable_strength_range =
+    with_select_chain(custom(sid(TextId::ModulateDepth), &kPatchCableStrengthRangeItem), &patch_cable_strength_chain,
+	                  kPatchCableStrengthChain);
 
 } // namespace deluge::ui::scenes::menu::nodes
 

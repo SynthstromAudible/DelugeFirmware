@@ -102,11 +102,11 @@
 #include "ui/widgets/grid/waveform.h"
 #include "ui/widgets/grid/zoom_transition.h"
 
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.tween;
 
@@ -168,7 +168,7 @@ public:
 	/// @brief May the editor open on @p ctx at all?
 	///
 	/// The survivable spelling of `SampleMarkerEditor::opened`'s two refusals: no file loaded where
-	/// the context points (which pops up `STRING_FOR_NO_SAMPLE` and returns false) and --
+	/// the context points (which upstream pops up as `STRING_FOR_NO_SAMPLE` and returns false) and --
 	/// an addition, because this layer resolves the address itself -- no range or clip to point at.
 	/// Legacy gets the second for free from `LoopPoint::checkPermissionToBeginSession`
 	/// (`origin/main:src/deluge/gui/menu_item/sample/loop_point.cpp`), which refuses before opening.
@@ -341,7 +341,7 @@ private:
 
 	menu::MenuContext ctx_{};
 	/// The popup `set_loop_locked` queued during the pad press being handled, filed when `handle` returns.
-	std::optional<l10n::String> pending_popup_{};
+	std::optional<l10n::TextId> pending_popup_;
 	bind::WaveformAddress where_{};
 	/// Whose view the editor shows and records, resolved as it opens.
 	std::optional<services::ViewKey> view_key_{};

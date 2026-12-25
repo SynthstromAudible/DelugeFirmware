@@ -3,7 +3,6 @@
 ///        walks a lister fake's entries, each context-menu reset lands on the device actions' recorder, and the
 ///        rename keyboard types by the text keyboard's DEVICE row.
 
-#include "gui/l10n/language.h"
 #include "plugin/types/setting.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -73,7 +72,7 @@ struct Rig {
 	Shell shell{fake, deluge::ui::scenes::deluge_profile(), reg, deluge::ui::shell::Services{}, ShellConfig{}};
 	uint32_t clock = 0;
 
-	Rig() { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; }
+	Rig() = default;
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {

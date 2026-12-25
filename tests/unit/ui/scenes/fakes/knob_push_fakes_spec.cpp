@@ -4,7 +4,6 @@
 ///        reads a new chain's effects and the normal delay knobs.
 
 #include "effects/words.h"
-#include "gui/l10n/language.h"
 #include "plugin/state_handle.h"
 #include "project/clip_address.h"
 #include "project/doc_output.h"
@@ -90,7 +89,6 @@ struct Rig {
 // clang-format off
 describe knob_push_fakes("a gold knob's push and a mod button's popup over the ports' fakes", ${
 	// The app chooses its language at boot; the popups' names are the built-in English table's.
-	before_all([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("reads the owner's effects through the sound port the gesture names", _ {
 		Rig rig;

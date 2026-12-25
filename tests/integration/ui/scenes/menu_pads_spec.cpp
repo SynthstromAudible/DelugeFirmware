@@ -1,7 +1,6 @@
 /// @file
 /// @brief The menu's shortcut blinks under a scene that covers it, and the exclusive blink a pushed scene plays.
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
@@ -50,7 +49,6 @@ std::vector<PadFlash> frame_at(menu::MenuPads& pads, menu::MenuCore core, uint32
 // clang-format off
 describe menu_pads("scenes::menu::MenuPads -- blinks under a covering scene", $ {
 	it("plans no blink while a pushed scene covers the menu, and resumes when it leaves", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		spec::SongFixture song = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false,
 		                               /*kit_global_fx=*/false);
@@ -72,7 +70,6 @@ describe menu_pads("scenes::menu::MenuPads -- blinks under a covering scene", $ 
 	});
 
 	it("asks for no blink wake while covered, and asks again once uncovered", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		spec::SongFixture song = spec::make_synth_song();
 		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false,
 		                               /*kit_global_fx=*/false);
@@ -91,7 +88,6 @@ describe menu_pads("scenes::menu::MenuPads -- blinks under a covering scene", $ 
 	it("waits 500 ms after the patch cables page opens or its cursor moves before it blinks", _ {
 		// `PatchCables::blinkShortcutsSoon` (`origin/main:src/deluge/gui/menu_item/patch_cables.cpp`): scrolling the
 		// list shows no flashes until the cursor rests.
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		spec::SongFixture song = spec::make_synth_song(); // its synth patches NOTE and VELOCITY to the cutoff
 		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false,
 		                               /*kit_global_fx=*/false);

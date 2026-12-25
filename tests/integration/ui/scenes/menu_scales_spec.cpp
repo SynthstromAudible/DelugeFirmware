@@ -8,7 +8,6 @@
 /// bitset is asserted unchanged -- rather than by reading the two `ScaleSet` values back out of the items that carry
 /// them.
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -34,7 +33,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/strings.h"
 #include "model/song/song.h"
 #include "storage/flash_storage.h"
 
@@ -64,7 +62,6 @@
 import deluge.music.core;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::scenes::menu::nodes::ScaleSet;
@@ -83,8 +80,7 @@ using spec::scales::has;
 using spec::scales::ScalesGuard;
 using spec::scales::sentinel_bits;
 
-void select_language() {
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+void drain_notices() {
 	deluge::base::notify::Notice discard;
 	while (deluge::base::notify::notices().pop(discard)) {}
 }
@@ -183,7 +179,7 @@ menu::MenuScene& scene() {
 // clang-format off
 describe menu_scales_table("scenes::menu the two scale checklists: the table", $ {
 	it("covers exactly the two nodes, by identity", _ {
-		select_language();
+		drain_notices();
 		const uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);
 		std::set<const Node*> found;
 		for (uint16_t id = 1; id <= assigned; id++) {
@@ -209,7 +205,7 @@ describe menu_scales_table("scenes::menu the two scale checklists: the table", $
 describe menu_scales_write("scenes::menu the two scale checklists: the write", $ {
 
 	it("stays on the page after a toggle, which is legacy's NO_NAVIGATION", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		ScalesGuard guard;
 		{
@@ -251,7 +247,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 	});
 
 	it("a turn moves the cursor and toggles nothing", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		ScalesGuard guard;
 		{
@@ -271,7 +267,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 	it("each item edits its own bitset and leaves the other alone", _ {
 		// The lookalike-mapping proof. Two items, two indistinguishable renders; the only way to
 		// know which is which is to move one and check that the other did not move.
-		select_language();
+		drain_notices();
 		{
 			Rig r;
 			ScalesGuard guard;
@@ -309,7 +305,7 @@ describe menu_scales_write("scenes::menu the two scale checklists: the write", $
 	});
 
 	it("reads back through the same accessor the legacy item reads, for every scale", _ {
-		select_language();
+		drain_notices();
 		spec::SongFixture fixture = spec::make_synth_song();
 		ScalesGuard guard;
 		const MenuContext ctx = spec::ctx_of(*currentSong, deluge::gui::menuViewOf(nullptr), 0, false, true, false, false);
@@ -361,7 +357,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 
 	it("turns the scale list five rows a click while shift is held, clamping at the last", _ {
 		// `SoundEditor::selectEncoderAction` hands `ActiveScaleMenu` the offset times 5; it clamps `currentPos + offset`.
-		select_language();
+		drain_notices();
 		Rig r;
 		ScalesGuard guard;
 		(void)r.open(nodes::active_scales);
@@ -378,7 +374,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 	});
 
 	it("records the goldens at both panel geometries", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		ScalesGuard guard;
 		{
@@ -410,7 +406,7 @@ describe menu_scales_pixels("scenes::menu the two scale checklists: pixels", $ {
 	});
 
 	it("is byte-identical after twenty quiet ticks, and toggles nothing", _ {
-		select_language();
+		drain_notices();
 		Rig r;
 		ScalesGuard guard;
 		{

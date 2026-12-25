@@ -66,7 +66,6 @@
 #include "ui/shell/input_lowering.h" // claim_covers -- MenuScene::owns
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/strings.h"
 #include "plugin/types/param_mapping.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
@@ -86,6 +85,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 
@@ -288,8 +288,7 @@ bool MenuScene::enter(const SceneId& id) {
 			// context makes oscillator 2's range, and its picker test reads oscillator 2.
 			const Permission range = ensure_item_first_range(*target, ctx_);
 			if (range == Permission::No) {
-				deluge::base::notify::notice_string(
-				    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_ERROR_INSUFFICIENT_RAM));
+				deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::ErrorInsufficientRam));
 				return false;
 			}
 			// The two arms after that allocation in `main`'s
@@ -415,7 +414,7 @@ std::optional<SceneId> MenuScene::shortcut_jump(uint8_t x, uint8_t y) {
 	const MenuContext& press = kit_global.has_value() ? *kit_global : ctx_;
 	// A `comingSoonMenu` cell pops its message and goes nowhere (`potentialShortcutPadAction`).
 	if (shortcut_coming_soon(press.root, x, y)) {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_UNIMPLEMENTED));
+		deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::Unimplemented));
 		return std::nullopt;
 	}
 	// Over the automation view any item is taken: `potentialShortcutPadAction` refuses a non-param one only while
@@ -427,8 +426,7 @@ std::optional<SceneId> MenuScene::shortcut_jump(uint8_t x, uint8_t y) {
 	if (!shortcut_applies(*target, press)) {
 		target = nodes::dx_shortcut_fallback(*target, press, x);
 		if (target == nullptr) {
-			deluge::base::notify::notice_string(
-			    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PARAMETER_NOT_APPLICABLE));
+			deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::ParameterNotApplicable));
 			return std::nullopt;
 		}
 	}
@@ -1315,7 +1313,7 @@ Result MenuScene::after_render_navigation() {
 			if (address && ctx_.ports.writes != nullptr && ctx_.ports.writes->delete_automation(*address)) {
 				(void)r.actions.try_push_back(
 				    Action{.kind = Action::Kind::Popup,
-					       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED)});
+					       .popup_string = std::to_underlying(deluge::ui::l10n::TextId::AutomationDeleted)});
 				repaint = true;
 			}
 		}

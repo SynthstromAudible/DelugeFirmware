@@ -6,8 +6,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "project/device_settings.h"
@@ -60,6 +58,7 @@ import deluge.music.core;
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.oled.metrics;
+import deluge.ui.l10n;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;
@@ -223,7 +222,7 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		                                       std::string{device_path::kUsbAudioEnabled} + "=1"});
 		expect(popups.seen())
 		    .to_equal(std::vector<std::string>{
-		        "popup: " + std::string(deluge::l10n::get(deluge::l10n::String::STRING_FOR_RESTART_TO_APPLY))});
+		        "popup: " + std::string(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::RestartToApply))});
 		expect(r.fakes.host.writes.requests.empty()).to_be_true();
 	});
 

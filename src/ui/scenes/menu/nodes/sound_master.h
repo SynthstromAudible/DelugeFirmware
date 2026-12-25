@@ -32,7 +32,6 @@
 ///       `MasterTranspose::getColumnLabel` (`origin/main:src/deluge/gui/menu_item/master_transpose.h`) is
 ///       `master_transpose`'s `with_column_name`.
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -42,6 +41,7 @@
 #include "ui/scenes/menu/nodes/patch_cables.h" // `vibrato` is a fixed patch cable
 
 import std;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -56,17 +56,17 @@ namespace deluge::ui::scenes::menu::nodes {
 /// SELECT in DX7 mode enters "DX7 source", as SELECT on `main`'s oscillator 1 type did on a DX7.
 inline constexpr Node synth_mode = with_select_chain(
     with_affect_entire(setting_item(
-        sid(deluge::l10n::String::STRING_FOR_SYNTH_MODE), Kind::Enum,
+        sid(deluge::ui::l10n::TextId::SynthMode), Kind::Enum,
         {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "mode", .fan_out_when = fan_out::kRingable})),
     &mode_chain, kModeChain);
 
-inline constexpr Node master_volume = with_patch_chain(param(
-    sid(deluge::l10n::String::STRING_FOR_VOLUME_LEVEL), sound_param(deluge::instruments::classic::param::kVolumePostFX),
-    Hint::Bar, nullptr, sid(deluge::l10n::String::STRING_FOR_MASTER_LEVEL)));
+inline constexpr Node master_volume = with_patch_chain(
+    param(sid(deluge::ui::l10n::TextId::VolumeLevel), sound_param(deluge::instruments::classic::param::kVolumePostFX),
+	      Hint::Bar, nullptr, sid(deluge::ui::l10n::TextId::MasterLevel)));
 
-inline constexpr Node master_pan = with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_PAN),
-                                                          sound_param(deluge::instruments::classic::param::kPan),
-                                                          Hint::Pan, nullptr, 0, Scaling::Pan));
+inline constexpr Node master_pan =
+    with_patch_chain(param(sid(deluge::ui::l10n::TextId::Pan), sound_param(deluge::instruments::classic::param::kPan),
+	                       Hint::Pan, nullptr, 0, Scaling::Pan));
 
 // `Transpose::getMinValue`/`getMaxValue`/`getNumDecimalPlaces` (`origin/main:src/deluge/gui/menu_item/transpose.h`):
 // semitones as a two-place decimal in cents.
@@ -74,27 +74,27 @@ inline constexpr Node master_pan = with_patch_chain(param(sid(deluge::l10n::Stri
 inline constexpr Node master_transpose = with_column_name(
     with_patch_chain(with_learn_param(
         with_title(with_decimal_places(
-                       setting_item(sid(deluge::l10n::String::STRING_FOR_MASTER_TRANSPOSE), Kind::Decimal,
+                       setting_item(sid(deluge::ui::l10n::TextId::MasterTranspose), Kind::Decimal,
 					                {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "transpose"}),
                        2),
-		           sid(deluge::l10n::String::STRING_FOR_MASTER_TRAN_MENU_TITLE)),
+		           sid(deluge::ui::l10n::TextId::MasterTranMenuTitle)),
         sound_param(deluge::instruments::classic::param::kPitch))),
-    sid(deluge::l10n::String::STRING_FOR_TRANSPOSE));
+    sid(deluge::ui::l10n::TextId::Transpose));
 
 // `vibratoMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`): a `patch_cable_strength::Fixed` on LOCAL_PITCH_ADJUST from
 // LFO_GLOBAL_1, i.e. the depth of the one cable that makes an LFO wobble the pitch. On the MASTER page its column
 // spells the strength and a select press opens the strength page; that page's select chains to the range source
 // picker like every other cable-strength page (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`).
-inline constexpr Node vibrato = fixed_cable_column(
-    with_value_text(with_select_chain(custom(sid(deluge::l10n::String::STRING_FOR_VIBRATO), &kVibratoItem),
-	                                  &patch_cable_strength_chain, kPatchCableStrengthChain),
-	                cable_strength_text),
-    vibrato_strength);
+inline constexpr Node vibrato =
+    fixed_cable_column(with_value_text(with_select_chain(custom(sid(deluge::ui::l10n::TextId::Vibrato), &kVibratoItem),
+	                                                     &patch_cable_strength_chain, kPatchCableStrengthChain),
+	                                   cable_strength_text),
+	                   vibrato_strength);
 
 inline constexpr const Node* kMasterChildren[] = {&synth_mode, &master_volume, &master_pan, &master_transpose,
                                                   &vibrato};
 inline constexpr Node sound_master =
-    submenu(sid(deluge::l10n::String::STRING_FOR_MASTER), kMasterChildren, Layout::Horizontal);
+    submenu(sid(deluge::ui::l10n::TextId::Master), kMasterChildren, Layout::Horizontal);
 
 /// @brief This file's contribution to the sound-editor root: `soundMasterMenu`.
 ///

@@ -4,7 +4,6 @@
 /// @brief The fixtures and port-side predicates of the first menu tables: a synth clip, the seventeen subtree roots,
 ///        and the synth whose first source carries a chosen number of note ranges.
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/node.h"
@@ -43,7 +42,6 @@ struct Fixture {
 	MenuContext ctx{};
 
 	Fixture() {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false,
 		                   /*kit_global_fx=*/false);
 	}
@@ -65,7 +63,6 @@ struct RangeFixture {
 	MenuContext ctx{};
 
 	explicit RangeFixture(int32_t n) {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		auto* sound = static_cast<SoundInstrument*>(song.instrument);
 		for (int32_t i = 0; i < n; i++) {
 			(void)sound->sourceResources[0].ranges.insertMultiRange(i);

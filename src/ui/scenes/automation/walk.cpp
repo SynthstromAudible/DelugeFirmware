@@ -6,7 +6,6 @@
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
@@ -17,6 +16,7 @@
 #include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::automation {
 
@@ -140,7 +140,7 @@ Result AutomationScene::select_push(bool on, const UiContext& ctx) {
 		(void)r.actions.try_push_back(
 		    shell::Action{.kind = shell::Action::Kind::Popup,
 			              .surface = shell::SurfaceRole::Main,
-			              .popup_string = static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT)});
+			              .popup_string = std::to_underlying(l10n::TextId::RecordingToArrangement)});
 		return r;
 	}
 	if (ports_->clip_screen != nullptr) {

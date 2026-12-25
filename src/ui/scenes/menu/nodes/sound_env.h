@@ -31,7 +31,6 @@
 /// (`EnvelopeMenu`'s `FIXED`), and its segments' page is the envelope's graph. Names and titles with a `*` carry the
 /// envelope's number as the node's `title_arg` (`FormattedTitle`).
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "ui/scenes/bind/target.h"
@@ -42,6 +41,7 @@
 #include "ui/views/oled/menu.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -63,48 +63,47 @@ constexpr Node envelope_segment(uint16_t name, uint16_t title, deluge::plugin::P
 	ValueText env##n##_decay_text(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);       \
 	ValueText env##n##_sustain_text(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);     \
 	ValueText env##n##_release_text(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);     \
-	inline constexpr Node env##n##_attack =                                                                            \
-	    with_title_arg(envelope_segment(sid(deluge::l10n::String::STRING_FOR_ATTACK),                                  \
-		                                sid(deluge::l10n::String::STRING_FOR_ENV_ATTACK_MENU_TITLE),                   \
-		                                deluge::instruments::classic::param::kEnv1Attack, (index)),                    \
-		               (n));                                                                                           \
+	inline constexpr Node env##n##_attack = with_title_arg(                                                            \
+	    envelope_segment(sid(deluge::ui::l10n::TextId::Attack), sid(deluge::ui::l10n::TextId::EnvAttackMenuTitle),     \
+		                 deluge::instruments::classic::param::kEnv1Attack, (index)),                                   \
+	    (n));                                                                                                          \
 	inline constexpr Node env##n##_decay =                                                                             \
-	    with_name_text(with_title_arg(envelope_segment(sid(deluge::l10n::String::STRING_FOR_DECAY),                    \
-		                                               sid(deluge::l10n::String::STRING_FOR_ENV_DECAY_MENU_TITLE),     \
+	    with_name_text(with_title_arg(envelope_segment(sid(deluge::ui::l10n::TextId::Decay),                           \
+		                                               sid(deluge::ui::l10n::TextId::EnvDecayMenuTitle),               \
 		                                               deluge::instruments::classic::param::kEnv1Decay, (index),       \
 		                                               param_shows::kEnvelopeDecay[(index)]),                          \
 		                              (n)),                                                                            \
 		               env##n##_decay_text);                                                                           \
 	inline constexpr Node env##n##_sustain =                                                                           \
-	    with_name_text(with_title_arg(envelope_segment(sid(deluge::l10n::String::STRING_FOR_SUSTAIN),                  \
-		                                               sid(deluge::l10n::String::STRING_FOR_ENV_SUSTAIN_MENU_TITLE),   \
+	    with_name_text(with_title_arg(envelope_segment(sid(deluge::ui::l10n::TextId::Sustain),                         \
+		                                               sid(deluge::ui::l10n::TextId::EnvSustainMenuTitle),             \
 		                                               deluge::instruments::classic::param::kEnv1Sustain, (index),     \
 		                                               param_shows::kEnvelopeSustain[(index)]),                        \
 		                              (n)),                                                                            \
 		               env##n##_sustain_text);                                                                         \
 	inline constexpr Node env##n##_release =                                                                           \
-	    with_name_text(with_title_arg(envelope_segment(sid(deluge::l10n::String::STRING_FOR_RELEASE),                  \
-		                                               sid(deluge::l10n::String::STRING_FOR_ENV_RELEASE_MENU_TITLE),   \
+	    with_name_text(with_title_arg(envelope_segment(sid(deluge::ui::l10n::TextId::Release),                         \
+		                                               sid(deluge::ui::l10n::TextId::EnvReleaseMenuTitle),             \
 		                                               deluge::instruments::classic::param::kEnv1Release, (index)),    \
 		                              (n)),                                                                            \
 		               env##n##_release_text);                                                                         \
 	inline constexpr Node env##n##_mode = with_affect_entire(                                                          \
-	    with_title_arg(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_MODE), Kind::Enum,                 \
+	    with_title_arg(with_title(setting_item(sid(deluge::ui::l10n::TextId::Mode), Kind::Enum,                        \
 		                                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                 \
 		                                        .path = "envelope" #n "Settings/mode"}),                               \
-		                          sid(deluge::l10n::String::STRING_FOR_ENV_MODE_MENU_TITLE)),                          \
+		                          sid(deluge::ui::l10n::TextId::EnvModeMenuTitle)),                                    \
 		               (n)));                                                                                          \
 	inline constexpr Node env##n##_curve = with_affect_entire(                                                         \
-	    with_title_arg(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_CURVE), Kind::Int,                 \
+	    with_title_arg(with_title(setting_item(sid(deluge::ui::l10n::TextId::Curve), Kind::Int,                        \
 		                                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                 \
 		                                        .path = "envelope" #n "Settings/curve"}),                              \
-		                          sid(deluge::l10n::String::STRING_FOR_ENV_CURVE_MENU_TITLE)),                         \
+		                          sid(deluge::ui::l10n::TextId::EnvCurveMenuTitle)),                                   \
 		               (n)));                                                                                          \
 	inline constexpr Node env##n##_follow = with_affect_entire(with_short_options(                                     \
-	    with_title_arg(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_FOLLOW), Kind::Enum,               \
+	    with_title_arg(with_title(setting_item(sid(deluge::ui::l10n::TextId::Follow), Kind::Enum,                      \
 		                                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,                 \
 		                                        .path = "envelope" #n "Settings/follow"}),                             \
-		                          sid(deluge::l10n::String::STRING_FOR_ENV_FOLLOW_MENU_TITLE)),                        \
+		                          sid(deluge::ui::l10n::TextId::EnvFollowMenuTitle)),                                  \
 		               (n))));                                                                                         \
 	inline constexpr const Node* kEnv##n##Children[] = {&env##n##_attack,  &env##n##_decay, &env##n##_sustain,         \
 	                                                    &env##n##_release, &env##n##_mode,  &env##n##_curve,           \
@@ -112,8 +111,7 @@ constexpr Node envelope_segment(uint16_t name, uint16_t title, deluge::plugin::P
 	deluge::ui::views::oled::MenuPage env##n##_page(const MenuContext& ctx, int32_t focused);                          \
 	inline constexpr Node env##n = with_page_present(                                                                  \
 	    with_fixed_columns(with_title_arg(                                                                             \
-	        submenu(sid(deluge::l10n::String::STRING_FOR_ENVELOPE_MENU_TITLE), kEnv##n##Children, Layout::Horizontal), \
-	        (n))),                                                                                                     \
+	        submenu(sid(deluge::ui::l10n::TextId::EnvelopeMenuTitle), kEnv##n##Children, Layout::Horizontal), (n))),   \
 	    env##n##_page, 4)
 
 DELUGE_ENVELOPE(1, 0);

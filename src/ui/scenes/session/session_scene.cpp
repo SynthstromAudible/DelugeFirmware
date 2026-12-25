@@ -16,7 +16,6 @@
 #include "ui/widgets/grid/mode_column.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/song.h"
 #include "project/track_kind.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -28,6 +27,7 @@
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::session {
 
@@ -248,7 +248,7 @@ void SessionScene::enter_held_clip() {
 	// The hold becomes the way in: the knobs stay on the clip (legacy's release leaves `clipPressEnded` unrun).
 	held_.reset();
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->screen().recording_arrangement) {
-		base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+		base::notify::notice_string(std::to_underlying(l10n::TextId::RecordingToArrangement));
 		if (edits() != nullptr) {
 			edits()->focus_clip(std::nullopt);
 		}
@@ -573,12 +573,12 @@ Result SessionScene::session_button(bool on, const UiContext& ctx) {
 			return handled();
 		}
 		if (f->screen().recording_arrangement) {
-			base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+			base::notify::notice_string(std::to_underlying(l10n::TextId::RecordingToArrangement));
 			return handled();
 		}
 		// A clip held in the grid cannot go to the arrangement: its rows do not line up with the arranger's.
 		if (f->grid_layout()) {
-			base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_IMPOSSIBLE_FROM_GRID));
+			base::notify::notice_string(std::to_underlying(l10n::TextId::ImpossibleFromGrid));
 			return handled();
 		}
 		// A clip held in the rows: its instance placed where the finger is, held there in the arranger.
@@ -816,7 +816,7 @@ Result SessionScene::turn(const UiEvent& event, const UiContext& ctx) {
 			// The held clip is dragged along with the scroll, staying under the finger.
 			held_->release_acts = false;
 			if (f->screen().recording_arrangement) {
-				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT));
+				base::notify::notice_string(std::to_underlying(l10n::TextId::RecordingToArrangement));
 				return handled();
 			}
 			const int32_t index = held_->clip_row() + scroll;

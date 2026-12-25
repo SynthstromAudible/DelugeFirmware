@@ -9,7 +9,6 @@
 
 #include "base/notify/notice_queue.h"
 #include "fakes.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/lister.h"
 #include "ui/scenes/bind/ports/card_actions.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -38,6 +37,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
 
 namespace {
 
@@ -144,12 +145,11 @@ int popup_of(const Result& r) {
 }
 
 /// @return Whether a popup notice of @p text is queued, the queue emptied.
-bool popup_queued(deluge::l10n::String text) {
+bool popup_queued(deluge::ui::l10n::TextId text) {
 	bool seen = false;
 	deluge::base::notify::Notice n;
 	while (deluge::base::notify::notices().pop(n)) {
-		seen =
-		    seen || (n.kind == deluge::base::notify::Notice::Kind::Text && n.string_id == static_cast<uint16_t>(text));
+		seen = seen || (n.kind == deluge::base::notify::Notice::Kind::Text && n.string_id == std::to_underlying(text));
 	}
 	return seen;
 }
@@ -215,9 +215,9 @@ describe pattern_load_scene("the pattern load browser", $ {
 
 	it("says the paste mode as it opens", _ {
 		Opened o{bind::PatternRow::Melodic, bind::PasteMode::NoScaling};
-		expect(popup_queued(deluge::l10n::String::STRING_FOR_PATTERN_NOSCALING)).to_be_true();
+		expect(popup_queued(deluge::ui::l10n::TextId::PatternNoscaling)).to_be_true();
 		Opened other{bind::PatternRow::Melodic, bind::PasteMode::NoOverwrite};
-		expect(popup_queued(deluge::l10n::String::STRING_FOR_PATTERN_NOOVERWRITE)).to_be_true();
+		expect(popup_queued(deluge::ui::l10n::TextId::PatternNooverwrite)).to_be_true();
 	});
 
 	it("previews nothing on a turn, telling the loader the selection moved", _ {
@@ -232,7 +232,7 @@ describe pattern_load_scene("the pattern load browser", $ {
 		Opened o;
 		o.load.calls.clear();
 		const Result down = o.press(ButtonId::Play, true);
-		expect(popup_of(down)).to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_PATTERN_PREVIEW));
+		expect(popup_of(down)).to_equal(static_cast<int>(deluge::ui::l10n::TextId::PatternPreview));
 		(void)o.press(ButtonId::Play, false);
 		expect(o.load.calls).to_equal(std::vector<std::string>{kPat000, "audition", "audition"});
 	});
@@ -292,7 +292,7 @@ describe pattern_load_scene("the pattern load browser", $ {
 		Opened folder;
 		(void)folder.turn(3);
 		expect(popup_of(folder.press(ButtonId::Save, true, true)))
-		    .to_equal(static_cast<int>(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE));
+		    .to_equal(static_cast<int>(deluge::ui::l10n::TextId::FoldersCannotBeDeletedOnTheDeluge));
 	});
 
 	it("tells the loader the selection moved when the selected pattern is deleted, and redraws", _ {

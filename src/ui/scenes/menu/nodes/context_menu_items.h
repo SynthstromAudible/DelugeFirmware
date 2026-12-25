@@ -30,13 +30,13 @@
 ///       `ui/scenes/context_menu/` into every table that names an item. The numbering is pinned by
 ///       `static_assert` in the one translation unit that sees both (`context_menu_items.cpp`).
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/response.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -89,11 +89,11 @@ inline constinit const ContextMenuItem kResetParamValuesItem{20, true};
 /// order: the audio source page's nine options, which `context_menu_scene.cpp`'s descriptor lists and the menu dump
 /// names.
 inline constexpr uint16_t kAudioSourceOptions[] = {
-    sid(deluge::l10n::String::STRING_FOR_DISABLED),       sid(deluge::l10n::String::STRING_FOR_LEFT_INPUT),
-    sid(deluge::l10n::String::STRING_FOR_RIGHT_INPUT),    sid(deluge::l10n::String::STRING_FOR_STEREO_INPUT),
-    sid(deluge::l10n::String::STRING_FOR_BALANCED_INPUT), sid(deluge::l10n::String::STRING_FOR_USB_INPUT),
-    sid(deluge::l10n::String::STRING_FOR_MIX_PRE_FX),     sid(deluge::l10n::String::STRING_FOR_MIX_POST_FX),
-    sid(deluge::l10n::String::STRING_FOR_TRACK),
+    sid(deluge::ui::l10n::TextId::Disabled),      sid(deluge::ui::l10n::TextId::LeftInput),
+    sid(deluge::ui::l10n::TextId::RightInput),    sid(deluge::ui::l10n::TextId::StereoInput),
+    sid(deluge::ui::l10n::TextId::BalancedInput), sid(deluge::ui::l10n::TextId::UsbInput),
+    sid(deluge::ui::l10n::TextId::MixPreFx),      sid(deluge::ui::l10n::TextId::MixPostFx),
+    sid(deluge::ui::l10n::TextId::Track),
 };
 /// @}
 

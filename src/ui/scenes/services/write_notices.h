@@ -4,10 +4,10 @@
 /// @brief The popups a write's refusal raises, from what the write port says it ran into.
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -18,8 +18,7 @@ inline void show_reset(const std::expected<void, bind::ResetRefusal>& reset) {
 		return;
 	}
 	if (reset.error().recording) {
-		(void)base::notify::notice_popup(
-		    static_cast<uint16_t>(std::to_underlying(l10n::String::STRING_FOR_RECORDING_IN_PROGRESS)), 0, false);
+		(void)base::notify::notice_popup(std::to_underlying(l10n::TextId::RecordingInProgress), 0, false);
 		return;
 	}
 	if (reset.error().error.has_value()) {

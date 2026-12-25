@@ -10,7 +10,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "project/timeline_limits.h"
@@ -31,6 +30,7 @@
 #include "ui/widgets/grid/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.base.numeric.bits;
 import deluge.music.note_length;
@@ -165,7 +165,7 @@ Result ArrangerScene::time_button(const UiEvent& event) {
 		// With X held and nothing else: the arrangement cleared.
 		if (x_enc_mode_ && mode() == Mode::None && !slide_running()) {
 			if (on && edits() != nullptr) {
-				base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_ARRANGEMENT_CLEARED));
+				base::notify::notice_string(std::to_underlying(l10n::TextId::ArrangementCleared));
 				edits()->clear_arrangement();
 			}
 			return repaint();

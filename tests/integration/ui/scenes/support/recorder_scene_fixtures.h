@@ -6,7 +6,6 @@
 ///        process's globals with.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/take_actions.h"
 #include "libdeluge/board.h"
@@ -268,18 +267,6 @@ struct DrainedNotices {
 	DrainedNotices& operator=(const DrainedNotices&) = delete;
 };
 
-/// @brief Select the built-in English strings for the scope, and put the pointer back.
-///
-/// `Action::Kind::Popup` resolves through `ui::scenes::text_lookup` -> `l10n::getView`, which
-/// reads the selected locale; this pins English for the scope whatever was selected before.
-struct EnglishL10n {
-	const deluge::l10n::Language* saved = deluge::l10n::chosenLanguage;
-	EnglishL10n() { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; }
-	~EnglishL10n() { deluge::l10n::chosenLanguage = saved; }
-	EnglishL10n(const EnglishL10n&) = delete;
-	EnglishL10n& operator=(const EnglishL10n&) = delete;
-};
-
 /// @brief Every guard an example needs, in one declaration.
 ///
 /// Declare it FIRST in an example, before the `Rig`: members are destroyed in reverse declaration
@@ -296,7 +283,6 @@ struct Guards {
 	deluge::ui::scenes::spec::QuietAudio quiet;
 	deluge::ui::scenes::spec::NoSdRoot no_card;
 	DrainedNotices notices;
-	EnglishL10n l10n;
 	NoForegroundRecording publication;
 };
 

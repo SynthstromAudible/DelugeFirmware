@@ -1,13 +1,9 @@
 /// @file
 /// @brief `context_menu::present_window`: a descriptor and its selection, as the window the view draws.
 
-#include "gui/l10n/language.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/context_menu/present_window.h"
 #include "ui/scenes/menu/context.h"
-
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 
 #include <array>
 #include <cstdint>
@@ -21,13 +17,15 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 namespace {
 
 namespace cm = deluge::ui::scenes::context_menu;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
-std::string text(String s) {
-	return std::string{deluge::l10n::get(s)};
+std::string text_string(TextId s) {
+	return std::string{deluge::ui::l10n::c_str(s)};
 }
 
 std::vector<std::string> words(std::span<const std::string_view> options) {
@@ -38,15 +36,14 @@ std::vector<std::string> words(std::span<const std::string_view> options) {
 
 // clang-format off
 describe context_menu_present_body("scenes::context_menu::present_window", $ {
-	before_each([] { deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english; });
 
 	it("resolves the heading and the options into words, with no footer for a menu that has none", _ {
 		const cm::Descriptor& d = cm::descriptor(cm::DescriptorId::ResetAll);
 		cm::WindowText storage{};
 		constexpr std::array<uint8_t, 1> available{0};
 		const auto w = cm::present_window(d, deluge::ui::scenes::menu::MenuContext{}, available, {}, storage);
-		expect(std::string{w.heading}).to_equal(text(String::STRING_FOR_ARE_YOU_SURE_QMARK));
-		expect(words(w.options)).to_equal(std::vector<std::string>{text(String::STRING_FOR_OK)});
+		expect(std::string{w.heading}).to_equal(text_string(TextId::AreYouSureQmark));
+		expect(words(w.options)).to_equal(std::vector<std::string>{text_string(TextId::Ok)});
 		expect(w.footer.has_value()).to_be_false();
 	});
 
@@ -57,7 +54,7 @@ describe context_menu_present_body("scenes::context_menu::present_window", $ {
 		const auto w = cm::present_window(d, deluge::ui::scenes::menu::MenuContext{}, available,
 		                                  cm::Selection{.option = 1, .scroll = 1}, storage);
 		expect(words(w.options))
-		    .to_equal(std::vector<std::string>{text(String::STRING_FOR_MULTISAMPLES), text(String::STRING_FOR_WAVETABLE)});
+		    .to_equal(std::vector<std::string>{text_string(TextId::Multisamples), text_string(TextId::Wavetable)});
 		expect(static_cast<int>(w.selected)).to_equal(1);
 		expect(static_cast<int>(w.first)).to_equal(1);
 	});
@@ -68,7 +65,7 @@ describe context_menu_present_body("scenes::context_menu::present_window", $ {
 		constexpr std::array<uint8_t, 1> available{0};
 		const auto w = cm::present_window(d, deluge::ui::scenes::menu::MenuContext{}, available, {}, storage);
 		expect(w.footer.has_value()).to_be_false();
-		expect(std::string{w.heading}).to_equal(text(String::STRING_FOR_AUDIO_SOURCE));
+		expect(std::string{w.heading}).to_equal(text_string(TextId::AudioSource));
 	});
 
 	it("draws the macros' footer plain, as ConfigureSongMacros does, and the input selector's pointed", _ {

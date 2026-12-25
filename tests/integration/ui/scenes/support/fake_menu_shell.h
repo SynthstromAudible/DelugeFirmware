@@ -4,7 +4,6 @@
 /// @brief `FakeMenuShell`: a real `Shell` and `MenuScene` over fake surfaces, with the menu's contexts over
 ///        `FakeHostRig`'s fakes, and the walk's read-backs a fake-only menu spec asserts on.
 
-#include "gui/l10n/language.h"
 #include "libdeluge/control_surface.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -18,8 +17,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -35,6 +32,8 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+
+import deluge.ui.l10n;
 
 namespace deluge::ui::scenes::spec {
 
@@ -64,7 +63,6 @@ struct FakeMenuShell {
 	ui::shell::Shell shell{surfaces, deluge_profile(), reg, ui::shell::Services{}, ui::shell::ShellConfig{}};
 
 	FakeMenuShell() {
-		l10n::chosenLanguage = &l10n::built_in::english;
 		base::notify::Notice discard;
 		while (base::notify::notices().pop(discard)) {}
 		(void)base::notify::dirty().drain();
@@ -206,8 +204,8 @@ inline std::string page_title() {
 }
 
 /// @brief The English text of string @p id.
-inline std::string text_of(l10n::String id) {
-	return std::string{l10n::get(id)};
+inline std::string text_of(l10n::TextId id) {
+	return std::string{l10n::c_str(id)};
 }
 
 /// @brief The open menu's walk depth.

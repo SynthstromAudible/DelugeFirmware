@@ -306,7 +306,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("presents the DX7 lists' rows and titles as main's items name them", _ {
-		select_language();
+		drain_notices();
 		MenuRig r;
 		r.open(nodes::dx_global_params);
 		nodes::DxListRows globals;
@@ -347,7 +347,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("presents the layout and the values main's page shows, and the title alone with no patch", _ {
-		select_language();
+		drain_notices();
 		MenuRig r;
 		using Layout = deluge::ui::views::oled::MenuDxParam::Layout;
 		const deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
@@ -426,7 +426,7 @@ describe dx_pages("the DX7 menu pages", ${
 
 	it("moves the breakpoint's pad blink on the tick of a breakpoint turn", _ {
 		// The grid draws after the OLED and before `after_render`: the blink it plans reads the breakpoint the turn set.
-		select_language();
+		drain_notices();
 		MenuRig r;
 		IsomorphicRoot root{r.song.clip};
 		r.song.clip->keyboardState.isomorphic.scroll_offset = 40;
@@ -447,7 +447,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("stages a param turn in its render and writes the patch only in after_render, drawing the new value", _ {
-		select_language();
+		drain_notices();
 		MenuRig r;
 		deluge::instruments::classic::DxPatchState patch = r.sound->dx7Patch.state().value();
 		patch.params[134] = 5;
@@ -607,7 +607,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("takes every Shift + pad on the parameter page: a pad picks its param and blinks", _ {
-		select_language();
+		drain_notices();
 		MenuRig r;
 		menu_scene().land_dx(menu::DxState{.param = 16});
 		r.open(nodes::dx_param);
@@ -625,7 +625,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("shows the DX7 colour map under Shift on the parameter page", _ {
-		select_language();
+		drain_notices();
 		Feature overlay(RuntimeFeatureSettingType::ShortcutOverlay,
 		                static_cast<uint32_t>(RuntimeFeatureStateShortcutOverlay::MenuOnly));
 		MenuRig r;
@@ -654,7 +654,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("toggles on the page and moves the menu there from elsewhere on a DX column press, its pad blinking", _ {
-		select_language();
+		drain_notices();
 		MenuRig r;
 		menu_scene().land_dx(menu::DxState{.param = 16});
 		r.open(nodes::dx_param);
@@ -672,7 +672,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("blinks the breakpoint's pad on a keyboard scaling param over the isomorphic keyboard, at main's frequency", _ {
-		select_language();
+		drain_notices();
 		MenuRig r;
 		IsomorphicRoot root{r.song.clip};
 		r.song.clip->keyboardState.isomorphic.scroll_offset = 40;
@@ -703,7 +703,7 @@ describe dx_pages("the DX7 menu pages", ${
 	});
 
 	it("flashes the edited operator's column row white for 100 ms in every 400 over the keyboard, from each change", _ {
-		select_language();
+		drain_notices();
 		MenuRig r;
 		menu_scene().land_dx(menu::DxState{.param = 2 * 21 + 16});
 		r.open(nodes::dx_param, nullptr, /*keyboard_root=*/true);

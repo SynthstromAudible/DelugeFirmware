@@ -469,6 +469,8 @@ may_include = [
     "gui/l10n/setting_names.h",
     "gui/l10n/strings.h",
 ]
+# The string ids a node and a target name (ui-l10n's generated id module).
+modules = ["deluge.ui.l10n.id"]
 
 # The strings the UI shows (deluge.ui.l10n): the ids, the catalogs and the locale in use. The tables' SDRAM placement
 # is its one include.

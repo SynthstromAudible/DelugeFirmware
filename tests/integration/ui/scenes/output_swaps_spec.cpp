@@ -3,14 +3,12 @@
 ///        session's gestures drive it, and each outcome the swaps raise as the presenters show it. The refusals (no
 ///        channel free, a clip in the arranger or recording) need songs no rig makes; they are pinned at the
 ///        presenters.
-#include "gui/l10n/strings.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
 
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/shell_host/track_edits.h"
 #include "model/clip/clip.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -25,6 +23,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 namespace {
 
@@ -63,8 +63,8 @@ std::string readout(int16_t channel, char suffix) {
 	                 deluge::base::notify::ChannelOutcome{.output = 0, .channel = channel, .suffix = suffix});
 }
 
-std::string popup_of(deluge::l10n::String text) {
-	return std::string{"popup: "} + deluge::l10n::get(text) + "\n";
+std::string popup_of(deluge::ui::l10n::TextId text) {
+	return std::string{"popup: "} + deluge::ui::l10n::c_str(text) + "\n";
 }
 
 } // namespace
@@ -93,10 +93,10 @@ describe output_swaps("what an output swap shows", $ {
 
 	it("says no channel is free, the clip is in the arranger, or the clip is recording", _ {
 		using deluge::base::notify::Refusal;
-		expect(refused(Refusal::NoUnusedChannels)).to_equal(popup_of(deluge::l10n::String::STRING_FOR_NO_UNUSED_CHANNELS));
+		expect(refused(Refusal::NoUnusedChannels)).to_equal(popup_of(deluge::ui::l10n::TextId::NoUnusedChannels));
 		expect(refused(Refusal::ClipInArranger))
-		    .to_equal(popup_of(deluge::l10n::String::STRING_FOR_CLIP_HAS_INSTANCES_IN_ARRANGER));
-		expect(refused(Refusal::ClipRecording)).to_equal(popup_of(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING));
+		    .to_equal(popup_of(deluge::ui::l10n::TextId::ClipHasInstancesInArranger));
+		expect(refused(Refusal::ClipRecording)).to_equal(popup_of(deluge::ui::l10n::TextId::ClipIsRecording));
 	});
 
 	it("reads a channel out with its sub-slot, an MPE zone by name, and the transpose channel", _ {

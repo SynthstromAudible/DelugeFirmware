@@ -9,7 +9,6 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/groups.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/menu/nodes/sound_filters.h"
@@ -29,8 +28,10 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n.id;
+
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::spec::cursor_row;
 using deluge::ui::scenes::spec::FakeMenuShell;
@@ -77,7 +78,7 @@ describe menu_walk_fakes("the menu's walk over the ports' fakes and a model song
 		expect(ctx.root).to_equal(MenuContext::Root::Sound);
 		expect(r.shell.stack().depth()).to_equal(size_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::sound_root);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_SOUND));
+		expect(page_title()).to_equal(text_of(TextId::Sound));
 		expect(walk_depth()).to_equal(0);
 		expect(cursor_row()).to_equal(0);
 		expect(listed_at(nodes::sound_root, 0, ctx)).to_equal(&nodes::sound_actions);
@@ -95,13 +96,13 @@ describe menu_walk_fakes("the menu's walk over the ports' fakes and a model song
 		r.select(300);
 		expect(walk_depth()).to_equal(1);
 		expect(menu_scene().focused()).to_equal(&nodes::sound_master);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_MASTER));
+		expect(page_title()).to_equal(text_of(TextId::Master));
 		expect(focused_column(1)).to_equal(0);
 
 		r.back(600);
 		expect(walk_depth()).to_equal(0);
 		expect(menu_scene().focused()).to_equal(&nodes::sound_root);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_SOUND));
+		expect(page_title()).to_equal(text_of(TextId::Sound));
 		expect(cursor_row()).to_equal(master.value_or(0));
 		expect(r.shell.stack().depth()).to_equal(size_t{1});
 	});
@@ -109,23 +110,23 @@ describe menu_walk_fakes("the menu's walk over the ports' fakes and a model song
 	it("pages the filters group LPF, HPF, FILTER ROUTE, and SHIFT+CROSS_SCREEN follows the chain to EQ", _ {
 		FakeMenuShell r;
 		(void)r.open_synth(nodes::filters_group);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_LPF));
+		expect(page_title()).to_equal(text_of(TextId::Lpf));
 		expect(static_cast<int>(menu_scene().horizontal_paging().total_pages)).to_equal(3);
 		expect(focused_column(0)).to_equal(0);
 		r.press(FakeMenuShell::kCrossScreenX, FakeMenuShell::kCrossScreenY, 300);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_HPF));
+		expect(page_title()).to_equal(text_of(TextId::Hpf));
 		expect(static_cast<int>(menu_scene().horizontal_paging().page)).to_equal(1);
 		r.press(FakeMenuShell::kCrossScreenX, FakeMenuShell::kCrossScreenY, 600);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_FILTER_ROUTE));
+		expect(page_title()).to_equal(text_of(TextId::FilterRoute));
 		r.press(FakeMenuShell::kCrossScreenX, FakeMenuShell::kCrossScreenY, 900);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_LPF));
+		expect(page_title()).to_equal(text_of(TextId::Lpf));
 
 		r.button(FakeMenuShell::kShiftX, FakeMenuShell::kShiftY, true, 1200);
 		r.press(FakeMenuShell::kCrossScreenX, FakeMenuShell::kCrossScreenY, 1250);
 		r.button(FakeMenuShell::kShiftX, FakeMenuShell::kShiftY, false, 1300);
 		r.shell.tick(1305);
 		expect(menu_scene().focused()).to_equal(&nodes::eq);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_EQ));
+		expect(page_title()).to_equal(text_of(TextId::Eq));
 		expect(walk_depth()).to_equal(0);
 		expect(focused_column(0)).to_equal(0);
 	});
@@ -133,7 +134,7 @@ describe menu_walk_fakes("the menu's walk over the ports' fakes and a model song
 	it("focuses a horizontal page's columns by their instrument buttons", _ {
 		FakeMenuShell r;
 		(void)r.open_synth(nodes::lpf);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_LPF));
+		expect(page_title()).to_equal(text_of(TextId::Lpf));
 		expect(focused_column(0)).to_equal(0);
 		r.press(FakeMenuShell::kKitX, FakeMenuShell::kKitY, 300);
 		expect(focused_column(0)).to_equal(1);
@@ -154,11 +155,11 @@ describe menu_walk_fakes("the menu's walk over the ports' fakes and a model song
 		expect(menu_scene().focused()).to_equal(&nodes::vibrato);
 		r.back(1500);
 		expect(walk_depth()).to_equal(1);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_MASTER));
+		expect(page_title()).to_equal(text_of(TextId::Master));
 		expect(focused_column(1)).to_equal(kVibratoColumn);
 		r.back(1800);
 		expect(walk_depth()).to_equal(0);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_SOUND));
+		expect(page_title()).to_equal(text_of(TextId::Sound));
 		expect(cursor_row()).to_equal(master);
 		expect(r.shell.stack().depth()).to_equal(size_t{1});
 		r.back(2100);
@@ -181,7 +182,7 @@ describe menu_walk_fakes("the menu's walk over the ports' fakes and a model song
 		(void)r.open(nodes::sound_root, ctx, 1500);
 		expect(walk_depth()).to_equal(0);
 		expect(menu_scene().focused()).to_equal(&nodes::sound_root);
-		expect(page_title()).to_equal(text_of(String::STRING_FOR_SOUND));
+		expect(page_title()).to_equal(text_of(TextId::Sound));
 		// The root keeps the row it was left on, as each of main's `Submenu`s keeps its `current_item_`.
 		expect(cursor_row()).to_equal(master);
 	});

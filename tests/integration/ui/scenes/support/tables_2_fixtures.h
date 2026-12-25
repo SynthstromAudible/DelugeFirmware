@@ -4,7 +4,6 @@
 /// @brief The fixtures and port-side predicates of the sound-root tables: a synth clip, a two-drum kit, and the
 ///        facts the spec needs to decide what to ask.
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -95,7 +94,6 @@ inline bool seed_cable(const menu::MenuContext& ctx, deluge::synth::CableTarget 
 /// @brief The synth clip every shape/value example runs against.
 inline Rigged& fixture() {
 	static Rigged f = [] {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		Rigged r;
 		r.song = spec::make_synth_song();
 		r.ctx = spec::ctx_of(*r.song.song, deluge::gui::menuViewOf(r.song.clip), 0, false, false, false,

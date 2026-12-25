@@ -2,7 +2,6 @@
 /// @brief The patch-cable list and source picker (`menu/nodes/patch_cables.cpp`) over an empty context: with nothing to
 ///        list, a select press goes up a level, as legacy's "there were no items" arm.
 
-#include "gui/l10n/language.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/nodes/patch_cables.h"
@@ -23,7 +22,6 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 // clang-format off
 describe menu_patch_cables_empty("scenes::menu::nodes -- the patch-cable lists, empty", ${
 	it("goes up a level on a press over an empty cable list", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::test::Rig48 rig;
 		MenuState state{};
 		state.path[0] = &nodes::patch_cables;
@@ -34,7 +32,6 @@ describe menu_patch_cables_empty("scenes::menu::nodes -- the patch-cable lists, 
 	});
 
 	it("reports no press when nothing was pressed over an empty cable list", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::test::Rig48 rig;
 		MenuState state{};
 		state.path[0] = &nodes::patch_cables;
@@ -44,7 +41,6 @@ describe menu_patch_cables_empty("scenes::menu::nodes -- the patch-cable lists, 
 	});
 
 	it("goes up a level on a press over an empty source list", _ {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::test::Rig48 rig;
 		MenuState state{};
 		state.path[0] = &nodes::source_selection_regular;

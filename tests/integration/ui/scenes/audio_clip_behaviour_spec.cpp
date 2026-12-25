@@ -9,8 +9,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -40,6 +38,8 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 using deluge::ui::widgets::core::EncoderRole;
 
@@ -378,7 +378,7 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		r.scene().set_clip_length_equal_to_sample_length();
 		expect(r.f.clip->loopLength()).to_equal(length);
 		expect(undo_depth()).to_equal(0);
-		expect(popups.seen_text()).to_contain(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_NO_SAMPLE)});
+		expect(popups.seen_text()).to_contain(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::NoSample)});
 	});
 
 	// ---- colour and clearing --------------------------------------------------------------------------

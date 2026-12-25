@@ -6,10 +6,10 @@
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_target.h"
 
-#include "gui/l10n/strings.h"
 #include "synth/modulation/patch_source.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -79,7 +79,7 @@ public:
 	virtual void setting_indicator(int32_t knob, int32_t knob_pos) = 0;
 	/// @brief A localised popup (automation deleted).
 	/// @param string The string to show.
-	virtual void popup(deluge::l10n::String string) = 0;
+	virtual void popup(deluge::ui::l10n::TextId string) = 0;
 	/// @brief End any popup a mod button or push left up.
 	virtual void cancel_popup() = 0;
 };

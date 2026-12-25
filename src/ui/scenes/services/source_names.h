@@ -4,8 +4,9 @@
 /// @brief A patch source's names as the UI shows them: `sourceToStringShort` and `getSourceDisplayName`
 ///        (`util/functions.cpp`), which `src/ui/scenes` may not include.
 
-#include "gui/l10n/strings.h"
 #include "synth/modulation/patch_source.h"
+
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -15,6 +16,6 @@ namespace deluge::ui::scenes::services {
 
 /// @brief The string @p source's full name is, as a lone cable's name shows it.
 /// @return Its string id, or the unknown source's.
-[[nodiscard]] deluge::l10n::String source_display_string(deluge::synth::PatchSource source);
+[[nodiscard]] deluge::ui::l10n::TextId source_display_string(deluge::synth::PatchSource source);
 
 } // namespace deluge::ui::scenes::services

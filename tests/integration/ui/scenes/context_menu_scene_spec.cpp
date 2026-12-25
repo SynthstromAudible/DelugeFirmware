@@ -43,8 +43,6 @@
 #include "ui/shell/shell.h"
 
 #include "base/error.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
@@ -88,9 +86,10 @@
 #include "support/spec_main.h"
 
 import deluge.music.core;
+import deluge.ui.l10n;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::context_menu::context_menu_scene;
 using deluge::ui::scenes::context_menu::ContextMenuScene;
 using deluge::ui::scenes::context_menu::Descriptor;
@@ -245,9 +244,9 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 
 	it("lists the song's active scales under SCALE, opening on the current one, as main's SelectScale does", _ {
 		const Descriptor& d = context_menu::descriptor(DescriptorId::SelectScale);
-		expect(static_cast<int>(d.title)).to_equal(static_cast<int>(String::STRING_FOR_SCALE));
+		expect(static_cast<int>(d.title)).to_equal(static_cast<int>(TextId::Scale));
 		expect(d.options.size()).to_equal(size_t{deluge::test::preset_count() + 1});
-		expect(static_cast<int>(d.options.back())).to_equal(static_cast<int>(String::STRING_FOR_USER_SCALE));
+		expect(static_cast<int>(d.options.back())).to_equal(static_cast<int>(TextId::UserScale));
 		deluge::project::Song model;
 		model.scale.key.mode = deluge::test::preset_steps("dorian");
 		{
@@ -281,9 +280,9 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	it("gives LOAD PRESET main's heading and its one option, CLONE, as a loading menu accepted on LOAD", _ {
 		// `context_menu::LoadInstrumentPreset` (`origin/main:src/deluge/gui/context_menu/load_instrument_preset.cpp`), a `ContextMenuForLoading`.
 		const Descriptor& load = context_menu::descriptor(DescriptorId::LoadPreset);
-		expect(static_cast<int>(load.title)).to_equal(static_cast<int>(String::STRING_FOR_LOAD_PRESET));
+		expect(static_cast<int>(load.title)).to_equal(static_cast<int>(TextId::LoadPreset));
 		expect(load.options.size()).to_equal(size_t(1));
-		expect(static_cast<int>(load.options.empty() ? String{} : load.options[0])).to_equal(static_cast<int>(String::STRING_FOR_CLONE));
+		expect(static_cast<int>(load.options.empty() ? TextId{} : load.options[0])).to_equal(static_cast<int>(TextId::Clone));
 		expect(load.leds.size()).to_equal(size_t{2});
 		expect(static_cast<int>(load.accept_button)).to_equal(static_cast<int>(deluge::ui::shell::ButtonId::Load));
 	});
@@ -291,9 +290,9 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	it("gives the delete-file menu main's heading and option, as a saving menu", _ {
 		// `context_menu::DeleteFile` (`origin/main:src/deluge/gui/context_menu/delete_file.cpp`), a `ContextMenuForSaving`.
 		const Descriptor& del = context_menu::descriptor(DescriptorId::DeleteFile);
-		expect(static_cast<int>(del.title)).to_equal(static_cast<int>(String::STRING_FOR_DELETE_QMARK));
+		expect(static_cast<int>(del.title)).to_equal(static_cast<int>(TextId::DeleteQmark));
 		expect(del.options.size()).to_equal(size_t(1));
-		expect(static_cast<int>(del.options.empty() ? String{} : del.options[0])).to_equal(static_cast<int>(String::STRING_FOR_OK));
+		expect(static_cast<int>(del.options.empty() ? TextId{} : del.options[0])).to_equal(static_cast<int>(TextId::Ok));
 		expect(del.leds.size()).to_equal(size_t{2});
 		expect(context_menu::descriptor(DescriptorId::SampleBrowserKit).leds.empty()).to_be_true();
 	});
@@ -310,17 +309,17 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	it("gives the sample browser's two folder menus main's headings and options", _ {
 		// `context_menu::sample_browser::Kit` and `::Synth` (`origin/main:src/deluge/gui/context_menu/sample_browser/`).
 		const Descriptor& kit = context_menu::descriptor(DescriptorId::SampleBrowserKit);
-		expect(static_cast<int>(kit.title)).to_equal(static_cast<int>(String::STRING_FOR_SAMPLES));
+		expect(static_cast<int>(kit.title)).to_equal(static_cast<int>(TextId::Samples));
 		expect(kit.options.size()).to_equal(size_t(2));
-		expect(static_cast<int>(kit.options[0])).to_equal(static_cast<int>(String::STRING_FOR_LOAD_ALL));
-		expect(static_cast<int>(kit.options.size() > 1 ? kit.options[1] : String{}))
-		    .to_equal(static_cast<int>(String::STRING_FOR_SLICE));
+		expect(static_cast<int>(kit.options[0])).to_equal(static_cast<int>(TextId::LoadAll));
+		expect(static_cast<int>(kit.options.size() > 1 ? kit.options[1] : TextId{}))
+		    .to_equal(static_cast<int>(TextId::Slice));
 		const Descriptor& synth = context_menu::descriptor(DescriptorId::SampleBrowserSynth);
-		expect(static_cast<int>(synth.title)).to_equal(static_cast<int>(String::STRING_FOR_LOAD_FILES));
-		const uint16_t want[] = {static_cast<uint16_t>(String::STRING_FOR_MULTISAMPLES),
-		                         static_cast<uint16_t>(String::STRING_FOR_BASIC),
-		                         static_cast<uint16_t>(String::STRING_FOR_SINGLE_CYCLE),
-		                         static_cast<uint16_t>(String::STRING_FOR_WAVETABLE)};
+		expect(static_cast<int>(synth.title)).to_equal(static_cast<int>(TextId::LoadFiles));
+		const uint16_t want[] = {std::to_underlying(TextId::Multisamples),
+		                         std::to_underlying(TextId::Basic),
+		                         std::to_underlying(TextId::SingleCycle),
+		                         std::to_underlying(TextId::Wavetable)};
 		expect(synth.options.size()).to_equal(std::size(want));
 		for (size_t i = 0; i < std::size(want) && i < synth.options.size(); i++) {
 			expect(static_cast<int>(synth.options[i])).to_equal(static_cast<int>(want[i]));
@@ -336,14 +335,14 @@ describe cm_descriptors("scenes::context_menu descriptor table", $ {
 	});
 
 	it("gives every one of them ResetSettings' own heading and single OK option", _ {
-		// `ResetSettings::getTitle()` is `STRING_FOR_ARE_YOU_SURE_QMARK` and `getOptions()` is a
-		// one-element `{STRING_FOR_OK}` -- NOT a NO/YES pair. All five share both; only the action
+		// Upstream's `ResetSettings::getTitle()` is `STRING_FOR_ARE_YOU_SURE_QMARK` and `getOptions()` is a
+		// one-element `{STRING_FOR_OK}` upstream -- NOT a NO/YES pair. All five share both; only the action
 		// differs, which is exactly what `ResetSettingsAction` selects.
 		for (int i = 0; i <= static_cast<int>(DescriptorId::ResetAll); i++) {
 			const Descriptor& d = context_menu::descriptor(static_cast<DescriptorId>(i));
-			expect(static_cast<int>(d.title)).to_equal(static_cast<int>(String::STRING_FOR_ARE_YOU_SURE_QMARK));
+			expect(static_cast<int>(d.title)).to_equal(static_cast<int>(TextId::AreYouSureQmark));
 			expect(d.options.size()).to_equal(size_t(1));
-			expect(static_cast<int>(d.options[0])).to_equal(static_cast<int>(String::STRING_FOR_OK));
+			expect(static_cast<int>(d.options[0])).to_equal(static_cast<int>(TextId::Ok));
 			expect(d.accept).not_().to_be_null();
 			// The three hooks the sixth descriptor needs are null on all five of these,
 			// which is what "the five reset descriptors are unchanged" means concretely. Asserted, so
@@ -639,10 +638,10 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
 	it("gives Reset Param Values Reset Settings' heading and single OK option", _ {
 		const Descriptor& d = context_menu::descriptor(DescriptorId::ResetParamValues);
-		expect(d.title).to_equal(String::STRING_FOR_ARE_YOU_SURE_QMARK);
+		expect(d.title).to_equal(TextId::AreYouSureQmark);
 		expect(d.options.size()).to_equal(std::size_t{1});
 		if (d.options.size() == 1) {
-			expect(d.options[0]).to_equal(String::STRING_FOR_OK);
+			expect(d.options[0]).to_equal(TextId::Ok);
 		}
 	});
 
@@ -677,7 +676,7 @@ describe cm_reset_param_values("scenes::context_menu Reset Param Values", $ {
 		const std::vector<deluge::ui::scenes::spec::PopupEvent> recording = said({.recording = true});
 		expect(recording.size()).to_equal(std::size_t{1});
 		if (recording.size() == 1) {
-			expect(recording.front().text).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_RECORDING_IN_PROGRESS)});
+			expect(recording.front().text).to_equal(std::string{deluge::ui::l10n::c_str(TextId::RecordingInProgress)});
 		}
 		const std::vector<deluge::ui::scenes::spec::PopupEvent> failed = said(
 		    {.error = deluge::ui::scenes::bind::ErrorCode{.code = static_cast<int16_t>(deluge::Error::INSUFFICIENT_RAM)}});

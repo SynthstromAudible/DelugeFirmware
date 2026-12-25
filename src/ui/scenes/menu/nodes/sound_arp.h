@@ -57,7 +57,6 @@
 ///       honest answer for art the toolkit has no meter for.
 
 #include "arp/params.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
@@ -68,12 +67,12 @@
 #include "ui/scenes/menu/nodes/sound_lfo.h"    // kSyncLevelRange
 #include "ui/scenes/menu/relevance.h"
 
-#include "gui/l10n/l10n.h"
 #include "plugin/types/arp.h"
 #include "ui/widgets/oled/columns.h"
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.l10n;
 
 import deluge.ui.gfx.oled.icons;
 
@@ -91,10 +90,9 @@ void set_arp_preset(const MenuContext& ctx, int32_t value);
 
 /// `arpeggiator::PresetMode::getOptions`.
 inline constexpr uint16_t kArpPresetNames[] = {
-    sid(deluge::l10n::String::STRING_FOR_OFF),    sid(deluge::l10n::String::STRING_FOR_UP),
-    sid(deluge::l10n::String::STRING_FOR_DOWN),   sid(deluge::l10n::String::STRING_FOR_BOTH),
-    sid(deluge::l10n::String::STRING_FOR_RANDOM), sid(deluge::l10n::String::STRING_FOR_WALK),
-    sid(deluge::l10n::String::STRING_FOR_CUSTOM),
+    sid(deluge::ui::l10n::TextId::Off),    sid(deluge::ui::l10n::TextId::Up),     sid(deluge::ui::l10n::TextId::Down),
+    sid(deluge::ui::l10n::TextId::Both),   sid(deluge::ui::l10n::TextId::Random), sid(deluge::ui::l10n::TextId::Walk),
+    sid(deluge::ui::l10n::TextId::Custom),
 };
 
 /// @brief The arp row at @p path of the arp the menu's root names: a clip's (a synth's, MIDI or CV track's, the whole
@@ -118,8 +116,8 @@ using ShownOn = Target::ShownOn;
 // --- the mode toggle -------------------------------------------------------------------------
 
 inline constexpr Node arp_mode = with_affect_entire(with_flips_in_list(with_selection_is_toggle(
-    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_ENABLED), Kind::Enum, arp_row("arpeggiator/arpMode")),
-	           sid(deluge::l10n::String::STRING_FOR_ARP_MODE_MENU_TITLE)))));
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::Enabled), Kind::Enum, arp_row("arpeggiator/arpMode")),
+	           sid(deluge::ui::l10n::TextId::ArpModeMenuTitle)))));
 
 // --- the four chain-only pages ---------------------------------------------------------------
 //
@@ -139,13 +137,13 @@ inline constexpr Node arp_mode = with_affect_entire(with_flips_in_list(with_sele
 // options, hooks and relevance exactly.
 
 inline constexpr Node arp_note_mode_from_octave_mode = with_short_options(with_short_column_label(
-    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_NOTE_MODE), Kind::Enum,
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::NoteMode), Kind::Enum,
 	                        arp_row("arpeggiator/noteMode", true, Target::FanOutFact::NONE, ShownOn::OFF_LANE)),
-	           sid(deluge::l10n::String::STRING_FOR_ARP_NOTE_MODE_MENU_TITLE))));
+	           sid(deluge::ui::l10n::TextId::ArpNoteModeMenuTitle))));
 inline constexpr Node arp_note_mode_from_octave_mode_drums = with_affect_entire(with_short_column_label(
-    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_NOTE_MODE), Kind::Enum,
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::NoteMode), Kind::Enum,
 	                        arp_row("arpeggiator/noteMode", true, Target::FanOutFact::NONE, ShownOn::ON_LANE)),
-	           sid(deluge::l10n::String::STRING_FOR_ARP_NOTE_MODE_MENU_TITLE))));
+	           sid(deluge::ui::l10n::TextId::ArpNoteModeMenuTitle))));
 
 /// @brief `OctaveModeToNoteMode::selectButtonPress()` and its drum twin's: both chain on unconditionally, differing
 /// only in which note-mode page they name.
@@ -160,16 +158,15 @@ inline const Node* arp_octave_mode_to_note_mode_drums_chain(const MenuContext&, 
 }
 /// @}
 
-inline constexpr Node arp_octave_mode_to_note_mode = with_affect_entire(with_short_options(with_short_column_label(
-    with_select_chain(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_OCTAVE_MODE), Kind::Enum,
-	                                          arp_row("arpeggiator/octaveMode")),
-	                             sid(deluge::l10n::String::STRING_FOR_ARP_OCTAVE_MODE_MENU_TITLE)),
-	                  arp_octave_mode_to_note_mode_chain, kArpOctaveModeToNoteModeChain))));
-inline constexpr Node arp_octave_mode_to_note_mode_drums = with_affect_entire(with_short_column_label(
-    with_select_chain(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_OCTAVE_MODE), Kind::Enum,
-	                                          arp_row("arpeggiator/octaveMode")),
-	                             sid(deluge::l10n::String::STRING_FOR_ARP_OCTAVE_MODE_MENU_TITLE)),
-	                  arp_octave_mode_to_note_mode_drums_chain, kArpOctaveModeToNoteModeDrumsChain)));
+inline constexpr Node arp_octave_mode_to_note_mode = with_affect_entire(with_short_options(
+    with_short_column_label(with_select_chain(with_title(setting_item(sid(deluge::ui::l10n::TextId::OctaveMode),
+	                                                                  Kind::Enum, arp_row("arpeggiator/octaveMode")),
+	                                                     sid(deluge::ui::l10n::TextId::ArpOctaveModeMenuTitle)),
+	                                          arp_octave_mode_to_note_mode_chain, kArpOctaveModeToNoteModeChain))));
+inline constexpr Node arp_octave_mode_to_note_mode_drums = with_affect_entire(with_short_column_label(with_select_chain(
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::OctaveMode), Kind::Enum, arp_row("arpeggiator/octaveMode")),
+	           sid(deluge::ui::l10n::TextId::ArpOctaveModeMenuTitle)),
+    arp_octave_mode_to_note_mode_drums_chain, kArpOctaveModeToNoteModeDrumsChain)));
 
 // --- the basic page --------------------------------------------------------------------------
 
@@ -191,7 +188,7 @@ inline std::optional<deluge::ui::widgets::oled::ArtColumn> arp_preset_art(const 
 	namespace icons = deluge::ui::gfx::oled::icons;
 	switch (value) {
 	case int32_t{plugin::kArpPresetOff}:
-		return deluge::ui::widgets::oled::ArtColumn{.text = deluge::l10n::getView(deluge::l10n::String::STRING_FOR_OFF),
+		return deluge::ui::widgets::oled::ArtColumn{.text = deluge::ui::l10n::text(deluge::ui::l10n::TextId::Off),
 		                                            .face = deluge::ui::widgets::oled::ArtColumn::Face::Title,
 		                                            .dy = 5};
 	case int32_t{plugin::kArpPresetDown}:
@@ -211,33 +208,32 @@ inline std::optional<deluge::ui::widgets::oled::ArtColumn> arp_preset_art(const 
 
 /// `PresetMode::showColumnLabel()` is false (`origin/main:src/deluge/gui/menu_item/arpeggiator/preset_mode.h`).
 inline constexpr Node arp_preset = with_affect_entire(with_column_art(
-    without_column_label(with_select_chain(with_title(enumeration(sid(deluge::l10n::String::STRING_FOR_PRESET),
-	                                                              kArpPresetNames, get_arp_preset, set_arp_preset),
-	                                                  sid(deluge::l10n::String::STRING_FOR_ARP_PRESET_MENU_TITLE)),
-	                                       arp_preset_chain, kArpPresetChain)),
+    without_column_label(with_select_chain(
+        with_title(enumeration(sid(deluge::ui::l10n::TextId::Preset), kArpPresetNames, get_arp_preset, set_arp_preset),
+		           sid(deluge::ui::l10n::TextId::ArpPresetMenuTitle)),
+        arp_preset_chain, kArpPresetChain)),
     arp_preset_art));
 /// Not on a MIDI or gate drum row (`arpeggiator::ArpUnpatchedParam::isRelevant`), which the kit's own effects keep
 /// selected.
 inline constexpr Node arp_gate =
-    with_relevant(param(sid(deluge::l10n::String::STRING_FOR_GATE), arp_param(deluge::arp::param::kGate),
-	                    Hint::LengthSlider, ParamShows{}, sid(deluge::l10n::String::STRING_FOR_ARP_GATE_MENU_TITLE)),
+    with_relevant(param(sid(deluge::ui::l10n::TextId::Gate), arp_param(deluge::arp::param::kGate), Hint::LengthSlider,
+	                    ParamShows{}, sid(deluge::ui::l10n::TextId::ArpGateMenuTitle)),
 	              relevance::not_non_audio_drum_row);
-inline constexpr Node arp_sync = with_affect_entire(with_title(
-    setting_item(sid(deluge::l10n::String::STRING_FOR_SYNC), Kind::SyncLevel, arp_row("arpeggiator/syncLevel")),
-    sid(deluge::l10n::String::STRING_FOR_ARP_SYNC_MENU_TITLE)));
+inline constexpr Node arp_sync = with_affect_entire(
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::Sync), Kind::SyncLevel, arp_row("arpeggiator/syncLevel")),
+	           sid(deluge::ui::l10n::TextId::ArpSyncMenuTitle)));
 /// Not on a MIDI or gate drum row or a kit's own effects (`arpeggiator::Rate::isRelevant`), which the kit's own
 /// shortcut table names it on. The arp's rate is the base of the matrix's arp-rate destination, which a cable from a
 /// source pad reaches.
-inline constexpr Node arp_rate = with_relevant(
-    with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_RATE), arp_param(deluge::arp::param::kRate), Hint::Knob,
-	                       ParamShows{}, sid(deluge::l10n::String::STRING_FOR_ARP_RATE_MENU_TITLE)),
-	                 deluge::instruments::classic::param::kArpRate),
-    relevance::not_non_audio_drum_or_kit_fx);
+inline constexpr Node arp_rate =
+    with_relevant(with_patch_chain(param(sid(deluge::ui::l10n::TextId::Rate), arp_param(deluge::arp::param::kRate),
+	                                     Hint::Knob, ParamShows{}, sid(deluge::ui::l10n::TextId::ArpRateMenuTitle)),
+	                               deluge::instruments::classic::param::kArpRate),
+	              relevance::not_non_audio_drum_or_kit_fx);
 
 inline constexpr const Node* kArpBasicChildren[] = {&arp_preset, &arp_gate, &arp_sync, &arp_rate};
-inline constexpr Node arp_basic =
-    submenu(sid(deluge::l10n::String::STRING_FOR_BASIC), kArpBasicChildren, Layout::Horizontal, nullptr,
-	        sid(deluge::l10n::String::STRING_FOR_ARP_BASIC_MENU_TITLE));
+inline constexpr Node arp_basic = submenu(sid(deluge::ui::l10n::TextId::Basic), kArpBasicChildren, Layout::Horizontal,
+                                          nullptr, sid(deluge::ui::l10n::TextId::ArpBasicMenuTitle));
 
 // --- the pattern page ------------------------------------------------------------------------
 
@@ -245,83 +241,80 @@ inline constexpr Node arp_basic =
 // `StepRepeat`'s; both render a plain NUMBER (`getRenderingStyle`), hence `Hint::None`.
 /// Relevant by `arpeggiator::Octaves::isRelevant` alone, which asks only the latch and the selected row: on the kit's
 /// own shortcut table it shows while the latch is clear, though the kit's own chain holds no octaves.
-inline constexpr Node arp_octaves =
-    with_own_relevance(with_affect_entire(with_short_column_label(
-                           with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_NUMBER_OF_OCTAVES), Kind::Int,
-						                           arp_row("arpeggiator/numOctaves")),
-						              sid(deluge::l10n::String::STRING_FOR_ARP_OCTAVES_MENU_TITLE)))),
-	                   relevance::not_gate_drum_or_kit_fx);
+inline constexpr Node arp_octaves = with_own_relevance(
+    with_affect_entire(with_short_column_label(with_title(
+        setting_item(sid(deluge::ui::l10n::TextId::NumberOfOctaves), Kind::Int, arp_row("arpeggiator/numOctaves")),
+        sid(deluge::ui::l10n::TextId::ArpOctavesMenuTitle)))),
+    relevance::not_gate_drum_or_kit_fx);
 inline constexpr Node arp_step_repeat = with_relevant(
     with_affect_entire(with_short_column_label(with_title(
-        setting_item(sid(deluge::l10n::String::STRING_FOR_STEP_REPEAT), Kind::Int, arp_row("arpeggiator/stepRepeat")),
-        sid(deluge::l10n::String::STRING_FOR_ARP_STEP_REPEAT_MENU_TITLE)))),
+        setting_item(sid(deluge::ui::l10n::TextId::StepRepeat), Kind::Int, arp_row("arpeggiator/stepRepeat")),
+        sid(deluge::ui::l10n::TextId::ArpStepRepeatMenuTitle)))),
     relevance::not_gate_drum_row);
-inline constexpr Node arp_octave_mode = with_affect_entire(with_short_options(with_short_column_label(with_title(
-    setting_item(sid(deluge::l10n::String::STRING_FOR_OCTAVE_MODE), Kind::Enum, arp_row("arpeggiator/octaveMode")),
-    sid(deluge::l10n::String::STRING_FOR_ARP_OCTAVE_MODE_MENU_TITLE)))));
+inline constexpr Node arp_octave_mode = with_affect_entire(with_short_options(with_short_column_label(
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::OctaveMode), Kind::Enum, arp_row("arpeggiator/octaveMode")),
+	           sid(deluge::ui::l10n::TextId::ArpOctaveModeMenuTitle)))));
 inline constexpr Node arp_note_mode = with_short_options(with_short_column_label(
-    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_NOTE_MODE), Kind::Enum,
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::NoteMode), Kind::Enum,
 	                        arp_row("arpeggiator/noteMode", true, Target::FanOutFact::NONE, ShownOn::OFF_LANE)),
-	           sid(deluge::l10n::String::STRING_FOR_ARP_NOTE_MODE_MENU_TITLE))));
+	           sid(deluge::ui::l10n::TextId::ArpNoteModeMenuTitle))));
 inline constexpr Node arp_note_mode_drums = with_affect_entire(with_short_column_label(
-    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_NOTE_MODE), Kind::Enum,
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::NoteMode), Kind::Enum,
 	                        arp_row("arpeggiator/noteMode", true, Target::FanOutFact::NONE, ShownOn::ON_LANE)),
-	           sid(deluge::l10n::String::STRING_FOR_ARP_NOTE_MODE_MENU_TITLE))));
+	           sid(deluge::ui::l10n::TextId::ArpNoteModeMenuTitle))));
 inline constexpr Node arp_chord_simulator = with_affect_entire(with_short_column_label(with_title(
-    setting_item(sid(deluge::l10n::String::STRING_FOR_CHORD_SIMULATOR), Kind::Enum, arp_row("arpeggiator/chordType")),
-    sid(deluge::l10n::String::STRING_FOR_ARP_CHORD_SIMULATOR_MENU_TITLE))));
+    setting_item(sid(deluge::ui::l10n::TextId::ChordSimulator), Kind::Enum, arp_row("arpeggiator/chordType")),
+    sid(deluge::ui::l10n::TextId::ArpChordSimulatorMenuTitle))));
 // `Rhythm::getOccupiedSlots()` (`origin/main:src/deluge/gui/menu_item/arpeggiator/rhythm.h`) is 2, as is its MIDI/CV
 // twin's; the range is `{0, kMaxMenuValue}` (`Rhythm::getMinValue`/`getMaxValue`), and
 // `plugin::kArpRhythms` (`plugin/types/arp_rhythm.h`) holds one entry per menu step, which is the param default --
 // so no `with_range` is needed on either.
 /// `arpeggiator::Rhythm::isRelevant`: not with a MIDI or gate drum selected.
 inline constexpr Node arp_rhythm = with_relevant(
-    with_value_style(
-        with_leaf_text(
-            with_column_art(
-                with_slots(param(sid(deluge::l10n::String::STRING_FOR_RHYTHM), arp_param(deluge::arp::param::kRhythm),
-				                 Hint::None, ParamShows{}, sid(deluge::l10n::String::STRING_FOR_ARP_RHYTHM_MENU_TITLE)),
-				           2),
-                arp_rhythm_art),
-            arp_rhythm_screen_text),
-        deluge::ui::widgets::oled::ValueStyle{.label_in_digits = true}),
+    with_value_style(with_leaf_text(with_column_art(with_slots(param(sid(deluge::ui::l10n::TextId::Rhythm),
+	                                                                 arp_param(deluge::arp::param::kRhythm), Hint::None,
+	                                                                 ParamShows{},
+	                                                                 sid(deluge::ui::l10n::TextId::ArpRhythmMenuTitle)),
+	                                                           2),
+	                                                arp_rhythm_art),
+	                                arp_rhythm_screen_text),
+	                 deluge::ui::widgets::oled::ValueStyle{.label_in_digits = true}),
     relevance::not_non_audio_drum_row);
 /// A MIDI or CV arp's host values are settings, which legacy's items write on the selected arp alone.
 inline constexpr Node arp_rhythm_midi =
-    with_leaf_text(with_column_art(with_slots(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_RHYTHM),
-	                                                                  Kind::Int, arp_row("arpeggiator/rhythm", false)),
-	                                                     sid(deluge::l10n::String::STRING_FOR_ARP_RHYTHM_MENU_TITLE)),
+    with_leaf_text(with_column_art(with_slots(with_title(setting_item(sid(deluge::ui::l10n::TextId::Rhythm), Kind::Int,
+	                                                                  arp_row("arpeggiator/rhythm", false)),
+	                                                     sid(deluge::ui::l10n::TextId::ArpRhythmMenuTitle)),
 	                                          2),
 	                               arp_rhythm_midi_art),
 	               arp_rhythm_name_text);
 /// `arpeggiator::ArpUnpatchedParam::isRelevant`: not with a MIDI or gate drum selected.
-inline constexpr Node arp_sequence_length =
-    with_relevant(with_value_text(with_short_column_label(
-                                      param(sid(deluge::l10n::String::STRING_FOR_SEQUENCE_LENGTH),
-									        arp_param(deluge::arp::param::kSequenceLength), Hint::None, ParamShows{},
-									        sid(deluge::l10n::String::STRING_FOR_ARP_SEQUENCE_LENGTH_MENU_TITLE))),
-	                              off_at_zero_text),
-	              relevance::not_non_audio_drum_row);
+inline constexpr Node arp_sequence_length = with_relevant(
+    with_value_text(with_short_column_label(param(
+                        sid(deluge::ui::l10n::TextId::SequenceLength), arp_param(deluge::arp::param::kSequenceLength),
+                        Hint::None, ParamShows{}, sid(deluge::ui::l10n::TextId::ArpSequenceLengthMenuTitle))),
+	                off_at_zero_text),
+    relevance::not_non_audio_drum_row);
 inline constexpr Node arp_sequence_length_midi = with_value_text(
-    with_short_column_label(with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_SEQUENCE_LENGTH), Kind::Int,
+    with_short_column_label(with_title(setting_item(sid(deluge::ui::l10n::TextId::SequenceLength), Kind::Int,
 	                                                arp_row("arpeggiator/sequenceLength", false)),
-	                                   sid(deluge::l10n::String::STRING_FOR_ARP_SEQUENCE_LENGTH_MENU_TITLE))),
+	                                   sid(deluge::ui::l10n::TextId::ArpSequenceLengthMenuTitle))),
     off_at_zero_text);
 
 inline constexpr const Node* kArpPatternChildren[] = {
     &arp_octaves,         &arp_step_repeat, &arp_octave_mode, &arp_note_mode,       &arp_note_mode_drums,
     &arp_chord_simulator, &arp_rhythm,      &arp_rhythm_midi, &arp_sequence_length, &arp_sequence_length_midi};
 inline constexpr Node arp_pattern =
-    submenu(sid(deluge::l10n::String::STRING_FOR_PATTERN), kArpPatternChildren, Layout::Horizontal, nullptr,
-	        sid(deluge::l10n::String::STRING_FOR_ARP_PATTERN_MENU_TITLE));
+    submenu(sid(deluge::ui::l10n::TextId::Pattern), kArpPatternChildren, Layout::Horizontal, nullptr,
+	        sid(deluge::ui::l10n::TextId::ArpPatternMenuTitle));
 
 // --- the MPE page ----------------------------------------------------------------------------
 
 inline constexpr Node arp_mpe_velocity = with_affect_entire(
-    setting_item(sid(deluge::l10n::String::STRING_FOR_VELOCITY), Kind::Enum, arp_row("arpeggiator/mpeVelocity")));
+    setting_item(sid(deluge::ui::l10n::TextId::Velocity), Kind::Enum, arp_row("arpeggiator/mpeVelocity")));
 inline constexpr const Node* kArpMpeChildren[] = {&arp_mpe_velocity};
-inline constexpr Node arp_mpe = submenu(sid(deluge::l10n::String::STRING_FOR_MPE), kArpMpeChildren, Layout::Vertical,
-                                        relevance::not_gate_drum_or_kit_fx);
+inline constexpr Node arp_mpe =
+    submenu(sid(deluge::ui::l10n::TextId::Mpe), kArpMpeChildren, Layout::Vertical, relevance::not_gate_drum_or_kit_fx);
 
 // --- the page itself -------------------------------------------------------------------------
 
@@ -329,11 +322,11 @@ inline constexpr Node arp_mpe = submenu(sid(deluge::l10n::String::STRING_FOR_MPE
 /// (`IncludeInKitArp::readCurrentValue` and `IncludeInKitArp::writeCurrentValue` in
 /// `origin/main:src/deluge/gui/menu_item/arpeggiator/include_in_kit_arp.h`).
 inline constexpr Node arp_include_in_kit_arp = with_affect_entire(with_short_column_label(with_flips_in_list(
-    with_selection_is_toggle(setting_item(sid(deluge::l10n::String::STRING_FOR_INCLUDE_IN_KIT_ARP), Kind::Enum,
+    with_selection_is_toggle(setting_item(sid(deluge::ui::l10n::TextId::IncludeInKitArp), Kind::Enum,
 	                                      arp_row("arpeggiator/kitArp", true, Target::FanOutFact::NOTE_TAILS))))));
 
 inline constexpr const Node* kArpChildren[] = {&arp_mode, &arp_basic, &arp_pattern, &arp_mpe, &arp_include_in_kit_arp};
-inline constexpr Node arp = submenu(sid(deluge::l10n::String::STRING_FOR_ARPEGGIATOR), kArpChildren);
+inline constexpr Node arp = submenu(sid(deluge::ui::l10n::TextId::Arpeggiator), kArpChildren);
 
 /// @brief This file's contribution to the sound-editor root: `arpMenu`.
 ///

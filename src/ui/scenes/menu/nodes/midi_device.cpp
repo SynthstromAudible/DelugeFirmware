@@ -21,7 +21,6 @@
 
 #include "ui/scenes/menu/nodes/midi_device.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_state.h"
@@ -40,6 +39,7 @@
 #include "ui/scenes/bind/ports/midi_devices.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -48,7 +48,7 @@ namespace {
 using bind::MidiDeviceSettings;
 using bind::MidiDirection;
 using bind::MpeZones;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
 /// @brief The zone `MenuWalkState::mpe_zone` holds: legacy's `MPE_ZONE_LOWER_NUMBERED_FROM_0` and
 ///        `MPE_ZONE_UPPER_NUMBERED_FROM_0` (`origin/main:src/deluge/io/midi/midi_device.h`), the zone selector's
@@ -285,10 +285,9 @@ deluge::ui::views::oled::MenuEnum MpeDirectionItem::present(const MenuState& sta
 	// from the value, which is why this item cannot be a data node with a static `Node::title`.
 	const uint8_t direction = chosen(state, 2);
 	// `DirectionSelector::getOptions` (`origin/main:src/deluge/gui/menu_item/mpe/direction_selector.h`).
-	words.names[0] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_IN));
-	words.names[1] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_OUT));
-	return {.title = deluge::ui::scenes::text_lookup(
-	            sid(direction != 0 ? String::STRING_FOR_MPE_OUTPUT : String::STRING_FOR_MPE_INPUT)),
+	words.names[0] = deluge::ui::scenes::text_lookup(sid(TextId::In));
+	words.names[1] = deluge::ui::scenes::text_lookup(sid(TextId::Out));
+	return {.title = deluge::ui::scenes::text_lookup(sid(direction != 0 ? TextId::MpeOutput : TextId::MpeInput)),
 	        .index = direction,
 	        .names = std::span<const std::string_view>{words.names.data(), 2}};
 }
@@ -324,8 +323,8 @@ void MpeZoneItem::on_focus(const MenuContext& /*ctx*/, MenuState& state) const {
 
 deluge::ui::views::oled::MenuEnum MpeZoneItem::present(const MenuState& state, OptionWords& words) const {
 	// `ZoneSelector::getOptions` (`origin/main:src/deluge/gui/menu_item/mpe/zone_selector.h`).
-	words.names[0] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_LOWER_ZONE));
-	words.names[1] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_UPPER_ZONE));
+	words.names[0] = deluge::ui::scenes::text_lookup(sid(TextId::LowerZone));
+	words.names[1] = deluge::ui::scenes::text_lookup(sid(TextId::UpperZone));
 	// `ZoneSelector` has no name and no `getTitle()`, so legacy's title is empty: the separator alone.
 	return {.title = {}, .index = chosen(state, 2), .names = std::span<const std::string_view>{words.names.data(), 2}};
 }

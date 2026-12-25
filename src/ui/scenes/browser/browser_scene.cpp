@@ -22,7 +22,6 @@
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -67,6 +66,7 @@
 
 import std.compat;
 import deluge.base.text.ascii;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.icons;
@@ -78,7 +78,7 @@ namespace deluge::ui::scenes::browser {
 constexpr int32_t kMainCols = deluge::ui::gfx::grid::kDelugeGrid.main_cols;
 constexpr int32_t kRows = deluge::ui::gfx::grid::kDelugeGrid.rows;
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -90,8 +90,8 @@ using deluge::ui::widgets::core::kFlashTime;
 
 namespace {
 
-constexpr uint16_t sid(String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t sid(TextId s) {
+	return std::to_underlying(s);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -167,7 +167,7 @@ uint16_t sample_folder_refusal(std::string_view dir, std::string_view name) {
 	// "Don't allow user to go into TEMP clips folder" (`SampleBrowser::enterKeyPress` in
 	// `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`).
 	if (base::text::caseless_equal(name, "TEMP") && base::text::caseless_equal(dir, "SAMPLES/CLIPS")) {
-		return sid(String::STRING_FOR_TEMP_FOLDER_CANT_BE_BROWSED);
+		return sid(TextId::TempFolderCantBeBrowsed);
 	}
 	return 0;
 }
@@ -632,10 +632,9 @@ Result BrowserScene::favourite_press(uint8_t position) {
 	const FavouritesRow::Press pressed = favourites_.press(position, shift_, file);
 	pads_changed_ = favourites_.take_dirty() || pads_changed_;
 	if (const auto* refused = std::get_if<FavouritesRow::Refused>(&pressed)) {
-		(void)r.actions.try_push_back(
-		    Action{.kind = Action::Kind::Popup,
-			       .surface = SurfaceRole::Main,
-			       .popup_string = static_cast<uint16_t>(std::to_underlying(refused->popup))});
+		(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+		                                     .surface = SurfaceRole::Main,
+		                                     .popup_string = std::to_underlying(refused->popup)});
 		return r;
 	}
 	if (const auto* recall = std::get_if<FavouritesRow::Recall>(&pressed)) {
@@ -744,10 +743,10 @@ Result BrowserScene::enter_key_press(bool shift) {
 		Result r;
 		r.handled = true;
 		if (!fresh_kit()) {
-			(void)r.actions.try_push_back(Action{
-			    .kind = Action::Kind::Popup,
-			    .surface = SurfaceRole::Main,
-			    .popup_string = static_cast<uint16_t>(String::STRING_FOR_CAN_ONLY_USE_SLICER_FOR_BRAND_NEW_KIT)});
+			(void)r.actions.try_push_back(
+			    Action{.kind = Action::Kind::Popup,
+				       .surface = SurfaceRole::Main,
+				       .popup_string = std::to_underlying(TextId::CanOnlyUseSlicerForBrandNewKit)});
 			return r;
 		}
 		request_operation(BrowserChoice::Op::Slice);
@@ -1302,10 +1301,10 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 				return r;
 			}
 			if (item->folder) {
-				(void)r.actions.try_push_back(Action{
-				    .kind = Action::Kind::Popup,
-				    .surface = SurfaceRole::Main,
-				    .popup_string = static_cast<uint16_t>(String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
+				(void)r.actions.try_push_back(
+				    Action{.kind = Action::Kind::Popup,
+					       .surface = SurfaceRole::Main,
+					       .popup_string = std::to_underlying(TextId::FoldersCannotBeDeletedOnTheDeluge)});
 				return r;
 			}
 			context_menu::context_menu_scene().open(ctx_);
@@ -1403,11 +1402,10 @@ Result BrowserScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// `Browser::verticalEncoderAction`: SHIFT recolours the current favourite.
 			Result r;
 			r.handled = true;
-			if (const std::optional<String> popup = favourites_.recolour(event.delta)) {
-				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup,
-					       .surface = SurfaceRole::Main,
-					       .popup_string = static_cast<uint16_t>(std::to_underlying(*popup))});
+			if (const std::optional<TextId> popup = favourites_.recolour(event.delta)) {
+				(void)r.actions.try_push_back(Action{.kind = Action::Kind::Popup,
+				                                     .surface = SurfaceRole::Main,
+				                                     .popup_string = std::to_underlying(*popup)});
 			}
 			pads_changed_ = favourites_.take_dirty() || pads_changed_;
 			return r;
@@ -1528,7 +1526,7 @@ std::optional<Result> BrowserScene::sample_button(ButtonId button, bool on) {
 			(void)r.actions.try_push_back(
 			    Action{.kind = Action::Kind::Popup,
 				       .surface = SurfaceRole::Main,
-				       .popup_string = static_cast<uint16_t>(String::STRING_FOR_AUDIO_FILE_IS_USED_IN_CURRENT_SONG)});
+				       .popup_string = std::to_underlying(TextId::AudioFileIsUsedInCurrentSong)});
 			return r;
 		}
 		context_menu::context_menu_scene().open(ctx_);
@@ -1622,8 +1620,8 @@ void BrowserScene::midi_definition_loaded(std::optional<bind::ErrorCode> error) 
 		base::notify::notice_error_code(error->code);
 	}
 	else {
-		base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(String::STRING_FOR_MIDI_DEVICE_LOADED)),
-		                            base::notify::Notice::Kind::Console, 0);
+		base::notify::notice_string(std::to_underlying(TextId::MidiDeviceLoaded), base::notify::Notice::Kind::Console,
+		                            0);
 	}
 	deferred_load_done(!error.has_value());
 }
@@ -1647,9 +1645,9 @@ Result BrowserScene::long_press() {
 	if (!browse_.selected()) {
 		return r;
 	}
-	const auto popup = [&r](String text) {
+	const auto popup = [&r](TextId text) {
 		(void)r.actions.try_push_back(Action{
-		    .kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
+		    .kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = std::to_underlying(text)});
 		return r;
 	};
 	const auto menu = [&r, this](context_menu::DescriptorId id) {
@@ -1660,12 +1658,12 @@ Result BrowserScene::long_press() {
 		return r;
 	};
 	if (ctx_.is_audio_clip) {
-		return popup(String::STRING_FOR_CANT_IMPORT_WHOLE_FOLDER_INTO_AUDIO_CLIP);
+		return popup(TextId::CantImportWholeFolderIntoAudioClip);
 	}
 	if (ctx_.is_kit) {
 		// `SampleBrowser::canImportWholeKit` (`origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`).
 		return fresh_kit() ? menu(context_menu::DescriptorId::SampleBrowserKit)
-		                   : popup(String::STRING_FOR_CAN_ONLY_IMPORT_WHOLE_FOLDER_INTO_BRAND_NEW_KIT);
+		                   : popup(TextId::CanOnlyImportWholeFolderIntoBrandNewKit);
 	}
 	std::array<uint8_t, context_menu::kMaxOptions> available{};
 	if (context_menu::sample_browser_synth_options(ctx_, current_is_folder(), available) == 0) {

@@ -20,7 +20,6 @@
 ///        of main's value rules, pinned against `main`'s own numbers.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "plugin/types/display_mapping.h"
 #include "project/iterance.h"
@@ -71,8 +70,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/project_bridge/patch_cable_words.h"
 #include "modulation/params/param.h"
 #include "modulation/sync.h"
@@ -102,8 +99,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::shell::SceneId;
@@ -133,7 +132,6 @@ struct Rig {
 	                               /*kit_global_fx=*/false);
 
 	Rig() {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::base::notify::dirty().drain();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 	}
@@ -359,8 +357,8 @@ describe leaf_words("scenes::menu full-screen Decimal words", $ {
 		deluge::ui::test::Rig48 main_words;
 		deluge::ui::widgets::core::ScrollText scroll;
 		(void)deluge::ui::widgets::oled::show_toggle(main_words.frame, deluge::ui::widgets::oled::menu_rect(main_words.frame), false,
-		                               deluge::l10n::get(String::STRING_FOR_DISABLED),
-		                               deluge::l10n::get(String::STRING_FOR_ENABLED), scroll);
+		                               deluge::ui::l10n::c_str(TextId::Disabled),
+		                               deluge::ui::l10n::c_str(TextId::Enabled), scroll);
 		bool same = true;
 		for (int y = 19; y < 48; y++) {
 			for (int x = 0; x < 128; x++) {
@@ -378,7 +376,7 @@ describe leaf_words("scenes::menu full-screen Decimal words", $ {
 		rig.input.horizontal = -1;
 		draw(rig, 0);
 		expect(decimal_pos()).to_equal(1);
-		rig.reference.draw_string_centred(deluge::l10n::get(String::STRING_FOR_OFF), 20, deluge::ui::gfx::oled::FontId::MetricBold20);
+		rig.reference.draw_string_centred(deluge::ui::l10n::c_str(TextId::Off), 20, deluge::ui::gfx::oled::FontId::MetricBold20);
 		expect(rows_match(rig, 20, 42)).to_be_true();
 
 		deluge::ui::test::Rig48 turned;
@@ -506,7 +504,7 @@ describe leaf_texts("scenes::menu full-screen value texts", $ {
 	it("names a MIDI preset's 128 NONE on the full screen, and leaves the rest as digits", _ {
 		Rig r;
 		for (const Node* n : {&nodes::midi_bank, &nodes::midi_sub_bank, &nodes::midi_pgm}) {
-			expect(screen_text(*n, r.ctx, 128)).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_NONE)});
+			expect(screen_text(*n, r.ctx, 128)).to_equal(std::string{deluge::ui::l10n::c_str(TextId::None)});
 			expect(screen_text(*n, r.ctx, 7)).to_equal(std::string{});
 		}
 	});
@@ -524,7 +522,7 @@ describe leaf_texts("scenes::menu full-screen value texts", $ {
 	it("names a sound's MIDI output channel 0 Off, from l10n as main's channel screen does", _ {
 		Rig r;
 		expect(screen_text(nodes::output_midi_channel, r.ctx, 0))
-		    .to_equal(std::string{deluge::l10n::get(String::STRING_FOR_OFF)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(TextId::Off)});
 		expect(screen_text(nodes::output_midi_channel, r.ctx, 5)).to_equal(std::string{});
 	});
 
@@ -563,7 +561,7 @@ describe leaf_texts("scenes::menu full-screen value texts", $ {
 	it("names the reverb ducking's AUTO on its full screen", _ {
 		Rig r;
 		expect(screen_text(nodes::reverb_sidechain_volume, r.ctx, -1))
-		    .to_equal(std::string{deluge::l10n::get(String::STRING_FOR_AUTO)});
+		    .to_equal(std::string{deluge::ui::l10n::c_str(TextId::Auto)});
 		expect(screen_text(nodes::reverb_sidechain_volume, r.ctx, 20)).to_equal(std::string{});
 	});
 
@@ -639,7 +637,7 @@ describe leaf_sync_names("scenes::menu sync-level names", $ {
 		expect(name_of(nodes::record_quantize, r.ctx, 7)).to_equal(std::string{"16th-notes"});
 		expect(name_of(nodes::record_quantize, r.ctx, 3)).to_equal(std::string{"1-bar"});
 		expect(name_of(nodes::record_quantize, r.ctx, 1)).to_equal(std::string{"4-bar"});
-		expect(name_of(nodes::record_quantize, r.ctx, 0)).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_OFF)});
+		expect(name_of(nodes::record_quantize, r.ctx, 0)).to_equal(std::string{deluge::ui::l10n::c_str(TextId::Off)});
 	});
 
 	it("draws record quantize's screen the same whatever the song's tick magnitude", _ {
@@ -873,8 +871,8 @@ describe leaf_present("scenes::menu -- the present step's structs for a list and
 		st.edit_bool = true;
 		const deluge::ui::views::oled::MenuToggle m = menu::present_toggle(r.ctx, st, nodes::osc_sync, text);
 		expect(m.value).to_be_true();
-		expect(std::string{m.off}).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_DISABLED)});
-		expect(std::string{m.on}).to_equal(std::string{deluge::l10n::get(String::STRING_FOR_ENABLED)});
+		expect(std::string{m.off}).to_equal(std::string{deluge::ui::l10n::c_str(TextId::Disabled)});
+		expect(std::string{m.on}).to_equal(std::string{deluge::ui::l10n::c_str(TextId::Enabled)});
 	});
 
 	it("presents a range's two ends spelled, and one end alone when they meet with no edge selected", _ {

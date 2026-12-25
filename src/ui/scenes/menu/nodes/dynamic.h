@@ -54,7 +54,6 @@
 ///     owns the window and the scroll, so this builds every row and lets the widget pick the slice -- the same
 ///     simplification `MultiRangeItem` and `PatchCablesItem` make.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
@@ -66,6 +65,7 @@
 
 import std.compat;
 import deluge.midi.device_id;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -87,16 +87,16 @@ struct DeviceRows {
 
 /// `cv::Selection::getOptions`: one row per physical CV output. The page draws these and the menu dump lists them.
 inline constexpr uint16_t kCvOutputNames[] = {
-    sid(deluge::l10n::String::STRING_FOR_CV_OUTPUT_1),
-    sid(deluge::l10n::String::STRING_FOR_CV_OUTPUT_2),
+    sid(deluge::ui::l10n::TextId::CvOutput1),
+    sid(deluge::ui::l10n::TextId::CvOutput2),
 };
 
 /// `gate::Selection::getOptions`: the four gate outputs, then the minimum-off-time page -- the one-past-the-last
 /// option `gate_selection_chain` tests for. The page draws these and the menu dump lists them.
 inline constexpr uint16_t kGateOutputNames[] = {
-    sid(deluge::l10n::String::STRING_FOR_GATE_OUTPUT_1),    sid(deluge::l10n::String::STRING_FOR_GATE_OUTPUT_2),
-    sid(deluge::l10n::String::STRING_FOR_GATE_OUTPUT_3),    sid(deluge::l10n::String::STRING_FOR_GATE_OUTPUT_4),
-    sid(deluge::l10n::String::STRING_FOR_MINIMUM_OFF_TIME),
+    sid(deluge::ui::l10n::TextId::GateOutput1),    sid(deluge::ui::l10n::TextId::GateOutput2),
+    sid(deluge::ui::l10n::TextId::GateOutput3),    sid(deluge::ui::l10n::TextId::GateOutput4),
+    sid(deluge::ui::l10n::TextId::MinimumOffTime),
 };
 
 /// @brief `cv::Selection` -- pick which CV output the `cv_submenu` pages address.

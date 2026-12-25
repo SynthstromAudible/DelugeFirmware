@@ -29,7 +29,6 @@
 /// reached.
 
 #include "board_layout.hpp"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_automation_glue.h"
@@ -119,6 +118,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.l10n.id;
 
 using deluge::ui::gfx::Color;
 
@@ -252,7 +252,7 @@ void open_menu_node(Song& song, InstrumentClip* clip, const Node& node) {
 ///        this is "a node with no param binding" for the sidebar example.
 bool g_toggle_state = false;
 constexpr Node no_param_node = menu::toggle_item(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_ENABLED),
+    std::to_underlying(deluge::ui::l10n::TextId::Enabled),
     [](const MenuContext&) { return static_cast<int32_t>(g_toggle_state); },
     [](const MenuContext&, int32_t v) { g_toggle_state = v != 0; });
 
@@ -261,7 +261,7 @@ constexpr Node no_param_node = menu::toggle_item(
 ///        one (paired with a clip left at its default `Kind::NONE` / `kNoParamID`, or explicitly
 ///        set to a different param).
 constexpr Node param_node = menu::param(
-    static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_FREQUENCY),
+    std::to_underlying(deluge::ui::l10n::TextId::Frequency),
     deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{static_cast<uint32_t>(params::LOCAL_LPF_FREQ)}));
 
 } // namespace

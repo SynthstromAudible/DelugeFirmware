@@ -27,13 +27,13 @@
 ///       legacy's `DecimalWithoutScrolling` does (`audio_compressor::CompressorValue`); their banners and screens show
 ///       `getDisplayValue()`'s real units through `compressor_banner`/`compressor_screen`.
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -54,17 +54,16 @@ ValueText compressor_banner(const MenuContext& ctx, int32_t value, ValueTextUse 
 template <CompressorShown kWhich>
 ValueText compressor_screen(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);
 
-inline constexpr Node comp_threshold =
-    param(sid(deluge::l10n::String::STRING_FOR_THRESHOLD),
-	      sound_param(deluge::instruments::classic::param::kCompressorThreshold), Hint::Bar, nullptr,
-	      sid(deluge::l10n::String::STRING_FOR_COMP_THRESHOLD_MENU_TITLE), Scaling::HalfPrecision);
+inline constexpr Node comp_threshold = param(
+    sid(deluge::ui::l10n::TextId::Threshold), sound_param(deluge::instruments::classic::param::kCompressorThreshold),
+    Hint::Bar, nullptr, sid(deluge::ui::l10n::TextId::CompThresholdMenuTitle), Scaling::HalfPrecision);
 // The decimal-place counts are the `getNumDecimalPlaces()` overrides of `audio_compressor::CompressorValue`, `Release`
 // and `Blend`; the hints are the `getRenderingStyle()` overrides of `CompressorValue`, `Attack`, `Release` and
 // `SideHPF`.
 inline constexpr Node comp_ratio = with_leaf_text(
     with_value_text(
         with_horizontal_step(
-            with_hint(with_decimal_places(setting_item(sid(deluge::l10n::String::STRING_FOR_RATIO), Kind::Decimal,
+            with_hint(with_decimal_places(setting_item(sid(deluge::ui::l10n::TextId::Ratio), Kind::Decimal,
 			                                           {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT,
 			                                            .path = "audioCompressor/ratio"}),
 			                              2),
@@ -75,7 +74,7 @@ inline constexpr Node comp_ratio = with_leaf_text(
 inline constexpr Node comp_blend = with_leaf_text(
     with_value_text(
         with_horizontal_step(
-            with_hint(with_decimal_places(setting_item(sid(deluge::l10n::String::STRING_FOR_BLEND), Kind::Decimal,
+            with_hint(with_decimal_places(setting_item(sid(deluge::ui::l10n::TextId::Blend), Kind::Decimal,
 			                                           {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT,
 			                                            .path = "audioCompressor/compBlend"}),
 			                              0),
@@ -87,12 +86,12 @@ inline constexpr Node comp_attack = with_leaf_text(
     with_value_text(
         with_horizontal_step(
             with_column_name(
-                with_hint(with_decimal_places(setting_item(sid(deluge::l10n::String::STRING_FOR_ATTACK), Kind::Decimal,
+                with_hint(with_decimal_places(setting_item(sid(deluge::ui::l10n::TextId::Attack), Kind::Decimal,
 				                                           {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT,
 				                                            .path = "audioCompressor/attack"}),
 				                              2),
 				          Hint::Attack),
-                sid(deluge::l10n::String::STRING_FOR_ATTACK_SHORT)),
+                sid(deluge::ui::l10n::TextId::AttackShort)),
             HorizontalStep{.coarse = 1, .fine = 1}),
         compressor_banner<CompressorShown::Attack>),
     compressor_screen<CompressorShown::Attack>);
@@ -100,19 +99,19 @@ inline constexpr Node comp_release = with_leaf_text(
     with_value_text(
         with_horizontal_step(
             with_column_name(
-                with_hint(with_decimal_places(setting_item(sid(deluge::l10n::String::STRING_FOR_RELEASE), Kind::Decimal,
+                with_hint(with_decimal_places(setting_item(sid(deluge::ui::l10n::TextId::Release), Kind::Decimal,
 				                                           {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT,
 				                                            .path = "audioCompressor/release"}),
 				                              1),
 				          Hint::Release),
-                sid(deluge::l10n::String::STRING_FOR_RELEASE_SHORT)),
+                sid(deluge::ui::l10n::TextId::ReleaseShort)),
             HorizontalStep{.coarse = 1, .fine = 1}),
         compressor_banner<CompressorShown::Release>),
     compressor_screen<CompressorShown::Release>);
 inline constexpr Node comp_hpf = with_leaf_text(
     with_value_text(
         with_horizontal_step(
-            with_hint(with_decimal_places(setting_item(sid(deluge::l10n::String::STRING_FOR_HPF), Kind::Decimal,
+            with_hint(with_decimal_places(setting_item(sid(deluge::ui::l10n::TextId::Hpf), Kind::Decimal,
 			                                           {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT,
 			                                            .path = "audioCompressor/compHPF"}),
 			                              2),
@@ -123,8 +122,8 @@ inline constexpr Node comp_hpf = with_leaf_text(
 
 inline constexpr const Node* kCompChildren[] = {&comp_threshold, &comp_ratio,   &comp_blend,
                                                 &comp_attack,    &comp_release, &comp_hpf};
-inline constexpr Node audio_comp = submenu(sid(deluge::l10n::String::STRING_FOR_COMMUNITY_FEATURE_MASTER_COMPRESSOR),
-                                           kCompChildren, Layout::Horizontal);
+inline constexpr Node audio_comp =
+    submenu(sid(deluge::ui::l10n::TextId::CommunityFeatureMasterCompressor), kCompChildren, Layout::Horizontal);
 
 /// @brief This file's contribution to `kBatch1Roots`: `audioCompMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`).
 ///

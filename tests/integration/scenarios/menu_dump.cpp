@@ -50,9 +50,7 @@
 ///     abstract. The dump builds no `MenuContext` to expand against, and the walk never reads one: the only
 ///     `MenuContext`s it makes are the ones `option_names` asks the names hooks in (`g_names_contexts`): empty ones
 ///     with a source index, and the booted song's first instrument clip as its row editor sees it, for the values an
-///     owner adds. They feed only `"options"`, `"range"` and `"format"`, never the walk. The one line that is
-///     load-bearing is `l10n::chosenLanguage = &l10n::built_in::english;` in `dump_menu_tree`: `text_of()` segfaults
-///     without it.
+///     owner adds. They feed only `"options"`, `"range"` and `"format"`, never the walk.
 ///   * a node that offers values -> `"options"`, its value names in list order (`option_names`):
 ///     a target row's name table (with the names it takes with no audio input plugged in merged in), static
 ///     `bind.names`, a `bind.dynamic_names` hook asked in each of `g_names_contexts` and merged (`merge_names`), or a
@@ -93,7 +91,7 @@
 ///     everywhere else in this registry too.
 ///   * `"name"`/`"title"` are resolved display text (`deluge_profile().text_or_digits`), not the
 ///     l10n symbolic key the Python schema carries: `Node::name`/`Node::title` are plain
-///     `uint16_t` ids with no reverse mapping back to a `STRING_FOR_...` spelling, and resolved
+///     `uint16_t` ids with no reverse mapping back to a key spelling, and resolved
 ///     text is what a JSON consumer -- or a human spot-checking this dump against
 ///     `website/src/content/docs/reference/menu_hierarchies.mdx` -- actually wants.
 ///   * `"description"` is dropped entirely -- structurally absent from every emitted entry, not present-but-empty. The
@@ -121,8 +119,8 @@
 /// `options`, `range`, `rows`, `select_chain`, `shortcuts`, `title`, `type`) baked into `emit_node`'s own
 /// field-by-field writes rather than sorted at runtime --
 /// there is no hash-map/set iteration anywhere on the emission path. `text_of` resolves through
-/// `l10n::chosenLanguage`, pinned at the start of `dump_menu_tree` to the built-in English table before the walk
-/// starts, so every run resolves the same language regardless of process environment. Two-space
+/// `deluge::ui::l10n::current()`, the built-in English locale unless something selects another, which nothing in
+/// the dump does, so every run resolves the same language regardless of process environment. Two-space
 /// indentation, one trailing newline at end of file. golden_vt_render's `menu_dump` scenario writes it, and
 /// the `ui-menu-dump` gate compares the result byte for byte with the committed
 /// `website/src/data/generated/menu-tree.json`.
@@ -133,9 +131,7 @@
 #include "arp/params.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/l10n/setting_names.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -182,6 +178,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.ui.l10n.id;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
@@ -341,8 +339,8 @@ std::vector<std::string> row_option_names(const deluge::ui::scenes::bind::Target
 	const auto spelled = [](const deluge::l10n::SettingNames* table) {
 		std::vector<std::string> out;
 		if (table != nullptr) {
-			for (const deluge::l10n::String id : table->choices) {
-				out.push_back(text_of(static_cast<uint16_t>(id)));
+			for (const deluge::ui::l10n::TextId id : table->choices) {
+				out.push_back(text_of(std::to_underlying(id)));
 			}
 		}
 		return out;
@@ -1181,9 +1179,8 @@ void emit_node(std::string& out, const menu::Node& node, int brace_level) {
 
 bool deluge::ui::scenes::menu::dump_menu_tree(std::string& out) {
 	// `text_of` below resolves every "name"/"title" through `deluge_profile().text_or_digits`,
-	// which reads the selected locale. Pinned to English (the default) rather than read from the
-	// environment so a run's language can never silently vary.
-	deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
+	// which reads the locale in use: English, the default, which nothing here or in the
+	// environment changes, so a run's language can never silently vary.
 	build_names_contexts();
 
 	uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);

@@ -26,8 +26,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/shell/notices.h"
 
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/browser_host.h"
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
@@ -68,6 +66,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.ui.l10n;
 
 using deluge::ui::gfx::Color;
 
@@ -356,7 +355,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		bytes[1] = std::byte{0x44}; // the manufacturer byte: Yamaha's is 0x43
 		expect(deluge::storage::browse::loadDxCartridgeBytes(bytes)).to_be_false();
 		uitest::present_outcomes();
-		expect(p.seen()).to_equal(std::vector<std::string>{std::string{"popup: "} + deluge::l10n::get(deluge::l10n::String::STRING_FOR_DX_ERROR_SYSEX_ID)});
+		expect(p.seen()).to_equal(std::vector<std::string>{std::string{"popup: "} + deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::DxErrorSysexId)});
 		delete bank();
 		bank() = saved;
 	});
@@ -402,7 +401,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 	});
 	it("opens the .syx browser on DX7 from DX7 source's browse row, whose BACK returns to DX7 source", _ {
 		DxCard card;
-		select_language();
+		drain_notices();
 		MenuRig r;
 		r.open(nodes::dx_menu);
 		expect(static_cast<int32_t>(r.cursor())).to_equal(0);
@@ -430,7 +429,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		// BROKEN.SYX so the fixture card stays whole for the examples after it.
 		DxCard card;
 		TrashFile trash;
-		select_language();
+		drain_notices();
 		MenuRig r;
 		r.open(nodes::dx_menu);
 		r.select();
@@ -461,7 +460,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		expect(browser_scene().current_is_folder()).to_be_true();
 		shift_save(r);
 		expect(popup_text(r)).to_equal(
-		    std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE)});
+		    std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::FoldersCannotBeDeletedOnTheDeluge)});
 		expect(delete_menu_up(r)).to_be_false();
 		r.back();
 		settle(r);
@@ -469,7 +468,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 
 	it("a re-read of the cartridge page redraws and loads nothing: the program and the cursor stay", _ {
 		// `DxCartridge::readValueAgain` only redraws; `beginSession` is what loads the first program.
-		select_language();
+		drain_notices();
 		MenuRig r;
 		r.song.instrument->mightExistOnCard = false;
 		load_bank();
@@ -486,7 +485,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 
 	it("reads a bank and lands on the cartridge page under the browse row, whose BACK reopens the browser", _ {
 		DxCard card;
-		select_language();
+		drain_notices();
 		MenuRig r;
 		r.song.instrument->mightExistOnCard = false;
 		r.open(nodes::dx_menu);
@@ -513,7 +512,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 
 	it("leaves the browser up with the read error when the file is no bank", _ {
 		DxCard card;
-		select_language();
+		drain_notices();
 		spec::PopupCapture p;
 		MenuRig r;
 		r.open(nodes::dx_menu);
@@ -533,7 +532,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 
 	it("forgets the read when BACK leaves the browser before it ends", _ {
 		DxCard card;
-		select_language();
+		drain_notices();
 		PendingSharedRead pending;
 		MenuRig r;
 		r.open(nodes::dx_menu);
@@ -552,7 +551,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 
 	it("takes no second file while a read is out, as DxSyxBrowser's in-flight guard does", _ {
 		DxCard card;
-		select_language();
+		drain_notices();
 		MenuRig r;
 		const deluge::ui::scenes::spec::UseBrowserHost use{deluge::ui::scenes::spec::fake_browser_host()};
 		deluge::ui::scenes::spec::fake_browser_host().clear();
@@ -575,7 +574,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 
 	it("leaves the browser up for another file when the read cannot start, answering after the tick that asked", _ {
 		DxCard card;
-		select_language();
+		drain_notices();
 		PendingSharedRead pending;
 		MenuRig r;
 		r.open(nodes::dx_menu);
@@ -604,7 +603,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 		// `pollShellBrowserHost` delivers first: the held Idle clears the browser's wait, and the same poll's
 		// `pollDxCartridgeRead` then cancels the read already out, as main's browser drops a read it no longer waits for.
 		DxCard card;
-		select_language();
+		drain_notices();
 		PendingSharedRead pending;
 		MenuRig r;
 		r.open(nodes::dx_menu);
@@ -664,7 +663,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 
 	it("closes the whole menu on SELECT, as legacy's exitCompletely does, rather than going up a level", _ {
 		DxCard card;
-		select_language();
+		drain_notices();
 		MenuRig r;
 		r.open(nodes::dx_menu);
 		r.select();
@@ -716,7 +715,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 	});
 
 	it("presents the bank's programs as the cartridge page's rows, and none with no bank", _ {
-		select_language();
+		drain_notices();
 		load_bank();
 		MenuRig r;
 		r.open(nodes::dx_cartridge);
@@ -736,7 +735,7 @@ describe dx_cartridge("the DX7 cartridge", ${
 	});
 
 	it("draws the cartridge page's title only with no bank, and loads nothing on a turn", _ {
-		select_language();
+		drain_notices();
 		DX7Cartridge* const held = std::exchange(bank(), nullptr);
 		MenuRig r;
 		bind::test::RecordingSoundWrites writes;

@@ -2,7 +2,6 @@
 /// @brief `MarkerScene`. See `marker_scene.h`.
 
 #include "ui/scenes/marker/marker_scene.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "project/device_settings.h"
@@ -39,6 +38,7 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.tween;
 import deluge.ui.gfx.palette;
@@ -49,7 +49,7 @@ namespace deluge::ui::scenes::marker {
 /// @brief The pad grid's main columns.
 constexpr int32_t kMainCols = deluge::ui::gfx::grid::kDelugeGrid.main_cols;
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::Result;
 using deluge::ui::shell::SceneId;
@@ -60,8 +60,8 @@ using deluge::ui::shell::UiEvent;
 
 namespace {
 
-constexpr uint16_t sid(String s) {
-	return static_cast<uint16_t>(s);
+constexpr uint16_t sid(TextId s) {
+	return std::to_underlying(s);
 }
 
 /// @brief The last frame a range's loop point can name: its record (`synth::SourceRange`'s zone) and the preset and
@@ -362,7 +362,7 @@ void MarkerScene::set_loop_locked(bool locked, bool announce) {
 		services::view_state().set_sample_view(*view_key_, v);
 	}
 	if (announce) {
-		pending_popup_ = locked ? String::STRING_FOR_LOOP_LOCKED : String::STRING_FOR_LOOP_FREE;
+		pending_popup_ = locked ? TextId::LoopLocked : TextId::LoopFree;
 	}
 }
 
@@ -756,11 +756,11 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 			proposed_end = int64_t{z.loop_start} + 2 * loop_length;
 			if (proposed_end <= static_cast<int64_t>(z.end) && proposed_end <= kLastLoopPoint) {
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_DOUBLED)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopDoubled)});
 			}
 			else {
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_TOO_LONG)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopTooLong)});
 				return r;
 			}
 		}
@@ -768,11 +768,11 @@ Result MarkerScene::horizontal_encoder(int32_t offset, bool zooming, bool shift)
 			if (loop_length > 2) {
 				proposed_end = int64_t{z.loop_start} + (loop_length >> 1);
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_HALVED)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopHalved)});
 			}
 			else {
 				(void)r.actions.try_push_back(
-				    Action{.kind = Action::Kind::Popup, .popup_string = sid(String::STRING_FOR_LOOP_TOO_SHORT)});
+				    Action{.kind = Action::Kind::Popup, .popup_string = sid(TextId::LoopTooShort)});
 				return r;
 			}
 		}
