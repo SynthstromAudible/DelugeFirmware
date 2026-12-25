@@ -2,7 +2,12 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""l10n_respell: each legacy spelling becomes its ui/l10n one, and respelled code is left alone."""
+"""l10n_respell: each legacy spelling becomes its ui/l10n one, and respelled code is left alone.
+
+Gate l10n-respell-selftest:
+    the respell rewrites the legacy string names, lookups and includes as ui/l10n's, leaves code already respelled
+    as it is, and refuses a name it cannot map rather than guess
+"""
 
 from __future__ import annotations
 
