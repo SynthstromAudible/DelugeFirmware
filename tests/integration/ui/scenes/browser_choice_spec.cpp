@@ -1650,7 +1650,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 			ModelStackWithNoteRow* with_row = model.song.clip->getNoteRowForYNote(row->y(), stack);
 			(void)row->attemptNoteAdd(0, 24, 64, deluge::project::kProbabilityValueCount, row->getDefaultIterance(), 0, with_row);
 		}
-		expect(static_cast<int32_t>(row->notes.size())).to_equal(1);
+		expect(static_cast<int32_t>(row->notes().size())).to_equal(1);
 		model.song.song->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		model.song.song->persistentView.xZoom[NAVIGATION_CLIP] = 48;
 		const int32_t note_y = row->y();

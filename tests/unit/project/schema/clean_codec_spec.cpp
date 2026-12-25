@@ -81,12 +81,14 @@ describe clean_codec("the clean format's envelope", ${
 
 	it("reads a row's notes as the firmware's reader would hold them, whatever the file's fields say", _ {
 		SongDocument song = legacy_song();
-		song.clips.at(10).note_rows.front().notes = {
+		const std::vector<Note> written{
 		    {.pos = 0, .length = 8, .velocity = kDefaultVelocity, .probability = kFollowPreviousProbability | kProbabilityValueCount, .lift = kDefaultLift},
 		    {.pos = 4, .length = 2, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .lift = kDefaultLift}, // starts before the note before ends
-		    {.pos = 8, .length = 2, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .iterance = {.divisor = 0, .steps = 0x05}, .lift = kDefaultLift}}; // no cycle of divisor 0 plays these steps // no cycle of divisor 0 plays these steps
+		    {.pos = 8, .length = 2, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .iterance = {.divisor = 0, .steps = 0x05}, .lift = kDefaultLift}}; // no cycle of divisor 0 plays these steps
+		expect(song.clips.at(10).note_rows.front().notes.assign(written).has_value()).to_be_true(); // no cycle of divisor 0 plays these steps
 		const auto back = decode_clean(through_text(encode_clean(song, kFirmware, plugins())), plugins());
-		expect(back->value.clips.at(10).note_rows.front().notes)
+		const auto& read = back->value.clips.at(10).note_rows.front().notes;
+		expect(std::vector<Note>(read.begin(), read.end()))
 		    .to_equal(std::vector<Note>{
 		        {.pos = 0, .length = 8, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .lift = kDefaultLift},
 		        {.pos = 8, .length = 2, .velocity = kDefaultVelocity, .probability = kProbabilityValueCount, .lift = kDefaultLift}});

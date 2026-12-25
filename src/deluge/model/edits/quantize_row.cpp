@@ -36,7 +36,7 @@ std::expected<Inverse, Error> QuantizeRow::apply(Context& ctx) {
 	}
 	NoteVector current;
 	try {
-		current = target->row->notes;
+		current = target->row->notes();
 	} catch (deluge::exception&) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
@@ -44,7 +44,7 @@ std::expected<Inverse, Error> QuantizeRow::apply(Context& ctx) {
 	if (ctx.step != nullptr) {
 		if (auto* run = static_cast<SetRowNotes*>(run_in_step(*ctx.step, MergeKey::ROW_NOTES, row_scope(address_)))) {
 			try {
-				target->row->notes = run->notes();
+				target->row->notes() = run->notes();
 			} catch (deluge::exception&) {
 				return std::unexpected(Error::INSUFFICIENT_RAM);
 			}
@@ -53,7 +53,7 @@ std::expected<Inverse, Error> QuantizeRow::apply(Context& ctx) {
 	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	const uint32_t seed = seed_ ^ static_cast<uint32_t>((row_scope(address_) * 0x9E3779B97F4A7C15ULL) >> 32);
 	if (const Error error = target->row->quantize(stack, increment_, amount_, seed); error != Error::NONE) {
-		target->row->notes.swap(current); // refused: the notes as they were
+		target->row->notes().swap(current); // refused: the notes as they were
 		return std::unexpected(error);
 	}
 	target->clip->expectEvent();
@@ -75,7 +75,7 @@ void restore_runs_except(Context& ctx, const Action& step, std::span<const proje
 		}
 		if (const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, run->address())) {
 			try {
-				target->row->notes = run->notes();
+				target->row->notes() = run->notes();
 			} catch (deluge::exception&) {
 				continue; // no room: the row keeps the turn, and undo still restores it
 			}

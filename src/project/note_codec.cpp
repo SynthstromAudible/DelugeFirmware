@@ -1,8 +1,10 @@
 #include "project/note_codec.h"
 
 #include "project/iterance.h"
+#include "project/model_memory.h"
 #include "project/note.h"
 #include "project/note_probability.h"
+#include "project/note_sequence.h"
 #include "project/timeline_limits.h"
 #include "serialization/firmware_version.h"
 #include "serialization/tree.h"
@@ -158,6 +160,22 @@ std::vector<Note> decode_notes(const Value& row_element, const FirmwareVersion& 
 		read_list(*list, notes);
 	}
 	return notes;
+}
+
+void normalise_notes(NoteSequence& notes) {
+	std::vector<Note> flat(notes.begin(), notes.end());
+	normalise_notes(flat);
+	if (!notes.assign(flat)) {
+		model_out_of_memory();
+	}
+}
+
+uint32_t notes_fingerprint(const NoteSequence& notes) noexcept {
+	NotesFingerprint fingerprint{notes.size()};
+	for (const Note& note : notes) {
+		fingerprint.add(note);
+	}
+	return fingerprint.value();
 }
 
 uint32_t notes_fingerprint(std::span<const Note> notes) noexcept {

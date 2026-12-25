@@ -107,9 +107,9 @@ inline void prepare_kit_sixteen_rows() {
 		Drum* const drum = spec::add_drum<SoundDrum>(f);
 		int32_t index = 0;
 		NoteRow* const row = clip->getNoteRowForDrum(drum, &index);
-		if (const auto at = row->notes.insertSorted((i % 4) * square); at.has_value()) {
-			row->notes[*at].length = square;
-			row->notes[*at].velocity = static_cast<uint8_t>(static_cast<uint8_t>(40 + i));
+		if (const auto at = row->notes().insert_sorted((i % 4) * square); at.has_value()) {
+			row->notes()[*at].length = square;
+			row->notes()[*at].velocity = static_cast<uint8_t>(static_cast<uint8_t>(40 + i));
 		}
 	}
 	static_cast<Kit*>(clip->output)->select_drum(first_selected);
@@ -193,7 +193,7 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 	for (NoteRow& row : static_cast<InstrumentClip*>(current)->noteRows) {
 		const int32_t id =
 		    row.drum != nullptr && row.drum->id() ? 10000 + static_cast<int32_t>(*row.drum->id()) : row.y();
-		for (Note& note : row.notes) {
+		for (Note& note : row.notes()) {
 			out.emplace_back(id, note.pos, note.length, note.velocity);
 		}
 	}

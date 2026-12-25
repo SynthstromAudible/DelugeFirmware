@@ -40,7 +40,7 @@ describe note_fingerprint("a note row's notes fingerprint", ${
 		auto removed = two_notes(); removed.pop_back();
 		expect(notes_fingerprint(added)).not_().to_equal(notes_fingerprint(two_notes()));
 		expect(notes_fingerprint(removed)).not_().to_equal(notes_fingerprint(two_notes()));
-		expect(notes_fingerprint({})).not_().to_equal(notes_fingerprint(removed));
+		expect(notes_fingerprint(std::span<const Note>{})).not_().to_equal(notes_fingerprint(removed));
 	});
 });
 

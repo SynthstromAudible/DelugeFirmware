@@ -63,7 +63,7 @@ Note* find_note(int32_t row, int32_t pos) {
 		if (r.y() != row) {
 			continue;
 		}
-		for (Note& note : r.notes) {
+		for (Note& note : r.notes()) {
 			if (note.pos == pos) {
 				return &note;
 			}

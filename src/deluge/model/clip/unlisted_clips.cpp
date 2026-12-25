@@ -102,7 +102,7 @@ std::size_t UnlistedClips::memory_bytes(project::ClipId id) const noexcept {
 	const auto& clip = static_cast<const InstrumentClip&>(*at->kept.clip);
 	std::size_t bytes = sizeof(InstrumentClip);
 	for (const NoteRow& row : clip.noteRows) {
-		bytes += sizeof(NoteRow) + row.notes.size() * sizeof(Note);
+		bytes += sizeof(NoteRow) + row.notes().size() * sizeof(Note);
 	}
 	return bytes;
 }

@@ -1,5 +1,6 @@
 #include "project/doc_note_row.h"
 #include "project/iterance.h"
+#include "project/note.h"
 #include "project/note_probability.h"
 #include "project/schema/clip_schema.h"
 #include "serialization/parse_json.h"
@@ -34,7 +35,7 @@ inline constexpr sch::Schema<DocNoteRow> kRowSchema{&kNoteRowDesc};
 DocNoteRow row_with_notes() {
 	DocNoteRow row;
 	row.y = 60;
-	row.notes = {
+	const std::vector<Note> notes{
 	    {.pos = 0, .length = 24, .velocity = 100, .probability = 20, .iterance = {}, .fill = 0, .lift = 64},
 	    {.pos = 24,
 		 .length = 12,
@@ -51,6 +52,7 @@ DocNoteRow row_with_notes() {
 		 .fill = 2,
 		 .lift = 127},
 	};
+	(void)row.notes.assign(notes);
 	return row;
 }
 

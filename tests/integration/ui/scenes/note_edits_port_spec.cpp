@@ -146,8 +146,9 @@ project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pai
 /// @brief The note on @p row at square @p x.
 Note* note_at(project::NoteRowAddress row, uint32_t x) {
 	NoteRow* found = deluge::bridge::row_at(*currentSong, row);
-	return found != nullptr ? found->notes.tryGet(found->notes.firstAtOrAfter(static_cast<int32_t>(x * square())))
-	                        : nullptr;
+	return found != nullptr
+	           ? found->notes().try_get(found->notes().first_at_or_after(static_cast<int32_t>(x * square())))
+			   : nullptr;
 }
 
 /// @brief The melodic pitch pad row @p y of the current clip shows, as a row target with no row.
@@ -272,7 +273,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		if (row == nullptr) {
 			return;
 		}
-		row->notes.erase(row->notes.begin(), row->notes.end());
+		row->notes().erase(row->notes().begin(), row->notes().end());
 		root_input::open(); // the clip view takes the turns, as when it is the current UI
 		actionLogger.closeAction(ActionType::NOTE_EDIT); // the press's own step is done: a turn opens one of its own
 		const int32_t steps = undo_steps();
@@ -293,7 +294,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		if (press.has_value()) {
 			expect(static_cast<int32_t>(press->probability)).to_equal(19);
 		}
-		expect(row->notes.empty()).to_be_true();
+		expect(row->notes().empty()).to_be_true();
 		// the step a turn with its popup up opens, empty as no note changed
 		expect(undo_steps()).to_equal(steps + 1);
 		const Action* filed = actionLogger.firstAction[BEFORE];

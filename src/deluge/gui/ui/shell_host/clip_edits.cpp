@@ -146,7 +146,7 @@ public:
 	/// @param clip The clip, whose rows the turn neither adds nor removes.
 	explicit NotePlaces(const InstrumentClip& clip) {
 		for (const NoteRow& row : clip.noteRows) {
-			for (const Note& note : row.notes) {
+			for (const Note& note : row.notes()) {
 				places_.push_back({.pos = note.pos, .length = note.length});
 			}
 			row_ends_.push_back(static_cast<uint32_t>(std::ssize(places_)));
@@ -177,7 +177,7 @@ private:
 	/// @return Whether @p row's notes sit at @p places, in order.
 	[[nodiscard]] static bool same_places(const NoteRow& row, std::span<const NotePlace> places) {
 		auto place = places.begin();
-		for (const Note& note : row.notes) {
+		for (const Note& note : row.notes()) {
 			if (place == places.end() || *place++ != NotePlace{.pos = note.pos, .length = note.length}) {
 				return false;
 			}
@@ -449,7 +449,8 @@ public:
 		for (NoteRow& row : ic->noteRows) {
 			const int32_t pitch = row.y();
 			const int32_t to = destination(pitch);
-			if (to != pitch && std::ranges::any_of(row.notes, on_screen) && !ic->isScrollWithinRange(to - pitch, to)) {
+			if (to != pitch && std::ranges::any_of(row.notes(), on_screen)
+			    && !ic->isScrollWithinRange(to - pitch, to)) {
 				return false;
 			}
 		}
@@ -461,7 +462,7 @@ public:
 			if (to == pitch || !from) {
 				continue;
 			}
-			for (const Note& note : row.notes) {
+			for (const Note& note : row.notes()) {
 				if (on_screen(note)) {
 					moves.push_back({.from = *from,
 					                 .pos = note.pos,

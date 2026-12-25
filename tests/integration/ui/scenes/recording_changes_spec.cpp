@@ -70,7 +70,7 @@ NoteRowAddress row_address(spec::SongFixture& f, int32_t y) {
 
 std::size_t notes_at(spec::SongFixture& f, int32_t y) {
 	NoteRow* row = f.clip->getNoteRowForYNote(y);
-	return row != nullptr ? row->notes.size() : 0;
+	return row != nullptr ? row->notes().size() : 0;
 }
 
 /// The records in the newest step.
@@ -175,7 +175,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		                                                       .addition = ActionAddition::ALLOWED,
 		                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
 		    .to_equal(Error::NONE);
-		Note& recorded = f.clip->getNoteRowForYNote(60)->notes[0];
+		Note& recorded = f.clip->getNoteRowForYNote(60)->notes()[0];
 		const Note before = recorded;
 		recorded.length = 24;
 		deluge::channel::note_recording_change(
@@ -185,7 +185,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
-		expect(f.clip->getNoteRowForYNote(60)->notes[0].length).to_equal(24);
+		expect(f.clip->getNoteRowForYNote(60)->notes()[0].length).to_equal(24);
 		fresh(*f.song);
 	});
 

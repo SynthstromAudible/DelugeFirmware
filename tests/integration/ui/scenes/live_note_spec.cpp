@@ -9,6 +9,7 @@
 /// set on the playback handler as a running song with RECORD on would have it.
 
 #include "definitions_cxx.hpp"
+#include "model/note/note.h"
 #include "support/midi_live_group.h"
 #include "support/song_fixture.h"
 
@@ -94,7 +95,7 @@ std::string note_log(spec::SongFixture& f) {
 	out += "recorded=";
 	for (size_t i = 0; i < f.clip->noteRows.size(); ++i) {
 		const NoteRow& row = f.clip->noteRows[i];
-		for (const Note& note : row.notes) {
+		for (const Note& note : row.notes()) {
 			out += std::format("[{} {}+{}v{}]",
 			                   f.instrument->type == OutputType::KIT ? static_cast<int32_t>(i) : row.getNoteCode(),
 			                   note.pos, note.length, note.velocity);

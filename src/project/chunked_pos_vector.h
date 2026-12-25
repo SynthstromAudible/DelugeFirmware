@@ -150,6 +150,13 @@ public:
 		}
 		return *this;
 	}
+	/// @brief Equal when they hold equal elements in the same order, however chunked.
+	friend bool operator==(const ChunkedPosVector& a, const ChunkedPosVector& b)
+	requires std::equality_comparable<T>
+	{
+		return a.size() == b.size() && std::ranges::equal(a, b);
+	}
+
 	/// @brief A deep copy: each chunk copied. May throw the host's out-of-memory exception.
 	ChunkedPosVector(const ChunkedPosVector& other) : spine_{deep_copy(other.spine_)} {}
 	/// @brief The copy is made outside the section, the old chunks let go outside it: only the handover is masked.
@@ -343,6 +350,12 @@ public:
 		if (!rebuild_with(kEdit, [&](Chunk& flat) { flat.resize(new_size); })) {
 			model_out_of_memory();
 		}
+	}
+
+	/// @brief Holds @p elements in their order in place of what it held, chunked afresh; the caller keeps the order.
+	/// @return Success, or AllocError::OUT_OF_MEMORY with nothing changed.
+	std::expected<void, AllocError> assign(std::span<const T> elements) {
+		return rebuild_with(kEdit, [&](Chunk& flat) { flat.assign(elements.begin(), elements.end()); });
 	}
 
 	void swap(ChunkedPosVector& other) noexcept {

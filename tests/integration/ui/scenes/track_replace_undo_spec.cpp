@@ -165,9 +165,9 @@ void add_note(Song& song, InstrumentClip& clip, int32_t y_note, int32_t pos, int
 	ModelStackWithNoteRow* with_row =
 	    clip.getOrCreateNoteRowForYNote(y_note, setupModelStackWithTimelineCounter(memory, &song, &clip));
 	NoteRow* const row = with_row->getNoteRow();
-	if (const auto at = row->notes.insertSorted(pos); at.has_value()) {
-		row->notes[*at].length = length;
-		row->notes[*at].velocity = static_cast<uint8_t>(64);
+	if (const auto at = row->notes().insert_sorted(pos); at.has_value()) {
+		row->notes()[*at].length = length;
+		row->notes()[*at].velocity = static_cast<uint8_t>(64);
 	}
 }
 
@@ -332,9 +332,9 @@ spec::SongFixture& kit_song(spec::SongFixture& f, int32_t notes_per_row = 3) {
 		int32_t index = 0;
 		NoteRow* const row = f.clip->getNoteRowForDrum(drum, &index);
 		for (int32_t n = 0; row != nullptr && n < notes_per_row; ++n) {
-			if (const auto at = row->notes.insertSorted((r * 7) + (n * 3)); at.has_value()) {
-				row->notes[*at].length = 2;
-				row->notes[*at].velocity = static_cast<uint8_t>(static_cast<uint8_t>(40 + r));
+			if (const auto at = row->notes().insert_sorted((r * 7) + (n * 3)); at.has_value()) {
+				row->notes()[*at].length = 2;
+				row->notes()[*at].velocity = static_cast<uint8_t>(static_cast<uint8_t>(40 + r));
 			}
 		}
 	}

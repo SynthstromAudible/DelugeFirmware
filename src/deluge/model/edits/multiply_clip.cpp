@@ -10,6 +10,7 @@
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"
@@ -67,7 +68,7 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 		rows.reserve(clip->noteRows.size());
 		for (NoteRow& row : clip->noteRows) {
 			if (const std::optional<project::NoteRowId> id = row.row_id()) {
-				rows.push_back({.row = *id, .notes = row.notes, .direction = row.sequenceDirectionMode()});
+				rows.push_back({.row = *id, .notes = row.notes(), .direction = row.sequenceDirectionMode()});
 			}
 		}
 	} catch (deluge::exception&) {
@@ -96,7 +97,7 @@ std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
 	// The notes, as the multiply's own undo always restored them before halving
 	for (RowNotes& was : rows_) {
 		if (NoteRow* row = clip->find_row(was.row)) {
-			row->notes.swap(was.notes);
+			row->notes().swap(was.notes);
 			row->setSequenceDirectionModeRaw(was.direction);
 		}
 	}

@@ -27,6 +27,7 @@
 #include "project/doc_output.h"
 #include "project/drum_type.h"
 #include "project/main_keys.h"
+#include "project/model_memory.h"
 
 #include "project/midi_channels.h"
 #include "project/note_codec.h"
@@ -241,7 +242,9 @@ std::expected<void, LoadError> decode(const Value& rowElement, DocNoteRow& row, 
 	}
 	row.y = static_cast<int16_t>(std::max<int32_t>(row.y, static_cast<int16_t>(min_y)));
 	min_y = row.y + 1;
-	row.notes = decode_notes(rowElement, context.firmware);
+	if (!row.notes.assign(decode_notes(rowElement, context.firmware))) {
+		model_out_of_memory();
+	}
 	keep_main_keys(rowElement, MainKeyHome::NoteRow, row.extras);
 	return {};
 }

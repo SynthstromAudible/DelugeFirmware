@@ -134,6 +134,33 @@ struct RecordedNoteEnd {
 	bool moves;      ///< Whether it moves from the row's start to its end (a reversed take's wrap).
 };
 
+/// @brief A row's link to its record in its clip's DocClip: a move hands it over, leaving the moved-from row unbound,
+///        so no two rows ever name one record. A copy of a row starts unbound.
+class NoteRowRecordLink {
+public:
+	NoteRowRecordLink() = default;
+	NoteRowRecordLink(deluge::project::DocNoteRow* record) : record_(record) {} // NOLINT(google-explicit-constructor)
+	NoteRowRecordLink(const NoteRowRecordLink&) = delete;
+	NoteRowRecordLink& operator=(const NoteRowRecordLink&) = delete;
+	NoteRowRecordLink(NoteRowRecordLink&& other) noexcept : record_(std::exchange(other.record_, nullptr)) {}
+	NoteRowRecordLink& operator=(NoteRowRecordLink&& other) noexcept {
+		record_ = std::exchange(other.record_, nullptr);
+		return *this;
+	}
+	NoteRowRecordLink& operator=(deluge::project::DocNoteRow* record) noexcept {
+		record_ = record;
+		return *this;
+	}
+	~NoteRowRecordLink() = default;
+
+	operator deluge::project::DocNoteRow*() const noexcept { return record_; } // NOLINT(google-explicit-constructor)
+	deluge::project::DocNoteRow* operator->() const noexcept { return record_; }
+	[[nodiscard]] deluge::project::DocNoteRow* get() const noexcept { return record_; }
+
+private:
+	deluge::project::DocNoteRow* record_{nullptr};
+};
+
 class NoteRow {
 	// The container sorts by (and raw-writes at insert) the private y_ key.
 	friend class NoteRowVector;
@@ -151,7 +178,9 @@ public:
 	NoteRow(NoteRow const& other);
 	// Copy-and-move assignment (copy-construct a temporary, then move it in): reuses the audited copy ctor and
 	// the defaulted move-assign, which correctly frees the old param manager / notes / drum-name list. Needed
-	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable.
+	// because OrderedPosVector::insertAt inserts via vector::insert(pos, n, value), requiring CopyAssignable. A copy
+	// starts unbound: it copies the notes only when the source holds its own (a bound source's record copy carries
+	// them).
 	NoteRow& operator=(NoteRow const& other);
 
 	/// @return A number no other row of this session has had: it moves with the row, and a copy gets its own. What a
@@ -175,10 +204,6 @@ public:
 	[[nodiscard]] std::optional<int32_t> take_loaded_gate_channel() {
 		return std::exchange(loaded_gate_channel_, std::nullopt);
 	}
-	/// @brief Rebuild the DOM note pool from the engine note vector (save-time scratch).
-	///
-	/// No-op when this row is not bound to a DocNoteRow.
-	void rebuildDocNotes();
 	/// @brief Write the notes' anchor markers as the `noteAnchors` attribute, one byte per note in order, when any note
 	///        is marked; nothing when none is.
 	void writeNoteAnchors(Serializer& writer);
@@ -280,15 +305,26 @@ public:
 	deluge::modulation::TakeRepeats repeats;
 	Drum* drum;
 	OldDrumNameHead firstOldDrumName;
-	NoteVector notes{};
+	/// The row's notes while it is bound to no record; empty while it is (the record holds them). Read through notes().
+	NoteVector unbound_notes_{};
 
-	/// Non-owning pointer to this row's authoritative DOM record in its clip's DocClip.note_rows pool (the
-	/// persistence store for the scalars above). Bound at create/clone/load by InstrumentClip; nullptr until bound,
-	/// when the scalar accessors fall back to the engine caches.
-	deluge::project::DocNoteRow* docNoteRow_{nullptr};
+	/// @return The row's notes: its record's when it is bound, else its own.
+	[[nodiscard]] NoteVector& notes() noexcept { return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_; }
+	[[nodiscard]] const NoteVector& notes() const noexcept {
+		return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_;
+	}
+
+	/// Non-owning link to this row's authoritative record in its clip's DocClip.note_rows pool (the store for its
+	/// notes and the scalars above). Bound at create/clone/load by InstrumentClip; null until bound, when the scalar
+	/// accessors fall back to the engine caches and the notes are the row's own.
+	NoteRowRecordLink docNoteRow_;
 	uint32_t serial_{nextSerial()}; ///< See serial().
 	static uint32_t nextSerial();
-	void bindDocNoteRow(deluge::project::DocNoteRow* d) { docNoteRow_ = d; }
+	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding: letting go hands
+	/// the
+	///        record's notes to the row; binding hands the row's own to @p d when it holds any (a record bound with
+	///        notes and a row holding none keeps the record's).
+	void bindDocNoteRow(deluge::project::DocNoteRow* d);
 	// values for whole row
 	uint8_t probabilityValue;
 	deluge::project::Iterance iteranceValue;

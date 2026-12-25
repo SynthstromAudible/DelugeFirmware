@@ -202,7 +202,7 @@ static InstrumentClip* findClipWithNotes(Song* song, int32_t* rowWithNotes) {
 		}
 		auto* ic = static_cast<InstrumentClip*>(clips[i]);
 		for (int32_t r = 0; r < std::ssize(ic->noteRows); r++) {
-			if (ic->noteRows[r].notes.size() > 0) {
+			if (ic->noteRows[r].notes().size() > 0) {
 				*rowWithNotes = r;
 				return ic;
 			}
@@ -405,9 +405,9 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 	}
 
 	int32_t srcRowCount = std::ssize(src->noteRows);
-	int32_t srcNoteCount = src->noteRows[row].notes.size();
-	int32_t srcNote0Pos = src->noteRows[row].notes[0].pos;
-	int32_t srcNote0Vel = src->noteRows[row].notes[0].velocity;
+	int32_t srcNoteCount = src->noteRows[row].notes().size();
+	int32_t srcNote0Pos = src->noteRows[row].notes()[0].pos;
+	int32_t srcNote0Vel = src->noteRows[row].notes()[0].velocity;
 	Drum* srcDrum = src->noteRows[row].drum;
 	// MIDI clips have no main param collections (getUnpatchedParamSet() would freeze); only capture it when present.
 	bool hasMainParams = src->paramManager.containsAnyMainParamCollections();
@@ -426,10 +426,11 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 
 	if (clone != nullptr && clone != src) {
 		check(std::ssize(clone->noteRows) == srcRowCount, "plain clone: note-row count matches");
-		check(clone->noteRows[row].notes.size() == srcNoteCount, "plain clone: note count matches");
-		check(clone->noteRows[row].notes[0].pos == srcNote0Pos, "plain clone: note copied");
+		check(clone->noteRows[row].notes().size() == srcNoteCount, "plain clone: note count matches");
+		check(clone->noteRows[row].notes()[0].pos == srcNote0Pos, "plain clone: note copied");
 		// Distinct storage: the clone's notes live in a different buffer than the source's.
-		check(&clone->noteRows[row].notes[0] != &src->noteRows[row].notes[0], "plain clone: notes in distinct buffer");
+		check(&clone->noteRows[row].notes()[0] != &src->noteRows[row].notes()[0],
+		      "plain clone: notes in distinct buffer");
 		// Drum pointer shared by design.
 		check(clone->noteRows[row].drum == srcDrum, "plain clone: shares drum pointer");
 		// Clip-level param collections are freshly allocated (real copy, not aliasing). Only meaningful for
@@ -450,10 +451,11 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 		}
 
 		// Deep independence: mutate the source's note, the clone must not move.
-		src->noteRows[row].notes[0].velocity = static_cast<uint8_t>(srcNote0Vel ^ 0x3F);
-		check(clone->noteRows[row].notes[0].velocity == srcNote0Vel,
+		src->noteRows[row].notes()[0].velocity = static_cast<uint8_t>(srcNote0Vel ^ 0x3F);
+		check(clone->noteRows[row].notes()[0].velocity == srcNote0Vel,
 		      "plain clone: note velocity independent of source mutation");
-		src->noteRows[row].notes[0].velocity = static_cast<uint8_t>(srcNote0Vel); // restore for the reverse clone below
+		src->noteRows[row].notes()[0].velocity =
+		    static_cast<uint8_t>(srcNote0Vel); // restore for the reverse clone below
 	}
 
 	// --- 2. Reverse-flatten clone ---------------------------------------------------------------------
@@ -470,7 +472,7 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 	if (rclone != nullptr && rclone != src) {
 		check(rclone->sequenceDirectionMode == SequenceDirection::FORWARD,
 		      "reverse clone: direction flattened to FORWARD");
-		check(rclone->noteRows[row].notes.size() == srcNoteCount, "reverse clone: note count preserved");
+		check(rclone->noteRows[row].notes().size() == srcNoteCount, "reverse clone: note count preserved");
 	}
 
 	if (failures == 0) {

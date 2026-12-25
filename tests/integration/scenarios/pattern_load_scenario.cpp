@@ -137,7 +137,7 @@ std::vector<uint32_t> g_entryDuringReads;
 std::vector<std::string> notesOf(InstrumentClip* clip) {
 	std::vector<std::string> out;
 	for (NoteRow& row : clip->noteRows) {
-		for (Note& note : row.notes) {
+		for (Note& note : row.notes()) {
 			out.push_back(std::to_string(row.y()) + ":" + std::to_string(note.pos) + ":" + std::to_string(note.length)
 			              + ":" + std::to_string(note.velocity));
 		}

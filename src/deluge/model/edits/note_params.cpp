@@ -181,21 +181,21 @@ NoteRow* row_of(::InstrumentClip& clip, const project::NoteSpan& span) {
 
 /// @return The first note @p span reaches in @p row, or null.
 Note* first_in(NoteRow& row, const project::NoteSpan& span) {
-	Note* note = row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(span.pos)));
+	Note* note = row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(span.pos)));
 	return note != nullptr && in_span(note->pos, span) ? note : nullptr;
 }
 
 /// @brief Calls @p write on the note at @p pos and on its copies on every other screen the clip's wrap editing spans.
 template <typename Write>
 void for_each_copy(NoteRow& row, int32_t loop_length, uint32_t wrap, int32_t pos, Write&& write) {
-	if (row.notes.empty() || wrap == 0) {
+	if (row.notes().empty() || wrap == 0) {
 		return;
 	}
 	const uint32_t first = static_cast<uint32_t>(pos) % wrap;
 	const uint32_t screens = static_cast<uint32_t>(loop_length - 1) / wrap + 1;
 	for (uint32_t screen = 0; screen < screens; screen++) {
 		const auto at = static_cast<int32_t>(first + screen * wrap);
-		Note* note = row.notes.tryGet(row.notes.firstAtOrAfter(at));
+		Note* note = row.notes().try_get(row.notes().first_at_or_after(at));
 		if (note != nullptr && note->pos == at) {
 			write(*note);
 		}
@@ -385,9 +385,9 @@ std::expected<Inverse, Error> SetNoteParams::apply(Context& ctx) {
 		const int32_t loop_length = stack->getLoopLength();
 		// The span's notes, by position: a write never moves a note
 		std::vector<int32_t> positions;
-		for (int32_t i = row->notes.firstAtOrAfter(static_cast<int32_t>(span.pos));
-		     i < std::ssize(row->notes) && in_span(row->notes[i].pos, span); i++) {
-			positions.push_back(row->notes[i].pos);
+		for (int32_t i = row->notes().first_at_or_after(static_cast<int32_t>(span.pos));
+		     i < std::ssize(row->notes()) && in_span(row->notes()[i].pos, span); i++) {
+			positions.push_back(row->notes()[i].pos);
 		}
 		for (const int32_t pos : positions) {
 			if (!turn) {
@@ -521,19 +521,19 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 	switch (change.param) {
 	case RowParam::PROBABILITY:
 		row.probabilityValue = static_cast<uint8_t>(value);
-		for (Note& note : row.notes) {
+		for (Note& note : row.notes()) {
 			note.probability = static_cast<uint8_t>(value);
 		}
 		break;
 	case RowParam::ITERANCE:
 		row.iteranceValue = project::Iterance::from_packed(value);
-		for (Note& note : row.notes) {
+		for (Note& note : row.notes()) {
 			note.iterance = row.iteranceValue;
 		}
 		break;
 	case RowParam::FILL:
 		row.fillValue = static_cast<uint8_t>(value);
-		for (Note& note : row.notes) {
+		for (Note& note : row.notes()) {
 			note.fill = static_cast<uint8_t>(value);
 		}
 		break;

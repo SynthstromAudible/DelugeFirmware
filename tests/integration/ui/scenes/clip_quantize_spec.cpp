@@ -93,7 +93,7 @@ std::vector<std::string> names(const std::vector<project::NoteRowAddress>& rows)
 /// @return The positions of the notes of the row on pad row @p y.
 std::vector<int32_t> positions(uint8_t y) {
 	std::vector<int32_t> out;
-	for (const Note& note : row_at(y).notes) {
+	for (const Note& note : row_at(y).notes()) {
 		out.push_back(note.pos);
 	}
 	return out;
@@ -101,8 +101,8 @@ std::vector<int32_t> positions(uint8_t y) {
 
 /// @brief r2's first note to 125 and r3's to 211, off the grid.
 void nudge_off_grid() {
-	row_at(3).notes[0].pos = 125;
-	row_at(5).notes[0].pos = 211;
+	row_at(3).notes()[0].pos = 125;
+	row_at(5).notes()[0].pos = 211;
 }
 
 /// @return The newest undo step's type, as a number; none for an empty log.

@@ -82,7 +82,7 @@ NoteRowAddress row_address(spec::SongFixture& f, int32_t y) {
 /// How many notes @p f's clip's row at @p y holds (0 when there is no row there).
 std::size_t notes_at(spec::SongFixture& f, int32_t y) {
 	NoteRow* row = f.clip->getNoteRowForYNote(y);
-	return row != nullptr ? row->notes.size() : 0;
+	return row != nullptr ? row->notes().size() : 0;
 }
 
 /// How many of @p f's clip's rows are at @p y.
@@ -110,7 +110,7 @@ Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
 }
 
 Note& note_at(spec::SongFixture& f, int32_t y, int32_t index) {
-	return f.clip->getNoteRowForYNote(y)->notes[index];
+	return f.clip->getNoteRowForYNote(y)->notes()[index];
 }
 
 deluge::project::NoteParamChange turn(deluge::project::NoteParam param, int32_t offset) {
@@ -424,7 +424,7 @@ describe note_edits("the note Edits and their inverses", ${
 		}
 		const auto positions = [&] {
 			std::vector<int32_t> out;
-			for (const Note& note : f.clip->getNoteRowForYNote(60)->notes) {
+			for (const Note& note : f.clip->getNoteRowForYNote(60)->notes()) {
 				out.push_back(note.pos);
 			}
 			return out;
@@ -568,13 +568,13 @@ describe note_edits("the note Edits and their inverses", ${
 		NoteRow* after = k.clip->getNoteRowForDrum(drum);
 		if (tails) {
 			expect(result.has_value()).to_be_false(); // a tail with tails allowed: an occupied square
-			expect(std::ssize(after->notes)).to_equal(1);
+			expect(std::ssize(after->notes())).to_equal(1);
 		}
 		else {
-			expect(after->notes[0].length).to_equal(24); // cut where the new note starts
-			expect(std::ssize(after->notes)).to_equal(2);
+			expect(after->notes()[0].length).to_equal(24); // cut where the new note starts
+			expect(std::ssize(after->notes())).to_equal(2);
 			Inverse redo = applied(kit_ctx, **result);
-			expect(k.clip->getNoteRowForDrum(drum)->notes[0].length).to_equal(48);
+			expect(k.clip->getNoteRowForDrum(drum)->notes()[0].length).to_equal(48);
 		}
 
 		spec::SongFixture f = spec::make_synth_song();
@@ -661,11 +661,11 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 0, 12);
 		const NoteRowAddress row = row_address(f, 60);
 		NoteRow& r = *f.clip->getNoteRowForYNote(60);
-		NoteVector before = r.notes;
+		NoteVector before = r.notes();
 		spec::add_note(f.clip, 60, 48, 12); // the take adds a note
 		Context ctx{*f.song, f.song->project};
-		deluge::edits::RecordedNotes take{row, deluge::edits::RecordedNotes::diff(before, r.notes)};
-		r.notes.erase(r.notes.begin() + 1, r.notes.begin() + 2); // a length change's undo trims it first
+		deluge::edits::RecordedNotes take{row, deluge::edits::RecordedNotes::diff(before, r.notes())};
+		r.notes().erase(r.notes().begin() + 1, r.notes().begin() + 2); // a length change's undo trims it first
 		Inverse redo = applied(ctx, take);
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		Inverse again = applied(ctx, *redo); // the redo has the note's own values

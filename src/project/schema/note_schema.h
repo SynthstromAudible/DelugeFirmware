@@ -5,8 +5,10 @@
 /// (the probability and its follow-previous flag; the iterance's divisor and steps).
 
 #include "project/iterance.h"
+#include "project/model_memory.h"
 #include "project/note.h"
 #include "project/note_probability.h"
+#include "project/note_sequence.h"
 #include "project/timeline_limits.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/fields.h"
@@ -162,17 +164,25 @@ namespace note_detail {
 
 /// A row's notes, in order.
 inline void for_each_note(const void* notes, sch::FunctionRef<void(const void*)> visit) {
-	for (const Note& note : *static_cast<const std::vector<Note>*>(notes)) {
+	for (const Note& note : *static_cast<const NoteSequence*>(notes)) {
 		visit(&note);
 	}
 }
 inline void clear_notes(void* notes) {
-	static_cast<std::vector<Note>*>(notes)->clear();
+	static_cast<NoteSequence*>(notes)->clear();
 }
-/// Each note a document holds starts as a new note, so a member it leaves out reads as a new note's.
+/// Each note a document holds starts as a new note, so a member it leaves out reads as a new note's; it goes at the
+/// end, in document order (normalise_notes then drops a note out of time order).
 inline sch::Appended append_note(void* notes, std::size_t /*index*/, std::size_t /*alternative*/,
                                  sch::FunctionRef<void(void*)> fill) {
-	fill(&static_cast<std::vector<Note>*>(notes)->emplace_back(kNewNote));
+	auto& sequence = *static_cast<NoteSequence*>(notes);
+	const auto end = static_cast<int32_t>(sequence.size());
+	if (!sequence.insert_at(end)) {
+		model_out_of_memory();
+	}
+	Note& note = sequence[static_cast<std::size_t>(end)];
+	note = kNewNote;
+	fill(&note);
 	return sch::Appended::Yes;
 }
 

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "project/note.h"
+#include "project/note_sequence.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
@@ -46,15 +46,14 @@ struct DocNoteRow {
 	/// (NoteRow::sync_kit_row()); nullopt for a row with no drum, and for a synth's row.
 	std::optional<KitRowId> kit_row;
 
-	/// The row's notes, in order: a decoded document's notes, or the save's projection of the engine's (rebuilt from
-	/// the engine note vector at write and freed after, so the live model never holds them twice). Nothing holds a
-	/// pointer into it.
-	std::vector<Note> notes;
+	/// The row's notes, in time order. The record owns them: a bound engine row reads and writes them here
+	/// (NoteRow::notes()), and a save writes them from here.
+	NoteSequence notes;
 	/// Keys a document held here that this firmware does not know, written back unchanged.
 	serialization::schema::Extras extras;
 
-	/// Equal when the persistent fields are: row_id is not saved, so it is left out; notes are left out because the
-	/// live model holds them only while it saves, so a round trip compares them by the text it writes.
+	/// Equal when the row's own fields are: row_id is not saved, so it is left out; notes are left out, compared on
+	/// their own where a caller needs them (a round trip compares them by the text it writes).
 	bool operator==(const DocNoteRow& other) const {
 		return y == other.y && loop_length_if_independent == other.loop_length_if_independent
 		       && colour_offset == other.colour_offset && sequence_direction == other.sequence_direction

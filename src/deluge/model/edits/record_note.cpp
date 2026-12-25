@@ -31,13 +31,13 @@ bool differ(const Note& a, const Note& b) {
 
 /// @return The index of the note at @p pos in @p notes, or -1.
 int32_t index_at(NoteVector& notes, int32_t pos) {
-	const int32_t i = notes.firstAtOrAfter(pos);
+	const int32_t i = notes.first_at_or_after(pos);
 	return i < std::ssize(notes) && notes[i].pos == pos ? i : -1;
 }
 
 /// @brief Puts @p note into @p notes at its position.
 void insert_note(NoteVector& notes, const Note& note) {
-	const int32_t i = notes.insertSorted(note.pos).value_or(-1);
+	const int32_t i = notes.insert_sorted(note.pos).value_or(-1);
 	if (i >= 0) {
 		notes[i] = note;
 	}
@@ -98,7 +98,7 @@ std::expected<Inverse, Error> RecordedNotes::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteVector& notes = target->row->notes;
+	NoteVector& notes = target->row->notes();
 	std::vector<Entry> opposite;
 	opposite.reserve(entries_.size());
 	// Newest first: each entry holds its own values, so none depends on what an earlier undo left in the row
@@ -157,7 +157,7 @@ int32_t write_recorded_note_on(NoteRow& row, ModelStackWithNoteRow* stack, int32
 }
 
 void write_recorded_note_end(NoteRow& row, const RecordedNoteEnd& end, uint8_t lift) {
-	NoteVector& notes = row.notes;
+	NoteVector& notes = row.notes();
 	int32_t i = end.index;
 	if (end.moves) {
 		// A reversed take's wrap moves the note from the row's start to its end, under one section: the render never
@@ -167,7 +167,7 @@ void write_recorded_note_end(NoteRow& row, const RecordedNoteEnd& end, uint8_t l
 		const Note moved = notes[0];
 		notes.erase(notes.begin(), notes.begin() + 1);
 		i = std::ssize(notes);
-		if (!notes.insertAt(i).has_value()) {
+		if (!notes.insert_at(i).has_value()) {
 			return;
 		}
 		notes[i] = moved;
@@ -188,9 +188,9 @@ std::expected<Inverse, Error> RecordNoteOn::apply(Context& ctx) {
 	if (stack == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	const std::optional<NoteVector> before = before_of(ctx, target->row->notes);
+	const std::optional<NoteVector> before = before_of(ctx, target->row->notes());
 	distance_to_next_ = write_recorded_note_on(*target->row, stack, pos_, velocity_, reversed_);
-	return recorded(ctx, row_, before, target->row->notes);
+	return recorded(ctx, row_, before, target->row->notes());
 }
 
 uint64_t RecordNoteOn::merge_scope() const noexcept {
@@ -199,12 +199,12 @@ uint64_t RecordNoteOn::merge_scope() const noexcept {
 
 std::expected<Inverse, Error> RecordNoteOff::apply(Context& ctx) {
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
-	if (!target || end_.index >= std::ssize(target->row->notes)) {
+	if (!target || end_.index >= std::ssize(target->row->notes())) {
 		return std::unexpected(Error::BUG);
 	}
-	const std::optional<NoteVector> before = before_of(ctx, target->row->notes);
+	const std::optional<NoteVector> before = before_of(ctx, target->row->notes());
 	write_recorded_note_end(*target->row, end_, lift_);
-	return recorded(ctx, row_, before, target->row->notes);
+	return recorded(ctx, row_, before, target->row->notes());
 }
 
 uint64_t RecordNoteOff::merge_scope() const noexcept {

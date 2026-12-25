@@ -63,7 +63,7 @@ std::vector<uint32_t> ids_of(const ClipArray& array) {
 size_t notes_of(const Clip* clip) {
 	size_t count = 0;
 	for (const NoteRow& row : static_cast<const InstrumentClip*>(clip)->noteRows) {
-		count += row.notes.size();
+		count += row.notes().size();
 	}
 	return count;
 }

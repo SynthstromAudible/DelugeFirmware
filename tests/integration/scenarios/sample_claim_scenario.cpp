@@ -1952,7 +1952,7 @@ int32_t kitClipNotes() {
 	auto* clip = static_cast<InstrumentClip*>(g_kitClip);
 	int32_t notes = 0;
 	for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
-		notes += static_cast<int32_t>(clip->noteRows[i].notes.size());
+		notes += static_cast<int32_t>(clip->noteRows[i].notes().size());
 	}
 	return notes;
 }

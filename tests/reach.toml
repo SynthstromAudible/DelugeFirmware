@@ -2940,6 +2940,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/note_recording_stem_export_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_roots_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_row_edits_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/note_records_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_turns_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/note_writes_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/notify_target_spec.cpp" = ["ui-scenes-spec"]

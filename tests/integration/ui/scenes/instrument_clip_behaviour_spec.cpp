@@ -184,7 +184,7 @@ std::string note_faults() {
 	for (NoteRow& row : clip.noteRows) {
 		const int32_t length = row.loopLengthIfIndependent() != 0 ? row.loopLengthIfIndependent() : clip.loopLength();
 		int32_t last = -1;
-		for (Note& note : row.notes) {
+		for (Note& note : row.notes()) {
 			if (note.pos < 0 || note.pos >= length) {
 				faults += std::format(" pos {} outside {}", note.pos, length);
 			}

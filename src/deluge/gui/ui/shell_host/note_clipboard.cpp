@@ -427,8 +427,8 @@ private:
 				}
 				y_display = 0;
 			}
-			const int32_t first = row.notes.firstAtOrAfter(window.start);
-			const int32_t past = row.notes.firstAtOrAfter(window.end);
+			const int32_t first = row.notes().first_at_or_after(window.start);
+			const int32_t past = row.notes().first_at_or_after(window.end);
 			if (past <= first) {
 				continue;
 			}
@@ -439,7 +439,7 @@ private:
 				                                   .accidental_offset = static_cast<int8_t>(accidental_offset)});
 			std::span<Note> out = copied.notes.notes();
 			for (int32_t n = first; n < past; n++) {
-				const Note& source = row.notes[n];
+				const Note& source = row.notes()[n];
 				Note& note = out[n - first];
 				note = source;
 				note.pos = source.pos - window.start;

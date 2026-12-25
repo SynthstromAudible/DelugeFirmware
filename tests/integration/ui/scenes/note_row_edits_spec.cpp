@@ -150,7 +150,7 @@ int32_t square() {
 std::vector<int32_t> positions(const NoteRow* row) {
 	std::vector<int32_t> out;
 	if (row != nullptr) {
-		for (const Note& note : row->notes) {
+		for (const Note& note : row->notes()) {
 			out.push_back(note.pos);
 		}
 	}
@@ -279,7 +279,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(made).not_().to_be_null();
 		if (made != nullptr) {
 			expect(made->loopLengthIfIndependent()).to_equal(14 * square());
-			expect(std::ssize(made->notes)).to_equal(0);
+			expect(std::ssize(made->notes())).to_equal(0);
 		}
 		// the selection names the made row now
 		expect(std::holds_alternative<project::NoteRowAddress>(selected())).to_be_true();
@@ -413,7 +413,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			expect(row).not_().to_be_null();
 			if (row != nullptr) {
 				expect(static_cast<int32_t>(row->y())).to_equal(static_cast<int32_t>(pitch));
-				expect(std::ssize(row->notes)).to_equal(0);
+				expect(std::ssize(row->notes())).to_equal(0);
 			}
 		}
 		// a row made in place, as a press on the pitch makes it: no undo step
@@ -512,7 +512,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const project::NoteRowAddress off = address_at(kRow);
 		deluge::gui::shell_host::note_row_edits().scroll_rows(current_clip(), 4); // the row is now below the screen
 		NoteRow* row = deluge::bridge::row_at(*currentSong, off);
-		const int32_t first = row->notes.tryGet(0)->pos;
+		const int32_t first = row->notes().try_get(0)->pos;
 		const uint32_t square = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 		(void)run.popups();
 
@@ -520,7 +520,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		deluge::gui::shell_host::note_row_edits().mute_pad(off);
 		(void)said::change_euclidean_events(off, 0);
 
-		expect(row->notes.tryGet(0)->pos).to_equal(first + static_cast<int32_t>(square));
+		expect(row->notes().try_get(0)->pos).to_equal(first + static_cast<int32_t>(square));
 		expect(row->muted()).to_be_true();
 		const std::vector<std::string> popups = run.popups();
 		expect(popups.empty()).to_be_false();
@@ -546,8 +546,8 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		deluge::gui::shell_host::note_row_edits().mute_pad(accidental);
 		(void)said::change_euclidean_events(accidental, 0);
 
-		expect(hidden->notes.tryGet(0)->pos).to_equal(9 * static_cast<int32_t>(square));
-		expect(shown->notes.tryGet(0)->pos).to_equal(4 * static_cast<int32_t>(square));
+		expect(hidden->notes().try_get(0)->pos).to_equal(9 * static_cast<int32_t>(square));
+		expect(shown->notes().try_get(0)->pos).to_equal(4 * static_cast<int32_t>(square));
 		expect(hidden->muted()).to_be_true();
 		expect(shown->muted()).to_be_false();
 		const std::vector<std::string> popups = run.popups();
@@ -579,10 +579,10 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const NoteRow* own = clip->getNoteRowForYNote(in_scale + 1);
 		expect(own).not_().to_be_null();
 		if (own != nullptr) {
-			expect(std::ssize(own->notes)).to_equal(1);
+			expect(std::ssize(own->notes())).to_equal(1);
 		}
 		const NoteRow* below = clip->getNoteRowForYNote(in_scale);
-		expect(std::ssize(below->notes)).to_equal(1);
+		expect(std::ssize(below->notes())).to_equal(1);
 	});
 
 	it("changes a hidden accidental's row probability in a new row of its own, beside the in-scale row's", _ {
@@ -741,7 +741,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 			expect(ne::undo_steps()).to_equal(1);
 			expect(newest_step_type())
 			    .to_equal(std::optional{static_cast<int32_t>(ActionType::EUCLIDEAN_NUM_EVENTS_EDIT)});
-			expect(std::ssize(row->notes)).to_equal(3);
+			expect(std::ssize(row->notes())).to_equal(3);
 		}
 	});
 

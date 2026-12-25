@@ -88,15 +88,15 @@ std::string note_row_name(int32_t note) {
 template <typename Each>
 void for_each_note(::NoteRow& row, const project::NoteSpan& notes, Each&& each) {
 	if (notes.length == 0) {
-		if (Note* note = row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(notes.pos)));
+		if (Note* note = row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(notes.pos)));
 		    note != nullptr && note->pos == static_cast<int32_t>(notes.pos)) {
 			each(*note);
 		}
 		return;
 	}
-	for (int32_t i = row.notes.firstAtOrAfter(static_cast<int32_t>(notes.pos));
-	     i < std::ssize(row.notes) && static_cast<uint32_t>(row.notes[i].pos) - notes.pos < notes.length; ++i) {
-		each(row.notes[i]);
+	for (int32_t i = row.notes().first_at_or_after(static_cast<int32_t>(notes.pos));
+	     i < std::ssize(row.notes()) && static_cast<uint32_t>(row.notes()[i].pos) - notes.pos < notes.length; ++i) {
+		each(row.notes()[i]);
 	}
 }
 
@@ -143,9 +143,9 @@ uint8_t square_highest(::NoteRow& row, const SquareInfo& info) {
 		return info.firstNote != nullptr ? static_cast<uint8_t>(info.firstNote->velocity) : uint8_t{0};
 	}
 	uint8_t top = 0;
-	for (int32_t i = row.notes.firstAtOrAfter(info.squareStartPos);
-	     i < std::ssize(row.notes) && row.notes[i].pos < info.squareEndPos; ++i) {
-		top = std::max<uint8_t>(top, static_cast<uint8_t>(row.notes[i].velocity));
+	for (int32_t i = row.notes().first_at_or_after(info.squareStartPos);
+	     i < std::ssize(row.notes()) && row.notes()[i].pos < info.squareEndPos; ++i) {
+		top = std::max<uint8_t>(top, static_cast<uint8_t>(row.notes()[i].velocity));
 	}
 	return top;
 }
@@ -155,7 +155,7 @@ uint8_t square_highest(::NoteRow& row, const SquareInfo& info) {
 template <typename Each>
 void for_each_row_reaching(::InstrumentClip& clip, uint32_t pos, Each&& each) {
 	for (::NoteRow& row : clip.noteRows) {
-		if (row.notes.empty()) {
+		if (row.notes().empty()) {
 			continue;
 		}
 		const std::optional<project::NoteRowAddress> address = bridge::address_of(clip, row);
@@ -290,7 +290,7 @@ public:
 		for (int32_t i = 0; i < std::ssize(clip->noteRows); ++i) {
 			::NoteRow& row = clip->noteRows[i];
 			const std::optional<project::NoteRowAddress> named =
-			    row.notes.empty() ? std::nullopt : bridge::address_of(*clip, row);
+			    row.notes().empty() ? std::nullopt : bridge::address_of(*clip, row);
 			const std::optional<bridge::RowTarget> target = named ? row_of(*named) : std::nullopt;
 			if (!target) {
 				continue;
@@ -462,7 +462,7 @@ public:
 		}
 		// The knobs on the held notes' region: from the first note to the next note after the last, at least the
 		// square.
-		Note* first = row.notes.tryGet(row.notes.firstAtOrAfter(static_cast<int32_t>(held.first_note)));
+		Note* first = row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(held.first_note)));
 		Note* last = first;
 		for_each_note(row, held.notes, [&](Note& note) { last = &note; });
 		if (first != nullptr && last != nullptr) {
@@ -501,7 +501,8 @@ public:
 	[[nodiscard]] bool note_from(project::NoteRowAddress row, uint32_t pos) const override {
 		const std::optional<bridge::RowTarget> target = row_of(row);
 		return target
-		       && target->row->notes.tryGet(target->row->notes.firstAtOrAfter(static_cast<int32_t>(pos))) != nullptr;
+		       && target->row->notes().try_get(target->row->notes().first_at_or_after(static_cast<int32_t>(pos)))
+		              != nullptr;
 	}
 
 	void release(uint8_t y, bool last) override {

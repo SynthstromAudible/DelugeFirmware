@@ -117,7 +117,7 @@ describe model_edit_span("the app's model edit hooks", ${
 		const uint32_t vectors = noted(StructuralContainer::ORDERED_POS_VECTOR);
 		const uint32_t laneNodes = noted(StructuralContainer::LANE_NODES);
 		NoteVector notes;
-		(void)notes.insertSorted(5);
+		(void)notes.insert_sorted(5);
 		expect(noted(StructuralContainer::ORDERED_POS_VECTOR)).to_equal(vectors + 1);
 		expect(noted(StructuralContainer::LANE_NODES)).to_equal(laneNodes);
 		deluge::project::ParamNodeVector nodes;

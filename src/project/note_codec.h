@@ -5,6 +5,7 @@
 /// current form or, from a file older than community 1.3, of the lift form, then any `notes` list.
 
 #include "project/note.h"
+#include "project/note_sequence.h"
 #include "serialization/firmware_version.h"
 #include "serialization/value.h"
 
@@ -28,12 +29,16 @@ namespace deluge::project {
 /// previous one ends, or that would end past the longest sequence, is dropped.
 /// @param notes The notes, in row order; normalised in place.
 void normalise_notes(std::vector<Note>& notes);
+/// @brief normalise_notes on a row's sequence. May throw the host's out-of-memory exception, leaving it as it was.
+void normalise_notes(NoteSequence& notes);
 
 /// @brief A fingerprint of a row's notes: it changes when a note is added, removed, moved, or has any of its values
 /// changed. A row's kept main keys that point at its notes (main_keys.h) are dropped when it changes.
 /// @param notes The notes, in row order.
 /// @return The fingerprint.
 [[nodiscard]] uint32_t notes_fingerprint(std::span<const Note> notes) noexcept;
+/// @brief notes_fingerprint of a row's sequence.
+[[nodiscard]] uint32_t notes_fingerprint(const NoteSequence& notes) noexcept;
 
 /// @brief notes_fingerprint built one note at a time, for notes held in another form: start it with the count, add each
 /// note in row order.
