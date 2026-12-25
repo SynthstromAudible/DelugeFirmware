@@ -27,7 +27,6 @@
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/clip_writes.h"
-#include "model/consequence/consequence_output_existence.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/sample_writes.h"
 #include "model/fx/chain_codec.h"

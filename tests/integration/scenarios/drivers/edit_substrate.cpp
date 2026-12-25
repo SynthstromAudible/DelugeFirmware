@@ -37,7 +37,6 @@
 #include "model/clip/audio_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
-#include "model/consequence/consequence_instrument_delta.h"
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/paste_param_automation.h"
@@ -382,9 +381,6 @@ void testParamEditsByAddressUndo(deluge::edits::Context& ctx) {
 	      "by address: a clear is one undo step holding the nodes");
 	actionLogger.firstAction[BEFORE] = nullptr;
 }
-
-// A cable topology edit's undo record holds its address, not a copy of the engine stack.
-static_assert(sizeof(ConsequenceInstrumentDelta) < sizeof(Consequence) + sizeof(CableEdit) + MODEL_STACK_MAX_SIZE);
 
 // The param Edits are built from an address alone.
 static_assert(!std::is_constructible_v<deluge::edits::SetParamValue, std::optional<deluge::project::ParamAddress>,

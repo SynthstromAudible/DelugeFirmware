@@ -295,8 +295,8 @@ walk (the walk would have missed it); the golden harness fails any scenario on t
 
 An Edit that undoes by model data is a `ReversibleEdit` (`src/deluge/model/edits/reversible_edit.h`): its `apply`
 returns its inverse, another `ReversibleEdit`, made from the state it replaced. The dispatch records that inverse in the
-undo step as a `ConsequenceEdit`, in the same list as the legacy Consequences, so a step mixing the two undoes and
-redoes in exact reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns, which
+undo step as a `ConsequenceEdit`, the only kind of undo record, so a step undoes and redoes its records in exact
+reverse order. Undoing a `ConsequenceEdit` applies its inverse and keeps the inverse that returns, which
 redo then applies. Edits that merge into one step, such as successive swing turns, share a `MergeKey`, and the step
 keeps the oldest inverse. The song's settings (tempo, swing, sync scaling, reverb) are a versioned record instead:
 `SetSongSettings` steps hold its versions. The arrangement's instances are edited the same way (`model/edits/instance_edits.h`): each Edit names its instance by
@@ -308,7 +308,7 @@ A kit's rows and its clips' rows are edited the same way (`model/edits/kit_row_e
 and its rows by id. A kit row's removal refreshes its record's arp state from the drum, and its inverse re-adds the row
 at its place, under its id, from that record; the reconciler takes the hibernated drum back. A clip row's removal moves
 the row (its notes and expression) into its inverse, its params going to the song's backup under its drum and clip,
-where the re-added row finds them again. The legacy records of a kit clip's rows (note changes, mutes, lengths, shifts,
+where the re-added row finds them again. The records of a kit clip's rows (note changes, mutes, lengths, shifts,
 the selected drum) find their row by its `NoteRowId`, so they survive rows moving. In the clip view, deleting a row or
 the unused rows, reordering rows by audition pad or drag, flipping a row's drum and adding a MIDI or gate drum are each
 one undo step (`ActionType::KIT_ROW_EDIT`; a drag records one per encoder detent). Adding a sound drum ends in a preset
@@ -547,7 +547,6 @@ published sets do not change the player.
   (`edits::TakeFact`, handed to the take handler) and never restores launch state.
 - **`random()` draws the render's noise** (TODO.md): a clip's colour still shifts the audio's noise stream, as the arp
   pattern did until it got a generator of its own.
-- **`ConsequenceOutputExistence` has no maker** until P5-5 records tracks by Edits.
 
 Settled: every track has a host mixer after its chain (a synth's patched post-FX volume and pan stay the synth's own);
 a melodic clip's pitch rows keep their own values.

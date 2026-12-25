@@ -1,9 +1,9 @@
 // The halt screen: what a contract violation or a Rust panic leaves on the OLED once the device has stopped.
 
 #include "base/panic.h"
-#include "deluge_base_events.h"
 #include "hid/display/halt_screen.h"
 #include "hid/display/oled.h"
+#include "libdeluge/events.h"
 #include "libdeluge/tier.h"
 
 #include <algorithm>

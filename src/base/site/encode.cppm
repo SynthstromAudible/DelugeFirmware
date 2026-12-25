@@ -3,7 +3,7 @@
 ///        `bool` one byte; a string a `u8` length and at most 64 bytes, or a capped text's own cap.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 
 export module deluge.base.site:encode;
 import std;
@@ -29,7 +29,7 @@ enum class Level : std::uint8_t {
 	Off = DELUGE_EVENTS_OFF,
 };
 
-/// @brief An argument's type, by the code a signature carries (`deluge_base_events.h`'s DELUGE_EVENTS_*).
+/// @brief An argument's type, by the code a signature carries (`libdeluge/events.h`'s DELUGE_EVENTS_*).
 enum class ArgType : std::uint8_t { U8 = 1, U16, U32, U64, I8, I16, I32, I64, Bool, F32, F64, Str };
 
 /// @brief The most bytes of a string argument a frame carries.

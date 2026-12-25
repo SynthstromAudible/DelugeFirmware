@@ -262,6 +262,8 @@ HARNESS = ROOT / "tests" / "harness"
 EXTERNAL: dict[str, str] = {
     # deluge-sdk's `deluge-audio-format`, at the pin in src/platform/device/Cargo.toml.
     "audio_format.h": "deluge_audio_format",
+    # deluge-sdk's `deluge-events` (feature `c-abi`), at the same pin.
+    "events.h": "deluge_events",
 }
 # `extern "C" { ... }` (optionally `unsafe`): an import block, as opposed to `extern "C" fn`, a definition.
 EXTERN_BLOCK = re.compile(r'\bextern\s+"C"\s*\{')

@@ -98,8 +98,8 @@ the bridge's lane access, `bridge::install_lane_access`), and the frame a step o
 where it still holds what the step left; a preset save shifts each pair of a kept set's lanes as it shifts the lane
 (`RecordPairs::keep_values`). No Edit holds its own way back of a lane: the node kernels' changed forms
 (`project::shift_changed` and the rest) say whether a lane changed, and the step's pairs hold it. A cable topology
-edit's record (`ConsequenceInstrumentDelta`) holds its sound's address and reverts by putting the model's cable list
-back (`edits::cables::apply`; see "Model-first cables" below). No Edit and no undo record holds an engine stack; what
+edit runs in the structure step (`edits::cableEditInStep`): the sound's manager pair holds its cable list, and each
+depth lane it makes, moves or drops is a pair of the step's lane record (see "Model-first cables" below). No Edit and no undo record holds an engine stack; what
 still builds a stack beside an edit is listed under "Lane work off stacks" below.
 
 ## Base and played value
@@ -570,7 +570,7 @@ A lane's operations are free functions over a `LaneTarget` (`modulation/automati
 region, deleting, copying, pasting, trimming, swapping state, stealing nodes, reading the value at a position and the
 distance to the next node, with a lane's loop length from its row or timeline (`loop_length_of`). The `AutoParam`
 members are one-line forwarders to them until a2c3c. A lane's undo is its pair in the lane store (see "Undo records
-the address" above); a cable edit's record names its sound (`edits::recordCableEdit`). The Edits (`SetParamValue`,
+the address" above); a cable edit's pairs name its sound (`edits::cableEditInStep`). The Edits (`SetParamValue`,
 `SetPatchCable`, `PasteParamAutomation`, `DeleteParamAutomation`, `SetCablePolarity`) work on the lane the resolver
 gives.
 
@@ -617,7 +617,7 @@ cannot use to the end, as it always has. An unedited song therefore compiles as 
 
 A cable edit is a model edit by the sound's address (`model/edits/cable_model.h`, `edits::cables`): `add`, `remove`,
 `set_polarity`, `reroute`, `ensure` (create-on-edit) and `settle` (delete-at-zero) apply the mod matrix's host-free
-decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return the undo record, and mark the
+decisions (`instruments/classic/mod_matrix.h`) to the list and its depth lanes, return what they did, and mark the
 sound's cables changed (`modulation::markStructureChanged(…, StructureKind::Cables)`, the one structure-follow step
 (P5-4a2c3b3)). The player follows at the next publish point: the publish rebuilds and compiles each marked set before it
 publishes it, then recomputes the patching of the params the edits reached. `bridge::sound_cables_at` finds the set;
@@ -636,7 +636,7 @@ the consequences reverted after a cable's resolve their lanes through the set.
 
 The automation scene's lane edits (the host's `AutomationEdits`) reach a missing cable through
 `edits::cableDepthLaneForEdit`. A write (a pad's region, a two-pad line, the knobs' region, a paste) opens its own undo
-step first, so `recordCableEdit` records the add into it and one undo takes back the cable and the write; a selection
+step first, so the add's pairs join it (`edits::structure_step`) and one undo takes back the cable and the write; a selection
 opens none, so the add is a parameter change. Where the mod matrix would refuse the add (the sound's cables full) or
 the address names no sound, nothing is made and no step opens, so the redo history stays. `main` makes the cable with
 no undo record at all.
@@ -657,7 +657,9 @@ followed at the next publish point (`followPendingStructure`, from `walkDirty`),
 
 **A MIDI clip's CCs are the model's list.** `DocParamManager::midi_params`, sorted by CC, is what a MIDI clip holds. A
 CC lane is made, removed or re-keyed by a model edit by address (`model/edits/midi_cc_model.h`, `edits::midi_ccs`:
-`ensure`, `rekey`), which edits the list, records itself (`ConsequenceCcDelta`) and marks the clip's CCs changed; the
+`ensure`, `rekey`), which edits the list in the structure step (`edits::in_structure_step`: each lane it makes, moves
+or drops is a pair of the step's lane record, absent on the side where the clip lacks it) and marks the clip's CCs
+changed; the
 collection follows at the publish (`MIDIParamCollection::followList`). A look-up (`findDomMidi`,
 `bridge::midi_ccs_at`) makes nothing. A display's make (`Record::No`) takes no undo step, so drawing a lane never
 dirties the history. A knob's CC move (`MoveModKnobCC`) is one undo step over every clip of the track: undo

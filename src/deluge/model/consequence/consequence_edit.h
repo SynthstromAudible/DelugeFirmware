@@ -5,10 +5,11 @@
 #include "model/edits/reversible_edit.h"
 import std.compat;
 
-/// @brief One ReversibleEdit's inverse, held in an Action's Consequence list beside the legacy records.
+/// @brief One ReversibleEdit's inverse (an Edit's own way back, or record pairs), held in an Action's record list.
 ///
-/// It sits in the same LIFO list, so a step mixing these and legacy Consequences undoes and redoes in exact reverse
-/// order. Its revert applies the inverse and keeps the inverse that apply returns, which points the other way.
+/// The only kind of undo record: a step's records undo and redo in the list's reverse order, pass by pass
+/// (Consequence::revert_pass). Its revert applies the inverse and keeps the inverse that apply returns, which points
+/// the other way.
 class ConsequenceEdit final : public Consequence {
 public:
 	/// @param inverse The Edit that undoes the step's edit; not empty.

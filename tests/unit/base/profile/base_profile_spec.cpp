@@ -1,5 +1,5 @@
 // deluge.base.profile on the host sink: spans, counters and stats as records, gated by their channel's level.
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include "libdeluge/trace.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>

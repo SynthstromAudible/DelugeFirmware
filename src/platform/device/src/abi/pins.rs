@@ -40,7 +40,7 @@ abi_pin!(in deluge_storage_resource::abi: deluge_resource_define_asset,
 
 // Only the host app depends on the event renderer.
 #[cfg(feature = "host_app")]
-abi_pin!(in deluge_base_events::abi: deluge_events_render_text, deluge_events_render_json, deluge_events_field);
+abi_pin!(in deluge_events::abi: deluge_events_render_text, deluge_events_render_json, deluge_events_field);
 
 abi_pin!(in deluge_storage_sample_fill: deluge_streaming_set_fill_context);
 abi_pin!(in deluge_storage_sample_fill::chunk: deluge_streamed_chunk_payload_offset);
@@ -97,12 +97,12 @@ abi_layout!(type deluge_audio_format::abi::DelugeWavetableAccept => sys DelugeWa
 // --- The crate-defined header types (see `build/crate_types.rs`): every field, every variant ---
 
 #[cfg(feature = "host_app")]
-abi_layout!(deluge_base_events::abi::DelugeEventsSite => DelugeEventsSite { kind, level, arg_count, reserved,
+abi_layout!(deluge_events::abi::DelugeEventsSite => DelugeEventsSite { kind, level, arg_count, reserved,
     arg_types, channel, channel_len, format, format_len, file, file_len, line });
 #[cfg(feature = "host_app")]
-abi_layout!(deluge_base_events::abi::DelugeEventsValue => DelugeEventsValue { type_code, u, i, f, b, text, text_len });
+abi_layout!(deluge_events::abi::DelugeEventsValue => DelugeEventsValue { type_code, u, i, f, b, text, text_len });
 #[cfg(feature = "host_app")]
-abi_layout!(deluge_base_events::device_site::Header => DelugeEventsDeviceSite { at, kind, level, arg_count,
+abi_layout!(deluge_events::device_site::Header => DelugeEventsDeviceSite { at, kind, level, arg_count,
     channel_len, format_len, flags });
 
 abi_layout!(crate::trace::stats::DelugeStat => DelugeStat { site, level, count, min, max, reserved, sum });

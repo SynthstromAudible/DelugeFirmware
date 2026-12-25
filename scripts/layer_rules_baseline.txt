@@ -91,14 +91,8 @@ src/deluge/model/clip/note_regrouper.cpp	interaction-model-stacks	4
 src/deluge/model/clip/note_regrouper.cpp	note-row-stacks	4
 src/deluge/model/clip/note_regrouper.h	interaction-model-stacks	3
 src/deluge/model/consequence/consequence.h	interaction-model-stacks	2
-src/deluge/model/consequence/consequence_cc_delta.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_cc_delta.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_edit.h	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_instrument_delta.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_instrument_delta.h	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_output_existence.cpp	interaction-model-stacks	1
-src/deluge/model/consequence/consequence_output_existence.h	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_tempo_change.cpp	interaction-model-stacks	1
 src/deluge/model/consequence/consequence_tempo_change.h	interaction-model-stacks	1
 src/deluge/model/control_write.cpp	notices-outside-ui	1

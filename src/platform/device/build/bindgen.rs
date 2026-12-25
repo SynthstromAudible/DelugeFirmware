@@ -10,7 +10,6 @@ use super::{allowlist, crate_types};
 const CRATE_INCLUDE_DIRS: &[&str] = &[
     "src/base/alloc/include",
     "src/base/contract/include",
-    "src/base/events/include",
     "src/storage/resource/include",
     "src/storage/sample/source/include",
     "src/storage/sample/peaks/include",

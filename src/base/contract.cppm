@@ -10,7 +10,7 @@
 
 module;
 #include "deluge_base_contract.h"
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 
 export module deluge.base.contract;
 import std;

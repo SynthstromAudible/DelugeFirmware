@@ -116,7 +116,7 @@ fn a_site_below_its_channels_level_emits_nothing_and_evaluates_no_argument() {
 #[test]
 fn the_host_record_is_the_c_record_field_for_field() {
     use core::mem::{offset_of, size_of};
-    use deluge_base_events::abi::DelugeEventsSite as C;
+    use deluge_events::abi::DelugeEventsSite as C;
     assert_eq!(size_of::<HostSite>(), size_of::<C>());
     assert_eq!(offset_of!(HostSite, arg_types), offset_of!(C, arg_types));
     assert_eq!(offset_of!(HostSite, channel), offset_of!(C, channel));

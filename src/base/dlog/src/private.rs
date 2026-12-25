@@ -10,7 +10,7 @@ use core::sync::atomic::{AtomicU8, Ordering};
 /// The most arguments one site takes (the site macros refuse more).
 pub const MAX_ARGS: usize = 16;
 
-/// A host-form call-site record, field for field `DelugeEventsSite` (`deluge_base_events.h`).
+/// A host-form call-site record, field for field `DelugeEventsSite` (`libdeluge/events.h`).
 #[repr(C)]
 pub struct HostSite {
     pub kind: u8,

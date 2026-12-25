@@ -617,11 +617,6 @@ enum TimeType {
 	AFTER = 1,
 };
 
-enum class ExistenceChangeType {
-	CREATE = 0,
-	DELETE = 1,
-};
-
 enum CCNumber {
 	/// note - only for incoming/outgoing midi. Internally use CC_NUMBER_Y_AXIS
 	CC_EXTERNAL_MOD_WHEEL = 1,
