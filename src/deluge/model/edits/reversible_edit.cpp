@@ -541,7 +541,15 @@ Error apply(Context& ctx, ReversibleEdit& edit, StepOpening opening, Action** st
 	if (!edit.versioned() && opening.run && opening.run->key == MergeKey::Preview) {
 		return apply_opening(ctx, edit, opening, step, std::nullopt, opening.run);
 	}
-	return apply_opening(ctx, edit, opening, step, edit.versioned() ? opening.run : std::nullopt);
+	if (!edit.versioned()) {
+		return apply_opening(ctx, edit, opening, step, std::nullopt);
+	}
+	// A versioned edit with no run named runs by its merge key: its turns on one row or clip are one run of pairs
+	std::optional<RunKey> run = opening.run;
+	if (const std::optional<MergeKey> key = edit.merge_key(); !run && key) {
+		run = RunKey{.key = *key, .scope = edit.merge_scope()};
+	}
+	return apply_opening(ctx, edit, opening, step, run);
 }
 
 Error apply(Context& ctx, Edit& edit, StepOpening opening, Action** step) {

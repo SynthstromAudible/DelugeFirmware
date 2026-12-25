@@ -298,7 +298,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		                   static_cast<int32_t>(row.sequenceDirectionMode()), row.loopLengthIfIndependent(),
 		                   row.muted() ? 1 : 0);
 		for (size_t n = 0; n < row.notes().size(); ++n) {
-			Note& note = row.notes()[n];
+			Note& note = row.write_notes()[n];
 			out += std::format(" {}/{}/{}/{}/{}/{}", note.pos, note.length, note.velocity, note.probability,
 			                   note.iterance.packed(), note.fill);
 		}

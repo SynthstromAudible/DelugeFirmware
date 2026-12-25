@@ -22,6 +22,7 @@
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
+#include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -30,8 +31,11 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
+#include "project/doc_note_row.h"
 #include "project/note_address.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
 
@@ -104,8 +108,8 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 	}
 	// The row's notes now go to the inverse and these into the row: moved, so an undo never needs room
 	NoteVector before;
-	before.swap(target->row->notes());
-	target->row->notes().swap(notes_);
+	before.swap(target->row->write_notes());
+	target->row->write_notes().swap(notes_);
 	std::optional<int32_t> length_before;
 	if (length_) {
 		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
@@ -117,6 +121,44 @@ std::expected<Inverse, Error> SetRowNotes::apply(Context& ctx) {
 	}
 	target->clip->expectEvent();
 	return make_inverse<SetRowNotes>(address_, target->y, kit_, std::move(before), length_before, run_tag_);
+}
+
+namespace {
+
+/// @brief Says, in @p ctx's pre-check, that the revert leaves row @p address holding @p notes: the row as the step's
+///        newer records leave it, or as it is, with these notes. A gone row (made again by the revert) says nothing,
+///        and the step's older pairs judge it as it is.
+void leaves_notes(const Context& ctx, project::NoteRowAddress address, const NoteVector& notes) {
+	if (ctx.record_states == nullptr) {
+		return;
+	}
+	const project::Shared<project::DocNoteRow>* held = ctx.record_states->find<project::NoteRowRecords>(address);
+	const project::Shared<project::DocNoteRow> row =
+	    held != nullptr ? *held : project::NoteRowRecords::live(ctx.model, address);
+	if (!row) {
+		return;
+	}
+	project::DocNoteRow left = *row;
+	left.notes = notes;
+	ctx.record_states->set<project::NoteRowRecords>(address,
+	                                                project::Shared<project::DocNoteRow>::make(std::move(left)));
+}
+
+} // namespace
+
+Error SetRowNotes::refusal(Context& ctx) const {
+	// A length it sets is the lanes' (follows_lane_record): no row version says it, and none is written
+	if (!length_) {
+		leaves_notes(ctx, address_, notes_);
+	}
+	return Error::NONE;
+}
+
+Error SetRowsNotes::refusal(Context& ctx) const {
+	for (const Row& row : rows_) {
+		leaves_notes(ctx, project::NoteRowAddress{.clip = project::ClipId{clip_.clip_id}, .row = row.id}, row.notes);
+	}
+	return Error::NONE;
 }
 
 std::size_t SetRowNotes::memory_bytes() const noexcept {
@@ -196,8 +238,8 @@ std::expected<Inverse, Error> SetRowsNotes::set_rows(Context& ctx) {
 			return std::unexpected(Error::BUG);
 		}
 		Row was{.id = row.id, .y = target->y, .kit = row.kit, .notes = {}};
-		was.notes.swap(target->row->notes());
-		target->row->notes().swap(row.notes);
+		was.notes.swap(target->row->write_notes());
+		target->row->write_notes().swap(row.notes);
 		before.push_back(std::move(was));
 		target->clip->expectEvent();
 	}

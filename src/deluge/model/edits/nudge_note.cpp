@@ -31,7 +31,6 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
 	if (stack == nullptr) {
@@ -79,7 +78,7 @@ std::expected<Inverse, Error> NudgeNote::apply(Context& ctx) {
 	if (const std::optional<LaneOwnerSpan> owner = clip_owner(ctx.song, *clip)) {
 		nudge_lanes(*owner, false);
 	}
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

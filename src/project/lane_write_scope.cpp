@@ -145,4 +145,9 @@ void set_render_tier_query(bool (*on_render_tier)()) noexcept {
 	write_path().on_render_tier = on_render_tier;
 }
 
+bool on_render_tier() noexcept {
+	const WritePath& path = write_path();
+	return path.on_render_tier != nullptr && path.on_render_tier();
+}
+
 } // namespace deluge::project

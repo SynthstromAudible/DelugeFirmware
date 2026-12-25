@@ -210,7 +210,7 @@ inline ModelStackWithNoteRow* cleared_row(K k, size_t row, ModelStackWithTimelin
 	if (on == nullptr || on->getNoteRowAllowNull() == nullptr) {
 		return nullptr;
 	}
-	on->getNoteRow()->notes().clear();
+	on->getNoteRow()->write_notes().clear();
 	return on;
 }
 

@@ -1,5 +1,6 @@
 #include "model_hooks_for_tests.h"
 #include "project/chunked_pos_vector.h"
+#include "project/lane_write_scope.h"
 #include "project/ordered_pos_vector.h"
 #include "project/parts.h"
 #include "support/printers/project_result_printer.h"
@@ -464,6 +465,46 @@ describe chunked_pos_vector("the model's sorted container of shared chunks", ${
 		source[0].value = -1;
 		expect(test::counts.allocations).to_equal(allocations);
 		expect(contents(held)).to_equal(contents(chunked_of(300)));
+	});
+
+	it("joins a small chunk into a neighbour with room, with no allocation", _ {
+		Chunked items = chunked_of(80);
+		expect(items.chunk_count()).to_equal(2UZ);
+		int allocations = test::counts.allocations;
+		while (items.chunk_count() == 2) {
+			allocations = test::counts.allocations;
+			items.erase(items.begin());
+		}
+		expect(test::counts.allocations).to_equal(allocations);
+		expect(items.size()).to_equal(31UZ);
+	});
+
+	it("joins no chunk another sequence shares", _ {
+		Chunked items = chunked_of(64);
+		expect(items.insert_sorted(5).has_value()).to_equal(true);
+		expect(items.chunk_count()).to_equal(2UZ);
+		const Chunked held = items.share();
+		const auto kept = contents(held);
+		while (items.size() > 40) {
+			items.erase(items.begin() + static_cast<std::ptrdiff_t>(items.size() - 1));
+		}
+		expect(items.chunk_count()).to_equal(2UZ);
+		expect(held.shares_chunk_with(items, 0)).to_equal(true);
+		expect(contents(held)).to_equal(kept);
+	});
+
+	it("joins on the render tier only where the join needs no room", _ {
+		Chunked items = chunked_of(64);
+		expect(items.insert_sorted(5).has_value()).to_equal(true);
+		expect(items.chunk_count()).to_equal(2UZ);
+		deluge::project::set_render_tier_query([] { return true; });
+		const int allocations = test::counts.allocations;
+		while (items.size() > 40) {
+			items.erase(items.begin() + static_cast<std::ptrdiff_t>(items.size() - 1));
+		}
+		deluge::project::set_render_tier_query(nullptr);
+		expect(test::counts.allocations).to_equal(allocations);
+		expect(items.chunk_count()).to_equal(2UZ);
 	});
 
 	it("counts the bytes of the chunks it does not share", _ {

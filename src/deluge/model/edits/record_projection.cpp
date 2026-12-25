@@ -29,6 +29,7 @@
 
 #include "model/baselines.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
@@ -37,6 +38,7 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/song_settings_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
@@ -190,6 +192,15 @@ bool Follow<project::NoteRowRecords>::admits(const Context& ctx, const project::
 	const project::DocClip* clip = ctx.model.resolveClip(project::ClipAddress{std::to_underlying(key.clip)});
 	return clip == nullptr
 	       || std::ranges::none_of(clip->note_rows, [&](const project::DocNoteRow& row) { return row.y == back->y; });
+}
+
+void Follow<project::NoteRowRecords>::restored(Context& ctx,
+                                               const project::PairsOf<project::NoteRowRecords>& restored) {
+	for (const auto& pair : restored) {
+		if (::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, pair.key.clip)) {
+			clip->expectEvent();
+		}
+	}
 }
 
 bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,

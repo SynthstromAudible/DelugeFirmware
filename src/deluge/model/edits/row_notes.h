@@ -62,6 +62,9 @@ public:
 	/// @return The row's notes (and length) before, as SetRowNotes; Error::BUG for a gone clip, a gone kit row, or a
 	///         gone melodic row whose y another row holds.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @brief Refuses nothing; in a step's pre-check, says what its revert leaves the row holding, so the step's
+	///        older row pairs are judged by that.
+	[[nodiscard]] Error refusal(Context& ctx) const override;
 	/// @return Whether it sets the row's length, which meets the lanes as the step's lane record leaves them.
 	[[nodiscard]] bool follows_lane_record() const noexcept override { return length_.has_value(); }
 	/// @return Its own bytes and its notes.
@@ -128,6 +131,9 @@ public:
 	/// @return The rows' notes before, as SetRowsNotes; Error::BUG when a row cannot be had, with nothing changed, or
 	///         a lane its record cannot take.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// @brief Refuses nothing; in a step's pre-check, says what its revert leaves each row holding, so the step's
+	///        older row pairs are judged by that.
+	[[nodiscard]] Error refusal(Context& ctx) const override;
 	/// @return Its own bytes and its notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @brief Keeps the run's oldest snapshot.

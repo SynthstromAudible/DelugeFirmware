@@ -147,7 +147,7 @@ project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pai
 Note* note_at(project::NoteRowAddress row, uint32_t x) {
 	NoteRow* found = deluge::bridge::row_at(*currentSong, row);
 	return found != nullptr
-	           ? found->notes().try_get(found->notes().first_at_or_after(static_cast<int32_t>(x * square())))
+	           ? found->write_notes().try_get(found->notes().first_at_or_after(static_cast<int32_t>(x * square())))
 			   : nullptr;
 }
 
@@ -273,7 +273,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		if (row == nullptr) {
 			return;
 		}
-		row->notes().erase(row->notes().begin(), row->notes().end());
+		row->write_notes().erase(row->write_notes().begin(), row->write_notes().end());
 		root_input::open(); // the clip view takes the turns, as when it is the current UI
 		actionLogger.closeAction(ActionType::NOTE_EDIT); // the press's own step is done: a turn opens one of its own
 		const int32_t steps = undo_steps();

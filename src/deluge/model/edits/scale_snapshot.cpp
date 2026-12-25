@@ -341,7 +341,7 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			RowState* was = row_state(state, row.serial());
 			row.setY(was->y);
 			if (was->notes) {
-				row.notes() = std::move(*was->notes);
+				row.write_notes() = std::move(*was->notes);
 			}
 		}
 		for (int32_t i = 1; i < std::ssize(clip->noteRows); i++) {
@@ -354,7 +354,7 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			if (RowState* was = row_state(state, gone.row.serial())) {
 				gone.row.setY(was->y);
 				if (was->notes) {
-					gone.row.notes() = std::move(*was->notes);
+					gone.row.write_notes() = std::move(*was->notes);
 				}
 			}
 			if (clip->attachNoteRow(std::move(gone.row), gone.id) == nullptr) {

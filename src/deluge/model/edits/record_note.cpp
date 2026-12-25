@@ -98,7 +98,7 @@ std::expected<Inverse, Error> RecordedNotes::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	NoteVector& notes = target->row->notes();
+	NoteVector& notes = target->row->write_notes();
 	std::vector<Entry> opposite;
 	opposite.reserve(entries_.size());
 	// Newest first: each entry holds its own values, so none depends on what an earlier undo left in the row
@@ -157,7 +157,7 @@ int32_t write_recorded_note_on(NoteRow& row, ModelStackWithNoteRow* stack, int32
 }
 
 void write_recorded_note_end(NoteRow& row, const RecordedNoteEnd& end, uint8_t lift) {
-	NoteVector& notes = row.notes();
+	NoteVector& notes = row.write_notes();
 	int32_t i = end.index;
 	if (end.moves) {
 		// A reversed take's wrap moves the note from the row's start to its end, under one section: the render never

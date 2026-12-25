@@ -88,7 +88,7 @@ std::string note_row_name(int32_t note) {
 template <typename Each>
 void for_each_note(::NoteRow& row, const project::NoteSpan& notes, Each&& each) {
 	if (notes.length == 0) {
-		if (Note* note = row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(notes.pos)));
+		if (Note* note = row.write_notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(notes.pos)));
 		    note != nullptr && note->pos == static_cast<int32_t>(notes.pos)) {
 			each(*note);
 		}
@@ -96,7 +96,7 @@ void for_each_note(::NoteRow& row, const project::NoteSpan& notes, Each&& each) 
 	}
 	for (int32_t i = row.notes().first_at_or_after(static_cast<int32_t>(notes.pos));
 	     i < std::ssize(row.notes()) && static_cast<uint32_t>(row.notes()[i].pos) - notes.pos < notes.length; ++i) {
-		each(row.notes()[i]);
+		each(row.write_notes()[i]);
 	}
 }
 
@@ -462,7 +462,7 @@ public:
 		}
 		// The knobs on the held notes' region: from the first note to the next note after the last, at least the
 		// square.
-		Note* first = row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(held.first_note)));
+		Note* first = row.write_notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(held.first_note)));
 		Note* last = first;
 		for_each_note(row, held.notes, [&](Note& note) { last = &note; });
 		if (first != nullptr && last != nullptr) {

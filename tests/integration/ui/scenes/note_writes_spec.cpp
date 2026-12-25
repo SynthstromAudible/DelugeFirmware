@@ -222,7 +222,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		           Step::pad(kShortcutX, kShortcutY, false), Step::pad(kAudition, kRowB, false)});
 		run.feed(held_tap(8, kVelocityY));
 		const NoteRow* legacy_row = deluge::bridge::row_at(*currentSong, address_at(kRowB));
-		Note* added = const_cast<NoteRow*>(legacy_row)->notes().try_get(
+		Note* added = const_cast<NoteRow*>(legacy_row)->write_notes().try_get(
 		    legacy_row->notes().first_at_or_after(static_cast<int32_t>(8 * square())));
 		expect(added).not_().to_be_null();
 		if (added == nullptr) {
@@ -373,7 +373,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		expect(deluge::gui::shell_host::note_writes().set_tail(note, 9 * square())).to_be_true();
 
 		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
-		Note* tailed = row->notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(note.pos)));
+		Note* tailed = row->write_notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(note.pos)));
 		expect(tailed->length).to_equal(static_cast<int32_t>(4 * square()));
 		expect(ne::model_digest()).to_equal(legacy);
 	});
@@ -401,7 +401,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		run.begin({Step::pad(5, kRowB, true).then_wait(kHeldMs)});
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		// stands in for a ride that took the note off this row (walk 1 covers the real path)
-		deluge::bridge::row_at(*currentSong, address_at(kRowB))->notes().delete_at_key(static_cast<int32_t>(5 * square()));
+		deluge::bridge::row_at(*currentSong, address_at(kRowB))->write_notes().delete_at_key(static_cast<int32_t>(5 * square()));
 		const int32_t steps = ne::undo_steps();
 
 		// square 8 is three squares on from the press; the square is taken in, the row's next note far enough off
@@ -424,7 +424,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		expect(deluge::gui::shell_host::note_writes().change_lengths(notes, 2)).to_be_true();
 
 		NoteRow* row = deluge::bridge::row_at(*currentSong, note.row);
-		Note* lengthened = row->notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(note.pos)));
+		Note* lengthened = row->write_notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(note.pos)));
 		expect(lengthened->length).to_equal(static_cast<int32_t>(3 * square()));
 	});
 
@@ -435,7 +435,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		           Step::pad(13, kRowB, false)});
 		// stands in for a ride that took the note off this row (walk 1 covers the real path); another note lands in
 		// the press's ticks
-		deluge::bridge::row_at(*currentSong, address_at(kRowB))->notes().delete_at_key(static_cast<int32_t>(5 * square()));
+		deluge::bridge::row_at(*currentSong, address_at(kRowB))->write_notes().delete_at_key(static_cast<int32_t>(5 * square()));
 		add_note_at(65, static_cast<int32_t>(8 * square()), static_cast<int32_t>(square()), 80);
 
 		// square 7: the press shortens to 48 ticks, clearing [168, 288)
@@ -452,7 +452,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		           Step::pad(13, kRowB, false)});
 		// the note cut to 48 ticks behind the press, which still holds 168; another note lands in the press's ticks
 		NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRowB));
-		row->notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(5 * square())))
+		row->write_notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(5 * square())))
 		    ->length = static_cast<int32_t>(2 * square());
 		add_note_at(65, static_cast<int32_t>(8 * square()), static_cast<int32_t>(square()), 80);
 
@@ -630,7 +630,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 	it("lays a ridden note down at the length its press holds, though its note was cut short since", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::pad(5, kRowB, true)});
-		deluge::bridge::row_at(*currentSong, address_at(kRowB))->notes()[0].length = 12;
+		deluge::bridge::row_at(*currentSong, address_at(kRowB))->write_notes()[0].length = 12;
 
 		(void)ride(1);
 
@@ -693,7 +693,7 @@ describe note_writes_group("scenes::bind NoteWrites, the host's port over the in
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::pad(5, kRowB, true)});
 		NoteRow* row = deluge::bridge::row_at(*currentSong, address_at(kRowB));
-		row->notes().erase(row->notes().begin()); // the note at 120, outside any step
+		row->write_notes().erase(row->write_notes().begin()); // the note at 120, outside any step
 
 		(void)ride(1);
 

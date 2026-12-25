@@ -81,7 +81,7 @@ struct SpanNotes {
 /// @brief The first note @p span reaches; null with none.
 [[nodiscard]] Note* first_note(const project::NoteSpan& span) {
 	const std::optional<SpanNotes> notes = notes_of(span);
-	return notes.has_value() ? notes->row->notes().try_get(notes->first) : nullptr;
+	return notes.has_value() ? notes->row->write_notes().try_get(notes->first) : nullptr;
 }
 
 /// @brief The row @p row names, when it has one: a `PitchRow` has none.
@@ -102,8 +102,8 @@ struct SpanNotes {
 	uint32_t sum = 0;
 	uint32_t count = 0;
 	int32_t index = found->first;
-	for (Note* note = found->row->notes().try_get(index); note != nullptr && note_edit::in_span(note->pos, span);
-	     note = found->row->notes().try_get(++index)) {
+	for (Note* note = found->row->write_notes().try_get(index); note != nullptr && note_edit::in_span(note->pos, span);
+	     note = found->row->write_notes().try_get(++index)) {
 		sum += note->velocity;
 		++count;
 	}
@@ -175,12 +175,13 @@ struct Targets {
 		uint32_t velocity_sum = 0;
 		uint32_t note_count = 0;
 		int32_t index = found->first;
-		for (Note* note = found->row->notes().try_get(index); note != nullptr && note_edit::in_span(note->pos, span);
-		     note = found->row->notes().try_get(++index)) {
+		for (Note* note = found->row->write_notes().try_get(index);
+		     note != nullptr && note_edit::in_span(note->pos, span);
+		     note = found->row->write_notes().try_get(++index)) {
 			velocity_sum += note->velocity;
 			++note_count;
 		}
-		Note& first = *found->row->notes().try_get(found->first);
+		Note& first = *found->row->write_notes().try_get(found->first);
 		targets.presses[i] = note_edit::Press{
 		    .row = span.row,
 		    .blurred = span.length > 0,
@@ -209,7 +210,7 @@ void store(const Targets& targets) {
 [[nodiscard]] Note* note_under(::InstrumentClip& clip, const note_edit::Press& press) {
 	::NoteRow* row =
 	    press.row.clip == project::ClipId{clip.id()} ? clip.find_row(press.row.row) : static_cast<::NoteRow*>(nullptr);
-	return row != nullptr ? row->notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(press.pos)))
+	return row != nullptr ? row->write_notes().try_get(row->notes().first_at_or_after(static_cast<int32_t>(press.pos)))
 	                      : nullptr;
 }
 
@@ -311,9 +312,9 @@ bind::SeenVelocity turn_velocity(std::span<const project::NoteSpan> notes, int32
 			uint32_t count = 0;
 			if (const std::optional<SpanNotes> found = notes_of(span)) {
 				int32_t index = found->first;
-				for (Note* note = found->row->notes().try_get(index);
+				for (Note* note = found->row->write_notes().try_get(index);
 				     note != nullptr && note_edit::in_span(note->pos, span);
-				     note = found->row->notes().try_get(++index)) {
+				     note = found->row->write_notes().try_get(++index)) {
 					shown = seen_velocity(shown, static_cast<uint8_t>(note->velocity));
 					sum += note->velocity;
 					++count;

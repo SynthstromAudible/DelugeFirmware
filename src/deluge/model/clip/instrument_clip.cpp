@@ -350,7 +350,7 @@ deleteClipAndGetOut:
 			if (newClip->topology_ != nullptr) {
 				d->row_id = newClip->topology_->mint_note_row();
 			}
-			newClip->noteRows[n].bindDocNoteRow(d);
+			newClip->noteRows[n].bindDocNoteRow(d, newClip->model_);
 		}
 	}
 	else {
@@ -358,7 +358,7 @@ deleteClipAndGetOut:
 		for (int32_t n = 0; n < std::ssize(newClip->noteRows); n++) {
 			if (noteRows[n].docNoteRow_ != nullptr) {
 				try {
-					newClip->noteRows[n].notes() = noteRows[n].notes(); // unbound: the row's own
+					newClip->noteRows[n].write_notes() = noteRows[n].notes(); // unbound: the row's own
 				} catch (deluge::exception&) {
 					error = Error::INSUFFICIENT_RAM;
 					goto deleteClipAndGetOut;
@@ -1431,11 +1431,17 @@ NoteRow* InstrumentClip::insertRowWithRoom(int32_t index) {
 }
 
 // Seed a fresh DocNoteRow from this engine row's current scalars and bind it.
-void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
+void InstrumentClip::bindNoteRowStructure(NoteRow& nr, std::optional<deluge::project::NoteRowId> given) {
 	// A new row has no set yet: room for it now, before one can be bound
 	reserveRowRoom(static_cast<int32_t>(std::ssize(noteRows)));
 	if (docClip_ == nullptr) {
 		return;
+	}
+	// A new record, so a new id (a cloned row is a new row), unless the row comes back under the id it had
+	const std::optional<deluge::project::NoteRowId> row_id =
+	    given ? given : (topology_ != nullptr ? std::optional{topology_->mint_note_row()} : std::nullopt);
+	if (row_id && model_ != nullptr) {
+		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *row_id});
 	}
 	deluge::note_model_write(deluge::ModelWriteSite::ROW_RECORD);
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back();
@@ -1445,12 +1451,10 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr) {
 	d.sequence_direction = nr.sequenceDirectionMode();
 	d.muted = nr.muted();
 	d.clip = deluge::project::ClipId{id()};
-	// A new record, so a new id (a cloned row is a new row); the link from the row's drum, which is a real pointer or
-	// nullptr here (bind runs at create/clone or before a load reads the row) and is kept in step from then on
-	if (topology_ != nullptr) {
-		d.row_id = topology_->mint_note_row();
-	}
-	nr.bindDocNoteRow(&d);
+	d.row_id = row_id;
+	// The link from the row's drum, which is a real pointer or nullptr here (bind runs at create/clone or before a
+	// load reads the row), is kept in step from then on
+	nr.bindDocNoteRow(&d, model_);
 	nr.sync_kit_row();
 }
 
@@ -1472,9 +1476,12 @@ void InstrumentClip::bind_note_row_record(NoteRow& nr, const deluge::project::Do
 	if (docClip_ == nullptr) {
 		return;
 	}
+	if (record.row_id && model_ != nullptr) {
+		model_->note_row_as_is({.clip = deluge::project::ClipId{id()}, .row = *record.row_id});
+	}
 	deluge::project::DocNoteRow& d = docClip_->note_rows.emplace_back(record);
 	d.clip = deluge::project::ClipId{id()};
-	nr.bindDocNoteRow(&d);
+	nr.bindDocNoteRow(&d, model_);
 }
 
 // On note-row delete, unbind (the row takes its notes back from its record) and erase its DocNoteRow from the pool,
@@ -1485,6 +1492,7 @@ std::optional<deluge::project::DocNoteRow> InstrumentClip::unbindNoteRowStructur
 		return std::nullopt;
 	}
 	const deluge::project::DocNoteRow* record = nr.docNoteRow_;
+	nr.note_write(); // the record goes: an open capture frame holds the row as it was
 	nr.bindDocNoteRow(nullptr);
 	auto& pool = docClip_->note_rows;
 	for (auto it = pool.begin(); it != pool.end(); ++it) {
@@ -1512,10 +1520,7 @@ NoteRow* InstrumentClip::attachNoteRow(NoteRow&& row, std::optional<deluge::proj
 	}
 	ParamCollection::noteSetChanged(); // the rows after it moved: their players re-point at the next block start
 	noteRows[at] = std::move(row);
-	bindNoteRowStructure(noteRows[at]);
-	if (id && noteRows[at].docNoteRow_ != nullptr) {
-		noteRows[at].docNoteRow_->row_id = *id; // the row it was: undo records naming it find it again
-	}
+	bindNoteRowStructure(noteRows[at], id); // the row it was, when given: undo records naming it find it again
 	return &noteRows[at];
 }
 
@@ -1540,10 +1545,7 @@ NoteRow* InstrumentClip::make_row_at(int32_t y, deluge::project::NoteRowId id) {
 	if (row == nullptr) {
 		return nullptr;
 	}
-	bindNoteRowStructure(*row);
-	if (row->docNoteRow_ != nullptr) {
-		row->docNoteRow_->row_id = id; // the id the undo record names
-	}
+	bindNoteRowStructure(*row, id); // the id the undo record names
 	colour_new_row(*row, *currentSong);
 	return row;
 }
@@ -4519,8 +4521,9 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 
 		bool mayStillLengthen = true;
 
-		while (std::ssize(thisNoteRow->notes())) { // There's most likely only one offender, but you never really know
-			Note* lastNote = thisNoteRow->notes().try_get_last();
+		while (std::ssize(
+		    thisNoteRow->write_notes())) { // There's most likely only one offender, but you never really know
+			Note* lastNote = thisNoteRow->write_notes().try_get_last();
 
 			// If Note is past new end-point that we're setting now, then delete / move the Note
 			if (lastNote->pos >= loopLength()) {
@@ -4672,9 +4675,9 @@ void InstrumentClip::quantizeLengthForArrangementRecording(ModelStackWithTimelin
 	if (alternativeLongerLength) {
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
-			int32_t numNotes = std::ssize(thisNoteRow->notes());
+			int32_t numNotes = std::ssize(thisNoteRow->write_notes());
 			if (numNotes) {
-				Note* lastNote = &thisNoteRow->notes()[numNotes - 1];
+				Note* lastNote = &thisNoteRow->write_notes()[numNotes - 1];
 				if (lastNote->pos + lastNote->length > suggestedLength) {
 					goto useAlternativeLength;
 				}

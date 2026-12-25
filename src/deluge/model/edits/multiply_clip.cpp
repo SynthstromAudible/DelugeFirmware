@@ -13,9 +13,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "project/clip_address.h"
-#include "project/topology/ids.h"
 #include "project/version_capture.h"
-#include "util/exceptions.h"
 
 import std.compat;
 
@@ -62,59 +60,26 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 		}
 		pingpongs.push_back(pingpong);
 	}
-	std::vector<UnmultiplyClip::RowNotes> rows;
-	try {
-		rows.reserve(clip->noteRows.size());
-		for (NoteRow& row : clip->noteRows) {
-			if (const std::optional<project::NoteRowId> id = row.row_id()) {
-				rows.push_back({.row = *id, .notes = row.notes(), .direction = row.sequenceDirectionMode()});
-			}
-		}
-	} catch (deluge::exception&) {
-		rows.clear(); // no room for the snapshot: the inverse is empty, so the history breaks
-	}
+	const uint32_t length = clip->loopLength();
 	const SequenceDirection direction = clip->sequenceDirectionMode;
-	const bool snapshot = !rows.empty() || clip->noteRows.empty();
 	ctx.song.doubleClipLength(clip);
 	// The lanes after the length, so none holds nodes past it on the way
-	if (repeats_lanes_) {
-		(void)repeat_lanes(
-		    ctx, owners, [](const LaneOwnerSpan& owner) { return owner.length * 2; },
-		    [&](const LaneOwnerSpan& owner) { return static_cast<bool>(pingpongs[&owner - owners.data()]); });
-	}
-	if (!snapshot) {
-		return Inverse{};
-	}
-	return make_inverse<UnmultiplyClip>(clip_, std::move(rows), direction);
+	(void)repeat_lanes(
+	    ctx, owners, [](const LaneOwnerSpan& owner) { return owner.length * 2; },
+	    [&](const LaneOwnerSpan& owner) { return static_cast<bool>(pingpongs[&owner - owners.data()]); });
+	return make_inverse<ClipLengthAndDirection>(clip_, length, direction);
 }
 
-std::expected<Inverse, Error> UnmultiplyClip::apply(Context& ctx) {
+std::expected<Inverse, Error> ClipLengthAndDirection::apply(Context& ctx) {
 	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	// The notes, as the multiply's own undo always restored them before halving
-	for (RowNotes& was : rows_) {
-		if (NoteRow* row = clip->find_row(was.row)) {
-			row->notes().swap(was.notes);
-			row->setSequenceDirectionModeRaw(was.direction);
-		}
-	}
-	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
-	ctx.song.setClipLength(clip, clip->loopLength() >> 1);
-	clip->halveNoteRowsWithIndependentLength(stack);
+	Inverse inverse = make_inverse<ClipLengthAndDirection>(clip_, clip->loopLength(), clip->sequenceDirectionMode);
+	ctx.song.setClipLength(clip, length_);
 	clip->setSequenceDirectionModeRaw(direction_);
 	clip->expectEvent();
-	return make_inverse<MultiplyClip>(clip_, /*repeats_lanes=*/false);
-}
-
-std::size_t UnmultiplyClip::memory_bytes() const noexcept {
-	std::size_t bytes = sizeof(*this) + rows_.capacity() * sizeof(RowNotes);
-	for (const RowNotes& row : rows_) {
-		bytes += row.notes.memory_bytes();
-	}
-	return bytes;
+	return inverse;
 }
 
 } // namespace deluge::edits

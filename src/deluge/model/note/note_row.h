@@ -55,6 +55,10 @@ class NoteRow;
 class NoteRowVector;
 class Sound;
 
+namespace deluge::project {
+class Song;
+} // namespace deluge::project
+
 namespace deluge::serialization {
 class Value;
 }
@@ -134,31 +138,38 @@ struct RecordedNoteEnd {
 	bool moves;      ///< Whether it moves from the row's start to its end (a reversed take's wrap).
 };
 
-/// @brief A row's link to its record in its clip's DocClip: a move hands it over, leaving the moved-from row unbound,
-///        so no two rows ever name one record. A copy of a row starts unbound.
+/// @brief A row's link to its record in its clip's DocClip, and to the model holding it (whose capture frames note the
+///        record before a write): a move hands both over, leaving the moved-from row unbound, so no two rows ever name
+///        one record. A copy of a row starts unbound.
 class NoteRowRecordLink {
 public:
 	NoteRowRecordLink() = default;
 	NoteRowRecordLink(deluge::project::DocNoteRow* record) : record_(record) {} // NOLINT(google-explicit-constructor)
 	NoteRowRecordLink(const NoteRowRecordLink&) = delete;
 	NoteRowRecordLink& operator=(const NoteRowRecordLink&) = delete;
-	NoteRowRecordLink(NoteRowRecordLink&& other) noexcept : record_(std::exchange(other.record_, nullptr)) {}
+	NoteRowRecordLink(NoteRowRecordLink&& other) noexcept
+	    : record_(std::exchange(other.record_, nullptr)), model_(std::exchange(other.model_, nullptr)) {}
 	NoteRowRecordLink& operator=(NoteRowRecordLink&& other) noexcept {
 		record_ = std::exchange(other.record_, nullptr);
+		model_ = std::exchange(other.model_, nullptr);
 		return *this;
 	}
-	NoteRowRecordLink& operator=(deluge::project::DocNoteRow* record) noexcept {
+	/// @brief Links @p record, held by @p model (none for a record no song holds).
+	void set(deluge::project::DocNoteRow* record, const deluge::project::Song* model) noexcept {
 		record_ = record;
-		return *this;
+		model_ = record != nullptr ? model : nullptr;
 	}
 	~NoteRowRecordLink() = default;
 
 	operator deluge::project::DocNoteRow*() const noexcept { return record_; } // NOLINT(google-explicit-constructor)
 	deluge::project::DocNoteRow* operator->() const noexcept { return record_; }
 	[[nodiscard]] deluge::project::DocNoteRow* get() const noexcept { return record_; }
+	/// @return The model holding the record, or null.
+	[[nodiscard]] const deluge::project::Song* model() const noexcept { return model_; }
 
 private:
 	deluge::project::DocNoteRow* record_{nullptr};
+	const deluge::project::Song* model_{nullptr};
 };
 
 class NoteRow {
@@ -252,7 +263,8 @@ public:
 			deluge::model::note_owner_move(); // a melodic row's key is its pitch
 		}
 		y_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ != nullptr && docNoteRow_->y != v) {
+			note_write();
 			docNoteRow_->y = v; // plain write-through; NO sort assertion (transpose loops mutate y in place)
 		}
 	}
@@ -261,7 +273,8 @@ public:
 	bool muted() const { return docNoteRow_ != nullptr ? docNoteRow_->muted : muted_; }
 	void setMuted(bool v) {
 		muted_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ != nullptr && docNoteRow_->muted != v) {
+			note_write();
 			docNoteRow_->muted = v;
 		}
 	}
@@ -274,7 +287,8 @@ public:
 	}
 	void setLoopLengthIfIndependent(int32_t v) {
 		loopLengthIfIndependent_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ != nullptr && docNoteRow_->loop_length_if_independent != v) {
+			note_write();
 			docNoteRow_->loop_length_if_independent = v;
 		}
 	}
@@ -291,7 +305,8 @@ public:
 	}
 	void setSequenceDirectionModeRaw(SequenceDirection v) {
 		sequenceDirectionMode_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ != nullptr && docNoteRow_->sequence_direction != v) {
+			note_write();
 			docNoteRow_->sequence_direction = v;
 		}
 	}
@@ -306,11 +321,19 @@ public:
 	Drum* drum;
 	OldDrumNameHead firstOldDrumName;
 
-	/// @return The row's notes: its record's when it is bound, else its own.
-	[[nodiscard]] NoteVector& notes() noexcept { return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_; }
+	/// @return The row's notes, to read: its record's when it is bound, else its own.
 	[[nodiscard]] const NoteVector& notes() const noexcept {
 		return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_;
 	}
+	/// @return The row's notes, to write, its record noted first (note_write()).
+	[[nodiscard]] NoteVector& write_notes() {
+		note_write();
+		return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_;
+	}
+	/// @brief Runs the model's row hook with this row's record as it stands, before a write to it (Song::note_row): an
+	///        open capture frame keeps it. Notes nothing for an unbound row, or on the render tier (whose writes are a
+	///        take's, recorded by the take).
+	void note_write() const;
 	/// @return The row's notes to read while playing: the const view, so a read never takes a chunk to write.
 	[[nodiscard]] const NoteVector& played_notes() const noexcept { return notes(); }
 
@@ -323,7 +346,8 @@ public:
 	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding, in one section:
 	///        letting go hands the record's notes to the row; binding hands the row's own to @p d when it holds any (a
 	///        record bound with notes and a row holding none keeps the record's).
-	void bindDocNoteRow(deluge::project::DocNoteRow* d);
+	///        @p model is the song holding @p d, whose capture frames note it before each write.
+	void bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model = nullptr);
 	// values for whole row
 	uint8_t probabilityValue;
 	deluge::project::Iterance iteranceValue;
@@ -336,7 +360,8 @@ public:
 	int8_t colourOffset() const { return docNoteRow_ != nullptr ? docNoteRow_->colour_offset : colourOffset_; }
 	void setColourOffset(int8_t v) {
 		colourOffset_ = v;
-		if (docNoteRow_ != nullptr) {
+		if (docNoteRow_ != nullptr && docNoteRow_->colour_offset != v) {
+			note_write();
 			docNoteRow_->colour_offset = v;
 		}
 	}

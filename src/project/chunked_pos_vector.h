@@ -22,6 +22,7 @@
 
 #include "project/containers.h"
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
 #include "project/model_memory.h"
 #include "project/shared.h"
 import std.compat;
@@ -879,7 +880,10 @@ private:
 		return c;
 	}
 
-	/// @brief Joins chunk @p c, when under a quarter full, with the smaller of its neighbours where both fit in one.
+	/// @brief Joins chunk @p c, when under a quarter full, with the smaller of its neighbours where both fit in one: in
+	///        place, into whichever of the two has the room; else into a new chunk, which the render never makes (a
+	///        small chunk it leaves stays until a later write joins it). A chunk another sequence shares is never
+	///        joined: a tidy-up is no reason to copy it.
 	void join_small(std::size_t c) {
 		if (static_cast<int32_t>(spine_[c].chunk->size()) >= kMinChunk || spine_.size() < 2) {
 			return;
@@ -889,7 +893,11 @@ private:
 		if (c + 1 >= spine_.size() || (c > 0 && size_of(c - 1) < size_of(c + 1))) {
 			lo = c - 1;
 		}
-		if (size_of(lo) + size_of(lo + 1) > kMaxChunk) {
+		const int32_t total = size_of(lo) + size_of(lo + 1);
+		if (total > kMaxChunk || !spine_[lo].chunk.unique() || !spine_[lo + 1].chunk.unique()) {
+			return;
+		}
+		if (join_in_place(lo, static_cast<std::size_t>(total)) || on_render_tier()) {
 			return;
 		}
 		Shared<Chunk> old_lo;
@@ -907,6 +915,33 @@ private:
 		} catch (...) {
 			return; // no room to join: the small chunk stays
 		}
+	}
+
+	/// @brief Joins chunks @p lo and @p lo + 1, both this sequence's alone, into whichever has room for @p total
+	///        elements, with no allocation.
+	/// @return Whether it joined them.
+	bool join_in_place(std::size_t lo, std::size_t total) {
+		Shared<Chunk> gone; // let go of outside the guard
+		if (spine_[lo].chunk->capacity() >= total) {
+			const EditGuard guard{kEdit};
+			Chunk& into = spine_[lo].chunk.mutate();
+			const Chunk& from = *spine_[lo + 1].chunk;
+			into.insert(into.end(), from.begin(), from.end());
+			spine_[lo].end = spine_[lo + 1].end;
+			gone = std::move(spine_[lo + 1].chunk);
+			spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(lo) + 1);
+			return true;
+		}
+		if (spine_[lo + 1].chunk->capacity() >= total) {
+			const EditGuard guard{kEdit};
+			Chunk& into = spine_[lo + 1].chunk.mutate();
+			const Chunk& from = *spine_[lo].chunk;
+			into.insert(into.begin(), from.begin(), from.end());
+			gone = std::move(spine_[lo].chunk);
+			spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(lo));
+			return true;
+		}
+		return false;
 	}
 
 	/// @brief Builds the sequence afresh from a flat copy that @p edit changes, the copy, the new chunks and the swap

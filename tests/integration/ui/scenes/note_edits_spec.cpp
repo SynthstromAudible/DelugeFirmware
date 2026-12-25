@@ -110,7 +110,7 @@ Inverse applied(Context& ctx, deluge::edits::ReversibleEdit& edit) {
 }
 
 Note& note_at(spec::SongFixture& f, int32_t y, int32_t index) {
-	return f.clip->getNoteRowForYNote(y)->notes()[index];
+	return f.clip->getNoteRowForYNote(y)->write_notes()[index];
 }
 
 deluge::project::NoteParamChange turn(deluge::project::NoteParam param, int32_t offset) {
@@ -665,7 +665,7 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 48, 12); // the take adds a note
 		Context ctx{*f.song, f.song->project};
 		deluge::edits::RecordedNotes take{row, deluge::edits::RecordedNotes::diff(before, r.notes())};
-		r.notes().erase(r.notes().begin() + 1, r.notes().begin() + 2); // a length change's undo trims it first
+		r.write_notes().erase(r.write_notes().begin() + 1, r.write_notes().begin() + 2); // a length change's undo trims it first
 		Inverse redo = applied(ctx, take);
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		Inverse again = applied(ctx, *redo); // the redo has the note's own values

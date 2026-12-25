@@ -156,11 +156,12 @@ struct Follow<project::AudioClipRecords> : FollowDefault<project::AudioClipRecor
 
 /// A note row goes back as a version of it: one brought back is made under its id, which a clip that does not hold its
 /// rows' presence (a kit clip, whose rows come with their drums) refuses, as it refuses one whose pitch another row of
-/// the clip now holds.
+/// the clip now holds. Each clip a row went back in plays it from its next tick.
 template <>
 struct Follow<project::NoteRowRecords> : FollowDefault<project::NoteRowRecords> {
 	static bool admits(const Context& ctx, const project::NoteRowAddress& key,
 	                   const project::Shared<project::DocNoteRow>& back);
+	static void restored(Context& ctx, const project::PairsOf<project::NoteRowRecords>& restored);
 };
 
 /// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses

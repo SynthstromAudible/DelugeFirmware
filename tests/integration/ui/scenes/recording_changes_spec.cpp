@@ -175,7 +175,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		                                                       .addition = ActionAddition::ALLOWED,
 		                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
 		    .to_equal(Error::NONE);
-		Note& recorded = f.clip->getNoteRowForYNote(60)->notes()[0];
+		Note& recorded = f.clip->getNoteRowForYNote(60)->write_notes()[0];
 		const Note before = recorded;
 		recorded.length = 24;
 		deluge::channel::note_recording_change(
