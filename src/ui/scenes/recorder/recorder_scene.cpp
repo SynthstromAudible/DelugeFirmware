@@ -25,6 +25,7 @@
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::recorder {
 
@@ -101,7 +102,7 @@ bool RecorderScene::name_drum() {
 	const std::optional<deluge::serialization::Value> own =
 	    at && ctx_.model != nullptr ? deluge::project::read_setting(*ctx_.model, *at, "name") : std::nullopt;
 	for (int32_t n = 1; n <= kMaxRecNumber; n++) {
-		const std::string candidate = "REC" + std::to_string(n);
+		const std::string candidate = "REC" + deluge::base::text::int_text(n);
 		if (own && own->str() == candidate) {
 			continue;
 		}

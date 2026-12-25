@@ -7,6 +7,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::services {
 
 namespace {
@@ -87,7 +89,8 @@ void present_song_will_begin(int32_t loops) {
 		(void)base::notify::notice_popup("Song will begin...", shell::kPopupTypeLoading, true);
 		return;
 	}
-	(void)base::notify::notice_popup("Loops remaining: " + std::to_string(loops), shell::kPopupTypeLoading, true);
+	(void)base::notify::notice_popup("Loops remaining: " + deluge::base::text::int_text(loops),
+	                                 shell::kPopupTypeLoading, true);
 }
 
 } // namespace

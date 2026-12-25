@@ -12,6 +12,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::services {
 
 namespace {
@@ -43,7 +45,7 @@ QuantizeWords quantize_start_words(int32_t direction, QuantizeReach reach) {
 QuantizeWords quantize_words(int32_t amount, QuantizeReach reach) {
 	std::string words{reach_words(amount, reach)};
 	words += ' ';
-	words += std::to_string((amount < 0 ? -amount : amount) * 10);
+	words += deluge::base::text::int_text((amount < 0 ? -amount : amount) * 10);
 	words += '%';
 	return {.text = std::move(words), .popup_type = kPopupTypeQuantize};
 }

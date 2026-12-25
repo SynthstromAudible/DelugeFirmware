@@ -437,7 +437,7 @@ void MIDIInstrument::writePresetCcValues(Serializer& writer, Clip& clip, const S
 			deluge::save::record_cc(writer, cc, value);
 		}
 		if (value != 0) {
-			const std::string name = "p" + std::to_string(cc);
+			const std::string name = "p" + deluge::base::text::int_text(cc);
 			writer.writeAttribute(name.c_str(), value);
 		}
 	}

@@ -47,6 +47,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::project {
 
 using serialization::int_of;
@@ -371,7 +373,7 @@ Value encode_identity(const DocOutput& output, std::string_view element) {
 		device.set("definitionFile", std::move(definition));
 		auto labels = Value::make_map();
 		for (const auto& [cc, label] : output.device->cc_labels) {
-			labels.set(std::to_string(cc), text(label));
+			labels.set(deluge::base::text::int_text(cc), text(label));
 		}
 		device.set("ccLabels", std::move(labels));
 		auto hide = Value::make_map();

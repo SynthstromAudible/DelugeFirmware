@@ -54,6 +54,8 @@
 #include <etl/string.h>
 import std.compat;
 
+import deluge.base.text.number_format;
+
 using deluge::storage::load::AcquireSnapshot;
 using deluge::storage::load::instrumentLoad;
 
@@ -235,8 +237,8 @@ public:
 		                            : 0;
 		type_ = getOutputTypeName(output.type, channel);
 		name_ = output_display_name(output);
-		info_ = clip->name.empty() ? "Section " + std::to_string(clip->section() + 1)
-		                           : std::to_string(clip->section() + 1) + ": " + clip->name.c_str();
+		info_ = clip->name.empty() ? "Section " + deluge::base::text::int_text(clip->section() + 1)
+		                           : deluge::base::text::int_text(clip->section() + 1) + ": " + clip->name.c_str();
 		return {.type_text = type_, .name = name_, .info = info_};
 	}
 

@@ -19,6 +19,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::edits {
 
 Error AttachRecordedSample::apply(Context& ctx) {
@@ -28,7 +30,7 @@ Error AttachRecordedSample::apply(Context& ctx) {
 	    || range_ >= sound->sourceResources[source_].ranges.size()) {
 		return Error::UNSPECIFIED;
 	}
-	SetEngineSetting type{slot_, "osc" + std::to_string(source_ + 1) + "/type",
+	SetEngineSetting type{slot_, "osc" + deluge::base::text::int_text(source_ + 1) + "/type",
 	                      deluge::serialization::Value::make_text("sample")};
 	if (const Error error = type.apply(ctx); error != Error::NONE) {
 		return error;

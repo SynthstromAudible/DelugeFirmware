@@ -8,6 +8,7 @@ import std.compat;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::keyboard {
 
@@ -105,7 +106,7 @@ void VelocityDrumsLayout::horizontal(int32_t offset, bool shift, std::span<const
 		}
 		s.zoom_level += offset;
 		zoom_changed = true;
-		popup("Zoom Level: " + std::to_string(s.zoom_level + 1));
+		popup("Zoom Level: " + deluge::base::text::int_text(s.zoom_level + 1));
 		offset = 0; // the scroll is only put back in range
 	}
 	const auto& zoom = kZoom[s.zoom_level];

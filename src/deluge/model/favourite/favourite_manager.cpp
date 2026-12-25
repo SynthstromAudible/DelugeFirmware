@@ -30,6 +30,8 @@
 #include "util/notify.h"
 
 import std.compat;
+
+import deluge.base.text.number_format;
 #include <string.h>
 
 FavouritesManager favouritesManager{};
@@ -74,7 +76,7 @@ void FavouritesManager::resetFavourites() {
 }
 
 std::string FavouritesManager::bankPath(const std::string& category, uint8_t bank) {
-	return "SETTINGS/FAVOURITES/" + category + "_Bank" + std::to_string(bank) + ".xml";
+	return "SETTINGS/FAVOURITES/" + category + "_Bank" + deluge::base::text::int_text(bank) + ".xml";
 }
 
 std::string FavouritesManager::getFilenameForSave() const {

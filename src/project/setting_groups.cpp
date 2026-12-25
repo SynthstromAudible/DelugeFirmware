@@ -36,6 +36,7 @@
 import std.compat;
 import deluge.music.core;
 import deluge.base.numeric.int_limits;
+import deluge.base.text.number_format;
 
 namespace deluge::project {
 
@@ -143,8 +144,9 @@ constexpr plugin::SettingDescriptorExtras kPanExtras{
 std::span<const SettingInfo> song_table() {
 	static const std::vector<std::string> scale_paths = [] {
 		std::vector<std::string> paths;
+		paths.reserve(music::built_in_scales().size());
 		for (std::size_t i = 0; i < music::built_in_scales().size(); i++) {
-			paths.push_back(std::string{kDisabledPrefix} + std::to_string(i));
+			paths.push_back(std::string{kDisabledPrefix} + deluge::base::text::int_text(i));
 		}
 		return paths;
 	}();
@@ -372,8 +374,9 @@ constexpr std::string_view kCcLabelPrefix = "ccLabels/";
 std::span<const SettingInfo> instrument_device_table() {
 	static const std::vector<std::string> label_paths = [] {
 		std::vector<std::string> paths;
+		paths.reserve(kNumRealCcNumbers);
 		for (int32_t cc = 0; cc < kNumRealCcNumbers; cc++) {
-			paths.push_back(std::string{kCcLabelPrefix} + std::to_string(cc));
+			paths.push_back(std::string{kCcLabelPrefix} + deluge::base::text::int_text(cc));
 		}
 		return paths;
 	}();
@@ -580,7 +583,7 @@ std::optional<Value> read_routing(const SoundRouting& routing, std::string_view 
 		return number(routing.side_chain_send);
 	}
 	if (path == "midiOutput/channel") {
-		return Value::make_text(std::to_string(routing.midi_channel.value_or(SoundRouting::kNone)));
+		return Value::make_text(deluge::base::text::int_text(routing.midi_channel.value_or(SoundRouting::kNone)));
 	}
 	if (path == "midiOutput/noteForDrum") {
 		return number(routing.midi_note.value_or(SoundRouting::kNone));

@@ -77,6 +77,8 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::gui::shell_host::automation {
 
 namespace {
@@ -513,7 +515,7 @@ public:
 			return false;
 		}
 		// The label's Edit marks the track edited, so the label is saved with the song or preset.
-		edits::trackSettingFor(*clip->output, "ccLabels/" + std::to_string(cc),
+		edits::trackSettingFor(*clip->output, "ccLabels/" + deluge::base::text::int_text(cc),
 		                       serialization::Value::make_text(std::string{name}),
 		                       edits::setting_step(edits::next_setting_run())); // the user's rename: a step of its own
 		return true;

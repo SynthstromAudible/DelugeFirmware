@@ -26,6 +26,8 @@
 
 import std;
 
+import deluge.base.text.number_format;
+
 namespace deluge::bridge {
 
 namespace {
@@ -96,7 +98,7 @@ void keepSoundMainValues(const Value& sound, Extras& into) {
 		}
 		auto kept = Value::make_map();
 		kept.set("main", *mode);
-		kept.set("as", Value::make_text(std::to_string(kStretch)));
+		kept.set("as", Value::make_text(deluge::base::text::int_text(kStretch)));
 		into.keep(loop_mode_key(osc), std::move(kept));
 	}
 }

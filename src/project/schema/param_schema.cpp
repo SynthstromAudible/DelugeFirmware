@@ -33,6 +33,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::project::schema {
 
 namespace {
@@ -191,7 +193,7 @@ struct Cursor {
 	std::vector<std::pair<LoadNote::Kind, std::vector<std::string>>> notes;
 
 	void enter(std::string_view key) { at.emplace_back(key); }
-	void enter(std::size_t index) { at.push_back(std::to_string(index)); }
+	void enter(std::size_t index) { at.push_back(deluge::base::text::int_text(index)); }
 	void leave() { at.pop_back(); }
 	void note(LoadNote::Kind kind) { notes.emplace_back(kind, at); }
 	void note_at(std::string_view key, LoadNote::Kind kind) {

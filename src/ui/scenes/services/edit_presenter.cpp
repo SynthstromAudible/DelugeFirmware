@@ -9,6 +9,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::services {
 namespace {
 
@@ -86,7 +88,7 @@ void present_randomized(const base::notify::RandomizedOutcome& randomized) {
 ///         transpose channel.
 std::string channel_readout(const base::notify::ChannelOutcome& changed) {
 	if (changed.channel < 16) {
-		std::string text = std::to_string(changed.channel + 1);
+		std::string text = deluge::base::text::int_text(changed.channel + 1);
 		if (changed.suffix != '\0') {
 			text += changed.suffix;
 		}

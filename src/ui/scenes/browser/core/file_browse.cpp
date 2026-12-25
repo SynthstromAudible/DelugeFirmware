@@ -10,6 +10,7 @@ import deluge.base.text.ascii;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.font;
+import deluge.base.text.number_format;
 
 namespace deluge::ui::scenes::browser {
 
@@ -468,7 +469,7 @@ Browsed FileBrowse::step(int32_t offset, bool shift) {
 		// SHIFT skips the slot's letter variations: the search lands on the next slot up, or after the one below's
 		// variations going down.
 		std::string key{config_.slot_prefix};
-		key += std::to_string(*slot + offset);
+		key += deluge::base::text::int_text(*slot + offset);
 		if (offset < 0) {
 			key += 'A';
 		}
