@@ -1,6 +1,5 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
@@ -32,6 +31,7 @@
 #include "ui/widgets/oled/frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.music.core;
 import deluge.ui.gfx.color;
@@ -250,7 +250,7 @@ void KeyboardScene::select_layout(int8_t offset) {
 	state_.layout =
 	    searched >= count ? project::KeyboardLayout::Isomorphic : static_cast<project::KeyboardLayout>(next);
 	if (state_.layout != last) {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(layout().name()));
+		deluge::base::notify::notice_string(std::to_underlying(layout().name()));
 	}
 
 	// The scale mode the new layout needs. The edits re-read the clip, so the new layout is stored first.
@@ -572,7 +572,7 @@ Result KeyboardScene::button(const UiEvent& event, const UiContext& ctx) {
 Result KeyboardScene::scale_button(bool on, const UiContext& ctx) {
 	if (ctx_.clip.kind == project::TrackKind::KIT) {
 		deluge::base::notify::notice_string(
-		    static_cast<uint16_t>(l10n::String::STRING_FOR_KEYBOARD_VIEW_CANT_ENTER_SCALE)); // kits have no scales
+		    std::to_underlying(l10n::TextId::KeyboardViewCantEnterScale)); // kits have no scales
 		return handled();
 	}
 	const bool in_scale = ctx_.clip.in_scale_mode;

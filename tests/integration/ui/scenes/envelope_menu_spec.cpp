@@ -19,7 +19,6 @@
 /// @brief The envelope pages' mode, curve and follow items, and what the modes do to the page: the segments renamed and
 /// hidden, as main's `envelope::Segment`, `Mode`, `Curve` and `Follow` (`gui/menu_item/envelope/` there).
 
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
@@ -61,10 +60,7 @@ namespace {
 
 struct SynthSong {
 	spec::SongFixture song = spec::make_synth_song();
-	SynthSong() {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
-		song.song->setCurrentClip(song.clip);
-	}
+	SynthSong() { song.song->setCurrentClip(song.clip); }
 	[[nodiscard]] MenuContext ctx() const {
 		return spec::ctx_of(*song.song, deluge::gui::menuViewOf(song.clip), 0, false, false, false, false);
 	}
@@ -160,7 +156,6 @@ describe envelope_menu("an envelope's page", ${
 describe envelope_param_names("an envelope param's name", ${
 	it("follows the envelope's mode", _ {
 		namespace classic = deluge::instruments::classic;
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		const auto at = [](uint32_t param, EnvelopeMode mode, bool brief) {
 			deluge::ui::scenes::services::EnvelopeModes modes{};
 			modes[1] = mode;

@@ -22,7 +22,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "effects/state.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "plugin/types/display_mapping.h"
@@ -78,6 +77,7 @@
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -625,7 +625,7 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 		const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 		if (address && facts != nullptr && facts->param_value(*address).has_value() && sink != nullptr
 		    && sink->delete_knob_automation(*address)) {
-			out.popup(deluge::l10n::String::STRING_FOR_AUTOMATION_DELETED);
+			out.popup(deluge::ui::l10n::TextId::AutomationDeleted);
 		}
 		return;
 	}

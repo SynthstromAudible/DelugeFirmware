@@ -12,7 +12,6 @@
 #include "project/launch_style.h"
 #include "support/session_rig.h"
 
-#include "gui/l10n/strings.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/launch_actions.h"
 #include "gui/ui/ui.h"
@@ -57,10 +56,12 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n.id;
+
 namespace ss = deluge::ui::test::session;
 namespace cm = deluge::ui::scenes::context_menu;
-using deluge::l10n::String;
 using deluge::project::LaunchStyle;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::SceneId;
@@ -126,11 +127,11 @@ MenuContext clip_context(int32_t index) {
 describe context_menu_session("scenes/session the clip settings and launch style menus", $ {
 	it("lists legacy's titles and options: Convert to Audio only for an instrument clip", _ {
 		const cm::Descriptor& settings = cm::descriptor(cm::DescriptorId::ClipSettings);
-		expect(static_cast<int>(settings.title)).to_equal(static_cast<int>(String::STRING_FOR_CLIP_SETTINGS));
+		expect(static_cast<int>(settings.title)).to_equal(static_cast<int>(TextId::ClipSettings));
 		expect(settings.options.size()).to_equal(size_t{3});
 		const cm::Descriptor& style = cm::descriptor(cm::DescriptorId::LaunchStyle);
-		expect(static_cast<int>(style.title)).to_equal(static_cast<int>(String::STRING_FOR_CLIP_MODE));
-		expect(static_cast<int>(style.options[1])).to_equal(static_cast<int>(String::STRING_FOR_FILL_LAUNCH));
+		expect(static_cast<int>(style.title)).to_equal(static_cast<int>(TextId::ClipMode));
+		expect(static_cast<int>(style.options[1])).to_equal(static_cast<int>(TextId::FillLaunch));
 
 		ss::Rig rig{ss::SongKind::EightClips};
 		std::array<uint8_t, 8> out{};

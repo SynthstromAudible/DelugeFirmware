@@ -1,7 +1,6 @@
 // clang-format off
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/services/edit_presenter.h"
 
@@ -11,6 +10,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n.id;
 
 using namespace deluge::base::notify;
 using deluge::ui::scenes::services::EditPresenter;
@@ -90,13 +91,13 @@ describe edit_presenter("services::EditPresenter", $ {
 
 	it("says a claim's clip is recording", _ {
 		expect(ids_shown({OutcomeKind::ClaimRefused, std::monostate{}}))
-		    .to_equal(std::vector<int>{int(deluge::l10n::String::STRING_FOR_CLIP_IS_RECORDING)});
+		    .to_equal(std::vector<int>{int(deluge::ui::l10n::TextId::ClipIsRecording)});
 	});
 
 	it("says a switch to a track failed", _ {
 		expect(ids_shown({OutcomeKind::SessionEditNoted,
 		                  RefusalOutcome{static_cast<uint8_t>(Refusal::SwitchingToTrackFailed)}}))
-		    .to_equal(std::vector<int>{int(deluge::l10n::String::STRING_FOR_SWITCHING_TO_TRACK_FAILED)});
+		    .to_equal(std::vector<int>{int(deluge::ui::l10n::TextId::SwitchingToTrackFailed)});
 	});
 
 	it("does nothing for an outcome whose payload is not its kind's", _ {

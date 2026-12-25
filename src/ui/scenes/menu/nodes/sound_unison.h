@@ -25,13 +25,13 @@
 ///       keeps `Number`'s default knob (`Number::getRenderingStyle` in
 ///       `origin/main:src/deluge/gui/menu_item/number.h`).
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
 import std;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -48,9 +48,9 @@ namespace deluge::ui::scenes::menu::nodes {
 // (`origin/main:src/deluge/gui/menu_item/unison/stereoSpread.h`), each over `Number`'s default minimum of 0 where no
 // minimum is overridden.
 inline constexpr Node unison_detune = with_affect_entire(with_column_draw(
-    with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_UNISON_DETUNE), Kind::Int,
+    with_title(setting_item(sid(deluge::ui::l10n::TextId::UnisonDetune), Kind::Int,
 	                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/detune"}),
-	           sid(deluge::l10n::String::STRING_FOR_UNISON_DETUNE_MENU_TITLE)),
+	           sid(deluge::ui::l10n::TextId::UnisonDetuneMenuTitle)),
     detune_draw));
 // Declared before `unison_count`, which chains to it: `with_select_chain` needs its address.
 //
@@ -61,9 +61,9 @@ inline constexpr Node unison_detune = with_affect_entire(with_column_draw(
 // and lands *ahead* of `unison_detune` (221 vs 222 in the shipped dump). That is a consequence of
 // the walk, not of this reordering, so the ids of the unison nodes do not follow their on-screen order.
 inline constexpr Node unison_spread = with_affect_entire(with_title(
-    setting_item(sid(deluge::l10n::String::STRING_FOR_UNISON_STEREO_SPREAD), Kind::Int,
+    setting_item(sid(deluge::ui::l10n::TextId::UnisonStereoSpread), Kind::Int,
 	             {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/spread"}, Hint::Knob),
-    sid(deluge::l10n::String::STRING_FOR_UNISON_STEREO_SPREAD_MENU_TITLE)));
+    sid(deluge::ui::l10n::TextId::UnisonStereoSpreadMenuTitle)));
 
 /// @brief `CountToStereoSpread::selectButtonPress()` (`origin/main:src/deluge/gui/menu_item/unison/count.h`): a select
 ///        press on the count opens the stereo spread, unconditionally.
@@ -77,15 +77,15 @@ inline const Node* unison_count_chain(const MenuContext&, const MenuState&) {
 
 inline constexpr Node unison_count = with_affect_entire(with_column_art(
     without_column_label(with_select_chain(
-        with_title(setting_item(sid(deluge::l10n::String::STRING_FOR_UNISON_NUMBER), Kind::Int,
+        with_title(setting_item(sid(deluge::ui::l10n::TextId::UnisonNumber), Kind::Int,
 		                        {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "unison/num"}),
-		           sid(deluge::l10n::String::STRING_FOR_UNISON_NUMBER_MENU_TITLE)),
+		           sid(deluge::ui::l10n::TextId::UnisonNumberMenuTitle)),
         unison_count_chain, kUnisonCountChain)),
     unison_count_art));
 
 inline constexpr const Node* kUnisonChildren[] = {&unison_count, &unison_detune, &unison_spread};
 inline constexpr Node unison =
-    with_fixed_columns(submenu(sid(deluge::l10n::String::STRING_FOR_UNISON), kUnisonChildren, Layout::Horizontal));
+    with_fixed_columns(submenu(sid(deluge::ui::l10n::TextId::Unison), kUnisonChildren, Layout::Horizontal));
 
 /// @brief This file's contribution to `kBatch1Roots`: `unisonMenu`.
 ///

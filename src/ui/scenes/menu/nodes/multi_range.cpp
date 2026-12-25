@@ -19,7 +19,6 @@
 /// @brief `MultiRangeItem`'s members and the picker's chain hook. See `nodes/multi_range.h`.
 
 #include "ui/scenes/menu/nodes/multi_range.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
@@ -44,6 +43,7 @@
 #include "ui/widgets/oled/value_steps.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.music.western;
 import deluge.ui.gfx.oled.font;
@@ -53,7 +53,7 @@ namespace deluge::ui::scenes::menu::nodes {
 
 namespace {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 
 void append(char* out, size_t& len, size_t cap, std::string_view s) {
 	for (const char c : s) {
@@ -96,7 +96,7 @@ std::string_view range_row_label(std::span<const int16_t> tops, bool sharps, int
 	};
 	size_t len = 0;
 	if (index == 0) { // the first range's lower end
-		append(buf, len, cap, deluge_profile().text_or_digits(sid(String::STRING_FOR_BOTTOM), scratch));
+		append(buf, len, cap, deluge_profile().text_or_digits(sid(TextId::Bottom), scratch));
 	}
 	else { // the previous range's top, plus one
 		append_note_name(buf, len, cap, top(index - 1) + 1, sharps);
@@ -167,7 +167,7 @@ size_t transpose_range_suffix(const MenuContext& ctx, int32_t source, std::span<
 	deluge::ui::shell::TextScratch scratch;
 	append(buf, len, cap, " (");
 	if (index == 0) {
-		append(buf, len, cap, deluge_profile().text_or_digits(sid(String::STRING_FOR_BOTTOM), scratch));
+		append(buf, len, cap, deluge_profile().text_or_digits(sid(TextId::Bottom), scratch));
 	}
 	else {
 		append_note_name(buf, len, cap, range_top_note(ctx, index - 1) + 1, sharps_preferred(ctx));
@@ -318,7 +318,7 @@ deluge::ui::widgets::core::Response MultiRangeItem::draw(deluge::ui::widgets::ol
 			list_state.freeze_cursor = true;
 			const std::vector<synth::SourceRange> ranges = ranges_of(ctx);
 			if (const std::optional<RangeInsert> plan = plan_range_insert(ranges, index, t); !plan) {
-				deluge::base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_RANGE_CONTAINS_ONE_NOTE));
+				deluge::base::notify::notice_string(std::to_underlying(TextId::RangeContainsOneNote));
 			}
 			else if (can_write) {
 				state.walk.pending_range_edit = PendingRangeEdit{.index = static_cast<int16_t>(plan->at),
@@ -380,7 +380,7 @@ bool MultiRangeItem::commit_pending(const MenuContext& ctx, MenuState& state) co
 	else if (edit) {
 		if (ctx.ports.sound_writes->insert_range(*ctx.addresses.slot, source, static_cast<uint16_t>(edit->index),
 		                                         edit->top_note, edit->previous_top)) {
-			deluge::base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_RANGE_INSERTED),
+			deluge::base::notify::notice_string(std::to_underlying(TextId::RangeInserted),
 			                                    deluge::base::notify::Notice::Kind::Console);
 		}
 		else {
@@ -459,7 +459,7 @@ void range_delete_press(const MenuContext& ctx, MenuState& state) {
 	const int32_t index = list.cursor;
 	const std::optional<RangeDelete> plan = plan_range_delete(ranges_of(ctx), index);
 	if (!plan) {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_LAST_RANGE_CANT_DELETE));
+		deluge::base::notify::notice_string(std::to_underlying(TextId::LastRangeCantDelete));
 		return;
 	}
 	if (ctx.ports.sound_writes == nullptr || !ctx.addresses.slot
@@ -469,7 +469,7 @@ void range_delete_press(const MenuContext& ctx, MenuState& state) {
 	}
 	list.cursor = static_cast<int16_t>(plan->cursor);
 	state.walk.range_choice = static_cast<int16_t>(plan->cursor);
-	deluge::base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_RANGE_DELETED));
+	deluge::base::notify::notice_string(std::to_underlying(TextId::RangeDeleted));
 }
 
 int32_t range_for_note(std::span<const synth::SourceRange> ranges, int32_t note) {

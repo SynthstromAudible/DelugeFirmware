@@ -2,10 +2,10 @@
 
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "gui/l10n/strings.h"
 #include "ui/shell/notices.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
@@ -15,43 +15,43 @@ using base::notify::Document;
 using base::notify::DocumentOutcome;
 using base::notify::Notice;
 
-[[nodiscard]] constexpr uint16_t id_of(l10n::String s) {
-	return static_cast<uint16_t>(s);
+[[nodiscard]] constexpr uint16_t id_of(l10n::TextId s) {
+	return std::to_underlying(s);
 }
 
 /// @return The words for a refused DX7 cartridge.
-[[nodiscard]] constexpr l10n::String dx_error_text(base::notify::DxCartridgeError why) {
+[[nodiscard]] constexpr l10n::TextId dx_error_text(base::notify::DxCartridgeError why) {
 	using base::notify::DxCartridgeError;
 	switch (why) {
 	case DxCartridgeError::FileTooSmall:
-		return l10n::String::STRING_FOR_DX_ERROR_FILE_TOO_SMALL;
+		return l10n::TextId::DxErrorFileTooSmall;
 	case DxCartridgeError::NoSysexStart:
-		return l10n::String::STRING_FOR_DX_ERROR_NO_SYSEX_START;
+		return l10n::TextId::DxErrorNoSysexStart;
 	case DxCartridgeError::NoSysexEnd:
-		return l10n::String::STRING_FOR_DX_ERROR_NO_SYSEX_END;
+		return l10n::TextId::DxErrorNoSysexEnd;
 	case DxCartridgeError::InvalidLength:
-		return l10n::String::STRING_FOR_DX_ERROR_INVALID_LEN;
+		return l10n::TextId::DxErrorInvalidLen;
 	case DxCartridgeError::ChecksumFail:
-		return l10n::String::STRING_FOR_DX_ERROR_CHECKSUM_FAIL;
+		return l10n::TextId::DxErrorChecksumFail;
 	case DxCartridgeError::SysexId:
-		return l10n::String::STRING_FOR_DX_ERROR_SYSEX_ID;
+		return l10n::TextId::DxErrorSysexId;
 	case DxCartridgeError::ReadError:
-		return l10n::String::STRING_FOR_DX_ERROR_READ_ERROR;
+		return l10n::TextId::DxErrorReadError;
 	case DxCartridgeError::None:
 		break;
 	}
-	return l10n::String::EMPTY_STRING;
+	return l10n::TextId::Empty;
 }
 
 /// @return The console line a good save of @p what ends with.
 [[nodiscard]] constexpr uint16_t saved_string_for(Document what) {
 	switch (what) {
 	case Document::Pattern:
-		return id_of(l10n::String::STRING_FOR_PATTERN_SAVED);
+		return id_of(l10n::TextId::PatternSaved);
 	case Document::MidiDevice:
-		return id_of(l10n::String::STRING_FOR_MIDI_DEVICE_SAVED);
+		return id_of(l10n::TextId::MidiDeviceSaved);
 	default:
-		return id_of(l10n::String::STRING_FOR_PRESET_SAVED);
+		return id_of(l10n::TextId::PresetSaved);
 	}
 }
 
@@ -125,7 +125,7 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 		}
 		return;
 	case OutcomeKind::SaveNameTaken:
-		(void)base::notify::notice_popup(id_of(l10n::String::STRING_FOR_SAME_NAME), shell::kPopupTypeNone, false);
+		(void)base::notify::notice_popup(id_of(l10n::TextId::SameName), shell::kPopupTypeNone, false);
 		return;
 	case OutcomeKind::Saved:
 		if (const auto* saved = base::notify::payload_of<DocumentOutcome>(outcome)) {
@@ -135,9 +135,8 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 	case OutcomeKind::FileDeleteEnded:
 		// `main`'s popups for a delete menu's end, whichever screen is up by the time the card answers.
 		if (const auto* removed = base::notify::payload_of<base::notify::FlagOutcome>(outcome)) {
-			base::notify::notice_string(id_of(removed->on ? l10n::String::STRING_FOR_FILE_DELETED
-			                                              : l10n::String::STRING_FOR_ERROR_DELETING_FILE),
-			                            Notice::Kind::Text);
+			base::notify::notice_string(
+			    id_of(removed->on ? l10n::TextId::FileDeleted : l10n::TextId::ErrorDeletingFile), Notice::Kind::Text);
 		}
 		return;
 	case OutcomeKind::Failed: {
@@ -163,7 +162,7 @@ void LoadSavePresenter::on_outcome(const base::notify::Outcome& outcome) {
 				base::notify::notice_error_code(failure.error_code);
 			}
 			else {
-				(void)base::notify::notice_popup(id_of(l10n::String::STRING_FOR_ERROR_CREATING_MULTISAMPLED_INSTRUMENT),
+				(void)base::notify::notice_popup(id_of(l10n::TextId::ErrorCreatingMultisampledInstrument),
 				                                 shell::kPopupTypeNone, false);
 			}
 		}

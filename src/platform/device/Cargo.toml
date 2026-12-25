@@ -38,7 +38,7 @@ heapless = { version = "0.8", default-features = false }
 
 # The header decoder the audio loader walks headers through, and whose C ABI the app calls.
 # deluge-sdk's `deluge-audio-format`, at the pin below; `c-abi` exports what the app calls.
-deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", features = ["c-abi"] }
+deluge_audio_format = { package = "deluge-audio-format", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", features = ["c-abi"] }
 deluge_storage_sample_fill = { path = "../../storage/sample/fill", features = ["native_fill"] }
 
 # deluge-sdk, pinned by revision. `dbt build` and `dbt sim` pass `src/platform/device/local-sdk.toml`
@@ -48,21 +48,21 @@ deluge_storage_sample_fill = { path = "../../storage/sample/fill", features = ["
 # and its own C `rza1_cpu_fault_report` (every CPU fault vector calls it), not the BSP's
 # `fault-blink` handler. `zero-init-below-image` puts `.bss` and the MMU table below the image, so the
 # `__sram_heap_base` in linker/sdram_sections.x can start the heap right after the constructor list.
-deluge-bsp = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", default-features = false, features = [
+deluge-bsp = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", default-features = false, features = [
     "flash",
     "zero-init-below-image",
     # The USB host role: hosted MIDI devices (`peripherals::usb_host`).
     "usb-host-core",
 ] }
 # The MIDI wire codecs and the connections that carry them (DIN, the computer, hosted devices).
-deluge-midi = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e" }
+deluge-midi = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540" }
 # The USB-MIDI and USB Audio Class 2.0 device classes.
-usb-classes = { package = "deluge-usb-classes", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", features = [
+usb-classes = { package = "deluge-usb-classes", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", features = [
     "device-audio",
     "device-midi",
 ] }
 # The chip HAL. `unstable-driver-steal`: the fault path stops the PIC TX DMA through `Dma::steal`.
-rza1-hal = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", features = [
+rza1-hal = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", features = [
     "rza1l",
     "unstable-driver-steal",
     # The L2 cache controller's by-address maintenance (`peripherals::usb_audio`).
@@ -77,8 +77,8 @@ embedded-fatfs = { package = "deluge-embedded-fatfs", version = "0.2.1", default
 embedded-io-async = "0.7.0"
 
 [dev-dependencies]
-# The decoder, to read back what the event stream's writer writes.
-deluge_base_events = { path = "../../base/events" }
+# The decoder (deluge-sdk's `deluge-events`, at the pin), to read back what the event stream's writer writes.
+deluge_events = { package = "deluge-events", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540" }
 
 # Device (armv7a-none-eabihf). `platform-cortex-ar` here and `platform-std` on host are mutually
 # exclusive in embassy-executor, so the two executors live in disjoint `[target]` sections.
@@ -124,8 +124,8 @@ critical-section = { version = "1", features = ["std"] }
 env_logger = { version = "0.11", optional = true }
 # The host C++ app (`host_app`) calls the same C-ABI crates.
 deluge_storage_resource = { path = "../../storage/resource", optional = true }
-# The event renderer the host log sink (deluge.base.log) calls.
-deluge_base_events = { path = "../../base/events", optional = true }
+# The event renderer the host log sink (deluge.base.log) calls: deluge-sdk's `deluge-events`, at the pin.
+deluge_events = { package = "deluge-events", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", optional = true }
 deluge_storage_sample_source = { path = "../../storage/sample/source", optional = true }
 deluge_storage_sample_reader = { path = "../../storage/sample/reader", optional = true }
 deluge_storage_sample_peaks = { path = "../../storage/sample/peaks", optional = true }
@@ -138,7 +138,7 @@ block-device-adapters = { package = "deluge-block-device-adapters", version = "0
 aligned = { version = "0.4", optional = true }
 # The desktop simulator window for `sim`, and its panel/audio link (`deluge_simulator::link`), which
 # `sim_panel` plugs into deluge-bsp's host-panel hook.
-deluge-simulator = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "9700649e88d68aa05cde6bed8d6b0a0fa98e9f2e", optional = true }
+deluge-simulator = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "47e9c2ba69865ff271fa85d5d41152d7cef7b540", optional = true }
 
 [features]
 default = ["host-runtime"]
@@ -180,8 +180,8 @@ usb-rings-sdram = []
 ## Link the host-built C++ app into the host binary: bindgen the libdeluge headers for the host
 ## ABI and export the C-ABI crates' symbols it calls.
 host_app = [
-    "dep:deluge_base_events",
-    "deluge_base_events/c_abi",
+    "dep:deluge_events",
+    "deluge_events/c-abi",
     "dep:deluge_storage_resource",
     "dep:deluge_storage_sample_source",
     "deluge_storage_sample_source/c_abi",

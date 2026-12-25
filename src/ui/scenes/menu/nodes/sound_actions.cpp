@@ -21,7 +21,6 @@
 
 #include "ui/scenes/menu/nodes/sound_actions.h"
 
-#include "gui/l10n/strings.h"
 #include "plugin/types/setting.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
@@ -32,10 +31,9 @@
 
 #include "ui/scenes/menu/nodes/detail.h"
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu::nodes {
-
-using deluge::l10n::String;
 
 // ---------------------------------------------------------------------------------------------
 // Play direction

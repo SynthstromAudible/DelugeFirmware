@@ -20,7 +20,6 @@
 ///        the exported root span. The `Node` literals are in `sound_osc.h`.
 
 #include "ui/scenes/menu/nodes/sound_osc.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/sound_state.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/menu.h"
@@ -39,8 +38,6 @@
 import std.compat;
 
 namespace deluge::ui::scenes::menu::nodes {
-
-using deluge::l10n::String;
 
 // ---------------------------------------------------------------------------------------------
 // The placeholder for the four bespoke items. See `sound_osc.h`'s note.

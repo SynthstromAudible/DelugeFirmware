@@ -5,7 +5,6 @@
 ///        of both as one string, and the asymmetric baseline every example starts from.
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/midi_devices.h"
 #include "ui/scenes/menu/context.h"
@@ -140,7 +139,6 @@ struct Fixture {
 
 inline Fixture& fixture() {
 	static Fixture f = [] {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::base::notify::Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
 		deluge::base::notify::dirty().drain();

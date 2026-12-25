@@ -183,7 +183,7 @@ builds only `golden-vt-render`.
 | recorder-write | integration | scenario | property | gate | a real recording must still read back byte-correctly | platform, host-app, storage, model, ui, synth | nightly | app | ~10m |
 | unit | unit | ctest | unit | gate | the test directories under tests/unit that name the host tree (the DSP library specs among them), and the gfx-layer and layer-rules checks, on the host | all | pr | unit-cpp | ~5s |
 | unit-arm | unit | ctest | unit | gate | the DSP library, NEON, model, effects, instrument, music, waveform view, serialization, plugin, host-chain and bench specs and model equality hold on ARM | dsp, synth, effects, model, ui, bench, test-support | pr | unit-cpp-variants | ~5s |
-| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, dlog, the event renderer and CLI, the resource manager, the sample crates, build identity and the host link | platform, storage, model | pr | unit | ~20s |
+| crates | unit | cargo | unit | gate | every #[test] in the core libraries: the allocator, dlog, the resource manager, the sample crates, build identity and the host link | platform, storage, model | pr | unit | ~20s |
 | peaks-loom | unit | cargo | property | gate | the peak index's fold-then-publish protocol under loom: a full mask implies every child's value is folded | storage | nightly | unit | ~30s |
 | bsp-host | unit | cargo | unit | gate | the Rust BSP's host tests and in-crate #[test]s | platform | pr | unit | ~30s |
 | sample-convert | unit | cargo | unit | gate | deluge_storage_sample_convert's sample format conversions agree with the app C++ the host test tree builds | storage | pr | storage | ~1m |
@@ -419,10 +419,7 @@ A ctest entry's own tree (`build/test-host`, `build/test-arm`, `build/test-ubsan
 runner.
 
 Every cargo-built test and product shares `build/cargo-harness`, and cargo takes an exclusive lock per target
-directory, so two runs at once serialize rather than run in parallel. The tests that link the host test tree
-(`builds = ["test-host"]`, which sets `DELUGE_CPP_TREE`) build in `build/cargo-harness-cpp` instead: the
-sample-convert crate's build script reads that variable, which is not in a unit's output name, so sharing a directory
-would rebuild the crates above it in place under another test's doctests. `golden_vt_render` builds under the `harness`
+directory, so two runs at once serialize rather than run in parallel. `golden_vt_render` builds under the `harness`
 profile (`build/cargo-harness/harness/golden_vt_render`); the C++ unit-test tree's staticlib builds under `host-test`.
 
 Running `cargo` by hand without the runner's target directory creates a local `target/`, and duplicate build trees add

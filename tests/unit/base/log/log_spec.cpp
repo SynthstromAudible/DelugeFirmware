@@ -1,5 +1,5 @@
 // deluge.base.log on the host sink: captures, runtime levels and the unexpected-error count.
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include "libdeluge/trace.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>

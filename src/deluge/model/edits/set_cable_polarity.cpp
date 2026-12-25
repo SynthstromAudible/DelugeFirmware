@@ -22,10 +22,9 @@ Error SetCablePolarity::apply(Context& ctx) {
 	if (!index) {
 		return Error::UNSPECIFIED;
 	}
-	if (std::optional<CableEdit> edit =
-	        cables::set_polarity(ctx.song, owner, *index, static_cast<deluge::synth::CablePolarity>(polarity_))) {
-		recordCableEdit(owner, std::move(*edit));
-	}
+	(void)cableEditInStep(ctx.song, owner, std::nullopt, [&] {
+		return cables::set_polarity(ctx.song, owner, *index, static_cast<deluge::synth::CablePolarity>(polarity_));
+	});
 	return Error::NONE;
 }
 

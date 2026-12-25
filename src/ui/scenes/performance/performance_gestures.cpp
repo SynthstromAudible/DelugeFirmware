@@ -16,11 +16,11 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/shell/input_lowering.h"
 
-#include "gui/l10n/strings.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::performance {
 
@@ -249,7 +249,7 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		Result r = repainted();
 		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Popup,
-			       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_SAVED)});
+			       .popup_string = std::to_underlying(deluge::ui::l10n::TextId::PerformDefaultsSaved)});
 		return r;
 	}
 	if (event.button == ButtonId::Keyboard && event.on && holding_load) {
@@ -265,7 +265,7 @@ Result PerformanceScene::button(const deluge::ui::shell::UiEvent& event, const d
 		Result r = repainted();
 		(void)r.actions.try_push_back(
 		    Action{.kind = Action::Kind::Popup,
-			       .popup_string = static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_PERFORM_DEFAULTS_LOADED)});
+			       .popup_string = std::to_underlying(deluge::ui::l10n::TextId::PerformDefaultsLoaded)});
 		return r;
 	}
 	// The peek's release goes back whatever else is held (`buttonAction`'s KEYBOARD release arm tests no SHIFT).

@@ -1,9 +1,6 @@
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/l10n_bridge.h"
 
 #include "base/error.h"
-#include "gui/l10n/l10n.h"
 #include "synth/modulation/patch_source.h"
 #include "ui/scenes/services/error_messages.h"
 #include "ui/scenes/services/source_names.h"
@@ -14,19 +11,16 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
 import deluge.ui.l10n;
 
 using namespace deluge;
 
 // clang-format off
 describe scenes_l10n_bridge("scenes::l10n_bridge", $ {
-	// English is selected from the start (deluge.ui.l10n's `current()`); this pins it the way the
-	// real app's OLED() does, so the spec reads English whatever another spec selected.
-	before_all([] { l10n::chosenLanguage = &l10n::built_in::english; });
-
-	it("text_lookup matches l10n::getView for the same string id", _ {
-		expect(std::string(ui::scenes::text_lookup(static_cast<uint16_t>(l10n::String::STRING_FOR_LPF))))
-		    .to_equal(std::string(l10n::getView(l10n::String::STRING_FOR_LPF)));
+	it("text_lookup matches l10n::text for the same string id", _ {
+		expect(std::string(ui::scenes::text_lookup(std::to_underlying(deluge::ui::l10n::TextId::Lpf))))
+		    .to_equal(std::string(deluge::ui::l10n::text(deluge::ui::l10n::TextId::Lpf)));
 	});
 
 	it("error_lookup shows the chosen language's text for a code, and the generic text for one with none", _ {
@@ -45,7 +39,7 @@ describe scenes_l10n_bridge("scenes::l10n_bridge", $ {
 
 	it("gives every string id but the empty one a text", _ {
 		std::vector<size_t> without_text;
-		for (size_t id = 1; id < l10n::kNumStrings; id++) {
+		for (size_t id = 1; id < deluge::ui::l10n::kTextCount; id++) {
 			if (ui::scenes::text_lookup(static_cast<uint16_t>(id)).empty()) {
 				without_text.push_back(id);
 			}

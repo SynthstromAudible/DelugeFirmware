@@ -22,7 +22,7 @@
 #define LIBDELUGE_TRACE_H
 
 #include "abi.h"
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

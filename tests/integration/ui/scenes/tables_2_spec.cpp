@@ -49,8 +49,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "gui/l10n/strings.h"
-
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -96,7 +94,6 @@
 #include "unit/ui/gfx/support/golden.h"
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 

@@ -25,7 +25,6 @@
 /// exactly why the settings root's `MenuContext` has a null `params` and a null `sound`.
 
 #include "ui/scenes/menu/nodes/settings.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/midi_channels.h"
 #include "project/midi_command.h"
@@ -47,6 +46,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.music.western;
 import deluge.ui.gfx.oled.metrics;
@@ -126,30 +126,30 @@ std::optional<int32_t> turn_follow_channel(const MenuContext&, int32_t value, in
 
 deluge::ui::widgets::oled::IntLines follow_channel_lines(project::FollowInput input, const MenuContext& ctx,
                                                          int32_t value, std::span<char> scratch) {
-	using deluge::l10n::String;
+	using deluge::ui::l10n::TextId;
 	deluge::ui::widgets::oled::IntLines lines{};
 	lines.rows[0] = deluge::ui::scenes::text_lookup(
 	    sid(bind::read_device_flag(ctx.ports.device, project::device_path::kDifferentiateInputs)
-	            ? String::STRING_FOR_INPUT_DIFFERENTIATION_ON
-	            : String::STRING_FOR_INPUT_DIFFERENTIATION_OFF));
+	            ? TextId::InputDifferentiationOn
+	            : TextId::InputDifferentiationOff));
 
 	const std::optional<bind::LearnedBinding> binding = follow_binding(ctx, input);
-	lines.rows[1] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_FOLLOW_DEVICE_UNASSIGNED));
+	lines.rows[1] = deluge::ui::scenes::text_lookup(sid(TextId::FollowDeviceUnassigned));
 	if (binding && binding->device) {
 		lines.rows[1] = ctx.ports.midi->name(*binding->device);
 	}
 
 	if (value == project::kMidiChannelLowerZone) {
-		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_MPE_LOWER_ZONE));
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(TextId::MpeLowerZone));
 	}
 	else if (value == project::kMidiChannelUpperZone) {
-		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_MPE_UPPER_ZONE));
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(TextId::MpeUpperZone));
 	}
 	else if (value == kFollowChannelUnassigned) {
-		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_FOLLOW_CHANNEL_UNASSIGNED));
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(TextId::FollowChannelUnassigned));
 	}
 	else {
-		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(String::STRING_FOR_CHANNEL));
+		lines.rows[2] = deluge::ui::scenes::text_lookup(sid(TextId::Channel));
 		const int32_t shown = value + 1 - (value >= project::kFirstCcChannel ? project::kFirstCcChannel : 0);
 		const std::to_chars_result r = std::to_chars(scratch.data(), scratch.data() + scratch.size(), shown);
 		lines.number = std::string_view{scratch.data(), static_cast<size_t>(r.ptr - scratch.data())};

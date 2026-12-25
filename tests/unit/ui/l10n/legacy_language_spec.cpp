@@ -1,5 +1,6 @@
 // The legacy `l10n::chosenLanguage` (src/deluge/gui/l10n/language.h) over deluge.ui.l10n's selected locale: assigning
 // it selects, reading it gives the one in use, and it cannot be copied into a "saved" value that would restore nothing.
+// l10n-respell: skip-file — tests the legacy gui/l10n layer, which wave 4 deletes
 
 #include "gui/l10n/language.h"
 

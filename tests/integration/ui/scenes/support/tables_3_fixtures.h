@@ -5,7 +5,6 @@
 ///        opened over, and the facts the spec needs to decide what to ask.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/shell_host/midi_devices.h"
@@ -100,7 +99,6 @@ struct TablesRoot {
 /// directly rather than assuming.
 inline std::vector<TablesRoot>& roots() {
 	static std::vector<TablesRoot> list = [] {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		// `deluge_boot()` calls this (`deluge/deluge.cpp`); nothing else in this spec's world does, and the
 		// community-features page is exactly the part of the settings root that reads it: it gives every feature its
 		// factory value.

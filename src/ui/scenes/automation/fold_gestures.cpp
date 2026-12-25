@@ -9,7 +9,6 @@
 /// step; its presses are the scene's, not `NoteEditSession`'s, and set no UI mode. Velocities are MIDI velocities
 /// (1..127); ticks are the clip's.
 
-#include "gui/l10n/strings.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/fold.h"
@@ -23,6 +22,7 @@
 #include "ui/views/grid/automation.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.color;
 
@@ -100,11 +100,10 @@ Result AutomationScene::toggle_fold() {
 	// `main`'s toggle ends with `blinkShortcuts`, which leaves the running shortcut blink on its phase.
 	refresh();
 	Result r = repainted();
-	(void)r.actions.try_push_back(shell::Action{
-	    .kind = shell::Action::Kind::Popup,
-	    .surface = shell::SurfaceRole::Main,
-	    .popup_string =
-	        static_cast<uint16_t>(folded() ? l10n::String::STRING_FOR_FOLD : l10n::String::STRING_FOR_UNFOLD)});
+	(void)r.actions.try_push_back(
+	    shell::Action{.kind = shell::Action::Kind::Popup,
+		              .surface = shell::SurfaceRole::Main,
+		              .popup_string = std::to_underlying(folded() ? l10n::TextId::Fold : l10n::TextId::Unfold)});
 	return r;
 }
 

@@ -26,7 +26,6 @@
 
 #include "definitions_cxx.hpp"
 #include "fakes.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_drum_creator.h"
@@ -141,6 +140,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.ui.l10n.id;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -1935,7 +1936,7 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(recorder_fakes::count_actions(first, ActionKind::Popup)).to_equal(size_t{1});
 		if (!first.actions.empty()) {
 			expect(first.actions[0].popup_string)
-			    .to_equal(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CLIPPING_OCCURRED));
+			    .to_equal(std::to_underlying(deluge::ui::l10n::TextId::ClippingOccurred));
 		}
 		const deluge::ui::shell::Result second = r.scene.after_render();
 		expect(recorder_fakes::count_actions(second, ActionKind::Popup)).to_equal(size_t{0});

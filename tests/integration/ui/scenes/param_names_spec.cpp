@@ -19,9 +19,6 @@
 // knob-push labels show.
 
 #include "effects/words.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "ui/scenes/services/param_names.h"
@@ -38,15 +35,13 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.ui.l10n;
+
 using namespace deluge;
 using plugin::ParamKind;
 namespace services = deluge::ui::scenes::services;
 
 namespace {
-void select_language() {
-	l10n::chosenLanguage = &l10n::built_in::english;
-}
-
 std::string text_of(std::string_view view) {
 	return std::string{view};
 }
@@ -67,11 +62,9 @@ std::string text_of(const services::ParamLabel& label) {
 // clang-format off
 describe param_names_cases("param display names", ${
 	it("names a patched param in the current language", _ {
-		select_language();
 		expect(text_of(services::param_name(ParamKind::Patched, instruments::classic::param::kLpfFrequency))).to_equal("LPF frequency");
 	});
 	it("names every instrument param by plugin as by its kind", _ {
-		select_language();
 		for (const plugin::ParamInfo& row : instruments::classic::kParams) {
 			const auto slot = instruments::classic::runtime_slot(row.id);
 			const ParamKind kind = slot->set == instruments::classic::RuntimeSet::Patched ? ParamKind::Patched : ParamKind::UnpatchedSound;
@@ -85,7 +78,6 @@ describe param_names_cases("param display names", ${
 		}
 	});
 	it("names every chain param by plugin as by its kind", _ {
-		select_language();
 		for (const plugin::ParamInfo& row : host::chains::kParams) {
 			const auto index = host::chains::find_runtime_index(row.id);
 			expect(text_of(services::param_name(project::OwnerPlugin::GLOBAL_EFFECTABLE, row.id))).to_equal(text_of(services::param_name_at(ParamKind::UnpatchedGlobal, *index)));
@@ -98,7 +90,6 @@ describe param_names_cases("param display names", ${
 		}
 	});
 	it("names the envelope params by id as by their patched index, in every mode", _ {
-		select_language();
 		for (const synth::EnvelopeMode mode : {synth::EnvelopeMode::Adsr, synth::EnvelopeMode::Ahd, synth::EnvelopeMode::Ar, synth::EnvelopeMode::Mpe}) {
 			const services::EnvelopeModes modes{mode, mode, mode, mode};
 			for (uint32_t i = 0; i < instruments::classic::kParamBlocks[0].count; i++) {
@@ -116,33 +107,27 @@ describe param_names_cases("param display names", ${
 		expect(services::envelope_param_name(instruments::classic::param::kPortamento, ahd).has_value()).to_be_false();
 	});
 	it("names an unpatched sound param, the shared ones and portamento", _ {
-		select_language();
 		expect(text_of(services::param_name(ParamKind::UnpatchedSound, instruments::classic::param::kPortamento))).to_equal("Portamento");
 		expect(text_of(services::param_name(ParamKind::UnpatchedSound, instruments::classic::param::kStutterRate)))
-		    .to_equal(text_of(l10n::getView(l10n::String::STRING_FOR_STUTTER_RATE)));
+		    .to_equal(text_of(ui::l10n::TextId::StutterRate));
 	});
 	it("names a global effectable's param by the host chain's ids", _ {
-		select_language();
 		expect(text_of(services::param_name(ParamKind::UnpatchedGlobal, host::chains::param::kTempo))).to_equal("Tempo");
 	});
 	it("names the expression axes", _ {
-		select_language();
 		expect(text_of(services::param_name(ParamKind::Expression, instruments::classic::kExpressionPitchBend))).to_equal("Pitch bend");
 	});
 	it("answers None for an id the kind does not hold and for a kind with no names", _ {
-		select_language();
 		expect(text_of(services::param_name(ParamKind::Patched, instruments::classic::param::kStutterRate))).to_equal("None");
 		expect(text_of(services::param_name(ParamKind::Midi, plugin::ParamId{3}))).to_equal("None");
 		expect(text_of(services::param_name_at(ParamKind::UnpatchedSound, 255))).to_equal("None");
 		expect(text_of(services::param_name_at(ParamKind::Patched, static_cast<uint32_t>(-1)))).to_equal("None");
 	});
 	it("names a runtime index as the id it numbers", _ {
-		select_language();
 		expect(text_of(services::param_name_at(ParamKind::UnpatchedSound, 11))).to_equal("Portamento");
 		expect(text_of(services::param_name_at(ParamKind::Patched, 24))).to_equal("LPF frequency");
 	});
 	it("renames the morph params after what the ladder filters make them", _ {
-		select_language();
 		using effects::HpfMode;
 		using effects::LpfMode;
 		expect(text_of(services::param_name(ParamKind::Patched, instruments::classic::param::kLpfMorph, LpfMode::Transistor24dB,

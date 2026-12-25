@@ -1,4 +1,3 @@
-#include "gui/l10n/strings.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
@@ -28,9 +27,11 @@
 
 #include <cppspec.hpp>
 
+import deluge.ui.l10n.id;
+
 using namespace deluge::ui::scenes::bind;
 using deluge::instruments::classic::OscType;
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::scenes::bind::test::kDrum;
 using deluge::ui::scenes::bind::test::kSynth;
 using deluge::ui::scenes::bind::test::ModelFixture;
@@ -87,7 +88,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		ModelFixture fixture;
 		const auto* table = deluge::ui::scenes::services::setting_names(deluge::plugin::kDelugeInstrument, "modulator2/toModulator1");
 		std::vector<int64_t> want;
-		for (const String name : table->choices) {
+		for (const TextId name : table->choices) {
 			want.push_back(static_cast<int64_t>(name));
 		}
 		expect(want.size()).to_equal(size_t(2));
@@ -189,7 +190,7 @@ describe bind_dispatch("a sound target's value, range, choices, names and applic
 		}
 		std::array<ChoiceName, 4> out{};
 		expect(choice_names(cursor, nullptr, Addresses{}, host.ports(), out)).to_equal(size_t{3});
-		expect(static_cast<int>(out[0].name)).to_equal(static_cast<int>(String::STRING_FOR_FAST));
+		expect(static_cast<int>(out[0].name)).to_equal(static_cast<int>(TextId::Fast));
 		const auto request = request_for(cursor, nullptr, Addresses{}, host.ports(), 1);
 		expect(request.has_value()).to_be_true();
 		if (request) {

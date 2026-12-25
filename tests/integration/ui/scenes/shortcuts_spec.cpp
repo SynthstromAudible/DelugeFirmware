@@ -69,7 +69,6 @@ using deluge::ui::scenes::spec::UiStackGuard;
 using deluge::ui::scenes::spec::shortcuts::FreeverbModel;
 using deluge::ui::scenes::spec::shortcuts::install_sound_context;
 using deluge::ui::scenes::spec::shortcuts::seed_blink_cables;
-using deluge::ui::scenes::spec::shortcuts::select_language;
 using deluge::ui::scenes::spec::shortcuts::sound_fixture;
 using deluge::ui::scenes::spec::shortcuts::text_of;
 
@@ -268,7 +267,6 @@ describe shortcuts_shape("scenes::menu shortcut tables: shape", $ {
 
 describe shortcuts_validation("scenes::menu shortcut tables: validation", $ {
 	it("points every cell at a node some root reaches", _ {
-		select_language();
 		// The `ShortcutToNothing` rule's real run: over `kAllRoots`, with the sweep left ON (every
 		// other caller validates a *subset* of the tree and stands the sweep down, because a cell in
 		// another root's table says nothing about the subtree under test).
@@ -291,7 +289,6 @@ describe shortcuts_validation("scenes::menu shortcut tables: validation", $ {
 		//
 		// The whole tree is enumerated through the id registry rather than re-walked here:
 		// `assign_node_ids` numbers exactly the statically reachable set, 1..assigned.
-		select_language();
 		const uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);
 		size_t custom_nodes = 0;
 		size_t distinct_items = 0;
@@ -362,7 +359,6 @@ describe shortcuts_validation("scenes::menu shortcut tables: validation", $ {
 		// (`nodes/sound_osc.h`'s `SOURCE_NODES` macro), so a set keyed on the label could not tell
 		// them apart. The comparison prints `id=name-string-id` pairs in node-id order, so a failure
 		// says which node arrived rather than only that a count moved.
-		select_language();
 		const uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);
 
 		// Sorted by node id, not by pointer: a `std::set<const Node*>` orders by address, which

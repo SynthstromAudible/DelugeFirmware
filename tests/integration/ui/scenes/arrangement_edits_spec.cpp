@@ -4,8 +4,6 @@
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
 #include "project/param_layers.h"
@@ -68,6 +66,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.ui.l10n;
 
 namespace ar = deluge::ui::test::arranger;
 using deluge::ui::scenes::bind::EditRefusal;
@@ -326,7 +326,7 @@ describe arrangement_edits("scenes/arranger the host's ArrangementEdits", $ {
 		expect(empty.size()).to_equal(size_t{1});
 		if (empty.size() == 1) {
 			expect(empty[0].text).to_equal(std::string{
-			    deluge::l10n::get(deluge::l10n::String::STRING_FOR_EMPTY_CLIP_INSTANCES_CANT_BE_MOVED_TO_THE_SESSION)});
+			    deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::EmptyClipInstancesCantBeMovedToTheSession)});
 		}
 		expect(said(EditRefusal::Overlaps).size()).to_equal(size_t{0});
 	});

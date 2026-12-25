@@ -33,6 +33,8 @@ class LaneStates;
 class RecordStates;
 } // namespace deluge::edits
 
+/// @brief An undo record in an Action's list. ConsequenceEdit, a ReversibleEdit's inverse, is the only kind; this base
+///        is the list's link and the walk's interface.
 class Consequence {
 public:
 	enum {

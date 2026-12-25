@@ -23,7 +23,6 @@
 ///       `dx7_engine_spec`); `main` showed the column for a DX7 oscillator all the same, and so does this page. Each
 ///       column shows in DX7 mode alone, and appends to OSC1's children, so no column of `main`'s moves.
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -35,12 +34,14 @@
 #include "ui/scenes/menu/nodes/patch_cables.h" // with_patch_chain -- every PATCHED param chains
 #include "ui/scenes/menu/relevance.h"
 
+import deluge.ui.l10n.id;
+
 namespace deluge::ui::scenes::menu::nodes {
 
 /// The mode, drawn DX7 in its column, as oscillator 1's type was on `main`; SELECT enters "DX7 source".
 inline constexpr Node dx7_engine = with_select_chain(
     with_wrap_in_horizontal(with_column_art(
-        without_column_label(with_relevant(setting_item(sid(deluge::l10n::String::STRING_FOR_SYNTH_MODE), Kind::Enum,
+        without_column_label(with_relevant(setting_item(sid(deluge::ui::l10n::TextId::SynthMode), Kind::Enum,
 		                                                {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
 		                                                 .path = "mode",
 		                                                 .fan_out_when = fan_out::kRingable}),
@@ -49,7 +50,7 @@ inline constexpr Node dx7_engine = with_select_chain(
     &mode_chain, kModeChain);
 
 inline constexpr Node dx7_transpose = with_patch_chain(
-    with_learn_param(with_decimal_places(setting_item(sid(deluge::l10n::String::STRING_FOR_TRANSPOSE), Kind::Decimal,
+    with_learn_param(with_decimal_places(setting_item(sid(deluge::ui::l10n::TextId::Transpose), Kind::Decimal,
 	                                                  {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
 	                                                   .path = "dx7/transpose",
 	                                                   .whole_kit = false}),
@@ -57,7 +58,7 @@ inline constexpr Node dx7_transpose = with_patch_chain(
 	                 sound_param(deluge::instruments::classic::param::kDx7Pitch)));
 
 inline constexpr Node dx7_amp_mod =
-    with_column_draw(with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_PULSE_WIDTH),
+    with_column_draw(with_patch_chain(param(sid(deluge::ui::l10n::TextId::PulseWidth),
 	                                        sound_param(deluge::instruments::classic::param::kDx7AmpMod), Hint::None,
 	                                        param_shows::kOnDx7, 0, Scaling::HalfPrecision)),
 	                 pulse_width_draw);
@@ -67,19 +68,18 @@ inline constexpr Node dx7_phase = with_default_edit_pos(
     with_decimal_restart_from_negative(with_decimal_word(
         with_horizontal_step(
             with_column_name(
-                with_value_text(
-                    with_hint(setting_item(sid(deluge::l10n::String::STRING_FOR_RETRIGGER_PHASE), Kind::Decimal,
-					                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
-					                        .path = "dx7/retrigPhase",
-					                        .whole_kit = false}),
-					          Hint::Slider),
-                    retrigger_phase_text),
-                sid(deluge::l10n::String::STRING_FOR_RETRIGGER_PHASE_SHORT)),
+                with_value_text(with_hint(setting_item(sid(deluge::ui::l10n::TextId::RetriggerPhase), Kind::Decimal,
+				                                       {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
+				                                        .path = "dx7/retrigPhase",
+				                                        .whole_kit = false}),
+				                          Hint::Slider),
+				                retrigger_phase_text),
+                sid(deluge::ui::l10n::TextId::RetriggerPhaseShort)),
             HorizontalStep{.coarse = 10, .fine = 1, .restart_from_negative = true}),
         retrigger_phase_text)),
     1);
 
-inline constexpr Node dx7_level = with_patch_chain(param(sid(deluge::l10n::String::STRING_FOR_VOLUME_LEVEL),
+inline constexpr Node dx7_level = with_patch_chain(param(sid(deluge::ui::l10n::TextId::VolumeLevel),
                                                          sound_param(deluge::instruments::classic::param::kDx7Level),
                                                          Hint::Bar, param_shows::kOnDx7));
 

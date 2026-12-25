@@ -81,7 +81,7 @@ pub fn panic(info: &core::panic::PanicInfo) {
 
 #[cfg(test)]
 mod tests {
-    use deluge_base_events::stream::{Decoder, Event};
+    use deluge_events::stream::{Decoder, Event};
 
     #[test]
     fn a_span_body_ends_with_the_callers_tier_and_its_end_bit() {

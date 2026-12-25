@@ -3,7 +3,6 @@
 #include "ui/scenes/bind/ports/card_actions.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/indicators.h"
@@ -25,13 +24,14 @@
 #include "ui/widgets/oled/text_edit.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::pattern_load {
 
-using deluge::l10n::String;
+using deluge::ui::l10n::TextId;
 using deluge::ui::shell::Action;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::shell::Result;
@@ -78,9 +78,9 @@ Result handled() {
 	return r;
 }
 
-Result popup(Result r, String text) {
+Result popup(Result r, TextId text) {
 	(void)r.actions.try_push_back(
-	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = static_cast<uint16_t>(text)});
+	    Action{.kind = Action::Kind::Popup, .surface = SurfaceRole::Main, .popup_string = std::to_underlying(text)});
 	return r;
 }
 
@@ -117,10 +117,10 @@ bool PatternLoadScene::on_enter(const SceneId& /*id*/) {
 	// `setupLoadPatternUI`: the paste mode says itself as the browser opens.
 	switch (load.mode()) {
 	case bind::PasteMode::NoOverwrite:
-		base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_PATTERN_NOOVERWRITE));
+		base::notify::notice_string(std::to_underlying(TextId::PatternNooverwrite));
 		break;
 	case bind::PasteMode::NoScaling:
-		base::notify::notice_string(static_cast<uint16_t>(String::STRING_FOR_PATTERN_NOSCALING));
+		base::notify::notice_string(std::to_underlying(TextId::PatternNoscaling));
 		break;
 	case bind::PasteMode::Plain:
 		break;
@@ -227,7 +227,7 @@ Result PatternLoadScene::play(bool on) {
 	if (on) {
 		if (const std::optional<std::string> file = selected_file()) {
 			load.preview(*file);
-			r = popup(repaint_all(), String::STRING_FOR_PATTERN_PREVIEW);
+			r = popup(repaint_all(), TextId::PatternPreview);
 		}
 	}
 	// The clip view sounds the pattern on PLAY's press and on its release.
@@ -307,7 +307,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 				return handled();
 			}
 			if (item->folder) {
-				return popup(handled(), String::STRING_FOR_FOLDERS_CANNOT_BE_DELETED_ON_THE_DELUGE);
+				return popup(handled(), TextId::FoldersCannotBeDeletedOnTheDeluge);
 			}
 			context_menu::context_menu_scene().open(ctx_);
 			Result r = handled();
@@ -353,7 +353,7 @@ Result PatternLoadScene::handle(const UiEvent& event, const UiContext& ctx) {
 			// With SHIFT, `Browser::verticalEncoderAction` recolours the current favourite.
 			Result r = handled();
 			if (ctx.shift && favourites_.shown(true)) {
-				if (const std::optional<deluge::l10n::String> recoloured = favourites_.recolour(event.delta)) {
+				if (const std::optional<deluge::ui::l10n::TextId> recoloured = favourites_.recolour(event.delta)) {
 					r = popup(r, *recoloured);
 				}
 				if (favourites_.take_dirty()) {

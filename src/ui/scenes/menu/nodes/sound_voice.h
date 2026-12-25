@@ -38,7 +38,6 @@
 ///       declared style is KNOB while what it *draws* is neither. `Hint::None` is the honest answer, the convention for
 ///       a column whose legacy style does not match what it draws.
 
-#include "gui/l10n/strings.h"
 #include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
@@ -54,6 +53,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.oled.icons;
 
@@ -67,7 +67,7 @@ namespace deluge::ui::scenes::menu::nodes {
 
 /// A sound's, or where the menu edits an audio clip, the clip's own.
 inline constexpr Node voice_priority = with_affect_entire(setting_item(
-    sid(deluge::l10n::String::STRING_FOR_PRIORITY), Kind::Enum,
+    sid(deluge::ui::l10n::TextId::Priority), Kind::Enum,
     {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "voicePriority", .audio_clip_path = "priority"}));
 // `VoiceCount::getMinValue`/`getMaxValue` (`origin/main:src/deluge/gui/menu_item/voice/polyphony.h`), rendered as a
 // plain NUMBER (`VoiceCount::getRenderingStyle`). Declared before `polyphony`, which chains to it; `kVoiceChildren`
@@ -88,14 +88,14 @@ inline std::optional<deluge::ui::widgets::oled::ArtColumn> voice_count_art(const
 
 inline constexpr Node voice_count = with_affect_entire(with_column_name(
     with_value_text(
-        with_column_art(with_value_style(setting_item(sid(deluge::l10n::String::STRING_FOR_MAX_VOICES), Kind::Int,
+        with_column_art(with_value_style(setting_item(sid(deluge::ui::l10n::TextId::MaxVoices), Kind::Int,
 		                                              {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND,
 		                                               .path = "maxVoices",
 		                                               .fan_out_when = fan_out::kPolyphonic}),
 		                                 deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true}),
 		                voice_count_art),
         off_at_zero_text),
-    sid(deluge::l10n::String::STRING_FOR_MAX_VOICES_SHORT)));
+    sid(deluge::ui::l10n::TextId::MaxVoicesShort)));
 
 /// @brief `PolyphonyType::selectButtonPress()` (`origin/main:src/deluge/gui/menu_item/voice/polyphony.h`): a select
 ///        press opens the voice count when the mode is POLY, and otherwise falls back to
@@ -112,18 +112,18 @@ inline const Node* polyphony_chain(const MenuContext& ctx, const MenuState&) {
 
 inline constexpr Node polyphony = with_affect_entire(
     with_column_name(with_chain_falls_back_to_selection(with_select_chain(
-                         setting_item(sid(deluge::l10n::String::STRING_FOR_POLYPHONY), Kind::Enum, kPolyphonic),
+                         setting_item(sid(deluge::ui::l10n::TextId::Polyphony), Kind::Enum, kPolyphonic),
                          polyphony_chain, kPolyphonyChain)),
-	                 sid(deluge::l10n::String::STRING_FOR_POLYPHONY_SHORT)));
+	                 sid(deluge::ui::l10n::TextId::PolyphonyShort)));
 inline constexpr Node portamento =
-    with_column_draw(with_column_name(param(sid(deluge::l10n::String::STRING_FOR_PORTAMENTO),
+    with_column_draw(with_column_name(param(sid(deluge::ui::l10n::TextId::Portamento),
 	                                        sound_param(deluge::instruments::classic::param::kPortamento), Hint::None),
-	                                  sid(deluge::l10n::String::STRING_FOR_PORTAMENTO_SHORT)),
+	                                  sid(deluge::ui::l10n::TextId::PortamentoShort)),
 	                 glide_draw);
 
 inline constexpr const Node* kVoiceChildren[] = {&voice_priority, &polyphony, &voice_count, &portamento, &unison};
 inline constexpr Node voice =
-    with_fixed_columns(submenu(sid(deluge::l10n::String::STRING_FOR_VOICE), kVoiceChildren, Layout::Horizontal));
+    with_fixed_columns(submenu(sid(deluge::ui::l10n::TextId::Voice), kVoiceChildren, Layout::Horizontal));
 
 /// @brief This file's contribution to the sound-editor root: `voiceMenu`.
 ///

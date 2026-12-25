@@ -37,6 +37,12 @@ struct LaneAccess {
 	/// Told of each lane a capture frame notes, as it stands before the write (what plays it may be the app's, not
 	/// the lane's: a note's expression); none where the app keeps nothing of it.
 	void (*noting)(const Song& song, const ParamAddress& address, const DocAutoParam& lane, void* context){nullptr};
+	/// @return The lane, to write, made first where its owner lacks it and drops lanes (a CC); nullptr where the
+	///         address names no lane the app can make. Null: write's.
+	DocAutoParam* (*make)(Song& song, const ParamAddress& address, void* context){nullptr};
+	/// @return Whether the lane was held: dropped where its owner drops lanes (a CC), else left unautomated at
+	///         offset 0. Null: the lane write reaches is cleared.
+	bool (*drop)(Song& song, const ParamAddress& address, void* context){nullptr};
 	/// What the app's functions are given.
 	void* context{nullptr};
 };

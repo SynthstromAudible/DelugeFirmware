@@ -15,10 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-/// deluge_base_events.h — the C header of the `deluge_base_events` crate: decoding and rendering one event's
-/// arguments against its site record. The host builds' log sink calls it; the device never links it.
-#ifndef DELUGE_BASE_EVENTS_H
-#define DELUGE_BASE_EVENTS_H
+/// libdeluge/events.h — the C interface of deluge-sdk's `deluge-events` crate (feature `c-abi`): decoding and
+/// rendering one event's arguments against its site record, and the record layouts both sides write. The host
+/// builds' log sink calls it; the device never links it.
+#ifndef LIBDELUGE_EVENTS_H
+#define LIBDELUGE_EVENTS_H
 
 #include "libdeluge/abi.h"
 #include <stdbool.h>
@@ -181,4 +182,4 @@ bool deluge_events_field(const DelugeEventsSite* site, const uint8_t* args, size
 }
 #endif
 
-#endif // DELUGE_BASE_EVENTS_H
+#endif // LIBDELUGE_EVENTS_H

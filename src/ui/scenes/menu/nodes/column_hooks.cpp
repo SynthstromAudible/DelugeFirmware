@@ -28,8 +28,6 @@
 #include "ui/scenes/menu/nodes/dx.h"
 
 #include "effects/words.h"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/arp_rhythm.h"
@@ -45,14 +43,15 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+import deluge.ui.l10n;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 
 namespace deluge::ui::scenes::menu::nodes {
 
-using deluge::l10n::String;
 using deluge::ui::gfx::oled::Icon;
+using deluge::ui::l10n::TextId;
 using deluge::ui::widgets::oled::ArtColumn;
 namespace icons = deluge::ui::gfx::oled::icons;
 
@@ -69,8 +68,8 @@ ValueText put(std::string_view text, std::span<char> out) {
 	return ValueText{.length = n};
 }
 
-ValueText put_string(String id, std::span<char> out) {
-	return put(deluge::l10n::getView(id), out);
+ValueText put_string(TextId id, std::span<char> out) {
+	return put(deluge::ui::l10n::text(id), out);
 }
 
 ValueText put_int(int32_t value, std::span<char> out) {
@@ -275,7 +274,7 @@ std::optional<ArtColumn> midi_preset_art(const MenuContext&, int32_t value) {
 	if (value != 128) {
 		return std::nullopt;
 	}
-	return ArtColumn{.text = deluge::l10n::getView(String::STRING_FOR_NONE)};
+	return ArtColumn{.text = deluge::ui::l10n::text(TextId::None)};
 }
 
 std::optional<int32_t> midi_preset_turn(const MenuContext&, int32_t value, int32_t offset) {
@@ -287,14 +286,14 @@ ValueText midi_preset_text(const MenuContext&, int32_t value, ValueTextUse use, 
 	if (use != ValueTextUse::Column || value != kMidiPresetRange.max) {
 		return kValueTextFallback;
 	}
-	return put_string(String::STRING_FOR_NONE, out);
+	return put_string(TextId::None, out);
 }
 
 ValueText off_at_zero_text(const MenuContext&, int32_t value, ValueTextUse use, std::span<char> out) {
 	if (use == ValueTextUse::Label || value != 0) {
 		return use == ValueTextUse::Notification ? put_int(value, out) : kValueTextFallback;
 	}
-	return put_string(String::STRING_FOR_OFF, out);
+	return put_string(TextId::Off, out);
 }
 
 ValueText cv_volts_word(const MenuContext&, int32_t value, ValueTextUse use, std::span<char> out) {
@@ -309,7 +308,7 @@ ValueText retrigger_phase_text(const MenuContext&, int32_t value, ValueTextUse u
 		return kValueTextFallback;
 	}
 	if (value < 0) {
-		return put_string(String::STRING_FOR_OFF, out);
+		return put_string(TextId::Off, out);
 	}
 	return use == ValueTextUse::Notification ? put_int(value, out) : kValueTextFallback;
 }
@@ -319,7 +318,7 @@ ValueText ducking_auto_text(const MenuContext&, int32_t value, ValueTextUse use,
 		return kValueTextFallback;
 	}
 	if (value < 0) {
-		return put_string(String::STRING_FOR_AUTO, out);
+		return put_string(TextId::Auto, out);
 	}
 	return use == ValueTextUse::Notification ? put_int(value, out) : kValueTextFallback;
 }
@@ -366,18 +365,18 @@ ValueText on_off_text(const MenuContext&, int32_t value, ValueTextUse use, std::
 	if (use != ValueTextUse::Notification) {
 		return kValueTextFallback;
 	}
-	return put_string(value != 0 ? String::STRING_FOR_ON : String::STRING_FOR_OFF, out);
+	return put_string(value != 0 ? TextId::On : TextId::Off, out);
 }
 
 ValueText reverb_width_text(const MenuContext& ctx, int32_t, ValueTextUse use, std::span<char> out) {
 	if (use == ValueTextUse::Name || use == ValueTextUse::Title) {
 		// `reverb::Width::getName`/`getTitle` (`origin/main:src/deluge/gui/menu_item/reverb/width.h`).
-		return plate_reverb(ctx) ? put_string(String::STRING_FOR_DIFFUSION, out) : kValueTextFallback;
+		return plate_reverb(ctx) ? put_string(TextId::Diffusion, out) : kValueTextFallback;
 	}
 	if (use != ValueTextUse::Label) {
 		return kValueTextFallback;
 	}
-	return put_string(plate_reverb(ctx) ? String::STRING_FOR_DIFFUSION : String::STRING_FOR_WIDTH_SHORT, out);
+	return put_string(plate_reverb(ctx) ? TextId::Diffusion : TextId::WidthShort, out);
 }
 
 ValueText reverb_room_size_text(const MenuContext& ctx, int32_t, ValueTextUse use, std::span<char> out) {
@@ -386,12 +385,11 @@ ValueText reverb_room_size_text(const MenuContext& ctx, int32_t, ValueTextUse us
 	if ((use != ValueTextUse::Label && use != ValueTextUse::Name && use != ValueTextUse::Title) || !plate_reverb(ctx)) {
 		return kValueTextFallback;
 	}
-	return put_string(String::STRING_FOR_TIME, out);
+	return put_string(TextId::Time, out);
 }
 
 ValueText repeat_text(const MenuContext&, int32_t value, ValueTextUse use, std::span<char> out) {
-	static constexpr std::array kModes{String::STRING_FOR_CUT, String::STRING_FOR_ONCE, String::STRING_FOR_LOOP,
-	                                   String::STRING_FOR_STRETCH};
+	static constexpr std::array kModes{TextId::Cut, TextId::Once, TextId::Loop, TextId::Stretch};
 	if (use != ValueTextUse::Label || value < 0 || value >= static_cast<int32_t>(kModes.size())) {
 		return kValueTextFallback;
 	}
@@ -402,7 +400,7 @@ ValueText pitch_speed_text(const MenuContext&, int32_t value, ValueTextUse use, 
 	if (use != ValueTextUse::Label) {
 		return kValueTextFallback;
 	}
-	return put_string(value != 0 ? String::STRING_FOR_INDEPENDENT : String::STRING_FOR_LINKED, out);
+	return put_string(value != 0 ? TextId::Independent : TextId::Linked, out);
 }
 
 ValueText source0_volume_text(const MenuContext& ctx, int32_t, ValueTextUse use, std::span<char> out) {
@@ -558,7 +556,7 @@ ValueText end_point_label(const MenuContext&, int32_t, ValueTextUse use, std::sp
 	if (use != ValueTextUse::Label) {
 		return kValueTextFallback;
 	}
-	return put(deluge::l10n::getView(String::STRING_FOR_END_POINT).substr(0, 3), out);
+	return put(deluge::ui::l10n::text(TextId::EndPoint).substr(0, 3), out);
 }
 
 std::optional<ArtColumn> file_selector_art(const MenuContext&, int32_t) {
@@ -642,7 +640,7 @@ ValueText source_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 	if (type != synth::OscType::Sample) {
 		return kValueTextFallback;
 	}
-	const std::string_view title = deluge::l10n::getView(String::STRING_FOR_OSC_SAMPLE_MENU_TITLE);
+	const std::string_view title = deluge::ui::l10n::text(TextId::OscSampleMenuTitle);
 	const size_t n = std::min(title.size(), out.size());
 	for (size_t k = 0; k < n; k++) {
 		out[k] = title[k] == '*' ? number : title[k];
@@ -654,18 +652,18 @@ ValueText source_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 
 ValueText source0_page_title(const MenuContext& ctx, uint8_t page, std::span<char> out) {
 	if (sound_is_dx7(ctx)) {
-		return put_string(String::STRING_FOR_DX7, out);
+		return put_string(TextId::Dx7, out);
 	}
 	return source_page_title(ctx, page, out, osc0_type, '1');
 }
 ValueText source0_name(const MenuContext& ctx, int32_t /*value*/, ValueTextUse /*use*/, std::span<char> out) {
-	return sound_is_dx7(ctx) ? put_string(String::STRING_FOR_DX7, out) : kValueTextFallback;
+	return sound_is_dx7(ctx) ? put_string(TextId::Dx7, out) : kValueTextFallback;
 }
 ValueText source1_name(const MenuContext& /*ctx*/, int32_t /*value*/, ValueTextUse /*use*/, std::span<char> /*out*/) {
 	return kValueTextFallback;
 }
 std::optional<ArtColumn> dx7_engine_art(const MenuContext& /*ctx*/, int32_t /*value*/) {
-	return ArtColumn{.text = deluge::l10n::getView(String::STRING_FOR_DX7), .face = ArtColumn::Face::Title, .dy = 5};
+	return ArtColumn{.text = deluge::ui::l10n::text(TextId::Dx7), .face = ArtColumn::Face::Title, .dy = 5};
 }
 ValueText source1_page_title(const MenuContext& ctx, uint8_t page, std::span<char> out) {
 	return source_page_title(ctx, page, out, osc1_type, '2');

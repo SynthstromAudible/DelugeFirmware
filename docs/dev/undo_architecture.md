@@ -148,8 +148,8 @@ events become writes to the note records, and an undo applies a transaction's in
     - **One pair per lane per step.** A step's lane pairs are a record of their own in the step (`RecordPairs::
       set_lanes`), standing where its frame first recorded: older than the frame's other pairs, newer than records the
       frame made first (a kit row's expression set). A gesture opens its step's frame through `edits::LaneCapture`, a
-      take's commit into its pass's step (else the newest). A record that adds or removes a lane's owner and carries
-      the lane (a cable, a CC) reverts first when it brings the lane back and last when it takes it away.
+      take's commit into its pass's step (else the newest). A lane's presence is part of its record (P5-5 step 3d,
+      below).
     - **Refused on a clash.** Undo puts a lane back only where it still holds what the step left (its node-state id
       and value); a preset save shifts a kept set's pairs as it shifts the lanes (`RecordPairs::keep_values`).
     - **Every Edit's lanes are pairs (P5-5 step 3c-ii).** No Edit holds its own way back of a lane: a clear, a length
@@ -163,6 +163,21 @@ events become writes to the note records, and an undo applies a transaction's in
       reverts, goes right after that lane record, so it meets the lanes as the step left them; the length's own revert
       writes no lane, so a second lane record of the step meets them as it left them too. A later edit's
       lanes that merge into an older inverse fold into the newest lane record standing newer than it that holds each.
+  - a lane's presence, a cable and a CC are versions (P5-5 step 3d):
+    - **Presence is part of the record.** A lane its owner does not hold reads as no version
+      (`ParamLaneRecords::live`), and a lane with no nodes at offset 0 is judged the same as an absent one
+      (`plays_as_absent`). Restoring no version drops the lane where its owner can (a listed CC, `LaneAccess::drop`)
+      and clears it where it cannot; restoring a version makes it first (`LaneAccess::make`).
+    - **Structure writes run in the structure step.** A CC's add or move and a cable's add, removal, reroute, polarity
+      and delete-at-zero run in `edits::in_structure_step` (`edits::cableEditInStep` for cables): each lane it makes,
+      moves or drops is noted first (`Song::note_lane_as_is`) and held as a lane pair. A cable's list is its sound's
+      manager pair, judged and restored as structure only (`FollowManager`); a CC's listing is its lane's presence,
+      the managers shielded. Inside an edit under way the edit's frame notes the lanes and, past the shield a plain
+      Edit puts on the managers (`project::NotedPastShields`), the managers, so one frame's pairs hold both, in the
+      edit's step: its lane record stands older than the managers' pairs, so undo puts the list back before the lanes
+      onto it. On redo the lane record goes first: a cable the step made comes back with its depth in its manager's
+      version, and its lane pair, finding no cable, leaves it. A write that changes nothing opens no step.
+    - **One kind of record.** Every undo record is a `ConsequenceEdit`: an Edit's inverse or record pairs.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the

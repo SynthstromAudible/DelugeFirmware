@@ -35,7 +35,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "ui/scenes/menu/menu_state.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
@@ -44,6 +43,7 @@
 #include "ui/widgets/core/led_frame.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::menu {
 
@@ -60,12 +60,12 @@ const CustomItem* custom_of(const Node* node) {
 
 /// @brief Tell the user what a learn did, as legacy's items do: the item on its own screen redraws, and one reached
 ///        through its page (`soundEditor.getCurrentMenuItem() != this`) pops @p what instead.
-void announce(const MenuState& st, const Node& learned, deluge::l10n::String what) {
+void announce(const MenuState& st, const Node& learned, deluge::ui::l10n::TextId what) {
 	if (&learned == focused(st)) {
 		deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::Oled);
 	}
 	else {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(what));
+		deluge::base::notify::notice_string(std::to_underlying(what));
 	}
 }
 
@@ -96,7 +96,7 @@ bool learn_into(const MenuContext& ctx, const MenuState& st, const UiEvent& even
 		}
 	}
 	if (learned) {
-		announce(st, *at, deluge::l10n::String::STRING_FOR_LEARNED);
+		announce(st, *at, deluge::ui::l10n::TextId::Learned);
 	}
 	return learned;
 }
@@ -190,7 +190,7 @@ bool MenuLearn::knob(const MenuContext& ctx, const MenuState& st, deluge::midi::
 	    || !ctx.ports.learn->learn_knob(*param, device, which_knob, midi_channel)) {
 		return false;
 	}
-	deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_LEARNED));
+	deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::Learned));
 	deluge::base::notify::dirty().raise(deluge::base::notify::Dirty::ModTarget); // `view.setKnobIndicatorLevels()`
 	return true;
 }
@@ -219,14 +219,14 @@ void MenuLearn::unlearn(const MenuContext& ctx, const MenuState& st) const {
 		forgot = item->unlearn(ctx);
 	}
 	if (forgot) {
-		announce(st, *at, deluge::l10n::String::STRING_FOR_UNLEARNED);
+		announce(st, *at, deluge::ui::l10n::TextId::Unlearned);
 	}
 	// `MenuItemWithCCLearning::unlearnAction`: a param's learned knob goes,
 	// with a popup when there was one.
 	const std::optional<deluge::project::OwnerParamTarget> learned = target(ctx, st);
 	if (learned && ctx.model != nullptr && ctx.ports.learn != nullptr && ctx.model->mappings.find(*learned) != nullptr
 	    && ctx.ports.learn->learn(*learned, std::nullopt, std::nullopt)) {
-		deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_UNLEARNED));
+		deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::Unlearned));
 	}
 }
 
@@ -245,7 +245,7 @@ bool MenuLearn::observe(const MenuContext& ctx, const MenuState& st, const UiEve
 	const bool no_mode = host_allows.has_value() ? *host_allows : (!pad_held && !ctx.addresses.affect_entire);
 	if (event.on && no_mode) {
 		if (!allows_mode(ctx, st)) {
-			deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_CANT_LEARN));
+			deluge::base::notify::notice_string(std::to_underlying(deluge::ui::l10n::TextId::CantLearn));
 		}
 		else if (ui.shift) {
 			unlearn(ctx, st);

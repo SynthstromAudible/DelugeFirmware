@@ -474,7 +474,7 @@ Error RecordPairs::refusal(Context& ctx) const {
 	}
 	RecordStates own;
 	RecordStates& states = ctx.record_states != nullptr ? *ctx.record_states : own;
-	// A lane a newer record of the step changes (another lane record, a cable delta) is judged as that record's revert
+	// A lane a newer record of the step changes (another lane record) is judged as that record's revert
 	// leaves it: at this pair's after or before where it names one of their nodes' ids
 	const auto& lanes = pairs_.of<project::ParamLaneRecords>();
 	if (ctx.lane_states != nullptr) {

@@ -4,14 +4,11 @@
 ///        ends.
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/language.h"
-#include "gui/l10n/strings.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/l10n.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_host_ui.h"
@@ -43,6 +40,7 @@
 
 import deluge.music.core;
 import deluge.ui.gfx.oled.geometry;
+import deluge.ui.l10n;
 
 namespace {
 
@@ -55,7 +53,6 @@ struct Over {
 	deluge::ui::scenes::spec::SongFixture song = deluge::ui::scenes::spec::make_synth_song();
 	Song* const saved = currentSong;
 	Over() {
-		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::scenes::spec::make_current(song.song);
 		nullifyUIs();
 		setRootUILowLevel(&sessionView);
@@ -99,7 +96,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		(void)shellHostUI.timerCallback();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		drain_notifications();
-		expect(popups.last_popup()).to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_STOP_EXPORT_STEMS)});
+		expect(popups.last_popup()).to_equal(std::string{deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::StopExportStems)});
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::WORKING)).to_equal(std::size_t{0});
 	});
 

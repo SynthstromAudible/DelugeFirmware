@@ -1,11 +1,12 @@
 #include "ui/scenes/services/source_names.h"
-#include "gui/l10n/strings.h"
 #include "synth/modulation/patch_source.h"
+
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::services {
 
-using deluge::l10n::String;
 using deluge::synth::PatchSource;
+using deluge::ui::l10n::TextId;
 
 const char* source_short_name(PatchSource source) {
 	switch (source) {
@@ -44,40 +45,40 @@ const char* source_short_name(PatchSource source) {
 	}
 }
 
-deluge::l10n::String source_display_string(PatchSource source) {
+deluge::ui::l10n::TextId source_display_string(PatchSource source) {
 	switch (source) {
 	case PatchSource::LfoGlobal1:
-		return String::STRING_FOR_PATCH_SOURCE_LFO_GLOBAL_1;
+		return TextId::PatchSourceLfoGlobal1;
 	case PatchSource::LfoGlobal2:
-		return String::STRING_FOR_PATCH_SOURCE_LFO_GLOBAL_2;
+		return TextId::PatchSourceLfoGlobal2;
 	case PatchSource::LfoLocal1:
-		return String::STRING_FOR_PATCH_SOURCE_LFO_LOCAL_1;
+		return TextId::PatchSourceLfoLocal1;
 	case PatchSource::LfoLocal2:
-		return String::STRING_FOR_PATCH_SOURCE_LFO_LOCAL_2;
+		return TextId::PatchSourceLfoLocal2;
 	case PatchSource::Envelope0:
-		return String::STRING_FOR_PATCH_SOURCE_ENVELOPE_0;
+		return TextId::PatchSourceEnvelope0;
 	case PatchSource::Envelope1:
-		return String::STRING_FOR_PATCH_SOURCE_ENVELOPE_1;
+		return TextId::PatchSourceEnvelope1;
 	case PatchSource::Envelope2:
-		return String::STRING_FOR_PATCH_SOURCE_ENVELOPE_2;
+		return TextId::PatchSourceEnvelope2;
 	case PatchSource::Envelope3:
-		return String::STRING_FOR_PATCH_SOURCE_ENVELOPE_3;
+		return TextId::PatchSourceEnvelope3;
 	case PatchSource::Velocity:
-		return String::STRING_FOR_PATCH_SOURCE_VELOCITY;
+		return TextId::PatchSourceVelocity;
 	case PatchSource::Note:
-		return String::STRING_FOR_PATCH_SOURCE_NOTE;
+		return TextId::PatchSourceNote;
 	case PatchSource::Sidechain:
-		return String::STRING_FOR_PATCH_SOURCE_SIDECHAIN;
+		return TextId::PatchSourceSidechain;
 	case PatchSource::Random:
-		return String::STRING_FOR_PATCH_SOURCE_RANDOM;
+		return TextId::PatchSourceRandom;
 	case PatchSource::Aftertouch:
-		return String::STRING_FOR_PATCH_SOURCE_AFTERTOUCH;
+		return TextId::PatchSourceAftertouch;
 	case PatchSource::X:
-		return String::STRING_FOR_PATCH_SOURCE_X;
+		return TextId::PatchSourceX;
 	case PatchSource::Y:
-		return String::STRING_FOR_PATCH_SOURCE_Y;
+		return TextId::PatchSourceY;
 	default:
-		return String::STRING_FOR_PATCH_SOURCE_UNKNOWN;
+		return TextId::PatchSourceUnknown;
 	}
 }
 

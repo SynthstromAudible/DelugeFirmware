@@ -155,12 +155,17 @@ struct ParamLaneRecords {
 	using Key = ParamAddress;
 	using Record = DocAutoParam;
 	using Noted = LaneNoted;
-	/// @return The lane's value, its nodes version shared; an unautomated lane at offset 0 where its owner holds no
-	///         such lane (one made on demand and dropped while empty).
+	/// @return The lane's value, its nodes version shared; no version where its owner holds no such lane.
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	/// @brief The lane takes @p version's value (made where the access makes lanes on demand); an empty version leaves
-	///        it unautomated at offset 0. A lane the access cannot reach is left alone.
+	/// @brief The lane takes @p version's value, made first where its owner drops lanes and lacks it (Song::make_lane);
+	///        no version takes it away there, and elsewhere leaves it unautomated at offset 0 (Song::drop_lane). A lane
+	///        the access can neither reach nor make is left alone.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	/// @return Whether @p lane plays as no lane does: unautomated at offset 0. A pair judges such a lane and an absent
+	///         one the same, as a look-up may make a dropped lane again, empty.
+	[[nodiscard]] static bool plays_as_absent(const Record& lane) {
+		return lane.nodes().empty() && lane.clip_offset == 0;
+	}
 	static Noted on_noted(Song& song, Noted noted);
 	/// @return Whether @p a and @p b are the same version of a lane: its value and its node-state id, which a pair
 	///         judges the lane by; a rewrite to the same nodes is a change.

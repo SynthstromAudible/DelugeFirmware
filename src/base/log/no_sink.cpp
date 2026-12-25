@@ -2,7 +2,7 @@
 /// @brief Where the platform owns the event stream (the device), channels register nowhere.
 
 module;
-#include "deluge_base_events.h"
+#include "libdeluge/events.h"
 
 module deluge.base.log;
 import std;

@@ -68,6 +68,25 @@ struct PairTuple<StoreList<S...>> {
 	return kind == LaneWrite::Edit || kind == LaneWrite::RecordingCommit;
 }
 
+/// @brief The hook of the innermost open frame that keeps store @p S's versions, and the model it notes; none (a null
+///        model) where no such frame is open.
+template <class S>
+struct KeptHook {
+	Song* model{};
+	S::Noted hook{};
+};
+/// @return The innermost keeping frame's hook for store @p S (KeptHook).
+template <class S>
+[[nodiscard]] inline KeptHook<S>& kept_hook() {
+	static constinit KeptHook<S> kept{};
+	return kept;
+}
+template <class List>
+struct KeptTuple;
+template <class... S>
+struct KeptTuple<StoreList<S...>> {
+	using type = std::tuple<KeptHook<S>...>;
+};
 /// @return How many capture frames are open, any store list's.
 [[nodiscard]] inline int& open_frames() {
 	static int open = 0;
@@ -79,6 +98,12 @@ struct PairTuple<StoreList<S...>> {
 /// @return Whether a capture frame is open: a write made now is noted by it (or shielded from an outer one).
 [[nodiscard]] inline bool capture_open() {
 	return capture_detail::open_frames() > 0;
+}
+
+/// @return Whether a frame that keeps store @p S's versions is open over @p model, whatever shields stand inside it.
+template <class S>
+[[nodiscard]] bool kept_open(const Song& model) {
+	return capture_detail::kept_hook<S>().model == &model;
 }
 
 /// @brief The records a step replaced, each as its pair of versions, store by store of @p List.
@@ -128,11 +153,17 @@ public:
 				hook.wants = keeps == Keeps::Versions ? &wants<S> : &wants_none<S>;
 			}
 			std::get<capture_detail::IndexOf<S, List>::value>(outer_) = S::on_noted(model_, hook);
+			capture_detail::KeptHook<S>& kept = capture_detail::kept_hook<S>();
+			std::get<capture_detail::IndexOf<S, List>::value>(kept_outer_) = kept;
+			if (keeps == Keeps::Versions) {
+				kept = {.model = &model_, .hook = hook};
+			}
 		});
 	}
 	~BasicVersionCapture() {
 		for_each_store(List{}, [&]<class S>(S /*store*/) {
 			(void)S::on_noted(model_, std::get<capture_detail::IndexOf<S, List>::value>(outer_));
+			capture_detail::kept_hook<S>() = std::get<capture_detail::IndexOf<S, List>::value>(kept_outer_);
 		});
 		--capture_detail::open_frames();
 	}
@@ -211,6 +242,7 @@ private:
 	Song& model_;
 	Taken noted_;
 	Hooks<List>::type outer_;
+	capture_detail::KeptTuple<List>::type kept_outer_; ///< The keeping frames' hooks this one stands inside
 };
 
 /// @brief A song's capture frame.
@@ -245,6 +277,35 @@ private:
 			hook.wants = &wants_none<T>;
 		}
 		return hook;
+	}
+
+	Song& model_;
+	std::tuple<typename S::Noted...> outer_;
+};
+
+/// @brief For its life, the writes to stores @p S are noted by the innermost open frame that keeps their versions,
+///        past the shields (ShieldedStores) and keep-nothing frames opened inside it: a write that records itself (a
+///        structure write) inside an edit that shields those stores as its own to record. Where no keeping frame is
+///        open over the model, the writes are noted as they would be without it.
+template <capture_store... S>
+class NotedPastShields {
+public:
+	explicit NotedPastShields(Song& model) : model_{model}, outer_{lift<S>(model)...} {}
+	~NotedPastShields() {
+		std::apply([&](const S::Noted&... outer) { ((void)S::on_noted(model_, outer), ...); }, outer_);
+	}
+	NotedPastShields(const NotedPastShields&) = delete;
+	NotedPastShields& operator=(const NotedPastShields&) = delete;
+	NotedPastShields(NotedPastShields&&) = delete;
+	NotedPastShields& operator=(NotedPastShields&&) = delete;
+
+private:
+	/// @return The hook @p T had, the keeping frame's installed in its place where one is open over @p model.
+	template <class T>
+	[[nodiscard]] static T::Noted lift(Song& model) {
+		const typename T::Noted current = T::on_noted(model, typename T::Noted{});
+		(void)T::on_noted(model, kept_open<T>(model) ? capture_detail::kept_hook<T>().hook : current);
+		return current;
 	}
 
 	Song& model_;

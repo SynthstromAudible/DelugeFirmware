@@ -162,7 +162,7 @@ pub fn heartbeat() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use deluge_base_events::stream::{Decoder, Event};
+    use deluge_events::stream::{Decoder, Event};
 
     fn stat(site: usize, level: &AtomicU8, values: &[u32]) -> DelugeStat {
         let mut s = DelugeStat {
@@ -243,10 +243,7 @@ mod tests {
             panic!("{events:?}");
         };
         assert_eq!(*id, 0x4040);
-        assert_eq!(
-            deluge_base_events::render::stat_parts(args),
-            Some((1, 7, 7, 7))
-        );
+        assert_eq!(deluge_events::render::stat_parts(args), Some((1, 7, 7, 7)));
     }
 
     #[test]

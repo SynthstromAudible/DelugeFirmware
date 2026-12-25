@@ -113,7 +113,7 @@ name = "base"
 root = "src/base"
 prefix = "base/"
 may_include = [
-    "board_config.h", "deluge_base_contract.h", "deluge_base_events.h", "libdeluge/abi.h", "libdeluge/audio_io.h",
+    "board_config.h", "deluge_base_contract.h", "libdeluge/abi.h", "libdeluge/audio_io.h", "libdeluge/events.h",
     "libdeluge/system.h", "libdeluge/tier.h", "libdeluge/trace.h",
 ]
 system = ["stdbool.h", "stddef.h", "stdint.h", "string.h", "unwind.h"]
@@ -467,8 +467,9 @@ may_include = [
     # caseless file names
     "base/text/",
     "ui/scenes/services/setting_names.h",
-    "gui/l10n/strings.h",
 ]
+# The string ids a node and a target name (ui-l10n's generated id module).
+modules = ["deluge.ui.l10n.id"]
 
 # The strings the UI shows (deluge.ui.l10n): the ids, the catalogs and the locale in use. The tables' SDRAM placement
 # is its one include.

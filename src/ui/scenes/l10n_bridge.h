@@ -5,9 +5,9 @@ namespace deluge::ui::scenes {
 
 /// @brief The scenes layer's l10n bridge: resolve a string id to display text.
 ///
-/// `l10n::getView(static_cast<l10n::String>(string_id))`. Matches `ui::shell::TextLookup`, so this
+/// `l10n::text(static_cast<l10n::TextId>(string_id))`. Matches `ui::shell::TextLookup`, so this
 /// is what `deluge_profile()` (`ui/scenes/profile.h`) fills the shell's `BoardProfile::text` hook with.
-/// @param string_id The `l10n::String` id, as a menu node carries it, or the id of a `base::notify::Message`
+/// @param string_id The `l10n::TextId` id, as a menu node carries it, or the id of a `base::notify::Message`
 ///                  (`base::notify::id_of`), which resolves to its string. Ids are never saved: they may change from
 ///                  one build to the next.
 /// @return The resolved text.

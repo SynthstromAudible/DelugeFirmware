@@ -30,7 +30,6 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "project/drum_type.h"
 #include "ui/scenes/bind/device_reader.h"
@@ -50,6 +49,7 @@
 #include "ui/shell/scene.h"
 
 import std.compat;
+import deluge.ui.l10n.id;
 
 namespace deluge::ui::scenes::instrument_clip {
 
@@ -226,7 +226,7 @@ bool InstrumentClipScene::stem_export_button(ButtonId button, bool on) {
 	    || (transport != nullptr
 	        && (transport->clocks_active() || transport->recording() != bind::TransportRecording::OFF
 	            || transport->arrangement_mode()))) {
-		base::notify::notice_string(static_cast<uint16_t>(l10n::String::STRING_FOR_CANT_EXPORT_STEMS));
+		base::notify::notice_string(std::to_underlying(l10n::TextId::CantExportStems));
 	}
 	else if (ports_->song_actions != nullptr) {
 		ports_->song_actions->start_drum_stem_export();

@@ -6,7 +6,6 @@
 /// and scrolls its ranges as main's `MultiRange` does.
 
 #include "base/notify/dirty_set.h"
-#include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
@@ -61,9 +60,9 @@ import deluge.music.core;
 #include "cppspec.hpp"
 
 import deluge.ui.gfx.oled.metrics;
+import deluge.ui.l10n.id;
 
 using namespace deluge::ui::scenes;
-using deluge::l10n::String;
 using deluge::ui::scenes::menu::MenuContext;
 using deluge::ui::scenes::menu::Node;
 
