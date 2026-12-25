@@ -1,6 +1,6 @@
 # deluge_ui_l10n: deluge.ui.l10n, the strings the UI shows (TextId, Catalog, Locale), with the TextId module
-# (deluge.ui.l10n.id) and the English table generated from catalog/english.json by generate.py. Depends on nothing but the standard library and
-# board_config.h (the tables' SDRAM placement). Rules: README.md; scripts/layers.toml, the ui-l10n library.
+# (deluge.ui.l10n.id) and the English table generated from catalog/english.json by generate.py. Depends on nothing
+# but the standard library and board_config.h (the tables' SDRAM placement). Rules: README.md; scripts/layers.toml, the ui-l10n library.
 if(NOT Python_EXECUTABLE)
   find_package(Python REQUIRED COMPONENTS Interpreter)
 endif()
@@ -9,7 +9,6 @@ set(_l10n_generated ${CMAKE_CURRENT_BINARY_DIR}/generated)
 set(_l10n_generate
     ${Python_EXECUTABLE} ${CMAKE_CURRENT_LIST_DIR}/generate.py
     --catalog ${CMAKE_CURRENT_LIST_DIR}/catalog/english.json
-    --legacy-names ${CMAKE_CURRENT_LIST_DIR}/catalog/legacy_names.json --legacy-aliases
     --out-dir ${_l10n_generated})
 # Configure reads every module unit's declaration (cmake/deluge_std_module.cmake), so the generated files exist from
 # the configure on; the build's command below keeps them current.
@@ -26,7 +25,6 @@ add_custom_command(
   COMMAND ${_l10n_generate}
   COMMAND ${CMAKE_COMMAND} -E touch ${_l10n_generated}/generate.stamp
   DEPENDS ${CMAKE_CURRENT_LIST_DIR}/generate.py ${CMAKE_CURRENT_LIST_DIR}/catalog/english.json
-          ${CMAKE_CURRENT_LIST_DIR}/catalog/legacy_names.json
   COMMENT "Generating deluge.ui.l10n's ids and English table"
   VERBATIM
 )

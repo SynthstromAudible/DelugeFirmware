@@ -7,16 +7,15 @@
 
 Writes two files into --out-dir, each only when its text changes:
 - id.cppm, the module `deluge.ui.l10n.id`: `TextId` (one enumerator per catalog key, in the catalog's order),
-  `kTextCount` and `ShortEntry`; with --legacy-aliases, each key's legacy enumerator (catalog/legacy_names.json) after
-  them as an alias, for the migration from src/deluge/gui/l10n. It holds no text, so a text edit leaves it alone.
+  `kTextCount` and `ShortEntry`. It holds no text, so a text edit leaves it alone.
 - english_table.cpp, an implementation unit of `deluge.ui.l10n`: every text in one char array, each followed by a NUL,
   the offset of each text and of the end, and the short labels by id, all in SDRAM read-only data; and `kEnglish`, the
   locale over them. No interface unit holds a text, so a text edit rebuilds this one object.
 
 Refuses a duplicate key, a key that is not CamelCase, a catalog whose first key is not Empty, an entry that is neither
 a string nor an object of a string `text`, an optional string `short` and an optional `note`, a text holding a NUL (it would end its C
-string early), an empty short label or one longer than kMaxShortLength, more than 65,535 bytes of text (the offsets
-are uint16_t), and a legacy name for a key the catalog lacks. Text bytes outside printable ASCII, and the quote and
+string early), an empty short label or one longer than kMaxShortLength, and more than 65,535 bytes of text (the offsets
+are uint16_t). Text bytes outside printable ASCII, and the quote and
 backslash, are written as escapes, never raw.
 """
 
@@ -109,7 +108,7 @@ def _escape(data: bytes) -> str:
     return "".join(out)
 
 
-def _id_module(entries: list[Entry], legacy: Mapping[str, str] | None) -> str:
+def _id_module(entries: list[Entry]) -> str:
     lines = [
         _HEADER,
         "export module deluge.ui.l10n.id;\n",
@@ -119,13 +118,6 @@ def _id_module(entries: list[Entry], legacy: Mapping[str, str] | None) -> str:
         "enum class TextId : std::uint16_t {\n",
     ]
     lines += [f"\t{key},\n" for key, _, _ in entries]
-    if legacy is not None:
-        lines.append(
-            "\t// The legacy spellings (src/deluge/gui/l10n), until the migration's last wave.\n"
-        )
-        lines += [
-            f"\t{legacy[key]} = {key},\n" for key, _, _ in entries if key in legacy
-        ]
     lines += [
         "};\n\n",
         "/// @brief How many strings there are: one past the last `TextId`.\n",
@@ -184,15 +176,10 @@ def _table_unit(entries: list[Entry]) -> str:
     )
 
 
-def generate(catalog, legacy: Mapping[str, str] | None) -> tuple[str, str]:
+def generate(catalog) -> tuple[str, str]:
     """The id module and the English table's implementation unit, as text."""
     entries = _entries(catalog)
-    if legacy is not None:
-        keys = {key for key, _, _ in entries}
-        missing = sorted(set(legacy) - keys)
-        if missing:
-            raise GenerateError(f"legacy names for keys the catalog lacks: {missing}")
-    return _id_module(entries, legacy), _table_unit(entries)
+    return _id_module(entries), _table_unit(entries)
 
 
 def _write_if_changed(path: Path, text: str) -> None:
@@ -203,20 +190,13 @@ def _write_if_changed(path: Path, text: str) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--catalog", type=Path, required=True)
-    parser.add_argument("--legacy-names", type=Path)
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--legacy-aliases", action="store_true")
     args = parser.parse_args(argv)
     catalog = json.loads(
         args.catalog.read_text(encoding="utf-8"), object_pairs_hook=list
     )
-    legacy = None
-    if args.legacy_aliases:
-        if args.legacy_names is None:
-            parser.error("--legacy-aliases needs --legacy-names")
-        legacy = json.loads(args.legacy_names.read_text(encoding="utf-8"))
     try:
-        ids, table = generate(catalog, legacy)
+        ids, table = generate(catalog)
     except GenerateError as error:
         print(f"generate.py: {args.catalog}: {error}", file=sys.stderr)
         return 1
