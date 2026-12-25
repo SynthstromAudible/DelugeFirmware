@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,10 +29,22 @@ ROOT = HERE.parents[2]
 HOST_TREE = ROOT / "build/test-host"
 ARM_TREE = ROOT / "build/log-round-trip-arm"
 KEYS = ("channel", "level", "text", "fields")
-OBJCOPY = ROOT / "toolchain/v30/linux-x86_64/atfe/bin/llvm-objcopy"
 
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "scripts/tasks"))
 import deluge_events
+import llvm_root
+
+
+def objcopy() -> str:
+    """The llvm-objcopy that goes with the host compilers: DELUGE_LLVM_ROOT's, else PATH's. Any reads the ARM image's
+    sections; one that is missing stops the gate, since an empty section would read as missing channel records."""
+    tool = llvm_root.host_tool("llvm-objcopy")
+    if shutil.which(tool) is None:
+        raise SystemExit(
+            f"{tool} is not an executable: set DELUGE_LLVM_ROOT or put llvm-objcopy on PATH"
+        )
+    return tool
 
 
 def call_lines(source: str) -> list[int]:
@@ -92,7 +105,7 @@ def section_bytes(elf: Path, name: str) -> bytes:
         out = Path(tmp) / "section.bin"
         proc = subprocess.run(
             [
-                str(OBJCOPY),
+                objcopy(),
                 "--dump-section",
                 f"{name}={out}",
                 str(elf),

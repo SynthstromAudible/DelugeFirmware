@@ -535,7 +535,7 @@ build = []
 # compares them.
 run = ["python3", "compare.py", "--run-ctests"]
 builds = ["test-host", "log-round-trip-arm"]
-requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm", "cargo"]
+requires = ["cmake", "clang", "arm-linux-gnueabihf-gcc", "qemu-arm", "cargo", "llvm-objcopy"]
 tier = "pr"
 job = "unit"
 runtime_s = 60
