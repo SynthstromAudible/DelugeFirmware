@@ -19,7 +19,7 @@
 #include "base/notify/dirty_set.h"
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
+import deluge.ui.l10n.id;
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -257,7 +257,7 @@ bool picSaysOLEDPresent = false;
 
 namespace Deluge {
 void factoryReset() {
-	deluge::base::notify::notice(deluge::l10n::String::STRING_FOR_FACTORY_RESET);
+	deluge::base::notify::notice(deluge::ui::l10n::TextId::FactoryReset);
 	FlashStorage::factoryReset();
 	runtimeFeatureSettings.factoryReset();
 	deluge::midi::settings::factory_reset();

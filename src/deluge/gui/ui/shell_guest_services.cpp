@@ -19,8 +19,7 @@
 #include "base/notify/notice_queue.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
+import deluge.ui.l10n;
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
 #include "gui/ui/shell_host/param_names.h"
@@ -791,7 +790,7 @@ public:
 	void cant_control(const deluge::bridge::RuntimeParam& param) override {
 		etl::string<40> popupMsg;
 		const char* name = deluge::gui::shell_host::getParamDisplayName(param);
-		if (name != deluge::l10n::get(deluge::l10n::String::STRING_FOR_NONE)) {
+		if (name != deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::None)) {
 			popupMsg.append("Can't control: \n");
 			popupMsg.append(name);
 		}

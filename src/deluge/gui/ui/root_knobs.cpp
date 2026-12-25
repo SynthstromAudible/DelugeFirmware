@@ -121,7 +121,7 @@ public:
 		indicator_leds::setKnobIndicatorLevel(static_cast<uint8_t>(knob),
 		                                      static_cast<uint8_t>(knob_pos + kKnobPosOffset));
 	}
-	void popup(deluge::l10n::String string) override {
+	void popup(deluge::ui::l10n::TextId string) override {
 		deluge::base::notify::notice_string(static_cast<uint16_t>(string));
 	}
 	/// @brief The release's cancel: whatever the one slot holds.

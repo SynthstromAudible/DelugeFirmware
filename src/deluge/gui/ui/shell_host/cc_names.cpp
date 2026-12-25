@@ -1,8 +1,7 @@
 #include "gui/ui/shell_host/cc_names.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/l10n/l10n.h"
-#include "gui/l10n/strings.h"
+import deluge.ui.l10n;
 #include <etl/string.h>
 
 import std.compat;
@@ -10,18 +9,18 @@ import std.compat;
 namespace deluge::gui::shell_host {
 
 bool append_cc_name(etl::istring& buffer, int32_t cc, std::string_view user_name) {
-	using l10n::String;
+	using deluge::ui::l10n::TextId;
 	if (cc == CC_NUMBER_NONE) {
-		buffer.append(l10n::get(String::STRING_FOR_NO_PARAM));
+		buffer.append(deluge::ui::l10n::c_str(TextId::NoParam));
 	}
 	else if (cc == CC_NUMBER_PITCH_BEND) {
-		buffer.append(l10n::get(String::STRING_FOR_PITCH_BEND));
+		buffer.append(deluge::ui::l10n::c_str(TextId::PitchBend));
 	}
 	else if (cc == CC_NUMBER_AFTERTOUCH) {
-		buffer.append(l10n::get(String::STRING_FOR_CHANNEL_PRESSURE));
+		buffer.append(deluge::ui::l10n::c_str(TextId::ChannelPressure));
 	}
 	else if (cc == CC_EXTERNAL_MOD_WHEEL || cc == CC_NUMBER_Y_AXIS) {
-		buffer.append(l10n::get(String::STRING_FOR_MOD_WHEEL));
+		buffer.append(deluge::ui::l10n::c_str(TextId::ModWheel));
 	}
 	else {
 		// A name the user set for this CC shows instead of its number.

@@ -5,7 +5,7 @@
 ///        engine raises `base::notify::Message` codes instead (`util/notify.h`).
 
 #include "base/notify/notice_queue.h"
-#include "gui/l10n/strings.h"
+import deluge.ui.l10n.id;
 
 import std.compat;
 
@@ -15,7 +15,7 @@ namespace deluge::base::notify {
 /// @param s The string to show.
 /// @param k Notice kind (defaults to a popup).
 /// @param popup_type Popup type to route it to; 0 = GENERAL.
-inline void notice(deluge::l10n::String s, Notice::Kind k = Notice::Kind::Text, uint8_t popup_type = 0) {
+inline void notice(deluge::ui::l10n::TextId s, Notice::Kind k = Notice::Kind::Text, uint8_t popup_type = 0) {
 	notice_string(static_cast<uint16_t>(s), k, popup_type);
 }
 
@@ -24,7 +24,7 @@ inline void notice(deluge::l10n::String s, Notice::Kind k = Notice::Kind::Text, 
 /// @param popup_type Popup type to route it to; 0 = GENERAL.
 /// @param persistent Whether it stays until something takes it down.
 /// @return Its token, for an owner that asks whether it is still up.
-inline PopupToken notice_popup(deluge::l10n::String s, uint8_t popup_type = 0, bool persistent = false) {
+inline PopupToken notice_popup(deluge::ui::l10n::TextId s, uint8_t popup_type = 0, bool persistent = false) {
 	return notice_popup(static_cast<uint16_t>(s), popup_type, persistent);
 }
 

@@ -7,7 +7,7 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/l10n/strings.h"
+import deluge.ui.l10n.id;
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -160,8 +160,7 @@ public:
 
 	void open_menu() override {
 		if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-			(void)deluge::base::notify::notice_popup(deluge::l10n::String::STRING_FOR_RECORDING_TO_ARRANGEMENT, 0,
-			                                         false);
+			(void)deluge::base::notify::notice_popup(deluge::ui::l10n::TextId::RecordingToArrangement, 0, false);
 			return;
 		}
 		pending_ = Open::MENU;
