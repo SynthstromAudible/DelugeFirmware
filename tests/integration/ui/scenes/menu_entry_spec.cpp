@@ -298,7 +298,7 @@ struct RootUIGuard {
 	RootUIGuard& operator=(const RootUIGuard&) = delete;
 };
 
-/// @brief `l10n::get` as a `std::string`, for `to_equal`.
+/// @brief `l10n::c_str` as a `std::string`, for `to_equal`.
 std::string text_string(deluge::ui::l10n::TextId s) {
 	return std::string{deluge::ui::l10n::c_str(s)};
 }

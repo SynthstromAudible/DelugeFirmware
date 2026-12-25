@@ -579,7 +579,7 @@ inline constexpr Node default_ui_keyboard = submenu(sid(l10n::TextId::DefaultUiK
 
 /// `DefaultNewClipType::getOptions`
 /// (`origin/main:src/deluge/gui/menu_item/defaults/ui/clip_type/default_new_clip_type.h`) returns five **literal**
-/// strings rather than l10n ids -- there is no `STRING_FOR_SYNTH` / `_KIT` / `_AUDIO` to name -- so the list is dynamic
+/// strings rather than l10n ids -- there is no `TextId::Synth` / `Kit` / `Audio` to name -- so the list is dynamic
 /// here too, and is the same five literals.
 inline constexpr Node default_new_clip_type =
     setting_item(sid(l10n::TextId::DefaultNewClipType), Kind::Enum, device_row(project::device_path::kNewClipType));

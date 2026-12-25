@@ -148,7 +148,7 @@ struct Descriptor {
 	/// `SampleBrowser::SampleBrowser` sets `title = "Audio files"` and
 	/// `LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` sets
 	/// `title = "Load midi device"` (`origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`). Neither
-	/// is in `gui/l10n/strings.h` at all, so there is no id to carry: a `uint16_t` here would have meant inventing two
+	/// is in the l10n catalog at all, so there is no id to carry: a `uint16_t` here would have meant inventing two
 	/// string ids and a translation table entry each, which is a change to the l10n data rather than a port of the
 	/// browser.
 	std::string_view title;

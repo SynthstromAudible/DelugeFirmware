@@ -19,7 +19,7 @@
 /// (`visit_multicontext` itself raises -- only a `.with_context()` instance is ever visited.)
 /// `origin/main:src/deluge/gui/menu_item/generate/main.py` writes
 /// `json.dumps([menu.visit(emitter) for menu in top_level_menus])`: a plain JSON array, no `sort_keys`, no indent.
-/// `title`/`name` are the menu's l10n *key* string (e.g. `"TextId::LpfFrequency"`,
+/// `title`/`name` are the menu's l10n *key* string (e.g. `"STRING_FOR_LPF_FREQUENCY"`,
 /// `origin/main:src/deluge/gui/menu_item/generate/dmui/dsl.py`'s `Menu.__init__` docstring), and `description` is read
 /// verbatim from a `docs/menus/*.md` file the menu names (`read_description`).
 ///
@@ -50,9 +50,7 @@
 ///     abstract. The dump builds no `MenuContext` to expand against, and the walk never reads one: the only
 ///     `MenuContext`s it makes are the ones `option_names` asks the names hooks in (`g_names_contexts`): empty ones
 ///     with a source index, and the booted song's first instrument clip as its row editor sees it, for the values an
-///     owner adds. They feed only `"options"`, `"range"` and `"format"`, never the walk. The one line that is
-///     load-bearing is `l10n::chosenLanguage = &l10n::built_in::english;` in `dump_menu_tree`: `text_of()` segfaults
-///     without it.
+///     owner adds. They feed only `"options"`, `"range"` and `"format"`, never the walk.
 ///   * a node that offers values -> `"options"`, its value names in list order (`option_names`):
 ///     a target row's name table (with the names it takes with no audio input plugged in merged in), static
 ///     `bind.names`, a `bind.dynamic_names` hook asked in each of `g_names_contexts` and merged (`merge_names`), or a
@@ -93,7 +91,7 @@
 ///     everywhere else in this registry too.
 ///   * `"name"`/`"title"` are resolved display text (`deluge_profile().text_or_digits`), not the
 ///     l10n symbolic key the Python schema carries: `Node::name`/`Node::title` are plain
-///     `uint16_t` ids with no reverse mapping back to a `STRING_FOR_...` spelling, and resolved
+///     `uint16_t` ids with no reverse mapping back to a key spelling, and resolved
 ///     text is what a JSON consumer -- or a human spot-checking this dump against
 ///     `website/src/content/docs/reference/menu_hierarchies.mdx` -- actually wants.
 ///   * `"description"` is dropped entirely -- structurally absent from every emitted entry, not present-but-empty. The
@@ -121,8 +119,8 @@
 /// `options`, `range`, `rows`, `select_chain`, `shortcuts`, `title`, `type`) baked into `emit_node`'s own
 /// field-by-field writes rather than sorted at runtime --
 /// there is no hash-map/set iteration anywhere on the emission path. `text_of` resolves through
-/// `l10n::chosenLanguage`, pinned at the start of `dump_menu_tree` to the built-in English table before the walk
-/// starts, so every run resolves the same language regardless of process environment. Two-space
+/// `deluge::ui::l10n::current()`, the built-in English locale unless something selects another, which nothing in
+/// the dump does, so every run resolves the same language regardless of process environment. Two-space
 /// indentation, one trailing newline at end of file. golden_vt_render's `menu_dump` scenario writes it, and
 /// the `ui-menu-dump` gate compares the result byte for byte with the committed
 /// `website/src/data/generated/menu-tree.json`.
@@ -1181,8 +1179,8 @@ void emit_node(std::string& out, const menu::Node& node, int brace_level) {
 
 bool deluge::ui::scenes::menu::dump_menu_tree(std::string& out) {
 	// `text_of` below resolves every "name"/"title" through `deluge_profile().text_or_digits`,
-	// which reads the selected locale. Pinned to English (the default) rather than read from the
-	// environment so a run's language can never silently vary.
+	// which reads the locale in use: English, the default, which nothing here or in the
+	// environment changes, so a run's language can never silently vary.
 	build_names_contexts();
 
 	uint16_t assigned = menu::assign_node_ids(nodes::kAllRoots);

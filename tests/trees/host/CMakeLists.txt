@@ -189,7 +189,7 @@ add_library(deluge_spec STATIC
 # umbrella staticlib above, because audio_file_format.cpp's header parse is its Rust decoder (deluge-sdk's
 # deluge-audio-format, reached through include/libdeluge/audio_format.h). deluge_music: the
 # project headers import the module deluge.music. deluge_base_log: fault_pattern.cpp logs on the fault channel.
-# deluge_ui_l10n: the legacy string ids (gui/l10n/strings.h) are the module deluge.ui.l10n's. deluge_dsp_fp: the audio
+# deluge_ui_l10n: the specs and the UI import deluge.ui.l10n for their text. deluge_dsp_fp: the audio
 # engine's and the sample recorder's headers import deluge.dsp.fp.dynamics.
 target_link_libraries(deluge_spec PUBLIC
   eyalroz_printf deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_midi deluge_serialization

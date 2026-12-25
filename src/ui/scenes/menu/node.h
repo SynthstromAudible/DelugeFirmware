@@ -1137,7 +1137,7 @@ struct Node {
 	///        legacy's four-slot `Selection`s whose `renderInHorizontalMenu` is `drawPixelsForOled`.
 	bool option_list_column = false;
 
-	/// @brief The column label is the short form of the name (`gui/l10n/short_label.h`): legacy's `getColumnLabel`
+	/// @brief The column label is the short form of the name (`l10n::label`): legacy's `getColumnLabel`
 	///        overrides on the arpeggiator, randomizer and modulator items.
 	bool short_column_label = false;
 	/// @brief A column shows each option's short form: legacy's `getOptions(OptType::SHORT)` overrides.
