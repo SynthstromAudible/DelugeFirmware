@@ -2,4 +2,4 @@
 use = ["library_warnings"]
 sources = ["**/*.cppm", "**/*.cpp"]
 public.include_dirs = [".."]
-deps = ["contract"]
+deps = ["contract", "text"]

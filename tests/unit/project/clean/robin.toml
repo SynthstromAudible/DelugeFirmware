@@ -13,6 +13,7 @@ deps = [
     "music",
     "dsp_core",
     "dsp_fixed",
+    "text",
 ]
 link_deps = ["abort_report"]
 
@@ -25,5 +26,5 @@ only = ["native", "mac", "arm"]
 use = ["app_warnings"]
 sources = ["schema_lock.cpp", "../../../support/mocks/model_hooks_for_tests.cpp"]
 include_dirs = ["../../../support/mocks"]
-deps = ["project", "instruments_classic", "host_chains", "effects", "contract", "numeric", "dsp_core", "music"]
+deps = ["project", "instruments_classic", "host_chains", "effects", "contract", "numeric", "dsp_core", "music", "text"]
 link_deps = ["abort_report"]

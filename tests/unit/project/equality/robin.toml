@@ -13,6 +13,7 @@ deps = [
     "music",
     "dsp_core",
     "dsp_fixed",
+    "text",
 ]
 link_deps = ["abort_report"]
 

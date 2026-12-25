@@ -6,6 +6,8 @@
 import std.compat;
 import deluge.ui.l10n;
 
+import deluge.base.text.number_format;
+
 namespace deluge::gui::shell_host {
 
 bool append_cc_name(etl::istring& buffer, int32_t cc, std::string_view user_name) {
@@ -30,8 +32,8 @@ bool append_cc_name(etl::istring& buffer, int32_t cc, std::string_view user_name
 		}
 		buffer.append("CC ");
 		std::array<char, 12> digits{};
-		const auto written = std::to_chars(digits.data(), digits.data() + digits.size(), cc);
-		buffer.append(digits.data(), static_cast<size_t>(written.ptr - digits.data()));
+		const std::string_view text = deluge::base::text::format_int(digits, cc);
+		buffer.append(text.data(), text.size());
 	}
 	return false;
 }

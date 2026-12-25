@@ -49,6 +49,8 @@
 
 import std.compat;
 
+import deluge.base.text.number_format;
+
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the
 ///        current song.
@@ -74,7 +76,7 @@ inline std::optional<deluge::project::SlotAddress> songSlotOf(::Sound& sound) {
 /// @param name   Setting name within the oscillator.
 /// @return The path string, with `N` = @p source + 1.
 inline std::string oscSettingPath(int32_t source, std::string_view name) {
-	return "osc" + std::to_string(source + 1) + "/" + std::string(name);
+	return "osc" + deluge::base::text::int_text(source + 1) + "/" + std::string(name);
 }
 
 /// @brief A sound editor menu's change of @p sound's setting at @p path to @p value (its file form): an Edit on the

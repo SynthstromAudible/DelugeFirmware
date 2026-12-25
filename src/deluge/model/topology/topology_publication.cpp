@@ -30,6 +30,7 @@
 
 import std.compat;
 import deluge.base.concurrency.publication;
+import deluge.base.text.number_format;
 
 #ifdef DELUGE_HOST
 #include "model/clip/clip.h"
@@ -345,13 +346,11 @@ std::string topology_mismatch_sites() {
 		if (file == nullptr) {
 			break;
 		}
-		std::array<char, 16> line{};
-		const auto [end, error] =
-		    std::to_chars(line.data(), line.data() + line.size(), site_lines[i].load(std::memory_order_relaxed));
+		std::array<char, 11> line{};
 		sites += sites.empty() ? "" : " ";
 		sites += file;
 		sites += ':';
-		sites.append(line.data(), error == std::errc{} ? end : line.data());
+		sites += deluge::base::text::format_int(line, site_lines[i].load(std::memory_order_relaxed));
 	}
 	return sites;
 }

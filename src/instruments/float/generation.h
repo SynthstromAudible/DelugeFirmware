@@ -38,6 +38,7 @@ import std.compat;
 #include <clap/host.h>
 import deluge.dsp.vector;
 import deluge.dsp.fp.envelope;
+import deluge.base.text.number_format;
 
 /// @file
 /// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on
@@ -86,9 +87,11 @@ struct LeasePath {
 	out.size = n;
 	if (path.starts_with("builtin:")) {
 		out.text[out.size++] = '@';
-		const auto [end, error] =
-		    std::to_chars(out.text.data() + out.size, out.text.data() + out.text.size(), read_rate_hz);
-		out.size = error == std::errc{} ? static_cast<std::size_t>(end - out.text.data()) : out.size;
+		std::array<char, 11> digits{};
+		const std::string_view rate = deluge::base::text::format_int(digits, read_rate_hz);
+		const std::size_t room = std::min(rate.size(), out.text.size() - out.size);
+		std::copy_n(rate.begin(), room, out.text.begin() + static_cast<std::ptrdiff_t>(out.size));
+		out.size += room;
 	}
 	return out;
 }

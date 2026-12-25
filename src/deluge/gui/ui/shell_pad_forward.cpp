@@ -49,6 +49,7 @@
 import std.compat;
 
 import deluge.ui.gfx.color;
+import deluge.base.text.number_format;
 
 using deluge::ui::gfx::Color;
 
@@ -129,10 +130,8 @@ void performForward(PadForwardTarget target, int32_t x, int32_t y, int32_t veloc
 		closePortedMenu(); // `SoundEditor::padAction`'s tail `exitCompletely()`; see that function's own docblock
 		break;
 	case PadForwardTarget::FirmwareDiagnostic: {
-		char text[24] = {};
-		const auto [end, ec] = std::to_chars(std::begin(text), std::end(text) - 1, firmwareDiagnostic(x));
-		(void)ec;
-		deluge::base::notify::notice_text(std::string_view{text, static_cast<size_t>(end - text)});
+		std::array<char, 21> text{};
+		deluge::base::notify::notice_text(deluge::base::text::format_int(text, firmwareDiagnostic(x)));
 		break;
 	}
 	case PadForwardTarget::NoteEditorEdit:

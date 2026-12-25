@@ -13,4 +13,5 @@ deps = [
     "gfx_grid",
     "gfx_oled",
     "numeric",
+    "text",
 ]

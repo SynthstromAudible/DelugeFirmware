@@ -239,7 +239,7 @@ std::string output_display_name(::Output& output) {
 	}
 	if (output.type == OutputType::CV) {
 		const int32_t channel = static_cast<::NonAudioInstrument&>(output).getChannel();
-		return channel < both ? std::to_string(channel + 1) : std::string{"1 and 2"};
+		return channel < both ? deluge::base::text::int_text(channel + 1) : std::string{"1 and 2"};
 	}
 	return {};
 }

@@ -44,6 +44,7 @@
 #include "ui/scenes/bind/ports/sound_writes.h"
 import std.compat;
 import deluge.midi.device_id;
+import deluge.base.text.number_format;
 
 using deluge::storage::browse::dxCartridgeBank;
 using deluge::storage::browse::loadDxProgram;
@@ -209,7 +210,7 @@ public:
 				edits::SetSourceRanges edit{slot, source, std::move(ranges)};
 				return setting_applied(edit, run);
 			}
-			const std::string osc = "osc" + std::to_string(source + 1) + "/";
+			const std::string osc = "osc" + deluge::base::text::int_text(source + 1) + "/";
 			edits::SetEngineSetting semis{slot, osc + "transpose", serialization::Value::make_integer(transpose)};
 			edits::SetEngineSetting fine{slot, osc + "cents", serialization::Value::make_integer(cents)};
 			const bool took = setting_applied(semis, run);

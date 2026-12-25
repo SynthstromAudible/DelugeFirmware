@@ -16,6 +16,8 @@
 import std.compat;
 import deluge.ui.l10n.id;
 
+import deluge.base.text.number_format;
+
 namespace deluge::ui::scenes::services {
 
 namespace {
@@ -112,7 +114,7 @@ void show_velocity(NoteReadout& readout, const bind::SeenVelocity& seen, int32_t
 		return;
 	}
 	if (!value_shown_elsewhere) {
-		readout.show("Velocity: " + std::to_string(*velocity), ReadoutKind::General);
+		readout.show("Velocity: " + deluge::base::text::int_text(*velocity), ReadoutKind::General);
 	}
 }
 

@@ -24,6 +24,7 @@
 #include "plugin/types/display_mapping.h"
 
 import std.compat;
+import deluge.base.text.number_format;
 
 namespace deluge::plugin {
 
@@ -99,6 +100,15 @@ inline constexpr std::array<ArpRhythm, kMaxMenuSteps + 1> kArpRhythms{{
 [[nodiscard]] constexpr bool arp_rhythm_plays(uint8_t rhythm, uint32_t step) {
 	const ArpRhythm& r = kArpRhythms[rhythm];
 	return r.steps[step % r.length];
+}
+
+/// @brief Rhythm @p rhythm as the menus label it: its menu value, a colon and its name, as "1: 0--".
+/// @param rhythm The rhythm param's menu value, 0 to kMaxMenuSteps.
+[[nodiscard]] inline std::string arp_rhythm_label(int32_t rhythm) {
+	std::string text = base::text::int_text(rhythm);
+	text += ": ";
+	text += kArpRhythms[static_cast<std::size_t>(rhythm)].name;
+	return text;
 }
 
 } // namespace deluge::plugin

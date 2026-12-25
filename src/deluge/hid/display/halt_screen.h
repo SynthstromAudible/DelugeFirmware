@@ -9,6 +9,8 @@
 #include "libdeluge/tier.h"
 import std;
 
+import deluge.base.text.hex;
+
 namespace deluge::hid::display {
 
 /// @brief The most characters a halt line holds: the panel's width in 6-pixel cells.
@@ -43,10 +45,10 @@ inline std::array<HaltLine, 4> halt_lines(std::uint32_t site, std::span<const st
 		put(lines[0], "Halted: Rust panic");
 	}
 	else {
-		std::array<char, 8> hex{};
-		auto [end, _] = std::to_chars(hex.data(), hex.data() + hex.size(), site, 16);
+		std::array<char, 9> hex{};
 		at = std::ranges::copy(std::string_view{"Halted: site "}, text.begin()).out;
-		at = std::ranges::copy(std::string_view{hex.data(), end}, at).out;
+		at =
+		    std::ranges::copy(deluge::base::text::format_hex(hex, site, 8, deluge::base::text::HexCase::Lower), at).out;
 		put(lines[0], {text.data(), static_cast<std::size_t>(at - text.begin())});
 	}
 
