@@ -19,8 +19,7 @@
 
 /// @file
 /// @brief The params' display names, keyed by the neutral kinds and ids, as ids: callers read them through the
-///        locale in use. The patched params' short names and an envelope's hold and level are fixed names the catalog
-///        does not hold yet: literals, as `source_names.h`'s short names are.
+///        locale in use.
 
 #include "effects/words.h"
 #include "plugin/types/param.h"
@@ -36,47 +35,24 @@ namespace deluge::ui::scenes::services {
 /// @brief A sound's four envelopes' modes, which name some of their params.
 using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
 
-/// @brief A param's name as an envelope's mode gives it: the id of a catalog text, or a fixed name the catalog does
-///        not hold yet (an envelope's hold or level, a patched param's short name), which reads the same in every
-///        language. The caller reads it through the locale in use.
-class ParamLabel {
-public:
-	constexpr explicit ParamLabel(l10n::TextId id) : id_{id} {}
-	/// @param fixed A string literal.
-	constexpr explicit ParamLabel(const char* fixed) : fixed_{fixed} {}
-
-	/// @brief The catalog text's id, or nullopt for a fixed name.
-	[[nodiscard]] constexpr std::optional<l10n::TextId> id() const {
-		return fixed_ == nullptr ? std::optional{id_} : std::nullopt;
-	}
-	/// @brief The name in the locale in use, NUL-terminated.
-	[[nodiscard]] const char* c_str() const;
-	/// @brief The name in the locale in use.
-	[[nodiscard]] std::string_view text() const;
-
-private:
-	l10n::TextId id_{};
-	const char* fixed_ = nullptr;
-};
-
 /// @brief The name of an envelope param its envelope's mode gives another job: an AHD's decay is its hold and its
 ///        release its decay; an AR's or MPE's sustain is its level.
 /// @param kind  The param's collection.
 /// @param index The param's index in its collection.
 /// @param modes The sound's envelopes' modes.
 /// @param brief The short form, as a cable's destination shows.
-/// @return The name; nullopt where the param does its usual job.
-[[nodiscard]] std::optional<ParamLabel> envelope_param_name_at(plugin::ParamKind kind, uint32_t index,
-                                                               const EnvelopeModes& modes, bool brief = false);
+/// @return The name's id; nullopt where the param does its usual job.
+[[nodiscard]] std::optional<l10n::TextId> envelope_param_name_at(plugin::ParamKind kind, uint32_t index,
+                                                                 const EnvelopeModes& modes, bool brief = false);
 
 /// @brief The name of the instrument's envelope param @p id where its envelope's mode gives it another job: an AHD's
 ///        decay is its hold and its release its decay; an AR's or MPE's sustain is its level.
 /// @param id    A param id of the instrument.
 /// @param modes The sound's envelopes' modes.
 /// @param brief The short form, as a cable's destination shows.
-/// @return The name; nullopt where the param does its usual job.
-[[nodiscard]] std::optional<ParamLabel> envelope_param_name(plugin::ParamId id, const EnvelopeModes& modes,
-                                                            bool brief = false);
+/// @return The name's id; nullopt where the param does its usual job.
+[[nodiscard]] std::optional<l10n::TextId> envelope_param_name(plugin::ParamId id, const EnvelopeModes& modes,
+                                                              bool brief = false);
 
 /// @brief The id of the display name of the MPE expression axis @p id.
 /// @param id The axis, in the host's expression space.
@@ -137,28 +113,28 @@ private:
 [[nodiscard]] l10n::TextId param_name_at(plugin::ParamKind kind, uint32_t index, effects::LpfMode lpf,
                                          effects::HpfMode hpf);
 
-/// @brief A patched param's short name, as the mod matrix's display shows it (at most ten characters).
+/// @brief The id of a patched param's short name, as the mod matrix's display shows it (at most ten characters).
 /// @param id The param's id.
-/// @return The name, a string literal; empty for an id that is no patched param.
-[[nodiscard]] const char* patched_param_short_name(plugin::ParamId id);
+/// @return Its name's id; Empty's for an id that is no patched param.
+[[nodiscard]] l10n::TextId patched_param_short_name(plugin::ParamId id);
 
 /// @brief As @c patched_param_short_name, with the morph params named after the filter modes.
 /// @param id  The param's id.
 /// @param lpf The low-pass filter's mode.
 /// @param hpf The high-pass filter's mode.
-/// @return The name, a string literal.
-[[nodiscard]] const char* patched_param_short_name(plugin::ParamId id, effects::LpfMode lpf, effects::HpfMode hpf);
+/// @return Its name's id.
+[[nodiscard]] l10n::TextId patched_param_short_name(plugin::ParamId id, effects::LpfMode lpf, effects::HpfMode hpf);
 
-/// @brief The short name of the patched param at a runtime index.
+/// @brief The id of the short name of the patched param at a runtime index.
 /// @param index The param's index in the patched set.
-/// @return The name, a string literal; empty for an index no patched param has.
-[[nodiscard]] const char* patched_param_short_name_at(uint32_t index);
+/// @return Its name's id; Empty's for an index no patched param has.
+[[nodiscard]] l10n::TextId patched_param_short_name_at(uint32_t index);
 
 /// @brief As @c patched_param_short_name_at, with the morph params named after the filter modes.
 /// @param index The param's index in the patched set.
 /// @param lpf   The low-pass filter's mode.
 /// @param hpf   The high-pass filter's mode.
-/// @return The name, a string literal.
-[[nodiscard]] const char* patched_param_short_name_at(uint32_t index, effects::LpfMode lpf, effects::HpfMode hpf);
+/// @return Its name's id.
+[[nodiscard]] l10n::TextId patched_param_short_name_at(uint32_t index, effects::LpfMode lpf, effects::HpfMode hpf);
 
 } // namespace deluge::ui::scenes::services
