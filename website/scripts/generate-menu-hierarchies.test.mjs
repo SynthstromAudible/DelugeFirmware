@@ -213,10 +213,7 @@ test("the clip settings menu reads its labels from the English catalog, a plain 
   const tree = convertTree(clipSettingsRoot(english), "c", noTags)
   assert.deepEqual(labels(tree), ["Convert to Audio", "Clip Mode", "Clip Name"])
   assert.deepEqual(labels(tree.children[1]), ["Infinite", "Fill", "Once"])
-  assert.throws(
-    () => clipSettingsRoot({}),
-    /has no ConvertToAudio/,
-  )
+  assert.throws(() => clipSettingsRoot({}), /has no ConvertToAudio/)
 })
 
 test("the reference is the sections, the clip settings menu, and its inputs", () => {
