@@ -4354,6 +4354,40 @@
     "description": "Hold the Audition / Section button for row, press the 'Name' grid pad."
   },
   {
+    "name": "Toggle Track Link",
+    "capability": "02-playback_arranger",
+    "capabilityParentId": "PLAYBACK",
+    "capabilityOrder": 3,
+    "subCapabilityTitle": "Playback Mode (Arranger)",
+    "subCapabilityOrder": 1,
+    "steps": [
+      {
+        "substeps": [
+          {
+            "action": 1,
+            "control": 39
+          },
+          {
+            "action": 0,
+            "control": 16
+          }
+        ]
+      }
+    ],
+    "views": [1],
+    "firmware": [1],
+    "paragraphs": [
+      {
+        "spans": [
+          {
+            "text": "With track link enabled, parameter edits affect the entire track. Otherwise only the current clip is affected."
+          }
+        ]
+      }
+    ],
+    "description": "Hold the Audition / Section button for row, press the Affect Entire button."
+  },
+  {
     "name": "Start playback from current scroll position (Alternative Playback)",
     "capability": "02-playback_arranger",
     "capabilityParentId": "PLAYBACK",
