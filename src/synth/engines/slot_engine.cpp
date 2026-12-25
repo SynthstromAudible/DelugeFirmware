@@ -23,7 +23,7 @@
 #include "synth/types/limits.h"
 #include "synth/types/synth_mode.h"
 #include "synth/voice/sound_config.h"
-#include "synth/voice/unison_part.h" // IWYU pragma: keep — the engine indexes its parts, named through the backend's alias (B::UnisonPart)
+#include "synth/voice/unison_part.h" // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
 #include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 import std.compat;

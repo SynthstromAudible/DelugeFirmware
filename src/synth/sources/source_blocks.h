@@ -52,7 +52,7 @@ namespace deluge::synth {
 	add_frame(frame, dsp::panned_stereo(left, right, amplitude_l, amplitude_r));
 }
 
-/// A voice's portamento position when it is not gliding.
+/// @brief A voice's portamento position when it is not gliding.
 inline constexpr uint32_t kNoPorta = 0xFFFFFFFF;
 
 /// @brief The already-modulated per-block control values handed to a @ref Source.

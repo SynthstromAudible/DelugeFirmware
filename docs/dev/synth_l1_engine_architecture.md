@@ -43,7 +43,7 @@ its param planes.
 | Member | Does |
 |---|---|
 | `note_on(const B::SourceNote&) → bool` | starts the source for a note (a sample's reader, a DX7's pooled voice, the input's channel); false when it cannot play |
-| `render(const BasicSourceBlock<B>&) → SourceRenderResult` | adds one block into the buffer: `ACTIVE`, `UNASSIGN` (it ended), or `SKIP` (this part sits out the block) |
+| `render(const BasicSourceBlock<B>&) → SourceRenderResult` | adds one block into the buffer: `Active`, `Unassign` (it ended), or `Skip` (this part sits out the block) |
 | `release(const B::SourceRelease&) → bool` | the note-off (a sample plays past its loop end; a DX7's key-up); false when it ends now |
 | `unassign(bool)` | lets go of what it holds |
 | `current_phase()`, `advance_phase(delta)` | an oscillator's phase, which osc sync reads from the master and advances on a skipped master |

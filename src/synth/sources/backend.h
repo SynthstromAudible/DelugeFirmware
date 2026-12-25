@@ -16,6 +16,11 @@
  */
 
 #pragma once
+
+/// @file
+/// @brief The q31 Deluge instrument's numeric backend, @ref Fixed, and the source and engine contracts instantiated
+/// over it under their plain names (@ref Source, @ref Engine, …).
+
 #include "synth/engines/engine.h"
 #include "synth/sources/source.h"
 import deluge.dsp.core;
@@ -76,6 +81,7 @@ struct Fixed {
 	using SourceRelease = synth::SourceRelease;
 };
 
+/// The source and engine contracts over the q31 backend
 using SyncMaster = BasicSyncMaster<Fixed>;
 using SourceBlock = BasicSourceBlock<Fixed>;
 using Source = BasicSource<Fixed>;
