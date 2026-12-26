@@ -44,6 +44,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/overlay/stem_export_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -1089,6 +1090,21 @@ void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	}
 	if (std::exchange(count_in_changed_, false)) {
 		show_count_in();
+	}
+	show_stem_export();
+}
+
+void GlobalControls::show_stem_export() {
+	const bind::AudioFacts* const audio = bind::port_of(ports_, &bind::Ports::audio);
+	const bool exporting = audio != nullptr && audio->stem_export().has_value();
+	const bool stacked = std::ranges::any_of(stack_.scenes(), [](const deluge::ui::shell::Scene* scene) {
+		return scene->kind() == overlay::kStemExportSceneKind;
+	});
+	if (exporting && !stacked && stack_.input_top().is_root()) {
+		(void)stack_.push(SceneId{.kind = overlay::kStemExportSceneKind});
+	}
+	else if (!exporting && stacked) {
+		(void)stack_.remove(overlay::kStemExportSceneKind);
 	}
 }
 

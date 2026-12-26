@@ -1310,7 +1310,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		rig.ml.begin();
 		expect(rig.ml.active()).to_equal(false, "during the count-in");
 		transport.count_in = 0;
-		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 2, .mixdown = false};
+		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 2};
 		rig.ml.begin();
 		expect(rig.ml.active()).to_equal(false, "during the export");
 		audio.export_progress.reset();

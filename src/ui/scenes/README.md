@@ -40,7 +40,7 @@ in `website/src/data/generated/menu-tree.json`.
 | `FirstApp + 4` | `marker::MarkerScene` |
 | `FirstApp + 5` | `recorder::RecorderScene` |
 | `FirstApp + 6` | `overlay::ParamPopupScene` |
-| `FirstApp + 7` | none (the count-in digit is `services::GlobalControls`' popup) |
+| `FirstApp + 7` | `overlay::StemExportScene` |
 | `FirstApp + 8` | `slicing::SlicerScene` |
 | `FirstApp + 9` | `audio_clip::AudioClipScene` (root) |
 | `FirstApp + 10` | `save::SaveScene` |

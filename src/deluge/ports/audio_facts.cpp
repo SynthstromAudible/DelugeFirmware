@@ -17,6 +17,22 @@ import std.compat;
 namespace deluge::ports {
 namespace {
 
+/// @brief The export's kind, as its count names it.
+deluge::ui::scenes::bind::StemExportKind export_kind(StemExportType type) {
+	using deluge::ui::scenes::bind::StemExportKind;
+	switch (type) {
+	case StemExportType::MIXDOWN:
+		return StemExportKind::Mixdown;
+	case StemExportType::CLIP:
+		return StemExportKind::Clips;
+	case StemExportType::DRUM:
+		return StemExportKind::Drums;
+	case StemExportType::TRACK:
+		break;
+	}
+	return StemExportKind::Tracks;
+}
+
 // The menu's threshold choices are the legacy mode's values, in order.
 static_assert(std::to_underlying(ThresholdRecordingMode::OFF) == 0
               && std::to_underlying(ThresholdRecordingMode::LOW) == 1
@@ -70,7 +86,7 @@ public:
 		}
 		return deluge::ui::scenes::bind::StemExportProgress{.done = stemExport.numStemsExported,
 		                                                    .total = stemExport.totalNumStemsToExport,
-		                                                    .mixdown = stemExport.exportMixdown,
+		                                                    .kind = export_kind(stemExport.currentStemExportType),
 		                                                    .running = stemExport.running()};
 	}
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::InputTake> input_take() const override {

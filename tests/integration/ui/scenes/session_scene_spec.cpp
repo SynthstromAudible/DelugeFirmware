@@ -304,7 +304,7 @@ describe session_scene_stem_export("scenes/session SessionScene during a clip st
 			return deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = true, .button = b};
 		};
 
-		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4};
 		for (const deluge::ui::shell::ButtonId b :
 		     {deluge::ui::shell::ButtonId::Keyboard, deluge::ui::shell::ButtonId::Clip,
 		      deluge::ui::shell::ButtonId::SelectEnc, deluge::ui::shell::ButtonId::Play}) {

@@ -65,7 +65,7 @@ describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 		scene.navigation_restored();
 		expect(row_track(0)).to_equal(std::optional<deluge::project::TrackId>{}, "scrolled away from the first track");
 
-		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6, .mixdown = false};
+		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6};
 		scene.on_model_changed({});
 		// The export's end: the scroll at the top left, the progress gone.
 		currentSong->persistentView.arrangementYScroll = 0;
@@ -87,7 +87,7 @@ describe arranger_stem_export("scenes/arranger: after a stem export", $ {
 		hand.tap(ButtonId::Record);
 		expect(p.actions.stem_exports).to_equal(1, "RECORD with SAVE held started the export");
 		// The export is under way: the arranger takes every button but BACK from here.
-		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6, .mixdown = false};
+		p.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 6};
 		hand.wait(50);
 		hand.release(ButtonId::Save);
 		const uint32_t opened = controls.song_opens(GlobalControls::SongOpen::SaveSong) - opened_before;

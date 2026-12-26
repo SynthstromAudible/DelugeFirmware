@@ -461,7 +461,6 @@ private:
 		a.fill(widgets::grid::kNoTickSquare);
 		return a;
 	}();
-	bool export_shown_ = false; ///< the screen last drawn as a stem export's count
 	bool export_seen_ = false;  ///< a stem export ran as `on_model_changed` last looked; its end reads the rows again
 	bool names_drawn_ = false;  ///< the screen shows a hold's names, until the root's whole-screen render ends them
 	bool landed_names_ = false; ///< those names are a track's that landed over another row's hold

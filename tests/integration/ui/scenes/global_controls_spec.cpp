@@ -72,11 +72,13 @@
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/scenes/overlay/stem_export_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/learn_mode.h"
 #include "ui/scenes/services/view_state.h"
+#include "unit/ui/widgets/support/frames.h"
 
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
@@ -271,7 +273,7 @@ public:
 struct GcRig {
 	SpecRoot root;
 	SpecCover cover;
-	std::array<Scene*, 18> table{};
+	std::array<Scene*, 24> table{};
 	SceneRegistry reg{};
 	SceneStack stack{reg};
 	InputLowering lowering{deluge_profile(), {}};
@@ -1494,7 +1496,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.gc.leds(idle);
 		expect(led_state(idle, ButtonId::Back).value_or(LedState{}).kind).to_equal(LedState{}.kind);
 
-		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 3, .mixdown = false};
+		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{.done = 0, .total = 3};
 		deluge::ui::widgets::core::LedFrame running;
 		rig.gc.leds(running);
 		const LedState back = led_state(running, ButtonId::Back).value_or(LedState{});
@@ -1503,7 +1505,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		// Cancelled, its teardown still to run: main's BACK stopped blinking at the cancel.
 		audio.export_progress = deluge::ui::scenes::bind::StemExportProgress{
-		    .done = 1, .total = 3, .mixdown = false, .running = false};
+		    .done = 1, .total = 3, .running = false};
 		deluge::ui::widgets::core::LedFrame cancelled;
 		rig.gc.leds(cancelled);
 		expect(led_state(cancelled, ButtonId::Back).value_or(LedState{}).kind).to_equal(LedState{}.kind);
@@ -1512,6 +1514,67 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		deluge::ui::widgets::core::LedFrame ended;
 		rig.gc.leds(ended);
 		expect(led_state(ended, ButtonId::Back).value_or(LedState{}).kind).to_equal(LedState{}.kind);
+	});
+
+	it("shows a running stem export's count over the root that started it, and takes it off when the export ends", _ {
+		namespace overlay = deluge::ui::scenes::overlay;
+		using deluge::ui::scenes::bind::StemExportKind;
+		using deluge::ui::scenes::bind::StemExportProgress;
+		GcRig rig;
+		deluge::ui::scenes::bind::test::FakeAudioFacts audio;
+		rig.ports.audio = &audio;
+		overlay::StemExportScene& shown = overlay::stem_export_scene();
+		shown.set_audio(&audio);
+		rig.table[std::to_underlying(overlay::kStemExportSceneKind)] = &shown;
+		const auto up = [&rig] { return rig.stack.top().kind() == overlay::kStemExportSceneKind; };
+
+		rig.gc.tick(0, 0);
+		expect(up()).to_be_false("no export, no count");
+
+		audio.export_progress = StemExportProgress{.done = 0, .total = 3};
+		rig.gc.tick(10, 10);
+		expect(up()).to_be_true("the export's count went up over the root");
+		expect(std::string{shown.text()}).to_equal("Exported 0 of 3 instruments");
+		expect(rig.stack.input_top().is_root()).to_be_true("the count takes no input");
+
+		// The next element: the scene reads the count on its own timer and owes a frame only when it moved.
+		deluge::ui::test::Rig48 frame;
+		shown.render_oled(deluge::ui::shell::SurfaceRole::Main, frame.frame);
+		expect(shown.next_timer()).to_equal(std::optional<uint32_t>{overlay::kStemExportPollMs});
+		shown.tick(overlay::kStemExportPollMs);
+		expect(shown.timer_repaints().oled).to_be_false("the same count draws nothing");
+		audio.export_progress = StemExportProgress{.done = 1, .total = 3};
+		shown.tick(overlay::kStemExportPollMs);
+		expect(std::string{shown.text()}).to_equal("Exported 1 of 3 instruments");
+		expect(shown.next_timer()).to_equal(std::optional<uint32_t>{0});
+		expect(shown.timer_repaints().oled).to_be_true("a moved count is drawn on the next tick");
+
+		audio.export_progress.reset();
+		rig.gc.tick(20, 10);
+		expect(up()).to_be_false("the export ended: the count is gone");
+		expect(rig.stack.top().is_root()).to_be_true();
+
+		// A window over the root when the export starts: the count waits until a root takes input again.
+		(void)rig.stack.push({rig.cover.kind()});
+		audio.export_progress = StemExportProgress{.done = 0, .total = 2};
+		rig.gc.tick(30, 10);
+		expect(up()).to_be_false("not over a window");
+		rig.stack.pop(rig.cover.kind());
+		rig.gc.tick(40, 10);
+		expect(up()).to_be_true("over the root once the window went");
+
+		shown.set_audio(deluge::ports::host_ports().audio);
+	});
+
+	it("names a stem export's count by what it exports, and a mixdown by nothing", _ {
+		using deluge::ui::scenes::bind::StemExportKind;
+		using deluge::ui::scenes::bind::StemExportProgress;
+		using deluge::ui::scenes::overlay::stem_export_text;
+		expect(stem_export_text({.done = 2, .total = 6, .kind = StemExportKind::Tracks}))
+		    .to_equal("Exported 2 of 6 instruments");
+		expect(stem_export_text({.done = 0, .total = 4, .kind = StemExportKind::Clips})).to_equal("Exported 0 of 4 clips");
+		expect(stem_export_text({.done = 3, .total = 8, .kind = StemExportKind::Drums})).to_equal("Exported 3 of 8 drums");
+		expect(stem_export_text({.done = 0, .total = 1, .kind = StemExportKind::Mixdown})).to_equal("Exported 0 of 1");
 	});
 
 	it("LEDs: RECORD blinks fast for the whole internal recording, then shows the record mode again", _ {

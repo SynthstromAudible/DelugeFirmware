@@ -592,6 +592,9 @@ private:
 	/// @brief Show the transport's count-in digit when it changed since the last shown (a persistent popup), or
 	///        cancel the popup once it reaches zero.
 	void show_count_in();
+	/// @brief A running stem export's count over the root that started it: pushed while the audio port reports an
+	///        export and a root takes input, taken off once the report goes.
+	void show_stem_export();
 	bool play_alert_requested_ = false; ///< `request_play_alert` came: the next tick starts PLAY's alert
 	bool done_stem_export_ = false;     ///< `Dirty::StemExportFinished` came; `take_done_stem_export` answers it
 	bool count_in_changed_ = false;     ///< `Dirty::CountIn` came: the next tick looks at the count-in

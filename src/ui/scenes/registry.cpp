@@ -40,6 +40,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
+#include "ui/scenes/overlay/stem_export_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/rename/rename_scene.h"
@@ -91,8 +92,8 @@ deluge::ui::shell::SceneRegistry scene_registry() {
 		table[static_cast<size_t>(recorder::kRecorderSceneKind)] = &recorder::recorder_scene();
 		// `FirstApp + 6`, likewise.
 		table[static_cast<size_t>(overlay::kParamPopupSceneKind)] = &overlay::param_popup_scene();
-		// `FirstApp + 7` stays empty, so the kinds after it keep their numbers; the record count-in digit is the global
-		// controls' popup.
+		// `FirstApp + 7`: a running stem export's count.
+		table[std::to_underlying(overlay::kStemExportSceneKind)] = &overlay::stem_export_scene();
 		// `FirstApp + 8`, likewise.
 		table[static_cast<size_t>(slicing::kSlicerSceneKind)] = &slicing::slicer_scene();
 		// `FirstApp + 9`, likewise -- and the first entry in this table that is a ROOT scene

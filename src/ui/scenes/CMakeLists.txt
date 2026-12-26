@@ -106,6 +106,7 @@ add_library(deluge_ui_scenes STATIC
     # kind of the SHELL's own (`SceneKind::Screensaver`), because `shell::Screensaver` pushes it by
     # name. The two animations it draws moved out of `hid/display/` to `ui/widgets/oled/` in the same task.
     overlay/screensaver_scene.cpp
+    overlay/stem_export_scene.cpp
     # the gold-knob half of legacy's `View`, as a `shell::Service` that lives here
     # (not in `src/ui/shell`) because it is entirely about the model. See `services/mod_knobs.h`.
     services/mod_knobs.cpp

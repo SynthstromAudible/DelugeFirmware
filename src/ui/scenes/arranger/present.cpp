@@ -12,7 +12,6 @@
 #include "project/track_kind.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
-#include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -243,16 +242,15 @@ project::FlashCursor ArrangerScene::flash_cursor() const {
 }
 
 bool ArrangerScene::whole_screen_rendered() {
-	const bool exporting = stem_export_running();
 	if (std::exchange(own_render_pending_, false)) {
-		return std::exchange(export_shown_, exporting) != exporting;
+		return false;
 	}
 	const bool names_go = (names_drawn_ && (held_instance_ || landed_names_ || (held_track_ && x_enc_mode_)))
 	                      || (held_track_ && held_track_->named != held_track_->track);
 	tempo_due_ = true;
 	// What the render left: a held track's own names, but none under X.
 	names_drawn_ = held_track_ && !x_enc_mode_;
-	song_screen_rendered_ = !exporting && !names_drawn_;
+	song_screen_rendered_ = !stem_export_running() && !names_drawn_;
 	if (held_track_) {
 		held_track_->named = held_track_->track; // drawn with its type LEDs, as main's name screen sets them
 		held_track_->lit = held_track_->track;
@@ -260,20 +258,12 @@ bool ArrangerScene::whole_screen_rendered() {
 	landed_names_ = false;
 	// A change is drawn through the shell, whose redraw legacy hears as another whole-screen render: that one is the
 	// scene's own.
-	const bool changed = std::exchange(export_shown_, exporting) != exporting || names_go;
-	own_render_pending_ = changed;
-	return changed;
+	own_render_pending_ = names_go;
+	return names_go;
 }
 
 views::oled::SessionMain ArrangerScene::present_oled() {
 	const bind::ArrangementRows* const r = rows_port();
-	// A running stem export's count, in main's popup-looking box, ahead of any names.
-	if (const std::optional<bind::StemExportProgress> exporting =
-	        ports_ != nullptr && ports_->audio != nullptr ? ports_->audio->stem_export() : std::nullopt) {
-		info_text_ = "Exported " + base::text::int_text(exporting->done) + " of "
-		             + base::text::int_text(exporting->total) + (exporting->mixdown ? "" : " instruments");
-		return views::oled::SessionNotice{.text = info_text_};
-	}
 	std::optional<project::TrackId> named;
 	std::optional<project::ClipId> clip;
 	// The names a gesture drew stay until legacy's whole-screen render, which draws a held track's own names (but under

@@ -140,7 +140,7 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 
 		it("offers no cancel on BACK once the export is cancelled and only tearing down", _ {
 			ExportRig r{ne::SongKind::KIT, ic::SongKind::KIT};
-			r.audio.export_progress = bind::StemExportProgress{.done = 1, .total = 4, .mixdown = false, .running = false};
+			r.audio.export_progress = bind::StemExportProgress{.done = 1, .total = 4, .kind = bind::StemExportKind::Drums, .running = false};
 			feed(r.live, cn::Steps{}.tap(ButtonId::Back), r.at);
 			const auto cancels = std::ranges::count(r.views.calls, std::string{"stem export cancel"});
 			expect(cancels).to_equal(0);
@@ -174,7 +174,7 @@ describe drum_stem_export("the clip view's drum stem export", $ {
 
 		it("offers the export's cancel on BACK while one runs", _ {
 			ExportRig r{ne::SongKind::KIT, ic::SongKind::KIT};
-			r.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+			r.audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .kind = bind::StemExportKind::Drums};
 			feed(r.live, cn::Steps{}.tap(ButtonId::Back), r.at);
 			expect(r.views.calls).to_contain(std::string{"stem export cancel"});
 		});

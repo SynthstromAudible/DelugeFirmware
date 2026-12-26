@@ -20,7 +20,6 @@
 #include "base/notify/message.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "hid/display/oled.h"
 #include "io/file.hpp"
 #include "libdeluge/channel.h"
 #include "libdeluge/streaming_loader.h" // deluge_streaming_request_drain
@@ -50,7 +49,6 @@
 #include "util/misc.h"
 #include "util/notify.h"
 
-#include <etl/string.h>
 #include <string.h>
 
 import std.compat;
@@ -758,7 +756,6 @@ bool StemExport::startElement(int32_t index, const StemElement& element) {
 		}
 		// start resampling which ends when end of arrangement is reached and audio is silent
 		startOutputRecordingUntilLoopEndAndSilence();
-		displayStemExportProgress(currentStemExportType);
 		return true;
 	}
 	if (element.noteRow != nullptr) {
@@ -812,10 +809,6 @@ bool StemExport::startCurrentStemExport(StemExportType stemExportType, Output* o
 
 	// start resampling which ends when end of track / clip is reached and audio is silent
 	startOutputRecordingUntilLoopEndAndSilence();
-
-	// we haven't exported all the track / clips yet
-	// so display the number of tracks / clips we've exported so far
-	displayStemExportProgress(stemExportType);
 
 	return true;
 }
@@ -874,33 +867,6 @@ void StemExport::updateScrollPosition(StemExportType stemExportType, int32_t ind
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		getCurrentInstrumentClip()->yScroll = indexNumber - kDisplayHeight;
 	}
-}
-
-/// display how many stems we've exported so far
-
-void StemExport::displayStemExportProgress(StemExportType stemExportType) {
-	// A window is up over the export (its cancel window): the progress popup would draw over it.
-	if (progressPopupHeld_ != nullptr && progressPopupHeld_()) {
-		return;
-	}
-	hid::display::OLED::clearMainImage();
-	etl::string<50> exportStatus;
-	exportStatus.append("Exported ");
-	std::array<char, 12> digits{};
-	exportStatus.append(deluge::base::text::format_int(digits, numStemsExported).data());
-	exportStatus.append(" of ");
-	exportStatus.append(deluge::base::text::format_int(digits, totalNumStemsToExport).data());
-	if (stemExportType == StemExportType::CLIP) {
-		exportStatus.append(" clips");
-	}
-	else if (stemExportType == StemExportType::TRACK) {
-		exportStatus.append(" instruments");
-	}
-	else if (stemExportType == StemExportType::DRUM) {
-		exportStatus.append(" drums");
-	}
-	deluge::hid::display::OLED::drawPermanentPopupLookingText(exportStatus.c_str());
-	deluge::hid::display::OLED::markChanged();
 }
 
 // creates the full file path for stem exporting including the stem folder structure and wav file name

@@ -1223,7 +1223,7 @@ describe instrument_clip_modes("scenes/instrument_clip InstrumentClipScene mode 
 		ModeFixture f;
 		deluge::ui::scenes::bind::test::FakeAudioFacts audio;
 		f.ports.audio = &audio;
-		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .mixdown = false};
+		audio.export_progress = bind::StemExportProgress{.done = 0, .total = 4, .kind = bind::StemExportKind::Drums};
 		for (const ButtonId b : {ButtonId::Keyboard, ButtonId::Clip, ButtonId::Session}) {
 			(void)f.button(b, true, 1000);
 			(void)f.button(b, false, 1010);
