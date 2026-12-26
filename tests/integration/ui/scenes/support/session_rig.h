@@ -22,6 +22,7 @@
 #include "support/real_services.h"
 #include "support/scene_steps.h"
 #include "support/session_song.h"
+#include "support/shell_reach.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
@@ -591,6 +592,8 @@ private:
 	deluge::ui::shell::SceneRegistry reg_ = deluge::ui::scenes::scene_registry();
 	::uitest::FakeSurfaceSet fake_;
 	deluge::ui::shell::Shell shell_;
+	/// The ports read this shell while the side lives.
+	deluge::ui::scenes::spec::ReachShell reach_{shell_};
 	std::unique_ptr<deluge::ui::shell::InputLowering> lowering_;
 	std::optional<deluge::ui::scenes::spec::RealServices> services_;
 	uint32_t epoch_ms_ = 0;

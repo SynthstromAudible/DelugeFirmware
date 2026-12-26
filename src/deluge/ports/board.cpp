@@ -20,6 +20,10 @@ void install(deluge::ui::shell::InputLowering* lowering) {
 	installed() = lowering;
 }
 
+deluge::ui::shell::InputLowering* lowering() {
+	return installed();
+}
+
 bool held(deluge::ui::shell::ButtonId button) {
 	const deluge::ui::shell::InputLowering* const l = installed();
 	return l != nullptr && l->held().has(button);

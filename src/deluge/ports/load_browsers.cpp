@@ -15,6 +15,8 @@
 #include "ports/load_browsers.h"
 #include "ports/pattern_load.h"
 #include "ports/preset_load.h"
+#include "ports/root_answers.h"
+#include "ports/view.h"
 #include "ui/scenes/bind/ports/pattern_load.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
@@ -69,9 +71,10 @@ bool openPatternLoadBrowser(PatternPaste paste) {
 	}
 	// `LoadPatternUI::opened`: a kit's pattern is the whole kit's under affect-entire, else the selected drum's.
 	const bool kit = output->type == OutputType::KIT;
-	const bind::PatternRow row = !kit                             ? bind::PatternRow::Melodic
-	                             : getRootUI()->getAffectEntire() ? bind::PatternRow::Kit
-	                                                              : bind::PatternRow::Drum;
+	const bind::PatternRow row = !kit ? bind::PatternRow::Melodic
+	                             : deluge::ports::affect_entire(deluge::ports::view::root().affect_entire)
+	                                 ? bind::PatternRow::Kit
+	                                 : bind::PatternRow::Drum;
 	const bind::PasteMode mode = paste == PatternPaste::NoOverwrite ? bind::PasteMode::NoOverwrite
 	                             : paste == PatternPaste::NoScaling ? bind::PasteMode::NoScaling
 	                                                                : bind::PasteMode::Plain;

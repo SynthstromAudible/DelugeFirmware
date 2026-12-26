@@ -1,5 +1,7 @@
 #include "ports/engine_host.h"
 #include "ports/board.h"
+#include "ports/view.h"
+#include "ui/scenes/session/session_scene.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -11,7 +13,6 @@
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/saved_view.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -55,6 +56,7 @@
 #include "storage/storage_manager.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/output_type_leds.h"
 #include "ui/scenes/services/song_readouts.h"
@@ -180,7 +182,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		return;
 	case FollowUp::OutputChangedUnderRoot:
 		// Under a browser the screen is the browser's.
-		if (getCurrentUI() == &shellHostUI) {
+		if (!deluge::ports::view::root_takes_input()) {
 			base::notify::raise(base::notify::Dirty::OutputChanged);
 		}
 		return;
@@ -290,7 +292,7 @@ void installPresetFollowUps() {
 ::deluge::ui::scenes::services::ReadoutPlace readoutPlace(::deluge::ui::shell::SongReadout what, bool permanentPopup) {
 	return ::deluge::ui::scenes::services::place_of(
 	    gui::ui::shellRuntime().shell().stack().input_top(), what,
-	    {.root_current = getCurrentUI() == getRootUI(), .permanent_popup = permanentPopup});
+	    {.root_current = deluge::ports::view::root_takes_input(), .permanent_popup = permanentPopup});
 }
 
 /// @brief A tempo was set or asked for: the song's screen draws it as it stands when the scene on top shows it, and a
@@ -336,7 +338,7 @@ void takeBegan(const base::notify::ClipOutcome& take) {
 	if (currentSong == nullptr) {
 		return;
 	}
-	if (RootUI* const root = getRootUI(); root != nullptr && root->toClipMinder() != nullptr) {
+	if (deluge::ports::view::root().clip_minder) {
 		return;
 	}
 	if (::Clip* const clip = currentSong->clipForId(take.clip); clip != nullptr) {
@@ -354,10 +356,10 @@ void sessionTakeBegan(const base::notify::SessionTakeOutcome& take) {
 	if (clip == nullptr) {
 		return;
 	}
-	if (getRootUI() == &sessionView) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::session::kSessionSceneKind)) {
 		clip->notify_content_changed(); // the row's pads draw the take's notes
 	}
-	else if (take.current_shares_output && getCurrentUI()->toClipMinder() != nullptr) {
+	else if (take.current_shares_output && deluge::ports::view::clip_screen_current()) {
 		currentSong->setCurrentClip(clip);
 		getCurrentUI()->focusRegained();
 		base::notify::raise(base::notify::Dirty::GridMain);
@@ -368,7 +370,7 @@ void sessionTakeBegan(const base::notify::SessionTakeOutcome& take) {
 /// @brief The start of a take was undone on the song's current clip: a clip screen keeps it active, as the user is
 ///        looking at it, and any other view stops it as the undo stops every other take's clip.
 void takeUndone(const base::notify::ClipOutcome& take) {
-	if (currentSong == nullptr || getCurrentUI()->toClipMinder() != nullptr) {
+	if (currentSong == nullptr || deluge::ports::view::clip_screen_current()) {
 		return;
 	}
 	using deluge::playback::LaunchCommand;
@@ -543,11 +545,11 @@ model::output_swaps::SwapContext swap_context() {
 	// A record count-in or a running stem export held the UI mode in `main`, which no swap runs under.
 	return {.ui_idle = !deluge::gui::ui::engine_mode_active()
 	                   && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW),
-	        .from_song_view = getRootUI() == &sessionView};
+	        .from_song_view = deluge::ports::view::root_is(deluge::ui::scenes::session::kSessionSceneKind)};
 }
 
 bool root_shows_audition_pads() {
-	return getRootUI()->toClipMinder() != nullptr;
+	return deluge::ports::view::root().clip_minder;
 }
 
 namespace {

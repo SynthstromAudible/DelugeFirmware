@@ -16,11 +16,14 @@
 #include "playback/playback_handler.h"
 #include "ports/clip_facts.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/sound_menu_open.h"
 
@@ -50,7 +53,9 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	deluge::ui::scenes::bind::ClipSidebarFact out{
 	    .kit = kit,
 	    .affect_entire_hides_drum =
-	        kit && clip.affectEntire && getCurrentUI()->getUIContextType() != UIType::INSTRUMENT_CLIP,
+	        kit && clip.affectEntire
+	        && !(deluge::ports::view::root_takes_input()
+	             && deluge::ports::view::root().view == deluge::ui::scenes::RootContext::InstrumentClip),
 	    .scale_mode_button = currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED,
 	    .selecting_ranges = selecting_ranges,
 	    .note_row_editor = deluge::ports::note_edit::note_row_editor_open(),
@@ -137,7 +142,7 @@ public:
 	}
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::IsomorphicKeyboard> isomorphic_keyboard() const override {
 		InstrumentClip* clip = getCurrentInstrumentClip();
-		if (getRootUI() != &keyboardScreen || clip == nullptr
+		if (!deluge::ports::view::root_is(deluge::ui::scenes::keyboard::kKeyboardSceneKind) || clip == nullptr
 		    || clip->keyboardState.layout != deluge::project::KeyboardLayout::Isomorphic) {
 			return std::nullopt;
 		}

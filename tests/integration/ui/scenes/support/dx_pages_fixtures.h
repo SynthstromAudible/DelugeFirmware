@@ -11,6 +11,8 @@
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "project/keyboard_state.h"
+#include "support/shell_reach.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "model/song/song.h"
 
@@ -35,6 +37,8 @@ struct Feature {
 /// @brief The keyboard screen as the root UI on the isomorphic layout, over the rig's clip, put back after.
 struct IsomorphicRoot {
 	RootUI* saved = getRootUI();
+	/// The keyboard the ports read as the root, as legacy's is set below.
+	deluge::ui::scenes::spec::RootAs keyboard_root{deluge::ui::scenes::keyboard::kKeyboardSceneKind};
 	InstrumentClip* clip;
 	deluge::project::KeyboardState saved_state;
 	explicit IsomorphicRoot(InstrumentClip* c) : clip(c), saved_state(c->keyboardState) {

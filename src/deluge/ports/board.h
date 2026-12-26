@@ -19,6 +19,9 @@ namespace deluge::ports::board {
 /// @brief The lowering the reads answer from; null for none.
 void install(deluge::ui::shell::InputLowering* lowering);
 
+/// @return The lowering installed; null for none.
+[[nodiscard]] deluge::ui::shell::InputLowering* lowering();
+
 /// @return Whether @p button is held.
 [[nodiscard]] bool held(deluge::ui::shell::ButtonId button);
 

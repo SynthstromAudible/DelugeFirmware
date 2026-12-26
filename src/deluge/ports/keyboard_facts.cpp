@@ -15,12 +15,14 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
 #include "project/track_kind.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
@@ -82,7 +84,7 @@ void set_highlight(std::array<uint8_t, kHighestKeyboardNote>& notes, int32_t not
 	}
 	notes[note] = value;
 	++highlights().generation;
-	if (getRootUI() == &keyboardScreen) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::keyboard::kKeyboardSceneKind)) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
@@ -154,7 +156,7 @@ public:
 		        .chord_layouts = on(RuntimeFeatureSettingType::DisplayChordKeyboard)};
 	}
 
-	[[nodiscard]] bool note_names_shown() const override { return getCurrentUI()->toClipMinder() != nullptr; }
+	[[nodiscard]] bool note_names_shown() const override { return deluge::ports::view::clip_screen_current(); }
 
 	[[nodiscard]] TickSquare recording_tick_square() const override {
 		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;

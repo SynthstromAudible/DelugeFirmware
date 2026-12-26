@@ -8,7 +8,9 @@
 #include "board_layout.hpp"
 #include "ports/engine_host.h"
 #include "ports/lister.h"
+#include "ports/view.h"
 #include "storage/browse/walks/listing_ids.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
@@ -101,7 +103,7 @@ public:
 	void begin() override {
 		outcome_.reset();
 		presetLoadSession.setHooks({.nameListed = &listed, .instrumentGone = &forget, .revertPath = &revertPath});
-		if (getRootUI() == &keyboardScreen) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::keyboard::kKeyboardSceneKind)) {
 			PadLEDs::skipGreyoutFade();
 		}
 		presetLoadSession.begin(
@@ -169,7 +171,7 @@ public:
 	void vertical(int32_t offset) override { instrumentClipVertical(offset); }
 	[[nodiscard]] std::optional<deluge::ui::scenes::bind::ClipSidebar> clip_sidebar() override {
 		// `LoadInstrumentPresetUI::renderSidebar`: over the keyboard, the clip view's sidebar.
-		if (getRootUI() != &keyboardScreen) {
+		if (!deluge::ports::view::root_is(deluge::ui::scenes::keyboard::kKeyboardSceneKind)) {
 			return std::nullopt;
 		}
 		// The clip view's render takes its own array shapes, and writes the occupancy as it draws.

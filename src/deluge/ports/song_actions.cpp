@@ -19,11 +19,12 @@
 /// @brief The host's SongActions: each the legacy song context menu's own call.
 
 #include "ports/song_actions.h"
+#include "ports/view.h"
+#include "ui/scenes/keyboard/keyboard_scene.h"
 
 import std;
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
@@ -83,7 +84,7 @@ public:
 		}
 		// The instrument clip minder shows the new scale's name (or that it can't be used), the keyboard's or the clip
 		// view's alike; the view beneath then redraws with the new colours
-		const bool inKeyboard = getRootUI() == &keyboardScreen;
+		const bool inKeyboard = deluge::ports::view::root_is(deluge::ui::scenes::keyboard::kKeyboardSceneKind);
 		if (!instrumentClipMinder().setScale(chosen)) {
 			return;
 		}

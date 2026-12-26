@@ -7,10 +7,12 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "playback/mode/playback_mode.h"
 #include "ports/arrangement_rows.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/services/global_controls.h"
+#include "ui/scenes/session/session_scene.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -343,7 +345,10 @@ public:
 		return clip != nullptr ? std::optional{project::ClipAddress{.clip_id = clip->id()}} : std::nullopt;
 	}
 
-	[[nodiscard]] bool frontmost() const override { return getCurrentUI() == &sessionView; }
+	[[nodiscard]] bool frontmost() const override {
+		return deluge::ports::view::root_takes_input()
+		       && deluge::ports::view::root_is(deluge::ui::scenes::session::kSessionSceneKind);
+	}
 
 	[[nodiscard]] bool transitioning() const override {
 		// Exclusive modes, which a held button's mode bits ORed in do not end.

@@ -5,13 +5,14 @@
 #include "gui/ui/save_browsers.h"
 
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
 #include "ports/guest_scenes.h"
 #include "ports/host_ports.h"
 #include "ports/preset_save.h"
+#include "ports/root_answers.h"
+#include "ports/view.h"
 #include "storage/save/document_jobs.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
@@ -84,7 +85,7 @@ bool openPatternSaveBrowser() {
 	}
 	// `SavePatternUI::opened`: a kit's pattern is the whole kit's under affect-entire, else the selected drum's.
 	const bool kit = instrument->type == OutputType::KIT;
-	const bool drum_only = kit && !getRootUI()->getAffectEntire();
+	const bool drum_only = kit && !deluge::ports::affect_entire(deluge::ports::view::root().affect_entire);
 	const sv::SaveTarget row = !kit        ? sv::SaveTarget::MelodicPattern
 	                           : drum_only ? sv::SaveTarget::DrumPattern
 	                                       : sv::SaveTarget::KitPattern;

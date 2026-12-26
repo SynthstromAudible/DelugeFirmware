@@ -11,6 +11,7 @@
 #include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "ports/ui_facts.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "project/owner_plugin.h"
 #include "ui/scenes/performance/performance_scene.h"
@@ -55,9 +56,9 @@ public:
 		return false;
 	}
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override {
-		return deluge::ports::board::pad_held(x, y) && getCurrentUI() == getRootUI();
+		return deluge::ports::board::pad_held(x, y) && deluge::ports::view::root_takes_input();
 	}
-	[[nodiscard]] bool root_current() const override { return getCurrentUI() == getRootUI(); }
+	[[nodiscard]] bool root_current() const override { return deluge::ports::view::root_takes_input(); }
 	[[nodiscard]] bool mod_buttons_in_range() const override { return deluge::ports::mod_button_ui_mode_in_range(); }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override {
 		// `EditingMode::readCurrentValue`: the performance view's editing mode.

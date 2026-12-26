@@ -1,11 +1,12 @@
 #include "util/played_automation.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "ports/played_automation.h"
+#include "ports/view.h"
 #include "project/owner_key.h"
 #include "project/param_notices.h"
+#include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/played_automation.h"
 #include "util/sound_menu_open.h"
 
@@ -27,7 +28,8 @@ class HostPlayedAutomation final : public deluge::ui::scenes::bind::PlayedAutoma
 public:
 	[[nodiscard]] bool sound_menu_open() const override { return gui::ui::soundMenuOpen(); }
 	void show(bool mod_levels) override {
-		if ((automation_is(getCurrentUI()) || automation_is(getRootUI())) && automation_in_automation_editor()) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::automation::kAutomationSceneKind)
+		    && automation_in_automation_editor()) {
 			automation_redraw_screen();
 		}
 		else if (mod_levels) {

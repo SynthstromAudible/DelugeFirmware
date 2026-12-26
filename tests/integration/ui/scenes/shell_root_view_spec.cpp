@@ -79,6 +79,7 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "support/shell_reach.h"
 #include "support/slicer_host_open.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/arranger/arranger_state.h"
@@ -893,10 +894,13 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
-		setRootUILowLevel(&instrumentClipRootView());
-		(void)deluge::base::notify::dirty().drain();
-		deluge::ports::highlight_incoming_note(60, 100);
-		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_false();
+		{
+			const deluge::ui::scenes::spec::RootAs clip_root{deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind};
+			setRootUILowLevel(&instrumentClipRootView());
+			(void)deluge::base::notify::dirty().drain();
+			deluge::ports::highlight_incoming_note(60, 100);
+			expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_false();
+		}
 		setRootUILowLevel(&keyboardScreen);
 		deluge::ports::highlight_incoming_note(60, 0);
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
@@ -3020,6 +3024,7 @@ describe shell_root_view_takes("a take's clip becomes current by the UI's decisi
 	const auto clip_view_root = [](::Clip* current) {
 		currentSong->setCurrentClip(current);
 		setRootUILowLevel(&instrumentClipView);
+		(void)instrumentClipView.opened(); // the clip view's scene the shell's root, as a view's opening makes it
 		(void)notify::dirty().drain();
 	};
 
