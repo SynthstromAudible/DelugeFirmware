@@ -47,8 +47,9 @@ public:
 		if (currentSong == nullptr) {
 			return false;
 		}
+		// A run of nudges of one clip's colour is one step
 		edits::SetClipColour edit{clip, offset};
-		return applied(edit);
+		return setting_applied(edit, setting_run(std::pair{clip, std::string{"colourOffset"}}));
 	}
 
 	bool clear_clip(project::ClipAddress clip, bool clear_automation, bool clear_sequence_and_mpe) override {

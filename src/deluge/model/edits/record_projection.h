@@ -148,6 +148,13 @@ struct Follow<project::ClipModeRecords> : FollowDefault<project::ClipModeRecords
 	static void restored(Context& ctx, const project::PairsOf<project::ClipModeRecords>& restored);
 };
 
+/// A clip's fields go back as a version of them: the clip's engine copies follow (bridge::project_clip_fields), a clip
+/// whose length or direction went back plays from its next tick, and its colour is drawn again.
+template <>
+struct Follow<project::ClipFieldRecords> : FollowDefault<project::ClipFieldRecords> {
+	static void restored(Context& ctx, const project::PairsOf<project::ClipFieldRecords>& restored);
+};
+
 /// An audio clip's record goes back with its sample: the clip follows it (AudioClip::followRecord).
 template <>
 struct Follow<project::AudioClipRecords> : FollowDefault<project::AudioClipRecords> {

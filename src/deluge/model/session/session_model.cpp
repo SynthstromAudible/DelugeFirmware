@@ -27,6 +27,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_colour.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -547,8 +548,11 @@ insert_into_arrangement(Clip& clip, int32_t pressed_pos, int32_t pressed_y,
 
 void shift_clip_colour(Clip& clip, int8_t offset) {
 	edits::Context ctx{*currentSong, currentSong->project};
-	edits::SetClipColour edit{*edits::clipAddressFor(clip), offset};
-	edits::apply(ctx, edit);
+	const project::ClipAddress address = *edits::clipAddressFor(clip);
+	edits::SetClipColour edit{address, offset};
+	// A run of nudges of one clip's colour is one step
+	(void)edits::apply(ctx, edit,
+	                   edits::setting_step(edits::setting_run(std::pair{address, std::string{"colourOffset"}})));
 }
 
 namespace {

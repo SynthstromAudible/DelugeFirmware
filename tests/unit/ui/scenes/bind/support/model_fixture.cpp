@@ -36,7 +36,7 @@ ModelFixture::ModelFixture() {
 	(void)project::write_setting(song, {project::SettingGroupId::INSTRUMENT_DEVICE, kCvTrack}, "channel",
 	                             serialization::Value::make_integer(2));
 	for (const project::ClipAddress clip : {kSynthClip, kMidiClip, kKitClip}) {
-		song.clip_structure.getOrCreate(clip.clip_id).values.arp.emplace();
+		song.clip_structure.getOrCreate(clip.clip_id).fields.values.arp.emplace();
 	}
 	(void)song.audio_clip_structure.write(kAudioClip.clip_id);
 	(void)(*song.output_structure.write(kKit));

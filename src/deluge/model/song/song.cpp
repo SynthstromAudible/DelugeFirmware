@@ -977,7 +977,8 @@ void Song::seedBendRangesFromEngine(Clip& clip) {
 	}
 	auto& instrumentClip = static_cast<InstrumentClip&>(clip);
 	if (const ExpressionParamSet* expression = instrumentClip.paramManager.getExpressionParamSet()) {
-		auto& values = instrumentClip.docClip_->values;
+		// A load's seed: no step holds it (as the rows' seed below)
+		auto& values = instrumentClip.docClip_->fields.values;
 		values.bend_range = values.bend_range.value_or(expression->bendRange(BEND_RANGE_MAIN));
 		values.bend_range_mpe = values.bend_range_mpe.value_or(expression->bendRange(BEND_RANGE_FINGER_LEVEL));
 	}

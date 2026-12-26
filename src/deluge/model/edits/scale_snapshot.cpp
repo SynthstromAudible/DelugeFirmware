@@ -54,7 +54,6 @@ struct ClipState {
 	/// The scroll the change left. Undo's step puts the clip's scroll back before this is restored, so the inverse
 	/// takes its scroll from here rather than from the clip.
 	int32_t y_scroll_after;
-	int32_t colour_offset; ///< A transpose shifts it with the notes.
 	std::vector<KeptSet> sets;
 	std::vector<DetachedRow> detached; ///< Rows the change takes out, while it runs: their sets go to `sets`.
 };
@@ -83,7 +82,6 @@ ClipState capture_clip(const InstrumentClip& clip) {
 	    .clip_id = clip.id(),
 	    .y_scroll = clip.yScroll,
 	    .y_scroll_after = clip.yScroll,
-	    .colour_offset = clip.colourOffset(),
 	    .sets = {},
 	    .detached = {},
 	};
@@ -227,8 +225,7 @@ struct ScaleSnapshot::Held {
 	void prune(const ::Song& song) {
 		std::erase_if(clips, [&](const ClipState& state) {
 			const InstrumentClip* clip = clip_with_id(const_cast<::Song&>(song), state.clip_id);
-			return clip != nullptr && state.y_scroll == clip->yScroll && state.colour_offset == clip->colourOffset()
-			       && state.sets.empty();
+			return clip != nullptr && state.y_scroll == clip->yScroll && state.sets.empty();
 		});
 	}
 };
@@ -331,7 +328,6 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			ParamCollection::noteSetChanged(); // the rows' players re-point at the next block start
 		}
 		clip->yScroll = state.y_scroll;
-		clip->setColourOffset(state.colour_offset);
 		clip->expectEvent();
 	}
 	song.project.scale.key = held_->key;
