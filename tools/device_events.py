@@ -3,7 +3,8 @@
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
 """The device events the tools read, by name: each is a site whose format starts with its name (or, with `rust`, a
-Rust `log` message that does), and the fields a tool reads from it. tools/check_device_events.py holds the sources to
+Rust `log` message that does), and the fields a tool reads from it. An event deluge-sdk's emitter writes is the SDK's
+to keep. tools/check_device_events.py holds the sources to
 this list, so a renamed site or field fails a gate rather than a rig run. A tool that reads a new event or field adds
 it here with the site."""
 
@@ -15,14 +16,16 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Event:
     """An event: its name, the fields every site of it carries, those some sites carry, whether it is a Rust
-    message (whose text has no named fields), and whether the decoder names it from what a frame is rather than from a
-    format's first word (a contract violation, whatever its message)."""
+    message (whose text has no named fields), whether the decoder names it from what a frame is rather than from a
+    format's first word (a contract violation, whatever its message), and whether deluge-sdk's emitter writes it (its
+    message is in the SDK, whose tests hold it)."""
 
     name: str
     required: frozenset[str]
     optional: frozenset[str] = frozenset()
     rust: bool = False
     decoder: bool = False
+    sdk: bool = False
 
 
 def _event(
@@ -31,9 +34,15 @@ def _event(
     optional: str = "",
     rust: bool = False,
     decoder: bool = False,
+    sdk: bool = False,
 ) -> Event:
     return Event(
-        name, frozenset(required.split()), frozenset(optional.split()), rust, decoder
+        name,
+        frozenset(required.split()),
+        frozenset(optional.split()),
+        rust,
+        decoder,
+        sdk,
     )
 
 
@@ -129,7 +138,8 @@ DECLARED: tuple[Event, ...] = (
     _event("WT-LOAD-BOTH", "distinct"),
     _event("WT-LOAD-FAIL", "what"),
     _event("WT-LOAD-DONE", "failures"),
-    _event("CHANNEL-LEVEL", rust=True),
+    # A level command's answer, from deluge-sdk's emitter.
+    _event("CHANNEL-LEVEL", rust=True, sdk=True),
     _event("EVENTS-DRAIN", required="on"),
     # A contract violation (deluge.base.contract), whatever its message: the device halts after it. Read by
     # tools/deluge_jlink.py's --fail-on-event and the rig checks.

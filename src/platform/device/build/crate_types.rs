@@ -29,7 +29,7 @@ const STRUCTS: &[(&str, &str)] = &[
     ("DelugeFileIdentity", "deluge_storage_stream::DelugeFileIdentity"),
     ("DelugeResourceStats", "deluge_storage_resource::manager::Stats"),
     ("DelugeBuildIdentity", "deluge_platform_build_identity::DelugeBuildIdentity"),
-    ("DelugeStat", "crate::trace::stats::DelugeStat"),
+    ("DelugeStat", "deluge_events::DelugeStat"),
 ];
 
 /// Enums, likewise. `sys_layout` generates each as a Rust enum, so `abi_layout!` can match on its
@@ -62,12 +62,12 @@ const DEVICE_OPAQUE: &[(&str, &str)] = &[
     ("DelugeSlab", "fs_alloc::slab::DelugeSlab"),
 ];
 
-/// Structs from the crate only the host app depends on (the event renderer its log sink calls).
+/// Structs from the crates only the host app depends on (the event renderer its log sink calls, and the format).
 #[rustfmt::skip]
 const HOST_STRUCTS: &[(&str, &str)] = &[
-    ("DelugeEventsSite", "deluge_events::abi::DelugeEventsSite"),
-    ("DelugeEventsValue", "deluge_events::abi::DelugeEventsValue"),
-    ("DelugeEventsDeviceSite", "deluge_events::device_site::Header"),
+    ("DelugeEventsSite", "deluge_events_decode::abi::DelugeEventsSite"),
+    ("DelugeEventsValue", "deluge_events_decode::abi::DelugeEventsValue"),
+    ("DelugeEventsDeviceSite", "deluge_events::site_record::Header"),
 ];
 
 /// Binds each crate-defined header type to its crate's type in `sys`. An enum's constants go too:

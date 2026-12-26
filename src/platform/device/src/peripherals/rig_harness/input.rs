@@ -82,7 +82,7 @@ pub fn parse(line: &str) -> Result<Command, ParseError> {
         Some("N") => Command::NoPresses,
         Some("S") => Command::Resend,
         Some("L") => {
-            let (hash, level) = crate::trace::channels::parse_line(line).ok_or(ParseError)?;
+            let (hash, level) = deluge_events::channel::parse_level_line(line).ok_or(ParseError)?;
             return Ok(Command::Level { hash, level });
         }
         _ => return Err(ParseError),
