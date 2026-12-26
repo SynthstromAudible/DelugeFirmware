@@ -70,6 +70,10 @@ public:
 	/// @return Whether the global controls took it.
 	bool route_to_global_controls(const UiEvent& event, const UiContext& ctx);
 
+	/// @brief Ask the global controls' pre-arm (`Service::pre_arm`) about @p event, before it is routed anywhere.
+	/// @return What the shell does first.
+	[[nodiscard]] Service::PreArm pre_arm(const UiEvent& event, const UiContext& ctx) const;
+
 	/// @brief Offer a button the root scene declined, after a UI over it handed the button down, to
 	///        `View::buttonAction`'s arms (`GlobalControls::handed_down_button`).
 	/// main's root views answer a handed-down button through their own `buttonAction`, which ends in

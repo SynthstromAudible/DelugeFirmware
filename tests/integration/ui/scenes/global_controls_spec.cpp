@@ -1727,6 +1727,18 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		}
 	});
 
+	it("pre-arm: AFFECT ENTIRE's press takes down any popup before a UI sees it, and nothing else does", _ {
+		// `origin/main:src/deluge/hid/buttons.cpp`: `buttonAction` cancels the popup on AFFECT ENTIRE's press, ahead of
+		// the current UI.
+		GcRig rig;
+		const auto cancels = [&rig](ButtonId b, bool on) {
+			return rig.gc.pre_arm(UiEvent{.kind = UiEvent::Kind::Button, .button = b, .on = on}, rig.ctx()).cancel_popup;
+		};
+		expect(cancels(ButtonId::AffectEntire, true)).to_be_true();
+		expect(cancels(ButtonId::AffectEntire, false)).to_be_false();
+		expect(cancels(ButtonId::Play, true)).to_be_false();
+	});
+
 	it("asks for stem export's DONE menu once when the export finishes", _ {
 		GcRig rig;
 		deluge::base::notify::DirtySet done;

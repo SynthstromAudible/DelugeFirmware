@@ -957,6 +957,11 @@ void Shell::pump_input(uint32_t now_ms) {
 			}
 			pads_arrived_ = true;
 		}
+		// Reading the board, the shell runs legacy's pre-arms itself, ahead of every UI, and at once, as legacy's
+		// display took them: a popup the event's own arm then shows stays up.
+		if (reads_board_ && router_.pre_arm(event, make_context(now_ms)).cancel_popup) {
+			notices_.cancel_popup();
+		}
 		// An event a scene stacked over the root hands on goes to the scene it names, and then the host's own arms
 		// (`HostForwards`), as a host feeding the shell from legacy UIs took them before feeding the rest. Pads were
 		// decided as they arrived (`take_arriving_pad`).

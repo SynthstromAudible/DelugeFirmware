@@ -688,6 +688,10 @@ void GlobalControls::threshold_turn(int32_t delta) {
 	    base::notify::notice_popup(std::string_view{text.begin(), out}, shell::kPopupTypeThresholdRecordingMode, true);
 }
 
+GlobalControls::PreArm GlobalControls::pre_arm(const UiEvent& event, [[maybe_unused]] const UiContext& ctx) {
+	return {.cancel_popup = event.kind == UiEvent::Kind::Button && event.button == ButtonId::AffectEntire && event.on};
+}
+
 Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Tempo) {
 		return tempo_turn(event, ctx);

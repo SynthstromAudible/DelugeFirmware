@@ -29,6 +29,17 @@ public:
 	/// @param ctx   The world around it.
 	/// @return Whether the event was handled, and what should happen next.
 	virtual Result handle([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) { return {}; }
+	/// @brief What a pre-arm asks of the shell before its event goes on.
+	struct PreArm {
+		bool cancel_popup = false; ///< take down whatever holds the popup slot, at once
+	};
+	/// @brief Asked first for each event while the shell reads the board, before any scene or host arm sees it: the
+	/// work
+	///        main's `Buttons::buttonAction` does ahead of the current UI. It never takes the event.
+	/// @param event The event.
+	/// @param ctx   The world around it.
+	/// @return What the shell does before the event goes on.
+	virtual PreArm pre_arm([[maybe_unused]] const UiEvent& event, [[maybe_unused]] const UiContext& ctx) { return {}; }
 	/// @brief A button a UI over the root handed down to it, which the root scene declined (`Shell::route_to_root`).
 	/// @param event The button.
 	/// @param ctx   The world around it.

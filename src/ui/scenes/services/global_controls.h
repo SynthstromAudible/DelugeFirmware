@@ -337,6 +337,11 @@ public:
 	/// @name `shell::Service`
 	/// @{
 
+	/// @brief `Buttons::buttonAction`'s work ahead of the current UI: AFFECT ENTIRE's press takes down any popup.
+	/// @param event The event. @param ctx The world around it.
+	/// @return The popup cancel, for AFFECT ENTIRE's press.
+	PreArm pre_arm(const deluge::ui::shell::UiEvent& event, const deluge::ui::shell::UiContext& ctx) override;
+
 	/// @brief `View::buttonAction`'s global arms, then `Buttons::buttonAction`'s tail.
 	/// @param event The routed event.
 	/// @param ctx   The world around it.

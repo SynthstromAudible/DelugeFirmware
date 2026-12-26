@@ -390,6 +390,13 @@ void WorkingScene::render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& f
 	ui::widgets::oled::working(frame, frame.bounds(), word_, blink_);
 }
 
+void Notices::cancel_popup() {
+	take_slot_for(SceneKind::Null);
+	if (const LegacyPopupCancel cancel = legacy_popup_cancel(); cancel != nullptr) {
+		cancel();
+	}
+}
+
 void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 	base::notify::Notice n;
 	while (queue.pop(n)) {
@@ -485,10 +492,7 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// no popup is stacked at all.
 			// Legacy's `cancelPopup()` is `removePopup()` (`oled.h`), which clears the one popup
 			// slot whatever its type (`oled.cpp`) -- so it takes the banner and the knob popup down too.
-			take_slot_for(SceneKind::Null);
-			if (const LegacyPopupCancel cancel = legacy_popup_cancel(); cancel != nullptr) {
-				cancel();
-			}
+			cancel_popup();
 			break;
 		case base::notify::Notice::Kind::Notification: {
 			// Legacy's `display->displayNotification(title, value)` (`HorizontalMenu::displayNotification` in

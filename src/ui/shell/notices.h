@@ -393,6 +393,10 @@ public:
 	/// @param now_ms The tick's wall clock.
 	void drain(base::notify::NoticeQueue& queue, uint32_t now_ms);
 
+	/// @brief Take down whatever holds the one popup slot, now: the shell's popup, banner or knob popup, and legacy's
+	///        display's own (`set_legacy_popup_cancel`). A drained `Notice::Kind::CancelPopup` runs this.
+	void cancel_popup();
+
 	/// @brief Disarm the working animation and take it off the stack, with no notice.
 	///
 	/// For a host taking every scene down: what armed the animation went with them, and a `ClearWorking` posted for

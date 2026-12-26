@@ -111,6 +111,10 @@ bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 	return false;
 }
 
+Service::PreArm Router::pre_arm(const UiEvent& event, const UiContext& ctx) const {
+	return services_.global_controls->pre_arm(event, ctx);
+}
+
 bool Router::route_to_global_controls(const UiEvent& event, const UiContext& ctx) {
 	const Result r = services_.global_controls->handle(event, ctx);
 	apply(r);
