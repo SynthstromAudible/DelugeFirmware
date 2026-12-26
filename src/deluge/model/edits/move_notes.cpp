@@ -8,7 +8,6 @@
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/reversible_edit.h"
-#include "model/edits/row_notes.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"

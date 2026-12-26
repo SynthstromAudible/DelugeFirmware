@@ -6,6 +6,7 @@
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
 #include "gui/views/session_root.h"
+#include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -19,6 +20,7 @@
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/take_facts.h"
+#include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -31,6 +33,7 @@
 #include "playback/recording_pass.h"
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
+#include "util/render_model_writes.h"
 
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
@@ -160,6 +163,55 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(f.clip->loopLength()).to_equal(length);
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(f.clip->loopLength()).to_equal(length + length / 2);
+		fresh(*f.song);
+	});
+
+	it("undoes and redoes a take's notes, its extend and an instant stop's trim, all in the take's step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 0, 12);
+		fresh(*f.song);
+		const int32_t length = f.clip->loopLength();
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		f.clip->setLoopLength(length * 2);
+		deluge::channel::note_recording_change(
+		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = static_cast<uint32_t>(length)});
+		deluge::channel::record_recording_changes(*f.song);
+		const NoteRowAddress row = row_address(f, 60);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const auto record_at = [&](int32_t pos) {
+			deluge::edits::RecordNoteOn on{row, pos, 90, false};
+			return deluge::edits::apply(ctx, on,
+			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
+			                                                       .addition = ActionAddition::ALLOWED,
+			                                                       .owner = StepOwner{deluge::playback::current_pass()}});
+		};
+		expect(record_at(length + length / 16)).to_equal(Error::NONE);
+		expect(record_at(length + length / 4)).to_equal(Error::NONE);
+		expect(notes_at(f, 60)).to_equal(std::size_t{3});
+		// The instant stop: the take's length cut short, its last note with it
+		const uint32_t trimmed = length + length / 8;
+		expect(deluge::edits::set_recorded_length(ctx, id_of(*f.clip), trimmed)).to_equal(Error::NONE);
+		expect(f.clip->loopLength()).to_equal(static_cast<int32_t>(trimmed));
+		expect(notes_at(f, 60)).to_equal(std::size_t{2});
+		const uint32_t allocations = deluge::render_model_allocations();
+		deluge::memory::noteRenderBlock(true);
+		f.clip->finishLinearRecording(stack, nullptr, 0);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge::render_model_allocations()).to_equal(allocations);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null(); // the take's one step
+		for (int32_t pass = 0; pass < 2; pass++) {
+			expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+			expect(f.clip->loopLength()).to_equal(length);
+			expect(notes_at(f, 60)).to_equal(std::size_t{1});
+			if (pass == 0) {
+				expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+				expect(f.clip->loopLength()).to_equal(static_cast<int32_t>(trimmed));
+				expect(notes_at(f, 60)).to_equal(std::size_t{2});
+			}
+		}
 		fresh(*f.song);
 	});
 
