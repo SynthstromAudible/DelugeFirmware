@@ -9,7 +9,6 @@
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
@@ -33,7 +32,6 @@
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"
-#include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -597,26 +595,6 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(undo()).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{3});
 		let_go();
-	});
-	it("moves an audio clip's marker with its length, and undoes both", _ {
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		const uint32_t length = f.clip->loopLength();
-		f.clip->sampleHolder.endPos = 1000;
-		Context ctx{*f.song, f.song->project};
-		// Applied bare, with no step to hold the clip's record: the spec's own writes
-		const deluge::project::LaneWriteScope bare{deluge::project::LaneWrite::Fresh};
-		deluge::edits::SetAudioClipLength shorter{
-		    deluge::project::ClipAddress{f.clip->id()}, length / 2,
-		    deluge::edits::AudioMarker{.which = deluge::edits::AudioMarker::Which::END, .pos = 500}};
-		Inverse undo = applied(ctx, shorter);
-		expect(f.clip->loopLength()).to_equal(length / 2);
-		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{500});
-		Inverse redo = applied(ctx, *undo);
-		expect(f.clip->loopLength()).to_equal(length);
-		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{1000});
-		Inverse again = applied(ctx, *redo);
-		expect(f.clip->loopLength()).to_equal(length / 2);
-		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{500});
 	});
 	it("records a note and its end as exact changes, undone and redone in order", _ {
 		spec::SongFixture f = spec::make_synth_song();

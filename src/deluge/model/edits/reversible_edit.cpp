@@ -71,10 +71,6 @@ ReversibleEdit* merge_target(const Action& step, const ReversibleEdit& edit) {
 
 } // namespace
 
-ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope) {
-	return merge_target(step, key, scope);
-}
-
 namespace {
 
 /// Adds @p inverse to @p step as a record of its own; an empty one, or no room, breaks the history.
