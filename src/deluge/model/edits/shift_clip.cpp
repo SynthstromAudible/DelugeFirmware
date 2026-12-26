@@ -33,36 +33,23 @@ std::expected<Inverse, Error> ShiftClip::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	bool lanes_moved = false;
-	if (shifts_lanes_) {
-		const std::vector<LaneOwnerSpan> owners = clip_wide_owners(ctx.song, *clip);
-		lanes_moved = change_lanes(
-		    ctx, owners,
-		    [&](const LaneOwnerSpan& owner, const project::ParamAddress& address, project::DocAutoParam& lane) {
-			    return shift_lane_changed(ctx, owner, address, lane, shiftAmount_, shiftAutomation_,
-				                          shiftSequenceAndMPE_);
-		    });
-	}
+	const std::vector<LaneOwnerSpan> owners = clip_wide_owners(ctx.song, *clip);
+	const bool lanes_moved = change_lanes(
+	    ctx, owners,
+	    [&](const LaneOwnerSpan& owner, const project::ParamAddress& address, project::DocAutoParam& lane) {
+		    return shift_lane_changed(ctx, owner, address, lane, shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_);
+	    });
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &ctx.song, clip);
 	const bool notes_moved = clip->shiftHorizontally(stack, shiftAmount_, shiftSequenceAndMPE_) && shiftSequenceAndMPE_;
 	shifted_ = notes_moved || lanes_moved;
-	if (shifts_lanes_ && !shifted_) {
+	if (!shifted_) {
 		return std::unexpected(Error::UNSPECIFIED); // nothing moved: no step
 	}
 	if (shiftAutomation_) {
 		clip->forgetTimedMainKeys(); // main's lanes did not move with the clip's
 	}
-	return make_inverse<ShiftClip>(clip_, -shiftAmount_, shiftAutomation_, notes_moved, /*shifts_lanes=*/false);
-}
-
-bool ShiftClip::absorb(ReversibleEdit& newer) {
-	auto& later = static_cast<ShiftClip&>(newer);
-	if (later.shiftSequenceAndMPE_ != shiftSequenceAndMPE_) {
-		return false; // one moved its notes and one could not: no one amount takes both back
-	}
-	shiftAmount_ += later.shiftAmount_;
-	return true;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

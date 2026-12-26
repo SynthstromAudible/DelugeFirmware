@@ -26,6 +26,7 @@
 #include "project/param_automation.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
+#include "storage/flash_storage.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 #include "support/spec_main.h"
@@ -128,6 +129,24 @@ bool automate(Song& song, const project::ParamAddress& address, int32_t late) {
 std::size_t lane_nodes(Song& song, const project::ParamAddress& address) {
 	const project::DocAutoParam* lane = song.project.resolveParam(address);
 	return lane != nullptr ? lane->nodes().size() : 0;
+}
+
+/// A user's shift of @p clip's contents by @p amount, as the shift gesture writes it.
+bool shift(const Clip& clip, int32_t amount) {
+	return deluge::gui::shell_host::host_ports().clip_writes->shift_clip_horizontally(
+	    project::ClipAddress{.clip_id = clip.id()}, amount);
+}
+
+/// @return The position of the note at @p index on @p clip's row for @p y; -1 for none.
+int32_t note_pos(InstrumentClip& clip, int32_t y, std::size_t index) {
+	NoteRow* row = clip.getNoteRowForYNote(y);
+	return row != nullptr && index < row->notes().size() ? row->notes()[index].pos : -1;
+}
+
+/// @return The position of the node at @p index of the lane at @p address; -1 for none.
+int32_t node_pos(Song& song, const project::ParamAddress& address, std::size_t index) {
+	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	return lane != nullptr && index < lane->nodes().size() ? lane->nodes()[index].pos : -1;
 }
 
 /// A song made current with the session view up and no history: torn down in reverse.
@@ -263,6 +282,50 @@ describe clip_structure_undo("a clip's length, shift and note moves undone by th
 		expect(undo()).to_be_true();
 		expect(r.f.clip->loopLength()).to_equal(r.length);
 		expect(notes_at(*r.f.clip, 60)).to_equal(2UZ);
+	});
+
+	it("undoes a run of shifts as one step past an older step of the same clip", _ {
+		SynthRig r;
+		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::param::kLpfFrequency}, r.f.clip->id());
+		expect(automate(*r.f.song, lpf, r.length / 2)).to_be_true();
+		const int32_t node = node_pos(*r.f.song, lpf, 1);
+		const int16_t colour = r.f.clip->colourOffset();
+		const bool automation_moves = !FlashStorage::automationShift;
+		expect(recolour(*r.f.clip, 2)).to_be_true();
+		expect(shift(*r.f.clip, 3)).to_be_true();
+		expect(shift(*r.f.clip, 3)).to_be_true();
+		expect(shift(*r.f.clip, 3)).to_be_true();
+		expect(steps()).to_equal(2UZ);
+		expect(note_pos(*r.f.clip, 60, 0)).to_equal(9);
+		expect(node_pos(*r.f.song, lpf, 1)).to_equal(automation_moves ? node + 9 : node);
+		expect(undo()).to_be_true();
+		expect(note_pos(*r.f.clip, 60, 0)).to_equal(0);
+		expect(note_pos(*r.f.clip, 60, 1)).to_equal(r.length * 3 / 4);
+		expect(node_pos(*r.f.song, lpf, 1)).to_equal(node);
+		expect(r.f.clip->colourOffset()).not_().to_equal(colour);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->colourOffset()).to_equal(colour);
+		expect(redo()).to_be_true();
+		expect(redo()).to_be_true();
+		expect(note_pos(*r.f.clip, 60, 0)).to_equal(9);
+	});
+
+	it("keeps a shift run's step when the run comes back to where it began", _ {
+		SynthRig r;
+		expect(shift(*r.f.clip, 1)).to_be_true();
+		expect(shift(*r.f.clip, -1)).to_be_true();
+		expect(steps()).to_equal(1UZ);
+		expect(undo()).to_be_true();
+		expect(note_pos(*r.f.clip, 60, 0)).to_equal(0);
+		expect(note_pos(*r.f.clip, 60, 1)).to_equal(r.length * 3 / 4);
+	});
+
+	it("holds a shift's rows as pairs, not an amount", _ {
+		SynthRig r;
+		expect(shift(*r.f.clip, 3)).to_be_true();
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(pairs_count<project::NoteRowRecords>(step)).to_equal(1UZ);
+		expect(own_inverses(step)).to_equal(0UZ);
 	});
 
 	it("undoes a take's extend, and redoes it with what the undo trimmed", _ {
