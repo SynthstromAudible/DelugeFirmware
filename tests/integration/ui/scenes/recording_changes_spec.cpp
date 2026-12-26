@@ -36,6 +36,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "processing/sound/sound_drum.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
@@ -382,6 +383,53 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(f.clip->getNoteRowForYNote(60)->ignoreNoteOnsBefore_).to_equal(1U);
 		deluge::channel::record_recording_changes(*f.song);
 		expect(f.clip->getNoteRowForYNote(64)->ignoreNoteOnsBefore_).to_equal(1U);
+		fresh(*f.song);
+	});
+
+	it("lands an early note on a row no record holds at the drain, with no render write", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 48, 12);
+		fresh(*f.song);
+		NoteRow& row = *f.clip->getNoteRowForYNote(60);
+		row.bindDocNoteRow(nullptr); // as between a row's insert and its bind
+		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
+		melodic.earlyNotes[60] = {.velocity = 90, .still_active = true};
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		const std::size_t before = row.notes().size();
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		expect(row.notes().size()).to_equal(before);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(row.notes().size()).to_equal(before + 1);
+		expect(row.notes()[0].pos).to_equal(0);
+		expect(row.notes()[0].velocity).to_equal(90);
+		fresh(*f.song);
+	});
+
+	it("lands an early note on a kit row no record holds at the drain, with no render write", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		(void)spec::add_drum<SoundDrum>(f);
+		fresh(*f.song);
+		expect(f.clip->noteRows.empty()).to_be_false();
+		if (f.clip->noteRows.empty()) {
+			return;
+		}
+		NoteRow& row = f.clip->noteRows[0];
+		expect(row.drum).not_().to_be_null();
+		row.bindDocNoteRow(nullptr); // as between a row's insert and its bind
+		row.drum->earlyNoteVelocity = 90;
+		row.drum->earlyNoteStillActive = true;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		const std::size_t before = row.notes().size();
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		expect(row.notes().size()).to_equal(before);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(f.clip->noteRows[0].notes().size()).to_equal(before + 1);
 		fresh(*f.song);
 	});
 

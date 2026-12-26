@@ -136,9 +136,9 @@ Added add_to_row(::Song& song, ::InstrumentClip& clip, NoteRow& row, Note note, 
 			   : Added::There;
 }
 
-/// Adds @p change's note to its row: the row it names (NOTE_ADDED), or the clip's row at its y, made where the clip
-/// lacks one (NOTE_DEFERRED), unrecorded: undo keeps a row a note made. The add is a frame of the take's in its pass's
-/// step when it is undone with the take.
+/// Adds @p change's note to its row: the row it names (NOTE_ADDED), or the clip's row at its y, made where a melodic
+/// clip lacks one, or a kit's row at index y (NOTE_DEFERRED), unrecorded: undo keeps a row a note made. The add is a
+/// frame of the take's in its pass's step when it is undone with the take.
 void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainStep& steps) {
 	if (clip.type != ClipType::INSTRUMENT) {
 		return;
@@ -149,6 +149,12 @@ void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainS
 		row = instrument_clip.find_row(change.row);
 		if (row == nullptr) {
 			return; // its row went, and the note's undo with it
+		}
+	}
+	else if (instrument_clip.output->type == OutputType::KIT) {
+		// A kit row is named by its index: no edit runs between the render's block and the drain to move it
+		if (change.y >= 0 && change.y < std::ssize(instrument_clip.noteRows)) {
+			row = &instrument_clip.noteRows[change.y];
 		}
 	}
 	else {

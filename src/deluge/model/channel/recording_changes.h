@@ -68,7 +68,7 @@ struct RecordingChange {
 	project::ClipId clip{};       ///< The take's clip.
 	project::NoteRowId row{};     ///< NOTE_ADDED: the row.
 	std::optional<project::ClipId> next_clip; ///< TAKE_FINISHED: the overdub the take finished into.
-	int16_t y = 0;                            ///< NOTE_DEFERRED: the pitch of the row to make.
+	int16_t y = 0;                  ///< NOTE_DEFERRED: the pitch of the row (made if missing), or a kit row's index.
 	bool record = true;             ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's);
 	                                ///< AUDIO_TAKE_FINISHED: whether its sample is (not an unfinished auto-overdub's).
 	bool row_defaults = false;      ///< NOTE_ADDED, NOTE_DEFERRED: whether it takes the row's probability, iterance and

@@ -144,24 +144,29 @@ namespace params = deluge::modulation::params;
 namespace {
 
 /// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
-///        take's step (the render writes no record). A row no record holds takes it here, unrecorded.
-void note_early_note(const InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* stack, uint8_t velocity,
-                     bool still_active) {
+///        take's step (the render writes no record). A row no record holds yet (between its insert and its bind) is
+///        named by @p y, its pitch or, in a kit, its index, and the drain adds the note unrecorded.
+void note_early_note(const InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velocity, bool still_active) {
 	if (!still_active) {
 		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
 		// again
 		row.ignoreNoteOnsBefore_ = 1;
 	}
-	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
-	if (!row_id) {
-		(void)row.attemptNoteAdd(0, 1, velocity, row.getDefaultProbability(), row.getDefaultIterance(),
-		                         row.getDefaultFill(stack), stack);
-		return;
-	}
 	Note early;
 	early.pos = 0;
 	early.length = 1;
 	early.velocity = velocity;
+	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
+	if (!row_id) {
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_DEFERRED,
+		                                        .clip = deluge::project::ClipId{clip.id()},
+		                                        .y = y,
+		                                        .record = false,
+		                                        .row_defaults = true,
+		                                        .still_active = still_active,
+		                                        .after = early});
+		return;
+	}
 	deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_ADDED,
 	                                        .clip = deluge::project::ClipId{clip.id()},
 	                                        .row = *row_id,
@@ -663,8 +668,8 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 				NoteRow* noteRow = getNoteRowForDrum(
 				    thisDrum, &noteRowIndex); // Remember, I'm planning to introduce a faster search/index for this
 				if (noteRow) {
-					note_early_note(*this, *noteRow, modelStack->addNoteRow(noteRowIndex, noteRow),
-					                static_cast<uint8_t>(velocity), thisDrum->earlyNoteStillActive);
+					note_early_note(*this, *noteRow, static_cast<int16_t>(noteRowIndex), static_cast<uint8_t>(velocity),
+					                thisDrum->earlyNoteStillActive);
 				}
 			}
 		}
@@ -695,7 +700,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 						 .after = early});
 				}
 				else {
-					note_early_note(*this, *noteRow, modelStackWithNoteRow, static_cast<uint8_t>(velocity),
+					note_early_note(*this, *noteRow, static_cast<int16_t>(note), static_cast<uint8_t>(velocity),
 					                still_active);
 				}
 			}
