@@ -112,10 +112,6 @@ public:
 	/// would trim them): the step reverts it after its lane record, undo and redo alike, its order among the others
 	/// kept.
 	[[nodiscard]] virtual bool follows_lane_record() const noexcept { return false; }
-	/// @return Whether the lanes it writes are held by its step's lane record, though it is not versioned(): its
-	/// inverse restores every record it writes but its lanes (an audio clip's length and markers, which it sets back
-	/// itself).
-	[[nodiscard]] virtual bool keeps_lanes() const noexcept { return false; }
 	/// @return Whether it is its step's lane record (RecordPairs::set_lanes).
 	[[nodiscard]] virtual bool is_lane_record() const noexcept { return false; }
 

@@ -406,10 +406,10 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
 	// With a step, the owner records the edit replaces are noted; a versioned edit's step holds them as its undo, and
 	// any other edit's frame keeps its writes from an outer versioned edit's, its own inverse undoing them (a lane the
-	// step's lane record holds follows it there: follow_held_lanes; an edit that keeps its lanes puts them all there)
+	// step's lane record holds follows it there: follow_held_lanes)
 	std::optional<project::VersionCapture> frame;
 	if (step != nullptr) {
-		frame.emplace(ctx.model, edit.versioned() || edit.keeps_lanes() || follows_held_lanes(*step, edit)
+		frame.emplace(ctx.model, edit.versioned() || follows_held_lanes(*step, edit)
 		                             ? project::VersionCapture::Keeps::Versions
 									 : project::VersionCapture::Keeps::Nothing);
 	}
@@ -448,9 +448,7 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 		return Error::NONE;
 	}
 	ReversibleEdit* const target = merge_target(*step, edit);
-	if (!edit.keeps_lanes()) {
-		follow_held_lanes(*step, ctx.song, std::move(captured), target);
-	}
+	follow_held_lanes(*step, ctx.song, std::move(captured), target);
 	if (target != nullptr) {
 		// The step's oldest state is the one undo restores; the older inverse takes in what it needs of this one
 		if (!*inverse || !target->absorb(**inverse)) {
@@ -459,10 +457,6 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 	}
 	else {
 		add_inverse(*step, std::move(*inverse));
-	}
-	if (edit.keeps_lanes()) {
-		// Its lanes the lane record's, newer than its inverse, as a versioned edit's are
-		hold_lanes(*step, ctx.song, captured);
 	}
 	return Error::NONE;
 }
