@@ -52,6 +52,12 @@ class Contract(unittest.TestCase):
         cpp = {"m.cpp": 'x::info("MEM sram={sram}"_f, 1);'}
         self.assertEqual(c.problems(EVENTS, cpp, RUST), [])
 
+    def test_an_event_the_sdk_writes_needs_no_site_here(self):
+        events = {
+            "CHANNEL-LEVEL": Event("CHANNEL-LEVEL", frozenset(), rust=True, sdk=True)
+        }
+        self.assertEqual(c.problems(events, {}, {}), [])
+
     def test_an_event_the_decoder_names_needs_no_site(self):
         events = {"CONTRACT": Event("CONTRACT", frozenset(), decoder=True)}
         self.assertEqual(c.problems(events, {}, {}), [])

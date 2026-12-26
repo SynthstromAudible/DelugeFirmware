@@ -16,7 +16,7 @@ sources = ["fixture.cpp", "device_main.cpp"]
 include_dirs = ["../../../include"]
 flags = ["-g"]
 deps = ["log"]
-link_flags = ["-Wl,-T,src/platform/device/linker/sites.x"]
+link_flags = ["-Wl,-T,tests/component/log-round-trip/arm/sites.x"]
 
 [test.log_round_trip_device]
 run = "log_round_trip_device"

@@ -195,34 +195,13 @@ pub extern "C" fn deluge_halt() -> ! {
     std::process::abort()
 }
 
-/// The linker's build id, from the note `linker/build_id.x` places.
-#[cfg(target_os = "none")]
-pub(crate) fn build_id() -> &'static [u8] {
-    unsafe extern "C" {
-        static __deluge_build_id_note: [u32; 3];
-    }
-    // SAFETY: the note is loaded and laid out as an ELF note: name size, id size, type, the name padded to 4, the id.
-    unsafe {
-        let note = &raw const __deluge_build_id_note;
-        let [name_size, id_size, _] = *note;
-        let id = note.cast::<u8>().add(12 + ((name_size as usize + 3) & !3));
-        core::slice::from_raw_parts(id, (id_size as usize).min(32))
-    }
-}
-
-/// A host build has no linker build id.
-#[cfg(not(target_os = "none"))]
-pub(crate) fn build_id() -> &'static [u8] {
-    &[]
-}
-
 /// The image's linker build id: its bytes at `*bytes` (null when it has none), and how many. `[task]` `[audio]` `[isr]`
 ///
 /// # Safety
 /// `bytes` is null or points at a writable pointer.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn deluge_build_id(bytes: *mut *const u8) -> usize {
-    let id = build_id();
+    let id = deluge_events_emit::build_id();
     if !bytes.is_null() {
         // SAFETY: the caller's bound.
         unsafe {
@@ -243,7 +222,7 @@ pub extern "C" fn deluge_log(text: *const core::ffi::c_char) {
         return;
     }
     // SAFETY: the caller passes a NUL-terminated C string.
-    crate::trace::text(unsafe { core::ffi::CStr::from_ptr(text) }.to_bytes());
+    deluge_events_emit::text(unsafe { core::ffi::CStr::from_ptr(text) }.to_bytes());
 }
 
 // ── clock.h ─────────────────────────────────────────────────────────────────
@@ -284,95 +263,6 @@ pub extern "C" fn deluge_cycle_count() -> u32 {
     }
     #[cfg(not(target_os = "none"))]
     0
-}
-
-/// Writes one event frame into the device's ring (`crate::trace`). A host build's C++ sink (deluge.base.log) defines
-/// it there. `[task]` `[audio]` `[isr]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_trace_emit(body: *const u8, length: usize) {
-    if body.is_null() {
-        return;
-    }
-    // SAFETY: the caller passes `length` readable bytes.
-    crate::trace::emit(unsafe { core::slice::from_raw_parts(body, length) });
-}
-
-/// Appends the caller's context id to a span frame's body and writes the frame (`crate::trace`). `[task]` `[audio]`
-/// `[isr]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_trace_emit_span(body: *const u8, length: usize, end: bool) {
-    if body.is_null() {
-        return;
-    }
-    // SAFETY: the caller passes `length` readable bytes.
-    let body = unsafe { core::slice::from_raw_parts(body, length) };
-    if let Some((frame, n)) = crate::trace::span_body(body, end) {
-        crate::trace::emit(&frame[..n]);
-    }
-}
-
-/// Copies a stat into @p out and resets it, interrupts masked; false when it has never been added to. `[task]`
-/// `[audio]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_stat_take(
-    stat: *mut crate::trace::stats::DelugeStat,
-    out: *mut crate::trace::stats::DelugeStat,
-) -> bool {
-    if stat.is_null() || out.is_null() {
-        return false;
-    }
-    // SAFETY: the caller passes two valid stats; `take` masks interrupts around the stat's copy and reset.
-    match unsafe { crate::trace::stats::take(stat) } {
-        Some(taken) => {
-            // SAFETY: as above.
-            unsafe { out.write(taken) };
-            true
-        }
-        None => false,
-    }
-}
-
-/// Reports and resets every stat whose channel is at trace. `[task]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_stats_report_now() {
-    crate::trace::stats::report_now();
-}
-
-/// Whether the heartbeat reports the stats. `[task]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_stats_set_reporting(on: bool) {
-    crate::trace::stats::set_reporting(on);
-}
-
-/// The event stream's clock: embassy-time's monotonic tick count (OSTM, 1 MHz), which runs while the core sleeps.
-/// `[task]` `[audio]` `[isr]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_trace_now() -> u64 {
-    crate::trace::now()
-}
-
-/// Sets the runtime level of every channel record with @p hash, and answers with a CHANNEL-LEVEL event. `[task]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_trace_set_level(hash: u32, level: u8) {
-    crate::trace::channels::apply(hash, level);
-}
-
-/// Moves whole frames from the event ring into @p out, at most @p capacity bytes; the bytes moved. `[task]`
-#[cfg(target_os = "none")]
-#[unsafe(no_mangle)]
-pub extern "C" fn deluge_trace_drain(out: *mut u8, capacity: usize) -> usize {
-    if out.is_null() {
-        return 0;
-    }
-    // SAFETY: the caller hands @p capacity writable bytes at @p out.
-    crate::trace::drain(unsafe { core::slice::from_raw_parts_mut(out, capacity) })
 }
 
 /// The CPU cycles spent on the caller's work: [`deluge_cycle_count`] less the USB interrupt's time; 0
@@ -591,16 +481,4 @@ abi_pin!(
     deluge_work_cycle_count,
     ENTER_CRITICAL_SECTION,
     EXIT_CRITICAL_SECTION,
-);
-// The host builds' event stream is the C++ log sink's.
-#[cfg(target_os = "none")]
-abi_pin!(
-    deluge_trace_emit,
-    deluge_trace_emit_span,
-    deluge_stat_take,
-    deluge_stats_report_now,
-    deluge_stats_set_reporting,
-    deluge_trace_now,
-    deluge_trace_set_level,
-    deluge_trace_drain
 );

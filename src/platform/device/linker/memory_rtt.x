@@ -18,15 +18,15 @@ MEMORY {
        ELF's `_SEGGER_RTT` symbol (deluge_run.py / cortex-debug `address: auto`), so
        no tooling address is hard-coded to the value below.
 
-       SIZED TO THE BUFFER, NOT ROUNDED UP TO 64 KB. `.rtt_buffer` occupies 16,432
-       bytes; the old 64 KB region over-reserved by ~48 KB. Note this size sets the
+       SIZED TO THE BUFFER, NOT ROUNDED UP TO 64 KB. `.rtt_buffer` occupies 16,416
+       bytes (deluge-sdk's event emitter: its 96-byte control block and three
+       buffers, sized in `rtt_init!` in runtime/device.rs); the old 64 KB region over-reserved by ~48 KB. Note this size sets the
        image ceiling directly: SRAM is allocated UPWARDS from 0x20020000, so the
        image collides with ORIGIN, and shrinking the region only helps if ORIGIN
        moves up with it. Both must change together, which is why the size is a
        symbol used by both.
 
-       0x4040 = the 16,432-byte buffer rounded up to a 32-byte cache line (no
-       slack: the image needs the SRAM). If the buffer outgrows it, `.rtt_buffer`
+       0x4040 = the buffer and one spare 32-byte cache line. If the buffer outgrows it, `.rtt_buffer`
        overflows NCACHE_RTT_RAM and the link fails loudly rather than silently
        colliding with the stacks.
 

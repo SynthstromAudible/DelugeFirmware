@@ -13,11 +13,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Members no cargo gate tests by `-p`: golden_vt_render runs as every scenario gate's binary, and dlog-probe is built for
-# the device target by the dlog-device-records gate, which reads its records.
+# Members no cargo gate tests by `-p`: golden_vt_render runs as every scenario gate's binary.
 UNTESTED_BY_CARGO = {
     "golden_vt_render",
-    "dlog-probe",
     # The decoder's command line over deluge-sdk's deluge-events-tool, whose tests are the SDK's; log-round-trip runs it.
     "deluge-events-cli",
 }

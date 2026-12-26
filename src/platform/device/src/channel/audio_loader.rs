@@ -1166,7 +1166,7 @@ mod prod {
                 .as_millis();
             if ms >= 20 {
                 dlog::info!(
-                    "rust",
+                    "storage",
                     "LOADER-OPEN ms={} card_reads={} sectors={} card_ms={} hit={} path={}",
                     ms,
                     card.reads,

@@ -91,21 +91,15 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
         out_dir.join("sdram_sections.x"),
     )
     .unwrap();
-    for fragment in ["sites.x", "build_id.x", "channels.x", "stats.x"] {
-        fs::copy(linker_src.join(fragment), out_dir.join(fragment)).unwrap();
-    }
     println!("cargo:rustc-link-search={}", out_dir.display());
     // The fragment goes first. lld assigns each input section to the first matching output
     // section in command-line script order, before applying the fragment's INSERTs, and the
     // fragment's patterns that move statics to SDRAM must win over `link.x`'s `*(.bss.*)`.
     println!("cargo:rustc-link-arg=-Wl,-T,sdram_sections.x");
-    // Call-site records at 0, never loaded; the build id the heartbeat sends.
-    println!("cargo:rustc-link-arg=-Wl,-T,sites.x");
-    println!("cargo:rustc-link-arg=-Wl,-T,build_id.x");
-    // The channel records a host's level command reaches.
-    println!("cargo:rustc-link-arg=-Wl,-T,channels.x");
-    // The stat records the heartbeat task reports.
-    println!("cargo:rustc-link-arg=-Wl,-T,stats.x");
+    // The event stream's sections (deluge-events-emit's fragment, on the search path its build script gives): call-site
+    // records at 0, never loaded; the channel records a host's level command reaches; the stat records the heartbeat
+    // reports; the build id the heartbeat sends.
+    println!("cargo:rustc-link-arg=-Wl,-T,deluge_events.x");
     println!("cargo:rustc-link-arg=-Wl,--build-id=sha1");
     println!("cargo:rustc-link-arg=-Wl,-T,link.x");
     // libgcc's unwinder searches [__exidx_start, __exidx_end), which `link.x` sets around its own
@@ -120,9 +114,6 @@ fn setup_linker_script(manifest_dir: &Path, out_dir: &Path) {
     println!("cargo:rerun-if-changed=linker/memory.x");
     println!("cargo:rerun-if-changed=linker/memory_rtt.x");
     println!("cargo:rerun-if-changed=linker/sdram_sections.x");
-    println!("cargo:rerun-if-changed=linker/sites.x");
-    println!("cargo:rerun-if-changed=linker/build_id.x");
-    println!("cargo:rerun-if-changed=linker/channels.x");
 }
 
 /// Forces the device entry points that no strong reference would pull into the link.

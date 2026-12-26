@@ -36,7 +36,7 @@ fn panic(_info: &PanicInfo) -> ! {
     // Never unwind across the `extern "C"` boundary. Write the message as a panic frame: before the MMU is on it is
     // dropped and counted.
     if !REPORTING.swap(true, core::sync::atomic::Ordering::Relaxed) {
-        crate::trace::panic(_info);
+        deluge_events_emit::panic(_info);
         // Then the call chain, unwound through the image's tables from here.
         // SAFETY: walks this context's own stack and writes a frame; it allocates nothing.
         unsafe { sys::deluge_contract_emit_backtrace() };
@@ -99,8 +99,8 @@ const STREAM_SGI: u8 = 9;
 const STREAM_SGI_PRIORITY: Priority = Priority::P24;
 // The event stream runs these interrupts as their tiers, not as interrupt contexts of their own.
 const _: () = assert!(
-    crate::trace::irq::TIER_SGIS[0] == AUDIO_SGI as u16
-        && crate::trace::irq::TIER_SGIS[1] == STREAM_SGI as u16
+    crate::trace::TIER_SGIS[0] == AUDIO_SGI as u16
+        && crate::trace::TIER_SGIS[1] == STREAM_SGI as u16
 );
 
 /// Drives [`STREAM_EXEC`] from [`STREAM_SGI`]. The HAL dispatch acks and EOIs around it.
@@ -158,33 +158,15 @@ async fn stream_bootstrap() {
 /// Called from the binary's `main`, which the HAL reset handler enters with the caches and MMU
 /// off and the stacks set up.
 pub fn start() -> ! {
-    // The event ring's channel first: its writer drops frames until `trace::ready()`. The ring buffer + control block
-    // live in uncached SRAM (.rtt_buffer / rza1-rt's link_rtt.x).
+    // The emitter's RTT block first: its writer drops frames until `deluge_events_emit::ready()`. The block and its
+    // buffers live in uncached SRAM (.rtt_buffer / rza1-rt's link_rtt.x). Up 0 carries the frames, up 1 the HAL's
+    // fault reports, down 0 the host's lines; each image's three buffers total 16,320 bytes, which with the block's
+    // 96 fit the RTT region (`linker/memory_rtt.x`).
     #[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
-    {
-        // Down 0 takes the host's level lines (`L <hash> <level>`). The two buffers total the rig harness image's
-        // 16,320 bytes, which the RTT region holds with one up and one down channel.
-        let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 16288, name: "deluge-events", section: ".rtt_buffer" } }
-            down: { 0: { size: 32, name: "Terminal", section: ".rtt_buffer" } }
-            section_cb: ".rtt_buffer"
-        };
-        crate::trace::init(channels.up.0);
-        crate::trace::channels::set_input_channel(channels.down.0);
-    }
-    // The rig harness takes the host's script gestures and level lines on down channel 0. Its up channel is
-    // 1 KB and a cache line smaller than the default's, so both channels fit the RTT region sized to
-    // the default's one buffer (`linker/memory_rtt.x`).
+    deluge_events_emit::rtt_init!(events: 15776, text: 512, input: 32);
+    // The rig harness takes the host's script gestures and level lines on down 0: 1 KB of them, out of the frames'.
     #[cfg(feature = "rig-harness")]
-    {
-        let channels = rtt_target::rtt_init! {
-            up: { 0: { size: 15296, name: "deluge-events", section: ".rtt_buffer" } }
-            down: { 0: { size: 1024, name: "Terminal", section: ".rtt_buffer" } }
-            section_cb: ".rtt_buffer"
-        };
-        crate::trace::init(channels.up.0);
-        crate::peripherals::rig_harness::set_input_channel(channels.down.0);
-    }
+    deluge_events_emit::rtt_init!(events: 14784, text: 512, input: 1024);
 
     // No Rust SRAM heap: any static pool would come out of the C++ app's fast on-chip heap, which
     // starts at the image end. `deluge_bsp::heap::SRAM` stays uninitialised, so an allocation from it
@@ -201,14 +183,14 @@ pub fn start() -> ! {
     // The event ring writes from now on: the MMU is on (until then an unaligned copy faults) and embassy-time, its
     // clock, runs (`rza1_hal::init` started it).
     #[cfg(feature = "rtt")]
-    crate::trace::ready();
+    deluge_events_emit::ready();
 
     // The logger only now, with the MMU on. Until then all memory is strongly ordered and an
     // unaligned access faults, and formatting may read unaligned: built for size, LLVM lowers
     // `core::fmt`'s template reads to `__aeabi_uread4`, a plain `ldr`. With no logger set, the
     // `log` macros return before formatting, so the HAL's own pre-MMU lines are dropped, not run.
-    crate::trace::log_backend::install();
-    crate::trace::dlog_sink::install();
+    deluge_events_emit::log_backend::install();
+    deluge_events_emit::sink::install();
     dlog::info!(
         "platform",
         "deluge-rust: boot — Rust/Embassy BSP for RZ/A1L"
@@ -358,7 +340,7 @@ pub fn start() -> ! {
         spawner.spawn(heartbeat_task().unwrap());
         // The host's level lines on down 0 (the rig harness's input task reads them in its images).
         #[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
-        spawner.spawn(crate::trace::channels::level_task().unwrap());
+        spawner.spawn(level_task().unwrap());
         // A bench image never starts the app (the bench always runs in one): this task blanks the
         // panel and the pads, then parks. It owns the panel, so `oled_render` is not spawned, and
         // no task that reaches the app is.
@@ -458,10 +440,15 @@ async fn app_task() {
 async fn heartbeat_task() {
     loop {
         embassy_time::Timer::after_secs(4).await;
-        crate::trace::heartbeat();
-        crate::trace::irq::announce();
-        crate::trace::stats::heartbeat();
+        deluge_events_emit::report();
     }
+}
+
+/// The host's level lines on down 0 (`L <hash> <level>`).
+#[cfg(all(feature = "rtt", not(feature = "rig-harness")))]
+#[embassy_executor::task]
+async fn level_task() {
+    deluge_events_emit::channels::poll_levels().await
 }
 
 /// Turns off everything a bench image would otherwise leave lit, then parks without starting the

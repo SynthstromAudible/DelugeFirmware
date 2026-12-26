@@ -38,9 +38,13 @@ abi_pin!(in deluge_storage_resource::abi: deluge_resource_define_asset,
     deluge_resource_evict_chunk, deluge_resource_release, deluge_resource_reference, deluge_resource_unreference,
     deluge_resource_touch, deluge_resource_mark_dirty);
 
+// The emitter's C functions (`trace.h`), on the device; a host build's are the C++ log sink's.
+#[cfg(target_os = "none")]
+abi_pin!(in deluge_events_emit::c_abi: deluge_trace_emit, deluge_trace_emit_span, deluge_stat_take,
+    deluge_stats_report_now, deluge_stats_set_reporting, deluge_trace_now, deluge_trace_set_level, deluge_trace_drain);
 // Only the host app depends on the event renderer.
 #[cfg(feature = "host_app")]
-abi_pin!(in deluge_events::abi: deluge_events_render_text, deluge_events_render_json, deluge_events_field);
+abi_pin!(in deluge_events_decode::abi: deluge_events_render_text, deluge_events_render_json, deluge_events_field);
 
 abi_pin!(in deluge_storage_sample_fill: deluge_streaming_set_fill_context);
 abi_pin!(in deluge_storage_sample_fill::chunk: deluge_streamed_chunk_payload_offset);
@@ -97,15 +101,15 @@ abi_layout!(type deluge_audio_format::abi::DelugeWavetableAccept => sys DelugeWa
 // --- The crate-defined header types (see `build/crate_types.rs`): every field, every variant ---
 
 #[cfg(feature = "host_app")]
-abi_layout!(deluge_events::abi::DelugeEventsSite => DelugeEventsSite { kind, level, arg_count, reserved,
+abi_layout!(deluge_events_decode::abi::DelugeEventsSite => DelugeEventsSite { kind, level, arg_count, reserved,
     arg_types, channel, channel_len, format, format_len, file, file_len, line });
 #[cfg(feature = "host_app")]
-abi_layout!(deluge_events::abi::DelugeEventsValue => DelugeEventsValue { type_code, u, i, f, b, text, text_len });
+abi_layout!(deluge_events_decode::abi::DelugeEventsValue => DelugeEventsValue { type_code, u, i, f, b, text, text_len });
 #[cfg(feature = "host_app")]
-abi_layout!(deluge_events::device_site::Header => DelugeEventsDeviceSite { at, kind, level, arg_count,
+abi_layout!(deluge_events::site_record::Header => DelugeEventsDeviceSite { at, kind, level, arg_count,
     channel_len, format_len, flags });
 
-abi_layout!(crate::trace::stats::DelugeStat => DelugeStat { site, level, count, min, max, reserved, sum });
+abi_layout!(deluge_events::DelugeStat => DelugeStat { site, level, count, min, max, reserved, sum });
 abi_layout!(deluge_audio_format::abi::DelugeOptionalF32 => DelugeOptionalF32 { has, value });
 // `midi_note` is itself a crate-defined header type, hence `as`.
 abi_layout!(deluge_audio_format::abi::DelugeAudioHeader => DelugeAudioHeader { container, num_channels, byte_depth,
@@ -162,14 +166,14 @@ abi_layout!(deluge_storage_stream::DelugeSampleStreamGeometry => DelugeSampleStr
 
 // --- Header values copied by hand ---
 
-// The event stream's reserved sites, which the writer numbers by hand.
+// The event stream's reserved sites, which the format numbers by hand.
 abi_const!(
-    crate::trace::writer::site::HEARTBEAT => DELUGE_EVENTS_SITE_HEARTBEAT,
-    crate::trace::writer::site::DROP => DELUGE_EVENTS_SITE_DROP,
-    crate::trace::writer::site::RUST_LOG => DELUGE_EVENTS_SITE_RUST_LOG,
-    crate::trace::writer::site::PANIC => DELUGE_EVENTS_SITE_PANIC,
-    crate::trace::writer::site::TEXT => DELUGE_EVENTS_SITE_TEXT,
-    crate::trace::writer::site::BACKTRACE => DELUGE_EVENTS_SITE_BACKTRACE,
+    deluge_events::site::HEARTBEAT => DELUGE_EVENTS_SITE_HEARTBEAT,
+    deluge_events::site::DROP => DELUGE_EVENTS_SITE_DROP,
+    deluge_events::site::RUST_LOG => DELUGE_EVENTS_SITE_RUST_LOG,
+    deluge_events::site::PANIC => DELUGE_EVENTS_SITE_PANIC,
+    deluge_events::site::TEXT => DELUGE_EVENTS_SITE_TEXT,
+    deluge_events::site::BACKTRACE => DELUGE_EVENTS_SITE_BACKTRACE,
 );
 
 abi_const!(
