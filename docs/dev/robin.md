@@ -111,7 +111,8 @@ that the app compiles that way.
 ## Changing what is built
 
 The `robin.toml` beside the code says what a folder's library or program is made of and which libraries it uses, as its
-`CMakeLists.txt` does. Until CMake is gone, both need each change:
+`CMakeLists.txt` does. Until CMake is gone, both need each change. CI's two Robin jobs fail if the firmware or the unit
+specs have a source or a flag in only one of them:
 
 - A new source file needs nothing where the `robin.toml` has a pattern such as `*.cpp`, and a line where it lists files.
   All of `src/deluge` is a pattern, but for `bench`.
