@@ -144,7 +144,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		expect(synth.clip->colourOffset()).to_equal(static_cast<int16_t>(before + 5));
 		expect(doc).not_().to_be_null();
 		if (doc != nullptr) {
-			expect(doc->colour_offset).to_equal(static_cast<int16_t>(before + 5));
+			expect(doc->fields.colour_offset).to_equal(static_cast<int16_t>(before + 5));
 		}
 		deluge::test::make_current(saved);
 	});

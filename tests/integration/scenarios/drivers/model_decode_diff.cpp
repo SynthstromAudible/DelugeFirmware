@@ -169,16 +169,17 @@ std::string what_differs(const deluge::project::DocClip& e, const deluge::projec
 			    std::string(" ") + name + " engine=" + std::to_string(engine) + " decoded=" + std::to_string(decoded);
 		}
 	};
-	field("loop_length", e.loop_length, d.loop_length);
-	field("colour_offset", e.colour_offset, d.colour_offset);
-	field("launch_style", static_cast<long>(e.launch_style), static_cast<long>(d.launch_style));
-	field("section", e.section, d.section);
-	if (e.name != d.name) {
-		out += " name engine='" + e.name + "' decoded='" + d.name + "'";
+	field("loop_length", e.fields.loop_length, d.fields.loop_length);
+	field("colour_offset", e.fields.colour_offset, d.fields.colour_offset);
+	field("launch_style", static_cast<long>(e.fields.launch_style), static_cast<long>(d.fields.launch_style));
+	field("section", e.fields.section, d.fields.section);
+	if (e.fields.name != d.fields.name) {
+		out += " name engine='" + e.fields.name + "' decoded='" + d.fields.name + "'";
 	}
-	field("sequence_direction", static_cast<long>(e.sequence_direction), static_cast<long>(d.sequence_direction));
-	if (!(e.values == d.values)) {
-		out += " values" + arp_differs(e.values.arp, d.values.arp);
+	field("sequence_direction", static_cast<long>(e.fields.sequence_direction),
+	      static_cast<long>(d.fields.sequence_direction));
+	if (!(e.fields.values == d.fields.values)) {
+		out += " values" + arp_differs(e.fields.values.arp, d.fields.values.arp);
 	}
 	field("note_rows", static_cast<long>(e.note_rows.size()), static_cast<long>(d.note_rows.size()));
 	auto er = e.note_rows.begin();

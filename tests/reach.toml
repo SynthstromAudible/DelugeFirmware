@@ -1666,6 +1666,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/device_settings.h" = "all"
 "src/project/doc_audio_clip.h" = "all"
 "src/project/doc_clip.h" = "all"
+"src/project/doc_clip_fields.h" = "all"
 "src/project/doc_drum.h" = "all"
 "src/project/doc_note_row.h" = "all"
 "src/project/doc_output.h" = "all"

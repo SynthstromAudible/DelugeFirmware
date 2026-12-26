@@ -18,9 +18,12 @@
 
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/clip_address.h"
 #include "project/clip_mode.h"
 #include "project/clip_params.h"
 #include "project/doc_audio_clip.h"
+#include "project/doc_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
@@ -31,6 +34,7 @@
 #include "project/shared.h"
 #include "project/song.h"
 #include "project/song_settings.h"
+#include "project/topology/ids.h"
 #include "project/topology/topology.h"
 
 import std.compat;
@@ -148,6 +152,26 @@ void ParamLaneRecords::restore(Song& song, const Key& key, const Shared<Record>&
 }
 ParamLaneRecords::Noted ParamLaneRecords::on_noted(Song& song, Noted noted) {
 	return song.on_lane_noted(noted);
+}
+
+Shared<DocClipFields> ClipFieldRecords::live(const Song& song, const Key& key) {
+	return song.clip_fields_version(ClipId{key});
+}
+void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+	DocClip* clip = song.resolveClip(ClipAddress{key});
+	if (clip == nullptr || !version) {
+		return;
+	}
+	DocClipFields back = *version;
+	{
+		// One swap the render sees whole: every field changes together
+		const EditGuard guard{ModelEdit::Nodes};
+		std::swap(clip->fields, back);
+	}
+	// back, the fields as they were, is let go of outside the guard
+}
+ClipFieldRecords::Noted ClipFieldRecords::on_noted(Song& song, Noted noted) {
+	return song.on_clip_fields_noted(noted);
 }
 
 Shared<DocNoteRow> NoteRowRecords::live(const Song& song, const Key& key) {

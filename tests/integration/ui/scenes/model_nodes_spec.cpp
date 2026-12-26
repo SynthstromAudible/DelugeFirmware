@@ -181,8 +181,8 @@ describe model_nodes("the model groups' menus edit their records by descriptor",
 	it("shows the bend range a clip's expression set plays, made after load, not the device's later default", _ {
 		spec::SongFixture f = spec::make_midi_song();
 		auto* clip = static_cast<InstrumentClip*>(f.clip);
-		clip->docClip_->values.bend_range.reset();
-		clip->docClip_->values.bend_range_mpe.reset();
+		clip->docClip_->fields.values.bend_range.reset();
+		clip->docClip_->fields.values.bend_range_mpe.reset();
 		ExpressionParamSet* expression = clip->paramManager.getOrCreateExpressionParamSet();
 		expect(expression).not_().to_be_null();
 		expression->setBendRange(BEND_RANGE_MAIN, 5);

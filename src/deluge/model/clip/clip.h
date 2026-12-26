@@ -190,13 +190,13 @@ public:
 	bool activeIfNoSolo;
 
 	/// Clip colour offset lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] int16_t colourOffset() const { return docClip_->colour_offset; }
-	void setColourOffset(int32_t newOffset) { docClip_->colour_offset = static_cast<int16_t>(newOffset); }
+	[[nodiscard]] int16_t colourOffset() const { return docClip_->fields.colour_offset; }
+	void setColourOffset(int32_t newOffset) { docClip_->fields.colour_offset = static_cast<int16_t>(newOffset); }
 
 	const ClipType type;
 	/// Clip section lives in the DOM DocClip (see loopLength()). 255 = arrangement-only.
-	[[nodiscard]] uint8_t section() const { return docClip_->section; }
-	void setSection(uint8_t newSection) { docClip_->section = newSection; }
+	[[nodiscard]] uint8_t section() const { return docClip_->fields.section; }
+	void setSection(uint8_t newSection) { docClip_->fields.section = newSection; }
 	/// @brief This new clip made an arrangement-only one: in no section, and never playing by itself (an instance plays
 	///        it).
 	void make_arrangement_only() {
@@ -231,21 +231,21 @@ public:
 	/// @param newName The new name; uniqueness within the track is the caller's to check.
 	void setName(std::string_view newName) {
 		name = newName;
-		docClip_->name = name;
+		docClip_->fields.name = name;
 	}
 	/// @brief Set the clip's direction in its record and on the clip, leaving its play position as it is.
 	/// @param mode The new direction.
 	void setSequenceDirectionModeRaw(SequenceDirection mode) {
 		sequenceDirectionMode = mode;
-		docClip_->sequence_direction = mode;
+		docClip_->fields.sequence_direction = mode;
 	}
-	[[nodiscard]] int32_t loopLength() const { return docClip_->loop_length; }
+	[[nodiscard]] int32_t loopLength() const { return docClip_->fields.loop_length; }
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
-		if (newLength != docClip_->loop_length) {
+		if (newLength != docClip_->fields.loop_length) {
 			timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
 		}
-		docClip_->loop_length = newLength;
+		docClip_->fields.loop_length = newLength;
 	}
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
@@ -291,8 +291,8 @@ public:
 	[[nodiscard]] uint32_t id() const { return id_; }
 
 	/// Clip launch style lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] LaunchStyle launchStyle() const { return docClip_->launch_style; }
-	void setLaunchStyle(LaunchStyle s) { docClip_->launch_style = s; }
+	[[nodiscard]] LaunchStyle launchStyle() const { return docClip_->fields.launch_style; }
+	void setLaunchStyle(LaunchStyle s) { docClip_->fields.launch_style = s; }
 	int64_t fillEventAtTickCount;
 	bool overdubsShouldCloneOutput{};
 

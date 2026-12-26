@@ -71,11 +71,12 @@ inline std::ostream& operator<<(std::ostream& os, const DocNoteRow& r) {
 /// @param c The record.
 /// @return @p os.
 inline std::ostream& operator<<(std::ostream& os, const DocClip& c) {
-	os << std::format("{{name \"{}\", sequence_direction {}, values ", c.name,
-	                  std::to_underlying(c.sequence_direction));
-	os << c.values;
-	os << std::format(", loop_length {}, colour_offset {}, launch_style {}, section {}, note_rows [", c.loop_length,
-	                  c.colour_offset, std::to_underlying(c.launch_style), c.section);
+	os << std::format("{{name \"{}\", sequence_direction {}, values ", c.fields.name,
+	                  std::to_underlying(c.fields.sequence_direction));
+	os << c.fields.values;
+	os << std::format(", loop_length {}, colour_offset {}, launch_style {}, section {}, note_rows [",
+	                  c.fields.loop_length, c.fields.colour_offset, std::to_underlying(c.fields.launch_style),
+	                  c.fields.section);
 	const char* separator = "";
 	for (const DocNoteRow& r : c.note_rows) {
 		os << separator << r;

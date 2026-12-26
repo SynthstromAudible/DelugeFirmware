@@ -272,12 +272,13 @@ std::optional<widgets::grid::WaveformTransition> waveform_source(const bind::Por
 		                .brightness = views::waveform::single_row_brightness(*peak, info->max_peak_from_zero),
 		                .valid = true};
 	}
-	w.colour = gfx::Color::from_hue_pastel(widgets::grid::row_hue(record->colour_offset));
+	w.colour = gfx::Color::from_hue_pastel(widgets::grid::row_hue(record->fields.colour_offset));
 	w.reversed = fact->reversed;
 	w.to_row = to_row;
 	// The first column past the clip's end (`renderAudioClipCollapseAnimation`'s grey start).
-	w.grey_start =
-	    timeline::divide_round_negative(record->loop_length - nav->x_scroll - 1, static_cast<int32_t>(nav->x_zoom)) + 1;
+	w.grey_start = timeline::divide_round_negative(record->fields.loop_length - nav->x_scroll - 1,
+	                                               static_cast<int32_t>(nav->x_zoom))
+	               + 1;
 	return w;
 }
 

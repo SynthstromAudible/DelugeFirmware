@@ -181,8 +181,8 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 		if (record == nullptr) {
 			return std::unexpected(Error::BUG);
 		}
-		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->section, launch_macros);
-		record->section = arrangement_section_;
+		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->fields.section, launch_macros);
+		record->fields.section = arrangement_section_;
 		model::clip_writes::to_arrangement_only(ctx.song, clip_, arrangement_at_);
 		return inverse;
 	}
@@ -257,8 +257,8 @@ std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
 	if (!room_in(ctx, model::ClipList::SESSION)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
-	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->section);
-	record->section = section_;
+	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->fields.section);
+	record->fields.section = section_;
 	model::clip_writes::to_session(ctx.song, clip_, index_);
 	point_launch_macros(ctx.model, clip_, launch_macros_);
 	return inverse;

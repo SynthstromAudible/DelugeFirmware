@@ -39,7 +39,7 @@ using deluge::serialization::Value;
 // clang-format off
 describe structure_codec("the structure records", ${
 	it("round-trips a clip and reads its legacy length and clamps", _ {
-		DocClip c{.loop_length = 384, .colour_offset = -12, .launch_style = LaunchStyle::FILL, .section = 4};
+		DocClip c{.fields = {.loop_length = 384, .colour_offset = -12, .launch_style = LaunchStyle::FILL, .section = 4}};
 		DocClip back;
 		expect(decode(encode(c), back)).to_have_value();
 		expect(back).to_equal(c);
@@ -47,9 +47,9 @@ describe structure_codec("the structure records", ${
 		            R"({"song": {"trackLength": 0, "section": 40, "colourOffset": 3}})", [&](const Value& clip) {
 			DocClip read;
 			(void)decode(clip, read);
-			expect(read.loop_length).to_equal(1);
-			expect(static_cast<int>(read.section)).to_equal(23);
-			expect(static_cast<int>(read.colour_offset)).to_equal(3);
+			expect(read.fields.loop_length).to_equal(1);
+			expect(static_cast<int>(read.fields.section)).to_equal(23);
+			expect(static_cast<int>(read.fields.colour_offset)).to_equal(3);
 		});
 	});
 

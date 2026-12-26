@@ -85,7 +85,7 @@ describe document("the model's parts of a whole song", ${
 		expect(a.outputs.size()).to_equal(4u);
 		expect(a.drums.size()).to_equal(2u);
 		expect(a.clips.at(10).note_rows.size()).to_equal(2u);
-		expect(static_cast<int>(a.clips.at(13).section)).to_equal(255); // arranger-only
+		expect(static_cast<int>(a.clips.at(13).fields.section)).to_equal(255); // arranger-only
 		expect(a.outputs.at(2).identity->name).to_equal(std::string("KIT"));
 		expect(a.drums.at(6).identity->drum_type).to_equal(DrumType::MIDI);
 		expect(a.groove.swing_amount).to_equal(5);

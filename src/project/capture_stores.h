@@ -23,6 +23,7 @@
 #include "project/baselines.h"
 #include "project/clip_mode.h"
 #include "project/doc_audio_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
@@ -130,6 +131,19 @@ struct AudioClipRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief Each clip's own fields (DocClip::fields), by clip id. A version is a copy, and a restore copies one into the
+///        live record: no step shares the record the render writes in place. A clip that is gone is left alone.
+struct ClipFieldRecords {
+	using Key = uint32_t;
+	using Record = DocClipFields;
+	using Noted = ClipFieldsNoted;
+	/// @return A copy of the clip's fields (Song::clip_fields_version); none where the clip is gone.
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	/// @brief The clip's fields take @p version's values in place; a gone clip, or no version, changes nothing.
+	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static Noted on_noted(Song& song, Noted noted);
+};
+
 /// @brief Each note row, by its clip and id: its fields part by part and its notes note by note (doc_note_row.h). A
 ///        row a version brings back is made (Song::make_note_row), one with no version dropped (Song::drop_note_row),
 ///        through the song's row access; a row of a clip that is gone is left alone.
@@ -226,10 +240,11 @@ struct MappingRecords {
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
 /// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
 /// lanes, so a row a step brings back is there when its lanes are, the lanes after the managers that hold them, a
-/// clip's mode before its records, and the song's settings after the clips their sync scaling names.
+/// clip's mode before its records, a clip's fields before its rows (a length put back after them would trim what they
+/// put back), and the song's settings after the clips their sync scaling names.
 using CapturedStores =
     StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
-	          AudioClipRecords, NoteRowRecords, ClipParamRecords, BackedParamRecords, ParamLaneRecords,
-	          MasterChainRecord, SongSettingsRecord, MappingRecords>;
+	          AudioClipRecords, ClipFieldRecords, NoteRowRecords, ClipParamRecords, BackedParamRecords,
+	          ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

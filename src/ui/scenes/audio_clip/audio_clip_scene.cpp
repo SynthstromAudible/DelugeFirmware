@@ -194,7 +194,7 @@ const deluge::project::DocClip* AudioClipScene::doc() const {
 
 int32_t AudioClipScene::loop_length() const {
 	const deluge::project::DocClip* record = doc();
-	return record != nullptr ? record->loop_length : 0;
+	return record != nullptr ? record->fields.loop_length : 0;
 }
 
 std::optional<deluge::ui::scenes::bind::AudioClipFact> AudioClipScene::fact() const {

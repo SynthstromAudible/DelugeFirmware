@@ -211,7 +211,7 @@ struct ParamsRead {
 
 /// The bound a clip's automation is read to: its loop length, or the longest sequence where it has none.
 int32_t clip_bound(const DocClip& clip) {
-	return clip.loop_length > 0 ? clip.loop_length : kMaxSequenceLength;
+	return clip.fields.loop_length > 0 ? clip.fields.loop_length : kMaxSequenceLength;
 }
 
 /// The song's tempo as its load sets it, in hundredths of a BPM: from the transport's tick length, in the float steps
@@ -709,12 +709,12 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 	}
 	else if (element == "cvChannel") {
 		// A CV clip holds its arp's set alone
-		document.clip_params.put(entry.id, arp_set(arp::Owner::CLIP, record.values.arp, params));
+		document.clip_params.put(entry.id, arp_set(arp::Owner::CLIP, record.fields.values.arp, params));
 	}
 	else if (is_midi_output(element)) {
-		DocParamManager store = arp_set(arp::Owner::CLIP, record.values.arp, params);
+		DocParamManager store = arp_set(arp::Owner::CLIP, record.fields.values.arp, params);
 		if (const Value* own = clip.find("midiParams")) {
-			params.note(decode_midi_params(*own, context.firmware, up_to, record.loop_length, store));
+			params.note(decode_midi_params(*own, context.firmware, up_to, record.fields.loop_length, store));
 		}
 		params.note(decode_expression(clip, up_to, true, store));
 		document.clip_params.put(entry.id, std::move(store));
@@ -807,7 +807,7 @@ void decode_clip(const NamedChild& clip, bool arrangement_only, IdMinter& clip_i
 		}
 	}
 	if (arrangement_only) {
-		record.section = 255; // an arranger-only clip launches from no section
+		record.fields.section = 255; // an arranger-only clip launches from no section
 	}
 	read_clip_params(*clip.node, entry, record, context, document, params);
 	document.clip_order.push_back(entry);

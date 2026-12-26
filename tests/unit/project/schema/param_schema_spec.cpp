@@ -230,7 +230,7 @@ SongDocument kit_clip_song() {
 	const DefaultWriteScope scope{LaneWrite::Load};
 	song.clip_order.push_back({.id = 11, .track = 2, .audio = false, .in_kit = true, .arrangement_only = false});
 	DocClip& clip = song.clips[11];
-	clip.loop_length = 192;
+	clip.fields.loop_length = 192;
 	for (int i = 0; i < 2; ++i) {
 		clip.note_rows.emplace_back().kit_row = KitRowId{5};
 	}

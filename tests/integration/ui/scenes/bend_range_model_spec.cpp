@@ -250,9 +250,9 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		deluge::test::make_current(nullptr);
 	});
 
-	// The set a pitch-bend write makes goes with that write's undo; a range the menu set on it after the write is no
-	// part of the write, so the set stays, as `main`'s never drops it, and the save keeps the range.
-	it("keeps a bend range set after the write that made the expression set when an undo takes the write back", _ {
+	// The set a pitch-bend write makes goes with that write's undo; a range the menu set on it after the write is a
+	// clip setting, a step of its own: the first undo takes the range back and leaves the set.
+	it("undoes a bend range set after the write that made the expression set as a step of its own", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		deluge::test::make_current(f.song);
 		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
@@ -265,12 +265,10 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 		deluge::edits::bendRangeFor(*f.instrument, f.clip, nullptr, BEND_RANGE_MAIN, 24);
 		expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
 		expect(f.clip->paramManager.getExpressionParamSet()).not_().to_be_null();
-		expect(f.clip->docClip_->values.bend_range).to_equal(std::optional<int32_t>{24});
-		const std::string text = saved(*f.song);
+		expect(f.clip->docClip_->fields.values.bend_range).to_equal(std::optional<int32_t>{});
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 		deluge::test::make_current(nullptr);
-		expect(text).to_contain(std::string{R"("bendRange": 24)"});
 	});
 
 	// An undo with the range untouched still takes the set back, so no empty set is left behind.

@@ -357,7 +357,7 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::clipValueSettingFor(*f.clip, "midiPGM", Value::make_integer(9));
 		InstrumentClip copy(*f.song);
 		copy.copyBasicsFrom(f.clip);
-		expect(copy.docClip_->values.midi_pgm.value_or(-1)).to_equal(9);
+		expect(copy.docClip_->fields.values.midi_pgm.value_or(-1)).to_equal(9);
 		expect(static_cast<int>(copy.midiPGM)).to_equal(9);
 	});
 	it("changes an active MIDI clip's bend range so its outgoing bends use it at once", _ {
@@ -468,7 +468,7 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSetting edit{{SettingGroupId::CLIP_VALUES, *clip}, "midiPGM", Value::make_integer(5)};
 		expect(static_cast<int>(deluge::edits::apply(ctx, edit))).to_equal(static_cast<int>(Error::UNSPECIFIED));
-		expect(f.clip->docClip_->values.midi_pgm.has_value()).to_be_false();
+		expect(f.clip->docClip_->fields.values.midi_pgm.has_value()).to_be_false();
 	});
 
 	it("sets a clip's arp in its record and on the clip", _ {
@@ -606,8 +606,8 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/numOctaves", Value::make_integer(6));
 		InstrumentClip copy(*f.song);
 		copy.copyBasicsFrom(f.clip);
-		expect(copy.docClip_->values.arp.has_value()).to_be_true();
-		expect(static_cast<int>(copy.docClip_->values.arp->num_octaves)).to_equal(6);
+		expect(copy.docClip_->fields.values.arp.has_value()).to_be_true();
+		expect(static_cast<int>(copy.docClip_->fields.values.arp->num_octaves)).to_equal(6);
 		expect(static_cast<int>(copy.arpSettings.numOctaves)).to_equal(6);
 	});
 
@@ -627,7 +627,7 @@ describe song_settings_edit("SetSetting", $ {
 
 	it("keeps an arp's other settings when one changes on a clip whose arp was never recorded", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		f.clip->docClip_->values.arp.reset();
+		f.clip->docClip_->fields.values.arp.reset();
 		f.clip->arpSettings.syncLevel = SyncLevel::SixtyFourth;
 		deluge::edits::clipArpSettingFor(*f.clip, "arpeggiator/numOctaves", Value::make_integer(3));
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, *deluge::bridge::clipAddressOf(*f.clip, *f.song)};
@@ -644,18 +644,18 @@ describe song_settings_edit("SetSetting", $ {
 
 	it("leaves a clip with no arp record without one when its arp refuses a value", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		f.clip->docClip_->values.arp.reset();
+		f.clip->docClip_->fields.values.arp.reset();
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, *deluge::bridge::clipAddressOf(*f.clip, *f.song)};
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetSetting edit{arp, "arpeggiator/rate", Value::make_integer(5)}; // a param on a synth
 		expect(static_cast<int>(deluge::edits::apply(ctx, edit))).to_equal(static_cast<int>(Error::UNSPECIFIED));
-		expect(f.clip->docClip_->values.arp.has_value()).to_be_false();
+		expect(f.clip->docClip_->fields.values.arp.has_value()).to_be_false();
 	});
 
 	it("keeps an arp's modes when a refused preset is rolled back", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::project::DocClip& orphan = f.song->project.clip_structure.getOrCreate(4242); // no engine clip
-		deluge::project::ArpRecord& record = orphan.values.arp.emplace();
+		deluge::project::ArpRecord& record = orphan.fields.values.arp.emplace();
 		record.mode = 1;
 		record.octave_mode = 2;
 		record.note_mode = 4;
@@ -664,7 +664,7 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::SetSetting edit{{SettingGroupId::CLIP_ARP, deluge::project::ClipAddress{.clip_id = 4242}},
 		                               "arpeggiator/preset", Value::make_text("down")};
 		expect(static_cast<int>(deluge::edits::apply(ctx, edit))).to_equal(static_cast<int>(Error::UNSPECIFIED));
-		expect(*orphan.values.arp).to_equal(before);
+		expect(*orphan.fields.values.arp).to_equal(before);
 	});
 
 	it("records a hibernating kit row's arp", _ {

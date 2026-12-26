@@ -34,7 +34,7 @@ void clipArpSettingFor(::InstrumentClip& clip, std::string_view path, serializat
 		return;
 	}
 	if (const std::optional<deluge::project::ClipAddress> address = deluge::bridge::clipAddressOf(clip, *currentSong)) {
-		deluge::bridge::seedArpRecord(clip.docClip_->values.arp, clip.arpSettings,
+		deluge::bridge::seedArpRecord(clip.docClip_->fields.values.arp, clip.arpSettings,
 		                              deluge::bridge::arpHostValuesAreSettings({.clip = &clip}));
 		applySettingEdit({SettingGroupId::CLIP_ARP, *address}, path, std::move(value));
 		return;

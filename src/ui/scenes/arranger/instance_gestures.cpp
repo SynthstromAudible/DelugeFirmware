@@ -74,7 +74,7 @@ std::optional<bind::ArrangementInstance> ArrangerScene::instance_before(project:
 std::optional<int32_t> ArrangerScene::clip_length(project::ClipId clip) const {
 	const project::DocClip* const record =
 	    model_ != nullptr ? model_->resolveClip(project::ClipAddress{.clip_id = std::to_underlying(clip)}) : nullptr;
-	return record != nullptr ? std::optional{record->loop_length} : std::nullopt;
+	return record != nullptr ? std::optional{record->fields.loop_length} : std::nullopt;
 }
 
 std::optional<project::ClipId> ArrangerScene::clip_from_section(project::TrackId track) const {

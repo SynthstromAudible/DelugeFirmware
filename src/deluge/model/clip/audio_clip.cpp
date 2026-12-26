@@ -1267,7 +1267,7 @@ void AudioClip::deriveEngineFromDoc() {
 void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	// Every persistent AudioClip field is DOM-authoritative and read straight from the record below.
-	writer.writeAttribute("clipName", docClip_->name.c_str());
+	writer.writeAttribute("clipName", docClip_->fields.name.c_str());
 	writer.writeAttribute("trackName", output->name.c_str());
 
 	writer.writeAttribute("filePath", doc()->file_path.c_str());

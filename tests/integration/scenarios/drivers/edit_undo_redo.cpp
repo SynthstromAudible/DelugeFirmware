@@ -4628,7 +4628,7 @@ void clipLengthTarget(Song* song) {
 		deluge::project::DocClip* docClip = song->project.resolveClip(*clipAddr);
 		check(docClip != nullptr, "set-length: shadow DocClip created by dual-write");
 		if (docClip) {
-			check(docClip->loop_length == newLength, "set-length: shadow DocClip.loop_length matches engine");
+			check(docClip->fields.loop_length == newLength, "set-length: shadow DocClip.loop_length matches engine");
 		}
 	}
 
@@ -4645,9 +4645,9 @@ void clipLengthTarget(Song* song) {
 	deluge::project::DocClip* boundDoc = song->project.resolveClip(*clipAddr);
 	check(boundDoc != nullptr, "set-length: clip is bound to a DocClip");
 	if (boundDoc) {
-		boundDoc->loop_length = 424242;
+		boundDoc->fields.loop_length = 424242;
 		check(clip->loopLength() == 424242, "set-length: loopLength() reads the DOM store (read flip proven)");
-		boundDoc->loop_length = newLength; // restore
+		boundDoc->fields.loop_length = newLength; // restore
 	}
 
 	song->setCurrentClip(nullptr);
@@ -7443,7 +7443,7 @@ void launchStyleTarget(Song* song) {
 	deluge::gui::shell_host::launch_actions().set_launch_style(address, last);
 	check(clip->launchStyle() == last, "launch-style: set");
 	deluge::project::DocClip* doc = song->project.resolveClip(address);
-	check(doc != nullptr && doc->launch_style == last, "launch-style: DocClip matches accessor");
+	check(doc != nullptr && doc->fields.launch_style == last, "launch-style: DocClip matches accessor");
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction == nullptr,
 	      "launch-style: one step for the run");
 	revert_checked(BEFORE, false, false);
@@ -7470,7 +7470,7 @@ void colourTarget(Song* song) {
 	check(clip->colourOffset() == static_cast<int16_t>(before + 5), "colour: colour nudged");
 	// Loaded clips are bound (load-binding pass): the accessor reads the tree DocClip, so resolveClip agrees.
 	deluge::project::DocClip* doc = song->project.resolveClip(*deluge::edits::clipAddressFor(*clip));
-	check(doc != nullptr && doc->colour_offset == clip->colourOffset(), "colour: DocClip matches accessor");
+	check(doc != nullptr && doc->fields.colour_offset == clip->colourOffset(), "colour: DocClip matches accessor");
 }
 
 // After load + assignMissingIds + the load-binding pass, EVERY clip is id-addressable and bound to a
@@ -7527,7 +7527,7 @@ void sectionTarget(Song* song) {
 	check(actionLogger.firstAction[BEFORE] != nullptr && actionLogger.firstAction[BEFORE]->nextAction != nullptr,
 	      "section: another clip's turn is a step of its own");
 	deluge::project::DocClip* doc = song->project.resolveClip(a_address);
-	check(doc != nullptr && doc->section == a_after, "section: DocClip matches accessor");
+	check(doc != nullptr && doc->fields.section == a_after, "section: DocClip matches accessor");
 	revert_checked(BEFORE, false, false);
 	check(b->section() == b_before && a->section() == a_after, "section: undone, the other clip's turn only");
 	revert_checked(BEFORE, false, false);

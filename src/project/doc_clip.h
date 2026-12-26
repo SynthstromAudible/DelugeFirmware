@@ -17,10 +17,8 @@
 
 #pragma once
 
-#include "project/clip_values.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_note_row.h"
-#include "project/launch_style.h"
-#include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/schema/extras.h"
 import std.compat;
@@ -35,13 +33,7 @@ namespace deluge::project {
 /// `section()`/`launchStyle()`) read and write this record directly through the clip's bound `docClip_`. Save
 /// reads it via those accessors; load writes it (`readShellFromTree` + setters).
 struct DocClip {
-	std::string name;                                                 ///< `clipName`; unique within its track
-	SequenceDirection sequence_direction{SequenceDirection::FORWARD}; ///< the clip's own direction
-	ClipValues values;                                                ///< the values the clip holds over its track's
-	int32_t loop_length{0};
-	int16_t colour_offset{-60}; ///< matches the engine Clip default
-	LaunchStyle launch_style{LaunchStyle::DEFAULT};
-	uint8_t section{0};
+	DocClipFields fields; ///< the clip's own fields: a record undo steps hold copies of (ClipFieldRecords)
 
 	/// Per-note-row structural records, one per engine NoteRow. A std::list for STABLE element addresses (each
 	/// engine NoteRow holds a raw pointer into this pool). Order within the list is irrelevant -- note-row order is

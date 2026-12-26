@@ -105,9 +105,9 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	armedForRecording = true;
 	setLaunchStyle(LaunchStyle::DEFAULT);
 	// A record reused under this id starts as a new clip's: no name, forward, holding no values of its own.
-	docClip_->name.clear();
-	docClip_->sequence_direction = SequenceDirection::FORWARD;
-	docClip_->values = {};
+	docClip_->fields.name.clear();
+	docClip_->fields.sequence_direction = SequenceDirection::FORWARD;
+	docClip_->fields.values = {};
 	fillEventAtTickCount = 0;
 
 	// initialize automation clip view variables
@@ -760,8 +760,9 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("isSoloing", soloingInSessionMode);
 	writer.writeAttribute("isArmedForRecording", armedForRecording);
 	writer.writeAttribute("length", loopLength());
-	if (docClip_->sequence_direction != SequenceDirection::FORWARD) {
-		writer.writeAttribute("sequenceDirection", deluge::project::to_string(docClip_->sequence_direction).data());
+	if (docClip_->fields.sequence_direction != SequenceDirection::FORWARD) {
+		writer.writeAttribute("sequenceDirection",
+		                      deluge::project::to_string(docClip_->fields.sequence_direction).data());
 	}
 	writer.writeAttribute("colourOffset", colourOffset());
 	if (section() != 255) {

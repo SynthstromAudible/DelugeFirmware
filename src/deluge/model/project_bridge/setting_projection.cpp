@@ -502,8 +502,8 @@ Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::strin
 		// hold it too.
 		if (created) {
 			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
-			(other == BEND_RANGE_MAIN ? clip.docClip_->values.bend_range : clip.docClip_->values.bend_range_mpe) =
-			    expression->bendRange(other);
+			(other == BEND_RANGE_MAIN ? clip.docClip_->fields.values.bend_range
+			                          : clip.docClip_->fields.values.bend_range_mpe) = expression->bendRange(other);
 		}
 		// A MIDI or CV instrument bends with the ranges it cached from its active clip.
 		if (clip.output != nullptr && clip.isActiveOnOutput()) {
@@ -646,7 +646,7 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 		::Clip* found = song.clipForId(clip->clip_id);
 		if (found != nullptr && found->type == ClipType::INSTRUMENT && found->docClip_ != nullptr) {
 			auto& instrument_clip = *static_cast<::InstrumentClip*>(found);
-			seedArpRecord(found->docClip_->values.arp, instrument_clip.arpSettings,
+			seedArpRecord(found->docClip_->fields.values.arp, instrument_clip.arpSettings,
 			              arpHostValuesAreSettings({.clip = &instrument_clip}));
 		}
 	}
