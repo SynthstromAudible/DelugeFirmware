@@ -17,6 +17,13 @@ enum class PerformanceEditing : uint8_t {
 	Param = 2,    ///< editing which param each column holds
 };
 
+/// @brief How the power supervisor judges the battery, with hysteresis between the levels.
+enum class BatteryLevel : uint8_t {
+	Low,     ///< running down: the battery LED blinks, faster the lower it gets
+	Ok,      ///< on battery: the battery LED is lit
+	Charged, ///< full, or on external power: the battery LED is out
+};
+
 /// @brief The UI's live facts around a scene, answered by the host.
 class UiFacts {
 public:
@@ -39,6 +46,8 @@ public:
 	/// @brief The battery's voltage as the ADC last reported it, which the settings page's battery item shows.
 	/// @return Millivolts; 0 when nothing has been read yet.
 	[[nodiscard]] virtual int32_t battery_millivolts() const = 0;
+	/// @brief The battery's level, which the battery LED shows.
+	[[nodiscard]] virtual BatteryLevel battery_level() const = 0;
 	/// @brief The firmware version the settings page shows.
 	/// @return A view over a string with static storage: it stays valid for the life of the program and answers the
 	///         same data on every call.

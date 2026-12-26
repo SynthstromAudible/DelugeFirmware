@@ -58,10 +58,10 @@ bool names_a_surface(Dirty f) {
 /// @brief Is \p f a fact for a service alone, which repaints whatever it changes itself? `ViewLeds` is about the LEDs,
 ///        which derive every tick; `PlayedAutomation` tells the knobs a notice is waiting; `CountIn` tells the global
 ///        controls the count-in's popup moved; `ActiveClipChanged` tells the knobs on a held track to follow;
-///        `TransportLeds` is about the LEDs.
+///        `TransportLeds` and `BatteryLed` are about the LEDs.
 bool is_service_fact(Dirty f) {
 	return f == Dirty::ViewLeds || f == Dirty::PlayedAutomation || f == Dirty::CountIn || f == Dirty::ActiveClipChanged
-	       || f == Dirty::TransportLeds;
+	       || f == Dirty::TransportLeds || f == Dirty::BatteryLed;
 }
 
 /// @brief Does \p dirty carry a fact that names no particular surface?
@@ -1671,8 +1671,12 @@ void Shell::flush(uint32_t now_ms) {
 		leds.last_on[i] = leds.desired_on[i];
 		leds.sent_once[i] = true;
 		if (i >= profile_.led_by_button.size()) {
-			// No board mapping for this `LedId` value at all (an "extras" id past the button
-			// table); nothing to send it as.
+			// Past the buttons: an LED the board drives through a signal, if the profile names one.
+			const size_t s = i - std::to_underlying(ButtonId::Count);
+			if (i >= std::to_underlying(ButtonId::Count) && s < profile_.signal_by_led.size()
+			    && profile_.signal_by_led[s] >= 0) {
+				surfaces_.set_signal_led(static_cast<uint8_t>(profile_.signal_by_led[s]), leds.desired_on[i]);
+			}
 			continue;
 		}
 		const int8_t board_index = profile_.led_by_button[i];

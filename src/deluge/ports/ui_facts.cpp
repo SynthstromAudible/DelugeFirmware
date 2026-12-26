@@ -30,6 +30,7 @@ import deluge.serialization.display_version;
 // The battery's voltage, which the main loop sets (src/deluge/deluge.cpp). Declared at global scope: a namespaced
 // declaration would name a different, unlinked variable.
 extern uint16_t batteryMV;
+extern uint8_t batteryCurrentRegion;
 
 namespace deluge::ports {
 namespace {
@@ -73,6 +74,12 @@ public:
 		return PerformanceEditing::Disabled;
 	}
 	[[nodiscard]] int32_t battery_millivolts() const override { return batteryMV; }
+	[[nodiscard]] deluge::ui::scenes::bind::BatteryLevel battery_level() const override {
+		using deluge::ui::scenes::bind::BatteryLevel;
+		return batteryCurrentRegion == 0   ? BatteryLevel::Low
+		       : batteryCurrentRegion == 1 ? BatteryLevel::Ok
+		                                   : BatteryLevel::Charged;
+	}
 	[[nodiscard]] std::string_view firmware_version() const override { return firmwareVersion_.view(); }
 	[[nodiscard]] bool ui_mode_none() const override { return isNoUIModeActive(); }
 	[[nodiscard]] bool in_shortcut_pad_modes() const override {

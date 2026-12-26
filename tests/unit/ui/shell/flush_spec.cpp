@@ -43,6 +43,8 @@ constexpr SceneKind kBase = SceneKind::FirstApp;
 constexpr deluge::ui::widgets::core::LedId kPlayLed =
     static_cast<deluge::ui::widgets::core::LedId>(static_cast<uint8_t>(ButtonId::Play));
 constexpr uint8_t kPlayBoardLed = 9;
+/// The board signal the test profile's `signal_by_led` gives the battery LED.
+constexpr uint8_t kBatterySignal = 1;
 
 /// Legacy's byte budget for one main-grid column-pair send, independently of `surfaces.h`'s
 /// `kBytesPerColumnPair`: `kNumBytesInColUpdateMessage = 49` and `kNumBytesInMainPadRedraw =
@@ -118,6 +120,13 @@ public:
 	}
 
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override {
+		if (battery_on.has_value()) {
+			(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(SignalLed::Battery),
+			                deluge::ui::widgets::core::LedState{*battery_on
+			                                                        ? deluge::ui::widgets::core::LedState::Kind::On
+																	: deluge::ui::widgets::core::LedState::Kind::Off,
+			                                                    0, 0});
+		}
 		if (!declare_play) {
 			if (declare_indicator) {
 				(void)frame.indicator(deluge::ui::widgets::core::IndicatorId::Upper, indicator);
@@ -145,6 +154,8 @@ public:
 	bool play_on = true;
 	/// When false, `leds()` leaves `kPlayLed` undeclared.
 	bool declare_play = true;
+	/// The battery LED's declaration: none, lit or out.
+	std::optional<bool> battery_on;
 	/// When set, `leds()` declares `kPlayLed` with this state instead of the plain on/off pair --
 	/// the blink-wake example below is the only user.
 	std::optional<deluge::ui::widgets::core::LedState> play_override;
@@ -397,6 +408,23 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.led_writes[1].first).to_equal(kPlayBoardLed);
 		expect(r.fake.led_writes[1].second).to_be_false();
 		expect(r.fake.indicator_writes.size()).to_equal(size_t(1)); // unchanged
+	});
+
+	it("sends an LED no button has to the board signal the profile names, and only on a change", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		r.shell.init({kBase, 0});
+		r.base.battery_on = true;
+		r.shell.tick(0);
+		expect(r.fake.signal_writes).to_equal(std::vector<std::pair<uint8_t, bool>>{{kBatterySignal, true}});
+		r.shell.tick(10);
+		expect(r.fake.signal_writes.size()).to_equal(size_t(1));
+		r.base.battery_on = false;
+		r.shell.tick(20);
+		expect(r.fake.signal_writes).to_equal(
+		    std::vector<std::pair<uint8_t, bool>>{{kBatterySignal, true}, {kBatterySignal, false}});
+		// No button LED took it: the board LEDs see only PLAY.
+		expect(r.fake.led_writes.size()).to_equal(size_t(1));
 	});
 
 	it("hands an LED back once when nothing declares it any more, and re-sends it when re-declared", _ {

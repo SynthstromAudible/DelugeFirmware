@@ -17,6 +17,7 @@
 
 #include "gui/ui_timer_manager.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -26,7 +27,6 @@
 #include "hid/led/pad_leds.h"
 #include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
-#include "util/functions.h"
 
 import std.compat;
 
@@ -36,7 +36,6 @@ import std.compat;
 
 UITimerManager uiTimerManager{};
 extern void inputRoutine();
-extern void batteryLEDBlink();
 
 UITimerManager::UITimerManager() {
 	timeNextEvent = 2147483647;
@@ -102,8 +101,6 @@ void UITimerManager::routine() {
 					inputRoutine();
 					break;
 
-				case TimerName::BATT_LED_BLINK:
-					batteryLEDBlink();
 					break;
 
 				case TimerName::GRAPHICS_ROUTINE:

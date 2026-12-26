@@ -68,6 +68,7 @@ public:
 	std::vector<std::pair<uint8_t, ColumnPair>> columns_sent;
 	std::vector<std::pair<uint8_t, bool>> led_writes;
 	std::vector<uint8_t> led_releases;
+	std::vector<std::pair<uint8_t, bool>> signal_writes; ///< (board signal, on), in order
 	std::vector<std::pair<uint8_t, deluge::ui::widgets::core::KnobIndicator>> indicator_writes;
 	std::vector<deluge::ui::widgets::grid::PadFlash> flashes_sent;
 	/// `columns_sent.size()` at each `flash_pad`, so a spec can tell what a flash was sent after.
@@ -103,6 +104,8 @@ public:
 	}
 
 	void release_led(uint8_t board_led) override { led_releases.push_back(board_led); }
+
+	void set_signal_led(uint8_t signal, bool on) override { signal_writes.emplace_back(signal, on); }
 
 	void set_indicator(uint8_t which, const deluge::ui::widgets::core::KnobIndicator& indicator) override {
 		indicator_writes.emplace_back(which, indicator);
@@ -274,9 +277,13 @@ inline BoardProfile test_profile_input() {
 	static_assert(sizeof(kLedByButton) / sizeof(kLedByButton[0]) == static_cast<size_t>(ButtonId::Count));
 	static_assert(kLedByButton[static_cast<size_t>(ButtonId::Play)] == 9);
 	static_assert(kLedByButton[static_cast<size_t>(ButtonId::Record)] == 10);
+	// The battery LED drives board signal 1, as the Deluge's does.
+	static constexpr int8_t kSignalByLed[] = {1};
+	static_assert(sizeof(kSignalByLed) / sizeof(kSignalByLed[0]) == deluge::ui::shell::kSignalLedCount);
 	return BoardProfile{
 	    .button_by_matrix = kMatrix,
 	    .led_by_button = kLedByButton,
+	    .signal_by_led = kSignalByLed,
 	    .encoder_by_index = kEncoders,
 	    .encoder_kind = kKinds,
 	    .oled_role_by_index = kRoles,

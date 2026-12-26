@@ -134,6 +134,7 @@ struct FakeUiFacts final : UiFacts {
 	bool mod_buttons{true};                                       ///< what `mod_buttons_in_range` answers
 	PerformanceEditing performance{PerformanceEditing::Disabled}; ///< what `performance_editing_mode` answers
 	int32_t battery_mv{0};                                        ///< what `battery_millivolts` answers
+	BatteryLevel battery{BatteryLevel::Charged};                  ///< what `battery_level` answers
 	std::string_view firmware{"2.0.0-test"};                      ///< what `firmware_version` answers
 	bool no_ui_mode{true};                                        ///< what `ui_mode_none` answers
 	bool shortcut_modes{true};                                    ///< what `in_shortcut_pad_modes` answers
@@ -149,6 +150,7 @@ struct FakeUiFacts final : UiFacts {
 	[[nodiscard]] bool mod_buttons_in_range() const override { return mod_buttons; }
 	[[nodiscard]] PerformanceEditing performance_editing_mode() const override { return performance; }
 	[[nodiscard]] int32_t battery_millivolts() const override { return battery_mv; }
+	[[nodiscard]] BatteryLevel battery_level() const override { return battery; }
 	[[nodiscard]] std::string_view firmware_version() const override { return firmware; }
 	[[nodiscard]] bool ui_mode_none() const override { return no_ui_mode; }
 	[[nodiscard]] bool in_shortcut_pad_modes() const override { return shortcut_modes; }

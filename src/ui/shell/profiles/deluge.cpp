@@ -1,5 +1,6 @@
 #include "deluge.h"
 #include "libdeluge/board.h"
+#include "libdeluge/signals.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/style.h"
@@ -64,6 +65,10 @@ static_assert(kLedByButton[static_cast<size_t>(ButtonId::Play)] == 35);
 static_assert(kLedByButton[static_cast<size_t>(ButtonId::Record)] == 26);
 static_assert(kLedByButton[static_cast<size_t>(ButtonId::AffectEntire)] == 3);
 static_assert(kLedByButton[static_cast<size_t>(ButtonId::Session)] == 12);
+
+static constexpr std::array<int8_t, kSignalLedCount> kSignalByLed{
+    DELUGE_SIGNAL_BATTERY_LED, // Battery
+};
 
 // Encoder order from encoder_input.cpp's interpretEncoders: 0=scrollY 1=scrollX 2=tempo 3=select 4=mod1(upper)
 // 5=mod0(lower). 4=mod1=upper gold; 5=mod0=lower gold (encoders.h's mod0/mod1).
@@ -131,6 +136,7 @@ const BoardProfile& deluge_profile() {
 	static const BoardProfile profile{
 	    .button_by_matrix = kMatrix,
 	    .led_by_button = kLedByButton,
+	    .signal_by_led = kSignalByLed,
 	    .encoder_by_index = kEncoders,
 	    .encoder_kind = kKinds,
 	    .oled_role_by_index = kRoles,

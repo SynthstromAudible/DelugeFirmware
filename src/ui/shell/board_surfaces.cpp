@@ -3,6 +3,7 @@
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
+#include "libdeluge/signals.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/led_frame.h"
@@ -67,6 +68,10 @@ void BoardSurfaceSet::flash_pad(uint8_t x, uint8_t y, ui::widgets::grid::FlashCo
 
 void BoardSurfaceSet::set_led(uint8_t board_led, bool on) {
 	deluge_control_set_led(board_led, on);
+}
+
+void BoardSurfaceSet::set_signal_led(uint8_t signal, bool on) {
+	deluge_signal_write(static_cast<DelugeSignal>(signal), on);
 }
 
 void BoardSurfaceSet::set_indicator(uint8_t which, const widgets::core::KnobIndicator& indicator) {

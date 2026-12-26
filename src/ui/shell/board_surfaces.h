@@ -32,6 +32,7 @@ public:
 	/// @param colour The flash's colour code.
 	void flash_pad(uint8_t x, uint8_t y, ui::widgets::grid::FlashColour colour) override;
 	void set_led(uint8_t board_led, bool on) override;
+	void set_signal_led(uint8_t signal, bool on) override;
 	void set_indicator(uint8_t which, const widgets::core::KnobIndicator& indicator) override;
 	void flush() override;
 };

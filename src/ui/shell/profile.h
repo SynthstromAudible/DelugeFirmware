@@ -50,6 +50,14 @@ enum class ButtonId : uint8_t {
 	Count
 };
 
+/// @brief The board's LEDs no button has. Their `LedId` values follow the buttons' (`ButtonId::Count` on), and the
+///        board drives them through its signals (`BoardProfile::signal_by_led`), not its LED controller.
+enum class SignalLed : uint8_t {
+	Battery = std::to_underlying(ButtonId::Count), ///< the low-battery LED
+};
+/// How many `SignalLed`s there are.
+inline constexpr size_t kSignalLedCount = 1;
+
 /// @brief Which surface a UI event/render call targets.
 ///
 /// `Main` is the primary OLED (or the sole surface on a board with only one); `Param0..3` are
@@ -107,6 +115,7 @@ struct TextScratch {
 struct BoardProfile {
 	std::span<const ButtonId> button_by_matrix; ///< [y * button_cols + x]
 	std::span<const int8_t> led_by_button;      ///< [ButtonId] -> board LED index, -1 = none
+	std::span<const int8_t> signal_by_led;      ///< [SignalLed - ButtonId::Count] -> board signal, -1 = none
 	/// libdeluge encoder index -> role. The Deluge's board order is 0=scrollY, 1=scrollX, 2=tempo,
 	/// 3=select, 4=mod1, 5=mod0 (`hid/encoder_input.cpp`'s `interpretEncoders`), and `mod0` is the *lower* gold
 	/// encoder with `mod1` the upper (`hid/encoders.h`'s `mod0`/`mod1`) -- so index 4 is `GoldUpper` and

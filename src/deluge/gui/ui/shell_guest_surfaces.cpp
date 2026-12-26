@@ -25,6 +25,7 @@
 #include "hid/led/pad_leds.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
+#include "libdeluge/signals.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/surfaces.h"
@@ -326,6 +327,10 @@ void GuestSurfaceSet::set_led(uint8_t board_led, bool on) {
 		guestState_[board_led] = on;
 	}
 	indicator_leds::setLedState(static_cast<indicator_leds::LED>(board_led), on);
+}
+
+void GuestSurfaceSet::set_signal_led(uint8_t signal, bool on) {
+	deluge_signal_write(static_cast<DelugeSignal>(signal), on);
 }
 
 void GuestSurfaceSet::release_led(uint8_t board_led) {

@@ -37,6 +37,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
@@ -104,6 +105,14 @@ constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::Led
 /// @return The LED id.
 constexpr deluge::ui::widgets::core::LedId led(ButtonId b) {
 	return static_cast<deluge::ui::widgets::core::LedId>(b);
+}
+
+/// @brief The low battery's blink, toggling every this many ms: faster the lower @p mv is
+///        (`origin/main:src/deluge/deluge.cpp`, `batteryLEDBlink`).
+/// @param mv The battery's voltage in millivolts.
+/// @return The toggle period, 60 to 500 ms.
+constexpr uint16_t battery_blink_ms(int32_t mv) {
+	return static_cast<uint16_t>(std::clamp<int32_t>((mv - 2630) * 3, 60, 500));
 }
 
 /// @brief Append a `displayPopup` to @p r -- the port of `display->displayPopup(...)`, which
@@ -842,6 +851,25 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 		(void)frame.set(led(ButtonId::Record), kOff);
 	}
 	last_recording_output_ = recording_output;
+	// The battery LED: blinking while low, lit on battery, out when charged.
+	if (const bind::UiFacts* const ui = bind::port_of(ports_, &bind::Ports::ui); ui != nullptr) {
+		const auto battery = static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::SignalLed::Battery);
+		switch (ui->battery_level()) {
+		case bind::BatteryLevel::Low:
+			(void)frame.set(battery, deluge::ui::widgets::core::LedState{
+			                             .kind = deluge::ui::widgets::core::LedState::Kind::Blink,
+			                             .period_ms = battery_blink_ms(ui->battery_millivolts()),
+			                             .until_ms = 0,
+			                         });
+			break;
+		case bind::BatteryLevel::Ok:
+			(void)frame.set(battery, kOn);
+			break;
+		case bind::BatteryLevel::Charged:
+			(void)frame.set(battery, kOff);
+			break;
+		}
+	}
 	// The tail's `deluge_signal_write(DELUGE_SIGNAL_SYNC_LED, ...)` has no `LedId`; see the
 	// class doc.
 	const bind::Transport* const t = bind::port_of(ports_, &bind::Ports::transport);

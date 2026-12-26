@@ -253,6 +253,13 @@ public:
 	/// the LEDs with another owner restores that owner's state here.
 	/// @param board_led Board-defined LED index.
 	virtual void release_led(uint8_t board_led) { (void)board_led; }
+
+	/// @brief Light or put out an LED the board drives through a signal (`BoardProfile::signal_by_led`).
+	/// @param signal The board signal. @param on Lit.
+	virtual void set_signal_led(uint8_t signal, bool on) {
+		(void)signal;
+		(void)on;
+	}
 	/// @brief Set one knob indicator's per-segment levels.
 	/// @param which 0 for the lower knob, 1 for the upper (matching `IndicatorId`, whose values are
 	///        this index -- see the ordering note on that enum).

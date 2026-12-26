@@ -10,6 +10,7 @@
 #include "libdeluge/abi.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
+#include "libdeluge/signals.h"
 #include "libdeluge/types.h"
 
 #include <cstdint>
@@ -186,6 +187,9 @@ void deluge_control_set_pad_columns(uint8_t /*idx*/, const DelugeColour* /*colou
 }
 
 void deluge_control_set_led(uint8_t /*led*/, bool /*on*/) DELUGE_NOEXCEPT {
+}
+
+void deluge_signal_write(DelugeSignal /*signal*/, bool /*on*/) DELUGE_NOEXCEPT {
 }
 
 DelugeStatus deluge_display_blit_oled_n(uint8_t /*index*/, const uint8_t* /*pixels*/, uint16_t /*width*/,

@@ -143,6 +143,7 @@ public:
 	/// that blinker, and one legacy has written over the guest's last value since keeps legacy's write.
 	/// @param board_led An `indicator_leds::LED` value.
 	void release_led(uint8_t board_led) override;
+	void set_signal_led(uint8_t signal, bool on) override;
 	void set_indicator(uint8_t which, const deluge::ui::widgets::core::KnobIndicator& indicator) override;
 	[[nodiscard]] bool indicator_overwritten(uint8_t which) override;
 	void flush() override;

@@ -65,6 +65,7 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/ui_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -1279,7 +1280,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		playbackHandler.recording = RecordingMode::OFF;
 	});
 
-	it("LEDs: declares exactly Play, Record, TapTempo, SyncScaling, Save and Load, by identity", _ {
+	it("LEDs: declares exactly Play, Record, the battery, TapTempo, SyncScaling, Save and Load, by identity", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
 		release_all_legacy_buttons();
@@ -1297,6 +1298,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		const std::vector<std::pair<uint8_t, bool>> want{
 		    {static_cast<uint8_t>(ButtonId::Play), false},        // `PlaybackHandler::setLedStates`
 		    {static_cast<uint8_t>(ButtonId::Record), false},      // `PlaybackHandler::setLedStates`
+		    {static_cast<uint8_t>(deluge::ui::shell::SignalLed::Battery), false}, // charged: out
 		    {static_cast<uint8_t>(ButtonId::TapTempo), false},    // `PlaybackHandler::setLedStates`
 		    {static_cast<uint8_t>(ButtonId::SyncScaling), false}, // `setTimeBaseScaleLedState`
 		    {static_cast<uint8_t>(ButtonId::Save), false},        // the SAVE arm's hold
@@ -1361,6 +1363,38 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 			fixture.song->setInputTickScaleClip(nullptr);
 		}
+	});
+
+	it("LEDs: the battery LED blinks while low, faster the lower it gets; lit on battery; out when charged", _ {
+		// `origin/main:src/deluge/deluge.cpp`'s `batteryLEDBlink` toggles every (mV - 2630) * 3 ms, 60 to 500.
+		using deluge::ui::scenes::bind::BatteryLevel;
+		using deluge::ui::widgets::core::LedFrame;
+		using deluge::ui::widgets::core::LedState;
+		GcRig rig;
+		deluge::ui::scenes::bind::test::FakeUiFacts ui;
+		rig.ports.ui = &ui;
+		const auto battery_of = [&rig] {
+			LedFrame f;
+			rig.gc.leds(f);
+			for (const auto& [id, state] : f.entries()) {
+				if (static_cast<uint8_t>(id) == static_cast<uint8_t>(deluge::ui::shell::SignalLed::Battery)) {
+					return std::optional<LedState>{state};
+				}
+			}
+			return std::optional<LedState>{};
+		};
+		ui.battery = BatteryLevel::Low;
+		ui.battery_mv = 2700;
+		expect(battery_of().value_or(LedState{}).kind).to_equal(LedState::Kind::Blink);
+		expect(static_cast<int32_t>(battery_of().value_or(LedState{}).period_ms)).to_equal(210);
+		ui.battery_mv = 2890;
+		expect(static_cast<int32_t>(battery_of().value_or(LedState{}).period_ms)).to_equal(500);
+		ui.battery_mv = 2640;
+		expect(static_cast<int32_t>(battery_of().value_or(LedState{}).period_ms)).to_equal(60);
+		ui.battery = BatteryLevel::Ok;
+		expect(battery_of().value_or(LedState{}).kind).to_equal(LedState::Kind::On);
+		ui.battery = BatteryLevel::Charged;
+		expect(battery_of().value_or(LedState{LedState::Kind::On, 0, 0}).kind).to_equal(LedState::Kind::Off);
 	});
 
 	it("LEDs: TAP_TEMPO blinks fast while a run of taps is in progress, then shows the metronome again", _ {

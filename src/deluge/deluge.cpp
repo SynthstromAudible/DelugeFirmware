@@ -108,7 +108,6 @@ using namespace deluge::site::literals;
 #include "storage/smsysex.h"
 #include "storage/startup_song.h"
 #include "storage/storage_manager.h"
-#include "util/misc.h"
 #include <stdlib.h>
 
 #include "app/composition.h"
@@ -135,18 +134,9 @@ std::atomic<bool> preLoadedSongIsComplete{false};
 uint32_t timeNextGraphicsTick = 0;
 
 int32_t voltageReadingLastTime = 65535 * 3300;
+// The battery's level: 0 low, 1 on battery, 2 charged. The shell's battery LED shows it (`GlobalControls::leds`).
 uint8_t batteryCurrentRegion = 2;
 uint16_t batteryMV;
-bool batteryLEDState = false;
-
-void batteryLEDBlink() {
-	deluge_signal_write(DELUGE_SIGNAL_BATTERY_LED, batteryLEDState);
-	int32_t blinkPeriod = ((int32_t)batteryMV - 2630) * 3;
-	blinkPeriod = std::min(blinkPeriod, 500_i32);
-	blinkPeriod = std::max(blinkPeriod, 60_i32);
-	uiTimerManager.setTimer(TimerName::BATT_LED_BLINK, blinkPeriod);
-	batteryLEDState = !batteryLEDState;
-}
 
 void inputRoutine() {
 	// Check if mono output cable plugged in
@@ -195,32 +185,26 @@ void inputRoutine() {
 		// resistive divider already
 		batteryMV = (voltageReadingLastTime) >> 15;
 
-		// See if we've reached threshold to change verdict on battery level
-
+		// The level moves past a threshold only, with hysteresis between neighbours.
+		const uint8_t was = batteryCurrentRegion;
 		if (batteryCurrentRegion == 0) {
 			if (batteryMV > 2950) {
-makeBattLEDSolid:
 				batteryCurrentRegion = 1;
-				deluge_signal_write(DELUGE_SIGNAL_BATTERY_LED, true); // solid on
-				uiTimerManager.unsetTimer(TimerName::BATT_LED_BLINK);
 			}
 		}
 		else if (batteryCurrentRegion == 1) {
 			if (batteryMV < 2900) {
 				batteryCurrentRegion = 0;
-				batteryLEDBlink();
 			}
-
 			else if (batteryMV > 3300) {
 				batteryCurrentRegion = 2;
-				deluge_signal_write(DELUGE_SIGNAL_BATTERY_LED, false); // off (charged)
-				uiTimerManager.unsetTimer(TimerName::BATT_LED_BLINK);
 			}
 		}
-		else {
-			if (batteryMV < 3200) {
-				goto makeBattLEDSolid;
-			}
+		else if (batteryMV < 3200) {
+			batteryCurrentRegion = 1;
+		}
+		if (batteryCurrentRegion != was) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::BatteryLed);
 		}
 	}
 
