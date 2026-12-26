@@ -15,10 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's mix arithmetic (synth/sources/sample/stretch_mix.h) against the legacy's records: the
+// The time stretcher's mix arithmetic (dsp/fixed/timestretch/mix.cppm) against the legacy's records: the
 // amplitude's set-up (X4), the older head's stop (X3) and the copy of a stretched block into a cache (W1).
-
-#include "synth/sources/sample/stretch_mix.h"
 
 #include <array>
 #include <cstddef>
@@ -36,7 +34,7 @@ namespace {
 namespace r = time_stretcher_records;
 using deluge::dsp::Q;
 using deluge::dsp::fixed::timestretch::CrossfadeRamp;
-using deluge::synth::StretchAmplitude;
+using deluge::dsp::fixed::timestretch::StretchAmplitude;
 
 std::vector<Q<31>> words(r::Span s) {
 	std::vector<Q<31>> out;
@@ -55,8 +53,8 @@ std::size_t cache_write_mismatches() {
 		const std::vector<Q<31>> want = words(row.out_after);
 		std::vector<std::byte> cache(row.cache.count);
 		Q<31> amplitude = Q<31>::from_raw(row.amplitude);
-		deluge::synth::write_cache_frames(mix, row.channels, cache, out, row.out_channels, amplitude,
-		                                  Q<31>::from_raw(row.step));
+		deluge::dsp::fixed::timestretch::write_cache_frames(mix, row.channels, cache, out, row.out_channels, amplitude,
+		                                                    Q<31>::from_raw(row.step));
 		for (std::size_t i = 0; i < out.size(); i++) {
 			bad += out[i].raw() == want[i].raw() ? 0 : 1;
 		}
@@ -69,16 +67,16 @@ std::size_t cache_write_mismatches() {
 } // namespace
 
 // clang-format off
-describe stretch_mix_spec_body("deluge::synth::StretchAmplitude", ${
+describe stretch_mix_spec_body("deluge::dsp::fixed::timestretch::StretchAmplitude", ${
 	it("sets the amplitude up as the legacy did (X4)", _ {
 		std::size_t bad = 0;
 		for (const auto& row : r::kAmplitudeGoldens) {
-			StretchAmplitude a = deluge::synth::stretch_amplitude(Q<31>::from_raw(row.amplitude), Q<31>::from_raw(row.step),
+			StretchAmplitude a = deluge::dsp::fixed::timestretch::stretch_amplitude(Q<31>::from_raw(row.amplitude), Q<31>::from_raw(row.step),
 			                                                     row.pitched, row.stretching);
-			const deluge::synth::HeadLevel level = deluge::synth::segment_level(a, row.writing_cache);
+			const deluge::dsp::fixed::timestretch::HeadLevel level = deluge::dsp::fixed::timestretch::segment_level(a, row.writing_cache);
 			bad += level.level.raw() == row.level ? 0 : 1;
 			bad += level.step.raw() == row.level_step ? 0 : 1;
-			deluge::synth::step_amplitude(a, row.frames, row.writing_cache);
+			deluge::dsp::fixed::timestretch::step_amplitude(a, row.frames, row.writing_cache);
 			bad += a.amplitude.raw() == row.amplitude_after ? 0 : 1;
 		}
 		expect(bad).to_equal(std::size_t{0});
@@ -105,7 +103,7 @@ describe stretch_mix_spec_body("deluge::synth::StretchAmplitude", ${
 		std::array<Q<31>, 2> out{};
 		std::array<std::byte, 6> cache{};
 		Q<31> amplitude = Q<31>::from_raw(0);
-		deluge::synth::write_cache_frames(mix, 2, cache, out, 2, amplitude, Q<31>::from_raw(0));
+		deluge::dsp::fixed::timestretch::write_cache_frames(mix, 2, cache, out, 2, amplitude, Q<31>::from_raw(0));
 		// 0x11223344 doubled is 0x22446688; -2 doubled is 0xFFFFFFFC
 		const std::array<uint8_t, 6> want{0x66, 0x44, 0x22, 0xFF, 0xFF, 0xFF};
 		for (std::size_t i = 0; i < 6; i++) {

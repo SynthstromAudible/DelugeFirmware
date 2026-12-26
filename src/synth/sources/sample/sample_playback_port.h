@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "synth/types/loop_type.h"
+import deluge.dsp.fixed.sample_read;
 import std.compat;
 import deluge.dsp.core;
 
@@ -71,7 +71,7 @@ public:
 	/// The sequence-sync length in ticks (0 ⇒ not syncing).
 	[[nodiscard]] virtual uint32_t sequence_sync_length_ticks() const = 0;
 	/// The looping type for this note (NONE / low-level / etc.), from the preset + guide.
-	[[nodiscard]] virtual LoopType looping_type() const = 0;
+	[[nodiscard]] virtual dsp::fixed::sample_read::LoopType looping_type() const = 0;
 	/// The resolved loop bounds for the cache loop-length check.
 	[[nodiscard]] virtual LoopPoints loop_points() const = 0;
 	/// @brief [audio] Where the reader plays, 0 to 1 of the sample's length; NaN when it cannot tell (no sample, or
@@ -112,13 +112,13 @@ public:
 	virtual LateStartOutcome attempt_late_start(int64_t raw_samples_late, int32_t num_samples) = 0;
 	/// Set up the resampling cache for this note if the conditions allow. @return false ⇒ unassign this source.
 	virtual bool possibly_set_up_cache(int32_t phase_increment, int32_t time_stretch_ratio, int32_t priority_rating,
-	                                   LoopType looping_type) = 0;
+	                                   dsp::fixed::sample_read::LoopType looping_type) = 0;
 	/// Render @p numSamples of sample playback (resample / time-stretch / cache) into @p buffer at the given pitch
 	/// and stretch, adding it in at @p source_amplitude, stepped by @p amplitude_increment each sample. A stereo
 	/// sample renders interleaved frames. @return false ⇒ the sample ended ⇒ unassign this source.
-	virtual bool render(dsp::Q<31>* buffer, int32_t num_samples, LoopType looping_type, int32_t phase_increment,
-	                    int32_t time_stretch_ratio, dsp::Q<31> source_amplitude, dsp::Q<31> amplitude_increment,
-	                    int32_t interpolation_buffer_size, int32_t priority_rating) = 0;
+	virtual bool render(dsp::Q<31>* buffer, int32_t num_samples, dsp::fixed::sample_read::LoopType looping_type,
+	                    int32_t phase_increment, int32_t time_stretch_ratio, dsp::Q<31> source_amplitude,
+	                    dsp::Q<31> amplitude_increment, int32_t interpolation_buffer_size, int32_t priority_rating) = 0;
 };
 
 } // namespace deluge::synth

@@ -67,7 +67,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-#include "synth/sources/sample/sample_stretcher.h"
+import deluge.dsp.fixed.timestretch;
 #include "ui/views/waveform/peaks.h"
 #include "util/misc.h"
 #include "util/notify.h"
@@ -77,6 +77,9 @@ import deluge.ui.gfx.color;
 import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.sample_read;
+
+using deluge::dsp::fixed::sample_read::LoopType;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 

@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.timestretch:ratio;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief The stretch ratio that undoes a sample's pitch, so its speed holds while its pitch moves.
@@ -32,4 +33,4 @@ namespace deluge::synth {
 	                                                    : static_cast<uint32_t>(ratio);
 }
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

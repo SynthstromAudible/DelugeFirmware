@@ -18,11 +18,11 @@
 #include "synth/sources/sample/sample_source.h"
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "synth/sources/backend.h"
-#include "synth/sources/sample/stretch_ratio.h"
+import deluge.dsp.fixed.timestretch;
 #include "synth/sources/sample/time_stretch_adjust.h"
 #include "synth/sources/source.h"
 #include "synth/sources/source_blocks.h"
-#include "synth/types/loop_type.h"
+import deluge.dsp.fixed.sample_read;
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
@@ -103,7 +103,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 		}
 	}
 
-	LoopType looping_type = port_->looping_type();
+	const dsp::fixed::sample_read::LoopType looping_type = port_->looping_type();
 
 	// Read by the reader only when the pitch changes; without a pitch change no interpolation runs.
 	int32_t interpolation_buffer_size = dsp::fixed::kInterpolationMaxNumSamples;
@@ -125,7 +125,7 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 			bool use_cache = true;
 			// If looping, make sure the loop isn't too short. If so, caching just wouldn't sound good /
 			// accurate
-			if (looping_type != LoopType::None) {
+			if (looping_type != dsp::fixed::sample_read::LoopType::None) {
 				SamplePlaybackPort::LoopPoints loop = port_->loop_points();
 
 				int32_t loop_length = loop.end - loop.start;
@@ -294,7 +294,8 @@ uint32_t SampleSource::stretch_to_undo_pitch(int32_t pitch_adjust_neutral_value,
 	if (phase_increment != stretch_cache_increment_ || pitch_adjust_neutral_value != stretch_cache_neutral_) {
 		stretch_cache_neutral_ = pitch_adjust_neutral_value;
 		stretch_cache_increment_ = phase_increment;
-		stretch_cache_ratio_ = ratio_undoing_pitch(pitch_adjust_neutral_value, phase_increment);
+		stretch_cache_ratio_ =
+		    dsp::fixed::timestretch::ratio_undoing_pitch(pitch_adjust_neutral_value, phase_increment);
 	}
 	return stretch_cache_ratio_;
 }

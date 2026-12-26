@@ -6,9 +6,7 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "definitions_cxx.hpp"
 #include "processing/engines/audio_engine.h"
-#include "synth/sources/sample/sample_stretch_port.h"
-#include "synth/sources/sample/sample_stretcher.h"
-#include "synth/sources/sample/stretch_context.h"
+import deluge.dsp.fixed.timestretch;
 
 import std.compat;
 import deluge.dsp.core;
@@ -25,9 +23,9 @@ namespace {
 namespace sr = dsp::fixed::sample_read;
 using dsp::Q;
 using dsp::UQ;
+using dsp::fixed::timestretch::SampleStretchPort;
 using sr::Direction;
 using sr::ReadHead;
-using synth::SampleStretchPort;
 
 /// Frames of the region every chunk aliases.
 constexpr int32_t kChunkFrames = 4096;
@@ -99,16 +97,16 @@ public:
 		std::ignore = ReadHead::seat(heads_[0], sources_[0], frame, UQ<24>{}, Direction::FORWARD);
 	}
 
-	[[nodiscard]] synth::SourceFacts facts() const override {
-		return synth::SourceFacts{.length_frames = kSampleFrames,
-		                          .channels = kChannels,
-		                          .byte_depth = kByteDepth,
-		                          .data_start_byte = kDataStart,
-		                          .start_marker_frame = 0,
-		                          .start_byte = kDataStart,
-		                          .end_or_loop_byte = kDataStart + (kSampleFrames * kFrameBytes),
-		                          .loop_ahead = std::nullopt,
-		                          .sample_rate = 44100};
+	[[nodiscard]] dsp::fixed::timestretch::SourceFacts facts() const override {
+		return dsp::fixed::timestretch::SourceFacts{.length_frames = kSampleFrames,
+		                                            .channels = kChannels,
+		                                            .byte_depth = kByteDepth,
+		                                            .data_start_byte = kDataStart,
+		                                            .start_marker_frame = 0,
+		                                            .start_byte = kDataStart,
+		                                            .end_or_loop_byte = kDataStart + (kSampleFrames * kFrameBytes),
+		                                            .loop_ahead = std::nullopt,
+		                                            .sample_rate = 44100};
 	}
 	[[nodiscard]] std::optional<int64_t> synced_position() const override { return std::nullopt; }
 	[[nodiscard]] std::optional<sr::FrameRun> run(int32_t frame, Direction direction) const override {
@@ -123,8 +121,9 @@ public:
 	                                                                         Direction /*direction*/) override {
 		return std::nullopt;
 	}
-	synth::PercFill fill_perc(int32_t /*from*/, int32_t to, Direction /*direction*/, int32_t /*max_frames*/) override {
-		synth::PercFill fill;
+	dsp::fixed::timestretch::PercFill fill_perc(int32_t /*from*/, int32_t to, Direction /*direction*/,
+	                                            int32_t /*max_frames*/) override {
+		dsp::fixed::timestretch::PercFill fill;
 		fill.filled_end = to;
 		return fill;
 	}
@@ -134,16 +133,17 @@ public:
 		heads_[spare].width_last = 0;
 		sources_[spare] = sources_[newer_];
 	}
-	synth::SeatResult seat_and_swap(int32_t frame, UQ<24> phase, LoopType /*loop*/) override {
+	dsp::fixed::timestretch::SeatResult seat_and_swap(int32_t frame, UQ<24> phase,
+	                                                  dsp::fixed::sample_read::LoopType /*loop*/) override {
 		const int spare = 1 - newer_;
 		if (ReadHead::seat(heads_[spare], sources_[spare], frame, phase, Direction::FORWARD) != sr::Residency::READY
 		    || !ReadHead::walk(heads_[spare], sources_[spare], {}, Direction::FORWARD)) {
-			return synth::SeatResult::NotReady;
+			return dsp::fixed::timestretch::SeatResult::NotReady;
 		}
 		newer_ = spare;
-		return synth::SeatResult::Started;
+		return dsp::fixed::timestretch::SeatResult::Started;
 	}
-	bool read(Head head, std::span<Q<31>> out, int32_t frames, synth::HeadGain gain) override {
+	bool read(Head head, std::span<Q<31>> out, int32_t frames, dsp::fixed::timestretch::HeadGain gain) override {
 		const int which = slot(head);
 		ReadHead::Output output{.out = out, .out_channels = kChannels, .amplitude = gain.level, .step = gain.step};
 		// The port holds the case's rate as its 8.24 word, as the app's port holds the voice's
@@ -152,14 +152,14 @@ public:
 		                      dsp::fixed::WindowedSincKernel::variant_for(static_cast<int32_t>(increment_)), nullptr,
 		                      AudioEngine::readStaging(), Direction::FORWARD);
 	}
-	[[nodiscard]] synth::HeadMark mark(Head head) const override {
+	[[nodiscard]] dsp::fixed::timestretch::HeadMark mark(Head head) const override {
 		const ReadHead::State& state = heads_[slot(head)];
 		const sr::ReadFacts facts{.data_start_byte = kDataStart,
 		                          .end_byte = kDataStart + (kSampleFrames * kFrameBytes),
 		                          .channels = kChannels,
 		                          .byte_depth = kByteDepth};
-		return synth::HeadMark{.play_byte = ReadHead::play_byte(state, facts, Direction::FORWARD, true),
-		                       .phase = state.phase};
+		return dsp::fixed::timestretch::HeadMark{
+		    .play_byte = ReadHead::play_byte(state, facts, Direction::FORWARD, true), .phase = state.phase};
 	}
 	[[nodiscard]] bool cursors_meet() const override {
 		const auto& newer = heads_[newer_].cursor;
@@ -172,12 +172,12 @@ public:
 		}
 		return std::get<ReadHead::Ended>(newer).zero_taps == std::get<ReadHead::Ended>(older).zero_taps;
 	}
-	void keep(synth::Reservation& reservation, int32_t /*frame*/, Direction /*direction*/) override {
+	void keep(dsp::fixed::timestretch::Reservation& reservation, int32_t /*frame*/, Direction /*direction*/) override {
 		reservation.held = &token_;
 	}
-	void let_go(synth::Reservation& reservation) override { reservation.held = nullptr; }
-	void hold(synth::PercChunk /*chunk*/) override {}
-	void drop(synth::PercChunk /*chunk*/) override {}
+	void let_go(dsp::fixed::timestretch::Reservation& reservation) override { reservation.held = nullptr; }
+	void hold(dsp::fixed::timestretch::PercChunk /*chunk*/) override {}
+	void drop(dsp::fixed::timestretch::PercChunk /*chunk*/) override {}
 
 private:
 	[[nodiscard]] int slot(Head head) const { return head == Head::Newer ? newer_ : 1 - newer_; }
@@ -196,11 +196,11 @@ constexpr int32_t kVoiceWarmUpFrames = 44'100;
 struct VoiceRig {
 	explicit VoiceRig(uint32_t increment) : port(increment) {}
 	BenchStretchPort port;
-	synth::SampleStretcher stretcher{};
-	synth::HopBudget budget{};
+	dsp::fixed::timestretch::SampleStretcher stretcher{};
+	dsp::fixed::timestretch::HopBudget budget{};
 	dsp::fixed::Cong noise{0x1234'5678};
-	synth::TailBuffers tails{};
-	synth::StretchContext context{.budget = &budget, .noise = &noise, .tails = &tails};
+	dsp::fixed::timestretch::TailBuffers tails{};
+	dsp::fixed::timestretch::StretchContext context{.budget = &budget, .noise = &noise, .tails = &tails};
 	std::array<Q<31>, kMaxBlock * 2> out{};
 };
 
@@ -208,17 +208,17 @@ struct VoiceRig {
 alignas(8) PLACE_SDRAM_BSS std::array<uint8_t, sizeof(VoiceRig)> voice_rig_storage;
 VoiceRig* voice_rig = nullptr;
 
-synth::SampleStretcher::Motion voice_motion(const StretchVoiceConfig& config) {
+dsp::fixed::timestretch::SampleStretcher::Motion voice_motion(const StretchVoiceConfig& config) {
 	// The case's configuration holds its ratio and rate as 8.24 words, as the reader cases hold theirs
 	return {.ratio = synth::Ratio::from_raw(config.ratio),
-	        .increment = synth::Increment::from_raw(config.pitch_increment),
+	        .increment = dsp::fixed::sample_read::Increment::from_raw(config.pitch_increment),
 	        .direction = Direction::FORWARD};
 }
 
-synth::SampleStretcher::Part voice_part(const StretchVoiceConfig& config, int32_t frames) {
+dsp::fixed::timestretch::SampleStretcher::Part voice_part(const StretchVoiceConfig& config, int32_t frames) {
 	return {.frames = frames,
 	        .motion = voice_motion(config),
-	        .loop = LoopType::None,
+	        .loop = dsp::fixed::sample_read::LoopType::None,
 	        .writing_cache = false,
 	        .cache_in_use = false,
 	        .out_channels = kChannels};
@@ -230,7 +230,7 @@ void voice_block(VoiceRig& rig, const StretchVoiceConfig& config, std::size_t n)
 	rig.budget.new_routine();
 	rig.stretcher.prepare(rig.port, rig.context, voice_motion(config), frames, false);
 	// A steady note's amplitude word, as the stretcher specs give it
-	const synth::StretchAmplitude amplitude{.amplitude = Q<31>::from_raw(1 << 26), .step = Q<31>{}};
+	const dsp::fixed::timestretch::StretchAmplitude amplitude{.amplitude = Q<31>::from_raw(1 << 26), .step = Q<31>{}};
 	std::ignore = rig.stretcher.render(rig.port, rig.context, voice_part(config, frames),
 	                                   std::span<Q<31>>(rig.out.data(), n * kChannels), amplitude);
 }
@@ -252,8 +252,9 @@ void StretchVoiceCase::setup(std::size_t /*n*/) {
 	voice_rig = new (voice_rig_storage.data()) VoiceRig(config_.pitch_increment); // NOLINT
 	voice_rig->port.seat_newer(kStartFrame);
 	std::ignore = voice_rig->stretcher.begin(voice_rig->port, voice_rig->context,
-	                                         synth::SourcePosition(int64_t{kStartFrame} << 24), voice_motion(config_),
-	                                         LoopType::None, synth::SampleStretcher::Plain{});
+	                                         dsp::fixed::timestretch::SourcePosition(int64_t{kStartFrame} << 24),
+	                                         voice_motion(config_), dsp::fixed::sample_read::LoopType::None,
+	                                         dsp::fixed::timestretch::SampleStretcher::Plain{});
 	for (int32_t done = 0; done < kVoiceWarmUpFrames; done += kMaxBlock) {
 		voice_block(*voice_rig, config_, kMaxBlock);
 	}

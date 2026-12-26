@@ -16,10 +16,6 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/sources/sample/sample_stretch_port.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
@@ -37,13 +33,13 @@ struct StretchReadParams {
 	int32_t kernel = 0;
 	int32_t channels_after_condensing = 0;
 	int32_t priority_rating = 1;
-	LoopType loop = LoopType::None;
+	deluge::dsp::fixed::sample_read::LoopType loop = deluge::dsp::fixed::sample_read::LoopType::None;
 };
 
 /// @brief The time stretcher's port over a voice-sample (decision 1 of docs/dev/time_stretcher_design.md): its sample,
 /// its playback guide and its two read heads, the voice-sample's own reader the newer and its spare the older. Built on
 /// the stack for each call. A port built for `end` alone may have no guide: `end` only lets go.
-class VoiceSampleStretchPort final : public deluge::synth::SampleStretchPort {
+class VoiceSampleStretchPort final : public deluge::dsp::fixed::timestretch::SampleStretchPort {
 public:
 	VoiceSampleStretchPort(VoiceSample& voice, Sample& sample, SamplePlaybackGuide* guide,
 	                       const StretchReadParams& params)
@@ -52,22 +48,25 @@ public:
 	/// @brief The next part's read parameters: the channels a read writes change when a cache is let go mid-block.
 	void set_params(const StretchReadParams& params) { params_ = params; }
 
-	[[nodiscard]] deluge::synth::SourceFacts facts() const override;
+	[[nodiscard]] deluge::dsp::fixed::timestretch::SourceFacts facts() const override;
 	[[nodiscard]] std::optional<int64_t> synced_position() const override;
 	[[nodiscard]] std::optional<deluge::dsp::fixed::sample_read::FrameRun> run(int32_t frame,
 	                                                                           Direction direction) const override;
 	[[nodiscard]] std::optional<deluge::dsp::fixed::timestretch::PercWindow> perc_at(int32_t pixel,
 	                                                                                 Direction direction) override;
-	deluge::synth::PercFill fill_perc(int32_t from, int32_t to, Direction direction, int32_t max_frames) override;
+	deluge::dsp::fixed::timestretch::PercFill fill_perc(int32_t from, int32_t to, Direction direction,
+	                                                    int32_t max_frames) override;
 	void shadow() override;
-	deluge::synth::SeatResult seat_and_swap(int32_t frame, deluge::dsp::UQ<24> phase, LoopType loop) override;
-	bool read(Head head, std::span<deluge::dsp::Q<31>> out, int32_t frames, deluge::synth::HeadGain gain) override;
-	[[nodiscard]] deluge::synth::HeadMark mark(Head head) const override;
+	deluge::dsp::fixed::timestretch::SeatResult seat_and_swap(int32_t frame, deluge::dsp::UQ<24> phase,
+	                                                          deluge::dsp::fixed::sample_read::LoopType loop) override;
+	bool read(Head head, std::span<deluge::dsp::Q<31>> out, int32_t frames,
+	          deluge::dsp::fixed::timestretch::HeadGain gain) override;
+	[[nodiscard]] deluge::dsp::fixed::timestretch::HeadMark mark(Head head) const override;
 	[[nodiscard]] bool cursors_meet() const override;
-	void keep(deluge::synth::Reservation& reservation, int32_t frame, Direction direction) override;
-	void let_go(deluge::synth::Reservation& reservation) override;
-	void hold(deluge::synth::PercChunk chunk) override;
-	void drop(deluge::synth::PercChunk chunk) override;
+	void keep(deluge::dsp::fixed::timestretch::Reservation& reservation, int32_t frame, Direction direction) override;
+	void let_go(deluge::dsp::fixed::timestretch::Reservation& reservation) override;
+	void hold(deluge::dsp::fixed::timestretch::PercChunk chunk) override;
+	void drop(deluge::dsp::fixed::timestretch::PercChunk chunk) override;
 
 private:
 	/// @brief The voice-sample's slot of @p head: the newer's, or the spare's.

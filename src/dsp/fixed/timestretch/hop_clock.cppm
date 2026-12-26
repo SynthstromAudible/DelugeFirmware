@@ -14,15 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/sources/sample/stretch_context.h"
+export module deluge.dsp.fixed.timestretch:hop_clock;
 
 import std.compat;
-import deluge.dsp.fixed.sample_read;
 import deluge.base.numeric.int_limits;
+import deluge.dsp.fixed.sample_read;
+import :context;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief When the time stretcher hops: the output frames to its next hop, and how often a due hop has waited for the
@@ -98,4 +98,4 @@ private:
 	uint8_t passed_over_ = 0; ///< Wraps, as the legacy's byte does.
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

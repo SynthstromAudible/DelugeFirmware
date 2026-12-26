@@ -14,14 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.timestretch:context;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
-import deluge.dsp.fixed.timestretch;
+import :cache_tail;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief What every time stretcher shares, owned by the engine: the audio routine's hop budget, the noise stream and
@@ -61,10 +62,10 @@ struct TailLoan {
 class TailBuffers {
 public:
 	static constexpr int32_t kCount = 8;
-	static constexpr int32_t kWords = 2 * dsp::fixed::timestretch::kCacheTailCapacity;
+	static constexpr int32_t kWords = 2 * kCacheTailCapacity;
 
 	/// @brief The lowest free buffer, or nullopt when all are lent.
-	[[nodiscard]] std::optional<TailLoan> lend() {
+	[[nodiscard]] constexpr std::optional<TailLoan> lend() {
 		const auto free = static_cast<uint8_t>(~lent_);
 		if (free == 0) {
 			return std::nullopt;
@@ -74,8 +75,8 @@ public:
 		return TailLoan{.words = std::span<dsp::Q<31>>(buffers_[slot]), .slot = slot};
 	}
 	/// @brief @p loan's buffer is free again.
-	void give_back(TailLoan loan) { lent_ &= static_cast<uint8_t>(~(1u << loan.slot)); }
-	[[nodiscard]] int32_t free_count() const { return kCount - std::popcount(lent_); }
+	constexpr void give_back(TailLoan loan) { lent_ &= static_cast<uint8_t>(~(1u << loan.slot)); }
+	[[nodiscard]] constexpr int32_t free_count() const { return kCount - std::popcount(lent_); }
 
 private:
 	std::array<std::array<dsp::Q<31>, kWords>, kCount> buffers_{};
@@ -90,4 +91,4 @@ struct StretchContext {
 	TailBuffers* tails;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

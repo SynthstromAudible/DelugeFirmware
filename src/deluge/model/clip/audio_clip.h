@@ -33,6 +33,7 @@ import std.compat;
 
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
 class VoiceSample;
 class SampleRecorder;
@@ -260,7 +261,7 @@ private:
 	AudioClip* nextClipInSection{};
 	void removeClipFromSection(AudioClip* clip);
 	void detachAudioClipFromOutput(Song* song, bool shouldRetainLinksToOutput, bool shouldTakeParamManagerWith = false);
-	LoopType getLoopingType(ModelStackWithTimelineCounter const* modelStack);
+	deluge::dsp::fixed::sample_read::LoopType getLoopingType(ModelStackWithTimelineCounter const* modelStack);
 	void clearSample(Song& song, Action* action);
 	/// Priority for loading our Clusters: ahead of every Voice of the same VoicePriority (lower = more urgent).
 	[[nodiscard]] int32_t getClusterPriority() const;

@@ -14,17 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/types/loop_type.h"
+export module deluge.dsp.fixed.timestretch:stretch_port;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
-import deluge.dsp.fixed.timestretch;
+import :perc_fill;
+import :hop_planner;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief How the time stretcher reaches the sample it stretches: its own port, implemented app-side over a
@@ -37,12 +36,11 @@ struct SourceFacts {
 	int32_t channels{};
 	int32_t byte_depth{};
 	int32_t data_start_byte{};
-	int32_t start_marker_frame{}; ///< B8: the first frame played, in the play direction.
-	int32_t start_byte{};         ///< S6, and a fudge's start: the guide's start byte after a loop.
-	int32_t end_or_loop_byte{};   ///< Q4.
-	std::optional<dsp::fixed::timestretch::LoopAhead>
-	    loop_ahead;        ///< B7, while the stretcher-made loop has a pre-margin.
-	int32_t sample_rate{}; ///< A3 and the hop-back reach.
+	int32_t start_marker_frame{};        ///< B8: the first frame played, in the play direction.
+	int32_t start_byte{};                ///< S6, and a fudge's start: the guide's start byte after a loop.
+	int32_t end_or_loop_byte{};          ///< Q4.
+	std::optional<LoopAhead> loop_ahead; ///< B7, while the stretcher-made loop has a pre-margin.
+	int32_t sample_rate{};               ///< A3 and the hop-back reach.
 };
 
 /// @brief How a seat went (H1): started; not started, its chunk not ready; started, but holding no chunk.
@@ -86,14 +84,13 @@ public:
 	[[nodiscard]] virtual std::optional<dsp::fixed::sample_read::FrameRun> run(int32_t frame,
 	                                                                           Direction direction) const = 0;
 	// The perc analysis
-	[[nodiscard]] virtual std::optional<dsp::fixed::timestretch::PercWindow> perc_at(int32_t pixel,
-	                                                                                 Direction direction) = 0;
+	[[nodiscard]] virtual std::optional<PercWindow> perc_at(int32_t pixel, Direction direction) = 0;
 	virtual PercFill fill_perc(int32_t from, int32_t to, Direction direction, int32_t max_frames) = 0;
 	// The heads, by role
 	/// @brief The spare head becomes a level copy of the newer, its width last time 0 (H1, R10).
 	virtual void shadow() = 0;
 	/// @brief Seats the spare at @p frame with @p phase (H1) and, only once it has started, swaps the roles.
-	virtual SeatResult seat_and_swap(int32_t frame, dsp::UQ<24> phase, LoopType loop) = 0;
+	virtual SeatResult seat_and_swap(int32_t frame, dsp::UQ<24> phase, dsp::fixed::sample_read::LoopType loop) = 0;
 	/// @brief Mixes @p frames of @p head into @p out at @p gain (R11). False once the head has stopped.
 	virtual bool read(Head head, std::span<dsp::Q<31>> out, int32_t frames, HeadGain gain) = 0;
 	[[nodiscard]] virtual HeadMark mark(Head head) const = 0;
@@ -106,4 +103,4 @@ public:
 	virtual void drop(PercChunk chunk) = 0;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

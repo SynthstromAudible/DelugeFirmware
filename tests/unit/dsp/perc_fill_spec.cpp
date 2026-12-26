@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// What one perc fill tells the time stretcher (synth/sources/sample/perc_fill.h): the chunks it touched, once each,
+// What one perc fill tells the time stretcher (dsp/fixed/timestretch/perc_fill.cppm): the chunks it touched, once each,
 // and a chunk past the two a fill can touch reported rather than lost silently; and the memo of the last fill that
 // decides whether a block fills (P4), against the legacy's records.
 
-#include "synth/sources/sample/perc_fill.h"
+import deluge.dsp.fixed.timestretch;
 
 #include <cstddef>
 #include <cstdint>
@@ -32,10 +32,10 @@
 
 namespace {
 namespace r = time_stretcher_records;
-using deluge::synth::FillRange;
-using deluge::synth::PercChunk;
-using deluge::synth::PercFill;
-using deluge::synth::PercFillMemo;
+using deluge::dsp::fixed::timestretch::FillRange;
+using deluge::dsp::fixed::timestretch::PercChunk;
+using deluge::dsp::fixed::timestretch::PercFill;
+using deluge::dsp::fixed::timestretch::PercFillMemo;
 
 // The P4 rows the memo disagrees with: whether it fills, and where and how far.
 std::size_t perc_fill_mismatches() {
@@ -54,7 +54,7 @@ std::size_t perc_fill_mismatches() {
 } // namespace
 
 // clang-format off
-describe perc_fill_spec_body("deluge::synth::PercFill", ${
+describe perc_fill_spec_body("deluge::dsp::fixed::timestretch::PercFill", ${
 	it("notes each chunk once, in the order first touched", _ {
 		PercFill fill;
 		expect(fill.touch({.reversed = false, .index = 3}) ? 1 : 0).to_equal(1);

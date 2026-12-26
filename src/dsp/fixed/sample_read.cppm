@@ -22,6 +22,7 @@ export module deluge.dsp.fixed.sample_read;
 
 export import :frame_source;
 export import :gather;
+export import :loop_type;
 export import :mixed_in;
 export import :native_quads;
 export import :quad_mix;

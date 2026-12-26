@@ -95,8 +95,7 @@
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/envelope.h"
-#include "synth/sources/sample/sample_stretcher.h"
-#include "synth/sources/sample/stretch_context.h"
+import deluge.dsp.fixed.timestretch;
 #include "synth/voice/voice_host.h"
 #include "util/audio_owned_list.h"
 #include "util/boot.h"
@@ -536,10 +535,10 @@ bool renderInStereo = true;
 bool bypassCulling = false;
 namespace {
 /// The routine's hops, across stretchers and the pitch shifter (S3).
-deluge::synth::HopBudget g_hopBudget;
+deluge::dsp::fixed::timestretch::HopBudget g_hopBudget;
 /// Decision 2: the cache-tail buffers a stretcher leaving a cache is lent, made with the engine so the render
 /// allocates none.
-PLACE_ENGINE_STATIC deluge::synth::TailBuffers g_tailBuffers;
+PLACE_ENGINE_STATIC deluge::dsp::fixed::timestretch::TailBuffers g_tailBuffers;
 /// The sample reads' staging, in on-chip memory with the engine: 4 KB the audio routine's interrupt stack could not
 /// spare.
 deluge::dsp::fixed::sample_read::Staging g_readStaging;
@@ -2167,7 +2166,7 @@ void voiceSampleUnassigned(VoiceSample* voiceSample) {
 	VoiceSamplePool::recycle(voiceSample);
 }
 
-deluge::synth::SampleStretcher* solicitStretcher() {
+deluge::dsp::fixed::timestretch::SampleStretcher* solicitStretcher() {
 	try {
 		return SampleStretcherPool::get().acquire().release();
 	} catch (deluge::exception e) {
@@ -2176,11 +2175,11 @@ deluge::synth::SampleStretcher* solicitStretcher() {
 }
 
 // There are no destructors: the stretcher's end has given everything back
-void stretcherUnassigned(deluge::synth::SampleStretcher* stretcher) {
+void stretcherUnassigned(deluge::dsp::fixed::timestretch::SampleStretcher* stretcher) {
 	SampleStretcherPool::recycle(stretcher);
 }
 
-deluge::synth::HopBudget& hopBudget() {
+deluge::dsp::fixed::timestretch::HopBudget& hopBudget() {
 	return g_hopBudget;
 }
 
@@ -2188,8 +2187,8 @@ deluge::dsp::fixed::sample_read::Staging& readStaging() {
 	return g_readStaging;
 }
 
-deluge::synth::StretchContext stretchContext() {
-	return deluge::synth::StretchContext{
+deluge::dsp::fixed::timestretch::StretchContext stretchContext() {
+	return deluge::dsp::fixed::timestretch::StretchContext{
 	    .budget = &g_hopBudget, .noise = &deluge::synth_noise, .tails = &g_tailBuffers};
 }
 

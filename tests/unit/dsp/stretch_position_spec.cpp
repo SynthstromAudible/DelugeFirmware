@@ -15,11 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The time stretcher's position, loop and exit arithmetic (synth/sources/sample/stretch_position.h) against the
+// The time stretcher's position, loop and exit arithmetic (dsp/fixed/timestretch/position.cppm) against the
 // legacy's records: the advance (Q1), the whole frame (Q2), a stretch's start (Q3), a synced hop (S6), the loop check
 // (Q4) and the exit (E1).
-
-#include "synth/sources/sample/stretch_position.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -33,14 +31,14 @@ import deluge.dsp.fixed.timestretch;
 
 namespace {
 namespace r = time_stretcher_records;
-using deluge::synth::combined_increment;
-using deluge::synth::Direction;
-using deluge::synth::ExitFacts;
-using deluge::synth::Increment;
-using deluge::synth::LoopBytes;
-using deluge::synth::LoopStep;
-using deluge::synth::Ratio;
-using deluge::synth::SourcePosition;
+using deluge::dsp::fixed::sample_read::Direction;
+using deluge::dsp::fixed::sample_read::Increment;
+using deluge::dsp::fixed::timestretch::combined_increment;
+using deluge::dsp::fixed::timestretch::ExitFacts;
+using deluge::dsp::fixed::timestretch::LoopBytes;
+using deluge::dsp::fixed::timestretch::LoopStep;
+using deluge::dsp::fixed::timestretch::Ratio;
+using deluge::dsp::fixed::timestretch::SourcePosition;
 
 Direction direction(int8_t d) {
 	return d == 1 ? Direction::FORWARD : Direction::REVERSE;
@@ -77,7 +75,7 @@ ExitFacts facts(bool begun, bool fudge, bool meet) {
 } // namespace
 
 // clang-format off
-describe stretch_position_spec_body("deluge::synth::SourcePosition", ${
+describe stretch_position_spec_body("deluge::dsp::fixed::timestretch::SourcePosition", ${
 	it("advances as the legacy did (Q1)", _ {
 		std::size_t bad = 0;
 		for (const auto& row : r::kAdvanceGoldens) {
@@ -118,7 +116,7 @@ describe stretch_position_spec_body("deluge::synth::SourcePosition", ${
 			const LoopBytes bytes{.data_start = row.data_start, .bytes_per_frame = row.bytes_per_frame,
 			                      .loop_end_byte = row.loop_end_byte, .restart_byte = row.restart_byte,
 			                      .looping = row.looping};
-			const LoopStep step = deluge::synth::loop_step(SourcePosition(row.position), row.combined, row.frames,
+			const LoopStep step = deluge::dsp::fixed::timestretch::loop_step(SourcePosition(row.position), row.combined, row.frames,
 			                                               direction(row.direction), bytes);
 			bad += static_cast<uint8_t>(step.kind) == row.kind ? 0 : 1;
 			if (step.kind == LoopStep::Kind::Read || step.kind == LoopStep::Kind::Shorten) {
@@ -137,7 +135,7 @@ describe stretch_position_spec_body("deluge::synth::SourcePosition", ${
 			const ExitFacts f{.begun_this_block = row.begun_this_block, .fudge = row.fudge,
 			                  .ratio = Ratio::from_raw(row.ratio), .cursors_meet = row.cursors_meet,
 			                  .synced = row.synced, .sync_lag = row.lag};
-			bad += deluge::synth::may_end(f) == row.ends ? 0 : 1;
+			bad += deluge::dsp::fixed::timestretch::may_end(f) == row.ends ? 0 : 1;
 		}
 		expect(bad).to_equal(std::size_t{0});
 	});
@@ -152,9 +150,9 @@ describe stretch_position_spec_body("deluge::synth::SourcePosition", ${
 	});
 
 	it("never ends a stretch in the block it began, or a fudge", _ {
-		expect(deluge::synth::may_end(facts(false, false, true)) ? 1 : 0).to_equal(1);
-		expect(deluge::synth::may_end(facts(true, false, true)) ? 1 : 0).to_equal(0);
-		expect(deluge::synth::may_end(facts(false, true, true)) ? 1 : 0).to_equal(0);
+		expect(deluge::dsp::fixed::timestretch::may_end(facts(false, false, true)) ? 1 : 0).to_equal(1);
+		expect(deluge::dsp::fixed::timestretch::may_end(facts(true, false, true)) ? 1 : 0).to_equal(0);
+		expect(deluge::dsp::fixed::timestretch::may_end(facts(false, true, true)) ? 1 : 0).to_equal(0);
 	});
 });
 // clang-format on

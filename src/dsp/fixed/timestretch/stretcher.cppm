@@ -14,22 +14,24 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/sources/sample/hop_clock.h"
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/sources/sample/sample_stretch_port.h"
-#include "synth/sources/sample/stretch_context.h"
-#include "synth/sources/sample/stretch_leases.h"
-#include "synth/sources/sample/stretch_mix.h"
-#include "synth/sources/sample/stretch_position.h"
-#include "synth/types/loop_type.h"
+export module deluge.dsp.fixed.timestretch:stretcher;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.timestretch;
+import deluge.dsp.fixed.sample_read;
+import :context;
+import :hop_clock;
+import :leases;
+import :mix;
+import :perc_fill;
+import :position;
+import :stretch_port;
+import :cache_tail;
+import :crossfade;
+import :hop_tuning;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief The playback-side time stretcher (section 2.7 of docs/dev/time_stretcher_design.md): one per stretched
@@ -49,7 +51,7 @@ public:
 	struct Plain {};
 	/// @brief A plain begin whose older head is the cached audio it leaves (C1 to C3).
 	struct FromCacheTail {
-		dsp::fixed::timestretch::CacheWindow window;
+		CacheWindow window;
 		int32_t channels;
 	};
 	/// @brief A begin only to crossfade into the loop's pre-margin before a loop end @p output_frames_to_loop frames
@@ -63,7 +65,7 @@ public:
 	struct Part {
 		int32_t frames;
 		Motion motion;
-		LoopType loop;
+		dsp::fixed::sample_read::LoopType loop;
 		bool writing_cache;
 		bool cache_in_use; ///< A cache is written or read: a loop crossfade's head cannot move to align (B7).
 		int32_t out_channels;
@@ -76,7 +78,7 @@ public:
 
 	/// @brief Begins stretching at @p position. False: a fudge's seat failed (the audio clip then lets the voice go).
 	[[nodiscard]] bool begin(SampleStretchPort& port, StretchContext& context, SourcePosition position, Motion motion,
-	                         LoopType loop, Opening opening);
+	                         dsp::fixed::sample_read::LoopType loop, Opening opening);
 	/// @brief The block's perc fill (P4), once a block before its parts.
 	void prepare(SampleStretchPort& port, StretchContext& context, const Motion& motion, int32_t block_frames,
 	             bool writing_cache);
@@ -90,28 +92,28 @@ public:
 	void end(SampleStretchPort& port, StretchContext& context);
 	/// @brief Whether stretching may end now (E1).
 	[[nodiscard]] bool may_end(const SampleStretchPort& port, Ratio ratio, bool synced, int32_t sync_lag) const;
-	[[nodiscard]] int32_t frame(Direction direction) const { return position_.frame(direction); }
-	[[nodiscard]] SourcePosition position() const { return position_; }
+	[[nodiscard]] constexpr int32_t frame(Direction direction) const { return position_.frame(direction); }
+	[[nodiscard]] constexpr SourcePosition position() const { return position_; }
 	[[nodiscard]] bool newer_reading() const;
 	/// @brief Either head reads: a block whose cache is written takes zeros when neither does.
 	[[nodiscard]] bool sounding() const;
-	[[nodiscard]] bool is_fudge() const { return fudge_; }
-	[[nodiscard]] const HopClock& clock() const { return clock_; }
+	[[nodiscard]] constexpr bool is_fudge() const { return fudge_; }
+	[[nodiscard]] constexpr const HopClock& clock() const { return clock_; }
 
 private:
 	struct SpareHead {}; ///< The older head is the voice-sample's spare.
 	/// The older head is still in the newer's place: a hop past the end leaves the newer fading there, unseated (B6).
 	struct NewerSlot {};
-	using Older = std::variant<SpareHead, NewerSlot, dsp::fixed::timestretch::CacheTail>;
+	using Older = std::variant<SpareHead, NewerSlot, CacheTail>;
 	struct Shadowed {};  ///< A plain begin before its first segment ends (X3).
 	struct Solo {};      ///< The newer head reads alone.
 	struct Crossfading { ///< Both read; the older fades out.
-		dsp::fixed::timestretch::CrossfadeRamp ramp;
+		CrossfadeRamp ramp;
 		Older older;
 		std::optional<TailLoan> tail;
 	};
 	struct Fading { ///< The newer has stopped; the older fades out alone.
-		dsp::fixed::timestretch::CrossfadeRamp ramp;
+		CrossfadeRamp ramp;
 		Older older;
 		std::optional<TailLoan> tail;
 	};
@@ -122,7 +124,7 @@ private:
 	struct Heads {
 		bool newer;
 		bool older;
-		dsp::fixed::timestretch::CrossfadeRamp ramp;
+		CrossfadeRamp ramp;
 		Older older_head;
 		std::optional<TailLoan> tail;
 	};
@@ -146,4 +148,4 @@ private:
 	bool begun_this_block_ = false;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

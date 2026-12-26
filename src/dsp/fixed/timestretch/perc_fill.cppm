@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.timestretch:perc_fill;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief What one fill of a sample's perc store tells the time stretcher reading it: where the filled zone ends, which
@@ -101,4 +102,4 @@ struct PercFillMemo {
 	}
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

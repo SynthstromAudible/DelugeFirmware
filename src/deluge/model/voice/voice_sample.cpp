@@ -36,9 +36,6 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/multi_range/multisample_range.h"
-#include "synth/sources/sample/sample_stretcher.h"
-#include "synth/sources/sample/stretch_mix.h"
-#include "synth/sources/sample/stretch_position.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
@@ -46,6 +43,8 @@ import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.timestretch;
+
+using deluge::dsp::fixed::sample_read::LoopType;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 using deluge::dsp::fixed::kMaxSampleValue;
@@ -101,7 +100,7 @@ void VoiceSample::endTimeStretching() {
 	if (stretcher != nullptr) {
 		// Its end only lets go, so the port needs no guide
 		VoiceSampleStretchPort port(*this, *stretchedSample_, nullptr, StretchReadParams{});
-		deluge::synth::StretchContext context = AudioEngine::stretchContext();
+		deluge::dsp::fixed::timestretch::StretchContext context = AudioEngine::stretchContext();
 		stretcher->end(port, context);
 		// The spare head's lease closes with its cursor and the chunks the cursor pinned, as the legacy stretcher's
 		// older head closed when the stretcher was recycled
@@ -339,17 +338,20 @@ bool VoiceSample::fudgeTimeStretchingToAvoidClick(Sample* sample, SamplePlayback
 	stretchedSample_ = sample;
 
 	// The play byte may lie before the data's start (as in weShouldBeTimeStretchingNow, after leaving a cache)
-	const deluge::synth::SourcePosition position = deluge::synth::SourcePosition::from_play_byte(
-	    getPlayByteLowLevel(sample, guide), sample->audioDataStartPosBytes, sample->numChannels * sample->byteDepth);
+	const deluge::dsp::fixed::timestretch::SourcePosition position =
+	    deluge::dsp::fixed::timestretch::SourcePosition::from_play_byte(getPlayByteLowLevel(sample, guide),
+		                                                                sample->audioDataStartPosBytes,
+		                                                                sample->numChannels * sample->byteDepth);
 	VoiceSampleStretchPort port(
 	    *this, *sample, guide, StretchReadParams{.phase_increment = phaseIncrement, .priority_rating = priorityRating});
-	deluge::synth::StretchContext context = AudioEngine::stretchContext();
-	const deluge::synth::SampleStretcher::Motion motion{
-	    .ratio = deluge::synth::Ratio::from_raw(kMaxSampleValue),
-	    .increment = deluge::synth::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)),
-	    .direction = playDirection == 1 ? deluge::synth::Direction::FORWARD : deluge::synth::Direction::REVERSE};
+	deluge::dsp::fixed::timestretch::StretchContext context = AudioEngine::stretchContext();
+	const deluge::dsp::fixed::timestretch::SampleStretcher::Motion motion{
+	    .ratio = deluge::dsp::fixed::timestretch::Ratio::from_raw(kMaxSampleValue),
+	    .increment = deluge::dsp::fixed::sample_read::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)),
+	    .direction = playDirection == 1 ? deluge::dsp::fixed::sample_read::Direction::FORWARD
+		                                : deluge::dsp::fixed::sample_read::Direction::REVERSE};
 	if (!stretcher->begin(port, context, position, motion, LoopType::None,
-	                      deluge::synth::SampleStretcher::Fudge{numSamplesTilLoop})) {
+	                      deluge::dsp::fixed::timestretch::SampleStretcher::Fudge{numSamplesTilLoop})) {
 		sample_log::warn("fudging FAIL!!!!"_f);
 		return false; // It's too late to salvage anything - our play pos has probably been mucked around
 	}
@@ -376,11 +378,12 @@ bool VoiceSample::weShouldBeTimeStretchingNow(Sample* sample, SamplePlaybackGuid
 	VoiceSampleStretchPort port(
 	    *this, *sample, guide,
 	    StretchReadParams{.phase_increment = phaseIncrement, .priority_rating = priorityRating, .loop = loopingType});
-	deluge::synth::StretchContext context = AudioEngine::stretchContext();
-	const deluge::synth::SampleStretcher::Motion motion{
-	    .ratio = deluge::synth::Ratio::from_raw(static_cast<uint32_t>(timeStretchRatio)),
-	    .increment = deluge::synth::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)),
-	    .direction = playDirection == 1 ? deluge::synth::Direction::FORWARD : deluge::synth::Direction::REVERSE};
+	deluge::dsp::fixed::timestretch::StretchContext context = AudioEngine::stretchContext();
+	const deluge::dsp::fixed::timestretch::SampleStretcher::Motion motion{
+	    .ratio = deluge::dsp::fixed::timestretch::Ratio::from_raw(static_cast<uint32_t>(timeStretchRatio)),
+	    .increment = deluge::dsp::fixed::sample_read::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)),
+	    .direction = playDirection == 1 ? deluge::dsp::fixed::sample_read::Direction::FORWARD
+		                                : deluge::dsp::fixed::sample_read::Direction::REVERSE};
 
 	// If not set up yet, do it
 	if (stretcher == nullptr) {
@@ -391,13 +394,15 @@ bool VoiceSample::weShouldBeTimeStretchingNow(Sample* sample, SamplePlaybackGuid
 		stretchedSample_ = sample;
 
 		// May be before the data's start, particularly reversed and just after leaving a cache
-		const deluge::synth::SourcePosition position = deluge::synth::SourcePosition::from_play_byte(
-		    getPlayByteLowLevel(sample, guide), sample->audioDataStartPosBytes,
-		    sample->numChannels * sample->byteDepth);
-		deluge::synth::SampleStretcher::Opening opening = deluge::synth::SampleStretcher::Plain{};
+		const deluge::dsp::fixed::timestretch::SourcePosition position =
+		    deluge::dsp::fixed::timestretch::SourcePosition::from_play_byte(getPlayByteLowLevel(sample, guide),
+			                                                                sample->audioDataStartPosBytes,
+			                                                                sample->numChannels * sample->byteDepth);
+		deluge::dsp::fixed::timestretch::SampleStretcher::Opening opening =
+		    deluge::dsp::fixed::timestretch::SampleStretcher::Plain{};
 		if (leavingCache != nullptr) {
-			opening =
-			    deluge::synth::SampleStretcher::FromCacheTail{.window = *leavingCache, .channels = sample->numChannels};
+			opening = deluge::dsp::fixed::timestretch::SampleStretcher::FromCacheTail{.window = *leavingCache,
+			                                                                          .channels = sample->numChannels};
 		}
 		(void)stretcher->begin(port, context, position, motion, loopingType, opening);
 		bool success = reassessReassessmentLocation(
@@ -744,8 +749,9 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* __restr
 				// We're only allowed to stop once all the play-pos's line up, otherwise there's a big ol' click (E1)
 				VoiceSampleStretchPort port(*this, *sample, guide, StretchReadParams{});
 				const bool synced = guide->sequenceSyncLengthTicks != 0;
-				const bool canExit = stretcher->may_end(port, deluge::synth::Ratio::from_raw(kMaxSampleValue), synced,
-				                                        synced ? guide->getNumSamplesLaggingBehindSync(this) : 0);
+				const bool canExit =
+				    stretcher->may_end(port, deluge::dsp::fixed::timestretch::Ratio::from_raw(kMaxSampleValue), synced,
+					                   synced ? guide->getNumSamplesLaggingBehindSync(this) : 0);
 				if (canExit) {
 					sample_log::debug("time stretcher no longer needed"_f);
 					endTimeStretching();
@@ -782,7 +788,7 @@ timeStretchingConsidered:
 	// X4's set-up: the voice's amplitude moved up for its mix, more when pitched and when stretching. The render's
 	// amplitude and step are words (stepped by whole multiples of the step), so they cross to the typed set-up and back
 	{
-		const deluge::synth::StretchAmplitude up = deluge::synth::stretch_amplitude(
+		const deluge::dsp::fixed::timestretch::StretchAmplitude up = deluge::dsp::fixed::timestretch::stretch_amplitude(
 		    deluge::dsp::Q<31>::from_raw(amplitude), deluge::dsp::Q<31>::from_raw(amplitudeIncrement),
 		    phaseIncrement != kMaxSampleValue, stretcher != nullptr);
 		amplitude = up.amplitude.raw();
@@ -795,16 +801,17 @@ timeStretchingConsidered:
 	}
 
 	if (stretcher != nullptr) {
-		combinedIncrement = deluge::synth::combined_increment(
-		    deluge::synth::Ratio::from_raw(static_cast<uint32_t>(timeStretchRatio)),
-		    deluge::synth::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)));
+		combinedIncrement = deluge::dsp::fixed::timestretch::combined_increment(
+		    deluge::dsp::fixed::timestretch::Ratio::from_raw(static_cast<uint32_t>(timeStretchRatio)),
+		    deluge::dsp::fixed::sample_read::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)));
 	}
 
 	// The stretcher's port and motion for this block's parts
-	const deluge::synth::SampleStretcher::Motion stretchMotion{
-	    .ratio = deluge::synth::Ratio::from_raw(static_cast<uint32_t>(timeStretchRatio)),
-	    .increment = deluge::synth::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)),
-	    .direction = playDirection == 1 ? deluge::synth::Direction::FORWARD : deluge::synth::Direction::REVERSE};
+	const deluge::dsp::fixed::timestretch::SampleStretcher::Motion stretchMotion{
+	    .ratio = deluge::dsp::fixed::timestretch::Ratio::from_raw(static_cast<uint32_t>(timeStretchRatio)),
+	    .increment = deluge::dsp::fixed::sample_read::Increment::from_raw(static_cast<uint32_t>(phaseIncrement)),
+	    .direction = playDirection == 1 ? deluge::dsp::fixed::sample_read::Direction::FORWARD
+		                                : deluge::dsp::fixed::sample_read::Direction::REVERSE};
 	auto stretchParams = [&](int32_t channelsAfterCondensing) {
 		return StretchReadParams{.phase_increment = phaseIncrement,
 		                         .interpolation_width = interpolationBufferSize,
@@ -814,15 +821,15 @@ timeStretchingConsidered:
 		                         .loop = loopingType};
 	};
 	auto stretchPart = [&](int32_t frames, int32_t outChannels) {
-		return deluge::synth::SampleStretcher::Part{.frames = frames,
-		                                            .motion = stretchMotion,
-		                                            .loop = loopingType,
-		                                            .writing_cache = cache != nullptr,
-		                                            .cache_in_use = cache != nullptr,
-		                                            .out_channels = outChannels};
+		return deluge::dsp::fixed::timestretch::SampleStretcher::Part{.frames = frames,
+		                                                              .motion = stretchMotion,
+		                                                              .loop = loopingType,
+		                                                              .writing_cache = cache != nullptr,
+		                                                              .cache_in_use = cache != nullptr,
+		                                                              .out_channels = outChannels};
 	};
 	VoiceSampleStretchPort stretchPort(*this, *sample, guide, stretchParams(numChannelsInOutputBuffer));
-	deluge::synth::StretchContext stretchContext = AudioEngine::stretchContext();
+	deluge::dsp::fixed::timestretch::StretchContext stretchContext = AudioEngine::stretchContext();
 
 	// Loop over and over until we've read all the samples we want, until numSamples is 0
 
@@ -1170,20 +1177,20 @@ uncachedPlaybackNotWriting:
 
 			// If time stretching but not synced, now is the time to check loop / end point
 			if (stretcher != nullptr && !guide->sequenceSyncLengthTicks) {
-				const deluge::synth::LoopBytes loopBytes{.data_start =
-				                                             static_cast<int32_t>(sample->audioDataStartPosBytes),
-				                                         .bytes_per_frame = bytesPerSample,
-				                                         .loop_end_byte = guide->getBytePosToEndOrLoopPlayback(),
-				                                         .restart_byte = guide->getBytePosToStartPlayback(true),
-				                                         .looping = loopingType != LoopType::None};
+				const deluge::dsp::fixed::timestretch::LoopBytes loopBytes{
+				    .data_start = static_cast<int32_t>(sample->audioDataStartPosBytes),
+				    .bytes_per_frame = bytesPerSample,
+				    .loop_end_byte = guide->getBytePosToEndOrLoopPlayback(),
+				    .restart_byte = guide->getBytePosToStartPlayback(true),
+				    .looping = loopingType != LoopType::None};
 				for (int32_t turns = 0;;) {
-					const deluge::synth::LoopStep step =
-					    deluge::synth::loop_step(stretcher->position(), combinedIncrement, numSamplesThisUncachedRead,
-						                         stretchMotion.direction, loopBytes);
-					if (step.kind == deluge::synth::LoopStep::Kind::End) {
+					const deluge::dsp::fixed::timestretch::LoopStep step = deluge::dsp::fixed::timestretch::loop_step(
+					    stretcher->position(), combinedIncrement, numSamplesThisUncachedRead, stretchMotion.direction,
+					    loopBytes);
+					if (step.kind == deluge::dsp::fixed::timestretch::LoopStep::Kind::End) {
 						return false;
 					}
-					if (step.kind != deluge::synth::LoopStep::Kind::Restart) {
+					if (step.kind != deluge::dsp::fixed::timestretch::LoopStep::Kind::Restart) {
 						// Only ever shorten - lengthening would overrun the output buffer
 						numSamplesThisUncachedRead = step.frames;
 						break;
@@ -1192,7 +1199,7 @@ uncachedPlaybackNotWriting:
 					stretcher->wrap_to(stretchPort, stretchContext, step.restart,
 					                   stretchPart(numSamplesThisUncachedRead, numChannelsInOutputBuffer));
 					// Without this bound, a tiny loop at an extreme stretch could hang the audio routine forever
-					deluge::contract::check(turns < deluge::synth::kMaxLoopTurns, "E169"_f);
+					deluge::contract::check(turns < deluge::dsp::fixed::timestretch::kMaxLoopTurns, "E169"_f);
 					turns++;
 				}
 			}
@@ -1300,12 +1307,13 @@ readNonTimestretched:
 
 			checkStack("timestretch");
 			stretchPort.set_params(stretchParams(stretchedChannels));
-			const deluge::synth::SampleStretcher::PartOutcome outcome = stretcher->render(
+			const deluge::dsp::fixed::timestretch::SampleStretcher::PartOutcome outcome = stretcher->render(
 			    stretchPort, stretchContext, stretchPart(numSamplesThisUncachedRead, stretchedChannels),
 			    std::span<deluge::dsp::Q<31>>(stretchedWritePos,
 				                              static_cast<size_t>(numSamplesThisUncachedRead * stretchedChannels)),
-			    deluge::synth::StretchAmplitude{.amplitude = deluge::dsp::Q<31>::from_raw(amplitude),
-				                                .step = deluge::dsp::Q<31>::from_raw(amplitudeIncrement)});
+			    deluge::dsp::fixed::timestretch::StretchAmplitude{
+			        .amplitude = deluge::dsp::Q<31>::from_raw(amplitude),
+			        .step = deluge::dsp::Q<31>::from_raw(amplitudeIncrement)});
 			if (outcome.note_ended) {
 				return false;
 			}
@@ -1327,7 +1335,7 @@ readNonTimestretched:
 
 				const auto frames = static_cast<size_t>(numSamplesThisUncachedRead);
 				deluge::dsp::Q<31> level = deluge::dsp::Q<31>::from_raw(amplitude);
-				deluge::synth::write_cache_frames(
+				deluge::dsp::fixed::timestretch::write_cache_frames(
 				    std::span<const deluge::dsp::Q<31>>(tempBuffer, frames * sampleSourceNumChannels),
 				    sampleSourceNumChannels,
 				    std::span<std::byte>(reinterpret_cast<std::byte*>(cacheWritePosNow),
@@ -1422,11 +1430,11 @@ loopBackToStartCached:
 				sample_log::debug("stretching"_f);
 
 				if (((VoiceSamplePlaybackGuide*)voiceSource)->shouldObeyLoopEndPointNow()) {
-					int32_t bytePos =
-					    stretcher->frame(voiceSource->playDirection == 1 ? deluge::synth::Direction::FORWARD
-						                                                 : deluge::synth::Direction::REVERSE)
-					        * (sample->byteDepth * sample->numChannels)
-					    + sample->audioDataStartPosBytes;
+					int32_t bytePos = stretcher->frame(voiceSource->playDirection == 1
+					                                       ? deluge::dsp::fixed::sample_read::Direction::FORWARD
+					                                       : deluge::dsp::fixed::sample_read::Direction::REVERSE)
+					                      * (sample->byteDepth * sample->numChannels)
+					                  + sample->audioDataStartPosBytes;
 					int32_t overshootBytes = (bytePos - ((VoiceSamplePlaybackGuide*)voiceSource)->loopEndPlaybackAtByte)
 					                         * voiceSource->playDirection;
 
@@ -1481,11 +1489,11 @@ loopBackToStartCached:
 				        || !((VoiceSamplePlaybackGuide*)voiceSource)
 				                ->noteOffReceived)) { // Wait, wouldn't there always be a
 				                                      // voiceSource->endPlaybackAtByte()?
-					int32_t bytePos =
-					    stretcher->frame(voiceSource->playDirection == 1 ? deluge::synth::Direction::FORWARD
-						                                                 : deluge::synth::Direction::REVERSE)
-					        * (sample->byteDepth * sample->numChannels)
-					    + sample->audioDataStartPosBytes;
+					int32_t bytePos = stretcher->frame(voiceSource->playDirection == 1
+					                                       ? deluge::dsp::fixed::sample_read::Direction::FORWARD
+					                                       : deluge::dsp::fixed::sample_read::Direction::REVERSE)
+					                      * (sample->byteDepth * sample->numChannels)
+					                  + sample->audioDataStartPosBytes;
 					int32_t overshootBytes = (bytePos - voiceSource->endPlaybackAtByte) * voiceSource->playDirection;
 
 					if (overshootBytes >= 0) {
@@ -1556,8 +1564,8 @@ loopBackToStartTimeStretched:
 
 int32_t VoiceSample::getPlaySample(Sample* sample, SamplePlaybackGuide* guide) {
 	if (stretcher != nullptr) {
-		return stretcher->frame(guide->playDirection == 1 ? deluge::synth::Direction::FORWARD
-		                                                  : deluge::synth::Direction::REVERSE);
+		return stretcher->frame(guide->playDirection == 1 ? deluge::dsp::fixed::sample_read::Direction::FORWARD
+		                                                  : deluge::dsp::fixed::sample_read::Direction::REVERSE);
 	}
 
 	else {

@@ -15,24 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "synth/sources/sample/sample_stretcher.h"
-
-#include "synth/sources/sample/hop_clock.h"
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/sources/sample/sample_stretch_port.h"
-#include "synth/sources/sample/stretch_context.h"
-#include "synth/sources/sample/stretch_leases.h"
-#include "synth/sources/sample/stretch_mix.h"
-#include "synth/sources/sample/stretch_position.h"
-#include "synth/types/loop_type.h"
+module deluge.dsp.fixed.timestretch;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.head_search;
-import deluge.dsp.fixed.timestretch;
+import deluge.dsp.fixed.sample_read;
 
-namespace deluge::synth {
+namespace deluge::dsp::fixed::timestretch {
 
 namespace {
 namespace ts = dsp::fixed::timestretch;
@@ -139,7 +129,7 @@ void SampleStretcher::keep_hop_back(SampleStretchPort& port, const SourceFacts& 
 }
 
 bool SampleStretcher::begin(SampleStretchPort& port, StretchContext& context, SourcePosition position, Motion motion,
-                            LoopType loop, Opening opening) {
+                            dsp::fixed::sample_read::LoopType loop, Opening opening) {
 	position_ = position;
 	perc_fill_ = PercFillMemo{};
 	leases_.perc = {};
@@ -210,7 +200,7 @@ void SampleStretcher::prepare(SampleStretchPort& port, StretchContext& /*context
                               int32_t block_frames, bool writing_cache) {
 	const int32_t at = position_.frame(motion.direction);
 	const auto d = static_cast<int8_t>(motion.direction);
-	// The memo takes the voice's words: perc_fill.h names no DSP type
+	// The memo takes the voice's words: the perc_fill partition names no DSP type
 	const std::optional<FillRange> range =
 	    perc_fill_.wanted(at, motion.increment.raw(), motion.ratio.raw(), d, block_frames, writing_cache);
 	if (!range) {
@@ -253,7 +243,7 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 	                       .length_frames = facts.length_frames,
 	                       .shape = shape,
 	                       .loop = std::nullopt};
-	if (part.loop == LoopType::TimeStretcherLevelIfActive && facts.loop_ahead) {
+	if (part.loop == dsp::fixed::sample_read::LoopType::TimeStretcherLevelIfActive && facts.loop_ahead) {
 		request.loop = facts.loop_ahead;
 		request.loop->cache_in_use = part.cache_in_use;
 	}
@@ -381,7 +371,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 			const HopClock::Segment s = clock_.segment(*context.budget, rest);
 			if (s.turn == HopClock::Turn::Hop) {
 				hop(port, context, part);
-				if (!part.writing_cache && part.loop == LoopType::None && !sounding()) {
+				if (!part.writing_cache && part.loop == dsp::fixed::sample_read::LoopType::None && !sounding()) {
 					return {.note_ended = true, .amplitude = amplitude};
 				}
 				frames = clock_.frames(rest);
@@ -396,7 +386,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 		read_heads(port, context, part, segment, frames, segment_level(amplitude, part.writing_cache));
 
 		position_.advance(combined, frames, part.motion.direction);
-		if (!part.writing_cache && part.loop == LoopType::None && !sounding()) {
+		if (!part.writing_cache && part.loop == dsp::fixed::sample_read::LoopType::None && !sounding()) {
 			return {.note_ended = true, .amplitude = amplitude};
 		}
 		clock_.advance(frames);
@@ -433,12 +423,12 @@ void SampleStretcher::end(SampleStretchPort& port, StretchContext& context) {
 }
 
 bool SampleStretcher::may_end(const SampleStretchPort& port, Ratio ratio, bool synced, int32_t sync_lag) const {
-	return synth::may_end(ExitFacts{.begun_this_block = begun_this_block_,
-	                                .fudge = fudge_,
-	                                .ratio = ratio,
-	                                .cursors_meet = port.cursors_meet(),
-	                                .synced = synced,
-	                                .sync_lag = sync_lag});
+	return timestretch::may_end(ExitFacts{.begun_this_block = begun_this_block_,
+	                                      .fudge = fudge_,
+	                                      .ratio = ratio,
+	                                      .cursors_meet = port.cursors_meet(),
+	                                      .synced = synced,
+	                                      .sync_lag = sync_lag});
 }
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

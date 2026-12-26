@@ -19,10 +19,6 @@
 // The time stretcher specs' sample port: a synthetic 16-bit stereo saw of a given length, every frame resident unless
 // missing_from is set, with scripted seats and a log of every call the stretcher makes.
 
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/sources/sample/sample_stretch_port.h"
-#include "synth/types/loop_type.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -39,19 +35,19 @@ using deluge::dsp::Q;
 using deluge::dsp::UQ;
 using deluge::dsp::fixed::sample_read::Direction;
 using deluge::dsp::fixed::sample_read::FrameRun;
-using deluge::synth::HeadGain;
-using deluge::synth::HeadMark;
-using deluge::synth::PercChunk;
-using deluge::synth::PercFill;
-using deluge::synth::Reservation;
-using deluge::synth::SampleStretchPort;
-using deluge::synth::SeatResult;
-using deluge::synth::SourceFacts;
+using deluge::dsp::fixed::timestretch::HeadGain;
+using deluge::dsp::fixed::timestretch::HeadMark;
+using deluge::dsp::fixed::timestretch::PercChunk;
+using deluge::dsp::fixed::timestretch::PercFill;
+using deluge::dsp::fixed::timestretch::Reservation;
+using deluge::dsp::fixed::timestretch::SampleStretchPort;
+using deluge::dsp::fixed::timestretch::SeatResult;
+using deluge::dsp::fixed::timestretch::SourceFacts;
 
 struct SeatCall {
 	int32_t frame;
 	uint32_t phase;
-	deluge::synth::LoopType loop;
+	deluge::dsp::fixed::sample_read::LoopType loop;
 };
 struct ReadCall {
 	SampleStretchPort::Head head;
@@ -146,7 +142,7 @@ public:
 		shadows++;
 		older_alive = newer_alive;
 	}
-	SeatResult seat_and_swap(int32_t frame, UQ<24> phase, deluge::synth::LoopType loop) override {
+	SeatResult seat_and_swap(int32_t frame, UQ<24> phase, deluge::dsp::fixed::sample_read::LoopType loop) override {
 		seat_calls.push_back({.frame = frame, .phase = phase.raw(), .loop = loop});
 		SeatResult result = SeatResult::Started;
 		if (!seats.empty()) {

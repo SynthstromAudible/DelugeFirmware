@@ -14,16 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/sources/sample/sample_stretch_port.h"
+export module deluge.dsp.fixed.timestretch:leases;
 
 import std.compat;
 import deluge.dsp.fixed.sample_read;
-import deluge.dsp.fixed.timestretch;
+import :perc_fill;
+import :stretch_port;
+import :hop_tuning;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief The residency the time stretcher holds through its port (section 5 of docs/dev/time_stretcher_design.md):
@@ -41,10 +41,10 @@ struct StretchLeases {
 /// @brief The hop-back reservation's first frame (section 5's reach): the widest width a hop can pick (its jitter can
 /// nearly double the minimum), repitched; half a 45 Hz period and a frame back from the position, more when slowed
 /// down; clamped to the waveform. The ratio is read unsigned (decision 3).
-[[nodiscard]] constexpr int32_t hop_back_frame(int64_t position_frames, dsp::fixed::timestretch::Ratio ratio,
-                                               dsp::fixed::sample_read::Increment increment,
-                                               const dsp::fixed::timestretch::HopShape& shape, int32_t sample_rate,
-                                               dsp::fixed::sample_read::Direction direction, int32_t length_frames) {
+[[nodiscard]] constexpr int32_t hop_back_frame(int64_t position_frames, Ratio ratio,
+                                               dsp::fixed::sample_read::Increment increment, const HopShape& shape,
+                                               int32_t sample_rate, dsp::fixed::sample_read::Direction direction,
+                                               int32_t length_frames) {
 	// The increment's and the ratio's Q24 words, multiplied in 64 bits as the legacy's reach does
 	int32_t widest = std::max(shape.max_width, shape.min_width << 1);
 	widest = static_cast<int32_t>((static_cast<uint64_t>(static_cast<uint32_t>(widest)) * increment.raw()) >> 24);
@@ -56,4 +56,4 @@ struct StretchLeases {
 	return static_cast<int32_t>(std::clamp<int64_t>(at, 0, length_frames - 1));
 }
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

@@ -20,7 +20,7 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/types/limits.h"
-#include "synth/types/loop_type.h"
+import deluge.dsp.fixed.sample_read;
 #include "synth/types/midi_characteristic.h"
 
 #include <cstddef>
@@ -32,6 +32,7 @@
 
 namespace {
 using namespace deluge::synth;
+using namespace deluge::dsp::fixed::sample_read;
 
 // clang-format off
 describe synth_limits_spec_body("the synth's limits", ${

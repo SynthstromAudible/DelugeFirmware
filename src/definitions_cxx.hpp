@@ -34,7 +34,6 @@
 #include "synth/modulation/patch_source.h"
 #include "synth/types/lfo_type.h"
 #include "synth/types/limits.h"
-#include "synth/types/loop_type.h"
 #include "synth/types/midi_characteristic.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/polyphony_mode.h"
@@ -739,8 +738,6 @@ constexpr int32_t kInternalButtonPressLatency = 380;
 constexpr int32_t kMIDIKeyInputLatency = 100;
 
 constexpr int32_t kLinearRecordingEarlyFirstNoteAllowance = (100 * 44); // In samples;
-
-using deluge::synth::LoopType;
 
 using deluge::project::SequenceDirection;
 constexpr auto kNumSequenceDirections = util::to_underlying(SequenceDirection::OBEY_PARENT);
