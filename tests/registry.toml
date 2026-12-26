@@ -3137,7 +3137,7 @@ paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
 [area.synth]
 paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",
-         "tests/unit/arp/**"]
+         "tests/unit/arp/**", "tests/unit/synth/**"]
 [area.dsp]
 paths = ["src/dsp/**", "tests/unit/dsp/**"]
 [area.effects]
