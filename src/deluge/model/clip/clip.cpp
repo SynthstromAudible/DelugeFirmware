@@ -223,7 +223,10 @@ void Clip::cloneFrom(Clip const* otherClip) {
 static_assert(Clip::kClipParamsKey == deluge::project::kClipParamsKey);
 
 deluge::project::DocClipFields& Clip::write_fields() {
-	if (model_ != nullptr && !deluge::memory::onRenderTier()) {
+	if (deluge::memory::onRenderTier()) {
+		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
+	}
+	else if (model_ != nullptr) {
 		model_->note_clip_fields(deluge::project::ClipId{id_});
 	}
 	return docClip_->fields;

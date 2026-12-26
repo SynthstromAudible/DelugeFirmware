@@ -23,6 +23,10 @@ uint32_t render_model_writes(ModelWriteSite site) {
 	return render_writes_[static_cast<size_t>(site)].load(std::memory_order_relaxed);
 }
 
+uint32_t render_record_writes() {
+	return render_model_writes(ModelWriteSite::NOTE_ROW) + render_model_writes(ModelWriteSite::CLIP_FIELDS);
+}
+
 void note_model_allocation() {
 #if ALPHA_OR_BETA_VERSION
 	if (memory::onRenderTier()) {

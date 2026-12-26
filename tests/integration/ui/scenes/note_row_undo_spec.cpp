@@ -616,6 +616,24 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
+
+	it("counts a note row or clip field written on the render", _ {
+		spec::SongFixture f = two_rows();
+		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
+		const uint32_t before = deluge::render_record_writes();
+		deluge::memory::noteRenderBlock(true);
+		static_cast<void>(row->write_notes());
+		f.clip->setColourOffset(f.clip->colourOffset() + 1);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge::render_record_writes()).to_equal(before + 2);
+		{
+			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // no step holds these
+			static_cast<void>(row->write_notes());
+			f.clip->setColourOffset(f.clip->colourOffset() + 1);
+		}
+		expect(deluge::render_record_writes()).to_equal(before + 2);
+		spec::make_current(nullptr);
+	});
 });
 // clang-format on
 
