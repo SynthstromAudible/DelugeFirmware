@@ -17,7 +17,9 @@ for and since when. A second run is refused with exit code 75 and the holder's n
 connection, so wait (`--wait`, or `DELUGE_RIG_WAIT=1`) rather than retry. A holder that dies, or goes
 silent for 30 seconds, lets go. Tools from a checkout without the lock neither take it nor see it.
 
-**What comes over RTT.** The device writes one binary event stream on RTT up channel 0: framed records the image's
+**What comes over RTT.** deluge-sdk's event emitter (`deluge-events-emit`) owns the image's RTT block: up 0 carries
+the event stream, up 1 text (the HAL's fault reports), and down 0 takes the host's lines (level commands; the rig
+harness's gestures). The device writes one binary event stream on up 0: framed records the image's
 `.deluge.sites` section describes, Rust `log` records, text, heartbeats, panics and contract violations with their
 backtraces ([contracts.md](contracts.md)). `tools/deluge-events` (deluge-sdk's `deluge-events-tool`, at the SDK pin)
 decodes it against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links
@@ -320,24 +322,24 @@ The channels:
 | `audio_detail` | each output (`output {name}`), track chain (`track chain`) and sound's effects (`sound fx`) |
 | `ui` | the pad pass (`grid`) and the OLED pass (`oled`) that draw |
 
-The platform's Rust code has the same sites through deluge-sdk's `dlog` crate (its `crates/dlog/README.md`): log lines, closure
-spans, instrumented futures, counters and stats, on its own channels (a channel of the same name in C++ is the same
-channel):
+The platform's Rust code has the same sites through deluge-sdk's `dlog` crate (its `crates/dlog/README.md`): log lines,
+closure spans, instrumented futures, counters and stats, on its own channels (a channel of the same name in C++ is the
+same channel), and the emitter's two, `tasks` and `rust`:
 
 | channel | what it marks |
 | --- | --- |
 | `audio` | each render of the drive (`render`), around the app's block |
 | `audio_timing` | stats only: the render's time and queue, the render task's wake lateness, the drive's overruns, the USB audio streams (see "Audio timing") |
-| `storage` | the streaming fill: each pop (`pop`), and each chunk (`chunk`) with its `begin`, `read` (an instrumented future: a slice per poll) and `finish` |
+| `storage` | the streaming fill: each pop (`pop`), and each chunk (`chunk`) with its `begin`, `read` (an instrumented future: a slice per poll) and `finish`; the audio loader's slow opens (`LOADER-OPEN`) |
 | `usb` | the USB0 interrupt handler (`interrupt`) |
 | `platform` | the gate timer's handler (`gate timer`) |
-| `tasks` | the Embassy executors' task frames (see below); off until raised |
-| `rust` | the `log` crate's calls, and the dlog sites that keep that name |
+| `tasks` | the emitter's: the Embassy executors' task frames (see below); off until raised |
+| `rust` | the emitter's: the `log` crate's calls |
 
 **Interrupts get tracks at the trace floor.** A span inside an interrupt handler is on that interrupt's own track, `irq <n>`, not the
 tier it interrupted. Each GIC interrupt the platform registers takes a context id from 16 (at most 112), and the stream
 names them (`IRQ_SLOT` frames at boot and at each heartbeat, so a capture that starts late still learns them). The
-audio and storage executors' SGIs take none: their work is their tiers'. The hook that tells the platform an interrupt
+audio and storage executors' SGIs take none: their work is their tiers'. The hook that tells the emitter an interrupt
 was entered is the HAL's `trace` feature (`rza1-hal`), which the trace floor turns on: below it no interrupt pays for
 the lookup, and there are no spans to place.
 

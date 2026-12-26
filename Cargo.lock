@@ -1298,7 +1298,6 @@ dependencies = [
 [[package]]
 name = "deluge-events"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
 
 [[package]]
 name = "deluge-events-cli"
@@ -1310,7 +1309,6 @@ dependencies = [
 [[package]]
 name = "deluge-events-decode"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
 dependencies = [
  "deluge-events",
 ]
@@ -1318,7 +1316,6 @@ dependencies = [
 [[package]]
 name = "deluge-events-emit"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
 dependencies = [
  "critical-section",
  "deluge-events",
@@ -1330,7 +1327,6 @@ dependencies = [
 [[package]]
 name = "deluge-events-tool"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
 dependencies = [
  "clap",
  "deluge-events",
@@ -1557,7 +1553,6 @@ dependencies = [
 [[package]]
 name = "dlog"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
 dependencies = [
  "deluge-events",
  "dlog-macros",
@@ -1566,7 +1561,6 @@ dependencies = [
 [[package]]
 name = "dlog-macros"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
 dependencies = [
  "deluge-events",
  "deluge-events-decode",
