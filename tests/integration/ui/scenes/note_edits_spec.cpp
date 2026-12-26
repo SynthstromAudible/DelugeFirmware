@@ -10,12 +10,15 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/note_params.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/quantize_row.h"
 #include "model/edits/record_note.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/repeat_note_edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
@@ -30,6 +33,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "processing/sound/sound_drum.h"
+#include "project/capture_stores.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -37,6 +41,7 @@
 #include "project/topology/ids.h"
 #include "util/structural_edit_probe.h"
 
+#include "support/live_notes.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 
@@ -518,49 +523,67 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(notes_at(f, 60)).to_equal(std::size_t{3});
 		let_go();
 	});
-	it("records a note and its end as exact changes, undone and redone in order", _ {
+	it("records a live note-on and its note-off as the take's row pair, with no own inverse", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
-		const NoteRowAddress row = row_address(f, 60);
-		Context ctx{*f.song, f.song->project};
-		setRootUILowLevel(&instrumentClipRootView()); // a step opens only under a root view, as on the device
-		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
-		ctx.step = step;
-		deluge::edits::RecordNoteOn on{row, 0, 90, false};
-		Inverse undo_on = applied(ctx, on);
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		expect(spec::record_live_note(*f.song, *f.clip, 60, 0)).not_().to_equal(0);
 		expect(notes_at(f, 60)).to_equal(std::size_t{2});
 		expect(note_at(f, 60, 0).velocity).to_equal(90);
 		const RecordedNoteEnd end{.index = 0, .new_pos = 0, .length = 24, .moves = false};
-		deluge::edits::RecordNoteOff off{row, end, 50};
-		Inverse undo_off = applied(ctx, off);
+		spec::end_live_note(*f.song, *f.clip, 60, end, 50);
 		expect(note_at(f, 60, 0).length).to_equal(24);
 		expect(static_cast<int32_t>(note_at(f, 60, 0).lift)).to_equal(50);
-		// The two as a take: the newer change first
-		expect(undo_on->absorb(*undo_off)).to_be_true();
-		Inverse redo = applied(ctx, *undo_on);
+		const Action* take = actionLogger.firstAction[BEFORE];
+		expect(take != nullptr ? take->nextAction : nullptr).to_be_null(); // the take's one step
+		std::size_t own = 0;
+		std::size_t row_pairs = 0;
+		for (const Consequence* c = take != nullptr ? take->firstConsequence : nullptr; c != nullptr; c = c->next) {
+			const auto* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
+			if (const auto* pairs = dynamic_cast<const deluge::edits::RecordPairs*>(inverse)) {
+				row_pairs += pairs->pairs().template of<deluge::project::NoteRowRecords>().size();
+			}
+			else {
+				own++;
+			}
+		}
+		expect(own).to_equal(0UZ);
+		expect(row_pairs).to_equal(1UZ);
+		expect(undo()).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		expect(note_at(f, 60, 0).pos).to_equal(48);
-		Inverse again = applied(ctx, *redo);
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{2});
 		expect(note_at(f, 60, 0).length).to_equal(24);
-		actionLogger.deleteAllLogs();
+		expect(static_cast<int32_t>(note_at(f, 60, 0).lift)).to_equal(50);
+		let_go();
 	});
 
-	it("puts a recorded note back from its own values, whatever the row holds by then", _ {
+	it("records a reversed take's note where next does", _ {
+		// next's write, unrecorded, on one song; the take's frame on another: the same notes
+		spec::SongFixture direct = spec::make_synth_song();
+		spec::add_note(direct.clip, 60, 48, 12);
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, direct.song, direct.clip);
+		ModelStackWithNoteRow* with_row = direct.clip->getNoteRowForYNote(60, stack);
+		const int32_t direct_distance = deluge::edits::write_recorded_note_on(*with_row->getNoteRow(), with_row, 30, 90, true);
+		const std::vector<Note> expected(direct.clip->getNoteRowForYNote(60)->notes().begin(), direct.clip->getNoteRowForYNote(60)->notes().end());
 		spec::SongFixture f = spec::make_synth_song();
-		spec::add_note(f.clip, 60, 0, 12);
-		const NoteRowAddress row = row_address(f, 60);
-		NoteRow& r = *f.clip->getNoteRowForYNote(60);
-		NoteVector before = r.notes();
-		spec::add_note(f.clip, 60, 48, 12); // the take adds a note
-		Context ctx{*f.song, f.song->project};
-		deluge::edits::RecordedNotes take{row, deluge::edits::RecordedNotes::diff(before, r.notes())};
-		r.write_notes().erase(r.write_notes().begin() + 1, r.write_notes().begin() + 2); // a length change's undo trims it first
-		Inverse redo = applied(ctx, take);
+		spec::add_note(f.clip, 60, 48, 12);
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		expect(spec::record_live_note(*f.song, *f.clip, 60, 30, 90, true)).to_equal(direct_distance);
+		const std::vector<Note> recorded(f.clip->getNoteRowForYNote(60)->notes().begin(), f.clip->getNoteRowForYNote(60)->notes().end());
+		expect(recorded.size()).to_equal(expected.size());
+		for (std::size_t i = 0; i < std::min(recorded.size(), expected.size()); i++) {
+			expect(recorded[i].pos).to_equal(expected[i].pos);
+			expect(recorded[i].length).to_equal(expected[i].length);
+			expect(recorded[i].velocity).to_equal(expected[i].velocity);
+		}
+		expect(undo()).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
-		Inverse again = applied(ctx, *redo); // the redo has the note's own values
-		expect(notes_at(f, 60)).to_equal(std::size_t{2});
-		expect(note_at(f, 60, 1).pos).to_equal(48);
+		let_go();
 	});
 
 	it("moves a reversed take's wrapped note to the row's end under one section", _ {

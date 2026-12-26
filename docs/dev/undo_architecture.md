@@ -23,8 +23,9 @@ decides whether a change is recorded. A menu that edits makes Edits like any oth
 
 **A take's step is addressed by the take, not by "the newest open RECORD step".**
 - The drain (and a live note) records into the take's own step, whatever steps opened since.
-- This is safe because a take's records are exact deltas (`RecordedNotes`, `ClipLengthState`): each entry holds its own
-  values, so it does not depend on what other steps left in the row.
+- This is safe because a take's writes are frames (`edits::record_take_writes`): each pair holds the versions before
+  and after it, and a frame's pair folds only into a pair it continues (`FoldRule::Continues`), so a take's pairs never
+  take in what another step left in the row.
 - Then a step can never take in the wrong take's changes: a launch's next take, a pad note after a launch, a finish
   noted after a close.
 
@@ -160,10 +161,8 @@ events become writes to the note records, and an undo applies a transaction's in
       makes or drops stay with the row's pair, in one record that judges both before restoring either: an undo drops
       the row its lanes are on, a redo makes it before they go back, and a lane's restore makes a melodic row's
       expression set where the row holds none. An edit's lanes fold into the step's lane record only where nothing but record pairs
-      stands newer; otherwise they make a newer lane record, so they go back before that inverse does. An inverse that
-      sets a length (`follows_lane_record()`, a take's extend: B-iii's to make pairs) and stands before its pass's first lane record, in the order that pass
-      reverts, goes right after that lane record, so it meets the lanes as the step left them; the length's own revert
-      writes no lane, so a second lane record of the step meets them as it left them too. A later edit's
+      stands newer; otherwise they make a newer lane record, so they go back before that inverse does. A take's extend is
+      a frame's pair like any other, so the step reverts in plain pass order. A later edit's
       lanes that merge into an older inverse fold into the newest lane record standing newer than it that holds each.
   - a lane's presence, a cable and a CC are versions (P5-5 step 3d):
     - **Presence is part of the record.** A lane its owner does not hold reads as no version
@@ -204,8 +203,11 @@ events become writes to the note records, and an undo applies a transaction's in
       the rest is shared. The render writes a row at those chunks as a take begins and ends, and a take may begin on
       the render at any time, so it never writes a shared chunk and never allocates for one. The rule goes with B-iii,
       when the render no longer writes rows.
-    - Takes still hold their exact note changes (`RecordedNotes`) beside the gesture pairs; takes as frame version
-      pairs are plan B-iii.
+    - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
+      finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
+      pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
+      same record only when it continues it (the older pair's after is the newer's before: by identity, else the
+      store's `same`, else value equality); otherwise the remainder is a newer record, which reverts first.
   - a clip's fields are captured records (P5-5 plan B-ii-b-i): its name, play direction, clip values (MIDI program,
     bend ranges, arp), length, colour, launch style and section are one record, `DocClipFields` (`DocClip::fields`),
     which the capture's clip store (`ClipFieldRecords`, keyed by clip id) notes at its first write in a step.
