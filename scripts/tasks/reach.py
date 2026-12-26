@@ -114,8 +114,11 @@ class Objects:
                 objects.requires[out] = [
                     r["logical-name"] for r in rule.get("requires", [])
                 ]
+                # A module CMake compiles again for importers with other flags is a BMI alone, with no object and
+                # so no dependencies: the module's own object stays its provider.
                 for p in rule.get("provides", []):
-                    objects.providers[p["logical-name"]] = out
+                    if out.endswith(".o") or p["logical-name"] not in objects.providers:
+                        objects.providers[p["logical-name"]] = out
         return objects
 
     def unit_reach(self, obj: str) -> set[str]:

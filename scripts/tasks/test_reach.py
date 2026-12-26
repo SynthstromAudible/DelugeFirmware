@@ -156,6 +156,29 @@ class ObjectsTest(unittest.TestCase):
             },
         )
 
+    def test_a_module_compiled_again_for_other_flags_still_reaches_its_files(self):
+        # CMake compiles a module once more, to a BMI alone, for importers with other flags. That BMI provides the
+        # module too but has no object, so no dependencies: the module's own object must stay its provider.
+        again = {
+            "rules": [
+                {
+                    "primary-output": "music/CMakeFiles/music@synth_0.dir/e25.bmi",
+                    "provides": [
+                        {
+                            "logical-name": "deluge.music.core:pitch",
+                            "source-path": "/r/src/music/core/pitch.cppm",
+                        }
+                    ],
+                }
+            ]
+        }
+        for ddis in (DDIS + [again], [again] + DDIS):
+            objects = reach.Objects.parse(DEPS, ddis, ROOT, TREE)
+            self.assertIn(
+                "src/music/core/pitch.cppm",
+                objects.unit_reach("ui/CMakeFiles/ui.dir/menus/a.cpp.o"),
+            )
+
     def test_relative_dependencies_are_read_from_the_build_tree(self):
         deps = """app/CMakeFiles/app.dir/a.cpp.o: #deps 2, deps mtime 1 (VALID)
     ../../../src/ui/menus/a.cpp
