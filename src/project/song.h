@@ -35,10 +35,12 @@
 #include "project/lane_access.h"
 #include "project/mapping_table.h"
 #include "project/metadata.h"
+#include "project/note_address.h"
 #include "project/output_structure.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
+#include "project/row_access.h"
 #include "project/scale_settings.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
@@ -96,6 +98,32 @@ public:
 	/// @brief @p noted runs before each lane write a resolve-for-write seam reaches. A copy of the song carries none.
 	/// @return The hook it replaces.
 	LaneNoted on_lane_noted(LaneNoted noted) noexcept { return std::exchange(lane_noted_.hook, noted); }
+
+	/// @brief The record of the note row @p address names, or nullptr where its clip or row is gone.
+	[[nodiscard]] const DocNoteRow* read_note_row(const NoteRowAddress& address) const;
+	/// @brief The row @p address names as a version: its notes shared, or with its end chunks its own where its clip
+	///        records a take (whose render writes them). No version where its clip or row is gone.
+	[[nodiscard]] Shared<DocNoteRow> note_row_version(const NoteRowAddress& address) const;
+	/// @brief The record of the row @p address names, to write, made first from @p version (its y and id) where the
+	///        clip lacks it: a restore bringing a row back. Unnoted: the row store's restore is the write's record.
+	/// @return The record, or nullptr where the clip is gone or the access makes no row.
+	[[nodiscard]] DocNoteRow* make_note_row(const NoteRowAddress& address, const DocNoteRow& version);
+	/// @brief Takes the row @p address names away: a restore to a version with no row. Unnoted, as make_note_row().
+	/// @return Whether the row was held.
+	bool drop_note_row(const NoteRowAddress& address);
+	/// @return Whether @p clip makes and drops its own rows (RowAccess::holds_presence).
+	[[nodiscard]] bool holds_row_presence(ClipId clip) const;
+	/// @brief @p access reaches the rows from now on; a default-made one makes and drops none.
+	void set_row_access(RowAccess access) noexcept { row_access_.hook = access; }
+	/// @brief Runs the row hook with @p row as it stands, before it is written. With no hook, notes nothing. A record
+	///        not bound to a row (no id) is noted by none.
+	void note_row(const DocNoteRow& row) const;
+	/// @brief Runs the row hook with the row @p address names as it stands, none where the clip lacks it: before a
+	///        structure write makes or drops it.
+	void note_row_as_is(const NoteRowAddress& address) const;
+	/// @brief @p noted runs before each row write a seam reaches. A copy of the song carries none.
+	/// @return The hook it replaces.
+	RowNoted on_row_noted(RowNoted noted) noexcept { return std::exchange(row_noted_.hook, noted); }
 
 	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), to read, or nullptr when
 	/// its owner has no record or no slot. Valid until the owner's record is next written.
@@ -214,6 +242,8 @@ private:
 	uint64_t identity_{nextIdentity()};
 	OwnHook<LaneAccess> lane_access_;
 	OwnHook<LaneNoted> lane_noted_;
+	OwnHook<RowAccess> row_access_;
+	OwnHook<RowNoted> row_noted_;
 };
 
 } // namespace deluge::project

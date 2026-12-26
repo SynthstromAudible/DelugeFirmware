@@ -592,7 +592,7 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const int32_t in_scale = clip->getYNoteFromYDisplay(row_below_a_gap(), currentSong);
 		(void)add_row(in_scale, {4});
 		const auto rows = std::ssize(clip->noteRows);
-		const int32_t below_probability = clip->getNoteRowForYNote(in_scale)->probabilityValue;
+		const int32_t below_probability = clip->getNoteRowForYNote(in_scale)->note_defaults().probability;
 
 		// the first turn shows the value, the second changes it
 		for (int turn = 0; turn < 2; ++turn) {
@@ -608,9 +608,9 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		const NoteRow* own = clip->getNoteRowForYNote(in_scale + 1);
 		expect(own).not_().to_be_null();
 		if (own != nullptr) {
-			expect(own->probabilityValue & 127).to_equal((below_probability & 127) - 1);
+			expect(own->note_defaults().probability & 127).to_equal((below_probability & 127) - 1);
 		}
-		expect(clip->getNoteRowForYNote(in_scale)->probabilityValue).to_equal(below_probability);
+		expect(clip->getNoteRowForYNote(in_scale)->note_defaults().probability).to_equal(below_probability);
 	});
 
 	it("mutes a hidden accidental's pitch in a new row of its own, beside the in-scale row's", _ {

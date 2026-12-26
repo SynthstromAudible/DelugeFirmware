@@ -444,6 +444,23 @@ describe note_clipboard_group("scenes::bind NoteClipboard, the host's clipboard 
 		expect(notes()).to_equal(std::string{kSynthNotes});
 	});
 
+	it("takes back a paste over half the window it was copied from, scaled to it, with one undo", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		SayingClipboard clipboard{host::note_clipboard()};
+
+		expect(clipboard.copy_notes(window(0, 192), false)).to_equal(bind::CopyResult::Copied);
+		actionLogger.deleteAllLogs();
+		expect(clipboard.paste_notes(window(0, 96), true)).to_equal(bind::PasteResult::Pasted);
+		const std::string pasted = notes();
+		expect(ne::undo_steps()).to_equal(1);
+
+		actionLogger.revert(BEFORE, false, false);
+		expect(notes()).to_equal(std::string{kSynthNotes});
+		actionLogger.revert(AFTER, false, false);
+		expect(notes()).to_equal(pasted);
+	});
+
 	it("pastes on top of the window's notes without overwriting", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();

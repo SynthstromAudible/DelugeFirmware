@@ -4,8 +4,8 @@
 #include "model/action/action.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
@@ -14,6 +14,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "project/doc_note_row.h"
 #include "util/exceptions.h"
 
 import std.compat;
@@ -41,47 +42,36 @@ std::expected<Inverse, Error> QuantizeRow::apply(Context& ctx) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
 	// A run starts every turn from its oldest notes: the amount is absolute, not added to the last turn's
-	if (ctx.step != nullptr) {
-		if (auto* run = static_cast<SetRowNotes*>(run_in_step(*ctx.step, MergeKey::ROW_NOTES, row_scope(address_)))) {
-			try {
-				target->row->notes() = run->notes();
-			} catch (deluge::exception&) {
-				return std::unexpected(Error::INSUFFICIENT_RAM);
-			}
+	if (const project::DocNoteRow* before = ctx.step != nullptr ? row_before(*ctx.step, address_) : nullptr) {
+		try {
+			target->row->write_notes() = before->notes;
+		} catch (deluge::exception&) {
+			return std::unexpected(Error::INSUFFICIENT_RAM);
 		}
 	}
-	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	const uint32_t seed = seed_ ^ static_cast<uint32_t>((row_scope(address_) * 0x9E3779B97F4A7C15ULL) >> 32);
 	if (const Error error = target->row->quantize(stack, increment_, amount_, seed); error != Error::NONE) {
-		target->row->notes().swap(current); // refused: the notes as they were
+		target->row->write_notes().swap(current); // refused: the notes as they were
 		return std::unexpected(error);
 	}
 	target->clip->expectEvent();
-	return inverse;
+	return Inverse{};
 }
 
 void restore_runs_except(Context& ctx, const Action& step, std::span<const project::NoteRowAddress> rows) {
-	for (Consequence* consequence = step.firstConsequence; consequence != nullptr; consequence = consequence->next) {
-		if (consequence->type != Consequence::CONSEQUENCE_EDIT) {
-			continue;
+	for_each_row_pair(step, [&](const auto& pair) {
+		if (!pair.before || std::ranges::contains(rows, pair.key)) {
+			return;
 		}
-		auto* record = static_cast<ConsequenceEdit*>(consequence);
-		if (record->merge_key() != MergeKey::ROW_NOTES) {
-			continue;
-		}
-		const auto* run = static_cast<const SetRowNotes*>(record->inverse());
-		if (std::ranges::contains(rows, run->address())) {
-			continue;
-		}
-		if (const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, run->address())) {
+		if (const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, pair.key)) {
 			try {
-				target->row->notes() = run->notes();
+				target->row->write_notes() = pair.before->notes;
 			} catch (deluge::exception&) {
-				continue; // no room: the row keeps the turn, and undo still restores it
+				return; // no room: the row keeps the turn, and undo still restores it
 			}
 			target->clip->expectEvent();
 		}
-	}
+	});
 }
 
 } // namespace deluge::edits

@@ -147,7 +147,7 @@ project::NoteRowAddress row_with_notes(uint8_t y, std::initializer_list<std::pai
 Note* note_at(project::NoteRowAddress row, uint32_t x) {
 	NoteRow* found = deluge::bridge::row_at(*currentSong, row);
 	return found != nullptr
-	           ? found->notes().try_get(found->notes().first_at_or_after(static_cast<int32_t>(x * square())))
+	           ? found->write_notes().try_get(found->notes().first_at_or_after(static_cast<int32_t>(x * square())))
 			   : nullptr;
 }
 
@@ -273,7 +273,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		if (row == nullptr) {
 			return;
 		}
-		row->notes().erase(row->notes().begin(), row->notes().end());
+		row->write_notes().erase(row->write_notes().begin(), row->write_notes().end());
 		root_input::open(); // the clip view takes the turns, as when it is the current UI
 		actionLogger.closeAction(ActionType::NOTE_EDIT); // the press's own step is done: a turn opens one of its own
 		const int32_t steps = undo_steps();
@@ -330,7 +330,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		expect(undo_steps()).to_equal(steps + 1);
 		const StepRecords records = newest_step_records();
 		expect(records.count).to_equal(1);
-		expect(records.keys).to_equal(std::vector{std::optional{deluge::edits::MergeKey::NOTE_PARAMS}});
+		expect(records.keys).to_equal(std::vector{std::optional{deluge::edits::MergeKey::RECORD_PAIRS}});
 		expect(static_cast<int32_t>(getCurrentInstrument()->defaultVelocity)).to_equal(92);
 	});
 
@@ -420,7 +420,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::turn_row(one, down);
 
 		expect(undo_steps()).to_equal(steps + 2);
-		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
+		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->note_defaults().probability))
 		    .to_equal(project::kProbabilityValueCount - 3);
 		expect(popups.last_popup()).to_equal(std::string{"Probability 85%"});
 	});
@@ -443,7 +443,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::turn_row(one, down);
 
 		expect(undo_steps()).to_equal(steps + 1);
-		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->probabilityValue))
+		expect(static_cast<int32_t>(deluge::bridge::row_at(*currentSong, one)->note_defaults().probability))
 		    .to_equal(project::kProbabilityValueCount - 2);
 	});
 
@@ -455,14 +455,18 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}, {1, 90}});
 		NoteRow* row = deluge::bridge::row_at(*currentSong, one);
-		row->fillValue = std::to_underlying(project::FillMode::FILL);
+		{
+			deluge::project::NoteDefaults defaults = row->note_defaults();
+			defaults.fill = std::to_underlying(project::FillMode::FILL);
+			row->set_note_defaults(defaults);
+		}
 		root_input::open();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::gui::ui::shared_note_edit_session().readout().show("FILL", deluge::ui::scenes::services::ReadoutKind::Fill);
 
 		deluge::ui::scenes::spec::turn_row(one, {.param = project::RowParam::FILL, .offset = 1});
 
-		expect(static_cast<int32_t>(row->fillValue)).to_equal(std::to_underlying(project::FillMode::OFF));
+		expect(static_cast<int32_t>(row->note_defaults().fill)).to_equal(std::to_underlying(project::FillMode::OFF));
 		expect(note_at(one, 0)->fill).to_equal(std::to_underlying(project::FillMode::OFF));
 		expect(note_at(one, 1)->fill).to_equal(std::to_underlying(project::FillMode::OFF));
 		expect(popups.last_popup()).to_equal(std::string{"OFF"});
@@ -492,7 +496,11 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		RealNoteSelectionGuard guard;
 		auto f = deluge::ui::scenes::spec::make_synth_song();
 		const project::NoteRowAddress one = row_with_notes(0, {{0, 90}});
-		deluge::bridge::row_at(*currentSong, one)->probabilityValue = 15;
+		{
+			deluge::project::NoteDefaults defaults = deluge::bridge::row_at(*currentSong, one)->note_defaults();
+			defaults.probability = 15;
+			deluge::bridge::row_at(*currentSong, one)->set_note_defaults(defaults);
+		}
 		const auto rows = std::ssize(f.clip->noteRows);
 		deluge::ui::scenes::bind::NoteEdits& edits = deluge::gui::shell_host::note_edits();
 
@@ -526,7 +534,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		if (made == nullptr) {
 			return;
 		}
-		expect(static_cast<int32_t>(made->probabilityValue)).to_equal(project::kProbabilityValueCount);
+		expect(static_cast<int32_t>(made->note_defaults().probability)).to_equal(project::kProbabilityValueCount);
 		// the selection now names the row, so a turn down finds it and lands in the same action
 		const std::optional<project::RowAddress> selected = deluge::gui::ui::note_edit::selected_row();
 		expect(selected.has_value()).to_be_true();
@@ -535,7 +543,7 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		}
 		expect(std::holds_alternative<project::NoteRowAddress>(*selected)).to_be_true();
 		deluge::ui::scenes::spec::turn_row(*selected, {.param = project::RowParam::PROBABILITY, .offset = -1});
-		expect(static_cast<int32_t>(made->probabilityValue)).to_equal(project::kProbabilityValueCount - 1);
+		expect(static_cast<int32_t>(made->note_defaults().probability)).to_equal(project::kProbabilityValueCount - 1);
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(display->hasPopup()).to_be_false();
 	});

@@ -351,7 +351,7 @@ def reordered_list(build, configuration, firmware, listed):
         archive.unlink(missing_ok=True)
         # `q`, since `r` would have one object replace another of the same name.
         objects_ = [
-            theirs[names[folder / "robin" / entry["target"] / member]]
+            theirs[names[folder / "robin" / entry["target"] / Path(member).name]]
             for member in members
         ]
         subprocess.run([firmware.archiver(), "qcs", archive, *objects_], check=True)
@@ -474,9 +474,7 @@ def robin_objects(listed, firmware, objects_folder):
     for archive in listed["archives"]:
         folder = objects_folder / archive["target"]
         folder.mkdir(parents=True)
-        subprocess.run(
-            [firmware.archiver(), "x", ROOT / archive["path"]], cwd=folder, check=True
-        )
+        common.unpack(firmware.archiver(), ROOT / archive["path"], folder)
         for path in folder.iterdir():
             source = path.name.removesuffix(".o").replace("__", "/")
             if not (ROOT / source).is_file():

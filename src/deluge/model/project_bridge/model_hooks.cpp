@@ -31,6 +31,7 @@
 #include "project/edit_guard.h"
 #include "project/model_memory.h"
 #include "util/exceptions.h"
+#include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
 
@@ -43,6 +44,7 @@ namespace deluge::project {
 } // namespace deluge::project
 
 extern "C" void* deluge_model_alloc(std::size_t bytes, std::size_t alignment) noexcept {
+	deluge::note_model_allocation();
 	return deluge::memory::alloc_fast(bytes, alignment);
 }
 

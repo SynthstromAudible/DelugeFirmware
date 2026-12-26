@@ -51,6 +51,20 @@ WHOLE_GROUPS = (
 OTHERS = re.compile(r"CMakeFiles/([^/]*@synth_\d+|__cmake_cxx_std_\d+)\.dir/")
 
 
+def unpack(archiver, archive, folder):
+    """Puts the objects of `archive`, a path, in `folder`. Robin's archives on Linux are thin: they only name theirs."""
+    with archive.open("rb") as file:
+        is_thin = file.read(8) == b"!<thin>\n"
+    if not is_thin:
+        subprocess.run([archiver, "x", archive], cwd=folder, check=True)
+        return
+    listed = subprocess.run(
+        [archiver, "t", archive], capture_output=True, text=True, check=True
+    )
+    for path in map(Path, listed.stdout.splitlines()):
+        shutil.copyfile(path, folder / path.name)
+
+
 def need(condition, message):
     if not condition:
         sys.exit(f"FAILED: {message}")

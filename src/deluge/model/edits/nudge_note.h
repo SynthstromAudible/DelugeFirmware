@@ -20,14 +20,15 @@ public:
 	NudgeNote(project::NoteRowAddress address, int32_t intendedPos, int32_t offset, bool nudgeAutomation, bool nudgeMPE)
 	    : address_(address), intendedPos_(intendedPos), offset_(offset), nudgeAutomation_(nudgeAutomation),
 	      nudgeMPE_(nudgeMPE) {}
-	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone.
+	/// @return No inverse: the step's row pairs and lane record hold the row and its lanes; Error::BUG for a row that
+	///         is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record, as pairs of what they were and are.
+	/// Its row and lanes are held by the step's records, as pairs of what they were and are.
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes: it holds no notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return ROW_NOTES: edits of one row in one step keep the oldest snapshot.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
+	/// @return RowRun: a run of edits of one row is one step, its pairs the run's.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RowRun; }
 	/// @return The row, packed with its clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 

@@ -101,8 +101,8 @@ std::vector<int32_t> positions(uint8_t y) {
 
 /// @brief r2's first note to 125 and r3's to 211, off the grid.
 void nudge_off_grid() {
-	row_at(3).notes()[0].pos = 125;
-	row_at(5).notes()[0].pos = 211;
+	row_at(3).write_notes()[0].pos = 125;
+	row_at(5).write_notes()[0].pos = 211;
 }
 
 /// @return The newest undo step's type, as a number; none for an empty log.
@@ -201,6 +201,18 @@ describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port 
 		// A tenth of 5 ticks is no tick
 		expect(names(turn(r2, 1))).to_equal(std::vector<std::string>{});
 		expect(positions(3)).to_equal(std::vector<int32_t>{125, 288});
+	});
+
+	it("files the step of a turn that reaches notes and moves none, which BACK then takes, as main does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::vector<project::NoteRowAddress> r2{address_at(3)};
+
+		// Its notes on the grid already: the turn reaches them and moves none
+		expect(names(turn(r2, 10))).to_equal(std::vector<std::string>{});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(kNudgeStep);
 	});
 
 	it("puts back a row an earlier turn reached and this one does not, answering it", _ {

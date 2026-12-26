@@ -22,17 +22,21 @@
 #include "project/doc_audio_clip.h"
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
 #include "project/edit_guard.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/lane_access.h"
 #include "project/lane_write_scope.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/record_store.h"
+#include "project/row_access.h"
 #include "project/shared.h"
 #include "project/slot_writer.h"
+#include "project/topology/ids.h"
 
 import std.compat;
 
@@ -171,6 +175,77 @@ void Song::note_lane(const ParamAddress& address, const DocAutoParam& lane) cons
 	else {
 		note_unheld_record_edit(); // a lane an edit writes with no step's frame open strands the steps that hold it
 	}
+}
+
+const DocNoteRow* Song::read_note_row(const NoteRowAddress& address) const {
+	const DocClip* clip = resolveClip(ClipAddress{std::to_underlying(address.clip)});
+	return clip != nullptr ? clip->find_row(address.row) : nullptr;
+}
+
+Shared<DocNoteRow> Song::note_row_version(const NoteRowAddress& address) const {
+	const DocNoteRow* row = read_note_row(address);
+	if (row == nullptr) {
+		return {};
+	}
+	// The live row keeps its end chunks its own: a take, which may begin on the render at any time, writes them
+	return Shared<DocNoteRow>::make(row->version_with_own_ends());
+}
+
+DocNoteRow* Song::make_note_row(const NoteRowAddress& address, const DocNoteRow& version) {
+	DocClip* clip = resolveClip(ClipAddress{std::to_underlying(address.clip)});
+	if (clip == nullptr) {
+		return nullptr;
+	}
+	if (DocNoteRow* row = clip->find_row(address.row)) {
+		return row;
+	}
+	const RowAccess& access = row_access_.hook;
+	return access.make != nullptr ? access.make(*this, address, version, access.context) : nullptr;
+}
+
+bool Song::drop_note_row(const NoteRowAddress& address) {
+	const RowAccess& access = row_access_.hook;
+	return access.drop != nullptr && access.drop(*this, address, access.context);
+}
+
+bool Song::holds_row_presence(ClipId clip) const {
+	const RowAccess& access = row_access_.hook;
+	return access.holds_presence == nullptr || access.holds_presence(*this, clip, access.context);
+}
+
+void Song::note_row(const DocNoteRow& row) const {
+	if (!row.row_id) {
+		return; // a record no row is bound to: no step reaches it by an address
+	}
+	const NoteRowAddress address{.clip = row.clip, .row = *row.row_id};
+	const RowNoted& noted = row_noted_.hook;
+	if (noted.note != nullptr) {
+		if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+			return; // the frame keeps nothing of it: no version is made
+		}
+		noted.note(address, note_row_version(address), noted.context);
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds: the history is cleared
+	}
+	else {
+		note_unheld_record_edit(); // a row an edit writes with no step's frame open strands the steps that hold it
+	}
+}
+
+void Song::note_row_as_is(const NoteRowAddress& address) const {
+	if (const DocNoteRow* row = read_note_row(address)) {
+		note_row(*row);
+		return;
+	}
+	const RowNoted& noted = row_noted_.hook;
+	if (noted.note == nullptr) {
+		return; // nothing to strand: the row it makes holds nothing a step left
+	}
+	if (noted.wants != nullptr && !noted.wants(address, noted.context)) {
+		return;
+	}
+	noted.note(address, Shared<DocNoteRow>{}, noted.context);
 }
 
 const DocAutoParam* Song::read_param(const ParamAddress& address) const {

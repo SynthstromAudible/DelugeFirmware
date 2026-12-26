@@ -29,6 +29,7 @@
 
 #include "model/baselines.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/instrument_clip.h"
 #include "model/clip/unlisted_clips.h"
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
@@ -37,6 +38,7 @@
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
 #include "model/project_bridge/mapping_bridge.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/song_settings_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
@@ -46,7 +48,11 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/clip_address.h"
+#include "project/doc_clip.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
+#include "project/note_address.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -174,6 +180,81 @@ void follow_manager(Context& ctx, const project::OwnerKey& set,
 }
 
 } // namespace
+
+bool Follow<project::NoteRowRecords>::admits_among(const Context& ctx, const project::NoteRowAddress& key,
+                                                   const project::Shared<project::DocNoteRow>& back,
+                                                   const project::PairsOf<project::NoteRowRecords>& pairs) {
+	if (!back || ctx.model.read_note_row(key) != nullptr) {
+		return true; // a row dropped, or one there to take the version
+	}
+	if (!ctx.model.holds_row_presence(key.clip)) {
+		return false; // a kit row comes back with its drum, never by its own record
+	}
+	const project::DocClip* clip = ctx.model.resolveClip(project::ClipAddress{std::to_underlying(key.clip)});
+	if (clip == nullptr) {
+		return true;
+	}
+	// A row at the pitch keeps it unless the step puts that row back elsewhere, or drops it
+	const auto keeps_pitch = [&](const project::DocNoteRow& row) {
+		if (row.y != back->y) {
+			return false;
+		}
+		const auto pair = std::ranges::find_if(pairs, [&](const auto& each) {
+			return row.row_id && each.key == project::NoteRowAddress{.clip = key.clip, .row = *row.row_id};
+		});
+		return pair == pairs.end() || (pair->before && pair->before->y == back->y);
+	};
+	return std::ranges::none_of(clip->note_rows, keeps_pitch);
+}
+
+void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::PairsOf<project::NoteRowRecords>& pairs) {
+	enum class Way : uint8_t { Drop, There, Make };
+	std::vector<Way> ways;
+	ways.reserve(pairs.size());
+	for (const auto& pair : pairs) {
+		ways.push_back(!pair.after ? Way::Drop : ctx.model.read_note_row(pair.key) != nullptr ? Way::There : Way::Make);
+	}
+	const auto restore_each = [&](Way way) {
+		for (std::size_t i = 0; i < pairs.size(); i++) {
+			if (ways[i] == way) {
+				project::NoteRowRecords::restore(ctx.model, pairs[i].key, pairs[i].after);
+			}
+		}
+	};
+	restore_each(Way::Drop);
+	restore_each(Way::There);
+	// A melodic row put back at another pitch takes its place in its clip's order (its rows are kept sorted, and
+	// found, by the pitch the row itself holds: it takes its record's). A kit clip's rows keep the order the user gave
+	// them, whatever their y.
+	std::vector<project::ClipId> sorted;
+	for (std::size_t i = 0; i < pairs.size(); i++) {
+		const project::ClipId id = pairs[i].key.clip;
+		if (ways[i] != Way::There || std::ranges::contains(sorted, id) || !ctx.model.holds_row_presence(id)) {
+			continue;
+		}
+		sorted.push_back(id);
+		if (::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, id)) {
+			for (NoteRow& row : clip->noteRows) {
+				row.setY(row.y());
+			}
+			for (int32_t r = 1; r < std::ssize(clip->noteRows); r++) {
+				for (int32_t j = r; j > 0 && clip->noteRows[j - 1].y() > clip->noteRows[j].y(); j--) {
+					clip->noteRows.swapRows(j - 1, j);
+				}
+			}
+		}
+	}
+	restore_each(Way::Make);
+}
+
+void Follow<project::NoteRowRecords>::restored(Context& ctx,
+                                               const project::PairsOf<project::NoteRowRecords>& restored) {
+	for (const auto& pair : restored) {
+		if (::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, pair.key.clip)) {
+			clip->expectEvent();
+		}
+	}
+}
 
 bool Follow<project::ClipParamRecords>::admits(const Context& ctx, const uint32_t& key,
                                                const project::Shared<project::DocParamManager>& back) {

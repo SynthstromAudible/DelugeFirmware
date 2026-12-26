@@ -22,33 +22,23 @@ public:
 	    : address_(address), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
 	      shiftSequenceAndMPE_(shiftSequenceAndMPE) {}
 
-	/// @param shifts_lanes Whether it rotates the lanes: the gesture's does; its way back and that one's redo do not,
-	/// the
-	///                     step's lane record holding the lanes.
-	ShiftNoteRow(project::NoteRowAddress address, int32_t shiftAmount, bool shiftAutomation, bool shiftSequenceAndMPE,
-	             bool shifts_lanes)
-	    : address_(address), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
-	      shiftSequenceAndMPE_(shiftSequenceAndMPE), shifts_lanes_(shifts_lanes) {}
-
-	/// @return The way back: ShiftNoteRow of the row's notes by the opposite amount; Error::BUG for a row that is gone.
+	/// @return No inverse: the step's row pairs and lane record hold the row and its lanes; Error::BUG for a row that
+	///         is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record, as pairs of what they were and are.
+	/// Its row and lanes are held by the step's records, as pairs of what they were and are.
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return ROW_SHIFT: a run of rotations of one row is one inverse.
+	/// @return ROW_SHIFT: a run of rotations of one row is one step, its pairs the run's.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_SHIFT; }
 	/// @return The row, packed with its clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-	/// @brief Adds the newer rotation's amount: one inverse undoes the run's notes.
-	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 
 private:
 	project::NoteRowAddress address_;
 	int32_t shiftAmount_;
 	bool shiftAutomation_;
 	bool shiftSequenceAndMPE_;
-	bool shifts_lanes_ = true;
 };
 
 } // namespace deluge::edits

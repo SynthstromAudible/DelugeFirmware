@@ -30,9 +30,10 @@ namespace deluge::edits {
 
 /// @brief A scale change: every change of the song's key or scale, from the pads, the keyboard or MIDI.
 ///
-/// Its inverse is a ChangeScale holding what the change replaced (ScaleSnapshot), exactly: undo puts back the key and
-/// every row, note and marker the change touched, merged-away rows whole; applying that inverse records what it
-/// replaces in turn, so redo is the same walk the other way.
+/// The step's pairs hold the rows it touched (their pitches, notes and presence) and the clips' scale modes; its
+/// inverse is a ChangeScale holding the rest of what it replaced (ScaleSnapshot): the key, the clips' scrolls and
+/// colours, and the expression sets of rows it merged away. Applying that inverse records what it replaces in turn, so
+/// redo is the same walk the other way.
 class ChangeScale final : public ReversibleEdit {
 public:
 	/// @param request The change to make. A MIDI transpose (scale::Transpose) joins a run: see merge_key().
@@ -46,6 +47,12 @@ public:
 	///         with nothing changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 
+	/// @return True: its rows are held by the step's pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	/// @return Whether its snapshot puts sets back into rows the pairs make (ScaleSnapshot::follows_pairs).
+	[[nodiscard]] bool follows_versions() const noexcept override;
+	/// @return Whether its snapshot takes sets out of rows the pairs drop (ScaleSnapshot::leads_pairs).
+	[[nodiscard]] bool leads_step() const noexcept override;
 	/// @return Its own bytes and its snapshot's.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 

@@ -1,10 +1,14 @@
 #include "model/edits/record_pairs.h"
+#include "base/function_ref.h"
 #include "model/edits/edit.h"
 #include "model/edits/lane_states.h"
 #include "model/edits/record_states.h"
 #include "project/clip_mode.h"
 
 #include "base/error.h"
+#include "model/action/action.h"
+#include "model/consequence/consequence.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/record_projection.h"
 #include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
@@ -16,9 +20,11 @@
 #include "project/capture_stores.h"
 #include "project/containers.h"
 #include "project/doc_audio_clip.h"
+#include "project/doc_note_row.h"
 #include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
@@ -40,6 +46,18 @@ namespace {
 /// @brief A record of parts (parts.h): one restore3 and changed_bytes take.
 template <class T>
 concept has_parts = requires(const T& record) { record.parts(); };
+
+/// @return Whether @p a and @p b hold one value: by same_as() where a record compares more than == does (a note row's
+///         notes), else by ==.
+template <class T>
+[[nodiscard]] bool same_value(const T& a, const T& b) {
+	if constexpr (requires { a.same_as(b); }) {
+		return a.same_as(b);
+	}
+	else {
+		return a == b;
+	}
+}
 
 /// How many lenient put-back scopes are open, and how many records or parts changed since have stood under one.
 uint32_t lenient_depth = 0;
@@ -79,7 +97,7 @@ template <class T>
 outcome(const project::Shared<T>& before, const project::Shared<T>& after, const project::Shared<T>& live) {
 	// A record written since to the value it held is at that version still (a write that copied and changed nothing)
 	const auto holds = [&](const project::Shared<T>& version) {
-		return live == version || (live && version && *live == *version);
+		return live == version || (live && version && same_value(*live, *version));
 	};
 	if (holds(after) || holds(before)) {
 		return before;
@@ -99,6 +117,19 @@ outcome(const project::Shared<T>& before, const project::Shared<T>& after, const
 	}
 }
 
+/// @return Whether @p key may go back to @p back, the step's pairs being @p pairs: by Follow<S>::admits_among where a
+///         store judges a record beside the others the step puts back, else by Follow<S>::admits.
+template <class S>
+[[nodiscard]] bool admitted(const Context& ctx, const typename S::Key& key,
+                            const project::Shared<typename S::Record>& back, const project::PairsOf<S>& pairs) {
+	if constexpr (requires { Follow<S>::admits_among(ctx, key, back, pairs); }) {
+		return Follow<S>::admits_among(ctx, key, back, pairs);
+	}
+	else {
+		return Follow<S>::admits(ctx, key, back);
+	}
+}
+
 /// @brief Each pair of @p pairs, its outcome in @p ctx: the version the record goes back to, and the one it holds
 ///        now. False for a clash.
 template <class S>
@@ -110,11 +141,11 @@ template <class S>
 		std::optional<project::Shared<typename S::Record>> back =
 		    lenient_depth > 0 ? std::optional{lenient_outcome(pair.before, pair.after, judged)}
 			                  : outcome(pair.before, pair.after, judged);
-		if (back && lenient_depth > 0 && !Follow<S>::admits(ctx, pair.key, *back)) {
+		if (back && lenient_depth > 0 && !admitted<S>(ctx, pair.key, *back, pairs)) {
 			++lenient_kept;
 			back = now; // a put-back the record cannot take: it stands
 		}
-		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
+		if (!back || !admitted<S>(ctx, pair.key, *back, pairs)) {
 			return false;
 		}
 		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
@@ -137,7 +168,7 @@ template <class S>
 		const project::Shared<typename S::Record> current = held != nullptr ? *held : S::live(ctx.model, pair.key);
 		std::optional<project::Shared<typename S::Record>> back =
 		    outcome(pair.before, pair.after, Follow<S>::judged(ctx, pair.key, current, pair.after));
-		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
+		if (!back || !admitted<S>(ctx, pair.key, *back, pairs)) {
 			return false;
 		}
 		states.set<S>(pair.key, Follow<S>::settled(ctx, pair.key, std::move(*back), current));
@@ -588,6 +619,33 @@ bool LenientPutBack::active() noexcept {
 
 void LenientPutBack::note_stood() noexcept {
 	++lenient_kept;
+}
+
+void for_each_row_pair(
+    const Action& step,
+    deluge::base::function_ref<void(const project::PairsOf<project::NoteRowRecords>::value_type&)> visit) {
+	for (const Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		const ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
+		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS) {
+			continue;
+		}
+		for (const auto& pair : static_cast<const RecordPairs*>(inverse)->pairs().of<project::NoteRowRecords>()) {
+			visit(pair);
+		}
+	}
+}
+
+const project::DocNoteRow* row_before(const Action& step, const project::NoteRowAddress& address) {
+	const project::DocNoteRow* before = nullptr;
+	for_each_row_pair(step, [&](const auto& pair) {
+		if (pair.key == address) {
+			before = pair.before ? &*pair.before : nullptr; // an older record's overrides: the last found is oldest
+		}
+	});
+	return before;
 }
 
 } // namespace deluge::edits

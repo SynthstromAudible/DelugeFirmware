@@ -22,6 +22,7 @@
 #include "project/clip_params.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
 #include "project/edit_guard.h"
 #include "project/fx_chain.h"
@@ -147,6 +148,31 @@ void ParamLaneRecords::restore(Song& song, const Key& key, const Shared<Record>&
 }
 ParamLaneRecords::Noted ParamLaneRecords::on_noted(Song& song, Noted noted) {
 	return song.on_lane_noted(noted);
+}
+
+Shared<DocNoteRow> NoteRowRecords::live(const Song& song, const Key& key) {
+	return song.note_row_version(key);
+}
+void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+	if (!version) {
+		(void)song.drop_note_row(key);
+		return;
+	}
+	DocNoteRow* row = song.make_note_row(key, *version);
+	if (row == nullptr) {
+		return;
+	}
+	DocNoteRow back =
+	    version->version_with_own_ends(); // the live row's ends its own (DocNoteRow::version_with_own_ends)
+	{
+		// One swap the render sees whole: the row's fields and its notes change together
+		const EditGuard guard{ModelEdit::Nodes};
+		std::swap(*row, back);
+	}
+	// back, the row as it was, is let go of outside the guard
+}
+NoteRowRecords::Noted NoteRowRecords::on_noted(Song& song, Noted noted) {
+	return song.on_row_noted(noted);
 }
 
 Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {

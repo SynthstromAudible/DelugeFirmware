@@ -43,7 +43,7 @@ def place_objects(build):
     [archive] = [
         ROOT / a["path"] for a in listed["archives"] if a["target"] == "deluge_app"
     ]
-    subprocess.run(["ar", "x", str(archive)], cwd=folder, check=True)
+    common.unpack("ar", archive, folder)
     for path in list(folder.iterdir()):
         name = path.name.replace("__", "/").removeprefix("src/deluge/")
         (folder / name).parent.mkdir(parents=True, exist_ok=True)

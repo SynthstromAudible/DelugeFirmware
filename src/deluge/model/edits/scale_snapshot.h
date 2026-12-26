@@ -28,11 +28,12 @@ namespace deluge::edits {
 
 struct Context;
 
-/// @brief What a scale change replaced: the key, and each melodic clip the change touched as it was.
+/// @brief What a scale change replaced that no record holds: the key, and each melodic clip's scroll and colour. The
+///        rows' pitches, notes and presence, and the clips' scale modes, are the step's pairs.
 ///
-/// The only code that holds engine rows for undo (rows a merge took away, whole); nothing in this header names them,
-/// so when note rows become model records only its insides change. A clip is kept with its scale mode, its scroll and
-/// each row's pitch, and with the notes of every row whose notes the change altered.
+/// A row a merge took away comes back by its pair, made again with no expression set: the snapshot keeps the row's
+/// set under its id and trades it back in once the pairs have made the row (an undo), or out before they drop it (a
+/// redo).
 class ScaleSnapshot {
 public:
 	ScaleSnapshot(ScaleSnapshot&& other) noexcept;
@@ -53,14 +54,18 @@ public:
 	[[nodiscard]] std::optional<ScaleSnapshot> restore(Context& ctx) &&;
 
 	/// @brief Takes in @p later, the snapshot of a change made after this one's, so that restoring this one alone
-	/// undoes
-	///        both: what @p later recorded of rows and clips this one had left alone is added, and the rows @p later's
-	///        change took out are kept if they were there when this one was taken.
+	///        undoes both: the clips this one had left alone are added, and the sets of rows @p later's change took
+	///        out.
 	/// @return False when there was no room.
 	[[nodiscard]] bool absorb(ScaleSnapshot&& later);
 
 	/// @brief Puts back the scale mode alone, ahead of restore(), which puts it back again with the rest.
 	void put_back_mode(::Song& song) const;
+
+	/// @return Whether restoring puts kept sets back into rows the step's pairs make first (it follows them).
+	[[nodiscard]] bool follows_pairs() const noexcept;
+	/// @return Whether restoring takes kept sets out of rows the step's pairs then drop (it leads them).
+	[[nodiscard]] bool leads_pairs() const noexcept;
 
 	/// @return The bytes it holds, itself included, for the undo budget.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept;

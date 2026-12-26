@@ -61,7 +61,7 @@ allow = [
   '^deluge::edits::(SetClipLaunchStyle|SetClipSection|SetDxPatch|SetEuclideanEvents)$',
   '^deluge::edits::(SetKitLaneSetting|SetKitSetting|SetNoteLength|SetNoteRowLength|SetSyncScaling)$',
   '^deluge::edits::(SetVelocityToLevelEverywhere|ShiftClip|ShiftLane|ShiftNoteRow|ShiftSongTime)$',
-  '^deluge::edits::(UnmultiplyClip)$',
+  '^deluge::edits::(ClipLengthAndDirection)$',
   # A tap's tempo: only the tap (playback/tap_tempo.cpp, interaction tier) constructs it.
   '^deluge::edits::SetSongSettings<PlaybackHandler::tapTempoButtonPress\(bool\)::\$_0>$',
   # Interaction-tier jobs whose code sdram_sources.txt lists (model/session/, storage/load/).

@@ -76,6 +76,7 @@
 #include "model/project_bridge/param_reads.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/project_bridge/param_store_handle.h"
+#include "model/project_bridge/row_access.h"
 #include "model/project_bridge/setting_projection.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/song_serialization.h"
@@ -283,6 +284,7 @@ Song::Song() {
 	    deluge::project::LaneWrite::Fresh}; // a new song: its records are built here, nothing holds them
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	deluge::bridge::install_lane_access(*this);
+	deluge::bridge::install_row_access(*this);
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;

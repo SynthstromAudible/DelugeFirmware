@@ -39,6 +39,10 @@ class ModelStackWithTimelineCounter;
 class Serializer;
 class Deserializer;
 
+namespace deluge::project {
+class Song;
+} // namespace deluge::project
+
 namespace deluge::serialization {
 class Value;
 }
@@ -269,6 +273,8 @@ public:
 	bool timedMainKeysStale_{false};
 	/// The song's topology: where this clip's rows get their ids.
 	deluge::project::Topology* topology_{nullptr};
+	/// The song's model, holding this clip's records: its rows note their records to it before each write.
+	const deluge::project::Song* model_{nullptr};
 
 	// Before linear recording of this Clip began, and this Clip started getting extended to multiples of this
 	int32_t originalLength;

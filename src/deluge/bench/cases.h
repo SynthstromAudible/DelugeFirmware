@@ -2186,10 +2186,14 @@ private:
 enum class LongRow : uint8_t {
 	Walk,        ///< the render's walk of the row: each note found from the play position and read, once round
 	InsertErase, ///< one note inserted in the row's middle and erased again
+	Undo, ///< an undo of a one-note insert in the row record's middle, a note at its start changed since: per note
 };
 
-/// @brief The long-row cases: a row of 2,000 notes, walked as the render walks it, or edited in its middle.
-/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work.
+/// @brief The long-row cases: a row of 2,000 notes, walked as the render walks it, or edited in its middle; or its
+///        record's pair for a one-note insert put back, note by note (restore3).
+/// @details The figure to compare is cycles per block (cycles / k): the block size does not change the work. The undo
+///          case makes its pair in the block too (the record's versions either side of the insert, and the later
+///          write).
 class LongRowCase {
 public:
 	explicit LongRowCase(LongRow kind) : kind_{kind} {}

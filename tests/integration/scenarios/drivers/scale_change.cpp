@@ -34,7 +34,9 @@
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/note_regrouper.h"
+#include "model/consequence/consequence_edit.h"
 #include "model/edits/change_scale.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/scale_change_request.h"
 #include "model/fx/chain_params.h"
 #include "model/model_stack.h"
@@ -318,7 +320,7 @@ void sharpening_a_degree_keeps_accidentals_pitch() {
 	const std::vector<RowShape> start = shape_of(at.clip);
 	// Both notes at pos 0 would collide on one row: move the F# note along
 	NoteRow& f_sharp = at.clip->noteRows[1];
-	f_sharp.notes()[0].pos = 48;
+	f_sharp.write_notes()[0].pos = 48;
 	const std::vector<RowShape> spread = shape_of(at.clip);
 	song->changeMusicalMode(3, 1);
 	check_shape({{66, {{0, 0}, {48, static_cast<int8_t>(-1)}}}}, at.clip,
@@ -335,7 +337,7 @@ void a_merge_detaches_the_merged_away_row_whole() {
 	}
 	ClipStack at{song};
 	InstrumentClip* clip = at.clip;
-	clip->noteRows[1].notes()[0].pos = 48;
+	clip->noteRows[1].write_notes()[0].pos = 48;
 	clip->noteRows[1].setMuted(true);
 	clip->noteRows[1].setLoopLengthIfIndependent(96);
 	const std::optional<deluge::project::NoteRowId> merged_id = clip->noteRows[1].row_id();
@@ -511,17 +513,11 @@ void with_no_room_for_its_undo_the_change_applies_and_history_goes() {
 	}
 	actionLogger.deleteAllLogs();
 	check(change(song, scale::SetScale{kDorian}) == Error::NONE, "an earlier change applies");
-	// A row of 37 notes: copying it is the snapshot's one allocation of that size, which is made to fail
-	constexpr int32_t kNotes = 37;
-	{
-		ClipStack at{song};
-		for (int32_t n = 1; n < kNotes; n++) {
-			add_note(at, 60, n * 48);
-		}
-	}
-	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note));
+	// The change's record of what no pair holds (the key, the scrolls) is the step's first record made
+	deluge::memory::failNextAllocationOfSize(sizeof(ConsequenceEdit));
 	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE,
 	      "a change with no room for its undo");
+	check(!deluge::memory::allocationFailurePending(), "whose record found no room");
 	check(song->project.scale.key.mode == (PitchClassSet{0, 3, 5, 7, 10}), "still applies");
 	check(actionLogger.history_broken(), "and breaks the history");
 	actionLogger.settle();
@@ -633,23 +629,17 @@ void a_long_run_of_transposes_keeps_the_edits_before_it() {
 }
 
 void an_undo_whose_redo_cannot_be_recorded_still_undoes() {
-	Song* song = clip_with({61, 64}); // and below, a row of 37 notes on C
+	Song* song = clip_with({60, 61, 64});
 	if (song == nullptr) {
 		return;
 	}
 	actionLogger.deleteAllLogs();
-	constexpr int32_t kNotes = 37;
-	{
-		ClipStack at{song};
-		for (int32_t n = 0; n < kNotes; n++) {
-			add_note(at, 60, n * 48);
-		}
-	}
 	ClipStack at{song};
 	const std::vector<RowShape> start = shape_of(at.clip);
 	check(change(song, scale::SetScale{PitchClassSet{0, 3, 5, 7, 10}}) == Error::NONE, "a change applies");
-	deluge::memory::failNextAllocationOfSize(kNotes * sizeof(Note)); // the redo's copy of the long row
+	deluge::memory::failNextAllocationOfSize(sizeof(deluge::edits::RecordPairs)); // the redo's record of the rows
 	undo();
+	check(!deluge::memory::allocationFailurePending(), "the undo's redo record found no room");
 	check_shape(start, at.clip, "an undo with no room for its redo still puts everything back");
 	check(actionLogger.history_broken(), "and breaks the history instead of stopping half way");
 	actionLogger.settle();
@@ -724,7 +714,7 @@ void a_merged_rows_expression_params_come_back() {
 	}
 	actionLogger.deleteAllLogs();
 	ClipStack at{song};
-	at.clip->noteRows[1].notes()[0].pos = 48;
+	at.clip->noteRows[1].write_notes()[0].pos = 48;
 	ExpressionParamSet* expression = at.clip->noteRows[1].paramManager.getOrCreateExpressionParamSet();
 	check(expression != nullptr, "the F# row has expression params");
 	if (expression == nullptr) {

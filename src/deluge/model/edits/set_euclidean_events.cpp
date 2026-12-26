@@ -69,7 +69,6 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 		}
 	}
 
-	Inverse inverse = SetRowNotes::for_run(ctx, *target);
 	// The MPE goes with the old notes, held by the step's lane record
 	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *clip, *row)) {
 		(void)clear_lanes(ctx, std::span{&*owner, 1}, [](const project::ParamAddress& address) {
@@ -82,10 +81,10 @@ std::expected<Inverse, Error> SetEuclideanEvents::apply(Context& ctx) {
 		mpeParams->deleteAllAutomation(
 		    stack->addOtherTwoThingsAutomaticallyGivenNoteRow()->addParamCollection(mpeParams, mpeParamsSummary));
 	}
-	row->notes().swap(newNotes);
+	row->write_notes().swap(newNotes);
 	row->notes().test_sequentiality("E376");
 	clip->expectEvent(); // play it
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

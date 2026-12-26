@@ -12,7 +12,7 @@ Square classify_square(NoteRow& row, int32_t loop_length, int32_t start, int32_t
 	}
 	// The last note to begin before the square's right edge
 	int32_t i = row.notes().first_at_or_after(start + width) - 1;
-	Note* note = row.notes().try_get(i);
+	Note* note = row.write_notes().try_get(i);
 	if (note != nullptr && note->pos >= start) {
 		Square square{.kind = SquareKind::HEAD, .first = note->pos, .last = note->pos};
 		for (i--; i >= 0 && row.notes()[i].pos >= start; i--) {
@@ -24,7 +24,7 @@ Square classify_square(NoteRow& row, int32_t loop_length, int32_t start, int32_t
 	// The note before the square, or the last note wrapping round
 	const bool wrapping = i == -1;
 	if (wrapping) {
-		note = row.notes().try_get_last();
+		note = row.write_notes().try_get_last();
 	}
 	int32_t note_end = note->pos + note->length;
 	if (wrapping) {

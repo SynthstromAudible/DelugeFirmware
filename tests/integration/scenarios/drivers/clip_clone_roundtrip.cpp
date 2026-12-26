@@ -451,10 +451,10 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 		}
 
 		// Deep independence: mutate the source's note, the clone must not move.
-		src->noteRows[row].notes()[0].velocity = static_cast<uint8_t>(srcNote0Vel ^ 0x3F);
+		src->noteRows[row].write_notes()[0].velocity = static_cast<uint8_t>(srcNote0Vel ^ 0x3F);
 		check(clone->noteRows[row].notes()[0].velocity == srcNote0Vel,
 		      "plain clone: note velocity independent of source mutation");
-		src->noteRows[row].notes()[0].velocity =
+		src->noteRows[row].write_notes()[0].velocity =
 		    static_cast<uint8_t>(srcNote0Vel); // restore for the reverse clone below
 	}
 

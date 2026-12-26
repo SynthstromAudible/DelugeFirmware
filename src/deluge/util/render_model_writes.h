@@ -28,4 +28,12 @@ void note_model_write(ModelWriteSite site);
 /// @return The count.
 uint32_t render_model_writes(ModelWriteSite site);
 
+/// @brief [task] [audio] Counts a model allocation (deluge_model_alloc) when the caller is on the render tier: a write
+///        the render makes to a record a step shares takes a copy, which it must never need.
+void note_model_allocation();
+
+/// @brief [task] The model allocations the render made since boot.
+/// @return The count.
+uint32_t render_model_allocations();
+
 } // namespace deluge

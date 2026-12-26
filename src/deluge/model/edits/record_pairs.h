@@ -5,14 +5,19 @@
 /// part (project/parts.h, restore3) so a part changed since by a write no step recorded stays as it is.
 
 #include "base/error.h"
+#include "base/function_ref.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "project/capture_stores.h"
 #include "project/containers.h"
+#include "project/doc_note_row.h"
+#include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
 
 import std.compat;
 
+class Action;
 class Song;
 
 namespace deluge::edits {
@@ -110,6 +115,15 @@ private:
 	bool lanes_{false};         ///< Whether it holds a step's lane pairs alone (set_lanes()).
 	std::size_t pair_bytes_{0}; ///< What its pairs hold (count()).
 };
+
+/// @brief Calls @p visit with each note-row pair @p step's record pairs hold, the newest record's first.
+void for_each_row_pair(
+    const Action& step,
+    deluge::base::function_ref<void(const project::PairsOf<project::NoteRowRecords>::value_type&)> visit);
+
+/// @return The row @p address names as @p step's row pairs hold it before the step (the oldest record's, where two
+///         hold it), or null where they hold none or the step made it.
+[[nodiscard]] const project::DocNoteRow* row_before(const Action& step, const project::NoteRowAddress& address);
 
 /// @brief While it lives, a revert puts back leniently: a record, or a part of one, changed since stands rather than
 ///        clashing (project::put_back3), nothing is refused, and an inverse whose target has gone leaves what it would

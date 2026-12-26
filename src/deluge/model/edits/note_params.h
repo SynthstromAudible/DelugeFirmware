@@ -64,20 +64,18 @@ struct NoteParamTurn {
 /// @return @p row's current value of the param @p param changes (a probability, an iterance packed, a fill mode).
 [[nodiscard]] int32_t row_param_value(const ::NoteRow& row, project::RowParam param);
 
-/// @brief A note param changed over a set of notes: one undo step; a held turn merges into its open step.
+/// @brief A note param changed over a set of notes: one undo step, its rows' pairs; a held turn joins its open step.
 class SetNoteParams final : public ReversibleEdit {
 public:
 	/// @param notes  The notes the change reaches.
 	/// @param change The param and how it changes.
 	SetNoteParams(std::span<const project::NoteSpan> notes, project::NoteParamChange change);
-	/// @return The edit that puts back every changed note's param.
+	/// @return No inverse: the step's row pairs hold the rows; Error::BUG for no note to turn.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return The bytes it holds, itself included.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
-	/// @return The key a held turn's edits merge under.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override;
-	/// @return The scope of the notes' rows.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// Its rows are held by the step's row pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 
 private:
 	std::vector<project::NoteSpan> notes_;
@@ -85,7 +83,7 @@ private:
 };
 
 /// @brief Sets notes of one row to velocities outright (the velocity editor's pads and ramps), each with its copies
-///        on every screen the clip's wrap editing spans. Merges with a held turn's other note edits on the row.
+///        on every screen the clip's wrap editing spans. A held turn's edits join its step, the row's pair the run's.
 class SetNoteVelocities final : public ReversibleEdit {
 public:
 	/// @brief One note's velocity.
@@ -99,14 +97,12 @@ public:
 	SetNoteVelocities(project::NoteRowAddress row, std::vector<Entry>&& entries)
 	    : row_(row), entries_(std::move(entries)) {}
 
-	/// @return The row's notes before, as SetRowsNotes; Error::BUG for a row that is gone.
+	/// @return No inverse: the step's row pairs hold the row; Error::BUG for a row that is gone.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return The bytes it holds, itself included.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
-	/// @return The key a held turn's edits merge under.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::NOTE_PARAMS; }
-	/// @return The scope of the row.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// Its rows are held by the step's row pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 
 private:
 	project::NoteRowAddress row_;
@@ -114,25 +110,23 @@ private:
 };
 
 /// @brief A row param changed, and every note of the row with it; a `PitchRow` target creates the row in the same undo
-///        step as the change. A row's play direction is a plain row setting, which files no step of its own.
+///        step as the change. The step's row pair holds the row, its note defaults and notes alike.
 class SetRowParams final : public ReversibleEdit {
 public:
 	/// @param row    The row, or the pitch whose row the edit makes.
 	/// @param change The param and how it changes.
 	SetRowParams(project::RowAddress row, project::RowParamChange change);
-	/// @return The edit that puts the row back, removing a row this edit made.
+	/// @return No inverse: the step's row pair holds the row (a made one dropped by undo); Error::BUG for a gone clip,
+	///         Error::INSUFFICIENT_RAM for no room to make a pitch's row.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return The bytes it holds, itself included.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
-	/// @return The key a held turn's edits merge under.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override;
-	/// @return The scope of the row: a named row's from construction, a pitch's once applied (its row's own).
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
+	/// Its rows are held by the step's row pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 
 private:
 	project::RowAddress row_;
 	project::RowParamChange change_;
-	uint64_t scope_ = 0;
 };
 
 } // namespace deluge::edits

@@ -96,5 +96,7 @@ void set_unscoped_write_hook(void (*hook)()) noexcept;
 /// @brief How the check tells the render tier, whose writes go to its own working copies and are not the history's:
 /// a query returning true on that tier. Null means every write is the interaction tier's.
 void set_render_tier_query(bool (*on_render_tier)()) noexcept;
+/// @return Whether the caller is on the render tier, by the installed query (false with none).
+[[nodiscard]] bool on_render_tier() noexcept;
 
 } // namespace deluge::project

@@ -25,7 +25,9 @@
 #include "project/baselines.h"
 #include "project/capture_stores.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/shared.h"
@@ -150,6 +152,23 @@ struct Follow<project::ClipModeRecords> : FollowDefault<project::ClipModeRecords
 template <>
 struct Follow<project::AudioClipRecords> : FollowDefault<project::AudioClipRecords> {
 	static void restored(Context& ctx, const project::PairsOf<project::AudioClipRecords>& restored);
+};
+
+/// A note row goes back as a version of it: one brought back is made under its id, which a clip that does not hold its
+/// rows' presence (a kit clip, whose rows come with their drums) refuses, as it refuses one whose pitch another row of
+/// the clip now holds. Each clip a row went back in plays it from its next tick.
+template <>
+struct Follow<project::NoteRowRecords> : FollowDefault<project::NoteRowRecords> {
+	/// @return Whether @p key may go back to @p back, the step's row pairs being @p pairs: a row there takes it; a
+	///         melodic row comes back where no row keeps its pitch once the step's other rows go back (a kit row comes
+	///         back with its drum, never by its own record).
+	static bool admits_among(const Context& ctx, const project::NoteRowAddress& key,
+	                         const project::Shared<project::DocNoteRow>& back,
+	                         const project::PairsOf<project::NoteRowRecords>& pairs);
+	/// @brief The rows go back dropped first, then the rows there (each clip's rows sorted by pitch again), then the
+	///        rows made: a row made back finds its pitch freed and its place in order.
+	static void restore(Context& ctx, const project::PairsOf<project::NoteRowRecords>& pairs);
+	static void restored(Context& ctx, const project::PairsOf<project::NoteRowRecords>& restored);
 };
 
 /// A clip's own param manager goes back while its clip is there (listed, or kept unlisted for an undo); an undo refuses

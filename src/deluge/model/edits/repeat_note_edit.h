@@ -18,13 +18,15 @@ public:
 	/// @param square    The held square: its row, start and width.
 	/// @param new_count The notes the square holds after.
 	RepeatNoteEdit(project::NoteSpan square, int32_t new_count) : square_(square), new_count_(new_count) {}
-	/// @return SetRowNotes of the row's notes before; Error::BUG for a row that is gone, and
+	/// @return No inverse (the step's row pairs hold the row); Error::BUG for a row that is gone, and
 	///         Error::INSUFFICIENT_RAM with nothing changed when the repeats find no room.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds no notes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return ROW_NOTES: a run of turns on one row keeps its oldest snapshot.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::ROW_NOTES; }
+	/// Its row is held by the step's row pairs.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
+	/// @return RowRun: a run of turns on one square is one step, its pairs the run's.
+	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RowRun; }
 	/// @return The row and the held square: a run is one square's turns.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;
 

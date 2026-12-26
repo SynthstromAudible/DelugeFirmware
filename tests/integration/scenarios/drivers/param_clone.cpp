@@ -248,8 +248,8 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(src.paramManager.setupWithPatching() == Error::NONE, "noterow copy: pm setup");
 		setNodeIn(*src.paramManager.getUnpatchedParamSet()->docForParam(2), 16, 321, false);
 
-		(void)src.notes().insert_at(0);
-		src.notes()[0].pos = 10;
+		(void)src.write_notes().insert_at(0);
+		src.write_notes()[0].pos = 10;
 
 		Drum* fakeDrum = reinterpret_cast<Drum*>(0xDEAD0000); // pointer is only copied, never dereferenced
 		src.drum = fakeDrum;
@@ -263,7 +263,7 @@ int param_clone_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		      "noterow copy: param automation copied");
 
 		// Mutate the source; the copy must not move.
-		src.notes()[0].pos = 20;
+		src.write_notes()[0].pos = 20;
 		deluge::test::set_value_of_node(*src.paramManager.getUnpatchedParamSet()->docForParam(2), 0, 999);
 		check(dst.notes()[0].pos == 10, "noterow copy: notes independent");
 		check(deluge::test::value_of_node(*dst.paramManager.getUnpatchedParamSet()->docForParam(2), 0) == 321,
