@@ -30,6 +30,7 @@
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/output.h"
+#include "model/project_bridge/setting_projection.h"
 #include "model/song/output_pool.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
@@ -69,10 +70,14 @@ using project::Topology;
 	       || std::ranges::contains(topology.arrangement_only_clips, id);
 }
 
-/// Takes the clip kept for @p id: one its removal detached goes back onto its output, stopped; a made clip comes as its
-/// maker left it (a take's plays on). nullptr when none is kept or it cannot go back.
+/// Takes the clip kept for @p id, its engine following its record (a restore while no list held it wrote only the
+/// record): one its removal detached goes back onto its output, stopped; a made clip comes as its maker left it (a
+/// take's plays on). nullptr when none is kept or it cannot go back.
 ::Clip* take_back(::Song& song, ClipId id) {
 	const auto [clip, detached] = song.live.unlisted_clips.take(id);
+	if (clip != nullptr) {
+		bridge::project_clip_fields(song, *clip);
+	}
 	if (clip == nullptr || !detached) {
 		return clip;
 	}

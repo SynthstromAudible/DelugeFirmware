@@ -299,8 +299,8 @@ views::oled::SessionMain ArrangerScene::present_oled() {
 			const project::DocClip* const record =
 			    clip && model_ != nullptr ? model_->resolveClip({.clip_id = std::to_underlying(*clip)}) : nullptr;
 			if (record != nullptr) {
-				const std::string section = base::text::int_text(record->section + 1);
-				info_text_ = record->name.empty() ? "Section " + section : section + ": " + record->name;
+				const std::string section = base::text::int_text(record->fields.section + 1);
+				info_text_ = record->fields.name.empty() ? "Section " + section : section + ": " + record->fields.name;
 			}
 			return views::oled::ClipNameScreen{.type_text = type_text_,
 			                                   .name = name_text_,

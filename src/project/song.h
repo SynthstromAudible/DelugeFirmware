@@ -29,6 +29,7 @@
 #include "project/controller_mapping.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/drum_structure.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
@@ -124,6 +125,20 @@ public:
 	/// @brief @p noted runs before each row write a seam reaches. A copy of the song carries none.
 	/// @return The hook it replaces.
 	RowNoted on_row_noted(RowNoted noted) noexcept { return std::exchange(row_noted_.hook, noted); }
+
+	/// @brief A copy of @p clip's fields, none where the clip is gone: what an undo step holds, never the live record,
+	///        which the render writes in place (a take lengthening its clip).
+	[[nodiscard]] Shared<DocClipFields> clip_fields_version(ClipId clip) const;
+	/// @brief Runs the clip-fields hook with @p clip's fields as they stand, before they are written. With no hook, a
+	///        write under LaneWrite::Unrecorded clears the history and any other recorded write is an unheld edit.
+	void note_clip_fields(ClipId clip) const;
+	/// @brief @p clip's fields, to write, noted first (note_clip_fields); nullptr where the clip is gone.
+	[[nodiscard]] DocClipFields* write_clip_fields(ClipId clip);
+	/// @brief @p noted runs before each write of a clip's fields. A copy of the song carries none.
+	/// @return The hook it replaces.
+	ClipFieldsNoted on_clip_fields_noted(ClipFieldsNoted noted) noexcept {
+		return std::exchange(clip_fields_noted_.hook, noted);
+	}
 
 	/// @brief The slot @p address names (a synth track's or a sound kit row's instrument), to read, or nullptr when
 	/// its owner has no record or no slot. Valid until the owner's record is next written.
@@ -244,6 +259,7 @@ private:
 	OwnHook<LaneNoted> lane_noted_;
 	OwnHook<RowAccess> row_access_;
 	OwnHook<RowNoted> row_noted_;
+	OwnHook<ClipFieldsNoted> clip_fields_noted_;
 };
 
 } // namespace deluge::project

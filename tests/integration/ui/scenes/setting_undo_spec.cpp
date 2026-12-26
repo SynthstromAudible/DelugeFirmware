@@ -31,11 +31,13 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
+#include "project/version_capture.h"
 #include "serialization/value.h"
 #include "synth/sources/source_state.h"
 #include "ui/controls/sink.h"
@@ -474,7 +476,8 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		// The instrument part's state is a copy of its own, which the step holds and counts
 		expect(step_bytes).to_be_greater_than(sizeof(deluge::instruments::classic::SoundState));
 		expect(step_bytes).to_be_less_than(sizeof(Action) + view_bytes + kSlotPartBytes
-		                                   + sizeof(deluge::instruments::classic::SoundState) + 512);
+		                                   + sizeof(deluge::instruments::classic::SoundState) + 512
+		                                   + sizeof(deluge::project::PairsOf<deluge::project::ClipFieldRecords>));
 	});
 });
 // clang-format on

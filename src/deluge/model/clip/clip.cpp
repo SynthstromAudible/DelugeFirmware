@@ -52,6 +52,7 @@
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
+#include "project/doc_clip_fields.h"
 #include "project/edit_keep_alive.h"
 #include "project/launch_style.h"
 #include "project/main_keys.h"
@@ -105,9 +106,11 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	armedForRecording = true;
 	setLaunchStyle(LaunchStyle::DEFAULT);
 	// A record reused under this id starts as a new clip's: no name, forward, holding no values of its own.
-	docClip_->name.clear();
-	docClip_->sequence_direction = SequenceDirection::FORWARD;
-	docClip_->values = {};
+	update_fields([](deluge::project::DocClipFields& own) {
+		own.name.clear();
+		own.sequence_direction = SequenceDirection::FORWARD;
+		own.values = {};
+	});
 	fillEventAtTickCount = 0;
 
 	// initialize automation clip view variables
@@ -218,6 +221,13 @@ void Clip::cloneFrom(Clip const* otherClip) {
 }
 
 static_assert(Clip::kClipParamsKey == deluge::project::kClipParamsKey);
+
+deluge::project::DocClipFields& Clip::write_fields() {
+	if (model_ != nullptr && !deluge::memory::onRenderTier()) {
+		model_->note_clip_fields(deluge::project::ClipId{id_});
+	}
+	return docClip_->fields;
+}
 
 void Clip::forgetTimedMainKeys() {
 	deluge::project::drop_positional_at(docClip_->extras, deluge::project::MainKeyHome::Params, kClipParamsKey);
@@ -760,8 +770,8 @@ void Clip::writeDataToFile(Serializer& writer, Song* song) {
 	writer.writeAttribute("isSoloing", soloingInSessionMode);
 	writer.writeAttribute("isArmedForRecording", armedForRecording);
 	writer.writeAttribute("length", loopLength());
-	if (docClip_->sequence_direction != SequenceDirection::FORWARD) {
-		writer.writeAttribute("sequenceDirection", deluge::project::to_string(docClip_->sequence_direction).data());
+	if (fields().sequence_direction != SequenceDirection::FORWARD) {
+		writer.writeAttribute("sequenceDirection", deluge::project::to_string(fields().sequence_direction).data());
 	}
 	writer.writeAttribute("colourOffset", colourOffset());
 	if (section() != 255) {

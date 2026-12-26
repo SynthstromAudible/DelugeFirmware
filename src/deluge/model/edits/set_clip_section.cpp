@@ -16,9 +16,8 @@ std::expected<Inverse, Error> SetClipSection::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	const uint8_t before = clip->section();
 	clip->setSection(section_);
-	return make_inverse<SetClipSection>(clip_, before);
+	return Inverse{};
 }
 
 uint64_t SetClipSection::merge_scope() const noexcept {

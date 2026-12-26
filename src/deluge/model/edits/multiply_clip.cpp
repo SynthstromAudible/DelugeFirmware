@@ -60,26 +60,12 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 		}
 		pingpongs.push_back(pingpong);
 	}
-	const uint32_t length = clip->loopLength();
-	const SequenceDirection direction = clip->sequenceDirectionMode;
 	ctx.song.doubleClipLength(clip);
 	// The lanes after the length, so none holds nodes past it on the way
 	(void)repeat_lanes(
 	    ctx, owners, [](const LaneOwnerSpan& owner) { return owner.length * 2; },
 	    [&](const LaneOwnerSpan& owner) { return static_cast<bool>(pingpongs[&owner - owners.data()]); });
-	return make_inverse<ClipLengthAndDirection>(clip_, length, direction);
-}
-
-std::expected<Inverse, Error> ClipLengthAndDirection::apply(Context& ctx) {
-	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
-	if (clip == nullptr) {
-		return std::unexpected(Error::BUG);
-	}
-	Inverse inverse = make_inverse<ClipLengthAndDirection>(clip_, clip->loopLength(), clip->sequenceDirectionMode);
-	ctx.song.setClipLength(clip, length_);
-	clip->setSequenceDirectionModeRaw(direction_);
-	clip->expectEvent();
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

@@ -21,6 +21,7 @@
 #include "project/controller_mapping.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
@@ -189,6 +190,37 @@ Shared<DocNoteRow> Song::note_row_version(const NoteRowAddress& address) const {
 	}
 	// The live row keeps its end chunks its own: a take, which may begin on the render at any time, writes them
 	return Shared<DocNoteRow>::make(row->version_with_own_ends());
+}
+
+Shared<DocClipFields> Song::clip_fields_version(ClipId clip) const {
+	const DocClip* record = resolveClip(ClipAddress{std::to_underlying(clip)});
+	return record != nullptr ? Shared<DocClipFields>::make(record->fields) : Shared<DocClipFields>{};
+}
+
+void Song::note_clip_fields(ClipId clip) const {
+	const ClipFieldsNoted& noted = clip_fields_noted_.hook;
+	if (noted.note != nullptr) {
+		const uint32_t key = std::to_underlying(clip);
+		if (noted.wants != nullptr && !noted.wants(key, noted.context)) {
+			return; // the frame keeps nothing of it: no copy is made
+		}
+		noted.note(key, clip_fields_version(clip), noted.context);
+	}
+	else if (current_lane_write() == LaneWrite::Unrecorded) {
+		note_lane_write(); // a user edit no step holds: the history is cleared
+	}
+	else {
+		note_unheld_record_edit(); // fields an edit writes with no step's frame open strand the steps that hold them
+	}
+}
+
+DocClipFields* Song::write_clip_fields(ClipId clip) {
+	DocClip* record = resolveClip(ClipAddress{std::to_underlying(clip)});
+	if (record == nullptr) {
+		return nullptr;
+	}
+	note_clip_fields(clip);
+	return &record->fields;
 }
 
 DocNoteRow* Song::make_note_row(const NoteRowAddress& address, const DocNoteRow& version) {
