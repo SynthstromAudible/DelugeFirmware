@@ -51,3 +51,4 @@ model/project_bridge/clean_entries.cpp
 playback/tap_tempo.cpp
 hid/encoder_input.cpp
 hid/encoders.cpp
+hid/led/pad_timing.cpp

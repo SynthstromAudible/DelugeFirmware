@@ -33,6 +33,7 @@
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
+#include "ui/scenes/bind/ports/device_actions.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -45,6 +46,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/scenes/services/pad_timing_notices.h"
 #include "ui/scenes/services/view_state.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/notices.h"
@@ -696,14 +698,32 @@ Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Tempo) {
 		return tempo_turn(event, ctx);
 	}
-	// A select turn with RECORD held is the threshold readout's, whatever the UI (`hid/encoder_input.cpp`, ahead of
-	// the current UI's); with CLIP held, the pads' refresh time's, which no scene ports.
-	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Select
-	    && ctx.held.has(ButtonId::Record) && !ctx.held.has(ButtonId::Clip)) {
-		threshold_turn(event.delta);
+	// Turns main's encoder task takes ahead of the current UI (`origin/main:src/deluge/hid/encoder_input.cpp`): select
+	// with CLIP held steps the pads' refresh time, with RECORD held the threshold readout; vertical with SHIFT and
+	// LEARN held steps the pads' dimmer.
+	if (event.kind == UiEvent::Kind::Encoder) {
+		bind::DeviceActions* const device = bind::port_of(ports_, &bind::Ports::device_actions);
+		const bool select = event.encoder == widgets::core::EncoderRole::Select;
 		Result r;
 		r.handled = true;
-		return r;
+		if (select && ctx.held.has(ButtonId::Clip)) {
+			if (device != nullptr) {
+				if (const std::optional<int32_t> ms = device->step_pad_refresh_time(event.delta)) {
+					show_pad_refresh_time(*ms);
+				}
+			}
+			return r;
+		}
+		if (select && ctx.held.has(ButtonId::Record)) {
+			threshold_turn(event.delta);
+			return r;
+		}
+		if (event.encoder == widgets::core::EncoderRole::Vertical && ctx.shift && ctx.held.has(ButtonId::Learn)) {
+			if (device != nullptr) {
+				show_pad_brightness(device->step_pad_dimmer(event.delta));
+			}
+			return r;
+		}
 	}
 	if (event.kind != UiEvent::Kind::Button && event.kind != UiEvent::Kind::EncoderButton) {
 		return {};

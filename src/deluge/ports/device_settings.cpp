@@ -31,6 +31,7 @@
 
 #include "board_config.h"
 #include "gui/ui_log.h"
+#include "hid/led/pad_timing.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 import std.compat;
@@ -578,7 +579,7 @@ std::optional<DeviceWrite> store_pads_and_screen(std::string_view path, int32_t 
 		// `PadBrightness::writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/defaults/pad_brightness.h`):
 		// the pads' dimmer takes the level at once.
 		FlashStorage::defaultPadBrightness = static_cast<uint8_t>(stored);
-		PadLEDs::setBrightnessLevel(FlashStorage::defaultPadBrightness);
+		deluge::hid::pad_timing::set_brightness_level(FlashStorage::defaultPadBrightness);
 		return DeviceWrite::STORED;
 	}
 	if (path == device_path::kScreensaverMode) {

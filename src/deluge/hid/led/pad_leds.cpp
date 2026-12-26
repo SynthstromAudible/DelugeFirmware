@@ -17,7 +17,6 @@
 
 #include "hid/led/pad_leds.h"
 #include "base/notify/dirty_set.h"
-#include "base/notify/notice_queue.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -305,65 +304,6 @@ void doGreyoutInstantly() {
 
 void setGreyoutAmount(float newAmount) {
 	greyProportion = newAmount * 6500000;
-}
-
-int32_t refreshTime = 23;
-int32_t dimmerInterval = 0;
-
-void setBrightnessLevel(uint8_t offset) {
-	return setDimmerInterval(kMaxLedBrightness - offset);
-}
-
-void setRefreshTime(int32_t newTime) {
-	deluge_control_set_refresh_time(newTime);
-	refreshTime = newTime;
-}
-
-void changeRefreshTime(int32_t offset) {
-	int32_t newTime = refreshTime + offset;
-	if (newTime > 255 || newTime < 1) {
-		return;
-	}
-	setRefreshTime(newTime);
-	char buffer[12];
-	(void)deluge::base::text::format_int(buffer, refreshTime);
-	(void)deluge::base::notify::notice_popup(buffer, 0, false);
-}
-
-void changeDimmerInterval(int32_t offset) {
-	int32_t newInterval = dimmerInterval - offset;
-	if (newInterval > 25 || newInterval < 0) {}
-	else {
-		setDimmerInterval(newInterval);
-	}
-
-	const int32_t percent = (25 - dimmerInterval) << 2;
-	char text[20];
-	strcpy(text, "Brightness: ");
-	char* pos = strchr(text, 0);
-	(void)deluge::base::text::format_int(std::span<char>{text}.subspan(static_cast<size_t>(pos - text)), percent);
-	pos = strchr(text, 0);
-	*(pos++) = '%';
-	*pos = 0;
-	(void)deluge::base::notify::notice_popup(text, 0, false);
-}
-
-void setDimmerInterval(int32_t newInterval) {
-	// Uart::print("dimmerInterval: ");
-	// Uart::println(newInterval);
-	dimmerInterval = newInterval;
-
-	int32_t newRefreshTime = 23 - newInterval;
-	while (newRefreshTime < 8) {
-		newRefreshTime++;
-		newInterval *= 1.2; // (From Roha, Nov 2023) Hmm, not sure why this was necessary...
-	}
-
-	// Uart::print("newInterval: ");
-	// Uart::println(newInterval);
-
-	setRefreshTime(newRefreshTime);
-	deluge_control_set_dimmer_interval(newInterval);
 }
 
 void timerRoutine() {

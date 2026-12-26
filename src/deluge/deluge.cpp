@@ -36,7 +36,6 @@
 #include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "hid/encoder_input.h"
-#include "hid/led/pad_leds.h"
 #include "io/debug/event_drain.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
@@ -114,6 +113,7 @@ using namespace deluge::site::literals;
 #include "app/entry.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_slice_ops.h"
+#include "hid/led/pad_timing.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
@@ -544,7 +544,7 @@ static void deluge_boot(const DelugeBoard* board) {
 
 	deluge_control_init();
 
-	PadLEDs::setRefreshTime(23);
+	deluge::hid::pad_timing::set_refresh_time(deluge::hid::pad_timing::kDefaultRefreshTime);
 
 	deluge_control_flush();
 
@@ -621,7 +621,7 @@ static void deluge_boot(const DelugeBoard* board) {
 	// byte channel. Boot therefore touches the card not at all, and the UI starts without waiting
 	// for it -- which is what lets the reads' blocking arms be deleted, and with them the boot
 	// window that `deluge::boot::finished()` names.
-	PadLEDs::setBrightnessLevel(FlashStorage::defaultPadBrightness);
+	deluge::hid::pad_timing::set_brightness_level(FlashStorage::defaultPadBrightness);
 	// The scenes' ports before any root view opens: a root view's opening, focus and frames are its scene's, which
 	// reach the host through them.
 	deluge::ports::install_scene_ports();

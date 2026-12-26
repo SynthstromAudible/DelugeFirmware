@@ -25,7 +25,7 @@
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
 #include "hid/encoders.h"
-#include "hid/led/pad_leds.h"
+#include "hid/led/pad_timing.h"
 #include "libdeluge/encoder_io.h"
 #include "model/song/song.h"
 #include "processing/stem_export/stem_export.h"
@@ -137,7 +137,7 @@ bool interpretEncoders() {
 
 			case 0: // scrollY
 				if (Buttons::isShiftButtonPressed() && Buttons::isButtonPressed(deluge::hid::button::LEARN)) {
-					PadLEDs::changeDimmerInterval(detentDelta);
+					deluge::gui::ui::showPadBrightness(deluge::hid::pad_timing::step_dimmer(detentDelta));
 				}
 				else {
 					getCurrentUI()->verticalEncoderAction(detentDelta);
@@ -159,7 +159,9 @@ bool interpretEncoders() {
 		const auto saturatedDelta = static_cast<int8_t>(std::clamp(turn.detents, (int32_t)-128, (int32_t)127));
 		selectTurnTimeUs_ = turn.timeUs;
 		if (Buttons::isButtonPressed(deluge::hid::button::CLIP_VIEW)) {
-			PadLEDs::changeRefreshTime(saturatedDelta);
+			if (const std::optional<int32_t> ms = deluge::hid::pad_timing::step_refresh_time(saturatedDelta)) {
+				deluge::gui::ui::showPadRefreshTime(*ms);
+			}
 		}
 		else if (Buttons::isButtonPressed(deluge::hid::button::RECORD)) {
 			if (currentSong) {

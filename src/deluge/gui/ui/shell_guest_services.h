@@ -55,6 +55,14 @@ void installUiReceivers();
 ///        has no ordering constraint of its own; call it at boot.
 void wireShellClipCloneViews();
 
+/// @brief Show the pads' refresh time a legacy chord's step left, as the global controls show theirs
+///        (`services/pad_timing_notices.h`).
+/// @param ms The refresh time, in milliseconds.
+void showPadRefreshTime(int32_t ms);
+/// @brief Show the pads' brightness a legacy chord's dimmer step left, as the global controls show theirs.
+/// @param percent The brightness, as a percentage.
+void showPadBrightness(int32_t percent);
+
 /// @brief Whether the settings menu SHIFT + SELECT opened is over a root view on the shared shell, the input's top.
 [[nodiscard]] bool settingsMenuOverRoot();
 

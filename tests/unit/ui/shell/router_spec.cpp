@@ -215,6 +215,26 @@ describe shell_router("shell::Router", $ {
 		expect(r.scene_a.calls).to_equal(0);
 	});
 
+	it("gives a vertical turn with SHIFT and LEARN held to the global controls alone, and one with SHIFT alone to the "
+	   "scene", _ {
+		Rig r;
+		r.scene_a.next_result = handled_no_actions();
+		const UiEvent turn{.kind = UiEvent::Kind::Encoder, .encoder = EncoderRole::Vertical, .delta = -1};
+		ButtonSet learn{};
+		learn.set(ButtonId::Learn, true);
+		const ButtonSet none{};
+		// `UiContext::held` is a reference: each set outlives the context made over it.
+		const auto ctx_with = [&r](const ButtonSet& held) {
+			return UiContext{held, r.lowering.held_pads(), true, r.lowering.sticky(), r.lowering.snapshot().now_ms,
+			                 r.lowering.profile(), &r.lowering};
+		};
+		expect(r.router.route(turn, ctx_with(learn))).to_be_true();
+		expect(r.log).to_equal(std::vector<std::string>{"global"});
+		r.log.clear();
+		expect(r.router.route(turn, ctx_with(none))).to_be_true();
+		expect(r.log).to_equal(std::vector<std::string>{"scene"});
+	});
+
 	it("routes in the legacy order and stops at the first handler", _ {
 		Rig r;
 		r.scene_a.next_result = handled_no_actions();

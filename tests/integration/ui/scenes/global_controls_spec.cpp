@@ -502,6 +502,47 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(rig.gc.handle(e, rig.ctx()).handled).to_be_false();
 	});
 
+	it("steps the pads' refresh time on a select turn with CLIP held, and their dimmer on a vertical turn with SHIFT "
+	   "and LEARN held", _ {
+		// `origin/main:src/deluge/hid/encoder_input.cpp` takes both ahead of the current UI: CLIP before RECORD.
+		using DeviceKind = bind::test::RecordingDeviceActions::Kind;
+		release_all_legacy_buttons();
+		GcRig rig;
+		bind::test::RecordingDeviceActions device;
+		rig.ports.device_actions = &device;
+		device.refresh_time = 25;
+		device.brightness = 96;
+		deluge::base::notify::popup_slot_taken();
+		deluge::ui::scenes::spec::PopupCapture popups;
+		const auto turn = [&rig](deluge::ui::widgets::core::EncoderRole role, int8_t detents) {
+			UiEvent e{UiEvent::Kind::Encoder};
+			e.encoder = role;
+			e.delta = detents;
+			return rig.gc.handle(e, rig.ctx()).handled;
+		};
+		rig.press(ButtonId::Clip, true, 1'000);
+		rig.press(ButtonId::Record, true, 1'005);
+		expect(turn(deluge::ui::widgets::core::EncoderRole::Select, 2)).to_be_true();
+		rig.press(ButtonId::Record, false, 1'010);
+		rig.press(ButtonId::Clip, false, 1'015);
+		rig.press(ButtonId::Shift, true, 1'020);
+		rig.press(ButtonId::Learn, true, 1'025);
+		expect(turn(deluge::ui::widgets::core::EncoderRole::Vertical, -1)).to_be_true();
+		rig.press(ButtonId::Learn, false, 1'030);
+		expect(turn(deluge::ui::widgets::core::EncoderRole::Vertical, -1)).to_be_false(); // SHIFT alone: the scene's
+		rig.press(ButtonId::Shift, false, 1'035);
+		expect(device.calls).to_equal(std::vector<DeviceKind>{DeviceKind::PAD_REFRESH_TIME, DeviceKind::PAD_DIMMER});
+		expect(device.steps).to_equal(std::vector<int8_t>{2, -1});
+		expect(popups.seen()).to_equal(std::vector<std::string>{"popup: 25", "popup: Brightness: 96%"});
+
+		// A refresh time the board would not take changes nothing and shows nothing.
+		device.refresh_time = std::nullopt;
+		rig.press(ButtonId::Clip, true, 1'040);
+		expect(turn(deluge::ui::widgets::core::EncoderRole::Select, 1)).to_be_true();
+		rig.press(ButtonId::Clip, false, 1'045);
+		expect(popups.seen().size()).to_equal(size_t{2});
+	});
+
 	it("arms nothing on RECORD's release in a UI mode RECORD refuses, as a MIDI RECORD does not", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		release_all_legacy_buttons();

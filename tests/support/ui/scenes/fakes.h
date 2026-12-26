@@ -448,14 +448,29 @@ struct RecordingDeviceActions final : DeviceActions {
 		RESET_MIDI_FOLLOW,        ///< reset_midi_follow
 		RESET_MIDI_DEVICES,       ///< reset_midi_devices
 		FACTORY_RESET,            ///< factory_reset
+		PAD_DIMMER,               ///< step_pad_dimmer
+		PAD_REFRESH_TIME,         ///< step_pad_refresh_time
 	};
-	std::vector<Kind> calls; ///< every action taken, in order
+	std::vector<Kind> calls;                  ///< every action taken, in order
+	std::vector<int8_t> steps;                ///< the steps' amounts, in order
+	int32_t brightness = 100;                 ///< what `step_pad_dimmer` answers
+	std::optional<int32_t> refresh_time = 23; ///< what `step_pad_refresh_time` answers
 	void save_settings() override { calls.push_back(Kind::SAVE_SETTINGS); }
 	void reset_settings() override { calls.push_back(Kind::RESET_SETTINGS); }
 	void reset_community_features() override { calls.push_back(Kind::RESET_COMMUNITY_FEATURES); }
 	void reset_midi_follow() override { calls.push_back(Kind::RESET_MIDI_FOLLOW); }
 	void reset_midi_devices() override { calls.push_back(Kind::RESET_MIDI_DEVICES); }
 	void factory_reset() override { calls.push_back(Kind::FACTORY_RESET); }
+	int32_t step_pad_dimmer(int8_t detents) override {
+		calls.push_back(Kind::PAD_DIMMER);
+		steps.push_back(detents);
+		return brightness;
+	}
+	std::optional<int32_t> step_pad_refresh_time(int8_t delta) override {
+		calls.push_back(Kind::PAD_REFRESH_TIME);
+		steps.push_back(delta);
+		return refresh_time;
+	}
 };
 
 /// @brief Transport a spec sets directly.

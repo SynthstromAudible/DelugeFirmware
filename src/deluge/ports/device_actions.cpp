@@ -1,6 +1,7 @@
 #include "ui/scenes/bind/ports/device_actions.h"
 #include "deluge.h"
 #include "gui/ui/shell_action_dispatch.h"
+#include "hid/led/pad_timing.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/device_actions.h"
@@ -34,6 +35,10 @@ public:
 	void factory_reset() override {
 		Deluge::factoryReset();
 		gui::ui::reapplyLiveSettingsAfterReset();
+	}
+	int32_t step_pad_dimmer(int8_t detents) override { return deluge::hid::pad_timing::step_dimmer(detents); }
+	std::optional<int32_t> step_pad_refresh_time(int8_t delta) override {
+		return deluge::hid::pad_timing::step_refresh_time(delta);
 	}
 };
 

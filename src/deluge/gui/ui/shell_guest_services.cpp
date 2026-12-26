@@ -112,6 +112,7 @@
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/services/pad_timing_notices.h"
 #include <etl/string.h>
 import std.compat;
 import deluge.midi.device;
@@ -754,6 +755,14 @@ void installUiReceivers() {
 	static HostUiReceivers receivers;
 	sharedGlobalControls().set_ports(&deluge::ports::host_ports());
 	deluge::control::set_ui_receivers(&receivers);
+}
+
+void showPadRefreshTime(int32_t ms) {
+	deluge::ui::scenes::services::show_pad_refresh_time(ms);
+}
+
+void showPadBrightness(int32_t percent) {
+	deluge::ui::scenes::services::show_pad_brightness(percent);
 }
 
 } // namespace deluge::gui::ui

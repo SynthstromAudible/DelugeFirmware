@@ -60,10 +60,14 @@ Scene& Router::target_for(const UiEvent& event) {
 }
 
 bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
-	// A select turn with CLIP or RECORD held is taken ahead of every UI, as main's encoder task takes it: CLIP's the
-	// pads' refresh time, which nothing ports, RECORD's the threshold readout (`GlobalControls::handle`).
-	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Select
-	    && (ctx.held.has(ButtonId::Clip) || ctx.held.has(ButtonId::Record))) {
+	// A select turn with CLIP or RECORD held, and a vertical turn with SHIFT and LEARN held, are taken ahead of every
+	// UI, as main's encoder task takes them: the pads' refresh time, the threshold readout and the pads' dimmer
+	// (`GlobalControls::handle`).
+	const bool select_chord = event.encoder == widgets::core::EncoderRole::Select
+	                          && (ctx.held.has(ButtonId::Clip) || ctx.held.has(ButtonId::Record));
+	const bool vertical_chord =
+	    event.encoder == widgets::core::EncoderRole::Vertical && ctx.shift && ctx.held.has(ButtonId::Learn);
+	if (event.kind == UiEvent::Kind::Encoder && (select_chord || vertical_chord)) {
 		(void)route_to_global_controls(event, ctx);
 		return true;
 	}

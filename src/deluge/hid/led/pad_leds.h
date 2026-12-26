@@ -53,12 +53,6 @@ void skipGreyoutFade();
 void reassessGreyout(bool doInstantly = false);
 void doGreyoutInstantly();
 
-void setRefreshTime(int32_t newTime);
-void changeRefreshTime(int32_t offset);
-void changeDimmerInterval(int32_t offset);
-void setDimmerInterval(int32_t newInterval);
-void setBrightnessLevel(uint8_t level);
-
 deluge::ui::gfx::Color prepareColour(int32_t x, int32_t y, deluge::ui::gfx::Color colourSource);
 /// Sync one row's sidebar occupancy to its colours. Sidebars can legitimately contain black pads, and transition
 /// blending treats an occupied-but-black pad as real content, so mark those empty instead.
