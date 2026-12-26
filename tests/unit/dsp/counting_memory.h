@@ -17,8 +17,8 @@
 
 #pragma once
 
-#include "plugin/instrument.h"
 #include "plugin/memory_service.h"
+#include "plugin/types/placement.h"
 
 import std;
 

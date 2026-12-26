@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "plugin/instrument.h"
+#include "plugin/types/placement.h"
 
 import std;
 
@@ -37,10 +37,14 @@ public:
 	MemoryService(MemoryService&&) = delete;
 	MemoryService& operator=(MemoryService&&) = delete;
 
-	/// @brief @p bytes aligned to @p align (a power of two) at @p where.
-	/// @return The memory, or null when there is none.
+	/// @brief A block of memory.
+	/// @param bytes Its size.
+	/// @param align Its alignment, a power of two.
+	/// @param where Where it should live.
+	/// @return The block, or null when there is none.
 	[[nodiscard]] virtual void* allocate(std::size_t bytes, std::size_t align, Placement where) = 0;
-	/// @brief Returns memory allocate() gave; null is ignored.
+	/// @brief Returns a block allocate() gave.
+	/// @param p The block; null is ignored.
 	virtual void free(void* p) = 0;
 };
 

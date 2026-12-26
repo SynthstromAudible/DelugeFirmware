@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/input/live/live_inputs.h"
-#include "plugin/instrument.h"
 #include "plugin/memory_service.h"
+#include "plugin/types/placement.h"
 #include "synth/types/osc_type.h"
 
 import std;
@@ -64,7 +64,7 @@ void release(plugin::MemoryService& memory, LiveInput<Frame>* input) {
 
 LiveInputStore::~LiveInputStore() {
 	if (memory_ == nullptr) {
-		return; // holds no history: every one came from the memory it holds
+		return; // a default or moved-from store holds no history
 	}
 	release(*memory_, inputs_.mono);
 	release(*memory_, inputs_.stereo);

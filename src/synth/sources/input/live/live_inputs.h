@@ -78,7 +78,8 @@ public:
 
 private:
 	LiveInputs inputs_{};
-	plugin::MemoryService* memory_ = nullptr; ///< Where the histories came from; null when it holds none.
+	plugin::MemoryService* memory_ =
+	    nullptr; ///< Where the histories came from; null in a default or moved-from store, which holds none.
 };
 
 } // namespace deluge::synth

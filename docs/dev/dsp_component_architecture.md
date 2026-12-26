@@ -615,8 +615,9 @@ each hop. Its pieces split by rate:
   end goes on from the ring's own start whatever the ring's size. Both are `pitch_shift`'s, and allocate nothing. The
   memory is the instrument's: the input oscillator owns its histories (`LiveInputStore` on `::Source`: its channel's,
   and for stereo the stereo one and the left), made and freed on the interaction tier as its type changes, through the
-  host's `plugin::MemoryService` it was made from, and handed to the render inside an audio-excluded section; its voices read them through `LiveInputs`, bound with their ports,
-  and its input source makes each block's `InputRing` from its `AudioInputPort`.
+  host's `plugin::MemoryService` it was made from, and handed to the render inside an audio-excluded section; its voices
+  read them through `LiveInputs`, bound with their ports, and its input source makes each block's `InputRing` from its
+  `AudioInputPort`.
 - **Per hop, objects.** `PitchShiftTuning` gives the pitch-dependent search ranges, threshold, crossfade and hop
   lengths as coefficients of the shift. `HopPlanner` places each hop's new head: `PercussiveSearch` finds how far back
   a pitched-up hop starts, `WaveformAligner` lines its window up with the old head's by moving averages, to a

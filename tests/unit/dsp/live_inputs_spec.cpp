@@ -75,6 +75,7 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 			expect(store.inputs().mono).to_be_null();
 			expect(store.inputs().stereo).to_be_null();
 		}
+		expect(memory.allocations()).to_equal(std::size_t{0});
 	});
 
 	it("knows whether it already holds what a type reads", _ {
@@ -136,6 +137,8 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 		expect(store.inputs().mono).not_().to_be_null();
 		expect(store.inputs().stereo).to_be_null();
 		expect(store.holds_for(deluge::synth::OscType::InputStereo)).to_be_false();
+		expect(memory.allocations()).to_equal(std::size_t{2});
+		expect(memory.live()).to_equal(std::size_t{1});
 	});
 
 	it("frees swapped histories through the memory that gave them", _ {
