@@ -418,8 +418,8 @@ describe velocity_edits("velocity editor ports", ${
 		clip->wrapEditLevel = half;
 		NoteRow* row = clip->getNoteRowOnScreen(ne::kKitRows[0], currentSong);
 		const auto velocity_at = [&](int32_t pos) {
-			const auto note = row->notes().find_key(pos);
-			return note != row->notes().end() ? static_cast<int32_t>(note->velocity) : -1;
+			const auto note = row->write_notes().find_key(pos);
+			return note != row->write_notes().end() ? static_cast<int32_t>(note->velocity) : -1;
 		};
 		expect(velocity_at(copy_pos)).to_equal(40, "the copy edited apart");
 		bind::VelocityEdits& edits = deluge::gui::shell_host::velocity_edits();

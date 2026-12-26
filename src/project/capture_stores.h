@@ -24,14 +24,17 @@
 #include "project/clip_mode.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_drum.h"
+#include "project/doc_note_row.h"
 #include "project/doc_output.h"
 #include "project/fx_chain.h"
 #include "project/lane_access.h"
 #include "project/mapping_table.h"
+#include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_store_map.h"
 #include "project/record_store.h"
+#include "project/row_access.h"
 #include "project/shared.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
@@ -127,6 +130,22 @@ struct AudioClipRecords {
 	static Noted on_noted(Song& song, Noted noted);
 };
 
+/// @brief Each note row, by its clip and id: its fields part by part and its notes note by note (doc_note_row.h). A
+///        row a version brings back is made (Song::make_note_row), one with no version dropped (Song::drop_note_row),
+///        through the song's row access; a row of a clip that is gone is left alone.
+struct NoteRowRecords {
+	using Key = NoteRowAddress;
+	using Record = DocNoteRow;
+	using Noted = RowNoted;
+	/// @return The row as a version (Song::note_row_version); none where its clip or row is gone.
+	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
+	/// @brief The row takes @p version's fields and notes, made first where the clip lacks it; no version drops it.
+	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static Noted on_noted(Song& song, Noted noted);
+	/// @return Whether @p a and @p b are the same version of a row: its fields and its notes.
+	[[nodiscard]] static bool same(const Record& a, const Record& b) { return a.same_as(b); }
+};
+
 /// @brief Each clip's own param manager (an audio or MIDI clip's), by clip id.
 struct ClipParamRecords {
 	using Key = uint32_t;
@@ -205,11 +224,12 @@ struct MappingRecords {
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the
-/// param managers after the drums, so a kit row's drum is there when its managers follow, the lanes after the managers
-/// that hold them, a clip's mode before its
-/// records, and the song's settings after the clips their sync scaling names.
-using CapturedStores = StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords,
-                                 ClipModeRecords, AudioClipRecords, ClipParamRecords, BackedParamRecords,
-                                 ParamLaneRecords, MasterChainRecord, SongSettingsRecord, MappingRecords>;
+/// param managers after the drums, so a kit row's drum is there when its managers follow, the note rows before the
+/// lanes, so a row a step brings back is there when its lanes are, the lanes after the managers that hold them, a
+/// clip's mode before its records, and the song's settings after the clips their sync scaling names.
+using CapturedStores =
+    StoreList<OutputRecords, BaselineRecords, TrackRecords, TrackOrderRecord, DrumRecords, ClipModeRecords,
+	          AudioClipRecords, NoteRowRecords, ClipParamRecords, BackedParamRecords, ParamLaneRecords,
+	          MasterChainRecord, SongSettingsRecord, MappingRecords>;
 
 } // namespace deluge::project

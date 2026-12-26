@@ -1,0 +1,57 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+#pragma once
+/// @file
+/// @brief How a song reaches what it holds of a clip's note rows beyond their records (whether a clip makes and drops
+/// its rows, whether it records a take, the engine row a made record needs), and the hook a capture frame swaps in to
+/// see a row as it stands before it is written.
+
+#include "project/note_address.h"
+#include "project/shared.h"
+#include "project/topology/ids.h"
+
+namespace deluge::project {
+
+class Song;
+struct DocNoteRow;
+
+/// @brief What the app does for a note row the song's records alone cannot: a song with none installed makes and
+///        drops no row, and every clip holds its rows' presence.
+struct RowAccess {
+	/// @return Whether @p clip makes and drops its own rows (a melodic clip's); false where something else does (a kit
+	///         clip's rows come and go with their drums). Null: every clip does.
+	bool (*holds_presence)(const Song& song, ClipId clip, void* context){nullptr};
+	/// @return The record of a row made at @p address from @p version (its y and id), nullptr where none could be
+	///         made (another row holds its y, or there is no room). Null: none is made.
+	DocNoteRow* (*make)(Song& song, const NoteRowAddress& address, const DocNoteRow& version, void* context){nullptr};
+	/// @return Whether the row at @p address was held, and is now gone. Null: no row is dropped.
+	bool (*drop)(Song& song, const NoteRowAddress& address, void* context){nullptr};
+	/// What the app's functions are given.
+	void* context{nullptr};
+};
+
+/// @brief What runs before a note row is written, made or dropped, with the row as it stands (none where it is
+///        absent).
+struct RowNoted {
+	void (*note)(const NoteRowAddress& key, const Shared<DocNoteRow>& before, void* context){nullptr};
+	void* context{nullptr};
+	/// @return Whether note() keeps @p key's row as it stands: a frame that keeps what it notes, under a recorded
+	///         write, with @p key not noted yet. Null keeps every row.
+	bool (*wants)(const NoteRowAddress& key, void* context){nullptr};
+};
+
+} // namespace deluge::project

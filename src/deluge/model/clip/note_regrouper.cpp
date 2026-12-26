@@ -75,8 +75,8 @@ void add_moved_note(NoteRow& row, const Note& note, ModelStackWithNoteRow* model
 	    == 0) {
 		return;
 	}
-	const auto added = row.notes().lower_bound(note.pos);
-	if (added != row.notes().end() && added->pos == note.pos) {
+	const auto added = row.write_notes().lower_bound(note.pos);
+	if (added != row.write_notes().end() && added->pos == note.pos) {
 		added->lift = static_cast<uint8_t>(note.lift);
 		added->anchor = note.anchor;
 	}
@@ -129,8 +129,8 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 
 		// Sort the notes into those staying in the row, and those moving elsewhere
 		bool anyLeaving = false;
-		for (int32_t n = std::ssize(row.notes()) - 1; n >= 0; n--) {
-			Note& note = row.notes()[n];
+		for (int32_t n = std::ssize(row.write_notes()) - 1; n >= 0; n--) {
+			Note& note = row.write_notes()[n];
 			const RegroupPlanner::NoteFate fate = planner.fate(y, note.anchor, plan);
 			if (fate.pitch == plan.new_pitch) {
 				note.anchor = fate.marker;
@@ -143,7 +143,7 @@ std::expected<bool, Error> NoteRegrouper::regroup(const deluge::music::KeyChange
 			MovedNote moved{.pitch = fate.pitch, .note = note};
 			moved.note.anchor = fate.marker;
 			movedNotes.push_back(moved); // within what was reserved
-			row.notes().erase(row.notes().begin() + n);
+			row.write_notes().erase(row.write_notes().begin() + n);
 		}
 		moveRow(row, i, plan.new_pitch);
 	}

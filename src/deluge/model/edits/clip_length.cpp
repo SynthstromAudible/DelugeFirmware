@@ -155,7 +155,7 @@ std::expected<Inverse, Error> ClipLengthState::apply(Context& ctx) {
 		// The row's state now goes to the redo, which replays a run exactly: a row an intermediate turn reset or
 		// trimmed is not reached again by the run's final length alone
 		const int32_t own_now = target->row->loopLengthIfIndependent();
-		target->row->notes().swap(row.notes);
+		target->row->write_notes().swap(row.notes);
 		target->row->setLoopLengthIfIndependent(row.own_length);
 		target->clip->expectEvent();
 		if (before) {

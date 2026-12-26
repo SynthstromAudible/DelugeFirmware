@@ -69,6 +69,7 @@
 #include "project/note_probability.h"
 #include "project/param_address.h"
 #include "project/sequence_direction.h"
+#include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
 #include "serialization/value.h"
@@ -106,9 +107,6 @@ NoteRow::NoteRow(int16_t newY) {
 	firstOldDrumName = nullptr;
 	sequenced = false;
 	ignoreNoteOnsBefore_ = 0;
-	probabilityValue = deluge::project::kProbabilityValueCount;
-	iteranceValue = deluge::project::kIteranceOff;
-	fillValue = std::to_underlying(deluge::project::FillMode::OFF);
 	loopLengthIfIndependent_ = 0;
 	sequenceDirectionMode_ = SequenceDirection::OBEY_PARENT;
 	exportStem = false;
@@ -124,15 +122,14 @@ NoteRow::NoteRow(int16_t newY) {
 //  - firstOldDrumName: NOT copied — a clone starts with no owned drum-name list
 //  - ignoreNoteOnsBefore_ / ignoreUntil / ignoredTicks: transient playback state, reset
 NoteRow::NoteRow(NoteRow const& other)
-    : y_(other.y_), muted_(other.muted_), mutedBeforeStemExport(other.mutedBeforeStemExport),
-      exportStem(other.exportStem), loopLengthIfIndependent_(other.loopLengthIfIndependent_),
+    : y_(other.y()), muted_(other.muted()), mutedBeforeStemExport(other.mutedBeforeStemExport),
+      exportStem(other.exportStem), loopLengthIfIndependent_(other.loopLengthIfIndependent()),
       lastProcessedPosIfIndependent(other.lastProcessedPosIfIndependent),
       repeatCountIfIndependent(other.repeatCountIfIndependent),
       currentlyPlayingReversedIfIndependent(other.currentlyPlayingReversedIfIndependent),
-      sequenceDirectionMode_(other.sequenceDirectionMode_), drum(other.drum),
+      sequenceDirectionMode_(other.sequenceDirectionMode()), noteDefaults_(other.note_defaults()), drum(other.drum),
       unbound_notes_(other.docNoteRow_ == nullptr ? other.unbound_notes_ : NoteVector{}),
-      probabilityValue(other.probabilityValue), iteranceValue(other.iteranceValue), fillValue(other.fillValue),
-      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset_),
+      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset()),
       sequenced(other.sequenced), ignoreNoteOnsBefore_(0), loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
 	// Deep-clone the automation/param collections through the clone()-dispatched path.
@@ -148,7 +145,15 @@ NoteRow& NoteRow::operator=(NoteRow const& other) {
 	return *this;
 }
 
-void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d) {
+void NoteRow::note_write() const {
+	const deluge::project::Song* model = docNoteRow_.model();
+	if (model == nullptr || deluge::memory::onRenderTier()) {
+		return;
+	}
+	model->note_row(*docNoteRow_);
+}
+
+void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model) {
 	if (d == docNoteRow_) {
 		return;
 	}
@@ -156,8 +161,15 @@ void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d) {
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
 	if (docNoteRow_ != nullptr) {
 		unbound_notes_.swap(docNoteRow_->notes); // the row held none while bound
+		// The record's scalars, which a restore may have written alone, held from here on
+		y_ = docNoteRow_->y;
+		muted_ = docNoteRow_->muted;
+		colourOffset_ = docNoteRow_->colour_offset;
+		loopLengthIfIndependent_ = docNoteRow_->loop_length_if_independent;
+		sequenceDirectionMode_ = docNoteRow_->sequence_direction;
+		noteDefaults_ = docNoteRow_->note_defaults;
 	}
-	docNoteRow_ = d;
+	docNoteRow_.set(d, model);
 	if (d != nullptr && !unbound_notes_.empty()) {
 		d->notes.swap(unbound_notes_);
 		unbound_notes_.clear();
@@ -208,8 +220,8 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 		if (numNotes) {
 			// Move the owned notes out, then rebuild them reversed into a fresh buffer.
 			NoteVector oldNotes = std::move(notes());
-			notes().clear();
-			error = deluge::error_of(notes().insert_at(0, numNotes));
+			write_notes().clear();
+			error = deluge::error_of(write_notes().insert_at(0, numNotes));
 			if (error == Error::NONE) {
 
 				InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
@@ -224,7 +236,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 						int32_t finalNoteOvershoot = oldNote->pos + oldNote->length - effectiveLength;
 						if (finalNoteOvershoot > 0) {
 							numNotesBesidesWrapping--;
-							Note* newNote = &notes()[numNotesBesidesWrapping];
+							Note* newNote = &write_notes()[numNotesBesidesWrapping];
 							newNote->pos = effectiveLength - finalNoteOvershoot;
 							newNote->length = oldNote->length;
 							newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -240,7 +252,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 						int32_t iNew = numNotesBesidesWrapping - 1 - iOld;
 
 						Note* oldNote = &oldNotes[iOld];
-						Note* newNote = &notes()[iNew];
+						Note* newNote = &write_notes()[iNew];
 
 						int32_t newPos = effectiveLength - oldNote->pos - oldNote->length;
 						newNote->pos = newPos;
@@ -266,7 +278,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 							iNew += numNotes;
 						}
 						Note* oldNote = &oldNotes[iOld];
-						Note* newNote = &notes()[iNew];
+						Note* newNote = &write_notes()[iNew];
 
 						int32_t newPos = -oldNote->pos;
 						if (newPos < 0) {
@@ -352,7 +364,7 @@ void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareEdges edges,
 		int32_t i = notes().first_at_or_after(lastNoteSquareEndPos) - 1;
 
 		// Get that last note (nullptr if i == -1, i.e. all notes lie at/after the right edge)
-		Note* note = notes().try_get(i);
+		const Note* note = notes().try_get(i);
 
 		// now we're going to iterate backwards from right edge
 		// in order to update all squares in the note row with the note info
@@ -384,7 +396,7 @@ void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edge
 			int32_t i = notes().first_at_or_after(squareInfo.squareEndPos) - 1;
 
 			// Get that last note (nullptr if i == -1, i.e. all notes lie at/after the square's right edge)
-			Note* note = notes().try_get(i);
+			const Note* note = notes().try_get(i);
 
 			// Update square info with note info found
 			addNotesToSquareInfo(effectiveLength, squareInfo, i, &note);
@@ -407,7 +419,8 @@ void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edge
 /// 4) the square is part of a tail of a previous note (SQUARE_NOTE_TAIL)
 /// returns number of notes in a square
 /// returns average velocity for a square
-void NoteRow::addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note) {
+void NoteRow::addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex,
+                                   const Note** note) {
 	bool gotFirstNoteParams = false;
 	// does the note fall within the square we're looking at
 	if (*note && ((*note)->pos >= squareInfo.squareStartPos) && ((*note)->pos < squareInfo.squareEndPos)) {
@@ -528,7 +541,7 @@ Error NoteRow::addCorrespondingNotes(int32_t targetPos, int32_t newNotesLength, 
 		// Copy all notes before this one (which is to the right of the insertion pos, so if there is already
 		// one at the insertion pos, we'll be copying that too.
 		while (nextIndexToCopyFrom < thisResultingIndex) {
-			sourceNote = &notes()[nextIndexToCopyFrom];
+			sourceNote = &write_notes()[nextIndexToCopyFrom];
 			destNote = &newNotes[nextIndexToCopyTo];
 
 			*destNote = *sourceNote;
@@ -575,13 +588,13 @@ addNewNote:
 
 			// If there are more notes coming up to the right, just make sure we're not gonna eat into em
 			if (std::ssize(notes()) > thisResultingIndex) {
-				Note* nextNote = &notes()[thisResultingIndex];
+				Note* nextNote = &write_notes()[thisResultingIndex];
 				newLength = std::min(newNotesLength, (nextNote->pos - posThisScreen));
 			}
 
 			// Otherwise, make sure we don't eat into the first note when we wrap back around
 			else {
-				Note* firstNote = &notes()[0];
+				Note* firstNote = &write_notes()[0];
 				newLength = std::min(newNotesLength, (firstNote->pos + effectiveLength - posWithinEachScreen));
 			}
 
@@ -596,7 +609,7 @@ addNewNote:
 
 	// Copy the final notes too - after the insertion-point on the final screen
 	while (nextIndexToCopyFrom < std::ssize(notes())) {
-		sourceNote = &notes()[nextIndexToCopyFrom];
+		sourceNote = &write_notes()[nextIndexToCopyFrom];
 		destNote = &newNotes[nextIndexToCopyTo];
 
 		*destNote = *sourceNote;
@@ -623,7 +636,7 @@ addNewNote:
 	}
 
 	// Swap the new temporary note data into the permanent place
-	notes().swap(newNotes);
+	write_notes().swap(newNotes);
 
 	notes().test_sequentiality("E318");
 
@@ -633,11 +646,11 @@ addNewNote:
 }
 
 int32_t NoteRow::getDefaultProbability() {
-	return probabilityValue;
+	return note_defaults().probability;
 }
 
 Iterance NoteRow::getDefaultIterance() {
-	return iteranceValue;
+	return note_defaults().iterance;
 }
 
 int32_t NoteRow::getDefaultFill(ModelStackWithNoteRow* modelStack) {
@@ -645,7 +658,7 @@ int32_t NoteRow::getDefaultFill(ModelStackWithNoteRow* modelStack) {
 		return std::to_underlying(deluge::project::FillMode::FILL);
 	}
 	else {
-		return fillValue;
+		return note_defaults().fill;
 	}
 }
 
@@ -667,7 +680,7 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 		if (wrappingLeft) {
 			iLeft = std::ssize(notes()) - 1;
 		}
-		Note* noteLeft = &notes()[iLeft];
+		Note* noteLeft = &write_notes()[iLeft];
 		int32_t noteLeftEnd = noteLeft->pos + noteLeft->length;
 		if (wrappingLeft) {
 			noteLeftEnd -= loopLength;
@@ -683,7 +696,7 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 		if (wrappingRight) {
 			iRight = 0;
 		}
-		Note* noteRight = &notes()[iRight];
+		Note* noteRight = &write_notes()[iRight];
 		int32_t noteRightStart = noteRight->pos;
 		if (wrappingRight) {
 			noteRightStart += loopLength;
@@ -698,11 +711,11 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 		length = 1; // Special case where note added at the end of linear record must temporarily be allowed to eat into
 		            // note at position 0
 	}
-	Error error = deluge::error_of(notes().insert_keyed(i, pos));
+	Error error = deluge::error_of(write_notes().insert_keyed(i, pos));
 	if (error != Error::NONE) {
 		return 0;
 	}
-	Note* newNote = &notes()[i];
+	Note* newNote = &write_notes()[i];
 	newNote->length = length;
 	newNote->velocity = static_cast<uint8_t>(velocity);
 	newNote->lift = static_cast<uint8_t>(kDefaultLiftValue);
@@ -735,7 +748,7 @@ int32_t NoteRow::attemptNoteAddReversed(ModelStackWithNoteRow* modelStack, int32
 		if (wrappingLeft) {
 			iLeft = std::ssize(notes()) - 1;
 		}
-		Note* noteLeft = &notes()[iLeft];
+		Note* noteLeft = &write_notes()[iLeft];
 		int32_t noteLeftEnd = noteLeft->pos + noteLeft->length;
 		if (wrappingLeft) {
 			noteLeftEnd -= loopLength;
@@ -750,11 +763,11 @@ int32_t NoteRow::attemptNoteAddReversed(ModelStackWithNoteRow* modelStack, int32
 		// Ok, there was no Note there, so let's make one
 	}
 
-	Error error = deluge::error_of(notes().insert_keyed(i, insertionPos));
+	Error error = deluge::error_of(write_notes().insert_keyed(i, insertionPos));
 	if (error != Error::NONE) {
 		return 0;
 	}
-	Note* newNote = &notes()[i];
+	Note* newNote = &write_notes()[i];
 	newNote->length = 1;
 	newNote->velocity = static_cast<uint8_t>(velocity);
 	newNote->lift = static_cast<uint8_t>(kDefaultLiftValue);
@@ -830,7 +843,7 @@ Error NoteRow::clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNot
 
 		// Copy all notes before this one (which is to the right of the area begin).
 		while (nextIndexToCopyFrom < areaBeginIndexThisScreen) {
-			Note* __restrict__ sourceNote = &notes()[nextIndexToCopyFrom];
+			Note* __restrict__ sourceNote = &write_notes()[nextIndexToCopyFrom];
 			destNote = &newNotes[nextIndexToCopyTo];
 
 			*destNote = *sourceNote;
@@ -887,7 +900,7 @@ Error NoteRow::clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNot
 
 	// Copy the final notes too - after area end on the final screen
 	while (nextIndexToCopyFrom < std::ssize(notes())) {
-		Note* __restrict__ sourceNote = &notes()[nextIndexToCopyFrom];
+		Note* __restrict__ sourceNote = &write_notes()[nextIndexToCopyFrom];
 		destNote = &newNotes[nextIndexToCopyTo];
 
 		*destNote = *sourceNote;
@@ -926,7 +939,7 @@ thatsDone:
 	}
 
 	// Swap the new temporary note data into the permanent place
-	notes().swap(newNotes);
+	write_notes().swap(newNotes);
 
 	notes().test_sequentiality("E319");
 
@@ -1078,7 +1091,7 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 
 		// Copy all notes before this one
 		while (nextIndexToCopyFrom < copyUntil) {
-			Note* __restrict__ sourceNote = &notes()[nextIndexToCopyFrom];
+			Note* __restrict__ sourceNote = &write_notes()[nextIndexToCopyFrom];
 			Note* __restrict__ destNote = &newNotes[nextIndexToCopyTo];
 
 			*destNote = *sourceNote;
@@ -1130,7 +1143,7 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 
 	// Copy the final notes too - after area end on the final screen
 	while (nextIndexToCopyFrom < numSourceNotes) {
-		Note* __restrict__ sourceNote = &notes()[nextIndexToCopyFrom];
+		Note* __restrict__ sourceNote = &write_notes()[nextIndexToCopyFrom];
 		Note* __restrict__ destNote = &newNotes[nextIndexToCopyTo];
 
 		*destNote = *sourceNote;
@@ -1149,7 +1162,7 @@ Error NoteRow::editNoteRepeatAcrossAllScreens(int32_t editPos, int32_t squareWid
 	}
 
 	// Swap the new temporary note data into the permanent place
-	notes().swap(newNotes);
+	write_notes().swap(newNotes);
 
 	notes().test_sequentiality("E328");
 
@@ -1223,7 +1236,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 	// Deal with wrapping right
 	if (nudgeOffset >= 0 && (numScreens - 1) * wrapEditLevel + editPos + 1 == effectiveLength) {
-		Note* __restrict__ lastSourceNote = &notes()[numSourceNotes - 1];
+		Note* __restrict__ lastSourceNote = &write_notes()[numSourceNotes - 1];
 		if (lastSourceNote->pos == effectiveLength - 1) {
 			model_log::debug("wrapping right"_f);
 			destNote = &newNotes[nextIndexToCopyTo];
@@ -1231,13 +1244,13 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 			destNote->pos = 0;
 
 			// Check whether that's chopped off any Note at pos 0 which wouldn't itself get nudged to the right
-			Note* __restrict__ firstSourceNote = &notes()[0];
+			Note* __restrict__ firstSourceNote = &write_notes()[0];
 			if (firstSourceNote->pos == 0 && editPos != 0) {
 				nextIndexToCopyFrom = 1;
 			}
 
 			// And now, that note we wrapped around, ensure its length isn't too long
-			Note* __restrict__ nextSourceNote = &notes()[nextIndexToCopyFrom];
+			Note* __restrict__ nextSourceNote = &write_notes()[nextIndexToCopyFrom];
 			int32_t maxLength = nextSourceNote->pos;
 			if (destNote->length > maxLength) {
 				// But only if that next note won't itself get nudged!
@@ -1267,7 +1280,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 		// Copy all notes before this one (which is to the right of the area begin).
 		while (nextIndexToCopyFrom < areaBeginIndexThisScreen) {
-			Note* __restrict__ sourceNote = &notes()[nextIndexToCopyFrom];
+			Note* __restrict__ sourceNote = &write_notes()[nextIndexToCopyFrom];
 			destNote = &newNotes[nextIndexToCopyTo];
 
 			*destNote = *sourceNote;
@@ -1288,7 +1301,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 			if (nudgeNoteIndex < numSourceNotes) {
 
 				int32_t preNudgeNotePos = wrapEditLevel * screenIndex + editPos;
-				Note* __restrict__ noteToNudge = &notes()[nudgeNoteIndex];
+				Note* __restrict__ noteToNudge = &write_notes()[nudgeNoteIndex];
 
 				if (noteToNudge->pos == preNudgeNotePos) {
 					// Ok, we've got one we'll be nudging left.
@@ -1344,7 +1357,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 					// Now look to the next source Note
 					if (nextIndexToCopyFrom < numSourceNotes) { // If there's more Notes
-						Note* __restrict__ nextNote = &notes()[nextIndexToCopyFrom];
+						Note* __restrict__ nextNote = &write_notes()[nextIndexToCopyFrom];
 						maxLength =
 						    nextNote->pos - postNudgeNotePos; // If it's too close, restrict the nudged note's length
 
@@ -1373,7 +1386,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 
 	// Copy the final notes too - after area end on the final screen
 	while (nextIndexToCopyFrom < numSourceNotes) {
-		Note* __restrict__ sourceNote = &notes()[nextIndexToCopyFrom];
+		Note* __restrict__ sourceNote = &write_notes()[nextIndexToCopyFrom];
 		destNote = &newNotes[nextIndexToCopyTo];
 
 		*destNote = *sourceNote;
@@ -1410,7 +1423,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 			}
 		}
 
-		Note* __restrict__ sourceNote = &notes()[0];
+		Note* __restrict__ sourceNote = &write_notes()[0];
 		destNote = &newNotes[nextIndexToCopyTo];
 
 		*destNote = *sourceNote;
@@ -1437,7 +1450,7 @@ Error NoteRow::nudgeNotesAcrossAllScreens(int32_t editPos, ModelStackWithNoteRow
 	}
 
 	// Swap the new temporary note data into the permanent place
-	notes().swap(newNotes);
+	write_notes().swap(newNotes);
 
 	notes().test_sequentiality("E327");
 
@@ -1457,7 +1470,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 	int32_t noteWriteIdx = 0;
 	int32_t lastPos = std::numeric_limits<int32_t>::min();
 	for (auto i = 0; i < std::ssize(notes()); ++i) {
-		Note* note = &notes()[i];
+		Note* note = &write_notes()[i];
 		int32_t destination = ((note->pos - 1 + halfIncrement) / increment) * increment;
 		if (amount < 0) { // Humanize
 			int32_t hmAmout = trunc(random_from(seed, halfIncrement / 2) - (increment / float{kQuantizationPrecision}));
@@ -1466,7 +1479,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 		int32_t distance = destination - note->pos;
 		distance = (distance * abs(amount)) / kQuantizationPrecision;
 		int32_t newPos = note->pos + distance;
-		Note* writeNote = &notes()[noteWriteIdx];
+		Note* writeNote = &write_notes()[noteWriteIdx];
 		if (newPos != lastPos) {
 			// The previously written note will not end up zero-length if we inserted this note as a new one so we're
 			// safe to write this one and increment the write position.
@@ -1493,7 +1506,7 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 
 	// Delete the scrap notes after zero-length elimination.
 	if (noteWriteIdx < std::ssize(notes())) {
-		notes().erase(notes().begin() + noteWriteIdx, notes().end());
+		write_notes().erase(write_notes().begin() + noteWriteIdx, write_notes().end());
 	}
 
 	int32_t finalNumElements = std::ssize(notes());
@@ -1519,9 +1532,9 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 			// Swap the notes to the right, so the note with a negative position ends up at the end.
 			int32_t lastNoteIdx = finalNumElements - 1;
 			for (auto i = 1; i < finalNumElements; ++i) {
-				std::swap(notes()[i - 1], notes()[i]);
+				std::swap(write_notes()[i - 1], write_notes()[i]);
 			}
-			notes()[lastNoteIdx].pos += effectiveLength;
+			write_notes()[lastNoteIdx].pos += effectiveLength;
 
 			rotateAmount--;
 		}
@@ -1544,17 +1557,17 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 		while (rotateAmount > 0) {
 			// Swap the notes to the left, so the note with a too-large position ends up at the start
 			for (auto i = finalNumElements - 1; i > 0; i--) {
-				std::swap(notes()[i - 1], notes()[i]);
+				std::swap(write_notes()[i - 1], write_notes()[i]);
 			}
-			notes()[0].pos -= effectiveLength;
+			write_notes()[0].pos -= effectiveLength;
 			rotateAmount--;
 		}
 	}
 
 	// Fix up note lengths so there are no overlaps
 	for (auto i = 1; i < std::ssize(notes()); ++i) {
-		Note* curr = &notes()[i - 1];
-		Note* next = &notes()[i];
+		Note* curr = &write_notes()[i - 1];
+		Note* next = &write_notes()[i];
 
 		auto maxLength = next->pos - curr->pos;
 		curr->length = std::min(curr->length, maxLength);
@@ -1562,8 +1575,8 @@ Error NoteRow::quantize(ModelStackWithNoteRow* modelStack, int32_t increment, in
 
 	// Handle the wrapping of the last note to the first note
 	if (std::ssize(notes()) > 1) {
-		Note* curr = &notes()[std::ssize(notes()) - 1];
-		Note* next = &notes()[0];
+		Note* curr = &write_notes()[std::ssize(write_notes()) - 1];
+		Note* next = &write_notes()[0];
 
 		auto maxLength = (effectiveLength - curr->pos) + next->pos;
 		curr->length = std::min(maxLength, curr->length);
@@ -1579,7 +1592,7 @@ void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos) {
 	}
 
 	int32_t i = notes().first_at_or_after(pos);
-	Note* note = notes().try_get(i);
+	Note* note = write_notes().try_get(i);
 	if (!note) {
 		return;
 	}
@@ -1594,12 +1607,12 @@ void NoteRow::deleteNoteByPos(ModelStackWithNoteRow* modelStack, int32_t pos) {
 
 void NoteRow::deleteNoteByIndex(int32_t index) {
 
-	Note* note = notes().try_get(index);
+	Note* note = write_notes().try_get(index);
 	if (!note) {
 		return;
 	}
 
-	notes().erase(notes().begin() + index);
+	write_notes().erase(write_notes().begin() + index);
 }
 
 // note is usually supplied as NULL, and that means you don't get the lift-velocity
@@ -2306,7 +2319,7 @@ void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength) {
 	}
 
 	// If final note's tail doesn't reach past new length, also nothing to do
-	Note* lastNote = notes().try_get_last();
+	Note* lastNote = write_notes().try_get_last();
 	if (lastNote) { // Should always be one...
 		int32_t maxLengthLastNote = newLength - lastNote->pos;
 		if (lastNote->length <= maxLengthLastNote) {
@@ -2315,8 +2328,8 @@ void NoteRow::trimNoteDataToNewClipLength(uint32_t newLength) {
 	}
 
 	const int32_t newNumNotes = notes().first_at_or_after(newLength);
-	notes().erase(notes().begin() + newNumNotes, notes().end());
-	if (Note* last = notes().try_get_last();
+	write_notes().erase(write_notes().begin() + newNumNotes, write_notes().end());
+	if (Note* last = write_notes().try_get_last();
 	    last != nullptr && last->length > static_cast<int32_t>(newLength) - last->pos) {
 		last->length = newLength - last->pos;
 	}
@@ -2368,7 +2381,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		if (!sound
 		    || (!sound->hasCutModeSamples(paramManagerNow) && !sound->hasAnyTimeStretchSyncing(paramManagerNow))) {
 
-			notes()[0].length = newLoopLength;
+			write_notes()[0].length = newLoopLength;
 			return true;
 		}
 	}
@@ -2383,7 +2396,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		// This is crude and lazy, but the amount of elements I'll create is rounded way up, and we'll delete
 		// any extras, below.
 		int32_t maxNewNumNotes = numNotesBefore * numRepeatsRoundedUp;
-		Error error = deluge::error_of(notes().insert_at(numNotesBefore, maxNewNumNotes - numNotesBefore));
+		Error error = deluge::error_of(write_notes().insert_at(numNotesBefore, maxNewNumNotes - numNotesBefore));
 		if (error != Error::NONE) {
 			return false;
 		}
@@ -2396,7 +2409,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		if (noteTailsAllowed) {
 
 			// Investigate whether there's a wrapped note
-			Note* lastNote = (Note*)&notes()[numNotesBefore - 1];
+			Note* lastNote = &write_notes()[numNotesBefore - 1];
 
 			int32_t lengthBeforeWrap = oldLoopLength - lastNote->pos;
 			lengthAfterWrap = lastNote->length - lengthBeforeWrap;
@@ -2421,7 +2434,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 						}
 					}
 
-					Note* oldNote = (Note*)&notes()[iOld];
+					const Note* oldNote = &notes()[iOld];
 					int32_t newPos = oldNote->pos;
 					int32_t newLength = oldNote->length;
 
@@ -2441,7 +2454,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					}
 
 					int32_t iNew = iNewWithinRepeat + numNotesBefore * r;
-					Note* newNote = (Note*)&notes()[iNew];
+					Note* newNote = &write_notes()[iNew];
 					newNote->pos = newPos;
 					newNote->length = newLength;
 					newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -2459,7 +2472,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		// No-tails (e.g. one-shot samples):
 		else {
 
-			Note* firstNote = (Note*)&notes()[0];
+			const Note* firstNote = &notes()[0];
 			bool anythingAtZero = (firstNote->pos == 0);
 
 			for (int32_t r = 1; r < numRepeatsRoundedUp; r++) { // For each repeat
@@ -2475,7 +2488,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 						}
 					}
 
-					Note* oldNote = (Note*)&notes()[iOld];
+					const Note* oldNote = &notes()[iOld];
 					int32_t newPos = oldNote->pos;
 
 					if (r & 1) {
@@ -2492,7 +2505,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					}
 
 					int32_t iNew = iNewWithinRepeat + numNotesBefore * r;
-					Note* newNote = (Note*)&notes()[iNew];
+					Note* newNote = &write_notes()[iNew];
 					newNote->pos = newPos;
 					newNote->length = 1;
 					newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -2511,17 +2524,17 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		int32_t newNumNotes = highestNoteIndex + 1;
 		int32_t numToDelete = maxNewNumNotes - newNumNotes;
 		if (numToDelete) {
-			notes().erase(notes().begin() + newNumNotes, notes().begin() + newNumNotes + numToDelete);
+			write_notes().erase(write_notes().begin() + newNumNotes, write_notes().begin() + newNumNotes + numToDelete);
 		}
 	}
 
 	else {
-		notes().generate_repeats(oldLoopLength, newLoopLength);
+		write_notes().generate_repeats(oldLoopLength, newLoopLength);
 	}
 
 	// Ensure final note doesn't go on too long.
 	if ((newLoopLength % oldLoopLength) != 0) {
-		Note* lastNote = notes().try_get_last();
+		Note* lastNote = write_notes().try_get_last();
 		int32_t maxNoteLength = newLoopLength - lastNote->pos;
 		lastNote->length = std::min(lastNote->length, maxNoteLength);
 	}
@@ -2536,7 +2549,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 
 	// Go through each Note within the original length
 	for (int32_t i = 0; i < numNotesBefore; i++) {
-		Note* note = &notes()[i];
+		Note* note = &write_notes()[i];
 		// Copy what we need: the loop below can erase this note from the array (when its first repeat fails its
 		// iterance), after which `note` points at a different note or at storage the array no longer uses
 		Iterance iterance = note->iterance;
@@ -2585,7 +2598,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 				}
 
 				int32_t thisRepeatedNoteI = notes().first_at_or_after(thisRepeatedNotePos);
-				Note* thisRepeatedNote = notes().try_get(thisRepeatedNoteI);
+				Note* thisRepeatedNote = write_notes().try_get(thisRepeatedNoteI);
 				if (!thisRepeatedNote) {
 					break; // Shouldn't happen...
 				}
@@ -2624,7 +2637,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 						i--;
 					}
 
-					notes().erase(notes().begin() + thisRepeatedNoteI);
+					write_notes().erase(write_notes().begin() + thisRepeatedNoteI);
 				}
 				else {
 
@@ -2692,7 +2705,7 @@ void NoteRow::maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effe
 	if (wrapping) {
 		i = std::ssize(notes()) - 1;
 	}
-	Note* note = &notes()[i];
+	Note* note = &write_notes()[i];
 	int32_t noteEnd = note->pos + note->length;
 	if (wrapping) {
 		noteEnd -= modelStack->getLoopLength();
@@ -2736,7 +2749,7 @@ void NoteRow::silentlyResumePlayback(ModelStackWithNoteRow* modelStack) {
 	if (wrapping) {
 		i = std::ssize(notes()) - 1;
 	}
-	Note* note = &notes()[i];
+	Note* note = &write_notes()[i];
 	int32_t noteEnd = note->pos + note->length;
 	if (wrapping) {
 		noteEnd -= modelStack->getLoopLength();
@@ -2849,17 +2862,17 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::serialization::V
 	}
 	if (notes().empty()) {
 		// The notes as read, in order, chunked with no room past them
-		if (!notes().assign(read)) {
+		if (!write_notes().assign(read)) {
 			return Error::INSUFFICIENT_RAM;
 		}
 	}
 	else {
 		for (const deluge::project::Note& from : read) {
-			const int32_t i = notes().insert_sorted(from.pos, true).value_or(-1);
+			const int32_t i = write_notes().insert_sorted(from.pos, true).value_or(-1);
 			if (i == -1) {
 				return Error::INSUFFICIENT_RAM;
 			}
-			notes()[i] = from;
+			write_notes()[i] = from;
 		}
 	}
 	if (docNoteRow_ != nullptr) {
@@ -3269,7 +3282,7 @@ goAgain:
 		}
 	}
 
-	Note* note = &notes()[i];
+	Note* note = &write_notes()[i];
 
 	int32_t distance = note->pos - pos;
 	if (reversed) {
@@ -3313,7 +3326,7 @@ void NoteRow::shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStac
 
 	// if shiftSequenceAndMPE is true, shift notes
 	if (shiftSequenceAndMPE) {
-		notes().shift_horizontal(amount, effectiveLength);
+		write_notes().shift_horizontal(amount, effectiveLength);
 	}
 }
 
@@ -3357,14 +3370,14 @@ void NoteRow::clear(ModelStackWithNoteRow* modelStack, bool clearAutomation, boo
 
 		stopCurrentlyPlayingNote(modelStack);
 
-		notes().clear();
+		write_notes().clear();
 	}
 }
 
 bool NoteRow::doesProbabilityExist(int32_t apartFromPos, int32_t probability, int32_t secondProbability) {
 
 	for (int32_t n = 0; n < std::ssize(notes()); n++) {
-		Note* note = &notes()[n];
+		Note* note = &write_notes()[n];
 		if (note->pos != apartFromPos) {
 			if (note->probability == probability) {
 				return true;
@@ -3488,7 +3501,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 
 			int32_t numNotesHere = std::ssize(notes());
 			if (numNotesHere) {
-				Note* existingNote = &notes()[numNotesHere - 1];
+				Note* existingNote = &write_notes()[numNotesHere - 1];
 				existingNote->length += otherNoteRowLength;
 			}
 			return Error::NONE;
@@ -3499,7 +3512,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 	int32_t insertIndex = std::ssize(notes());
 
 	// Pre-emptively insert space for all the notes.
-	Error error = deluge::error_of(notes().insert_at(insertIndex, numToInsert));
+	Error error = deluge::error_of(write_notes().insert_at(insertIndex, numToInsert));
 	if (error != Error::NONE) {
 		return error;
 	}
@@ -3511,7 +3524,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 		if (clip->allowNoteTails(thisModelStack)) {
 
 			// Investigate whether there's a wrapped note
-			Note* lastNote = &otherNoteRow->notes()[numToInsert - 1];
+			const Note* lastNote = &otherNoteRow->notes()[numToInsert - 1];
 
 			int32_t lengthBeforeWrap = otherNoteRowLength - lastNote->pos;
 			int32_t lengthAfterWrap = lastNote->length - lengthBeforeWrap;
@@ -3521,7 +3534,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 			// the end of this NoteRow *before* we do the appending.
 			if (anyWrapping && pingpongingGenerally) {
 				if (insertIndex) {
-					Note* lastNoteMe = (Note*)&notes()[insertIndex - 1];
+					Note* lastNoteMe = &write_notes()[insertIndex - 1];
 					int32_t distanceFromEnd = offset - lastNoteMe->pos;
 					if (lastNoteMe->length > distanceFromEnd) {
 						lastNoteMe->length = distanceFromEnd + lengthBeforeWrap;
@@ -3535,7 +3548,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 					iOld = numToInsert - 1; // In case of wrapping
 				}
 
-				Note* oldNote = &otherNoteRow->notes()[iOld];
+				const Note* oldNote = &otherNoteRow->notes()[iOld];
 
 				int32_t newLength = oldNote->length;
 				int32_t newPos = otherNoteRowLength - oldNote->pos - newLength;
@@ -3550,7 +3563,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 					}
 				}
 
-				Note* newNote = (Note*)&notes()[insertIndex++];
+				Note* newNote = &write_notes()[insertIndex++];
 				newNote->pos = newPos + offset;
 				newNote->length = newLength;
 				newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -3565,7 +3578,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 		// No-tails (e.g. one-shot samples):
 		else {
 
-			Note* firstNote = &otherNoteRow->notes()[0];
+			const Note* firstNote = &otherNoteRow->notes()[0];
 			bool anythingAtZero = (firstNote->pos == 0);
 
 			for (int32_t iNewWithinRepeat = 0; iNewWithinRepeat < numToInsert; iNewWithinRepeat++) {
@@ -3574,14 +3587,14 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 					iOld += numToInsert;
 				}
 
-				Note* oldNote = &otherNoteRow->notes()[iOld];
+				const Note* oldNote = &otherNoteRow->notes()[iOld];
 
 				int32_t newPos = -oldNote->pos;
 				if (newPos < 0) {
 					newPos += otherNoteRowLength;
 				}
 
-				Note* newNote = (Note*)&notes()[insertIndex++];
+				Note* newNote = &write_notes()[insertIndex++];
 				newNote->pos = newPos + offset;
 				newNote->length = 1;
 				newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -3598,8 +3611,8 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 	else {
 
 		for (int32_t i = 0; i < numToInsert; i++) {
-			Note* oldNote = &otherNoteRow->notes()[i];
-			Note* newNote = &notes()[insertIndex++];
+			const Note* oldNote = &otherNoteRow->notes()[i];
+			Note* newNote = &write_notes()[insertIndex++];
 			newNote->pos = oldNote->pos + offset;
 			newNote->length = oldNote->length;
 			newNote->velocity = oldNote->velocity;
@@ -3615,7 +3628,8 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 	// extra.
 	int32_t numExtraToDelete = std::ssize(notes()) - insertIndex;
 	if (numExtraToDelete) {
-		notes().erase(notes().begin() + insertIndex, notes().begin() + insertIndex + numExtraToDelete);
+		write_notes().erase(write_notes().begin() + insertIndex,
+		                    write_notes().begin() + insertIndex + numExtraToDelete);
 	}
 
 	return Error::NONE;
@@ -3831,7 +3845,7 @@ void NoteRow::setSequenceDirectionMode(ModelStackWithNoteRow* modelStack, Sequen
 bool NoteRow::isDroning(int32_t effectiveLength) {
 	int32_t numNotes = std::ssize(notes());
 	if (numNotes == 1) {
-		Note* note = &notes()[0];
+		Note* note = &write_notes()[0];
 		if (deluge::project::is_drone(*note, effectiveLength)) {
 			return true;
 		}

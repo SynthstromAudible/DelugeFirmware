@@ -127,7 +127,6 @@ src/deluge/model/edits/remove_note.cpp	interaction-model-stacks	2
 src/deluge/model/edits/repeat_note_edit.cpp	interaction-model-stacks	2
 src/deluge/model/edits/row_mute.cpp	interaction-model-stacks	4
 src/deluge/model/edits/row_notes.cpp	interaction-model-stacks	4
-src/deluge/model/edits/row_state.cpp	interaction-model-stacks	2
 src/deluge/model/edits/runtime_follow_ups.cpp	interaction-model-stacks	4
 src/deluge/model/edits/scale_snapshot.cpp	interaction-model-stacks	4
 src/deluge/model/edits/set_euclidean_events.cpp	interaction-model-stacks	3

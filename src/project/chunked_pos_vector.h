@@ -22,6 +22,7 @@
 
 #include "project/containers.h"
 #include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
 #include "project/model_memory.h"
 #include "project/shared.h"
 import std.compat;
@@ -38,6 +39,8 @@ namespace deluge::project {
 /// whatever chunk they sit in. An insert or erase of one element touches one chunk; a full chunk splits in half, and a
 /// chunk left under a quarter full joins a neighbour with room. A reposition, a shift and a shrink move elements in
 /// place and need no room; repeats, a growing resize and a many-element insert build the sequence afresh.
+///
+/// No chunk is ever empty: an erase that empties one takes it out of the spine. Walks over the spine rely on it.
 ///
 /// It remembers the chunk its last search or index landed in, so a walk in order finds each next element there
 /// without searching the spine. Every reader checks the remembered chunk before using it.
@@ -158,11 +161,16 @@ public:
 		}
 		return *this;
 	}
-	/// @brief Equal when they hold equal elements in the same order, however chunked.
+	/// @brief Equal when they hold equal elements in the same order, however chunked. Chunks both hold are not read.
 	friend bool operator==(const ChunkedPosVector& a, const ChunkedPosVector& b)
 	requires std::equality_comparable<T>
 	{
-		return a.size() == b.size() && std::ranges::equal(a, b);
+		if (a.size() != b.size()) {
+			return false;
+		}
+		bool same = true;
+		a.for_each_change(b, [&](int32_t /*key*/, const T* /*was*/, const T* /*now*/) { same = false; });
+		return same;
 	}
 
 	/// @brief A deep copy: each chunk copied. May throw the host's out-of-memory exception.
@@ -189,6 +197,81 @@ public:
 	/// @return Whether @p other holds the very chunk this one holds at chunk @p c (for checking sharing).
 	[[nodiscard]] bool shares_chunk_with(const ChunkedPosVector& other, std::size_t c) const {
 		return c < spine_.size() && c < other.spine_.size() && spine_[c].chunk == other.spine_[c].chunk;
+	}
+
+	/// @return A copy sharing every chunk but the first and the last, which it holds copies of: a holder that writes
+	///         only at its ends (the render recording into a row) then never writes a chunk this copy shares. May throw
+	///         the host's out-of-memory exception.
+	[[nodiscard]] ChunkedPosVector share_with_own_ends() const {
+		ChunkedPosVector held;
+		held.spine_ = spine_;
+		if (!held.spine_.empty()) {
+			held.spine_.front().chunk = Shared<Chunk>::make(*spine_.front().chunk);
+			if (held.spine_.size() > 1) {
+				held.spine_.back().chunk = Shared<Chunk>::make(*spine_.back().chunk);
+			}
+		}
+		return held;
+	}
+
+	/// @return The bytes this holds beyond itself, for a record's byte count (parts.h): memory_bytes().
+	[[nodiscard]] std::size_t heap_bytes() const noexcept { return memory_bytes(); }
+
+	/// @brief What an undo leaves a sequence as, element by element (parts.h's restore3 and put_back3 reach it by
+	///        argument-dependent lookup). The changes are the keys where @p before and @p after differ: an element
+	///        added, removed, or changed in any field. Each takes @p before's element (or none) where @p current holds
+	///        @p after's or @p before's there, and clashes otherwise; every other element is @p current's. A chunk the
+	///        two versions hold in common is not read.
+	/// @param result Set to @p current with every change that does not clash taken back; it shares the chunks no
+	///               change writes with @p current.
+	/// @return False where a change clashed. May throw the host's out-of-memory exception.
+	friend bool restore_part(const ChunkedPosVector& before, const ChunkedPosVector& after,
+	                         const ChunkedPosVector& current, ChunkedPosVector& result) {
+		result = current.share();
+		bool whole = true;
+		const auto same = [](const T* a, const T* b) { return a == nullptr ? b == nullptr : b != nullptr && *a == *b; };
+		before.for_each_change(after, [&](int32_t key, const T* was, const T* now) {
+			const ChunkedPosVector& read = result;
+			const int32_t at = read.first_at_or_after(key);
+			const bool found = static_cast<std::size_t>(at) < read.size()
+			                   && std::invoke(key_member, read[static_cast<std::size_t>(at)]) == key;
+			const T* held = found ? &read[static_cast<std::size_t>(at)] : nullptr;
+			if (same(held, was)) {
+				return;
+			}
+			if (!same(held, now)) {
+				whole = false;
+				return;
+			}
+			if (was == nullptr) {
+				result.erase(result.begin() + at);
+				return;
+			}
+			if (!found && !result.insert_keyed(at, key)) {
+				model_out_of_memory();
+			}
+			result[static_cast<std::size_t>(at)] = *was;
+		});
+		return whole;
+	}
+
+	/// @return The bytes @p before holds that @p after does not share: its spine, and each chunk @p after does not hold
+	///         by the same pointer (parts.h's changed_bytes reaches it by argument-dependent lookup).
+	friend std::size_t part_changed_bytes(const ChunkedPosVector& before, const ChunkedPosVector& after) {
+		std::size_t bytes = before.spine_.capacity() * sizeof(Entry);
+		// One walk: both spines are in key order, and a chunk they share holds the same last key in each
+		std::size_t at = 0;
+		for (const Entry& entry : before.spine_) {
+			const int32_t last = std::invoke(key_member, entry.chunk->back());
+			while (at < after.spine_.size() && std::invoke(key_member, after.spine_[at].chunk->back()) < last) {
+				at++;
+			}
+			const bool shared = at < after.spine_.size() && after.spine_[at].chunk == entry.chunk;
+			if (!shared) {
+				bytes += kChunkHeaderBytes + entry.chunk->capacity() * sizeof(T);
+			}
+		}
+		return bytes;
 	}
 
 	/// @return How many chunks hold the elements.
@@ -263,23 +346,16 @@ public:
 		// The first chunk whose last key is at or after the key holds the answer, from search_from's chunk on: the
 		// remembered chunk or the one after it when a walk in order lands there, else a binary search over the spine
 		// (the chunks' last keys rise).
-		auto last_key_before = [&](const Entry& entry) { return std::invoke(key_member, entry.chunk->back()) < key; };
 		std::size_t c = search_from == 0 ? remembered_chunk_holding(key) : spine_.size();
 		if (c == spine_.size()) {
-			c = search_from == 0 ? 0 : locate(search_from).first;
-			const auto found =
-			    std::partition_point(spine_.begin() + static_cast<std::ptrdiff_t>(c), spine_.end(), last_key_before);
-			if (found == spine_.end()) {
+			c = first_chunk_reaching(search_from == 0 ? 0 : locate(search_from).first, key);
+			if (c == spine_.size()) {
 				return total;
 			}
-			c = static_cast<std::size_t>(found - spine_.begin());
 			hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
 		}
-		const Chunk& chunk = *spine_[c].chunk;
 		const int32_t start = chunk_start(c);
-		const int32_t from = std::max(search_from - start, 0);
-		const auto it = std::ranges::lower_bound(chunk.begin() + from, chunk.end(), key, {}, key_member);
-		return start + static_cast<int32_t>(it - chunk.begin());
+		return start + first_in_chunk_at_or_after(*spine_[c].chunk, std::max(search_from - start, 0), key);
 	}
 
 	[[nodiscard]] iterator lower_bound(int32_t key) { return begin() + first_at_or_after(key); }
@@ -575,6 +651,65 @@ private:
 
 	[[nodiscard]] int32_t chunk_start(std::size_t c) const { return c == 0 ? 0 : spine_[c - 1].end; }
 
+	/// A place in a spine's walk: a chunk and an offset in it.
+	struct Cursor {
+		const model_vector<Entry>* spine;
+		std::size_t chunk{0};
+		std::size_t offset{0};
+
+		[[nodiscard]] const T* element() const {
+			return chunk < spine->size() ? &(*(*spine)[chunk].chunk)[offset] : nullptr;
+		}
+		[[nodiscard]] int32_t key() const {
+			const T* at = element();
+			return at != nullptr ? std::invoke(key_member, *at) : std::numeric_limits<int32_t>::max();
+		}
+		/// @return Whether this and @p other each stand at the start of the very same chunk.
+		[[nodiscard]] bool at_shared_chunk(const Cursor& other) const {
+			return offset == 0 && other.offset == 0 && chunk < spine->size() && other.chunk < other.spine->size()
+			       && (*spine)[chunk].chunk == (*other.spine)[other.chunk].chunk;
+		}
+		void step() {
+			if (++offset >= (*spine)[chunk].chunk->size()) {
+				++chunk;
+				offset = 0;
+			}
+		}
+	};
+
+	/// @brief Calls @p visit(key, was, now) for each key where this sequence and @p other differ, in key order: was
+	///        this one's element there (or null), now @p other's (or null). Chunks the two hold by the same pointer at
+	///        the same place in the walk are skipped whole.
+	template <class Visit>
+	void for_each_change(const ChunkedPosVector& other, Visit visit) const {
+		Cursor a{.spine = &spine_};
+		Cursor b{.spine = &other.spine_};
+		while (a.element() != nullptr || b.element() != nullptr) {
+			if (a.at_shared_chunk(b)) {
+				++a.chunk;
+				++b.chunk;
+				continue;
+			}
+			const int32_t ka = a.key();
+			const int32_t kb = b.key();
+			if (a.element() != nullptr && (b.element() == nullptr || ka < kb)) {
+				visit(ka, a.element(), nullptr);
+				a.step();
+			}
+			else if (a.element() == nullptr || kb < ka) {
+				visit(kb, nullptr, b.element());
+				b.step();
+			}
+			else {
+				if (!(*a.element() == *b.element())) {
+					visit(ka, a.element(), b.element());
+				}
+				a.step();
+				b.step();
+			}
+		}
+	}
+
 	/// @return The chunk holding index @p i and @p i's offset in it; for i == size(), the last chunk and its size.
 	[[nodiscard]] std::pair<std::size_t, int32_t> locate(int32_t i) const {
 		// The remembered chunk, or the next one, when a walk in order lands there
@@ -589,13 +724,63 @@ private:
 				return {c, i - start};
 			}
 		}
-		const auto found = std::ranges::upper_bound(spine_, i, {}, &Entry::end);
-		auto c = static_cast<std::size_t>(found - spine_.begin());
+		auto c = first_chunk_ending_after(i);
 		if (c == n) {
 			c = n - 1;
 		}
 		hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
 		return {c, i - chunk_start(c)};
+	}
+
+	// The searches the render's reads make, written out rather than through <algorithm>: a search template's copy that
+	// a size-built source made could be the one the link keeps, and the render would run it (note_sequence.h).
+
+	/// @return The first chunk from @p from on whose last key is at or after @p key, or spine_.size() if none.
+	[[nodiscard]] std::size_t first_chunk_reaching(std::size_t from, int32_t key) const {
+		std::size_t lo = from;
+		std::size_t hi = spine_.size();
+		while (lo < hi) {
+			const std::size_t mid = lo + ((hi - lo) / 2);
+			if (std::invoke(key_member, spine_[mid].chunk->back()) < key) {
+				lo = mid + 1;
+			}
+			else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/// @return The first chunk ending after index @p i, or spine_.size() if none.
+	[[nodiscard]] std::size_t first_chunk_ending_after(int32_t i) const {
+		std::size_t lo = 0;
+		std::size_t hi = spine_.size();
+		while (lo < hi) {
+			const std::size_t mid = lo + ((hi - lo) / 2);
+			if (spine_[mid].end <= i) {
+				lo = mid + 1;
+			}
+			else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/// @return The offset in @p chunk of its first element from offset @p from on at or after @p key, or its size.
+	[[nodiscard]] static int32_t first_in_chunk_at_or_after(const Chunk& chunk, int32_t from, int32_t key) {
+		auto lo = static_cast<std::size_t>(from);
+		std::size_t hi = chunk.size();
+		while (lo < hi) {
+			const std::size_t mid = lo + ((hi - lo) / 2);
+			if (std::invoke(key_member, chunk[mid]) < key) {
+				lo = mid + 1;
+			}
+			else {
+				hi = mid;
+			}
+		}
+		return static_cast<int32_t>(lo);
 	}
 
 	/// @return The remembered chunk, or the one after it, when it holds the first element at or after @p key; else
@@ -745,7 +930,10 @@ private:
 		return c;
 	}
 
-	/// @brief Joins chunk @p c, when under a quarter full, with the smaller of its neighbours where both fit in one.
+	/// @brief Joins chunk @p c, when under a quarter full, with the smaller of its neighbours where both fit in one: in
+	///        place, into whichever of the two has the room; else into a new chunk, which the render never makes (a
+	///        small chunk it leaves stays until a later write joins it). A chunk another sequence shares is never
+	///        joined: a tidy-up is no reason to copy it.
 	void join_small(std::size_t c) {
 		if (static_cast<int32_t>(spine_[c].chunk->size()) >= kMinChunk || spine_.size() < 2) {
 			return;
@@ -755,7 +943,11 @@ private:
 		if (c + 1 >= spine_.size() || (c > 0 && size_of(c - 1) < size_of(c + 1))) {
 			lo = c - 1;
 		}
-		if (size_of(lo) + size_of(lo + 1) > kMaxChunk) {
+		const int32_t total = size_of(lo) + size_of(lo + 1);
+		if (total > kMaxChunk || !spine_[lo].chunk.unique() || !spine_[lo + 1].chunk.unique()) {
+			return;
+		}
+		if (join_in_place(lo, static_cast<std::size_t>(total)) || on_render_tier()) {
 			return;
 		}
 		Shared<Chunk> old_lo;
@@ -773,6 +965,33 @@ private:
 		} catch (...) {
 			return; // no room to join: the small chunk stays
 		}
+	}
+
+	/// @brief Joins chunks @p lo and @p lo + 1, both this sequence's alone, into whichever has room for @p total
+	///        elements, with no allocation.
+	/// @return Whether it joined them.
+	bool join_in_place(std::size_t lo, std::size_t total) {
+		Shared<Chunk> gone; // let go of outside the guard
+		if (spine_[lo].chunk->capacity() >= total) {
+			const EditGuard guard{kEdit};
+			Chunk& into = spine_[lo].chunk.mutate();
+			const Chunk& from = *spine_[lo + 1].chunk;
+			into.insert(into.end(), from.begin(), from.end());
+			spine_[lo].end = spine_[lo + 1].end;
+			gone = std::move(spine_[lo + 1].chunk);
+			spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(lo) + 1);
+			return true;
+		}
+		if (spine_[lo + 1].chunk->capacity() >= total) {
+			const EditGuard guard{kEdit};
+			Chunk& into = spine_[lo + 1].chunk.mutate();
+			const Chunk& from = *spine_[lo].chunk;
+			into.insert(into.begin(), from.begin(), from.end());
+			gone = std::move(spine_[lo].chunk);
+			spine_.erase(spine_.begin() + static_cast<std::ptrdiff_t>(lo));
+			return true;
+		}
+		return false;
 	}
 
 	/// @brief Builds the sequence afresh from a flat copy that @p edit changes, the copy, the new chunks and the swap

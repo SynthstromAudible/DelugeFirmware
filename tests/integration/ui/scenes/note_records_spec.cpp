@@ -183,7 +183,7 @@ describe note_records("a row's notes, held in its model record", ${
 
 	it("keeps an unbound row's notes in the row, and hands them to a record it binds and back", _ {
 		NoteRow row{kPitch};
-		expect(row.notes().insert_sorted(10).has_value()).to_be_true();
+		expect(row.write_notes().insert_sorted(10).has_value()).to_be_true();
 		expect(keys_of(row.notes())).to_equal(std::vector<int32_t>{10});
 		project::DocNoteRow record;
 		row.bindDocNoteRow(&record);
@@ -266,7 +266,7 @@ describe note_records("a row's notes, held in its model record", ${
 			keys.push_back(n * 4);
 		}
 		// Whole notes, as a load makes them, so the text a reload saves is the text saved
-		for (Note& note : row_at(*f.clip)->notes()) {
+		for (Note& note : row_at(*f.clip)->write_notes()) {
 			note.probability = static_cast<uint8_t>(project::kProbabilityValueCount);
 			note.lift = project::kDefaultLift;
 		}

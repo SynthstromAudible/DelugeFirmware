@@ -1,6 +1,8 @@
 #include "model_hooks_for_tests.h"
 #include "project/chunked_pos_vector.h"
+#include "project/lane_write_scope.h"
 #include "project/ordered_pos_vector.h"
+#include "project/parts.h"
 #include "support/printers/project_result_printer.h"
 
 #include <cstdint>
@@ -128,6 +130,38 @@ void random_edit(std::mt19937& rng, Chunked& chunked, Flat& flat, int32_t& count
 		chunked.clear();
 	}
 }
+
+Chunked chunked_from(std::initializer_list<Item> items) {
+	Chunked out;
+	for (const Item& item : items) {
+		const int32_t i = out.insert_sorted(item.pos, true).value();
+		out[static_cast<std::size_t>(i)] = item;
+	}
+	return out;
+}
+
+/// An element whose comparisons are counted, so a leg can see how much of two versions a walk reads.
+struct Counted {
+	int32_t pos{0};
+	int32_t value{0};
+	static int& comparisons() {
+		static int count = 0;
+		return count;
+	}
+	friend bool operator==(const Counted& a, const Counted& b) {
+		++comparisons();
+		return a.pos == b.pos && a.value == b.value;
+	}
+};
+
+/// A record of parts with a sequence member, as a note row is.
+struct Holder {
+	int32_t y{0};
+	Chunked items;
+	auto parts() const { return std::tie(y, items); }
+	auto parts() { return std::tie(y, items); }
+	bool operator==(const Holder& other) const { return y == other.y && items == other.items; }
+};
 
 } // namespace
 
@@ -347,6 +381,151 @@ describe chunked_pos_vector("the model's sorted container of shared chunks", ${
 		expect(tiled.generate_repeats(500, 4000)).to_equal(false);
 		expect(contents(tiled)).to_equal(contents(chunked_of(100)));
 		expect(test::counts.depth).to_equal(0);
+	});
+
+	it("takes back an added, a removed and a changed element and leaves every other as it is", _ {
+		const Chunked before = chunked_from({{10, 1}, {20, 2}, {30, 3}});
+		const Chunked after = chunked_from({{10, 1}, {20, 9}, {40, 4}});
+		const Chunked current = chunked_from({{10, 1}, {20, 9}, {40, 4}, {50, 5}});
+		Chunked result;
+		expect(restore_part(before, after, current, result)).to_equal(true);
+		expect(contents(result)).to_equal(contents(chunked_from({{10, 1}, {20, 2}, {30, 3}, {50, 5}})));
+	});
+
+	it("clashes where an element it changed has changed since, taking back the rest", _ {
+		const Chunked before = chunked_from({{10, 1}, {20, 2}, {30, 3}});
+		const Chunked after = chunked_from({{10, 1}, {20, 9}, {40, 4}});
+		const Chunked current = chunked_from({{10, 1}, {20, 9}, {40, 7}});
+		Chunked result;
+		expect(restore_part(before, after, current, result)).to_equal(false);
+		expect(contents(result)).to_equal(contents(chunked_from({{10, 1}, {20, 2}, {30, 3}, {40, 7}})));
+	});
+
+	it("clashes where an element it removed is back", _ {
+		const Chunked before = chunked_from({{10, 1}, {30, 3}});
+		const Chunked after = chunked_from({{10, 1}});
+		const Chunked current = chunked_from({{10, 1}, {30, 8}});
+		Chunked result;
+		expect(restore_part(before, after, current, result)).to_equal(false);
+	});
+
+	it("restores a record's sequence member element by element through restore3", _ {
+		const Holder before{.y = 1, .items = chunked_from({{10, 1}})};
+		const Holder after{.y = 2, .items = chunked_from({{10, 1}, {20, 2}})};
+		const Holder current{.y = 2, .items = chunked_from({{10, 1}, {20, 2}, {30, 3}})};
+		const auto restored = deluge::project::restore3(before, after, current);
+		expect(restored.has_value()).to_equal(true);
+		expect(restored->y).to_equal(1);
+		expect(contents(restored->items)).to_equal(contents(chunked_from({{10, 1}, {30, 3}})));
+	});
+
+	it("walks no chunk two versions share", _ {
+		ChunkedPosVector<Counted> before;
+		for (int32_t n = 0; n < 3000; n++) {
+			const int32_t i = before.insert_sorted(n * 10, true).value();
+			before[static_cast<std::size_t>(i)].value = n;
+		}
+		ChunkedPosVector<Counted> after = before.share();
+		after[400].value = -1;
+		const ChunkedPosVector<Counted> current = after.share();
+		ChunkedPosVector<Counted> result;
+		Counted::comparisons() = 0;
+		expect(restore_part(before, after, current, result)).to_equal(true);
+		expect(Counted::comparisons()).to_be_less_than(2 * ChunkedPosVector<Counted>::kMaxChunk + 5);
+		expect(result[400].value).to_equal(400);
+	});
+
+	it("copies only the chunks it writes", _ {
+		const Chunked before = chunked_of(600);
+		Chunked after = before.share();
+		after[300].value = -1;
+		const Chunked current = after.share();
+		Chunked result;
+		expect(restore_part(before, after, current, result)).to_equal(true);
+		std::vector<std::size_t> unshared;
+		for (std::size_t c = 0; c < result.chunk_count(); c++) {
+			if (!result.shares_chunk_with(current, c)) {
+				unshared.push_back(c);
+			}
+		}
+		expect(unshared.size()).to_equal(std::size_t{1});
+	});
+
+	it("shares every chunk but its ends", _ {
+		Chunked source = chunked_of(300);
+		const Chunked held = source.share_with_own_ends();
+		const std::size_t last = source.chunk_count() - 1;
+		expect(held.shares_chunk_with(source, 0)).to_equal(false);
+		expect(held.shares_chunk_with(source, last)).to_equal(false);
+		for (std::size_t c = 1; c < last; c++) {
+			expect(held.shares_chunk_with(source, c)).to_equal(true);
+		}
+		const int allocations = test::counts.allocations;
+		source[source.size() - 1].value = -1;
+		source[0].value = -1;
+		expect(test::counts.allocations).to_equal(allocations);
+		expect(contents(held)).to_equal(contents(chunked_of(300)));
+	});
+
+	it("joins a small chunk into a neighbour with room, with no allocation", _ {
+		Chunked items = chunked_of(80);
+		expect(items.chunk_count()).to_equal(2UZ);
+		int allocations = test::counts.allocations;
+		while (items.chunk_count() == 2) {
+			allocations = test::counts.allocations;
+			items.erase(items.begin());
+		}
+		expect(test::counts.allocations).to_equal(allocations);
+		expect(items.size()).to_equal(31UZ);
+	});
+
+	it("joins no chunk another sequence shares", _ {
+		Chunked items = chunked_of(64);
+		expect(items.insert_sorted(5).has_value()).to_equal(true);
+		expect(items.chunk_count()).to_equal(2UZ);
+		const Chunked held = items.share();
+		const auto kept = contents(held);
+		while (items.size() > 40) {
+			items.erase(items.begin() + static_cast<std::ptrdiff_t>(items.size() - 1));
+		}
+		expect(items.chunk_count()).to_equal(2UZ);
+		expect(held.shares_chunk_with(items, 0)).to_equal(true);
+		expect(contents(held)).to_equal(kept);
+	});
+
+	it("joins on the render tier only where the join needs no room", _ {
+		Chunked items = chunked_of(64);
+		expect(items.insert_sorted(5).has_value()).to_equal(true);
+		expect(items.chunk_count()).to_equal(2UZ);
+		deluge::project::set_render_tier_query([] { return true; });
+		const int allocations = test::counts.allocations;
+		while (items.size() > 40) {
+			items.erase(items.begin() + static_cast<std::ptrdiff_t>(items.size() - 1));
+		}
+		deluge::project::set_render_tier_query(nullptr);
+		expect(test::counts.allocations).to_equal(allocations);
+		expect(items.chunk_count()).to_equal(2UZ);
+	});
+
+	it("counts the bytes of the chunks it does not share", _ {
+		const Chunked before = chunked_of(300);
+		const std::size_t spine = part_changed_bytes(before, before.share());
+		expect(spine).to_be_greater_than(std::size_t{0});
+		Chunked after = before.share();
+		after[0].value = -1;
+		expect(part_changed_bytes(before, after)).to_be_greater_than(spine);
+		expect(part_changed_bytes(before, after)).to_be_less_than(before.memory_bytes());
+	});
+
+	it("counts a chunk shared at another index as shared", _ {
+		Chunked before = chunked_of(300);
+		before.erase(before.begin() + 3); // room in the first chunk, for the insert below
+		Chunked written = before.share();
+		written[0].value = -1;
+		Chunked inserted = before.share();
+		(void)inserted.insert_sorted(35); // the first chunk grows: every later shared chunk starts one index on
+		expect(inserted.chunk_count()).to_equal(before.chunk_count());
+		expect(part_changed_bytes(before, inserted)).to_equal(part_changed_bytes(before, written));
 	});
 
 	it("reports exhausted memory as an AllocError, leaving the contents as they were", _ {

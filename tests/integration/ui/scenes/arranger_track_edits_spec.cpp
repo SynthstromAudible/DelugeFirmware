@@ -102,8 +102,8 @@ struct FourTracks {
 		spec::SongFixture kit_fixture{.song = f.song, .clip = kit, .instrument = static_cast<Instrument*>(kit->output)};
 		(void)spec::add_drum<SoundDrum>(kit_fixture);
 		NoteRow& row = kit->noteRows[0];
-		if (const auto i = row.notes().insert_sorted(0)) {
-			row.notes()[*i] = deluge::project::new_note(row.notes()[*i].pos, 24, static_cast<uint8_t>(64));
+		if (const auto i = row.write_notes().insert_sorted(0)) {
+			row.write_notes()[*i] = deluge::project::new_note(row.notes()[*i].pos, 24, static_cast<uint8_t>(64));
 		}
 		(void)ss::detail::add_instrument_clip(f.song, OutputType::MIDI_OUT, 0);
 		Instrument* const clipless = StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, 5, 0);

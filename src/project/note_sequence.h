@@ -25,4 +25,9 @@ namespace deluge::project {
 /// @brief A row's notes in time order: chunks a copy of the row shares until either side writes one.
 using NoteSequence = ChunkedPosVector<Note>;
 
+/// The render walks every row's notes, so their sequence is built once, at the render's speed level, in
+/// note_sequence.cpp: a copy a size-built source made would otherwise be the one the link keeps, and the render would
+/// run it (docs/dev/image_size.md).
+extern template class ChunkedPosVector<Note>;
+
 } // namespace deluge::project

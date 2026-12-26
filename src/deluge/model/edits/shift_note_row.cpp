@@ -28,15 +28,13 @@ std::expected<Inverse, Error> ShiftNoteRow::apply(Context& ctx) {
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	if (shifts_lanes_) {
-		if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *target->clip, *target->row)) {
-			(void)change_lanes(ctx, std::span{&*owner, 1},
-			                   [&](const LaneOwnerSpan& lanes_owner, const project::ParamAddress& address,
-			                       project::DocAutoParam& lane) {
-				                   return shift_lane_changed(ctx, lanes_owner, address, lane, shiftAmount_,
-								                             shiftAutomation_, shiftSequenceAndMPE_);
-			                   });
-		}
+	if (const std::optional<LaneOwnerSpan> owner = row_owner(ctx.song, *target->clip, *target->row)) {
+		(void)change_lanes(
+		    ctx, std::span{&*owner, 1},
+		    [&](const LaneOwnerSpan& lanes_owner, const project::ParamAddress& address, project::DocAutoParam& lane) {
+			    return shift_lane_changed(ctx, lanes_owner, address, lane, shiftAmount_, shiftAutomation_,
+				                          shiftSequenceAndMPE_);
+		    });
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
@@ -44,13 +42,7 @@ std::expected<Inverse, Error> ShiftNoteRow::apply(Context& ctx) {
 		return std::unexpected(Error::BUG);
 	}
 	target->clip->shiftOnlyOneNoteRowHorizontally(stack, shiftAmount_, shiftSequenceAndMPE_);
-	return make_inverse<ShiftNoteRow>(address_, -shiftAmount_, shiftAutomation_, shiftSequenceAndMPE_,
-	                                  /*shifts_lanes=*/false);
-}
-
-bool ShiftNoteRow::absorb(ReversibleEdit& newer) {
-	shiftAmount_ += static_cast<ShiftNoteRow&>(newer).shiftAmount_;
-	return true;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

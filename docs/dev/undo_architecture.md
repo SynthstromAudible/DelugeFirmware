@@ -182,8 +182,28 @@ events become writes to the note records, and an undo applies a transaction's in
     `project::NoteSequence`), one model note type (`project::Note`) throughout. The sequence is a spine of shared,
     sorted chunks of up to 64 notes (`project::ChunkedPosVector`), so a later version can share every chunk an edit
     leaves alone. The row's runtime object reads and writes its record's notes (`NoteRow::notes()`); a row bound to no
-    record keeps its own until it is bound, and its notes move with the binding either way. Undo of notes is still
-    the edit catalog's inverses and the recording deltas; holding note versions is plan B-ii.
+    record keeps its own until it is bound, and its notes move with the binding either way.
+  - note rows are captured records (P5-5 plan B-ii-a): the capture's row store (`NoteRowRecords`, keyed by
+    `NoteRowAddress`) notes a row at its first write, so every gesture's Edit is versioned and its step holds the
+    rows it wrote as pairs. A version is a share of the row's notes (the spine copied, the chunks shared), so a pair
+    costs the chunks the edit changed. The row's note defaults (`NoteDefaults`) are in its record and go back with
+    its notes; the scale change keeps beside its pairs only what no record holds (the key, the clips' scrolls and
+    colours, a merged-away row's expression set).
+    - **Per-note restore.** A row changed since the step goes back note by note (`restore3` over its notes): what the
+      step changed returns, a note changed since in the same place is a clash, and a clash refuses the whole step
+      before anything moves (`Action::revert_refusal`). The result is built from a share of the live row and swapped
+      in whole.
+    - **Presence.** A melodic row's pair holds its presence: undo drops a row the step made and makes again, under its
+      id, a row the step dropped. A kit row's presence stays with its drum (`holds_row_presence`): its row comes back
+      with the drum. A step's rows go back drops first, then the rows there, then the rows made, and a row made back is
+      judged against the pitches the step's other rows leave.
+    - **The ends copy rule.** A live row never shares its first or last chunk: a version a step holds of it holds its
+      own copies of them (`DocNoteRow::version_with_own_ends`), and a restore leaves the live row its own copies too;
+      the rest is shared. The render writes a row at those chunks as a take begins and ends, and a take may begin on
+      the render at any time, so it never writes a shared chunk and never allocates for one. The rule goes with B-iii,
+      when the render no longer writes rows.
+    - Takes still hold their exact note changes (`RecordedNotes`) beside the gesture pairs; per-position take pairs are
+      plan B-ii-b.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,
   except for the note editors, the pattern loader, the scale list, recording, and an Edit made from a menu
   (`StepOpening::from_menu`: the clip-mode menu's, the setting writes and the learns). The rule protects against the

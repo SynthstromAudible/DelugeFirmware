@@ -1481,7 +1481,7 @@ void driveNoteEdits(Song* song, InstrumentClip* clip, NoteRow* noteRow, int32_t 
 	ModelStackWithNoteRow* ms = setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(noteRowId, noteRow);
 	check(deluge::edits::noteRowAddressFor(*ms).has_value(), "note: noteRowAddressFor resolves");
 
-	Note& seed = noteRow->notes()[0];
+	Note& seed = noteRow->write_notes()[0];
 	int32_t pos0 = seed.pos, len0 = seed.length, vel0 = seed.velocity, prob0 = seed.probability;
 	Iterance iter0 = seed.iterance;
 	check(noteAtPos(noteRow, pos0), "note: seed note present");
@@ -2638,10 +2638,10 @@ void noteValueTarget(Song* song) {
 
 	// A row's probability: the default and every note; undo brings both back
 	actionLogger.deleteAllLogs();
-	const uint8_t row_default = row()->probabilityValue;
+	const uint8_t row_default = row()->note_defaults().probability;
 	const std::vector<int32_t> note_probabilities = [&] {
 		std::vector<int32_t> values;
-		for (Note& note : row()->notes()) {
+		for (Note& note : row()->write_notes()) {
 			values.push_back(note.probability);
 		}
 		return values;
@@ -2654,24 +2654,24 @@ void noteValueTarget(Song* song) {
 	deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
 	                                       deluge::gui::ui::shared_note_edit_session(), *address, row_turn);
 	cancel_popups();
-	const uint8_t row_turned = row()->probabilityValue;
+	const uint8_t row_turned = row()->note_defaults().probability;
 	check(row_turned != row_default, "row probability: the row's default changes");
 	bool every = true;
-	for (Note& note : row()->notes()) {
+	for (Note& note : row()->write_notes()) {
 		every = every && note.probability == row_turned;
 	}
 	check(every, "row probability: every note takes the row's value");
 	check(newest_step_by_edits(),
 	      "row probability: the step holds the Edit's inverse, no note snapshot of the engine's");
 	revert_checked(BEFORE, false, false);
-	check(row()->probabilityValue == row_default, "row probability: undo restores the row's default");
+	check(row()->note_defaults().probability == row_default, "row probability: undo restores the row's default");
 	bool restored = std::ssize(row()->notes()) == std::ssize(note_probabilities);
 	for (int32_t i = 0; restored && i < std::ssize(note_probabilities); i++) {
 		restored = row()->notes()[i].probability == note_probabilities[i];
 	}
 	check(restored, "row probability: undo restores its notes");
 	revert_checked(AFTER, false, false);
-	check(row()->probabilityValue == row_turned, "row probability: redone");
+	check(row()->note_defaults().probability == row_turned, "row probability: redone");
 
 	// A row value on a pitch with no row: the row is made in the step, and undo takes it away
 	int16_t pitch = -1;
@@ -2774,7 +2774,7 @@ void quantizeRunTarget(Song* song) {
 	std::fprintf(io.out, "# target quantize-run\n");
 	song->setCurrentClip(clip);
 	const auto row = [&] { return clip->find_row(address->row); };
-	first->notes()[0].pos += 20; // a note off the grid
+	first->write_notes()[0].pos += 20; // a note off the grid
 	// A quantize-all run as the tempo encoder's gesture makes it: each turn quantizes every row at the run's amount
 	// so far, from no amount, one column of the clip's zoom being the grid
 	const auto turns = [&](std::initializer_list<int8_t> offsets) {
@@ -2997,7 +2997,7 @@ void padEntryTarget(Song* song) {
 }
 
 /// A note placed through the clip grid's NoteWrites port on a pitch with no row: the row made, the note placed, one
-/// step; undo removes the note and keeps the row.
+/// step; undo drops the row with the note, and redo makes it again.
 void notePlaceTarget(Song* song) {
 	int32_t index = -1;
 	InstrumentClip* clip = melodic_clip_with_notes(song, &index);
@@ -3022,7 +3022,7 @@ void notePlaceTarget(Song* song) {
 	check(newest_step_by_edits(), "note place: the step holds Edits' inverses, no note record");
 	revert_checked(BEFORE, false, false);
 	NoteRow* row = clip->getNoteRowForYNote(pitch);
-	check(row != nullptr && row->notes().empty(), "note place: undo removes the note and keeps the row");
+	check(row == nullptr, "note place: undo drops the row it made with the note");
 	revert_checked(AFTER, false, false);
 	row = clip->getNoteRowForYNote(pitch);
 	check(row != nullptr && row->notes().size() == 1, "note place: redo places it again");
@@ -3192,7 +3192,7 @@ TakeState take_state(Clip* clip) {
 	if (clip->type == ClipType::INSTRUMENT) {
 		auto* ic = static_cast<InstrumentClip*>(clip);
 		for (int32_t r = 0; r < std::ssize(ic->noteRows); r++) {
-			for (Note& note : ic->noteRows[r].notes()) {
+			for (Note& note : ic->noteRows[r].write_notes()) {
 				state.notes.push_back({ic->getNoteRowId(&ic->noteRows[r], r), note.pos, note.length, note.velocity,
 				                       note.lift, note.probability});
 			}
@@ -4106,7 +4106,7 @@ void mainNoteLocksTarget(Song* song) {
 			row.docNoteRow_->extras.keep("noteLocks", deluge::serialization::Value::make_text("0x0000000000000001"));
 			row.forgetStaleMainKeys();
 			check(row.docNoteRow_->extras.holds("noteLocks"), "main note locks: kept on a row whose notes are as read");
-			Note& first = row.notes()[0];
+			Note& first = row.write_notes()[0];
 			const int32_t velocity = first.velocity;
 			first.velocity = static_cast<uint8_t>(velocity == 64 ? 65 : 64);
 			row.forgetStaleMainKeys();
@@ -5496,8 +5496,8 @@ void clear_beyond_target(Song* song) {
 /// @return Every note of @p clip, row by row: its position and length.
 std::vector<std::pair<int32_t, int32_t>> clipNotes(InstrumentClip* clip) {
 	std::vector<std::pair<int32_t, int32_t>> out;
-	for (NoteRow& row : clip->noteRows) {
-		for (Note& note : row.notes()) {
+	for (const NoteRow& row : clip->noteRows) {
+		for (const Note& note : row.notes()) {
 			out.emplace_back(note.pos, note.length);
 		}
 	}

@@ -4,7 +4,6 @@
 
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
-#include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include "support/note_edit_rig.h"
@@ -35,7 +34,6 @@
 #include "definitions_cxx.hpp"
 #include "model/edits/reversible_edit.h"
 #include "project/clip_address.h"
-#include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
 #include <expected>
@@ -213,9 +211,9 @@ describe colour_derivation("a new clip's and row's colour from the song's seed a
 		(void)clip->getNoteRowForYNote(100, &index);
 		(void)clip->detachNoteRowAtIndex(index);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
-		deluge::edits::SetRowNotes undo{project::NoteRowAddress{.clip = project::ClipId{clip->id()},
-		                                                        .row = id.value_or(project::NoteRowId{})},
-		                                100, false, NoteVector{}, std::nullopt, 0};
+		std::vector<deluge::edits::SetRowsNotes::Row> rows;
+		rows.push_back({.id = id.value_or(project::NoteRowId{}), .y = 100, .kit = false, .notes = {}});
+		deluge::edits::SetRowsNotes undo{project::ClipAddress{clip->id()}, std::move(rows)};
 		expect(deluge::edits::apply(ctx, undo, nullptr)).to_equal(Error::NONE);
 		const NoteRow* again = clip->getNoteRowForYNote(100);
 		expect(again).not_().to_be_null("the row made again");

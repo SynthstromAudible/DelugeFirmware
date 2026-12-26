@@ -271,7 +271,7 @@ public:
 	                         ParamManager* newParamManager, InstrumentClip* favourClipForCloningParamManager = nullptr);
 
 	void expectEvent() override;
-	int32_t getDistanceToNextNote(Note* givenNote, ModelStackWithNoteRow* modelStack);
+	int32_t getDistanceToNextNote(const Note* givenNote, ModelStackWithNoteRow* modelStack);
 	void reGetParameterAutomation(ModelStackWithTimelineCounter* modelStack) override;
 	void stopAllNotesForMIDIOrCV(ModelStackWithTimelineCounter* modelStack);
 	void sendMIDIPGM();
@@ -407,7 +407,10 @@ private:
 	// The row Edits add and remove a clip's rows with their records, as its own create and delete do
 	friend class deluge::edits::AddNoteRow;
 	friend class deluge::edits::RemoveNoteRow;
-	void bindNoteRowStructure(NoteRow& nr);
+	/// @brief Bind @p nr to a new record, under @p given's id or a new one; the row is noted as absent first, so an
+	/// open
+	///        capture frame holds that it was made.
+	void bindNoteRowStructure(NoteRow& nr, std::optional<deluge::project::NoteRowId> given = std::nullopt);
 	/// @brief [interaction] Room in the instrument's clip player for @p rows rows of this clip, made before a row can
 	///        be bound (the render binds only into room made off it). Nothing on the render, or with no clip player.
 	void reserveRowRoom(int32_t rows);

@@ -337,12 +337,14 @@ edited by Edits.
 The note Edits (`AddNote`, `RemoveNote`, `NudgeNote`, `PasteNoteRow`, `ClearNoteRow`, `SetEuclideanEvents`,
 `RepeatNoteEdit`, `SetNoteRowLength`, `ShiftNoteRow`) name their row by `NoteRowAddress` and resolve it through the row
 bridge's flat `RowTarget` (`model/project_bridge/row_target.h`), as a param resolves through `LaneTarget`; none borrows
-a ModelStack or an undo step. Each records an inverse holding ids and values: the row's notes as they were
-(`SetRowNotes`), or for a rotation the opposite rotation. A clip's notes are still engine data, so the inverse holds a
-copy, shaped like the record write it becomes once notes are records. A gone melodic row is made again at its y under
-its id where no row holds that y; undoing a scale change brings merged-away rows back under their ids. The engine's
+a ModelStack or an undo step. A row's notes are its record's (`DocNoteRow`), so each is versioned: the step holds the
+rows it wrote as pairs of versions, and undo puts back each row's notes note by note. A row a step made goes with its
+undo. A scale change is versioned too: its rows' pitches, notes and presence are pairs, and its own record keeps what no
+record holds (the key, each clip's scroll and colour, and a merged-away row's expression set, traded back into the row
+its pair makes again under its id). A step whose rows trade pitches goes back drops first, then the rows there, then
+the rows made, so a row made back finds its pitch freed. The engine's
 note functions record nothing; the automation an Edit moves records into the step it reaches through `Context::step`. Turns of one row (euclidean, repeat, length, rotation) are one step per run:
-the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run keeps its oldest snapshot, and a
+the step joins only its own row's run (`StepOpening::join_same_scope_only`), a run's pairs keep each row's oldest version, and a
 turn back to where the run began cancels the step. `MultiplyClip` and `ShiftClip` name their clip: undo acts on it,
 never on the current clip.
 
@@ -351,8 +353,8 @@ parameters: the view decides which notes and what change, and the Edit carries n
 engine change type or a screen width. `SetNoteParams` and `SetRowParams` (`model/edits/note_params.h`, the note-edit
 service's contract) turn a note's or a row's value by detents: the probability latch, the iterance presets and the
 fill wrap are model logic (`note_param_turn`, `row_param_turn`). A row change on a pitch with no row makes the row in
-the same step; its inverse (`SetRowState`) takes it away, and undo of a row-wide value restores the row's default with
-its notes. `SetNoteVelocities` is the velocity editor's; `SetRowMute` the mute pad's and a kit's learned mute;
+the same step, and its undo takes it away; the row's note defaults are in its record (`NoteDefaults`), so undo of a
+row-wide value restores them with its notes by the row's pair. `SetNoteVelocities` is the velocity editor's; `SetRowMute` the mute pad's and a kit's learned mute;
 `QuantizeRow` starts each turn of a run from the run's oldest notes, its humanize drawn from a seed so a turn is
 reproducible; `MoveNotes` moves the transposed notes with their MPE, a row it makes emptied by its undo; `ClearClip`,
 `ClearArea` and `ClearRowArea` clear a clip, an overwriting paste's area, and a drum's area.

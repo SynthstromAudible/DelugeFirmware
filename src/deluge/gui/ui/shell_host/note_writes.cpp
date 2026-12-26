@@ -175,7 +175,7 @@ void knobs_on_held_note() {
 	if (single) {
 		const std::optional<bridge::RowTarget> target =
 		    bridge::row_target(*currentSong, note_edit::span_of(*single).row);
-		Note* note = target ? target->row->notes().try_get(
+		Note* note = target ? target->row->write_notes().try_get(
 		                          target->row->notes().first_at_or_after(static_cast<int32_t>(single->pos)))
 		                    : nullptr;
 		if (note != nullptr && note->pos == static_cast<int32_t>(single->pos)) {
@@ -384,7 +384,7 @@ public:
 		const edits::Square reached =
 		    edits::classify_square(note_row, bridge::loop_length_of(*after), sized.start, width, /*allow_tails=*/true);
 		const auto note_at = [&](int32_t pos) {
-			Note* found = note_row.notes().try_get(note_row.notes().first_at_or_after(pos));
+			Note* found = note_row.write_notes().try_get(note_row.notes().first_at_or_after(pos));
 			return found != nullptr && found->pos == pos ? found : nullptr;
 		};
 		Note* first =
@@ -596,7 +596,7 @@ private:
 		::NoteRow& note_row = *stack.getNoteRow();
 		if (new_length > old_length) {
 			new_length = std::min(new_length, note_row.getDistanceToNextNote(pos, &stack)); // not into the next note
-			Note* note = note_row.notes().try_get(note_row.notes().first_at_or_after(pos));
+			Note* note = note_row.write_notes().try_get(note_row.notes().first_at_or_after(pos));
 			if (note == nullptr || note->pos != pos || note->length == new_length) {
 				return new_length;
 			}
@@ -838,9 +838,10 @@ private:
 	/// @pre A note starts in @p span (`row_with_note`).
 	[[nodiscard]] static Note* last_note(::NoteRow& row, const project::NoteSpan& span) {
 		if (span.length == 0) {
-			return row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(span.pos)));
+			return row.write_notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(span.pos)));
 		}
-		return row.notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(span.pos + span.length)) - 1);
+		return row.write_notes().try_get(row.notes().first_at_or_after(static_cast<int32_t>(span.pos + span.length))
+		                                 - 1);
 	}
 
 	/// @brief The press slots holding @p notes, one each and in the order given; none unless @p notes are every held
@@ -1056,7 +1057,7 @@ std::optional<SquarePress> press_square(project::NoteRowAddress row, int32_t sta
 	}
 	// X held on the empty square after a note, on a row with tails: that note fills the square
 	if (square.kind == edits::SquareKind::EXTENDABLE && extend_previous && allow_tails) {
-		Note* previous = note_row.notes().try_get(note_row.notes().first_at_or_after(square.first));
+		Note* previous = note_row.write_notes().try_get(note_row.notes().first_at_or_after(square.first));
 		if (previous == nullptr) {
 			return std::nullopt;
 		}
@@ -1082,7 +1083,8 @@ std::optional<int32_t> press_tail(project::NoteRowAddress row, bool blurred, int
 	if (blurred) {
 		// several notes under the held square: the last before the pressed square's end
 		::NoteRow& note_row = *stack->getNoteRow();
-		Note* note = note_row.notes().try_get(note_row.notes().first_at_or_after(square_start + square_width) - 1);
+		Note* note =
+		    note_row.write_notes().try_get(note_row.notes().first_at_or_after(square_start + square_width) - 1);
 		if (note == nullptr) {
 			return std::nullopt;
 		}
