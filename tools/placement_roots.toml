@@ -61,12 +61,15 @@ allow = [
   '^deluge::edits::(SetClipLaunchStyle|SetClipSection|SetDxPatch|SetEuclideanEvents)$',
   '^deluge::edits::(SetKitLaneSetting|SetKitSetting|SetNoteLength|SetNoteRowLength|SetSyncScaling)$',
   '^deluge::edits::(SetVelocityToLevelEverywhere|ShiftClip|ShiftLane|ShiftNoteRow|ShiftSongTime)$',
-  '^deluge::edits::(ClipLengthAndDirection)$',
+  '^deluge::edits::(AddNote|LearnMapping|SetClipScaleMode|SetModKnobCC|SetModKnobMode|UnlearnMapping)$',
+  '^deluge::edits::(SetNoteParams|SetNoteVelocities|SetRowParams)$',
+  '^deluge::edits::SetSongSettings<deluge::edits::(set_sync_scaling_clip|set_tempo_bpm)\(',
   # A tap's tempo: only the tap (playback/tap_tempo.cpp, interaction tier) constructs it.
   '^deluge::edits::SetSongSettings<PlaybackHandler::tapTempoButtonPress\(bool\)::\$_0>$',
-  # Interaction-tier jobs whose code sdram_sources.txt lists (model/session/, storage/load/).
+  # Interaction-tier jobs whose code sdram_sources.txt lists (model/session/, storage/load/, a blocking sample load).
   '^deluge::model::session_model::\(anonymous namespace\)::CloneAudioTrack$',
   '^deluge::storage::load::\(anonymous namespace\)::MidiDefinitionLoad$',
+  '^deluge::storage::BlockingSampleLoad$',
 ]
 
 # Findings on next when the gate landed, each with its reason. The list only shrinks: an entry that matches no finding

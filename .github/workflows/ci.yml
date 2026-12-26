@@ -242,6 +242,61 @@ jobs:
       firmware-retention-days: ${{ github.event_name == 'push' && 30 || 5 }}
       bsp-clippy: true
 
+  # Robin builds the same C++ as CMake, from files of its own (docs/dev/robin.md), until it takes CMake's place. These
+  # two jobs fail when only one of the two build systems got a change. What they check runs by hand as well.
+  robin-firmware:
+    name: Robin (firmware)
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      DBT_NO_PYTHON_UPGRADE: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/clang
+
+      - name: Cache the dbt toolchain
+        uses: actions/cache@v6
+        with:
+          path: toolchain
+          key: dbt-toolchain-${{ runner.os }}-${{ hashFiles('toolchain/REQUIRED_VERSION', 'rust-toolchain.toml') }}
+
+      - uses: ./.github/actions/robin
+
+      - name: Robin builds the firmware
+        run: ./dbt build --robin
+
+      - name: Configure CMake's build
+        run: ./dbt configure
+
+      - name: Robin and CMake compile the same sources with the same flags
+        run: python3 robin/compare/check_firmware.py --parts flags
+
+  # Only builds the specs: the unit-cpp job runs them, built by CMake.
+  robin-specs:
+    name: Robin (specs)
+    needs: changes
+    if: needs.changes.outputs.firmware == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/clang
+
+      - name: Install CMake
+        uses: lukka/get-cmake@latest
+
+      - uses: ./.github/actions/robin
+
+      - name: Configure CMake's build
+        run: cmake -S tests/trees/host -B build/test-host -G "Ninja Multi-Config" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Robin builds the specs, from CMake's sources and with its flags
+        run: python3 robin/compare/check_specs.py --no-run
+
   # golden_vt_render, built once: the render, app and model jobs run it without building (--prebuilt).
   host-build:
     name: host build
@@ -431,7 +486,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, lint-cpp, lint-rust, includes, firmware, host-build, matrix, tests, website]
+    needs: [changes, lint-cpp, lint-rust, includes, firmware, robin-firmware, robin-specs, host-build, matrix, tests, website]
     runs-on: ubuntu-latest
     steps:
       - name: Every needed job passed

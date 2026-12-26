@@ -2,6 +2,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "modulation/params/param_behaviour.h"
 #include "project/capture_stores.h"
+#include "project/doc_note_row.h"
 
 import std.compat;
 
@@ -70,10 +71,6 @@ ReversibleEdit* merge_target(const Action& step, const ReversibleEdit& edit) {
 }
 
 } // namespace
-
-ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope) {
-	return merge_target(step, key, scope);
-}
 
 namespace {
 
@@ -184,9 +181,43 @@ bool undone_before(const Action& step, const RecordPairs& lanes) {
 	return false;
 }
 
+/// @return The record pairs of @p step, its lane record aside, that hold @p lane's pair, or that made or dropped the
+///         melodic row it is on; null where none does.
+RecordPairs* frame_record_holding(Action& step, const project::ParamAddress& lane) {
+	for (Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS || inverse->is_lane_record()) {
+			continue;
+		}
+		auto& record = static_cast<RecordPairs&>(*inverse);
+		const project::CapturedVersions& pairs = record.pairs();
+		if (std::ranges::contains(pairs.template of<project::ParamLaneRecords>(), lane,
+		                          &project::PairsOf<project::ParamLaneRecords>::value_type::key)) {
+			return &record;
+		}
+		const bool made_its_row =
+		    std::ranges::any_of(pairs.template of<project::NoteRowRecords>(), [&](const auto& pair) {
+			    if (!pair.before == !pair.after) {
+				    return false;
+			    }
+			    const project::DocNoteRow& row = pair.before ? *pair.before : *pair.after;
+			    return project::OwnerId::note_row(std::to_underlying(pair.key.clip), row.y) == lane.owner;
+		    });
+		if (made_its_row) {
+			return &record;
+		}
+	}
+	return nullptr;
+}
+
 /// @brief Takes the lane pairs out of @p captured into @p step's lane record (RecordPairs::set_lanes): its newest,
 ///        made where the step holds none, or where an inverse stands newer than it (undone_before), so this edit's
-///        lanes go back before that inverse does.
+///        lanes go back before that inverse does. The lanes of a melodic row the frame makes or drops stay with the
+///        row's pair: one record judges both before restoring either, so an undo drops the row its lanes are on and a
+///        redo makes it before its lanes go back.
 void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured) {
 	// A lane whose param records no unautomated change (the tempo, which its setting's record holds) is no step's
 	// while it stays unautomated
@@ -199,8 +230,32 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact_found(song, pair.key);
 		return lane && !modulation::params::records_unautomated_change(lane->kind, lane->param_id);
 	});
+	std::vector<project::OwnerId> come_and_go;
+	for (const auto& pair : captured.template of<project::NoteRowRecords>()) {
+		if (!pair.before != !pair.after) {
+			const project::DocNoteRow& row = pair.before ? *pair.before : *pair.after;
+			come_and_go.push_back(project::OwnerId::note_row(std::to_underlying(pair.key.clip), row.y));
+		}
+	}
+	auto& kept = captured.template of<project::ParamLaneRecords>();
+	const auto to_lane_record = std::ranges::partition(
+	    kept, [&](const auto& pair) { return std::ranges::contains(come_and_go, pair.key.owner); });
 	project::CapturedVersions lanes;
-	std::swap(lanes.template of<project::ParamLaneRecords>(), captured.template of<project::ParamLaneRecords>());
+	for (auto it = to_lane_record.begin(); it != to_lane_record.end(); ++it) {
+		// A lane an earlier frame's pairs hold, or whose row they made, goes on in that record: one lane, one pair
+		if (RecordPairs* holder = frame_record_holding(step, it->key); holder != nullptr) {
+			project::CapturedVersions one;
+			one.template of<project::ParamLaneRecords>().push_back(std::move(*it));
+			try {
+				holder->fold(std::move(one), song);
+			} catch (deluge::exception&) {
+				actionLogger.note_record_failed();
+			}
+			continue;
+		}
+		lanes.template of<project::ParamLaneRecords>().push_back(std::move(*it));
+	}
+	kept.erase(to_lane_record.begin(), to_lane_record.end());
 	if (lanes.empty()) {
 		return;
 	}
@@ -394,10 +449,10 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 	// With no step the history cannot hold the write: a lane it writes clears the history (LaneWrite::Unrecorded)
 	// With a step, the owner records the edit replaces are noted; a versioned edit's step holds them as its undo, and
 	// any other edit's frame keeps its writes from an outer versioned edit's, its own inverse undoing them (a lane the
-	// step's lane record holds follows it there: follow_held_lanes; an edit that keeps its lanes puts them all there)
+	// step's lane record holds follows it there: follow_held_lanes)
 	std::optional<project::VersionCapture> frame;
 	if (step != nullptr) {
-		frame.emplace(ctx.model, edit.versioned() || edit.keeps_lanes() || follows_held_lanes(*step, edit)
+		frame.emplace(ctx.model, edit.versioned() || follows_held_lanes(*step, edit)
 		                             ? project::VersionCapture::Keeps::Versions
 									 : project::VersionCapture::Keeps::Nothing);
 	}
@@ -436,9 +491,7 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 		return Error::NONE;
 	}
 	ReversibleEdit* const target = merge_target(*step, edit);
-	if (!edit.keeps_lanes()) {
-		follow_held_lanes(*step, ctx.song, std::move(captured), target);
-	}
+	follow_held_lanes(*step, ctx.song, std::move(captured), target);
 	if (target != nullptr) {
 		// The step's oldest state is the one undo restores; the older inverse takes in what it needs of this one
 		if (!*inverse || !target->absorb(**inverse)) {
@@ -447,10 +500,6 @@ Error apply_and_record_in(Context& ctx, ReversibleEdit& edit, Action* step, std:
 	}
 	else {
 		add_inverse(*step, std::move(*inverse));
-	}
-	if (edit.keeps_lanes()) {
-		// Its lanes the lane record's, newer than its inverse, as a versioned edit's are
-		hold_lanes(*step, ctx.song, captured);
 	}
 	return Error::NONE;
 }

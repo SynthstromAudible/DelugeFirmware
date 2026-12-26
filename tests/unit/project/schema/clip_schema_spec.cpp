@@ -56,17 +56,17 @@ const CleanContext& clean() {
 SongDocument song_with_clips() {
 	SongDocument song;
 	DocClip& kit = song.clips[4];
-	kit.name = "beat";
-	kit.loop_length = 384;
-	kit.launch_style = LaunchStyle::FILL;
-	kit.values.midi_pgm = 3;
+	kit.fields.name = "beat";
+	kit.fields.loop_length = 384;
+	kit.fields.launch_style = LaunchStyle::FILL;
+	kit.fields.values.midi_pgm = 3;
 	DocNoteRow& row = kit.note_rows.emplace_back();
 	row.y = -32768;
 	row.bend_range = 12;
 	row.sequence_direction = SequenceDirection::OBEY_PARENT;
 	song.clip_order.push_back({.id = 4, .in_kit = true});
 	DocClip& audio = song.clips[9];
-	audio.section = 255;
+	audio.fields.section = 255;
 	DocAudioClip& sample = song.audio_clips[9];
 	sample.file_path = "SAMPLES/loop.wav";
 	sample.end_pos = 44100;

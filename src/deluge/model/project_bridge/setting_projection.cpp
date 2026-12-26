@@ -6,6 +6,10 @@
 #include "modulation/sync.h"
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
+#include "project/arp_record.h"
+#include "project/clip_address.h"
+#include "project/clip_values.h"
+#include "project/doc_clip_fields.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
@@ -485,6 +489,19 @@ Error applyClipSetting(::Clip& clip, ::Song& song, std::string_view path, const 
 	return Error::NONE;
 }
 
+namespace {
+
+/// @brief @p clip's expression set @p expression plays the range @p which at @p semitones, and a MIDI or CV instrument,
+///        which bends with the ranges it cached from its active clip, takes it.
+void playClipBendRange(::InstrumentClip& clip, ExpressionParamSet& expression, int32_t which, uint8_t semitones) {
+	expression.setBendRange(which, semitones);
+	if (clip.output != nullptr && clip.isActiveOnOutput()) {
+		cacheBendRange(*clip.output, which, expression.bendRange(which));
+	}
+}
+
+} // namespace
+
 Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::string_view path, const Value& value) {
 	const std::optional<int32_t> v = integer_of(value);
 	if (!v) {
@@ -497,17 +514,15 @@ Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::strin
 		if (expression == nullptr) {
 			return Error::UNSPECIFIED;
 		}
-		expression->setBendRange(which, static_cast<uint8_t>(*v));
+		playClipBendRange(clip, *expression, which, static_cast<uint8_t>(*v));
 		// A set made for this range gives the other one the device's default, which a save writes; the clip's values
 		// hold it too.
 		if (created) {
 			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
-			(other == BEND_RANGE_MAIN ? clip.docClip_->values.bend_range : clip.docClip_->values.bend_range_mpe) =
-			    expression->bendRange(other);
-		}
-		// A MIDI or CV instrument bends with the ranges it cached from its active clip.
-		if (clip.output != nullptr && clip.isActiveOnOutput()) {
-			cacheBendRange(*clip.output, which, expression->bendRange(which));
+			clip.update_fields([&](project::DocClipFields& own) {
+				(other == BEND_RANGE_MAIN ? own.values.bend_range : own.values.bend_range_mpe) =
+				    expression->bendRange(other);
+			});
 		}
 		return Error::NONE;
 	}
@@ -611,7 +626,81 @@ void silenceArp(const ArpOwner& owner, ::Song& song) {
 	}
 }
 
+/// @brief Makes @p clip's arp play @p record, as its setting applier does: silenced where the mode changes, restarted.
+///        Nothing where it plays it already; a host value the record leaves to the arp is not compared.
+void playClipArp(::Song& song, ::InstrumentClip& clip, const project::ArpRecord& record) {
+	const ArpOwner owner{.clip = &clip};
+	const bool host = arpHostValuesAreSettings(owner);
+	project::ArpRecord playing = arpRecordOf(clip.arpSettings, host);
+	for (const plugin::SettingInfo& row : plugin::kArpHostRows) {
+		if (!project::host_value(record, row.path)) {
+			project::set_host_value(playing, row.path, std::nullopt);
+		}
+	}
+	if (playing == record) {
+		return;
+	}
+	if (util::to_underlying(clip.arpSettings.mode) != record.mode) {
+		silenceArp(owner, song);
+	}
+	applyArpRecord(clip.arpSettings, record, host);
+	clip.arpSettings.flagForceArpRestart = true;
+}
+
 } // namespace
+
+void put_clip_arp(::Song& song, ::Clip& clip, const std::optional<project::ArpRecord>& record) {
+	if (clip.type != ClipType::INSTRUMENT || clip.fields().values.arp == record) {
+		return;
+	}
+	clip.write_fields().values.arp = record;
+	if (record) {
+		playClipArp(song, static_cast<::InstrumentClip&>(clip), *record);
+	}
+}
+
+void project_clip_fields(::Song& song, ::Clip& clip) {
+	const project::DocClipFields& fields = clip.fields();
+	if (clip.name != fields.name) {
+		clip.name = fields.name;
+	}
+	if (clip.sequenceDirectionMode != fields.sequence_direction) {
+		(void)applyClipSetting(clip, song, "sequenceDirection",
+		                       Value::make_text(std::string{project::to_string(fields.sequence_direction)}));
+	}
+	if (clip.type != ClipType::INSTRUMENT) {
+		return;
+	}
+	auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
+	const project::ClipValues& values = fields.values;
+	const auto program = [](std::optional<int32_t> value) {
+		return static_cast<uint8_t>(value.value_or(project::kNoMidiProgram));
+	};
+	if (instrument_clip.midiBank != program(values.midi_bank) || instrument_clip.midiSub != program(values.midi_sub)
+	    || instrument_clip.midiPGM != program(values.midi_pgm)) {
+		instrument_clip.midiBank = program(values.midi_bank);
+		instrument_clip.midiSub = program(values.midi_sub);
+		instrument_clip.midiPGM = program(values.midi_pgm);
+		// A playing MIDI clip's device hears its program at once.
+		if (clip.output != nullptr && clip.output->type == OutputType::MIDI_OUT && clip.isActiveOnOutput()) {
+			instrument_clip.sendMIDIPGM();
+		}
+	}
+	if (values.arp) {
+		playClipArp(song, instrument_clip, *values.arp);
+	}
+	if (ExpressionParamSet* expression = instrument_clip.paramManager.getExpressionParamSet()) {
+		const project::SettingAddress address{SettingGroupId::CLIP_VALUES, project::ClipAddress{clip.id()}};
+		for (const int32_t which : {BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL}) {
+			const std::optional<Value> range =
+			    project::read_setting(song.project, address, which == BEND_RANGE_MAIN ? "bendRange" : "bendRangeMPE");
+			const std::optional<int32_t> semitones = range ? integer_of(*range) : std::nullopt;
+			if (semitones && expression->bendRange(which) != *semitones) {
+				playClipBendRange(instrument_clip, *expression, which, static_cast<uint8_t>(*semitones));
+			}
+		}
+	}
+}
 
 const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::SettingAddress& address) {
 	if (address.group == SettingGroupId::CLIP_VALUES) {
@@ -646,8 +735,10 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 		::Clip* found = song.clipForId(clip->clip_id);
 		if (found != nullptr && found->type == ClipType::INSTRUMENT && found->docClip_ != nullptr) {
 			auto& instrument_clip = *static_cast<::InstrumentClip*>(found);
-			seedArpRecord(found->docClip_->values.arp, instrument_clip.arpSettings,
-			              arpHostValuesAreSettings({.clip = &instrument_clip}));
+			found->update_fields([&](project::DocClipFields& own) {
+				seedArpRecord(own.values.arp, instrument_clip.arpSettings,
+				              arpHostValuesAreSettings({.clip = &instrument_clip}));
+			});
 		}
 	}
 }

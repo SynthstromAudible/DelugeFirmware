@@ -174,16 +174,16 @@ inline constexpr std::array kSharedFields{
     clip_scalar<[](auto& view) -> auto& { return view.entry->id; }>("id"),
     clip_scalar<[](auto& view) -> auto& { return view.entry->track; }>("track"),
     clip_scalar<[](auto& view) -> auto& { return view.entry->arrangement_only; }>("arrangementOnly"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->name; }>("name"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->sequence_direction; }>("sequenceDirection",
-	                                                                               {.words = kSequenceDirectionWords}),
-    sch::record_at<ConstClipView, ClipView, [](auto& view) -> auto& { return view.clip->values; }>("values",
-	                                                                                               kClipValuesDesc),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->loop_length; }>("loopLength"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->colour_offset; }>("colourOffset"),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->launch_style; }>("launchStyle",
-	                                                                         {.words = kLaunchStyleWords}),
-    clip_scalar<[](auto& view) -> auto& { return view.clip->section; }>("section"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.name; }>("name"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.sequence_direction; }>(
+        "sequenceDirection", {.words = kSequenceDirectionWords}),
+    sch::record_at<ConstClipView, ClipView, [](auto& view) -> auto& { return view.clip->fields.values; }>(
+        "values", kClipValuesDesc),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.loop_length; }>("loopLength"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.colour_offset; }>("colourOffset"),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.launch_style; }>("launchStyle",
+	                                                                                {.words = kLaunchStyleWords}),
+    clip_scalar<[](auto& view) -> auto& { return view.clip->fields.section; }>("section"),
     sch::plugin_with("params", sch::kSelf, kClipParamsOps),
 };
 

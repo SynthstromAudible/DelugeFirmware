@@ -23,27 +23,17 @@ public:
 	ShiftClip(project::ClipAddress clip, int32_t shiftAmount, bool shiftAutomation, bool shiftSequenceAndMPE)
 	    : clip_(clip), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
 	      shiftSequenceAndMPE_(shiftSequenceAndMPE) {}
-	/// @param shifts_lanes Whether it shifts the lanes: the gesture's does; its way back and that one's redo do not,
-	///                     the step's lane record holding the lanes.
-	ShiftClip(project::ClipAddress clip, int32_t shiftAmount, bool shiftAutomation, bool shiftSequenceAndMPE,
-	          bool shifts_lanes)
-	    : clip_(clip), shiftAmount_(shiftAmount), shiftAutomation_(shiftAutomation),
-	      shiftSequenceAndMPE_(shiftSequenceAndMPE), shifts_lanes_(shifts_lanes) {}
 
-	/// @return The way back: ShiftClip of the same clip's notes by the opposite amount; Error::BUG for a clip that is
-	///         gone, Error::UNSPECIFIED when nothing moved (shifted() false).
+	/// @return Inverse{}: the step's pairs undo it (the rows, an audio clip's sample, the lanes); Error::BUG for a clip
+	///         that is gone, Error::UNSPECIFIED when nothing moved (shifted() false).
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record; its inverse shifts the rest back (an audio clip's sample too).
-	[[nodiscard]] bool keeps_lanes() const noexcept override { return true; }
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return CLIP_SHIFT: a run of one clip's shifts is one inverse.
+	/// @return CLIP_SHIFT: a run of one clip's shifts is one step's pairs.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::CLIP_SHIFT; }
 	/// @return The clip.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override { return clip_.clip_id; }
-	/// @brief Adds the newer shift's amount: one inverse undoes the run's notes. A run back where it began keeps its
-	///        step.
-	[[nodiscard]] bool absorb(ReversibleEdit& newer) override;
 	/// @return Whether anything moved.
 	/// @pre Valid only after apply().
 	[[nodiscard]] bool shifted() const { return shifted_; }
@@ -53,7 +43,6 @@ private:
 	int32_t shiftAmount_;
 	bool shiftAutomation_;
 	bool shiftSequenceAndMPE_;
-	bool shifts_lanes_ = true;
 	bool shifted_ = false;
 };
 

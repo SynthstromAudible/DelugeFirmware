@@ -43,7 +43,6 @@
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
 #include "project/arp_record.h"
-#include "project/doc_clip.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "storage/audio/audio_file_manager.h"
@@ -92,8 +91,8 @@ bool SoundInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOut
 
 	auto* presetClip = static_cast<InstrumentClip*>(clipForSavingOutputOnly);
 	const deluge::project::ArpRecord* presetArp =
-	    presetClip != nullptr && presetClip->docClip_ != nullptr && presetClip->docClip_->values.arp
-	        ? &*presetClip->docClip_->values.arp
+	    presetClip != nullptr && presetClip->docClip_ != nullptr && presetClip->fields().values.arp
+	        ? &*presetClip->fields().values.arp
 	        : nullptr;
 	// A preset saves its clip's arp; a song saves the track's own, which a new clip on it starts from, when its record
 	// holds one (it was loaded with one).

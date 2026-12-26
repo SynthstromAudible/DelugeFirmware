@@ -17,6 +17,7 @@
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "project/clip_address.h"
 #include "storage/audio/audio_file_holder.h"
 #include "support/card_access.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -254,6 +255,26 @@ describe audio_clip_behaviour_spec_body("scenes/audio_clip AudioClipScene behavi
 		expect(undo_depth()).to_equal(1);
 		actionLogger.undo();
 		expect(model_snapshot(r)).to_equal(start);
+	});
+
+	it("undoes an audio clip's shift, its markers back and its sample kept", _ {
+		spec_fixture::QuietAudio quiet;
+		Rig r;
+		RootGuard root;
+		r.reseed(Sentinel{});
+		r.open_scene_only();
+		fresh_log();
+		const ModelSnapshot start = model_snapshot(r);
+		const deluge::project::ClipAddress address{.clip_id = r.f.clip->id()};
+		expect(deluge::gui::shell_host::host_ports().clip_writes->shift_clip_horizontally(address, -48)).to_be_true();
+		const ModelSnapshot shifted = model_snapshot(r);
+		expect(shifted.start_pos).to_be_greater_than(start.start_pos);
+		actionLogger.undo();
+		expect(model_snapshot(r)).to_equal(start);
+		expect(static_cast<void*>(r.f.clip->sampleHolder.audioFile)).to_equal(static_cast<void*>(r.sample));
+		actionLogger.redo();
+		expect(model_snapshot(r)).to_equal(shifted);
+		expect(static_cast<void*>(r.f.clip->sampleHolder.audioFile)).to_equal(static_cast<void*>(r.sample));
 	});
 
 	it("records the view's scroll after a length edit without timestretching on its undo step, for its redo", _ {

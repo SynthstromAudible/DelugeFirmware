@@ -53,8 +53,8 @@ struct MovedNote {
 /// @brief Moves notes between rows of one clip, their MPE with them (the screen transpose, the held notes' semitone
 ///        move and scroll ride). Every note is taken off before any is put down, so notes can trade rows. A note that
 ///        finds no place is gone, and one whose new gap is shorter than its MPE keeps only the part that fits: either
-///        way its whole MPE is handed back (`take_expression`) for its next move. A row the move makes is left empty
-///        by its undo.
+///        way its whole MPE is handed back (`take_expression`) for its next move. A row the move makes goes with its
+///        undo.
 class MoveNotes final : public ReversibleEdit {
 public:
 	/// @param clip  The clip.
@@ -68,10 +68,10 @@ public:
 	MoveNotes(MoveNotes&&) = delete;
 	MoveNotes& operator=(MoveNotes&&) = delete;
 
-	/// @return Every source and destination row's notes before, as SetRowsNotes; Error::BUG for a gone clip.
+	/// @return Inverse{}: the step's pairs undo it (its rows, the rows it made, their MPE lanes); Error::BUG for a gone
+	///         clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// Its lanes are held by the step's lane record; its inverse restores the rest (the rows it made).
-	[[nodiscard]] bool keeps_lanes() const noexcept override { return true; }
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return The bytes it holds, itself and its kept MPE's nodes included.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
 	/// @return Whether it has no move.

@@ -198,9 +198,7 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	switch (change.kind) {
 	case Kind::CLIP_EXTENDED:
 		// It does not merge: a stop after it in the step restores its rows after the newer notes are undone
-		edits::record_inverse(*step, edits::make_inverse<edits::ClipLengthState>(
-		                                 change.clip, change.old_length, std::nullopt,
-		                                 std::vector<edits::ClipLengthState::Row>{}, /*merges=*/false));
+		edits::record_inverse(*step, edits::make_inverse<edits::ClipLengthState>(change.clip, change.old_length));
 		break;
 	case Kind::NOTE_LENGTHENED:
 		record_entry(*step, row, {.kind = Entry::Kind::CHANGED, .before = change.before, .after = change.after});

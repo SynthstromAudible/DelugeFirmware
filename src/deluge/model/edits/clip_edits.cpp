@@ -27,11 +27,13 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/output.h"
+#include "model/project_bridge/setting_projection.h"
 #include "model/song/song.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/containers.h"
 #include "project/doc_clip.h"
+#include "project/doc_clip_fields.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -54,6 +56,13 @@ using project::Topology;
 /// The record of @p clip's structure, whose section a move between the lists writes.
 [[nodiscard]] project::DocClip* record_of(Context& ctx, ClipId clip) {
 	return ctx.model.resolveClip(project::ClipAddress{std::to_underlying(clip)});
+}
+
+/// Writes @p clip's section, as every write of a clip's fields is made: noted first (project::Song::write_clip_fields).
+void write_section(Context& ctx, ClipId clip, uint8_t section) {
+	if (project::DocClipFields* fields = ctx.model.write_clip_fields(clip); fields != nullptr) {
+		fields->section = section;
+	}
 }
 
 /// The session macro slots that launch @p clip, a bit each.
@@ -181,8 +190,8 @@ std::expected<Inverse, Error> RemoveClip::apply(Context& ctx) {
 		if (record == nullptr) {
 			return std::unexpected(Error::BUG);
 		}
-		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->section, launch_macros);
-		record->section = arrangement_section_;
+		Inverse inverse = make_inverse<ClipToSession>(clip_, *at, record->fields.section, launch_macros);
+		write_section(ctx, clip_, arrangement_section_);
 		model::clip_writes::to_arrangement_only(ctx.song, clip_, arrangement_at_);
 		return inverse;
 	}
@@ -214,16 +223,6 @@ std::expected<Inverse, Error> MoveClip::apply(Context& ctx) {
 	return inverse;
 }
 
-std::expected<Inverse, Error> SetClipName::apply(Context& ctx) {
-	::Clip* const clip = ctx.song.clipForId(std::to_underlying(clip_));
-	if (clip == nullptr) {
-		return std::unexpected(Error::BUG);
-	}
-	Inverse inverse = make_inverse<SetClipName>(clip_, clip->name);
-	clip->setName(name_);
-	return inverse;
-}
-
 std::expected<Inverse, Error> SetClipTrack::apply(Context& ctx) {
 	const Topology& topology = ctx.model.topology;
 	const std::optional<project::TrackId> from = topology.track_of(clip_);
@@ -241,9 +240,13 @@ std::expected<Inverse, Error> SetClipTrack::apply(Context& ctx) {
 	    || clip->getCurrentlyRecordingLinearly()) {
 		return std::unexpected(Error::UNSPECIFIED);
 	}
-	Inverse inverse = make_inverse<SetClipTrack>(clip_, *from);
+	// A move to a synth gives the clip that synth's arp: the way back gives it its own again
+	Inverse inverse = make_inverse<SetClipTrack>(clip_, *from, clip->fields().values.arp);
 	if (*from != track_) {
 		model::clip_writes::set_track(ctx.song, clip_, track_);
+	}
+	if (arp_) {
+		bridge::put_clip_arp(ctx.song, *clip, arp_);
 	}
 	return inverse;
 }
@@ -257,8 +260,8 @@ std::expected<Inverse, Error> ClipToSession::apply(Context& ctx) {
 	if (!room_in(ctx, model::ClipList::SESSION)) {
 		return std::unexpected(Error::INSUFFICIENT_RAM);
 	}
-	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->section);
-	record->section = section_;
+	Inverse inverse = make_inverse<RemoveClip>(clip_, *at, record->fields.section);
+	write_section(ctx, clip_, section_);
 	model::clip_writes::to_session(ctx.song, clip_, index_);
 	point_launch_macros(ctx.model, clip_, launch_macros_);
 	return inverse;

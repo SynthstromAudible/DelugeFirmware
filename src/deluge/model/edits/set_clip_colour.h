@@ -9,10 +9,8 @@ namespace deluge::edits {
 
 /// @brief Nudge a clip's colour offset by a delta.
 ///
-/// Writes the resulting absolute value via `setColourOffset` into the clip's `DocClip.colour_offset`, which is the
-/// sole storage of the colour.
-///
-/// @note Not undoable: no Consequence is recorded.
+/// Writes the resulting absolute value via `setColourOffset` into the clip's record (DocClipFields::colour_offset),
+/// the colour's one store: applied in a step, its undo is the clip's record.
 class SetClipColour final : public Edit {
 public:
 	/// @param clip   The clip to recolour.

@@ -106,9 +106,9 @@ struct DocNoteRow {
 	/// @return Whether no note of @p row overlaps the next: a restore leaving two overlapping is refused. A last note
 	///         whose tail wraps past the loop's end into the first note is not judged: the record holds no loop length.
 	friend bool validate(const DocNoteRow& row) {
-		const NoteSequence& notes = row.notes;
-		for (std::size_t i = 1; i < notes.size(); i++) {
-			if (notes[i - 1].pos + notes[i - 1].length > notes[i].pos) {
+		const NoteSequence& held = row.notes;
+		for (std::size_t i = 1; i < held.size(); i++) {
+			if (held[i - 1].pos + held[i - 1].length > held[i].pos) {
 				return false;
 			}
 		}

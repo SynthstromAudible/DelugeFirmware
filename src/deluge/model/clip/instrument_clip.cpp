@@ -86,6 +86,7 @@
 #include "project/clip_address.h"
 #include "project/clip_mode.h"
 #include "project/colour_key.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/edit_keep_alive.h"
@@ -203,7 +204,8 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 	}
 
 	outputTypeWhileLoading = OutputType::SYNTH; // NOTE: (Kate) was 0, should probably be NONE
-	docClip_->values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
+	update_fields(
+	    [&](deluge::project::DocClipFields& own) { own.values.arp = deluge::bridge::arpRecordOf(arpSettings, false); });
 }
 
 // You must call prepareForDestruction() before this, preferably by calling Song::deleteClipObject()
@@ -244,7 +246,7 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 	midiBank = otherInstrumentClip->midiBank;
 	midiSub = otherInstrumentClip->midiSub;
 	midiPGM = otherInstrumentClip->midiPGM;
-	docClip_->values = otherInstrumentClip->docClip_->values;
+	update_fields([&](deluge::project::DocClipFields& own) { own.values = otherInstrumentClip->fields().values; });
 
 	onKeyboardScreen = otherInstrumentClip->onKeyboardScreen;
 	{
@@ -2649,7 +2651,8 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 	else if (newInstrument->type == OutputType::KIT) {
 		arpSettings.cloneFrom(&((Kit*)newInstrument)->defaultArpSettings);
 	}
-	docClip_->values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
+	update_fields(
+	    [&](deluge::project::DocClipFields& own) { own.values.arp = deluge::bridge::arpRecordOf(arpSettings, false); });
 
 	if (shouldSetupPatching) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -2670,7 +2673,7 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 
 void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
-	writer.writeAttribute("clipName", docClip_->name.c_str());
+	writer.writeAttribute("clipName", fields().name.c_str());
 	writer.writeAttribute("inKeyMode", in_scale_mode());
 	writer.writeAttribute("yScroll", yScroll);
 	writer.writeAttribute("yScrollKeyboard", keyboardState.isomorphic.scroll_offset);
@@ -2711,7 +2714,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 		// The MIDI program is the clip's value; 128 is none.
 		for (const char* path : {"midiBank", "midiSub", "midiPGM"}) {
-			if (const int32_t program = deluge::project::resolve(docClip_->values, path, 128); program != 128) {
+			if (const int32_t program = deluge::project::resolve(fields().values, path, 128); program != 128) {
 				writer.writeAttribute(path, program);
 			}
 		}
@@ -2748,7 +2751,7 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 
 	writer.writeOpeningTagBeginning("arpeggiator");
 	deluge::bridge::writeArpAttributes(
-	    writer, arpSettings, docClip_ != nullptr && docClip_->values.arp ? &*docClip_->values.arp : nullptr,
+	    writer, arpSettings, docClip_ != nullptr && fields().values.arp ? &*fields().values.arp : nullptr,
 	    output->type == OutputType::MIDI_OUT || output->type == OutputType::CV, std::nullopt);
 	writer.closeTag();
 
@@ -2775,10 +2778,10 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 			expressionParams->writeToFile(writer);
 
 			// The ranges are the clip's values; a clip that holds none plays (and saves) its expression set's.
-			writer.writeTag("bendRange", deluge::project::resolve(docClip_->values, "bendRange",
+			writer.writeTag("bendRange", deluge::project::resolve(fields().values, "bendRange",
 			                                                      expressionParams->bendRange(BEND_RANGE_MAIN)));
 			writer.writeTag("bendRangeMPE",
-			                deluge::project::resolve(docClip_->values, "bendRangeMPE",
+			                deluge::project::resolve(fields().values, "bendRangeMPE",
 			                                         expressionParams->bendRange(BEND_RANGE_FINGER_LEVEL)));
 		}
 	}
@@ -2966,17 +2969,17 @@ someError:
 
 		else if (!strcmp(tagName, "midiBank")) {
 			midiBank = reader.readTagOrAttributeValueInt();
-			docClip_->values.midi_bank = midiBank;
+			write_fields().values.midi_bank = midiBank;
 		}
 
 		else if (!strcmp(tagName, "midiSub")) {
 			midiSub = reader.readTagOrAttributeValueInt();
-			docClip_->values.midi_sub = midiSub;
+			write_fields().values.midi_sub = midiSub;
 		}
 
 		else if (!strcmp(tagName, "midiPGM")) {
 			midiPGM = reader.readTagOrAttributeValueInt();
-			docClip_->values.midi_pgm = midiPGM;
+			write_fields().values.midi_pgm = midiPGM;
 		}
 
 		// The view-state group (yScroll, keyboard*/drums*/inKey*, crossScreenEditLevel, onKeyboardScreen,
@@ -3032,7 +3035,7 @@ someError:
 				}
 			}
 			reader.match('}'); // End arpeggiator value object.
-			docClip_->values.arp =
+			write_fields().values.arp =
 			    deluge::bridge::arpRecordOf(arpSettings, outputTypeWhileLoading == OutputType::MIDI_OUT
 			                                                 || outputTypeWhileLoading == OutputType::CV);
 		}
@@ -3064,7 +3067,7 @@ someError:
 						else if (outputTypeWhileLoading == OutputType::KIT) {
 							arpSettings.cloneFrom(&((Kit*)output)->defaultArpSettings);
 						}
-						docClip_->values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
+						write_fields().values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
 					}
 					reader.exitTag("referToTrackId");
 				}
@@ -3099,7 +3102,7 @@ loadInstrument:
 				else if (outputTypeWhileLoading == OutputType::KIT) {
 					arpSettings.cloneFrom(&((Kit*)output)->defaultArpSettings);
 				}
-				docClip_->values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
+				write_fields().values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
 
 				// Add the Instrument to the Song
 				song->addOutput(output);
@@ -3238,7 +3241,8 @@ doReadBendRange:
 			ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
 			if (expressionParams) {
 				expressionParams->setBendRange(temp, reader.readTagOrAttributeValueInt());
-				(temp == BEND_RANGE_MAIN ? docClip_->values.bend_range : docClip_->values.bend_range_mpe) =
+				deluge::project::ClipValues& values = write_fields().values;
+				(temp == BEND_RANGE_MAIN ? values.bend_range : values.bend_range_mpe) =
 				    expressionParams->bendRange(temp);
 			}
 		}

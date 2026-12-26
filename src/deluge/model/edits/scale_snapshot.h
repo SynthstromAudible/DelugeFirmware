@@ -28,8 +28,8 @@ namespace deluge::edits {
 
 struct Context;
 
-/// @brief What a scale change replaced that no record holds: the key, and each melodic clip's scroll and colour. The
-///        rows' pitches, notes and presence, and the clips' scale modes, are the step's pairs.
+/// @brief What a scale change replaced that no record holds: the key, and each melodic clip's scroll. The rows'
+///        pitches, notes and presence, the clips' scale modes and their colours, are the step's pairs.
 ///
 /// A row a merge took away comes back by its pair, made again with no expression set: the snapshot keeps the row's
 /// set under its id and trades it back in once the pairs have made the row (an undo), or out before they drop it (a

@@ -16,7 +16,13 @@ Error SetSetting::apply(Context& ctx) {
 	    deluge::project::read_setting(ctx.model, address_, path_);
 	const bool held = deluge::project::holds_setting(ctx.model, address_, path_);
 	const deluge::project::SettingRecordSnapshot before = deluge::project::snapshot_setting_record(ctx.model, address_);
+	if (address_.group == deluge::project::SettingGroupId::CLIP_ARP) {
+		// A clip's arp record seeded from the arp it plays, in this Edit's frame (the clip's step holds the seed); the
+		// snapshot above is from before it, so a refusal puts back a record the clip did not hold
+		deluge::bridge::seedArpRecordAt(ctx.song, address_);
+	}
 	if (!deluge::project::write_setting(ctx.model, address_, path_, value_)) {
+		(void)deluge::project::restore_setting_record(ctx.model, address_, before);
 		return Error::UNSPECIFIED;
 	}
 	const Error projected =
