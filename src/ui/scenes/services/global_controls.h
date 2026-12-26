@@ -131,11 +131,10 @@
 ///     `InputLowering::on_button` (`ui/shell/input_lowering.cpp`). Its *cross-screen* twin on
 ///     the very next line is **not**.
 ///   * The mod-button loop -- ported, as `Router`'s `is_mod_or_gold` plus `ModKnobs`.
-///   * The `AFFECT_ENTIRE` -> `display->cancelPopup()` -- **not ported**. It belongs to
-///     the notice seam (`notify::Notice::Kind::CancelPopup`), not to this service.
-///   * The `BACK` -> `TimerName::BACK_MENU_EXIT` long-press, whose callback is
-///     `getCurrentUI()->exitUI()` (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`) -- **not ported**. It is a
-///     scene-exit gesture, so it belongs to whoever owns "hold BACK to leave", not here.
+///   * The `AFFECT_ENTIRE` -> `display->cancelPopup()` -- ported as this service's `pre_arm`, which the shell asks
+///     ahead of every UI and cancels at once.
+///   * The `BACK` -> `TimerName::BACK_MENU_EXIT` long-press, whose callback is `getCurrentUI()->exitUI()` -- ported
+///     to the shell, which owns the stack it leaves (`Shell::leave_on_held_back`).
 ///   * The `CROSS_SCREEN_EDIT` arming `considerCrossScreenReleaseForCrossScreenMode` -- ported to `InputLowering`,
 ///     which uses up CROSS_SCREEN's press when another button is pressed; the scenes that toggle on its release read
 ///     it.

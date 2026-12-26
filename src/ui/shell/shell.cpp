@@ -620,6 +620,7 @@ void Shell::tick(uint32_t now_ms) {
 	// the last tick lets the input held for it go first, so it is routed here with the rest.
 	sync_sd_busy(/*may_release=*/true);
 	pump_input(now_ms);
+	leave_on_held_back(now_ms);
 	// The notices the input just raised, shown in the tick that routed it, as legacy's display showed them at once; a
 	// scene's `Popup` action, applied below, came after them.
 	if (owns_notices_) {
@@ -1766,6 +1767,29 @@ std::optional<uint32_t> Shell::scene_wait(const Scene& scene, uint32_t now_ms) c
 	return in;
 }
 
+std::optional<uint32_t> Shell::held_back_due() const {
+	if (!reads_board_ || !lowering_.held().has(ButtonId::Back)) {
+		return std::nullopt;
+	}
+	const uint32_t since = lowering_.held_since(ButtonId::Back);
+	if (back_hold_spent_ == since) {
+		return std::nullopt;
+	}
+	return since + kBackHoldMs;
+}
+
+void Shell::leave_on_held_back(uint32_t now_ms) {
+	const std::optional<uint32_t> due = held_back_due();
+	if (!due || static_cast<int32_t>(now_ms - *due) < 0) {
+		return;
+	}
+	back_hold_spent_ = lowering_.held_since(ButtonId::Back);
+	// `ShellHostUI::exitUI`, legacy's only `exitUI`: the input top over the root goes, whatever depth it had reached.
+	if (stack_.has_input_scene_above_root()) {
+		(void)stack_.remove(stack_.input_top().kind());
+	}
+}
+
 std::optional<uint32_t> Shell::compute_next_wake(uint32_t now_ms) {
 	std::optional<uint32_t> best;
 	// Difference form, not `*at < *best`: these are absolute clocks that wrap at ~49.7 days of
@@ -1777,6 +1801,7 @@ std::optional<uint32_t> Shell::compute_next_wake(uint32_t now_ms) {
 			best = at;
 		}
 	};
+	consider(held_back_due());
 	// Input `pump_input` deferred to the next tick is due now.
 	if (lowering_.has_queued()) {
 		consider(now_ms);

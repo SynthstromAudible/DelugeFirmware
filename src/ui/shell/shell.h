@@ -26,6 +26,9 @@ import deluge.base.containers.fixed_vector;
 
 namespace deluge::ui::shell {
 
+/// @brief How long BACK is held before it leaves the scene over the root (legacy's `LONG_PRESS_DURATION`), in ms.
+inline constexpr uint32_t kBackHoldMs = 400;
+
 /// @brief The board-independent settings one `Shell` is built with.
 struct ShellConfig {
 	/// Passed straight through to the `InputLowering` the shell owns.
@@ -612,6 +615,13 @@ private:
 	/// @brief Close the lowering's tick window and route everything ordinary out of it.
 	/// @param now_ms The tick's wall clock.
 	void pump_input(uint32_t now_ms);
+	/// @brief Leave the scene over the root once BACK has been held for the long press, once a press, while the shell
+	///        reads the board: legacy's `TimerName::BACK_MENU_EXIT`, which ran the current UI's `exitUI`.
+	/// @param now_ms The tick's wall clock.
+	void leave_on_held_back(uint32_t now_ms);
+	/// @brief When a held BACK is next due to leave a scene, while it may.
+	/// @return The absolute deadline, or none.
+	[[nodiscard]] std::optional<uint32_t> held_back_due() const;
 	/// @brief Tick the scene stack top-down, stopping below the first scene that occludes the
 	///        grid, then every service.
 	/// @param now_ms The tick's wall clock.
@@ -844,7 +854,9 @@ private:
 	bool ticked_ = false;
 	/// `set_owns_notices`.
 	bool owns_notices_ = true;
-	bool reads_board_ = false;              ///< `set_reads_board`.
+	bool reads_board_ = false; ///< `set_reads_board`.
+	/// The press time of the BACK hold that last left a scene, so one press leaves one.
+	std::optional<uint32_t> back_hold_spent_;
 	HostForwards* host_forwards_ = nullptr; ///< `set_host_forwards`.
 	/// `set_draws_notice_popups`.
 	bool draws_notice_popups_ = true;

@@ -245,6 +245,58 @@ describe live_pad("shell::Shell's same-moment pad path", $ {
 		expect(r.shell.live_pad_open(2, 3, true)).to_equal(false);
 	});
 });
+
+describe back_hold("shell::Shell's BACK hold", $ {
+	// Legacy's long press: BACK held for `LONG_PRESS_DURATION` runs the current UI's `exitUI`
+	// (`origin/main:src/deluge/hid/buttons.cpp`, `TimerName::BACK_MENU_EXIT`), which leaves the scene over the root.
+	const auto back = [](bool on) { return DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, static_cast<int16_t>(on ? 255 : 0)}; };
+	const auto over_up = [](Rig& r) { return r.shell.stack().has_input_scene_above_root(); };
+
+	it("leaves the scene over the root once BACK has been held for the long press, reading the board", _ {
+		Rig r;
+		r.shell.set_reads_board(true);
+		(void)r.shell.stack().push({kOver, 0});
+		r.shell.tick(10);
+		r.shell.on_board_event(back(true), 100);
+		r.shell.tick(100);
+		expect(r.shell.next_wake()).to_equal(std::optional<uint32_t>{500});
+		r.shell.tick(499);
+		expect(over_up(r)).to_be_true();
+		r.shell.tick(500);
+		expect(over_up(r)).to_be_false();
+	});
+
+	it("leaves nothing for a press let go before the long press, and only once for one held long", _ {
+		Rig r;
+		r.shell.set_reads_board(true);
+		(void)r.shell.stack().push({kOver, 0});
+		r.shell.tick(10);
+		r.shell.on_board_event(back(true), 100);
+		r.shell.tick(100);
+		r.shell.on_board_event(back(false), 300);
+		r.shell.tick(300);
+		r.shell.tick(600);
+		expect(over_up(r)).to_be_true();
+		r.shell.on_board_event(back(true), 700);
+		r.shell.tick(700);
+		r.shell.tick(1100);
+		expect(over_up(r)).to_be_false();
+		(void)r.shell.stack().push({kOver, 0});
+		r.shell.tick(1200);
+		r.shell.tick(1600);
+		expect(over_up(r)).to_be_true(); // the same press does not leave a second scene
+	});
+
+	it("leaves the hold to legacy's own timer while a host feeds the shell", _ {
+		Rig r;
+		(void)r.shell.stack().push({kOver, 0});
+		r.shell.tick(10);
+		r.shell.on_board_event(back(true), 100);
+		r.shell.tick(100);
+		r.shell.tick(600);
+		expect(over_up(r)).to_be_true();
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(live_pad_spec, live_pad)
+DELUGE_SPEC(live_pad_spec, live_pad, back_hold)
