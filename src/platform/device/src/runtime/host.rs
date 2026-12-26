@@ -50,7 +50,7 @@ async fn host_app_task() {
         }
     }
 
-    crate::trace::dlog_sink::install();
+    crate::trace::host_sink::install();
     dlog::info!(
         "platform",
         "deluge_platform_device: host deluge_app_init() (registers the app's jobs)"

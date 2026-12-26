@@ -264,6 +264,9 @@ EXTERNAL: dict[str, str] = {
     "audio_format.h": "deluge_audio_format",
     # deluge-sdk's `deluge-events-decode` (feature `c-abi`), at the same pin.
     "events.h": "deluge_events_decode",
+    # deluge-sdk's `deluge-events-emit` (feature `c-abi`, device builds), at the same pin; a host build's C++ log sink
+    # defines the same functions, and the header's bench entry and host registrations are defined here.
+    "trace.h": "deluge_events_emit",
 }
 # `extern "C" { ... }` (optionally `unsafe`): an import block, as opposed to `extern "C" fn`, a definition.
 EXTERN_BLOCK = re.compile(r'\bextern\s+"C"\s*\{')

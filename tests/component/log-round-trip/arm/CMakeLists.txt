@@ -22,9 +22,9 @@ target_include_directories(log_round_trip_device PRIVATE ${REPO_ROOT}/include)
 # lld finds the paths the sysroot's libc.so script names (/lib/… or /usr/arm-linux-gnueabihf/lib/…) under its own
 # --sysroot, falling back to the path as written.
 target_link_options(log_round_trip_device PRIVATE -fuse-ld=lld -no-pie -Wl,--sysroot=${CMAKE_FIND_ROOT_PATH})
-# The image's own placement of the records: at 0, unloaded, from offset 16, so no record's id is a reserved site's.
-target_link_options(log_round_trip_device PRIVATE -Wl,-T,${REPO_ROOT}/src/platform/device/linker/sites.x)
-set_property(TARGET log_round_trip_device APPEND PROPERTY LINK_DEPENDS ${REPO_ROOT}/src/platform/device/linker/sites.x)
+# The image's placement of the records: at 0, unloaded, from offset 16, so no record's id is a reserved site's.
+target_link_options(log_round_trip_device PRIVATE -Wl,-T,${CMAKE_CURRENT_LIST_DIR}/sites.x)
+set_property(TARGET log_round_trip_device APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/sites.x)
 target_compile_options(log_round_trip_device PRIVATE -g)
 
 enable_testing()

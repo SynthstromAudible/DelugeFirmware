@@ -1,33 +1,6 @@
-//! Where the platform's Rust sites (`dlog`) write: on the device into the event ring, as C++ sites do; in the host app
-//! into the C++ log sink, whose channel rules and stat reports then cover Rust's channels and stats. A plain host
+//! Where the platform's Rust sites (`dlog`) write in the host app: into the C++ log sink, whose channel rules and stat
+//! reports then cover Rust's channels and stats. The device's sites write through the emitter's sink; a plain host
 //! build has neither, and its sites' frames are dropped.
-
-#[cfg(target_os = "none")]
-mod sink {
-    use core::sync::atomic::AtomicU8;
-
-    fn emit(body: &[u8]) {
-        crate::trace::emit(body);
-    }
-
-    fn emit_span(body: &[u8], end: bool) {
-        if let Some((frame, n)) = crate::trace::span_body(body, end) {
-            crate::trace::emit(&frame[..n]);
-        }
-    }
-
-    // The device's channels and stats are found in their sections: dlog never registers them.
-    fn register_channel(_: &'static str, _: &'static AtomicU8) {}
-
-    fn register_stat(_: &'static dlog::StatRecord) {}
-
-    pub static SINK: dlog::Sink = dlog::Sink {
-        emit,
-        emit_span,
-        register_channel,
-        register_stat,
-    };
-}
 
 #[cfg(all(not(target_os = "none"), feature = "host_app"))]
 mod sink {
@@ -69,9 +42,9 @@ mod sink {
     };
 }
 
-/// Points dlog at the platform's writer. Called once at boot, before the app's first site; a plain host build has
-/// none to point at.
+/// Points dlog at the C++ log sink. Called once at boot, before the app's first site; a plain host build has none to
+/// point at.
 pub fn install() {
-    #[cfg(any(target_os = "none", feature = "host_app"))]
+    #[cfg(feature = "host_app")]
     dlog::set_sink(&sink::SINK);
 }

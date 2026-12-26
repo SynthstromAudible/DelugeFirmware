@@ -1316,6 +1316,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "deluge-events-emit"
+version = "0.1.0"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
+dependencies = [
+ "critical-section",
+ "deluge-events",
+ "dlog",
+ "embassy-time",
+ "log",
+]
+
+[[package]]
 name = "deluge-events-tool"
 version = "0.1.0"
 source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=be318f78027a6dda958f55b8894df2d832203bd0#be318f78027a6dda958f55b8894df2d832203bd0"
@@ -1404,6 +1416,7 @@ dependencies = [
  "deluge-embedded-fatfs",
  "deluge-events",
  "deluge-events-decode",
+ "deluge-events-emit",
  "deluge-midi",
  "deluge-simulator",
  "deluge-usb-classes",
@@ -1427,7 +1440,6 @@ dependencies = [
  "env_logger",
  "heapless 0.8.0",
  "log",
- "rtt-target",
  "rza1-hal",
 ]
 
@@ -4794,17 +4806,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rtt-target"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7afed1f4302eeba88c601636cf2c554c45e1cbb464bab44c6012bab0e71473c"
-dependencies = [
- "critical-section",
- "portable-atomic",
- "ufmt-write",
-]
-
-[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5639,12 +5640,6 @@ dependencies = [
  "tempfile",
  "windows-sys 0.61.2",
 ]
-
-[[package]]
-name = "ufmt-write"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e87a2ed6b42ec5e28cc3b94c09982969e9227600b2e3dcbc1db927a84c06bd69"
 
 [[package]]
 name = "unarray"
