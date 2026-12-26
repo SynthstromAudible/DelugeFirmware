@@ -385,6 +385,9 @@ public:
 	/// This is always stored in "forward time", so even when playback is reversed this can only be meaningfully be
 	/// compared with the time since this NoteRow started (i.e., time from the end during reversed playback).
 	uint32_t ignoreNoteOnsBefore_;
+	/// Its take finished while it was still auditioned: the finish's notes (InstrumentClip::finish_take_notes())
+	/// lengthen its last note to the take's end. Engine state the render sets.
+	bool lengthen_at_finish_ = false;
 
 	int32_t getDefaultProbability();
 	deluge::project::Iterance getDefaultIterance();

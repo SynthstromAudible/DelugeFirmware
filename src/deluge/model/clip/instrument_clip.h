@@ -124,6 +124,10 @@ public:
 	///        own, an accidental, never the in-scale row it is drawn on.
 	/// @return The new row; null when RAM is short.
 	NoteRow* create_note_row_for_pitch(int32_t pitch);
+	/// @brief The notes of a finished take: a note at or past the end leaves its row for @p moved_out (quantized
+	///        forward to the end, it belongs to the next overdub); a row its finish found auditioned and that lost
+	///        none has its last note lengthened to the end. Writes this clip's rows only.
+	void finish_take_notes(deluge::base::function_ref<void(const NoteRow&, const Note&)> moved_out);
 	int32_t getYVisualFromYNote(int32_t, Song* song);
 	int32_t getYNoteFromYVisual(int32_t, Song* song);
 	int32_t getYNoteFromYDisplay(int32_t yDisplay, Song* song);

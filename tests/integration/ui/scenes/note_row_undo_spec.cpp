@@ -8,6 +8,7 @@
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
@@ -504,7 +505,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(row_order()).to_equal(moved);
 	});
 
-	it("lets the render write a recording row a step holds, with no allocation", _ {
+	it("finishes a take on a row a step holds with no render allocation or write, the drain trimming it", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
 		changeRootUI(&sessionView);
@@ -524,16 +525,19 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(apply_step(*f.song, nudge, ActionType::NOTE_NUDGE)).to_equal(Error::NONE);
 		kept[100] = 1201;
 		const uint32_t allocations = deluge::render_model_allocations();
+		const uint32_t writes = deluge::render_record_writes();
 		deluge::memory::noteRenderBlock(true);
 		f.clip->finishLinearRecording(stack, nullptr, 0);
 		deluge::memory::noteRenderBlock(false);
 		expect(deluge::render_model_allocations()).to_equal(allocations);
+		expect(deluge::render_record_writes()).to_equal(writes);
+		deluge::channel::record_recording_changes(*f.song); // the drain trims the take
 		expect(keys_at(*f.clip)).to_equal(kept);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
 
-	it("lets the render finish a take on a row a step before the take holds, with no allocation", _ {
+	it("finishes a take on a row a step before the take holds with no render allocation or write", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
 		changeRootUI(&sessionView);
@@ -553,16 +557,19 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
 		const uint32_t allocations = deluge::render_model_allocations();
+		const uint32_t writes = deluge::render_record_writes();
 		deluge::memory::noteRenderBlock(true);
 		f.clip->finishLinearRecording(stack, nullptr, 0);
 		deluge::memory::noteRenderBlock(false);
 		expect(deluge::render_model_allocations()).to_equal(allocations);
+		expect(deluge::render_record_writes()).to_equal(writes);
+		deluge::channel::record_recording_changes(*f.song); // the drain trims the take
 		expect(keys_at(*f.clip)).to_equal(kept);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
 
-	it("lets the render finish a take on a row an undo in the take put back, with no allocation", _ {
+	it("finishes a take on a row an undo in the take put back with no render allocation or write", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
 		changeRootUI(&sessionView);
@@ -582,10 +589,13 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(apply_step(*f.song, nudge, ActionType::NOTE_NUDGE)).to_equal(Error::NONE);
 		expect(undo()).to_be_true();
 		const uint32_t allocations = deluge::render_model_allocations();
+		const uint32_t writes = deluge::render_record_writes();
 		deluge::memory::noteRenderBlock(true);
 		f.clip->finishLinearRecording(stack, nullptr, 0);
 		deluge::memory::noteRenderBlock(false);
 		expect(deluge::render_model_allocations()).to_equal(allocations);
+		expect(deluge::render_record_writes()).to_equal(writes);
+		deluge::channel::record_recording_changes(*f.song); // the drain trims the take
 		expect(keys_at(*f.clip)).to_equal(kept);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);

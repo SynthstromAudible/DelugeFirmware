@@ -28,12 +28,13 @@ class Song;
 
 /// The changes the render makes to a recording take, on their way to undo.
 ///
-/// The render records no undo, and writes no record of a take's extend or its early notes: it notes what happened here,
+/// The render records no undo, and writes no record of a take: of its extend, its early notes or its finish, it notes
+/// what happened here,
 /// with the recording pass it happened in, in a fixed table it allocates nothing for. The interaction tier drains the
 /// table where no gesture holds a step (the commit before every job, an undo or redo, a live note's entry, an
 /// interaction-tier start) and makes the writes, each a frame of the take's whose version pairs its pass's RECORD step
-/// holds (edits::record_take_writes). A finish's lengthen and move, and an audio take's sample, the render writes; the
-/// drain records their undo by id.
+/// holds (edits::record_take_writes). An audio take's sample the render writes into the clip's holder; the drain lands
+/// it in the record.
 namespace deluge::channel {
 
 /// The changes noted between two drains.
@@ -48,18 +49,19 @@ struct RecordingChange {
 	enum class Kind : uint8_t {
 		NONE,                ///< Nothing: a change not filled in, which the drain skips.
 		CLIP_EXTENDED,       ///< The take's length grew at its loop end, to @ref new_length.
-		NOTE_LENGTHENED,     ///< The note on @ref row became @ref after from @ref before.
-		NOTE_MOVED_OUT,      ///< The note @ref before left @ref row (moved into the next overdub).
+		TAKE_FINISHED,       ///< The take finished, into the overdub @ref next_clip if any: its notes wait for the
+		                     ///< drain (InstrumentClip::finish_take_notes()).
 		NOTE_ADDED,          ///< The note @ref after waits for the drain to add it to @ref row.
 		NOTE_DEFERRED,       ///< The note @ref after waits for the drain to make the clip's row at @ref y and add it.
 		AUDIO_TAKE_FINISHED, ///< An audio take took its sample, which its clip's holder has: its record to land.
 		TAKE_ABORTED,        ///< An audio take was aborted: a step holding only its start goes.
 	};
 	Kind kind = Kind::NONE;
-	const ::Song* song = nullptr;   ///< The song it was noted in (set when noted): clip ids are each song's own.
-	project::ClipId clip{};         ///< The take's clip.
-	project::NoteRowId row{};       ///< NOTE_LENGTHENED, NOTE_MOVED_OUT, NOTE_ADDED: the row.
-	int16_t y = 0;                  ///< NOTE_DEFERRED: the pitch of the row to make.
+	const ::Song* song = nullptr; ///< The song it was noted in (set when noted): clip ids are each song's own.
+	project::ClipId clip{};       ///< The take's clip.
+	project::NoteRowId row{};     ///< NOTE_ADDED: the row.
+	std::optional<project::ClipId> next_clip; ///< TAKE_FINISHED: the overdub the take finished into.
+	int16_t y = 0;                            ///< NOTE_DEFERRED: the pitch of the row to make.
 	bool record = true;             ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's);
 	                                ///< AUDIO_TAKE_FINISHED: whether its sample is (not an unfinished auto-overdub's).
 	bool row_defaults = false;      ///< NOTE_ADDED, NOTE_DEFERRED: whether it takes the row's probability, iterance and
@@ -71,8 +73,7 @@ struct RecordingChange {
 	bool pre_margin = false;        ///< AUDIO_TAKE_FINISHED: whether the take kept a margin before its start, which
 	                                ///< its attack softens.
 	uint32_t new_length = 0;        ///< CLIP_EXTENDED: the length the render reached.
-	Note before;                    ///< NOTE_LENGTHENED, NOTE_MOVED_OUT: the note as it was.
-	Note after;                     ///< NOTE_LENGTHENED: the note as it is; NOTE_ADDED, NOTE_DEFERRED: the note to add.
+	Note after;                     ///< NOTE_ADDED, NOTE_DEFERRED: the note to add.
 };
 
 /// @brief [audio] [interaction] Notes @p change; on a full table the history breaks at the next drain.

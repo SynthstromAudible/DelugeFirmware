@@ -402,6 +402,116 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+	it("finishes a take on the render with no record write, its trim, move-out and lengthen landing at the drain in the take's step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const int32_t length = f.clip->loopLength();
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 64, 0, 12);
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		expect(spec::record_live_note(*f.song, *f.clip, 60, length - 24)).not_().to_equal(0);
+		static_cast<void>(spec::record_live_note(*f.song, *f.clip, 64, length)); // quantized to the end: no distance
+		expect(notes_at(f, 64)).to_equal(2UZ);
+		ClipArray& clips = f.song->live.clips.session_clips;
+		auto* next = static_cast<InstrumentClip*>(f.song->createPendingNextOverdubBelowClip(f.clip, clips.getIndexForClip(f.clip), OverDubType::ContinuousLayering));
+		expect(next).not_().to_be_null();
+		if (next == nullptr) {
+			return;
+		}
+		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
+		melodic.notesAuditioned[60] = {.velocity = 90, .still_active = true}; // held as the take ends
+		const uint32_t writes = deluge::render_record_writes();
+		deluge::memory::noteRenderBlock(true);
+		f.clip->finishLinearRecording(stack, next, 0);
+		deluge::memory::noteRenderBlock(false);
+		melodic.notesAuditioned.erase(60); // let go before the drain: the finish saw it held
+		expect(deluge::render_record_writes()).to_equal(writes);
+		expect(notes_at(f, 64)).to_equal(2UZ);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(notes_at(f, 64)).to_equal(1UZ);
+		expect(f.clip->getNoteRowForYNote(60)->notes()[1].length).to_equal(24);
+		NoteRow* moved = next->getNoteRowForYNote(64);
+		expect(moved != nullptr ? moved->notes().size() : 0UZ).to_equal(1UZ);
+		expect(moved != nullptr ? moved->ignoreNoteOnsBefore_ : 0U).to_equal(1U); // it sounds on from the take
+		const Action* take = actionLogger.firstAction[BEFORE];
+		expect(take != nullptr ? take->nextAction : nullptr).to_be_null();
+		expect(records_in_newest_step()).to_equal(pairs_in(take).size());
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(notes_at(f, 60)).to_equal(1UZ);
+		expect(notes_at(f, 64)).to_equal(1UZ);
+		expect(moved != nullptr ? moved->notes().size() : 0UZ).to_equal(1UZ); // the overdub's start undoes it
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(f.clip->getNoteRowForYNote(60)->notes()[1].length).to_equal(24);
+		expect(notes_at(f, 64)).to_equal(1UZ);
+		fresh(*f.song);
+	});
+
+	it("lengthens a held note to the end at the drain, and the next clip does not play it again", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const int32_t length = f.clip->loopLength();
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		expect(spec::record_live_note(*f.song, *f.clip, 60, length - 12)).not_().to_equal(0);
+		ClipArray& clips = f.song->live.clips.session_clips;
+		auto* next = static_cast<InstrumentClip*>(f.song->createPendingNextOverdubBelowClip(f.clip, clips.getIndexForClip(f.clip), OverDubType::ContinuousLayering));
+		expect(next).not_().to_be_null();
+		if (next == nullptr) {
+			return;
+		}
+		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
+		melodic.notesAuditioned[60] = {.velocity = 90, .still_active = true};
+		deluge::memory::noteRenderBlock(true);
+		f.clip->finishLinearRecording(stack, next, 0);
+		deluge::memory::noteRenderBlock(false);
+		deluge::channel::record_recording_changes(*f.song);
+		melodic.notesAuditioned.erase(60);
+		expect(f.clip->getNoteRowForYNote(60)->notes()[0].length).to_equal(12);
+		NoteRow* in_next = next->getNoteRowForYNote(60);
+		expect(in_next != nullptr ? in_next->notes().size() : 0UZ).to_equal(0UZ);
+		fresh(*f.song);
+	});
+
+	it("lands every finish of one block", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_session_synth(f, "1");
+		spec::add_session_synth(f, "2");
+		const int32_t length = f.clip->loopLength();
+		ClipArray& clips = f.song->live.clips.session_clips;
+		std::vector<InstrumentClip*> takes;
+		for (Clip* clip : clips) {
+			auto* take = static_cast<InstrumentClip*>(clip);
+			take->setLoopLength(length);
+			spec::add_note(take, 60, 0, 12);
+			spec::add_note(take, 60, length, 12); // past the end: the finish trims it
+			takes.push_back(take);
+		}
+		fresh(*f.song);
+		expect(takes.size()).to_equal(3UZ);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		for (InstrumentClip* take : takes) {
+			expect(take->beginLinearRecording(setupModelStackWithTimelineCounter(memory, f.song, take), 0)).to_equal(Error::NONE);
+		}
+		deluge::memory::noteRenderBlock(true);
+		for (InstrumentClip* take : takes) {
+			take->finishLinearRecording(setupModelStackWithTimelineCounter(memory, f.song, take), nullptr, 0);
+		}
+		deluge::memory::noteRenderBlock(false);
+		deluge::channel::record_recording_changes(*f.song);
+		for (InstrumentClip* take : takes) {
+			expect(take->getNoteRowForYNote(60)->notes().size()).to_equal(1UZ);
+		}
+		expect(pairs_count<deluge::project::NoteRowRecords>(actionLogger.firstAction[BEFORE])).to_equal(3UZ);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		for (InstrumentClip* take : takes) {
+			expect(take->getNoteRowForYNote(60)->notes().size()).to_equal(2UZ);
+		}
+		fresh(*f.song);
+	});
+
 	it("makes the row a struck note waited for, adds the note and records the add", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);

@@ -3492,15 +3492,13 @@ void finishMoveTarget(Song* song) {
 	clip->finishLinearRecording(stack, nullptr, 0);
 	deluge::memory::noteRenderBlock(false);
 	const int32_t render_allocations = deluge::memory::audioTierAllocations() - allocations_before;
+	check_render_writes("finish", render_before);
+	check(render_allocations == 0, "finish: the render allocates nothing");
+	deluge::modulation::commitBeforeJob(*song); // the drain lands the finish's notes
 	const TakeState after = take_state(clip);
-	if (after.notes.size() == 1 && after.notes[0][2] == 24) {
-		check_render_writes("finish", render_before);
-		check(render_allocations == 0, "finish: the render allocates nothing");
-	}
-	else {
+	if (after.notes.size() != 1 || after.notes[0][2] != 24) {
 		std::fprintf(io.out, "# finish: this song's held note is not lengthened\n");
 	}
-	deluge::modulation::commitBeforeJob(*song);
 	check_take_undo("finish", clip, before, after);
 	end_take(song, clip);
 
@@ -3680,7 +3678,7 @@ void pass_race_leg(Song* song, bool small_budget) {
 	deluge::memory::noteRenderBlock(true);
 	clip->processCurrentPos(stack, 0); // the loop end: extended, noted for the drain
 	deluge::memory::noteRenderBlock(false);
-	const int32_t extended = clip->loopLength();
+	const int32_t extended = clip->playback_length(); // the render's: the record's lands at the drain
 	check(extended > length, RACE_CHECK("the take is extended at its end"));
 	clip->armState = ArmState::ON_NORMAL;
 	clip->lastProcessedPos = extended;
