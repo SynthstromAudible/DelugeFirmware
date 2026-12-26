@@ -169,20 +169,6 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 	for (size_t m = 0; m < moves_.size(); m++) {
 		kept_[m] = std::move(moves_[m].expression);
 	}
-	// The rows before: every source, and every destination that is there already
-	std::vector<project::NoteRowId> ids;
-	for (const NoteMove& move : moves_) {
-		ids.push_back(move.from.row);
-		if (NoteRow* to = move.to ? destination(ctx.song, *clip, *move.to) : nullptr) {
-			if (const std::optional<project::NoteRowId> id = to->row_id()) {
-				ids.push_back(*id);
-			}
-		}
-	}
-	// No room for the snapshot leaves the inverse empty: the move goes ahead and the history is marked broken
-	Inverse inverse = SetRowsNotes::of(*clip, ids);
-	auto* rows = inverse ? static_cast<SetRowsNotes*>(inverse.get()) : nullptr;
-
 	std::vector<Moving> moving;
 	try {
 		moving.reserve(moves_.size());
@@ -240,9 +226,6 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 			if (to == nullptr) {
 				continue;
 			}
-			if (const std::optional<project::NoteRowId> id = to->row_id(); id && rows != nullptr) {
-				rows->add({.id = *id, .y = pitch->pitch, .kit = false, .notes = {}}); // undo empties the row it made
-			}
 		}
 		MovedNote& result = moved_[taken.move];
 		result.row = bridge::address_of(*clip, *to);
@@ -270,7 +253,7 @@ std::expected<Inverse, Error> MoveNotes::apply(Context& ctx) {
 		kept_[taken.move] = std::move(taken.stolen);
 	}
 	clip->expectEvent();
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

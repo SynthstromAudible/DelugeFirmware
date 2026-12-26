@@ -125,21 +125,6 @@ std::size_t row_pairs_in(const Action* step) {
 	return pairs;
 }
 
-/// How many note copies @p step holds of its own (a SetRowsNotes inverse).
-std::size_t note_copies_in(const Action* step) {
-	std::size_t copies = 0;
-	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
-		if (c->type != Consequence::CONSEQUENCE_EDIT) {
-			continue;
-		}
-		const deluge::edits::ReversibleEdit* inverse = static_cast<const ConsequenceEdit*>(c)->inverse();
-		if (dynamic_cast<const deluge::edits::SetRowsNotes*>(inverse) != nullptr) {
-			copies++;
-		}
-	}
-	return copies;
-}
-
 /// The kit clip's row on pad row @p y, by its address.
 project::NoteRowAddress kit_row_address(uint8_t y) {
 	InstrumentClip* clip = getCurrentInstrumentClip();
@@ -174,7 +159,6 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(apply_step(*f.song, edit, ActionType::CLIP_CLEAR)).to_equal(Error::NONE);
 		const Action* step = actionLogger.firstAction[BEFORE];
 		expect(row_pairs_in(step)).to_equal(1UZ);
-		expect(note_copies_in(step)).to_equal(0UZ);
 		expect(keys_at(*f.clip).empty()).to_be_true();
 		expect(undo()).to_be_true();
 		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 24, 48});
@@ -192,7 +176,6 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(apply_step(*f.song, edit, ActionType::CLIP_CLEAR)).to_equal(Error::NONE);
 		const Action* step = actionLogger.firstAction[BEFORE];
 		expect(row_pairs_in(step)).to_equal(2UZ);
-		expect(note_copies_in(step)).to_equal(0UZ);
 		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 48});
 		expect(keys_at(*f.clip, kPitch + 2)).to_equal(std::vector<int32_t>{0, 48});
 		expect(undo()).to_be_true();
@@ -240,7 +223,6 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(place.made_row()).to_be_true();
 		const Action* step = actionLogger.firstAction[BEFORE];
 		expect(row_pairs_in(step)).to_equal(1UZ);
-		expect(note_copies_in(step)).to_equal(0UZ);
 		const std::optional<project::NoteRowId> made = f.clip->getNoteRowForYNote(kMade)->row_id();
 		expect(undo()).to_be_true();
 		expect(f.clip->getNoteRowForYNote(kMade)).to_be_null();
@@ -273,7 +255,6 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 			expect(step->nextAction).to_be_null(); // the run's turns are one step
 		}
 		expect(row_pairs_in(step)).to_equal(1UZ);
-		expect(note_copies_in(step)).to_equal(0UZ);
 		expect(keys_at(*f.clip).size()).to_equal(5UZ);
 		expect(undo()).to_be_true();
 		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 24, 48});
@@ -358,7 +339,6 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 			expect(step->nextAction).to_be_null(); // the held turns are one step
 		}
 		expect(row_pairs_in(step)).to_equal(1UZ);
-		expect(note_copies_in(step)).to_equal(0UZ);
 		row = f.clip->getNoteRowForYNote(kPitch);
 		const uint8_t turned = row->note_defaults().probability;
 		expect(turned).not_().to_equal(default_before);
@@ -425,7 +405,6 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(f.clip->noteRows.size()).to_equal(1); // one row merged into the other
 		const Action* step = actionLogger.firstAction[BEFORE];
 		expect(row_pairs_in(step)).to_equal(2UZ);
-		expect(note_copies_in(step)).to_equal(0UZ);
 		const auto low_after = row_state(low);
 		const auto high_after = row_state(high);
 
@@ -470,7 +449,6 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(apply_step(*f.song, edit, ActionType::NOTE_EDIT)).to_equal(Error::NONE);
 		const Action* step = actionLogger.firstAction[BEFORE];
 		expect(row_pairs_in(step)).to_equal(2UZ);
-		expect(note_copies_in(step)).to_equal(0UZ);
 		expect(velocities(kPitch)).not_().to_equal(low);
 		expect(undo()).to_be_true();
 		expect(velocities(kPitch)).to_equal(low);

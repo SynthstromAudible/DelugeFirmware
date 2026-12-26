@@ -4,6 +4,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/arrangement_edits.h"
 #include "gui/ui/shell_host/automation_edits.h"
+#include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
@@ -59,6 +60,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/clip_address.h"
 #include "project/iterance.h"
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
@@ -452,6 +454,17 @@ Error move_notes(spec::SongFixture& f, std::initializer_list<Move> moves) {
 	deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(held)};
 	return deluge::edits::apply(
 	    ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED});
+}
+
+/// How many rows @p f's clip holds.
+std::size_t rows_of(const spec::SongFixture& f) {
+	return static_cast<std::size_t>(std::ssize(f.clip->noteRows));
+}
+
+/// How many notes @p f's clip's row at @p pitch holds; 0 for no row.
+std::size_t notes_on(spec::SongFixture& f, int32_t pitch) {
+	NoteRow* row = f.clip->getNoteRowForYNote(pitch);
+	return row != nullptr ? row->notes().size() : 0;
 }
 
 /// Nudges the note at @p pos of the row at @p pitch by @p offset into the nudge step open, as a held run of notes on
@@ -1494,6 +1507,116 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62)}).to_equal(before);
 		expect(redo()).to_equal(true);
 		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 62)}).to_equal(after);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("undoes a screen transpose past an older step of the same clip", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		note_at(f, 64, 24, 12);
+		mpe_nodes(f, 60, {0, 6});
+		actionLogger.deleteAllLogs();
+		const LaneSeen mpe = mpe_seen(f, 60);
+		const int16_t colour = f.clip->colourOffset();
+		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(project::ClipAddress{.clip_id = f.clip->id()}, 2)).to_be_true();
+		expect(move_notes(f, {{.from = 60, .pos = 0, .to = 62}, {.from = 64, .pos = 24, .to = 66}})).to_equal(Error::NONE);
+		expect(notes_on(f, 62)).to_equal(1UZ);
+		expect(undo()).to_equal(true);
+		expect(notes_on(f, 60)).to_equal(1UZ);
+		expect(notes_on(f, 64)).to_equal(1UZ);
+		expect(mpe_seen(f, 60)).to_equal(mpe);
+		expect(f.clip->colourOffset()).not_().to_equal(colour);
+		expect(undo()).to_equal(true);
+		expect(f.clip->colourOffset()).to_equal(colour);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("drops the rows a move made when it is undone", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		actionLogger.deleteAllLogs();
+		const std::size_t rows = rows_of(f);
+		expect(move_note(f, 60, 0, 62, std::nullopt)).to_equal(Error::NONE);
+		expect(rows_of(f)).to_equal(rows + 1);
+		expect(undo()).to_equal(true);
+		expect(rows_of(f)).to_equal(rows);
+		expect(redo()).to_equal(true);
+		expect(notes_on(f, 62)).to_equal(1UZ);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("refuses a move's undo where a write no step holds changed a row the move made", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		actionLogger.deleteAllLogs();
+		expect(move_note(f, 60, 0, 62, std::nullopt)).to_equal(Error::NONE);
+		{
+			const project::LaneWriteScope behind{project::LaneWrite::Fresh}; // a write no step holds
+			note_at(f, 62, 48, 6);
+		}
+		expect(undo()).to_equal(false);
+		expect(notes_on(f, 62)).to_equal(2UZ);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("undoes a joined transpose that moved a note off a row it made, and redoes it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		mpe_nodes(f, 60, {0, 6});
+		actionLogger.deleteAllLogs();
+		const LaneSeen mpe = mpe_seen(f, 60);
+		const std::size_t rows = rows_of(f);
+		const auto turn = [&](int32_t from, int32_t to) {
+			NoteRow* row = f.clip->getNoteRowForYNote(from);
+			std::vector<deluge::edits::NoteMove> moves;
+			moves.push_back({.from = *deluge::bridge::address_of(*f.clip, *row), .pos = 0, .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(to)}, .length = std::nullopt, .expression = {}});
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(moves)};
+			return deluge::edits::apply(ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED});
+		};
+		expect(turn(60, 62)).to_equal(Error::NONE);
+		expect(turn(62, 64)).to_equal(Error::NONE);
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null(); // one step
+		const LaneSeen moved = mpe_seen(f, 64);
+		expect(moved.nodes.size()).to_equal(2UZ);
+		expect(undo()).to_equal(true);
+		expect(mpe_seen(f, 60)).to_equal(mpe);
+		expect(rows_of(f)).to_equal(rows);
+		expect(redo()).to_equal(true);
+		expect(mpe_seen(f, 64)).to_equal(moved);
+		expect(notes_on(f, 64)).to_equal(1UZ);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+	it("gives a held note's MPE back for its next move, as before", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		mpe_nodes(f, 60, {0, 6, 20});
+		note_at(f, 62, 10, 6); // the destination's gap ends at 10: the node at 20 does not fit
+		(void)mpe_lane(f, 62);
+		actionLogger.deleteAllLogs();
+		NoteRow* row = f.clip->getNoteRowForYNote(60);
+		std::vector<deluge::edits::NoteMove> moves;
+		moves.push_back({.from = *deluge::bridge::address_of(*f.clip, *row), .pos = 0, .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = 62}, .length = 8, .expression = {}});
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(moves)};
+		expect(deluge::edits::apply(ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::NOT_ALLOWED})).to_equal(Error::NONE);
+		expect(edit.take_expression(0).empty()).to_be_false();
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});

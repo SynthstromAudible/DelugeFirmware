@@ -2,6 +2,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "modulation/params/param_behaviour.h"
 #include "project/capture_stores.h"
+#include "project/doc_note_row.h"
 
 import std.compat;
 
@@ -182,7 +183,9 @@ bool undone_before(const Action& step, const RecordPairs& lanes) {
 
 /// @brief Takes the lane pairs out of @p captured into @p step's lane record (RecordPairs::set_lanes): its newest,
 ///        made where the step holds none, or where an inverse stands newer than it (undone_before), so this edit's
-///        lanes go back before that inverse does.
+///        lanes go back before that inverse does. The lanes of a melodic row the frame makes or drops stay with the
+///        row's pair: one record judges both before restoring either, so an undo drops the row its lanes are on and a
+///        redo makes it before its lanes go back.
 void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured) {
 	// A lane whose param records no unautomated change (the tempo, which its setting's record holds) is no step's
 	// while it stays unautomated
@@ -195,8 +198,21 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 		const std::optional<bridge::LaneTarget> lane = bridge::lane_exact_found(song, pair.key);
 		return lane && !modulation::params::records_unautomated_change(lane->kind, lane->param_id);
 	});
+	std::vector<project::OwnerId> come_and_go;
+	for (const auto& pair : captured.template of<project::NoteRowRecords>()) {
+		if (!pair.before != !pair.after) {
+			const project::DocNoteRow& row = pair.before ? *pair.before : *pair.after;
+			come_and_go.push_back(project::OwnerId::note_row(std::to_underlying(pair.key.clip), row.y));
+		}
+	}
 	project::CapturedVersions lanes;
-	std::swap(lanes.template of<project::ParamLaneRecords>(), captured.template of<project::ParamLaneRecords>());
+	auto& kept = captured.template of<project::ParamLaneRecords>();
+	const auto held_by_row = std::ranges::partition(
+	    kept, [&](const auto& pair) { return std::ranges::contains(come_and_go, pair.key.owner); });
+	for (auto it = held_by_row.begin(); it != held_by_row.end(); ++it) {
+		lanes.template of<project::ParamLaneRecords>().push_back(std::move(*it));
+	}
+	kept.erase(held_by_row.begin(), held_by_row.end());
 	if (lanes.empty()) {
 		return;
 	}
