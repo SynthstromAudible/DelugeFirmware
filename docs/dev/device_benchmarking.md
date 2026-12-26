@@ -19,7 +19,8 @@ silent for 30 seconds, lets go. Tools from a checkout without the lock neither t
 
 **What comes over RTT.** deluge-sdk's event emitter (`deluge-events-emit`) owns the image's RTT block: up 0 carries
 the event stream, up 1 text (the HAL's fault reports), and down 0 takes the host's lines (level commands; the rig
-harness's gestures). The device writes one binary event stream on up 0: framed records the image's
+harness's gestures). J-Link's RTT telnet port, which `deluge_jlink.py` reads, serves up 0 only: after a fault, read up
+1 with `tools/openocd_rtt.py ELF --channel 1` (it reads RTT over OpenOCD without halting the core). The device writes one binary event stream on up 0: framed records the image's
 `.deluge.sites` section describes, Rust `log` records, text, heartbeats, panics and contract violations with their
 backtraces ([contracts.md](contracts.md)). `tools/deluge-events` (deluge-sdk's `deluge-events-tool`, at the SDK pin)
 decodes it against the image's ELF (`--json` for one event per line, `--meta` to keep the heartbeats); the capture links

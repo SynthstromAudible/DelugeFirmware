@@ -12,7 +12,7 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 deluge_base_alloc = { path = "../../../../src/base/alloc" }
-# The event renderer deluge.base.log's host sink calls: deluge-sdk's `deluge-events`, at the pin.
+# The event renderer deluge.base.log's host sink calls: deluge-sdk's `deluge-events-decode`, at the pin.
 deluge_events_decode = { package = "deluge-events-decode", git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "79ebf579619a21bc8677ed11f42eb69fc1981bcb", features = ["c-abi"] }
 deluge_storage_resource = { path = "../../../../src/storage/resource" }
 # Unconditional: the app's sample and wavetable header parsing calls it, with no C++ fallback.
