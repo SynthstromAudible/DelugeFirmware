@@ -5,10 +5,12 @@
 #include "app/rearm.h"
 #include "board_config.h" // PLACE_SDRAM_DATA
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
 #include "hid/led/indicator_leds.h"
+#include "hid/matrix/matrix_driver.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -40,14 +42,20 @@ std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& /*shell*/, uint32_t 
 	return std::nullopt;
 }
 
-/// @brief What legacy still reads of the board, kept as its input handlers kept it: what is held and SHIFT
-///        (`Buttons`), a touch for the screensaver legacy runs under a root view, and SHIFT's LED.
+/// @brief What legacy still reads of the board, kept as its input handlers kept it: the held buttons, pads and SHIFT
+///        (`Buttons`, `MatrixDriver`), a touch for the screensaver legacy runs under a root view, and SHIFT's LED.
 void observe_board(const DelugeInputEvent& event) {
 	if (event.kind != DELUGE_EVENT_NO_PRESSES) {
 		deluge::hid::display::Screensaver::noteActivity();
 	}
 	if (event.kind == DELUGE_EVENT_ENCODER) {
 		return;
+	}
+	if (event.kind == DELUGE_EVENT_PAD) {
+		matrixDriver.noteBoardPad(event.x, event.y, event.value);
+	}
+	else if (event.kind == DELUGE_EVENT_NO_PRESSES) {
+		matrixDriver.noteNoPresses();
 	}
 	Buttons::noteBoardEvent(event);
 	if (Buttons::shiftHasChanged()
@@ -73,16 +81,18 @@ void register_ui_job() {
 	legacy_app().set_board_observer(&observe_board);
 	deluge::gui::ui::ShellRuntime::setPassDrivesInput(true);
 	// The root views' claims and knob presentation, which their legacy hosts ran around the shell.
-	legacy_app().shell().set_root_claims(true);
+	legacy_app().shell().set_reads_board(true);
 	legacy_app().knobs().set_root_presentation(&deluge::gui::ui::root_knobs::presentation());
+	legacy_app().shell().set_host_forwards(&deluge::gui::ui::guestForwards());
 	// No legacy input handler runs `Buttons::buttonAction`'s tail now: the global controls do.
 	legacy_app().controls().set_host_runs_tail(false);
 }
 
 void hand_input_to_legacy() {
 	deluge::gui::ui::ShellRuntime::setPassDrivesInput(false);
-	legacy_app().shell().set_root_claims(false);
+	legacy_app().shell().set_reads_board(false);
 	legacy_app().knobs().set_root_presentation(nullptr);
+	legacy_app().shell().set_host_forwards(nullptr);
 	legacy_app().set_board_observer(nullptr);
 	legacy_app().controls().set_host_runs_tail(true);
 }

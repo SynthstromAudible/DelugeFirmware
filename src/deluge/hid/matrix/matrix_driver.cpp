@@ -18,12 +18,12 @@
 #include "hid/matrix/matrix_driver.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "hid/hid_log.h" // IWYU pragma: keep — the ENABLE_MATRIX_DEBUG lines log on its channel
 #include "hid/led/pad_leds.h"
 #include "processing/stem_export/stem_export.h"
-#include "util/functions.h"
 import std.compat;
 
 #if ENABLE_MATRIX_DEBUG
@@ -61,6 +61,19 @@ ActionResult MatrixDriver::padAction(int32_t x, int32_t y, int32_t velocity) {
 #endif
 	getCurrentUI()->padAction(x, y, velocity);
 	return ActionResult::DEALT_WITH;
+}
+
+void MatrixDriver::noteBoardPad(int32_t x, int32_t y, int32_t velocity) {
+	if (x < 0 || x >= kDisplayWidth + kSideBarWidth || y < 0 || y >= kDisplayHeight) {
+		return;
+	}
+	padStates[x][y] = velocity != 0;
+}
+
+void MatrixDriver::noteNoPresses() {
+	for (auto& column : padStates) {
+		std::ranges::fill(column, false);
+	}
 }
 
 bool MatrixDriver::isPadPressed(int32_t x, int32_t y) {

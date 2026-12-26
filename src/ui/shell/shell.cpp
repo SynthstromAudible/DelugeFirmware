@@ -345,11 +345,80 @@ void Shell::discard_pending_input() {
 }
 
 void Shell::on_board_event(const DelugeInputEvent& ev, uint32_t now_ms) {
-	ensure_tick_window(now_ms);
 	// Before lowering, not instead of it: see `Screensaver::note_activity`'s doc on why the event
 	// that wakes the screensaver must still reach the scene beneath it.
 	screensaver_.note_activity(now_ms);
+	if (reads_board_ && ev.kind == DELUGE_EVENT_PAD
+	    && take_arriving_pad(ev.x, ev.y, static_cast<uint8_t>(std::clamp<int16_t>(ev.value, 0, 255)), now_ms)) {
+		return;
+	}
+	ensure_tick_window(now_ms);
 	lowering_.on_board_event(ev, now_ms);
+}
+
+bool Shell::claims_pad(const Scene& top, uint8_t x) {
+	const uint8_t audition = static_cast<uint8_t>(surfaces_.grid().grid().dims().main_cols + 1);
+	const Scene* const root = stack_.root();
+	switch (top.grid_pad_claim()) {
+	case GridPadClaim::All:
+		return true;
+	case GridPadClaim::None:
+	case GridPadClaim::ShortcutsOnly: // decided press by press (`Scene::shortcut_press`)
+		return false;
+	case GridPadClaim::AllButAudition:
+		return x != audition || root == nullptr || !root->takes_audition_column();
+	case GridPadClaim::AllButClipAudition:
+		return x != audition;
+	case GridPadClaim::AuditionOnly:
+		return x == audition;
+	}
+	return true;
+}
+
+bool Shell::take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms) {
+	const bool on = velocity != 0;
+	// A press that went live to the root ends there, whatever is over the root now.
+	if (!on && release_live_pad(x, y, now_ms)) {
+		return true;
+	}
+	if (on && live_pad_open(x, y, true)) {
+		(void)route_live_pad(x, y, velocity, now_ms);
+		return true;
+	}
+	Scene* const root = stack_.root();
+	Scene& top = stack_.input_top();
+	if (&top == root || !stack_.has_input_scene_above_root()) {
+		return false;
+	}
+	// A scene over the root: the pad is decided as it arrives, as what the scene reads to decide it (SHIFT, a held
+	// audition) can change before the tick.
+	const UiEvent pad{.kind = UiEvent::Kind::Pad, .x = x, .y = y, .velocity = velocity, .on = on};
+	// The release of a press fed to the scene is the scene's too, whatever its claim says now.
+	const bool release_of_fed = !on && fed_pads_.test(x, y);
+	ShortcutPress shortcut = ShortcutPress::Pass;
+	if (!release_of_fed && top.grid_pad_claim() == GridPadClaim::ShortcutsOnly) {
+		shortcut = top.shortcut_press(pad, root);
+	}
+	if (shortcut == ShortcutPress::Swallow || shortcut == ShortcutPress::Taken) {
+		return true;
+	}
+	if (release_of_fed || shortcut != ShortcutPress::Pass || claims_pad(top, x)) {
+		fed_pads_.set(x, y, on);
+		ensure_tick_window(now_ms);
+		lowering_.on_host_pad(x, y, velocity, shortcut == ShortcutPress::FeedWithoutShift, now_ms);
+		return true;
+	}
+	// A pad the scene leaves: the root's audition column, the view beneath as it is, or wherever the stack hands it.
+	const GridPadClaim claim = top.grid_pad_claim();
+	if (claim == GridPadClaim::AllButClipAudition || claim == GridPadClaim::AuditionOnly) {
+		if (root != nullptr && root->is_root()
+		    && (claim == GridPadClaim::AuditionOnly || root->takes_audition_column())) {
+			(void)deliver(*root, pad, now_ms, true);
+		}
+		return true;
+	}
+	(void)route_handed(pad, now_ms);
+	return true;
 }
 
 void Shell::on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut_without_shift, uint32_t now_ms) {
@@ -476,7 +545,8 @@ bool Shell::route_live_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_
 	e.velocity = velocity;
 	e.on = down;
 	screensaver_.note_activity(now_ms);
-	const Result r = root->handle(e, make_context(now_ms));
+	// Through the root's own claims first when the shell reads the board (`Scene::handle_routed`).
+	const Result r = root->handle_routed(e, make_context(now_ms));
 	router_.apply(r);
 	return r.handled;
 }
@@ -825,7 +895,7 @@ UiContext Shell::make_context(uint32_t now_ms) const {
 	    .profile = profile_,
 	    .lowering = &lowering_,
 	    .acceleration_clock_ms = lowering_.acceleration_clock_ms(),
-	    .root_claims = root_claims_,
+	    .reads_board = reads_board_,
 	};
 }
 
@@ -874,6 +944,17 @@ void Shell::pump_input(uint32_t now_ms) {
 				}
 			}
 			pads_arrived_ = true;
+		}
+		// An event a scene stacked over the root hands on goes to the scene it names, and then the host's own arms
+		// (`HostForwards`), as a host feeding the shell from legacy UIs took them before feeding the rest. Pads were
+		// decided as they arrived (`take_arriving_pad`).
+		if (reads_board_ && event.kind != UiEvent::Kind::Pad && stack_.has_input_scene_above_root()
+		    && (route_handed(event, now_ms).has_value()
+		        || (host_forwards_ != nullptr && host_forwards_->take(event, now_ms)))) {
+			if (widget) {
+				lowering_.withdraw(event);
+			}
+			continue;
 		}
 		if (widget) {
 			deciders_differ_ = deciders_differ_ || (decider_ != nullptr && decider_ != &top);

@@ -24,6 +24,8 @@
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/control_surface.h"
+#include "ui/shell/host_forwards.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
@@ -288,6 +290,11 @@ public:
 	///        guest is up.
 	void refreshRootFacts();
 
+	/// @brief While the shell reads the board: this guest's own arms for @p event, as its input handlers ran them
+	///        around feeding the shell (`ui::shell::HostForwards`).
+	/// @return Whether one took it.
+	bool takeForwarded(const deluge::ui::shell::UiEvent& event, uint32_t now);
+
 	/// @brief Close the guest now, its whole stack with it: `SoundEditor::exitCompletely()` for a caller that changes
 	///        the root on the same call and so cannot leave the close to the next tick (`forwardMenuViewButton`'s
 	///        SESSION). The same hand-back as the guest's own two close paths (`closeGuest`).
@@ -431,6 +438,8 @@ private:
 	///        scroll to the root.
 	/// @return The view's answer, or nothing when the turn stays with the guest.
 	std::optional<ActionResult> forwardRootScroll(bool horizontal, int32_t offset);
+	/// @brief The legacy button at @p id's place in the profile's matrix, if it has one.
+	[[nodiscard]] std::optional<deluge::hid::Button> hidButtonOf(deluge::ui::shell::ButtonId id) const;
 	/// @brief Route @p event to the scene a stacked scene hands it on to (`Shell::route_handed`): the clip under the
 	///        menu's note editors.
 	/// @return Whether that scene took it, as the button's answer; nothing when no stacked scene hands it on.
@@ -506,3 +515,8 @@ private:
 /// Constructed over `deluge::ui::scenes::scene_registry()`. The menu entry points push it with
 /// `openUI(&shellHostUI)`.
 extern deluge::gui::ui::ShellHostUI shellHostUI;
+
+namespace deluge::gui::ui {
+/// @brief The guest's arms as the shell asks them while it reads the board (`ShellHostUI::takeForwarded`).
+[[nodiscard]] deluge::ui::shell::HostForwards& guestForwards();
+} // namespace deluge::gui::ui

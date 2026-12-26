@@ -139,6 +139,8 @@ public:
 	/// @brief The main pads (a note placed while recording lands at the press) and the audition column (a note
 	///        sounds and records at the press).
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
+	/// @brief True: the view auditions its rows from the column a browser or marker editor over it leaves.
+	[[nodiscard]] bool takes_audition_column() const override { return true; }
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where the clip's `renderOLED` draws the output's
 	///        name afresh and sets its side scrollers up again: they start over, their pause timed from the render.

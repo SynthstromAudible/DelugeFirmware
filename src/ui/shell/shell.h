@@ -1,6 +1,7 @@
 #pragma once
 #include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
+#include "ui/shell/host_forwards.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/loading_scene.h"
 #include "ui/shell/mirror.h"
@@ -260,8 +261,10 @@ public:
 	/// @brief Pop every queued engine outcome and hand it to each service in `service_list_`, in raise order. `tick`
 	///        and `tick_notices` call it just before they drain the notices, so a presenter's notices show that tick.
 	void drain_outcomes();
-	/// @brief Whether routing runs the root view's own claims (`UiContext::root_claims`); false until the host says.
-	void set_root_claims(bool runs) { root_claims_ = runs; }
+	/// @brief Whether the shell reads the board itself (`UiContext::reads_board`); false until the host says.
+	void set_reads_board(bool reads) { reads_board_ = reads; }
+	/// @brief The host's own arms around routing while the shell reads the board (`HostForwards`); null for none.
+	void set_host_forwards(HostForwards* forwards) { host_forwards_ = forwards; }
 	/// @brief `set_owns_notices`'s value.
 	bool owns_notices() const { return owns_notices_; }
 	/// @brief Show the notices while nothing else may run: drain the queue, time the notice scenes, and redraw only
@@ -818,6 +821,14 @@ private:
 	bool tick_open_ = false;
 	/// The pads whose press went to the root through `route_live_pad`, so their release goes the same way.
 	widgets::core::PadMask live_pads_{};
+	/// The pads whose press was fed to a scene over the root (`take_arriving_pad`), so their release is too.
+	widgets::core::PadMask fed_pads_{};
+	/// @brief A board pad, as it arrives while the shell reads the board: a live pad to the root; over the root, by the
+	///        input top's claim and shortcut rule, fed to it, swallowed, or handed on.
+	/// @return Whether it is decided here; false to lower it as any pad.
+	bool take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms);
+	/// @brief Whether @p top, over the root, takes the pad in column @p x itself (`Scene::grid_pad_claim`).
+	[[nodiscard]] bool claims_pad(const Scene& top, uint8_t x);
 	/// The root visit `live_pads_` belongs to (`SceneStack::root_generation`): a new root starts with none.
 	uint32_t live_root_generation_ = 0;
 	/// The pad grid's draws so far (`grid_renders`).
@@ -831,7 +842,8 @@ private:
 	bool ticked_ = false;
 	/// `set_owns_notices`.
 	bool owns_notices_ = true;
-	bool root_claims_ = false; ///< `set_root_claims`.
+	bool reads_board_ = false;              ///< `set_reads_board`.
+	HostForwards* host_forwards_ = nullptr; ///< `set_host_forwards`.
 	/// `set_draws_notice_popups`.
 	bool draws_notice_popups_ = true;
 	/// `set_draws_notification`.

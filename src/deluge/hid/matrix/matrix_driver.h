@@ -33,6 +33,13 @@ public:
 
 	void noPressesHappening();
 
+	/// @brief Keep what is held as a board pad event says, for legacy's readers of it (`isPadPressed`), without
+	///        handing it to a UI: the board's input goes to the shell.
+	/// @param x, y The pad. @param velocity 0 for a release.
+	void noteBoardPad(int32_t x, int32_t y, int32_t velocity);
+	/// @brief The board reports nothing held: neither is any pad here.
+	void noteNoPresses();
+
 	bool padStates[kDisplayWidth + kSideBarWidth][kDisplayHeight]{};
 };
 

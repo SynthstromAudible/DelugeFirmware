@@ -184,9 +184,9 @@ struct UiContext {
 	/// (`EncoderAcceleration::advance(…, getSystemTime(), …)`) while its UI timers, and `now_ms`, run on audio
 	/// samples. 0 in a context built without one.
 	uint32_t acceleration_clock_ms = 0;
-	/// Whether routing runs the root view's own claims (`Scene::handle_routed`): set while the shell reads the board
-	/// itself; a host that feeds the shell from a root view of its own runs them there instead.
-	bool root_claims = false;
+	/// Whether the shell reads the board itself, so routing runs what a host feeding it from legacy UIs ran around it:
+	/// the scenes' hand-on (`Scene::hand_on`) and the root view's own claims (`Scene::handle_routed`).
+	bool reads_board = false;
 
 	/// @brief Has \p b's current press already been consumed by something else?
 	///
@@ -495,6 +495,10 @@ public:
 	[[nodiscard]] virtual bool claims_live_pad([[maybe_unused]] uint8_t x, [[maybe_unused]] uint8_t y) const {
 		return false;
 	}
+	/// @brief Whether this root takes the audition column a scene over it leaves (`GridPadClaim::AllButAudition`,
+	///        `AllButClipAudition`): a view that auditions its rows.
+	/// @return False by default.
+	[[nodiscard]] virtual bool takes_audition_column() const { return false; }
 
 	/// @brief Does this scene pass the horizontal and vertical encoders to the root view?
 	///
@@ -521,7 +525,7 @@ public:
 	/// @return `handle`'s answer by default.
 	virtual Result handle_handed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
 	/// @brief An event the router routes to this scene as the one taking input, around `handle`: a root view's own
-	///        claims (`UiContext::root_claims`).
+	///        claims (`UiContext::reads_board`).
 	/// @return `handle`'s answer by default.
 	virtual Result handle_routed(const UiEvent& event, const UiContext& ctx) { return handle(event, ctx); }
 

@@ -128,10 +128,10 @@ public:
 		}
 		return handle(event, ctx);
 	}
-	/// @brief The view's claims around its own input (`UiContext::root_claims`): a pad, a gold knob's turn or push the
+	/// @brief The view's claims around its own input (`UiContext::reads_board`): a pad, a gold knob's turn or push the
 	///        view takes from the knobs, and a button the scene still takes but the global controls do not.
 	shell::Result handle_routed(const shell::UiEvent& event, const shell::UiContext& ctx) final {
-		if (!ctx.root_claims) {
+		if (!ctx.reads_board) {
 			return handle(event, ctx);
 		}
 		switch (event.kind) {

@@ -47,6 +47,7 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/shell/host_forwards.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -1058,6 +1059,91 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 	armTickSoon();
 }
 
+bool ShellHostUI::takeForwarded(const deluge::ui::shell::UiEvent& event, uint32_t now) {
+	using deluge::ui::shell::ButtonId;
+	using deluge::ui::shell::UiEvent;
+	if (getCurrentUI() != this) {
+		return false;
+	}
+	const auto taken = [&]() -> bool {
+		const bool gold_push = (event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton)
+		                       && (event.button == ButtonId::ModEnc0 || event.button == ButtonId::ModEnc1);
+		if (gold_push) {
+			if (!automationEditorTakesKnobs()) {
+				return false;
+			}
+			forwardAutomationGoldPush(event.button == ButtonId::ModEnc0 ? 0 : 1, event.on);
+			return true;
+		}
+		switch (event.kind) {
+		case UiEvent::Kind::Button: {
+			const std::optional<deluge::hid::Button> b = hidButtonOf(event.button);
+			if (!b) {
+				return false;
+			}
+			if (forwardAutomationButton(*b, event.on) || forwardMenuSaveButton(*b, event.on)
+			    || forwardMenuViewButton(*b, event.on) || forwardMenuAffectEntire(*b, event.on)) {
+				return true;
+			}
+			if (recorderPassesFillRelease(*b, event.on)) {
+				(void)rootViewButtonAction(*b, event.on);
+				return true;
+			}
+			// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on `currentUIMode`, which the shell does not
+			// see: the menu is given this button's answer before it takes it.
+			refreshMenuModeGates();
+			return false;
+		}
+		case UiEvent::Kind::Encoder:
+			switch (event.encoder) {
+			case EncoderRole::GoldLower:
+			case EncoderRole::GoldUpper:
+				if (!automationEditorTakesKnobs()) {
+					return false;
+				}
+				forwardAutomationGoldTurn(event.encoder == EncoderRole::GoldLower ? 0 : 1, event.delta);
+				return true;
+			case EncoderRole::Horizontal:
+				return forwardMenuHorizontal(event.delta, now).has_value()
+				       || forwardRootScroll(true, event.delta).has_value();
+			case EncoderRole::Vertical:
+				return forwardMenuVertical(event.delta).has_value() || forwardRootScroll(false, event.delta).has_value()
+				       || forwardMarkerVertical(event.delta).has_value()
+				       || forwardBrowserVertical(event.delta).has_value();
+			case EncoderRole::Select: {
+				if (forwardAutomationSelectTurn(event.delta)) {
+					return true;
+				}
+				// `selectEncoderAction`'s gate: the menu edits only in the UI modes it lists, and not in learn mode.
+				const deluge::ui::shell::Scene& top = shell().stack().input_top();
+				return top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
+				       && (!isUIModeWithinRange(selectEncoderUIModes) || engine_mode_active() || menuLearnMode());
+			}
+			default:
+				return false;
+			}
+		default:
+			return false;
+		}
+	}();
+	if (taken && getCurrentUI() == this) {
+		// What took it may have moved the root between views (the automation view's editor and overview).
+		refreshRootFacts();
+	}
+	return taken;
+}
+
+std::optional<deluge::hid::Button> ShellHostUI::hidButtonOf(deluge::ui::shell::ButtonId id) const {
+	const deluge::ui::shell::BoardProfile& p = runtime_.shell().lowering().profile();
+	for (size_t i = 0; i < p.button_by_matrix.size(); ++i) {
+		if (p.button_by_matrix[i] == id && id != deluge::ui::shell::ButtonId::None) {
+			return deluge::hid::button::fromXY(static_cast<int32_t>(i % p.button_cols),
+			                                   static_cast<int32_t>(i / p.button_cols));
+		}
+	}
+	return std::nullopt;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Leaving
 // ---------------------------------------------------------------------------------------------
@@ -1363,3 +1449,20 @@ bool ShellHostUI::pitchBendReceivedForMidiLearn(deluge::midi::GroupRef from, int
 
 // SDRAM: the guest is menu-time state, never read by the audio tier or an interrupt. Its shell is the runtime's.
 PLACE_SDRAM_BSS deluge::gui::ui::ShellHostUI shellHostUI{deluge::gui::ui::shellRuntime()};
+
+namespace deluge::gui::ui {
+namespace {
+/// @brief `ShellHostUI::takeForwarded`, as the shell asks it.
+class GuestForwards final : public deluge::ui::shell::HostForwards {
+public:
+	bool take(const deluge::ui::shell::UiEvent& event, uint32_t now_ms) override {
+		return shellHostUI.takeForwarded(event, now_ms);
+	}
+};
+} // namespace
+
+deluge::ui::shell::HostForwards& guestForwards() {
+	PLACE_SDRAM_DATA static GuestForwards forwards; // its vtable pointer is a non-zero initial value
+	return forwards;
+}
+} // namespace deluge::gui::ui
