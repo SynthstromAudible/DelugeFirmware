@@ -50,6 +50,8 @@ std::array<RecordingChange, kRecordingChanges> g_changes{};
 std::atomic<uint8_t> g_changes_count{0};
 /// A change was lost to a full table: the history breaks at the drain.
 std::atomic<bool> g_changes_overflowed{false};
+/// The changes lost to a full table.
+std::atomic<uint32_t> g_changes_lost{0};
 
 /// The changes taken off the table for recording: interaction tier only, filled and read in one drain.
 std::array<RecordingChange, kRecordingChanges> g_taken_changes{};
@@ -70,13 +72,6 @@ public:
 private:
 	std::optional<AudioExcludedSection> section_;
 };
-
-/// @return The room for @p kind: a note waiting for its row and a finished audio take may use the room kept for them.
-std::size_t room_for(RecordingChange::Kind kind) {
-	const bool kept = kind == RecordingChange::Kind::NOTE_DEFERRED || kind == RecordingChange::Kind::TAKE_FINISHED
-	                  || kind == RecordingChange::Kind::AUDIO_TAKE_FINISHED;
-	return kept ? kRecordingChanges : kRecordingChanges - kKeptRoom;
-}
 
 /// The undo step the drain records into: its pass's, asked for once per run of one pass's changes.
 class DrainStep {
@@ -290,12 +285,17 @@ void note_recording_change(RecordingChange change) {
 	change.pass = playback::current_pass();
 	TableWrite write;
 	const uint8_t count = g_changes_count.load(std::memory_order_relaxed);
-	if (count >= room_for(change.kind)) {
+	if (count >= kRecordingChanges) {
 		g_changes_overflowed.store(true, std::memory_order_relaxed);
+		g_changes_lost.fetch_add(1, std::memory_order_relaxed);
 		return;
 	}
 	g_changes[count] = change;
 	g_changes_count.store(count + 1, std::memory_order_release);
+}
+
+uint32_t recording_changes_lost() {
+	return g_changes_lost.load(std::memory_order_relaxed);
 }
 
 void note_audio_take_finished(const AudioClip& clip, bool pre_margin, bool record) {

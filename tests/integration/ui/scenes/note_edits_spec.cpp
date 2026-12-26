@@ -586,23 +586,6 @@ describe note_edits("the note Edits and their inverses", ${
 		let_go();
 	});
 
-	it("puts a recorded note back from its own values, whatever the row holds by then", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		spec::add_note(f.clip, 60, 0, 12);
-		const NoteRowAddress row = row_address(f, 60);
-		NoteRow& r = *f.clip->getNoteRowForYNote(60);
-		NoteVector before = r.notes();
-		spec::add_note(f.clip, 60, 48, 12); // the take adds a note
-		Context ctx{*f.song, f.song->project};
-		deluge::edits::RecordedNotes take{row, deluge::edits::RecordedNotes::diff(before, r.notes())};
-		r.write_notes().erase(r.write_notes().begin() + 1, r.write_notes().begin() + 2); // a length change's undo trims it first
-		Inverse redo = applied(ctx, take);
-		expect(notes_at(f, 60)).to_equal(std::size_t{1});
-		Inverse again = applied(ctx, *redo); // the redo has the note's own values
-		expect(notes_at(f, 60)).to_equal(std::size_t{2});
-		expect(note_at(f, 60, 1).pos).to_equal(48);
-	});
-
 	it("moves a reversed take's wrapped note to the row's end under one section", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);

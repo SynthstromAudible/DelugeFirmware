@@ -1,6 +1,5 @@
 #include "model/edits/record_note.h"
 
-#include "base/error.h"
 #include "libdeluge/system.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -17,138 +16,11 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/recording_pass.h"
-#include "project/note_address.h"
-#include "util/exceptions.h"
 #include "util/structural_edit_probe.h"
 
 import std.compat;
 
 namespace deluge::edits {
-
-namespace {
-
-/// @return Whether two notes at one position differ in anything a recording write changes.
-bool differ(const Note& a, const Note& b) {
-	return a.length != b.length || a.velocity != b.velocity || a.lift != b.lift || a.probability != b.probability
-	       || !(a.iterance == b.iterance) || a.fill != b.fill || !(a.anchor == b.anchor);
-}
-
-/// @return The index of the note at @p pos in @p notes, or -1.
-int32_t index_at(NoteVector& notes, int32_t pos) {
-	const int32_t i = notes.first_at_or_after(pos);
-	return i < std::ssize(notes) && notes[i].pos == pos ? i : -1;
-}
-
-/// @brief Puts @p note into @p notes at its position.
-void insert_note(NoteVector& notes, const Note& note) {
-	const int32_t i = notes.insert_sorted(note.pos).value_or(-1);
-	if (i >= 0) {
-		notes[i] = note;
-	}
-}
-
-/// @return The changes a write made to a row, as RecordedNotes; none with no step to record into or no room.
-Inverse recorded(const Context& ctx, project::NoteRowAddress row, const std::optional<NoteVector>& before,
-                 const NoteVector& after) {
-	if (ctx.step == nullptr || !before) {
-		return Inverse{};
-	}
-	try {
-		return make_inverse<RecordedNotes>(row, RecordedNotes::diff(*before, after));
-	} catch (deluge::exception&) {
-		return Inverse{};
-	}
-}
-
-/// @return A copy of @p notes to diff against, when there is a step to record into.
-std::optional<NoteVector> before_of(const Context& ctx, const NoteVector& notes) {
-	if (ctx.step == nullptr) {
-		return std::nullopt; // nothing records it: no snapshot (an arrangement take, a menu up)
-	}
-	try {
-		AudioExcludedSection section; // a render-tier write cannot move the array under the copy
-		return notes;
-	} catch (deluge::exception&) {
-		return std::nullopt;
-	}
-}
-
-} // namespace
-
-std::vector<RecordedNotes::Entry> RecordedNotes::diff(const NoteVector& before, const NoteVector& after) {
-	std::vector<Entry> entries;
-	int32_t b = 0;
-	int32_t a = 0;
-	while (b < std::ssize(before) || a < std::ssize(after)) {
-		if (a == std::ssize(after) || (b < std::ssize(before) && before[b].pos < after[a].pos)) {
-			entries.push_back({.kind = Entry::Kind::REMOVED, .before = before[b++]});
-		}
-		else if (b == std::ssize(before) || after[a].pos < before[b].pos) {
-			entries.push_back({.kind = Entry::Kind::ADDED, .after = after[a++]});
-		}
-		else {
-			if (differ(before[b], after[a])) {
-				entries.push_back({.kind = Entry::Kind::CHANGED, .before = before[b], .after = after[a]});
-			}
-			b++;
-			a++;
-		}
-	}
-	return entries;
-}
-
-std::expected<Inverse, Error> RecordedNotes::apply(Context& ctx) {
-	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
-	if (!target) {
-		return std::unexpected(Error::BUG);
-	}
-	NoteVector& notes = target->row->write_notes();
-	std::vector<Entry> opposite;
-	opposite.reserve(entries_.size());
-	// Newest first: each entry holds its own values, so none depends on what an earlier undo left in the row
-	for (const Entry& entry : entries_) {
-		switch (entry.kind) {
-		case Entry::Kind::ADDED:
-			if (const int32_t i = index_at(notes, entry.after.pos); i >= 0) {
-				notes.erase(notes.begin() + i, notes.begin() + i + 1);
-			}
-			opposite.push_back({.kind = Entry::Kind::REMOVED, .before = entry.after});
-			break;
-		case Entry::Kind::REMOVED:
-			// Put back where nothing is; a note there now is another, which a redo must not take away
-			if (index_at(notes, entry.before.pos) < 0) {
-				insert_note(notes, entry.before);
-				opposite.push_back({.kind = Entry::Kind::ADDED, .after = entry.before});
-			}
-			break;
-		case Entry::Kind::CHANGED:
-			// diff() makes a CHANGED only for one position: a moved note is a REMOVED and an ADDED
-			if (const int32_t i = index_at(notes, entry.after.pos); i >= 0) {
-				notes[i] = entry.before;
-			}
-			opposite.push_back({.kind = Entry::Kind::CHANGED, .before = entry.after, .after = entry.before});
-			break;
-		}
-	}
-	std::ranges::reverse(opposite); // the redo replays them oldest first
-	target->clip->expectEvent();
-	return make_inverse<RecordedNotes>(row_, std::move(opposite));
-}
-
-uint64_t RecordedNotes::merge_scope() const noexcept {
-	return row_scope(row_);
-}
-
-bool RecordedNotes::absorb(ReversibleEdit& newer) {
-	auto& later = static_cast<RecordedNotes&>(newer);
-	try {
-		entries_.insert(entries_.begin(), std::make_move_iterator(later.entries_.begin()),
-		                std::make_move_iterator(later.entries_.end()));
-	} catch (deluge::exception&) {
-		return false; // no room: the history breaks
-	}
-	return true;
-}
 
 int32_t write_recorded_note_on(NoteRow& row, ModelStackWithNoteRow* stack, int32_t pos, uint8_t velocity,
                                bool reversed) {

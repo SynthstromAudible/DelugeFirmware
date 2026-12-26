@@ -385,6 +385,26 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+	it("counts a report the full table cannot hold, and the render writes nothing instead", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 48, 12);
+		fresh(*f.song);
+		const int32_t length = f.clip->loopLength();
+		const uint32_t lost = deluge::channel::recording_changes_lost();
+		for (std::size_t n = 0; n < deluge::channel::kRecordingChanges; n++) {
+			deluge::channel::note_recording_change({.kind = Kind::TAKE_FINISHED, .clip = id_of(*f.clip)});
+		}
+		expect(deluge::channel::recording_changes_lost()).to_equal(lost);
+		const uint32_t writes = deluge::render_record_writes();
+		render_extend(*f.clip, length * 2);
+		expect(deluge::channel::recording_changes_lost()).to_equal(lost + 1);
+		expect(deluge::render_record_writes()).to_equal(writes);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(actionLogger.history_broken()).to_be_true();
+		expect(f.clip->loopLength()).to_equal(length); // the lost extend wrote nothing
+		fresh(*f.song);
+	});
+
 	it("skips the reports of a clip that went", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
@@ -538,21 +558,6 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::channel::record_recording_changes(*f.song);
 		expect(notes_at(f, 70)).to_equal(std::size_t{1});
 		expect(actionLogger.firstAction[BEFORE]).to_be_null();
-		fresh(*f.song);
-	});
-
-	it("breaks the history when changes overflow the table, and still adds a note waiting for its row", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		fresh(*f.song);
-		for (std::size_t i = 0; i <= deluge::channel::kRecordingChanges - deluge::channel::kKeptRoom; i++) {
-			deluge::channel::note_recording_change(
-			    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .new_length = 96});
-		}
-		deluge::channel::note_recording_change(
-		    {.kind = Kind::NOTE_DEFERRED, .clip = id_of(*f.clip), .y = 70, .after = note_of(0, 1)});
-		deluge::channel::record_recording_changes(*f.song);
-		expect(actionLogger.history_broken()).to_be_true();
-		expect(notes_at(f, 70)).to_equal(std::size_t{1});
 		fresh(*f.song);
 	});
 
@@ -788,23 +793,6 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
-	it("breaks the history when changes overflow the table, and still lands every finished take's sample", _ {
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		fresh(*f.song);
-		seed_before(*f.clip);
-		for (std::size_t i = 0; i <= deluge::channel::kRecordingChanges - deluge::channel::kKeptRoom; i++) {
-			deluge::channel::note_recording_change(
-			    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .new_length = 96});
-		}
-		// More takes ending together than a table of their own held
-		for (std::size_t i = 0; i < 5; i++) {
-			finish_take(*f.clip, kTake, 10, 5000, false, true);
-		}
-		deluge::channel::record_recording_changes(*f.song);
-		expect(actionLogger.history_broken()).to_be_true();
-		expect(sample_record(*f.clip)).to_equal(SampleRecord{kTake, 10, 5000, 0, kTake});
-		fresh(*f.song);
-	});
 });
 // clang-format on
 

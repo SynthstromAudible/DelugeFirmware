@@ -38,13 +38,12 @@ using Inverse = std::unique_ptr<ReversibleEdit, InverseDelete>;
 enum class MergeKey : uint8_t {
 	SWING,          ///< The swing amount: a knob turned on and on is one step.
 	MIDI_TRANSPOSE, ///< A run of MIDI transposes: one step, its inverse growing to cover the run (ChangeScale).
-	RowRun,      ///< A run of turns on one row (a nudge, a quantize, a repeat): one step, its pairs the run's (scoped
-	             ///< by the row).
-	ROW_SHIFT,   ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
-	CLIP_SHIFT,  ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
-	CLIP_LENGTH, ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
-	RECORDED_NOTES,    ///< A take's recorded notes on one row: exact changes, the newest first (scoped by row).
-	CLIP_SECTION,      ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
+	RowRun,       ///< A run of turns on one row (a nudge, a quantize, a repeat): one step, its pairs the run's (scoped
+	              ///< by the row).
+	ROW_SHIFT,    ///< A run of one row's rotations: one inverse, its amount the run's (scoped by row).
+	CLIP_SHIFT,   ///< A run of one clip's shifts: one inverse, its amount the run's (scoped by clip).
+	CLIP_LENGTH,  ///< A run of one clip's length turns: the step gathers its states, the oldest kept (scoped by clip).
+	CLIP_SECTION, ///< A run of one clip's section turns: the step keeps the oldest section (scoped by clip).
 	CLIP_LAUNCH_STYLE, ///< A run of one clip's launch-style moves: the step keeps the oldest style (scoped by clip).
 	BASELINE,          ///< A run of turns on one baseline (Track Link): the step keeps the oldest value (scoped by the
 	                   ///< baseline).

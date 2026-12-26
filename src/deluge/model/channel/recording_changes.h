@@ -37,11 +37,15 @@ class Song;
 /// it in the record.
 namespace deluge::channel {
 
-/// The changes noted between two drains.
-inline constexpr std::size_t kRecordingChanges = 64;
-/// Of those, the room kept for the changes whose loss loses more than their undo: a note waiting for its row loses the
-/// note, a finished audio take its sample's record.
-inline constexpr std::size_t kKeptRoom = 8;
+/// The early notes (or notes waiting for their row) one take's start may report: a player's chord with MIDI's held
+/// notes.
+inline constexpr std::size_t kEarlyNotesPerBlock = 32;
+/// The takes one render block may reach the end of at once: a scene launch's.
+inline constexpr std::size_t kTakesPerBlock = 16;
+/// The changes noted between two drains: one render block's worst case. Each take reports at most an extend and one
+/// finish (TAKE_FINISHED, AUDIO_TAKE_FINISHED or TAKE_ABORTED); one start reports its early notes. A drain runs before
+/// every job, so a block's reports rarely meet another's.
+inline constexpr std::size_t kRecordingChanges = (2 * kTakesPerBlock) + kEarlyNotesPerBlock;
 
 /// @brief One change the render made to a recording take.
 struct RecordingChange {
@@ -76,12 +80,15 @@ struct RecordingChange {
 	Note after;                     ///< NOTE_ADDED, NOTE_DEFERRED: the note to add.
 };
 
-/// @brief [audio] [interaction] Notes @p change; on a full table the history breaks at the next drain.
+/// @brief [audio] [interaction] Notes @p change. A full table counts it lost (recording_changes_lost()): the take
+///        misses it, the history breaks at the next drain, and the render writes nothing instead.
 void note_recording_change(RecordingChange change);
 
+/// @return [interaction] The changes a full table could not hold, since the program began.
+[[nodiscard]] uint32_t recording_changes_lost();
+
 /// @brief [audio] [interaction] Notes that @p clip's audio take took its sample, which the clip's holder now has: the
-///        drain lands it in the clip's record (land_audio_take()), its undo in the take's step when @p record. It uses
-///        the room kept for it: only a table full of kept changes loses it, and then the history breaks.
+///        drain lands it in the clip's record (land_audio_take()), its undo in the take's step when @p record.
 /// @param pre_margin Whether the take kept a margin before its start.
 void note_audio_take_finished(const AudioClip& clip, bool pre_margin, bool record);
 
