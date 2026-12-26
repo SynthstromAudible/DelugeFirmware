@@ -4507,8 +4507,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 
 	// The render writes no record of the finish: it notes which rows are still auditioned, and the drain trims the
 	// take, moves a note quantized to its end into the next overdub and lengthens a held note to the end, in the take's
-	// step (finish_take_notes()). The arrangement's takes record no undo: the render finishes those at once; a finish
-	// off the render lands at once too.
+	// step (finish_take_notes()); the arrangement's takes, with no undo. A finish off the render lands at once.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
 		row.ignoreNoteOnsBefore_ = 0; // all notes should be recorded
@@ -4523,13 +4522,17 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			}
 		}
 	}
-	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		finish_take_notes([](const NoteRow&, const Note&) {});
+	const bool arrangement = playbackHandler.recording == RecordingMode::ARRANGEMENT;
+	if (!deluge::memory::onRenderTier()) {
+		// A finish off the render (a tempoless take's, an arrangement take's ended by a stop) lands at once: a length
+		// written next must meet it done. The arrangement's takes record no undo.
+		deluge::channel::land_take_finish(
+		    *modelStack->song, *this, newInstrumentClip,
+		    arrangement ? nullptr : actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()));
 	}
-	else if (!deluge::memory::onRenderTier()) {
-		// A finish off the render (a tempoless take's) lands at once: a length written next must meet it done
-		deluge::channel::land_take_finish(*modelStack->song, *this, newInstrumentClip,
-		                                  actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()));
+	else if (arrangement) {
+		deluge::channel::note_recording_change(
+		    {.kind = deluge::channel::RecordingChange::Kind::TAKE_FINISHED, .clip = deluge::project::ClipId{id()}});
 	}
 	else {
 		deluge::channel::note_recording_change(

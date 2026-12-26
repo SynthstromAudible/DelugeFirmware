@@ -635,6 +635,34 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+	it("reports an arrangement take's finish, and the drain finishes its notes with no undo", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const int32_t length = f.clip->loopLength();
+		spec::add_note(f.clip, 60, 0, 12);
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		expect(spec::record_live_note(*f.song, *f.clip, 60, length - 24)).not_().to_equal(0);
+		const int32_t recorded = f.clip->getNoteRowForYNote(60)->notes()[1].length;
+		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
+		melodic.notesAuditioned[60] = {.velocity = 90, .still_active = true}; // held as the take ends
+		Action* const newest = actionLogger.firstAction[BEFORE];
+		const uint32_t writes = deluge_render_note_row_writes();
+		deluge::memory::noteRenderBlock(true);
+		f.clip->finishLinearRecording(stack, nullptr, 0);
+		deluge::memory::noteRenderBlock(false);
+		melodic.notesAuditioned.erase(60);
+		expect(deluge_render_note_row_writes()).to_equal(writes);
+		expect(f.clip->getNoteRowForYNote(60)->notes()[1].length).to_equal(recorded);
+		deluge::channel::record_recording_changes(*f.song);
+		playbackHandler.recording = RecordingMode::OFF;
+		expect(f.clip->getNoteRowForYNote(60)->notes()[1].length).to_equal(24);
+		expect(actionLogger.firstAction[BEFORE]).to_equal(newest); // the arrangement's takes record no undo
+		fresh(*f.song);
+	});
+
 	it("lengthens a held note to the end at the drain, and the next clip does not play it again", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const int32_t length = f.clip->loopLength();
@@ -760,7 +788,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		const int32_t length = f.clip->loopLength();
 		render_extend(*f.clip, length * 2);
 		deluge::channel::record_take(*f.song);
-		const Action* newest = actionLogger.firstAction[BEFORE];
+		Action* const newest = actionLogger.firstAction[BEFORE];
 		expect(newest).not_().to_be_null();
 		expect(newest != nullptr && newest->owner
 		           ? std::to_underlying(std::get<deluge::playback::RecordingPass>(*newest->owner))
