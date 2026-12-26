@@ -58,6 +58,11 @@ public:
 	using BoardHost = bool (*)(deluge::ui::shell::Shell& shell, uint32_t now_ms);
 	/// @brief Ask @p host first on each pass from the next on; null for none.
 	void set_board_host(BoardHost host) { board_host_ = host; }
+	/// @brief Whether a stem export runs, which the pass asks before it lowers anything: pads and encoders do nothing
+	///        meanwhile (`InputLowering::set_exporting`).
+	using Exporting = bool (*)();
+	/// @brief Ask @p exporting on each pass from the next on; null for never.
+	void set_exporting(Exporting exporting) { exporting_ = exporting; }
 
 	/// @brief The shell the services serve.
 	[[nodiscard]] deluge::ui::shell::Shell& shell() { return shell_; }
@@ -87,6 +92,7 @@ private:
 	Tick tick_ = &App::shell_tick;
 	BoardObserver board_observer_ = nullptr;
 	BoardHost board_host_ = nullptr;
+	Exporting exporting_ = nullptr;
 	deluge::ui::scenes::services::MidiLearn learn_;
 	deluge::ui::scenes::services::ModKnobs knobs_;
 	deluge::ui::scenes::services::GlobalControls controls_;

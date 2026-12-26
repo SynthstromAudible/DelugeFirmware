@@ -390,6 +390,9 @@ public:
 	void set_input_lock(bool locked) { input_locked_ = locked; }
 	/// @brief Is the input lock taken?
 	bool input_locked() const { return input_locked_; }
+	/// @brief Whether a stem export runs: pads and encoders are dropped meanwhile, buttons are not (BACK cancels it).
+	/// @param exporting True while it runs.
+	void set_exporting(bool exporting) { exporting_ = exporting; }
 	/// @brief How many routed events have been dropped because nothing drained the FIFO.
 	///
 	/// Should stay at zero; a non-zero count means the shell missed ticks.
@@ -543,6 +546,7 @@ private:
 
 	bool sd_busy_ = false;
 	bool input_locked_ = false;
+	bool exporting_ = false; ///< `set_exporting`
 
 	ui::widgets::core::InputSnapshot snap_{};
 	ui::widgets::core::RepaintGate widgets_gate_;

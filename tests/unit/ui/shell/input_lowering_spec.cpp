@@ -434,6 +434,28 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.held().has(ButtonId::Record)).to_be_false();
 	});
 
+	it("drops pads and encoders while a stem export runs, and lets buttons through", _ {
+		// `origin/main:src/deluge/hid/matrix/matrix_driver.cpp` and `hid/encoder_input.cpp` act on no pad and no
+		// encoder while `stemExport.processStarted`; buttons still reach the UI, BACK to cancel the export.
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(1);
+		in.set_exporting(true);
+		in.on_board_event(pad_ev(3, 5, 90), 1);
+		in.on_encoder_edges(3, 2, 1);                     // a select detent
+		in.on_board_event(button_ev(7, 1, true), 1);      // Back
+		UiEvent e;
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Button);
+		expect(e.button).to_equal(ButtonId::Back);
+		expect(in.next(e)).to_be_false();
+		expect(in.held_pads().test(3, 5)).to_be_false();
+
+		in.set_exporting(false);
+		in.on_board_event(pad_ev(3, 5, 90), 2);
+		expect(in.next(e)).to_be_true();
+		expect(e.kind).to_equal(UiEvent::Kind::Pad);
+	});
+
 	it("builds the toolkit InputSnapshot from this tick's events", _ {
 		InputLowering in(uitest::test_profile_input(), {});
 		in.begin_tick(4242);

@@ -17,6 +17,7 @@
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "processing/stem_export/stem_export.h"
 #include "runtime/app_loop.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/shell.h"
@@ -131,6 +132,7 @@ void register_ui_job() {
 	legacy_app().set_tick(&host_tick);
 	legacy_app().set_board_observer(&observe_board);
 	legacy_app().set_board_host(&take_load_window);
+	legacy_app().set_exporting([] { return stemExport.processStarted; });
 	deluge::gui::ui::ShellRuntime::setPassDrivesInput(true);
 	// The root views' claims and knob presentation, which their legacy hosts ran around the shell.
 	legacy_app().shell().set_reads_board(true);
@@ -146,6 +148,7 @@ void hand_input_to_legacy() {
 	legacy_app().knobs().set_root_presentation(nullptr);
 	legacy_app().shell().set_host_forwards(nullptr);
 	legacy_app().set_board_host(nullptr);
+	legacy_app().set_exporting(nullptr);
 	legacy_app().set_board_observer(nullptr);
 	legacy_app().controls().set_host_runs_tail(true);
 }

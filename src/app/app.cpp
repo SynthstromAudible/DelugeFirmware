@@ -39,6 +39,7 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 	if (board_host_ != nullptr && board_host_(shell_, now_ms)) {
 		return std::nullopt;
 	}
+	shell_.lowering().set_exporting(exporting_ != nullptr && exporting_());
 	bool fed = false;
 	DelugeInputEvent event;
 	while (deluge_control_poll_event(&event)) {

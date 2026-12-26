@@ -243,6 +243,10 @@ void InputLowering::on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool sho
 
 void InputLowering::dispatch(const DelugeInputEvent& ev, uint32_t now_ms, bool shortcut_without_shift,
                              uint64_t time_us) {
+	// A stem export acts on no pad and no encoder, as main's matrix driver and encoder task.
+	if (exporting_ && (ev.kind == DELUGE_EVENT_PAD || ev.kind == DELUGE_EVENT_ENCODER)) {
+		return;
+	}
 	switch (ev.kind) {
 	case DELUGE_EVENT_PAD:
 		on_pad(ev.x, ev.y, static_cast<uint8_t>(ev.value), shortcut_without_shift);
@@ -295,7 +299,7 @@ void InputLowering::set_sd_busy(bool busy) {
 }
 
 void InputLowering::on_encoder_edges(uint8_t index, int8_t edges, uint32_t now_ms, uint64_t time_us) {
-	if (input_locked_) {
+	if (input_locked_ || exporting_) {
 		return;
 	}
 	if (sd_busy_) {
