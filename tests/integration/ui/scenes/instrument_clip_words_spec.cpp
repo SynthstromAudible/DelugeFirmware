@@ -60,12 +60,12 @@ describe instrument_clip_words("ui/scenes/instrument_clip words", $ {
 			for (int8_t direction : {int8_t{-1}, int8_t{1}}) {
 				const services::QuantizeWords start = services::quantize_start_words(direction, reach);
 				expect(start.text).to_equal(legacy_start(direction, mode));
-				expect(static_cast<int32_t>(start.popup_type)).to_equal(static_cast<int32_t>(PopupType::QUANTIZE));
+				expect(static_cast<int32_t>(start.popup_type)).to_equal(static_cast<int32_t>(PopupType::Quantize));
 			}
 			for (int8_t amount = -10; amount <= 10; ++amount) {
 				const services::QuantizeWords p = services::quantize_words(amount, reach);
 				expect(p.text).to_equal(legacy_amount(amount, mode));
-				expect(static_cast<int32_t>(p.popup_type)).to_equal(static_cast<int32_t>(PopupType::QUANTIZE));
+				expect(static_cast<int32_t>(p.popup_type)).to_equal(static_cast<int32_t>(PopupType::Quantize));
 			}
 		}
 	});
@@ -76,7 +76,7 @@ describe instrument_clip_words("ui/scenes/instrument_clip words", $ {
 		expect(ic::nudge_popup(false, 12).text).to_equal(std::string{"Note nudge: 12"});
 		expect(ic::nudge_popup(false, -5).text).to_equal(std::string{"Note nudge: -5"});
 		expect(static_cast<int32_t>(ic::nudge_popup(false, 0).popup_type))
-		    .to_equal(static_cast<int32_t>(PopupType::GENERAL));
+		    .to_equal(static_cast<int32_t>(PopupType::General));
 	});
 });
 // clang-format on

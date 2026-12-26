@@ -1,36 +1,14 @@
 #pragma once
 #include "base/error.h"
 #include "base/notify/message.h"
+#include "base/notify/popup_type.h"
 #include "libdeluge/tier.h"
 import std.compat;
 import deluge.base.text.number_format;
 
 extern "C" {}
 
-enum class PopupType {
-	NONE,
-	/// Default popup type, if not specified.
-	GENERAL,
-	/// Used for popups generated during file loading.
-	LOADING,
-	/// Popup shown when editing note or row probability.
-	PROBABILITY,
-	/// Popup shown when editing note or row iterance.
-	ITERANCE,
-	/// Popup shown when editing note or row fill.
-	FILL,
-	/// Swing amount and interval
-	SWING,
-	/// Tempo
-	TEMPO,
-	/// Quantize and humanize
-	QUANTIZE,
-	/// Threshold Recording Mode
-	THRESHOLD_RECORDING_MODE,
-	/// Used for popups in the horizontal menu when changing value
-	NOTIFICATION,
-	// Note: Add here more popup types
-};
+using PopupType = deluge::base::notify::PopupType;
 
 namespace deluge::hid {
 
@@ -43,17 +21,17 @@ public:
 	constexpr virtual size_t getNumBrowserAndMenuLines() = 0;
 
 	virtual void displayPopup(char const* newText, int8_t numFlashes = 3, bool alignRight = false,
-	                          uint8_t drawDot = 255, int32_t blinkSpeed = 1, PopupType type = PopupType::GENERAL) = 0;
+	                          uint8_t drawDot = 255, int32_t blinkSpeed = 1, PopupType type = PopupType::General) = 0;
 
 	virtual void displayPopup(uint8_t val, int8_t numFlashes = 3, bool alignRight = false, uint8_t drawDot = 255,
-	                          int32_t blinkSpeed = 1, PopupType type = PopupType::GENERAL) {
+	                          int32_t blinkSpeed = 1, PopupType type = PopupType::General) {
 		char valStr[4] = {0};
 		(void)deluge::base::text::format_int(valStr, val);
 		displayPopup(valStr, numFlashes, alignRight, drawDot, blinkSpeed, type);
 	}
 
-	virtual void popupText(char const* text, PopupType type = PopupType::GENERAL) = 0;
-	virtual void popupTextTemporary(char const* text, PopupType type = PopupType::GENERAL) = 0;
+	virtual void popupText(char const* text, PopupType type = PopupType::General) = 0;
+	virtual void popupTextTemporary(char const* text, PopupType type = PopupType::General) = 0;
 
 	virtual void cancelPopup() = 0;
 	/// @brief Draws the halt screen (`halt_screen.h`) straight to the panel and returns: the halt hook's last step,

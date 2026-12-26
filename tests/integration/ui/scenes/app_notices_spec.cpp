@@ -155,7 +155,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		deluge::base::notify::notice_text("SAVED");
 		drain_notifications();
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{1});
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_false();
+		expect(display->hasPopupOfType(PopupType::General)).to_be_false();
 
 		(void)shellHostUI.timerCallback(); // the guest owns the queue while current, and pops it
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
@@ -178,7 +178,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 
 		deluge::base::notify::notice_text("SD CARD ERROR");
 		(void)shellHostUI.timerCallback(); // the guest's shell pops it into its own popup
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_be_false();
+		expect(display->hasPopupOfType(PopupType::General)).to_be_false();
 
 		// 300 ms on, the menu leaves and nothing that takes input is left, so the guest's next tick closes it.
 		AudioEngine::audioSampleTimer += 300 * 44;

@@ -27,10 +27,10 @@ describe oled_popup_spec_body("hid::display::OLED's popup under the working anim
 		expect(oled.hasPopup()).to_equal(false);
 
 		oled.displayError(Error::FILE_CORRUPTED); // any error shows the same way
-		expect(oled.hasPopupOfType(PopupType::GENERAL)).to_equal(true);
+		expect(oled.hasPopupOfType(PopupType::General)).to_equal(true);
 		oled.displayLoadingAnimationText("Loading", false, true);
 		oled.removeLoadingAnimation();
-		expect(oled.hasPopupOfType(PopupType::GENERAL)).to_equal(true);
+		expect(oled.hasPopupOfType(PopupType::General)).to_equal(true);
 
 		oled.cancelPopup();
 		display = before;

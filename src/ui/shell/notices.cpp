@@ -414,7 +414,7 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			if (n.error_code == kErrorNone || n.error_code == kErrorAbortedByUser) {
 				break;
 			}
-			// Otherwise `displayPopup` runs with its default `type = PopupType::GENERAL` (`Display::displayPopup`'s
+			// Otherwise `displayPopup` runs with its default `type = PopupType::General` (`Display::displayPopup`'s
 			// default in `hid/display/display.h`) -- always General, never `n.popup_type` -- and the ordinary
 			// (non-persistent) timeout: `Display::displayError` never reads severity.
 			show_popup_with_timeout(profile_.error_text_or_digits(n.error_code, scratch), kPopupTypeGeneral, now_ms,
@@ -498,7 +498,7 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 			// Legacy's `display->displayNotification(title, value)` (`HorizontalMenu::displayNotification` in
 			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`).
 			notification_.show(n.notification_title(), n.notification_value(), now_ms);
-			// One popup slot: `OLED::displayNotification`'s `setupPopup(PopupType::NOTIFICATION, ...)` overwrites
+			// One popup slot: `OLED::displayNotification`'s `setupPopup(PopupType::Notification, ...)` overwrites
 			// whatever popup held it, so a live `PopupScene` or knob popup goes.
 			take_slot_for(SceneKind::Notification);
 			// Pushed -- and, when a banner is already up, removed first and pushed again, where the
@@ -515,7 +515,7 @@ void Notices::drain(base::notify::NoticeQueue& queue, uint32_t now_ms) {
 		}
 		case base::notify::Notice::Kind::CancelNotification: {
 			// Legacy's guarded cancel,
-			// `if (display->hasPopupOfType(PopupType::NOTIFICATION)) { display->cancelPopup(); }`
+			// `if (display->hasPopupOfType(PopupType::Notification)) { display->cancelPopup(); }`
 			// (`HorizontalMenu::switchHorizontalMenu` and `::endSession` in
 			// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`). Removing the banner is the same guard: it
 			// can only ever take down a notification, never a `PopupScene` or a console line.

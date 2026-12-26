@@ -221,7 +221,7 @@ private:
 		void showHalt(std::uint32_t /*site*/, std::span<const std::uint8_t> /*build_id*/,
 		              DelugeTier /*context*/) override {}
 		void displayError(Error error) override {
-			shown_ = PopupType::GENERAL;
+			shown_ = PopupType::General;
 			capture_->add(PopupEvent::Kind::ERROR_CODE, std::to_string(static_cast<int32_t>(error)),
 			              PopupEvent::Route::DISPLAY);
 		}
@@ -234,7 +234,7 @@ private:
 		// `removeWorkingAnimation` on the one implementation there is (`hid/display/oled.h`).
 		void removeLoadingAnimation() override { removeWorkingAnimation(); }
 		void displayNotification(std::string_view title, std::optional<std::string_view> value) override {
-			shown_ = PopupType::NOTIFICATION;
+			shown_ = PopupType::Notification;
 			capture_->add(PopupEvent::Kind::NOTIFICATION, banner(title, value.value_or("")),
 			              PopupEvent::Route::DISPLAY);
 		}

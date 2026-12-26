@@ -50,10 +50,13 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
+#include "deluge/deluge.h"
 #include "gui/ui/menu_view_of.h"
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
+#include "io/midi/midi_device_manager.h"
 #include "libdeluge/control_surface.h"
 #include "ports/host_ports.h"
 #include "project/clip_address.h"
@@ -2292,6 +2295,36 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_is(f, ButtonId::TapTempo, deluge::ui::widgets::core::LedState::Kind::Off)).to_be_true();
 	});
 });
+
+describe global_controls_usb_host("GlobalControls: the USB host's lines", $ {
+	it("says each USB host event on the console, as main's MIDI device manager did", _ {
+		using deluge::base::notify::UsbHostEvent;
+		GcRig rig;
+		deluge::ui::scenes::spec::PopupCapture popups;
+		for (const UsbHostEvent event : {UsbHostEvent::HubAttached, UsbHostEvent::DeviceDetached,
+		                                 UsbHostEvent::DeviceNotRecognized, UsbHostEvent::DevicesMax}) {
+			rig.gc.on_outcome(deluge::base::notify::Outcome{
+			    .kind = deluge::base::notify::OutcomeKind::UsbHostChanged,
+			    .payload = deluge::base::notify::UsbHostOutcome{.event = event}});
+		}
+		expect(popups.seen_text())
+		    .to_equal(std::string{"console: USB hub attached\nconsole: USB device detached\n"
+		                          "console: USB device not recognized\n"
+		                          "console: Maximum number of USB devices already hosted\n"});
+	});
+
+	it("raises nothing while a hub's devices are still enumerating", _ {
+		deluge::base::notify::Outcome drained;
+		while (deluge::base::notify::outcomes().pop(drained)) {}
+		setTimeUSBInitializationEnds(1 << 30);
+		MIDIDeviceManager::raiseUsbHost(deluge::base::notify::UsbHostEvent::DeviceDetached);
+		expect(deluge::base::notify::outcomes().size()).to_equal(size_t{0});
+		setTimeUSBInitializationEnds(0); // the settling period over
+		MIDIDeviceManager::raiseUsbHost(deluge::base::notify::UsbHostEvent::DeviceDetached);
+		expect(deluge::base::notify::outcomes().size()).to_equal(size_t{1});
+		while (deluge::base::notify::outcomes().pop(drained)) {}
+	});
+});
 // clang-format on
 
-DELUGE_SPEC(global_controls_spec, global_controls_spec_body)
+DELUGE_SPEC(global_controls_spec, global_controls_spec_body, global_controls_usb_host)

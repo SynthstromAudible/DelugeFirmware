@@ -22,6 +22,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "project/clip_address.h"
@@ -692,6 +693,33 @@ void GlobalControls::threshold_turn(int32_t delta) {
 
 GlobalControls::PreArm GlobalControls::pre_arm(const UiEvent& event, [[maybe_unused]] const UiContext& ctx) {
 	return {.cancel_popup = event.kind == UiEvent::Kind::Button && event.button == ButtonId::AffectEntire && event.on};
+}
+
+void GlobalControls::on_outcome(const base::notify::Outcome& outcome) {
+	if (outcome.kind != base::notify::OutcomeKind::UsbHostChanged) {
+		return;
+	}
+	const auto* const usb = base::notify::payload_of<base::notify::UsbHostOutcome>(outcome);
+	if (usb == nullptr) {
+		return;
+	}
+	// Main's USB host lines (`origin/main:src/deluge/io/midi/midi_device_manager.cpp`), on the console.
+	String text = String::STRING_FOR_USB_HUB_ATTACHED;
+	switch (usb->event) {
+	case base::notify::UsbHostEvent::HubAttached:
+		text = String::STRING_FOR_USB_HUB_ATTACHED;
+		break;
+	case base::notify::UsbHostEvent::DeviceDetached:
+		text = String::STRING_FOR_USB_DEVICE_DETACHED;
+		break;
+	case base::notify::UsbHostEvent::DeviceNotRecognized:
+		text = String::STRING_FOR_USB_DEVICE_NOT_RECOGNIZED;
+		break;
+	case base::notify::UsbHostEvent::DevicesMax:
+		text = String::STRING_FOR_USB_DEVICES_MAX;
+		break;
+	}
+	base::notify::notice_string(static_cast<uint16_t>(std::to_underlying(text)), base::notify::Notice::Kind::Console);
 }
 
 Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {

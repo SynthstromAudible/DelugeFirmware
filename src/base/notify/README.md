@@ -36,7 +36,7 @@ deluge::base::notify::notice_error_code(static_cast<int16_t>(Error::FILE_NOT_FOU
 deluge::base::notify::notice_text("Undo", deluge::base::notify::Notice::Kind::Console);
 deluge::base::notify::notice_string(static_cast<uint16_t>(deluge::l10n::String::STRING_FOR_UNDO),
                                     deluge::base::notify::Notice::Kind::Text,
-                                    static_cast<uint8_t>(PopupType::SWING));
+                                    std::to_underlying(deluge::base::notify::PopupType::Swing));
 ```
 
 Callers almost always want the typed layer instead — `src/deluge/util/notify.h`, which knows
@@ -53,10 +53,9 @@ deluge::base::notify::notice_working("Loading");
 deluge::base::notify::notice_clear_working();
 ```
 
-A popup type (`hid/display/display.h`'s `PopupType`) is passed as `static_cast<uint8_t>(PopupType::X)`
-— `util/notify.h` deliberately does not include that header; it pulls in `l10n.h` and more, and
-the cast moves to a typed one once `PopupType` moves into `notify`. `popup_type == 0` means
-"unspecified"; the drain maps that to `PopupType::GENERAL`, not `PopupType::NONE`.
+A popup type (`base/notify/popup_type.h`'s `PopupType`) travels as its bare value,
+`std::to_underlying(PopupType::Swing)`. `popup_type == 0` means "unspecified"; the drain maps that to
+`PopupType::General`, not `PopupType::None`.
 
 ## The drain
 

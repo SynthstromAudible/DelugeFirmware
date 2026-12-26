@@ -362,7 +362,7 @@ void watchLoadNotices(const deluge::base::notify::Notice& n, deluge::base::notif
 	if (turn != deluge::base::notify::NoticeTurn::Pushed) {
 		return;
 	}
-	if (n.kind == Notice::Kind::Text && n.popup_type == static_cast<uint8_t>(PopupType::LOADING)) {
+	if (n.kind == Notice::Kind::Text && n.popup_type == static_cast<uint8_t>(PopupType::Loading)) {
 		g_loadingPopup = n.token;
 	}
 	else if (n.kind == Notice::Kind::Working) {

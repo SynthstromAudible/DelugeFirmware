@@ -16,11 +16,10 @@
  */
 
 #include "io/midi/midi_device_manager.h"
-#include "base/notify/message.h"
+#include "base/notify/outcome.h"
 #include "board_config.h" // PLACE_SDRAM_TEXT: connect, disconnect, boot and settings paths
 #include "definitions_cxx.hpp"
 #include "deluge/deluge.h" // setTimeUSBInitializationEnds (app-owned popup-suppression window)
-#include "hid/display/display.h"
 #include "io/midi/device_app.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/learned_midi.h"
@@ -35,6 +34,7 @@
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
+#include "util/outcome.h"
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
@@ -71,6 +71,15 @@ void insertSorted(Endpoint* endpoint) {
 	    endpoint);
 }
 } // namespace
+
+/// @brief Tell the UI what the USB host stack did, once USB has finished booting (the boot's own attaches show
+///        nothing).
+void raiseUsbHost(deluge::base::notify::UsbHostEvent event) {
+	if (usbInitializationPeriodComplete()) {
+		deluge::outcome::raise(deluge::base::notify::OutcomeKind::UsbHostChanged,
+		                       deluge::base::notify::UsbHostOutcome{.event = event});
+	}
+}
 
 namespace {
 /// DIN's endpoint: one port, which sends and hears everything.
@@ -206,19 +215,19 @@ void slowRoutine() {
 	     usbEvent = deluge_midi_poll_usb_host_event()) {
 		switch (usbEvent) {
 		case DELUGE_USB_HOST_HUB_ATTACHED:
-			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbHubAttached);
+			raiseUsbHost(deluge::base::notify::UsbHostEvent::HubAttached);
 			// A hub enumerates many devices at once; suppress the per-device
 			// popups for ~2s (was setTimeUSBInitializationEnds(44100 << 1)).
 			setTimeUSBInitializationEnds(kSampleRate * 2);
 			break;
 		case DELUGE_USB_HOST_DEVICE_DETACHED:
-			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbDeviceDetached);
+			raiseUsbHost(deluge::base::notify::UsbHostEvent::DeviceDetached);
 			break;
 		case DELUGE_USB_HOST_DEVICE_NOT_RECOGNIZED:
-			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbDeviceNotRecognized);
+			raiseUsbHost(deluge::base::notify::UsbHostEvent::DeviceNotRecognized);
 			break;
 		case DELUGE_USB_HOST_DEVICES_MAX:
-			consoleMessageIfAllBootedUp(deluge::base::notify::Message::UsbDevicesMax);
+			raiseUsbHost(deluge::base::notify::UsbHostEvent::DevicesMax);
 			break;
 		case DELUGE_USB_HOST_NONE:
 			break;

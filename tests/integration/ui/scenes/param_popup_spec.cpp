@@ -141,7 +141,7 @@ struct SpyDisplay final : deluge::hid::Display {
 	void displayLoadingAnimationText(char const*, bool, bool) override {}
 	void removeLoadingAnimation() override {}
 	bool hasPopup() override { return showing; }
-	bool hasPopupOfType(PopupType type) override { return showing && type == PopupType::NOTIFICATION; }
+	bool hasPopupOfType(PopupType type) override { return showing && type == PopupType::Notification; }
 	void consoleText(char const*) override {}
 	void timerRoutine() override {}
 
@@ -256,7 +256,7 @@ describe param_popup_spec_body("scenes::overlay::ParamPopupScene", $ {
 			expect(std::string{param_popup_scene().shown_name()}).to_equal("Master level");
 			expect(std::string{param_popup_scene().shown_value()}).to_equal("25");
 			display->displayNotification(param_popup_scene().shown_name(), param_popup_scene().shown_value());
-			expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_be_true();
+			expect(display->hasPopupOfType(PopupType::Notification)).to_be_true();
 			legacy_pbm = legacy_popup_pbm();
 			// Both at `visible_top == 5` (the default profile matches legacy's own), so the raw
 			// canvases already agree row for row.

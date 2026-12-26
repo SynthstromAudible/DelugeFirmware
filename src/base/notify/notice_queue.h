@@ -18,11 +18,11 @@ struct Notice {
 		ClearWorking,
 		CancelPopup,
 		/// Legacy's `display->displayNotification(title, value)` (`hid/display/oled.cpp:744`): the
-		/// one-line top banner typed `PopupType::NOTIFICATION`. `text` holds the title, then a NUL,
+		/// one-line top banner typed `PopupType::Notification`. `text` holds the title, then a NUL,
 		/// then the value -- see `value_at`, `notice_notification` and the two accessors below.
 		Notification,
 		/// Take down a `Notification`: legacy's guarded `if (display->hasPopupOfType(
-		/// PopupType::NOTIFICATION)) { display->cancelPopup(); }`
+		/// PopupType::Notification)) { display->cancelPopup(); }`
 		/// (`gui/menu_item/horizontal_menu.cpp:363-365`, `:587-589`).
 		CancelNotification,
 	};

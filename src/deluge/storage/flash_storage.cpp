@@ -18,8 +18,6 @@
 #include "storage/flash_storage.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_transpose.h"
@@ -31,6 +29,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
+#include "project/device_settings.h"
 #include "serialization/firmware_version.h"
 #include "serialization/release_version.h"
 #include "storage/settings_log.h"
@@ -296,7 +295,7 @@ Polarity defaultPatchCablePolarity = Polarity::Bipolar;
 
 uint8_t shortcutsVersion = kShortcutsVersion3;
 
-uint8_t flashCursor = FLASH_CURSOR_SLOW;
+uint8_t flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 
 /// The six pad colours (`flash_storage.h`). Zero-initialised here and given real defaults by
 /// `resetSettings`; `gui::menu_item::Colour::value` is a reference onto one of these.
@@ -365,7 +364,7 @@ void resetSettings() {
 	playbackHandler.midiInClockEnabled = true;
 	playbackHandler.tempoMagnitudeMatchingEnabled = false;
 
-	flashCursor = FLASH_CURSOR_SLOW;
+	flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 
 	midiEngine.midiThru = false;
 	midiEngine.midiTakeover = MIDITakeoverMode::JUMP;
@@ -444,8 +443,6 @@ void resetSettings() {
 
 	accessibilityShortcuts = false;
 	accessibilityMenuHighlighting = MenuHighlighting::PARTIAL_INVERSION;
-	deluge::hid::display::oled_canvas::Canvas::menuHighlightingInverts =
-	    (FlashStorage::accessibilityMenuHighlighting != MenuHighlighting::NO_INVERSION);
 
 	defaultNewClipType = OutputType::SYNTH;
 	defaultUseLastClipType = true;
@@ -886,8 +883,6 @@ void readSettings() {
 	else {
 		accessibilityMenuHighlighting = static_cast<MenuHighlighting>(buffer[175]);
 	}
-	deluge::hid::display::oled_canvas::Canvas::menuHighlightingInverts =
-	    (FlashStorage::accessibilityMenuHighlighting != MenuHighlighting::NO_INVERSION);
 
 	if (buffer[176] < 0 && buffer[176] > util::to_underlying(OutputType::AUDIO)) {
 		defaultNewClipType = OutputType::SYNTH;

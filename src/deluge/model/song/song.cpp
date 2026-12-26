@@ -24,8 +24,6 @@
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
 #include "gui/views/arranger_root.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "instruments/classic/deluge_synth.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_engine.h"
@@ -5170,9 +5168,7 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 	// Every turn that stays where it is leaves through here: `main`'s `removeWorkingAnimationAndGetOut`
 	// (`origin/main:src/deluge/model/song/song.cpp`'s `Song::navigateThroughPresetsForInstrument`).
 	const auto removeWorkingAnimationAndGetOut = [oldInstrument]() -> Output* {
-		auto oled = static_cast<deluge::hid::display::OLED*>(display);
-		oled->consoleTimerEvent();
-		oled->removeWorkingAnimation();
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
 		return oldInstrument;
 	};
 	if (acquired.error != Error::NONE) {

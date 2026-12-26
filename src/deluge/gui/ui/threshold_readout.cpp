@@ -39,8 +39,8 @@ void show(const Song& song) {
 	default:
 		break;
 	}
-	token = deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::THRESHOLD_RECORDING_MODE),
-	                                           true);
+	token =
+	    deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::ThresholdRecordingMode), true);
 }
 
 } // namespace

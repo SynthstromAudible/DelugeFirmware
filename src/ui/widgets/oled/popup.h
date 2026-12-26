@@ -9,9 +9,9 @@ namespace deluge::ui::widgets::oled {
 
 /// @brief Legacy's `PopupType`, reduced to the three that differ in *pixels*.
 ///
-///  - `Framed` is `setupPopup` with anything but `PopupType::NOTIFICATION`: cleared interior plus
+///  - `Framed` is `setupPopup` with anything but `PopupType::Notification`: cleared interior plus
 ///    a rounded border.
-///  - `Notification` is `PopupType::NOTIFICATION`: the same cleared interior and **no border at
+///  - `Notification` is `PopupType::Notification`: the same cleared interior and **no border at
 ///    all**.
 ///  - `Permanent` is `drawPermanentPopupLookingText`, which draws a **square** rectangle rather
 ///    than a rounded one and centres its box with a different (mirrored) arithmetic; see

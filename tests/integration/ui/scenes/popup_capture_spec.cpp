@@ -119,8 +119,8 @@ describe popup_capture_spec_body("spec::PopupCapture", $ {
 		PopupCapture capture;
 		expect(display->hasPopup()).to_equal(false);
 		display->displayNotification("TITLE", "VALUE");
-		expect(display->hasPopupOfType(PopupType::NOTIFICATION)).to_equal(true);
-		expect(display->hasPopupOfType(PopupType::GENERAL)).to_equal(false);
+		expect(display->hasPopupOfType(PopupType::Notification)).to_equal(true);
+		expect(display->hasPopupOfType(PopupType::General)).to_equal(false);
 		display->cancelPopup();
 		expect(capture.showing()).to_equal(false);
 	});

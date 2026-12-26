@@ -10,14 +10,6 @@ String message_string(base::notify::Message message) {
 	using base::notify::Message;
 	// Every code is named, so a code added without its text does not compile (-Werror=switch).
 	switch (message) {
-	case Message::UsbHubAttached:
-		return String::STRING_FOR_USB_HUB_ATTACHED;
-	case Message::UsbDeviceDetached:
-		return String::STRING_FOR_USB_DEVICE_DETACHED;
-	case Message::UsbDeviceNotRecognized:
-		return String::STRING_FOR_USB_DEVICE_NOT_RECOGNIZED;
-	case Message::UsbDevicesMax:
-		return String::STRING_FOR_USB_DEVICES_MAX;
 	case Message::HelloSysex:
 		return String::STRING_FOR_HELLO_SYSEX;
 	case Message::ClipNotEmpty:

@@ -177,6 +177,7 @@
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "project/device_settings.h"
 #include "project/song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -375,6 +376,8 @@ public:
 	/// @param now_ms The tick's clock.
 	/// @param dt_ms  Unused.
 	void tick(uint32_t now_ms, uint32_t dt_ms) override;
+	/// @brief The device-level outcomes: what the USB host stack did, as a console line.
+	void on_outcome(const base::notify::Outcome& outcome) override;
 	std::optional<uint32_t> next_timer() const override;
 	/// @brief The grid while the clip-arm flash is armed: its phase's readers are pad renderers. Nothing otherwise.
 	deluge::ui::shell::Scene::RepaintSurfaces timer_repaints() const override {

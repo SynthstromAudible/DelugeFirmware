@@ -270,7 +270,7 @@ bool ParamPopupScene::attempt_display(const PluginParam& param, int32_t knob_pos
 	const int32_t display_value = format_value(param, knob_pos, context, value);
 
 	// `displayModEncoderValuePopup`'s arbitration half (`origin/main:src/deluge/gui/views/view.cpp`), against this
-	// scene's own `remaining_ms_ > 0` standing in for `display->hasPopupOfType(PopupType::NOTIFICATION)`.
+	// scene's own `remaining_ms_ > 0` standing in for `display->hasPopupOfType(PopupType::Notification)`.
 	const bool notification_active = remaining_ms_ > 0;
 
 	bool has_param_info_changed = true;

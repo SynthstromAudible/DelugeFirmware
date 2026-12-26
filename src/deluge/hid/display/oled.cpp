@@ -120,7 +120,7 @@ void moveAreaUpCrude(int32_t minX, int32_t minY, int32_t maxX, int32_t maxY, int
 
 int32_t oledPopupWidth = 0; // If 0, means popup isn't present / active.
 int32_t popupHeight;
-PopupType popupType = PopupType::NONE;
+PopupType popupType = PopupType::None;
 
 int32_t popupMinX;
 int32_t popupMaxX;
@@ -146,7 +146,7 @@ void OLED::setupPopup(PopupType type, int32_t width, int32_t height, std::option
 
 	popup.clearAreaExact(popupMinX, popupMinY, popupMaxX, popupMaxY);
 
-	if (type != PopupType::NOTIFICATION) {
+	if (type != PopupType::Notification) {
 		popup.drawRectangleRounded(popupMinX, popupMinY, popupMaxX, popupMaxY);
 	}
 }
@@ -282,7 +282,7 @@ void OLED::removePopup() {
 	// if (!oledPopupWidth) return;
 
 	oledPopupWidth = 0;
-	popupType = PopupType::NONE;
+	popupType = PopupType::None;
 	uiTimerManager.unsetTimer(TimerName::DISPLAY);
 	markChanged();
 }
@@ -710,7 +710,7 @@ void updateWorkingAnimation() {
 	if (!started_animation) { // initialize the animation
 		started_animation = true;
 
-		deluge::hid::display::OLED::setupPopup(PopupType::NOTIFICATION, animation_width, animation_height, popupX,
+		deluge::hid::display::OLED::setupPopup(PopupType::Notification, animation_width, animation_height, popupX,
 		                                       popupY);
 	}
 
@@ -776,7 +776,7 @@ void OLED::displayWorkingAnimation(char const* word) {
 	// A popup showing, such as an error a load showed as it read its file, stays: the animation, a popup itself, would
 	// replace it, and removing the animation would remove it. The load goes on without the animation, and raises none,
 	// so a raiser that ends it removes only a notification (main #5456).
-	if (isPopupPresent() && popupType != PopupType::NOTIFICATION) {
+	if (isPopupPresent() && popupType != PopupType::Notification) {
 		return;
 	}
 	loading = !strcmp(word, "Loading");
@@ -793,7 +793,7 @@ void OLED::displayWorkingAnimation(char const* word) {
 void OLED::removeWorkingAnimation() {
 	deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::LoadingAnimation);
 	// return; // infinite animation duration for debugging purposes
-	if (hasPopupOfType(PopupType::NOTIFICATION)) {
+	if (hasPopupOfType(PopupType::Notification)) {
 		removePopup();
 	}
 	if (working_animation_count) {
@@ -826,7 +826,7 @@ void OLED::displayNotification(std::string_view param_title, std::optional<std::
 		}
 	}
 
-	setupPopup(PopupType::NOTIFICATION, width - 1, height, start_x, start_y);
+	setupPopup(PopupType::Notification, width - 1, height, start_x, start_y);
 
 	// Draw the title and value
 	const bool no_inversion = FlashStorage::accessibilityMenuHighlighting == MenuHighlighting::NO_INVERSION;

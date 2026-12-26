@@ -302,7 +302,7 @@ void showTempo(const base::notify::TempoOutcome& tempo) {
 	etl::string<27> number;
 	playbackHandler.getTempoStringForOLED(tempo.bpm, number);
 	(void)base::notify::notice_popup_as(tempo.token, ::deluge::ui::scenes::services::tempo_popup_text(number.c_str()),
-	                                    static_cast<uint8_t>(PopupType::TEMPO));
+	                                    static_cast<uint8_t>(PopupType::Tempo));
 }
 
 /// @brief The song's key was asked for, or a transposing MIDI note may have moved it: the song's screen draws it as it

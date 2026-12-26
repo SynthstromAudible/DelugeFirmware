@@ -161,7 +161,7 @@ public:
 	///        outside the shell's routing -- has no `Repaint` to file, so the popup's timer comes due at once instead.
 	void owe_frame() { frame_owed_ = true; }
 	/// @brief Take the popup down, and drop a deferred update: legacy's guarded notification cancel
-	///        (`if (display->hasPopupOfType(PopupType::NOTIFICATION)) display->cancelPopup();`), the knob popup being
+	///        (`if (display->hasPopupOfType(PopupType::Notification)) display->cancelPopup();`), the knob popup being
 	///        the display's notification. The next frame removes the scene.
 	void cancel();
 

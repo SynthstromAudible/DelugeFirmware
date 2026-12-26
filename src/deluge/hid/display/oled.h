@@ -53,9 +53,9 @@ public:
 	static void setupPopup(PopupType type, int32_t width, int32_t height, std::optional<int32_t> startX = std::nullopt,
 	                       std::optional<int32_t> startY = std::nullopt);
 	static void removePopup();
-	static void popupText(char const* text, bool persistent = false, PopupType type = PopupType::GENERAL);
+	static void popupText(char const* text, bool persistent = false, PopupType type = PopupType::General);
 	static bool isPopupPresent();
-	static bool isPopupPresentOfType(PopupType type = PopupType::GENERAL);
+	static bool isPopupPresentOfType(PopupType type = PopupType::General);
 	static bool isPermanentPopupPresent();
 
 	/// @return True while the working/loading animation is being shown.
@@ -150,12 +150,12 @@ public:
 	constexpr size_t getNumBrowserAndMenuLines() override { return 3; }
 
 	void displayPopup(char const* newText, int8_t numFlashes = 3, bool = false, uint8_t = 255, int32_t = 1,
-	                  PopupType type = PopupType::GENERAL) override {
+	                  PopupType type = PopupType::General) override {
 		popupText(newText, !numFlashes, type);
 	}
 
-	void popupText(char const* text, PopupType type = PopupType::GENERAL) override { popupText(text, true, type); }
-	void popupTextTemporary(char const* text, PopupType type = PopupType::GENERAL) override {
+	void popupText(char const* text, PopupType type = PopupType::General) override { popupText(text, true, type); }
+	void popupTextTemporary(char const* text, PopupType type = PopupType::General) override {
 		popupText(text, false, type);
 	}
 

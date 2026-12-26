@@ -1,5 +1,6 @@
 #pragma once
 #include "base/notify/notice_queue.h"
+#include "base/notify/popup_type.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
@@ -14,24 +15,17 @@ import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::shell {
 
-/// @name Legacy PopupType, mirrored numerically
+/// @name Popup types, as `Notice::popup_type` carries them
 ///
-/// `src/deluge/hid/display/display.h` (the `enum class PopupType`, no explicit values):
-/// `NONE=0, GENERAL=1, LOADING=2, PROBABILITY=3, ITERANCE=4, FILL=5, SWING=6, TEMPO=7,
-/// QUANTIZE=8, THRESHOLD_RECORDING_MODE=9, NOTIFICATION=10`.
-///
-/// `src/ui/shell` may not include `hid/display` (`scripts/layers.toml`'s `shell-includes-outside`
-/// rule), so the numbers are reproduced here rather than named from the real enum -- exactly as
-/// `shell::Action::popup_type` already documents doing for the same reason. `Notice::popup_type`
-/// (`base/notify/notice_queue.h`) is a bare `uint8_t` for the same boundary reason, and
-/// `notify_drain.cpp`'s `popup_type_of()` folds 0 ("unspecified") to `GENERAL`, never to `NONE` --
-/// `Notices::popup_type_of` below does the same.
+/// `Notice::popup_type` (`base/notify/notice_queue.h`) is the bare value of `base::notify::PopupType`. 0 is
+/// "unspecified", which `Notices::popup_type_of` folds to `General`, never to `None`.
 /// @{
-inline constexpr uint8_t kPopupTypeNone = 0;
-inline constexpr uint8_t kPopupTypeGeneral = 1;
-inline constexpr uint8_t kPopupTypeLoading = 2;                ///< PopupType::LOADING
-inline constexpr uint8_t kPopupTypeThresholdRecordingMode = 9; ///< PopupType::THRESHOLD_RECORDING_MODE
-inline constexpr uint8_t kPopupTypeNotification = 10;
+inline constexpr uint8_t kPopupTypeNone = std::to_underlying(base::notify::PopupType::None);
+inline constexpr uint8_t kPopupTypeGeneral = std::to_underlying(base::notify::PopupType::General);
+inline constexpr uint8_t kPopupTypeLoading = std::to_underlying(base::notify::PopupType::Loading);
+inline constexpr uint8_t kPopupTypeThresholdRecordingMode =
+    std::to_underlying(base::notify::PopupType::ThresholdRecordingMode);
+inline constexpr uint8_t kPopupTypeNotification = std::to_underlying(base::notify::PopupType::Notification);
 /// @}
 
 /// @brief The name of legacy popup type \p popup_type, for `.state` "scene Popup/<type>" lines.
@@ -115,7 +109,7 @@ public:
 private:
 	/// @brief `Framed` for every legacy `PopupType` except `NOTIFICATION` -- exactly
 	///        `OLED::setupPopup`'s own branch (`oled.cpp`: draws the rounded border unless
-	///        `type == PopupType::NOTIFICATION`). `PopupStyle::Permanent` is never selected here:
+	///        `type == PopupType::Notification`). `PopupStyle::Permanent` is never selected here:
 	///        it is `drawPermanentPopupLookingText`'s own, separate call path
 	///        (`origin/main:src/deluge/gui/views/session_view.cpp`,
 	///        `origin/main:src/deluge/gui/views/automation_view.cpp`, `stem_export.cpp`), never reached through
@@ -465,7 +459,7 @@ public:
 	/// funnels through this one routine (`oled.cpp`), so there is no per-`PopupType`
 	/// duration to port: this table is flat by construction, not by omission. (The one *other*
 	/// `DISPLAY`-timer setter tied to a specific type, in `OLED::displayNotification`,
-	/// sets 2000ms for `PopupType::NOTIFICATION` -- that call path is `Notice::Kind::Notification`'s,
+	/// sets 2000ms for `PopupType::Notification` -- that call path is `Notice::Kind::Notification`'s,
 	/// and `NotificationScene::kNotificationMs` models it, not this table.)
 	/// @param popup_type The legacy `PopupType` value; unused today (see above), kept for
 	///                    interface symmetry and in case a future type gains a real duration.

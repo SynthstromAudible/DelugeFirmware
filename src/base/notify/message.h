@@ -13,11 +13,6 @@ namespace deluge::base::notify {
 ///        until the shell's tick drains it.
 enum class Message : uint8_t {
 	None = 0,
-	// The USB host stack's events, console lines
-	UsbHubAttached,
-	UsbDeviceDetached,
-	UsbDeviceNotRecognized,
-	UsbDevicesMax,
 	// A "popup" sysex from the computer
 	HelloSysex,
 	// Instrument and output changes, refused
