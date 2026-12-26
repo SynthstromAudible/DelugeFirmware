@@ -15,14 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief The tick counter every voice stamps its envelope-stage entries from, shared across every sound.
+export module deluge.synth.voice:clock;
 
 import std.compat;
 
-/// @file
-/// @brief The tick counter every voice stamps its envelope-stage entries from, shared across every sound.
-
-namespace deluge::synth {
+export namespace deluge::synth {
 
 /// @brief The voice-state clock the cull order reads: each envelope stage a voice enters takes the next tick, so of two
 /// voices in one stage the one that entered it first is culled first.
@@ -30,7 +29,7 @@ struct VoiceClock {
 	uint32_t* next; ///< The next tick to hand out, shared by every voice.
 
 	/// @return The next tick, advancing the clock.
-	[[nodiscard]] uint32_t tick() const { return (*next)++; }
+	[[nodiscard]] constexpr uint32_t tick() const { return (*next)++; }
 };
 
 } // namespace deluge::synth

@@ -15,24 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-#include "plugin/types/cull_kind.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/voice/voice_clock.h"
-
-import std.compat;
 
 /// @file
 /// @brief What an instrument's voices need from the host, and what the host's cull asks of them back.
 ///
 /// The host owns the memory and the cull policy (which sound loses a voice when the budget runs out); the instrument
 /// owns its voices and answers for them. Any instrument implements this seam over its own voice storage.
+export module deluge.synth.voice:host;
 
-namespace deluge::synth {
+import std.compat;
+import :clock;
 
-/// @brief How the host's cull takes the voice an instrument rates highest (the plugin types' word).
-using plugin::CullKind;
+export namespace deluge::synth {
 
 /// @brief What a note-on or note-off reads of its sound as the note arrives, beside its voices.
 struct NoteFacts {

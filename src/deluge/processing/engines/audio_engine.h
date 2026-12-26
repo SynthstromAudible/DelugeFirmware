@@ -27,7 +27,6 @@
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
-#include "synth/voice/voice_clock.h"
 #include "util/audio_owned_list.h"
 #include "util/containers.h"
 import std.compat;
@@ -36,6 +35,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.timestretch;
 import deluge.dsp.fp.dynamics;
+import deluge.synth.voice;
 
 class Song;
 using StereoSample = deluge::dsp::StereoSample;

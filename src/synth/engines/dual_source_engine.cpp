@@ -22,7 +22,6 @@
 #include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
 #include "synth/sources/backend.h"
 #include "synth/sources/interpolation_buffer_size.h"
-#include "synth/sources/source.h"
 #include "synth/sources/source_slot.h"
 #include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
@@ -34,6 +33,7 @@ import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.dsp.fixed.vca;
 import deluge.base.numeric.divide;
+import deluge.synth.source;
 
 namespace deluge::synth {
 

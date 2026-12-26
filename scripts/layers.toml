@@ -281,10 +281,9 @@ may_include = [
     "synth/modulation/envelope_state.h",
     "synth/voice/voicing_state.h",
     # the voice seam, whose instrument side the pool is
-    "synth/voice/voice_host.h",
+    "synth/voice.cppm",
     # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
     "synth/voice/block_values.h",
-    "synth/voice/host_block.h",
     # the numbers its records write as text
     "base/text/",
 ]

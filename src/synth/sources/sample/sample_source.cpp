@@ -19,7 +19,6 @@
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
 #include "synth/sources/backend.h"
 #include "synth/sources/sample/time_stretch_adjust.h"
-#include "synth/sources/source.h"
 #include "synth/sources/source_blocks.h"
 
 import std.compat;
@@ -29,6 +28,7 @@ import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.timestretch;
+import deluge.synth.source;
 
 namespace deluge::synth {
 

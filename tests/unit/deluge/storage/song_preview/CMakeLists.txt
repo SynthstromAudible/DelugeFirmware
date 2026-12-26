@@ -30,6 +30,7 @@ deluge_specs_driver(deluge_storage_song_preview_specs TREES host NEON
     deluge_music
     deluge_midi
     deluge_dsp_fp
+    deluge_synth_voice # the audio engine's header
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

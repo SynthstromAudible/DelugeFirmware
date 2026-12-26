@@ -36,7 +36,7 @@ blocks, note records and q31 mixing helpers are `src/synth/sources/source_blocks
 declared in `backend.h`. Neither contract names a Deluge param index: the voice derives each engine's controls from
 its param planes.
 
-### Source (`src/synth/sources/source.h`)
+### Source (`deluge.synth.source`, `src/synth/source.cppm`)
 
 `BasicSource<B>`: stateful (phase, feedback, playback position live in the source).
 
@@ -70,7 +70,7 @@ walk them. A slot holds:
 `source_for(type)` is the source that renders a slot's current type: the port-backed one by type, else the held
 oscillator, whatever its class; null when the slot holds none (a mode change under a live voice can leave it so), which renders nothing.
 
-### Engine (`src/synth/engines/engine.h`)
+### Engine (`deluge.synth.engine`, `src/synth/engine.cppm`)
 
 `BasicEngine<B>`:
 

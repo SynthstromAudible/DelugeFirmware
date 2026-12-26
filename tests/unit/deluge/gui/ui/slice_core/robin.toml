@@ -43,4 +43,7 @@ deps = [
     "argon",
     "neon",
     "dsp_fp",
+    "synth_engine",
+    "synth_source",
+    "synth_voice",
 ]

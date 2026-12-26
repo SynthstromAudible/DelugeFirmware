@@ -14,9 +14,6 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
 
 /// @file
 /// @brief The L1 **Source** contract (the per-source render tier of Phasor → Osc → Source → Engine → Voice →
@@ -27,8 +24,11 @@ import std.compat;
 /// feedback, sample position) lives *in the concrete source* (e.g. a @ref deluge::dsp::Phasor member); the app hands
 /// down only the modulated numbers, never references upward. The contract names no numeric backend: it is a template
 /// over one (@p B), which supplies every sample, control, note and block type.
+export module deluge.synth.source;
 
-namespace deluge::synth {
+import std.compat;
+
+export namespace deluge::synth {
 
 /// @brief The uniform outcome of rendering one @ref Source for one unison part, folding the per-engine return
 /// conventions (sample's status / DX7's active-bool / the void oscillator paths) into one: keep sounding

@@ -18,8 +18,9 @@
 
 #include "synth/sources/backend.h"           // synth::Source, SourceBlock
 #include "synth/sources/dx7/dx_voice_port.h" // DxVoicePort
-#include "synth/sources/source.h"            // synth::SourceRenderResult
 #include "synth/sources/source_blocks.h"
+
+import deluge.synth.source;
 
 namespace deluge::synth {
 

@@ -39,6 +39,7 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/sync.h"
 #include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/remote_controls.h"
 #include "processing/dx7/dx_patch.h"
@@ -134,10 +135,8 @@
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/sources/source_slot.h"
-#include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
-#include "synth/voice/voice_host.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
@@ -145,6 +144,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.base.profile;
+import deluge.synth.voice;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -3175,7 +3175,7 @@ std::optional<uint32_t> Sound::cullRating(bool skipCullFading) const {
 	return synth_.voices().cull_rating(synth_.config().voicing.priority, skipCullFading);
 }
 
-void Sound::cull(deluge::synth::CullKind kind, uint32_t increment) {
+void Sound::cull(deluge::plugin::CullKind kind, uint32_t increment) {
 	synth_.voices().cull(synth_.config().voicing.priority, kind, increment);
 }
 

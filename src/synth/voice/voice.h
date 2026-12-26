@@ -39,12 +39,12 @@
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
-#include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.filter;
+import deluge.synth.voice;
 
 namespace deluge::synth {
 

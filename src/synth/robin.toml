@@ -10,6 +10,9 @@ deps = [
     "dsp_fixed",
     "dsp_fp",
     "plugin_types",
+    "synth_source",
+    "synth_engine",
+    "synth_voice",
     "base",
     "contract",
     "numeric",
@@ -22,3 +25,18 @@ link_deps = ["effects", "dsp_closure"]
 # this define is the setting: no code reads it.
 [library.synth.files."engines/drawing/*.cpp"]
 defines = ["DELUGE_SYNTH_DRAWING_ALONE"]
+
+# The contracts every instrument's code implements: three small modules over the standard library, the DSP core and the
+# plugin types.
+[library.synth_source]
+use = ["small"]
+sources = ["source.cppm"]
+
+[library.synth_engine]
+use = ["small"]
+sources = ["engine.cppm"]
+
+[library.synth_voice]
+use = ["small"]
+sources = ["voice.cppm", "voice/*.cppm"]
+deps = ["dsp_core", "plugin_types"]

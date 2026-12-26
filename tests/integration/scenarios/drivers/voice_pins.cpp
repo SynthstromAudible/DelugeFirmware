@@ -52,7 +52,6 @@
 #include "storage/tree_document.h"
 #include "support/current_song.h"
 #include "support/golden_update.h"
-#include "synth/voice/voice_host.h"
 
 #include <algorithm>
 #include <array>
@@ -68,6 +67,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.synth.voice;
 
 namespace {
 

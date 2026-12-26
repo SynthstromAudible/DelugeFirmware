@@ -11,7 +11,7 @@ playback guides of the files its note plays. It has no back-reference: its `Soun
 the sound and hands it over (`src/deluge/processing/sound/sound_voices.cpp`). The sound's `instruments::classic::VoicePool`
 (`src/instruments/classic/voice_pool.h`, held by its `DelugeSynth::Instance`) is the only code that edits its voice
 list: it runs note on and off, the render loop and the culls, drawing on the app through `SoundVoiceHost`, which
-implements the seam in `src/synth/voice/voice_host.h`.
+implements the seam in `deluge.synth.voice` (`src/synth/voice/host.cppm`).
 
 ## What the kernel is handed
 

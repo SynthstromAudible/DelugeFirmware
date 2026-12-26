@@ -17,11 +17,11 @@
 #pragma once
 
 #include "synth/engines/dual_source_engine.h"
-#include "synth/engines/engine.h"
 #include "synth/sources/backend.h"
 #include "synth/types/limits.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.synth.engine;
 
 namespace deluge::synth {
 

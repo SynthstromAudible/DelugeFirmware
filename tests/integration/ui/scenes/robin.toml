@@ -28,5 +28,8 @@ deps = [
     "argon",
     "deluge_ui_l10n",
     "storage_files",
+    "synth_voice",
+    "synth_engine",
+    "synth_source",
 ]
 private_deps = ["test_paths", "scenes_fakes", "spec_main", "cppspec"]

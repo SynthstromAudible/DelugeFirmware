@@ -16,7 +16,6 @@
  */
 
 #include "synth/engines/fm_engine.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
 #include "synth/engines/slot_engine.h"
@@ -37,6 +36,7 @@ import deluge.dsp.vector;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.osc;
+import deluge.synth.engine;
 
 using namespace deluge;
 
