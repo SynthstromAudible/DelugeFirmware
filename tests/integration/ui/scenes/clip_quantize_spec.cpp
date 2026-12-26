@@ -203,6 +203,18 @@ describe clip_quantize_group("scenes::bind ClipEdits::quantize, the host's port 
 		expect(positions(3)).to_equal(std::vector<int32_t>{125, 288});
 	});
 
+	it("files the step of a turn that reaches notes and moves none, which BACK then takes, as main does", _ {
+		ne::TwinRun run{ne::SongKind::SYNTH};
+		run.begin();
+		const std::vector<project::NoteRowAddress> r2{address_at(3)};
+
+		// Its notes on the grid already: the turn reaches them and moves none
+		expect(names(turn(r2, 10))).to_equal(std::vector<std::string>{});
+
+		expect(ne::undo_steps()).to_equal(1);
+		expect(newest_step_type()).to_equal(kNudgeStep);
+	});
+
 	it("puts back a row an earlier turn reached and this one does not, answering it", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();

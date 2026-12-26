@@ -339,23 +339,16 @@ public:
 		// The first chunk whose last key is at or after the key holds the answer, from search_from's chunk on: the
 		// remembered chunk or the one after it when a walk in order lands there, else a binary search over the spine
 		// (the chunks' last keys rise).
-		auto last_key_before = [&](const Entry& entry) { return std::invoke(key_member, entry.chunk->back()) < key; };
 		std::size_t c = search_from == 0 ? remembered_chunk_holding(key) : spine_.size();
 		if (c == spine_.size()) {
-			c = search_from == 0 ? 0 : locate(search_from).first;
-			const auto found =
-			    std::partition_point(spine_.begin() + static_cast<std::ptrdiff_t>(c), spine_.end(), last_key_before);
-			if (found == spine_.end()) {
+			c = first_chunk_reaching(search_from == 0 ? 0 : locate(search_from).first, key);
+			if (c == spine_.size()) {
 				return total;
 			}
-			c = static_cast<std::size_t>(found - spine_.begin());
 			hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
 		}
-		const Chunk& chunk = *spine_[c].chunk;
 		const int32_t start = chunk_start(c);
-		const int32_t from = std::max(search_from - start, 0);
-		const auto it = std::ranges::lower_bound(chunk.begin() + from, chunk.end(), key, {}, key_member);
-		return start + static_cast<int32_t>(it - chunk.begin());
+		return start + first_in_chunk_at_or_after(*spine_[c].chunk, std::max(search_from - start, 0), key);
 	}
 
 	[[nodiscard]] iterator lower_bound(int32_t key) { return begin() + first_at_or_after(key); }
@@ -724,13 +717,63 @@ private:
 				return {c, i - start};
 			}
 		}
-		const auto found = std::ranges::upper_bound(spine_, i, {}, &Entry::end);
-		auto c = static_cast<std::size_t>(found - spine_.begin());
+		auto c = first_chunk_ending_after(i);
 		if (c == n) {
 			c = n - 1;
 		}
 		hint_.store(static_cast<uint32_t>(c), std::memory_order_relaxed);
 		return {c, i - chunk_start(c)};
+	}
+
+	// The searches the render's reads make, written out rather than through <algorithm>: a search template's copy that
+	// a size-built source made could be the one the link keeps, and the render would run it (note_sequence.h).
+
+	/// @return The first chunk from @p from on whose last key is at or after @p key, or spine_.size() if none.
+	[[nodiscard]] std::size_t first_chunk_reaching(std::size_t from, int32_t key) const {
+		std::size_t lo = from;
+		std::size_t hi = spine_.size();
+		while (lo < hi) {
+			const std::size_t mid = lo + ((hi - lo) / 2);
+			if (std::invoke(key_member, spine_[mid].chunk->back()) < key) {
+				lo = mid + 1;
+			}
+			else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/// @return The first chunk ending after index @p i, or spine_.size() if none.
+	[[nodiscard]] std::size_t first_chunk_ending_after(int32_t i) const {
+		std::size_t lo = 0;
+		std::size_t hi = spine_.size();
+		while (lo < hi) {
+			const std::size_t mid = lo + ((hi - lo) / 2);
+			if (spine_[mid].end <= i) {
+				lo = mid + 1;
+			}
+			else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
+	/// @return The offset in @p chunk of its first element from offset @p from on at or after @p key, or its size.
+	[[nodiscard]] static int32_t first_in_chunk_at_or_after(const Chunk& chunk, int32_t from, int32_t key) {
+		auto lo = static_cast<std::size_t>(from);
+		std::size_t hi = chunk.size();
+		while (lo < hi) {
+			const std::size_t mid = lo + ((hi - lo) / 2);
+			if (std::invoke(key_member, chunk[mid]) < key) {
+				lo = mid + 1;
+			}
+			else {
+				hi = mid;
+			}
+		}
+		return static_cast<int32_t>(lo);
 	}
 
 	/// @return The remembered chunk, or the one after it, when it holds the first element at or after @p key; else

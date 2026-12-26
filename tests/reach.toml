@@ -1730,6 +1730,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/note_codec.h" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clock-input", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "golden-synth", "idle-job-rates", "load-cancel", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-dump", "param-table-check", "param-target-check", "patch-routing", "path-operations", "peak-sidecars", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "recorder-take", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "sample-collect-channel", "save-roundtrip", "settings-channel", "song-load-channel", "song-preview-ab", "staging-release", "stale-ui", "startup-failsafe", "ui-menu-dump", "ui-timer-deadline", "voice-pins", "xml-replay-diff"] }
 "src/project/note_params.h" = "all"
 "src/project/note_probability.h" = "all"
+"src/project/note_sequence.cpp" = "all"
 "src/project/note_sequence.h" = "all"
 "src/project/ordered_pos_vector.h" = "all"
 "src/project/output_structure.h" = "all"

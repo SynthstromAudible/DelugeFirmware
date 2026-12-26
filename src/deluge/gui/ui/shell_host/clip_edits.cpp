@@ -399,10 +399,6 @@ public:
 		    open != nullptr && open->type == ActionType::NOTE_NUDGE && open->openForAdditions) {
 			deluge::edits::restore_runs_except(ctx, *open, reached);
 		}
-		if (reached.empty()) {
-			// A turn that reaches no notes still files its step, empty, which BACK then takes
-			(void)actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
-		}
 		const auto seed = static_cast<uint32_t>(deluge::synth_noise.next()); // one per turn, shared by its rows
 		for (const project::NoteRowAddress& row : reached) {
 			deluge::edits::QuantizeRow edit{row, static_cast<int32_t>(square_ticks), amount, seed};
@@ -410,6 +406,9 @@ public:
 			    ctx, edit,
 			    deluge::edits::StepOpening{.type = ActionType::NOTE_NUDGE, .addition = ActionAddition::ALLOWED});
 		}
+		// A turn that moves no note still files its step, empty, which BACK then takes, as main does: its rows' pairs
+		// hold nothing, so the step their Edits opened is dropped, and this files it again
+		(void)actionLogger.getNewAction(ActionType::NOTE_NUDGE, ActionAddition::ALLOWED);
 
 		if (playbackHandler.isEitherClockActive() && ic->isActiveOnOutput()) {
 			deluge::playback::MoveSection section{"shell_host::quantize"};
