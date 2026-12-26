@@ -12,4 +12,4 @@ name = "deluge-events"
 path = "src/main.rs"
 
 [dependencies]
-deluge-events-tool = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "be318f78027a6dda958f55b8894df2d832203bd0" }
+deluge-events-tool = { git = "https://github.com/FirestormAudio/deluge-sdk.git", rev = "79ebf579619a21bc8677ed11f42eb69fc1981bcb" }
