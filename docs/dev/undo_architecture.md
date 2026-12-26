@@ -155,11 +155,13 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Every Edit's lanes are pairs (P5-5 step 3c-ii).** No Edit holds its own way back of a lane: a clear, a length
       change, a multiply, a shift, a nudge and a note move write their lanes through the node kernels' changed forms
       (`project::shift_changed` and the rest), each lane noted for the frame first (`edits::note_lane`). A `versioned()`
-      edit's lanes and sets are its pairs alone; a `keeps_lanes()` edit (a clip's length or shift, a note move) keeps an
-      inverse for what is not yet a capture store (a clip's structure, its sample window, the rows it made) and holds
-      only its lanes as pairs. An edit's lanes fold into the step's lane record only where nothing but record pairs
+      edit's lanes and sets are its pairs alone (a clip's length and shift and a note move among them, P5-5 B-ii-b-ii:
+      the clip's fields, its sample window and the rows it makes are records). The lanes of a melodic row a frame
+      makes or drops stay with the row's pair, in one record that judges both before restoring either: an undo drops
+      the row its lanes are on, a redo makes it before they go back, and a lane's restore makes a melodic row's
+      expression set where the row holds none. An edit's lanes fold into the step's lane record only where nothing but record pairs
       stands newer; otherwise they make a newer lane record, so they go back before that inverse does. An inverse that
-      sets a length (`follows_lane_record()`) and stands before its pass's first lane record, in the order that pass
+      sets a length (`follows_lane_record()`, a take's extend: B-iii's to make pairs) and stands before its pass's first lane record, in the order that pass
       reverts, goes right after that lane record, so it meets the lanes as the step left them; the length's own revert
       writes no lane, so a second lane record of the step meets them as it left them too. A later edit's
       lanes that merge into an older inverse fold into the newest lane record standing newer than it that holds each.
