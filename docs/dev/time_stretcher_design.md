@@ -299,7 +299,9 @@ void analyse(const FrameRun&, int32_t first_frame, int32_t frames, Direction, Pe
 
 ### 2.7 The playback-side stretcher
 
-Home: src/synth/sources/sample/sample_stretcher.{h,cpp}, namespace `deluge::synth`. One per stretched voice-sample,
+Home: `deluge.dsp.fixed.timestretch`'s `:stretcher` partition (src/dsp/fixed/timestretch/stretcher.{cppm,cpp}),
+namespace `deluge::dsp::fixed::timestretch`, beside the components it drives: the voice sample, the audio clip and the
+audio engine all use it, so it belongs to no one instrument. One per stretched voice-sample,
 pooled. It owns the source position, the hop clock, the head phase, the perc-fill memo and every lease handle the
 stretcher takes. It owns no read head (below). It drives the DSP components and reaches the sample only through the
 stretch port (section 3). Engine-wide resources come in a `StretchContext` the engine passes to every call: the
@@ -478,7 +480,7 @@ reader cases (`src/deluge/bench/pitch_shift_cases.cpp`,
 (`src/deluge/model/voice/sample_playback_adapter.h`); an audio clip renders its `VoiceSample` directly, with no port.
 Both reach the stretcher from `VoiceSample::render`. So the stretcher's sample access cannot live on
 `SamplePlaybackPort` alone. It gets a port of its own, `SampleStretchPort`
-(src/synth/sources/sample/sample_stretch_port.h), implemented once app-side over a voice-sample, its `Sample`, its two
+(the `:stretch_port` partition, src/dsp/fixed/timestretch/stretch_port.cppm), implemented once app-side over a voice-sample, its `Sample`, its two
 read heads and its playback guide, and reached by both kinds of voice. `SamplePlaybackPort` keeps its render signature
 and gains nothing. This is decision 1.
 

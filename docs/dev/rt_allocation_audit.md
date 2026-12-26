@@ -31,7 +31,7 @@ read-streaming and cache-write cluster traffic.
 
 The legacy stretcher allocated its cache-tail buffer (`allocMaxSpeed`) on the render thread and freed it there. Its
 rewrite lends one of eight stereo buffers the engine makes at start (`TailBuffers`,
-`src/synth/sources/sample/stretch_context.h`; decision 2 of `docs/dev/time_stretcher_design.md`), so the render no
+`src/dsp/fixed/timestretch/context.cppm`; decision 2 of `docs/dev/time_stretcher_design.md`), so the render no
 longer allocates for it; with all eight lent there is no crossfade.
 
 ## Family 3 — ObjectPool miss (Voice / VoiceSample / SampleStretcher)
