@@ -1,7 +1,6 @@
 #include "model/edits/set_clip_launch_style.h"
 
 #include "base/error.h"
-#include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
@@ -17,9 +16,8 @@ std::expected<Inverse, Error> SetClipLaunchStyle::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	const LaunchStyle before = clip->launchStyle();
 	clip->setLaunchStyle(style_);
-	return make_inverse<SetClipLaunchStyle>(clip_, before);
+	return Inverse{};
 }
 
 uint64_t SetClipLaunchStyle::merge_scope() const noexcept {

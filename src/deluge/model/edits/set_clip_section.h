@@ -17,11 +17,13 @@ public:
 	/// @param section Its new section.
 	SetClipSection(project::ClipAddress clip, uint8_t section) : clip_(clip), section_(section) {}
 
-	/// @return SetClipSection back to the clip's section before; Error::BUG for a clip the song does not hold.
+	/// @return No inverse: the step's clip pair undoes it; Error::BUG for a clip the song does not hold.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
+	/// The clip's fields are held by the step's clip pair; a run of turns on one clip (merge_key) is one step.
+	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return CLIP_SECTION: a run on one clip keeps its oldest section.
+	/// @return CLIP_SECTION: a run of turns on one clip is one step.
 	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::CLIP_SECTION; }
 	/// @return The clip's scope.
 	[[nodiscard]] uint64_t merge_scope() const noexcept override;

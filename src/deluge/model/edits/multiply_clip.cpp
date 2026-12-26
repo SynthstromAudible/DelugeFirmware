@@ -12,7 +12,6 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
-#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/version_capture.h"
 
@@ -32,8 +31,6 @@ InstrumentClip* instrument_clip(::Song& song, project::ClipAddress address) {
 
 std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
-	// The length and direction its own inverse undoes: no pair of the clip's fields beside it
-	const project::ShieldedStores<project::ClipFieldRecords> fields{ctx.model};
 	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
@@ -63,26 +60,12 @@ std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 		}
 		pingpongs.push_back(pingpong);
 	}
-	const uint32_t length = clip->loopLength();
-	const SequenceDirection direction = clip->sequenceDirectionMode;
 	ctx.song.doubleClipLength(clip);
 	// The lanes after the length, so none holds nodes past it on the way
 	(void)repeat_lanes(
 	    ctx, owners, [](const LaneOwnerSpan& owner) { return owner.length * 2; },
 	    [&](const LaneOwnerSpan& owner) { return static_cast<bool>(pingpongs[&owner - owners.data()]); });
-	return make_inverse<ClipLengthAndDirection>(clip_, length, direction);
-}
-
-std::expected<Inverse, Error> ClipLengthAndDirection::apply(Context& ctx) {
-	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
-	if (clip == nullptr) {
-		return std::unexpected(Error::BUG);
-	}
-	Inverse inverse = make_inverse<ClipLengthAndDirection>(clip_, clip->loopLength(), clip->sequenceDirectionMode);
-	ctx.song.setClipLength(clip, length_);
-	clip->setSequenceDirectionModeRaw(direction_);
-	clip->expectEvent();
-	return inverse;
+	return Inverse{};
 }
 
 } // namespace deluge::edits

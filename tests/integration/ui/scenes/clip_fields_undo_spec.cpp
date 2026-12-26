@@ -7,14 +7,22 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/channel/recording_changes.h"
+#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/edits/change_scale.h"
+#include "model/edits/edit.h"
+#include "model/edits/multiply_clip.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/reversible_edit.h"
+#include "model/edits/sample_writes.h"
+#include "model/edits/scale_change_request.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/setting_step.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
 #include "modulation/params/param_set.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
@@ -25,8 +33,11 @@
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
 #include "serialization/value.h"
+#include "support/instrument_clip_rig.h"
+#include "support/note_edit_rig.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
+#include "ui/scenes/bind/ports/launch_actions.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/target.h"
 #include "util/render_model_writes.h"
@@ -42,6 +53,8 @@
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
+namespace ne = deluge::ui::test::note_edit;
+namespace ic = deluge::ui::test::instrument_clip;
 
 namespace {
 
@@ -337,6 +350,110 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		expect(other->sequenceDirectionMode).to_equal(SequenceDirection::FORWARD);
 		expect(currentSong->getCurrentClip()).to_equal(current);
 		expect(getRootUI()).to_equal(root);
+	});
+	it("undoes a clip's section by the step's clip pair", _ {
+		const Rig r;
+		{
+			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // a section the cycle leaves
+			r.f.clip->setSection(3);
+		}
+		const uint8_t before = r.f.clip->section();
+		expect(deluge::gui::shell_host::host_ports().launch->cycle_clip_section(project::ClipAddress{.clip_id = r.f.clip->id()}))
+		    .to_be_true();
+		expect(r.f.clip->section()).not_().to_equal(before);
+		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->section()).to_equal(before);
+	});
+
+	it("joins a run of section turns into one step", _ {
+		const Rig r;
+		{
+			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // a section the cycle leaves
+			r.f.clip->setSection(3);
+		}
+		const uint8_t before = r.f.clip->section();
+		const std::size_t held = steps();
+		for (int n = 0; n < 3; n++) {
+			(void)deluge::gui::shell_host::host_ports().launch->cycle_clip_section(project::ClipAddress{.clip_id = r.f.clip->id()});
+		}
+		expect(steps()).to_equal(held + 1);
+		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->section()).to_equal(before);
+	});
+
+	it("undoes a clip's launch style by the step's clip pair", _ {
+		const Rig r;
+		const LaunchStyle before = r.f.clip->launchStyle();
+		const LaunchStyle style = before == LaunchStyle::FILL ? LaunchStyle::ONCE : LaunchStyle::FILL;
+		deluge::gui::shell_host::host_ports().launch->set_launch_style(project::ClipAddress{.clip_id = r.f.clip->id()}, style);
+		expect(r.f.clip->launchStyle()).to_equal(style);
+		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->launchStyle()).to_equal(before);
+	});
+
+	it("undoes a multiply's length and direction by the clip pair", _ {
+		const Rig r;
+		const int32_t length = r.f.clip->loopLength();
+		r.f.clip->sequenceDirectionMode = SequenceDirection::PINGPONG;
+		{
+			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // the spec's seed
+			r.f.clip->setSequenceDirectionModeRaw(SequenceDirection::PINGPONG);
+		}
+		actionLogger.deleteAllLogs();
+		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+		deluge::edits::MultiplyClip multiply{{r.f.clip->id()}};
+		expect(deluge::edits::apply(ctx, multiply,
+		                            deluge::edits::StepOpening{.type = ActionType::CLIP_MULTIPLY,
+		                                                       .addition = ActionAddition::NOT_ALLOWED}))
+		    .to_equal(Error::NONE);
+		expect(r.f.clip->loopLength()).to_equal(length * 2);
+		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->loopLength()).to_equal(length);
+		expect(r.f.clip->sequenceDirectionMode).to_equal(SequenceDirection::PINGPONG);
+	});
+
+	it("undoes a scale change's clip colour offsets by the clip pairs", _ {
+		ne::Rig rig{ne::SongKind::SYNTH};
+		ic::configure(rig, ic::SongKind::SCALE_ACCIDENTALS, false);
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		auto& clip = *static_cast<InstrumentClip*>(currentSong->getCurrentClip());
+		const int16_t before = clip.colourOffset();
+		expect(deluge::edits::change_scale(*currentSong, deluge::edits::scale::Transpose{.amount = 3, .chromatic = true}))
+		    .to_equal(Error::NONE);
+		expect(clip.colourOffset()).not_().to_equal(before);
+		expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
+		expect(undo()).to_be_true();
+		expect(clip.colourOffset()).to_equal(before);
+		actionLogger.deleteAllLogs();
+		nullifyUIs();
+	});
+
+	it("undoes an audio take's rename by the clip pair", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		Song* const saved = currentSong;
+		spec::make_current(f.song);
+		actionLogger.deleteAllLogs();
+		const bool allowed = actionLogger.steps_allowed();
+		actionLogger.set_steps_allowed(true);
+		const std::string old_name = f.clip->fields().name;
+		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
+		expect(step).not_().to_be_null();
+		if (step != nullptr) {
+			deluge::edits::record_sample_writes(*step, *f.song, *f.clip, "TAKE1", [] {});
+			actionLogger.closeAction(ActionType::RECORD);
+			expect(f.clip->name).to_equal(std::string{"TAKE1"});
+			expect(clip_pairs_count(actionLogger.firstAction[BEFORE])).to_equal(1UZ);
+			expect(undo()).to_be_true();
+			expect(f.clip->name).to_equal(old_name);
+		}
+		actionLogger.deleteAllLogs();
+		actionLogger.set_steps_allowed(allowed);
+		spec::make_current(saved);
 	});
 });
 // clang-format on

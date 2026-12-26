@@ -352,6 +352,10 @@ void Follow<project::ClipFieldRecords>::restored(Context& ctx,
 			continue; // kept unlisted for an undo: it follows its record as it comes back
 		}
 		bridge::project_clip_fields(ctx.song, *clip);
+		if (pair.before && pair.after && pair.before->loop_length != pair.after->loop_length) {
+			// The output follows the length, and a playing clip resyncs to it
+			runtime::clip_length_changed(ctx.song, *clip, static_cast<uint32_t>(pair.before->loop_length), true);
+		}
 		const bool timing = !pair.before || !pair.after || pair.before->loop_length != pair.after->loop_length
 		                    || pair.before->sequence_direction != pair.after->sequence_direction;
 		if (timing) {
