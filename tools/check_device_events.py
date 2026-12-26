@@ -50,7 +50,7 @@ def problems(
         (path, f) for path, text in cpp_sources.items() for f in formats_in(text)
     ]
     for name, ev in sorted(events.items()):
-        if ev.decoder:
+        if ev.decoder or ev.sdk:
             continue
         if ev.rust:
             starts = re.compile(rf'"{re.escape(name)}(?:[ "])')
