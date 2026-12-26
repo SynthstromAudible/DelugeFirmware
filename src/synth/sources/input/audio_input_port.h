@@ -17,7 +17,6 @@
 #pragma once
 
 import std.compat;
-import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
@@ -26,8 +25,8 @@ namespace deluge::synth {
 ///
 /// The firmware supplies the adapter (`AudioInputAdapter`); a host or test can supply a fake. See
 /// `docs/dev/synth_source_ports.md`. The input ring is interleaved stereo, `kInputRingFrameWords` words a frame, from
-/// @ref ring_begin to @ref ring_end; @ref ring gives a block's view of it. The histories the shifter reads are the
-/// oscillator's own (@ref LiveInputs).
+/// @ref ring_begin to @ref ring_end; `ring_of` (input_ring.h) gives a block's view of it. The histories the shifter
+/// reads are the oscillator's own (@ref LiveInputs).
 class AudioInputPort {
 public:
 	virtual ~AudioInputPort() = default;
@@ -46,10 +45,6 @@ public:
 	[[nodiscard]] virtual const int32_t* ring_begin() const = 0;
 	/// One past the last sample of the input ring.
 	[[nodiscard]] virtual const int32_t* ring_end() const = 0;
-	/// @brief The block's view of the input ring, as the live-input kernels read it.
-	[[nodiscard]] dsp::fixed::pitch_shift::InputRing ring() const {
-		return {.begin = ring_begin(), .end = ring_end(), .read_pos = ring_read_pos(), .now = sample_time()};
-	}
 
 	/// Report the time-stretch hops the pitch-shifter performed this block, for the host's per-routine CPU-load
 	/// accounting (the pitch-shifter itself stays free of that global; see PitchShifter::render's return value).

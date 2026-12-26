@@ -17,6 +17,7 @@
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/backend.h"
 #include "synth/sources/input/audio_input_port.h"
+#include "synth/sources/input/input_ring.h"
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/pitch_shifter.h"
 #include "synth/sources/source.h"
@@ -110,16 +111,16 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 
 			in_->report_hops(live_pitch_shifter_.render(
 			    render_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude,
-			    amplitude_increment, interpolation_buffer_size, in_->ring(), *live_inputs_, noise));
+			    amplitude_increment, interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
 
 			for (int32_t i = 0; i < num_samples; i++) {
 				add_panned(&osc_buffer[i << 1], render_buffer[i], amplitude_l, amplitude_r);
 			}
 		}
 		else {
-			in_->report_hops(live_pitch_shifter_.render(osc_buffer, num_samples, static_cast<int32_t>(phase_increment),
-			                                            source_amplitude, amplitude_increment,
-			                                            interpolation_buffer_size, in_->ring(), *live_inputs_, noise));
+			in_->report_hops(live_pitch_shifter_.render(
+			    osc_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude, amplitude_increment,
+			    interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
 		}
 	}
 
@@ -127,7 +128,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 	else {
 
 		dsp::Q<31>* __restrict__ osc_buffer_pos = osc_buffer;
-		const InputRing ring = in_->ring();
+		const InputRing ring = ring_of(*in_);
 		int32_t const* __restrict__ input_read_pos = ring.read_pos;
 		dsp::Q<31> source_amplitude_this_unison = source_amplitude;
 

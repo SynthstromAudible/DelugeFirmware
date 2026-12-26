@@ -28,6 +28,7 @@
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "synth/sources/input/audio_input_port.h"
+#include "synth/sources/input/input_ring.h"
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/pitch_shifter.h"
 
@@ -273,7 +274,7 @@ void PitchShiftCase::block(std::size_t n) {
 	ShifterRig& rig = shifter_rig();
 	std::ignore = rig.shifter.render(rig.out.data(), static_cast<int32_t>(n), config_.phase_increment,
 	                                 dsp::Q<31>::from_raw(kShifterAmplitude), dsp::Q<31>{}, kInterpolationMaxNumSamples,
-	                                 rig.port.ring(), rig.port.inputs(), rig.noise);
+	                                 synth::ring_of(rig.port), rig.port.inputs(), rig.noise);
 	rig.port.advance(n);
 }
 
