@@ -1937,9 +1937,9 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, saved);
 	});
 
-	it("a sticky-shift write reaches the guest's own shift machine, and turning it off releases both latches", _ {
-		// `ShiftIsSticky::writeCurrentValue`: `shellHostUI.shell().lowering().set_shift_is_sticky(on)`, and off,
-		// `Buttons::clearShiftSticky()`, both at the write.
+	it("a sticky-shift write reaches the shell's shift machine, and turning it off releases its latch", _ {
+		// `ShiftIsSticky::writeCurrentValue`: the lowering's `set_shift_is_sticky(on)`, and off, its latch cleared, both
+		// at the write.
 		select_language();
 		const uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShiftIsSticky);
 		const uint32_t saved_light = runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed);
@@ -1953,10 +1953,10 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		menu::bindings::write(nodes::feature_sticky_shift, ctx, 1);
 		expect(shellHostUI.shell().lowering().shift_is_sticky()).to_be_true();
 
-		Buttons::commandToggleShift(true); // SHIFT held: legacy's own state, which the off arm releases
+		shellHostUI.shell().lowering().seed_shift(false, true, 0); // SHIFT latched, which the off arm releases
 		menu::bindings::write(nodes::feature_sticky_shift, ctx, 0);
 		expect(shellHostUI.shell().lowering().shift_is_sticky()).to_be_false();
-		expect(Buttons::isShiftButtonPressed()).to_be_false();
+		expect(shellHostUI.shell().lowering().shift()).to_be_false();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, saved);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::LightShiftLed, saved_light);

@@ -6,7 +6,6 @@
 #include "definitions_cxx.hpp"
 #include "extern.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -18,6 +17,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/arrangement_rows.h"
+#include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "processing/sound/sound_drum.h"
 #include "project/topology/ids.h"
@@ -101,7 +101,7 @@ public:
 void begin_track_audition(project::TrackId track) {
 	::Output* const output = output_for(track);
 	if (output == nullptr || output->type == OutputType::AUDIO || playbackHandler.playbackState != 0
-	    || ::Buttons::isShiftButtonPressed()) {
+	    || deluge::ports::board::shift()) {
 		return;
 	}
 	auto& instrument = static_cast<::Instrument&>(*output);

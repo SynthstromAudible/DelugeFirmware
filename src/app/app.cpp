@@ -5,6 +5,7 @@
 #include "gui/ui/ui.h"         // send_engine_decisions
 #include "libdeluge/control_surface.h"
 #include "libdeluge/encoder_io.h"
+#include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -27,9 +28,15 @@ App::App(deluge::ui::shell::Shell& shell)
 	// The knobs' focus requests and owners resolve against the app's song, and they are the knobs that speak for the UI
 	// to the model.
 	deluge::ports::install_knob_resolvers(knobs_);
+	// What the ports read of the board is what the shell holds.
+	deluge::ports::board::install(&shell.lowering());
 	knobs_.set_publishing(true);
 	// Which note surface owns edits is part of what the engine's decisions are made of (a menu's note editor).
 	note_edits_.set_owner_observer(&deluge::gui::ui::send_engine_decisions);
+}
+
+App::~App() {
+	deluge::ports::board::install(nullptr);
 }
 
 std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {

@@ -12,6 +12,7 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
+#include "support/board_input.h"
 #include "ui/scenes/automation/automation_scene.h" // IWYU pragma: keep — defines AutomationScene, whose members the helpers reach through the root scene
 #include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — defines KeyboardScene, whose members the helpers reach through the root scene
 #include "ui/scenes/menu/node_id.h"
@@ -31,8 +32,9 @@ extern bool shiftCurrentlyStuck;
 
 namespace deluge::ui::scenes::spec {
 
-/// @brief Hold Shift on legacy's side for an example, and let go however it ends.
+/// @brief Hold Shift for an example, on legacy's side and in the shell's lowering, and let go however it ends.
 struct ShiftHeld {
+	BoardShift board;
 	ShiftHeld() { Buttons::shiftCurrentlyPressed = true; }
 	~ShiftHeld() {
 		Buttons::shiftCurrentlyPressed = false;

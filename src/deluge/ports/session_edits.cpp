@@ -4,6 +4,7 @@
 
 #include "ports/session_edits.h"
 #include "gui/ui/legacy_ui_modes.h"
+#include "ports/board.h"
 
 #include "base/notify/outcome.h"
 #include "gui/views/arranger_root.h"
@@ -11,7 +12,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "hid/buttons.h"
 #include "model/clip/clip_array.h"
 #include "model/output.h"
 #include "model/project_bridge/clips.h"
@@ -225,7 +225,7 @@ public:
 	}
 
 	bool record_arrangement() override {
-		Buttons::recordButtonPressUsedUp = true; // RECORD's press is spent on the arrangement, recorded or not
+		deluge::ports::board::spend_record_press(); // RECORD's press is spent on the arrangement, recorded or not
 		return sm::record_arrangement(::deluge::gui::ui::play_request());
 	}
 

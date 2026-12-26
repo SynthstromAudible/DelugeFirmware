@@ -10,6 +10,7 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/undo_navigation.h"
+#include "ports/board.h"
 #include "ports/clip_commands.h"
 #include "ports/note_edit_seam.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -23,7 +24,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_record.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/buttons.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -101,7 +101,7 @@ public:
 			return false;
 		}
 		// By octaves; SHIFT held, by a row
-		const bool by_octave = !Buttons::isShiftButtonPressed();
+		const bool by_octave = !deluge::ports::board::shift();
 		if (edits::change_scale(*currentSong,
 		                        edits::scale::NudgeRows{.clip = clip, .direction = offset, .by_octave = by_octave})
 		    != Error::NONE) {

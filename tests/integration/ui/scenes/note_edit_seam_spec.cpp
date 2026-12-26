@@ -43,6 +43,7 @@
 #include "project/note_probability.h"
 #include "storage/load/randomize_drums.h"
 
+#include "support/board_input.h"
 #include "support/global_guest_menu.h"
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
@@ -310,7 +311,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		    deluge::bridge::address_of(*clip, *clip->getNoteRowOnScreen(0, currentSong));
 		expect(address.has_value()).to_be_true();
 
-		HeldButton y_encoder{deluge::hid::button::Y_ENC}; // a silent audition: no synth voice
+		deluge::ui::scenes::spec::BoardHeld y_encoder{deluge::ui::shell::ButtonId::YEnc}; // a silent audition: no synth voice
 		(void)root_input::pad(kAuditionX, 0, 64);
 		expect(note_edit::row_auditioned(0)).to_be_true();
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{1});

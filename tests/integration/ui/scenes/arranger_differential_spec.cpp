@@ -2,6 +2,7 @@
 /// @brief The arranger, its scene hosted as the root: the pads it claims, held tracks' undo steps, moves and landings,
 ///        auditions ended with the view, learn through the root view, and the render a closing UI brings.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_view.h"
@@ -62,6 +63,17 @@ extern GlobalMIDICommand pendingGlobalMIDICommand;
 
 namespace diff = deluge::ui::test::differential;
 namespace ar = deluge::ui::test::arranger;
+
+namespace {
+
+/// @brief A pad as the board gives it: held in the shell's lowering, which the ports read, and dispatched through
+///        legacy's matrix, as this spec's rig drives the views.
+void board_pad(uint8_t x, uint8_t y, uint8_t velocity) {
+	deluge::app::legacy_app().shell().lowering().note_live_pad(x, y, velocity);
+	(void)matrixDriver.padAction(x, y, velocity);
+}
+
+} // namespace
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
 
@@ -536,9 +548,9 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			const std::vector<uint8_t> before = screen();
 			// The row past the last track: a new track at the song's end.
 			const auto row = static_cast<uint8_t>(tracks - currentSong->persistentView.arrangementYScroll);
-			(void)matrixDriver.padAction(kAudition, row, 64); // the automation view hands it to the arranger
+			board_pad(kAudition, row, 64); // the automation view hands it to the arranger
 			if (let_go_first) {
-				(void)matrixDriver.padAction(kAudition, row, 0);
+				board_pad(kAudition, row, 0);
 			}
 			expect(arranger.held_track().has_value()).to_be_false("nothing held before it lands");
 			ar::settle_loads();
@@ -552,7 +564,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			(void)side.frame(++at); // the held track's names, drawn at the shell's tick
 			expect(screen() != before).to_equal(!let_go_first);
 			if (!let_go_first) {
-				(void)matrixDriver.padAction(kAudition, row, 0);
+				board_pad(kAudition, row, 0);
 				expect(arranger.held_track().has_value()).to_be_false("let go");
 				expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
 				// The automation view draws its own screen again on the shell's next frame.
@@ -582,7 +594,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		tap(ButtonId::Clip);
 		expect(automation_on_arranger_view()).to_be_true("the arranger context");
 		const auto row = static_cast<uint8_t>(currentSong->getNumOutputs() - currentSong->persistentView.arrangementYScroll);
-		(void)matrixDriver.padAction(kAudition, row, 64); // the automation view hands it to the arranger
+		board_pad(kAudition, row, 64); // the automation view hands it to the arranger
 		ar::settle_loads();
 		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION),
 		                                                 "the arranger holds the track it made");
@@ -590,13 +602,13 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		currentUIMode = UI_MODE_NONE;
 		tap(ButtonId::Session);
 		ar::ShimSide::back_to_arranger(arrangerView);
-		(void)matrixDriver.padAction(kAudition, row, 0);
+		board_pad(kAudition, row, 0);
 		tap(ButtonId::Clip);
 		expect(automation_on_arranger_view()).to_be_true("the view again");
 		// The row is a track's now: its press is the view's own audition, and its release must reach the view, which
 		// then lets the view be left.
-		(void)matrixDriver.padAction(kAudition, row, 64);
-		(void)matrixDriver.padAction(kAudition, row, 0);
+		board_pad(kAudition, row, 64);
+		board_pad(kAudition, row, 0);
 		tap(ButtonId::Session);
 		expect(static_cast<int>(getRootUI()->getUIType())).not_().to_equal(static_cast<int>(UIType::AUTOMATION));
 	});

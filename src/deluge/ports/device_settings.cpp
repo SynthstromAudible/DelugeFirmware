@@ -4,7 +4,6 @@
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "hid/display/screensaver.h"
 #include "hid/led/pad_leds.h"
 #include "instruments/classic/cables.h"
@@ -18,6 +17,7 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/setting.h"
+#include "ports/board.h"
 #include "ports/device_settings.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
@@ -304,7 +304,7 @@ void store_feature(const FeatureInfo& info, int32_t stored) {
 		}
 		deluge::gui::ui::shellRuntime().shell().lowering().set_shift_is_sticky(value != 0);
 		if (value == 0) {
-			Buttons::clearShiftSticky();
+			deluge::ports::board::clear_shift_sticky();
 		}
 		break;
 	case Feature::ROUNDED_CORNERS:

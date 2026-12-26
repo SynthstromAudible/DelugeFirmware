@@ -16,13 +16,13 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
-#include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/board.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
 #include "ports/performance_root.h"
@@ -120,7 +120,7 @@ public:
 			session_used_ = false;
 			// Only from stopped: RECORD's press is used up only then, as the view's own arm had it.
 			if (record_held && playbackHandler.playbackState == 0) {
-				Buttons::recordButtonPressUsedUp = true;
+				deluge::ports::board::spend_record_press();
 				if (deluge::model::session_model::record_arrangement(deluge::gui::ui::play_request())) {
 					session_used_ = true;
 				}

@@ -1,4 +1,5 @@
 #include "ports/engine_host.h"
+#include "ports/board.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -19,13 +20,10 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -60,6 +58,7 @@
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/output_type_leds.h"
 #include "ui/scenes/services/song_readouts.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "util/functions.h"
 #include <etl/string.h>
@@ -87,8 +86,12 @@ HostLister& nextSongLister() {
 /// @brief What the song load reads of the buttons while its swap waits.
 class ButtonSwapHost final : public storage::load::SongSwapHost {
 public:
-	[[nodiscard]] bool load_held() const override { return Buttons::isButtonPressed(hid::button::LOAD); }
-	[[nodiscard]] bool tempo_held() const override { return Buttons::isButtonPressed(hid::button::TEMPO_ENC); }
+	[[nodiscard]] bool load_held() const override {
+		return deluge::ports::board::held(deluge::ui::shell::ButtonId::Load);
+	}
+	[[nodiscard]] bool tempo_held() const override {
+		return deluge::ports::board::held(deluge::ui::shell::ButtonId::TempoEnc);
+	}
 };
 
 void onGateChanged(const base::notify::GateOutcome& gate) {
@@ -126,7 +129,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	using base::notify::FollowUp;
 	switch (follow.what) {
 	case FollowUp::EndHeldPresses:
-		matrixDriver.noPressesHappening();
+		deluge::ports::board::forget_held_pads();
 		return;
 	case FollowUp::ReleaseUis:
 		nullifyUIs();
@@ -494,7 +497,7 @@ storage::load::RandomizeRequest randomize_request() {
 	return storage::load::RandomizeRequest{
 	    .kit = kit,
 	    .instrumentClip = clip,
-	    .randomizeAll = Buttons::isButtonPressed(deluge::hid::button::AFFECT_ENTIRE),
+	    .randomizeAll = deluge::ports::board::held(deluge::ui::shell::ButtonId::AffectEntire),
 	    .auditioning = isUIModeActive(UI_MODE_AUDITIONING),
 	    .auditioned = ports::note_edit::auditioned_rows(),
 	    .selectedDrum = kit->selected_drum(),

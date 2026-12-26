@@ -18,8 +18,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -45,6 +43,7 @@
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
+#include "ports/board.h"
 #include "ports/clip_lookup.h"
 #include "ports/clip_screen.h"
 #include "ports/drum_creator.h"
@@ -66,6 +65,7 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/error_code.h"
+#include "ui/shell/profile.h"
 #include "util/synth_noise.h"
 
 import std.compat;
@@ -358,10 +358,10 @@ public:
 		}
 		InstrumentClipMinder& minder = instrumentClipMinder();
 		const auto change = [&](OutputType type) {
-			// SHIFT makes a new instrument rather than changing the clip's, an FM synth with MOD7 held too. Either
-			// completes when the preset acquirer lands it.
-			const bool fm = type == OutputType::SYNTH && Buttons::isButtonPressed(deluge::hid::button::MOD7);
-			if (fm || Buttons::isShiftButtonPressed()) {
+			// SHIFT makes a new instrument rather than changing the clip's, an FM synth with main's MOD7 held too (the
+			// seventh mod button, the board's Mod6). Either completes when the preset acquirer lands it.
+			const bool fm = type == OutputType::SYNTH && deluge::ports::board::held(deluge::ui::shell::ButtonId::Mod6);
+			if (fm || deluge::ports::board::shift()) {
 				(void)minder.beginNewInstrumentAcquisition(type, fm,
 				                                           deluge::storage::PresetConsumer::KeyboardNewInstrument);
 				return false;

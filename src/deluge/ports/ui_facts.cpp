@@ -5,11 +5,10 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "hid/buttons.h"
-#include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "ports/ui_facts.h"
 #include "processing/engines/audio_engine.h"
@@ -56,7 +55,7 @@ public:
 		return false;
 	}
 	[[nodiscard]] bool root_pad_held(uint8_t x, uint8_t y) const override {
-		return matrixDriver.isPadPressed(x, y) && getCurrentUI() == getRootUI();
+		return deluge::ports::board::pad_held(x, y) && getCurrentUI() == getRootUI();
 	}
 	[[nodiscard]] bool root_current() const override { return getCurrentUI() == getRootUI(); }
 	[[nodiscard]] bool mod_buttons_in_range() const override { return deluge::ports::mod_button_ui_mode_in_range(); }
@@ -87,7 +86,7 @@ public:
 		                                                   UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
 		return isUIModeWithinRange(kShortcutPadUIModes);
 	}
-	[[nodiscard]] bool shift_held() const override { return Buttons::isShiftButtonPressed(); }
+	[[nodiscard]] bool shift_held() const override { return deluge::ports::board::shift(); }
 	[[nodiscard]] std::optional<deluge::project::PluginParam> automation_selected_param() const override {
 		if (automation_on_arranger_view()) {
 			return currentSong != nullptr ? currentSong->selectedParam : std::nullopt;

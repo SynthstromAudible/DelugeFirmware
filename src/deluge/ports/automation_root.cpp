@@ -28,8 +28,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -42,6 +40,7 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "ports/arrangement_rows.h"
+#include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
 #include "project/owner_plugin.h"
@@ -52,6 +51,7 @@
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_root.h"
+#include "ui/shell/profile.h"
 import std.compat;
 
 namespace deluge::ports {
@@ -201,8 +201,9 @@ public:
 	}
 
 	bool knob_pushed(uint8_t which, bool on) override {
-		if (on && !automation_in_automation_editor() && Buttons::isButtonPressed(hid::button::LEARN)) {
-			if (Buttons::isShiftButtonPressed()) {
+		if (on && !automation_in_automation_editor()
+		    && deluge::ports::board::held(deluge::ui::shell::ButtonId::Learn)) {
+			if (deluge::ports::board::shift()) {
 				(void)paste_knob_automation(which);
 			}
 			else {

@@ -26,8 +26,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -38,6 +36,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
+#include "ports/board.h"
 #include "ports/drum_selection.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
@@ -48,6 +47,7 @@
 #include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/shell/profile.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
@@ -146,10 +146,10 @@ public:
 	}
 
 	bool learn_knob_pushed(uint8_t which, bool on) override {
-		if (!on || !Buttons::isButtonPressed(hid::button::LEARN)) {
+		if (!on || !deluge::ports::board::held(deluge::ui::shell::ButtonId::Learn)) {
 			return false;
 		}
-		if (Buttons::isShiftButtonPressed()) {
+		if (deluge::ports::board::shift()) {
 			(void)paste_knob_automation(which);
 		}
 		else {

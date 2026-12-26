@@ -31,6 +31,8 @@ public:
 	explicit App(deluge::ui::shell::Shell& shell);
 	App(const App&) = delete;
 	App& operator=(const App&) = delete;
+	/// @brief The ports read no board once the app is gone.
+	~App();
 
 	/// @brief Put the services into the shell and hand the scenes the ones they ask for. Safe to repeat: the shell
 	///        re-seats its slots together (`Shell::set_services`).

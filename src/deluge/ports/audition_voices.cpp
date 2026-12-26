@@ -8,8 +8,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -26,6 +24,7 @@
 #include "modulation/automation/record_events.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
+#include "ports/board.h"
 #include "ports/drum_selection.h"
 #include "ports/note_edit_seam.h"
 #include "ports/note_edits.h"
@@ -42,6 +41,7 @@
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/shell/profile.h"
 #include "util/sound_menu_open.h"
 
 #include "board_layout.hpp"
@@ -160,7 +160,7 @@ public:
 		        playbackHandler.shouldRecordNotesNow() && currentSong->isClipActive(clip) && clip->armedForRecording,
 		    .count_in = playbackHandler.count_in_active(),
 		    .range_picker = deluge::gui::ui::rangePickerOpen(),
-		    .y_encoder_held = Buttons::isButtonPressed(deluge::hid::button::Y_ENC),
+		    .y_encoder_held = deluge::ports::board::held(deluge::ui::shell::ButtonId::YEnc),
 		    .quantizing = isUIModeActive(UI_MODE_QUANTIZE),
 		};
 	}
@@ -303,10 +303,10 @@ public:
 			refresh_row_direction_menu();
 		}
 		// RECORD held: the output's resampling begins.
-		if (Buttons::isButtonPressed(deluge::hid::button::RECORD)
+		if (deluge::ports::board::held(deluge::ui::shell::ButtonId::Record)
 		    && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE) {
 			deluge::recording::beginOutputRecording();
-			Buttons::recordButtonPressUsedUp = true;
+			deluge::ports::board::spend_record_press();
 		}
 		::InstrumentClip* clip = clip_of(address);
 		if (clip != nullptr && clip->output->type == OutputType::KIT) {

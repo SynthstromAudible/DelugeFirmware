@@ -4,13 +4,12 @@
 
 #include "ports/clip_notes.h"
 #include "ports/audition_voices.h"
+#include "ports/board.h"
 #include "ports/drum_selection.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/kit.h"
@@ -27,6 +26,7 @@
 #include "ui/scenes/bind/ports/clip_notes.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/shell/profile.h"
 #include "util/sound_menu_open.h"
 
 #include "ports/audition_voices.h"
@@ -115,10 +115,10 @@ public:
 		}
 
 		// Resampling starts on a new press while RECORD is held.
-		if (cause != NoteOnCause::Retrigger && Buttons::isButtonPressed(deluge::hid::button::RECORD)
+		if (cause != NoteOnCause::Retrigger && deluge::ports::board::held(deluge::ui::shell::ButtonId::Record)
 		    && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE) {
 			deluge::recording::beginOutputRecording();
-			Buttons::recordButtonPressUsedUp = true;
+			deluge::ports::board::spend_record_press();
 		}
 		out.sounded = true;
 		return out;
