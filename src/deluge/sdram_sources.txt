@@ -49,3 +49,5 @@ model/instrument/sound_target.cpp
 model/clip/row_colours.cpp
 model/project_bridge/clean_entries.cpp
 playback/tap_tempo.cpp
+hid/encoder_input.cpp
+hid/encoders.cpp

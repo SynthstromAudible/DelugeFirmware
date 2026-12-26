@@ -16,6 +16,7 @@
  */
 
 #include "hid/encoders.h"
+#include "board_config.h" // PLACE_SDRAM_BSS
 #include "libdeluge/encoder_io.h"
 import std.compat;
 #include <libdeluge/scheduler.h>
@@ -34,12 +35,13 @@ void ContinuousEncoder::applyEdges(int8_t edges) {
 
 // ── Named encoder globals ──────────────────────────────────────────────────
 
-DetentedEncoder scrollY;
-DetentedEncoder scrollX;
-DetentedEncoder tempo;
-DetentedEncoder select;
-ContinuousEncoder mod0;
-ContinuousEncoder mod1;
+// Read and written on the interaction tier only, so in SDRAM.
+PLACE_SDRAM_BSS DetentedEncoder scrollY;
+PLACE_SDRAM_BSS DetentedEncoder scrollX;
+PLACE_SDRAM_BSS DetentedEncoder tempo;
+PLACE_SDRAM_BSS DetentedEncoder select;
+PLACE_SDRAM_BSS ContinuousEncoder mod0;
+PLACE_SDRAM_BSS ContinuousEncoder mod1;
 
 DetentedEncoder& functionEncoderAt(size_t i) {
 	static DetentedEncoder* const table[] = {&scrollY, &scrollX, &tempo, &select};

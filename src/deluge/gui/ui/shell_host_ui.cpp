@@ -1059,76 +1059,92 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 	armTickSoon();
 }
 
-bool ShellHostUI::takeForwarded(const deluge::ui::shell::UiEvent& event, uint32_t now) {
+deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::ui::shell::UiEvent& event,
+                                                                  uint32_t now) {
 	using deluge::ui::shell::ButtonId;
 	using deluge::ui::shell::UiEvent;
+	using Taken = deluge::ui::shell::HostForwards::Taken;
 	if (getCurrentUI() != this) {
-		return false;
+		return Taken::No;
 	}
-	const auto taken = [&]() -> bool {
+	// A button arm's answer, as legacy's tail read it: dealt with, or the tail's to finish.
+	const auto answered = [](ActionResult result) {
+		return result == ActionResult::DEALT_WITH ? Taken::Yes : Taken::TailOnly;
+	};
+	const auto either = [](bool took) { return took ? Taken::Yes : Taken::No; };
+	const Taken taken = [&]() -> Taken {
 		const bool gold_push = (event.kind == UiEvent::Kind::Button || event.kind == UiEvent::Kind::EncoderButton)
 		                       && (event.button == ButtonId::ModEnc0 || event.button == ButtonId::ModEnc1);
 		if (gold_push) {
 			if (!automationEditorTakesKnobs()) {
-				return false;
+				return Taken::No;
 			}
 			forwardAutomationGoldPush(event.button == ButtonId::ModEnc0 ? 0 : 1, event.on);
-			return true;
+			return Taken::Yes;
 		}
 		switch (event.kind) {
 		case UiEvent::Kind::Button: {
 			const std::optional<deluge::hid::Button> b = hidButtonOf(event.button);
 			if (!b) {
-				return false;
+				return Taken::No;
 			}
-			if (forwardAutomationButton(*b, event.on) || forwardMenuSaveButton(*b, event.on)
-			    || forwardMenuViewButton(*b, event.on) || forwardMenuAffectEntire(*b, event.on)) {
-				return true;
-			}
-			if (recorderPassesFillRelease(*b, event.on)) {
-				(void)rootViewButtonAction(*b, event.on);
-				return true;
+			for (const auto forward :
+			     {&forwardAutomationButton, &forwardMenuSaveButton, &forwardMenuViewButton, &forwardMenuAffectEntire}) {
+				if (const std::optional<ActionResult> result = forward(*b, event.on)) {
+					return answered(*result);
+				}
 			}
 			// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on `currentUIMode`, which the shell does not
 			// see: the menu is given this button's answer before it takes it.
 			refreshMenuModeGates();
-			return false;
+			// Fed to the scene, and the transport's tail kept off it: RECORD a browser or the recorder takes, PLAY the
+			// pattern browser takes.
+			if ((*b == deluge::hid::button::RECORD && (browserTakesRecord() || recorderTakesRecord(event.on)))
+			    || (*b == deluge::hid::button::PLAY && patternBrowserTakesPlay())) {
+				return Taken::SceneOnly;
+			}
+			// The recorder's fill release: fed to the scene, then the root view's.
+			if (recorderPassesFillRelease(*b, event.on)) {
+				return rootViewButtonAction(*b, event.on) == ActionResult::DEALT_WITH ? Taken::SceneOnly : Taken::No;
+			}
+			return Taken::No;
 		}
 		case UiEvent::Kind::Encoder:
 			switch (event.encoder) {
 			case EncoderRole::GoldLower:
 			case EncoderRole::GoldUpper:
 				if (!automationEditorTakesKnobs()) {
-					return false;
+					return Taken::No;
 				}
 				forwardAutomationGoldTurn(event.encoder == EncoderRole::GoldLower ? 0 : 1, event.delta);
-				return true;
+				return Taken::Yes;
 			case EncoderRole::Horizontal:
-				return forwardMenuHorizontal(event.delta, now).has_value()
-				       || forwardRootScroll(true, event.delta).has_value();
+				return either(forwardMenuHorizontal(event.delta, now).has_value()
+				              || forwardRootScroll(true, event.delta).has_value());
 			case EncoderRole::Vertical:
-				return forwardMenuVertical(event.delta).has_value() || forwardRootScroll(false, event.delta).has_value()
-				       || forwardMarkerVertical(event.delta).has_value()
-				       || forwardBrowserVertical(event.delta).has_value();
+				return either(forwardMenuVertical(event.delta).has_value()
+				              || forwardRootScroll(false, event.delta).has_value()
+				              || forwardMarkerVertical(event.delta).has_value()
+				              || forwardBrowserVertical(event.delta).has_value());
 			case EncoderRole::Select: {
 				if (forwardAutomationSelectTurn(event.delta)) {
-					return true;
+					return Taken::Yes;
 				}
 				// `selectEncoderAction`'s gate: the menu edits only in the UI modes it lists, and not in learn mode.
 				const deluge::ui::shell::Scene& top = shell().stack().input_top();
-				return top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
-				       && (!isUIModeWithinRange(selectEncoderUIModes) || engine_mode_active() || menuLearnMode());
+				return either(
+				    top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
+				    && (!isUIModeWithinRange(selectEncoderUIModes) || engine_mode_active() || menuLearnMode()));
 			}
 			default:
-				return false;
+				return Taken::No;
 			}
 		default:
-			return false;
+			return Taken::No;
 		}
 	}();
-	if (taken && getCurrentUI() == this) {
-		// What took it may have moved the root between views (the automation view's editor and overview).
-		refreshRootFacts();
+	if (taken != Taken::No && getCurrentUI() == this) {
+		armTickSoon();
 	}
 	return taken;
 }
@@ -1455,8 +1471,13 @@ namespace {
 /// @brief `ShellHostUI::takeForwarded`, as the shell asks it.
 class GuestForwards final : public deluge::ui::shell::HostForwards {
 public:
-	bool take(const deluge::ui::shell::UiEvent& event, uint32_t now_ms) override {
+	Taken take(const deluge::ui::shell::UiEvent& event, uint32_t now_ms) override {
 		return shellHostUI.takeForwarded(event, now_ms);
+	}
+	void root_may_have_moved() override {
+		if (getCurrentUI() == &shellHostUI) {
+			shellHostUI.refreshRootFacts();
+		}
 	}
 };
 } // namespace

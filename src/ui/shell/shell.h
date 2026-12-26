@@ -827,6 +827,8 @@ private:
 	///        input top's claim and shortcut rule, fed to it, swallowed, or handed on.
 	/// @return Whether it is decided here; false to lower it as any pad.
 	bool take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t now_ms);
+	/// @brief Tell the host's forwards the root may have moved (`HostForwards::root_may_have_moved`).
+	void tell_root_may_have_moved();
 	/// @brief Whether @p top, over the root, takes the pad in column @p x itself (`Scene::grid_pad_claim`).
 	[[nodiscard]] bool claims_pad(const Scene& top, uint8_t x);
 	/// The root visit `live_pads_` belongs to (`SceneStack::root_generation`): a new root starts with none.

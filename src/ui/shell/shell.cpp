@@ -379,6 +379,7 @@ bool Shell::take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t n
 	const bool on = velocity != 0;
 	// A press that went live to the root ends there, whatever is over the root now.
 	if (!on && release_live_pad(x, y, now_ms)) {
+		tell_root_may_have_moved();
 		return true;
 	}
 	if (on && live_pad_open(x, y, true)) {
@@ -400,6 +401,9 @@ bool Shell::take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t n
 		shortcut = top.shortcut_press(pad, root);
 	}
 	if (shortcut == ShortcutPress::Swallow || shortcut == ShortcutPress::Taken) {
+		if (shortcut == ShortcutPress::Taken) {
+			tell_root_may_have_moved();
+		}
 		return true;
 	}
 	if (release_of_fed || shortcut != ShortcutPress::Pass || claims_pad(top, x)) {
@@ -415,10 +419,18 @@ bool Shell::take_arriving_pad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t n
 		    && (claim == GridPadClaim::AuditionOnly || root->takes_audition_column())) {
 			(void)deliver(*root, pad, now_ms, true);
 		}
+		tell_root_may_have_moved();
 		return true;
 	}
 	(void)route_handed(pad, now_ms);
+	tell_root_may_have_moved();
 	return true;
+}
+
+void Shell::tell_root_may_have_moved() {
+	if (host_forwards_ != nullptr) {
+		host_forwards_->root_may_have_moved();
+	}
 }
 
 void Shell::on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut_without_shift, uint32_t now_ms) {
@@ -948,13 +960,24 @@ void Shell::pump_input(uint32_t now_ms) {
 		// An event a scene stacked over the root hands on goes to the scene it names, and then the host's own arms
 		// (`HostForwards`), as a host feeding the shell from legacy UIs took them before feeding the rest. Pads were
 		// decided as they arrived (`take_arriving_pad`).
-		if (reads_board_ && event.kind != UiEvent::Kind::Pad && stack_.has_input_scene_above_root()
-		    && (route_handed(event, now_ms).has_value()
-		        || (host_forwards_ != nullptr && host_forwards_->take(event, now_ms)))) {
-			if (widget) {
-				lowering_.withdraw(event);
+		if (reads_board_ && event.kind != UiEvent::Kind::Pad && stack_.has_input_scene_above_root()) {
+			HostForwards::Taken taken =
+			    route_handed(event, now_ms).has_value() ? HostForwards::Taken::Yes : HostForwards::Taken::No;
+			if (taken == HostForwards::Taken::No && host_forwards_ != nullptr) {
+				taken = host_forwards_->take(event, now_ms);
 			}
-			continue;
+			if (taken == HostForwards::Taken::TailOnly) {
+				(void)router_.route_to_global_controls(event, make_context(now_ms));
+			}
+			else if (taken == HostForwards::Taken::SceneOnly) {
+				router_.apply(stack_.input_top().handle_routed(event, make_context(now_ms)));
+			}
+			if (taken != HostForwards::Taken::No) {
+				if (widget) {
+					lowering_.withdraw(event);
+				}
+				continue;
+			}
 		}
 		if (widget) {
 			deciders_differ_ = deciders_differ_ || (decider_ != nullptr && decider_ != &top);

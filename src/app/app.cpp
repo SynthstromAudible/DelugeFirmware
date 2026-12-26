@@ -36,6 +36,9 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 	// The device's hold time, which the settings menu may have moved since the last pass.
 	shell_.lowering().set_hold_time_ms(
 	    static_cast<uint16_t>(static_cast<uint32_t>(FlashStorage::holdTime) * 1000u / kSampleRate));
+	if (board_host_ != nullptr && board_host_(shell_, now_ms)) {
+		return std::nullopt;
+	}
 	bool fed = false;
 	DelugeInputEvent event;
 	while (deluge_control_poll_event(&event)) {

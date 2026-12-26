@@ -60,6 +60,13 @@ Scene& Router::target_for(const UiEvent& event) {
 }
 
 bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
+	// A select turn with CLIP or RECORD held is taken ahead of every UI, as main's encoder task takes it: CLIP's the
+	// pads' refresh time, which nothing ports, RECORD's the threshold readout (`GlobalControls::handle`).
+	if (event.kind == UiEvent::Kind::Encoder && event.encoder == widgets::core::EncoderRole::Select
+	    && (ctx.held.has(ButtonId::Clip) || ctx.held.has(ButtonId::Record))) {
+		(void)route_to_global_controls(event, ctx);
+		return true;
+	}
 	// `input_top()`, not `top()`: a popup, a console line or the working animation sits on the
 	// stack without ever taking the input of the scene it is drawn over (`Scene::input_transparent`,
 	// and legacy's own popups, which are composited into the OLED image and route nothing --

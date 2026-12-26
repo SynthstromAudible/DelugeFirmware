@@ -292,8 +292,8 @@ public:
 
 	/// @brief While the shell reads the board: this guest's own arms for @p event, as its input handlers ran them
 	///        around feeding the shell (`ui::shell::HostForwards`).
-	/// @return Whether one took it.
-	bool takeForwarded(const deluge::ui::shell::UiEvent& event, uint32_t now);
+	/// @return What became of it.
+	deluge::ui::shell::HostForwards::Taken takeForwarded(const deluge::ui::shell::UiEvent& event, uint32_t now);
 
 	/// @brief Close the guest now, its whole stack with it: `SoundEditor::exitCompletely()` for a caller that changes
 	///        the root on the same call and so cannot leave the close to the next tick (`forwardMenuViewButton`'s

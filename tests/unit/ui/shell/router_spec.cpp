@@ -194,6 +194,27 @@ describe shell_router("shell::Router", $ {
 		expect(r.scene_a.calls).to_equal(0);
 	});
 
+	it("gives a select turn with CLIP or RECORD held to the global controls alone, ahead of the scene", _ {
+		Rig r;
+		r.scene_a.next_result = handled_no_actions();
+		const UiEvent turn{.kind = UiEvent::Kind::Encoder, .encoder = EncoderRole::Select, .delta = 1};
+		for (const ButtonId held_button : {ButtonId::Record, ButtonId::Clip}) {
+			r.log.clear();
+			ButtonSet held{};
+			held.set(held_button, true);
+			const UiContext ctx{held,
+			                    r.lowering.held_pads(),
+			                    r.lowering.shift(),
+			                    r.lowering.sticky(),
+			                    r.lowering.snapshot().now_ms,
+			                    r.lowering.profile(),
+			                    &r.lowering};
+			expect(r.router.route(turn, ctx)).to_be_true();
+			expect(r.log).to_equal(std::vector<std::string>{"global"});
+		}
+		expect(r.scene_a.calls).to_equal(0);
+	});
+
 	it("routes in the legacy order and stops at the first handler", _ {
 		Rig r;
 		r.scene_a.next_result = handled_no_actions();

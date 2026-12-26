@@ -53,6 +53,11 @@ public:
 	using BoardObserver = void (*)(const DelugeInputEvent& event);
 	/// @brief Show every board event to @p observer from the next pass on; null for none.
 	void set_board_observer(BoardObserver observer) { board_observer_ = observer; }
+	/// @brief A host that takes a pass's board input itself, before the shell lowers any of it.
+	/// @return Whether it took this pass's input; the pass then lowers nothing and does not tick.
+	using BoardHost = bool (*)(deluge::ui::shell::Shell& shell, uint32_t now_ms);
+	/// @brief Ask @p host first on each pass from the next on; null for none.
+	void set_board_host(BoardHost host) { board_host_ = host; }
 
 	/// @brief The shell the services serve.
 	[[nodiscard]] deluge::ui::shell::Shell& shell() { return shell_; }
@@ -81,6 +86,7 @@ private:
 	deluge::ui::shell::Shell& shell_;
 	Tick tick_ = &App::shell_tick;
 	BoardObserver board_observer_ = nullptr;
+	BoardHost board_host_ = nullptr;
 	deluge::ui::scenes::services::MidiLearn learn_;
 	deluge::ui::scenes::services::ModKnobs knobs_;
 	deluge::ui::scenes::services::GlobalControls controls_;
