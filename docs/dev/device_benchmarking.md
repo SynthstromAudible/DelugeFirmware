@@ -320,7 +320,7 @@ The channels:
 | `audio_detail` | each output (`output {name}`), track chain (`track chain`) and sound's effects (`sound fx`) |
 | `ui` | the pad pass (`grid`) and the OLED pass (`oled`) that draw |
 
-The platform's Rust code has the same sites through the `dlog` crate (`src/base/dlog/README.md`): log lines, closure
+The platform's Rust code has the same sites through deluge-sdk's `dlog` crate (its `crates/dlog/README.md`): log lines, closure
 spans, instrumented futures, counters and stats, on its own channels (a channel of the same name in C++ is the same
 channel):
 
@@ -365,7 +365,7 @@ Capture with the channels at trace, then write the trace:
 tools/bench_image.py --out .superpowers/profile.elf   # the stream bench, at DELUGE_LOG_FLOOR=trace
 python3 tools/deluge_jlink.py .superpowers/profile.elf --select IP=pi-top --timeout 120 --quiet \
     --level audio=trace --level ui=trace --save-stream play.stream --until-event STREAM-BENCH-DONE
-cargo run -q --release -p deluge-events -- --elf .superpowers/profile.elf --perfetto play.pftrace play.stream
+cargo run -q --release -p deluge-events-cli -- --elf .superpowers/profile.elf --perfetto play.pftrace play.stream
 ```
 
 and open `play.pftrace` at ui.perfetto.dev. Each execution context is a track: `audio` (the audio tier),

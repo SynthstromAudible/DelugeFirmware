@@ -7,7 +7,7 @@
 # The cargo gates in tests/registry.toml run from here, each selecting its packages with `-p`:
 #
 # Gate crates:
-#     every #[test] in the core libraries: the allocator, the Rust call-site events (dlog), the resource manager, the
+#     every #[test] in the core libraries: the allocator, the resource manager, the
 #     sample fill/reader/source/stream crates, the MIDI wire layer (with its conformance and UMP layout vectors) and the
 #     deluge_test_rust umbrella
 #
@@ -42,9 +42,6 @@
 resolver = "2"
 members = [
     "src/base/alloc",
-    "src/base/dlog",
-    "src/base/dlog/macros",
-    "src/base/dlog/probe",
     "tools/deluge-events",
     "src/storage/resource",
     "src/storage/stream",
