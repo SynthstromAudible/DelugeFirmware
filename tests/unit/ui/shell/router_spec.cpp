@@ -315,15 +315,15 @@ describe shell_router("shell::Router", $ {
 		expect(r.log[0]).to_equal("scene");
 		expect(r.log[1]).to_equal("mod");
 
-		// And when nothing claims it, `global_controls` is still last and the event still drops.
+		// And when nothing claims it, the chain ends at mod_knobs and the event drops: main's dispatch reaches nothing
+		// past the current UI's hook for a gold turn, a mod button or a gold push.
 		r.log.clear();
 		r.mod_knobs.next_result = Result::unhandled();
 		r.router.route(turn, make_ctx(r.lowering));
-		expect(r.log.size()).to_equal(size_t(3));
-		expect(r.log[0]).to_equal("scene");
-		expect(r.log[1]).to_equal("mod");
-		expect(r.log[2]).to_equal("global");
-		expect(r.router.dropped_events()).to_equal(uint32_t(1));
+		r.router.route(button_event(ButtonId::Mod7, true), make_ctx(r.lowering));
+		expect(r.log).to_equal(std::vector<std::string>{"scene", "mod", "scene", "mod"});
+		expect(r.global_controls.calls).to_equal(0);
+		expect(r.router.dropped_events()).to_equal(uint32_t(2));
 	});
 
 	it("midi_learn is the LAST step, after global_controls, and only for events nothing else took", _ {
@@ -555,10 +555,9 @@ describe shell_router("shell::Router", $ {
 
 		r.router.route(mod_enc_event, make_ctx(r.lowering));
 
-		expect(r.log.size()).to_equal(size_t(3));
-		expect(r.log[0]).to_equal("scene");       // the scene sees it first
-		expect(r.log[1]).to_equal("mod");         // then View's port
-		expect(r.log[2]).to_equal("global");      // and, unhandled by both, the tail
+		// The scene sees it first, then View's port; unhandled by both, it goes no further: the tail's arm for it is
+		// the hook itself.
+		expect(r.log).to_equal(std::vector<std::string>{"scene", "mod"});
 
 		// A scene that claims it -- one of the five overriding UIs -- ends the chain there.
 		r.log.clear();
@@ -576,9 +575,7 @@ describe shell_router("shell::Router", $ {
 		mod_enc1_event.button = ButtonId::ModEnc1;
 		mod_enc1_event.on = true;
 		r.router.route(mod_enc1_event, make_ctx(r.lowering));
-		expect(r.log.size()).to_equal(size_t(3));
-		expect(r.log[0]).to_equal("scene");
-		expect(r.log[1]).to_equal("mod");
+		expect(r.log).to_equal(std::vector<std::string>{"scene", "mod"});
 
 		// `EncoderButton{SelectEnc}` is NOT one of these: legacy's tail handles it itself, and its
 		// hook has no `view` fallback at all. It must still go scene -> global_controls.

@@ -82,13 +82,17 @@ bool Router::run_chain(const UiEvent& event, const UiContext& ctx) {
 	}
 
 	// `mod_knobs` is `View`, and `View` is the *base-class fallback* the current UI drops through
-	// to -- so it is consulted only once the scene has declined. See `is_mod_or_gold`.
+	// to -- so it is consulted only once the scene has declined. See `is_mod_or_gold`. Main's dispatch ends there for
+	// these: the mod-button loop jumps to `dealtWith`, a gold turn is the encoder task's last call, and a gold push is
+	// the tail's own arm, so nothing past the hook sees one.
 	if (is_mod_or_gold(event)) {
 		Result mod_result = services_.mod_knobs->handle(event, ctx);
 		apply(mod_result);
 		if (mod_result.handled) {
 			return true;
 		}
+		dropped_++;
+		return false;
 	}
 
 	Result global_result = services_.global_controls->handle(event, ctx);

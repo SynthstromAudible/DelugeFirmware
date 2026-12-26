@@ -226,10 +226,11 @@ describe shell_services("shell::Shell::set_services", $ {
 		expect(r.log).to_equal(std::vector<std::string>{"global", "learn"});
 		expect(r.mod_knobs.handles).to_equal(0);
 
-		// A mod button: the full four-step chain, `mod_knobs` between the scene and the tail.
+		// A mod button: `mod_knobs` after the scene, and nothing past it, as main's dispatch ends at the current UI's
+		// `modButtonAction`.
 		r.log.clear();
 		r.press(kMod0X, kMod0Y, 30);
-		expect(r.log).to_equal(std::vector<std::string>{"mod", "global", "learn"});
+		expect(r.log).to_equal(std::vector<std::string>{"mod"});
 	});
 
 	it("hands each fact to the installed services before the scenes", _ {
@@ -282,18 +283,18 @@ describe shell_services("shell::Shell::set_services", $ {
 
 		// The dedup rule `Shell`'s constructor has always had, now on the re-install path: one
 		// object in two slots is ticked, asked for LEDs and asked for its timer once.
-		r.shell.set_services(Services{&r.mod_knobs, &r.mod_knobs, &r.midi_learn});
+		r.shell.set_services(Services{&r.mod_knobs, &r.midi_learn, &r.midi_learn});
 		r.shell.tick(10);
 
-		expect(r.mod_knobs.ticks).to_equal(1);
-		expect(r.mod_knobs.led_calls).to_equal(1);
-		expect(r.mod_knobs.timer_queries).to_equal(1);
 		expect(r.midi_learn.ticks).to_equal(1);
+		expect(r.midi_learn.led_calls).to_equal(1);
+		expect(r.midi_learn.timer_queries).to_equal(1);
+		expect(r.mod_knobs.ticks).to_equal(1);
 
 		// It is still routed to twice, because routing reads the three `Services` slots and not
 		// the deduplicated list -- the dedup is about per-tick work, not about the chain's shape.
-		r.press(kMod0X, kMod0Y, 20);
-		expect(r.log).to_equal(std::vector<std::string>{"mod", "mod", "learn"});
+		r.press(kPlayX, kPlayY, 20);
+		expect(r.log).to_equal(std::vector<std::string>{"learn", "learn"});
 	});
 
 	it("installing the same services twice does not double-tick", _ {
@@ -340,7 +341,9 @@ describe shell_services("shell::Shell::set_services", $ {
 		// The routing chain moved with it: the old three are off the chain entirely.
 		r.log.clear();
 		r.press(kMod0X, kMod0Y, 30);
+		r.press(kPlayX, kPlayY, 40);
 		expect(r.log.empty()).to_be_true();
+		// The mod button reaches the mod slot alone, PLAY the global and learn slots.
 		expect(second_log).to_equal(std::vector<std::string>{"replacement", "replacement", "replacement"});
 	});
 
