@@ -95,6 +95,13 @@ struct ArpOwner {
 /// @param address The arp's group and owner.
 void seedArpRecordAt(::Song& song, const project::SettingAddress& address);
 
+/// @brief Makes the engine match @p clip's record (its DocClipFields), as an undo or redo restores it: the name and
+///        direction copies, the MIDI program, the arp and the expression set's bend ranges, each written only where it
+///        differs, as the setting appliers write them.
+/// @param song The song.
+/// @param clip The clip.
+void project_clip_fields(::Song& song, ::Clip& clip);
+
 /// @brief The expression set whose bend ranges the owner @p address names plays: a CLIP_VALUES clip's, a NOTE_ROW
 ///        row's, or a TRACK's clipless set. Null for another group, an owner the song does not hold, one with no set
 ///        yet, or a track with a clip (whose set the clip took).

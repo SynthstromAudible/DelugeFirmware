@@ -11,15 +11,22 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/setting_edit.h"
+#include "model/edits/setting_step.h"
+#include "model/session/session_model.h"
 #include "model/song/song.h"
+#include "modulation/params/param_set.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/doc_clip_fields.h"
 #include "project/lane_write_scope.h"
+#include "project/sequence_direction.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
+#include "serialization/value.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/target.h"
 #include "util/render_model_writes.h"
@@ -27,6 +34,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -73,11 +82,28 @@ bool redo() {
 	return actionLogger.revert(AFTER, false, false);
 }
 
+/// @brief A user's write of the clip setting @p path in @p group, as a menu's turn commits it: a setting step.
+void set_clip(const InstrumentClip& clip, project::SettingGroupId group, std::string_view path,
+              deluge::serialization::Value value) {
+	const project::SettingAddress address{.group = group, .owner = project::ClipAddress{.clip_id = clip.id()}};
+	applySettingEdit(address, path, std::move(value),
+	                 deluge::edits::setting_step(deluge::edits::setting_run(std::pair{clip.id(), std::string{path}})));
+}
+
+/// @return The steps the history holds to undo.
+std::size_t steps() {
+	std::size_t count = 0;
+	for (const Action* step = actionLogger.firstAction[BEFORE]; step != nullptr; step = step->nextAction) {
+		count++;
+	}
+	return count;
+}
+
 /// A synth song made current with the session view up and no history: torn down in reverse.
 struct Rig {
-	spec::SongFixture f = spec::make_synth_song();
+	spec::SongFixture f;
 	Song* saved = currentSong;
-	Rig() {
+	explicit Rig(spec::SongFixture fixture = spec::make_synth_song()) : f{std::move(fixture)} {
 		spec::make_current(f.song);
 		changeRootUI(&sessionView);
 		deluge::channel::forget_recording_changes_of(*f.song);
@@ -176,6 +202,141 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		expect(rename(*r.f.clip, "VERSE")).to_be_true(); // the source's own record still steps
 		expect(undo()).to_be_true();
 		expect(r.f.clip->fields().name).to_equal(old_name);
+	});
+	it("undoes a clip's rename, the name the UI shows with it", _ {
+		const Rig r;
+		const std::string old_name = r.f.clip->fields().name;
+		expect(rename(*r.f.clip, "VERSE")).to_be_true();
+		expect(r.f.clip->name).to_equal(std::string{"VERSE"});
+		expect(undo()).to_be_true();
+		expect(r.f.clip->fields().name).to_equal(old_name);
+		expect(r.f.clip->name).to_equal(old_name);
+	});
+
+	it("undoes a clip's direction", _ {
+		const Rig r;
+		set_clip(*r.f.clip, project::SettingGroupId::CLIP, "sequenceDirection",
+		         deluge::serialization::Value::make_text(std::string{project::to_string(SequenceDirection::REVERSE)}));
+		expect(r.f.clip->sequenceDirectionMode).to_equal(SequenceDirection::REVERSE);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->fields().sequence_direction).to_equal(SequenceDirection::FORWARD);
+		expect(r.f.clip->sequenceDirectionMode).to_equal(SequenceDirection::FORWARD);
+	});
+
+	it("undoes a clip's MIDI program", _ {
+		const Rig r{spec::make_midi_song()};
+		const uint8_t before = r.f.clip->midiPGM;
+		set_clip(*r.f.clip, project::SettingGroupId::CLIP_VALUES, "midiPGM", deluge::serialization::Value::make_integer(5));
+		expect(r.f.clip->midiPGM).to_equal(uint8_t{5});
+		expect(undo()).to_be_true();
+		expect(r.f.clip->midiPGM).to_equal(before);
+	});
+
+	it("undoes a clip's arp mode", _ {
+		const Rig r;
+		const ArpMode before = r.f.clip->arpSettings.mode;
+		set_clip(*r.f.clip, project::SettingGroupId::CLIP_ARP, "arpeggiator/arpMode",
+		         deluge::serialization::Value::make_text(std::string{before == ArpMode::OFF ? "arp" : "off"}));
+		expect(r.f.clip->arpSettings.mode).not_().to_equal(before);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->arpSettings.mode).to_equal(before);
+	});
+
+	it("undoes a clip's bend range", _ {
+		const Rig r;
+		ExpressionParamSet* expression = r.f.clip->paramManager.getOrCreateExpressionParamSet();
+		expect(expression).not_().to_be_null();
+		if (expression == nullptr) {
+			return;
+		}
+		const int32_t before = expression->bendRange(BEND_RANGE_MAIN);
+		actionLogger.deleteAllLogs();
+		set_clip(*r.f.clip, project::SettingGroupId::CLIP_VALUES, "bendRange",
+		         deluge::serialization::Value::make_integer(before == 24 ? 12 : 24));
+		expect(expression->bendRange(BEND_RANGE_MAIN)).not_().to_equal(before);
+		expect(undo()).to_be_true();
+		expect(expression->bendRange(BEND_RANGE_MAIN)).to_equal(before);
+	});
+
+	it("undoes a run of colour nudges as one step", _ {
+		const Rig r;
+		const int16_t before = r.f.clip->colourOffset();
+		const std::size_t held = steps();
+		auto& writes = *deluge::gui::shell_host::host_ports().clip_writes;
+		for (int n = 0; n < 3; n++) {
+			expect(writes.recolour_clip(project::ClipAddress{.clip_id = r.f.clip->id()}, 1)).to_be_true();
+		}
+		expect(steps()).to_equal(held + 1);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->colourOffset()).to_equal(before);
+	});
+
+	it("undoes a run of a clip view's colour nudges as one step", _ {
+		const Rig r;
+		const int16_t before = r.f.clip->colourOffset();
+		const std::size_t held = steps();
+		for (int n = 0; n < 2; n++) {
+			deluge::gui::shell_host::host_ports().clip_edits->shift_colour(project::ClipAddress{.clip_id = r.f.clip->id()}, 1);
+		}
+		expect(steps()).to_equal(held + 1);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->colourOffset()).to_equal(before);
+	});
+
+	it("undoes a run of the session's colour nudges as one step", _ {
+		const Rig r;
+		const int16_t before = r.f.clip->colourOffset();
+		const std::size_t held = steps();
+		for (int n = 0; n < 2; n++) {
+			deluge::model::session_model::shift_clip_colour(*r.f.clip, 1);
+		}
+		expect(steps()).to_equal(held + 1);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->colourOffset()).to_equal(before);
+	});
+
+	it("undoes a rename after the clip's deletion is undone", _ {
+		const Rig r;
+		const uint32_t id = r.f.clip->id();
+		const std::string old_name = r.f.clip->fields().name;
+		const auto made = deluge::gui::shell_host::session_edits().clone_clip(project::ClipAddress{.clip_id = id},
+		                                                                      bind::ClipPlace{.row = 1});
+		expect(made.has_value()).to_be_true();
+		if (!made) {
+			return;
+		}
+		currentSong->setCurrentClip(currentSong->clipForId(made->clip_id)); // the view leaves the clip, which goes
+		expect(rename(*r.f.clip, "VERSE")).to_be_true();
+		expect(deluge::gui::shell_host::session_edits().delete_clip(project::ClipAddress{.clip_id = id}).has_value())
+		    .to_be_true();
+		expect(undo()).to_be_true();
+		expect(undo()).to_be_true();
+		const Clip* back = currentSong->clipForId(id);
+		expect(back).not_().to_be_null();
+		if (back != nullptr) {
+			expect(back->fields().name).to_equal(old_name);
+			expect(back->name).to_equal(old_name);
+		}
+	});
+
+	it("undoes a setting of a clip that is not current", _ {
+		const Rig r;
+		const auto made = deluge::gui::shell_host::session_edits().clone_clip(
+		    project::ClipAddress{.clip_id = r.f.clip->id()}, bind::ClipPlace{.row = 1});
+		expect(made.has_value()).to_be_true();
+		if (!made) {
+			return;
+		}
+		auto* other = static_cast<InstrumentClip*>(currentSong->clipForId(made->clip_id));
+		const Clip* current = currentSong->getCurrentClip();
+		expect(current).not_().to_equal(static_cast<const Clip*>(other));
+		const RootUI* root = getRootUI();
+		set_clip(*other, project::SettingGroupId::CLIP, "sequenceDirection",
+		         deluge::serialization::Value::make_text(std::string{project::to_string(SequenceDirection::REVERSE)}));
+		expect(undo()).to_be_true();
+		expect(other->sequenceDirectionMode).to_equal(SequenceDirection::FORWARD);
+		expect(currentSong->getCurrentClip()).to_equal(current);
+		expect(getRootUI()).to_equal(root);
 	});
 });
 // clang-format on

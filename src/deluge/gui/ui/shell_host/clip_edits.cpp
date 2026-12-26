@@ -22,6 +22,7 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/knob_focus.h"
+#include "gui/ui/shell_host/ports.h"
 #include "gui/ui/shell_host/scale_commands.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -41,6 +42,7 @@
 #include "model/edits/quantize_row.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/scale_change_request.h"
+#include "model/edits/set_clip_colour.h"
 #include "model/edits/set_clip_scale_mode.h"
 #include "model/instrument/kit.h"
 #include "model/model_stack.h"
@@ -548,8 +550,10 @@ public:
 	}
 
 	void shift_colour(project::ClipAddress clip, int32_t offset) override {
-		if (InstrumentClip* ic = instrument_clip_at(clip); ic != nullptr) {
-			ic->setColourOffset(ic->colourOffset() + offset);
+		if (instrument_clip_at(clip) != nullptr && currentSong != nullptr) {
+			// A run of nudges of one clip's colour is one step
+			edits::SetClipColour edit{clip, offset};
+			(void)setting_applied(edit, setting_run(std::pair{clip, std::string{"colourOffset"}}));
 		}
 	}
 

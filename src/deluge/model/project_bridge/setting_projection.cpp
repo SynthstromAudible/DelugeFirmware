@@ -6,6 +6,7 @@
 #include "modulation/sync.h"
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
+#include "project/clip_address.h"
 #include "project/clip_values.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
@@ -486,6 +487,19 @@ Error applyClipSetting(::Clip& clip, ::Song& song, std::string_view path, const 
 	return Error::NONE;
 }
 
+namespace {
+
+/// @brief @p clip's expression set @p expression plays the range @p which at @p semitones, and a MIDI or CV instrument,
+///        which bends with the ranges it cached from its active clip, takes it.
+void playClipBendRange(::InstrumentClip& clip, ExpressionParamSet& expression, int32_t which, uint8_t semitones) {
+	expression.setBendRange(which, semitones);
+	if (clip.output != nullptr && clip.isActiveOnOutput()) {
+		cacheBendRange(*clip.output, which, expression.bendRange(which));
+	}
+}
+
+} // namespace
+
 Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::string_view path, const Value& value) {
 	const std::optional<int32_t> v = integer_of(value);
 	if (!v) {
@@ -498,17 +512,13 @@ Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::strin
 		if (expression == nullptr) {
 			return Error::UNSPECIFIED;
 		}
-		expression->setBendRange(which, static_cast<uint8_t>(*v));
+		playClipBendRange(clip, *expression, which, static_cast<uint8_t>(*v));
 		// A set made for this range gives the other one the device's default, which a save writes; the clip's values
 		// hold it too.
 		if (created) {
 			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
 			deluge::project::ClipValues& values = clip.write_fields().values;
 			(other == BEND_RANGE_MAIN ? values.bend_range : values.bend_range_mpe) = expression->bendRange(other);
-		}
-		// A MIDI or CV instrument bends with the ranges it cached from its active clip.
-		if (clip.output != nullptr && clip.isActiveOnOutput()) {
-			cacheBendRange(*clip.output, which, expression->bendRange(which));
 		}
 		return Error::NONE;
 	}
@@ -613,6 +623,55 @@ void silenceArp(const ArpOwner& owner, ::Song& song) {
 }
 
 } // namespace
+
+void project_clip_fields(::Song& song, ::Clip& clip) {
+	const project::DocClipFields& fields = clip.fields();
+	if (clip.name != fields.name) {
+		clip.name = fields.name;
+	}
+	if (clip.sequenceDirectionMode != fields.sequence_direction) {
+		(void)applyClipSetting(clip, song, "sequenceDirection",
+		                       Value::make_text(std::string{project::to_string(fields.sequence_direction)}));
+	}
+	if (clip.type != ClipType::INSTRUMENT) {
+		return;
+	}
+	auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
+	const project::ClipValues& values = fields.values;
+	const auto program = [](std::optional<int32_t> value) {
+		return static_cast<uint8_t>(value.value_or(project::kNoMidiProgram));
+	};
+	if (instrument_clip.midiBank != program(values.midi_bank) || instrument_clip.midiSub != program(values.midi_sub)
+	    || instrument_clip.midiPGM != program(values.midi_pgm)) {
+		instrument_clip.midiBank = program(values.midi_bank);
+		instrument_clip.midiSub = program(values.midi_sub);
+		instrument_clip.midiPGM = program(values.midi_pgm);
+		// A playing MIDI clip's device hears its program at once.
+		if (clip.output != nullptr && clip.output->type == OutputType::MIDI_OUT && clip.isActiveOnOutput()) {
+			instrument_clip.sendMIDIPGM();
+		}
+	}
+	const ArpOwner owner{.clip = &instrument_clip};
+	const bool host = arpHostValuesAreSettings(owner);
+	if (values.arp && !(arpRecordOf(instrument_clip.arpSettings, host) == *values.arp)) {
+		if (util::to_underlying(instrument_clip.arpSettings.mode) != values.arp->mode) {
+			silenceArp(owner, song);
+		}
+		applyArpRecord(instrument_clip.arpSettings, *values.arp, host);
+		instrument_clip.arpSettings.flagForceArpRestart = true;
+	}
+	if (ExpressionParamSet* expression = instrument_clip.paramManager.getExpressionParamSet()) {
+		const project::SettingAddress address{SettingGroupId::CLIP_VALUES, project::ClipAddress{clip.id()}};
+		for (const int32_t which : {BEND_RANGE_MAIN, BEND_RANGE_FINGER_LEVEL}) {
+			const std::optional<Value> range =
+			    project::read_setting(song.project, address, which == BEND_RANGE_MAIN ? "bendRange" : "bendRangeMPE");
+			const std::optional<int32_t> semitones = range ? integer_of(*range) : std::nullopt;
+			if (semitones && expression->bendRange(which) != *semitones) {
+				playClipBendRange(instrument_clip, *expression, which, static_cast<uint8_t>(*semitones));
+			}
+		}
+	}
+}
 
 const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::SettingAddress& address) {
 	if (address.group == SettingGroupId::CLIP_VALUES) {

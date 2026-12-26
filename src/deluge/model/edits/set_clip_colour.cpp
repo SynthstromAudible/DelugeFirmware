@@ -12,8 +12,7 @@ Error SetClipColour::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return Error::UNSPECIFIED;
 	}
-	// Colour lives in the clip's DocClip (own store, or the tree store once adopted); setColourOffset writes it.
-	// Not undoable.
+	// The colour lives in the clip's record; setColourOffset notes it into the step's frame
 	clip->setColourOffset(clip->colourOffset() + offset_);
 	return Error::NONE;
 }
