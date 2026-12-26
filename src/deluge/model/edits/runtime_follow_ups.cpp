@@ -2,6 +2,7 @@
 
 #include "base/error.h"
 #include "base/notify/outcome.h"
+#include "definitions_cxx.hpp"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -82,9 +83,28 @@ void sample_restored(Song& song, ::AudioClip& clip) {
 	if (record == nullptr) {
 		return;
 	}
-	const bool same_sample = clip.sampleHolder.filePath == record->file_path
-	                         && clip.sampleHolder.startPos == record->start_pos
-	                         && clip.sampleHolder.endPos == record->end_pos;
+	const bool same_file = clip.sampleHolder.filePath == record->file_path;
+	const bool same_sample =
+	    same_file && clip.sampleHolder.startPos == record->start_pos && clip.sampleHolder.endPos == record->end_pos;
+	if (same_file && !same_sample) {
+		// Only its markers moved (a shift, a trim): the file stays, its voice starts again from the markers put back
+		const bool active =
+		    playbackHandler.isEitherClockActive() && song.isClipActive(&clip) && clip.voiceSample != nullptr;
+		clip.unassignVoiceSample(false);
+		clip.deriveEngineFromDoc();
+		if (clip.sampleHolder.audioFile != nullptr) {
+			clip.sampleHolder.claimClusterReasons(clip.sampleControls.isCurrentlyReversed(), CLUSTER_ENQUEUE);
+		}
+		if (active) {
+			deluge::playback::MoveSection section{"runtime::sample_restored"};
+			with_clip_stack(song, clip, [&](auto* stack) {
+				clip.expectEvent();
+				clip.resumePlayback(stack, true);
+			});
+		}
+		clip.notify_content_changed();
+		return;
+	}
 	if (!same_sample) {
 		clip.unassignVoiceSampleAndFile(true); // the old sample's voice and file go
 	}

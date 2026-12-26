@@ -62,12 +62,19 @@ project::DocAutoParam* write_lane(project::Song& song, const project::ParamAddre
 	return target ? doc_of(*target) : nullptr;
 }
 
-/// @return The lane @p address names, to write, made first where its owner lacks it and drops lanes (a listed CC).
+/// @return The lane @p address names, to write, made first where its owner lacks it and drops lanes (a listed CC), or
+///         where it is a melodic row's MPE lane and the row holds no expression set (a row a restore made again: no
+///         record holds a row's set, so the lane's restore makes it).
 project::DocAutoParam* make_lane(project::Song& song, const project::ParamAddress& address, void* context) {
 	if (project::DocAutoParam* lane = write_lane(song, address, context)) {
 		return lane;
 	}
-	if (edits::midi_ccs::make_lane(*static_cast<::Song*>(context), address)) {
+	auto& engine = *static_cast<::Song*>(context);
+	if (edits::midi_ccs::make_lane(engine, address)) {
+		return write_lane(song, address, context);
+	}
+	if (address.owner.kind == project::OwnerId::Kind::NOTE_ROW && expression_set_missing(engine, address)
+	    && hold_expression_set(engine, address, /*held=*/true)) {
 		return write_lane(song, address, context);
 	}
 	return nullptr;

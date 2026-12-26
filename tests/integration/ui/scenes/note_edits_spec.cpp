@@ -1,6 +1,6 @@
 /// @file
-/// @brief The note Edits by id: the row bridge's RowTarget, SetRowsNotes (rows' notes as they were, a gone melodic row
-///        made again at its y under its id) and the guard that holds the engine's own note records off while an Edit
+/// @brief The note Edits by id: the row bridge's RowTarget, row_or_remade (a gone melodic row made again at its y under
+///        its id) and the guard that holds the engine's own note records off while an Edit
 ///        applies.
 
 #include "definitions_cxx.hpp"
@@ -9,7 +9,6 @@
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
-#include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
@@ -31,9 +30,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "processing/sound/sound_drum.h"
-#include "project/clip_address.h"
 #include "project/iterance.h"
-#include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -65,7 +62,6 @@ using deluge::edits::SetNoteParams;
 using deluge::edits::SetNoteVelocities;
 using deluge::edits::SetRowMute;
 using deluge::edits::SetRowParams;
-using deluge::edits::SetRowsNotes;
 using deluge::edits::SquareKind;
 using deluge::project::NoteRowAddress;
 
@@ -141,47 +137,18 @@ deluge::project::NoteParamChange turn(deluge::project::NoteParam param, int32_t 
 
 // clang-format off
 describe note_edits("the note Edits and their inverses", ${
-	it("restores a row's notes from a snapshot by id, and its inverse puts them back", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		spec::add_note(f.clip, 60, 0, 12);
-		const NoteRowAddress address = row_address(f, 60);
-		const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*f.song, address);
-		expect(target.has_value()).to_equal(true);
-		if (!target) {
-			return;
-		}
-		const deluge::project::NoteRowId ids[] = {address.row};
-		Inverse before = SetRowsNotes::of(*target->clip, ids);
-		spec::add_note(f.clip, 60, 24, 12);
-		expect(notes_at(f, 60)).to_equal(std::size_t{2});
-		Context ctx{*f.song, f.song->project};
-		Inverse redo = applied(ctx, *before);
-		expect(notes_at(f, 60)).to_equal(std::size_t{1});
-		Inverse again = applied(ctx, *redo);
-		expect(notes_at(f, 60)).to_equal(std::size_t{2});
-	});
-
-	it("makes a gone melodic row again at its y under its id, with its notes", _ {
+	it("makes a gone melodic row again at its y under its id", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 62, 0, 12);
 		const NoteRowAddress address = row_address(f, 62);
-		const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*f.song, address);
-		expect(target.has_value()).to_equal(true);
-		if (!target) {
-			return;
-		}
-		const deluge::project::NoteRowId ids[] = {address.row};
-		Inverse before = SetRowsNotes::of(*target->clip, ids);
 		remove_row(f, 62);
 		expect(deluge::bridge::row_target(*f.song, address).has_value()).to_equal(false);
 		Context ctx{*f.song, f.song->project};
-		Inverse redo = applied(ctx, *before);
-		const std::optional<deluge::bridge::RowTarget> back = deluge::bridge::row_target(*f.song, address);
+		const std::optional<deluge::bridge::RowTarget> back = deluge::edits::row_or_remade(ctx, address, 62, false);
 		expect(back.has_value()).to_equal(true);
 		if (back) {
 			expect(back->y).to_equal(62);
 		}
-		expect(notes_at(f, 62)).to_equal(std::size_t{1});
 		expect(rows_at(f, 62)).to_equal(std::size_t{1});
 	});
 
@@ -189,41 +156,11 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 62, 0, 12);
 		const NoteRowAddress address = row_address(f, 62);
-		const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*f.song, address);
-		expect(target.has_value()).to_equal(true);
-		if (!target) {
-			return;
-		}
-		const deluge::project::NoteRowId ids[] = {address.row};
-		Inverse before = SetRowsNotes::of(*target->clip, ids);
 		remove_row(f, 62);
 		spec::add_note(f.clip, 62, 48, 12); // another row at the y, under a new id
 		Context ctx{*f.song, f.song->project};
-		const auto result = before->apply(ctx);
-		expect(result.has_value()).to_equal(false);
+		expect(deluge::edits::row_or_remade(ctx, address, 62, false).has_value()).to_equal(false);
 		expect(rows_at(f, 62)).to_equal(std::size_t{1});
-	});
-
-	it("sets several rows' notes and back, making a gone row again at its y under its id", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		spec::add_note(f.clip, 60, 0, 12);
-		spec::add_note(f.clip, 62, 0, 12);
-		const NoteRowAddress low = row_address(f, 60);
-		const NoteRowAddress high = row_address(f, 62);
-		const deluge::project::NoteRowId ids[] = {low.row, high.row, low.row};
-		Inverse before = SetRowsNotes::of(*f.clip, ids);
-		expect(before.get()).not_().to_be_null();
-		spec::add_note(f.clip, 60, 24, 12);
-		spec::add_note(f.clip, 62, 24, 12);
-		remove_row(f, 62);
-		Context ctx{*f.song, f.song->project};
-		Inverse redo = applied(ctx, *before);
-		expect(notes_at(f, 60)).to_equal(std::size_t{1});
-		expect(notes_at(f, 62)).to_equal(std::size_t{1});
-		expect(rows_at(f, 62)).to_equal(std::size_t{1});
-		expect(deluge::bridge::row_target(*f.song, high).has_value()).to_equal(true);
-		Inverse again = applied(ctx, *redo);
-		expect(notes_at(f, 60)).to_equal(std::size_t{2});
 	});
 
 	it("mutes and unmutes a melodic row and a kit row, its inverse the state before", _ {
@@ -432,23 +369,6 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(positions()).to_equal(humanized);
 		let_go();
 	});
-	it("refuses rows it cannot have before making any, nothing changed", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		spec::add_note(f.clip, 60, 0, 12);
-		spec::add_note(f.clip, 62, 0, 12);
-		const NoteRowAddress low = row_address(f, 60);
-		const NoteRowAddress high = row_address(f, 62);
-		std::vector<SetRowsNotes::Row> rows;
-		rows.push_back({.id = low.row, .y = 64, .kit = false, .notes = {}});
-		rows.push_back({.id = high.row, .y = 64, .kit = false, .notes = {}});
-		remove_row(f, 60);
-		remove_row(f, 62);
-		SetRowsNotes both{deluge::project::ClipAddress{f.clip->id()}, std::move(rows)};
-		Context ctx{*f.song, f.song->project};
-		const auto result = both.apply(ctx);
-		expect(result.has_value()).to_be_false();
-		expect(rows_at(f, 64)).to_equal(std::size_t{0});
-	});
 	it("classifies a square as getSquareType reads it, writing nothing", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
@@ -597,26 +517,6 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(undo()).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{3});
 		let_go();
-	});
-	it("moves an audio clip's marker with its length, and undoes both", _ {
-		spec::AudioSongFixture f = spec::make_audio_clip_song();
-		const uint32_t length = f.clip->loopLength();
-		f.clip->sampleHolder.endPos = 1000;
-		Context ctx{*f.song, f.song->project};
-		// Applied bare, with no step to hold the clip's record: the spec's own writes
-		const deluge::project::LaneWriteScope bare{deluge::project::LaneWrite::Fresh};
-		deluge::edits::SetAudioClipLength shorter{
-		    deluge::project::ClipAddress{f.clip->id()}, length / 2,
-		    deluge::edits::AudioMarker{.which = deluge::edits::AudioMarker::Which::END, .pos = 500}};
-		Inverse undo = applied(ctx, shorter);
-		expect(f.clip->loopLength()).to_equal(length / 2);
-		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{500});
-		Inverse redo = applied(ctx, *undo);
-		expect(f.clip->loopLength()).to_equal(length);
-		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{1000});
-		Inverse again = applied(ctx, *redo);
-		expect(f.clip->loopLength()).to_equal(length / 2);
-		expect(f.clip->sampleHolder.endPos).to_equal(uint64_t{500});
 	});
 	it("records a note and its end as exact changes, undone and redone in order", _ {
 		spec::SongFixture f = spec::make_synth_song();

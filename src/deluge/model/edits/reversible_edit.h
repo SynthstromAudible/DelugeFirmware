@@ -112,10 +112,6 @@ public:
 	/// would trim them): the step reverts it after its lane record, undo and redo alike, its order among the others
 	/// kept.
 	[[nodiscard]] virtual bool follows_lane_record() const noexcept { return false; }
-	/// @return Whether the lanes it writes are held by its step's lane record, though it is not versioned(): its
-	/// inverse restores every record it writes but its lanes (an audio clip's length and markers, which it sets back
-	/// itself).
-	[[nodiscard]] virtual bool keeps_lanes() const noexcept { return false; }
 	/// @return Whether it is its step's lane record (RecordPairs::set_lanes).
 	[[nodiscard]] virtual bool is_lane_record() const noexcept { return false; }
 
@@ -191,9 +187,6 @@ template <std::derived_from<ReversibleEdit> T, class... Args>
 /// @brief The pairs @p step recorded last (the newest record, when it is record pairs) revert before the step's other
 ///        records, undo and redo alike: they put back the tracks those records read (edits::replace_track's).
 void lead_newest_pairs(Action& step);
-
-/// @return The inverse in @p step that edits keyed @p key and scoped @p scope merge into (a run's oldest), or null.
-[[nodiscard]] ReversibleEdit* run_in_step(const Action& step, MergeKey key, uint64_t scope);
 
 /// @brief Records @p inverse, of a change already made (the render's, at the commit), into @p step as an Edit's is:
 ///        merged into its run when its key and scope match one there, else added. An empty inverse, or no room,

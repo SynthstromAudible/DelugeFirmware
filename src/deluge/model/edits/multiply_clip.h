@@ -20,9 +20,6 @@ public:
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// Its rows, lanes and clip fields are held by the step's records, as pairs of what they were and are.
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
-	/// @return True: a length change it makes back meets the lanes as the step's lane record leaves them (a shortening
-	///         then finds nothing past the end to trim).
-	[[nodiscard]] bool follows_lane_record() const noexcept override { return true; }
 	/// @return Its own bytes.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
 

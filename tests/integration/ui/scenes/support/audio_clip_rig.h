@@ -358,8 +358,12 @@ struct Rig {
 	///       `CLIP_LENGTH_DECREASE`) nor either `PATTERN_PASTE` test matches it.
 	void reseed(const Sentinel& s) const {
 		seed(s);
-		f.clip->sampleHolder.startPos = 0;
-		f.clip->sampleHolder.endPos = static_cast<int64_t>(kSampleLength);
+		{
+			// The clip's markers through its record, which an undo puts them back from
+			const deluge::project::DefaultWriteScope markers{deluge::project::LaneWrite::Load};
+			f.clip->setSampleStartPos(0);
+			f.clip->setSampleEndPos(kSampleLength);
+		}
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		// A realistic tempo, which `Song::setupDefault()` does not leave behind: a fresh song's

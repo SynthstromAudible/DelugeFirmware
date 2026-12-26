@@ -357,15 +357,15 @@ fill wrap are model logic (`note_param_turn`, `row_param_turn`). A row change on
 the same step, and its undo takes it away; the row's note defaults are in its record (`NoteDefaults`), so undo of a
 row-wide value restores them with its notes by the row's pair. `SetNoteVelocities` is the velocity editor's; `SetRowMute` the mute pad's and a kit's learned mute;
 `QuantizeRow` starts each turn of a run from the run's oldest notes, its humanize drawn from a seed so a turn is
-reproducible; `MoveNotes` moves the transposed notes with their MPE, a row it makes emptied by its undo; `ClearClip`,
+reproducible; `MoveNotes` moves the transposed notes with their MPE, a row it makes gone with its undo; `ClearClip`,
 `ClearArea` and `ClearRowArea` clear a clip, an overwriting paste's area, and a drum's area.
 
 Pad entry and clip length are Edits too (P5-3d2b). `PlaceNote`, `RemoveNotes` and `SetNoteLength` implement the clip
 grid's `NoteWrites` port and the clip view's pad presses; `classify_square` reads what a press reaches (a note's head,
 a blurred square, a tail, an empty square) and writes nothing, and the view picks the write from it. `SetClipLength`
-and `SetAudioClipLength` (an audio clip's marker and length together) share a `ClipLengthState` inverse: the length,
-the marker, and the notes and own lengths of the rows a shortening trims or resets. A clip's shortening turns are one
-run whose state gathers every row any turn reached; a lengthening right after resumes it. Runtime reactions to an
+and `SetAudioClipLength` (an audio clip's marker and length together) are versioned: the step's pairs hold the
+clip's length, the marker, and the rows a shortening trims or resets. A clip's shortening turns are one run whose
+pairs keep every row's oldest version; a lengthening right after resumes it. Runtime reactions to an
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
 (`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
 interaction-tier writes are Edits too (P5-3d3a): `RecordNoteOn` and `RecordNoteOff` write a take's notes, their inverse
@@ -389,7 +389,8 @@ The interaction tier drains the channel where no gesture holds a step (`modulati
 before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
 It drains after the take's values, pass by pass, earliest first: each pass's changes, then its recordings begun. Each
 change's exact inverse is recorded by id into its pass's RECORD step (`ActionLogger::step_for`), as an Edit's is: a `RecordedNotes` entry merged into the take's
-run on its row, or a `ClipLengthState` that does not merge, so an instant stop later in the step keeps its own place.
+run on its row, or a take's extend as a `ClipLengthState`, which tells the step's pre-check the length it leaves, so an instant stop
+later in the step (the step's pairs) is judged by it.
 A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
 its own pass's step, behind the later pass's. The drain then closes the steps of every pass before the current one:
 nothing is left to note in them.
