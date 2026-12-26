@@ -47,7 +47,7 @@ struct RecordingChange {
 	/// @brief What changed.
 	enum class Kind : uint8_t {
 		NONE,                ///< Nothing: a change not filled in, which the drain skips.
-		CLIP_EXTENDED,       ///< The take's length grew at its loop end, from @ref old_length.
+		CLIP_EXTENDED,       ///< The take's length grew at its loop end, to @ref new_length.
 		NOTE_LENGTHENED,     ///< The note on @ref row became @ref after from @ref before.
 		NOTE_MOVED_OUT,      ///< The note @ref before left @ref row (moved into the next overdub).
 		NOTE_ADDED,          ///< The note @ref after was added to @ref row.
@@ -69,7 +69,7 @@ struct RecordingChange {
 	playback::RecordingPass pass{}; ///< The pass it was noted in (set when noted): its undo goes in that pass's step.
 	bool pre_margin = false;        ///< AUDIO_TAKE_FINISHED: whether the take kept a margin before its start, which
 	                                ///< its attack softens.
-	uint32_t old_length = 0;        ///< CLIP_EXTENDED: the length before.
+	uint32_t new_length = 0;        ///< CLIP_EXTENDED: the length the render reached.
 	Note before;                    ///< NOTE_LENGTHENED, NOTE_MOVED_OUT: the note as it was.
 	Note after;                     ///< NOTE_LENGTHENED, NOTE_ADDED, NOTE_DEFERRED: the note as it is.
 };

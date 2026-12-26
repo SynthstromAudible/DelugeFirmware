@@ -25,10 +25,10 @@
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
-#include "model/edits/clip_length.h"
 #include "model/edits/record_note.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/sample_writes.h"
+#include "model/edits/take_writes.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -179,6 +179,14 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 		steps.forget(); // the step it held may be the one dropped
 		return;
 	}
+	if (change.kind == Kind::CLIP_EXTENDED) {
+		if (clip->playback_length() < static_cast<int32_t>(change.new_length)) {
+			return; // the record's length was written or put back since, which the render plays instead
+		}
+		Action* const step = change.arrangement ? nullptr : steps.get(change.pass);
+		edits::record_take_writes(song, step, [&] { clip->land_extend(static_cast<int32_t>(change.new_length)); });
+		return;
+	}
 	if (change.kind == Kind::AUDIO_TAKE_FINISHED) {
 		if (clip->type == ClipType::AUDIO) {
 			Action* const step = change.record && !change.arrangement ? steps.get(change.pass) : nullptr;
@@ -196,10 +204,6 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	const project::NoteRowAddress row{.clip = change.clip, .row = change.row};
 	using Entry = edits::RecordedNotes::Entry;
 	switch (change.kind) {
-	case Kind::CLIP_EXTENDED:
-		// It does not merge: a stop after it in the step restores its rows after the newer notes are undone
-		edits::record_inverse(*step, edits::make_inverse<edits::ClipLengthState>(change.clip, change.old_length));
-		break;
 	case Kind::NOTE_LENGTHENED:
 		record_entry(*step, row, {.kind = Entry::Kind::CHANGED, .before = change.before, .after = change.after});
 		break;
@@ -209,6 +213,7 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	case Kind::NOTE_ADDED:
 		record_entry(*step, row, {.kind = Entry::Kind::ADDED, .after = change.after});
 		break;
+	case Kind::CLIP_EXTENDED:
 	case Kind::AUDIO_TAKE_FINISHED:
 		break; // landed above
 	default:

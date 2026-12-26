@@ -60,6 +60,7 @@ void with_clip_stack(Song& song, ::Clip& clip, Body&& body) {
 } // namespace
 
 void clip_length_changed(Song& song, ::Clip& clip, uint32_t old_length, bool may_resync) {
+	clip.play_record_length(); // the record's length overrides an extend the drain has not written
 	clip.output->clipLengthChanged(song, &clip, static_cast<int32_t>(old_length));
 	if (!playbackHandler.isEitherClockActive() || !song.isClipActive(&clip)) {
 		return;

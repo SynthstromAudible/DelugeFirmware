@@ -23,6 +23,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_follow.h"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -230,6 +231,18 @@ deluge::project::DocClipFields& Clip::write_fields() {
 		model_->note_clip_fields(deluge::project::ClipId{id_});
 	}
 	return docClip_->fields;
+}
+
+void Clip::land_extend(int32_t length) {
+	if (length != fields().loop_length) {
+		timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
+		write_fields().loop_length = length;
+	}
+	// The render may have reached a further loop end since: it plays on to that, which a later drain writes
+	const AudioExcludedSection section;
+	if (playback_length_ == length) {
+		play_record_length();
+	}
 }
 
 void Clip::forgetTimedMainKeys() {
@@ -895,18 +908,18 @@ void Clip::posReachedEnd(ModelStackWithTimelineCounter* modelStack) {
 
 		// Otherwise, do auto extend
 		else {
-			int32_t oldLength = loopLength();
 
-			setLoopLength(loopLength() + originalLength);
+			// The render plays on to the new length; the drain writes it into the record, in the take's step
+			const int32_t length = loopLength() + originalLength;
+			extend_playback(length);
 
 			// Whichever view is showing this Clip needs to re-render, not just SessionView - e.g. in a clip view, the
 			// area drawn as being past the end of the Clip just shrank.
 			notify_content_changed();
 
-			// Undone with the take: the commit records it by id
 			deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED,
 			                                        .clip = deluge::project::ClipId{id()},
-			                                        .old_length = static_cast<uint32_t>(oldLength)});
+			                                        .new_length = static_cast<uint32_t>(length)});
 		}
 	}
 }

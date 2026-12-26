@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "memory/heaps.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param_manager.h"
 #include "project/doc_clip.h"
@@ -266,14 +267,32 @@ public:
 			write_fields() = std::move(changed);
 		}
 	}
-	[[nodiscard]] int32_t loopLength() const { return fields().loop_length; }
+	/// @return The clip's loop length: on the render tier, the length its take reached there while the drain has not
+	///         yet written it (extend_playback()); elsewhere, the record's.
+	[[nodiscard]] int32_t loopLength() const {
+		const int32_t playing = playback_length_;
+		return playing != 0 && deluge::memory::onRenderTier() ? playing : fields().loop_length;
+	}
+	/// @brief Sets the record's loop length; the render plays it from now on (play_record_length()).
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
 		if (newLength != fields().loop_length) {
 			timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
 			write_fields().loop_length = newLength;
 		}
+		play_record_length();
 	}
+	/// @brief [audio] The render's take reached its loop end and plays on to @p length: the render reads it from
+	///        loopLength() until the drain writes it into the record (land_extend()) or the record's length changes.
+	void extend_playback(int32_t length) { playback_length_ = length; }
+	/// @return The length the render plays to past the record's (extend_playback()); 0 where it plays the record's.
+	[[nodiscard]] int32_t playback_length() const { return playback_length_; }
+	/// @brief [interaction] Writes @p length, an extend the render reached, into the record; the render goes back to
+	///        reading the record once it has reached no further.
+	void land_extend(int32_t length);
+	/// @brief [interaction] The render reads the record's loop length again: the record's length was written or put
+	///        back, which overrides an extend the drain has not written.
+	void play_record_length() { playback_length_ = 0; }
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
@@ -288,7 +307,10 @@ public:
 	/// @brief A clone takes @p other's kept main keys of its param set, and whether they are outdated.
 	void copyMainKeysFrom(const Clip& other);
 	/// Repoint this clip's structure at a specific tree record (used by edit gestures that dual-write the store).
-	void bindDomClip(deluge::project::DocClip* d) { docClip_ = d; }
+	void bindDomClip(deluge::project::DocClip* d) {
+		docClip_ = d;
+		play_record_length();
+	}
 	/// Whether this clip's structure is bound to a tree record. Always true after construction.
 	[[nodiscard]] bool isDomBound() const { return docClip_ != nullptr; }
 	/// Clip structure lives in a DOM `DocClip` (`Song::clip_structure`), never an engine field. `docClip_` is bound in
@@ -357,4 +379,7 @@ protected:
 private:
 	/// Stable per-song serial identity; see id(). Minted in the ctor.
 	uint32_t id_{0};
+	/// The render's own loop length while its take's extend waits for the drain (extend_playback()); 0 for the
+	/// record's. Written by the render, cleared by the interaction tier: one aligned word, read whole.
+	int32_t playback_length_{0};
 };

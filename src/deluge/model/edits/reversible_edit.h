@@ -108,10 +108,6 @@ public:
 	/// @return Whether apply() puts back what its step's other records read (a replace's tracks, lead_newest_pairs): a
 	/// step reverts it before its others, undo and redo alike.
 	[[nodiscard]] virtual bool leads_step() const noexcept { return false; }
-	/// @return Whether apply() reads the lanes its step's lane record puts back (a length change, whose shortening
-	/// would trim them): the step reverts it after its lane record, undo and redo alike, its order among the others
-	/// kept.
-	[[nodiscard]] virtual bool follows_lane_record() const noexcept { return false; }
 	/// @return Whether it is its step's lane record (RecordPairs::set_lanes).
 	[[nodiscard]] virtual bool is_lane_record() const noexcept { return false; }
 
