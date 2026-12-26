@@ -23,6 +23,7 @@
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
 #include "memory/heaps.h"
+#include "memory/plugin_memory.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/ext/memory.h"
 #include "plugin/clap/hosted.h"
@@ -45,19 +46,6 @@ namespace ifp = instruments::fp;
 /// Samples rendered at setup, into the envelope's sustain (as float_pool_cases.cpp's cases).
 constexpr std::size_t kSustainSamples = 8192;
 
-/// @brief @p bytes from the app's heaps for @p where: FAST on-chip else SDRAM, LARGE SDRAM, RENDER on-chip only.
-[[nodiscard]] void* allocate_at(std::size_t bytes, std::size_t align, plugin::Placement where) {
-	switch (where) {
-	case plugin::Placement::Fast:
-		return memory::alloc_fast(bytes, align);
-	case plugin::Placement::Render:
-		return memory::alloc_sram(bytes, align);
-	case plugin::Placement::Large:
-		break;
-	}
-	return memory::alloc_sdram(bytes, align);
-}
-
 /// @brief The bench's host: memory from the app's heaps at the alignment asked (fast is on-chip, else SDRAM), every
 /// note admitted, a counting clock, no resources.
 struct BenchHost {
@@ -65,9 +53,9 @@ struct BenchHost {
 	[[nodiscard]] int32_t direness() const { return 0; }
 	[[nodiscard]] uint32_t clock() const { return ++tick; }
 	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
-		return allocate_at(bytes, align, where);
+		return memory::pluginMemory().allocate(bytes, align, where);
 	}
-	void free(void* p) { memory::dealloc(p); }
+	void free(void* p) { memory::pluginMemory().free(p); }
 	/// @brief A layer's per-voice lines found no on-chip room and came from SDRAM: said in the capture's log.
 	void note_spill(std::size_t /*layer*/, std::size_t /*bytes*/) {
 		deluge_log("bench: float lines spilled to SDRAM\n");
@@ -84,9 +72,9 @@ struct BenchHost {
 /// @brief The same host as a clap_host_t: deluge.memory only (no budget: the adapter admits every note).
 const plugin::clap::DelugeMemory kBenchMemory{
     .allocate = [](const clap_host_t* /*h*/, size_t bytes, size_t align, uint8_t placement) -> void* {
-	    return allocate_at(bytes, align, static_cast<plugin::Placement>(placement));
+	    return memory::pluginMemory().allocate(bytes, align, static_cast<plugin::Placement>(placement));
     },
-    .free = [](const clap_host_t* /*h*/, void* p) { memory::dealloc(p); },
+    .free = [](const clap_host_t* /*h*/, void* p) { memory::pluginMemory().free(p); },
 };
 const clap_host_t kBenchClapHost{.clap_version = CLAP_VERSION,
                                  .host_data = nullptr,
