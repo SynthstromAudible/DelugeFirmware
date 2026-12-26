@@ -17,7 +17,6 @@
 
 #include "synth/sources/input/live/live_pitch_shifter.h"
 #include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
-#include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
@@ -38,13 +37,12 @@ LivePitchShifter<Frame>::LivePitchShifter(int32_t phase_increment) : scheduler_(
 template <typename Frame>
 int32_t LivePitchShifter<Frame>::render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
                                         dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
-                                        int32_t interpolation_buffer_size, AudioInputPort& port,
-                                        const LiveInputs& inputs, dsp::fixed::Cong& noise) {
-	LiveInput<Frame>* input = inputs.of<Frame>();
+                                        int32_t interpolation_buffer_size, const InputRing& ring,
+                                        LiveInput<Frame>* input, dsp::fixed::Cong& noise) {
 	if (input == nullptr) {
 		return 0; // The oscillator has no history of this frame: nothing to read
 	}
-	input->ingest(num_samples, port);
+	input->ingest(num_samples, ring);
 	const History& history = input->history();
 	const int32_t which_kernel = dsp::fixed::WindowedSincKernel::variant_for(phase_increment);
 	configure(heads_.newer, history, phase_increment, which_kernel, interpolation_buffer_size);
@@ -146,15 +144,15 @@ void PitchShifter::destroy() {
 
 int32_t PitchShifter::render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
                              dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment, int32_t interpolation_buffer_size,
-                             AudioInputPort& port, const LiveInputs& inputs, dsp::fixed::Cong& noise) {
+                             const InputRing& ring, const LiveInputs& inputs, dsp::fixed::Cong& noise) {
 	if (stereo_) {
 		return static_cast<StereoShifter*>(block_)->render(output_buffer, num_samples, phase_increment, amplitude,
-		                                                   amplitude_increment, interpolation_buffer_size, port, inputs,
-		                                                   noise);
+		                                                   amplitude_increment, interpolation_buffer_size, ring,
+		                                                   inputs.of<dsp::StereoSample>(), noise);
 	}
 	return static_cast<MonoShifter*>(block_)->render(output_buffer, num_samples, phase_increment, amplitude,
-	                                                 amplitude_increment, interpolation_buffer_size, port, inputs,
-	                                                 noise);
+	                                                 amplitude_increment, interpolation_buffer_size, ring,
+	                                                 inputs.of<dsp::Q<31>>(), noise);
 }
 
 bool PitchShifter::may_be_removed_without_click() const {

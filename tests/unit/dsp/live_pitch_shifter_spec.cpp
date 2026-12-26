@@ -25,7 +25,6 @@
 #include "pitch_shift_workloads.h"
 
 #include "support/golden_update.h"
-#include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_input.h" // IWYU pragma: keep — defines the LiveInput template the spec instantiates
 #include "synth/sources/input/live/live_inputs.h"
@@ -67,11 +66,10 @@ constexpr bool kRecordsHere = false;
 constexpr bool kRecordsHere = true;
 #endif
 
-/// The host's input port as the shifter reads it, the block's clock and ring; and the one history the shifters share,
-/// as one oscillator's voices do.
-class WorkloadPort final : public deluge::synth::AudioInputPort {
+/// The one history the shifters share, as one oscillator's voices do, and each block's view of the input ring.
+class WorkloadInput {
 public:
-	explicit WorkloadPort(InputChannel channel) {
+	explicit WorkloadInput(InputChannel channel) {
 		if (channel == InputChannel::Stereo) {
 			stereo_ = std::make_unique<deluge::synth::StereoLiveInput>(channel);
 		}
@@ -79,25 +77,22 @@ public:
 			mono_ = std::make_unique<deluge::synth::MonoLiveInput>(channel);
 		}
 	}
-	void at(const pw::BlockInput& b) { block_ = b; }
-	[[nodiscard]] uint32_t sample_time() const override { return block_.time; }
-	[[nodiscard]] bool stereo_input_available() const override { return true; }
-	[[nodiscard]] const int32_t* ring_read_pos() const override { return block_.read_pos; }
-	[[nodiscard]] const int32_t* ring_end() const override { return block_.ring_end; }
-	void report_hops(int32_t /*hops_ended*/) override {}
+	/// @brief Block @p b's view of the ring.
+	[[nodiscard]] static deluge::synth::InputRing ring(const pw::BlockInput& b) {
+		return {.begin = b.ring_begin, .end = b.ring_end, .read_pos = b.read_pos, .now = b.time};
+	}
 	/// @brief The history, as the oscillator's store hands it to its voices.
 	[[nodiscard]] deluge::synth::LiveInputs inputs() const { return {.mono = mono_.get(), .stereo = stereo_.get()}; }
 
 private:
 	std::unique_ptr<deluge::synth::MonoLiveInput> mono_;
 	std::unique_ptr<deluge::synth::StereoLiveInput> stereo_;
-	pw::BlockInput block_{};
 };
 
 /// The pitch shifter as a workload system: the shared live input, and its shifters.
 class ShifterSystem {
 public:
-	explicit ShifterSystem(InputChannel channel) : port_(channel) {}
+	explicit ShifterSystem(InputChannel channel) : input_(channel) {}
 	ShifterSystem(const ShifterSystem&) = delete;
 	ShifterSystem& operator=(const ShifterSystem&) = delete;
 	~ShifterSystem() {
@@ -115,14 +110,13 @@ public:
 	[[nodiscard]] bool removable(std::size_t slot) { return shifters_[slot].may_be_removed_without_click(); }
 	[[nodiscard]] int32_t render(std::size_t slot, deluge::dsp::Q<31>* out, int32_t n, const pw::BlockInput& b,
 	                             deluge::dsp::fixed::Cong& noise) {
-		port_.at(b);
 		return shifters_[slot].render(out, n, b.phase_increment, deluge::dsp::Q<31>::from_raw(b.amplitude),
-		                              deluge::dsp::Q<31>::from_raw(b.amplitude_increment), b.interpolation_size, port_,
-		                              port_.inputs(), noise);
+		                              deluge::dsp::Q<31>::from_raw(b.amplitude_increment), b.interpolation_size,
+		                              WorkloadInput::ring(b), input_.inputs(), noise);
 	}
 
 private:
-	WorkloadPort port_;
+	WorkloadInput input_;
 	std::array<deluge::synth::PitchShifter, 2> shifters_{};
 };
 
@@ -170,7 +164,7 @@ describe live_pitch_shifter("deluge::synth::LivePitchShifter", ${
 		std::vector<deluge::dsp::Q<31>> out(32);
 		const auto block = [&] {
 			const int32_t* read_pos = ring.write(pw::Signal::PERCUSSIVE, time, 32);
-			const pw::BlockInput input{.time = time, .read_pos = read_pos, .ring_end = ring.end(),
+			const pw::BlockInput input{.time = time, .read_pos = read_pos, .ring_begin = ring.begin(), .ring_end = ring.end(),
 			                           .phase_increment = pw::kUp7, .amplitude = amplitude.raw(),
 			                           .amplitude_increment = 0, .interpolation_size = kInterpolationMaxNumSamples};
 			time += 32;

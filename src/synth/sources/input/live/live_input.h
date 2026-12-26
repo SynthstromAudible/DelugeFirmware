@@ -16,7 +16,6 @@
  */
 #pragma once
 
-#include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 #include "synth/sources/input/live/live_inputs.h" // MonoLiveInput, StereoLiveInput
 
@@ -25,6 +24,18 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
+
+/// @brief The words of one frame of the input ring: the ring is interleaved stereo, left then right.
+inline constexpr int32_t kInputRingFrameWords = 2;
+
+/// @brief A block's view of the host's input ring: interleaved stereo Q31 words from @ref begin to @ref end, the
+/// block's first frame at @ref read_pos, and the frame clock at that frame.
+struct InputRing {
+	const int32_t* begin;    ///< The ring's first word.
+	const int32_t* end;      ///< One past the ring's last word.
+	const int32_t* read_pos; ///< The block's first frame, in [begin, end).
+	uint32_t now;            ///< The frame clock at read_pos.
+};
 
 /// @brief One input channel's live history, owned by an input oscillator and shared by its voices: written once per
 /// audio block.
@@ -40,9 +51,10 @@ public:
 	/// @brief The input of @p channel: LEFT or RIGHT for a mono input, STEREO for a stereo one.
 	explicit LiveInput(InputChannel channel) : channel_(channel) {}
 
-	/// @brief Writes this block's @p n frames from @p port's ring into the history, once per block.
+	/// @brief Writes this block's @p n frames from @p ring into the history, once per block.
 	/// @param n The block's frames, at least 1.
-	void ingest(int32_t n, AudioInputPort& port);
+	/// @param ring The block's view of the input ring.
+	void ingest(int32_t n, const InputRing& ring);
 
 	[[nodiscard]] const History& history() const { return history_; }
 	[[nodiscard]] InputChannel channel() const { return channel_; }

@@ -24,8 +24,8 @@ namespace deluge::synth {
 /// the plug state and the hop report, so the live-input DSP lives in the library without naming `AudioEngine`.
 ///
 /// The firmware supplies the adapter (`AudioInputAdapter`); a host or test can supply a fake. See
-/// `docs/dev/synth_source_ports.md`. The input ring is interleaved stereo (`NUM_MONO_INPUT_CHANNELS`-wide frames). The
-/// histories the shifter reads are the oscillator's own (@ref LiveInputs).
+/// `docs/dev/synth_source_ports.md`. The input ring is interleaved stereo, `kInputRingFrameWords` words a frame, from
+/// @ref ring_begin to @ref ring_end. The histories the shifter reads are the oscillator's own (@ref LiveInputs).
 class AudioInputPort {
 public:
 	virtual ~AudioInputPort() = default;
@@ -37,10 +37,12 @@ public:
 	/// `InputR` channel offset, re-read per block so mid-note plug/unplug behaves as before.
 	[[nodiscard]] virtual bool stereo_input_available() const = 0;
 
-	/// The live-input ring read cursor: the first of the current block's interleaved-stereo frames. Step by
-	/// `NUM_MONO_INPUT_CHANNELS` and wrap at @ref ringEnd (the host owns the ring + its fill/advance).
+	/// The live-input ring read cursor: the first of the current block's interleaved-stereo frames. A read that
+	/// passes @ref ring_end goes on from @ref ring_begin (the host owns the ring and its fill and advance).
 	[[nodiscard]] virtual const int32_t* ring_read_pos() const = 0;
-	/// One past the last sample of the input ring (the wrap bound for @ref ringReadPos).
+	/// The first sample of the input ring.
+	[[nodiscard]] virtual const int32_t* ring_begin() const = 0;
+	/// One past the last sample of the input ring.
 	[[nodiscard]] virtual const int32_t* ring_end() const = 0;
 
 	/// Report the time-stretch hops the pitch-shifter performed this block, for the host's per-routine CPU-load

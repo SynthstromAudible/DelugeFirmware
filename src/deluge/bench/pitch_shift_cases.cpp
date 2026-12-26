@@ -148,8 +148,13 @@ public:
 	[[nodiscard]] const int32_t* ring_read_pos() const override {
 		return &input_ring[(time_ % SSI_RX_BUFFER_NUM_SAMPLES) * NUM_MONO_INPUT_CHANNELS];
 	}
+	[[nodiscard]] const int32_t* ring_begin() const override { return input_ring.data(); }
 	[[nodiscard]] const int32_t* ring_end() const override { return input_ring.data() + input_ring.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}
+	/// The block's view of the ring, as the input source makes it from the port.
+	[[nodiscard]] synth::InputRing ring() const {
+		return {.begin = ring_begin(), .end = ring_end(), .read_pos = ring_read_pos(), .now = sample_time()};
+	}
 	/// The case's live input.
 	[[nodiscard]] synth::LiveInputs inputs() const { return {.mono = mono_, .stereo = stereo_}; }
 
@@ -268,7 +273,7 @@ void PitchShiftCase::block(std::size_t n) {
 	ShifterRig& rig = shifter_rig();
 	std::ignore = rig.shifter.render(rig.out.data(), static_cast<int32_t>(n), config_.phase_increment,
 	                                 dsp::Q<31>::from_raw(kShifterAmplitude), dsp::Q<31>{}, kInterpolationMaxNumSamples,
-	                                 rig.port, rig.port.inputs(), rig.noise);
+	                                 rig.port.ring(), rig.port.inputs(), rig.noise);
 	rig.port.advance(n);
 }
 

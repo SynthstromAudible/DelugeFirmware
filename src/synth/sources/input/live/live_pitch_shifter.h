@@ -27,7 +27,9 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
-class AudioInputPort;
+struct InputRing;
+template <typename Frame>
+class LiveInput;
 struct LiveInputs;
 
 /// @brief One voice's live pitch shifter over a mono (@p Frame dsp::Q<31>) or stereo (dsp::StereoSample) input.
@@ -44,14 +46,14 @@ public:
 	explicit LivePitchShifter(int32_t phase_increment);
 
 	/// @brief Adds @p num_samples of the pitch-shifted input into @p output_buffer (interleaved when stereo).
-	/// @details The history is ingested first, once per block whichever voice reads it. If the oscillator has no
-	/// history of this frame, nothing is rendered.
-	/// @param port The host's input: the frame clock and the codec ring the history ingests from.
-	/// @param inputs The oscillator's histories; the shifter reads the one of its frame.
+	/// @details The history is ingested first, once per block whichever voice reads it. Without a history, nothing is
+	/// rendered.
+	/// @param ring The block's view of the input ring, which the history ingests from.
+	/// @param input The history the shifter reads, or null when the oscillator has none of this frame.
 	/// @return The hops made: the host folds them into its per-routine CPU-load accounting.
 	[[nodiscard]] int32_t render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
 	                             dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
-	                             int32_t interpolation_buffer_size, AudioInputPort& port, const LiveInputs& inputs,
+	                             int32_t interpolation_buffer_size, const InputRing& ring, LiveInput<Frame>* input,
 	                             dsp::fixed::Cong& noise);
 
 	/// @brief Whether the shifter can go without a click: no crossfade running and the newer head reading direct.
@@ -86,10 +88,11 @@ public:
 	/// @brief Whether the shifter's input is stereo, so its output is interleaved frames.
 	[[nodiscard]] bool stereo() const { return stereo_; }
 
-	/// @copydoc LivePitchShifter::render
+	/// @brief Renders through the shifter of the input's frame, reading its history from @p inputs.
+	/// @copydetails LivePitchShifter::render
 	[[nodiscard]] int32_t render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
 	                             dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
-	                             int32_t interpolation_buffer_size, AudioInputPort& port, const LiveInputs& inputs,
+	                             int32_t interpolation_buffer_size, const InputRing& ring, const LiveInputs& inputs,
 	                             dsp::fixed::Cong& noise);
 	[[nodiscard]] bool may_be_removed_without_click() const;
 

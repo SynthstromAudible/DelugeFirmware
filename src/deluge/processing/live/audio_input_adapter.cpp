@@ -31,6 +31,10 @@ const int32_t* AudioInputAdapter::ring_read_pos() const {
 	return reinterpret_cast<const int32_t*>(AudioEngine::inputRingPos);
 }
 
+const int32_t* AudioInputAdapter::ring_begin() const {
+	return AudioEngine::inputRingStart();
+}
+
 const int32_t* AudioInputAdapter::ring_end() const {
 	return AudioEngine::inputRingEnd();
 }

@@ -15,8 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "synth/sources/input/live/live_input.h"
-#include "board_config.h" // NUM_MONO_INPUT_CHANNELS, SSI_RX_BUFFER_NUM_SAMPLES
-#include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/input_channel.h"
 
 import std.compat;
@@ -41,17 +39,19 @@ template <typename Frame>
 	}
 }
 
-/// @brief The codec ring's frames from a read position, wrapping at the ring's end: the history's frame source.
+/// @brief The input ring's frames from a read position, going on from the ring's start past its end: the history's
+/// frame source.
 template <typename Frame>
 struct CodecFrames {
 	const int32_t* read_pos;
+	const int32_t* ring_begin;
 	const int32_t* ring_end;
 	InputChannel channel;
 	[[gnu::always_inline]] Frame next() {
 		const auto frame = frame_at<Frame>(read_pos, channel);
-		read_pos += NUM_MONO_INPUT_CHANNELS;
+		read_pos += kInputRingFrameWords;
 		if (read_pos >= ring_end) {
-			read_pos -= SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANNELS;
+			read_pos = ring_begin + (read_pos - ring_end);
 		}
 		return frame;
 	}
@@ -59,8 +59,8 @@ struct CodecFrames {
 } // namespace
 
 template <typename Frame>
-void LiveInput<Frame>::ingest(int32_t n, AudioInputPort& port) {
-	const uint32_t now = port.sample_time();
+void LiveInput<Frame>::ingest(int32_t n, const InputRing& ring) {
+	const uint32_t now = ring.now;
 	const uint32_t end = now + static_cast<uint32_t>(n);
 	if (ingested_to_ == end) {
 		return; // Another voice ingested this block
@@ -69,7 +69,7 @@ void LiveInput<Frame>::ingest(int32_t n, AudioInputPort& port) {
 		history_.restart(); // Frames were missed
 	}
 
-	CodecFrames<Frame> source{port.ring_read_pos(), port.ring_end(), channel_};
+	CodecFrames<Frame> source{ring.read_pos, ring.begin, ring.end, channel_};
 	history_.write(source, static_cast<uint32_t>(n));
 	ingested_to_ = end;
 }

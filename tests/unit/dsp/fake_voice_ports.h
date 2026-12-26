@@ -112,6 +112,7 @@ class FakeInputPort final : public AudioInputPort {
 public:
 	[[nodiscard]] uint32_t sample_time() const override { return 0; }
 	[[nodiscard]] bool stereo_input_available() const override { return false; }
+	[[nodiscard]] const int32_t* ring_begin() const override { return ring_.data(); }
 	[[nodiscard]] const int32_t* ring_read_pos() const override { return ring_.data(); }
 	[[nodiscard]] const int32_t* ring_end() const override { return ring_.data() + ring_.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}
