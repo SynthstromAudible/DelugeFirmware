@@ -677,6 +677,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/structure_write.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/take_facts.cpp" = "all"
 "src/deluge/model/edits/take_facts.h" = "all"
+"src/deluge/model/edits/take_writes.cpp" = ["clear-song-undo", "edit-undo-redo", "ui-scenes-spec"]
+"src/deluge/model/edits/take_writes.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/track_edits.cpp" = ["audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-undo-redo", "load-cancel", "playhead-moves", "preset-load", "recorder-take", "sample-claim", "sample-load-tree", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/track_edits.h" = "all"
 "src/deluge/model/edits/version_visit.cpp" = ["recorder-take", "ui-scenes-spec", "ui-scripts"]
@@ -3142,6 +3144,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/support/layered_songs.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/learn_cable.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/learned_fixture.h" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/support/live_notes.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/marker_scene_fixtures.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/menu_context.h" = "all"
 "tests/integration/ui/scenes/support/menu_engine.h" = ["ui-scenes-spec"]
@@ -3199,6 +3202,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/tables_1_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tables_2_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tables_3_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/take_pairs_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/take_facts_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/take_visit_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/tap_tempo_spec.cpp" = ["ui-scenes-spec"]

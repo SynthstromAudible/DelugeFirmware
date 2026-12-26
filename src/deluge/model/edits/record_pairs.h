@@ -69,8 +69,12 @@ public:
 	void keep_values(const project::OwnerKey& set, const project::DocBaselines& before,
 	                 const project::DocBaselines& after) override;
 
-	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song.
-	void fold(project::CapturedVersions newer, ::Song& song);
+	/// @brief Takes in @p newer, as absorb(), holding the rows its versions name in @p song: by @p rule, each pair of a
+	///        record it holds (FoldRule::Continues: one whose before is the after it holds) and each of a record it
+	///        does not.
+	/// @return The pairs it did not take: none by FoldRule::Always.
+	[[nodiscard]] project::CapturedVersions fold(project::CapturedVersions newer, ::Song& song,
+	                                             FoldRule rule = FoldRule::Always);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
 	/// @brief Adds to @p into each sample file its apply binds: an audio clip's that its record goes back to.

@@ -215,35 +215,13 @@ void Action::addConsequence(Consequence* consequence) {
 namespace {
 
 /// @brief Calls @p visit on each of @p first's records in the order Action::revert takes them: pass by pass
-///        (@p pass_of), each pass in the list's order, but a record that follows its step's lane record
-///        (Consequence::follows_lane_record) and stands before it in the list goes right after it.
+///        (@p pass_of), each pass in the list's order.
 template <class PassOf, class Visit>
 void in_revert_order(Consequence* first, PassOf&& pass_of, Visit&& visit) {
 	for (const uint8_t pass : {0, 1, 2}) {
-		const Consequence* lanes = nullptr;
-		for (const Consequence* c = first; c != nullptr && lanes == nullptr; c = c->next) {
-			if (pass_of(*c) == pass && c->is_lane_record()) {
-				lanes = c;
-			}
-		}
-		Consequence* held = nullptr; // the first of those waiting for the lane record, linked through the list
-		bool lanes_done = lanes == nullptr;
 		for (Consequence* c = first; c != nullptr; c = c->next) {
-			if (pass_of(*c) != pass) {
-				continue;
-			}
-			if (!lanes_done && c->follows_lane_record()) {
-				held = held != nullptr ? held : c;
-				continue;
-			}
-			visit(*c);
-			if (c == lanes) {
-				lanes_done = true;
-				for (Consequence* w = held; w != nullptr && w != c; w = w->next) {
-					if (pass_of(*w) == pass && w->follows_lane_record()) {
-						visit(*w);
-					}
-				}
+			if (pass_of(*c) == pass) {
+				visit(*c);
 			}
 		}
 	}

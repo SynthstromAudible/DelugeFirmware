@@ -79,6 +79,7 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/render_model_writes.h"
 #include "util/structural_edit_probe.h"
 import std.compat;
 import deluge.base.text.hex;
@@ -147,7 +148,11 @@ NoteRow& NoteRow::operator=(NoteRow const& other) {
 
 void NoteRow::note_write() const {
 	const deluge::project::Song* model = docNoteRow_.model();
-	if (model == nullptr || deluge::memory::onRenderTier()) {
+	if (model == nullptr) {
+		return;
+	}
+	if (deluge::memory::onRenderTier()) {
+		deluge::note_model_write(deluge::ModelWriteSite::NOTE_ROW);
 		return;
 	}
 	model->note_row(*docNoteRow_);

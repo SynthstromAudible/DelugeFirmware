@@ -223,17 +223,41 @@ template <class Key, class T>
 	}
 }
 
-/// @brief Takes @p newer into @p into: a record in both keeps @p into's before and takes @p newer's after.
-template <class Key, class T>
-void fold_into(project::model_vector<project::VersionPair<Key, T>>& into,
-               project::model_vector<project::VersionPair<Key, T>>& newer) {
+/// @return Whether a pair whose before is @p before goes on from one whose after is @p after: the same version, or one
+///         of the same value (a note row's shared chunks by pointer, the rest by value).
+template <class S>
+[[nodiscard]] bool continues(const project::Shared<typename S::Record>& after,
+                             const project::Shared<typename S::Record>& before) {
+	if (after == before) {
+		return true;
+	}
+	if (!after || !before) {
+		return false;
+	}
+	if constexpr (requires { S::same(*after, *before); }) {
+		return S::same(*after, *before);
+	}
+	else {
+		return same_value(*after, *before);
+	}
+}
+
+/// @brief Takes @p newer into @p into: a record in both keeps @p into's before and takes @p newer's after, by @p rule
+///        (FoldRule::Continues: where @p newer's before goes on from @p into's after). What it does not take goes to
+///        @p rest.
+template <class S>
+void fold_into(project::PairsOf<S>& into, project::PairsOf<S>& newer, FoldRule rule, project::PairsOf<S>& rest) {
+	using Pair = std::ranges::range_value_t<project::PairsOf<S>>;
 	for (auto& pair : newer) {
-		const auto held = std::ranges::find(into, pair.key, &project::VersionPair<Key, T>::key);
+		const auto held = std::ranges::find(into, pair.key, &Pair::key);
 		if (held == into.end()) {
 			into.push_back(std::move(pair));
 		}
-		else {
+		else if (rule == FoldRule::Always || continues<S>(held->after, pair.before)) {
 			held->after = std::move(pair.after);
+		}
+		else {
+			rest.push_back(std::move(pair));
 		}
 	}
 	std::erase_if(into, [](const auto& pair) { return pair.before == pair.after; });
@@ -565,20 +589,23 @@ bool RecordPairs::absorb(ReversibleEdit& newer) {
 		return false;
 	}
 	try {
-		fold(std::move(pairs.pairs_), *song);
+		static_cast<void>(fold(std::move(pairs.pairs_), *song)); // FoldRule::Always takes every pair
 	} catch (deluge::exception&) {
 		return false;
 	}
 	return true;
 }
 
-void RecordPairs::fold(project::CapturedVersions newer, ::Song& song) {
-	project::for_each_store(project::CapturedStores{},
-	                        [&]<class S>(S /*store*/) { fold_into(pairs_.of<S>(), newer.of<S>()); });
+project::CapturedVersions RecordPairs::fold(project::CapturedVersions newer, ::Song& song, FoldRule rule) {
+	project::CapturedVersions rest;
+	project::for_each_store(project::CapturedStores{}, [&]<class S>(S /*store*/) {
+		fold_into<S>(pairs_.of<S>(), newer.of<S>(), rule, rest.of<S>());
+	});
 	drop_passed_drums(song);
 	count();
 	hold_rows(song);
 	hold_outputs(song);
+	return rest;
 }
 
 void RecordPairs::rebase(const Context& ctx) {

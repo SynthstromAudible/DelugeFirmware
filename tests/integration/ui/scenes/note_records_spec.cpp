@@ -18,8 +18,6 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
-#include "modulation/action/action_type.h"
-#include "playback/recording_pass.h"
 #include "project/doc_clip.h"
 #include "project/doc_note_row.h"
 #include "project/lane_write_scope.h"
@@ -27,6 +25,7 @@
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "storage/document_format.h"
+#include "support/live_notes.h"
 #include "support/note_edit_rig.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
@@ -207,12 +206,7 @@ describe note_records("a row's notes, held in its model record", ${
 		                   : project::NoteRowAddress{};
 		std::vector<int32_t> taken{0};
 		for (int32_t n = 1; n <= 80; n++) {
-			deluge::edits::RecordNoteOn on{address, n * 12, 90, false};
-			expect(deluge::edits::apply(ctx, on,
-			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-			                                                       .addition = ActionAddition::ALLOWED,
-			                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
-			    .to_equal(Error::NONE);
+			expect(spec::record_live_note(*f.song, *f.clip, kPitch, n * 12)).not_().to_equal(0);
 			taken.push_back(n * 12);
 		}
 		row = row_at(*f.clip);
@@ -240,12 +234,7 @@ describe note_records("a row's notes, held in its model record", ${
 		                   : project::NoteRowAddress{};
 		std::vector<int32_t> taken = before;
 		for (int32_t n = 10; n < 100; n++) {
-			deluge::edits::RecordNoteOn on{address, n * 12 + 6, 90, false};
-			expect(deluge::edits::apply(ctx, on,
-			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-			                                                       .addition = ActionAddition::ALLOWED,
-			                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
-			    .to_equal(Error::NONE);
+			expect(spec::record_live_note(*f.song, *f.clip, kPitch, n * 12 + 6)).not_().to_equal(0);
 			taken.push_back(n * 12 + 6);
 		}
 		std::ranges::sort(taken);

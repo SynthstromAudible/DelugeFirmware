@@ -2,13 +2,11 @@
 
 /// @file
 /// @brief A clip's length as model operations: SetClipLength (any clip), SetAudioClipLength (an audio clip's marker
-///        and length together), a take's length state (ClipLengthState), and the turns' run (a shortening run resumed
-///        by a lengthening).
+///        and length together), and the turns' run (a shortening run resumed by a lengthening).
 
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
-#include "model/note/note_vector.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 
@@ -28,49 +26,6 @@ struct AudioMarker {
 	};
 	Which which;  ///< The marker.
 	uint64_t pos; ///< Its position, in samples.
-};
-
-/// @brief A take's extend undone: the clip's length before it, and the notes and own lengths of the rows that undoing
-///        the extend reaches. Undo restores the length, then the rows (a restore that shortens would otherwise trim
-///        what it put back); the step's lane record holds the lanes the change trimmed.
-class ClipLengthState final : public ReversibleEdit {
-public:
-	/// @brief One row a length change reaches: trimmed, or its own length reset to the clip's.
-	struct Row {
-		project::NoteRowId id; ///< The row.
-		int32_t y;             ///< Its y, where it is made again if gone.
-		bool kit;              ///< Whether it is a kit's.
-		NoteVector notes;      ///< Its notes.
-		int32_t own_length;    ///< Its own loop length; 0 for the clip's.
-	};
-
-	/// @brief The state of @p clip that a change to @p new_length would change: its length, and the rows a shortening
-	///        trims or resets.
-	/// @return The state, or an empty Inverse with no room or a reached row with no id (the history then breaks).
-	[[nodiscard]] static Inverse of(::Clip& clip, uint32_t new_length);
-
-	/// @param clip   The clip.
-	/// @param length Its length.
-	/// @param rows   The rows' state, taken.
-	ClipLengthState(project::ClipId clip, uint32_t length, std::vector<Row>&& rows = {})
-	    : clip_(clip), length_(length), rows_(std::move(rows)) {}
-
-	/// @return The state before, as ClipLengthState; Error::BUG for a gone clip or a row that cannot be had.
-	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @brief In a step's pre-check, says what its revert leaves the clip's length and its rows holding, so the step's
-	///        pairs that run after it are judged by that.
-	/// @return Error::BUG for a clip neither the step's newer records nor the song hold; else Error::NONE.
-	[[nodiscard]] Error refusal(Context& ctx) const override;
-	/// @return True: a length change it makes back meets the lanes as the step's lane record leaves them (a shortening
-	///         then finds nothing past the end to trim).
-	[[nodiscard]] bool follows_lane_record() const noexcept override { return true; }
-	/// @return Its own bytes and its rows' notes.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override;
-
-private:
-	project::ClipId clip_;
-	uint32_t length_;
-	std::vector<Row> rows_;
 };
 
 /// @brief A clip's length set: a shortening trims its rows (their notes, and the lanes, which the step's lane record

@@ -169,18 +169,19 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
 			allocations = deluge::render_model_allocations();
 			deluge::memory::noteRenderBlock(true);
-			r.f.clip->setLoopLength(length * 2); // a take's extend, as Clip::posReachedEnd makes it
+			r.f.clip->extend_playback(length * 2); // a take's extend, as Clip::posReachedEnd makes it
 			deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED,
 			                                        .clip = project::ClipId{r.f.clip->id()},
-			                                        .old_length = static_cast<uint32_t>(length)});
+			                                        .new_length = static_cast<uint32_t>(length * 2)});
 			deluge::memory::noteRenderBlock(false);
 			allocations = deluge::render_model_allocations() - allocations;
 			noted = frame.take().of<project::ClipFieldRecords>().size();
 		}
 		expect(allocations).to_equal(0U);
 		expect(noted).to_equal(0UZ);
-		expect(r.f.clip->loopLength()).to_equal(length * 2);
+		expect(r.f.clip->loopLength()).to_equal(length); // the record: the drain writes it
 		deluge::channel::record_recording_changes(*r.f.song); // the drain files the take's step
+		expect(r.f.clip->loopLength()).to_equal(length * 2);
 		expect(undo()).to_be_true();
 		expect(r.f.clip->loopLength()).to_equal(length);
 		expect(undo()).to_be_true();
@@ -192,10 +193,10 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		const std::string old_name = r.f.clip->fields().name;
 		const int32_t length = r.f.clip->loopLength();
 		deluge::memory::noteRenderBlock(true);
-		r.f.clip->setLoopLength(length * 2); // the render extends the take: noted, not drained yet
+		r.f.clip->extend_playback(length * 2); // the render extends the take: noted, not drained yet
 		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED,
 		                                        .clip = project::ClipId{r.f.clip->id()},
-		                                        .old_length = static_cast<uint32_t>(length)});
+		                                        .new_length = static_cast<uint32_t>(length * 2)});
 		deluge::memory::noteRenderBlock(false);
 		expect(rename(*r.f.clip, "VERSE")).to_be_true();
 		deluge::channel::record_recording_changes(*r.f.song);

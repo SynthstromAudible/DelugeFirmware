@@ -368,18 +368,33 @@ clip's length, the marker, and the rows a shortening trims or resets. A clip's s
 pairs keep every row's oldest version; a lengthening right after resumes it. Runtime reactions to an
 Edit's write (a note placed while playing starting late, a clip's resync) are named follow-ups
 (`model/edits/runtime_follow_ups.h`) the Edit calls after its write. Live recording's
-interaction-tier writes are Edits too (P5-3d3a): `RecordNoteOn` and `RecordNoteOff` write a take's notes, their inverse
-the exact changes (`RecordedNotes`: each note added, removed or changed, with its values), so undo is right in whatever
-order a take's notes and its clip's length changes lie in the step; the instant stop and a tempoless take's length are
-`SetClipLength` without a resync (`set_recorded_length`).
+interaction-tier writes are take frames (P5-5 B-iii-a): `edits::record_note_on` and `edits::record_note_end` write a
+take's notes under a capture frame (`edits::record_take_writes`) whose version pairs the take's pass's RECORD step
+holds, so undo is right in whatever order a take's notes and its clip's length changes lie in the step; the instant
+stop and a tempoless take's length are `SetClipLength` without a resync (`set_recorded_length`).
 
-The render records no undo (P5-3d3b). Where it changes a take, it notes the change on the recording-changes channel
-(`model/channel/recording_changes.h`), a fixed table it allocates nothing for:
-- the loop-end extend (`CLIP_EXTENDED`);
-- a finish's held-note lengthen and its move of a past-end note out of the take (`NOTE_LENGTHENED`, `NOTE_MOVED_OUT`);
-- a start's early notes (`NOTE_ADDED`);
-- an audio take's sample, whose record's state before goes in a small table of its own;
+The render records no undo and writes no record of a take (P5-5 B-iii-a). It reports what happened on the
+recording-changes channel (`model/channel/recording_changes.h`), a fixed table sized for one render block's worst case
+that it allocates nothing for:
+- the loop-end extend (`CLIP_EXTENDED`, the length the render reached);
+- a finish (`TAKE_FINISHED`, with the overdub it finished into): the render marks the rows still auditioned
+  (`NoteRow::lengthen_at_finish_`), and the drain trims, moves out and lengthens (`InstrumentClip::finish_take_notes`);
+- a start's early notes (`NOTE_ADDED` on a row the clip has, `NOTE_DEFERRED` on a pitch it lacks);
+- an audio take's sample, which the clip's holder has until the drain lands it;
 - an aborted audio take.
+
+A clip's newer extend replaces its pending one (a length is absolute), and a finish has room kept for it, so early
+notes and extends cannot cost a take its finish. A finish lands the render's length first where the record's is behind
+it, so a lost extend costs no notes; forgetting an aborted take's reports puts the render back on the record's length.
+A finish made off the render (a tempoless take's) lands at once. A change whose write throws in the drain fails alone:
+the history breaks, and the drain goes on. A report the full table cannot hold is a counted fault (`channel::recording_changes_lost()`): the note sounds, the
+model misses it, the history breaks; the render never writes instead.
+
+**The render's loop length.** The render keeps its own loop length for a playing clip (`Clip::playback_length_`): set
+from the record when the clip starts or its record's length changes, grown by the render at an extend
+(`Clip::extend_playback`). On the render `loopLength()` reads it; the UI, the edits and the save read the record, which
+the drain writes from the extend's report (`Clip::land_extend`). An extend the record's length overtook (a length
+write or an undo before the drain) is dropped: the render plays the record's length at once.
 
 Each change, and each recording begun, carries the recording pass it was noted in (`playback::RecordingPass`). A
 launch's step end begins the next pass (`playback::begin_pass()` in `Session::doLaunch`), as record start, play start
@@ -388,21 +403,23 @@ and record off do.
 The interaction tier drains the channel where no gesture holds a step (`modulation::commit_take`). That is the commit
 before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
 It drains after the take's values, pass by pass, earliest first: each pass's changes, then its recordings begun. Each
-change's exact inverse is recorded by id into its pass's RECORD step (`ActionLogger::step_for`), as an Edit's is: a `RecordedNotes` entry merged into the take's
-run on its row, or a take's extend as a `ClipLengthState`, which tells the step's pre-check the length it leaves, so an instant stop
-later in the step (the step's pairs) is judged by it.
+change's write is a frame of the take's whose pairs its pass's RECORD step holds (`ActionLogger::step_for`,
+`edits::record_take_writes`); an arrangement take's writes record no undo. The undo itself drains first, so the take it
+undoes holds everything the render reported.
 A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
 its own pass's step, behind the later pass's. The drain then closes the steps of every pass before the current one:
 nothing is left to note in them.
 
 The render makes no row either. A note whose row the clip lacks (an early note on a new pitch, a moved note's row in
-the next overdub) waits on the channel, and the drain makes the row and adds it; its sound already played from the
+the next overdub) waits for the drain, which makes the row unrecorded and adds it; its sound already played from the
 strike. A moved note's add is not recorded: the next overdub's own start undoes that clip.
 
 The engine's legacy note and length records (`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence`,
 `ConsequenceClipLength`) are gone. A probe counts model-record writes on the render
-(`util/render_model_writes.h`), and the recording gate allows only a take's length and an overdub's basics copied at
-a launch.
+(`util/render_model_writes.h`); `render_record_writes()` counts the note rows and clip fields among them, which a
+session take's legs hold at zero. Two render writes remain, neither a record a step holds: a launch copies the
+finishing take's basics into its pending overdub (`Clip::copyBasicsFrom`), and an arrangement take's finish and
+length quantize write on the render, with no undo.
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active

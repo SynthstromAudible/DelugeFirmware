@@ -16,6 +16,8 @@ enum class ModelWriteSite : uint8_t {
 	CLIP_BASICS,   ///< a clip record's basics copied from another (Clip::copyBasicsFrom)
 	ROW_RECORD,    ///< a note-row record made (InstrumentClip::bindNoteRowStructure, a clone's rows)
 	TOPOLOGY_MINT, ///< a clip id minted with its record (the Clip constructor)
+	NOTE_ROW,      ///< a bound note row's notes (NoteRow::write_notes)
+	CLIP_FIELDS,   ///< a clip's own fields (Clip::write_fields)
 	COUNT_,
 };
 
@@ -27,6 +29,12 @@ void note_model_write(ModelWriteSite site);
 /// @param site The site to report.
 /// @return The count.
 uint32_t render_model_writes(ModelWriteSite site);
+
+/// @brief [task] The render's writes of a note row's notes or a clip's fields since boot: a session take's writes are
+///        the drain's, so the render makes none but a launch's copy of the take's basics into its pending overdub,
+///        which no step holds, and an arrangement take's finish, which records no undo.
+/// @return The count.
+uint32_t render_record_writes();
 
 /// @brief [task] [audio] Counts a model allocation (deluge_model_alloc) when the caller is on the render tier: a write
 ///        the render makes to a record a step shares takes a copy, which it must never need.

@@ -14,9 +14,9 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
-#include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/take_writes.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
@@ -302,17 +302,6 @@ describe clip_structure_undo("a clip's length, shift and note moves undone by th
 		expect(notes_at(*r.f.clip, 60)).to_equal(2UZ);
 	});
 
-	it("refuses a take's length state for a clip that has gone, before the step changes anything", _ {
-		SynthRig r;
-		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
-		deluge::edits::RecordStates states;
-		ctx.record_states = &states;
-		const deluge::edits::Inverse gone = deluge::edits::make_inverse<deluge::edits::ClipLengthState>(project::ClipId{0x7fff0000}, 96);
-		expect(gone->refusal(ctx)).to_equal(Error::BUG);
-		const deluge::edits::Inverse here = deluge::edits::make_inverse<deluge::edits::ClipLengthState>(project::ClipId{r.f.clip->id()}, 96);
-		expect(here->refusal(ctx)).to_equal(Error::NONE);
-	});
-
 	it("undoes a run of shifts as one step past an older step of the same clip", _ {
 		SynthRig r;
 		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::param::kLpfFrequency}, r.f.clip->id());
@@ -357,17 +346,16 @@ describe clip_structure_undo("a clip's length, shift and note moves undone by th
 		expect(own_inverses(step)).to_equal(0UZ);
 	});
 
-	it("undoes a take's extend, and redoes it with what the undo trimmed", _ {
+	it("undoes a take's extend with the note it wrote past the old end, and redoes both", _ {
 		SynthRig r;
 		deluge::memory::noteRenderBlock(true);
-		r.f.clip->setLoopLength(r.length * 2); // a take's extend, as Clip::posReachedEnd makes it
-		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED, .clip = project::ClipId{r.f.clip->id()}, .old_length = static_cast<uint32_t>(r.length)});
+		r.f.clip->extend_playback(r.length * 2); // a take's extend, as Clip::posReachedEnd makes it
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED, .clip = project::ClipId{r.f.clip->id()}, .new_length = static_cast<uint32_t>(r.length * 2)});
 		deluge::memory::noteRenderBlock(false);
 		deluge::channel::record_recording_changes(*r.f.song); // the drain files the take's step
-		{
-			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // a note the take wrote past the old end
-			spec::add_note(r.f.clip, 60, r.length + 12, 12);
-		}
+		// A note the take wrote past the old end, a frame in the take's step
+		deluge::edits::record_take_writes(*r.f.song, actionLogger.firstAction[BEFORE], [&] { spec::add_note(r.f.clip, 60, r.length + 12, 12); });
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null();
 		expect(undo()).to_be_true();
 		expect(r.f.clip->loopLength()).to_equal(r.length);
 		expect(notes_at(*r.f.clip, 60)).to_equal(2UZ);
