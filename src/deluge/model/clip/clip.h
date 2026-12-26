@@ -270,7 +270,7 @@ public:
 	/// @return The clip's loop length: on the render tier, the length its take reached there while the drain has not
 	///         yet written it (extend_playback()); elsewhere, the record's.
 	[[nodiscard]] int32_t loopLength() const {
-		const int32_t playing = playback_length_;
+		const int32_t playing = playback_length();
 		return playing != 0 && deluge::memory::onRenderTier() ? playing : fields().loop_length;
 	}
 	/// @brief Sets the record's loop length; the render plays it from now on (play_record_length()).
@@ -284,15 +284,17 @@ public:
 	}
 	/// @brief [audio] The render's take reached its loop end and plays on to @p length: the render reads it from
 	///        loopLength() until the drain writes it into the record (land_extend()) or the record's length changes.
-	void extend_playback(int32_t length) { playback_length_ = length; }
+	void extend_playback(int32_t length) { std::atomic_ref{playback_length_}.store(length, std::memory_order_relaxed); }
 	/// @return The length the render plays to past the record's (extend_playback()); 0 where it plays the record's.
-	[[nodiscard]] int32_t playback_length() const { return playback_length_; }
+	[[nodiscard]] int32_t playback_length() const {
+		return std::atomic_ref{playback_length_}.load(std::memory_order_relaxed);
+	}
 	/// @brief [interaction] Writes @p length, an extend the render reached, into the record; the render goes back to
 	///        reading the record once it has reached no further.
 	void land_extend(int32_t length);
 	/// @brief [interaction] The render reads the record's loop length again: the record's length was written or put
 	///        back, which overrides an extend the drain has not written.
-	void play_record_length() { playback_length_ = 0; }
+	void play_record_length() { std::atomic_ref{playback_length_}.store(0, std::memory_order_relaxed); }
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
 	/// @brief Forgets the timed main keys kept on this clip's own param set (project/main_keys.h): its lanes no
@@ -381,5 +383,6 @@ private:
 	uint32_t id_{0};
 	/// The render's own loop length while its take's extend waits for the drain (extend_playback()); 0 for the
 	/// record's. Written by the render, cleared by the interaction tier: one aligned word, read whole.
-	int32_t playback_length_{0};
+	/// Both tiers read and write it: only through std::atomic_ref.
+	alignas(std::atomic_ref<int32_t>::required_alignment) mutable int32_t playback_length_{0};
 };

@@ -240,7 +240,7 @@ void Clip::land_extend(int32_t length) {
 	}
 	// The render may have reached a further loop end since: it plays on to that, which a later drain writes
 	const AudioExcludedSection section;
-	if (playback_length_ == length) {
+	if (playback_length() == length) {
 		play_record_length();
 	}
 }

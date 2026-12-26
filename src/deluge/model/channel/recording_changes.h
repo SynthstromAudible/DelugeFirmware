@@ -24,28 +24,31 @@ import std.compat;
 
 class Action;
 class AudioClip;
+class InstrumentClip;
 class Song;
 
 /// The changes the render makes to a recording take, on their way to undo.
 ///
 /// The render records no undo, and writes no record of a take: of its extend, its early notes or its finish, it notes
-/// what happened here,
-/// with the recording pass it happened in, in a fixed table it allocates nothing for. The interaction tier drains the
-/// table where no gesture holds a step (the commit before every job, an undo or redo, a live note's entry, an
-/// interaction-tier start) and makes the writes, each a frame of the take's whose version pairs its pass's RECORD step
-/// holds (edits::record_take_writes). An audio take's sample the render writes into the clip's holder; the drain lands
-/// it in the record.
+/// what happened here, with the recording pass it happened in, in a fixed table it allocates nothing for. The
+/// interaction tier drains the table where no gesture holds a step (the commit before every job, an undo or redo, a
+/// live note's entry, an interaction-tier start) and makes the writes, each a frame of the take's whose version pairs
+/// its pass's RECORD step holds (edits::record_take_writes). An audio take's sample the render writes into the clip's
+/// holder; the drain lands it in the record.
 namespace deluge::channel {
 
-/// The early notes (or notes waiting for their row) one take's start may report: a player's chord with MIDI's held
-/// notes.
+/// The early notes (or notes waiting for their row) the takes beginning in one render block may report between them:
+/// a player's chord with MIDI's held notes. A chord held into many takes begun at once may exceed it.
 inline constexpr std::size_t kEarlyNotesPerBlock = 32;
 /// The takes one render block may reach the end of at once: a scene launch's.
 inline constexpr std::size_t kTakesPerBlock = 16;
-/// The changes noted between two drains: one render block's worst case. Each take reports at most an extend and one
-/// finish (TAKE_FINISHED, AUDIO_TAKE_FINISHED or TAKE_ABORTED); one start reports its early notes. A drain runs before
-/// every job, so a block's reports rarely meet another's.
+/// The changes noted between two drains: one render block's worst case. Each take holds one extend (a clip's newer
+/// extend replaces its older) and reports one finish (TAKE_FINISHED, AUDIO_TAKE_FINISHED or TAKE_ABORTED); the takes
+/// begun report their early notes. A drain runs before every job, so a block's reports rarely meet another's.
 inline constexpr std::size_t kRecordingChanges = (2 * kTakesPerBlock) + kEarlyNotesPerBlock;
+/// Of those, the room only a take's finish may use (TAKE_FINISHED, AUDIO_TAKE_FINISHED, TAKE_ABORTED): early notes
+/// and extends that fill the rest cannot cost a take its finish.
+inline constexpr std::size_t kKeptRoom = kTakesPerBlock;
 
 /// @brief One change the render made to a recording take.
 struct RecordingChange {
@@ -97,6 +100,11 @@ void note_audio_take_finished(const AudioClip& clip, bool pre_margin, bool recor
 ///        which puts the record and the name back as they were.
 void land_audio_take(::Song& song, AudioClip& clip, bool pre_margin, Action* step);
 
+/// @brief [interaction] Lands @p take's finish: the render's length where the record's is behind it, then the notes
+///        (InstrumentClip::finish_take_notes()), a frame whose pairs @p step holds (none: unrecorded); a note moved out
+///        goes into @p overdub, unrecorded: that clip's own start undoes it.
+void land_take_finish(::Song& song, InstrumentClip& take, InstrumentClip* overdub, Action* step);
+
 /// @brief [interaction] Records every change noted in @p song, in order, by id into its pass's RECORD step, and makes
 ///        the notes that waited for a row. Only where no gesture holds a step.
 void record_recording_changes(::Song& song);
@@ -115,8 +123,13 @@ void record_taken_recording_changes(::Song& song);
 ///        for the next.
 void record_take(::Song& song);
 
-/// @brief [interaction] [audio] Forgets the noted changes of @p clip in the current song: its take was aborted.
+/// @brief [interaction] [audio] Forgets the noted changes of @p clip in the current song: its take was aborted. An
+///        extend forgotten is never written, so the render plays the record's length again.
 void forget_recording_changes(project::ClipId clip);
+
+/// @brief [interaction] The drain's next change throws, as an allocation the drain makes may: a spec's way to reach
+///        the drain's recovery.
+void throw_at_next_change_for_test();
 
 /// @brief [interaction] Forgets the changes noted in @p song: it goes.
 void forget_recording_changes_of(const ::Song& song);

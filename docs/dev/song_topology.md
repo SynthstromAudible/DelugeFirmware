@@ -383,7 +383,11 @@ that it allocates nothing for:
 - an audio take's sample, which the clip's holder has until the drain lands it;
 - an aborted audio take.
 
-A report the full table cannot hold is a counted fault (`channel::recording_changes_lost()`): the note sounds, the
+A clip's newer extend replaces its pending one (a length is absolute), and a finish has room kept for it, so early
+notes and extends cannot cost a take its finish. A finish lands the render's length first where the record's is behind
+it, so a lost extend costs no notes; forgetting an aborted take's reports puts the render back on the record's length.
+A finish made off the render (a tempoless take's) lands at once. A change whose write throws in the drain fails alone:
+the history breaks, and the drain goes on. A report the full table cannot hold is a counted fault (`channel::recording_changes_lost()`): the note sounds, the
 model misses it, the history breaks; the render never writes instead.
 
 **The render's loop length.** The render keeps its own loop length for a playing clip (`Clip::playback_length_`): set
@@ -413,8 +417,9 @@ strike. A moved note's add is not recorded: the next overdub's own start undoes 
 The engine's legacy note and length records (`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence`,
 `ConsequenceClipLength`) are gone. A probe counts model-record writes on the render
 (`util/render_model_writes.h`); `render_record_writes()` counts the note rows and clip fields among them, which a
-session take's legs hold at zero. An arrangement take's finish and length quantize still write on the render, with no
-undo.
+session take's legs hold at zero. Two render writes remain, neither a record a step holds: a launch copies the
+finishing take's basics into its pending overdub (`Clip::copyBasicsFrom`), and an arrangement take's finish and
+length quantize write on the render, with no undo.
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active

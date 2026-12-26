@@ -4502,13 +4502,14 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 
 	// The render writes no record of the finish: it notes which rows are still auditioned, and the drain trims the
 	// take, moves a note quantized to its end into the next overdub and lengthens a held note to the end, in the take's
-	// step (finish_take_notes()). The arrangement's takes record no undo: the render finishes those at once.
+	// step (finish_take_notes()). The arrangement's takes record no undo: the render finishes those at once; a finish
+	// off the render lands at once too.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
 		row.ignoreNoteOnsBefore_ = 0; // all notes should be recorded
-		row.lengthen_at_finish_ =
-		    static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
-		if (row.lengthen_at_finish_ && std::ssize(row.notes()) == 1 && row.notes()[0].pos < length) {
+		const bool held = static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
+		row.mark_lengthen_at_finish(held);
+		if (held && std::ssize(row.notes()) == 1 && row.notes()[0].pos < length) {
 			Note lengthened = row.notes()[0];
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
@@ -4519,6 +4520,11 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 	}
 	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
 		finish_take_notes([](const NoteRow&, const Note&) {});
+	}
+	else if (!deluge::memory::onRenderTier()) {
+		// A finish off the render (a tempoless take's) lands at once: a length written next must meet it done
+		deluge::channel::land_take_finish(*modelStack->song, *this, newInstrumentClip,
+		                                  actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()));
 	}
 	else {
 		deluge::channel::note_recording_change(
@@ -4544,7 +4550,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 void InstrumentClip::finish_take_notes(deluge::base::function_ref<void(const NoteRow&, const Note&)> moved_out) {
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
-		const bool held = std::exchange(row.lengthen_at_finish_, false);
+		const bool held = row.take_lengthen_at_finish();
 		bool may_lengthen = true;
 		// A note quantized forward lands at the end, before the take knew whether it would be cancelled: most likely
 		// one, but any number may
