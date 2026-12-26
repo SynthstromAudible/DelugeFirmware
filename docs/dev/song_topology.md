@@ -65,7 +65,8 @@ Song
 - **A clip** is content: notes, automation and playback properties, plus **clip values**: a value layer over the
   track's devices. Any device value resolves clip value → track value. Deluge's "two clips of one synth sound
   different" is this layer. The per-clip params, per-clip arp and per-clip MIDI program are all it, not separate
-  mechanisms. In the model it is `project::ClipValues` (`DocClip::values`) and the clip's arp record.
+  mechanisms. In the model it is `project::ClipValues` and the clip's arp record, in the clip's fields record
+  (`DocClip::fields`, a `project::DocClipFields`) with its name, direction, length, colour, launch style and section.
 - **The mapping table** is the only home of learned control. Knobs, clip mute, section launch, and a track's or
   kit row's note input are each an entry from a source to a target address: `project::MappingTable`, on the song.
 
