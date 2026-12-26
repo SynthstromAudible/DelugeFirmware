@@ -17,10 +17,11 @@
 
 #pragma once
 
-#include "io/midi/device_specific/midi_device_lumi_keys.h" // IWYU pragma: export
+#include "io/midi/device_specific/midi_device_launch_control_xl.h" // IWYU pragma: export
+#include "io/midi/device_specific/midi_device_lumi_keys.h"         // IWYU pragma: export
 #include "io/midi/midi_device.h"
 
-enum class SpecificMidiDeviceType { NONE = 0, LUMI_KEYS = 1 };
+enum class SpecificMidiDeviceType { NONE = 0, LUMI_KEYS = 1, LAUNCH_CONTROL_XL = 2 };
 
 SpecificMidiDeviceType getSpecificMidiDeviceType(uint16_t vendorId, uint16_t productId);
 
