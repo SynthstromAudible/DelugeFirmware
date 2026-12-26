@@ -22,7 +22,6 @@
 #include "processing/players/sound_player.h"
 
 #include "definitions_cxx.hpp"
-#include "hid/button.h"
 #include "model/fx/reverb_candidate.h"
 #include "model/sample/sample_recorder.h"
 #include "modulation/params/param_manager.h"
@@ -75,23 +74,6 @@ inline const char* outputTypeToString(OutputType type) {
 	}
 }
 
-inline OutputType buttonToOutputType(deluge::hid::Button b) {
-	using namespace deluge::hid::button;
-	switch (b) {
-	case SYNTH:
-		return OutputType::SYNTH;
-	case MIDI:
-		return OutputType::MIDI_OUT;
-	case KIT:
-		return OutputType::KIT;
-	case CV:
-		return OutputType::CV;
-	case SELECT_ENC:
-		return OutputType::AUDIO;
-	default:
-		return OutputType::NONE;
-	}
-}
 /// @brief An arrangement instance as a song file holds it, until the song's load resolves its clip.
 struct LoadedInstance {
 	int32_t pos{0};    ///< Where it starts, in ticks.
