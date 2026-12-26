@@ -40,3 +40,7 @@ uint32_t render_model_allocations() {
 }
 
 } // namespace deluge
+
+extern "C" uint32_t deluge_render_note_row_writes(void) {
+	return deluge::render_model_writes(deluge::ModelWriteSite::NOTE_ROW);
+}

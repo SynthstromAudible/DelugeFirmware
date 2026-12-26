@@ -912,6 +912,21 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+
+	it("counts a note-row write made on the render tier", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		NoteRow* row = f.clip->getOrCreateNoteRowForYNote(60, stack)->getNoteRow();
+		expect(row).not_().to_be_null();
+		const uint32_t writes = deluge_render_note_row_writes();
+		deluge::memory::noteRenderBlock(true);
+		static_cast<void>(row->write_notes());
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge_render_note_row_writes()).to_equal(writes + 1);
+		fresh(*f.song);
+	});
 });
 // clang-format on
 

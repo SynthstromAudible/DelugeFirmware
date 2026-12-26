@@ -45,3 +45,8 @@ void note_model_allocation();
 uint32_t render_model_allocations();
 
 } // namespace deluge
+
+/// @brief [task] The render's writes of a bound note row's notes since boot (render_model_writes() at
+///        ModelWriteSite::NOTE_ROW), for the harness and the scene audit.
+/// @return The count.
+extern "C" uint32_t deluge_render_note_row_writes(void);
