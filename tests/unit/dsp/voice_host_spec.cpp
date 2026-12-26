@@ -10,8 +10,6 @@
 
 #include "plugin/types/voice_priority.h"
 #include "synth/voice/voice.h"
-#include "synth/voice/voice_clock.h"
-#include "synth/voice/voice_host.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -19,6 +17,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.synth.voice;
 
 using namespace deluge::synth;
 

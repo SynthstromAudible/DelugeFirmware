@@ -18,10 +18,11 @@
 #pragma once
 
 #include "instruments/classic/words.h"
+#include "plugin/types/cull_kind.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/voice/voice_host.h"
 
 import std.compat;
+import deluge.synth.voice;
 
 /// @file
 /// @brief A Deluge sound's voices: the slots the host allocates, held in the list only the pool edits.
@@ -179,9 +180,9 @@ public:
 	/// @param priority The sound's voice priority.
 	/// @param kind How it is culled; every kind but IMMEDIATE passes over voices already cull-fading.
 	/// @param increment The release increment, for FastRelease.
-	void cull(plugin::VoicePriority priority, synth::CullKind kind, uint32_t increment) {
+	void cull(plugin::VoicePriority priority, plugin::CullKind kind, uint32_t increment) {
 		const Exclusion excluded;
-		const bool skip = kind != synth::CullKind::Immediate;
+		const bool skip = kind != plugin::CullKind::Immediate;
 		auto it = std::ranges::find(voices_, highest(priority, skip));
 		if (it == voices_.end()) {
 			return;
@@ -189,13 +190,13 @@ public:
 		Slot& slot = **it;
 		bool going = false;
 		switch (kind) {
-		case synth::CullKind::Immediate:
+		case plugin::CullKind::Immediate:
 			going = slot.kernel.do_immediate_release(host_->clock());
 			break;
-		case synth::CullKind::FastRelease:
+		case plugin::CullKind::FastRelease:
 			going = slot.kernel.do_fast_release(increment, host_->clock());
 			break;
-		case synth::CullKind::SpeedUp:
+		case plugin::CullKind::SpeedUp:
 			going = slot.kernel.speed_up_release(host_->clock());
 			break;
 		}
@@ -451,7 +452,7 @@ private:
 		const auto counts = [](const Slot* listed) { return !listed->kernel.is_cull_fading(); };
 		if (std::ranges::count_if(voices_, counts) >= config.voicing.max_voices) {
 			// A voice for a voice, so the block's cost stays
-			cull(config.voicing.priority, synth::CullKind::FastRelease, host_->steal_increment());
+			cull(config.voicing.priority, plugin::CullKind::FastRelease, host_->steal_increment());
 		}
 		else {
 			host_->admit(spent);

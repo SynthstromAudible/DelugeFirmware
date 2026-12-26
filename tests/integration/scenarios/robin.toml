@@ -26,6 +26,9 @@ deps = [
     "dsp_fp",
     "argon",
     "deluge_ui_l10n",
+    "synth_voice",
+    "synth_engine",
+    "synth_source",
 ]
 
 # What Cargo links the simulator with.

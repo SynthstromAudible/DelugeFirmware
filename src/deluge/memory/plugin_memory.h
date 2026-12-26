@@ -14,23 +14,26 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+
 #pragma once
 
-import std.compat;
-import deluge.dsp.core;
+#include "plugin/memory_service.h"
+#include "plugin/types/placement.h"
+
+import std;
 
 /// @file
-/// @brief What the host's engine tells each sound's render about one block.
+/// @brief The firmware's plugin memory: each placement from the app's heaps.
+namespace deluge::memory {
 
-namespace deluge::synth {
-
-/// @brief The engine's facts for one block, the same for every sound it renders. The render's shared scratch is not
-/// here: it is the render's own (VoiceRenderArgs), and its types need the DSP build.
-struct HostBlock {
-	/// How far behind the engine's render is running, 0 when on time: the render takes cheaper paths as it grows.
-	int32_t cpu_direness{};
-	bool engine_in_stereo{};                    ///< The engine renders in stereo (headphones), so voices may pan
-	dsp::Q<24> pitch_adjust{dsp::Q<24>::one()}; ///< The sound's pitch adjust, from its output
+/// @brief Fast from on-chip SRAM, else SDRAM; Large from SDRAM; Render from on-chip SRAM only.
+class PluginMemory final : public plugin::MemoryService {
+public:
+	[[nodiscard]] void* allocate(std::size_t bytes, std::size_t align, plugin::Placement where) override;
+	void free(void* p) override;
 };
 
-} // namespace deluge::synth
+/// @brief The firmware's one plugin memory.
+[[nodiscard]] plugin::MemoryService& pluginMemory();
+
+} // namespace deluge::memory

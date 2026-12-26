@@ -95,7 +95,6 @@
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/envelope.h"
-#include "synth/voice/voice_host.h"
 #include "util/audio_owned_list.h"
 #include "util/boot.h"
 #include "util/containers.h"
@@ -116,6 +115,7 @@ import deluge.base.profile;
 import deluge.base.concurrency.retire_list;
 import deluge.base.concurrency.snapshot_domain;
 import deluge.base.concurrency.spsc_ring;
+import deluge.synth.voice;
 
 using namespace deluge::site::literals;
 
@@ -719,13 +719,13 @@ const deluge::plugin::clap::DelugeBudget kLegacyBudget{
 		        }
 		        switch (static_cast<deluge::plugin::CullKind>(kind)) {
 		        case deluge::plugin::CullKind::Immediate:
-			        sound->cull(deluge::synth::CullKind::Immediate);
+			        sound->cull(deluge::plugin::CullKind::Immediate);
 			        break;
 		        case deluge::plugin::CullKind::FastRelease:
-			        sound->cull(deluge::synth::CullKind::FastRelease, 2 * kSoftCullIncrement);
+			        sound->cull(deluge::plugin::CullKind::FastRelease, 2 * kSoftCullIncrement);
 			        break;
 		        case deluge::plugin::CullKind::SpeedUp:
-			        sound->cull(deluge::synth::CullKind::SpeedUp);
+			        sound->cull(deluge::plugin::CullKind::SpeedUp);
 			        break;
 		        }
 	        });

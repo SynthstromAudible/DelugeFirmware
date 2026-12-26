@@ -41,12 +41,12 @@
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/sources/source_slot.h"
-#include "synth/voice/voice_clock.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/synth_noise.h"
 import std.compat;
 import deluge.dsp.fixed.sample_read;
+import deluge.synth.voice;
 
 using namespace deluge::log::literals;
 using deluge::audio::audio_log;

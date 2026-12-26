@@ -209,7 +209,7 @@ VoiceRig* voice_rig = nullptr;
 
 dsp::fixed::timestretch::SampleStretcher::Motion voice_motion(const StretchVoiceConfig& config) {
 	// The case's configuration holds its ratio and rate as 8.24 words, as the reader cases hold theirs
-	return {.ratio = synth::Ratio::from_raw(config.ratio),
+	return {.ratio = dsp::fixed::timestretch::Ratio::from_raw(config.ratio),
 	        .increment = dsp::fixed::sample_read::Increment::from_raw(config.pitch_increment),
 	        .direction = Direction::FORWARD};
 }

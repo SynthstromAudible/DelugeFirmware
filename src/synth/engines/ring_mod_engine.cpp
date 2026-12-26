@@ -18,7 +18,6 @@
 #include "synth/engines/ring_mod_engine.h"
 #include "synth/engines/block_controls.h" // make_block_controls
 #include "synth/engines/dual_source_engine.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
 #include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
@@ -35,6 +34,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
+import deluge.synth.engine;
 
 using namespace deluge;
 

@@ -3,7 +3,6 @@
 #include "plugin/types/cull_kind.h"
 #include "plugin/types/voice_priority.h"
 #include "support/fake_voice_host.h"
-#include "synth/voice/voice_host.h"
 
 #include <array>
 #include <cstddef>
@@ -14,10 +13,12 @@
 
 #include <cppspec.hpp>
 
+import deluge.synth.voice;
+
 using namespace deluge::instruments::classic;
 using namespace deluge::instruments::classic::test;
+using deluge::plugin::CullKind;
 using deluge::plugin::VoicePriority;
-using deluge::synth::CullKind;
 using deluge::synth::NoteFacts;
 using Log = std::vector<std::string>;
 

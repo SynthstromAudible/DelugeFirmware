@@ -43,7 +43,7 @@ for routing edges and summing buffers.
 | `Sound::voicePool_` and its edits | `instruments::classic::VoicePool`, held by `DelugeSynth::Instance` | done | the only code that edits a sound's voice list: note on and off, steals, the render loop, culls; the host it draws on is the app's `SoundVoiceHost` |
 | `Sound::config_` | `DelugeSynth::Instance::config()` | done | one sound's synth: its derived `SoundConfig` and its `VoicePool`; `configure(state)` derives the config |
 | `Sound::projectSnapshot` | `Sound::deriveConfig` | done | calls `DelugeSynth::Instance::configure` |
-| `Sound::render`'s `BlockValues` | `DelugeSynth::begin_block(synth::HostBlock, instruments::classic::SoundBlockFacts)` | done | `HostBlock` (`synth/voice/host_block.h`) is the engine's facts for a block, `SoundBlockFacts` (`instruments/classic/block_facts.h`) the sound's; the render's shared scratch stays in `VoiceRenderArgs` |
+| `Sound::render`'s `BlockValues` | `DelugeSynth::begin_block(synth::HostBlock, instruments::classic::SoundBlockFacts)` | done | `HostBlock` (`deluge.synth.voice`) is the engine's facts for a block, `SoundBlockFacts` (`instruments/classic/block_facts.h`) the sound's; the render's shared scratch stays in `VoiceRenderArgs` |
 | `Sound` | deleted | after Track A step 4 part 2 and P5 | it shrinks to a wrapper around `DelugeSynth`, then goes |
 
 ## Slot

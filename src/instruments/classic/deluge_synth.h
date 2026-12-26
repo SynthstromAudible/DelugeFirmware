@@ -29,11 +29,10 @@
 #include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
 #include "synth/voice/block_values.h"
-#include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
-#include "synth/voice/voice_host.h"
 
 import std.compat;
+import deluge.synth.voice;
 
 namespace deluge::instruments::classic {
 

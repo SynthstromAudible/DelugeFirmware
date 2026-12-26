@@ -22,7 +22,6 @@
 #include "synth/types/limits.h"
 #include "synth/types/osc_type.h"
 #include "synth/types/synth_mode.h"
-#include "synth/voice/voice_clock.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
@@ -30,6 +29,7 @@ import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.pitch;
 import deluge.dsp.fixed.filter;
 import deluge.dsp.fixed.wavetable;
+import deluge.synth.voice;
 
 namespace deluge::synth {
 

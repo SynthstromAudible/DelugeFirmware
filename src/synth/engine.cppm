@@ -15,16 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-
 /// @file
 /// @brief The L1 **Engine** contract: the coordinator that plays one voice's unison parts through its sources and
 /// mixes them, and the sound stage that follows. A template over a numeric backend (@p B), it names none: the
 /// backend supplies the voice, its controls and the noise stream.
+export module deluge.synth.engine;
 
-namespace deluge::synth {
+import std.compat;
+
+export namespace deluge::synth {
 
 /// @brief A note starting or changing, as every engine reads it.
 template <class B>

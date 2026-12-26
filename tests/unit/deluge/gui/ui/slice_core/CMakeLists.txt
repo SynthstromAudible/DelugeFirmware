@@ -36,6 +36,9 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
     deluge_midi
     deluge_base_profile # the render stats sound.h reaches
     deluge_base_text # the deserializers' hex fields
+    deluge_synth_source # the sound's header reaches the synth's sources, engines and voice
+    deluge_synth_engine
+    deluge_synth_voice
   INCLUDES
     ${DELUGE_REPO_ROOT}/src
     ${DELUGE_REPO_ROOT}/src/deluge

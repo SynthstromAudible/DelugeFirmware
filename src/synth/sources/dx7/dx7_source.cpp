@@ -16,10 +16,10 @@
  */
 #include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/backend.h"
-#include "synth/sources/source.h"
 #include "synth/sources/source_blocks.h"
 import std;
 import deluge.dsp.core;
+import deluge.synth.source;
 
 namespace deluge::synth {
 

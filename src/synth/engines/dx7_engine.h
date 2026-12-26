@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "synth/engines/engine.h"
 #include "synth/sources/backend.h"
 #include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/dx7/dx_voice_port.h"
@@ -26,6 +25,7 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.synth.engine;
 
 namespace deluge::synth {
 

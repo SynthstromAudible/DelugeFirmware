@@ -23,5 +23,6 @@ deps = [
     "gfx_grid",
     "gfx_oled",
     "deluge_ui_l10n",
+    "synth_voice",
 ]
 link_whole = ["scenes"]

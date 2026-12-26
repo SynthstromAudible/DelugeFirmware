@@ -26,7 +26,6 @@
 #include "synth/sources/source_state.h"
 #include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
-#include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
 #include "synth/voice/voicing_state.h"
@@ -34,6 +33,7 @@
 import std.compat;
 import deluge.dsp.fixed.pitch;
 import deluge.dsp.fixed.filter;
+import deluge.synth.voice;
 
 namespace deluge::instruments::classic {
 namespace {

@@ -21,7 +21,7 @@
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
 #include "synth/engines/block_controls.h"
-#include "synth/sources/source.h"
+#include "synth/sources/source_blocks.h"
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"
 #include "synth/types/osc_type.h"
@@ -30,6 +30,7 @@ import std.compat;
 import deluge.base.numeric.fixed_point;
 import deluge.dsp.core;
 import deluge.dsp.fixed.dx7;
+import deluge.synth.source;
 
 namespace deluge::synth::drawing {
 
