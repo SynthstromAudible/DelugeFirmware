@@ -2,10 +2,12 @@
 
 #include "base/error.h"
 #include "libdeluge/system.h"
+#include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
+#include "model/edits/take_writes.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -13,6 +15,8 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
+#include "modulation/action/action_type.h"
+#include "playback/recording_pass.h"
 #include "project/note_address.h"
 #include "util/exceptions.h"
 #include "util/structural_edit_probe.h"
@@ -173,37 +177,34 @@ void write_recorded_note_end(NoteRow& row, const RecordedNoteEnd& end, uint8_t l
 	note.lift = static_cast<uint8_t>(lift);
 }
 
-std::expected<Inverse, Error> RecordNoteOn::apply(Context& ctx) {
-	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
-	if (!target) {
-		return std::unexpected(Error::BUG);
+namespace {
+
+/// @return The take's step for a write on @p row of @p clip: its pass's RECORD step, or none for a row undo cannot
+///         name or with none to be had (an arrangement take, which records no undo).
+Action* take_step(const ::InstrumentClip& clip, const NoteRow& row) {
+	if (!bridge::address_of(clip, row)) {
+		return nullptr;
 	}
+	return actionLogger.step_for(ActionType::RECORD, playback::current_pass());
+}
+
+} // namespace
+
+int32_t record_note_on(::Song& song, ::InstrumentClip& clip, NoteRow& row, int32_t pos, uint8_t velocity,
+                       bool reversed) {
 	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
+	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, song, clip, row);
 	if (stack == nullptr) {
-		return std::unexpected(Error::BUG);
+		return 0;
 	}
-	const std::optional<NoteVector> before = before_of(ctx, target->row->notes());
-	distance_to_next_ = write_recorded_note_on(*target->row, stack, pos_, velocity_, reversed_);
-	return recorded(ctx, row_, before, target->row->notes());
+	int32_t distance = 0;
+	record_take_writes(song, take_step(clip, row),
+	                   [&] { distance = write_recorded_note_on(row, stack, pos, velocity, reversed); });
+	return distance;
 }
 
-uint64_t RecordNoteOn::merge_scope() const noexcept {
-	return row_scope(row_);
-}
-
-std::expected<Inverse, Error> RecordNoteOff::apply(Context& ctx) {
-	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
-	if (!target || end_.index >= std::ssize(target->row->notes())) {
-		return std::unexpected(Error::BUG);
-	}
-	const std::optional<NoteVector> before = before_of(ctx, target->row->notes());
-	write_recorded_note_end(*target->row, end_, lift_);
-	return recorded(ctx, row_, before, target->row->notes());
-}
-
-uint64_t RecordNoteOff::merge_scope() const noexcept {
-	return row_scope(row_);
+void record_note_end(::Song& song, ::InstrumentClip& clip, NoteRow& row, const RecordedNoteEnd& end, uint8_t lift) {
+	record_take_writes(song, take_step(clip, row), [&] { write_recorded_note_end(row, end, lift); });
 }
 
 } // namespace deluge::edits

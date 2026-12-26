@@ -3427,11 +3427,8 @@ void pastEndMoveLeg(Song* song) {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, song, clip);
 		ModelStackWithNoteRow* with_row = clip->getNoteRowForYNote(60, stack);
-		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::RecordNoteOn on{address_or_none(*with_row), length, 90, false};
-		check(deluge::edits::apply(
-		          ctx, on, deluge::edits::StepOpening{.type = ActionType::RECORD, .addition = ActionAddition::ALLOWED})
-		          == Error::NONE,
+		static_cast<void>(deluge::edits::record_note_on(*song, *clip, *with_row->getNoteRow(), length, 90, false));
+		check(with_row->getNoteRow()->notes().first_at_or_after(length) < std::ssize(with_row->getNoteRow()->notes()),
 		      "past-end move: a note recorded at the take's end");
 	}
 	int32_t index = song->live.clips.session_clips.getIndexForClip(clip);

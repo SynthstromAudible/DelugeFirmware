@@ -22,6 +22,7 @@
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/take_facts.h"
+#include "model/edits/take_writes.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -42,6 +43,7 @@
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "storage/audio/audio_file.h"
+#include "support/live_notes.h"
 #include "support/pattern_card.h"
 #include "support/resident_sample.h"
 #include "support/song_fixture.h"
@@ -286,15 +288,9 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		deluge::channel::record_recording_changes(*f.song);
 		const NoteRowAddress row = row_address(f, 60);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		const auto record_at = [&](int32_t pos) {
-			deluge::edits::RecordNoteOn on{row, pos, 90, false};
-			return deluge::edits::apply(ctx, on,
-			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-			                                                       .addition = ActionAddition::ALLOWED,
-			                                                       .owner = StepOwner{deluge::playback::current_pass()}});
-		};
-		expect(record_at(length + length / 16)).to_equal(Error::NONE);
-		expect(record_at(length + length / 4)).to_equal(Error::NONE);
+		const auto record_at = [&](int32_t pos) { return spec::record_live_note(*f.song, *f.clip, 60, pos); };
+		expect(record_at(length + length / 16)).not_().to_equal(0);
+		expect(record_at(length + length / 4)).not_().to_equal(0);
 		expect(notes_at(f, 60)).to_equal(std::size_t{3});
 		// The instant stop: the take's length cut short, its last note with it
 		const uint32_t trimmed = length + length / 8;
@@ -321,24 +317,14 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
-	it("merges a held note's lengthen into the take's run on its row", _ {
+	it("folds a held note's lengthen into the take's pair on its row", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 48, 12);
 		fresh(*f.song);
-		const NoteRowAddress row = row_address(f, 60);
-		deluge::edits::Context ctx{*f.song, f.song->project};
-		deluge::edits::RecordNoteOn on{row, 0, 90, false};
-		expect(deluge::edits::apply(ctx, on,
-		                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-		                                                       .addition = ActionAddition::ALLOWED,
-		                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
-		    .to_equal(Error::NONE);
-		Note& recorded = f.clip->getNoteRowForYNote(60)->write_notes()[0];
-		const Note before = recorded;
-		recorded.length = 24;
-		deluge::channel::note_recording_change(
-		    {.kind = Kind::NOTE_LENGTHENED, .clip = row.clip, .row = row.row, .before = before, .after = recorded});
-		deluge::channel::record_recording_changes(*f.song);
+		expect(spec::record_live_note(*f.song, *f.clip, 60, 0)).not_().to_equal(0);
+		// The lengthen, a frame of the take's as the drain writes it
+		deluge::edits::record_take_writes(*f.song, actionLogger.firstAction[BEFORE],
+		                                  [&] { f.clip->getNoteRowForYNote(60)->write_notes()[0].length = 24; });
 		expect(records_in_newest_step()).to_equal(std::size_t{1});
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
@@ -396,19 +382,13 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		spec::add_note(f.clip, 60, 48, 12);
 		fresh(*f.song);
 		deluge::edits::Context ctx{*f.song, f.song->project};
-		const auto record_note = [&](int32_t pos) {
-			deluge::edits::RecordNoteOn on{row_address(f, 60), pos, 90, false};
-			return deluge::edits::apply(ctx, on,
-			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-			                                                       .addition = ActionAddition::ALLOWED,
-			                                                       .owner = StepOwner{deluge::playback::current_pass()}});
-		};
-		expect(record_note(0)).to_equal(Error::NONE); // the take's step
+		const auto record_note = [&](int32_t pos) { return spec::record_live_note(*f.song, *f.clip, 60, pos); };
+		expect(record_note(0)).not_().to_equal(0); // the take's step
 		const Action* take = actionLogger.firstAction[BEFORE];
 		const int32_t length = f.clip->loopLength();
 		render_extend(*f.clip, length * 2);
 		deluge::playback::begin_pass(); // a launch's step end, before the drain
-		expect(record_note(24)).to_equal(Error::NONE); // the next pass's
+		expect(record_note(24)).not_().to_equal(0); // the next pass's
 		const Action* next_pass = actionLogger.firstAction[BEFORE];
 		deluge::channel::record_recording_changes(*f.song);
 		expect(next_pass).not_().to_equal(take);

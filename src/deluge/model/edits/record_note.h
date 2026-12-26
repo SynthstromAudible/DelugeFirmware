@@ -1,9 +1,9 @@
 #pragma once
 
 /// @file
-/// @brief Live recording's note writes as model operations: a note recorded at its start, and its end. Their inverse is
-///        exact: the notes the take added, removed or changed on a row, each with its values, so undo is right in
-///        whatever order a take's notes and its clip's length changes lie in the step.
+/// @brief Live recording's note writes: a note recorded at its start and its end, each a frame of the take's whose
+///        version pairs its step holds; and a take's note changes on a row as exact entries (RecordedNotes), which the
+///        drain records for the changes the render reports.
 
 #include "base/error.h"
 #include "model/edits/edit.h"
@@ -15,7 +15,9 @@
 
 import std.compat;
 
+class InstrumentClip;
 class ModelStackWithNoteRow;
+class Song;
 
 namespace deluge::edits {
 
@@ -63,69 +65,30 @@ private:
 	std::vector<Entry> entries_;
 };
 
-/// @brief A note recorded live at @p pos (the engine has decided the place: quantized, the take's end).
-class RecordNoteOn final : public ReversibleEdit {
-public:
-	/// @param row      The row.
-	/// @param pos      Where the note starts, in ticks.
-	/// @param velocity Its velocity.
-	/// @param reversed Whether the clip plays reversed: the note goes in as a reversed take writes it.
-	RecordNoteOn(project::NoteRowAddress row, int32_t pos, uint8_t velocity, bool reversed)
-	    : row_(row), pos_(pos), velocity_(velocity), reversed_(reversed) {}
-
-	/// @return The changes undone, as RecordedNotes (none with no step to record into); Error::BUG for a gone row.
-	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its own bytes.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return RECORDED_NOTES.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RECORDED_NOTES; }
-	/// @return The row's scope.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-	/// @return The distance to the next note from the note added, once applied: 0 when the add was refused.
-	[[nodiscard]] int32_t distance_to_next() const noexcept { return distance_to_next_; }
-
-private:
-	project::NoteRowAddress row_;
-	int32_t pos_;
-	uint8_t velocity_;
-	bool reversed_;
-	int32_t distance_to_next_ = 0;
-};
-
-/// @brief A live note ended: the note the engine found set to its end, its lift the note-off's velocity.
-class RecordNoteOff final : public ReversibleEdit {
-public:
-	/// @param row  The row.
-	/// @param end  Which note ends where (the engine's decision).
-	/// @param lift The note-off's velocity.
-	RecordNoteOff(project::NoteRowAddress row, RecordedNoteEnd end, uint8_t lift) : row_(row), end_(end), lift_(lift) {}
-
-	/// @return The changes undone, as RecordedNotes (none with no step); Error::BUG for a gone row or note.
-	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @return Its own bytes.
-	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
-	/// @return RECORDED_NOTES.
-	[[nodiscard]] std::optional<MergeKey> merge_key() const noexcept override { return MergeKey::RECORDED_NOTES; }
-	/// @return The row's scope.
-	[[nodiscard]] uint64_t merge_scope() const noexcept override;
-
-private:
-	project::NoteRowAddress row_;
-	RecordedNoteEnd end_;
-	uint8_t lift_;
-};
-
 } // namespace deluge::edits
 
 namespace deluge::edits {
 
-/// @brief The note add a live note-on makes, as RecordNoteOn and the write for a row with no address share it.
+/// @brief The note add a live note-on makes (record_note_on()).
 /// @return The distance from the note added to the next, or 0 when the add was refused.
 int32_t write_recorded_note_on(NoteRow& row, ModelStackWithNoteRow* stack, int32_t pos, uint8_t velocity,
                                bool reversed);
 
-/// @brief The end a live note-off writes, as RecordNoteOff and the write for a row with no address share it: a
-///        reversed take's wrap moves the note under one structural section.
+/// @brief The end a live note-off writes (record_note_end()): a reversed take's wrap moves the note under one
+///        structural section.
 void write_recorded_note_end(NoteRow& row, const RecordedNoteEnd& end, uint8_t lift);
+
+/// @brief [interaction] A note recorded live at @p pos on @p row of @p clip (the engine has decided the place:
+/// quantized,
+///        the take's end), written in a frame of the take's (record_take_writes) held by its pass's RECORD step; on a
+///        row undo cannot name, or with no step to be had (an arrangement take), written unrecorded.
+/// @param reversed Whether the clip plays reversed: the note goes in as a reversed take writes it.
+/// @return The distance from the note added to the next, or 0 when the add was refused.
+int32_t record_note_on(::Song& song, ::InstrumentClip& clip, NoteRow& row, int32_t pos, uint8_t velocity,
+                       bool reversed);
+
+/// @brief [interaction] A live note ended on @p row of @p clip: @p end (the engine's decision) written, its lift
+///        @p lift, as record_note_on() writes a note.
+void record_note_end(::Song& song, ::InstrumentClip& clip, NoteRow& row, const RecordedNoteEnd& end, uint8_t lift);
 
 } // namespace deluge::edits

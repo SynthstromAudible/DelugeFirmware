@@ -94,7 +94,6 @@
 #include "project/keyboard_state.h"
 #include "project/lane_write_scope.h"
 #include "project/main_keys.h"
-#include "project/note_address.h"
 #include "project/note_probability.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
@@ -4894,25 +4893,9 @@ doNormal: // Wrap it back to the start.
 		}
 	}
 
-	// The note, as an Edit in the take's RECORD step: its inverse the exact change, so undo is right whatever lengths
-	// the take changes around it
-	int32_t distanceToNextNote = 0;
-	if (const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(*this, *noteRow)) {
-		deluge::edits::RecordNoteOn edit{*address, quantizedPos, static_cast<uint8_t>(velocity), reversed};
-		deluge::edits::Context ctx{*modelStack->song, modelStack->song->project};
-		if (deluge::edits::apply(ctx, edit,
-		                         deluge::edits::StepOpening{.type = ActionType::RECORD,
-		                                                    .addition = ActionAddition::ALLOWED,
-		                                                    .owner = deluge::playback::current_pass()})
-		    == Error::NONE) {
-			distanceToNextNote = edit.distance_to_next();
-		}
-	}
-	else {
-		// a row undo cannot name: written unrecorded
-		distanceToNextNote = deluge::edits::write_recorded_note_on(*noteRow, modelStack, quantizedPos,
-		                                                           static_cast<uint8_t>(velocity), reversed);
-	}
+	// The note, a frame of the take's: its pass's RECORD step holds the row's versions either side
+	const int32_t distanceToNextNote = deluge::edits::record_note_on(*modelStack->song, *this, *noteRow, quantizedPos,
+	                                                                 static_cast<uint8_t>(velocity), reversed);
 
 	// If that didn't work, get out - but not in the special case for linear recording, discussed below.
 	if (!distanceToNextNote && quantizedPos < effectiveLength) {
@@ -5020,18 +5003,7 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 	}
 	{
 		if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
-			const auto lift = static_cast<uint8_t>(velocity);
-			if (const std::optional<deluge::project::NoteRowAddress> address = deluge::bridge::address_of(*this, row)) {
-				deluge::edits::RecordNoteOff edit{*address, *end, lift};
-				deluge::edits::Context ctx{*modelStack->song, modelStack->song->project};
-				(void)deluge::edits::apply(ctx, edit,
-				                           deluge::edits::StepOpening{.type = ActionType::RECORD,
-				                                                      .addition = ActionAddition::ALLOWED,
-				                                                      .owner = deluge::playback::current_pass()});
-			}
-			else {
-				deluge::edits::write_recorded_note_end(row, *end, lift); // a row undo cannot name: unrecorded
-			}
+			deluge::edits::record_note_end(*modelStack->song, *this, row, *end, static_cast<uint8_t>(velocity));
 		}
 		row.ignoreNoteOnsBefore_ = 0;
 	}

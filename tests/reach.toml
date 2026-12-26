@@ -3104,6 +3104,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/support/layered_songs.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/learn_cable.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/learned_fixture.h" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/support/live_notes.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/marker_scene_fixtures.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/menu_context.h" = "all"
 "tests/integration/ui/scenes/support/menu_engine.h" = ["ui-scenes-spec"]

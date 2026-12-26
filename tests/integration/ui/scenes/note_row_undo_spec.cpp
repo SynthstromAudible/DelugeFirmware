@@ -32,6 +32,7 @@
 #include "project/capture_stores.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
+#include "support/live_notes.h"
 #include "support/note_edit_rig.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
@@ -42,12 +43,10 @@
 #include <cstdint>
 #include <vector>
 
-#include "model/action/step_owner.h"
 #include "model/edits/add_note.h"
 #include "model/edits/pad_notes.h"
 #include "model/edits/record_note.h"
 #include "model/edits/repeat_note_edit.h"
-#include "playback/recording_pass.h"
 #include "project/lane_write_scope.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -268,14 +267,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		const project::NoteRowAddress address = address_at(*f.clip);
-		const auto record = [&](int32_t pos) {
-			deluge::edits::RecordNoteOn on{address, pos, 90, false};
-			expect(deluge::edits::apply(ctx, on,
-			                            deluge::edits::StepOpening{.type = ActionType::RECORD,
-			                                                       .addition = ActionAddition::ALLOWED,
-			                                                       .owner = StepOwner{deluge::playback::current_pass()}}))
-			    .to_equal(Error::NONE);
-		};
+		const auto record = [&](int32_t pos) { expect(spec::record_live_note(*f.song, *f.clip, kPitch, pos)).not_().to_equal(0); };
 		record(15);
 		// The gesture's step closes the take's to later notes: they go into a take step of their own, on top
 		deluge::edits::PlaceNote place{address, 38, 4, 4};
