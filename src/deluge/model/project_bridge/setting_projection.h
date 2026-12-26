@@ -11,6 +11,7 @@
 /// outside the current song (being loaded, previewed, built) calls them directly, there being no record to write.
 
 #include "base/error.h"
+#include "project/arp_record.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/setting_group.h"
@@ -94,6 +95,13 @@ struct ArpOwner {
 /// @param song    The song.
 /// @param address The arp's group and owner.
 void seedArpRecordAt(::Song& song, const project::SettingAddress& address);
+
+/// @brief Gives @p clip the arp record @p record, and its arp plays it (silenced where the mode changes, restarted).
+///        Nothing for a clip that is not an instrument clip or already holds it.
+/// @param song   The song.
+/// @param clip   The clip.
+/// @param record The arp record, or none to hold none.
+void put_clip_arp(::Song& song, ::Clip& clip, const std::optional<project::ArpRecord>& record);
 
 /// @brief Makes the engine match @p clip's record (its DocClipFields), as an undo or redo restores it: the name and
 ///        direction copies, the MIDI program, the arp and the expression set's bend ranges, each written only where it

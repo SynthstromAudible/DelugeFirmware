@@ -20,6 +20,7 @@
 
 #include "project/clip_values.h"
 #include "project/launch_style.h"
+#include "project/parts.h"
 #include "project/sequence_direction.h"
 #include "project/shared.h"
 
@@ -29,7 +30,8 @@ namespace deluge::project {
 
 /// @brief A clip's own fields. Held in place in its DocClip (DocClip::fields), where the engine reads and writes it;
 ///        an undo step holds a copy (ClipFieldRecords), never the live record, so the render may write the live one
-///        (a take lengthening its clip) without a copy. Plain values, no parts: a write changes it in place.
+///        (a take lengthening its clip) without a copy. Each field is a part of its own (parts.h): an undo puts back
+///        what its step changed, and a later change to another field stands.
 struct DocClipFields {
 	std::string name;                                                 ///< `clipName`; unique within its track
 	SequenceDirection sequence_direction{SequenceDirection::FORWARD}; ///< the clip's own direction
@@ -39,7 +41,16 @@ struct DocClipFields {
 	LaunchStyle launch_style{LaunchStyle::DEFAULT};                   ///< how a launch starts it
 	uint8_t section{0};                                               ///< its section in the session
 	bool operator==(const DocClipFields&) const = default;
+
+	auto parts() {
+		return std::tie(name, sequence_direction, values, loop_length, colour_offset, launch_style, section);
+	}
+	[[nodiscard]] auto parts() const {
+		return std::tie(name, sequence_direction, values, loop_length, colour_offset, launch_style, section);
+	}
 };
+
+static_assert(parts_cover<DocClipFields>(), "every member of DocClipFields is in its parts()");
 
 /// @brief What runs before a clip's fields are written: a capture frame (version_capture.h) keeps the copy it is given,
 ///        by the clip's id.

@@ -6,8 +6,10 @@
 #include "modulation/sync.h"
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
+#include "project/arp_record.h"
 #include "project/clip_address.h"
 #include "project/clip_values.h"
+#include "project/doc_clip_fields.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 
@@ -517,8 +519,10 @@ Error applyClipValueSetting(::InstrumentClip& clip, ::Song& /*song*/, std::strin
 		// hold it too.
 		if (created) {
 			const int32_t other = which == BEND_RANGE_MAIN ? BEND_RANGE_FINGER_LEVEL : BEND_RANGE_MAIN;
-			deluge::project::ClipValues& values = clip.write_fields().values;
-			(other == BEND_RANGE_MAIN ? values.bend_range : values.bend_range_mpe) = expression->bendRange(other);
+			clip.update_fields([&](project::DocClipFields& own) {
+				(other == BEND_RANGE_MAIN ? own.values.bend_range : own.values.bend_range_mpe) =
+				    expression->bendRange(other);
+			});
 		}
 		return Error::NONE;
 	}
@@ -622,7 +626,38 @@ void silenceArp(const ArpOwner& owner, ::Song& song) {
 	}
 }
 
+/// @brief Makes @p clip's arp play @p record, as its setting applier does: silenced where the mode changes, restarted.
+///        Nothing where it plays it already; a host value the record leaves to the arp is not compared.
+void playClipArp(::Song& song, ::InstrumentClip& clip, const project::ArpRecord& record) {
+	const ArpOwner owner{.clip = &clip};
+	const bool host = arpHostValuesAreSettings(owner);
+	project::ArpRecord playing = arpRecordOf(clip.arpSettings, host);
+	for (const plugin::SettingInfo& row : plugin::kArpHostRows) {
+		if (!project::host_value(record, row.path)) {
+			project::set_host_value(playing, row.path, std::nullopt);
+		}
+	}
+	if (playing == record) {
+		return;
+	}
+	if (util::to_underlying(clip.arpSettings.mode) != record.mode) {
+		silenceArp(owner, song);
+	}
+	applyArpRecord(clip.arpSettings, record, host);
+	clip.arpSettings.flagForceArpRestart = true;
+}
+
 } // namespace
+
+void put_clip_arp(::Song& song, ::Clip& clip, const std::optional<project::ArpRecord>& record) {
+	if (clip.type != ClipType::INSTRUMENT || clip.fields().values.arp == record) {
+		return;
+	}
+	clip.write_fields().values.arp = record;
+	if (record) {
+		playClipArp(song, static_cast<::InstrumentClip&>(clip), *record);
+	}
+}
 
 void project_clip_fields(::Song& song, ::Clip& clip) {
 	const project::DocClipFields& fields = clip.fields();
@@ -651,14 +686,8 @@ void project_clip_fields(::Song& song, ::Clip& clip) {
 			instrument_clip.sendMIDIPGM();
 		}
 	}
-	const ArpOwner owner{.clip = &instrument_clip};
-	const bool host = arpHostValuesAreSettings(owner);
-	if (values.arp && !(arpRecordOf(instrument_clip.arpSettings, host) == *values.arp)) {
-		if (util::to_underlying(instrument_clip.arpSettings.mode) != values.arp->mode) {
-			silenceArp(owner, song);
-		}
-		applyArpRecord(instrument_clip.arpSettings, *values.arp, host);
-		instrument_clip.arpSettings.flagForceArpRestart = true;
+	if (values.arp) {
+		playClipArp(song, instrument_clip, *values.arp);
 	}
 	if (ExpressionParamSet* expression = instrument_clip.paramManager.getExpressionParamSet()) {
 		const project::SettingAddress address{SettingGroupId::CLIP_VALUES, project::ClipAddress{clip.id()}};
@@ -706,8 +735,10 @@ void seedArpRecordAt(::Song& song, const project::SettingAddress& address) {
 		::Clip* found = song.clipForId(clip->clip_id);
 		if (found != nullptr && found->type == ClipType::INSTRUMENT && found->docClip_ != nullptr) {
 			auto& instrument_clip = *static_cast<::InstrumentClip*>(found);
-			seedArpRecord(found->write_fields().values.arp, instrument_clip.arpSettings,
-			              arpHostValuesAreSettings({.clip = &instrument_clip}));
+			found->update_fields([&](project::DocClipFields& own) {
+				seedArpRecord(own.values.arp, instrument_clip.arpSettings,
+				              arpHostValuesAreSettings({.clip = &instrument_clip}));
+			});
 		}
 	}
 }

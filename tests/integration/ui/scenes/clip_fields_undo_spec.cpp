@@ -8,6 +8,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
@@ -20,6 +21,10 @@
 #include "model/edits/scale_change_request.h"
 #include "model/edits/setting_edit.h"
 #include "model/edits/setting_step.h"
+#include "model/edits/track_edits.h"
+#include "model/model_stack.h"
+#include "model/project_bridge/setting_projection.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -35,6 +40,7 @@
 #include "serialization/value.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
+#include "support/session_song.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
@@ -179,6 +185,126 @@ describe clip_fields_undo("a clip's fields undone by its record", ${
 		expect(r.f.clip->loopLength()).to_equal(length);
 		expect(undo()).to_be_true();
 		expect(r.f.clip->fields().name).to_equal(old_name);
+	});
+
+	it("undoes a setting made between a take's extend and its drain, and the take before it", _ {
+		const Rig r;
+		const std::string old_name = r.f.clip->fields().name;
+		const int32_t length = r.f.clip->loopLength();
+		deluge::memory::noteRenderBlock(true);
+		r.f.clip->setLoopLength(length * 2); // the render extends the take: noted, not drained yet
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::CLIP_EXTENDED,
+		                                        .clip = project::ClipId{r.f.clip->id()},
+		                                        .old_length = static_cast<uint32_t>(length)});
+		deluge::memory::noteRenderBlock(false);
+		expect(rename(*r.f.clip, "VERSE")).to_be_true();
+		deluge::channel::record_recording_changes(*r.f.song);
+		expect(undo()).to_be_true();
+		expect(undo()).to_be_true();
+		expect(r.f.clip->fields().name).to_equal(old_name);
+		expect(r.f.clip->loopLength()).to_equal(length);
+	});
+
+	it("undoes a colour step after a later write of another field that no step holds", _ {
+		const Rig r;
+		const int16_t before = r.f.clip->colourOffset();
+		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(
+		           project::ClipAddress{.clip_id = r.f.clip->id()}, 2))
+		    .to_be_true();
+		{
+			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // a write no step holds
+			r.f.clip->setSection(5);
+		}
+		expect(undo()).to_be_true();
+		expect(r.f.clip->colourOffset()).to_equal(before);
+		expect(r.f.clip->section()).to_equal(uint8_t{5});
+	});
+
+	it("undoes a MIDI clip's first arp write and the program step before it", _ {
+		const Rig r{spec::make_midi_song()};
+		const uint8_t program = r.f.clip->midiPGM;
+		const ArpMode mode = r.f.clip->arpSettings.mode;
+		auto& sink = *deluge::gui::shell_host::host_ports().writes;
+		const bind::Addresses where{.clip = project::ClipAddress{.clip_id = r.f.clip->id()}};
+		const auto menu = [&](project::SettingGroupId group, std::string_view path, int32_t value) {
+			return sink.write({.target = {.kind = bind::Target::Kind::MODEL, .path = path, .group = group},
+			                   .where = where,
+			                   .menu_value = value});
+		};
+		expect(menu(project::SettingGroupId::CLIP_VALUES, "midiPGM", 5)).to_be_true();
+		sink.end_run();
+		expect(menu(project::SettingGroupId::CLIP_ARP, "arpeggiator/arpMode", mode == ArpMode::OFF ? 1 : 0)).to_be_true();
+		expect(undo()).to_be_true();
+		expect(r.f.clip->arpSettings.mode).to_equal(mode);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->midiPGM).to_equal(program);
+	});
+
+	it("undoes a clip's move to another synth, and the arp step before it", _ {
+		const Rig r;
+		InstrumentClip* const other = deluge::ui::test::session::detail::add_instrument_clip(r.f.song, OutputType::SYNTH, 0);
+		{
+			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // the spec's seed
+			deluge::model::clip_writes::adopt_all(*r.f.song);
+			deluge::bridge::refresh_topology(*r.f.song);
+		}
+		Output* const synth = other->output;
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		(void)synth->setActiveClip(setupModelStackWithTimelineCounter(memory, r.f.song, other), PgmChangeSend::NEVER);
+		actionLogger.deleteAllLogs();
+		const ArpPreset preset = r.f.clip->arpSettings.preset;
+		set_clip(*r.f.clip, project::SettingGroupId::CLIP_ARP, "arpeggiator/preset",
+		         deluge::serialization::Value::make_text("down"));
+		expect(steps()).to_equal(1UZ);
+		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+		expect(deluge::edits::move_clip_to_output(ctx, *r.f.clip, *synth, deluge::edits::kTrackStep)).to_equal(Error::NONE);
+		expect(r.f.clip->output).to_equal(synth);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->output).to_equal(static_cast<Output*>(r.f.instrument));
+		expect(r.f.clip->arpSettings.preset).to_equal(ArpPreset::DOWN);
+		expect(undo()).to_be_true();
+		expect(r.f.clip->arpSettings.preset).to_equal(preset);
+	});
+
+	it("leaves a MIDI clip's arp playing on as a colour undo puts the colour back", _ {
+		const Rig r{spec::make_midi_song()};
+		expect(deluge::gui::shell_host::host_ports().clip_writes->recolour_clip(
+		           project::ClipAddress{.clip_id = r.f.clip->id()}, 2))
+		    .to_be_true();
+		r.f.clip->arpSettings.flagForceArpRestart = false;
+		expect(undo()).to_be_true();
+		expect(r.f.clip->arpSettings.flagForceArpRestart).to_be_false();
+	});
+
+	it("keeps the history through an arp seed that changes nothing, where no step holds it", _ {
+		const Rig r;
+		expect(rename(*r.f.clip, "VERSE")).to_be_true();
+		const project::SettingAddress arp{.group = project::SettingGroupId::CLIP_ARP,
+		                                  .owner = project::ClipAddress{.clip_id = r.f.clip->id()}};
+		deluge::bridge::seedArpRecordAt(*r.f.song, arp); // the clip's record holds its arp already
+		{
+			const project::LaneWriteScope unrecorded{project::LaneWrite::Unrecorded};
+			deluge::bridge::seedArpRecordAt(*r.f.song, arp);
+		}
+		actionLogger.settle(); // the end of the job: a write no step holds drops the history here
+		expect(steps()).to_equal(1UZ);
+	});
+
+	it("gives a clip that comes back from its deletion the fields its record holds", _ {
+		const Rig r;
+		const uint32_t id = r.f.clip->id();
+		const auto made = deluge::gui::shell_host::session_edits().clone_clip(project::ClipAddress{.clip_id = id},
+		                                                                      bind::ClipPlace{.row = 1});
+		expect(made.has_value()).to_be_true();
+		if (!made) {
+			return;
+		}
+		currentSong->setCurrentClip(currentSong->clipForId(made->clip_id)); // the view leaves the clip, which goes
+		expect(deluge::gui::shell_host::session_edits().delete_clip(project::ClipAddress{.clip_id = id}).has_value())
+		    .to_be_true();
+		r.f.clip->docClip_->fields.name = "KEPT"; // its record, written while no list holds the clip
+		expect(undo()).to_be_true();
+		expect(r.f.clip->name).to_equal(std::string{"KEPT"});
 	});
 
 	it("gives a cloned clip fields of its own", _ {

@@ -106,10 +106,11 @@ Clip::Clip(ClipType newType, Song& song, uint32_t loadedId) : type(newType) {
 	armedForRecording = true;
 	setLaunchStyle(LaunchStyle::DEFAULT);
 	// A record reused under this id starts as a new clip's: no name, forward, holding no values of its own.
-	deluge::project::DocClipFields& own = write_fields();
-	own.name.clear();
-	own.sequence_direction = SequenceDirection::FORWARD;
-	own.values = {};
+	update_fields([](deluge::project::DocClipFields& own) {
+		own.name.clear();
+		own.sequence_direction = SequenceDirection::FORWARD;
+		own.values = {};
+	});
 	fillEventAtTickCount = 0;
 
 	// initialize automation clip view variables

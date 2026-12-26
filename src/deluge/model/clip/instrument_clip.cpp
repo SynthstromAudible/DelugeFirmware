@@ -86,6 +86,7 @@
 #include "project/clip_address.h"
 #include "project/clip_mode.h"
 #include "project/colour_key.h"
+#include "project/doc_clip_fields.h"
 #include "project/doc_note_row.h"
 #include "project/edit_guard.h"
 #include "project/edit_keep_alive.h"
@@ -203,7 +204,8 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 	}
 
 	outputTypeWhileLoading = OutputType::SYNTH; // NOTE: (Kate) was 0, should probably be NONE
-	write_fields().values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
+	update_fields(
+	    [&](deluge::project::DocClipFields& own) { own.values.arp = deluge::bridge::arpRecordOf(arpSettings, false); });
 }
 
 // You must call prepareForDestruction() before this, preferably by calling Song::deleteClipObject()
@@ -244,7 +246,7 @@ void InstrumentClip::copyBasicsFrom(Clip const* otherClip) {
 	midiBank = otherInstrumentClip->midiBank;
 	midiSub = otherInstrumentClip->midiSub;
 	midiPGM = otherInstrumentClip->midiPGM;
-	write_fields().values = otherInstrumentClip->fields().values;
+	update_fields([&](deluge::project::DocClipFields& own) { own.values = otherInstrumentClip->fields().values; });
 
 	onKeyboardScreen = otherInstrumentClip->onKeyboardScreen;
 	{
@@ -2649,7 +2651,8 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 	else if (newInstrument->type == OutputType::KIT) {
 		arpSettings.cloneFrom(&((Kit*)newInstrument)->defaultArpSettings);
 	}
-	write_fields().values.arp = deluge::bridge::arpRecordOf(arpSettings, false);
+	update_fields(
+	    [&](deluge::project::DocClipFields& own) { own.values.arp = deluge::bridge::arpRecordOf(arpSettings, false); });
 
 	if (shouldSetupPatching) {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];

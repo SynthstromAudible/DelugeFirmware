@@ -21,6 +21,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "project/arp_record.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -127,12 +128,15 @@ class SetClipTrack final : public ReversibleEdit {
 public:
 	/// @param clip  A clip of either list.
 	/// @param track A track of its kind.
-	SetClipTrack(project::ClipId clip, project::TrackId track) : clip_(clip), track_(track) {}
+	/// @param arp   The arp record the clip takes back once moved (an inverse's: what the move replaced with the
+	///              track's), or none to take the track's.
+	SetClipTrack(project::ClipId clip, project::TrackId track, std::optional<project::ArpRecord> arp = std::nullopt)
+	    : clip_(clip), track_(track), arp_(std::move(arp)) {}
 
-	/// @return A SetClipTrack back to the track it was on; for a move to where it is, the same move, so the step it
-	///         records undoes nothing. Error::BUG for a clip or track the records lack, Error::UNSPECIFIED for a clip
-	///         and track of different kinds, a kit on either side, or a clip recording linearly, each with nothing
-	///         changed.
+	/// @return A SetClipTrack back to the track it was on, the clip's arp record with it; for a move to where it is,
+	///         the same move, so the step it records undoes nothing. Error::BUG for a clip or track the records lack,
+	///         Error::UNSPECIFIED for a clip and track of different kinds, a kit on either side, or a clip recording
+	///         linearly, each with nothing changed.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	/// @return Its own bytes: it holds nothing else.
 	[[nodiscard]] std::size_t memory_bytes() const noexcept override { return sizeof(*this); }
@@ -140,6 +144,7 @@ public:
 private:
 	project::ClipId clip_;
 	project::TrackId track_;
+	std::optional<project::ArpRecord> arp_;
 };
 
 /// @brief Moves an arrangement-only clip into the session list, in a section.

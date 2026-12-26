@@ -256,6 +256,16 @@ public:
 	/// @brief The clip's own fields, to write: noted first into the open capture frame (project::Song::
 	///        note_clip_fields), except on the render tier, whose writes (a take lengthening its clip) no step holds.
 	[[nodiscard]] deluge::project::DocClipFields& write_fields();
+	/// @brief Writes the clip's own fields by @p change (given a copy to change), through write_fields() only where it
+	///        changes one: a write that changes nothing is noted nowhere.
+	template <std::invocable<deluge::project::DocClipFields&> Change>
+	void update_fields(Change&& change) {
+		deluge::project::DocClipFields changed = fields();
+		std::forward<Change>(change)(changed);
+		if (!(changed == fields())) {
+			write_fields() = std::move(changed);
+		}
+	}
 	[[nodiscard]] int32_t loopLength() const { return fields().loop_length; }
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);

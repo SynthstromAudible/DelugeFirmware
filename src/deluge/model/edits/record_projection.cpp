@@ -349,7 +349,7 @@ void Follow<project::ClipFieldRecords>::restored(Context& ctx,
 	for (const auto& pair : restored) {
 		::Clip* clip = ctx.song.clipForId(pair.key);
 		if (clip == nullptr) {
-			continue; // kept unlisted for an undo: it follows its record as it comes back
+			continue; // kept unlisted for an undo: it follows its record as it comes back (clip_reconciler's take_back)
 		}
 		bridge::project_clip_fields(ctx.song, *clip);
 		if (pair.before && pair.after && pair.before->loop_length != pair.after->loop_length) {

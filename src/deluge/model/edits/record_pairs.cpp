@@ -20,7 +20,6 @@
 #include "project/capture_stores.h"
 #include "project/containers.h"
 #include "project/doc_audio_clip.h"
-#include "project/doc_clip_fields.h"
 #include "project/doc_note_row.h"
 #include "project/fx_chain.h"
 #include "project/lane_write_scope.h"
@@ -190,17 +189,6 @@ template <class S>
 [[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocClipMode>& version) {
 	return version ? sizeof(project::DocClipMode) : 0;
 }
-[[nodiscard]] std::size_t whole_bytes(const project::Shared<project::DocClipFields>& version) {
-	if (!version) {
-		return 0;
-	}
-	// The name's own allocation, where it is too long to live in the string itself
-	const std::string& name = version->name;
-	const auto* inside = reinterpret_cast<const char*>(&name);
-	const bool own_buffer = name.data() < inside || name.data() >= inside + sizeof(name);
-	return sizeof(project::DocClipFields) + (own_buffer ? name.capacity() + 1 : 0);
-}
-
 /// @return The bytes a lane's nodes version holds.
 [[nodiscard]] std::size_t nodes_bytes(const project::LaneVersion& version) {
 	return sizeof(project::LaneNodes) + (version->nodes.capacity() * sizeof(project::RelativeParamNode));
