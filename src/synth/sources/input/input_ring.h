@@ -16,19 +16,18 @@
  */
 #pragma once
 
-import std.compat;
+#include "synth/sources/input/audio_input_port.h"
+
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
-/// @brief Which slice of the host's live input a live-input @ref Source plays — the synth-native channel vocabulary.
-///
-/// Latched once per note (from the configured `OscType`, at the App boundary) so the per-block render context need
-/// not carry an `OscType`. @ref Stereo is the *configured* intent; when the host has no stereo input the source
-/// still folds down to the left channel at render time (a runtime concern, not this enum).
-enum class InputChannel : uint8_t {
-	Left,   ///< the left input channel (also the internal-mic / mono case)
-	Right,  ///< the right input channel
-	Stereo, ///< both channels (configured); folds to @ref Left when no stereo input is present
-};
+/// @brief The block's view of the input ring through @p port, as the live-input kernels read it.
+[[nodiscard]] inline dsp::fixed::pitch_shift::InputRing ring_of(const AudioInputPort& port) {
+	return {.begin = port.ring_begin(),
+	        .end = port.ring_end(),
+	        .read_pos = port.ring_read_pos(),
+	        .now = port.sample_time()};
+}
 
 } // namespace deluge::synth

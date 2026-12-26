@@ -14,22 +14,25 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.timestretch:position;
 
 import std.compat;
 import deluge.dsp.fixed.sample_read;
-import deluge.dsp.fixed.timestretch;
+import :hop_tuning;
 
-namespace deluge::synth {
+// The module's own short names for the components it reads, not exported
+namespace deluge::dsp::fixed::timestretch {
+using sample_read::Direction;
+using sample_read::Increment;
+} // namespace deluge::dsp::fixed::timestretch
+
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief Where the time stretcher is in its source and when it leaves it: the position and its advance (Q1, Q2),
 /// where a stretch starts (Q3, S6), the loop end ahead of a block's part (Q4) and when stretching may end (E1) of
 /// docs/dev/time_stretcher_contracts.md.
-
-using dsp::fixed::sample_read::Direction;
-using dsp::fixed::sample_read::Increment;
-using dsp::fixed::timestretch::Ratio;
 
 /// @brief The source frames one output frame moves: the ratio times the increment, Q24 (Q1).
 [[nodiscard]] constexpr uint64_t combined_increment(Ratio ratio, Increment increment) {
@@ -147,4 +150,4 @@ struct ExitFacts {
 	       && (!f.synced || f.sync_lag == 0);
 }
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

@@ -16,7 +16,7 @@
  */
 #include "processing/live/audio_input_adapter.h"
 #include "processing/engines/audio_engine.h"
-#include "synth/sources/sample/stretch_context.h"
+import deluge.dsp.fixed.timestretch;
 import std.compat;
 
 uint32_t AudioInputAdapter::sample_time() const {
@@ -29,6 +29,10 @@ bool AudioInputAdapter::stereo_input_available() const {
 
 const int32_t* AudioInputAdapter::ring_read_pos() const {
 	return reinterpret_cast<const int32_t*>(AudioEngine::inputRingPos);
+}
+
+const int32_t* AudioInputAdapter::ring_begin() const {
+	return AudioEngine::inputRingStart();
 }
 
 const int32_t* AudioInputAdapter::ring_end() const {

@@ -16,14 +16,16 @@
  */
 #include "synth/sources/input/live/live_inputs.h"
 #include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
-#include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_input.h"
 #include "synth/types/osc_type.h"
 
 import std;
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
+
+using dsp::fixed::pitch_shift::InputChannel;
+using dsp::fixed::pitch_shift::LiveInput;
 
 namespace {
 /// @brief A new history of @p channel, or nullptr if there is no memory for it.
@@ -33,7 +35,8 @@ template <typename Frame>
 	if (memory == nullptr) {
 		return nullptr;
 	}
-	return new (memory) LiveInput<Frame>(channel); // NOLINT(cppcoreguidelines-owning-memory): the store frees it
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the store frees it
+	return new (memory) LiveInput<Frame>(channel);
 }
 
 template <typename Frame>

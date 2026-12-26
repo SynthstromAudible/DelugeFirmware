@@ -34,6 +34,7 @@ import std.compat;
 #include <clap/plugin.h>
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 import deluge.dsp.fp.dynamics;
 
 class Song;
@@ -45,11 +46,6 @@ class SampleRecorder;
 class Sample;
 struct SoundVoice;
 class VoiceSample;
-namespace deluge::synth {
-class SampleStretcher;
-struct StretchContext;
-struct HopBudget;
-} // namespace deluge::synth
 class VoiceVector;
 class Metronome;
 namespace deluge::instruments::classic {
@@ -146,7 +142,8 @@ struct ReverbSettings;
 namespace AudioEngine {
 using VoicePool = deluge::memory::ObjectPool<SoundVoice, deluge::memory::fast_allocator>;
 using VoiceSamplePool = deluge::memory::ObjectPool<VoiceSample, deluge::memory::fast_allocator>;
-using SampleStretcherPool = deluge::memory::ObjectPool<deluge::synth::SampleStretcher, deluge::memory::fast_allocator>;
+using SampleStretcherPool =
+    deluge::memory::ObjectPool<deluge::dsp::fixed::timestretch::SampleStretcher, deluge::memory::fast_allocator>;
 uint32_t routine();
 bool routine_task();
 void runRoutine();
@@ -221,13 +218,13 @@ VoiceSample* solicitVoiceSample();
 void voiceSampleUnassigned(VoiceSample* voiceSample);
 
 /// @brief A stretcher from the pool, or null when none is free.
-deluge::synth::SampleStretcher* solicitStretcher();
+deluge::dsp::fixed::timestretch::SampleStretcher* solicitStretcher();
 /// @brief A stretcher back to the pool; its end has given back everything it held.
-void stretcherUnassigned(deluge::synth::SampleStretcher* stretcher);
+void stretcherUnassigned(deluge::dsp::fixed::timestretch::SampleStretcher* stretcher);
 /// @brief What every stretcher shares this routine: the hop budget, the synth's noise and the lent cache tails.
-deluge::synth::StretchContext stretchContext();
+deluge::dsp::fixed::timestretch::StretchContext stretchContext();
 /// @brief The audio routine's hops, across stretchers and the pitch shifter (S3).
-deluge::synth::HopBudget& hopBudget();
+deluge::dsp::fixed::timestretch::HopBudget& hopBudget();
 /// @brief The staging every resampled sample read decodes its taps into: one, since the audio routine reads one voice
 /// at a time.
 deluge::dsp::fixed::sample_read::Staging& readStaging();

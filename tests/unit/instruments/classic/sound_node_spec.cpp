@@ -33,7 +33,6 @@
 #include "support/printers/value_printer.h"
 #include "synth/engines/engine_state.h"
 #include "synth/modulation/envelope_state.h"
-#include "synth/sources/input/input_channel.h"
 #include "synth/sources/source_state.h"
 #include "synth/types/lfo_type.h"
 #include "synth/types/polyphony_mode.h"
@@ -51,11 +50,13 @@
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
 
 namespace sch = deluge::serialization::schema;
 using namespace deluge::synth;
+using namespace deluge::dsp::fixed::pitch_shift;
 using deluge::instruments::classic::SlotMemory;
 using deluge::instruments::classic::SoundState;
 using deluge::plugin::CodecContext;

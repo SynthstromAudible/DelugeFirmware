@@ -272,7 +272,8 @@ may_include = [
     "dsp/fixed/filter.cppm",
     # the components' states, which the instrument's state is composed of
     "synth/sources/source_state.h",
-    "synth/sources/input/input_channel.h",
+    # the input channel an input oscillator's state names (`deluge.dsp.fixed.pitch_shift`'s `:input_channel`)
+    "dsp/fixed/pitch_shift.cppm",
     "synth/engines/engine_state.h",
     "synth/engines/engine_table.h",
     "synth/table_rows.h",

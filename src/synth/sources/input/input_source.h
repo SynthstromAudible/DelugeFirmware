@@ -16,14 +16,14 @@
  */
 #pragma once
 
-#include "synth/sources/backend.h"                       // synth::Source, SourceBlock
-#include "synth/sources/input/input_channel.h"           // synth::InputChannel
-#include "synth/sources/input/live/live_pitch_shifter.h" // synth::PitchShifter
-#include "synth/sources/source.h"                        // synth::SourceRenderResult
+#include "synth/sources/backend.h" // synth::Source, SourceBlock
+#include "synth/sources/input/live/pitch_shifter.h"
+#include "synth/sources/source.h" // synth::SourceRenderResult
 #include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
@@ -44,7 +44,7 @@ class InputSource : public Source {
 	PitchShifter live_pitch_shifter_{};
 	/// Which input channel this source plays — latched once at note-on (see @ref note_on), so the per-block
 	/// render context need not carry it.
-	InputChannel channel_ = InputChannel::Left;
+	dsp::fixed::pitch_shift::InputChannel channel_ = dsp::fixed::pitch_shift::InputChannel::Left;
 
 public:
 	explicit InputSource(AudioInputPort* in) : in_(in) {}

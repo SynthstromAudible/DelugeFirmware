@@ -18,11 +18,11 @@
 #pragma once
 
 #include "plugin/types/interpolation_mode.h"
-#include "synth/sources/input/input_channel.h"
 #include "synth/types/sample_repeat_mode.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
@@ -121,7 +121,7 @@ struct Dx7State {
 /// @brief What a live-input oscillator saves.
 struct InputState {
 	Pitch pitch;
-	InputChannel channel{InputChannel::Left};
+	dsp::fixed::pitch_shift::InputChannel channel{dsp::fixed::pitch_shift::InputChannel::Left};
 	bool operator==(const InputState&) const = default;
 };
 

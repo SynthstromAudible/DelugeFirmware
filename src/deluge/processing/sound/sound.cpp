@@ -151,6 +151,7 @@ using namespace deluge::site::literals;
 #include <cstring>
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
+import deluge.dsp.fixed.sample_read;
 
 using namespace deluge;
 
@@ -2371,7 +2372,7 @@ void Sound::revoiceUnison(int32_t oldNum, int32_t newNum, ModelStackWithSoundFla
 							    &voice->part.guides[s], (Sample*)voice->part.guides[s].audioFileHolder->audioFile,
 							    voiceRating(*voice),
 							    voice->part.guides[s].getLoopingType(synth_.config().sources[s].repeat_mode)
-							        == LoopType::LowLevel);
+							        == deluge::dsp::fixed::sample_read::LoopType::LowLevel);
 							// TODO: should really check success of that...
 						}
 					}

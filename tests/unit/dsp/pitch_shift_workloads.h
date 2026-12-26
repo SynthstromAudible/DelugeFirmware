@@ -27,7 +27,6 @@
 
 #include "board_config.h"
 #include "reference_live_pitch_shifter.h"
-#include "synth/sources/input/input_channel.h"
 
 #include <algorithm>
 #include <array>
@@ -47,7 +46,7 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace pitch_shift_workloads {
 
-using deluge::synth::InputChannel;
+using deluge::dsp::fixed::pitch_shift::InputChannel;
 namespace ref = deluge::dsp::test::reference_pitch_shift;
 
 /// @brief The signal a workload feeds the input.
@@ -123,6 +122,7 @@ public:
 		}
 		return block;
 	}
+	[[nodiscard]] const int32_t* begin() const { return words_.data(); }
 	[[nodiscard]] const int32_t* end() const { return words_.data() + words_.size(); }
 
 private:
@@ -159,6 +159,7 @@ private:
 struct BlockInput {
 	uint32_t time;               ///< The frame clock at the block's start.
 	const int32_t* read_pos;     ///< The block's first input frame.
+	const int32_t* ring_begin;   ///< The ring's first word.
 	const int32_t* ring_end;     ///< One past the ring.
 	int32_t phase_increment;     ///< 8.24.
 	int32_t amplitude;           ///< Q31.
@@ -416,6 +417,7 @@ template <typename System>
 		const int32_t* read_pos = ring.write(w.signal, time, static_cast<std::size_t>(w.block_length));
 		const BlockInput input{.time = time,
 		                       .read_pos = read_pos,
+		                       .ring_begin = ring.begin(),
 		                       .ring_end = ring.end(),
 		                       .phase_increment = phase,
 		                       .amplitude = w.amplitude,

@@ -29,9 +29,6 @@ enum class LateStartAttemptStatus {
 	FAILURE = 1,
 	WAIT = 2,
 };
-namespace deluge::synth {
-class SampleStretcher;
-}
 class SampleCache;
 class Sample;
 class VoiceSamplePlaybackGuide;
@@ -58,13 +55,14 @@ public:
 	void noteOn(SamplePlaybackGuide* guide, uint32_t samplesLate, int32_t priorityRating);
 	bool noteOffWhenLoopEndPointExists(VoiceSamplePlaybackGuide* voiceSource, int32_t priorityRating);
 
-	void setupCacheLoopPoints(SamplePlaybackGuide* voiceSource, Sample* sample, LoopType loopingType);
+	void setupCacheLoopPoints(SamplePlaybackGuide* voiceSource, Sample* sample,
+	                          deluge::dsp::fixed::sample_read::LoopType loopingType);
 	LateStartAttemptStatus attemptLateSampleStart(SamplePlaybackGuide* voiceSource, Sample* sample,
 	                                              int64_t rawSamplesLate, int32_t numSamples = 0);
 	void endTimeStretching();
 	bool render(SamplePlaybackGuide* guide, deluge::dsp::Q<31>* oscBuffer, int32_t numSamples, Sample* sample,
-	            int32_t numChannels, LoopType loopingType, int32_t phaseIncrement, int32_t timeStretchRatio,
-	            int32_t amplitude, int32_t amplitudeIncrement, int32_t bufferSize,
+	            int32_t numChannels, deluge::dsp::fixed::sample_read::LoopType loopingType, int32_t phaseIncrement,
+	            int32_t timeStretchRatio, int32_t amplitude, int32_t amplitudeIncrement, int32_t bufferSize,
 	            InterpolationMode desiredInterpolationMode, int32_t priorityRating);
 	void beenUnassigned(bool wontBeUsedAgain);
 
@@ -74,11 +72,13 @@ public:
 	[[nodiscard]] bool shouldObeyMarkers() const { return (cache == nullptr && stretcher == nullptr && !forAudioClip); }
 
 	bool sampleZoneChanged(SamplePlaybackGuide* voiceSource, Sample* sample, bool reversed, MarkerType markerType,
-	                       LoopType loopingType, int32_t priorityRating, bool forAudioClip = false);
+	                       deluge::dsp::fixed::sample_read::LoopType loopingType, int32_t priorityRating,
+	                       bool forAudioClip = false);
 	int32_t getPlaySample(Sample* sample, SamplePlaybackGuide* guide);
 	bool stopUsingCache(SamplePlaybackGuide* guide, Sample* sample, int32_t priorityRating, bool loopingAtLowLevel);
 	bool possiblySetUpCache(InterpolationMode interpolationMode, SamplePlaybackGuide* guide, int32_t phaseIncrement,
-	                        int32_t timeStretchRatio, int32_t priorityRating, LoopType loopingType);
+	                        int32_t timeStretchRatio, int32_t priorityRating,
+	                        deluge::dsp::fixed::sample_read::LoopType loopingType);
 	bool fudgeTimeStretchingToAvoidClick(Sample* sample, SamplePlaybackGuide* guide, int32_t phaseIncrement,
 	                                     int32_t numSamplesTilLoop, int32_t playDirection, int32_t priorityRating);
 
@@ -86,7 +86,7 @@ public:
 	                                 // number isn't relevant - it gets recalculated
 	/// The stretcher while this voice-sample stretches, from the engine's pool; its newer head is the one the voice
 	/// plays from, its older the spare.
-	deluge::synth::SampleStretcher* stretcher = nullptr;
+	deluge::dsp::fixed::timestretch::SampleStretcher* stretcher = nullptr;
 	[[nodiscard]] bool stretching() const { return stretcher != nullptr; }
 
 	/// The heads and their leases: heads_[newer_] is the one the voice plays from; the other is the spare, a level copy
@@ -126,7 +126,7 @@ public:
 private:
 	bool weShouldBeTimeStretchingNow(Sample* sample, SamplePlaybackGuide* guide, int32_t numSamples,
 	                                 int32_t phaseIncrement, int32_t timeStretchRatio, int32_t playDirection,
-	                                 int32_t priorityRating, LoopType loopingType,
+	                                 int32_t priorityRating, deluge::dsp::fixed::sample_read::LoopType loopingType,
 	                                 const deluge::dsp::fixed::timestretch::CacheWindow* leavingCache = nullptr);
 	/// @brief Where this voice leaves the cache it reads, for a stretcher crossfading out of it (C1); nullopt when the
 	/// cache's chunk there has gone.

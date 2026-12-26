@@ -25,7 +25,6 @@
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "synth/sources/input/input_channel.h"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -247,8 +246,8 @@ inline StereoSample ReferenceInterpolator::interpolate_linear(std::size_t channe
 
 namespace deluge::dsp::test::reference_pitch_shift {
 
+using deluge::dsp::fixed::pitch_shift::InputChannel;
 using deluge::dsp::fixed::reference_interpolator::ReferenceInterpolator;
-using deluge::synth::InputChannel;
 using std::memset;
 
 /// The input ring as the shifter reads it: the frame clock and the block's first interleaved frame.

@@ -18,8 +18,6 @@
 // The live histories an input oscillator owns (synth/sources/input/live/live_inputs.h): what each type holds, kept or
 // remade on a type change, handed over by swap and freed with the store.
 
-#include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
 
 #include <optional>
@@ -30,9 +28,10 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace {
-using deluge::synth::InputChannel;
+using deluge::dsp::fixed::pitch_shift::InputChannel;
 using deluge::synth::LiveInputStore;
 
 /// The channel of the store's mono history, or nothing

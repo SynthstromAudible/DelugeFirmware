@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The stretch ratio that undoes a sample's pitch (synth/sources/sample/stretch_ratio.h): exact within range, and
+// The stretch ratio that undoes a sample's pitch (dsp/fixed/timestretch/ratio.cppm): exact within range, and
 // saturated, not wrapped, far below the root (decision 3 of docs/dev/time_stretcher_design.md).
 
-#include "synth/sources/sample/stretch_position.h"
-#include "synth/sources/sample/stretch_ratio.h"
+import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 #include <cstdint>
 
@@ -27,11 +27,11 @@
 #include <cppspec.hpp>
 
 namespace {
-using deluge::synth::ratio_undoing_pitch;
+using deluge::dsp::fixed::timestretch::ratio_undoing_pitch;
 } // namespace
 
 // clang-format off
-describe stretch_ratio_spec_body("deluge::synth::ratio_undoing_pitch", ${
+describe stretch_ratio_spec_body("deluge::dsp::fixed::timestretch::ratio_undoing_pitch", ${
 	it("undoes the pitch exactly within range", _ {
 		expect(ratio_undoing_pitch(1 << 24, 1u << 24)).to_equal(1u << 24);
 		expect(ratio_undoing_pitch(1 << 24, 1u << 25)).to_equal(1u << 23);
@@ -42,8 +42,8 @@ describe stretch_ratio_spec_body("deluge::synth::ratio_undoing_pitch", ${
 		// The legacy's 32-bit truncation gave 0 for both
 		expect(ratio_undoing_pitch(1 << 24, 65536)).to_equal(UINT32_MAX);
 		expect(ratio_undoing_pitch(1 << 24, 1)).to_equal(UINT32_MAX);
-		expect(deluge::synth::combined_increment(deluge::synth::Ratio::from_raw(UINT32_MAX),
-		                                         deluge::synth::Increment::from_raw(1)))
+		expect(deluge::dsp::fixed::timestretch::combined_increment(deluge::dsp::fixed::timestretch::Ratio::from_raw(UINT32_MAX),
+		                                         deluge::dsp::fixed::sample_read::Increment::from_raw(1)))
 		    .to_equal(uint64_t{255});
 	});
 });

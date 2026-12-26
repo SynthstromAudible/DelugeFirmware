@@ -17,7 +17,6 @@
 
 #include "model/voice/voice_sample_stretch_port.h"
 
-#include "definitions_cxx.hpp"
 #include "deluge_storage_sample_reader.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_playback_guide.h"
@@ -26,8 +25,6 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/cluster/cluster.h"
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/sources/sample/sample_stretch_port.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -35,13 +32,13 @@ import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.timestretch;
 
 using deluge::dsp::fixed::sample_read::FrameRun;
-using deluge::synth::HeadGain;
-using deluge::synth::HeadMark;
-using deluge::synth::PercChunk;
-using deluge::synth::PercFill;
-using deluge::synth::Reservation;
-using deluge::synth::SeatResult;
-using deluge::synth::SourceFacts;
+using deluge::dsp::fixed::timestretch::HeadGain;
+using deluge::dsp::fixed::timestretch::HeadMark;
+using deluge::dsp::fixed::timestretch::PercChunk;
+using deluge::dsp::fixed::timestretch::PercFill;
+using deluge::dsp::fixed::timestretch::Reservation;
+using deluge::dsp::fixed::timestretch::SeatResult;
+using deluge::dsp::fixed::timestretch::SourceFacts;
 
 namespace {
 int32_t frameBytes(const Sample& sample) {
@@ -145,7 +142,8 @@ void VoiceSampleStretchPort::shadow() {
 	voice_->leases_[spare] = voice_->leases_[voice_->newer_].copy_without_cursor();
 }
 
-SeatResult VoiceSampleStretchPort::seat_and_swap(int32_t frame, deluge::dsp::UQ<24> phase, LoopType loop) {
+SeatResult VoiceSampleStretchPort::seat_and_swap(int32_t frame, deluge::dsp::UQ<24> phase,
+                                                 deluge::dsp::fixed::sample_read::LoopType loop) {
 	// The spare is seated at the start (H1); the roles swap only once it has started, so a failed seat leaves the
 	// newer untouched (S4). The spare's lease starts afresh, its old chunk let go and its cursor closed, and opens a
 	// cursor of its own on the seat, as the legacy's hop handed the newer's cursor to the older and opened another
@@ -159,7 +157,7 @@ SeatResult VoiceSampleStretchPort::seat_and_swap(int32_t frame, deluge::dsp::UQ<
 		return SeatResult::NotReady;
 	}
 	const ReadHead::ReadBounds bounds{.loop_start_frame =
-	                                      loop == LoopType::LowLevel
+	                                      loop == deluge::dsp::fixed::sample_read::LoopType::LowLevel
 	                                          ? std::optional<int32_t>(VoiceSample::loopStartFrame(guide_, sample_))
 	                                          : std::nullopt,
 	                                  .endless_silence = false};
@@ -175,7 +173,7 @@ bool VoiceSampleStretchPort::read(Head head, std::span<deluge::dsp::Q<31>> out, 
 	const uint8_t which = slot(head);
 	const Direction direction = guide_->playDirection == 1 ? Direction::FORWARD : Direction::REVERSE;
 	const ReadHead::ReadBounds bounds{.loop_start_frame =
-	                                      params_.loop == LoopType::LowLevel
+	                                      params_.loop == deluge::dsp::fixed::sample_read::LoopType::LowLevel
 	                                          ? std::optional<int32_t>(VoiceSample::loopStartFrame(guide_, sample_))
 	                                          : std::nullopt,
 	                                  .endless_silence = false};

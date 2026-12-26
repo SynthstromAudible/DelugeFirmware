@@ -609,20 +609,24 @@ each hop. Its pieces split by rate:
   `Q<31>` or stereo `StereoSample`) adds one head into the voice's block in place: `DIRECT`, or repitching through the
   windowed sinc or linearly, one mode per segment. Its window is the `Interpolator`, fed through its head and tail
   feeds (`advance`, `fill_tail`), which the sample reader uses too; the taps are private.
-- **Per block, a component.** `InputHistory<Frame>` holds the last 8192 frames and the onset measures. The synth's
-  `LiveInput<Frame>` wraps it, ingesting each audio block once however many voices read it. The input oscillator
-  owns its histories (`LiveInputStore` on `::Source`: its channel's, and for stereo the stereo one and the left), made
-  and freed on the interaction tier as its type changes and handed to the render inside an audio-excluded section;
-  its voices read them through `LiveInputs`, bound with their ports.
+- **Per block, a component.** `InputHistory<Frame>` holds the last 8192 frames and the onset measures.
+  `LiveInput<Frame>` wraps it, ingesting each audio block once however many voices read it, from an `InputRing`: the
+  host's input ring as a value (its bounds, the block's read position and the frame clock), so a read past the ring's
+  end goes on from the ring's own start whatever the ring's size. Both are `pitch_shift`'s, and allocate nothing. The
+  memory is the instrument's: the input oscillator owns its histories (`LiveInputStore` on `::Source`: its channel's,
+  and for stereo the stereo one and the left), made and freed on the interaction tier as its type changes and handed
+  to the render inside an audio-excluded section; its voices read them through `LiveInputs`, bound with their ports,
+  and its input source makes each block's `InputRing` from its `AudioInputPort`.
 - **Per hop, objects.** `PitchShiftTuning` gives the pitch-dependent search ranges, threshold, crossfade and hop
   lengths as coefficients of the shift. `HopPlanner` places each hop's new head: `PercussiveSearch` finds how far back
   a pitched-up hop starts, `WaveformAligner` lines its window up with the old head's by moving averages, to a
   sub-sample phase. `HopScheduler` is iterated over a block (`while (auto s = scheduler.next(...))`): it shortens hops
   a head cannot last, cuts them on an onset, plans the hop when it ends, and gives each head's amplitude across each
   segment of the linear crossfade.
-- **The component.** `LivePitchShifter<Frame>` is the scheduler, the two heads and the render loop: configure the
-  heads for the block's history and shift, then render each segment's heads in place. `PitchShifter` is the voice's
-  handle, one allocation of whichever instantiation the channel needs, owned explicitly by `InputSource`.
+- **The component.** `LivePitchShifter<Frame>` (`pitch_shift`'s `:live_shifter`) is the scheduler, the two heads and
+  the render loop: given the block's `InputRing` and the history, configure the heads for the history and shift, then
+  render each segment's heads in place. `PitchShifter` (in `synth/sources/input/live/`, the instrument's) is the
+  voice's handle, one allocation of whichever instantiation the channel needs, owned explicitly by `InputSource`.
 - **Evidence.** `tests/unit/dsp/reference_live_pitch_shifter.h` is the old three classes verbatim but for owning their
   storage; it and the component equal the records the old classes made over 27 workloads
   (`pitch_shift_workload_records.h`), and each piece has a spec against its verbatim reference

@@ -15,28 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "synth/sources/sample/sample_stretcher.h"
-
-#include "synth/sources/sample/hop_clock.h"
-#include "synth/sources/sample/perc_fill.h"
-#include "synth/sources/sample/sample_stretch_port.h"
-#include "synth/sources/sample/stretch_context.h"
-#include "synth/sources/sample/stretch_leases.h"
-#include "synth/sources/sample/stretch_mix.h"
-#include "synth/sources/sample/stretch_position.h"
-#include "synth/types/loop_type.h"
+module deluge.dsp.fixed.timestretch;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.head_search;
-import deluge.dsp.fixed.timestretch;
+import deluge.dsp.fixed.sample_read;
 
-namespace deluge::synth {
+namespace deluge::dsp::fixed::timestretch {
 
 namespace {
-namespace ts = dsp::fixed::timestretch;
-using dsp::fixed::sample_read::FrameRun;
+using sample_read::FrameRun;
 
 /// The port's frames as the aligner reads them.
 class PortFrames {
@@ -54,7 +43,7 @@ private:
 	int32_t channels_;
 	int32_t length_;
 };
-static_assert(dsp::fixed::sample_read::frame_source<PortFrames>);
+static_assert(sample_read::frame_source<PortFrames>);
 
 int32_t frame_bytes(const SourceFacts& facts) {
 	return facts.channels * facts.byte_depth;
@@ -66,7 +55,7 @@ int32_t frame_of(const SourceFacts& facts, int32_t byte) {
 	                            / static_cast<uint8_t>(frame_bytes(facts)));
 }
 
-constexpr ts::CrossfadeRamp kRampDone{};
+constexpr CrossfadeRamp kRampDone{};
 } // namespace
 
 bool SampleStretcher::newer_reading() const {
@@ -133,13 +122,13 @@ void SampleStretcher::keep_hop_back(SampleStretchPort& port, const SourceFacts& 
 		return;
 	}
 	port.keep(leases_.hop_back,
-	          hop_back_frame(position_frames, motion.ratio, motion.increment, ts::hop_shape(motion.ratio),
+	          hop_back_frame(position_frames, motion.ratio, motion.increment, hop_shape(motion.ratio),
 	                         facts.sample_rate, motion.direction, facts.length_frames),
 	          motion.direction);
 }
 
 bool SampleStretcher::begin(SampleStretchPort& port, StretchContext& context, SourcePosition position, Motion motion,
-                            LoopType loop, Opening opening) {
+                            sample_read::LoopType loop, Opening opening) {
 	position_ = position;
 	perc_fill_ = PercFillMemo{};
 	leases_.perc = {};
@@ -163,7 +152,7 @@ bool SampleStretcher::begin(SampleStretchPort& port, StretchContext& context, So
 			return false;
 		}
 		clock_ = HopClock::never();
-		const ts::CrossfadeRamp ramp = ts::CrossfadeRamp::over_fudge(into);
+		const CrossfadeRamp ramp = CrossfadeRamp::over_fudge(into);
 		if (seat == SeatResult::Started) {
 			phase_ = Crossfading{.ramp = ramp, .older = SpareHead{}, .tail = std::nullopt};
 		}
@@ -180,14 +169,14 @@ bool SampleStretcher::begin(SampleStretchPort& port, StretchContext& context, So
 	keep_hop_back(port, facts, position_.frame(motion.direction), motion);
 
 	if (const auto* cached = std::get_if<FromCacheTail>(&opening)) {
-		const int32_t frames = ts::cache_tail_frames(cached->window, clock_.to_hop(), cached->channels);
+		const int32_t frames = cache_tail_frames(cached->window, clock_.to_hop(), cached->channels);
 		if (frames > 0) {
 			// With every buffer lent there is no crossfade (decision 2): the begin stays plain
 			if (const std::optional<TailLoan> loan = context.tails->lend()) {
-				phase_ = Crossfading{
-				    .ramp = ts::CrossfadeRamp::over_cache_tail(frames),
-				    .older = ts::CacheTail(loan->words, cached->window.frame_origin, frames, cached->channels),
-				    .tail = loan};
+				phase_ =
+				    Crossfading{.ramp = CrossfadeRamp::over_cache_tail(frames),
+					            .older = CacheTail(loan->words, cached->window.frame_origin, frames, cached->channels),
+					            .tail = loan};
 			}
 		}
 	}
@@ -210,7 +199,7 @@ void SampleStretcher::prepare(SampleStretchPort& port, StretchContext& /*context
                               int32_t block_frames, bool writing_cache) {
 	const int32_t at = position_.frame(motion.direction);
 	const auto d = static_cast<int8_t>(motion.direction);
-	// The memo takes the voice's words: perc_fill.h names no DSP type
+	// The memo takes the voice's words: the perc_fill partition names no DSP type
 	const std::optional<FillRange> range =
 	    perc_fill_.wanted(at, motion.increment.raw(), motion.ratio.raw(), d, block_frames, writing_cache);
 	if (!range) {
@@ -243,38 +232,38 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 		                                   facts.data_start_byte, bytes, *frames_in, m.direction);
 	}
 	const int64_t position_frames = position_.frame(m.direction);
-	const ts::HopShape shape = ts::jittered(ts::hop_shape(m.ratio), *context.noise);
+	const HopShape shape = jittered(hop_shape(m.ratio), *context.noise);
 
-	ts::HopRequest request{.position_frames = position_frames,
-	                       .ratio = m.ratio,
-	                       .increment = m.increment,
-	                       .combined = combined_increment(m.ratio, m.increment),
-	                       .direction = m.direction,
-	                       .length_frames = facts.length_frames,
-	                       .shape = shape,
-	                       .loop = std::nullopt};
-	if (part.loop == LoopType::TimeStretcherLevelIfActive && facts.loop_ahead) {
+	HopRequest request{.position_frames = position_frames,
+	                   .ratio = m.ratio,
+	                   .increment = m.increment,
+	                   .combined = combined_increment(m.ratio, m.increment),
+	                   .direction = m.direction,
+	                   .length_frames = facts.length_frames,
+	                   .shape = shape,
+	                   .loop = std::nullopt};
+	if (part.loop == sample_read::LoopType::TimeStretcherLevelIfActive && facts.loop_ahead) {
 		request.loop = facts.loop_ahead;
 		request.loop->cache_in_use = part.cache_in_use;
 	}
-	bool loop_crossfade = false;
+	bool crossfading_loop = false;
 	if (request.loop) {
-		loop_crossfade = ts::loop_crossfade(*request.loop, request.position_frames, request.combined, request.ratio,
-		                                    request.increment, shape.min_width, m.direction, facts.length_frames)
-		                     .kind
-		                 == ts::LoopPlan::Kind::CROSSFADE;
+		crossfading_loop = loop_crossfade(*request.loop, request.position_frames, request.combined, request.ratio,
+		                                  request.increment, shape.min_width, m.direction, facts.length_frames)
+		                       .kind
+		                   == LoopPlan::Kind::CROSSFADE;
 	}
-	std::optional<ts::PercWindow> perc;
-	if (!loop_crossfade) {
+	std::optional<PercWindow> perc;
+	if (!crossfading_loop) {
 		perc = port.perc_at(static_cast<int32_t>(position_frames) >> 7, m.direction);
 	}
-	const ts::HopPlan plan = ts::plan_hop(request, perc ? &*perc : nullptr);
+	const HopPlan plan = plan_hop(request, perc ? &*perc : nullptr);
 	clock_ = HopClock::after(plan.hop_frames);
 
 	// The previous older head, a cache tail included, is dropped: the previous newer becomes the older
 	give_back_tail(context);
 
-	if (plan.kind == ts::HopPlan::Kind::PAST_END) {
+	if (plan.kind == HopPlan::Kind::PAST_END) {
 		set_heads({.newer = false, .older = older_reads, .ramp = plan.ramp, .older_head = NewerSlot{}, .tail = {}},
 		          context);
 		return;
@@ -282,27 +271,27 @@ void SampleStretcher::hop(SampleStretchPort& port, StretchContext& context, cons
 
 	auto resident = [&](int32_t frame) { return port.run(frame, m.direction).has_value(); };
 	int32_t start = plan.start_frame;
-	if (plan.kind == ts::HopPlan::Kind::HEAD) {
-		start = ts::clamp_start(start, facts.start_marker_frame, m.direction, resident(start));
+	if (plan.kind == HopPlan::Kind::HEAD) {
+		start = clamp_start(start, facts.start_marker_frame, m.direction, resident(start));
 	}
 	dsp::UQ<24> phase{};
 	if (plan.align && older_reads && old.play_byte >= facts.data_start_byte) {
 		const PortFrames frames(port, facts);
-		const ts::AlignSetup setup = ts::align_setup(m.increment, plan.crossfade_frames);
-		const std::optional<dsp::fixed::head_search::Averages> old_totals = ts::moving_averages(
+		const AlignSetup setup = align_setup(m.increment, plan.crossfade_frames);
+		const std::optional<head_search::Averages> old_totals = moving_averages(
 		    frames, frame_of(facts, old.play_byte), setup.crossfade_source_frames, m.direction, setup.each);
 		if (old_totals) {
-			const std::optional<ts::Alignment> aligned = ts::align(
-			    frames, ts::AlignRequest{.start_frame = start,
-				                         .direction = m.direction,
-				                         .increment = m.increment,
-				                         .setup = setup,
-				                         .limit = ts::search_limit(plan.hop_frames, m.increment, facts.sample_rate),
-				                         .old_totals = *old_totals,
-				                         .older_phase = old.phase});
+			const std::optional<Alignment> aligned =
+			    align(frames, AlignRequest{.start_frame = start,
+				                           .direction = m.direction,
+				                           .increment = m.increment,
+				                           .setup = setup,
+				                           .limit = search_limit(plan.hop_frames, m.increment, facts.sample_rate),
+				                           .old_totals = *old_totals,
+				                           .older_phase = old.phase});
 			if (aligned) {
-				start = ts::aligned_start(start, *aligned, m.direction, facts.length_frames);
-				start = ts::clamp_start(start, facts.start_marker_frame, m.direction, resident(start));
+				start = aligned_start(start, *aligned, m.direction, facts.length_frames);
+				start = clamp_start(start, facts.start_marker_frame, m.direction, resident(start));
 				phase = aligned->phase;
 			}
 		}
@@ -344,7 +333,7 @@ void SampleStretcher::read_heads(SampleStretchPort& port, StretchContext& contex
 	HeadGain newer_gain{.level = level.level, .step = level.step};
 	HeadGain older_gain{.level = dsp::Q<31>{}, .step = dsp::Q<31>{}};
 	if (older_audible) {
-		const ts::HeadGains gains = ts::segment_gains(h.ramp, frames, level.level, level.step);
+		const HeadGains gains = segment_gains(h.ramp, frames, level.level, level.step);
 		newer_gain = {.level = gains.newer, .step = gains.newer_step};
 		older_gain = {.level = gains.older, .step = gains.older_step};
 	}
@@ -352,7 +341,7 @@ void SampleStretcher::read_heads(SampleStretchPort& port, StretchContext& contex
 		h.newer = port.read(SampleStretchPort::Head::Newer, segment, frames, newer_gain);
 	}
 	if (h.older) {
-		if (auto* tail = std::get_if<ts::CacheTail>(&h.older_head); tail != nullptr && older_audible) {
+		if (auto* tail = std::get_if<CacheTail>(&h.older_head); tail != nullptr && older_audible) {
 			tail->mix_into(segment, frames, part.out_channels, older_gain.level, older_gain.step);
 		}
 		else {
@@ -381,7 +370,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 			const HopClock::Segment s = clock_.segment(*context.budget, rest);
 			if (s.turn == HopClock::Turn::Hop) {
 				hop(port, context, part);
-				if (!part.writing_cache && part.loop == LoopType::None && !sounding()) {
+				if (!part.writing_cache && part.loop == sample_read::LoopType::None && !sounding()) {
 					return {.note_ended = true, .amplitude = amplitude};
 				}
 				frames = clock_.frames(rest);
@@ -396,7 +385,7 @@ SampleStretcher::PartOutcome SampleStretcher::render(SampleStretchPort& port, St
 		read_heads(port, context, part, segment, frames, segment_level(amplitude, part.writing_cache));
 
 		position_.advance(combined, frames, part.motion.direction);
-		if (!part.writing_cache && part.loop == LoopType::None && !sounding()) {
+		if (!part.writing_cache && part.loop == sample_read::LoopType::None && !sounding()) {
 			return {.note_ended = true, .amplitude = amplitude};
 		}
 		clock_.advance(frames);
@@ -433,12 +422,12 @@ void SampleStretcher::end(SampleStretchPort& port, StretchContext& context) {
 }
 
 bool SampleStretcher::may_end(const SampleStretchPort& port, Ratio ratio, bool synced, int32_t sync_lag) const {
-	return synth::may_end(ExitFacts{.begun_this_block = begun_this_block_,
-	                                .fudge = fudge_,
-	                                .ratio = ratio,
-	                                .cursors_meet = port.cursors_meet(),
-	                                .synced = synced,
-	                                .sync_lag = sync_lag});
+	return timestretch::may_end(ExitFacts{.begun_this_block = begun_this_block_,
+	                                      .fudge = fudge_,
+	                                      .ratio = ratio,
+	                                      .cursors_meet = port.cursors_meet(),
+	                                      .synced = synced,
+	                                      .sync_lag = sync_lag});
 }
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch

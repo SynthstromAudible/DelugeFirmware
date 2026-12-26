@@ -21,8 +21,17 @@
 export module deluge.dsp.fixed.timestretch;
 
 export import :cache_tail;
+export import :context;
 export import :crossfade;
+export import :hop_clock;
 export import :hop_planner;
 export import :hop_tuning;
+export import :leases;
+export import :mix;
 export import :perc_analysis;
+export import :perc_fill;
+export import :position;
+export import :ratio;
+export import :stretch_port;
+export import :stretcher;
 export import :waveform_aligner;

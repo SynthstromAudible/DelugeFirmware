@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-namespace deluge::synth {
+export module deluge.dsp.fixed.sample_read:loop_type;
 
-/// @brief How a sample source loops. Int-sized, as the app's was (its holders' layouts stay as they were).
+export namespace deluge::dsp::fixed::sample_read {
+
+/// @brief How a sample source loops. Int-sized: the structs that hold one keep their layouts.
 enum class LoopType {
 	None,
 	LowLevel,
 	TimeStretcherLevelIfActive, ///< Loops low-level when no time-stretching is active
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::sample_read

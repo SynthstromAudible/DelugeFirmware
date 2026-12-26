@@ -24,13 +24,15 @@
 #include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
 #include "synth/modulation/lfo_state.h"
-#include "synth/sources/input/input_channel.h"
 #include "synth/sources/source_state.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::instruments::classic {
+
+using dsp::fixed::pitch_shift::InputChannel;
 
 // The flat record and the synth config carry the phase as the file's 32-bit word; the composed state holds it typed,
 // so the crossing is here and in phase_word.
@@ -56,24 +58,24 @@ OscType type_of(synth::VaShape shape) {
 	return static_cast<OscType>(std::to_underlying(shape));
 }
 
-synth::InputChannel channel_of(OscType type) {
+InputChannel channel_of(OscType type) {
 	switch (type) {
 	case OscType::InputR:
-		return synth::InputChannel::Right;
+		return InputChannel::Right;
 	case OscType::InputStereo:
-		return synth::InputChannel::Stereo;
+		return InputChannel::Stereo;
 	default:
-		return synth::InputChannel::Left;
+		return InputChannel::Left;
 	}
 }
 
-OscType type_of(synth::InputChannel channel) {
+OscType type_of(InputChannel channel) {
 	switch (channel) {
-	case synth::InputChannel::Right:
+	case InputChannel::Right:
 		return OscType::InputR;
-	case synth::InputChannel::Stereo:
+	case InputChannel::Stereo:
 		return OscType::InputStereo;
-	case synth::InputChannel::Left:
+	case InputChannel::Left:
 		break;
 	}
 	return OscType::InputL;

@@ -143,7 +143,7 @@ describe perc_analysis_spec_body("deluge::dsp::fixed::timestretch::analyse", ${
 			const auto run = frames.run(first, dir(row.direction));
 			ts::PercState st = state_of({row.last, row.pole0, row.pole1, 0});
 			for (uint32_t k = 0; k < row.slopes.count; k++) {
-				const Q<31> slope = ts::SlopeFollower::step({}, {}, st.follower, ts::fold(*run, static_cast<int32_t>(k)));
+				const Q<31> slope = deluge::dsp::fixed::head_search::SlopeFollower::step({}, {}, st.follower, ts::fold(*run, static_cast<int32_t>(k)));
 				bad += slope.raw() == r::kWords[row.slopes.offset + k] ? 0 : 1;
 			}
 		}

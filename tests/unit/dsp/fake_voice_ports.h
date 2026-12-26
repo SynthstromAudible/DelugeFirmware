@@ -13,13 +13,13 @@
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/sample/sample_playback_port.h"
-#include "synth/types/loop_type.h"
 
 #include <cstdint>
 #include <span>
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.sample_read;
 
 namespace deluge::synth::test {
 
@@ -37,7 +37,9 @@ public:
 	[[nodiscard]] bool pitch_and_speed_independent() const override { return false; }
 	[[nodiscard]] int32_t time_stretch_amount() const override { return 0; }
 	[[nodiscard]] uint32_t sequence_sync_length_ticks() const override { return 0; }
-	[[nodiscard]] LoopType looping_type() const override { return LoopType::None; }
+	[[nodiscard]] deluge::dsp::fixed::sample_read::LoopType looping_type() const override {
+		return deluge::dsp::fixed::sample_read::LoopType::None;
+	}
 	[[nodiscard]] LoopPoints loop_points() const override { return {.start = 0, .end = frames_ * kBytesPerFrame}; }
 	[[nodiscard]] uint64_t time_per_internal_tick_big() const override { return 0; }
 	[[nodiscard]] int64_t synced_num_samples_in() const override { return 0; }
@@ -63,11 +65,12 @@ public:
 		return LateStartOutcome::Ok;
 	}
 	bool possibly_set_up_cache(int32_t /*phase_increment*/, int32_t /*time_stretch_ratio*/, int32_t /*priority_rating*/,
-	                           LoopType /*looping_type*/) override {
+	                           deluge::dsp::fixed::sample_read::LoopType /*looping_type*/) override {
 		return true;
 	}
 	/// A square at a quarter of the frame rate, scaled by the amplitude; false once the last frame has been read.
-	bool render(deluge::dsp::Q<31>* buffer, int32_t num_samples, LoopType /*looping_type*/, int32_t phase_increment,
+	bool render(deluge::dsp::Q<31>* buffer, int32_t num_samples,
+	            deluge::dsp::fixed::sample_read::LoopType /*looping_type*/, int32_t phase_increment,
 	            int32_t /*time_stretch_ratio*/, deluge::dsp::Q<31> source_amplitude,
 	            deluge::dsp::Q<31> amplitude_increment, int32_t /*interpolation_buffer_size*/,
 	            int32_t /*priority_rating*/) override {
@@ -112,6 +115,7 @@ class FakeInputPort final : public AudioInputPort {
 public:
 	[[nodiscard]] uint32_t sample_time() const override { return 0; }
 	[[nodiscard]] bool stereo_input_available() const override { return false; }
+	[[nodiscard]] const int32_t* ring_begin() const override { return ring_.data(); }
 	[[nodiscard]] const int32_t* ring_read_pos() const override { return ring_.data(); }
 	[[nodiscard]] const int32_t* ring_end() const override { return ring_.data() + ring_.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}

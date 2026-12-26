@@ -29,6 +29,8 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
 
+using deluge::dsp::fixed::sample_read::LoopType;
+
 // --- App-side note lifecycle --------------------------------------------------------------------------------
 
 bool SamplePlaybackAdapter::note_on(uint32_t samplesLate, int32_t priorityRating) {

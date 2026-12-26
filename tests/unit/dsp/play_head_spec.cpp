@@ -30,8 +30,6 @@
 #include <type_traits>
 #include <vector>
 
-#include "synth/sources/input/input_channel.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -47,7 +45,7 @@ namespace ref = deluge::dsp::test::reference_pitch_shift;
 namespace ps = deluge::dsp::fixed::pitch_shift;
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;
-using deluge::synth::InputChannel;
+using deluge::dsp::fixed::pitch_shift::InputChannel;
 
 // A history of @p frames of the percussive signal, and the oracle's buffer holding the same frames
 template <typename Frame>

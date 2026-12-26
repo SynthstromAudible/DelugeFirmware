@@ -22,6 +22,12 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.head_search;
 import deluge.dsp.fixed.sample_read;
 
+// The module's own short names for the components it reads, not exported
+namespace deluge::dsp::fixed::timestretch {
+using sample_read::Direction;
+using sample_read::Increment;
+} // namespace deluge::dsp::fixed::timestretch
+
 export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
@@ -30,9 +36,6 @@ export namespace deluge::dsp::fixed::timestretch {
 /// @brief The time stretcher's waveform aligner: where its new head starts so its waveform best matches the old
 /// head's through the crossfade (A1 to A6 of docs/dev/time_stretcher_contracts.md), over the search it shares with the
 /// pitch shifter.
-
-using sample_read::Direction;
-using sample_read::Increment;
 
 /// The frames each moving average spans at the native rate.
 inline constexpr int32_t kAverageFrames = 35;

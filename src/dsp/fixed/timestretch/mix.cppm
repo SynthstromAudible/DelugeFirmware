@@ -14,14 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.timestretch:mix;
 
 import std.compat;
+import deluge.base.numeric.int_limits;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
-import deluge.base.numeric.int_limits;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::timestretch {
 
 /// @file
 /// @brief How the time stretcher's heads are mixed: the voice amplitude's set-up (X4) and the copy of a stretched block
@@ -99,11 +100,11 @@ inline void write_cache_frames(std::span<const dsp::Q<31>> mix, int32_t channels
 			cache_word(at * 3 + 3, r);
 		}
 		const auto o = static_cast<size_t>(f * out_channels);
-		out[o] = dsp::fixed::sample_read::mixed_in(out[o], dsp::Q<31>::from_raw(l), amplitude);
+		out[o] = sample_read::mixed_in(out[o], dsp::Q<31>::from_raw(l), amplitude);
 		if (out_channels == 2) {
-			out[o + 1] = dsp::fixed::sample_read::mixed_in(out[o + 1], dsp::Q<31>::from_raw(r), amplitude);
+			out[o + 1] = sample_read::mixed_in(out[o + 1], dsp::Q<31>::from_raw(r), amplitude);
 		}
 	}
 }
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::timestretch
