@@ -5,7 +5,6 @@
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
-#include "model/edits/row_state.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -14,7 +13,7 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
-#include "project/clip_address.h"
+#include "project/doc_note_row.h"
 #include "project/iterance.h"
 #include "project/note_params.h"
 #include "project/note_probability.h"
@@ -202,36 +201,6 @@ void for_each_copy(NoteRow& row, int32_t loop_length, uint32_t wrap, int32_t pos
 	}
 }
 
-/// @brief The inverse of a turn that joins a run already in @p step under @p key and @p scope: the run keeps its
-///        oldest state, so this turn needs no snapshot of its own (the step discards it as it merges).
-/// @return That stand-in, or an empty Inverse when no such run is open.
-Inverse merging_stub(const Context& ctx, project::ClipId clip, MergeKey key, uint64_t scope) {
-	if (ctx.step == nullptr || run_in_step(*ctx.step, key, scope) == nullptr) {
-		return Inverse{};
-	}
-	Inverse stub = make_inverse<SetRowsNotes>(project::ClipAddress{std::to_underlying(clip)});
-	if (stub) {
-		static_cast<SetRowsNotes&>(*stub).merges_as(key, scope);
-	}
-	return stub;
-}
-
-uint64_t mix(uint64_t hash, uint64_t value) {
-	return (hash ^ value) * 1099511628211ULL;
-}
-
-/// @return The merge scope of a note edit on the rows @p rows of the clip @p clip: the same for the same rows.
-uint64_t rows_scope(project::ClipId clip, std::vector<uint32_t> rows) {
-	std::ranges::sort(rows);
-	const auto [first, last] = std::ranges::unique(rows);
-	rows.erase(first, last);
-	uint64_t hash = mix(14695981039346656037ULL, std::to_underlying(clip));
-	for (const uint32_t row : rows) {
-		hash = mix(hash, row);
-	}
-	return hash;
-}
-
 } // namespace
 
 std::optional<NoteParamTurn> note_param_turn(::InstrumentClip& clip, std::span<const project::NoteSpan> notes,
@@ -325,15 +294,16 @@ int32_t row_param_turn(int32_t current, const project::RowParamChange& change, b
 }
 
 int32_t row_param_value(const ::NoteRow& row, project::RowParam param) {
+	const project::NoteDefaults& defaults = row.note_defaults();
 	switch (param) {
 	case RowParam::PROBABILITY:
-		return row.probabilityValue;
+		return defaults.probability;
 	case RowParam::ITERANCE:
-		return static_cast<int32_t>(row.iteranceValue.packed());
+		return static_cast<int32_t>(defaults.iterance.packed());
 	case RowParam::FILL:
 		break;
 	}
-	return row.fillValue;
+	return defaults.fill;
 }
 
 SetNoteParams::SetNoteParams(std::span<const project::NoteSpan> notes, project::NoteParamChange change)
@@ -359,18 +329,6 @@ std::expected<Inverse, Error> SetNoteParams::apply(Context& ctx) {
 			return std::unexpected(Error::BUG); // no note to turn
 		}
 	}
-	Inverse inverse = merging_stub(ctx, clip_id, MergeKey::NOTE_PARAMS, merge_scope());
-	if (!inverse) {
-		std::vector<project::NoteRowId> rows;
-		for (const project::NoteSpan& span : notes_) {
-			rows.push_back(span.row.row);
-		}
-		inverse = SetRowsNotes::of(*clip, rows);
-		if (inverse) {
-			static_cast<SetRowsNotes&>(*inverse).merges_as(MergeKey::NOTE_PARAMS, merge_scope());
-		}
-	}
-
 	const uint32_t wrap = clip->getWrapEditLevel();
 	for (const project::NoteSpan& span : notes_) {
 		NoteRow* row = row_of(*clip, span);
@@ -401,37 +359,17 @@ std::expected<Inverse, Error> SetNoteParams::apply(Context& ctx) {
 			              [&](Note& note) { set_note_value(note, change_.param, value); });
 		}
 	}
-	return inverse;
+	return Inverse{};
 }
 
 std::size_t SetNoteParams::memory_bytes() const noexcept {
 	return sizeof(*this) + notes_.capacity() * sizeof(project::NoteSpan);
 }
 
-std::optional<MergeKey> SetNoteParams::merge_key() const noexcept {
-	return MergeKey::NOTE_PARAMS;
-}
-
-uint64_t SetNoteParams::merge_scope() const noexcept {
-	std::vector<uint32_t> rows;
-	for (const project::NoteSpan& span : notes_) {
-		rows.push_back(std::to_underlying(span.row.row));
-	}
-	return rows_scope(notes_.empty() ? project::ClipId{} : notes_.front().row.clip, std::move(rows));
-}
-
 std::expected<Inverse, Error> SetNoteVelocities::apply(Context& ctx) {
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, row_);
 	if (!target) {
 		return std::unexpected(Error::BUG);
-	}
-	Inverse inverse = merging_stub(ctx, row_.clip, MergeKey::NOTE_PARAMS, merge_scope());
-	if (!inverse) {
-		const project::NoteRowId ids[] = {row_.row};
-		inverse = SetRowsNotes::of(*target->clip, ids);
-		if (inverse) {
-			static_cast<SetRowsNotes&>(*inverse).merges_as(MergeKey::NOTE_PARAMS, merge_scope());
-		}
 	}
 	alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* stack = bridge::row_stack_of(memory, ctx.song, *target->clip, *target->row);
@@ -445,21 +383,14 @@ std::expected<Inverse, Error> SetNoteVelocities::apply(Context& ctx) {
 			note.velocity = static_cast<uint8_t>(std::clamp<int32_t>(entry.velocity, 1, 127));
 		});
 	}
-	return inverse;
+	return Inverse{};
 }
 
 std::size_t SetNoteVelocities::memory_bytes() const noexcept {
 	return sizeof(*this) + entries_.capacity() * sizeof(Entry);
 }
 
-uint64_t SetNoteVelocities::merge_scope() const noexcept {
-	return rows_scope(row_.clip, {std::to_underlying(row_.row)});
-}
-
 SetRowParams::SetRowParams(project::RowAddress row, project::RowParamChange change) : row_(row), change_(change) {
-	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
-		scope_ = rows_scope(named->clip, {std::to_underlying(named->row)});
-	}
 }
 
 std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
@@ -468,8 +399,6 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
 	}
-	Inverse inverse;
-	bool made = false;
 	std::optional<project::NoteRowAddress> address;
 	if (const auto* named = std::get_if<project::NoteRowAddress>(&row_)) {
 		address = *named;
@@ -486,71 +415,43 @@ std::expected<Inverse, Error> SetRowParams::apply(Context& ctx) {
 			if (row == nullptr) {
 				return std::unexpected(Error::INSUFFICIENT_RAM);
 			}
-			made = true;
-			address = bridge::address_of(*clip, *row);
-			if (address) {
-				inverse = SetRowState::absent(*address, pitch); // no room: empty, the history marked broken
-			}
 		}
-		else {
-			address = bridge::address_of(*clip, *row);
-		}
+		address = bridge::address_of(*clip, *row);
 	}
 	const std::optional<bridge::RowTarget> target = address ? bridge::row_target(ctx.song, *address) : std::nullopt;
 	if (!target) {
 		return std::unexpected(Error::BUG);
 	}
-	scope_ = rows_scope(address->clip, {std::to_underlying(address->row)});
-	if (!made) {
-		// A row that was there: a run on it already open keeps its oldest state; otherwise this turn's state is it
-		inverse = merging_stub(ctx, address->clip, MergeKey::ROW_PARAMS, scope_);
-		if (!inverse) {
-			inverse = SetRowState::of(*target);
-			if (inverse) {
-				static_cast<SetRowState&>(*inverse).merges_as(MergeKey::ROW_PARAMS, scope_);
-			}
-		}
-	}
-	else if (inverse) {
-		static_cast<SetRowState&>(*inverse).merges_as(MergeKey::ROW_PARAMS, scope_); // the made row's absence
-	}
-
 	NoteRow& row = *target->row;
 	const project::RowParamChange& change = change_;
 	const int32_t value = row_param_turn(row_param_value(row, change.param), change);
+	project::NoteDefaults defaults = row.note_defaults();
 	switch (change.param) {
 	case RowParam::PROBABILITY:
-		row.probabilityValue = static_cast<uint8_t>(value);
+		defaults.probability = static_cast<uint8_t>(value);
 		for (Note& note : row.write_notes()) {
-			note.probability = static_cast<uint8_t>(value);
+			note.probability = defaults.probability;
 		}
 		break;
 	case RowParam::ITERANCE:
-		row.iteranceValue = project::Iterance::from_packed(value);
+		defaults.iterance = project::Iterance::from_packed(value);
 		for (Note& note : row.write_notes()) {
-			note.iterance = row.iteranceValue;
+			note.iterance = defaults.iterance;
 		}
 		break;
 	case RowParam::FILL:
-		row.fillValue = static_cast<uint8_t>(value);
+		defaults.fill = static_cast<uint8_t>(value);
 		for (Note& note : row.write_notes()) {
-			note.fill = static_cast<uint8_t>(value);
+			note.fill = defaults.fill;
 		}
 		break;
 	}
-	return inverse;
+	row.set_note_defaults(defaults);
+	return Inverse{};
 }
 
 std::size_t SetRowParams::memory_bytes() const noexcept {
 	return sizeof(*this);
-}
-
-std::optional<MergeKey> SetRowParams::merge_key() const noexcept {
-	return MergeKey::ROW_PARAMS;
-}
-
-uint64_t SetRowParams::merge_scope() const noexcept {
-	return scope_;
 }
 
 } // namespace deluge::edits

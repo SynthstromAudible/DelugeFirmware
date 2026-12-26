@@ -21,7 +21,6 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_mute.h"
 #include "model/edits/row_notes.h"
-#include "model/edits/row_state.h"
 #include "model/edits/square.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
@@ -67,7 +66,6 @@ using deluge::edits::SetNoteVelocities;
 using deluge::edits::SetRowMute;
 using deluge::edits::SetRowParams;
 using deluge::edits::SetRowsNotes;
-using deluge::edits::SetRowState;
 using deluge::edits::SquareKind;
 using deluge::project::NoteRowAddress;
 
@@ -259,39 +257,6 @@ describe note_edits("the note Edits and their inverses", ${
 		expect(k.clip->getNoteRowForDrum(drum)->muted()).to_equal(false);
 	});
 
-	it("restores a row's defaults with its notes, and takes away a row an edit made", _ {
-		spec::SongFixture f = spec::make_synth_song();
-		spec::add_note(f.clip, 60, 0, 12);
-		const NoteRowAddress address = row_address(f, 60);
-		const std::optional<deluge::bridge::RowTarget> target = deluge::bridge::row_target(*f.song, address);
-		expect(target.has_value()).to_equal(true);
-		if (!target) {
-			return;
-		}
-		Inverse before = SetRowState::of(*target);
-		const uint8_t probability = target->row->probabilityValue;
-		target->row->probabilityValue = static_cast<uint8_t>(probability == 5 ? 6 : 5);
-		spec::add_note(f.clip, 60, 24, 12);
-		Context ctx{*f.song, f.song->project};
-		Inverse redo = applied(ctx, *before);
-		expect(static_cast<int32_t>(f.clip->getNoteRowForYNote(60)->probabilityValue))
-		    .to_equal(static_cast<int32_t>(probability));
-		expect(notes_at(f, 60)).to_equal(std::size_t{1});
-
-		// A row made at 64: its state before is "no row there"
-		NoteRow* made = f.clip->make_row_at(64);
-		expect(made).not_().to_be_null();
-		if (made == nullptr) {
-			return;
-		}
-		const NoteRowAddress made_address = row_address(f, 64);
-		Inverse none = SetRowState::absent(made_address, 64);
-		Inverse back = applied(ctx, *none);
-		expect(rows_at(f, 64)).to_equal(std::size_t{0});
-		Inverse made_again = applied(ctx, *back);
-		expect(rows_at(f, 64)).to_equal(std::size_t{1});
-		expect(deluge::bridge::row_target(*f.song, made_address).has_value()).to_equal(true);
-	});
 	it("turns one note's probability, latching first to an equal one before it", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
@@ -301,14 +266,15 @@ describe note_edits("the note Edits and their inverses", ${
 		const deluge::project::NoteSpan second{.row = row_address(f, 60), .pos = 24};
 		Context ctx{*f.song, f.song->project};
 		SetNoteParams latch{{&second, 1}, turn(deluge::project::NoteParam::PROBABILITY, 1)};
-		Inverse undo = applied(ctx, latch);
+		(void)applied(ctx, latch);
 		expect(note_at(f, 60, 1).probability).to_equal(10 | 128);
 		expect(note_at(f, 60, 0).probability).to_equal(10);
 		SetNoteParams up{{&second, 1}, turn(deluge::project::NoteParam::PROBABILITY, 1)};
-		Inverse undo_up = applied(ctx, up);
+		expect(stepped(f, up)).to_equal(Error::NONE);
 		expect(note_at(f, 60, 1).probability).to_equal(11);
-		Inverse redo = applied(ctx, *undo_up);
+		expect(undo()).to_be_true();
 		expect(note_at(f, 60, 1).probability).to_equal(10 | 128);
+		let_go();
 	});
 
 	it("turns several notes from the leftmost's value, latching the others to it", _ {
@@ -319,14 +285,14 @@ describe note_edits("the note Edits and their inverses", ${
 		note_at(f, 62, 0).probability = static_cast<uint8_t>(5);
 		const deluge::project::NoteSpan spans[] = {{.row = row_address(f, 62), .pos = 24},
 		                                           {.row = row_address(f, 60), .pos = 0}};
-		Context ctx{*f.song, f.song->project};
 		SetNoteParams down{spans, turn(deluge::project::NoteParam::PROBABILITY, -1)};
-		Inverse undo = applied(ctx, down);
+		expect(stepped(f, down)).to_equal(Error::NONE);
 		expect(note_at(f, 60, 0).probability).to_equal(9);
 		expect(note_at(f, 62, 0).probability).to_equal(9 | 128);
-		Inverse redo = applied(ctx, *undo);
+		expect(undo()).to_be_true();
 		expect(note_at(f, 60, 0).probability).to_equal(10);
 		expect(note_at(f, 62, 0).probability).to_equal(5);
+		let_go();
 	});
 
 	it("turns one value as a single note's probability: from a percentage, latching first to an equal one before it", _ {
@@ -385,14 +351,14 @@ describe note_edits("the note Edits and their inverses", ${
 		const deluge::project::NoteSpan span{.row = row_address(f, 60), .pos = 0};
 		Context ctx{*f.song, f.song->project};
 		SetNoteParams first{{&span, 1}, turn(deluge::project::NoteParam::ITERANCE, 1)};
-		Inverse undo = applied(ctx, first);
+		(void)applied(ctx, first);
 		expect(note_at(f, 60, 0).iterance.preset_index()).to_equal(1);
 		note_at(f, 60, 0).iterance = deluge::project::Iterance::from_preset_index(deluge::project::kIterancePresetCount);
 		SetNoteParams held{{&span, 1}, {.param = deluge::project::NoteParam::ITERANCE, .offset = 1, .through_custom = false}};
-		Inverse undo_held = applied(ctx, held);
+		(void)applied(ctx, held);
 		expect(note_at(f, 60, 0).iterance.preset_index()).to_equal(deluge::project::kIterancePresetCount);
 		SetNoteParams through{{&span, 1}, turn(deluge::project::NoteParam::ITERANCE, 1)};
-		Inverse undo_through = applied(ctx, through);
+		(void)applied(ctx, through);
 		expect(note_at(f, 60, 0).iterance.preset_index()).to_equal(deluge::project::kCustomIterancePreset);
 	});
 
@@ -405,13 +371,13 @@ describe note_edits("the note Edits and their inverses", ${
 		f.clip->wrapEditLevel = half;
 		const int32_t velocity = note_at(f, 60, 1).velocity;
 		const deluge::project::NoteSpan span{.row = row_address(f, 60), .pos = static_cast<uint32_t>(half)};
-		Context ctx{*f.song, f.song->project};
 		SetNoteParams louder{{&span, 1}, turn(deluge::project::NoteParam::VELOCITY, -7)};
-		Inverse undo = applied(ctx, louder);
+		expect(stepped(f, louder)).to_equal(Error::NONE);
 		expect(note_at(f, 60, 0).velocity).to_equal(velocity - 7);
 		expect(note_at(f, 60, 1).velocity).to_equal(velocity - 7);
-		Inverse redo = applied(ctx, *undo);
+		expect(undo()).to_be_true();
 		expect(note_at(f, 60, 0).velocity).to_equal(velocity);
+		let_go();
 	});
 
 	it("sets velocities outright, and back", _ {
@@ -419,28 +385,28 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 0, 12);
 		spec::add_note(f.clip, 60, 24, 12);
 		const int32_t velocity = note_at(f, 60, 1).velocity;
-		Context ctx{*f.song, f.song->project};
 		SetNoteVelocities ramp{row_address(f, 60), {{.pos = 0, .velocity = 20}, {.pos = 24, .velocity = 40}}};
-		Inverse undo = applied(ctx, ramp);
+		expect(stepped(f, ramp)).to_equal(Error::NONE);
 		expect(note_at(f, 60, 0).velocity).to_equal(20);
 		expect(note_at(f, 60, 1).velocity).to_equal(40);
-		Inverse redo = applied(ctx, *undo);
+		expect(undo()).to_be_true();
 		expect(note_at(f, 60, 1).velocity).to_equal(velocity);
+		let_go();
 	});
 
 	it("sets a pitch's row value, undo taking away the row it made", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::add_note(f.clip, 60, 0, 12);
-		Context ctx{*f.song, f.song->project};
 
 		const deluge::project::PitchRow pitch{.clip = row_address(f, 60).clip, .pitch = 64};
 		SetRowParams fill{pitch, deluge::project::RowParamChange{.param = deluge::project::RowParam::FILL, .offset = 1}};
-		Inverse unmade = applied(ctx, fill);
+		expect(stepped(f, fill)).to_equal(Error::NONE);
 		expect(rows_at(f, 64)).to_equal(std::size_t{1});
-		expect(static_cast<int32_t>(f.clip->getNoteRowForYNote(64)->fillValue))
+		expect(static_cast<int32_t>(f.clip->getNoteRowForYNote(64)->note_defaults().fill))
 		    .to_equal(std::to_underlying(deluge::project::FillMode::OFF) + 1);
-		Inverse remade = applied(ctx, *unmade);
+		expect(undo()).to_be_true();
 		expect(rows_at(f, 64)).to_equal(std::size_t{0});
+		let_go();
 	});
 	it("humanizes the same way twice from the same seed, and undoes back", _ {
 		spec::SongFixture f = spec::make_synth_song();

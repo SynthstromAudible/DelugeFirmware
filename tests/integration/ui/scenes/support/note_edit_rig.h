@@ -294,9 +294,9 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		const std::optional<deluge::project::NoteRowId> id = row.row_id();
 		out += std::format(" [{} y={} {} prob={} it={} fill={} dir={} len={} mute={}:",
 		                   id ? std::format("r{}", std::to_underlying(*id)) : std::string{"r-"}, y, what,
-		                   row.probabilityValue, row.iteranceValue.packed(), row.fillValue,
-		                   static_cast<int32_t>(row.sequenceDirectionMode()), row.loopLengthIfIndependent(),
-		                   row.muted() ? 1 : 0);
+		                   row.note_defaults().probability, row.note_defaults().iterance.packed(),
+		                   row.note_defaults().fill, static_cast<int32_t>(row.sequenceDirectionMode()),
+		                   row.loopLengthIfIndependent(), row.muted() ? 1 : 0);
 		for (size_t n = 0; n < row.notes().size(); ++n) {
 			Note& note = row.write_notes()[n];
 			out += std::format(" {}/{}/{}/{}/{}/{}", note.pos, note.length, note.velocity, note.probability,

@@ -600,8 +600,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/row_mute.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/row_notes.cpp" = ["container-guard", "edit-undo-redo", "pattern-load", "playhead-moves", "sample-claim", "session-overdub", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/row_notes.h" = ["audio-clip-sample-drop", "container-guard", "edit-undo-redo", "param-record-diff", "pattern-load", "playhead-moves", "render-audio-stretch-length", "render-audio-stretch-marker", "sample-claim", "session-overdub", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/model/edits/row_state.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
-"src/deluge/model/edits/row_state.h" = ["edit-undo-redo", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/runtime_follow_ups.cpp" = ["audio-clip-sample-drop", "clear-song-undo", "edit-undo-redo", "param-record-diff", "playhead-moves", "render-audio-stretch-length", "render-audio-stretch-marker", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/runtime_follow_ups.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/sample_writes.cpp" = ["clear-song-undo", "edit-undo-redo", "ui-scenes-spec"]

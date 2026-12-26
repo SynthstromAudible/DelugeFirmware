@@ -140,7 +140,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
 		(void)f.clip->detachNoteRowAtIndex(0);
 		const deluge::edits::Context ctx{*f.song, f.song->project};
-		expect(deluge::edits::Follow<NoteRowRecords>::admits(ctx, address, live)).to_be_false();
+		expect(deluge::edits::Follow<NoteRowRecords>::admits_among(ctx, address, live, {})).to_be_false();
 		spec::make_current(nullptr);
 	});
 
@@ -154,7 +154,27 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		spec::add_note(f.clip, kPitch, 0, 12);
 		expect(address_at(*f.clip).row).not_().to_equal(address.row);
 		const deluge::edits::Context ctx{*f.song, f.song->project};
-		expect(deluge::edits::Follow<NoteRowRecords>::admits(ctx, address, live)).to_be_false();
+		expect(deluge::edits::Follow<NoteRowRecords>::admits_among(ctx, address, live, {})).to_be_false();
+	});
+
+	it("admits a made row whose pitch a row the step puts back elsewhere holds", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
+		int32_t place = 0;
+		expect(f.clip->find_row(address.row, &place)).not_().to_be_null();
+		(void)f.clip->detachNoteRowAtIndex(place);
+		spec::add_note(f.clip, kPitch, 0, 12);
+		const project::NoteRowAddress holder = address_at(*f.clip);
+		project::DocNoteRow elsewhere = NoteRowRecords::live(f.song->project, holder)->version();
+		elsewhere.y = static_cast<int16_t>(kPitch - 1);
+		project::PairsOf<NoteRowRecords> pairs;
+		pairs.push_back({.key = holder,
+		                 .before = project::Shared<project::DocNoteRow>::make(std::move(elsewhere)),
+		                 .after = NoteRowRecords::live(f.song->project, holder)});
+		pairs.push_back({.key = address, .before = live, .after = {}});
+		const deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::Follow<NoteRowRecords>::admits_among(ctx, address, live, pairs)).to_be_true();
 	});
 
 	it("reads a recording clip's row with its end chunks its own", _ {

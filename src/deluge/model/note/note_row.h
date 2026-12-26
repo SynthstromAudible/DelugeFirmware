@@ -348,10 +348,18 @@ public:
 	///        record bound with notes and a row holding none keeps the record's).
 	///        @p model is the song holding @p d, whose capture frames note it before each write.
 	void bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::project::Song* model = nullptr);
-	// values for whole row
-	uint8_t probabilityValue;
-	deluge::project::Iterance iteranceValue;
-	uint8_t fillValue;
+	/// @return What a note placed on the row takes (its probability, iterance and fill): the record's when bound.
+	[[nodiscard]] const deluge::project::NoteDefaults& note_defaults() const {
+		return docNoteRow_ != nullptr ? docNoteRow_->note_defaults : noteDefaults_;
+	}
+	/// @brief Sets what a note placed on the row takes; a bound row's record notes the write first.
+	void set_note_defaults(const deluge::project::NoteDefaults& defaults) {
+		noteDefaults_ = defaults;
+		if (docNoteRow_ != nullptr && docNoteRow_->note_defaults != defaults) {
+			note_write();
+			docNoteRow_->note_defaults = defaults;
+		}
+	}
 	// These are deprecated, and only used during loading for compatibility with old song files
 	LearnedMIDI muteMIDICommand;
 	LearnedMIDI midiInput;
@@ -492,6 +500,7 @@ private:
 	int8_t colourOffset_{0};
 	int32_t loopLengthIfIndependent_{0};
 	SequenceDirection sequenceDirectionMode_{SequenceDirection::OBEY_PARENT};
+	deluge::project::NoteDefaults noteDefaults_; ///< The record's while unbound.
 
 	// Set up this NoteRow's paramManager for a <soundParams> block (incl. the pre-2016 backup-clone hack) and read
 	// the sound params. Returns any error from the clone/read.

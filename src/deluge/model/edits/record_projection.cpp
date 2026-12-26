@@ -181,8 +181,9 @@ void follow_manager(Context& ctx, const project::OwnerKey& set,
 
 } // namespace
 
-bool Follow<project::NoteRowRecords>::admits(const Context& ctx, const project::NoteRowAddress& key,
-                                             const project::Shared<project::DocNoteRow>& back) {
+bool Follow<project::NoteRowRecords>::admits_among(const Context& ctx, const project::NoteRowAddress& key,
+                                                   const project::Shared<project::DocNoteRow>& back,
+                                                   const project::PairsOf<project::NoteRowRecords>& pairs) {
 	if (!back || ctx.model.read_note_row(key) != nullptr) {
 		return true; // a row dropped, or one there to take the version
 	}
@@ -190,8 +191,59 @@ bool Follow<project::NoteRowRecords>::admits(const Context& ctx, const project::
 		return false; // a kit row comes back with its drum, never by its own record
 	}
 	const project::DocClip* clip = ctx.model.resolveClip(project::ClipAddress{std::to_underlying(key.clip)});
-	return clip == nullptr
-	       || std::ranges::none_of(clip->note_rows, [&](const project::DocNoteRow& row) { return row.y == back->y; });
+	if (clip == nullptr) {
+		return true;
+	}
+	// A row at the pitch keeps it unless the step puts that row back elsewhere, or drops it
+	const auto keeps_pitch = [&](const project::DocNoteRow& row) {
+		if (row.y != back->y) {
+			return false;
+		}
+		const auto pair = std::ranges::find_if(pairs, [&](const auto& each) {
+			return row.row_id && each.key == project::NoteRowAddress{.clip = key.clip, .row = *row.row_id};
+		});
+		return pair == pairs.end() || (pair->before && pair->before->y == back->y);
+	};
+	return std::ranges::none_of(clip->note_rows, keeps_pitch);
+}
+
+void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::PairsOf<project::NoteRowRecords>& pairs) {
+	enum class Way : uint8_t { Drop, There, Make };
+	std::vector<Way> ways;
+	ways.reserve(pairs.size());
+	for (const auto& pair : pairs) {
+		ways.push_back(!pair.after ? Way::Drop : ctx.model.read_note_row(pair.key) != nullptr ? Way::There : Way::Make);
+	}
+	const auto restore_each = [&](Way way) {
+		for (std::size_t i = 0; i < pairs.size(); i++) {
+			if (ways[i] == way) {
+				project::NoteRowRecords::restore(ctx.model, pairs[i].key, pairs[i].after);
+			}
+		}
+	};
+	restore_each(Way::Drop);
+	restore_each(Way::There);
+	// A row put back at another pitch takes its place in its clip's order (rows are kept sorted, and found, by the
+	// pitch the row itself holds: it takes its record's)
+	std::vector<project::ClipId> sorted;
+	for (std::size_t i = 0; i < pairs.size(); i++) {
+		const project::ClipId id = pairs[i].key.clip;
+		if (ways[i] != Way::There || std::ranges::contains(sorted, id)) {
+			continue;
+		}
+		sorted.push_back(id);
+		if (::InstrumentClip* clip = bridge::instrument_clip_at(ctx.song, id)) {
+			for (NoteRow& row : clip->noteRows) {
+				row.setY(row.y());
+			}
+			for (int32_t r = 1; r < std::ssize(clip->noteRows); r++) {
+				for (int32_t j = r; j > 0 && clip->noteRows[j - 1].y() > clip->noteRows[j].y(); j--) {
+					clip->noteRows.swapRows(j - 1, j);
+				}
+			}
+		}
+	}
+	restore_each(Way::Make);
 }
 
 void Follow<project::NoteRowRecords>::restored(Context& ctx,

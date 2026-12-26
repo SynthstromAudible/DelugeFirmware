@@ -159,8 +159,15 @@ struct Follow<project::AudioClipRecords> : FollowDefault<project::AudioClipRecor
 /// the clip now holds. Each clip a row went back in plays it from its next tick.
 template <>
 struct Follow<project::NoteRowRecords> : FollowDefault<project::NoteRowRecords> {
-	static bool admits(const Context& ctx, const project::NoteRowAddress& key,
-	                   const project::Shared<project::DocNoteRow>& back);
+	/// @return Whether @p key may go back to @p back, the step's row pairs being @p pairs: a row there takes it; a
+	///         melodic row comes back where no row keeps its pitch once the step's other rows go back (a kit row comes
+	///         back with its drum, never by its own record).
+	static bool admits_among(const Context& ctx, const project::NoteRowAddress& key,
+	                         const project::Shared<project::DocNoteRow>& back,
+	                         const project::PairsOf<project::NoteRowRecords>& pairs);
+	/// @brief The rows go back dropped first, then the rows there (each clip's rows sorted by pitch again), then the
+	///        rows made: a row made back finds its pitch freed and its place in order.
+	static void restore(Context& ctx, const project::PairsOf<project::NoteRowRecords>& pairs);
 	static void restored(Context& ctx, const project::PairsOf<project::NoteRowRecords>& restored);
 };
 

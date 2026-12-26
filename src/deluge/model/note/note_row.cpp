@@ -107,9 +107,6 @@ NoteRow::NoteRow(int16_t newY) {
 	firstOldDrumName = nullptr;
 	sequenced = false;
 	ignoreNoteOnsBefore_ = 0;
-	probabilityValue = deluge::project::kProbabilityValueCount;
-	iteranceValue = deluge::project::kIteranceOff;
-	fillValue = std::to_underlying(deluge::project::FillMode::OFF);
 	loopLengthIfIndependent_ = 0;
 	sequenceDirectionMode_ = SequenceDirection::OBEY_PARENT;
 	exportStem = false;
@@ -130,9 +127,8 @@ NoteRow::NoteRow(NoteRow const& other)
       lastProcessedPosIfIndependent(other.lastProcessedPosIfIndependent),
       repeatCountIfIndependent(other.repeatCountIfIndependent),
       currentlyPlayingReversedIfIndependent(other.currentlyPlayingReversedIfIndependent),
-      sequenceDirectionMode_(other.sequenceDirectionMode_), drum(other.drum),
+      sequenceDirectionMode_(other.sequenceDirectionMode_), noteDefaults_(other.note_defaults()), drum(other.drum),
       unbound_notes_(other.docNoteRow_ == nullptr ? other.unbound_notes_ : NoteVector{}),
-      probabilityValue(other.probabilityValue), iteranceValue(other.iteranceValue), fillValue(other.fillValue),
       muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset_),
       sequenced(other.sequenced), ignoreNoteOnsBefore_(0), loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
@@ -165,6 +161,7 @@ void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::proje
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
 	if (docNoteRow_ != nullptr) {
 		unbound_notes_.swap(docNoteRow_->notes); // the row held none while bound
+		noteDefaults_ = docNoteRow_->note_defaults;
 	}
 	docNoteRow_.set(d, model);
 	if (d != nullptr && !unbound_notes_.empty()) {
@@ -642,11 +639,11 @@ addNewNote:
 }
 
 int32_t NoteRow::getDefaultProbability() {
-	return probabilityValue;
+	return note_defaults().probability;
 }
 
 Iterance NoteRow::getDefaultIterance() {
-	return iteranceValue;
+	return note_defaults().iterance;
 }
 
 int32_t NoteRow::getDefaultFill(ModelStackWithNoteRow* modelStack) {
@@ -654,7 +651,7 @@ int32_t NoteRow::getDefaultFill(ModelStackWithNoteRow* modelStack) {
 		return std::to_underlying(deluge::project::FillMode::FILL);
 	}
 	else {
-		return fillValue;
+		return note_defaults().fill;
 	}
 }
 

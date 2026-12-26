@@ -11,15 +11,18 @@
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
+#include "model/edits/change_scale.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clear_note_row.h"
 #include "model/edits/edit.h"
 #include "model/edits/multiply_clip.h"
+#include "model/edits/note_params.h"
 #include "model/edits/nudge_note.h"
 #include "model/edits/paste_note_row.h"
 #include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
+#include "model/edits/scale_change_request.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -323,6 +326,146 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 24, 36, 48});
 		expect(f.clip->getNoteRowForYNote(kPitch)->notes()[2].velocity).to_equal(40);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("undoes a row's defaults and notes as one pair", _ {
+		spec::SongFixture f = two_rows();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
+		const uint8_t default_before = row->note_defaults().probability;
+		const uint8_t note_before = row->notes()[0].probability;
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		const deluge::edits::StepOpening held{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED};
+		for (int turn = 0; turn < 2; turn++) {
+			deluge::edits::SetRowParams edit{address_at(*f.clip), {.param = project::RowParam::PROBABILITY, .offset = -2}};
+			expect(deluge::edits::apply(ctx, edit, held)).to_equal(Error::NONE);
+		}
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(step).not_().to_be_null();
+		if (step != nullptr) {
+			expect(step->nextAction).to_be_null(); // the held turns are one step
+		}
+		expect(row_pairs_in(step)).to_equal(1UZ);
+		expect(note_copies_in(step)).to_equal(0UZ);
+		row = f.clip->getNoteRowForYNote(kPitch);
+		const uint8_t turned = row->note_defaults().probability;
+		expect(turned).not_().to_equal(default_before);
+		expect(row->notes()[0].probability).to_equal(turned);
+		expect(undo()).to_be_true();
+		row = f.clip->getNoteRowForYNote(kPitch);
+		expect(row->note_defaults().probability).to_equal(default_before);
+		expect(row->notes()[0].probability).to_equal(note_before);
+		expect(redo()).to_be_true();
+		row = f.clip->getNoteRowForYNote(kPitch);
+		expect(row->note_defaults().probability).to_equal(turned);
+		expect(row->notes()[0].probability).to_equal(turned);
+
+		// A pitch's turn makes its row: undo drops it, redo makes it again with the turned default
+		actionLogger.deleteAllLogs();
+		constexpr int16_t kEmpty = kPitch + 5;
+		deluge::edits::SetRowParams make{project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = kEmpty},
+		                                 {.param = project::RowParam::PROBABILITY, .offset = -1}};
+		expect(deluge::edits::apply(ctx, make, held)).to_equal(Error::NONE);
+		const NoteRow* made = f.clip->getNoteRowForYNote(kEmpty);
+		expect(made).not_().to_be_null();
+		const uint8_t made_turned = made != nullptr ? made->note_defaults().probability : 0;
+		expect(undo()).to_be_true();
+		expect(f.clip->getNoteRowForYNote(kEmpty)).to_be_null();
+		expect(redo()).to_be_true();
+		made = f.clip->getNoteRowForYNote(kEmpty);
+		expect(made).not_().to_be_null();
+		if (made != nullptr) {
+			expect(made->note_defaults().probability).to_equal(made_turned);
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("undoes a scale change's rows, made and dropped, under their ids", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		changeRootUI(&sessionView);
+		f.clip->set_in_scale_mode(true);
+		spec::add_note(f.clip, 65, 0, 12);
+		spec::add_note(f.clip, 65, 48, 12);
+		spec::add_note(f.clip, 66, 24, 12);
+		const project::NoteRowId low = address_at(*f.clip, 65).row;
+		const project::NoteRowId high = address_at(*f.clip, 66).row;
+		// The rows' expression sets: the one a merge takes away comes back, the same set
+		std::array<const void*, 2> sets{};
+		for (std::size_t i = 0; i < 2; i++) {
+			NoteRow* row = f.clip->find_row(i == 0 ? low : high);
+			sets[i] = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+			expect(sets[i]).not_().to_be_null();
+		}
+		const auto row_state = [&](project::NoteRowId id) {
+			const NoteRow* row = f.clip->find_row(id);
+			return row != nullptr ? std::pair{static_cast<int32_t>(row->y()), keys_of(row->notes())}
+			                      : std::pair{-1, std::vector<int32_t>{}};
+		};
+		actionLogger.deleteAllLogs();
+		const auto low_before = row_state(low);
+		const auto high_before = row_state(high);
+
+		expect(deluge::edits::change_scale(*f.song, deluge::edits::scale::ChangeDegree{.y_visual_within_octave = 3,
+		                                                                               .by = 1}))
+		    .to_equal(Error::NONE);
+		expect(f.clip->noteRows.size()).to_equal(1); // one row merged into the other
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(row_pairs_in(step)).to_equal(2UZ);
+		expect(note_copies_in(step)).to_equal(0UZ);
+		const auto low_after = row_state(low);
+		const auto high_after = row_state(high);
+
+		for (int round = 0; round < 2; round++) {
+			expect(undo()).to_be_true();
+			expect(row_state(low)).to_equal(low_before);
+			expect(row_state(high)).to_equal(high_before);
+			for (std::size_t i = 0; i < 2; i++) {
+				NoteRow* row = f.clip->find_row(i == 0 ? low : high);
+				expect(row).not_().to_be_null();
+				if (row != nullptr) {
+					expect(static_cast<const void*>(row->paramManager.getExpressionParamSetSummary()->paramCollection))
+					    .to_equal(sets[i]);
+				}
+			}
+			expect(redo()).to_be_true();
+			expect(f.clip->noteRows.size()).to_equal(1);
+			expect(row_state(low)).to_equal(low_after);
+			expect(row_state(high)).to_equal(high_after);
+		}
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("undoes velocities across rows by their pairs", _ {
+		spec::SongFixture f = two_rows();
+		changeRootUI(&sessionView);
+		actionLogger.deleteAllLogs();
+		const auto velocities = [&](int32_t pitch) {
+			std::vector<int32_t> out;
+			for (const Note& note : f.clip->getNoteRowForYNote(pitch)->notes()) {
+				out.push_back(note.velocity);
+			}
+			return out;
+		};
+		const std::vector<int32_t> low = velocities(kPitch);
+		const std::vector<int32_t> high = velocities(kPitch + 2);
+		const std::array<project::NoteSpan, 2> spans{
+		    project::NoteSpan{.row = address_at(*f.clip), .pos = 0, .length = 36},
+		    project::NoteSpan{.row = address_at(*f.clip, kPitch + 2), .pos = 0, .length = 36}};
+		deluge::edits::SetNoteParams edit{spans, {.param = project::NoteParam::VELOCITY, .offset = 10}};
+		expect(apply_step(*f.song, edit, ActionType::NOTE_EDIT)).to_equal(Error::NONE);
+		const Action* step = actionLogger.firstAction[BEFORE];
+		expect(row_pairs_in(step)).to_equal(2UZ);
+		expect(note_copies_in(step)).to_equal(0UZ);
+		expect(velocities(kPitch)).not_().to_equal(low);
+		expect(undo()).to_be_true();
+		expect(velocities(kPitch)).to_equal(low);
+		expect(velocities(kPitch + 2)).to_equal(high);
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});

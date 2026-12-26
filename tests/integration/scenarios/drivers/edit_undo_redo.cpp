@@ -2638,7 +2638,7 @@ void noteValueTarget(Song* song) {
 
 	// A row's probability: the default and every note; undo brings both back
 	actionLogger.deleteAllLogs();
-	const uint8_t row_default = row()->probabilityValue;
+	const uint8_t row_default = row()->note_defaults().probability;
 	const std::vector<int32_t> note_probabilities = [&] {
 		std::vector<int32_t> values;
 		for (Note& note : row()->write_notes()) {
@@ -2654,7 +2654,7 @@ void noteValueTarget(Song* song) {
 	deluge::ui::scenes::services::turn_row(deluge::gui::shell_host::note_edits(),
 	                                       deluge::gui::ui::shared_note_edit_session(), *address, row_turn);
 	cancel_popups();
-	const uint8_t row_turned = row()->probabilityValue;
+	const uint8_t row_turned = row()->note_defaults().probability;
 	check(row_turned != row_default, "row probability: the row's default changes");
 	bool every = true;
 	for (Note& note : row()->write_notes()) {
@@ -2664,14 +2664,14 @@ void noteValueTarget(Song* song) {
 	check(newest_step_by_edits(),
 	      "row probability: the step holds the Edit's inverse, no note snapshot of the engine's");
 	revert_checked(BEFORE, false, false);
-	check(row()->probabilityValue == row_default, "row probability: undo restores the row's default");
+	check(row()->note_defaults().probability == row_default, "row probability: undo restores the row's default");
 	bool restored = std::ssize(row()->notes()) == std::ssize(note_probabilities);
 	for (int32_t i = 0; restored && i < std::ssize(note_probabilities); i++) {
 		restored = row()->notes()[i].probability == note_probabilities[i];
 	}
 	check(restored, "row probability: undo restores its notes");
 	revert_checked(AFTER, false, false);
-	check(row()->probabilityValue == row_turned, "row probability: redone");
+	check(row()->note_defaults().probability == row_turned, "row probability: redone");
 
 	// A row value on a pitch with no row: the row is made in the step, and undo takes it away
 	int16_t pitch = -1;

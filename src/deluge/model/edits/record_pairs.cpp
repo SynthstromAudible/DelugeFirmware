@@ -117,6 +117,19 @@ outcome(const project::Shared<T>& before, const project::Shared<T>& after, const
 	}
 }
 
+/// @return Whether @p key may go back to @p back, the step's pairs being @p pairs: by Follow<S>::admits_among where a
+///         store judges a record beside the others the step puts back, else by Follow<S>::admits.
+template <class S>
+[[nodiscard]] bool admitted(const Context& ctx, const typename S::Key& key,
+                            const project::Shared<typename S::Record>& back, const project::PairsOf<S>& pairs) {
+	if constexpr (requires { Follow<S>::admits_among(ctx, key, back, pairs); }) {
+		return Follow<S>::admits_among(ctx, key, back, pairs);
+	}
+	else {
+		return Follow<S>::admits(ctx, key, back);
+	}
+}
+
 /// @brief Each pair of @p pairs, its outcome in @p ctx: the version the record goes back to, and the one it holds
 ///        now. False for a clash.
 template <class S>
@@ -128,11 +141,11 @@ template <class S>
 		std::optional<project::Shared<typename S::Record>> back =
 		    lenient_depth > 0 ? std::optional{lenient_outcome(pair.before, pair.after, judged)}
 			                  : outcome(pair.before, pair.after, judged);
-		if (back && lenient_depth > 0 && !Follow<S>::admits(ctx, pair.key, *back)) {
+		if (back && lenient_depth > 0 && !admitted<S>(ctx, pair.key, *back, pairs)) {
 			++lenient_kept;
 			back = now; // a put-back the record cannot take: it stands
 		}
-		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
+		if (!back || !admitted<S>(ctx, pair.key, *back, pairs)) {
 			return false;
 		}
 		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
@@ -155,7 +168,7 @@ template <class S>
 		const project::Shared<typename S::Record> current = held != nullptr ? *held : S::live(ctx.model, pair.key);
 		std::optional<project::Shared<typename S::Record>> back =
 		    outcome(pair.before, pair.after, Follow<S>::judged(ctx, pair.key, current, pair.after));
-		if (!back || !Follow<S>::admits(ctx, pair.key, *back)) {
+		if (!back || !admitted<S>(ctx, pair.key, *back, pairs)) {
 			return false;
 		}
 		states.set<S>(pair.key, Follow<S>::settled(ctx, pair.key, std::move(*back), current));

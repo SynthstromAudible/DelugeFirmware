@@ -1450,6 +1450,7 @@ void InstrumentClip::bindNoteRowStructure(NoteRow& nr, std::optional<deluge::pro
 	d.colour_offset = nr.colourOffset();
 	d.sequence_direction = nr.sequenceDirectionMode();
 	d.muted = nr.muted();
+	d.note_defaults = nr.note_defaults();
 	d.clip = deluge::project::ClipId{id()};
 	d.row_id = row_id;
 	// The link from the row's drum, which is a real pointer or nullptr here (bind runs at create/clone or before a

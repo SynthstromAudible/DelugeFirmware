@@ -512,17 +512,18 @@ public:
 
 	[[nodiscard]] std::optional<uint8_t> row_probability(project::RowAddress row) const override {
 		const ::NoteRow* found = existing_row(row);
-		return found != nullptr ? std::optional{found->probabilityValue} : std::nullopt;
+		return found != nullptr ? std::optional{found->note_defaults().probability} : std::nullopt;
 	}
 
 	[[nodiscard]] std::optional<project::Iterance> row_iterance(project::RowAddress row) const override {
 		const ::NoteRow* found = existing_row(row);
-		return found != nullptr ? std::optional{found->iteranceValue} : std::nullopt;
+		return found != nullptr ? std::optional{found->note_defaults().iterance} : std::nullopt;
 	}
 
 	[[nodiscard]] std::optional<project::FillMode> row_fill(project::RowAddress row) const override {
 		const ::NoteRow* found = existing_row(row);
-		return found != nullptr ? std::optional{static_cast<project::FillMode>(found->fillValue)} : std::nullopt;
+		return found != nullptr ? std::optional{static_cast<project::FillMode>(found->note_defaults().fill)}
+		                        : std::nullopt;
 	}
 
 	[[nodiscard]] std::optional<project::SequenceDirection> row_direction(project::RowAddress row) const override {
