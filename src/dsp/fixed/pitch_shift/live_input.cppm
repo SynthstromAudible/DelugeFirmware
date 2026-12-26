@@ -14,16 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_inputs.h" // MonoLiveInput, StereoLiveInput
+export module deluge.dsp.fixed.pitch_shift:live_input;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.pitch_shift;
+import :input_channel;
+import :input_history;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief The words of one frame of the input ring: the ring is interleaved stereo, left then right.
 inline constexpr int32_t kInputRingFrameWords = 2;
@@ -46,20 +45,20 @@ struct InputRing {
 template <typename Frame>
 class LiveInput {
 public:
-	using History = dsp::fixed::pitch_shift::InputHistory<Frame>;
+	using History = InputHistory<Frame>;
 
 	/// @brief The input of @p channel: LEFT or RIGHT for a mono input, STEREO for a stereo one.
-	explicit LiveInput(InputChannel channel) : channel_(channel) {}
+	constexpr explicit LiveInput(InputChannel channel) : channel_(channel) {}
 
 	/// @brief Writes this block's @p n frames from @p ring into the history, once per block.
 	/// @param n The block's frames, at least 1.
 	/// @param ring The block's view of the input ring.
 	void ingest(int32_t n, const InputRing& ring);
 
-	[[nodiscard]] const History& history() const { return history_; }
-	[[nodiscard]] InputChannel channel() const { return channel_; }
+	[[nodiscard]] constexpr const History& history() const { return history_; }
+	[[nodiscard]] constexpr InputChannel channel() const { return channel_; }
 	/// @brief The frame clock the last block ingested ended at.
-	[[nodiscard]] uint32_t ingested_to() const { return ingested_to_; }
+	[[nodiscard]] constexpr uint32_t ingested_to() const { return ingested_to_; }
 
 private:
 	History history_{};
@@ -67,7 +66,9 @@ private:
 	InputChannel channel_;
 };
 
-extern template class LiveInput<dsp::Q<31>>;
-extern template class LiveInput<dsp::StereoSample>;
+/// The live history of the left or the right input channel.
+using MonoLiveInput = LiveInput<dsp::Q<31>>;
+/// The live history of both input channels.
+using StereoLiveInput = LiveInput<dsp::StereoSample>;
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::pitch_shift

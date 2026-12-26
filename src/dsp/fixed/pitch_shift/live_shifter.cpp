@@ -15,20 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "synth/sources/input/live/live_pitch_shifter.h"
-#include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
-#include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_input.h"
-#include "synth/sources/input/live/live_inputs.h"
+module deluge.dsp.fixed.pitch_shift;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
-import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
-import deluge.dsp.fixed.pitch_shift;
+import deluge.dsp.fixed.noise;
 
-namespace deluge::synth {
+namespace deluge::dsp::fixed::pitch_shift {
 
 template <typename Frame>
 LivePitchShifter<Frame>::LivePitchShifter(int32_t phase_increment) : scheduler_(phase_increment) {
@@ -50,8 +45,8 @@ int32_t LivePitchShifter<Frame>::render(dsp::Q<31>* output_buffer, int32_t num_s
 	if (!placed_) {
 		// The first block: the newer head starts direct at the block's own first frame, so it plays the input as it
 		// arrives until the first hop, with no onset entry noted (quirk Q9)
-		heads_.newer.template on<&Kernel::begin_hop>(typename Kernel::Hop{
-		    .cursor = history.now() - num_samples, .kind = dsp::fixed::pitch_shift::HeadKind::DIRECT});
+		heads_.newer.template on<&Kernel::begin_hop>(
+		    typename Kernel::Hop{.cursor = history.now() - num_samples, .kind = HeadKind::DIRECT});
 		placed_ = true;
 	}
 
@@ -78,11 +73,6 @@ int32_t LivePitchShifter<Frame>::render(dsp::Q<31>* output_buffer, int32_t num_s
 }
 
 template <typename Frame>
-bool LivePitchShifter<Frame>::may_be_removed_without_click() const {
-	return !scheduler_.crossfading() && heads_.newer.state().kind == dsp::fixed::pitch_shift::HeadKind::DIRECT;
-}
-
-template <typename Frame>
 std::span<Frame> LivePitchShifter<Frame>::frames_of(dsp::Q<31>* output_buffer, int32_t num_samples) {
 	if constexpr (std::is_same_v<Frame, dsp::StereoSample>) {
 		return dsp::as_frames(std::span<dsp::Q<31>>{output_buffer, static_cast<std::size_t>(num_samples) * 2});
@@ -104,62 +94,4 @@ void LivePitchShifter<Frame>::configure(dsp::Mono<Kernel>& head, const History& 
 
 template class LivePitchShifter<dsp::Q<31>>;
 template class LivePitchShifter<dsp::StereoSample>;
-
-namespace {
-using MonoShifter = LivePitchShifter<dsp::Q<31>>;
-using StereoShifter = LivePitchShifter<dsp::StereoSample>;
-} // namespace
-
-bool PitchShifter::create(InputChannel channel, int32_t phase_increment) {
-	destroy();
-	stereo_ = channel == InputChannel::Stereo;
-	void* memory = allocMaxSpeed(stereo_ ? sizeof(StereoShifter) : sizeof(MonoShifter));
-	if (memory == nullptr) {
-		return false;
-	}
-	// Placed in the allocator's block, which destroy frees
-	if (stereo_) {
-		new (memory) StereoShifter(phase_increment); // NOLINT(cppcoreguidelines-owning-memory)
-	}
-	else {
-		new (memory) MonoShifter(phase_increment); // NOLINT(cppcoreguidelines-owning-memory)
-	}
-	block_ = memory;
-	return true;
-}
-
-void PitchShifter::destroy() {
-	if (block_ == nullptr) {
-		return;
-	}
-	if (stereo_) {
-		std::destroy_at(static_cast<StereoShifter*>(block_));
-	}
-	else {
-		std::destroy_at(static_cast<MonoShifter*>(block_));
-	}
-	delugeDealloc(block_);
-	block_ = nullptr;
-}
-
-int32_t PitchShifter::render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
-                             dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment, int32_t interpolation_buffer_size,
-                             const InputRing& ring, const LiveInputs& inputs, dsp::fixed::Cong& noise) {
-	if (stereo_) {
-		return static_cast<StereoShifter*>(block_)->render(output_buffer, num_samples, phase_increment, amplitude,
-		                                                   amplitude_increment, interpolation_buffer_size, ring,
-		                                                   inputs.of<dsp::StereoSample>(), noise);
-	}
-	return static_cast<MonoShifter*>(block_)->render(output_buffer, num_samples, phase_increment, amplitude,
-	                                                 amplitude_increment, interpolation_buffer_size, ring,
-	                                                 inputs.of<dsp::Q<31>>(), noise);
-}
-
-bool PitchShifter::may_be_removed_without_click() const {
-	if (stereo_) {
-		return static_cast<const StereoShifter*>(block_)->may_be_removed_without_click();
-	}
-	return static_cast<const MonoShifter*>(block_)->may_be_removed_without_click();
-}
-
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::pitch_shift

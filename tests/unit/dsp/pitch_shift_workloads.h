@@ -27,7 +27,6 @@
 
 #include "board_config.h"
 #include "reference_live_pitch_shifter.h"
-#include "synth/sources/input/input_channel.h"
 
 #include <algorithm>
 #include <array>
@@ -47,7 +46,7 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace pitch_shift_workloads {
 
-using deluge::synth::InputChannel;
+using deluge::dsp::fixed::pitch_shift::InputChannel;
 namespace ref = deluge::dsp::test::reference_pitch_shift;
 
 /// @brief The signal a workload feeds the input.

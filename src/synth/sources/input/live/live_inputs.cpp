@@ -16,28 +16,28 @@
  */
 #include "synth/sources/input/live/live_inputs.h"
 #include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
-#include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_input.h"
 #include "synth/types/osc_type.h"
 
 import std;
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
 namespace {
 /// @brief A new history of @p channel, or nullptr if there is no memory for it.
 template <typename Frame>
-[[nodiscard]] LiveInput<Frame>* make(InputChannel channel) {
-	void* memory = allocMaxSpeed(sizeof(LiveInput<Frame>));
+[[nodiscard]] dsp::fixed::pitch_shift::LiveInput<Frame>* make(dsp::fixed::pitch_shift::InputChannel channel) {
+	void* memory = allocMaxSpeed(sizeof(dsp::fixed::pitch_shift::LiveInput<Frame>));
 	if (memory == nullptr) {
 		return nullptr;
 	}
-	return new (memory) LiveInput<Frame>(channel); // NOLINT(cppcoreguidelines-owning-memory): the store frees it
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the store frees it
+	return new (memory) dsp::fixed::pitch_shift::LiveInput<Frame>(channel);
 }
 
 template <typename Frame>
-void release(LiveInput<Frame>* input) {
+void release(dsp::fixed::pitch_shift::LiveInput<Frame>* input) {
 	if (input != nullptr) {
 		std::destroy_at(input);
 		delugeDealloc(input);
@@ -45,13 +45,13 @@ void release(LiveInput<Frame>* input) {
 }
 
 /// @brief The channel of the mono history @p type reads, if it reads one.
-[[nodiscard]] std::optional<InputChannel> mono_channel(OscType type) {
+[[nodiscard]] std::optional<dsp::fixed::pitch_shift::InputChannel> mono_channel(OscType type) {
 	switch (type) {
 	case OscType::InputL:
 	case OscType::InputStereo:
-		return InputChannel::Left;
+		return dsp::fixed::pitch_shift::InputChannel::Left;
 	case OscType::InputR:
-		return InputChannel::Right;
+		return dsp::fixed::pitch_shift::InputChannel::Right;
 	default:
 		return std::nullopt;
 	}
@@ -69,7 +69,7 @@ LiveInputStore LiveInputStore::for_type(OscType type) {
 		store.inputs_.mono = make<dsp::Q<31>>(*channel);
 	}
 	if (type == OscType::InputStereo) {
-		store.inputs_.stereo = make<dsp::StereoSample>(InputChannel::Stereo);
+		store.inputs_.stereo = make<dsp::StereoSample>(dsp::fixed::pitch_shift::InputChannel::Stereo);
 	}
 	return store;
 }

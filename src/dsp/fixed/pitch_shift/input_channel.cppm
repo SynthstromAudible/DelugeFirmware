@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.dsp.fixed.pitch_shift:input_channel;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief Which slice of the host's live input a live-input @ref Source plays — the synth-native channel vocabulary.
 ///
@@ -31,4 +32,4 @@ enum class InputChannel : uint8_t {
 	Stereo, ///< both channels (configured); folds to @ref Left when no stereo input is present
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::pitch_shift

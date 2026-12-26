@@ -115,6 +115,7 @@ src/dsp/fixed/osc/table_oscillator.cppm raw=0 boundary=3
 src/dsp/fixed/pitch/fine_tune.cppm raw=0 boundary=3
 src/dsp/fixed/pitch_shift/hop_scheduler.cppm raw=0 boundary=17
 src/dsp/fixed/pitch_shift/input_history.cppm raw=0 boundary=3
+src/dsp/fixed/pitch_shift/live_input.cpp raw=0 boundary=1
 src/dsp/fixed/pitch_shift/percussive_search.cppm raw=0 boundary=4
 src/dsp/fixed/pitch_shift/play_head.cppm raw=0 boundary=2
 src/dsp/fixed/reverb/freeverb.cppm raw=0 boundary=7
@@ -190,7 +191,6 @@ src/synth/modulation/lfo.h raw=0 boundary=13
 src/synth/modulation/lfo_sync.h raw=0 boundary=1
 src/synth/sources/dx7/dx7_source.cpp raw=0 boundary=3
 src/synth/sources/input/input_source.cpp raw=0 boundary=2
-src/synth/sources/input/live/live_input.cpp raw=0 boundary=1
 src/synth/sources/sample/sample_source.cpp raw=0 boundary=2
 src/synth/sources/source_slot.cpp raw=0 boundary=1
 src/synth/sources/source_table.h raw=0 boundary=1

@@ -28,14 +28,14 @@
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/live/live_input.h"
 #include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/live_pitch_shifter.h"
+#include "synth/sources/input/live/pitch_shifter.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 import deluge.dsp.fixed.sample_read;
 import deluge.base.numeric.int_limits;
 
@@ -114,8 +114,8 @@ alignas(16) std::array<int32_t, SSI_RX_BUFFER_NUM_SAMPLES * NUM_MONO_INPUT_CHANN
 template <typename T>
 using Storage = std::array<uint64_t, (sizeof(T) + 7) / 8>;
 /// The live inputs' storage, in SDRAM: about 32 and 64 KB.
-PLACE_SDRAM_BSS Storage<synth::MonoLiveInput> mono_input_storage;
-PLACE_SDRAM_BSS Storage<synth::StereoLiveInput> stereo_input_storage;
+PLACE_SDRAM_BSS Storage<dsp::fixed::pitch_shift::MonoLiveInput> mono_input_storage;
+PLACE_SDRAM_BSS Storage<dsp::fixed::pitch_shift::StereoLiveInput> stereo_input_storage;
 
 /// A 32-bit hash, the murmur3 finaliser: the percussive signal's noise and burst starts.
 constexpr uint32_t hash32(uint32_t x) {
@@ -152,7 +152,7 @@ public:
 	[[nodiscard]] const int32_t* ring_end() const override { return input_ring.data() + input_ring.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}
 	/// The block's view of the ring, as the input source makes it from the port.
-	[[nodiscard]] synth::InputRing ring() const {
+	[[nodiscard]] dsp::fixed::pitch_shift::InputRing ring() const {
 		return {.begin = ring_begin(), .end = ring_end(), .read_pos = ring_read_pos(), .now = sample_time()};
 	}
 	/// The case's live input.
@@ -165,11 +165,13 @@ public:
 		// Placed in the storage above, destroyed by drop_input
 		if (stereo) {
 			stereo_input_storage.fill(0);
-			stereo_ = new (stereo_input_storage.data()) synth::StereoLiveInput(synth::InputChannel::Stereo); // NOLINT
+			stereo_ = new (stereo_input_storage.data())
+			    dsp::fixed::pitch_shift::StereoLiveInput(dsp::fixed::pitch_shift::InputChannel::Stereo); // NOLINT
 		}
 		else {
 			mono_input_storage.fill(0);
-			mono_ = new (mono_input_storage.data()) synth::MonoLiveInput(synth::InputChannel::Left); // NOLINT
+			mono_ = new (mono_input_storage.data())
+			    dsp::fixed::pitch_shift::MonoLiveInput(dsp::fixed::pitch_shift::InputChannel::Left); // NOLINT
 		}
 	}
 	void advance(std::size_t n) { time_ += static_cast<uint32_t>(n); }
@@ -186,8 +188,8 @@ private:
 		}
 	}
 
-	synth::MonoLiveInput* mono_ = nullptr;
-	synth::StereoLiveInput* stereo_ = nullptr;
+	dsp::fixed::pitch_shift::MonoLiveInput* mono_ = nullptr;
+	dsp::fixed::pitch_shift::StereoLiveInput* stereo_ = nullptr;
 	uint32_t time_ = 0;
 };
 
@@ -260,7 +262,8 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 			     : static_cast<int32_t>(f * 0x0100'0000U);
 	}
 	rig.port.make_input(config_.stereo);
-	const auto channel = config_.stereo ? synth::InputChannel::Stereo : synth::InputChannel::Left;
+	const auto channel =
+	    config_.stereo ? dsp::fixed::pitch_shift::InputChannel::Stereo : dsp::fixed::pitch_shift::InputChannel::Left;
 	rig.shifter.destroy();
 	std::ignore = rig.shifter.create(channel, config_.phase_increment);
 	rig.noise.seed(0x1234'5678);

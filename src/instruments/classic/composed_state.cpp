@@ -24,11 +24,11 @@
 #include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
 #include "synth/modulation/lfo_state.h"
-#include "synth/sources/input/input_channel.h"
 #include "synth/sources/source_state.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
+import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::instruments::classic {
 
@@ -56,24 +56,24 @@ OscType type_of(synth::VaShape shape) {
 	return static_cast<OscType>(std::to_underlying(shape));
 }
 
-synth::InputChannel channel_of(OscType type) {
+dsp::fixed::pitch_shift::InputChannel channel_of(OscType type) {
 	switch (type) {
 	case OscType::InputR:
-		return synth::InputChannel::Right;
+		return dsp::fixed::pitch_shift::InputChannel::Right;
 	case OscType::InputStereo:
-		return synth::InputChannel::Stereo;
+		return dsp::fixed::pitch_shift::InputChannel::Stereo;
 	default:
-		return synth::InputChannel::Left;
+		return dsp::fixed::pitch_shift::InputChannel::Left;
 	}
 }
 
-OscType type_of(synth::InputChannel channel) {
+OscType type_of(dsp::fixed::pitch_shift::InputChannel channel) {
 	switch (channel) {
-	case synth::InputChannel::Right:
+	case dsp::fixed::pitch_shift::InputChannel::Right:
 		return OscType::InputR;
-	case synth::InputChannel::Stereo:
+	case dsp::fixed::pitch_shift::InputChannel::Stereo:
 		return OscType::InputStereo;
-	case synth::InputChannel::Left:
+	case dsp::fixed::pitch_shift::InputChannel::Left:
 		break;
 	}
 	return OscType::InputL;

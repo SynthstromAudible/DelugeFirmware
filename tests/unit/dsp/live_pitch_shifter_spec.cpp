@@ -15,20 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live pitch shifter (synth/sources/input/live/live_pitch_shifter.h) over every workload
-// (pitch_shift_workloads.h): it must make its records (pitch_shift_component_records.h), which differ from the legacy
-// classes' (pitch_shift_workload_records.h) only on the workloads its quirk fixes reach. `./dbt test --update unit`
-// re-records them.
+// The live pitch shifter (dsp/fixed/pitch_shift/live_shifter.cppm, through its handle
+// synth/sources/input/live/pitch_shifter.h) over every workload (pitch_shift_workloads.h): it must make its records
+// (pitch_shift_component_records.h), which differ from the legacy classes' (pitch_shift_workload_records.h) only on the
+// workloads its quirk fixes reach. `./dbt test --update unit` re-records them.
 
 #include "pitch_shift_component_records.h"
 #include "pitch_shift_workload_records.h"
 #include "pitch_shift_workloads.h"
 
 #include "support/golden_update.h"
-#include "synth/sources/input/input_channel.h"
-#include "synth/sources/input/live/live_input.h" // IWYU pragma: keep — defines the LiveInput template the spec instantiates
 #include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/live_pitch_shifter.h"
+#include "synth/sources/input/live/pitch_shifter.h"
 
 #include <algorithm>
 #include <array>
@@ -48,6 +46,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
+import deluge.dsp.fixed.pitch_shift;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
@@ -55,7 +54,7 @@ namespace {
 
 namespace golden = deluge::test::golden;
 namespace pw = pitch_shift_workloads;
-using deluge::synth::InputChannel;
+using deluge::dsp::fixed::pitch_shift::InputChannel;
 
 constexpr std::string_view kHeader = "tests/unit/dsp/pitch_shift_component_records.h";
 
@@ -71,22 +70,22 @@ class WorkloadInput {
 public:
 	explicit WorkloadInput(InputChannel channel) {
 		if (channel == InputChannel::Stereo) {
-			stereo_ = std::make_unique<deluge::synth::StereoLiveInput>(channel);
+			stereo_ = std::make_unique<deluge::dsp::fixed::pitch_shift::StereoLiveInput>(channel);
 		}
 		else {
-			mono_ = std::make_unique<deluge::synth::MonoLiveInput>(channel);
+			mono_ = std::make_unique<deluge::dsp::fixed::pitch_shift::MonoLiveInput>(channel);
 		}
 	}
 	/// @brief Block @p b's view of the ring.
-	[[nodiscard]] static deluge::synth::InputRing ring(const pw::BlockInput& b) {
+	[[nodiscard]] static deluge::dsp::fixed::pitch_shift::InputRing ring(const pw::BlockInput& b) {
 		return {.begin = b.ring_begin, .end = b.ring_end, .read_pos = b.read_pos, .now = b.time};
 	}
 	/// @brief The history, as the oscillator's store hands it to its voices.
 	[[nodiscard]] deluge::synth::LiveInputs inputs() const { return {.mono = mono_.get(), .stereo = stereo_.get()}; }
 
 private:
-	std::unique_ptr<deluge::synth::MonoLiveInput> mono_;
-	std::unique_ptr<deluge::synth::StereoLiveInput> stereo_;
+	std::unique_ptr<deluge::dsp::fixed::pitch_shift::MonoLiveInput> mono_;
+	std::unique_ptr<deluge::dsp::fixed::pitch_shift::StereoLiveInput> stereo_;
 };
 
 /// The pitch shifter as a workload system: the shared live input, and its shifters.
@@ -123,7 +122,7 @@ private:
 } // namespace
 
 // clang-format off
-describe live_pitch_shifter("deluge::synth::LivePitchShifter", ${
+describe live_pitch_shifter("deluge::dsp::fixed::pitch_shift::LivePitchShifter", ${
 	it("renders each workload as recorded", _ {
 		const bool updating = kRecordsHere && golden::updating();
 		for (const pw::Workload& w : pw::all_workloads()) {

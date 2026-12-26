@@ -20,30 +20,24 @@
 
 import std;
 import deluge.dsp.core;
+import deluge.dsp.fixed.pitch_shift;
 
 /// @file
 /// @brief The live histories an input oscillator owns, and the view of them its voices read.
 
 namespace deluge::synth {
 
-template <typename Frame>
-class LiveInput;
-/// The live history of the left or the right input channel.
-using MonoLiveInput = LiveInput<dsp::Q<31>>;
-/// The live history of both input channels.
-using StereoLiveInput = LiveInput<dsp::StereoSample>;
-
 /// @brief The histories an input oscillator's voices read, borrowed from its @ref LiveInputStore.
 /// @details The mono history is the oscillator's channel's (left or right); a stereo oscillator has the stereo history
 /// and the left one, which its shifters read when no stereo input was plugged in at their note's start. Either may be
 /// absent: not an input type, or out of memory.
 struct LiveInputs {
-	MonoLiveInput* mono = nullptr;
-	StereoLiveInput* stereo = nullptr;
+	dsp::fixed::pitch_shift::MonoLiveInput* mono = nullptr;
+	dsp::fixed::pitch_shift::StereoLiveInput* stereo = nullptr;
 
 	/// @brief The history a shifter of @p Frame reads.
 	template <typename Frame>
-	[[nodiscard]] LiveInput<Frame>* of() const {
+	[[nodiscard]] dsp::fixed::pitch_shift::LiveInput<Frame>* of() const {
 		if constexpr (std::is_same_v<Frame, dsp::StereoSample>) {
 			return stereo;
 		}

@@ -15,32 +15,28 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "synth/sources/input/input_channel.h"
+export module deluge.dsp.fixed.pitch_shift:live_shifter;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
 import deluge.dsp.fixed.noise;
-import deluge.dsp.fixed.pitch_shift;
+import :hop_scheduler;
+import :input_history;
+import :live_input;
+import :play_head;
 
-namespace deluge::synth {
-
-struct InputRing;
-template <typename Frame>
-class LiveInput;
-struct LiveInputs;
+export namespace deluge::dsp::fixed::pitch_shift {
 
 /// @brief One voice's live pitch shifter over a mono (@p Frame dsp::Q<31>) or stereo (dsp::StereoSample) input.
 /// @details Two play heads over the channel's live history, cross-faded at each hop: the @ref
-/// dsp::fixed::pitch_shift::HopScheduler cuts each block into segments at its hops and gives each head's amplitude
-/// across a segment, and each head renders the segment in place as a @ref dsp::fixed::pitch_shift::PlayHead kernel.
+/// HopScheduler cuts each block into segments at its hops and gives each head's amplitude
+/// across a segment, and each head renders the segment in place as a @ref PlayHead kernel.
 template <typename Frame>
 class LivePitchShifter {
 public:
-	using Kernel = dsp::fixed::pitch_shift::PlayHead<Frame>;
-	using History = dsp::fixed::pitch_shift::InputHistory<Frame>;
+	using Kernel = PlayHead<Frame>;
+	using History = InputHistory<Frame>;
 
 	/// @brief A shifter starting at @p phase_increment.
 	explicit LivePitchShifter(int32_t phase_increment);
@@ -57,48 +53,20 @@ public:
 	                             dsp::fixed::Cong& noise);
 
 	/// @brief Whether the shifter can go without a click: no crossfade running and the newer head reading direct.
-	[[nodiscard]] bool may_be_removed_without_click() const;
+	[[nodiscard]] constexpr bool may_be_removed_without_click() const {
+		return !scheduler_.crossfading() && heads_.newer.state().kind == HeadKind::DIRECT;
+	}
 
 private:
-	using Scheduler = dsp::fixed::pitch_shift::HopScheduler<Frame>;
+	using Scheduler = HopScheduler<Frame>;
 
 	[[nodiscard]] static std::span<Frame> frames_of(dsp::Q<31>* output_buffer, int32_t num_samples);
 	void configure(dsp::Mono<Kernel>& head, const History& history, int32_t phase_increment, int32_t which_kernel,
 	               int32_t interpolation_buffer_size);
 
 	Scheduler scheduler_;
-	dsp::fixed::pitch_shift::PlayHeads<Frame> heads_{};
+	PlayHeads<Frame> heads_{};
 	bool placed_ = false; ///< The newer head has been placed at the input's first block.
 };
 
-extern template class LivePitchShifter<dsp::Q<31>>;
-extern template class LivePitchShifter<dsp::StereoSample>;
-
-/// @brief A voice's live pitch shifter, mono or stereo as its input channel: one allocation, made when the voice's
-/// pitch leaves the input's own.
-/// @details A handle: ownership is explicit, as the pooled sources it lives in are reused rather than destroyed, so the
-/// owner calls @ref destroy and nothing frees the shifter behind it.
-class PitchShifter {
-public:
-	/// @brief Makes the shifter for @p channel at @p phase_increment. @return false if the allocator had no room.
-	[[nodiscard]] bool create(InputChannel channel, int32_t phase_increment);
-	/// @brief Frees the shifter, if there is one.
-	void destroy();
-	[[nodiscard]] bool exists() const { return block_ != nullptr; }
-	/// @brief Whether the shifter's input is stereo, so its output is interleaved frames.
-	[[nodiscard]] bool stereo() const { return stereo_; }
-
-	/// @brief Renders through the shifter of the input's frame, reading its history from @p inputs.
-	/// @copydetails LivePitchShifter::render
-	[[nodiscard]] int32_t render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
-	                             dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
-	                             int32_t interpolation_buffer_size, const InputRing& ring, const LiveInputs& inputs,
-	                             dsp::fixed::Cong& noise);
-	[[nodiscard]] bool may_be_removed_without_click() const;
-
-private:
-	void* block_ = nullptr; ///< The allocator's block holding one instantiation.
-	bool stereo_ = false;
-};
-
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::pitch_shift

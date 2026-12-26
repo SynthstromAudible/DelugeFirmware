@@ -14,13 +14,13 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "synth/sources/input/live/live_input.h"
-#include "synth/sources/input/input_channel.h"
+
+module deluge.dsp.fixed.pitch_shift;
 
 import std.compat;
 import deluge.dsp.core;
 
-namespace deluge::synth {
+namespace deluge::dsp::fixed::pitch_shift {
 
 namespace {
 /// @brief The codec's sample at @p word: its words are Q31 samples.
@@ -77,4 +77,4 @@ void LiveInput<Frame>::ingest(int32_t n, const InputRing& ring) {
 template class LiveInput<dsp::Q<31>>;
 template class LiveInput<dsp::StereoSample>;
 
-} // namespace deluge::synth
+} // namespace deluge::dsp::fixed::pitch_shift
