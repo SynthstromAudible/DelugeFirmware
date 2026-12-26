@@ -190,13 +190,21 @@ public:
 	bool activeIfNoSolo;
 
 	/// Clip colour offset lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] int16_t colourOffset() const { return docClip_->fields.colour_offset; }
-	void setColourOffset(int32_t newOffset) { docClip_->fields.colour_offset = static_cast<int16_t>(newOffset); }
+	[[nodiscard]] int16_t colourOffset() const { return fields().colour_offset; }
+	void setColourOffset(int32_t newOffset) {
+		if (fields().colour_offset != static_cast<int16_t>(newOffset)) {
+			write_fields().colour_offset = static_cast<int16_t>(newOffset);
+		}
+	}
 
 	const ClipType type;
 	/// Clip section lives in the DOM DocClip (see loopLength()). 255 = arrangement-only.
-	[[nodiscard]] uint8_t section() const { return docClip_->fields.section; }
-	void setSection(uint8_t newSection) { docClip_->fields.section = newSection; }
+	[[nodiscard]] uint8_t section() const { return fields().section; }
+	void setSection(uint8_t newSection) {
+		if (fields().section != newSection) {
+			write_fields().section = newSection;
+		}
+	}
 	/// @brief This new clip made an arrangement-only one: in no section, and never playing by itself (an instance plays
 	///        it).
 	void make_arrangement_only() {
@@ -231,21 +239,30 @@ public:
 	/// @param newName The new name; uniqueness within the track is the caller's to check.
 	void setName(std::string_view newName) {
 		name = newName;
-		docClip_->fields.name = name;
+		if (fields().name != name) {
+			write_fields().name = name;
+		}
 	}
 	/// @brief Set the clip's direction in its record and on the clip, leaving its play position as it is.
 	/// @param mode The new direction.
 	void setSequenceDirectionModeRaw(SequenceDirection mode) {
 		sequenceDirectionMode = mode;
-		docClip_->fields.sequence_direction = mode;
+		if (fields().sequence_direction != mode) {
+			write_fields().sequence_direction = mode;
+		}
 	}
-	[[nodiscard]] int32_t loopLength() const { return docClip_->fields.loop_length; }
+	/// @brief The clip's own fields (its record's DocClipFields), to read.
+	[[nodiscard]] const deluge::project::DocClipFields& fields() const { return docClip_->fields; }
+	/// @brief The clip's own fields, to write: noted first into the open capture frame (project::Song::
+	///        note_clip_fields), except on the render tier, whose writes (a take lengthening its clip) no step holds.
+	[[nodiscard]] deluge::project::DocClipFields& write_fields();
+	[[nodiscard]] int32_t loopLength() const { return fields().loop_length; }
 	void setLoopLength(int32_t newLength) {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_LENGTH);
-		if (newLength != docClip_->fields.loop_length) {
+		if (newLength != fields().loop_length) {
 			timedMainKeysStale_ = true; // main's lanes were timed against the old length: forgotten at the next save
+			write_fields().loop_length = newLength;
 		}
-		docClip_->fields.loop_length = newLength;
 	}
 	/// The name a clip's own param set's main keys are kept under in its record's extras (project/main_keys.h).
 	static constexpr std::string_view kClipParamsKey = "paramsMainKeys";
@@ -291,8 +308,12 @@ public:
 	[[nodiscard]] uint32_t id() const { return id_; }
 
 	/// Clip launch style lives in the DOM DocClip (see loopLength()).
-	[[nodiscard]] LaunchStyle launchStyle() const { return docClip_->fields.launch_style; }
-	void setLaunchStyle(LaunchStyle s) { docClip_->fields.launch_style = s; }
+	[[nodiscard]] LaunchStyle launchStyle() const { return fields().launch_style; }
+	void setLaunchStyle(LaunchStyle s) {
+		if (fields().launch_style != s) {
+			write_fields().launch_style = s;
+		}
+	}
 	int64_t fillEventAtTickCount;
 	bool overdubsShouldCloneOutput{};
 

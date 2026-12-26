@@ -12,6 +12,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/version_capture.h"
 
@@ -31,6 +32,8 @@ InstrumentClip* instrument_clip(::Song& song, project::ClipAddress address) {
 
 std::expected<Inverse, Error> MultiplyClip::apply(Context& ctx) {
 	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	// The length and direction its own inverse undoes: no pair of the clip's fields beside it
+	const project::ShieldedStores<project::ClipFieldRecords> fields{ctx.model};
 	InstrumentClip* clip = instrument_clip(ctx.song, clip_);
 	if (clip == nullptr) {
 		return std::unexpected(Error::BUG);
