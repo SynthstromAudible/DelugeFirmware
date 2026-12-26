@@ -28,5 +28,7 @@ target_include_directories(deluge_synth PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 # synth/types/ and synth/modulation/patch_source.h; the synth-boundary and synth-no-definitions rules
 # (scripts/layers.toml) hold it to that.
 target_include_directories(deluge_synth PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../deluge)
-target_link_libraries(deluge_synth PUBLIC deluge_dsp deluge_plugin_types deluge_base deluge_synth_source deluge_synth_engine
-                                           deluge_synth_voice PRIVATE argon_module etl::etl)
+target_link_libraries(deluge_synth
+    PUBLIC deluge_dsp deluge_plugin_types deluge_plugin deluge_base deluge_synth_source deluge_synth_engine
+           deluge_synth_voice
+    PRIVATE argon_module etl::etl)

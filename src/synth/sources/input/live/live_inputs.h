@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "plugin/memory_service.h"
 #include "synth/types/osc_type.h"
 
 import std;
@@ -50,7 +51,8 @@ struct LiveInputs {
 /// @brief The live histories an input oscillator owns.
 /// @details Made on the interaction tier (@ref for_type allocates) and handed to the render by @ref swap, which the
 /// owner runs inside the host's audio-excluded section; the histories it swapped out are freed with the store they
-/// went to, after the section. The render only reads @ref inputs and writes the histories.
+/// went to, after the section. The render only reads @ref inputs and writes the histories. Each history is freed
+/// through the memory it was made from, which travels with it on a swap.
 class LiveInputStore {
 public:
 	LiveInputStore() = default;
@@ -60,9 +62,10 @@ public:
 	LiveInputStore(LiveInputStore&& other) noexcept { swap(other); }
 	LiveInputStore& operator=(LiveInputStore&&) = delete;
 
-	/// @brief The histories an oscillator of @p type reads, made afresh: none unless @p type is an input type. A
-	/// history that cannot be allocated is left absent.
-	[[nodiscard]] static LiveInputStore for_type(OscType type);
+	/// @brief The histories an oscillator of @p type reads, made afresh from @p memory: none unless @p type is an input
+	/// type. A history @p memory refuses is left absent.
+	/// @param memory Where the histories come from; it must outlive this store and every store it swaps with.
+	[[nodiscard]] static LiveInputStore for_type(OscType type, plugin::MemoryService& memory);
 
 	/// @brief Whether this holds exactly the histories @p type reads, every one present.
 	[[nodiscard]] bool holds_for(OscType type) const;
@@ -75,6 +78,7 @@ public:
 
 private:
 	LiveInputs inputs_{};
+	plugin::MemoryService* memory_ = nullptr; ///< Where the histories came from; null when it holds none.
 };
 
 } // namespace deluge::synth

@@ -10,12 +10,14 @@ deps = [
     "dsp_fixed",
     "dsp_fp",
     "plugin_types",
+    "plugin",
     "synth_source",
     "synth_engine",
     "synth_voice",
     "base",
     "contract",
     "numeric",
+    "text",
 ]
 private_deps = ["argon", "neon", "etl"]
 link_deps = ["effects", "dsp_closure"]
