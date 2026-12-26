@@ -156,7 +156,7 @@ void follow_held_lanes(Action& step, ::Song& song, project::CapturedVersions cap
 			continue;
 		}
 		try {
-			held[i]->fold(std::move(lanes[i]), song);
+			static_cast<void>(held[i]->fold(std::move(lanes[i]), song)); // FoldRule::Always takes every pair
 		} catch (deluge::exception&) {
 			actionLogger.note_record_failed();
 		}
@@ -218,7 +218,7 @@ RecordPairs* frame_record_holding(Action& step, const project::ParamAddress& lan
 ///        lanes go back before that inverse does. The lanes of a melodic row the frame makes or drops stay with the
 ///        row's pair: one record judges both before restoring either, so an undo drops the row its lanes are on and a
 ///        redo makes it before its lanes go back.
-void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured) {
+void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured, FoldRule rule) {
 	// A lane whose param records no unautomated change (the tempo, which its setting's record holds) is no step's
 	// while it stays unautomated
 	std::erase_if(captured.template of<project::ParamLaneRecords>(), [&](const auto& pair) {
@@ -247,7 +247,11 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 			project::CapturedVersions one;
 			one.template of<project::ParamLaneRecords>().push_back(std::move(*it));
 			try {
-				holder->fold(std::move(one), song);
+				// A lane a write between changed (FoldRule::Continues) goes to the lane record instead
+				project::CapturedVersions rest = holder->fold(std::move(one), song, rule);
+				for (auto& pair : rest.template of<project::ParamLaneRecords>()) {
+					lanes.template of<project::ParamLaneRecords>().push_back(std::move(pair));
+				}
 			} catch (deluge::exception&) {
 				actionLogger.note_record_failed();
 			}
@@ -261,12 +265,17 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 	}
 	if (RecordPairs* held = lane_record_of(step); held != nullptr && !undone_before(step, *held)) {
 		try {
-			held->fold(std::move(lanes), song);
+			lanes = held->fold(std::move(lanes), song, rule);
 		} catch (deluge::exception&) {
 			actionLogger.note_record_failed();
+			return;
 		}
-		return;
+		if (lanes.empty()) {
+			return;
+		}
 	}
+	// A lane record of their own: the step's first, one an inverse stands newer than, or (FoldRule::Continues) one for
+	// the lanes a write between changed, newer than the record that would not take them
 	Inverse pairs = make_inverse<RecordPairs>(std::move(lanes), &song);
 	if (pairs) {
 		static_cast<RecordPairs&>(*pairs).set_lanes();
@@ -276,7 +285,8 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 
 } // namespace
 
-void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run) {
+void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured, std::optional<RunKey> run,
+                  FoldRule rule) {
 	// A row made or dropped in a clip that does not hold its rows' presence (a kit row, which comes and goes with its
 	// drum) is no step's to make or drop: its drum's own records bring it back
 	std::erase_if(captured.template of<project::NoteRowRecords>(), [&](const auto& pair) {
@@ -287,7 +297,7 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 	}
 	// The step's lane pairs are a record of their own (RecordPairs::set_lanes), added before this frame's other pairs
 	// so it stands older than them: the step's lane record takes them in wherever it stands
-	hold_lanes(step, song, captured);
+	hold_lanes(step, song, captured, rule);
 	if (captured.empty()) {
 		// An edit of lanes alone (a lane shift): its run is the lane record's, which holds_run() finds
 		if (RecordPairs* held = run ? lane_record_of(step) : nullptr; held != nullptr && !held->run()) {
@@ -311,13 +321,18 @@ void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured
 				static_cast<RecordPairs*>(inverse)->set_run(*run); // the run's first pairs
 			}
 			try {
-				static_cast<RecordPairs*>(inverse)->fold(std::move(captured), song);
+				captured = static_cast<RecordPairs*>(inverse)->fold(std::move(captured), song, rule);
 			} catch (deluge::exception&) {
 				actionLogger.note_record_failed();
+				return;
 			}
-			return;
+			if (captured.empty()) {
+				return;
+			}
 		}
 	}
+	// A record of their own: the step's first, one newer than a record that is not record pairs, or
+	// (FoldRule::Continues) one for the records a write between changed, newer than the record that would not take them
 	Inverse pairs = make_inverse<RecordPairs>(std::move(captured), &song);
 	if (pairs && run) {
 		static_cast<RecordPairs&>(*pairs).set_run(*run);

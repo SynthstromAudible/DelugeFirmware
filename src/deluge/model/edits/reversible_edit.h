@@ -193,11 +193,19 @@ void lead_newest_pairs(Action& step);
 ///        breaks the history.
 void record_inverse(Action& step, Inverse inverse);
 
+/// @brief Which of a frame's pairs the step's record pairs take in (RecordPairs::fold).
+enum class FoldRule : uint8_t {
+	Always,    ///< every pair: a record the step holds keeps its before and takes the frame's after
+	Continues, ///< a pair whose before is the after the step holds (a take's frame): a record a write no step holds
+	           ///< changed between keeps a pair of its own, newer, so undo leaves that write standing
+};
+
 /// @brief Records @p captured, the versions owner records held either side of a change already made (a recording's
-///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, else
-///        added, holding the kit rows they name in @p song. No room breaks the history.
+///        commit), into @p step: taken in by the step's newest record pairs when they are its newest record, by
+///        @p rule, else added, holding the kit rows they name in @p song. What the record does not take is added as a
+///        record of its own, newer. No room breaks the history.
 void record_pairs(Action& step, ::Song& song, project::CapturedVersions captured,
-                  std::optional<RunKey> run = std::nullopt);
+                  std::optional<RunKey> run = std::nullopt, FoldRule rule = FoldRule::Always);
 
 /// @brief Folds @p captured, the versions owner records held either side of an edit made with no step of its own (a
 ///        write no gesture made: a menu's setup, a take's name, the render's queued table writes), into the newest
