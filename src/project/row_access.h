@@ -35,9 +35,6 @@ struct RowAccess {
 	/// @return Whether @p clip makes and drops its own rows (a melodic clip's); false where something else does (a kit
 	///         clip's rows come and go with their drums). Null: every clip does.
 	bool (*holds_presence)(const Song& song, ClipId clip, void* context){nullptr};
-	/// @return Whether @p clip records a take, whose render writes its rows' end chunks: a version of its row then
-	///         copies them rather than share them. Null: no clip does.
-	bool (*recording)(const Song& song, ClipId clip, void* context){nullptr};
 	/// @return The record of a row made at @p address from @p version (its y and id), nullptr where none could be
 	///         made (another row holds its y, or there is no room). Null: none is made.
 	DocNoteRow* (*make)(Song& song, const NoteRowAddress& address, const DocNoteRow& version, void* context){nullptr};

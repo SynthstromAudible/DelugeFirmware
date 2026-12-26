@@ -271,7 +271,7 @@ public:
 	                         ParamManager* newParamManager, InstrumentClip* favourClipForCloningParamManager = nullptr);
 
 	void expectEvent() override;
-	int32_t getDistanceToNextNote(Note* givenNote, ModelStackWithNoteRow* modelStack);
+	int32_t getDistanceToNextNote(const Note* givenNote, ModelStackWithNoteRow* modelStack);
 	void reGetParameterAutomation(ModelStackWithTimelineCounter* modelStack) override;
 	void stopAllNotesForMIDIOrCV(ModelStackWithTimelineCounter* modelStack);
 	void sendMIDIPGM();

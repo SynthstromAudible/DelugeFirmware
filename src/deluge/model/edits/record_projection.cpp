@@ -223,12 +223,13 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 	};
 	restore_each(Way::Drop);
 	restore_each(Way::There);
-	// A row put back at another pitch takes its place in its clip's order (rows are kept sorted, and found, by the
-	// pitch the row itself holds: it takes its record's)
+	// A melodic row put back at another pitch takes its place in its clip's order (its rows are kept sorted, and
+	// found, by the pitch the row itself holds: it takes its record's). A kit clip's rows keep the order the user gave
+	// them, whatever their y.
 	std::vector<project::ClipId> sorted;
 	for (std::size_t i = 0; i < pairs.size(); i++) {
 		const project::ClipId id = pairs[i].key.clip;
-		if (ways[i] != Way::There || std::ranges::contains(sorted, id)) {
+		if (ways[i] != Way::There || std::ranges::contains(sorted, id) || !ctx.model.holds_row_presence(id)) {
 			continue;
 		}
 		sorted.push_back(id);

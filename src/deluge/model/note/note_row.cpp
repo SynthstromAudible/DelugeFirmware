@@ -122,14 +122,14 @@ NoteRow::NoteRow(int16_t newY) {
 //  - firstOldDrumName: NOT copied — a clone starts with no owned drum-name list
 //  - ignoreNoteOnsBefore_ / ignoreUntil / ignoredTicks: transient playback state, reset
 NoteRow::NoteRow(NoteRow const& other)
-    : y_(other.y_), muted_(other.muted_), mutedBeforeStemExport(other.mutedBeforeStemExport),
-      exportStem(other.exportStem), loopLengthIfIndependent_(other.loopLengthIfIndependent_),
+    : y_(other.y()), muted_(other.muted()), mutedBeforeStemExport(other.mutedBeforeStemExport),
+      exportStem(other.exportStem), loopLengthIfIndependent_(other.loopLengthIfIndependent()),
       lastProcessedPosIfIndependent(other.lastProcessedPosIfIndependent),
       repeatCountIfIndependent(other.repeatCountIfIndependent),
       currentlyPlayingReversedIfIndependent(other.currentlyPlayingReversedIfIndependent),
-      sequenceDirectionMode_(other.sequenceDirectionMode_), noteDefaults_(other.note_defaults()), drum(other.drum),
+      sequenceDirectionMode_(other.sequenceDirectionMode()), noteDefaults_(other.note_defaults()), drum(other.drum),
       unbound_notes_(other.docNoteRow_ == nullptr ? other.unbound_notes_ : NoteVector{}),
-      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset_),
+      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset()),
       sequenced(other.sequenced), ignoreNoteOnsBefore_(0), loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
 	// Deep-clone the automation/param collections through the clone()-dispatched path.
@@ -161,6 +161,12 @@ void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::proje
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
 	if (docNoteRow_ != nullptr) {
 		unbound_notes_.swap(docNoteRow_->notes); // the row held none while bound
+		// The record's scalars, which a restore may have written alone, held from here on
+		y_ = docNoteRow_->y;
+		muted_ = docNoteRow_->muted;
+		colourOffset_ = docNoteRow_->colour_offset;
+		loopLengthIfIndependent_ = docNoteRow_->loop_length_if_independent;
+		sequenceDirectionMode_ = docNoteRow_->sequence_direction;
 		noteDefaults_ = docNoteRow_->note_defaults;
 	}
 	docNoteRow_.set(d, model);
@@ -358,7 +364,7 @@ void NoteRow::getRowSquareInfo(int32_t effectiveLength, SquareEdges edges,
 		int32_t i = notes().first_at_or_after(lastNoteSquareEndPos) - 1;
 
 		// Get that last note (nullptr if i == -1, i.e. all notes lie at/after the right edge)
-		Note* note = write_notes().try_get(i);
+		const Note* note = notes().try_get(i);
 
 		// now we're going to iterate backwards from right edge
 		// in order to update all squares in the note row with the note info
@@ -390,7 +396,7 @@ void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edge
 			int32_t i = notes().first_at_or_after(squareInfo.squareEndPos) - 1;
 
 			// Get that last note (nullptr if i == -1, i.e. all notes lie at/after the square's right edge)
-			Note* note = write_notes().try_get(i);
+			const Note* note = notes().try_get(i);
 
 			// Update square info with note info found
 			addNotesToSquareInfo(effectiveLength, squareInfo, i, &note);
@@ -413,7 +419,8 @@ void NoteRow::getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edge
 /// 4) the square is part of a tail of a previous note (SQUARE_NOTE_TAIL)
 /// returns number of notes in a square
 /// returns average velocity for a square
-void NoteRow::addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note) {
+void NoteRow::addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex,
+                                   const Note** note) {
 	bool gotFirstNoteParams = false;
 	// does the note fall within the square we're looking at
 	if (*note && ((*note)->pos >= squareInfo.squareStartPos) && ((*note)->pos < squareInfo.squareEndPos)) {
@@ -442,7 +449,7 @@ void NoteRow::addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareIn
 			// ok we've used this note, so let's move to next one (nullptr once we pass the first note,
 			// noteIndex == -1, which drops us out of the loop and into the wrap-around branch below)
 			noteIndex--;
-			*note = write_notes().try_get(noteIndex);
+			*note = notes().try_get(noteIndex);
 		}
 	}
 	// Or if the note starts left of this square, or there's no note there which means we'll look at the final
@@ -450,7 +457,7 @@ void NoteRow::addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareIn
 	else if ((*note && (*note)->pos < squareInfo.squareStartPos) || (noteIndex == -1)) {
 		bool wrapping = (noteIndex == -1);
 		if (wrapping) {
-			*note = write_notes().try_get_last();
+			*note = notes().try_get_last();
 		}
 		int32_t noteEnd = (*note)->pos + (*note)->length;
 		if (wrapping) {
@@ -2402,7 +2409,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		if (noteTailsAllowed) {
 
 			// Investigate whether there's a wrapped note
-			Note* lastNote = (Note*)&notes()[numNotesBefore - 1];
+			Note* lastNote = &write_notes()[numNotesBefore - 1];
 
 			int32_t lengthBeforeWrap = oldLoopLength - lastNote->pos;
 			lengthAfterWrap = lastNote->length - lengthBeforeWrap;
@@ -2427,7 +2434,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 						}
 					}
 
-					Note* oldNote = (Note*)&notes()[iOld];
+					const Note* oldNote = &notes()[iOld];
 					int32_t newPos = oldNote->pos;
 					int32_t newLength = oldNote->length;
 
@@ -2447,7 +2454,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					}
 
 					int32_t iNew = iNewWithinRepeat + numNotesBefore * r;
-					Note* newNote = (Note*)&notes()[iNew];
+					Note* newNote = &write_notes()[iNew];
 					newNote->pos = newPos;
 					newNote->length = newLength;
 					newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -2465,7 +2472,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 		// No-tails (e.g. one-shot samples):
 		else {
 
-			Note* firstNote = (Note*)&notes()[0];
+			const Note* firstNote = &notes()[0];
 			bool anythingAtZero = (firstNote->pos == 0);
 
 			for (int32_t r = 1; r < numRepeatsRoundedUp; r++) { // For each repeat
@@ -2481,7 +2488,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 						}
 					}
 
-					Note* oldNote = (Note*)&notes()[iOld];
+					const Note* oldNote = &notes()[iOld];
 					int32_t newPos = oldNote->pos;
 
 					if (r & 1) {
@@ -2498,7 +2505,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					}
 
 					int32_t iNew = iNewWithinRepeat + numNotesBefore * r;
-					Note* newNote = (Note*)&notes()[iNew];
+					Note* newNote = &write_notes()[iNew];
 					newNote->pos = newPos;
 					newNote->length = 1;
 					newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -3517,7 +3524,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 		if (clip->allowNoteTails(thisModelStack)) {
 
 			// Investigate whether there's a wrapped note
-			Note* lastNote = &otherNoteRow->write_notes()[numToInsert - 1];
+			const Note* lastNote = &otherNoteRow->notes()[numToInsert - 1];
 
 			int32_t lengthBeforeWrap = otherNoteRowLength - lastNote->pos;
 			int32_t lengthAfterWrap = lastNote->length - lengthBeforeWrap;
@@ -3527,7 +3534,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 			// the end of this NoteRow *before* we do the appending.
 			if (anyWrapping && pingpongingGenerally) {
 				if (insertIndex) {
-					Note* lastNoteMe = (Note*)&notes()[insertIndex - 1];
+					Note* lastNoteMe = &write_notes()[insertIndex - 1];
 					int32_t distanceFromEnd = offset - lastNoteMe->pos;
 					if (lastNoteMe->length > distanceFromEnd) {
 						lastNoteMe->length = distanceFromEnd + lengthBeforeWrap;
@@ -3541,7 +3548,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 					iOld = numToInsert - 1; // In case of wrapping
 				}
 
-				Note* oldNote = &otherNoteRow->write_notes()[iOld];
+				const Note* oldNote = &otherNoteRow->notes()[iOld];
 
 				int32_t newLength = oldNote->length;
 				int32_t newPos = otherNoteRowLength - oldNote->pos - newLength;
@@ -3556,7 +3563,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 					}
 				}
 
-				Note* newNote = (Note*)&notes()[insertIndex++];
+				Note* newNote = &write_notes()[insertIndex++];
 				newNote->pos = newPos + offset;
 				newNote->length = newLength;
 				newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -3571,7 +3578,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 		// No-tails (e.g. one-shot samples):
 		else {
 
-			Note* firstNote = &otherNoteRow->write_notes()[0];
+			const Note* firstNote = &otherNoteRow->notes()[0];
 			bool anythingAtZero = (firstNote->pos == 0);
 
 			for (int32_t iNewWithinRepeat = 0; iNewWithinRepeat < numToInsert; iNewWithinRepeat++) {
@@ -3580,14 +3587,14 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 					iOld += numToInsert;
 				}
 
-				Note* oldNote = &otherNoteRow->write_notes()[iOld];
+				const Note* oldNote = &otherNoteRow->notes()[iOld];
 
 				int32_t newPos = -oldNote->pos;
 				if (newPos < 0) {
 					newPos += otherNoteRowLength;
 				}
 
-				Note* newNote = (Note*)&notes()[insertIndex++];
+				Note* newNote = &write_notes()[insertIndex++];
 				newNote->pos = newPos + offset;
 				newNote->length = 1;
 				newNote->probability = static_cast<uint8_t>(oldNote->probability);
@@ -3604,7 +3611,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 	else {
 
 		for (int32_t i = 0; i < numToInsert; i++) {
-			Note* oldNote = &otherNoteRow->write_notes()[i];
+			const Note* oldNote = &otherNoteRow->notes()[i];
 			Note* newNote = &write_notes()[insertIndex++];
 			newNote->pos = oldNote->pos + offset;
 			newNote->length = oldNote->length;

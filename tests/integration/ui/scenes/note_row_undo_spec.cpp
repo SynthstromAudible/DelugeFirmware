@@ -148,6 +148,15 @@ project::NoteRowAddress kit_row_address(uint8_t y) {
 	                      : project::NoteRowAddress{};
 }
 
+/// The current clip's row ids, in its order.
+std::vector<uint32_t> row_order() {
+	std::vector<uint32_t> order;
+	for (const NoteRow& row : getCurrentInstrumentClip()->noteRows) {
+		order.push_back(std::to_underlying(row.row_id().value_or(project::NoteRowId{})));
+	}
+	return order;
+}
+
 /// The current clip's row whose id is @p id; null for none.
 const NoteRow* row_with_id(project::NoteRowId id) {
 	return getCurrentInstrumentClip()->find_row(id);
@@ -491,6 +500,40 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(row != nullptr ? keys_of(row->notes()) : std::vector<int32_t>{}).to_equal(keys);
 	});
 
+	it("keeps a kit clip's row order through a note edit's undo", _ {
+		ne::TwinRun run{ne::SongKind::KIT};
+		run.begin();
+		InstrumentClip* clip = getCurrentInstrumentClip();
+		// A loaded kit's rows hold rising y, which a move leaves as it is
+		for (int32_t i = 0; i < std::ssize(clip->noteRows); i++) {
+			clip->noteRows[i].setY(static_cast<int16_t>(i));
+		}
+		const std::optional<project::NoteRowAddress> first = deluge::bridge::address_of(*clip, clip->noteRows[0]);
+		expect(first.has_value()).to_be_true();
+		if (!first) {
+			return;
+		}
+		expect(deluge::gui::shell_host::clip_edits().move_kit_row(*first, 1)).to_be_true();
+		const std::vector<uint32_t> moved = row_order();
+		const NoteRow* with_notes = nullptr;
+		for (const NoteRow& row : clip->noteRows) {
+			if (!row.notes().empty()) {
+				with_notes = &row;
+				break;
+			}
+		}
+		expect(with_notes).not_().to_be_null();
+		if (with_notes == nullptr) {
+			return;
+		}
+		const std::optional<project::NoteRowAddress> address = deluge::bridge::address_of(*clip, *with_notes);
+		const int32_t key = with_notes->notes()[0].pos;
+		deluge::edits::NudgeNote nudge{address.value_or(project::NoteRowAddress{}), key, 1, false, false};
+		expect(apply_step(*currentSong, nudge, ActionType::NOTE_NUDGE)).to_equal(Error::NONE);
+		expect(undo()).to_be_true();
+		expect(row_order()).to_equal(moved);
+	});
+
 	it("lets the render write a recording row a step holds, with no allocation", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
@@ -510,6 +553,64 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		deluge::edits::NudgeNote nudge{address_at(*f.clip), 1200, 1, false, false};
 		expect(apply_step(*f.song, nudge, ActionType::NOTE_NUDGE)).to_equal(Error::NONE);
 		kept[100] = 1201;
+		const uint32_t allocations = deluge::render_model_allocations();
+		deluge::memory::noteRenderBlock(true);
+		f.clip->finishLinearRecording(stack, nullptr, 0);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge::render_model_allocations()).to_equal(allocations);
+		expect(keys_at(*f.clip)).to_equal(kept);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("lets the render finish a take on a row a step before the take holds, with no allocation", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		changeRootUI(&sessionView);
+		f.clip->setLoopLength(3072);
+		std::vector<int32_t> kept;
+		for (int32_t n = 0; n < 200; n++) {
+			spec::add_note(f.clip, kPitch, n * 12, 1);
+			kept.push_back(n * 12);
+		}
+		f.clip->setLoopLength(kept.back());
+		kept.pop_back(); // the last note sits at the loop's end: the take's finish moves it out
+		actionLogger.deleteAllLogs();
+		deluge::edits::NudgeNote nudge{address_at(*f.clip), 1200, 1, false, false};
+		expect(apply_step(*f.song, nudge, ActionType::NOTE_NUDGE)).to_equal(Error::NONE);
+		kept[100] = 1201;
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		const uint32_t allocations = deluge::render_model_allocations();
+		deluge::memory::noteRenderBlock(true);
+		f.clip->finishLinearRecording(stack, nullptr, 0);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge::render_model_allocations()).to_equal(allocations);
+		expect(keys_at(*f.clip)).to_equal(kept);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("lets the render finish a take on a row an undo in the take put back, with no allocation", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		changeRootUI(&sessionView);
+		f.clip->setLoopLength(3072);
+		std::vector<int32_t> kept;
+		for (int32_t n = 0; n < 200; n++) {
+			spec::add_note(f.clip, kPitch, n * 12, 1);
+			kept.push_back(n * 12);
+		}
+		f.clip->setLoopLength(kept.back());
+		kept.pop_back(); // the last note sits at the loop's end: the take's finish moves it out
+		actionLogger.deleteAllLogs();
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::edits::NudgeNote nudge{address_at(*f.clip), 1200, 1, false, false};
+		expect(apply_step(*f.song, nudge, ActionType::NOTE_NUDGE)).to_equal(Error::NONE);
+		expect(undo()).to_be_true();
 		const uint32_t allocations = deluge::render_model_allocations();
 		deluge::memory::noteRenderBlock(true);
 		f.clip->finishLinearRecording(stack, nullptr, 0);

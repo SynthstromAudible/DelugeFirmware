@@ -517,6 +517,17 @@ describe chunked_pos_vector("the model's sorted container of shared chunks", ${
 		expect(part_changed_bytes(before, after)).to_be_less_than(before.memory_bytes());
 	});
 
+	it("counts a chunk shared at another index as shared", _ {
+		Chunked before = chunked_of(300);
+		before.erase(before.begin() + 3); // room in the first chunk, for the insert below
+		Chunked written = before.share();
+		written[0].value = -1;
+		Chunked inserted = before.share();
+		(void)inserted.insert_sorted(35); // the first chunk grows: every later shared chunk starts one index on
+		expect(inserted.chunk_count()).to_equal(before.chunk_count());
+		expect(part_changed_bytes(before, inserted)).to_equal(part_changed_bytes(before, written));
+	});
+
 	it("reports exhausted memory as an AllocError, leaving the contents as they were", _ {
 		Chunked items = chunked_of(64);
 		test::counts.fail_next_allocation = true;

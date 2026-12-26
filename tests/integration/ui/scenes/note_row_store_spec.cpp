@@ -1,6 +1,7 @@
 // The note-row store an undo step holds versions of: a bound row read as a version sharing its notes, a version put
 // into a present row, an absent melodic row made under its record's id, a row dropped for no version, a version onto
 // an absent kit row or a held pitch refused, and a recording clip's row read with its end chunks its own.
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -19,6 +20,7 @@
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -68,8 +70,12 @@ const NoteRow* row_with_id(InstrumentClip& clip, const project::NoteRowAddress& 
 
 // clang-format off
 describe note_row_store("the note rows an undo step holds versions of", ${
-	it("reads a bound row as a version that shares its notes", _ {
-		spec::SongFixture f = three_notes();
+	it("reads a bound row as a version that shares its notes but for its first and last chunks", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		f.clip->setLoopLength(3072);
+		for (int32_t n = 0; n < 200; n++) {
+			spec::add_note(f.clip, kPitch, n * 12, 1);
+		}
 		const project::NoteRowAddress address = address_at(*f.clip);
 		const project::Shared<project::DocNoteRow> version = NoteRowRecords::live(f.song->project, address);
 		expect(static_cast<bool>(version)).to_be_true();
@@ -78,8 +84,39 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		if (!version || row == nullptr) {
 			return;
 		}
-		expect(keys_of(version->notes)).to_equal(std::vector<int32_t>{0, 24, 48});
-		expect(version->notes.shares_chunk_with(row->notes(), 0)).to_be_true();
+		const std::size_t last = row->notes().chunk_count() - 1;
+		expect(last).to_be_greater_than(1UZ);
+		expect(version->notes.size()).to_equal(200UZ);
+		expect(version->notes.shares_chunk_with(row->notes(), 1)).to_be_true();
+		expect(version->notes.shares_chunk_with(row->notes(), 0)).to_be_false();
+		expect(version->notes.shares_chunk_with(row->notes(), last)).to_be_false();
+	});
+
+	it("reads a row's squares without copying the chunks a version shares", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		f.clip->setLoopLength(3072);
+		for (int32_t n = 0; n < 200; n++) {
+			spec::add_note(f.clip, kPitch, n * 12, 1);
+		}
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const project::Shared<project::DocNoteRow> version = NoteRowRecords::live(f.song->project, address);
+		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
+		expect(row).not_().to_be_null();
+		if (!version || row == nullptr) {
+			return;
+		}
+		std::array<int32_t, kDisplayWidth + 1> edges{};
+		for (int32_t x = 0; x <= kDisplayWidth; x++) {
+			edges[x] = x * 150;
+		}
+		std::array<SquareInfo, kDisplayWidth> info{};
+		row->getRowSquareInfo(3072, edges, info);
+		SquareInfo one{};
+		row->getSquareInfo(7, 3072, edges, one);
+		expect(info[7].numNotes).to_be_greater_than(0);
+		expect(one.numNotes).to_equal(info[7].numNotes);
+		expect(version->notes.shares_chunk_with(row->notes(), 1)).to_be_true();
+		expect(version->notes.shares_chunk_with(row->notes(), 2)).to_be_true();
 	});
 
 	it("puts a version's notes and fields into a present row", _ {
@@ -100,6 +137,39 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 			expect(keys_of(row->notes())).to_equal(std::vector<int32_t>{0, 48});
 			expect(row->muted()).to_be_true();
 		}
+	});
+
+	it("carries a restored row's fields into a copy of the row and past its unbinding", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		const project::Shared<project::DocNoteRow> live = NoteRowRecords::live(f.song->project, address);
+		expect(static_cast<bool>(live)).to_be_true();
+		if (!live) {
+			return;
+		}
+		project::DocNoteRow changed = live->version();
+		changed.muted = true;
+		changed.colour_offset = 7;
+		changed.loop_length_if_independent = 96;
+		changed.sequence_direction = SequenceDirection::REVERSE;
+		NoteRowRecords::restore(f.song->project, address, project::Shared<project::DocNoteRow>::make(changed.version()));
+		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
+		expect(row).not_().to_be_null();
+		if (row == nullptr) {
+			return;
+		}
+		const NoteRow copy{*row};
+		expect(copy.muted()).to_be_true();
+		expect(copy.colourOffset()).to_equal(int8_t{7});
+		expect(copy.loopLengthIfIndependent()).to_equal(96);
+		expect(copy.sequenceDirectionMode()).to_equal(SequenceDirection::REVERSE);
+		auto* record = const_cast<project::DocNoteRow*>(f.song->project.read_note_row(address));
+		row->bindDocNoteRow(nullptr, nullptr);
+		expect(row->muted()).to_be_true();
+		expect(row->colourOffset()).to_equal(int8_t{7});
+		expect(row->loopLengthIfIndependent()).to_equal(96);
+		expect(row->sequenceDirectionMode()).to_equal(SequenceDirection::REVERSE);
+		row->bindDocNoteRow(record, &f.song->project); // the fixture's teardown finds it bound
 	});
 
 	it("makes an absent melodic row under its record's id", _ {

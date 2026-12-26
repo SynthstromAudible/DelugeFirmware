@@ -187,9 +187,8 @@ Shared<DocNoteRow> Song::note_row_version(const NoteRowAddress& address) const {
 	if (row == nullptr) {
 		return {};
 	}
-	const RowAccess& access = row_access_.hook;
-	const bool recording = access.recording != nullptr && access.recording(*this, address.clip, access.context);
-	return Shared<DocNoteRow>::make(recording ? row->version_with_own_ends() : row->version());
+	// The live row keeps its end chunks its own: a take, which may begin on the render at any time, writes them
+	return Shared<DocNoteRow>::make(row->version_with_own_ends());
 }
 
 DocNoteRow* Song::make_note_row(const NoteRowAddress& address, const DocNoteRow& version) {

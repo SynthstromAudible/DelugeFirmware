@@ -3796,7 +3796,7 @@ void InstrumentClip::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Mode
 }
 
 // For the purpose of deciding a region length for parameter automation manual editing
-int32_t InstrumentClip::getDistanceToNextNote(Note* givenNote, ModelStackWithNoteRow* modelStack) {
+int32_t InstrumentClip::getDistanceToNextNote(const Note* givenNote, ModelStackWithNoteRow* modelStack) {
 
 	int32_t distance;
 

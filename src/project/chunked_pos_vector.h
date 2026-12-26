@@ -40,6 +40,8 @@ namespace deluge::project {
 /// chunk left under a quarter full joins a neighbour with room. A reposition, a shift and a shrink move elements in
 /// place and need no room; repeats, a growing resize and a many-element insert build the sequence afresh.
 ///
+/// No chunk is ever empty: an erase that empties one takes it out of the spine. Walks over the spine rely on it.
+///
 /// It remembers the chunk its last search or index landed in, so a walk in order finds each next element there
 /// without searching the spine. Every reader checks the remembered chunk before using it.
 ///
@@ -257,9 +259,14 @@ public:
 	///         by the same pointer (parts.h's changed_bytes reaches it by argument-dependent lookup).
 	friend std::size_t part_changed_bytes(const ChunkedPosVector& before, const ChunkedPosVector& after) {
 		std::size_t bytes = before.spine_.capacity() * sizeof(Entry);
+		// One walk: both spines are in key order, and a chunk they share holds the same last key in each
+		std::size_t at = 0;
 		for (const Entry& entry : before.spine_) {
-			const bool shared =
-			    std::ranges::any_of(after.spine_, [&](const Entry& other) { return other.chunk == entry.chunk; });
+			const int32_t last = std::invoke(key_member, entry.chunk->back());
+			while (at < after.spine_.size() && std::invoke(key_member, after.spine_[at].chunk->back()) < last) {
+				at++;
+			}
+			const bool shared = at < after.spine_.size() && after.spine_[at].chunk == entry.chunk;
 			if (!shared) {
 				bytes += kChunkHeaderBytes + entry.chunk->capacity() * sizeof(T);
 			}

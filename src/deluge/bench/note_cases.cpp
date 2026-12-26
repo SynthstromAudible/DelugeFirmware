@@ -158,12 +158,11 @@ void LongRowCase::setup(std::size_t /*n*/) {
 }
 
 void LongRowCase::block(std::size_t /*n*/) {
-	NoteVector& row = long_row();
 	switch (kind_) {
 	case LongRow::Walk: {
 		// What the render does at each note it reaches: find the next note from the play position, read it, through
 		// the const view the render reads
-		const NoteVector& played = row;
+		const NoteVector& played = long_row();
 		int32_t sum = 0;
 		for (int32_t pos = 0; pos < kLongRowLoop; pos += kLongRowSpacing) {
 			const int32_t i = first_at_or_after(played, pos);
@@ -173,12 +172,14 @@ void LongRowCase::block(std::size_t /*n*/) {
 		sink_ += sum;
 		break;
 	}
-	case LongRow::InsertErase:
+	case LongRow::InsertErase: {
+		NoteVector& row = long_row();
 		if (const std::optional<int32_t> i = insert_sorted(row, kMiddleKey)) {
 			row[static_cast<std::size_t>(*i)].length = 1;
 			delete_at_key(row, kMiddleKey);
 		}
 		break;
+	}
 	case LongRow::Undo:
 		sink_ += static_cast<int64_t>(undo_long_insert(static_cast<uint8_t>(1 + (sink_ & 63))));
 		break;

@@ -162,10 +162,14 @@ void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& v
 	if (row == nullptr) {
 		return;
 	}
-	DocNoteRow back = version->version();
-	// One swap the render sees whole: the row's fields and its notes change together
-	const EditGuard guard{ModelEdit::Nodes};
-	*row = std::move(back);
+	DocNoteRow back =
+	    version->version_with_own_ends(); // the live row's ends its own (DocNoteRow::version_with_own_ends)
+	{
+		// One swap the render sees whole: the row's fields and its notes change together
+		const EditGuard guard{ModelEdit::Nodes};
+		std::swap(*row, back);
+	}
+	// back, the row as it was, is let go of outside the guard
 }
 NoteRowRecords::Noted NoteRowRecords::on_noted(Song& song, Noted noted) {
 	return song.on_row_noted(noted);

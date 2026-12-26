@@ -197,9 +197,11 @@ events become writes to the note records, and an undo applies a transaction's in
       id, a row the step dropped. A kit row's presence stays with its drum (`holds_row_presence`): its row comes back
       with the drum. A step's rows go back drops first, then the rows there, then the rows made, and a row made back is
       judged against the pitches the step's other rows leave.
-    - **The recording copy rule.** A version held for a row of a recording clip holds its own first and last chunks
-      (`DocNoteRow::version_with_own_ends`), the chunks the render writes as a take begins and ends; it shares the
-      rest. The render never writes a shared chunk and never allocates for one.
+    - **The ends copy rule.** A live row never shares its first or last chunk: a version a step holds of it holds its
+      own copies of them (`DocNoteRow::version_with_own_ends`), and a restore leaves the live row its own copies too;
+      the rest is shared. The render writes a row at those chunks as a take begins and ends, and a take may begin on
+      the render at any time, so it never writes a shared chunk and never allocates for one. The rule goes with B-iii,
+      when the render no longer writes rows.
     - Takes still hold their exact note changes (`RecordedNotes`) beside the gesture pairs; per-position take pairs are
       plan B-ii-b.
 - **Still screen-gated:** every other step. `ActionLogger::getNewAction` refuses a step while a menu is the current UI,

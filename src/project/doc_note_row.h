@@ -95,14 +95,16 @@ struct DocNoteRow {
 
 	/// @return A copy whose notes share this row's chunks: what an undo step holds of the row.
 	[[nodiscard]] DocNoteRow version() const { return with_notes(notes.share()); }
-	/// @return As version(), but holding copies of the notes' first and last chunks: a row the render may still write
-	///         at its ends (a recording clip's) then never writes a chunk the version shares.
+	/// @return As version(), but holding copies of the notes' first and last chunks: what a step holds of a live row,
+	///         and what a restore leaves live, so the live row's ends are never shared. A take, which may begin on the
+	///         render, writes a row at its ends, and so never copies (allocates) a chunk there.
 	[[nodiscard]] DocNoteRow version_with_own_ends() const { return with_notes(notes.share_with_own_ends()); }
 
 	/// @return The heap the row holds beyond its own bytes: its notes' chunks.
 	[[nodiscard]] std::size_t heap_bytes() const noexcept { return notes.memory_bytes(); }
 
-	/// @return Whether no note of @p row overlaps the next: a restore leaving two overlapping is refused.
+	/// @return Whether no note of @p row overlaps the next: a restore leaving two overlapping is refused. A last note
+	///         whose tail wraps past the loop's end into the first note is not judged: the record holds no loop length.
 	friend bool validate(const DocNoteRow& row) {
 		const NoteSequence& notes = row.notes;
 		for (std::size_t i = 1; i < notes.size(); i++) {

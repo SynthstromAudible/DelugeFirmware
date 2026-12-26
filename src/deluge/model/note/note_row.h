@@ -68,7 +68,7 @@ class ModelStackWithNoteRow;
 class ParamManagerForTimeline;
 
 struct SquareInfo {
-	Note* firstNote{};
+	const Note* firstNote{};
 	int32_t squareStartPos{};
 	int32_t squareEndPos{};
 	int32_t numNotes{};
@@ -253,10 +253,10 @@ private:
 	int16_t y_{0}; // This has to be at the top (first data member; the NoteRowVector sort key)
 
 public:
-	// Scalars y/muted/loopLengthIfIndependent/sequenceDirection/colourOffset: the DocNoteRow is the authoritative
-	// persistence store (save/load go through these accessors/setters); the engine `*_` fields are synced derived
-	// caches. They stay because NoteRow is a moved-by-value container element (an inline owned doc would dangle) and
-	// y_/colourOffset_ must stay engine-side anyway.
+	// Scalars y/muted/loopLengthIfIndependent/sequenceDirection/colourOffset: while the row is bound, its DocNoteRow
+	// holds them (save/load and every read go through these accessors/setters, and an undo's restore writes the record
+	// alone); the engine `*_` fields hold them while it is not, taken from the record as it unbinds. They stay because
+	// NoteRow is a moved-by-value container element (an inline owned doc would dangle) and y_ is the rows' sort key.
 	int16_t y() const { return docNoteRow_ != nullptr ? docNoteRow_->y : y_; }
 	void setY(int16_t v) {
 		if (v != y_) {
@@ -409,7 +409,7 @@ public:
 	void getRowSquareInfo(int32_t effectiveLength, SquareEdges edges, std::span<SquareInfo, kDisplayWidth> out);
 	/// @brief What square @p x of this row holds in the window @p edges describes.
 	void getSquareInfo(int32_t x, int32_t effectiveLength, SquareEdges edges, SquareInfo& squareInfo);
-	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, Note** note);
+	void addNotesToSquareInfo(int32_t effectiveLength, SquareInfo& squareInfo, int32_t& noteIndex, const Note** note);
 	void calculateSquareAverages(SquareInfo& squareInfo);
 	Error clearArea(int32_t areaStart, int32_t areaWidth, ModelStackWithNoteRow* modelStack, uint32_t wrapEditLevel,
 	                bool actuallyExtendNoteAtStartOfArea = false);

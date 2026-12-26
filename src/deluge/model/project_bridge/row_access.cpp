@@ -43,11 +43,6 @@ bool holds_presence(const project::Song& /*song*/, project::ClipId id, void* con
 	return clip == nullptr || clip->output == nullptr || clip->output->type != OutputType::KIT;
 }
 
-bool recording(const project::Song& /*song*/, project::ClipId id, void* context) {
-	::InstrumentClip* clip = clip_of(context, id);
-	return clip != nullptr && clip->getCurrentlyRecordingLinearly();
-}
-
 project::DocNoteRow* make(project::Song& /*song*/, const project::NoteRowAddress& address,
                           const project::DocNoteRow& version, void* context) {
 	::InstrumentClip* clip = clip_of(context, address.clip);
@@ -84,8 +79,7 @@ bool drop(project::Song& /*song*/, const project::NoteRowAddress& address, void*
 } // namespace
 
 void install_row_access(::Song& song) {
-	song.project.set_row_access(
-	    {.holds_presence = &holds_presence, .recording = &recording, .make = &make, .drop = &drop, .context = &song});
+	song.project.set_row_access({.holds_presence = &holds_presence, .make = &make, .drop = &drop, .context = &song});
 }
 
 } // namespace deluge::bridge
