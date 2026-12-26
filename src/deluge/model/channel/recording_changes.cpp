@@ -117,16 +117,27 @@ void record_entry(Action& step, project::NoteRowAddress row, edits::RecordedNote
 	}
 }
 
-/// Makes @p change's row in its clip and adds its note there; records the add into @p steps when it is undone with
-/// the take.
-void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainStep& steps) {
+/// Adds @p change's note to its row: the row it names (NOTE_ADDED), or the clip's row at its y, made where the clip
+/// lacks one (NOTE_DEFERRED), unrecorded: undo keeps a row a note made. The add is a frame of the take's in its pass's
+/// step when it is undone with the take.
+void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainStep& steps) {
 	if (clip.type != ClipType::INSTRUMENT) {
 		return;
 	}
 	auto& instrument_clip = static_cast<::InstrumentClip&>(clip);
-	NoteRow* row = instrument_clip.getNoteRowForYNote(change.y);
-	if (row == nullptr) {
-		row = instrument_clip.create_note_row_for_pitch(change.y); // unrecorded: undo keeps a row a note made
+	NoteRow* row = nullptr;
+	if (change.kind == RecordingChange::Kind::NOTE_ADDED) {
+		int32_t index = 0;
+		row = instrument_clip.find_row(change.row, &index);
+		if (row == nullptr) {
+			return; // its row went, and the note's undo with it
+		}
+	}
+	else {
+		row = instrument_clip.getNoteRowForYNote(change.y);
+		if (row == nullptr) {
+			row = instrument_clip.create_note_row_for_pitch(change.y);
+		}
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* with_row =
@@ -141,22 +152,15 @@ void make_deferred_note(::Song& song, ::Clip& clip, const RecordingChange& chang
 		note.iterance = row->getDefaultIterance();
 		note.fill = row->getDefaultFill(with_row);
 	}
-	if (row->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill, with_row)
-	    == 0) {
-		return; // a note is there already
-	}
-	if (!change.still_active) {
+	Action* const step = change.record && !change.arrangement ? steps.get(change.pass) : nullptr;
+	bool added = false;
+	edits::record_take_writes(song, step, [&] {
+		added = row->attemptNoteAdd(note.pos, note.length, note.velocity, note.probability, note.iterance, note.fill,
+		                            with_row)
+		        != 0;
+	});
+	if (added && change.kind == RecordingChange::Kind::NOTE_DEFERRED && !change.still_active) {
 		row->ignoreNoteOnsBefore_ = 1; // it sounded when struck: the row's first pass does not play it again
-	}
-	const std::optional<project::NoteRowId> row_id = row->row_id();
-	if (!change.record || change.arrangement || !row_id) {
-		return;
-	}
-	Action* step = steps.get(change.pass);
-	const int32_t index = row->notes().first_at_or_after(note.pos);
-	if (step != nullptr && index < std::ssize(row->notes())) {
-		record_entry(*step, project::NoteRowAddress{.clip = change.clip, .row = *row_id},
-		             {.kind = edits::RecordedNotes::Entry::Kind::ADDED, .after = row->notes()[index]});
 	}
 }
 
@@ -170,8 +174,8 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	if (clip == nullptr) {
 		return; // its take went, and its undo with it
 	}
-	if (change.kind == Kind::NOTE_DEFERRED) {
-		make_deferred_note(song, *clip, change, steps);
+	if (change.kind == Kind::NOTE_ADDED || change.kind == Kind::NOTE_DEFERRED) {
+		land_note(song, *clip, change, steps);
 		return;
 	}
 	if (change.kind == Kind::TAKE_ABORTED) {
@@ -210,10 +214,9 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 	case Kind::NOTE_MOVED_OUT:
 		record_entry(*step, row, {.kind = Entry::Kind::REMOVED, .before = change.before});
 		break;
-	case Kind::NOTE_ADDED:
-		record_entry(*step, row, {.kind = Entry::Kind::ADDED, .after = change.after});
-		break;
 	case Kind::CLIP_EXTENDED:
+	case Kind::NOTE_ADDED:
+	case Kind::NOTE_DEFERRED:
 	case Kind::AUDIO_TAKE_FINISHED:
 		break; // landed above
 	default:

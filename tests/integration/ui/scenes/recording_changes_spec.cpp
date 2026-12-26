@@ -12,6 +12,7 @@
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
@@ -23,6 +24,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/take_facts.h"
 #include "model/edits/take_writes.h"
+#include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -330,6 +332,73 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		expect(notes_at(f, 60)).to_equal(std::size_t{1});
 		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
 		expect(f.clip->getNoteRowForYNote(60)->notes()[0].length).to_equal(24);
+		fresh(*f.song);
+	});
+
+	it("lands a take's early notes at the drain as its pair, with no render write", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 48, 12);
+		fresh(*f.song);
+		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
+		melodic.earlyNotes[60] = {.velocity = 90, .still_active = true};
+		melodic.earlyNotes[64] = {.velocity = 80, .still_active = true};
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		const uint32_t writes = deluge::render_record_writes();
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge::render_record_writes()).to_equal(writes);
+		expect(notes_at(f, 60)).to_equal(1UZ);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(notes_at(f, 60)).to_equal(2UZ);
+		expect(notes_at(f, 64)).to_equal(1UZ);
+		const Action* take = actionLogger.firstAction[BEFORE];
+		expect(take != nullptr ? take->nextAction : nullptr).to_be_null();
+		expect(records_in_newest_step()).to_equal(pairs_in(take).size());
+		expect(pairs_count<deluge::project::NoteRowRecords>(take)).to_equal(2UZ);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(notes_at(f, 60)).to_equal(1UZ);
+		expect(notes_at(f, 64)).to_equal(0UZ);
+		expect(f.clip->getNoteRowForYNote(64)).not_().to_be_null(); // a row a note made is kept
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(notes_at(f, 60)).to_equal(2UZ);
+		expect(notes_at(f, 64)).to_equal(1UZ);
+		fresh(*f.song);
+	});
+
+	it("keeps a struck early note from playing twice", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 48, 12);
+		fresh(*f.song);
+		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
+		melodic.earlyNotes[60] = {.velocity = 90, .still_active = false};
+		melodic.earlyNotes[64] = {.velocity = 80, .still_active = false};
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		deluge::memory::noteRenderBlock(true);
+		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
+		deluge::memory::noteRenderBlock(false);
+		expect(f.clip->getNoteRowForYNote(60)->ignoreNoteOnsBefore_).to_equal(1U);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(f.clip->getNoteRowForYNote(64)->ignoreNoteOnsBefore_).to_equal(1U);
+		fresh(*f.song);
+	});
+
+	it("skips the reports of a clip that went", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 48, 12);
+		fresh(*f.song);
+		const ClipId id = id_of(*f.clip);
+		render_extend(*f.clip, f.clip->loopLength() * 2);
+		deluge::channel::note_recording_change({.kind = Kind::NOTE_ADDED, .clip = id, .row = row_address(f, 60).row, .row_defaults = true, .after = note_of(0, 1)});
+		deluge::channel::note_recording_change({.kind = Kind::NOTE_DEFERRED, .clip = id, .y = 64, .record = true, .row_defaults = true, .after = note_of(0, 1)});
+		ClipArray& clips = f.song->live.clips.session_clips;
+		clips.erase(clips.begin() + clips.getIndexForClip(f.clip));
+		f.song->deleteClipObject(f.clip, false, InstrumentRemoval::NONE);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(actionLogger.firstAction[BEFORE]).to_be_null();
+		expect(actionLogger.history_broken()).to_be_false();
 		fresh(*f.song);
 	});
 

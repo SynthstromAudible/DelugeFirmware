@@ -28,12 +28,12 @@ class Song;
 
 /// The changes the render makes to a recording take, on their way to undo.
 ///
-/// The render records no undo. Where it changes a take (its loop-end extend, a finish's lengthen and move, a start's
-/// early notes, an audio take's sample), it notes the change here, with the recording pass it was made in, in a fixed
-/// table it allocates nothing for. The interaction tier drains the table where no gesture holds a step (the commit
-/// before every job, an undo or redo, a live note's entry, an interaction-tier start) and records each change's exact
-/// inverse by id into its pass's RECORD step, as an Edit's is recorded. A change that needs something the render does
-/// not make (a note whose row the clip lacks) is made by the drain too.
+/// The render records no undo, and writes no record of a take's extend or its early notes: it notes what happened here,
+/// with the recording pass it happened in, in a fixed table it allocates nothing for. The interaction tier drains the
+/// table where no gesture holds a step (the commit before every job, an undo or redo, a live note's entry, an
+/// interaction-tier start) and makes the writes, each a frame of the take's whose version pairs its pass's RECORD step
+/// holds (edits::record_take_writes). A finish's lengthen and move, and an audio take's sample, the render writes; the
+/// drain records their undo by id.
 namespace deluge::channel {
 
 /// The changes noted between two drains.
@@ -50,7 +50,7 @@ struct RecordingChange {
 		CLIP_EXTENDED,       ///< The take's length grew at its loop end, to @ref new_length.
 		NOTE_LENGTHENED,     ///< The note on @ref row became @ref after from @ref before.
 		NOTE_MOVED_OUT,      ///< The note @ref before left @ref row (moved into the next overdub).
-		NOTE_ADDED,          ///< The note @ref after was added to @ref row.
+		NOTE_ADDED,          ///< The note @ref after waits for the drain to add it to @ref row.
 		NOTE_DEFERRED,       ///< The note @ref after waits for the drain to make the clip's row at @ref y and add it.
 		AUDIO_TAKE_FINISHED, ///< An audio take took its sample, which its clip's holder has: its record to land.
 		TAKE_ABORTED,        ///< An audio take was aborted: a step holding only its start goes.
@@ -62,7 +62,8 @@ struct RecordingChange {
 	int16_t y = 0;                  ///< NOTE_DEFERRED: the pitch of the row to make.
 	bool record = true;             ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's);
 	                                ///< AUDIO_TAKE_FINISHED: whether its sample is (not an unfinished auto-overdub's).
-	bool row_defaults = false;      ///< NOTE_DEFERRED: whether it takes the new row's probability, iterance and fill.
+	bool row_defaults = false;      ///< NOTE_ADDED, NOTE_DEFERRED: whether it takes the row's probability, iterance and
+	                                ///< fill.
 	bool still_active = false;      ///< NOTE_DEFERRED: whether its note may still sound into the row; when not, the row
 	                                ///< ignores note-ons at its start, so the struck note is not played twice.
 	bool arrangement = false;       ///< Noted while recording the arrangement, which records no undo (set when noted).
@@ -71,7 +72,7 @@ struct RecordingChange {
 	                                ///< its attack softens.
 	uint32_t new_length = 0;        ///< CLIP_EXTENDED: the length the render reached.
 	Note before;                    ///< NOTE_LENGTHENED, NOTE_MOVED_OUT: the note as it was.
-	Note after;                     ///< NOTE_LENGTHENED, NOTE_ADDED, NOTE_DEFERRED: the note as it is.
+	Note after;                     ///< NOTE_LENGTHENED: the note as it is; NOTE_ADDED, NOTE_DEFERRED: the note to add.
 };
 
 /// @brief [audio] [interaction] Notes @p change; on a full table the history breaks at the next drain.

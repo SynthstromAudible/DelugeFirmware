@@ -142,17 +142,30 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
-/// @brief Notes the note @p row just took at @p pos into @p clip's take: its undo removes it.
-void note_take_note_added(const InstrumentClip& clip, NoteRow& row, int32_t pos) {
+/// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
+///        take's step (the render writes no record). A row no record holds takes it here, unrecorded.
+void note_early_note(const InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* stack, uint8_t velocity,
+                     bool still_active) {
+	if (!still_active) {
+		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
+		// again
+		row.ignoreNoteOnsBefore_ = 1;
+	}
 	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
-	const int32_t index = row.notes().first_at_or_after(pos);
-	if (!row_id || index >= std::ssize(row.notes())) {
+	if (!row_id) {
+		(void)row.attemptNoteAdd(0, 1, velocity, row.getDefaultProbability(), row.getDefaultIterance(),
+		                         row.getDefaultFill(stack), stack);
 		return;
 	}
+	Note early;
+	early.pos = 0;
+	early.length = 1;
+	early.velocity = velocity;
 	deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_ADDED,
 	                                        .clip = deluge::project::ClipId{clip.id()},
 	                                        .row = *row_id,
-	                                        .after = row.notes()[index]});
+	                                        .row_defaults = true,
+	                                        .after = early});
 }
 
 } // namespace
@@ -649,21 +662,8 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 				NoteRow* noteRow = getNoteRowForDrum(
 				    thisDrum, &noteRowIndex); // Remember, I'm planning to introduce a faster search/index for this
 				if (noteRow) {
-					ModelStackWithNoteRow* modelStackWithNoteRow = modelStack->addNoteRow(noteRowIndex, noteRow);
-					int32_t probability = noteRow->getDefaultProbability();
-					Iterance iterance = noteRow->getDefaultIterance();
-					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					if (noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow)
-					    != 0) {
-						note_take_note_added(*this, *noteRow, 0);
-					}
-					if (!thisDrum->earlyNoteStillActive) {
-						model_log::debug("skipping next note"_f);
-
-						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
-						// note-ons until at least tick 1 to avoid double-playing that note
-						noteRow->ignoreNoteOnsBefore_ = 1;
-					}
+					note_early_note(*this, *noteRow, modelStack->addNoteRow(noteRowIndex, noteRow),
+					                static_cast<uint8_t>(velocity), thisDrum->earlyNoteStillActive);
 				}
 			}
 		}
@@ -694,18 +694,8 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 						 .after = early});
 				}
 				else {
-					int32_t probability = noteRow->getDefaultProbability();
-					Iterance iterance = noteRow->getDefaultIterance();
-					int32_t fill = noteRow->getDefaultFill(modelStackWithNoteRow);
-					if (noteRow->attemptNoteAdd(0, 1, velocity, probability, iterance, fill, modelStackWithNoteRow)
-					    != 0) {
-						note_take_note_added(*this, *noteRow, 0);
-					}
-					if (!still_active) {
-						// We just inserted a note-on for an "early" note that is still sounding at time 0, so ignore
-						// note-ons until at least tick 1 to avoid double-playing that note
-						noteRow->ignoreNoteOnsBefore_ = 1;
-					}
+					note_early_note(*this, *noteRow, modelStackWithNoteRow, static_cast<uint8_t>(velocity),
+					                still_active);
 				}
 			}
 
