@@ -181,6 +181,38 @@ bool undone_before(const Action& step, const RecordPairs& lanes) {
 	return false;
 }
 
+/// @return The record pairs of @p step, its lane record aside, that hold @p lane's pair, or that made or dropped the
+///         melodic row it is on; null where none does.
+RecordPairs* frame_record_holding(Action& step, const project::ParamAddress& lane) {
+	for (Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+		if (inverse == nullptr || inverse->merge_key() != MergeKey::RECORD_PAIRS || inverse->is_lane_record()) {
+			continue;
+		}
+		auto& record = static_cast<RecordPairs&>(*inverse);
+		const project::CapturedVersions& pairs = record.pairs();
+		if (std::ranges::contains(pairs.template of<project::ParamLaneRecords>(), lane,
+		                          &project::PairsOf<project::ParamLaneRecords>::value_type::key)) {
+			return &record;
+		}
+		const bool made_its_row =
+		    std::ranges::any_of(pairs.template of<project::NoteRowRecords>(), [&](const auto& pair) {
+			    if (!pair.before == !pair.after) {
+				    return false;
+			    }
+			    const project::DocNoteRow& row = pair.before ? *pair.before : *pair.after;
+			    return project::OwnerId::note_row(std::to_underlying(pair.key.clip), row.y) == lane.owner;
+		    });
+		if (made_its_row) {
+			return &record;
+		}
+	}
+	return nullptr;
+}
+
 /// @brief Takes the lane pairs out of @p captured into @p step's lane record (RecordPairs::set_lanes): its newest,
 ///        made where the step holds none, or where an inverse stands newer than it (undone_before), so this edit's
 ///        lanes go back before that inverse does. The lanes of a melodic row the frame makes or drops stay with the
@@ -205,14 +237,25 @@ void hold_lanes(Action& step, ::Song& song, project::CapturedVersions& captured)
 			come_and_go.push_back(project::OwnerId::note_row(std::to_underlying(pair.key.clip), row.y));
 		}
 	}
-	project::CapturedVersions lanes;
 	auto& kept = captured.template of<project::ParamLaneRecords>();
-	const auto held_by_row = std::ranges::partition(
+	const auto to_lane_record = std::ranges::partition(
 	    kept, [&](const auto& pair) { return std::ranges::contains(come_and_go, pair.key.owner); });
-	for (auto it = held_by_row.begin(); it != held_by_row.end(); ++it) {
+	project::CapturedVersions lanes;
+	for (auto it = to_lane_record.begin(); it != to_lane_record.end(); ++it) {
+		// A lane an earlier frame's pairs hold, or whose row they made, goes on in that record: one lane, one pair
+		if (RecordPairs* holder = frame_record_holding(step, it->key); holder != nullptr) {
+			project::CapturedVersions one;
+			one.template of<project::ParamLaneRecords>().push_back(std::move(*it));
+			try {
+				holder->fold(std::move(one), song);
+			} catch (deluge::exception&) {
+				actionLogger.note_record_failed();
+			}
+			continue;
+		}
 		lanes.template of<project::ParamLaneRecords>().push_back(std::move(*it));
 	}
-	kept.erase(held_by_row.begin(), held_by_row.end());
+	kept.erase(to_lane_record.begin(), to_lane_record.end());
 	if (lanes.empty()) {
 		return;
 	}

@@ -1600,6 +1600,44 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		actionLogger.deleteAllLogs();
 		spec::make_current(nullptr);
 	});
+	it("undoes a joined transpose whose second turn moves MPE on a row its first turn made", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::make_current(f.song);
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		note_at(f, 60, 0, 12);
+		note_at(f, 61, 24, 12);
+		note_at(f, 62, 48, 12);
+		mpe_nodes(f, 60, {0, 6});
+		mpe_nodes(f, 61, {24, 30}, 3);
+		mpe_nodes(f, 62, {48, 54}, 5);
+		actionLogger.deleteAllLogs();
+		const std::vector<LaneSeen> before{mpe_seen(f, 60), mpe_seen(f, 61), mpe_seen(f, 62)};
+		const std::size_t rows = rows_of(f);
+		const auto turn = [&](std::initializer_list<std::pair<int32_t, int32_t>> notes) {
+			std::vector<deluge::edits::NoteMove> moves;
+			for (const auto& [pitch, pos] : notes) {
+				NoteRow* row = f.clip->getNoteRowForYNote(pitch);
+				moves.push_back({.from = *deluge::bridge::address_of(*f.clip, *row), .pos = pos, .to = project::PitchRow{.clip = project::ClipId{f.clip->id()}, .pitch = static_cast<int16_t>(pitch + 1)}, .length = std::nullopt, .expression = {}});
+			}
+			deluge::edits::Context ctx{*f.song, f.song->project};
+			deluge::edits::MoveNotes edit{{f.clip->id()}, std::move(moves)};
+			return deluge::edits::apply(ctx, edit, deluge::edits::StepOpening{.type = ActionType::NOTE_EDIT, .addition = ActionAddition::ALLOWED});
+		};
+		expect(turn({{60, 0}, {61, 24}, {62, 48}})).to_equal(Error::NONE);
+		expect(turn({{61, 0}, {62, 24}, {63, 48}})).to_equal(Error::NONE);
+		expect(actionLogger.firstAction[BEFORE]->nextAction).to_be_null(); // one step
+		const std::vector<LaneSeen> after{mpe_seen(f, 62), mpe_seen(f, 63), mpe_seen(f, 64)};
+		expect(undo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 61), mpe_seen(f, 62)}).to_equal(before);
+		expect(rows_of(f)).to_equal(rows);
+		expect(redo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 62), mpe_seen(f, 63), mpe_seen(f, 64)}).to_equal(after);
+		expect(undo()).to_equal(true);
+		expect(std::vector<LaneSeen>{mpe_seen(f, 60), mpe_seen(f, 61), mpe_seen(f, 62)}).to_equal(before);
+		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
 	it("gives a held note's MPE back for its next move, as before", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		spec::make_current(f.song);
