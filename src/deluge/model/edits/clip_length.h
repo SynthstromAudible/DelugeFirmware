@@ -2,7 +2,8 @@
 
 /// @file
 /// @brief A clip's length as model operations: SetClipLength (any clip), SetAudioClipLength (an audio clip's marker
-///        and length together), their shared inverse, and the turns' run (a shortening run resumed by a lengthening).
+///        and length together), a take's length state (ClipLengthState), and the turns' run (a shortening run resumed
+///        by a lengthening).
 
 #include "base/error.h"
 #include "model/edits/edit.h"
@@ -56,8 +57,9 @@ public:
 
 	/// @return The state before, as ClipLengthState; Error::BUG for a gone clip or a row that cannot be had.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
-	/// @brief Refuses nothing; in a step's pre-check, says what its revert leaves the clip's length and its rows
-	///        holding, so the step's pairs that run after it are judged by that.
+	/// @brief In a step's pre-check, says what its revert leaves the clip's length and its rows holding, so the step's
+	///        pairs that run after it are judged by that.
+	/// @return Error::BUG for a clip neither the step's newer records nor the song hold; else Error::NONE.
 	[[nodiscard]] Error refusal(Context& ctx) const override;
 	/// @return True: a length change it makes back meets the lanes as the step's lane record leaves them (a shortening
 	///         then finds nothing past the end to trim).
@@ -82,7 +84,7 @@ public:
 	    : clip_(clip), length_(length), may_resync_(may_resync) {}
 
 	/// @return Inverse{}: the step's pairs undo it (the clip's length, its rows, its lanes); Error::BUG for a gone
-	/// clip.
+	///         clip.
 	[[nodiscard]] std::expected<Inverse, Error> apply(Context& ctx) override;
 	[[nodiscard]] bool versioned() const noexcept override { return true; }
 	/// @return Its own bytes.

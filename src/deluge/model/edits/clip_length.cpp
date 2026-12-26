@@ -161,13 +161,15 @@ Error ClipLengthState::refusal(Context& ctx) const {
 	}
 	const auto clip_key = std::to_underlying(clip_);
 	const project::Shared<project::DocClipFields>* held = ctx.record_states->find<project::ClipFieldRecords>(clip_key);
-	if (const project::Shared<project::DocClipFields> fields =
-	        held != nullptr ? *held : project::ClipFieldRecords::live(ctx.model, clip_key)) {
-		project::DocClipFields left = *fields;
-		left.loop_length = static_cast<int32_t>(length_);
-		ctx.record_states->set<project::ClipFieldRecords>(
-		    clip_key, project::Shared<project::DocClipFields>::make(std::move(left)));
+	const project::Shared<project::DocClipFields> fields =
+	    held != nullptr ? *held : project::ClipFieldRecords::live(ctx.model, clip_key);
+	if (!fields) {
+		return Error::BUG; // a clip gone, which apply() cannot set
 	}
+	project::DocClipFields left = *fields;
+	left.loop_length = static_cast<int32_t>(length_);
+	ctx.record_states->set<project::ClipFieldRecords>(clip_key,
+	                                                  project::Shared<project::DocClipFields>::make(std::move(left)));
 	// Each row as the step's newer records leave it, or as it is, with these notes and own length; a gone row (made
 	// again by the revert) says nothing, and the step's older pairs judge it as it is
 	for (const Row& row : rows_) {

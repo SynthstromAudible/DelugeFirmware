@@ -14,6 +14,7 @@
 #include "model/edits/clip_length.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/record_states.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_param_value.h"
 #include "model/note/note_row.h"
@@ -131,6 +132,17 @@ std::size_t lane_nodes(Song& song, const project::ParamAddress& address) {
 	return lane != nullptr ? lane->nodes().size() : 0;
 }
 
+/// @return The positions of the nodes of the lane at @p address.
+std::vector<int32_t> node_positions(Song& song, const project::ParamAddress& address) {
+	std::vector<int32_t> positions;
+	if (const project::DocAutoParam* lane = song.project.resolveParam(address); lane != nullptr) {
+		for (const auto& node : lane->nodes()) {
+			positions.push_back(node.pos);
+		}
+	}
+	return positions;
+}
+
 /// A user's shift of @p clip's contents by @p amount, as the shift gesture writes it.
 bool shift(const Clip& clip, int32_t amount) {
 	return deluge::gui::shell_host::host_ports().clip_writes->shift_clip_horizontally(
@@ -212,14 +224,20 @@ describe clip_structure_undo("a clip's length, shift and note moves undone by th
 
 	it("resumes a shortening run when the clip is lengthened, and undoes to before both", _ {
 		SynthRig r;
+		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::param::kLpfFrequency}, r.f.clip->id());
+		expect(automate(*r.f.song, lpf, r.length * 3 / 4)).to_be_true();
+		const std::vector<int32_t> nodes = node_positions(*r.f.song, lpf);
 		expect(set_length(*r.f.song, *r.f.clip, r.length / 2)).to_equal(Error::NONE);
+		expect(node_positions(*r.f.song, lpf)).not_().to_equal(nodes); // the late node trimmed
 		expect(set_length(*r.f.song, *r.f.clip, r.length * 3 / 2)).to_equal(Error::NONE);
 		expect(notes_at(*r.f.clip, 60)).to_equal(2UZ); // the shortening's trim came back with its undo
+		expect(node_positions(*r.f.song, lpf)).to_equal(nodes); // and its trimmed node
 		expect(r.f.clip->loopLength()).to_equal(r.length * 3 / 2);
 		expect(steps()).to_equal(1UZ);
 		expect(undo()).to_be_true();
 		expect(r.f.clip->loopLength()).to_equal(r.length);
 		expect(notes_at(*r.f.clip, 60)).to_equal(2UZ);
+		expect(node_positions(*r.f.song, lpf)).to_equal(nodes);
 	});
 
 	it("undoes a kit clip's shortening, its rows' own lengths with it", _ {
@@ -282,6 +300,17 @@ describe clip_structure_undo("a clip's length, shift and note moves undone by th
 		expect(undo()).to_be_true();
 		expect(r.f.clip->loopLength()).to_equal(r.length);
 		expect(notes_at(*r.f.clip, 60)).to_equal(2UZ);
+	});
+
+	it("refuses a take's length state for a clip that has gone, before the step changes anything", _ {
+		SynthRig r;
+		deluge::edits::Context ctx{*r.f.song, r.f.song->project};
+		deluge::edits::RecordStates states;
+		ctx.record_states = &states;
+		const deluge::edits::Inverse gone = deluge::edits::make_inverse<deluge::edits::ClipLengthState>(project::ClipId{0x7fff0000}, 96);
+		expect(gone->refusal(ctx)).to_equal(Error::BUG);
+		const deluge::edits::Inverse here = deluge::edits::make_inverse<deluge::edits::ClipLengthState>(project::ClipId{r.f.clip->id()}, 96);
+		expect(here->refusal(ctx)).to_equal(Error::NONE);
 	});
 
 	it("undoes a run of shifts as one step past an older step of the same clip", _ {
