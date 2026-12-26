@@ -37,8 +37,9 @@ public:
 	void install_services();
 
 	/// @brief How the pass ticks the shell: the shell's own tick, or a host's that runs it with what surrounds it.
+	/// @param fed Whether this pass lowered any of the board's input: a wake can bring none.
 	/// @return The shell's deadline after the tick, in milliseconds on the pass's clock; none to wait for input.
-	using Tick = std::optional<uint32_t> (*)(deluge::ui::shell::Shell& shell, uint32_t now_ms);
+	using Tick = std::optional<uint32_t> (*)(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool fed);
 
 	/// @brief One pass of the UI: the board's input lowered into the shell, then a tick.
 	/// @param now_ms The clock the pass runs on, in milliseconds.
@@ -75,7 +76,7 @@ public:
 
 private:
 	/// @brief The shell's own tick, and its deadline after it.
-	static std::optional<uint32_t> shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms);
+	static std::optional<uint32_t> shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool fed);
 
 	deluge::ui::shell::Shell& shell_;
 	Tick tick_ = &App::shell_tick;

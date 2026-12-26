@@ -36,8 +36,10 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 	// The device's hold time, which the settings menu may have moved since the last pass.
 	shell_.lowering().set_hold_time_ms(
 	    static_cast<uint16_t>(static_cast<uint32_t>(FlashStorage::holdTime) * 1000u / kSampleRate));
+	bool fed = false;
 	DelugeInputEvent event;
 	while (deluge_control_poll_event(&event)) {
+		fed = true;
 		if (board_observer_ != nullptr) {
 			board_observer_(event);
 		}
@@ -49,6 +51,7 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 		std::array<DelugeEncoderEdges, DELUGE_ENCODER_EDGE_RUNS> runs{};
 		const uint8_t n = deluge_encoder_take_timed_quadrature_edges(static_cast<uint8_t>(i), runs.data(),
 		                                                             static_cast<uint8_t>(runs.size()));
+		fed = fed || n != 0;
 		for (uint8_t r = 0; r < n; ++r) {
 			if (board_observer_ != nullptr) {
 				board_observer_(DelugeInputEvent{
@@ -57,10 +60,10 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 			shell_.on_encoder_edges(static_cast<uint8_t>(i), runs[r].edges, now_ms, runs[r].time_us);
 		}
 	}
-	return tick_(shell_, now_ms);
+	return tick_(shell_, now_ms, fed);
 }
 
-std::optional<uint32_t> App::shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms) {
+std::optional<uint32_t> App::shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool /*fed*/) {
 	shell.tick(now_ms);
 	return shell.next_wake(now_ms);
 }

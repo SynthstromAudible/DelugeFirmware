@@ -36,9 +36,12 @@ void run_ui_pass() {
 }
 
 /// @brief The legacy UIs' tick: the current UI runs the shell's on legacy's UI timer, with what surrounds it, as their
-///        input handlers asked it to after feeding the shell. The timer keeps the shell's deadline.
-std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& /*shell*/, uint32_t /*now_ms*/) {
-	deluge::gui::ui::ShellRuntime::armTickSoon();
+///        input handlers asked it to after feeding the shell, and only then: a wake that brought no input asks nothing.
+///        The timer keeps the shell's deadline.
+std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& /*shell*/, uint32_t /*now_ms*/, bool fed) {
+	if (fed) {
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
 	return std::nullopt;
 }
 
