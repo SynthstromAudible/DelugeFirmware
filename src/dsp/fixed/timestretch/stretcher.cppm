@@ -65,7 +65,7 @@ public:
 	struct Part {
 		int32_t frames;
 		Motion motion;
-		dsp::fixed::sample_read::LoopType loop;
+		sample_read::LoopType loop;
 		bool writing_cache;
 		bool cache_in_use; ///< A cache is written or read: a loop crossfade's head cannot move to align (B7).
 		int32_t out_channels;
@@ -78,7 +78,7 @@ public:
 
 	/// @brief Begins stretching at @p position. False: a fudge's seat failed (the audio clip then lets the voice go).
 	[[nodiscard]] bool begin(SampleStretchPort& port, StretchContext& context, SourcePosition position, Motion motion,
-	                         dsp::fixed::sample_read::LoopType loop, Opening opening);
+	                         sample_read::LoopType loop, Opening opening);
 	/// @brief The block's perc fill (P4), once a block before its parts.
 	void prepare(SampleStretchPort& port, StretchContext& context, const Motion& motion, int32_t block_frames,
 	             bool writing_cache);

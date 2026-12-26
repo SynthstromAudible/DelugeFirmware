@@ -32,6 +32,8 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::instruments::classic {
 
+using dsp::fixed::pitch_shift::InputChannel;
+
 // The flat record and the synth config carry the phase as the file's 32-bit word; the composed state holds it typed,
 // so the crossing is here and in phase_word.
 synth::Retrigger retrigger_of_word(uint32_t phase) {
@@ -56,24 +58,24 @@ OscType type_of(synth::VaShape shape) {
 	return static_cast<OscType>(std::to_underlying(shape));
 }
 
-dsp::fixed::pitch_shift::InputChannel channel_of(OscType type) {
+InputChannel channel_of(OscType type) {
 	switch (type) {
 	case OscType::InputR:
-		return dsp::fixed::pitch_shift::InputChannel::Right;
+		return InputChannel::Right;
 	case OscType::InputStereo:
-		return dsp::fixed::pitch_shift::InputChannel::Stereo;
+		return InputChannel::Stereo;
 	default:
-		return dsp::fixed::pitch_shift::InputChannel::Left;
+		return InputChannel::Left;
 	}
 }
 
-OscType type_of(dsp::fixed::pitch_shift::InputChannel channel) {
+OscType type_of(InputChannel channel) {
 	switch (channel) {
-	case dsp::fixed::pitch_shift::InputChannel::Right:
+	case InputChannel::Right:
 		return OscType::InputR;
-	case dsp::fixed::pitch_shift::InputChannel::Stereo:
+	case InputChannel::Stereo:
 		return OscType::InputStereo;
-	case dsp::fixed::pitch_shift::InputChannel::Left:
+	case InputChannel::Left:
 		break;
 	}
 	return OscType::InputL;

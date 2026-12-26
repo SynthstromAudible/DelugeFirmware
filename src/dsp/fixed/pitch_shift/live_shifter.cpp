@@ -33,13 +33,13 @@ template <typename Frame>
 int32_t LivePitchShifter<Frame>::render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
                                         dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
                                         int32_t interpolation_buffer_size, const InputRing& ring,
-                                        LiveInput<Frame>* input, dsp::fixed::Cong& noise) {
+                                        LiveInput<Frame>* input, Cong& noise) {
 	if (input == nullptr) {
 		return 0; // The oscillator has no history of this frame: nothing to read
 	}
 	input->ingest(num_samples, ring);
 	const History& history = input->history();
-	const int32_t which_kernel = dsp::fixed::WindowedSincKernel::variant_for(phase_increment);
+	const int32_t which_kernel = WindowedSincKernel::variant_for(phase_increment);
 	configure(heads_.newer, history, phase_increment, which_kernel, interpolation_buffer_size);
 	configure(heads_.older, history, phase_increment, which_kernel, interpolation_buffer_size);
 	if (!placed_) {

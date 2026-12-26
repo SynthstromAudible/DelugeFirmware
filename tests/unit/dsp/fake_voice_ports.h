@@ -13,13 +13,13 @@
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/sample/sample_playback_port.h"
-import deluge.dsp.fixed.sample_read;
 
 #include <cstdint>
 #include <span>
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_format;
+import deluge.dsp.fixed.sample_read;
 
 namespace deluge::synth::test {
 

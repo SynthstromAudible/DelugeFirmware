@@ -203,7 +203,7 @@ The legacy tree's destinations:
 | `playback/`, `sequence/`, `sync/`, `runtime/` | `host/sequencer/` |
 | `hid/` | `ui/shell/` (input lowering), `ui/gfx/` |
 | `dsp-next/` | `dsp/`, a plain move: it is new code. **Done** (`src/dsp`) |
-| `dsp/` | `dsp/` and `synth/sources/`: done; the time stretcher is rewritten into `src/dsp/fixed/timestretch/` and `src/synth/sources/sample/`, and the legacy directory is deleted |
+| `dsp/` | `dsp/` and `synth/sources/`: done; the time stretcher is rewritten into `src/dsp/fixed/timestretch/` (the playback-side stretcher included), and the legacy directory is deleted |
 | `bench/`, `harness/` | `tests/device/bench/`, `tests/harness/` |
 
 ## Rules

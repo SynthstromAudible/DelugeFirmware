@@ -95,7 +95,6 @@
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/envelope.h"
-import deluge.dsp.fixed.timestretch;
 #include "synth/voice/voice_host.h"
 #include "util/audio_owned_list.h"
 #include "util/boot.h"
@@ -130,6 +129,7 @@ using namespace deluge::site::literals;
 #include "util/model_retire_queue.h"
 import deluge.dsp.core;
 import deluge.dsp.fixed.mix;
+import deluge.dsp.fixed.timestretch;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.sample_read;
 import deluge.dsp.fixed.dynamics;

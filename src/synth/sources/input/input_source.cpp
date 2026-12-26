@@ -30,6 +30,9 @@ import deluge.dsp.fixed.sample_format;
 
 namespace deluge::synth {
 
+using dsp::fixed::pitch_shift::InputChannel;
+using dsp::fixed::pitch_shift::InputRing;
+
 namespace {
 /// @brief An input sample times the source amplitude: the high word, ×16 as the input is levelled.
 [[gnu::always_inline]] inline dsp::Q<31> levelled(dsp::Q<31> sample, dsp::Q<31> amplitude) {
@@ -42,30 +45,15 @@ namespace {
 	return dsp::Q<31>::from_raw(*word);
 }
 
-/// @brief The block's view of the input ring through @p port.
-[[nodiscard]] dsp::fixed::pitch_shift::InputRing ring_of(const AudioInputPort& port) {
-	return {.begin = port.ring_begin(),
-	        .end = port.ring_end(),
-	        .read_pos = port.ring_read_pos(),
-	        .now = port.sample_time()};
-}
-
-/// @brief The frame after @p read_pos in @p ring, going on from the ring's start past its end.
-[[gnu::always_inline]] inline const int32_t* next_frame(const int32_t* read_pos,
-                                                        const dsp::fixed::pitch_shift::InputRing& ring) {
-	read_pos += dsp::fixed::pitch_shift::kInputRingFrameWords;
-	return read_pos >= ring.end ? ring.begin + (read_pos - ring.end) : read_pos;
-}
-
 /// The input channel a live-input `OscType` names: the note-on boundary is the only place the synth reads it.
-dsp::fixed::pitch_shift::InputChannel channel_from_osc_type(OscType input_type) {
+InputChannel channel_from_osc_type(OscType input_type) {
 	switch (input_type) {
 	case OscType::InputR:
-		return dsp::fixed::pitch_shift::InputChannel::Right;
+		return InputChannel::Right;
 	case OscType::InputStereo:
-		return dsp::fixed::pitch_shift::InputChannel::Stereo;
+		return InputChannel::Stereo;
 	default:
-		return dsp::fixed::pitch_shift::InputChannel::Left;
+		return InputChannel::Left;
 	}
 }
 } // namespace
@@ -87,15 +75,14 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 		if (!live_pitch_shifter_.exists()) {
 
 			// A configured-stereo channel folds to the left channel when the host has no stereo input.
-			dsp::fixed::pitch_shift::InputChannel channel_now = channel_;
-			if (channel_now == dsp::fixed::pitch_shift::InputChannel::Stereo && !in_->stereo_input_available()) {
-				channel_now = dsp::fixed::pitch_shift::InputChannel::Left;
+			InputChannel channel_now = channel_;
+			if (channel_now == InputChannel::Stereo && !in_->stereo_input_available()) {
+				channel_now = InputChannel::Left;
 			}
 			// The oscillator's history of the channel's frame: without one there is nothing to shift
-			const bool have_input =
-			    live_inputs_ != nullptr
-			    && (channel_now == dsp::fixed::pitch_shift::InputChannel::Stereo ? live_inputs_->stereo != nullptr
-			                                                                     : live_inputs_->mono != nullptr);
+			const bool have_input = live_inputs_ != nullptr
+			                        && (channel_now == InputChannel::Stereo ? live_inputs_->stereo != nullptr
+			                                                                : live_inputs_->mono != nullptr);
 
 			if (have_input) {
 				// Out of memory leaves it absent, to try again next block
@@ -123,16 +110,16 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 
 			in_->report_hops(live_pitch_shifter_.render(
 			    render_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude,
-			    amplitude_increment, interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
+			    amplitude_increment, interpolation_buffer_size, in_->ring(), *live_inputs_, noise));
 
 			for (int32_t i = 0; i < num_samples; i++) {
 				add_panned(&osc_buffer[i << 1], render_buffer[i], amplitude_l, amplitude_r);
 			}
 		}
 		else {
-			in_->report_hops(live_pitch_shifter_.render(
-			    osc_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude, amplitude_increment,
-			    interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
+			in_->report_hops(live_pitch_shifter_.render(osc_buffer, num_samples, static_cast<int32_t>(phase_increment),
+			                                            source_amplitude, amplitude_increment,
+			                                            interpolation_buffer_size, in_->ring(), *live_inputs_, noise));
 		}
 	}
 
@@ -140,16 +127,16 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 	else {
 
 		dsp::Q<31>* __restrict__ osc_buffer_pos = osc_buffer;
-		const dsp::fixed::pitch_shift::InputRing ring = ring_of(*in_);
+		const InputRing ring = in_->ring();
 		int32_t const* __restrict__ input_read_pos = ring.read_pos;
 		dsp::Q<31> source_amplitude_this_unison = source_amplitude;
 
 		// Just left, or just right, or if (stereo but there's only the internal, mono mic)
-		if (channel_ != dsp::fixed::pitch_shift::InputChannel::Stereo || !in_->stereo_input_available()) {
+		if (channel_ != InputChannel::Stereo || !in_->stereo_input_available()) {
 
 			int32_t channel_offset = 0;
 			// If right, but not internal mic
-			if (channel_ == dsp::fixed::pitch_shift::InputChannel::Right && in_->stereo_input_available()) {
+			if (channel_ == InputChannel::Right && in_->stereo_input_available()) {
 				channel_offset = 1;
 
 				// Or if left or using internal mic
@@ -172,7 +159,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 					           amplitude_l, amplitude_r);
 					osc_buffer_pos += 2;
 
-					input_read_pos = next_frame(input_read_pos, ring);
+					input_read_pos = ring.after(input_read_pos);
 				} while (osc_buffer_pos != osc_buffer_end);
 			}
 			else {
@@ -184,7 +171,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 					add_into(osc_buffer_pos++,
 					         levelled(input_sample(&input_read_pos[channel_offset]), source_amplitude_now));
 
-					input_read_pos = next_frame(input_read_pos, ring);
+					input_read_pos = ring.after(input_read_pos);
 				} while (osc_buffer_pos != osc_buffer_end);
 			}
 		}
@@ -216,7 +203,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 					add_into(osc_buffer_pos++, levelled(sample_r, source_amplitude_now));
 				}
 
-				input_read_pos = next_frame(input_read_pos, ring);
+				input_read_pos = ring.after(input_read_pos);
 			} while (osc_buffer_pos != osc_buffer_end);
 		}
 	}

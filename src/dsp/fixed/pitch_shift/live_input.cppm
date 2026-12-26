@@ -34,6 +34,12 @@ struct InputRing {
 	const int32_t* end;      ///< One past the ring's last word.
 	const int32_t* read_pos; ///< The block's first frame, in [begin, end).
 	uint32_t now;            ///< The frame clock at read_pos.
+
+	/// @brief The frame after @p frame, going on from the ring's start past its end.
+	[[nodiscard]] constexpr const int32_t* after(const int32_t* frame) const {
+		frame += kInputRingFrameWords;
+		return frame >= end ? begin + (frame - end) : frame;
+	}
 };
 
 /// @brief One input channel's live history, owned by an input oscillator and shared by its voices: written once per

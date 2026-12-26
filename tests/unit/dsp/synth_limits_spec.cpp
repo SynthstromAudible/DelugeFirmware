@@ -20,7 +20,6 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/types/limits.h"
-import deluge.dsp.fixed.sample_read;
 #include "synth/types/midi_characteristic.h"
 
 #include <cstddef>
@@ -29,6 +28,8 @@ import deluge.dsp.fixed.sample_read;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.dsp.fixed.sample_read;
 
 namespace {
 using namespace deluge::synth;

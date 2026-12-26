@@ -50,7 +50,7 @@ public:
 	[[nodiscard]] int32_t render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
 	                             dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
 	                             int32_t interpolation_buffer_size, const InputRing& ring, LiveInput<Frame>* input,
-	                             dsp::fixed::Cong& noise);
+	                             Cong& noise);
 
 	/// @brief Whether the shifter can go without a click: no crossfade running and the newer head reading direct.
 	[[nodiscard]] constexpr bool may_be_removed_without_click() const {

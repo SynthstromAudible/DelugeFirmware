@@ -1,8 +1,9 @@
 # The time stretcher: design and numeric contracts
 
 The sample time stretcher is rewritten as new C++23 code: pure DSP components in `src/dsp/fixed/timestretch/`, beside
-`src/dsp/fixed/timestretch/crossfade.cppm`, a read head in `src/dsp/fixed/sample_read/`, and the playback side in
-`src/synth/sources/sample/`. Its output stays bit-identical but for the differences accepted by name below. This note
+`src/dsp/fixed/timestretch/crossfade.cppm`, a read head in `src/dsp/fixed/sample_read/`, and the playback-side
+stretcher and its port in the same module (`:stretcher`, `:stretch_port`), since the voice sample, the audio clip and
+the audio engine all use it. Its output stays bit-identical but for the differences accepted by name below. This note
 defines the components; the arithmetic they must keep, contract by contract, is in
 [time_stretcher_contracts.md](time_stretcher_contracts.md), which also defines the words used here. The legacy stretcher
 (`src/deluge/dsp_legacy/timestretch/time_stretcher.cpp` and the stretcher paths of its five users) and the sample reader

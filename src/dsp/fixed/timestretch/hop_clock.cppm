@@ -30,7 +30,7 @@ export namespace deluge::dsp::fixed::timestretch {
 
 /// @brief The frames a fudge's new head starts into the pre-margin (S2): the output frames to the loop, as source
 /// frames at @p increment, rounded. Quirk: the crossfade then lasts that many output frames.
-[[nodiscard]] constexpr int32_t fudge_into(int32_t frames_to_loop, dsp::fixed::sample_read::Increment increment) {
+[[nodiscard]] constexpr int32_t fudge_into(int32_t frames_to_loop, sample_read::Increment increment) {
 	// The increment's word: S2 multiplies it into a 64-bit frame count and rounds the Q24 product, as the legacy did
 	if (increment.raw() == (1u << 24)) {
 		return frames_to_loop;

@@ -41,10 +41,9 @@ struct StretchLeases {
 /// @brief The hop-back reservation's first frame (section 5's reach): the widest width a hop can pick (its jitter can
 /// nearly double the minimum), repitched; half a 45 Hz period and a frame back from the position, more when slowed
 /// down; clamped to the waveform. The ratio is read unsigned (decision 3).
-[[nodiscard]] constexpr int32_t hop_back_frame(int64_t position_frames, Ratio ratio,
-                                               dsp::fixed::sample_read::Increment increment, const HopShape& shape,
-                                               int32_t sample_rate, dsp::fixed::sample_read::Direction direction,
-                                               int32_t length_frames) {
+[[nodiscard]] constexpr int32_t hop_back_frame(int64_t position_frames, Ratio ratio, sample_read::Increment increment,
+                                               const HopShape& shape, int32_t sample_rate,
+                                               sample_read::Direction direction, int32_t length_frames) {
 	// The increment's and the ratio's Q24 words, multiplied in 64 bits as the legacy's reach does
 	int32_t widest = std::max(shape.max_width, shape.min_width << 1);
 	widest = static_cast<int32_t>((static_cast<uint64_t>(static_cast<uint32_t>(widest)) * increment.raw()) >> 24);

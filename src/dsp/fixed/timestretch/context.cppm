@@ -87,7 +87,7 @@ static_assert(TailBuffers::kCount == 8, "the lent mask is a byte");
 /// @brief The engine's shared state each stretcher call is handed; every pointer is the engine's and never null.
 struct StretchContext {
 	HopBudget* budget;
-	dsp::fixed::Cong* noise;
+	Cong* noise;
 	TailBuffers* tails;
 };
 

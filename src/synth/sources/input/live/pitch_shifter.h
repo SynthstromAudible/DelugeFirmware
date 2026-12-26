@@ -40,8 +40,13 @@ public:
 	/// @brief Whether the shifter's input is stereo, so its output is interleaved frames.
 	[[nodiscard]] bool stereo() const { return stereo_; }
 
-	/// @brief Renders through the shifter of the input's frame, reading its history from @p inputs.
-	/// @copydetails LivePitchShifter::render
+	/// @brief Adds @p num_samples of the pitch-shifted input into @p output_buffer (interleaved when stereo), through
+	/// the shifter of the input's frame.
+	/// @details See dsp::fixed::pitch_shift::LivePitchShifter::render. Nothing is rendered when the oscillator has no
+	/// history of the shifter's frame.
+	/// @param ring The block's view of the input ring, which the history ingests from.
+	/// @param inputs The oscillator's histories; the shifter reads the one of its frame.
+	/// @return The hops made: the host folds them into its per-routine CPU-load accounting.
 	[[nodiscard]] int32_t render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
 	                             dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
 	                             int32_t interpolation_buffer_size, const dsp::fixed::pitch_shift::InputRing& ring,

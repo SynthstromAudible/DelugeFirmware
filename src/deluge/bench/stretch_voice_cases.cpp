@@ -6,13 +6,13 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "definitions_cxx.hpp"
 #include "processing/engines/audio_engine.h"
-import deluge.dsp.fixed.timestretch;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.sample_read;
+import deluge.dsp.fixed.timestretch;
 
 using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
@@ -133,8 +133,7 @@ public:
 		heads_[spare].width_last = 0;
 		sources_[spare] = sources_[newer_];
 	}
-	dsp::fixed::timestretch::SeatResult seat_and_swap(int32_t frame, UQ<24> phase,
-	                                                  dsp::fixed::sample_read::LoopType /*loop*/) override {
+	dsp::fixed::timestretch::SeatResult seat_and_swap(int32_t frame, UQ<24> phase, sr::LoopType /*loop*/) override {
 		const int spare = 1 - newer_;
 		if (ReadHead::seat(heads_[spare], sources_[spare], frame, phase, Direction::FORWARD) != sr::Residency::READY
 		    || !ReadHead::walk(heads_[spare], sources_[spare], {}, Direction::FORWARD)) {
@@ -218,7 +217,7 @@ dsp::fixed::timestretch::SampleStretcher::Motion voice_motion(const StretchVoice
 dsp::fixed::timestretch::SampleStretcher::Part voice_part(const StretchVoiceConfig& config, int32_t frames) {
 	return {.frames = frames,
 	        .motion = voice_motion(config),
-	        .loop = dsp::fixed::sample_read::LoopType::None,
+	        .loop = sr::LoopType::None,
 	        .writing_cache = false,
 	        .cache_in_use = false,
 	        .out_channels = kChannels};
@@ -251,10 +250,9 @@ void StretchVoiceCase::setup(std::size_t /*n*/) {
 	}
 	voice_rig = new (voice_rig_storage.data()) VoiceRig(config_.pitch_increment); // NOLINT
 	voice_rig->port.seat_newer(kStartFrame);
-	std::ignore = voice_rig->stretcher.begin(voice_rig->port, voice_rig->context,
-	                                         dsp::fixed::timestretch::SourcePosition(int64_t{kStartFrame} << 24),
-	                                         voice_motion(config_), dsp::fixed::sample_read::LoopType::None,
-	                                         dsp::fixed::timestretch::SampleStretcher::Plain{});
+	std::ignore = voice_rig->stretcher.begin(
+	    voice_rig->port, voice_rig->context, dsp::fixed::timestretch::SourcePosition(int64_t{kStartFrame} << 24),
+	    voice_motion(config_), sr::LoopType::None, dsp::fixed::timestretch::SampleStretcher::Plain{});
 	for (int32_t done = 0; done < kVoiceWarmUpFrames; done += kMaxBlock) {
 		voice_block(*voice_rig, config_, kMaxBlock);
 	}

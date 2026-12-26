@@ -24,20 +24,23 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
+using dsp::fixed::pitch_shift::InputChannel;
+using dsp::fixed::pitch_shift::LiveInput;
+
 namespace {
 /// @brief A new history of @p channel, or nullptr if there is no memory for it.
 template <typename Frame>
-[[nodiscard]] dsp::fixed::pitch_shift::LiveInput<Frame>* make(dsp::fixed::pitch_shift::InputChannel channel) {
-	void* memory = allocMaxSpeed(sizeof(dsp::fixed::pitch_shift::LiveInput<Frame>));
+[[nodiscard]] LiveInput<Frame>* make(InputChannel channel) {
+	void* memory = allocMaxSpeed(sizeof(LiveInput<Frame>));
 	if (memory == nullptr) {
 		return nullptr;
 	}
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the store frees it
-	return new (memory) dsp::fixed::pitch_shift::LiveInput<Frame>(channel);
+	return new (memory) LiveInput<Frame>(channel);
 }
 
 template <typename Frame>
-void release(dsp::fixed::pitch_shift::LiveInput<Frame>* input) {
+void release(LiveInput<Frame>* input) {
 	if (input != nullptr) {
 		std::destroy_at(input);
 		delugeDealloc(input);
@@ -45,13 +48,13 @@ void release(dsp::fixed::pitch_shift::LiveInput<Frame>* input) {
 }
 
 /// @brief The channel of the mono history @p type reads, if it reads one.
-[[nodiscard]] std::optional<dsp::fixed::pitch_shift::InputChannel> mono_channel(OscType type) {
+[[nodiscard]] std::optional<InputChannel> mono_channel(OscType type) {
 	switch (type) {
 	case OscType::InputL:
 	case OscType::InputStereo:
-		return dsp::fixed::pitch_shift::InputChannel::Left;
+		return InputChannel::Left;
 	case OscType::InputR:
-		return dsp::fixed::pitch_shift::InputChannel::Right;
+		return InputChannel::Right;
 	default:
 		return std::nullopt;
 	}
@@ -69,7 +72,7 @@ LiveInputStore LiveInputStore::for_type(OscType type) {
 		store.inputs_.mono = make<dsp::Q<31>>(*channel);
 	}
 	if (type == OscType::InputStereo) {
-		store.inputs_.stereo = make<dsp::StereoSample>(dsp::fixed::pitch_shift::InputChannel::Stereo);
+		store.inputs_.stereo = make<dsp::StereoSample>(InputChannel::Stereo);
 	}
 	return store;
 }

@@ -43,16 +43,12 @@ template <typename Frame>
 /// frame source.
 template <typename Frame>
 struct CodecFrames {
+	InputRing ring; ///< A copy, so its bounds stay in registers across the history's stores
 	const int32_t* read_pos;
-	const int32_t* ring_begin;
-	const int32_t* ring_end;
 	InputChannel channel;
 	[[gnu::always_inline]] Frame next() {
 		const auto frame = frame_at<Frame>(read_pos, channel);
-		read_pos += kInputRingFrameWords;
-		if (read_pos >= ring_end) {
-			read_pos = ring_begin + (read_pos - ring_end);
-		}
+		read_pos = ring.after(read_pos);
 		return frame;
 	}
 };
@@ -69,7 +65,7 @@ void LiveInput<Frame>::ingest(int32_t n, const InputRing& ring) {
 		history_.restart(); // Frames were missed
 	}
 
-	CodecFrames<Frame> source{ring.read_pos, ring.begin, ring.end, channel_};
+	CodecFrames<Frame> source{ring, ring.read_pos, channel_};
 	history_.write(source, static_cast<uint32_t>(n));
 	ingested_to_ = end;
 }

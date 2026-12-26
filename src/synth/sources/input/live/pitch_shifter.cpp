@@ -27,14 +27,18 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
+using dsp::fixed::pitch_shift::InputChannel;
+using dsp::fixed::pitch_shift::InputRing;
+using dsp::fixed::pitch_shift::LivePitchShifter;
+
 namespace {
-using MonoShifter = dsp::fixed::pitch_shift::LivePitchShifter<dsp::Q<31>>;
-using StereoShifter = dsp::fixed::pitch_shift::LivePitchShifter<dsp::StereoSample>;
+using MonoShifter = LivePitchShifter<dsp::Q<31>>;
+using StereoShifter = LivePitchShifter<dsp::StereoSample>;
 } // namespace
 
-bool PitchShifter::create(dsp::fixed::pitch_shift::InputChannel channel, int32_t phase_increment) {
+bool PitchShifter::create(InputChannel channel, int32_t phase_increment) {
 	destroy();
-	stereo_ = channel == dsp::fixed::pitch_shift::InputChannel::Stereo;
+	stereo_ = channel == InputChannel::Stereo;
 	void* memory = allocMaxSpeed(stereo_ ? sizeof(StereoShifter) : sizeof(MonoShifter));
 	if (memory == nullptr) {
 		return false;
@@ -66,8 +70,7 @@ void PitchShifter::destroy() {
 
 int32_t PitchShifter::render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,
                              dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment, int32_t interpolation_buffer_size,
-                             const dsp::fixed::pitch_shift::InputRing& ring, const LiveInputs& inputs,
-                             dsp::fixed::Cong& noise) {
+                             const InputRing& ring, const LiveInputs& inputs, dsp::fixed::Cong& noise) {
 	if (stereo_) {
 		return static_cast<StereoShifter*>(block_)->render(output_buffer, num_samples, phase_increment, amplitude,
 		                                                   amplitude_increment, interpolation_buffer_size, ring,

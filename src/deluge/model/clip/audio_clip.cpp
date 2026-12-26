@@ -67,12 +67,12 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
-import deluge.dsp.fixed.timestretch;
 #include "ui/views/waveform/peaks.h"
 #include "util/misc.h"
 #include "util/notify.h"
 import std.compat;
 
+import deluge.dsp.fixed.timestretch;
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
 import deluge.base.contract;

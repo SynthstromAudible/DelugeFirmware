@@ -67,7 +67,7 @@ struct Reservation {
 class SampleStretchPort {
 public:
 	enum class Head : uint8_t { Newer, Older };
-	using Direction = dsp::fixed::sample_read::Direction;
+	using Direction = sample_read::Direction;
 
 	SampleStretchPort() = default;
 	SampleStretchPort(const SampleStretchPort&) = delete;
@@ -81,8 +81,7 @@ public:
 	/// @brief S6's frames played since the start marker; nullopt unless the voice is synced with a clock running.
 	[[nodiscard]] virtual std::optional<int64_t> synced_position() const = 0;
 	/// @brief The frames readable from @p frame in @p direction, or nullopt where @p frame is not resident.
-	[[nodiscard]] virtual std::optional<dsp::fixed::sample_read::FrameRun> run(int32_t frame,
-	                                                                           Direction direction) const = 0;
+	[[nodiscard]] virtual std::optional<sample_read::FrameRun> run(int32_t frame, Direction direction) const = 0;
 	// The perc analysis
 	[[nodiscard]] virtual std::optional<PercWindow> perc_at(int32_t pixel, Direction direction) = 0;
 	virtual PercFill fill_perc(int32_t from, int32_t to, Direction direction, int32_t max_frames) = 0;
@@ -90,7 +89,7 @@ public:
 	/// @brief The spare head becomes a level copy of the newer, its width last time 0 (H1, R10).
 	virtual void shadow() = 0;
 	/// @brief Seats the spare at @p frame with @p phase (H1) and, only once it has started, swaps the roles.
-	virtual SeatResult seat_and_swap(int32_t frame, dsp::UQ<24> phase, dsp::fixed::sample_read::LoopType loop) = 0;
+	virtual SeatResult seat_and_swap(int32_t frame, dsp::UQ<24> phase, sample_read::LoopType loop) = 0;
 	/// @brief Mixes @p frames of @p head into @p out at @p gain (R11). False once the head has stopped.
 	virtual bool read(Head head, std::span<dsp::Q<31>> out, int32_t frames, HeadGain gain) = 0;
 	[[nodiscard]] virtual HeadMark mark(Head head) const = 0;

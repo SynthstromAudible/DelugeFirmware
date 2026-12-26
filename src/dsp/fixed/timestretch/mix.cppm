@@ -100,9 +100,9 @@ inline void write_cache_frames(std::span<const dsp::Q<31>> mix, int32_t channels
 			cache_word(at * 3 + 3, r);
 		}
 		const auto o = static_cast<size_t>(f * out_channels);
-		out[o] = dsp::fixed::sample_read::mixed_in(out[o], dsp::Q<31>::from_raw(l), amplitude);
+		out[o] = sample_read::mixed_in(out[o], dsp::Q<31>::from_raw(l), amplitude);
 		if (out_channels == 2) {
-			out[o + 1] = dsp::fixed::sample_read::mixed_in(out[o + 1], dsp::Q<31>::from_raw(r), amplitude);
+			out[o + 1] = sample_read::mixed_in(out[o + 1], dsp::Q<31>::from_raw(r), amplitude);
 		}
 	}
 }
