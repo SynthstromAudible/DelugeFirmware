@@ -75,7 +75,6 @@
 #include "model/edits/change_effect.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "model/model_stack.h"
 #include "model/preset_rebase.h"
 #include "model/project_bridge/arp_bridge.h"
@@ -206,7 +205,7 @@ void takeKnobsOf(Sound& sound, std::span<const deluge::plugin::RemotePage> pages
 }
 } // namespace
 
-Sound::Sound() : fxSection_{deluge::memory::pluginMemory(), deluge::model::delayArena()} {
+Sound::Sound() : fxSection_{deluge::memory::pluginMemory()} {
 
 	// The render walks every Sound's voices from the audio tier, which preempts a note-on anywhere: a publish that
 	// grew the list would move it under that walk. Reserving the engine pool's whole capacity here, before the audio

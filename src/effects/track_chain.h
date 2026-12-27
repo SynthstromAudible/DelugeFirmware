@@ -19,7 +19,6 @@
 
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
-#include "effects/delay_arena.h"
 #include "effects/filter.h"
 #include "effects/saturation.h"
 #include "effects/stutter.h"
@@ -66,10 +65,10 @@ struct TrackBlock {
 class TrackChain {
 public:
 	/// @brief Build a chain whose mod FX and granular buffers come from the host's memory.
-	/// @param memory Where the mod FX's and the granular's buffers come from.
-	/// @param arena Where the delay's tapes come from. A host chain keeps its grains on entering GRAIN.
+	/// @param memory Where the mod FX's and the granular's buffers and the delay's tapes come from. A host chain keeps
+	/// its grains on entering GRAIN.
 	/// @param post_reverb_volume_neutral The post-reverb volume the first block ramps from.
-	TrackChain(plugin::MemoryService& memory, DelayArena& arena, dsp::Q<27> post_reverb_volume_neutral);
+	TrackChain(plugin::MemoryService& memory, dsp::Q<27> post_reverb_volume_neutral);
 
 	[[nodiscard]] ChainCore& core() { return core_; }
 	[[nodiscard]] const ChainCore& core() const { return core_; }

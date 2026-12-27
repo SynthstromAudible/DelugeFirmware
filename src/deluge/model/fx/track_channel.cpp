@@ -28,7 +28,6 @@
 #include "model/fx/channel_setup.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/reverb_candidate.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "model/model_stack.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
@@ -52,8 +51,7 @@ namespace params = deluge::modulation::params;
 namespace deluge::model {
 
 TrackChannel::TrackChannel()
-    : chain_{deluge::memory::pluginMemory(), delayArena(),
-	         synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>()} {
+    : chain_{deluge::memory::pluginMemory(), synth::matrix::param_neutral<params::GLOBAL_VOLUME_POST_REVERB_SEND>()} {
 	initChannelSettings(binding_, view_, chain_.core(), chain_.filter());
 }
 

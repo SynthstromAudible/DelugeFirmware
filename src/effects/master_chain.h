@@ -19,7 +19,6 @@
 
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
-#include "effects/delay_arena.h"
 #include "effects/filter.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
@@ -67,9 +66,9 @@ struct MasterPostInputs {
 class MasterChain {
 public:
 	/// @brief Build a master chain whose mod FX and granular buffers come from the host's memory.
-	/// @param memory Where the mod FX's and the granular's buffers come from.
-	/// @param arena Where the delay's tapes come from. A host chain keeps its grains on entering GRAIN.
-	MasterChain(plugin::MemoryService& memory, DelayArena& arena);
+	/// @param memory Where the mod FX's and the granular's buffers and the delay's tapes come from. A host chain keeps
+	/// its grains on entering GRAIN.
+	explicit MasterChain(plugin::MemoryService& memory);
 
 	[[nodiscard]] ChainCore& core() { return core_; }
 	[[nodiscard]] const ChainCore& core() const { return core_; }

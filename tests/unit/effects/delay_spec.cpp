@@ -17,8 +17,6 @@
 
 #include "effects/delay.h"
 
-#include "chain_workloads.h"
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -26,10 +24,11 @@
 #include <utility>
 #include <vector>
 
-#include "effects/delay_arena.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "host/memory/host_memory.h"
 #include "plugin/types/sync.h"
+#include "support/memory/test_platform.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
@@ -38,7 +37,6 @@ import deluge.dsp.core;
 using namespace deluge::effects;
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;
-namespace cw = chain_workloads;
 
 namespace {
 
@@ -55,10 +53,12 @@ constexpr DelayState digital() {
 	        .sync_level = deluge::plugin::SyncLevel::None};
 }
 
-/// An arena and a delay counted in it, as an owner whose type is digital holds them; the tapes go back at the end.
+/// A host memory over test memory and a delay holding a reservation in it, as an owner whose type is digital holds
+/// them; the tapes go back and the reservation is released at the end.
 struct Rig {
-	DelayArena arena{cw::kArenaMemory};
-	Delay delay{arena};
+	deluge::test::TestPlatform platform;
+	deluge::host::HostMemory memory{platform};
+	Delay delay{memory};
 
 	Rig() {
 		DelayChange change = delay.prepare(DelayType::Digital);
@@ -166,17 +166,74 @@ describe delay("the delay", ${
 		expect(rig.delay.is_active()).to_equal(true);
 	});
 	it("an Off delay counts a silenced block", _ {
-		DelayArena arena{cw::kArenaMemory};
-		Delay delay{arena};
+		deluge::test::TestPlatform platform;
+		deluge::host::HostMemory memory{platform};
+		Delay delay{memory};
 		DelayState off = digital();
 		off.type = DelayType::Off;
+		const uint32_t before = off_silenced_blocks();
 		std::ignore = delay.begin_block(kNeutralRate, Q<31>::from_raw(256), off, kTickInverse, true);
-		expect(arena.off_silenced_blocks()).to_equal(uint32_t{1});
+		expect(off_silenced_blocks() - before).to_equal(uint32_t{1});
 		std::ignore = delay.begin_block(kNeutralRate, Q<31>::from_raw(255), off, kTickInverse, true);
-		expect(arena.off_silenced_blocks()).to_equal(uint32_t{1});
+		expect(off_silenced_blocks() - before).to_equal(uint32_t{1});
 		std::ignore = delay.begin_block(kNeutralRate, Q<31>::from_raw(256), off, kTickInverse, false);
-		expect(arena.off_silenced_blocks()).to_equal(uint32_t{1});
+		expect(off_silenced_blocks() - before).to_equal(uint32_t{1});
 		expect(delay.is_active()).to_equal(false);
+	});
+	it("reserves a neutral tape when set on, and releases it when set Off", _ {
+		deluge::test::TestPlatform platform;
+		deluge::host::HostMemory memory{platform};
+		Delay delay{memory};
+		DelayChange on = delay.prepare(DelayType::Digital);
+		expect(memory.arena().open_slots()).to_equal(std::size_t{1});
+		delay.commit(DelayType::Digital, on);
+		delay.finish(on);
+		expect(delay.counted()).to_equal(true);
+		expect(delay.reserve()).to_equal(Delay::kNeutralFrames);
+
+		std::ignore = delay.begin_block(kShortRate, Q<31>::from_raw(1 << 30), digital(), kTickInverse, true);
+		expect(delay.is_active()).to_equal(true);
+		expect(memory.arena().live_blocks()).to_be_greater_than(std::size_t{0});
+
+		DelayChange off = delay.prepare(DelayType::Off);
+		delay.commit(DelayType::Off, off);
+		expect(delay.is_active()).to_equal(false);
+		expect(memory.arena().live_blocks()).to_equal(std::size_t{0});
+		expect(memory.arena().open_slots()).to_equal(std::size_t{1});
+		delay.finish(off);
+		expect(delay.counted()).to_equal(false);
+		expect(memory.arena().open_slots()).to_equal(std::size_t{0});
+	});
+	it("raises its reservation to the tape its settings need, at finish and through set_reserve", _ {
+		Rig rig;
+		const std::size_t frames = Delay::kNeutralFrames * 3;
+		DelayChange keep = rig.delay.prepare(DelayType::Digital);
+		rig.delay.commit(DelayType::Digital, keep, frames);
+		expect(rig.delay.reserve()).to_equal(Delay::kNeutralFrames);
+		rig.delay.finish(keep);
+		expect(rig.delay.reserve()).to_equal(frames);
+		const std::size_t sections = rig.platform.sections();
+		rig.delay.set_reserve(frames * 2);
+		expect(rig.delay.reserve()).to_equal(frames * 2);
+		expect(rig.platform.sections()).to_equal(sections + 1);
+		rig.delay.set_reserve(frames * 2);
+		expect(rig.platform.sections()).to_equal(sections + 1);
+	});
+	it("stays uncounted and silent when its reservation is refused", _ {
+		deluge::test::TestPlatform platform;
+		deluge::host::HostMemory memory{platform};
+		Delay delay{memory};
+		platform.refuse_from(0);
+		DelayChange on = delay.prepare(DelayType::Digital);
+		delay.commit(DelayType::Digital, on);
+		delay.finish(on);
+		expect(delay.counted()).to_equal(false);
+		std::ignore = delay.begin_block(kShortRate, Q<31>::from_raw(1 << 30), digital(), kTickInverse, true);
+		expect(delay.is_active()).to_equal(false);
+	});
+	it("holds room in the tape arena for its largest tape", _ {
+		static_assert(Delay::kLargestTapeBytes <= deluge::host::HostMemory::kTapeArena.largest_bytes);
+		expect(Delay::kLargestTapeBytes).to_equal(deluge::host::HostMemory::kTapeArena.largest_bytes);
 	});
 	it("a rate change refuses the tape of the primary's size, rendering as it always did", _ {
 		// The hash the old API (setupWorkingState) gave for this scenario, recorded before the rewrite.

@@ -13,7 +13,6 @@
 #include "effects/master_chain.h"
 #include "effects/track_chain.h"
 #include "memory/plugin_memory.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "processing/render_scratch.h"
 #include "util/synth_noise.h"
 
@@ -227,15 +226,15 @@ void FxChainCase::setup(std::size_t n) {
 	rig.settings = chain_settings();
 	switch (config_.home) {
 	case FxChainHome::SOUND:
-		rig.sound.emplace(deluge::memory::pluginMemory(), model::delayArena());
+		rig.sound.emplace(deluge::memory::pluginMemory());
 		hand_over(rig.sound->core());
 		break;
 	case FxChainHome::CLIP:
-		rig.clip.emplace(deluge::memory::pluginMemory(), model::delayArena(), kVolume);
+		rig.clip.emplace(deluge::memory::pluginMemory(), kVolume);
 		hand_over(rig.clip->core());
 		break;
 	case FxChainHome::MASTER:
-		rig.master.emplace(deluge::memory::pluginMemory(), model::delayArena());
+		rig.master.emplace(deluge::memory::pluginMemory());
 		hand_over(rig.master->core());
 		break;
 	}

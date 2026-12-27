@@ -759,8 +759,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/lane_changes.h" = "all"
 "src/deluge/model/lane_owner.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/lane_owner.h" = "all"
-"src/deluge/model/mod_controllable/delay_arena_app.cpp" = { except = ["corpus-guard"] }
-"src/deluge/model/mod_controllable/delay_arena_app.h" = { except = ["corpus-guard"] }
 "src/deluge/model/mod_controllable/delay_type.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/mod_controllable/delay_type.h" = "all"
 "src/deluge/model/mod_controllable/filters/filter_config.h" = ["song-edit-roundtrip", "ui-scenes-spec"]
@@ -1662,8 +1660,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/effects/compressor.h" = "all"
 "src/effects/delay.cpp" = { except = ["corpus-guard"] }
 "src/effects/delay.h" = "all"
-"src/effects/delay_arena.cpp" = { except = ["corpus-guard"] }
-"src/effects/delay_arena.h" = "all"
 "src/effects/equalizer.h" = "all"
 "src/effects/filter.cpp" = { except = ["corpus-guard"] }
 "src/effects/filter.h" = "all"

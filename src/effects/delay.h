@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "effects/delay_arena.h"
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -52,10 +52,19 @@ struct TapeShape {
 /// @return The tape.
 [[nodiscard]] dsp::fixed::DelayTape make_tape(std::span<dsp::StereoSample> storage, TapeShape shape, uint32_t rate);
 
-/// @brief A type change's tape memory: the arena's change, made before the owner's audio-excluded section.
+/// @brief A type change's tape memory: the reservation prepare made for an owner turning on, the one commit took back
+/// from an owner turning off, and the reserve commit settled on, which finish applies.
 struct DelayChange {
-	ArenaChange arena;
+	plugin::Reservation acquired{};  ///< made by prepare; adopted by commit, or released by finish
+	plugin::Reservation releasing{}; ///< taken back by commit; released by finish
+	std::size_t reserve_frames = 0;  ///< the reserve, in frames, finish sets for an owner on; 0 for none
 };
+
+/// @brief [render] Counts a block in which an Off delay was asked to sound: feedback enough to start, with sound coming
+/// in. One count for every delay.
+void count_off_silenced();
+/// @return How many blocks an Off delay was asked to sound, since boot.
+[[nodiscard]] std::uint32_t off_silenced_blocks();
 
 /// @brief The rate a delay plays at: as given unless @p settings sync it, then scaled by @p tick_inverse to the sync
 /// level and type.
@@ -66,13 +75,15 @@ struct DelayChange {
 [[nodiscard]] dsp::Q<24> synced_delay_rate(dsp::Q<24> rate, const DelayState& settings, uint32_t tick_inverse);
 
 /// @brief An owner's delay: the DSP library delay processor over a primary tape and, while the rate settles at a new
-/// size, a secondary tape that grows until it is swapped in; the tapes come from the arena and go back to it.
+/// size, a secondary tape that grows until it is swapped in; the tapes come from the host's memory, against the
+/// owner's reservation, and go back to it.
 ///
 /// The render starts the delay when its feedback can sound and sound comes in, takes a new tape when the rate moves
 /// far enough from the primary's, swaps it in once written, and gives the tapes back after the repeats its feedback
-/// allows, all at the blocks they happen on. The interaction tier counts the owner in the arena's margin while its
-/// type is not Off, and gives its tapes back when it is set Off, in prepare / commit / finish around the owner's
-/// audio-excluded section.
+/// allows, all at the blocks they happen on. The interaction tier holds a reservation for the owner while its type is
+/// not Off, and gives its tapes back when it is set Off, in prepare / commit / finish around the owner's
+/// audio-excluded section: prepare reserves, commit adopts the reservation or takes it back, finish releases or
+/// resizes it. Each of those runs in a section of the host's own, so neither prepare nor finish is inside the owner's.
 class Delay {
 public:
 	/// @brief The rate param. Neutral: 2^24, the neutral rate.
@@ -99,9 +110,20 @@ public:
 		bool analog{false};
 	};
 
-	/// @brief Build a delay whose tapes come from, and go back to, @p arena.
-	/// @param arena The arena; must outlive the delay.
-	explicit Delay(DelayArena& arena);
+	/// @brief The largest tape's storage: 88,200 frames plus the 20-frame write lag, 8 bytes a frame. The host's tape
+	/// arena holds room for it.
+	static constexpr std::size_t kLargestTapeBytes =
+	    (dsp::fixed::DelayTape::kMaxSize + static_cast<std::size_t>(dsp::fixed::DelayTape::kWriteLag))
+	    * sizeof(dsp::StereoSample);
+	/// @brief A tape at the neutral rate, in frames: 16,384 frames plus the write lag. The least an owner reserves.
+	static constexpr std::size_t kNeutralFrames =
+	    dsp::fixed::DelayTape::kNeutralSize + static_cast<std::size_t>(dsp::fixed::DelayTape::kWriteLag);
+
+	/// @brief Build a delay whose tapes come from, and go back to, @p memory.
+	/// @param memory The host's memory; must outlive the delay.
+	explicit Delay(plugin::MemoryService& memory);
+	/// @pre Not counted: the owner set it Off first, so its reservation is released.
+	~Delay();
 	Delay(const Delay&) = delete;
 	Delay& operator=(const Delay&) = delete;
 
@@ -113,7 +135,7 @@ public:
 	[[nodiscard]] constexpr std::optional<uint8_t> repeats_until_abandon() const { return repeats_until_abandon_; }
 
 	/// @brief [render] Begins a block: starts or stops the delay, and takes or gives back its tapes, for the block's
-	/// @p rate and @p feedback; counts a block in the arena when the delay is Off but was asked to sound.
+	/// @p rate and @p feedback; counts a block (count_off_silenced) when the delay is Off but was asked to sound.
 	/// @param rate The rate the owner derived; synced to @p settings' level and type when they sync it.
 	/// @param feedback The feedback the owner derived.
 	/// @param settings The owner's delay settings.
@@ -128,36 +150,39 @@ public:
 	/// @param state The state begin_block returned.
 	/// @param stereo Whether the engine renders in stereo: ping-pong crosses channels only then.
 	void process(std::span<dsp::StereoSample> buffer, const State& state, bool stereo);
-	/// @brief Gives both tapes back to the arena. The render's, or an owner's inside its audio-excluded section.
+	/// @brief Gives both tapes back. The render's, or an owner's inside its audio-excluded section.
 	void discard_buffers();
 
-	/// @brief [task] Before the section: the arena's change for @p type, counting the owner in or out.
+	/// @brief [interaction, before the section] Reserves a neutral-rate tape for an owner turning on.
 	/// @param type The delay type the owner is changing to.
 	/// @return The change, for commit and finish.
 	[[nodiscard]] DelayChange prepare(DelayType type);
-	/// @brief [task] Inside the section: gives the tapes back and closes the owner's slot when @p type is Off;
-	/// otherwise opens or updates its slot, reserving the largest of a neutral-rate tape, @p reserve_frames (the tape
-	/// its settings need) and the largest tape it has taken; then commits the arena's change.
+	/// @brief [interaction, inside the section] Gives the tapes back and takes the reservation back when @p type is
+	/// Off; otherwise adopts prepare's reservation, and settles the reserve finish sets: the largest of a neutral-rate
+	/// tape, @p reserve_frames (the tape its settings need) and the largest tape it has taken.
 	/// @param type The delay type the owner is changing to.
 	/// @param change What prepare returned.
 	/// @param reserve_frames The tape, in frames, the owner's settings need.
 	void commit(DelayType type, DelayChange& change, std::size_t reserve_frames = 0);
-	/// @brief [task, inside the section] Updates a counted owner's reserve to @p frames, as commit does.
+	/// @brief [interaction, outside any section] Sets a counted owner's reserve for @p frames, as finish does.
 	/// @param frames The tape, in frames, the owner's settings need.
 	void set_reserve(std::size_t frames);
-	/// @brief [task] After the section: returns what the change lent or detached.
+	/// @brief [interaction, after the section] Releases what commit took back, or a reservation it did not adopt, and
+	/// sets the reserve commit settled on.
 	/// @param change What commit filled in.
 	void finish(DelayChange& change);
-	/// @brief Whether the owner is counted on in the arena's margin.
+	/// @brief Whether the owner holds a reservation.
 	/// @return True if counted.
 	[[nodiscard]] bool counted() const { return counted_; }
 	/// @brief The reserve for @p frames: at least a neutral-rate tape and the largest tape taken.
 	/// @param frames The tape, in frames, the owner's settings need.
 	/// @return The reserve, in frames.
 	[[nodiscard]] std::size_t reserve_for(std::size_t frames) const;
-	/// @brief The owner's reserve in the arena.
+	/// @brief The owner's reserve.
 	/// @return The reserve, in frames, while counted; else 0.
-	[[nodiscard]] std::size_t reserve() const { return counted_ ? arena_->reserve(slot_) : 0; }
+	[[nodiscard]] std::size_t reserve() const {
+		return counted_ ? std::max(reserved_frames_, largest_taken_.load(std::memory_order_relaxed)) : 0;
+	}
 
 private:
 	/// @brief Starts the delay (a secondary tape at @p rate) or stops it (both tapes back) when @p active changes; an
@@ -172,22 +197,24 @@ private:
 	/// @brief Counts a wrap down; gives the tapes back at the last one. A delay that never abandons counts nothing.
 	void has_wrapped();
 	void prepare_to_begin_writing();
-	/// @brief A tape for @p rate from the arena: none when its ideal size is @p refuse_size, nor when the arena has no
-	/// room.
+	/// @brief A tape for @p rate against the owner's reservation: none when its ideal size is @p refuse_size, nor when
+	/// the host has no room.
 	/// @param rate The delay's rate.
 	/// @param refuse_size An ideal size at which to take nothing; std::nullopt to refuse none.
 	/// @return The tape, or std::nullopt.
 	[[nodiscard]] std::optional<dsp::fixed::DelayTape> take_tape(uint32_t rate, std::optional<std::size_t> refuse_size);
-	/// @brief Gives @p tape's storage back to the arena, if it has any.
+	/// @brief Gives @p tape's storage back, if it has any.
 	/// @param tape The tape to release.
 	void give_back(dsp::fixed::DelayTape& tape);
 	[[nodiscard]] constexpr int32_t amount_to_write_before_reading_begins() const {
 		return static_cast<int32_t>(secondary_.size());
 	}
 
-	DelayArena* arena_;
-	std::size_t slot_ = 0;          ///< the owner's reserve in the arena, while counted
-	std::size_t largest_taken_ = 0; ///< the largest tape taken since the owner was counted, in frames
+	plugin::MemoryService* memory_;
+	plugin::Reservation reservation_{}; ///< the owner's, while counted
+	std::size_t reserved_frames_ = 0;   ///< the reserve last set, in frames; the interaction tier's
+	/// The largest tape taken since the owner was counted, in frames: the render's, read by the interaction tier.
+	std::atomic<std::size_t> largest_taken_{0};
 	dsp::fixed::DelayTape primary_;
 	dsp::fixed::DelayTape secondary_;
 	/// The block's DSP: the read, the feedback's shaping and high-pass, the mix and the writes.

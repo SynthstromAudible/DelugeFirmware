@@ -19,11 +19,10 @@
 #include "memory/plugin_memory.h"
 #include "model/fx/channel_setup.h"
 #include "model/fx/stutter_gesture.h"
-#include "model/mod_controllable/delay_arena_app.h"
 
 namespace deluge::model {
 
-MasterChannel::MasterChannel() : chain_{deluge::memory::pluginMemory(), delayArena()} {
+MasterChannel::MasterChannel() : chain_{deluge::memory::pluginMemory()} {
 	initChannelSettings(binding_, view_, chain_.core(), chain_.filter());
 }
 
