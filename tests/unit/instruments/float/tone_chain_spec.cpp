@@ -37,6 +37,7 @@ import deluge.dsp.fp.warp;
 
 namespace {
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::state;
 namespace sfp = deluge::instruments::modern::audio::pool;
 
 constexpr std::size_t kBlock = 64;

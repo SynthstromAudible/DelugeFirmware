@@ -22,7 +22,7 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/rows/wfm_row.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "serialization/value.h"
 import deluge.instruments.modern.audio.pool;
 
@@ -49,6 +49,7 @@ import deluge.dsp.fp.wavetable;
 namespace {
 
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::state;
 namespace sfp = deluge::instruments::modern::audio::pool;
 namespace dfp = deluge::dsp::fp;
 using deluge::dsp::f32;

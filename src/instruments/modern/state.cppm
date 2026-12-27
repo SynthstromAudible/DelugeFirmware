@@ -15,19 +15,22 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "effects/slot_state.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/voice_priority.h"
-import deluge.instruments.modern.audio.matrix;
-
-import std.compat;
 
 /// @file
-/// @brief The float instrument's state: its structure (layers, their engines and ranges, polyphony, their slot chains),
-/// which picks code and memory. Continuous values are params.
-namespace deluge::instruments::fp {
+/// @brief deluge.instruments.modern.state: the modern instrument's state: its structure (layers, their engines and
+/// ranges, polyphony, their slot chains), which picks code and memory. Continuous values are params. Its render tier
+/// and its glue both read it.
+export module deluge.instruments.modern.state;
+
+import deluge.instruments.modern.audio.matrix;
+import std.compat;
+
+export namespace deluge::instruments::modern::state {
 
 inline constexpr std::size_t kMaxLayers = 4;      ///< Layers in one instrument.
 inline constexpr std::size_t kMaxPolyphony = 16;  ///< Voices in one layer.
@@ -51,33 +54,28 @@ inline constexpr std::size_t kLayerParamCount = 47; ///< A layer's own: level, p
 
 /// @brief A new layer's cable: velocity onto its parts' gain (a SCALE param, 1 unmodulated) on depth slot 1 (1 by
 /// default), squared by its curve of a half: a factor of velocity², times the layer's level.
-inline constexpr instruments::modern::audio::matrix::Cable kVelocityCable{
-    .source = instruments::modern::audio::matrix::Source::Velocity,
-    .target = static_cast<uint16_t>(kGainParam),
-    .slot = 0,
-    .curve = 0.5f};
+inline constexpr audio::matrix::Cable kVelocityCable{
+    .source = audio::matrix::Source::Velocity, .target = static_cast<uint16_t>(kGainParam), .slot = 0, .curve = 0.5f};
 
 /// @brief A new layer's second cable: ENV 1 onto its parts' gain on the last depth slot, 16 (1 by default), which
 /// the pool applies sample by sample: the amp envelope. Slots 2 to 15 stay free for a layer's own cables.
-inline constexpr instruments::modern::audio::matrix::Cable kEnvelopeCable{
-    .source = instruments::modern::audio::matrix::Source::Env1,
-    .target = static_cast<uint16_t>(kGainParam),
-    .slot = 15};
+inline constexpr audio::matrix::Cable kEnvelopeCable{
+    .source = audio::matrix::Source::Env1, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
 
 /// @brief A new layer's envelopes: four ADSRs, one per part.
-inline constexpr std::array<instruments::modern::audio::matrix::EnvSettings, 4> kDefaultEnvelopes{};
+inline constexpr std::array<audio::matrix::EnvSettings, 4> kDefaultEnvelopes{};
 
 /// @brief A new layer's LFOs: 1 and 3 one for the layer, free-running sines; 2 and 4 one per part, restarted by
 /// its note, triangles.
-inline constexpr std::array<instruments::modern::audio::matrix::LfoSettings, 4> kDefaultLfos{{
+inline constexpr std::array<audio::matrix::LfoSettings, 4> kDefaultLfos{{
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-	 .trigger = instruments::modern::audio::matrix::LfoTrigger::Note,
-	 .shape = instruments::modern::audio::matrix::LfoShape::Triangle},
+	 .trigger = audio::matrix::LfoTrigger::Note,
+	 .shape = audio::matrix::LfoShape::Triangle},
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-	 .trigger = instruments::modern::audio::matrix::LfoTrigger::Note,
-	 .shape = instruments::modern::audio::matrix::LfoShape::Triangle},
+	 .trigger = audio::matrix::LfoTrigger::Note,
+	 .shape = audio::matrix::LfoShape::Triangle},
 }};
 
 /// @brief The keys a layer plays, inclusive.
@@ -96,10 +94,12 @@ struct VelocityRange {
 /// @brief A resource path, fixed-size so a state copies between tiers without allocating; empty is none.
 struct Path {
 	std::array<char, kPathLength> text{};
-	[[nodiscard]] std::string_view view() const { return {text.data(), std::string_view{text.data()}.size()}; }
-	[[nodiscard]] bool empty() const { return text[0] == '\0'; }
+	[[nodiscard]] constexpr std::string_view view() const {
+		return {text.data(), std::string_view{text.data()}.size()};
+	}
+	[[nodiscard]] constexpr bool empty() const { return text[0] == '\0'; }
 	/// @brief Sets @p path, cut to kPathLength − 1 characters.
-	void set(std::string_view path) {
+	constexpr void set(std::string_view path) {
 		text = {};
 		const std::size_t n = path.size() < kPathLength - 1 ? path.size() : kPathLength - 1;
 		for (std::size_t i = 0; i < n; ++i) {
@@ -132,12 +132,10 @@ struct State {
 		/// Each oscillator's table, where its row reads one: a new layer's are its (first) row's built-ins.
 		std::array<Path, kMaxRowTables> wavetables = default_paths<std::tuple_element_t<0, std::tuple<Rows...>>>();
 		/// Its mod matrix's cables, the first cable_count: velocity and ENV 1 onto the parts' gain, for a new layer.
-		std::array<instruments::modern::audio::matrix::Cable, instruments::modern::audio::matrix::kMaxCables> cables{
-		    kVelocityCable, kEnvelopeCable};
+		std::array<audio::matrix::Cable, audio::matrix::kMaxCables> cables{kVelocityCable, kEnvelopeCable};
 		uint8_t cable_count = 2;
-		std::array<instruments::modern::audio::matrix::LfoSettings, 4> lfos = kDefaultLfos; ///< Its LFOs' kinds.
-		std::array<instruments::modern::audio::matrix::EnvSettings, 4> envelopes =
-		    kDefaultEnvelopes;       ///< Its envelopes' kinds.
+		std::array<audio::matrix::LfoSettings, 4> lfos = kDefaultLfos;           ///< Its LFOs' kinds.
+		std::array<audio::matrix::EnvSettings, 4> envelopes = kDefaultEnvelopes; ///< Its envelopes' kinds.
 		effects::ChainState slots{}; ///< Its post-sum chain: the effects its summed voices run through.
 	};
 	std::array<Layer, kMaxLayers> layers{};
@@ -154,4 +152,4 @@ template <class R, class... Rows>
 	return layer;
 }
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::state

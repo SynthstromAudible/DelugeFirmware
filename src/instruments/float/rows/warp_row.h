@@ -18,7 +18,7 @@
 #pragma once
 
 #include "instruments/float/engine_row.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
@@ -135,7 +135,7 @@ struct WarpRow {
 		return std::to_underlying(instruments::modern::audio::pool::warp_shared_for(sound).rate);
 	}
 	/// @return A new layer's table paths: both oscillators Sine → Saw.
-	[[nodiscard]] static std::array<std::string_view, kMaxRowTables> default_tables() {
+	[[nodiscard]] static std::array<std::string_view, modern::state::kMaxRowTables> default_tables() {
 		return {"builtin:sine-saw", "builtin:sine-saw", "", "", "", ""};
 	}
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.

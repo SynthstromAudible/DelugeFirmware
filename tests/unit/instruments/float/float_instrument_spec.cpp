@@ -7,7 +7,7 @@
 #include "instruments/float/generation.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/rows/warp_row.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"

@@ -1,0 +1,5 @@
+# The modern instrument. Its public state, which its render tier (audio/) and its glue both import.
+[library.instruments_modern_state]
+use = ["app_warnings", "library_warnings"]
+sources = ["state.cppm"]
+deps = ["instruments_modern_matrix", "plugin_types", "effects", "text"]

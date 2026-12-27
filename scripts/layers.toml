@@ -455,6 +455,14 @@ may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/
 # Its generator is handed the CLAP host.
 system = ["clap/host.h"]
 
+# The modern instrument: its public state (its structure, which its render tier and its glue both read).
+[[library]]
+name = "instruments-modern"
+root = "src/instruments/modern"
+prefix = "instruments/modern/"
+clean = true
+may_include = ["plugin/types/", "effects/slot_state.h", "instruments/modern/audio/"]
+
 # The modern instrument's render tier: the matrix, then the voice pool, the rows and the layers.
 [[library]]
 name = "instruments-modern-audio"

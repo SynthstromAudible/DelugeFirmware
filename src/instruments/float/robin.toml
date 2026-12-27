@@ -8,6 +8,7 @@ deps = [
     "synth",
     "instruments_modern_matrix",
     "instruments_modern_audio",
+    "instruments_modern_state",
     "effects",
     "argon",
     "contract",

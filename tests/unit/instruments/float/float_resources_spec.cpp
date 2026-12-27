@@ -7,7 +7,7 @@
 #include "instruments/float/generation.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "serialization/value.h"
@@ -151,7 +151,7 @@ describe float_resources("the float instrument's wavetables", ${
 		expect(std::string{lease_path("builtin:harmonic-scan", 88200).view()})
 		    .to_equal(std::string{"builtin:harmonic-scan@88200"});
 		expect(std::string{lease_path("WT/A.wav", 88200).view()}).to_equal(std::string{"WT/A.wav"});
-		const std::string longest(deluge::instruments::fp::kPathLength - 1, 'x');
+		const std::string longest(deluge::instruments::modern::state::kPathLength - 1, 'x');
 		expect(std::string{lease_path("builtin:" + longest, 4294967295U).view()})
 		    .to_equal("builtin:" + longest + "@4294967295");
 	});
@@ -190,8 +190,8 @@ describe float_resources("the float instrument's wavetables", ${
 	});
 
 	it("gives a new Wavetable FM layer its six built-ins", _ {
-		using Wfm = deluge::instruments::fp::State<WarpRow, WfmRow>;
-		const Wfm::Layer layer = deluge::instruments::fp::layer_for<WfmRow, WarpRow, WfmRow>();
+		using Wfm = deluge::instruments::modern::state::State<WarpRow, WfmRow>;
+		const Wfm::Layer layer = deluge::instruments::modern::state::layer_for<WfmRow, WarpRow, WfmRow>();
 		const std::array<std::string_view, 6> want{"builtin:sine-saw", "builtin:harmonic-scan", "builtin:vowels",
 		                                           "builtin:drawbars", "builtin:sine-saw",      "builtin:harmonic-scan"};
 		for (std::size_t k = 0; k < want.size(); ++k) {
@@ -201,13 +201,13 @@ describe float_resources("the float instrument's wavetables", ${
 	});
 
 	it("gives a layer that changes row the new row's built-ins, unless the value names its tables", _ {
-		using Wfm = deluge::instruments::fp::State<WarpRow, WfmRow>;
+		using Wfm = deluge::instruments::modern::state::State<WarpRow, WfmRow>;
 		Wfm::Layer layer; // a new warp layer: warp's defaults
 		auto v = deluge::serialization::Value::make_map();
 		v.set("engine", deluge::serialization::Value::make_text("wfm"));
 		expect(deluge::instruments::fp::decode_layer<WarpRow, WfmRow>(v, layer)).to_equal(true);
-		const Wfm::Layer want = deluge::instruments::fp::layer_for<WfmRow, WarpRow, WfmRow>();
-		for (std::size_t k = 0; k < deluge::instruments::fp::kMaxRowTables; ++k) {
+		const Wfm::Layer want = deluge::instruments::modern::state::layer_for<WfmRow, WarpRow, WfmRow>();
+		for (std::size_t k = 0; k < deluge::instruments::modern::state::kMaxRowTables; ++k) {
 			expect(std::string{layer.wavetables[k].view()}).to_equal(std::string{want.wavetables[k].view()});
 		}
 		Wfm::Layer named;

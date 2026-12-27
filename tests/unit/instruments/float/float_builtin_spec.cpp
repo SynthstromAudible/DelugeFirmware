@@ -5,7 +5,7 @@
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
@@ -45,7 +45,7 @@ namespace res = deluge::plugin::resources;
 
 template <class H>
 using Both = FloatInstrument<H, WarpRow, WfmRow>;
-using BothState = deluge::instruments::fp::State<WarpRow, WfmRow>;
+using BothState = deluge::instruments::modern::state::State<WarpRow, WfmRow>;
 
 /// Queues jobs; the spec runs them.
 struct QueueRunner final : res::JobRunner {

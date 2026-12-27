@@ -128,17 +128,25 @@ using Direct = WarpInstrument<BenchHost>;
 	auto& layer = state.layers[0];
 	const std::array<mf::Cable, 14> cables{{
 	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Cutoff), .slot = 1},
-	    {.source = mf::Source::Lfo2, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 2},
+	    {.source = mf::Source::Lfo2,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kLevelParam),
+		 .slot = 2},
 	    {.source = mf::Source::Lfo3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
-	    {.source = mf::Source::Lfo4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 4},
+	    {.source = mf::Source::Lfo4, .target = static_cast<uint16_t>(instruments::modern::state::kPanParam), .slot = 4},
 	    {.source = mf::Source::Macro1, .to_depth = true, .target = 1, .slot = 5},
 	    {.source = mf::Source::Note, .target = param(WarpParam::Cutoff), .slot = 6},
 	    {.source = mf::Source::MpeX, .target = param(WarpParam::Osc2Transpose), .slot = 7},
 	    {.source = mf::Source::Random, .target = param(WarpParam::Slot1bDepth), .slot = 8},
-	    {.source = mf::Source::Macro2, .target = static_cast<uint16_t>(ifp::kLfoRateParam), .slot = 9},
+	    {.source = mf::Source::Macro2,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kLfoRateParam),
+		 .slot = 9},
 	    {.source = mf::Source::Velocity, .target = param(WarpParam::Resonance), .slot = 10},
-	    {.source = mf::Source::MpeZ, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 11},
-	    {.source = mf::Source::Unison, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 12},
+	    {.source = mf::Source::MpeZ,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kLevelParam),
+		 .slot = 11},
+	    {.source = mf::Source::Unison,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kPanParam),
+		 .slot = 12},
 	    {.source = mf::Source::Macro3, .target = param(WarpParam::NoiseLevel), .slot = 13},
 	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
 	}};
@@ -158,8 +166,10 @@ using Direct = WarpInstrument<BenchHost>;
 	const std::array<mf::Cable, 4> cables{{
 	    {.source = mf::Source::Env2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
 	    {.source = mf::Source::Env3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
-	    {.source = mf::Source::Env4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 3},
-	    {.source = mf::Source::Velocity, .target = static_cast<uint16_t>(ifp::kEnvParam), .slot = 4},
+	    {.source = mf::Source::Env4, .target = static_cast<uint16_t>(instruments::modern::state::kPanParam), .slot = 3},
+	    {.source = mf::Source::Velocity,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kEnvParam),
+		 .slot = 4},
 	}};
 	for (const mf::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
@@ -172,7 +182,8 @@ using Direct = WarpInstrument<BenchHost>;
 	std::array<plugin::Event, 4> out{};
 	for (uint32_t k = 0; k < 4; ++k) {
 		out[k] = {.offset = 0,
-		          .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kDepthParam + 1 + k}, .value = 0.1f}};
+		          .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::state::kDepthParam + 1 + k},
+		                                     .value = 0.1f}};
 	}
 	return out;
 }
@@ -182,11 +193,13 @@ using Direct = WarpInstrument<BenchHost>;
 	std::array<plugin::Event, 18> out{};
 	for (uint32_t k = 0; k < 14; ++k) {
 		out[k] = {.offset = 0,
-		          .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kDepthParam + 1 + k}, .value = 0.1f}};
+		          .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::state::kDepthParam + 1 + k},
+		                                     .value = 0.1f}};
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
 		out[14 + k] = {.offset = 0,
-		               .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kMacroParam + k}, .value = 0.5f}};
+		               .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::state::kMacroParam + k},
+		                                          .value = 0.5f}};
 	}
 	return out;
 }

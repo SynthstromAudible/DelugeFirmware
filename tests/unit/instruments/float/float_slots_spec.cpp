@@ -10,7 +10,7 @@
 #include "instruments/float/rows/warp_row.h"
 
 #include "instruments/float/slot_edits.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/effect.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"

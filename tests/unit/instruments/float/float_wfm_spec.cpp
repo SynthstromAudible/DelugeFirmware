@@ -22,7 +22,7 @@
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/wfm_row.h"
 
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"

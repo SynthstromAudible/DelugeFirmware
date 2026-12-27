@@ -18,6 +18,7 @@
 import deluge.dsp.fp.warp;
 
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::state;
 namespace warp = deluge::dsp::fp::warp;
 
 namespace {

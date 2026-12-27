@@ -17,7 +17,7 @@
 #pragma once
 
 #include "instruments/float/engine_row.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
@@ -117,7 +117,7 @@ struct ResonatorRow {
 	/// @return The base render rate: never asked, the resonator reads no table.
 	[[nodiscard]] static uint32_t table_rate(const Sound& /*sound*/, std::size_t /*k*/) { return 1; }
 	/// @return No table paths: a new layer leases none.
-	[[nodiscard]] static std::array<std::string_view, kMaxRowTables> default_tables() { return {}; }
+	[[nodiscard]] static std::array<std::string_view, modern::state::kMaxRowTables> default_tables() { return {}; }
 	/// @brief Sets setting param @p id of @p sound to step @p value (rounded, held to its kinds). @return Whether the
 	/// sound changed: false for an id that is not a setting, or the kind it already has.
 	static bool set_setting(Sound& sound, plugin::ParamId id, float value);

@@ -18,7 +18,7 @@
 
 #include "effects/kinds/kinds.h"
 #include "effects/slot_state.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/effect.h"
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"
@@ -65,22 +65,22 @@ inline constexpr std::array<EnvStage, 5> kEnvStages{{
 
 /// @brief A layer's own params, by local id − kLevelParam: level, pan, depth slots 1–16, macros 1–4, LFO 1–4 rates,
 /// and its parts' gain (which the default cable scales by velocity, the level multiplying it).
-inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams = [] {
-	std::array<plugin::FloatParam, kLayerParamCount> p{};
-	p[0] = {.id = plugin::ParamId{kLevelParam},
+inline constexpr std::array<plugin::FloatParam, modern::state::kLayerParamCount> kLayerParams = [] {
+	std::array<plugin::FloatParam, modern::state::kLayerParamCount> p{};
+	p[0] = {.id = plugin::ParamId{modern::state::kLevelParam},
 	        .name = "level",
 	        .min = 0.f,
 	        .max = 1.f,
 	        .default_value = 1.f,
 	        .space = plugin::ModSpace::Scale};
-	p[1] = {.id = plugin::ParamId{kPanParam},
+	p[1] = {.id = plugin::ParamId{modern::state::kPanParam},
 	        .name = "pan",
 	        .min = -1.f,
 	        .max = 1.f,
 	        .default_value = 0.f,
 	        .flags = plugin::ParamFlag::Centred};
 	for (uint32_t k = 0; k < 16; ++k) {
-		p[2 + k] = {.id = plugin::ParamId{kDepthParam + k},
+		p[2 + k] = {.id = plugin::ParamId{modern::state::kDepthParam + k},
 		            .name = detail::kDepthNames[k],
 		            .min = -1.f,
 		            .max = 1.f,
@@ -89,13 +89,13 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 		            .scope = plugin::ModScope::Layer};
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
-		p[18 + k] = {.id = plugin::ParamId{kMacroParam + k},
+		p[18 + k] = {.id = plugin::ParamId{modern::state::kMacroParam + k},
 		             .name = detail::kMacroNames[k],
 		             .min = 0.f,
 		             .max = 1.f,
 		             .default_value = 0.f,
 		             .scope = plugin::ModScope::Layer};
-		p[22 + k] = {.id = plugin::ParamId{kLfoRateParam + k},
+		p[22 + k] = {.id = plugin::ParamId{modern::state::kLfoRateParam + k},
 		             .name = detail::kLfoRateNames[k],
 		             .min = 0.01f,
 		             .max = 50.f,
@@ -103,7 +103,7 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 		             .space = plugin::ModSpace::Log,
 		             .scope = plugin::ModScope::Layer};
 	}
-	p[26] = {.id = plugin::ParamId{kGainParam},
+	p[26] = {.id = plugin::ParamId{modern::state::kGainParam},
 	         .name = "gain",
 	         .min = 0.f,
 	         .max = 1.f,
@@ -111,7 +111,7 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 	         .space = plugin::ModSpace::Scale};
 	for (uint32_t k = 0; k < 20; ++k) {
 		const detail::EnvStage& e = detail::kEnvStages[k % 5];
-		p[27 + k] = {.id = plugin::ParamId{kEnvParam + k},
+		p[27 + k] = {.id = plugin::ParamId{modern::state::kEnvParam + k},
 		             .name = detail::kEnvNames[k],
 		             .min = e.min,
 		             .max = e.max,
@@ -123,13 +123,13 @@ inline constexpr std::array<plugin::FloatParam, kLayerParamCount> kLayerParams =
 
 /// @brief Whether local id @p local is one of a layer's own params.
 [[nodiscard]] constexpr bool layer_param(uint32_t local) {
-	return local >= kLevelParam && local < kLevelParam + kLayerParamCount;
+	return local >= modern::state::kLevelParam && local < modern::state::kLevelParam + modern::state::kLayerParamCount;
 }
 
 /// @brief A layer's mod-matrix destinations for row @p R: the row's modulatable params (row_count of them), then
 /// level, pan, the four LFO rates (each the scope of its LFO in @p lfos), the parts' gain, and the envelopes' params
 /// (row_count + 7 + 5·envelope + stage, each the scope of its envelope in @p envelopes).
-static_assert(kMaxRowParams + 7 + 20 <= mf::kMaxDestinations, "a row's params and the layer's own fit");
+static_assert(modern::state::kMaxRowParams + 7 + 20 <= mf::kMaxDestinations, "a row's params and the layer's own fit");
 
 template <class R>
 struct LayerDestinations {
@@ -181,19 +181,20 @@ template <class Layer>
 
 /// @return The local id of the param at @p index of slot @p slot's kind (dry/wet at index 31).
 [[nodiscard]] constexpr uint32_t slot_param_id(uint32_t slot, uint32_t index) {
-	return kSlotParam + (slot * kSlotParamStride) + index;
+	return modern::state::kSlotParam + (slot * modern::state::kSlotParamStride) + index;
 }
 /// @brief Whether local id @p local is a slot param.
 [[nodiscard]] constexpr bool slot_param(uint32_t local) {
-	return local >= kSlotParam;
+	return local >= modern::state::kSlotParam;
 }
 /// @return The index in its slot of a kind's param @p param, the @p position-th of its kind's params: dry/wet at 31,
 /// the rest by position (a param past 30 has none).
 [[nodiscard]] constexpr std::optional<uint32_t> slot_index(const plugin::FloatParam& param, std::size_t position) {
 	if (param.id == plugin::kDryWetParam) {
-		return kSlotParamStride - 1;
+		return modern::state::kSlotParamStride - 1;
 	}
-	return position < kSlotParamStride - 1 ? std::optional<uint32_t>{static_cast<uint32_t>(position)} : std::nullopt;
+	return position < modern::state::kSlotParamStride - 1 ? std::optional<uint32_t>{static_cast<uint32_t>(position)}
+	                                                      : std::nullopt;
 }
 
 /// @brief One post-sum slot of a layer, as its params are published: its id and its kind's params.
@@ -222,11 +223,11 @@ struct SlotParamAt {
 	std::size_t param = 0;
 };
 [[nodiscard]] inline std::optional<SlotParamAt> find_slot_param(const effects::ChainState& chain, uint32_t local) {
-	if (local < kSlotParam) {
+	if (local < modern::state::kSlotParam) {
 		return std::nullopt;
 	}
-	const uint32_t id = (local - kSlotParam) / kSlotParamStride;
-	const uint32_t index = (local - kSlotParam) % kSlotParamStride;
+	const uint32_t id = (local - modern::state::kSlotParam) / modern::state::kSlotParamStride;
+	const uint32_t index = (local - modern::state::kSlotParam) % modern::state::kSlotParamStride;
 	for (std::size_t k = 0; k < chain.count && k < effects::kMaxSlots; ++k) {
 		if (chain.slots[k].id != id) {
 			continue;

@@ -9,7 +9,7 @@ if(DEFINED DELUGE_CXX_STANDARD)
 endif()
 target_link_libraries(deluge_instruments_float PUBLIC deluge_plugin deluge_serialization deluge_synth
                       deluge_instruments_modern_matrix
-                      deluge_instruments_modern_audio)
+                      deluge_instruments_modern_audio deluge_instruments_modern_state)
 # A layer's post-sum slot chain: effects::SlotChain and the slot kinds.
 target_link_libraries(deluge_instruments_float PUBLIC deluge_effects)
 target_compile_options(deluge_instruments_float PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})

@@ -25,7 +25,7 @@
 #include "instruments/float/generation.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/clap/effect_host.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
@@ -68,7 +68,7 @@ class FloatInstrument {
 	using Gen = Generation<Rows...>;
 
 public:
-	using State = fp::State<Rows...>;
+	using State = modern::state::State<Rows...>;
 
 	static constexpr plugin::PluginDescriptor descriptor() {
 		return {.id = kFloatInstrument, .version = 1, .kind = plugin::PluginKind::Instrument};
@@ -106,21 +106,22 @@ public:
 
 	/// @return A param's value as last set (interaction tier).
 	[[nodiscard]] float value(plugin::ParamId id) const {
-		const uint32_t layer = id.value >> kLayerShift;
-		const uint32_t local = id.value & ((1U << kLayerShift) - 1);
-		if (layer >= kMaxLayers) {
+		const uint32_t layer = id.value >> modern::state::kLayerShift;
+		const uint32_t local = id.value & ((1U << modern::state::kLayerShift) - 1);
+		if (layer >= modern::state::kMaxLayers) {
 			return 0.f;
 		}
 		if (layer_param(local)) {
-			return shown_own_[layer][local - kLevelParam].load(std::memory_order_relaxed);
+			return shown_own_[layer][local - modern::state::kLevelParam].load(std::memory_order_relaxed);
 		}
 		if (slot_param(local)) {
 			// By the slot's id, as the values are kept: right between a reorder and the block that takes it
-			const auto slot_id = static_cast<effects::SlotId>((local - kSlotParam) / kSlotParamStride);
+			const auto slot_id =
+			    static_cast<effects::SlotId>((local - modern::state::kSlotParam) / modern::state::kSlotParamStride);
 			for (std::size_t k = 0; k < effects::kMaxSlots; ++k) {
 				if (shown_slot_id_[layer][k].load(std::memory_order_relaxed) == slot_id) {
-					return shown_slot_[layer][k][(local - kSlotParam) % kSlotParamStride].load(
-					    std::memory_order_relaxed);
+					return shown_slot_[layer][k][(local - modern::state::kSlotParam) % modern::state::kSlotParamStride]
+					    .load(std::memory_order_relaxed);
 				}
 			}
 			const std::optional<SlotParamAt> at = find_slot_param(state_.layers[layer].slots, local);
@@ -128,11 +129,11 @@ public:
 			                .default_value
 			          : 0.f;
 		}
-		return local < kMaxRowParams ? shown_[layer][local].load(std::memory_order_relaxed) : 0.f;
+		return local < modern::state::kMaxRowParams ? shown_[layer][local].load(std::memory_order_relaxed) : 0.f;
 	}
 	/// @return Layer @p layer's playing chain, or null: for specs and benches that look inside.
 	[[nodiscard]] effects::SlotChain* slot_chain(std::size_t layer) {
-		if (current_ < 0 || layer >= kMaxLayers) {
+		if (current_ < 0 || layer >= modern::state::kMaxLayers) {
 			return nullptr;
 		}
 		std::optional<effects::SlotChain>& chain = gens_[static_cast<std::size_t>(current_)].chains[layer];
@@ -143,7 +144,7 @@ public:
 	/// @return Whether layer @p layer's per-voice lines, in the state last set, spilled from on-chip SRAM (memory class
 	/// R) to SDRAM: counted, for the memory report and the specs.
 	[[nodiscard]] bool lines_spilled(std::size_t layer) const {
-		if (latest_ < 0 || layer >= kMaxLayers) {
+		if (latest_ < 0 || layer >= modern::state::kMaxLayers) {
 			return false;
 		}
 		return gens_[static_cast<std::size_t>(latest_)].layers[layer].lines_spilled;
@@ -208,7 +209,7 @@ public:
 			return false;
 		}
 		if (host_ == nullptr) {
-			for (std::size_t l = 0; l < kMaxLayers; ++l) {
+			for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 				remap_slots(l, state.layers[l].slots);
 			}
 			state_ = state;
@@ -299,7 +300,7 @@ public:
 		if (fading_ >= 0) {
 			Gen& f = gens_[static_cast<std::size_t>(fading_)];
 			if (fading_live_parts(f) == 0) {
-				for (std::size_t l = 0; l < kMaxLayers; ++l) {
+				for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 					if (!f.layers[l].handed_on && f.layers[l].pool_address() != nullptr) {
 						notes_.drop_pool(f.layers[l].pool_address(), [&](const Note& n) { report(n); });
 					}
@@ -394,7 +395,9 @@ private:
 		return best;
 	}
 	struct Published {
-		std::array<plugin::FloatParam, kMaxRowParams + kLayerParamCount + (kMaxLayers * kMaxSlotDestinations)> params{};
+		std::array<plugin::FloatParam, modern::state::kMaxRowParams + modern::state::kLayerParamCount
+		                                   + (modern::state::kMaxLayers * kMaxSlotDestinations)>
+		    params{};
 		std::size_t count = 0;
 	};
 	/// The slots each layer's values follow: by position, each slot's id and kind word (the tier that owns the values).
@@ -414,10 +417,10 @@ private:
 	/// Every layer's values at its row's defaults (the first row's before a state names one), level 1, pan 0.
 	void reset_values() {
 		using First = std::tuple_element_t<0, std::tuple<Rows...>>;
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			reset_layer_values<First>(l);
 			values_row_[l] = 0;
-			for (std::size_t k = 0; k < kLayerParamCount; ++k) {
+			for (std::size_t k = 0; k < modern::state::kLayerParamCount; ++k) {
 				values_.own[l][k] = kLayerParams[k].default_value;
 				shown_own_[l][k].store(kLayerParams[k].default_value, std::memory_order_relaxed);
 			}
@@ -447,7 +450,7 @@ private:
 		if (fading_ >= 0) {
 			Gen& old = gens_[static_cast<std::size_t>(fading_)];
 			old.phase.store(Phase::Fading, std::memory_order_relaxed);
-			for (std::size_t l = 0; l < kMaxLayers; ++l) {
+			for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 				if (!old.layers[l].handed_on) {
 					old.layers[l].fade_all();
 				}
@@ -469,7 +472,7 @@ private:
 			}
 			run.rebuild_shared(g.state.layers[l], values_.row[l], context_);
 		}
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			remap_slots(l, g.state.layers[l].slots);
 		}
 		replay_held_slot_values();
@@ -518,7 +521,7 @@ private:
 		values_.slot_mod[l] = next_mod;
 		for (std::size_t k = 0; k < effects::kMaxSlots; ++k) {
 			shown_slot_id_[l][k].store(k < count ? table.ids[k] : effects::SlotId{0}, std::memory_order_relaxed);
-			for (std::size_t i = 0; i < kSlotParamStride; ++i) {
+			for (std::size_t i = 0; i < modern::state::kSlotParamStride; ++i) {
 				shown_slot_[l][k][i].store(next[k][i], std::memory_order_relaxed);
 			}
 		}
@@ -529,7 +532,7 @@ private:
 	/// param), and the depth cables onto those cables' depth slots that no cable left uses.
 	[[nodiscard]] static State without_unresolved_slot_cables(const State& next) {
 		State out = next;
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			auto& layer = out.layers[l];
 			std::array<bool, mf::kDepthSlots> freed{};
 			std::array<mf::Cable, mf::kMaxCables> kept{};
@@ -563,7 +566,8 @@ private:
 	/// The audio tier, at the block a new generation takes over: the slot values held for it land on its slots.
 	void replay_held_slot_values() {
 		for (std::size_t h = 0; h < held_count_; ++h) {
-			set_slot_value(held_[h].id >> kLayerShift, held_[h].id & ((1U << kLayerShift) - 1), held_[h].value);
+			set_slot_value(held_[h].id >> modern::state::kLayerShift,
+			               held_[h].id & ((1U << modern::state::kLayerShift) - 1), held_[h].value);
 		}
 		held_count_ = 0;
 	}
@@ -572,8 +576,9 @@ private:
 	/// no such param.
 	bool set_slot_value(uint32_t layer, uint32_t local, float value) {
 		const SlotTable& table = slot_table_[layer];
-		const auto id = static_cast<effects::SlotId>((local - kSlotParam) / kSlotParamStride);
-		const uint32_t index = (local - kSlotParam) % kSlotParamStride;
+		const auto id =
+		    static_cast<effects::SlotId>((local - modern::state::kSlotParam) / modern::state::kSlotParamStride);
+		const uint32_t index = (local - modern::state::kSlotParam) % modern::state::kSlotParamStride;
 		for (std::size_t k = 0; k < table.count; ++k) {
 			if (table.ids[k] != id) {
 				continue;
@@ -596,7 +601,7 @@ private:
 		Published& p = published_; // in place: the list is kilobytes
 		p.count = 0;
 		// A setting's value is its layer's sound's, and its row the one a setting edit is read by
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			settings_row_[l].store(static_cast<int>(state.layers[l].engine.index()), std::memory_order_release);
 			with_row<Rows...>(state.layers[l].engine.index(), [&]<class R> {
 				if constexpr (requires(const R::Sound& s) { R::setting_value(s, plugin::ParamId{}); }) {
@@ -619,7 +624,7 @@ private:
 		for (const plugin::FloatParam& own : kLayerParams) {
 			p.params[p.count++] = own;
 		}
-		for (std::size_t l = 0; l < std::min<std::size_t>(state.layer_count, kMaxLayers); ++l) {
+		for (std::size_t l = 0; l < std::min<std::size_t>(state.layer_count, modern::state::kMaxLayers); ++l) {
 			const LayerSlots slots{state.layers[l].slots};
 			std::size_t published = 0;
 			for (std::size_t k = 0; k < slots.count; ++k) {
@@ -628,7 +633,7 @@ private:
 					if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
 						plugin::FloatParam param = params[i];
 						param.id = plugin::ParamId{slot_param_id(slots.slots[k].slot, *index)
-						                           + (static_cast<uint32_t>(l) << kLayerShift)};
+						                           + (static_cast<uint32_t>(l) << modern::state::kLayerShift)};
 						p.params[p.count++] = param;
 						++published;
 					}
@@ -660,7 +665,7 @@ private:
 			return;
 		}
 		Gen& g = gens_[static_cast<std::size_t>(current_)];
-		std::array<bool, kMaxLayers> plays{};
+		std::array<bool, modern::state::kMaxLayers> plays{};
 		bool any = false;
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
 			const auto& layer = g.state.layers[l];
@@ -730,16 +735,16 @@ private:
 		});
 	}
 	void on(const plugin::ParamValue& e, uint32_t /*offset*/) {
-		const uint32_t layer = e.id.value >> kLayerShift;
-		const uint32_t local = e.id.value & ((1U << kLayerShift) - 1);
-		if (layer >= kMaxLayers || std::isnan(e.value)) {
+		const uint32_t layer = e.id.value >> modern::state::kLayerShift;
+		const uint32_t local = e.id.value & ((1U << modern::state::kLayerShift) - 1);
+		if (layer >= modern::state::kMaxLayers || std::isnan(e.value)) {
 			return; // a value that is not a number changes nothing
 		}
 		if (layer_param(local)) {
-			const plugin::FloatParam& p = kLayerParams[local - kLevelParam];
+			const plugin::FloatParam& p = kLayerParams[local - modern::state::kLevelParam];
 			const float v = std::clamp(e.value, p.min, p.max);
-			values_.own[layer][local - kLevelParam] = v;
-			shown_own_[layer][local - kLevelParam].store(v, std::memory_order_relaxed);
+			values_.own[layer][local - modern::state::kLevelParam] = v;
+			shown_own_[layer][local - modern::state::kLevelParam].store(v, std::memory_order_relaxed);
 			return;
 		}
 		if (slot_param(local)) {
@@ -753,7 +758,7 @@ private:
 			}
 			return;
 		}
-		if (local >= kMaxRowParams) {
+		if (local >= modern::state::kMaxRowParams) {
 			return;
 		}
 		if (const plugin::FloatParam* p = setting_param(layer, local); p != nullptr) {
@@ -783,24 +788,26 @@ private:
 	/// The host's modulation of a param: its amount, in plain units, added to the param's value as a knob moved (a
 	/// note's own modulation acts on the layer).
 	void on(const plugin::ParamMod& e, uint32_t /*offset*/) {
-		const uint32_t layer = e.id.value >> kLayerShift;
-		const uint32_t local = e.id.value & ((1U << kLayerShift) - 1);
-		if (layer >= kMaxLayers) {
+		const uint32_t layer = e.id.value >> modern::state::kLayerShift;
+		const uint32_t local = e.id.value & ((1U << modern::state::kLayerShift) - 1);
+		if (layer >= modern::state::kMaxLayers) {
 			return;
 		}
 		if (layer_param(local)) {
-			values_.own_mod[layer][local - kLevelParam] = e.amount;
+			values_.own_mod[layer][local - modern::state::kLevelParam] = e.amount;
 		}
 		else if (slot_param(local)) {
 			const SlotTable& table = slot_table_[layer];
-			const auto id = static_cast<effects::SlotId>((local - kSlotParam) / kSlotParamStride);
+			const auto id =
+			    static_cast<effects::SlotId>((local - modern::state::kSlotParam) / modern::state::kSlotParamStride);
 			for (std::size_t k = 0; k < table.count; ++k) {
 				if (table.ids[k] == id) {
-					values_.slot_mod[layer][k][(local - kSlotParam) % kSlotParamStride] = e.amount;
+					values_.slot_mod[layer][k][(local - modern::state::kSlotParam) % modern::state::kSlotParamStride] =
+					    e.amount;
 				}
 			}
 		}
-		else if (local < kMaxRowParams) {
+		else if (local < modern::state::kMaxRowParams) {
 			values_.row_mod[layer][local] = e.amount;
 		}
 	}
@@ -823,8 +830,8 @@ private:
 		std::optional<State> next;
 		bool changed = false;
 		const uint32_t serial = state_serial_.load(std::memory_order_acquire) & 0xFFFFU;
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
-			for (std::size_t local = 0; local < kMaxRowParams; ++local) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
+			for (std::size_t local = 0; local < modern::state::kMaxRowParams; ++local) {
 				const uint32_t taken = pending_settings_[l][local].exchange(kNoSetting, std::memory_order_acq_rel);
 				if (taken == kNoSetting || (taken >> 16) != serial) {
 					continue; // none, or taken before a state the host set since
@@ -863,7 +870,7 @@ private:
 
 	/// Fades every voice @p note plays in @p g's pools.
 	void fade_note(Gen& g, const Note& note) {
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			const LayerVoice v = note.voices[l];
 			if (v.pool == nullptr) {
 				continue;
@@ -893,7 +900,7 @@ private:
 		}
 		Gen& g = gens_[static_cast<std::size_t>(current_)];
 		notes_.for_each_match(note_id, port, channel, key, [&](Note& n) {
-			for (std::size_t l = 0; l < kMaxLayers; ++l) {
+			for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 				const LayerVoice v = n.voices[l];
 				if (v.pool == nullptr) {
 					continue;
@@ -913,7 +920,7 @@ private:
 	void render(uint32_t n, plugin::ProcessOut& out) {
 		Gen* g = current_ >= 0 ? &gens_[static_cast<std::size_t>(current_)] : nullptr;
 		Gen* f = fading_ >= 0 ? &gens_[static_cast<std::size_t>(fading_)] : nullptr;
-		std::array<bool, kMaxLayers> fading_done{};
+		std::array<bool, modern::state::kMaxLayers> fading_done{};
 		chain_status_.fill(plugin::Status::Sleep);
 		// The watched layer of the playing generation reports into the host's record this block
 		LayerRun<Rows...>* watched =
@@ -1051,33 +1058,39 @@ private:
 	int latest_ = -1;              ///< The generation last handed over (interaction tier).
 	std::atomic<int> pending_{-1}; ///< A generation set_state built that the audio tier has not taken.
 	NoteMap notes_;
-	LayerValues values_{};                     ///< The params' values (audio tier).
-	std::array<int, kMaxLayers> values_row_{}; ///< The row whose params each layer's values hold.
+	LayerValues values_{};                                    ///< The params' values (audio tier).
+	std::array<int, modern::state::kMaxLayers> values_row_{}; ///< The row whose params each layer's values hold.
 	static constexpr uint32_t kNoSetting = base::numeric::kMaxOf<uint32_t>; ///< No setting value waiting.
 	/// Each layer's setting values the audio tier took and the interaction tier has yet to write into the state
 	/// (apply_settings), by row param id: the state serial's low 16 bits it was taken under, then the step;
 	/// kNoSetting where none waits.
-	std::array<std::array<std::atomic<uint32_t>, kMaxRowParams>, kMaxLayers> pending_settings_{};
-	std::array<std::atomic<int>, kMaxLayers> settings_row_{}; ///< The row each layer plays in the newest state.
+	std::array<std::array<std::atomic<uint32_t>, modern::state::kMaxRowParams>, modern::state::kMaxLayers>
+	    pending_settings_{};
+	std::array<std::atomic<int>, modern::state::kMaxLayers>
+	    settings_row_{};                    ///< The row each layer plays in the newest state.
 	std::atomic<uint32_t> state_serial_{0}; ///< States the host has set: an edit taken before one is dropped.
 	bool applying_settings_ = false;        ///< set_state called by apply_settings, which keeps the serial.
-	std::array<std::array<std::atomic<float>, kMaxRowParams>, kMaxLayers> shown_{};        ///< The same, for value().
-	std::array<std::array<std::atomic<float>, kLayerParamCount>, kMaxLayers> shown_own_{}; ///< For value().
+	std::array<std::array<std::atomic<float>, modern::state::kMaxRowParams>, modern::state::kMaxLayers>
+	    shown_{}; ///< The same, for value().
+	std::array<std::array<std::atomic<float>, modern::state::kLayerParamCount>, modern::state::kMaxLayers>
+	    shown_own_{};                      ///< For value().
 	plugin::NoteEnds<64>* ends_ = nullptr; ///< This block's NoteEnds, while it renders.
 	Published published_{};                ///< params(): the state last set's (interaction tier).
-	std::array<std::array<std::array<std::atomic<float>, kSlotParamStride>, effects::kMaxSlots>, kMaxLayers>
+	std::array<std::array<std::array<std::atomic<float>, modern::state::kSlotParamStride>, effects::kMaxSlots>,
+	           modern::state::kMaxLayers>
 	    shown_slot_{}; ///< The slots' values, by position, for value().
-	std::array<SlotTable, kMaxLayers> slot_table_{};
+	std::array<SlotTable, modern::state::kMaxLayers> slot_table_{};
 	/// Each position's slot id for value() (0: none), as the values follow them.
-	std::array<std::array<std::atomic<effects::SlotId>, effects::kMaxSlots>, kMaxLayers> shown_slot_id_{};
+	std::array<std::array<std::atomic<effects::SlotId>, effects::kMaxSlots>, modern::state::kMaxLayers>
+	    shown_slot_id_{};
 	std::array<HeldSlotValue, 256> held_{};                  ///< Slot values held for the next take-over (audio tier).
 	std::size_t held_count_ = 0;                             ///< The slots the values follow.
 	std::optional<plugin::clap::EffectHost<H>> effect_host_; ///< The slots' host while active.
 	SlotHost slot_host_{};                                   ///< What generations build chains with.
 	plugin::Transport transport_{};                          ///< This block's, as the chains take it.
 	bool swapped_ = false;                                   ///< This block took a new generation.
-	std::array<plugin::Status, kMaxLayers> chain_status_{plugin::Status::Sleep, plugin::Status::Sleep,
-	                                                     plugin::Status::Sleep, plugin::Status::Sleep};
+	std::array<plugin::Status, modern::state::kMaxLayers> chain_status_{plugin::Status::Sleep, plugin::Status::Sleep,
+	                                                                    plugin::Status::Sleep, plugin::Status::Sleep};
 	std::array<float, kMaxBlock> layer_left_{};  ///< The layer buffer a chained layer renders into.
 	std::array<float, kMaxBlock> layer_right_{}; ///< Its right channel.
 	std::array<plugin::EventList<32>, effects::kMaxSlots> slot_lists_{}; ///< Each slot's events this block.

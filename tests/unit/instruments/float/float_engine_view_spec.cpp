@@ -4,7 +4,7 @@
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/resonator_row.h"
 #include "instruments/float/rows/warp_row.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"

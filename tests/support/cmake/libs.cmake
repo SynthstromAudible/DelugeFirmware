@@ -77,7 +77,7 @@ add_subdirectory(${DELUGE_REPO_ROOT}/src/base ${CMAKE_BINARY_DIR}/libs/base EXCL
 add_subdirectory(${DELUGE_REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/libs/dsp EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EXCLUDE_FROM_ALL)
 # The modern instrument's render tier, and the float instrument over it.
-add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/modern/audio ${CMAKE_BINARY_DIR}/libs/instruments-modern-audio EXCLUDE_FROM_ALL)
+add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/modern ${CMAKE_BINARY_DIR}/libs/instruments-modern EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/libs/instruments-float EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/plugin/resources ${CMAKE_BINARY_DIR}/libs/plugin-resources EXCLUDE_FROM_ALL)
 # What the browser, the loaders and the savers share about the card's files (the browser's name order).

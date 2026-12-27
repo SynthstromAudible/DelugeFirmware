@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
@@ -83,7 +83,7 @@ concept float_engine_row =
 	    R::set_table(std::declval<typename R::Sound&>(), std::size_t{}, static_cast<const void*>(nullptr));
 	    { R::table_kind(sound, std::size_t{}) } -> std::same_as<plugin::ResourceKind>;
 	    { R::table_rate(sound, std::size_t{}) } -> std::same_as<uint32_t>;
-	    { R::default_tables() } -> std::same_as<std::array<std::string_view, kMaxRowTables>>;
+	    { R::default_tables() } -> std::same_as<std::array<std::string_view, modern::state::kMaxRowTables>>;
 	    { R::encode_sound(sound) } -> std::same_as<serialization::Value>;
 	    {
 		    R::decode_sound(std::declval<const serialization::Value&>(), std::declval<typename R::Sound&>())

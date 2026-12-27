@@ -19,7 +19,7 @@
 
 #include "effects/slot_state.h"
 #include "instruments/float/matrix.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/plugin.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
@@ -104,7 +104,7 @@ namespace detail {
 
 /// @return @p state as its value.
 template <class... Rows>
-[[nodiscard]] serialization::Value encode_state(const State<Rows...>& state) {
+[[nodiscard]] serialization::Value encode_state(const modern::state::State<Rows...>& state) {
 	auto out = serialization::Value::make_map();
 	auto layers = serialization::Value::make_array();
 	for (std::size_t l = 0; l < state.layer_count; ++l) {
@@ -162,7 +162,7 @@ template <class... Rows, class Layer>
 			                          // A layer that changes row starts from that row's built-in tables; the value's
 			                          // own list, read below, still wins
 			                          if (layer.engine.index() != was) {
-				                          layer.wavetables = default_paths<Rows>();
+				                          layer.wavetables = modern::state::default_paths<Rows>();
 			                          }
 			                          if (const serialization::Value* sound = v.find(std::string{Rows::kName})) {
 				                          std::ignore =
@@ -174,7 +174,7 @@ template <class... Rows, class Layer>
 		               || ...);
 		// Another row's cables name its params: a layer that changes row starts from the default cable
 		if (layer.engine.index() != was) {
-			layer.cables = {kVelocityCable, kEnvelopeCable};
+			layer.cables = {modern::state::kVelocityCable, modern::state::kEnvelopeCable};
 			layer.cable_count = 2;
 		}
 	}
@@ -187,7 +187,7 @@ template <class... Rows, class Layer>
 		                    .high = static_cast<float>(std::clamp((*vel)[1], 0, 1000)) / 1000.f};
 	}
 	if (const auto poly = serialization::int_of(v.find("polyphony"))) {
-		layer.polyphony = static_cast<uint8_t>(std::clamp<int32_t>(*poly, 1, kMaxPolyphony));
+		layer.polyphony = static_cast<uint8_t>(std::clamp<int32_t>(*poly, 1, modern::state::kMaxPolyphony));
 	}
 	if (const serialization::Value* tables = v.find("wavetables"); tables != nullptr && tables->is_array()) {
 		// The array is the whole list: a slot past its end is empty (the encoder leaves trailing empties out)
@@ -226,12 +226,12 @@ template <class... Rows, class Layer>
 /// @brief Reads @p value into @p out, keeping what it lacks.
 template <class... Rows>
 [[nodiscard]] std::expected<void, plugin::StateError> decode_state(const serialization::Value& value,
-                                                                   State<Rows...>& out) {
+                                                                   modern::state::State<Rows...>& out) {
 	if (!value.is_map()) {
 		return std::unexpected(plugin::StateError::NotAMap);
 	}
 	if (const serialization::Value* layers = value.find("layers"); layers != nullptr && layers->is_array()) {
-		const std::size_t n = std::min(layers->items().size(), kMaxLayers);
+		const std::size_t n = std::min(layers->items().size(), modern::state::kMaxLayers);
 		for (std::size_t l = 0; l < n; ++l) {
 			const serialization::Value& v = layers->items()[l];
 			if (!v.is_map()) {

@@ -19,7 +19,7 @@
 
 #include "effects/slot_state.h"
 #include "instruments/float/matrix.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 import deluge.instruments.modern.audio.matrix;
 
 import std.compat;
@@ -39,8 +39,8 @@ void drop_slot_cables(Layer& layer, effects::SlotId id) {
 	std::size_t count = 0;
 	for (std::size_t c = 0; c < layer.cable_count; ++c) {
 		const mf::Cable& cable = layer.cables[c];
-		const bool onto_slot =
-		    !cable.to_depth && slot_param(cable.target) && (cable.target - kSlotParam) / kSlotParamStride == id;
+		const bool onto_slot = !cable.to_depth && slot_param(cable.target)
+		                       && (cable.target - modern::state::kSlotParam) / modern::state::kSlotParamStride == id;
 		if (onto_slot) {
 			if (cable.slot < freed.size()) {
 				freed[cable.slot] = true;

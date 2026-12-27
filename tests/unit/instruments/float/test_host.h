@@ -39,6 +39,7 @@ import deluge.dsp.fp.envelope;
 namespace spec_float {
 
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::state;
 namespace plugin = deluge::plugin;
 
 /// The amp program a new layer's ENV 1 makes at 44.1 kHz: the pool's settings the instrument sets.

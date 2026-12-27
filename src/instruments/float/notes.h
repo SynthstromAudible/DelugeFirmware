@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/events.h"
 import deluge.instruments.modern.audio.pool;
 
@@ -40,7 +40,7 @@ struct Note {
 	int16_t port = 0;
 	int16_t channel = 0;
 	int16_t key = 0;
-	std::array<LayerVoice, kMaxLayers> voices{};
+	std::array<LayerVoice, modern::state::kMaxLayers> voices{};
 	float tuning = 0.f;     ///< Semitones (MPE X).
 	float brightness = 0.f; ///< 0 to 1 (MPE Y).
 	float pressure = 0.f;   ///< 0 to 1 (MPE Z).
@@ -64,7 +64,8 @@ struct Note {
 /// taken over.
 class NoteMap {
 public:
-	static constexpr std::size_t kNotes = kMaxLayers * (kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots);
+	static constexpr std::size_t kNotes =
+	    modern::state::kMaxLayers * (modern::state::kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots);
 
 	/// @brief A new note for @p on.
 	/// @param evicted Set to the live note taken over when the map was full (its live flag set), for the caller to
@@ -96,7 +97,7 @@ public:
 
 	/// @brief Records @p note, its layers' voices given, as the latest note each of those layers started.
 	void started(const Note& note) {
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			if (note.voices[l].pool != nullptr) {
 				last_[l] = {.slot = static_cast<std::size_t>(&note - notes_.data()),
 				            .serial = note.serial,
@@ -236,7 +237,7 @@ private:
 		if (!note.live) {
 			return;
 		}
-		for (std::size_t l = 0; l < kMaxLayers; ++l) {
+		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			if (note.voices[l].pool == nullptr) {
 				continue;
 			}
@@ -254,8 +255,8 @@ private:
 	std::array<Note, kNotes> notes_{};
 	std::size_t next_reuse_ = 0;
 	uint32_t serial_ = 0;
-	std::array<Latest, kMaxLayers> last_{};
-	std::array<float, kMaxLayers> lowest_{60.f, 60.f, 60.f, 60.f};
+	std::array<Latest, modern::state::kMaxLayers> last_{};
+	std::array<float, modern::state::kMaxLayers> lowest_{60.f, 60.f, 60.f, 60.f};
 };
 
 } // namespace deluge::instruments::fp

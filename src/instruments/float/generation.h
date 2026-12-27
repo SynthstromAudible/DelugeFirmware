@@ -22,7 +22,7 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
-#include "instruments/float/state.h"
+import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"
@@ -46,15 +46,17 @@ namespace deluge::instruments::fp {
 
 /// @brief The params' values the audio tier reads.
 struct LayerValues {
-	std::array<std::array<float, kMaxRowParams>, kMaxLayers> row{};    ///< Each layer's row params, by id.
-	std::array<std::array<float, kLayerParamCount>, kMaxLayers> own{}; ///< Each layer's own (kLayerParams' order).
+	std::array<std::array<float, modern::state::kMaxRowParams>, modern::state::kMaxLayers>
+	    row{}; ///< Each layer's row params, by id.
+	std::array<std::array<float, modern::state::kLayerParamCount>, modern::state::kMaxLayers>
+	    own{}; ///< Each layer's own (kLayerParams' order).
 	/// The host's modulation of each (ParamMod's amount, in plain units), added to the value as a knob moved.
-	std::array<std::array<float, kMaxRowParams>, kMaxLayers> row_mod{};
-	std::array<std::array<float, kLayerParamCount>, kMaxLayers> own_mod{};
+	std::array<std::array<float, modern::state::kMaxRowParams>, modern::state::kMaxLayers> row_mod{};
+	std::array<std::array<float, modern::state::kLayerParamCount>, modern::state::kMaxLayers> own_mod{};
 	/// Each layer's slot params, by the slot's position in the playing generation's chain and the param's index there.
-	using SlotValues = std::array<std::array<float, kSlotParamStride>, effects::kMaxSlots>;
-	std::array<SlotValues, kMaxLayers> slot{};
-	std::array<SlotValues, kMaxLayers> slot_mod{};
+	using SlotValues = std::array<std::array<float, modern::state::kSlotParamStride>, effects::kMaxSlots>;
+	std::array<SlotValues, modern::state::kMaxLayers> slot{};
+	std::array<SlotValues, modern::state::kMaxLayers> slot_mod{};
 };
 
 /// @brief What a generation builds its layers' slot chains with: the clap_host_t its effects see, the kind list's
@@ -69,7 +71,8 @@ namespace detail {
 /// @brief A table request's path, in a fixed buffer: formed on the interaction tier, which allocates only through the
 /// host.
 struct LeasePath {
-	static constexpr std::size_t kCapacity = kPathLength + 32; ///< A path, `@` and a rate's ten digits, with room.
+	static constexpr std::size_t kCapacity =
+	    modern::state::kPathLength + 32; ///< A path, `@` and a rate's ten digits, with room.
 	std::array<char, kCapacity> text{};
 	std::size_t size = 0;
 	[[nodiscard]] std::string_view view() const { return {text.data(), size}; }
@@ -218,7 +221,7 @@ void with_row(std::size_t index, const F& f) {
 }
 
 /// @brief One layer's pool in a generation.
-static_assert(kMaxRowParams <= plugin::kEngineViewParams, "an engine view holds every row param");
+static_assert(modern::state::kMaxRowParams <= plugin::kEngineViewParams, "an engine view holds every row param");
 
 template <class... Rows>
 struct LayerRun {
@@ -234,12 +237,12 @@ struct LayerRun {
 	bool inherited = false;     ///< The pool came from the generation this one was built from (its `source`).
 	bool dirty = false;         ///< A param its Shared holds changed.
 	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
-	std::array<plugin::ResourceHandle, kMaxRowTables> leases = [] {
-		std::array<plugin::ResourceHandle, kMaxRowTables> none{};
+	std::array<plugin::ResourceHandle, modern::state::kMaxRowTables> leases = [] {
+		std::array<plugin::ResourceHandle, modern::state::kMaxRowTables> none{};
 		none.fill(plugin::kNoResource);
 		return none;
 	}();
-	std::array<const void*, kMaxRowTables> views{};
+	std::array<const void*, modern::state::kMaxRowTables> views{};
 	/// The layer's mod matrix: its program (built with the generation), its LFOs' and envelopes' kinds, and its
 	/// destinations' places: the row's params first (row_count of them), then level, pan, the four LFO rates, the
 	/// parts' gain (row_count + 6) and the envelopes' params (row_count + 7 + 5·envelope + stage).
@@ -401,7 +404,8 @@ struct LayerRun {
 		std::visit(
 		    [&]<class P>(const P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
-				    std::array<uint32_t, kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots> seen{};
+				    std::array<uint32_t, modern::state::kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots>
+				        seen{};
 				    std::size_t count = 0;
 				    p.pool->for_each_part([&](std::size_t /*slot*/, const auto& part) {
 					    if (std::find(seen.begin(), seen.begin() + count, part.voice) != seen.begin() + count
@@ -421,7 +425,7 @@ struct LayerRun {
 	/// @brief Every voice fades over the next block.
 	void fade_all() {
 		with_pool([](auto& p) {
-			std::array<uint32_t, kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots> voices{};
+			std::array<uint32_t, modern::state::kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots> voices{};
 			std::size_t count = 0;
 			p.for_each_part([&](std::size_t /*slot*/, const auto& part) {
 				if (count < voices.size()
@@ -561,7 +565,7 @@ struct LayerRun {
 					        // Written for the row's params, read for no others
 					        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): the loop below writes what is
 					        // read
-					        std::array<V, kMaxRowParams> row;
+					        std::array<V, modern::state::kMaxRowParams> row;
 					        for (std::size_t id = 0; id < R::params().size(); ++id) {
 						        row[id] = V{values.row[l][id]};
 					        }
@@ -787,9 +791,10 @@ struct LayerRun {
 		pass.sources[std::to_underlying(mf::Source::LowestHeldNote)] = notes.lowest_held(l) / 127.f;
 		for (std::size_t d = 0; d < program.num_dests; ++d) {
 			const mf::Destination& dest = program.dests[d];
-			const float v = dest.id < kMaxRowParams
+			const float v = dest.id < modern::state::kMaxRowParams
 			                    ? values.row[l][dest.id] + values.row_mod[l][dest.id]
-			                    : values.own[l][dest.id - kLevelParam] + values.own_mod[l][dest.id - kLevelParam];
+			                    : values.own[l][dest.id - modern::state::kLevelParam]
+			                          + values.own_mod[l][dest.id - modern::state::kLevelParam];
 			pass.bases[d] = std::clamp(v, dest.space.min, dest.space.max);
 		}
 		// The host's modulation reaches the depths and macros as it reaches every param: a knob moved
@@ -1048,12 +1053,12 @@ struct LayerRun {
 /// @brief A state with its layers' pools.
 template <class... Rows>
 struct Generation {
-	State<Rows...> state{};     ///< The state it plays (the audio tier writes its tables' views into it).
-	State<Rows...> requested{}; ///< The state as set (interaction tier only).
-	std::array<LayerRun<Rows...>, kMaxLayers> layers{};
+	modern::state::State<Rows...> state{}; ///< The state it plays (the audio tier writes its tables' views into it).
+	modern::state::State<Rows...> requested{}; ///< The state as set (interaction tier only).
+	std::array<LayerRun<Rows...>, modern::state::kMaxLayers> layers{};
 	/// Each layer's post-sum chain, when its state names a slot; a kept slot's instance is taken from the generation
 	/// this one was built from, as a kept pool is.
-	std::array<std::optional<effects::SlotChain>, kMaxLayers> chains{};
+	std::array<std::optional<effects::SlotChain>, modern::state::kMaxLayers> chains{};
 	/// Where build keeps a layer's matrix while the layer takes its pool (interaction tier): a LayerRun is kilobytes,
 	/// too many for the stack.
 	LayerRun<Rows...> matrix_scratch_{};
@@ -1068,12 +1073,13 @@ struct Generation {
 	/// its polyphony); the audio tier's own fields (the Shared it last set, dirty marks, views) start afresh here.
 	/// @return false, with nothing kept or allocated, when memory runs out.
 	template <class H>
-	bool build(const State<Rows...>& s, Generation* from, int from_index, H& host, const SlotHost* fx = nullptr) {
+	bool build(const modern::state::State<Rows...>& s, Generation* from, int from_index, H& host,
+	           const SlotHost* fx = nullptr) {
 		// The sample rate a built-in's request names its read rate by (the slot host's activation carries it)
 		const float sample_rate = fx != nullptr ? fx->activate.sample_rate : 44100.f;
 		state = s;
 		requested = s;
-		layer_count = std::clamp<std::size_t>(s.layer_count, 1, kMaxLayers);
+		layer_count = std::clamp<std::size_t>(s.layer_count, 1, modern::state::kMaxLayers);
 		source = from != nullptr ? from_index : -1;
 		for (std::size_t l = 0; l < layer_count; ++l) {
 			bool ok = true;
@@ -1089,7 +1095,7 @@ struct Generation {
 		for (std::size_t l = 0; l < layer_count; ++l) {
 			const auto& layer = s.layers[l];
 			const std::size_t row = layer.engine.index();
-			const uint8_t polyphony = std::clamp<uint8_t>(layer.polyphony, 1, kMaxPolyphony);
+			const uint8_t polyphony = std::clamp<uint8_t>(layer.polyphony, 1, modern::state::kMaxPolyphony);
 			const bool same_row = from != nullptr && l < from->layer_count && from->layers[l].pool.index() == row + 1;
 			LayerRun<Rows...>& matrix = matrix_scratch_;
 			keep_matrix(matrix, layers[l]);
