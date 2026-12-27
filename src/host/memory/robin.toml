@@ -1,5 +1,5 @@
 [library.host_memory]
-use = ["library_warnings"]
+use = ["common_warnings", "library_warnings"]
 sources = ["*.cpp"]
 public.include_dirs = ["../.."]
 deps = ["plugin_types", "plugin", "base", "contract", "containers"]

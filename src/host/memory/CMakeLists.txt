@@ -10,6 +10,7 @@ if(DEFINED DELUGE_CXX_STANDARD)
 endif()
 target_link_libraries(deluge_host_memory PUBLIC deluge_plugin_types deluge_plugin deluge_base deluge_base_contract
                                                 deluge_base_containers)
-target_compile_options(deluge_host_memory PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
+# The project's warning set, for its own sources: a consumer's warning policy is its own.
+target_compile_options(deluge_host_memory PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_host_memory)
