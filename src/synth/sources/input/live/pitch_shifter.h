@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "plugin/memory_service.h"
 #include "synth/sources/input/live/live_inputs.h"
 
 import std.compat;
@@ -32,9 +33,11 @@ namespace deluge::synth {
 /// owner calls @ref destroy and nothing frees the shifter behind it.
 class PitchShifter {
 public:
-	/// @brief Makes the shifter for @p channel at @p phase_increment. @return false if the allocator had no room.
-	[[nodiscard]] bool create(dsp::fixed::pitch_shift::InputChannel channel, int32_t phase_increment);
-	/// @brief Frees the shifter, if there is one.
+	/// @brief [render] Makes the shifter for @p channel at @p phase_increment, in a block of @p inputs' shifters' pool.
+	/// @return false if the pool had no block free, or there is no pool.
+	[[nodiscard]] bool create(dsp::fixed::pitch_shift::InputChannel channel, int32_t phase_increment,
+	                          const LiveInputs& inputs);
+	/// @brief [render] Ends the shifter, if there is one, and gives its block back to the pool it came from.
 	void destroy();
 	[[nodiscard]] bool exists() const { return block_ != nullptr; }
 	/// @brief Whether the shifter's input is stereo, so its output is interleaved frames.
@@ -54,7 +57,9 @@ public:
 	[[nodiscard]] bool may_be_removed_without_click() const;
 
 private:
-	void* block_ = nullptr; ///< The allocator's block holding one instantiation.
+	void* block_ = nullptr;                   ///< the pool's block holding one instantiation
+	plugin::MemoryService* memory_ = nullptr; ///< where block_ came from
+	plugin::BlockPoolId pool_{};              ///< the pool block_ came from
 	bool stereo_ = false;
 };
 

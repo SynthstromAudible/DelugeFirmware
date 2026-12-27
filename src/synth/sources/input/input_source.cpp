@@ -85,9 +85,12 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 			                        && (channel_now == InputChannel::Stereo ? live_inputs_->stereo != nullptr
 			                                                                : live_inputs_->mono != nullptr);
 
-			if (have_input) {
-				// Out of memory leaves it absent, to try again next block
-				std::ignore = live_pitch_shifter_.create(channel_now, static_cast<int32_t>(phase_increment));
+			// A pool with no block free leaves the slot silent this block, to try again next block: the input at its
+			// natural rate would be the wrong pitch
+			if (have_input
+			    && !live_pitch_shifter_.create(channel_now, static_cast<int32_t>(phase_increment), *live_inputs_)) {
+				in_->report_shifter_refusal();
+				return;
 			}
 		}
 	}

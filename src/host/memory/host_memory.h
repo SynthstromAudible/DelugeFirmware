@@ -90,6 +90,10 @@ public:
 
 	/// @return What the service has done.
 	[[nodiscard]] Stats stats() const;
+	/// @brief [interaction, or the render itself] How many blocks of @p p are taken.
+	/// @param p A pool pool() returned.
+	/// @return The blocks taken, 0 for a pool this service never made.
+	[[nodiscard]] std::size_t taken(plugin::BlockPoolId p) const;
 	/// @return The tapes' arena.
 	[[nodiscard]] const RenderArena& arena() const { return arena_; }
 
@@ -113,7 +117,9 @@ private:
 	Platform& platform_;
 	RenderArena arena_;
 	std::array<Pool, kMaxPools> pools_{};
-	std::size_t pool_count_ = 0;
+	std::size_t pool_count_ = 0; ///< pools made; the interaction tier's
+	/// Pools the render may take from: published once each pool is whole, after the interaction tier made it.
+	std::atomic<std::size_t> pools_published_{0};
 	std::atomic<std::uint32_t> pool_refusals_{0};
 	std::uint32_t chunks_spilled_ = 0;
 	std::uint32_t runs_ = 0;

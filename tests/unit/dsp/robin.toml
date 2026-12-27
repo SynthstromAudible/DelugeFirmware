@@ -3,7 +3,6 @@
 only = ["native", "arm"]
 sources = ["**/*_spec.cpp"]
 support = [
-    "alloc_seams.cpp",
     "reference_patcher.cpp",
     "matrix_rules_model.cpp",
     "../../../src/deluge/bench/analog_drum_voicing.cpp",

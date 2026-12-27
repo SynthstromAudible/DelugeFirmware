@@ -26,6 +26,7 @@
 #include "synth/types/osc_type.h"
 
 #include "host/memory/host_memory.h"
+#include "plugin/types/placement.h"
 #include "support/memory/test_platform.h"
 
 #include "support/spec_main.h"
@@ -129,9 +130,9 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 		TestMemory memory;
 		{
 			const LiveInputStore store = LiveInputStore::for_type(deluge::synth::OscType::InputStereo, memory.service);
-			expect(memory.platform.live()).to_equal(std::size_t{2});
+			expect(memory.platform.live_at(deluge::plugin::Placement::Fast)).to_equal(std::size_t{2});
 		}
-		expect(memory.platform.live()).to_equal(std::size_t{0});
+		expect(memory.platform.live_at(deluge::plugin::Placement::Fast)).to_equal(std::size_t{0});
 		expect(memory.platform.stray_frees()).to_equal(std::size_t{0});
 	});
 
@@ -142,8 +143,8 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 		expect(store.inputs().mono).not_().to_be_null();
 		expect(store.inputs().stereo).to_be_null();
 		expect(store.holds_for(deluge::synth::OscType::InputStereo)).to_be_false();
-		expect(memory.platform.allocations()).to_equal(std::size_t{2});
-		expect(memory.platform.live()).to_equal(std::size_t{1});
+		expect(memory.platform.live_at(deluge::plugin::Placement::Fast)).to_equal(std::size_t{1});
+		expect(static_cast<bool>(store.inputs().shifters)).to_be_false(); // the pool's chunk is refused too
 	});
 
 	it("frees swapped histories through the memory that gave them", _ {
@@ -154,8 +155,8 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 			LiveInputStore next = LiveInputStore::for_type(deluge::synth::OscType::InputR, second.service);
 			held.swap(next);
 		}
-		expect(first.platform.live()).to_equal(std::size_t{0});
-		expect(second.platform.live()).to_equal(std::size_t{1});
+		expect(first.platform.live_at(deluge::plugin::Placement::Fast)).to_equal(std::size_t{0});
+		expect(second.platform.live_at(deluge::plugin::Placement::Fast)).to_equal(std::size_t{1});
 		expect(first.platform.stray_frees() + second.platform.stray_frees()).to_equal(std::size_t{0});
 	});
 });

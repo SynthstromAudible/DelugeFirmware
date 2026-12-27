@@ -117,7 +117,7 @@ void HostMemory::give(Reservation r, void* block, std::size_t bytes) {
 // ---- Block pools ----------------------------------------------------------------------------------------------------
 
 base::containers::BlockPool& HostMemory::pool_of(BlockPoolId p) {
-	const bool known = p.id != 0 && p.id <= pool_count_;
+	const bool known = p.id != 0 && p.id <= pools_published_.load(std::memory_order_acquire);
 	std::optional<base::containers::BlockPool>& blocks = pools_[known ? p.id - 1 : 0].blocks;
 	if (!known || !blocks) {
 		// a pool this service never made
@@ -144,7 +144,8 @@ BlockPoolId HostMemory::pool(std::size_t bytes, std::size_t align) {
 		pool.blocks.reset();
 		return {};
 	}
-	return BlockPoolId{.id = static_cast<std::uint32_t>(++pool_count_)};
+	pools_published_.store(++pool_count_, std::memory_order_release);
+	return BlockPoolId{.id = static_cast<std::uint32_t>(pool_count_)};
 }
 
 void* HostMemory::take(BlockPoolId p) {
@@ -230,6 +231,14 @@ void HostMemory::maintain() {
 		}
 	}
 	runs_++;
+}
+
+std::size_t HostMemory::taken(BlockPoolId p) const {
+	if (p.id == 0 || p.id > pool_count_) {
+		return 0;
+	}
+	const std::optional<base::containers::BlockPool>& blocks = pools_[p.id - 1].blocks;
+	return blocks ? blocks->taken() : 0;
 }
 
 HostMemory::Stats HostMemory::stats() const {
