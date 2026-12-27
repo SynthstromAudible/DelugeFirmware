@@ -31,6 +31,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/drum_name.h"
@@ -144,24 +145,29 @@ namespace params = deluge::modulation::params;
 namespace {
 
 /// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
-///        take's step (the render writes no record). A row no record holds takes it here, unrecorded.
-void note_early_note(const InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* stack, uint8_t velocity,
-                     bool still_active) {
+///        take's step (the render writes no record). A row no record holds yet (between its insert and its bind) is
+///        named by @p y, its pitch or, in a kit, its index, and the drain adds the note unrecorded.
+void note_early_note(const InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velocity, bool still_active) {
 	if (!still_active) {
 		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
 		// again
 		row.ignoreNoteOnsBefore_ = 1;
 	}
-	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
-	if (!row_id) {
-		(void)row.attemptNoteAdd(0, 1, velocity, row.getDefaultProbability(), row.getDefaultIterance(),
-		                         row.getDefaultFill(stack), stack);
-		return;
-	}
 	Note early;
 	early.pos = 0;
 	early.length = 1;
 	early.velocity = velocity;
+	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
+	if (!row_id) {
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_DEFERRED,
+		                                        .clip = deluge::project::ClipId{clip.id()},
+		                                        .y = y,
+		                                        .record = false,
+		                                        .row_defaults = true,
+		                                        .still_active = still_active,
+		                                        .after = early});
+		return;
+	}
 	deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_ADDED,
 	                                        .clip = deluge::project::ClipId{clip.id()},
 	                                        .row = *row_id,
@@ -330,7 +336,7 @@ deleteClipAndGetOut:
 	}
 
 	try {
-		newClip->noteRows = noteRows; // deep copy-assign (each NoteRow's param manager + notes copied)
+		newClip->noteRows = noteRows; // each NoteRow's param manager copied, its notes sharing their chunks
 	} catch (deluge::exception&) {
 		error = Error::INSUFFICIENT_RAM;
 		goto deleteClipAndGetOut;
@@ -663,8 +669,8 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 				NoteRow* noteRow = getNoteRowForDrum(
 				    thisDrum, &noteRowIndex); // Remember, I'm planning to introduce a faster search/index for this
 				if (noteRow) {
-					note_early_note(*this, *noteRow, modelStack->addNoteRow(noteRowIndex, noteRow),
-					                static_cast<uint8_t>(velocity), thisDrum->earlyNoteStillActive);
+					note_early_note(*this, *noteRow, static_cast<int16_t>(noteRowIndex), static_cast<uint8_t>(velocity),
+					                thisDrum->earlyNoteStillActive);
 				}
 			}
 		}
@@ -695,7 +701,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 						 .after = early});
 				}
 				else {
-					note_early_note(*this, *noteRow, modelStackWithNoteRow, static_cast<uint8_t>(velocity),
+					note_early_note(*this, *noteRow, static_cast<int16_t>(note), static_cast<uint8_t>(velocity),
 					                still_active);
 				}
 			}
@@ -862,8 +868,20 @@ void InstrumentClip::posReachedEnd(ModelStackWithTimelineCounter* thisModelStack
 		    setupModelStackWithSong(otherModelStackMemory, thisModelStack->song)
 		        ->addTimelineCounter(beingRecordedFromClip);
 
-		// The notes and the length; the interaction tier appends the repeat's automation before its next job
-		if (appendClip(thisModelStack, otherModelStack) == Error::NONE) {
+		// The notes are already past the length, written ahead by the drain (keepNoteRepeatsAhead()): the render grows
+		// the length into them. A kit whose rows no longer match its source's repeats nothing. The interaction tier
+		// appends the repeat's automation before its next job
+		bool late = false;
+		const Error rows = forEachRepeatedRow(*this, thisModelStack, otherModelStack,
+		                                      [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow*) {
+			                                      late = late || !row.repeat_ready(loopLength());
+			                                      return Error::NONE;
+		                                      });
+		if (rows == Error::NONE) {
+			if (late) {
+				deluge::channel::note_take_repeat_late();
+			}
+			(void)Clip::appendClip(thisModelStack, otherModelStack);
 			deluge::modulation::appendRepeatIntoTakeCopies(*this, thisModelStack, otherModelStack);
 			// The repeat plays from its staged snapshots, published here
 			(void)deluge::modulation::swapStagedRepeat(*this, thisModelStack, otherModelStack);
@@ -875,14 +893,14 @@ void InstrumentClip::posReachedEnd(ModelStackWithTimelineCounter* thisModelStack
 
 void InstrumentClip::forEachRowWithOwnLength(
     ModelStackWithTimelineCounter* thisModelStack, ModelStackWithTimelineCounter* otherModelStack,
-    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit) {
+    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit, bool ownLength) {
 	(void)forEachRepeatedRow(
 	    *this, thisModelStack, otherModelStack,
 	    [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
 		    visit(row, thisRow, otherRow);
 		    return Error::NONE;
 	    },
-	    true);
+	    ownLength);
 }
 
 void InstrumentClip::forEachRepeatedManager(
@@ -4502,8 +4520,7 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 
 	// The render writes no record of the finish: it notes which rows are still auditioned, and the drain trims the
 	// take, moves a note quantized to its end into the next overdub and lengthens a held note to the end, in the take's
-	// step (finish_take_notes()). The arrangement's takes record no undo: the render finishes those at once; a finish
-	// off the render lands at once too.
+	// step (finish_take_notes()); the arrangement's takes, with no undo. A finish off the render lands at once.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
 		row.ignoreNoteOnsBefore_ = 0; // all notes should be recorded
@@ -4518,13 +4535,17 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			}
 		}
 	}
-	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		finish_take_notes([](const NoteRow&, const Note&) {});
+	const bool arrangement = playbackHandler.recording == RecordingMode::ARRANGEMENT;
+	if (!deluge::memory::onRenderTier()) {
+		// A finish off the render (a tempoless take's, an arrangement take's ended by a stop) lands at once: a length
+		// written next must meet it done. The arrangement's takes record no undo.
+		deluge::channel::land_take_finish(
+		    *modelStack->song, *this, newInstrumentClip,
+		    arrangement ? nullptr : actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()));
 	}
-	else if (!deluge::memory::onRenderTier()) {
-		// A finish off the render (a tempoless take's) lands at once: a length written next must meet it done
-		deluge::channel::land_take_finish(*modelStack->song, *this, newInstrumentClip,
-		                                  actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()));
+	else if (arrangement) {
+		deluge::channel::note_recording_change(
+		    {.kind = deluge::channel::RecordingChange::Kind::TAKE_FINISHED, .clip = deluge::project::ClipId{id()}});
 	}
 	else {
 		deluge::channel::note_recording_change(

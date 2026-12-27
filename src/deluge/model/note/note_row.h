@@ -22,6 +22,7 @@ import std.compat;
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
+#include "model/note/ahead_repeat.h"
 #include "model/note/note.h"
 #include "model/note/note_vector.h"
 #include "model/topology/topology_generation.h"
@@ -318,6 +319,8 @@ public:
 	ParamManagerForTimeline paramManager;
 	/// A take's row with its own length repeats at its own end (deluge::modulation::catchUpArrangementTakes()).
 	deluge::modulation::TakeRepeats repeats;
+	/// The repeat of its source a take's row holds past its length while the arrangement records it.
+	deluge::model::AheadRepeat ahead;
 	Drum* drum;
 	OldDrumNameHead firstOldDrumName;
 
@@ -449,6 +452,23 @@ public:
 	///        appended on the interaction tier (deluge::modulation::catchUpArrangementTakes()).
 	Error appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWithNoteRow* otherModelStack, int32_t offset,
 	                    int32_t whichRepeatThisIs, int32_t otherClipLength);
+	/// @brief [interaction] Take back the repeat held ahead (deluge::modulation::keepNoteRepeatsAhead()): its notes,
+	///        and the note before it the append changed, while the row's length @p length is still where it was
+	///        appended; once the render has grown the length into it, its notes are the take's and stay. The row then
+	///        holds no repeat. Holds the render off for the caller's read of @p length to be current.
+	void take_back_repeat(int32_t length);
+	/// @return [render] Whether the row holds the repeat to play from @p offset, its length now.
+	[[nodiscard]] bool repeat_ready(int32_t offset) const { return ahead.at.load(std::memory_order_relaxed) == offset; }
+	/// @brief [render] Grow a take row's own length by @p by at its loop end: the take's length, which the render
+	///        writes as it writes the clip's (deluge::ModelWriteSite::ROW_LENGTH), not a note.
+	void grow_take_length(int32_t by);
+	/// @return [render] How many of the row's notes play within @p length: all, but on a take's row holding a repeat
+	///         past its length.
+	[[nodiscard]] int32_t played_until(int32_t length) const {
+		return ahead.at.load(std::memory_order_relaxed) == deluge::model::AheadRepeat::kNone
+		           ? static_cast<int32_t>(std::ssize(played_notes()))
+				   : played_notes().first_at_or_after(length);
+	}
 	/// @brief The arguments with which a repeat of the row @p otherModelStack names, the @p whichRepeatThisIs'th, is
 	///        appended at @p offset to a row's params.
 	static RepeatArgs repeatArgs(ModelStackWithNoteRow* otherModelStack, int32_t offset, int32_t whichRepeatThisIs,

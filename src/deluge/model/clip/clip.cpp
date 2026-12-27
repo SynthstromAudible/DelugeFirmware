@@ -46,6 +46,7 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
+#include "modulation/params/staged_repeat.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/move_section.h"
 #include "playback/playback_handler.h"
@@ -1183,6 +1184,8 @@ bool Clip::possiblyCloneForArrangementRecording(ModelStackWithTimelineCounter* m
 					row.repeats.paramLength = row.loopLengthIfIndependent();
 				}
 				take->repeats.source.store(static_cast<InstrumentClip*>(this), std::memory_order_release);
+				// Its first repeat ahead, before the model has its rows: a take may begin a tick before its loop end
+				deluge::modulation::keepNoteRepeatsAhead(*modelStack->song, *take, *static_cast<InstrumentClip*>(this));
 			}
 
 			// Pending until the next commit hands it to the model. Room was checked above; on the interaction tier the

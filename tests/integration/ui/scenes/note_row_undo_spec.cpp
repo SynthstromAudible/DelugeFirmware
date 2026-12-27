@@ -652,11 +652,16 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		spec::SongFixture f = two_rows();
 		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
 		const uint32_t before = deluge::render_record_writes();
-		deluge::memory::noteRenderBlock(true);
-		static_cast<void>(row->write_notes());
-		f.clip->setColourOffset(f.clip->colourOffset() + 1);
-		deluge::memory::noteRenderBlock(false);
-		expect(deluge::render_record_writes()).to_equal(before + 2);
+		const uint32_t faults = deluge::render_note_row_faults();
+		{
+			const deluge::RenderWriteProbe probe;
+			deluge::memory::noteRenderBlock(true);
+			static_cast<void>(row->write_notes());
+			f.clip->setColourOffset(f.clip->colourOffset() + 1);
+			deluge::memory::noteRenderBlock(false);
+		}
+		expect(std::pair{deluge::render_record_writes(), deluge::render_note_row_faults()})
+		    .to_equal(std::pair{before + 2, faults});
 		{
 			const project::LaneWriteScope seed{project::LaneWrite::Fresh}; // no step holds these
 			static_cast<void>(row->write_notes());

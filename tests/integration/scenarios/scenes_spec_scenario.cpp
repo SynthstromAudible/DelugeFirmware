@@ -30,6 +30,7 @@
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/shell/shell.h"
+#include "util/render_model_writes.h"
 
 #include <array>
 #include <cstdint>
@@ -151,6 +152,7 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	// it set (an arpeggiator's restart flag, a voice). Held for the whole file, as `QuietAudio` holds it per example.
 	std::optional<AudioEngine::AudioTickHold> audio_hold;
 	audio_hold.emplace();
+	const uint32_t render_note_row_faults = deluge_render_note_row_faults();
 	std::printf("SCENES-SPEC %s start\n", id);
 	std::fflush(stdout);
 	char program[] = "scenes_spec";
@@ -222,6 +224,12 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		g_exit = 1;
 	}
 	print_sites(unheld_record_edit_sites(), "RECORD-EDIT-SITE");
+	// The render writes no note row: a take's notes are the drain's (model/channel/recording_changes.h)
+	const uint32_t note_rows = deluge_render_note_row_faults() - render_note_row_faults;
+	std::printf("RENDER-WRITE-AUDIT %s note_rows=%u\n", id, static_cast<unsigned>(note_rows));
+	if (note_rows != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

@@ -95,10 +95,6 @@ struct DocNoteRow {
 
 	/// @return A copy whose notes share this row's chunks: what an undo step holds of the row.
 	[[nodiscard]] DocNoteRow version() const { return with_notes(notes.share()); }
-	/// @return As version(), but holding copies of the notes' first and last chunks: what a step holds of a live row,
-	///         and what a restore leaves live, so the live row's ends are never shared. A take, which may begin on the
-	///         render, writes a row at its ends, and so never copies (allocates) a chunk there.
-	[[nodiscard]] DocNoteRow version_with_own_ends() const { return with_notes(notes.share_with_own_ends()); }
 
 	/// @return The heap the row holds beyond its own bytes: its notes' chunks.
 	[[nodiscard]] std::size_t heap_bytes() const noexcept { return notes.memory_bytes(); }

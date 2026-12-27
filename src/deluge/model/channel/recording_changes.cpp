@@ -32,6 +32,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -76,10 +77,12 @@ private:
 	std::optional<AudioExcludedSection> section_;
 };
 
-/// @return The room for @p kind: a take's finish may use the room kept for it, whose loss loses more than its undo.
+/// @return The room for @p kind: a take's finish and an arrangement take's end may use the room kept for them, whose
+///         loss loses more than their undo.
 std::size_t room_for(RecordingChange::Kind kind) {
 	using Kind = RecordingChange::Kind;
-	const bool kept = kind == Kind::TAKE_FINISHED || kind == Kind::AUDIO_TAKE_FINISHED || kind == Kind::TAKE_ABORTED;
+	const bool kept = kind == Kind::TAKE_FINISHED || kind == Kind::AUDIO_TAKE_FINISHED || kind == Kind::TAKE_ABORTED
+	                  || kind == Kind::ARRANGEMENT_TAKE_ENDED;
 	return kept ? kRecordingChanges : kRecordingChanges - kKeptRoom;
 }
 
@@ -136,9 +139,9 @@ Added add_to_row(::Song& song, ::InstrumentClip& clip, NoteRow& row, Note note, 
 			   : Added::There;
 }
 
-/// Adds @p change's note to its row: the row it names (NOTE_ADDED), or the clip's row at its y, made where the clip
-/// lacks one (NOTE_DEFERRED), unrecorded: undo keeps a row a note made. The add is a frame of the take's in its pass's
-/// step when it is undone with the take.
+/// Adds @p change's note to its row: the row it names (NOTE_ADDED), or the clip's row at its y, made where a melodic
+/// clip lacks one, or a kit's row at index y (NOTE_DEFERRED), unrecorded: undo keeps a row a note made. The add is a
+/// frame of the take's in its pass's step when it is undone with the take.
 void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainStep& steps) {
 	if (clip.type != ClipType::INSTRUMENT) {
 		return;
@@ -149,6 +152,12 @@ void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainS
 		row = instrument_clip.find_row(change.row);
 		if (row == nullptr) {
 			return; // its row went, and the note's undo with it
+		}
+	}
+	else if (instrument_clip.output->type == OutputType::KIT) {
+		// A kit row is named by its index: no edit runs between the render's block and the drain to move it
+		if (change.y >= 0 && change.y < std::ssize(instrument_clip.noteRows)) {
+			row = &instrument_clip.noteRows[change.y];
 		}
 	}
 	else {
@@ -250,6 +259,10 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 		}
 		Action* const step = change.arrangement ? nullptr : steps.get(change.pass);
 		edits::record_take_writes(song, step, [&] { clip->land_extend(static_cast<int32_t>(change.new_length)); });
+		return;
+	}
+	if (change.kind == Kind::ARRANGEMENT_TAKE_ENDED) {
+		clip->output->land_arrangement_end(song, *clip, change.end_pos, change.time_remainder);
 		return;
 	}
 	if (change.kind == Kind::AUDIO_TAKE_FINISHED) {

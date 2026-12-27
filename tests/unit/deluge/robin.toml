@@ -8,6 +8,7 @@ support = [
     "../../../src/deluge/playback/clock_output_scheduler.cpp",
     "../../../src/deluge/storage/DX7Cartridge.cpp",
     "../../../src/deluge/util/colour_seed.cpp",
+    "../../../src/deluge/model/channel/arrangement_take_length.cpp",
     "../../../src/deluge/processing/render_scratch.cpp",
 ]
 deps = ["app_for_specs", "midi", "music", "project", "argon", "neon", "gfx_grid", "gfx_oled", "deluge_ui_l10n"]

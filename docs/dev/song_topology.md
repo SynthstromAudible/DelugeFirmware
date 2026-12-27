@@ -404,7 +404,12 @@ The interaction tier drains the channel where no gesture holds a step (`modulati
 before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
 It drains after the take's values, pass by pass, earliest first: each pass's changes, then its recordings begun. Each
 change's write is a frame of the take's whose pairs its pass's RECORD step holds (`ActionLogger::step_for`,
-`edits::record_take_writes`); an arrangement take's writes record no undo. The undo itself drains first, so the take it
+`edits::record_take_writes`); an arrangement take's writes record no undo. An arrangement take's end is reported too,
+and the drain lands it (`Output::land_arrangement_end`): its last repeat taken back, its length quantized, its notes
+trimmed. While the arrangement records a take, the drain keeps the take's next repeat of its source appended past each
+row's length (`channel::top_up_take_repeats`, `model::AheadRepeat`), appended again when the source changes before the
+render reaches it; at the loop end the render only grows the length into it, and a loop end with no repeat ahead
+counts a late repeat (`channel::take_repeats_late()`). The undo itself drains first, so the take it
 undoes holds everything the render reported.
 A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
 its own pass's step, behind the later pass's. The drain then closes the steps of every pass before the current one:
@@ -416,10 +421,11 @@ strike. A moved note's add is not recorded: the next overdub's own start undoes 
 
 The engine's legacy note and length records (`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence`,
 `ConsequenceClipLength`) are gone. A probe counts model-record writes on the render
-(`util/render_model_writes.h`); `render_record_writes()` counts the note rows and clip fields among them, which a
-session take's legs hold at zero. Two render writes remain, neither a record a step holds: a launch copies the
-finishing take's basics into its pending overdub (`Clip::copyBasicsFrom`), and an arrangement take's finish and
-length quantize write on the render, with no undo.
+(`util/render_model_writes.h`). The render writes no note row: each such write is a fault
+(`render_note_row_faults()`), which fails a scene run and a render_song run (`RENDER-NOTE-WRITE`). One render write
+of a record remains, which no step holds: a launch copies the finishing take's basics into its pending overdub
+(`Clip::copyBasicsFrom`). An arrangement take row's own length grows at its loop end (`ROW_LENGTH`), counted, not a
+record's notes.
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active

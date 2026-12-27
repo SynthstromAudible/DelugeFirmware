@@ -186,8 +186,7 @@ void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& v
 	if (row == nullptr) {
 		return;
 	}
-	DocNoteRow back =
-	    version->version_with_own_ends(); // the live row's ends its own (DocNoteRow::version_with_own_ends)
+	DocNoteRow back = version->version();
 	{
 		// One swap the render sees whole: the row's fields and its notes change together
 		const EditGuard guard{ModelEdit::Nodes};
