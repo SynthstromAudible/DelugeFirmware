@@ -8,6 +8,10 @@ interaction tier.
   specs implement it over the C++ heap (`tests/support/memory/test_platform.h`).
 - `render_arena.h` — `host::RenderArena`: variable-size blocks from lent regions, each its own heap, with a margin
   for every open slot's reserve. The delays' tapes come from one.
+- `host_memory.h` — `host::HostMemory`: the plugin memory service (`plugin/memory_service.h`) over a platform. Its
+  general tier forwards to the platform's heaps; its render tier is the tape arena's reservations and the block pools
+  (`base/containers/block_pool`), one per size and alignment, which a voice's live pitch shifter takes from. Its job,
+  `maintain`, lends the arena's regions and tops up and trims the pools.
 
 Rules:
 - Include only the plugin types, the plugin contract's memory service, `base/function_ref.h`, the contract and the
