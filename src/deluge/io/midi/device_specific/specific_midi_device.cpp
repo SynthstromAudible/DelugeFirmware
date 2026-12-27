@@ -17,13 +17,13 @@
 
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "OSLikeStuff/scheduler_api.h"
+#include "gui/ui/load/load_song_ui.h"
 #include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/device_specific/midi_device_lumi_keys.h"
 #include "io/midi/midi_device_manager.h"
-#include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
-#include "model/settings/runtime_feature_settings.h"
+#include "model/song/song.h"
 #include <array>
 #include <new>
 
@@ -76,6 +76,9 @@ void SpecificMidiDevice::callHook(Hook hook) {
 	case Hook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE:
 		hookOnWriteHostedDeviceToFile();
 		break;
+	case Hook::HOOK_ON_CHANGE_TRACK_STATE:
+		hookOnChangeTrackState();
+		break;
 	default:
 		break;
 	}
@@ -117,13 +120,44 @@ void iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook hook) {
 	}
 }
 
-void askUpstreamForSpecificDevice() {
+/// Ask which device is there, unless that's known already. Only called when there's something to send it, so it's never
+/// asked for on a timer
+static void askUpstreamForSpecificDevice() {
 	// The universal identity request
 	constexpr std::array<uint8_t, 6> kIdentityRequest{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
 	MIDICable& cable = MIDIDeviceManager::upstreamUSBMIDICable3;
 	if (cable.connectionFlags != 0 && getSpecificMidiDevice(cable) == nullptr) {
 		cable.sendSysex(kIdentityRequest.data(), kIdentityRequest.size());
 	}
+}
+
+/// Whether anything uses hookOnChangeTrackState(). Add to this if another device does
+static bool isTrackStateUsed() {
+	return MIDIDeviceLaunchControlXL::isEnabled();
+}
+
+void trackStateChanged() {
+	static bool pending = false;
+	if (!isTrackStateUsed() || pending) {
+		return;
+	}
+	// Run as a task rather than now, so it sees the change once it's finished - a song load or clip creation makes
+	// several in a row
+	int8_t const task = addOnceTask(
+	    []() {
+		    pending = false;
+		    // Partway through a song load, the old song's partly gone. The new one calls this again once it's in.
+		    // The feature may have been turned off since this was scheduled
+		    if (currentSong == nullptr || (loadSongUI.isLoadingSong() && loadSongUI.deletedPartsOfOldSong)
+		        || !isTrackStateUsed()) {
+			    return;
+		    }
+		    iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook::HOOK_ON_CHANGE_TRACK_STATE);
+		    // If one answers, this is called again
+		    askUpstreamForSpecificDevice();
+	    },
+	    30, 0.01, "track state hook", RESOURCE_NONE);
+	pending = (task >= 0);
 }
 
 bool upstreamIdentityReplyReceived(std::span<uint8_t const> sysex) {
@@ -133,7 +167,7 @@ bool upstreamIdentityReplyReceived(std::span<uint8_t const> sysex) {
 	MIDICable& cable = MIDIDeviceManager::upstreamUSBMIDICable3;
 	// Not if it answered some other software's request while the feature's off, or answers twice
 	if (cable.connectionFlags != 0 && getSpecificMidiDevice(cable) == nullptr
-	    && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
+	    && MIDIDeviceLaunchControlXL::isEnabled()) {
 		create<MIDIDeviceLaunchControlXL>(cable);
 		if (SpecificMidiDevice* device = getSpecificMidiDevice(cable)) {
 			device->hookOnConnected();
@@ -153,5 +187,5 @@ void upstreamUSBConnected() {
 	upstreamUSBDisconnected(); // Whatever was found before may be gone
 	// Ask once the computer's had time to set up its MIDI. The setting's checked when this runs, as at startup it may
 	// not have been read from the card yet
-	addOnceTask([]() { midiFollow.resendTrackFeedback(); }, 30, 3, "ask upstream device", RESOURCE_NONE);
+	addOnceTask(trackStateChanged, 30, 3, "ask upstream device", RESOURCE_NONE);
 }

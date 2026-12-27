@@ -19,10 +19,12 @@
 
 #include "io/midi/device_specific/launch_control_xl_sysex.h"
 #include "io/midi/device_specific/specific_midi_device.h"
+#include "model/settings/runtime_feature_settings.h"
 #include <cstdint>
+#include <optional>
 
-/// A Novation Launch Control XL (MK1/MK2), whose mute / solo buttons MIDI Follow lights
-/// (MidiFollow::trackFeedbackChanged()). Plugged into the Deluge, it's known by its USB ID. Through a computer, it's
+/// A Novation Launch Control XL (MK1/MK2), whose mute / solo buttons this lights for MIDI Follow's Track1-8
+/// channels. Plugged into the Deluge, it's known by its USB ID. Through a computer, it's
 /// known by its reply to the identity request
 class MIDIDeviceLaunchControlXL final : public SpecificMidiDevice {
 public:
@@ -31,10 +33,14 @@ public:
 	static bool matchesVendorProduct(uint16_t vendor_id, uint16_t product_id) {
 		return vendor_id == 0x1235 && product_id == 0x0061;
 	}
+	/// Whether its community feature is on
+	static bool isEnabled() { return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback); }
 	void hookOnConnected() override;
+	void hookOnChangeTrackState() override;
 
-	/// The cable to a connected unit, or null if there's none
-	static MIDICable* findConnected();
+private:
 	/// Set both rows of buttons' LEDs, in every template so whichever is selected shows them
-	static void sendLEDs(MIDICable& cable, launch_control_xl::Columns const& columns);
+	void sendLEDs(launch_control_xl::Columns const& columns);
+
+	std::optional<launch_control_xl::Columns> last_sent; // Empty to send whatever it is
 };

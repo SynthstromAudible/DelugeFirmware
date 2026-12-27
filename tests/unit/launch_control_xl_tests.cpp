@@ -49,7 +49,8 @@ TEST(LaunchControlXLTests, IgnoresATruncatedReply) {
 }
 
 TEST(LaunchControlXLTests, LightsEachColumnsButtons) {
-	LEDMessage const message = ledMessage({Column::PLAYING, Column::MUTED, Column::SOLOED}, 9);
+	LEDMessage const message =
+	    ledMessage({MIDIFollowTrackState::PLAYING, MIDIFollowTrackState::MUTED, MIDIFollowTrackState::SOLOED}, 9);
 	constexpr LEDMessage kExpected{0xF0, 0x00, 0x20, 0x29, 0x02, 0x11, 0x78, 9, // Header, template
 	                               24,   60,   32,   12,                        // Playing: green, off
 	                               25,   13,   33,   12,                        // Muted: dim red, off

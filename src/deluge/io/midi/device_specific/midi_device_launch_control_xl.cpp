@@ -16,26 +16,31 @@
  */
 
 #include "io/midi/device_specific/midi_device_launch_control_xl.h"
-#include "io/midi/cable_types/usb_hosted.h"
-#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
+#include <algorithm>
 
 void MIDIDeviceLaunchControlXL::hookOnConnected() {
-	midiFollow.resendTrackFeedback();
+	last_sent.reset();
+	trackStateChanged();
 }
 
-MIDICable* MIDIDeviceLaunchControlXL::findConnected() {
-	using namespace MIDIDeviceManager;
-	for (int32_t i = 0; i < hostedMIDIDevices.getNumElements(); i++) {
-		auto* device = static_cast<MIDICableUSBHosted*>(hostedMIDIDevices.getElement(i));
-		if (device->connectionFlags != 0 && matchesVendorProduct(device->vendorId, device->productId)) {
-			return device;
-		}
+void MIDIDeviceLaunchControlXL::hookOnChangeTrackState() {
+	if (cable.connectionFlags == 0) {
+		return;
 	}
-	return getSpecificMidiDevice(upstreamUSBMIDICable3) != nullptr ? &upstreamUSBMIDICable3 : nullptr;
+	launch_control_xl::Columns columns{}; // All unlit while the feature's off
+	if (isEnabled()) {
+		MidiFollow::TrackStates const tracks = midiFollow.getTrackStates();
+		std::copy_n(tracks.begin(), columns.size(), columns.begin());
+	}
+	if (last_sent == columns) {
+		return;
+	}
+	last_sent = columns;
+	sendLEDs(columns);
 }
 
-void MIDIDeviceLaunchControlXL::sendLEDs(MIDICable& cable, launch_control_xl::Columns const& columns) {
+void MIDIDeviceLaunchControlXL::sendLEDs(launch_control_xl::Columns const& columns) {
 	for (uint8_t i = 0; i < launch_control_xl::kNumTemplates; i++) {
 		launch_control_xl::LEDMessage const message = launch_control_xl::ledMessage(columns, i);
 		cable.sendSysex(message.data(), message.size());

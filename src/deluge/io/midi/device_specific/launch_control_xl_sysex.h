@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "definitions_cxx.hpp"
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -40,10 +41,9 @@ constexpr bool isIdentityReply(std::span<uint8_t const> sysex) {
 }
 
 constexpr size_t kNumColumns = 8;
-/// What the two buttons under a column's fader show: the top one's green or dim red for playing or muted, and the
+/// What the two buttons under each column's fader show: the top one's green or dim red for playing or muted, and the
 /// bottom one's yellow for soloed
-enum class Column : uint8_t { OFF, MUTED, PLAYING, SOLOED };
-using Columns = std::array<Column, kNumColumns>;
+using Columns = std::array<MIDIFollowTrackState, kNumColumns>;
 
 /// 8 user templates, then 8 factory ones. Each keeps its own LEDs
 constexpr uint8_t kNumTemplates = 16;
@@ -66,16 +66,16 @@ constexpr LEDMessage ledMessage(Columns const& columns, uint8_t template_index) 
 	size_t position = 8;
 	for (size_t i = 0; i < kNumColumns; i++) {
 		uint8_t top = kLedOff;
-		if (columns[i] == Column::PLAYING) {
+		if (columns[i] == MIDIFollowTrackState::PLAYING) {
 			top = kLedGreenHigh;
 		}
-		else if (columns[i] == Column::MUTED) {
+		else if (columns[i] == MIDIFollowTrackState::MUTED) {
 			top = kLedRedLow;
 		}
 		message[position++] = kFirstTopLed + i;
 		message[position++] = top;
 		message[position++] = kFirstBottomLed + i;
-		message[position++] = columns[i] == Column::SOLOED ? kLedYellowHigh : kLedOff;
+		message[position++] = columns[i] == MIDIFollowTrackState::SOLOED ? kLedYellowHigh : kLedOff;
 	}
 	message[position] = 0xF7;
 	return message;

@@ -650,6 +650,9 @@ constexpr auto kNumMIDIFollowChannelTypesIncludingTracks =
 constexpr int32_t kNumMIDIFollowChannelTrackTypes =
     kNumMIDIFollowChannelTypesIncludingTracks - kNumMIDIFollowChannelTypes; // 19 - 3 = 16
 
+/// What the track on one of MIDI Follow's Track channels is doing. NONE if the channel isn't set, or has no track
+enum class MIDIFollowTrackState : uint8_t { NONE, MUTED, PLAYING, SOLOED };
+
 // Midi Follow Mode Feedback Channel Modes
 enum class MIDIFollowFeedbackChannelType : uint8_t {
 	NONE,

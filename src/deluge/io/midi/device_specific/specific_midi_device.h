@@ -72,6 +72,10 @@ public:
 	// Gets called when hosted device info is saved to XML (usually after changing settings)
 	virtual void hookOnWriteHostedDeviceToFile() {};
 
+	// Gets called shortly after tracks change, or one's mute, solo or active clip does. See trackStateChanged().
+	// Check the device's own community feature, as another device's may be the one that's on
+	virtual void hookOnChangeTrackState() {};
+
 	// Add an entry to this enum if adding new virtual hook functions above
 	enum class Hook {
 		HOOK_ON_CONNECTED = 0,
@@ -84,7 +88,8 @@ public:
 		HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,
 		HOOK_ON_TRANSITION_TO_CLIP_VIEW,
 		HOOK_ON_TRANSITION_TO_SESSION_VIEW,
-		HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE
+		HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE,
+		HOOK_ON_CHANGE_TRACK_STATE
 	};
 
 	/// @}
@@ -112,15 +117,18 @@ SpecificMidiDevice* getSpecificMidiDevice(MIDICable const& cable);
 
 void iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook hook);
 
+/// Call when tracks are added, removed or reordered, or one's active clip, mute or solo changes. Calls
+/// hookOnChangeTrackState() shortly after, once for a whole burst of changes. Does nothing unless a community feature
+/// which uses that is on
+void trackStateChanged();
+
 /// @name Devices behind a computer
 /// The Deluge can't see what's connected to the computer it's plugged into, so it asks for it over SysEx on USB port 3,
-/// which the user routes to the device. If a device answers that it's one of those treated specially, it gets a
-/// specific device on port 3 until the computer's disconnected.
+/// which the user routes to the device. It does so when there's a track state to show, not on a timer. If a device
+/// answers that it's one of those treated specially, it gets a specific device on port 3 until the computer's
+/// disconnected.
 /// @{
 
-/// Ask which device is there, unless that's known already. Only call this when there's something to send it, as it's
-/// not to be asked for on a timer
-void askUpstreamForSpecificDevice();
 /// A device answered. Its reply can come in on any port, but it's port 3 which reached it.
 /// Returns whether the SysEx was the reply of a device that's treated specially
 bool upstreamIdentityReplyReceived(std::span<uint8_t const> sysex);
