@@ -27,6 +27,18 @@ class Compare(unittest.TestCase):
         self.assertEqual(len(compare.channel_differences(host, good[:8])), 1)
         self.assertEqual(len(compare.channel_differences(host, b"")), 1)
 
+    def test_channel_names_reads_each_record_past_padding(self):
+        self.assertEqual(
+            compare.channel_names(b"\x07fixture\x00\x00\x04rust"), ["fixture", "rust"]
+        )
+        self.assertEqual(compare.channel_names(b"\x07fix"), [])
+
+    def test_the_names_must_be_the_channels_the_host_logs_on(self):
+        host = ['{"channel": "fixture"}', '{"channel": "fixture"}']
+        self.assertEqual(compare.name_differences(host, b"\x07fixture"), [])
+        self.assertEqual(len(compare.name_differences(host, b"")), 1)
+        self.assertEqual(len(compare.name_differences(host, b"\x07fixture\x04rust")), 1)
+
     def test_the_same_records_compare_equal(self):
         host = ['{"channel":"fixture","level":"info","text":"n=1","fields":{"0":1}}']
         device = [
