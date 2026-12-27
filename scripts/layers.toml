@@ -639,6 +639,14 @@ transitive = true
 reason = "synth's contracts name no backend, no instrument and nothing of the app"
 
 [[rule]]
+name = "instruments-modern-audio-no-serialization"
+files = ["src/instruments/modern/audio/**"]
+pattern = '^serialization/'
+# Direct includes only: the state and the effects reach serialization by design, until a render snapshot exists.
+transitive = false
+reason = "the render tier reads the state, it never saves or loads it: a row's save and load are the instrument's codec"
+
+[[rule]]
 name = "notify-is-leaf"
 files = ["src/base/notify/**"]
 pattern = '^(?!base/notify/).*/'
