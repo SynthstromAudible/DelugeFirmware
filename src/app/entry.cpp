@@ -72,27 +72,11 @@ deluge::runtime::Micros tick_delay_us(int32_t samples) {
 ///        output has room for a column, as the main loop ran it. Then the job asks for its next run, the earlier of the
 ///        two.
 void run_ui_tick() {
-	using deluge::gui::ui::ShellRuntime;
-	uiTimerManager.routine();
-	if (ShellRuntime::takeDueWake()) {
-		(void)getCurrentUI()->timerCallback();
-	}
-	const uint32_t now = AudioEngine::audioSampleTimer;
-	std::optional<uint32_t>& graphics = next_graphics_sample();
-	if (graphics.has_value() && static_cast<int32_t>(now - *graphics) > 0) {
-		if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
-			getCurrentUI()->graphicsRoutine();
-		}
-		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::gui::ui::SampleClockMs::kSamplesPerMs);
-	}
-	std::optional<uint32_t> next = graphics;
-	if (const std::optional<uint32_t> wake = ShellRuntime::wakeSample();
-	    wake.has_value() && (!next.has_value() || static_cast<int32_t>(*wake - *next) < 0)) {
-		next = wake;
-	}
+	const std::optional<uint32_t> next = deluge::app::tick_ui();
 	if (next.has_value()) {
-		deluge::runtime::appLoop.requestAt(ui_tick_job(),
-		                                   deluge::runtime::nowUs() + tick_delay_us(static_cast<int32_t>(*next - now)));
+		deluge::runtime::appLoop.requestAt(
+		    ui_tick_job(),
+		    deluge::runtime::nowUs() + tick_delay_us(static_cast<int32_t>(*next - AudioEngine::audioSampleTimer)));
 	}
 }
 
@@ -200,6 +184,10 @@ namespace deluge::app {
 void register_ui_job() {
 	ui_job() = deluge::runtime::appLoop.add("ui", &run_ui_pass, deluge::runtime::kNever,
 	                                        DELUGE_WAKE_INPUT | DELUGE_WAKE_ENCODERS);
+	take_input_from_board();
+}
+
+void take_input_from_board() {
 	legacy_app().set_tick(&host_tick);
 	legacy_app().set_board_observer(&observe_board);
 	legacy_app().set_board_host(&take_load_window);
@@ -211,6 +199,28 @@ void register_ui_job() {
 	legacy_app().shell().set_host_forwards(&deluge::gui::ui::guestForwards());
 	// No legacy input handler runs `Buttons::buttonAction`'s tail now: the global controls do.
 	legacy_app().controls().set_host_runs_tail(false);
+}
+
+std::optional<uint32_t> tick_ui() {
+	using deluge::gui::ui::ShellRuntime;
+	uiTimerManager.routine();
+	if (ShellRuntime::takeDueWake()) {
+		(void)getCurrentUI()->timerCallback();
+	}
+	const uint32_t now = AudioEngine::audioSampleTimer;
+	std::optional<uint32_t>& graphics = next_graphics_sample();
+	if (graphics.has_value() && static_cast<int32_t>(now - *graphics) > 0) {
+		if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
+			getCurrentUI()->graphicsRoutine();
+		}
+		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::gui::ui::SampleClockMs::kSamplesPerMs);
+	}
+	std::optional<uint32_t> next = graphics;
+	if (const std::optional<uint32_t> wake = ShellRuntime::wakeSample();
+	    wake.has_value() && (!next.has_value() || static_cast<int32_t>(*wake - *next) < 0)) {
+		next = wake;
+	}
+	return next;
 }
 
 deluge::runtime::JobId register_ui_tick_job() {

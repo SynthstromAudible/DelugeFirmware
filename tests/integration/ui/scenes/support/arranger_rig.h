@@ -17,7 +17,6 @@
 #include "gui/views/clip_view_transitions.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
@@ -34,6 +33,7 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "support/shell_drive.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/arranger/arranger_state.h"
@@ -673,15 +673,16 @@ public:
 		deluge::modulation::commitBeforeJob(*currentSong);
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
-			(void)::Buttons::buttonAction(session::legacy_button(s.button), s.down);
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
-			(void)matrixDriver.padAction(s.x, s.y, s.down ? 64 : 0);
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:
-			turn(*getCurrentUI(), s.encoder, s.detents);
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 		settle_ui();
 		drain();
 		if (stay_in_arranger) {
@@ -790,33 +791,6 @@ private:
 	/// @brief The clock at @p at_ms, the transport's ticks due by then actioned.
 	void advance(uint32_t at_ms) const { Rig::run_ticks_until(base_samples_ + at_ms * kSamplesPerMs); }
 
-	/// @brief An encoder turn, routed as legacy's encoder routine routes it.
-	static void turn(UI& ui, EncoderRole role, int8_t detents) {
-		switch (role) {
-		case EncoderRole::Select:
-			ui.selectEncoderAction(detents);
-			break;
-		case EncoderRole::Horizontal:
-			(void)ui.horizontalEncoderAction(detents);
-			break;
-		case EncoderRole::Vertical:
-			(void)ui.verticalEncoderAction(detents);
-			break;
-		case EncoderRole::GoldLower:
-			ui.modEncoderAction(0, detents);
-			break;
-		case EncoderRole::GoldUpper:
-			ui.modEncoderAction(1, detents);
-			break;
-		case EncoderRole::Tempo:
-			deluge::hid::encoders::tempoTurned(ui, detents, ::Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-			                                   ::Buttons::isShiftButtonPressed());
-			break;
-		default:
-			break;
-		}
-	}
-
 	/// @brief What runs after input on the device before the next frame: the guest's or a hosted root's tick, the root
 	///        opens a press asked for, and the scroll and zoom slides ended (`PadLEDs` ends them within a frame or two;
 	///        nothing here runs those frames, and legacy refuses input meanwhile): a scroll as its end runs it, through
@@ -842,6 +816,8 @@ private:
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	uint32_t base_samples_ = 0;
 	uint32_t last_ms_ = 0;
+	/// The board's input to the app for the side's life.
+	deluge::test::ShellDrive drive_;
 };
 
 } // namespace deluge::ui::test::arranger

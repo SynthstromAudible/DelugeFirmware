@@ -15,7 +15,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/views/clip_view_transitions.h"
-#include "hid/button.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
@@ -32,6 +31,7 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "support/shell_drive.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/services/clip_transition.h"
@@ -50,7 +50,6 @@
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/encoder_input.h"
@@ -465,9 +464,6 @@ struct Rig {
 	bool playing = false;
 	/// Whether each frame's model carries the transition store's rows (`store_digest`).
 	bool record_store = false;
-	/// Whether a TEMPO press the view leaves runs the tempo button's own arm, as `Buttons::buttonAction` does on the
-	/// device. Off for the cases that run without it.
-	bool tempo_button_arm = false;
 	/// The play cursor setting (`FlashStorage::flashCursor`) a case runs under while the clip scene is the root, when
 	/// it sets one: frames recorded without a tick column are compared with the cursor off. Unset leaves the setting as
 	/// the process has it, as do the other roots.
@@ -746,7 +742,6 @@ public:
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		advance(at_ms);
-		UI* const ui = getCurrentUI();
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			if (s.button == ButtonId::None) {
@@ -771,28 +766,17 @@ public:
 				}
 				break;
 			}
-			if (ui->buttonAction(session::legacy_button(s.button), s.down) != ActionResult::DEALT_WITH
-			    && rig_.tempo_button_arm && s.button == ButtonId::TempoEnc && s.down) {
-				// The tempo button's own arm, which `Buttons::buttonAction` runs when the view leaves the press
-				if (Buttons::isShiftButtonPressed()) {
-					playbackHandler.commandClearTempoAutomation();
-				}
-				else if (Buttons::isButtonPressed(deluge::hid::button::TAP_TEMPO)) {
-					playbackHandler.commandDisplaySwingInterval();
-				}
-				else if (getCurrentUI() != &sessionView && !arrangerIs(getCurrentUI())) {
-					playbackHandler.commandDisplayTempo();
-				}
-			}
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)ui->padAction(s.x, s.y, s.down ? strike_ : 0);
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? strike_ : 0);
 			break;
 		case diff::Step::Kind::Encoder:
-			turn(*ui, s.encoder, s.detents);
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 		settle();
 	}
 
@@ -902,33 +886,6 @@ private:
 		}
 	}
 
-	/// @brief An encoder turn, routed as legacy's encoder routine routes it.
-	static void turn(UI& ui, EncoderRole role, int8_t detents) {
-		switch (role) {
-		case EncoderRole::Select:
-			ui.selectEncoderAction(detents);
-			break;
-		case EncoderRole::Horizontal:
-			(void)ui.horizontalEncoderAction(detents);
-			break;
-		case EncoderRole::Vertical:
-			(void)ui.verticalEncoderAction(detents);
-			break;
-		case EncoderRole::GoldLower:
-			ui.modEncoderAction(0, detents);
-			break;
-		case EncoderRole::GoldUpper:
-			ui.modEncoderAction(1, detents);
-			break;
-		case EncoderRole::Tempo:
-			deluge::hid::encoders::tempoTurned(ui, detents, Buttons::isButtonPressed(deluge::hid::button::TEMPO_ENC),
-			                                   Buttons::isShiftButtonPressed());
-			break;
-		default: // `kIdle`: no input
-			break;
-		}
-	}
-
 	/// @brief The play cursor setting the rig's case asks for while the clip scene is the root (its tick squares are
 	///        drawn on the pads the frames read), the process's own under every other root.
 	void follow_cursor_setting() const {
@@ -976,6 +933,8 @@ private:
 	}
 
 	Rig& rig_;
+	/// The board's input to the app for the side's life.
+	deluge::test::ShellDrive drive_;
 	spec::PopupCapture popups_;
 	RootNoticePopupsHidden root_popups_hidden_;
 	/// The velocity a pad press strikes at.

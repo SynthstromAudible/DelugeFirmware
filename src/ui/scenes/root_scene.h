@@ -111,7 +111,7 @@ public:
 	}
 	/// @brief The knobs took a gold knob's turn while the view takes input.
 	virtual void root_knob_turned() {}
-	/// @brief Gold knob @p which pushed (@p on) or let go, before the knobs.
+	/// @brief Gold knob @p which pushed (@p on) or let go, which the scene's own input left, before the knobs.
 	/// @return Whether the view took it from the knobs.
 	virtual bool root_knob_push_claimed([[maybe_unused]] uint8_t which, [[maybe_unused]] bool on) { return false; }
 	/// @brief A pad at (@p x, @p y), before the scene's own input, whether or not the view takes input.
@@ -148,12 +148,16 @@ public:
 				return shell::Result{.handled = true};
 			}
 			break;
-		case shell::UiEvent::Kind::EncoderButton:
-			if ((event.button == shell::ButtonId::ModEnc0 || event.button == shell::ButtonId::ModEnc1)
+		case shell::UiEvent::Kind::EncoderButton: {
+			// The scene's own buttons first (the automation param editor's copy, paste and clear), as legacy's view
+			// took the press before its tail offered it to the knobs; only a push the scene leaves is asked for.
+			shell::Result r = handle(event, ctx);
+			if (!r.handled && (event.button == shell::ButtonId::ModEnc0 || event.button == shell::ButtonId::ModEnc1)
 			    && root_knob_push_claimed(event.button == shell::ButtonId::ModEnc0 ? 0 : 1, event.on)) {
-				return shell::Result{.handled = true};
+				r.handled = true;
 			}
-			break;
+			return r;
+		}
 		case shell::UiEvent::Kind::Button: {
 			const bool claimed = root_button_claimed(event.button, event.on);
 			shell::Result r = handle(event, ctx);

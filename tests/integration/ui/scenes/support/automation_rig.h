@@ -520,15 +520,6 @@ public:
 	}
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
-		if (s.kind == diff::Step::Kind::Button && (s.button == ButtonId::ModEnc0 || s.button == ButtonId::ModEnc1)) {
-			// The device's matrix button: the current UI's button first (the root view hands the scene its press),
-			// then `Buttons::buttonAction`'s tail hands the push to the current UI.
-			const bool lower = s.button == ButtonId::ModEnc0;
-			(void)::Buttons::buttonAction(
-			    lower ? deluge::hid::button::MOD_ENCODER_0 : deluge::hid::button::MOD_ENCODER_1, s.down);
-			live_.feed(diff::Step::turn(ne::kIdle, 0), at_ms); // settled as a step is
-			return;
-		}
 		live_.feed(s, at_ms);
 		stamp_record_press(s);
 	}

@@ -24,6 +24,7 @@
 #include "support/real_services.h"
 #include "support/scene_steps.h"
 #include "support/session_song.h"
+#include "support/shell_drive.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
@@ -41,7 +42,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
@@ -379,29 +379,22 @@ public:
 	}
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
-		// Input reaches the current UI, as the device hands it: the session's once a jump left for it.
+		// Input reaches the board, and the shell hands it to the top scene: the session's once a jump left for it.
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
-			(void)getCurrentUI()->buttonAction(legacy_button(s.button), s.down);
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)getCurrentUI()->padAction(s.x, s.y, s.down ? 64 : 0);
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				getCurrentUI()->selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)getCurrentUI()->horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)getCurrentUI()->verticalEncoderAction(s.detents);
-			}
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
@@ -456,6 +449,8 @@ private:
 	AbsentLayouts layouts_;
 	deluge::ui::scenes::bind::Ports ports_{};
 	uint32_t base_samples_ = 0;
+	/// The board's input to the app for the side's life.
+	deluge::test::ShellDrive drive_;
 };
 
 /// @brief `PerformanceScene`, the root of a shell over fake surfaces, fed through a real input lowering, its popups

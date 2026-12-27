@@ -40,6 +40,7 @@
 #include "support/popup_capture.h"
 #include "support/real_services.h"
 #include "support/scene_steps.h"
+#include "support/shell_drive.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -53,7 +54,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include <algorithm>
@@ -510,24 +510,17 @@ public:
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
-			(void)keyboardScreen.buttonAction(legacy_button(s.button), s.down);
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)keyboardScreen.padAction(s.x, s.y, s.down ? 64 : 0);
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				keyboardScreen.selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)keyboardScreen.horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)keyboardScreen.verticalEncoderAction(s.detents);
-			}
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
@@ -584,6 +577,8 @@ private:
 	uint32_t idle_ms_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	uint32_t base_samples_ = 0;
+	/// The board's input to the app for the side's life.
+	deluge::test::ShellDrive drive_;
 };
 
 } // namespace deluge::ui::test::keyboard

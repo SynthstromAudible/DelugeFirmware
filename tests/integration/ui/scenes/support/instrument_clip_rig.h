@@ -155,7 +155,6 @@ inline void configure(ne::Rig& rig, SongKind k, bool playing) {
 	rig.prepare = preparation(k);
 	rig.playing = playing;
 	rig.record_store = false;
-	rig.tempo_button_arm = true;
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize,
 	                           static_cast<uint32_t>(RuntimeFeatureStateToggle::On));
 }

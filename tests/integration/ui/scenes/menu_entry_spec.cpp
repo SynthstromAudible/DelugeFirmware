@@ -1513,8 +1513,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		f.clip->affectEntire = false; // AFFECT ENTIRE turned off, which writes nothing
 		// An audition selects the drum's row again; the audition column never reaches the shortcut entry.
 		static_cast<Kit*>(f.instrument)->select_drum(drum);
-		(void)root_input::button(deluge::hid::button::SELECT_ENC, true);
-		(void)root_input::button(deluge::hid::button::SELECT_ENC, false);
+		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		// `SoundEditor::setup`: the root from the clip's affect-entire, what it edits from `setupKitGlobalFXMenu`.
 		const menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
@@ -1537,8 +1537,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		LatchedKit k;
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		k.f.clip->affectEntire = false; // SELECT then opens the drum's root on the kit's own effects
-		(void)root_input::button(deluge::hid::button::SELECT_ENC, true);
-		(void)root_input::button(deluge::hid::button::SELECT_ENC, false);
+		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Drum);
 		HeldShift shift;
 		guest_shortcut(8, 7);

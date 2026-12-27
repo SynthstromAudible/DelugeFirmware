@@ -304,25 +304,6 @@ public:
 			undo_log_ = undo_log();
 			return;
 		}
-		if (s.kind == diff::Step::Kind::Button && s.button >= ButtonId::Mod0 && s.button <= ButtonId::Mod7) {
-			// A mod button as the button routine routes it: to the current UI's mod buttons only.
-			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
-			deluge::ui::test::session::legacy_hold(s.button, s.down);
-			getCurrentUI()->modButtonAction(std::to_underlying(s.button) - std::to_underlying(ButtonId::Mod0), s.down);
-			return;
-		}
-		if (s.kind == diff::Step::Kind::Button && (s.button == ButtonId::ModEnc0 || s.button == ButtonId::ModEnc1)) {
-			// A gold knob's push as the button routine routes it: to the current UI's buttons, then, when it does not
-			// take it, to its gold knob push.
-			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
-			deluge::ui::test::session::legacy_hold(s.button, s.down);
-			UI* const ui = getCurrentUI();
-			if (ui->buttonAction(deluge::ui::test::session::legacy_button(s.button), s.down)
-			    == ActionResult::NOT_DEALT_WITH) {
-				ui->modEncoderButtonAction(s.button == ButtonId::ModEnc0 ? 0 : 1, s.down);
-			}
-			return;
-		}
 		const auto& view = currentSong->persistentView;
 		const std::pair<uint32_t, int32_t> before{view.xZoom[NAVIGATION_CLIP], view.xScroll[NAVIGATION_CLIP]};
 		inner_.feed(s, at_ms);

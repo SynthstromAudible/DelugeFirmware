@@ -25,6 +25,7 @@
 #include "support/real_services.h"
 #include "support/scene_steps.h"
 #include "support/session_song.h"
+#include "support/shell_drive.h"
 #include "support/shell_reach.h"
 #include "support/song_fixture.h"
 
@@ -70,7 +71,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
@@ -690,24 +690,17 @@ public:
 				}
 				break;
 			}
-			(void)root.buttonAction(legacy_button(s.button), s.down);
+			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
 			matrixDriver.padStates[s.x][s.y] = s.down;
-			(void)root.padAction(s.x, s.y, s.down ? 64 : 0);
+			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:
-			if (s.encoder == widgets::core::EncoderRole::Select) {
-				root.selectEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Horizontal) {
-				(void)root.horizontalEncoderAction(s.detents);
-			}
-			else if (s.encoder == widgets::core::EncoderRole::Vertical) {
-				(void)root.verticalEncoderAction(s.detents);
-			}
+			deluge::test::ShellDrive::queue_turn(s.encoder, s.detents);
 			break;
 		}
+		deluge::test::ShellDrive::pass();
 		(void)root.timerCallback();
 		deluge::ports::dispatchRootViewOpens();
 	}
@@ -775,6 +768,8 @@ private:
 	deluge::ui::scenes::spec::PopupCapture& popups_;
 	uint32_t idle_ms_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
+	/// The board's input to the app for the side's life.
+	deluge::test::ShellDrive drive_;
 	uint32_t base_samples_ = 0;
 };
 

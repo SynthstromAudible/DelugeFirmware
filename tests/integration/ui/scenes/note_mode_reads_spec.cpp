@@ -74,6 +74,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
 #include "support/feature_setting.h"
@@ -1080,11 +1081,11 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		LegacyViewGuard::audition_row(0);
 		currentSong->changeFillMode(false);
 
-		(void)root_input::button(deluge::hid::button::SYNC_SCALING, true);
+		(void)root_input::button(deluge::ui::shell::ButtonId::SyncScaling, true);
 		expect(currentSong->isFillModeActive()).to_be_false();
 		expect(deluge::gui::ui::shared_note_edit_session().readout().kind())
 		    .to_equal(std::optional{deluge::ui::scenes::services::ReadoutKind::Fill});
-		(void)root_input::button(deluge::hid::button::SYNC_SCALING, false);
+		(void)root_input::button(deluge::ui::shell::ButtonId::SyncScaling, false);
 	});
 
 	it("the same press with the note-row editor open -- the note-editor arm: fill mode on, no popup", _ {
