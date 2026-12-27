@@ -5,12 +5,12 @@
 
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
-#include "instruments/float/rows/warp_row.h"
 #include "plugin/effect.h"
 #include "plugin/events.h"
-#include "plugin/instrument.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.audio.matrix;
 
 #include "test_host.h"

@@ -17,8 +17,8 @@
 
 #include "instruments/float/drawing/wfm_drawing.h"
 
-#include "instruments/float/rows/wfm_row.h"
 #include "plugin/types/engine_drawing.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.audio.pool;
 
 import std.compat;
@@ -42,12 +42,14 @@ float value_at(std::span<const float> values, std::size_t id, float otherwise) {
 
 /// Operator @p k 's pitch over the note's: its snapped ratio, fine and detune; a fixed operator at the note's.
 float ratio_of(const WfmOpSound& op, std::span<const float> values, std::size_t k) {
-	const auto at = [&](WfmOpParam p, float otherwise) { return value_at(values, wfm_op_param(k, p), otherwise); };
-	const float detune = std::clamp(at(WfmOpParam::Detune, 0.f), -50.f, 50.f);
+	const auto at = [&](modern::audio::rows::WfmOpParam p, float otherwise) {
+		return value_at(values, modern::audio::rows::wfm_op_param(k, p), otherwise);
+	};
+	const float detune = std::clamp(at(modern::audio::rows::WfmOpParam::Detune, 0.f), -50.f, 50.f);
 	float r = 1.f;
 	if (!op.fixed) {
-		r = detail::snapped_ratio(at(WfmOpParam::Coarse, 1.f))
-		    * std::exp2(std::clamp(at(WfmOpParam::Fine, 0.f), -1.f, 1.f) / 12.f);
+		r = modern::audio::rows::detail::snapped_ratio(at(modern::audio::rows::WfmOpParam::Coarse, 1.f))
+		    * std::exp2(std::clamp(at(modern::audio::rows::WfmOpParam::Fine, 0.f), -1.f, 1.f) / 12.f);
 	}
 	return r * std::exp2(detune / 1200.f);
 }
@@ -72,7 +74,7 @@ uint32_t phase_at(std::size_t i, std::size_t n, float ratio) {
 }
 
 /// Operator @p to 's cycle into @p out, its sends from each operator in @p sends.
-void op_cycle(const WfmRow::Sound& sound, std::span<const float> values, std::size_t to,
+void op_cycle(const modern::audio::rows::WfmRow::Sound& sound, std::span<const float> values, std::size_t to,
               const std::array<bool, kWfmOps>& sends, std::span<float> out) {
 	const std::size_t n = out.size();
 	std::array<float, kWfmOps> ratio{};
@@ -81,9 +83,13 @@ void op_cycle(const WfmRow::Sound& sound, std::span<const float> values, std::si
 	std::array<float, kWfmOps> index{};
 	for (std::size_t k = 0; k < kWfmOps; ++k) {
 		ratio[k] = ratio_of(sound.ops[k], values, k);
-		position[k] = value_at(values, wfm_op_param(k, WfmOpParam::Position), 0.f);
-		mod[k] = std::clamp(value_at(values, wfm_op_param(k, WfmOpParam::Mod), 0.f), 0.f, 1.f);
-		const float depth = std::clamp(value_at(values, kWfmPhaseDepthBase + (kWfmOps * k) + to, 0.f), 0.f, 1.f);
+		position[k] =
+		    value_at(values, modern::audio::rows::wfm_op_param(k, modern::audio::rows::WfmOpParam::Position), 0.f);
+		mod[k] = std::clamp(
+		    value_at(values, modern::audio::rows::wfm_op_param(k, modern::audio::rows::WfmOpParam::Mod), 0.f), 0.f,
+		    1.f);
+		const float depth =
+		    std::clamp(value_at(values, modern::audio::rows::kWfmPhaseDepthBase + (kWfmOps * k) + to, 0.f), 0.f, 1.f);
 		index[k] = instruments::modern::audio::pool::wfm::phase_depth(depth);
 	}
 	float last = 0.f;
@@ -113,19 +119,21 @@ void op_cycle(const WfmRow::Sound& sound, std::span<const float> values, std::si
 void wfm_grid(std::span<const float> values, std::array<float, 36>& depth, std::array<float, 6>& output,
               uint8_t& carriers) {
 	for (std::size_t i = 0; i < depth.size(); ++i) {
-		depth[i] = std::clamp(value_at(values, kWfmPhaseDepthBase + i, 0.f), 0.f, 1.f);
+		depth[i] = std::clamp(value_at(values, modern::audio::rows::kWfmPhaseDepthBase + i, 0.f), 0.f, 1.f);
 	}
 	carriers = 0;
 	for (std::size_t k = 0; k < output.size(); ++k) {
-		output[k] = std::clamp(value_at(values, wfm_op_param(k, WfmOpParam::Output), 0.f), 0.f, 1.f);
+		output[k] = std::clamp(
+		    value_at(values, modern::audio::rows::wfm_op_param(k, modern::audio::rows::WfmOpParam::Output), 0.f), 0.f,
+		    1.f);
 		if (output[k] > 0.f) {
 			carriers = static_cast<uint8_t>(carriers | (1U << k));
 		}
 	}
 }
 
-void wfm_edge_cycles(const WfmRow::Sound& sound, std::span<const float> values, uint8_t from, uint8_t to,
-                     std::span<float> with, std::span<float> without) {
+void wfm_edge_cycles(const modern::audio::rows::WfmRow::Sound& sound, std::span<const float> values, uint8_t from,
+                     uint8_t to, std::span<float> with, std::span<float> without) {
 	const std::size_t t = std::min<std::size_t>(to, kWfmOps - 1);
 	const std::size_t f = std::min<std::size_t>(from, kWfmOps - 1);
 	if (!sound.ops[t].on) {
@@ -148,14 +156,16 @@ plugin::DrawingKind wfm_overview() {
 
 plugin::DrawingKind wfm_drawing_for(uint32_t param_id) {
 	constexpr uint32_t kEdges = 36;
-	if (param_id < kWfmPhaseDepthBase) {
-		return param_id % kWfmOpParams == std::to_underlying(WfmOpParam::Position) ? plugin::DrawingKind::TurnedTable
-		                                                                           : plugin::DrawingKind::None;
+	if (param_id < modern::audio::rows::kWfmPhaseDepthBase) {
+		return param_id % modern::audio::rows::kWfmOpParams
+		               == std::to_underlying(modern::audio::rows::WfmOpParam::Position)
+		           ? plugin::DrawingKind::TurnedTable
+				   : plugin::DrawingKind::None;
 	}
-	if (param_id < kWfmPhaseDepthBase + kEdges) {
+	if (param_id < modern::audio::rows::kWfmPhaseDepthBase + kEdges) {
 		return plugin::DrawingKind::TurnedCycle;
 	}
-	if (param_id < kWfmPositionDepthBase + kEdges) {
+	if (param_id < modern::audio::rows::kWfmPositionDepthBase + kEdges) {
 		return plugin::DrawingKind::TurnedSignedDepth;
 	}
 	return plugin::DrawingKind::None;

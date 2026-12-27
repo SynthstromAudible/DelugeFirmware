@@ -15,17 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/float/rows/wfm_row.h"
-#include "instruments/float/engine_row.h"
-#include "instruments/float/rows/tone_codec.h"
-#include "instruments/float/rows/tone_controls.h"
+module;
 
-#include "plugin/instrument.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
-#include "serialization/tree.h"
-#include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
+
+module deluge.instruments.modern.audio.rows;
 
 import std.compat;
 import deluge.dsp.core;
@@ -33,15 +29,16 @@ import deluge.dsp.vector;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.shaping;
 import deluge.dsp.fp.envelope;
+import deluge.instruments.modern.audio.pool;
 
-namespace deluge::instruments::fp {
+namespace deluge::instruments::modern::audio::rows {
 
 namespace {
 
-using instruments::modern::audio::pool::kWfmOps;
 using plugin::FloatParam;
 using plugin::ModSpace;
 using plugin::ParamId;
+using pool::kWfmOps;
 
 constexpr std::size_t kNameLength = 16; ///< The longest name ("position6to6", "op6FixedHz") and its terminator.
 using Name = std::array<char, kNameLength>;
@@ -196,58 +193,6 @@ template <class V>
 	return values[id];
 }
 
-constexpr std::array<std::string_view, 2> kShapeWords{"sine", "wavetable"};
-
-/// A 6 × 6 mask as rows of 0 and 1.
-[[nodiscard]] serialization::Value encode_mask(const instruments::modern::audio::pool::CellMask& m) {
-	auto rows = serialization::Value::make_array();
-	for (const auto& row : m) {
-		auto r = serialization::Value::make_array();
-		for (const bool on : row) {
-			r.append(serialization::Value::make_integer(on ? 1 : 0));
-		}
-		rows.append(std::move(r));
-	}
-	return rows;
-}
-
-/// Reads a mask written by encode_mask into @p m, keeping cells it lacks. @return false on a value that is no array.
-[[nodiscard]] bool decode_mask(const serialization::Value& v, instruments::modern::audio::pool::CellMask& m) {
-	if (!v.is_array()) {
-		return false;
-	}
-	for (std::size_t j = 0; j < std::min(v.items().size(), kWfmOps); ++j) {
-		const serialization::Value& row = v.items()[j];
-		if (!row.is_array()) {
-			return false;
-		}
-		for (std::size_t i = 0; i < std::min(row.items().size(), kWfmOps); ++i) {
-			if (const auto on = serialization::int_of(row.items().data() + i)) {
-				m[j][i] = *on != 0;
-			}
-		}
-	}
-	return true;
-}
-
-/// Reads one operator's choices from @p o into @p op, keeping what it lacks.
-void decode_op(const serialization::Value& o, instruments::modern::audio::pool::WfmOpSound& op) {
-	if (const auto on = serialization::int_of(o.find("on"))) {
-		op.on = *on != 0;
-	}
-	if (const std::string* shape = serialization::text_of(o.find("shape"))) {
-		if (*shape == kShapeWords[0]) {
-			op.shape = instruments::modern::audio::pool::WfmShape::Sine;
-		}
-		else if (*shape == kShapeWords[1]) {
-			op.shape = instruments::modern::audio::pool::WfmShape::Wavetable;
-		}
-	}
-	if (const auto fixed = serialization::int_of(o.find("fixed"))) {
-		op.fixed = *fixed != 0;
-	}
-}
-
 } // namespace
 
 float detail::snapped_ratio(float coarse) {
@@ -256,10 +201,10 @@ float detail::snapped_ratio(float coarse) {
 }
 
 template <class V>
-instruments::modern::audio::pool::WfmPartControlsT<V>
-detail::wfm_controls(const instruments::modern::audio::pool::WfmStage::Shared& shared, std::span<const V> values,
-                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context) {
-	instruments::modern::audio::pool::WfmPartControlsT<V> c;
+pool::WfmPartControlsT<V> detail::wfm_controls(const pool::WfmStage::Shared& shared, std::span<const V> values,
+                                               std::span<const PartInput, dsp::kLanesOf<V>> parts,
+                                               const RowContext& context) {
+	pool::WfmPartControlsT<V> c;
 	// Each operator's frequency per lane: the note's, times its snapped ratio and fine, or its fixed Hz; then its
 	// detune
 	for (std::size_t l = 0; l < parts.size(); ++l) {
@@ -310,64 +255,19 @@ std::span<const FloatParam> WfmRow::params() {
 
 WfmRow::Shared WfmRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
                                   const RowContext& /*context*/) {
-	return {instruments::modern::audio::pool::wfm_shared_for(sound),
-	        instruments::modern::audio::pool::ShaperStage::Shared{.kind = sound.tone.shaper},
-	        instruments::modern::audio::pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
+	return {pool::wfm_shared_for(sound), pool::ShaperStage::Shared{.kind = sound.tone.shaper},
+	        pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
 WfmRow::Settings WfmRow::settings_for(const Sound& /*sound*/, const dsp::fp::Program& amp,
                                       const RowContext& /*context*/) {
-	return {instruments::modern::audio::pool::NoSettings{}, instruments::modern::audio::pool::NoSettings{},
-	        instruments::modern::audio::pool::FilterAmpStage::SettingsT{
-	            .program = dsp::fp::Envelope::coefficients({.program = amp})}};
+	return {pool::NoSettings{}, pool::NoSettings{},
+	        pool::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
-instruments::modern::audio::pool::CostTable WfmRow::costs_for(const Sound& sound) {
-	const instruments::modern::audio::pool::CostTable voice = instruments::modern::audio::pool::wfm_costs_for(sound);
-	return voice + instruments::modern::audio::pool::tone_costs(sound.tone);
-}
-
-serialization::Value WfmRow::encode_sound(const Sound& sound) {
-	auto out = serialization::Value::make_map();
-	auto ops = serialization::Value::make_array();
-	for (const instruments::modern::audio::pool::WfmOpSound& op : sound.ops) {
-		auto o = serialization::Value::make_map();
-		o.set("on", serialization::Value::make_integer(op.on ? 1 : 0));
-		o.set("shape", serialization::Value::make_text(std::string{kShapeWords[static_cast<std::size_t>(op.shape)]}));
-		o.set("fixed", serialization::Value::make_integer(op.fixed ? 1 : 0));
-		ops.append(std::move(o));
-	}
-	out.set("ops", std::move(ops));
-	out.set("phase", encode_mask(sound.phase_cells));
-	out.set("position", encode_mask(sound.position_cells));
-	encode_tone(sound.tone, out);
-	return out;
-}
-
-bool WfmRow::decode_sound(const serialization::Value& value, Sound& sound) {
-	if (!value.is_map()) {
-		return false;
-	}
-	if (const serialization::Value* ops = value.find("ops"); ops != nullptr) {
-		if (!ops->is_array()) {
-			return false;
-		}
-		for (std::size_t k = 0; k < std::min(ops->items().size(), kWfmOps); ++k) {
-			if (ops->items()[k].is_map()) {
-				decode_op(ops->items()[k], sound.ops[k]);
-			}
-		}
-	}
-	if (const serialization::Value* phase = value.find("phase");
-	    phase != nullptr && !decode_mask(*phase, sound.phase_cells)) {
-		return false;
-	}
-	if (const serialization::Value* position = value.find("position");
-	    position != nullptr && !decode_mask(*position, sound.position_cells)) {
-		return false;
-	}
-	decode_tone(value, sound.tone);
-	return true;
+pool::CostTable WfmRow::costs_for(const Sound& sound) {
+	const pool::CostTable voice = pool::wfm_costs_for(sound);
+	return voice + pool::tone_costs(sound.tone);
 }
 
 template <class V>
@@ -375,7 +275,7 @@ void WfmRow::controls(const Shared& shared, std::span<const V> values,
                       std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
                       BlocksT<V>& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	std::get<0>(blocks) = instruments::modern::audio::pool::WfmStage::block<V>(
+	std::get<0>(blocks) = pool::WfmStage::block<V>(
 	    std::get<0>(shared), detail::wfm_controls<V>(std::get<0>(shared), values, parts, context));
 	tone_controls<V>(std::get<2>(shared).path,
 	                 {.cutoff = kWfmCutoff,
@@ -388,17 +288,16 @@ void WfmRow::controls(const Shared& shared, std::span<const V> values,
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4
-template instruments::modern::audio::pool::WfmPartControlsT<dsp::f32>
-detail::wfm_controls<dsp::f32>(const instruments::modern::audio::pool::WfmStage::Shared&, std::span<const dsp::f32>,
-                               std::span<const PartInput, 1>, const RowContext&);
-template instruments::modern::audio::pool::WfmPartControlsT<dsp::Pack<dsp::f32, 2>>
-detail::wfm_controls<dsp::Pack<dsp::f32, 2>>(const instruments::modern::audio::pool::WfmStage::Shared&,
-                                             std::span<const dsp::Pack<dsp::f32, 2>>, std::span<const PartInput, 2>,
-                                             const RowContext&);
-template instruments::modern::audio::pool::WfmPartControlsT<dsp::Pack<dsp::f32, 4>>
-detail::wfm_controls<dsp::Pack<dsp::f32, 4>>(const instruments::modern::audio::pool::WfmStage::Shared&,
-                                             std::span<const dsp::Pack<dsp::f32, 4>>, std::span<const PartInput, 4>,
-                                             const RowContext&);
+template pool::WfmPartControlsT<dsp::f32> detail::wfm_controls<dsp::f32>(const pool::WfmStage::Shared&,
+                                                                         std::span<const dsp::f32>,
+                                                                         std::span<const PartInput, 1>,
+                                                                         const RowContext&);
+template pool::WfmPartControlsT<dsp::Pack<dsp::f32, 2>>
+detail::wfm_controls<dsp::Pack<dsp::f32, 2>>(const pool::WfmStage::Shared&, std::span<const dsp::Pack<dsp::f32, 2>>,
+                                             std::span<const PartInput, 2>, const RowContext&);
+template pool::WfmPartControlsT<dsp::Pack<dsp::f32, 4>>
+detail::wfm_controls<dsp::Pack<dsp::f32, 4>>(const pool::WfmStage::Shared&, std::span<const dsp::Pack<dsp::f32, 4>>,
+                                             std::span<const PartInput, 4>, const RowContext&);
 template void WfmRow::controls<dsp::f32>(const Shared&, std::span<const dsp::f32>, std::span<const PartInput, 1>,
                                          const RowContext&, BlocksT<dsp::f32>&);
 template void WfmRow::controls<dsp::Pack<dsp::f32, 2>>(const Shared&, std::span<const dsp::Pack<dsp::f32, 2>>,
@@ -408,4 +307,4 @@ template void WfmRow::controls<dsp::Pack<dsp::f32, 4>>(const Shared&, std::span<
                                                        std::span<const PartInput, 4>, const RowContext&,
                                                        BlocksT<dsp::Pack<dsp::f32, 4>>&);
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::rows

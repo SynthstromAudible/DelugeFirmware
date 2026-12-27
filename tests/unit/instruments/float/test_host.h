@@ -4,8 +4,6 @@
 #pragma once
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/hosted.h"
 #include "plugin/clap/make_plugin.h"
@@ -14,6 +12,8 @@
 
 #include "plugin/types/engine_view.h"
 #include "plugin/types/placement.h"
+#include "plugin/types/resource.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.audio.matrix;
 #include "test_clap_host.h"
 
@@ -39,6 +39,7 @@ import deluge.dsp.fp.envelope;
 namespace spec_float {
 
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::audio::rows;
 using namespace deluge::instruments::modern::state;
 namespace plugin = deluge::plugin;
 

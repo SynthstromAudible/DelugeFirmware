@@ -2,11 +2,10 @@
 // end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
-#include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/generation.h"
 #include "instruments/float/matrix.h"
-#include "instruments/float/rows/warp_row.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"

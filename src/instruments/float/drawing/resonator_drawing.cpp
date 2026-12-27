@@ -17,8 +17,8 @@
 
 #include "instruments/float/drawing/resonator_drawing.h"
 
-#include "instruments/float/rows/resonator_row.h"
-#include "plugin/instrument.h"
+#include "plugin/types/float_param.h"
+import deluge.instruments.modern.audio.rows;
 #include "plugin/types/engine_drawing.h"
 
 import std.compat;
@@ -36,7 +36,7 @@ constexpr float kPi = std::numbers::pi_v<float>;
 
 /// The row's param @p id.
 const plugin::FloatParam& param(uint32_t id) {
-	const auto params = ResonatorRow::params();
+	const auto params = modern::audio::rows::ResonatorRow::params();
 	const auto p = std::ranges::find_if(params, [&](const plugin::FloatParam& q) { return q.id.value == id; });
 	return p != params.end() ? *p : params.front();
 }
@@ -52,9 +52,9 @@ float value_of(std::span<const float> values, uint32_t id) {
 
 void resonator_string(std::span<const float> values, float seconds_since_strike, float level,
                       std::span<float> displacement) {
-	const float position = std::clamp(value_of(values, kResonatorPosition), 0.f, 1.f);
-	const float decay = value_of(values, kResonatorDecay);
-	const float brightness = std::clamp(value_of(values, kResonatorBrightness), 0.f, 1.f);
+	const float position = std::clamp(value_of(values, modern::audio::rows::kResonatorPosition), 0.f, 1.f);
+	const float decay = value_of(values, modern::audio::rows::kResonatorDecay);
+	const float brightness = std::clamp(value_of(values, modern::audio::rows::kResonatorBrightness), 0.f, 1.f);
 	const float t = std::isnan(seconds_since_strike) ? 0.f : std::max(0.f, seconds_since_strike);
 	// The loop as the string builds it: a pass's gain falls 60 dB in the decay (at most 0.9999), and its damping FIR
 	// (b, 1 − 2b, b) with b = (1 − brightness) / 4 takes |1 − 2b + 2b·cos ω| more from a harmonic at ω a sample
@@ -87,8 +87,8 @@ void resonator_string(std::span<const float> values, float seconds_since_strike,
 }
 
 float resonator_decay_point(std::span<const float> values) {
-	const plugin::FloatParam& p = param(kResonatorDecay);
-	const float d = value_of(values, kResonatorDecay);
+	const plugin::FloatParam& p = param(modern::audio::rows::kResonatorDecay);
+	const float d = value_of(values, modern::audio::rows::kResonatorDecay);
 	return std::clamp(std::log(d / p.min) / std::log(p.max / p.min), 0.f, 1.f);
 }
 
@@ -98,9 +98,9 @@ plugin::DrawingKind resonator_overview() {
 
 plugin::DrawingKind resonator_drawing_for(uint32_t param_id) {
 	switch (param_id) {
-	case kResonatorPosition:
+	case modern::audio::rows::kResonatorPosition:
 		return plugin::DrawingKind::TurnedModes;
-	case kResonatorDecay:
+	case modern::audio::rows::kResonatorDecay:
 		return plugin::DrawingKind::TurnedDecay;
 	default:
 		return plugin::DrawingKind::None;

@@ -14,66 +14,41 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/engine_row.h"
-#include "instruments/float/rows/tone_codec.h"
-#include "instruments/float/rows/tone_controls.h"
 
-#include "plugin/instrument.h"
+module;
+
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
-#include "serialization/tree.h"
-#include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
+
+module deluge.instruments.modern.audio.rows;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.shaping;
 import deluge.dsp.fp.envelope;
+import deluge.instruments.modern.audio.pool;
 
-namespace deluge::instruments::fp {
+namespace deluge::instruments::modern::audio::rows {
 
 namespace {
 
-using instruments::modern::audio::pool::ExciterKind;
-using instruments::modern::audio::pool::ResonatorKind;
 using plugin::FloatParam;
 using plugin::ModSpace;
 using plugin::ParamFlag;
 using plugin::ParamId;
+using pool::ExciterKind;
+using pool::ResonatorKind;
 
-/// The words a state writes for each kind, in the enum's order.
-constexpr std::array<std::string_view, 4> kExciterWords{"noise", "mallet", "grains", "bow"};
-constexpr std::array<std::string_view, 4> kResonatorWords{"string", "modal", "bowed", "body"};
-static_assert(static_cast<std::size_t>(ExciterKind::Bow) + 1 == kExciterWords.size());
 /// The names each kind shows, in the enum's order; the 7-segment display's, when the device UI comes: NOIS, MALL, GRAN,
 /// BOW; STRG, MODL, BOWD, BODY (a name cut to four letters would read BOWE).
 constexpr std::array<std::string_view, 4> kExciterNames{"Noise", "Mallet", "Grains", "Bow"};
 constexpr std::array<std::string_view, 4> kResonatorNames{"String", "Modal", "Bowed", "Body"};
-static_assert(kExciterNames.size() == kExciterWords.size() && kResonatorNames.size() == kResonatorWords.size());
+static_assert(kExciterNames.size() == std::to_underlying(ExciterKind::Bow) + 1
+              && kResonatorNames.size() == std::to_underlying(ResonatorKind::Body) + 1);
 constexpr plugin::ParamFlags kSetting = plugin::ParamFlags{ParamFlag::Stepped} | ParamFlag::Enum | ParamFlag::Setting;
-static_assert(static_cast<std::size_t>(ResonatorKind::Body) + 1 == kResonatorWords.size());
-
-/// The kind @p words names at @p key of @p map: nullopt for a missing key (kept), false through @p ok for an unknown
-/// word.
-template <class E, std::size_t N>
-[[nodiscard]] std::optional<E> read_kind(const serialization::Value& map, std::string_view key,
-                                         const std::array<std::string_view, N>& words, bool& ok) {
-	const serialization::Value* node = map.find(std::string{key});
-	if (node == nullptr) {
-		return std::nullopt;
-	}
-	const std::string* text = serialization::text_of(node);
-	for (std::size_t i = 0; text != nullptr && i < N; ++i) {
-		if (*text == words[i]) {
-			return static_cast<E>(i);
-		}
-	}
-	ok = false;
-	return std::nullopt;
-}
 
 constexpr std::array<FloatParam, kResonatorParamCount> kParams{{
     {.id = ParamId{kResonatorExciterLevel}, .name = "exciterLevel", .default_value = 0.8f},
@@ -129,18 +104,14 @@ std::span<const FloatParam> ResonatorRow::params() {
 
 ResonatorRow::Shared ResonatorRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
                                               const RowContext& /*context*/) {
-	return {instruments::modern::audio::pool::ResonatorStage::Shared{},
-	        instruments::modern::audio::pool::ShaperStage::Shared{.kind = sound.tone.shaper},
-	        instruments::modern::audio::pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
+	return {pool::ResonatorStage::Shared{}, pool::ShaperStage::Shared{.kind = sound.tone.shaper},
+	        pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
 ResonatorRow::Settings ResonatorRow::settings_for(const Sound& sound, const dsp::fp::Program& amp,
                                                   const RowContext& /*context*/) {
-	return {instruments::modern::audio::pool::ResonatorStage::SettingsT{.exciter = sound.exciter,
-	                                                                    .resonator = sound.resonator},
-	        instruments::modern::audio::pool::NoSettings{},
-	        instruments::modern::audio::pool::FilterAmpStage::SettingsT{
-	            .program = dsp::fp::Envelope::coefficients({.program = amp})}};
+	return {pool::ResonatorStage::SettingsT{.exciter = sound.exciter, .resonator = sound.resonator}, pool::NoSettings{},
+	        pool::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
 bool ResonatorRow::set_setting(Sound& sound, ParamId id, float value) {
@@ -164,44 +135,18 @@ float ResonatorRow::setting_value(const Sound& sound, ParamId id) {
 	return 0.f;
 }
 
-instruments::modern::audio::pool::CostTable ResonatorRow::costs_for(const Sound& sound) {
-	const instruments::modern::audio::pool::CostTable* resonator = &instruments::modern::audio::pool::kResonatorCosts;
+pool::CostTable ResonatorRow::costs_for(const Sound& sound) {
+	const pool::CostTable* resonator = &pool::kResonatorCosts;
 	if (sound.resonator == ResonatorKind::Modal) {
-		resonator = &instruments::modern::audio::pool::kResonatorModalCosts;
+		resonator = &pool::kResonatorModalCosts;
 	}
 	else if (sound.resonator == ResonatorKind::Bowed) {
-		resonator = &instruments::modern::audio::pool::kResonatorBowedCosts;
+		resonator = &pool::kResonatorBowedCosts;
 	}
 	else if (sound.resonator == ResonatorKind::Body) {
-		resonator = &instruments::modern::audio::pool::kResonatorBodyCosts;
+		resonator = &pool::kResonatorBodyCosts;
 	}
-	return *resonator + instruments::modern::audio::pool::tone_costs(sound.tone);
-}
-
-serialization::Value ResonatorRow::encode_sound(const Sound& sound) {
-	auto out = serialization::Value::make_map();
-	out.set("exciter",
-	        serialization::Value::make_text(std::string{kExciterWords[static_cast<std::size_t>(sound.exciter)]}));
-	out.set("resonator",
-	        serialization::Value::make_text(std::string{kResonatorWords[static_cast<std::size_t>(sound.resonator)]}));
-	encode_tone(sound.tone, out);
-	return out;
-}
-
-bool ResonatorRow::decode_sound(const serialization::Value& value, Sound& sound) {
-	if (!value.is_map()) {
-		return false;
-	}
-	bool ok = true;
-	const auto exciter = read_kind<ExciterKind>(value, "exciter", kExciterWords, ok);
-	const auto resonator = read_kind<ResonatorKind>(value, "resonator", kResonatorWords, ok);
-	if (!ok) {
-		return false;
-	}
-	sound.exciter = exciter.value_or(sound.exciter);
-	sound.resonator = resonator.value_or(sound.resonator);
-	decode_tone(value, sound.tone);
-	return true;
+	return *resonator + pool::tone_costs(sound.tone);
 }
 
 template <class V>
@@ -242,4 +187,4 @@ template void ResonatorRow::controls<dsp::Pack<dsp::f32, 4>>(const Shared&, std:
                                                              std::span<const PartInput, 4>, const RowContext&,
                                                              BlocksT<dsp::Pack<dsp::f32, 4>>&);
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::rows

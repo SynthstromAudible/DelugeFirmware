@@ -17,9 +17,8 @@
 
 #pragma once
 
+import deluge.instruments.modern.audio.rows;
 #include "plugin/types/engine_drawing.h"
-
-#include "instruments/float/rows/warp_row.h"
 
 import std.compat;
 
@@ -41,13 +40,13 @@ struct TablePoint {
 /// @p angle_degrees on WAVETABLE_2D (the oscillator's settings: the row has no param for either yet). Both are scaled
 /// by one factor when either peaks past 1, so they stay comparable and inside ±1. @p dry is as long as @p live.
 /// @pre WarpRow::prepare() has run.
-void warp_cycles(const WarpRow::Sound& sound, std::span<const float> values, uint8_t osc, std::span<float> live,
-                 std::span<float> dry, float position = 0.f, float angle_degrees = 0.f);
+void warp_cycles(const modern::audio::rows::WarpRow::Sound& sound, std::span<const float> values, uint8_t osc,
+                 std::span<float> live, std::span<float> dry, float position = 0.f, float angle_degrees = 0.f);
 
 /// @brief The read path of oscillator @p osc of @p sound through its table, `out.size()` points over one cycle: on
 /// WAVETABLE_2D the rotated read (x = ½ + u·cos θ, frame = mirror(position + u·sin θ), u from −½ to ½), otherwise
 /// the flat read at @p position.
-void warp_table_read(const WarpRow::Sound& sound, uint8_t osc, float position, float angle_degrees,
+void warp_table_read(const modern::audio::rows::WarpRow::Sound& sound, uint8_t osc, float position, float angle_degrees,
                      std::span<TablePoint> out);
 
 /// @brief Warp's overview: both oscillators, each warped cycle over its dry one.

@@ -14,24 +14,26 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "instruments/float/engine_row.h"
-import deluge.instruments.modern.state;
-#include "plugin/instrument.h"
+module;
+
 #include "plugin/types/engine_view.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.fp.envelope;
+#include "plugin/types/resource.h"
 
 /// @file
 /// @brief The float instrument's resonator engine row: an exciter into a resonator per voice (the FIR string first),
 /// its lines in the pool's slots, then the shaper and the filter/amp.
-namespace deluge::instruments::fp {
+export module deluge.instruments.modern.audio.rows:resonator;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.envelope;
+import deluge.instruments.modern.audio.pool;
+import :contract;
+
+export namespace deluge::instruments::modern::audio::rows {
 
 // The macros: one set every resonator kind reads its own way
 // (docs/superpowers/specs/2026-12-07-resonator-macros-design.md), so a param's id, saved value and cables mean the same
@@ -63,23 +65,18 @@ struct ResonatorRow {
 	    plugin::EngineKind::FloatResonator; ///< What its engine view reads as.
 	/// @brief The resonator's engine-view extras for a voice @p age_samples old: `[0]` the seconds since its strike,
 	/// `[1..16]` its mode levels (NaN: the string has no modes of its own yet).
-	static void report(uint32_t age_samples, const RowContext& context,
-	                   std::array<float, plugin::kEngineViewExtra>& extra) {
+	static constexpr void report(uint32_t age_samples, const RowContext& context,
+	                             std::array<float, plugin::kEngineViewExtra>& extra) {
 		extra[0] = static_cast<float>(age_samples) / context.sample_rate;
 		std::fill(extra.begin() + 1, extra.begin() + 17, std::numeric_limits<float>::quiet_NaN());
 	}
-	using Sound = instruments::modern::audio::pool::ResonatorSound;
-	using Chain = instruments::modern::audio::pool::ResonatorToneChain;
-	using Shared = std::tuple<instruments::modern::audio::pool::ResonatorStage::Shared,
-	                          instruments::modern::audio::pool::ShaperStage::Shared,
-	                          instruments::modern::audio::pool::FilterAmpStage::Shared>;
-	using Settings = std::tuple<instruments::modern::audio::pool::ResonatorStage::SettingsT,
-	                            instruments::modern::audio::pool::NoSettings,
-	                            instruments::modern::audio::pool::FilterAmpStage::SettingsT>;
+	using Sound = pool::ResonatorSound;
+	using Chain = pool::ResonatorToneChain;
+	using Shared = std::tuple<pool::ResonatorStage::Shared, pool::ShaperStage::Shared, pool::FilterAmpStage::Shared>;
+	using Settings = std::tuple<pool::ResonatorStage::SettingsT, pool::NoSettings, pool::FilterAmpStage::SettingsT>;
 	template <class V>
-	using BlocksT = std::tuple<instruments::modern::audio::pool::ResonatorStage::BlockT<V>,
-	                           instruments::modern::audio::pool::ShaperStage::BlockT<V>,
-	                           instruments::modern::audio::pool::FilterAmpStage::BlockT<V>>;
+	using BlocksT =
+	    std::tuple<pool::ResonatorStage::BlockT<V>, pool::ShaperStage::BlockT<V>, pool::FilterAmpStage::BlockT<V>>;
 	using Blocks = BlocksT<dsp::f32>;
 
 	/// @brief Builds the shaper's curves (once; off the audio tier).
@@ -93,40 +90,36 @@ struct ResonatorRow {
 	[[nodiscard]] static Settings settings_for(const Sound& sound, const dsp::fp::Program& amp,
 	                                           const RowContext& context);
 	/// @return Each slot's line for @p sound's resonator, in bytes.
-	[[nodiscard]] static std::size_t line_bytes(const Sound& sound) {
-		return instruments::modern::audio::pool::ResonatorStage::line_bytes(sound.resonator);
+	[[nodiscard]] static constexpr std::size_t line_bytes(const Sound& sound) {
+		return pool::ResonatorStage::line_bytes(sound.resonator);
 	}
 	/// @return The bank costs a pool for @p sound books.
-	[[nodiscard]] static instruments::modern::audio::pool::CostTable costs_for(const Sound& sound);
+	[[nodiscard]] static pool::CostTable costs_for(const Sound& sound);
 	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.
 	template <class V>
 	static void controls(const Shared& shared, std::span<const V> values,
 	                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
 	                     BlocksT<V>& blocks);
-	/// @return @p sound as the state's value: its exciter and resonator, and its tone.
-	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
-	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value or kind it cannot read.
-	static bool decode_sound(const serialization::Value& value, Sound& sound);
 	/// @return No table: the resonator reads none.
-	[[nodiscard]] static bool reads_table(const Sound& /*sound*/, std::size_t /*k*/) { return false; }
-	static void set_table(Sound& /*sound*/, std::size_t /*k*/, const void* /*view*/) {}
+	[[nodiscard]] static constexpr bool reads_table(const Sound& /*sound*/, std::size_t /*k*/) { return false; }
+	static constexpr void set_table(Sound& /*sound*/, std::size_t /*k*/, const void* /*view*/) {}
 	/// @return A flat read: never asked, the resonator reads no table.
-	[[nodiscard]] static plugin::ResourceKind table_kind(const Sound& /*sound*/, std::size_t /*k*/) {
+	[[nodiscard]] static constexpr plugin::ResourceKind table_kind(const Sound& /*sound*/, std::size_t /*k*/) {
 		return plugin::ResourceKind::FloatWavetable;
 	}
 	/// @return The base render rate: never asked, the resonator reads no table.
-	[[nodiscard]] static uint32_t table_rate(const Sound& /*sound*/, std::size_t /*k*/) { return 1; }
+	[[nodiscard]] static constexpr uint32_t table_rate(const Sound& /*sound*/, std::size_t /*k*/) { return 1; }
 	/// @return No table paths: a new layer leases none.
-	[[nodiscard]] static std::array<std::string_view, modern::state::kMaxRowTables> default_tables() { return {}; }
+	[[nodiscard]] static constexpr std::array<std::string_view, kMaxRowTables> default_tables() { return {}; }
 	/// @brief Sets setting param @p id of @p sound to step @p value (rounded, held to its kinds). @return Whether the
 	/// sound changed: false for an id that is not a setting, or the kind it already has.
 	static bool set_setting(Sound& sound, plugin::ParamId id, float value);
 	/// @return Setting param @p id's step in @p sound (0 for an id that is not a setting).
 	[[nodiscard]] static float setting_value(const Sound& sound, plugin::ParamId id);
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
-	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
+	[[nodiscard]] static constexpr bool shared_param(plugin::ParamId /*id*/) { return false; }
 };
 
-static_assert(float_engine_row<ResonatorRow>);
+static_assert(engine_row<ResonatorRow>);
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::rows

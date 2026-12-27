@@ -4,7 +4,6 @@
 #include "instruments/float/drawing/resonator_drawing.h"
 #include "instruments/float/drawing/warp_drawing.h"
 #include "instruments/float/drawing/wfm_drawing.h"
-#include "instruments/float/rows/resonator_row.h"
 #include "io/midi/mapping_index_stale.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -19,6 +18,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "synth/engines/drawing/classic_drawing.h"
 #include "synth/engines/drawing/frame_cache.h"
+import deluge.instruments.modern.audio.rows;
 #include "ui/scenes/bind/ports/engine_view.h"
 
 import std.compat;
@@ -175,7 +175,7 @@ void fill_float(const EngineView& view, DrawingRequest r, EngineDrawing& out) {
 	}
 	case DrawingKind::ResonatorString:
 		floats::resonator_string(values, view.extra[0], 1.0F, out.a);
-		out.x = value(instruments::fp::kResonatorPosition);
+		out.x = value(instruments::modern::audio::rows::kResonatorPosition);
 		break;
 	case DrawingKind::TurnedDecay:
 		out.x = value(r.param_id);

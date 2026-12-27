@@ -19,9 +19,10 @@
 // feedback, and an exciter edit reaches the next note while a ringing one carries on.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/rows/warp_row.h"
+#include "plugin/types/float_param.h"
 
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"
@@ -49,6 +50,7 @@ import deluge.instruments.modern.audio.pool;
 #include <cppspec.hpp>
 
 namespace {
+using deluge::instruments::modern::codec::RowCodec;
 
 using namespace spec_float;
 namespace sfp = deluge::instruments::modern::audio::pool;
@@ -144,7 +146,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 		sfp::ResonatorSound sound;
 		auto v = deluge::serialization::Value::make_map();
 		v.set("exciter", deluge::serialization::Value::make_text(std::string{"bellows"}));
-		expect(ResonatorRow::decode_sound(v, sound)).to_equal(false);
+		expect(RowCodec<ResonatorRow>::decode(v, sound)).to_equal(false);
 	});
 
 	it("publishes the macros by id", _ {
@@ -168,17 +170,17 @@ describe float_resonator("the float instrument's resonator layers", ${
 	});
 
 	it("saves the kinds as their new words", _ {
-		const auto value = ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Mallet, .resonator = sfp::ResonatorKind::String});
+		const auto value = RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Mallet, .resonator = sfp::ResonatorKind::String});
 		expect(*deluge::serialization::text_of(value.find("exciter"))).to_equal(std::string{"mallet"});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"string"});
 		for (const sfp::ExciterKind kind : {sfp::ExciterKind::Noise, sfp::ExciterKind::Grains}) {
 			sfp::ResonatorSound back{.exciter = sfp::ExciterKind::Mallet};
-			expect(ResonatorRow::decode_sound(ResonatorRow::encode_sound({.exciter = kind}), back)).to_equal(true);
+			expect(RowCodec<ResonatorRow>::decode(RowCodec<ResonatorRow>::encode({.exciter = kind}), back)).to_equal(true);
 			expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(kind));
 		}
-		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Noise}).find("exciter")))
+		expect(*deluge::serialization::text_of(RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Noise}).find("exciter")))
 		    .to_equal(std::string{"noise"});
-		expect(*deluge::serialization::text_of(ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Grains}).find("exciter")))
+		expect(*deluge::serialization::text_of(RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Grains}).find("exciter")))
 		    .to_equal(std::string{"grains"});
 	});
 
@@ -188,7 +190,7 @@ describe float_resonator("the float instrument's resonator layers", ${
 			sfp::ResonatorSound sound;
 			auto v = deluge::serialization::Value::make_map();
 			v.set(key, deluge::serialization::Value::make_text(std::string{word}));
-			expect(ResonatorRow::decode_sound(v, sound)).to_equal(false);
+			expect(RowCodec<ResonatorRow>::decode(v, sound)).to_equal(false);
 		}
 	});
 
@@ -388,10 +390,10 @@ describe float_resonator("the float instrument's resonator layers", ${
 	});
 
 	it("saves Modal as its word", _ {
-		const auto value = ResonatorRow::encode_sound({.resonator = sfp::ResonatorKind::Modal});
+		const auto value = RowCodec<ResonatorRow>::encode({.resonator = sfp::ResonatorKind::Modal});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"modal"});
 		sfp::ResonatorSound back;
-		expect(ResonatorRow::decode_sound(value, back)).to_equal(true);
+		expect(RowCodec<ResonatorRow>::decode(value, back)).to_equal(true);
 		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Modal));
 	});
 
@@ -447,11 +449,11 @@ describe float_resonator("the float instrument's resonator layers", ${
 
 	it("saves Bow and Bowed as their words", _ {
 		const auto value =
-		    ResonatorRow::encode_sound({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed});
+		    RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed});
 		expect(*deluge::serialization::text_of(value.find("exciter"))).to_equal(std::string{"bow"});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"bowed"});
 		sfp::ResonatorSound back;
-		expect(ResonatorRow::decode_sound(value, back)).to_equal(true);
+		expect(RowCodec<ResonatorRow>::decode(value, back)).to_equal(true);
 		expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(sfp::ExciterKind::Bow));
 		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Bowed));
 	});
@@ -553,10 +555,10 @@ describe float_resonator("the float instrument's resonator layers", ${
 	});
 
 	it("saves Body as its word", _ {
-		const auto value = ResonatorRow::encode_sound({.resonator = sfp::ResonatorKind::Body});
+		const auto value = RowCodec<ResonatorRow>::encode({.resonator = sfp::ResonatorKind::Body});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"body"});
 		sfp::ResonatorSound back;
-		expect(ResonatorRow::decode_sound(value, back)).to_equal(true);
+		expect(RowCodec<ResonatorRow>::decode(value, back)).to_equal(true);
 		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Body));
 	});
 

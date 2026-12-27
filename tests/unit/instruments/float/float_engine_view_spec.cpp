@@ -2,8 +2,7 @@
 // the host's record each block; nothing changes when the host takes none.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/rows/warp_row.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"

@@ -15,18 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/engine_row.h"
-#include "instruments/float/rows/tone_codec.h"
-#include "instruments/float/rows/tone_controls.h"
+module;
 
-#include "plugin/instrument.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
-#include "serialization/tree.h"
-#include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
+
+module deluge.instruments.modern.audio.rows;
 
 import std.compat;
 import deluge.dsp.core;
@@ -35,8 +31,9 @@ import deluge.dsp.fp.osc;
 import deluge.dsp.fp.shaping;
 import deluge.dsp.fp.envelope;
 import deluge.dsp.fp.warp;
+import deluge.instruments.modern.audio.pool;
 
-namespace deluge::instruments::fp {
+namespace deluge::instruments::modern::audio::rows {
 
 namespace {
 
@@ -100,46 +97,14 @@ template <class V>
 }
 
 namespace warp = dsp::fp::warp;
-using instruments::modern::audio::pool::Modulator;
-
-/// The words a state writes for each enum value, in the enum's order.
-constexpr std::array<std::string_view, 6> kShapeWords{"saw", "triangle", "sine", "pulse", "wavetable", "wavetable2d"};
-constexpr std::array<std::string_view, 14> kModeWords{"off",  "fmLinear", "fmPhase",   "syncHard", "syncRatio",
-                                                      "ring", "am",       "pwSqueeze", "pwAsym",   "pwHarmonic",
-                                                      "fold", "drive",    "super",     "scan"};
-constexpr std::array<std::string_view, 4> kModulatorWords{"otherOsc", "self", "noise", "sine"};
-
-static_assert(static_cast<std::size_t>(warp::Shape::WAVETABLE_2D) + 1 == kShapeWords.size());
-static_assert(static_cast<std::size_t>(warp::Mode::SCAN) + 1 == kModeWords.size());
-static_assert(static_cast<std::size_t>(Modulator::Sine) + 1 == kModulatorWords.size());
-
-template <class E, std::size_t N>
-[[nodiscard]] serialization::Value word(const std::array<std::string_view, N>& words, E value) {
-	return serialization::Value::make_text(std::string{words[static_cast<std::size_t>(value)]});
-}
-/// The enum value @p node names, or nullopt.
-template <class E, std::size_t N>
-[[nodiscard]] std::optional<E> read_word(const std::array<std::string_view, N>& words,
-                                         const serialization::Value* node) {
-	const std::string* text = serialization::text_of(node);
-	if (text == nullptr) {
-		return std::nullopt;
-	}
-	for (std::size_t i = 0; i < N; ++i) {
-		if (*text == words[i]) {
-			return static_cast<E>(i);
-		}
-	}
-	return std::nullopt;
-}
 
 } // namespace
 
 template <class V>
-instruments::modern::audio::pool::WarpPartControlsT<V>
-detail::warp_controls(std::span<const V> values, std::span<const PartInput, dsp::kLanesOf<V>> parts,
-                      const RowContext& context) {
-	instruments::modern::audio::pool::WarpPartControlsT<V> c;
+pool::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
+                                                 std::span<const PartInput, dsp::kLanesOf<V>> parts,
+                                                 const RowContext& context) {
+	pool::WarpPartControlsT<V> c;
 	// The warp oscillator's frequency is f0/fs at the output rate: a lane's pitch, exactly, as one part's
 	for (std::size_t l = 0; l < parts.size(); ++l) {
 		const float note = parts[l].on.note + parts[l].tuning;
@@ -173,83 +138,19 @@ std::span<const FloatParam> WarpRow::params() {
 
 WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
                                     const RowContext& /*context*/) {
-	return {instruments::modern::audio::pool::warp_shared_for(sound),
-	        instruments::modern::audio::pool::ShaperStage::Shared{.kind = sound.tone.shaper},
-	        instruments::modern::audio::pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
+	return {pool::warp_shared_for(sound), pool::ShaperStage::Shared{.kind = sound.tone.shaper},
+	        pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
 WarpRow::Settings WarpRow::settings_for(const Sound& /*sound*/, const dsp::fp::Program& amp,
                                         const RowContext& /*context*/) {
-	return {instruments::modern::audio::pool::NoSettings{}, instruments::modern::audio::pool::NoSettings{},
-	        instruments::modern::audio::pool::FilterAmpStage::SettingsT{
-	            .program = dsp::fp::Envelope::coefficients({.program = amp})}};
+	return {pool::NoSettings{}, pool::NoSettings{},
+	        pool::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
-serialization::Value WarpRow::encode_sound(const Sound& sound) {
-	auto out = serialization::Value::make_map();
-	for (std::size_t k = 0; k < 2; ++k) {
-		const instruments::modern::audio::pool::WarpOscSound& osc = sound.osc[k];
-		auto o = serialization::Value::make_map();
-		o.set("shape", word(kShapeWords, osc.shape));
-		auto slots = serialization::Value::make_array();
-		for (const instruments::modern::audio::pool::WarpSlotSound& slot : osc.slots) {
-			auto sl = serialization::Value::make_map();
-			sl.set("mode", word(kModeWords, slot.mode));
-			sl.set("modulator", word(kModulatorWords, slot.modulator));
-			slots.append(std::move(sl));
-		}
-		o.set("slots", std::move(slots));
-		o.set("superCount", serialization::Value::make_integer(osc.super_count));
-		out.set(k == 0 ? "osc1" : "osc2", std::move(o));
-	}
-	out.set("noise", serialization::Value::make_integer(sound.noise ? 1 : 0));
-	encode_tone(sound.tone, out);
-	return out;
-}
-
-namespace {
-/// Reads one oscillator's choices from @p o into @p osc, keeping what it lacks.
-void decode_osc(const serialization::Value& o, instruments::modern::audio::pool::WarpOscSound& osc) {
-	if (const auto shape = read_word<warp::Shape>(kShapeWords, o.find("shape"))) {
-		osc.shape = *shape;
-	}
-	if (const serialization::Value* slots = o.find("slots"); slots != nullptr && slots->is_array()) {
-		for (std::size_t s = 0; s < std::min<std::size_t>(2, slots->items().size()); ++s) {
-			const serialization::Value& sl = slots->items()[s];
-			if (const auto mode = read_word<warp::Mode>(kModeWords, sl.find("mode"))) {
-				osc.slots[s].mode = *mode;
-			}
-			if (const auto m = read_word<Modulator>(kModulatorWords, sl.find("modulator"))) {
-				osc.slots[s].modulator = *m;
-			}
-		}
-	}
-	if (const auto count = serialization::int_of(o.find("superCount"))) {
-		osc.super_count =
-		    static_cast<uint8_t>(std::clamp<int32_t>(*count, 1, static_cast<int32_t>(warp::kSuperCopies)));
-	}
-}
-} // namespace
-
-bool WarpRow::decode_sound(const serialization::Value& value, Sound& sound) {
-	if (!value.is_map()) {
-		return false;
-	}
-	for (std::size_t k = 0; k < 2; ++k) {
-		if (const serialization::Value* o = value.find(k == 0 ? "osc1" : "osc2"); o != nullptr && o->is_map()) {
-			decode_osc(*o, sound.osc[k]);
-		}
-	}
-	if (const auto noise = serialization::int_of(value.find("noise"))) {
-		sound.noise = *noise != 0;
-	}
-	decode_tone(value, sound.tone);
-	return true;
-}
-
-instruments::modern::audio::pool::CostTable WarpRow::costs_for(const Sound& sound) {
-	const instruments::modern::audio::pool::CostTable voice = instruments::modern::audio::pool::warp_costs_for(sound);
-	return voice + instruments::modern::audio::pool::tone_costs(sound.tone);
+pool::CostTable WarpRow::costs_for(const Sound& sound) {
+	const pool::CostTable voice = pool::warp_costs_for(sound);
+	return voice + pool::tone_costs(sound.tone);
 }
 
 template <class V>
@@ -257,8 +158,7 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
                        std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
                        BlocksT<V>& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	std::get<0>(blocks) = instruments::modern::audio::pool::WarpStage::block(
-	    std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
+	std::get<0>(blocks) = pool::WarpStage::block(std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
 	const auto id = [](WarpParam p) { return static_cast<uint32_t>(p); };
 	tone_controls<V>(std::get<2>(shared).path,
 	                 {.cutoff = id(WarpParam::Cutoff),
@@ -271,12 +171,12 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4
-template instruments::modern::audio::pool::WarpPartControlsT<dsp::f32>
+template pool::WarpPartControlsT<dsp::f32>
 detail::warp_controls<dsp::f32>(std::span<const dsp::f32>, std::span<const PartInput, 1>, const RowContext&);
-template instruments::modern::audio::pool::WarpPartControlsT<dsp::Pack<dsp::f32, 2>>
+template pool::WarpPartControlsT<dsp::Pack<dsp::f32, 2>>
 detail::warp_controls<dsp::Pack<dsp::f32, 2>>(std::span<const dsp::Pack<dsp::f32, 2>>, std::span<const PartInput, 2>,
                                               const RowContext&);
-template instruments::modern::audio::pool::WarpPartControlsT<dsp::Pack<dsp::f32, 4>>
+template pool::WarpPartControlsT<dsp::Pack<dsp::f32, 4>>
 detail::warp_controls<dsp::Pack<dsp::f32, 4>>(std::span<const dsp::Pack<dsp::f32, 4>>, std::span<const PartInput, 4>,
                                               const RowContext&);
 template void WarpRow::controls<dsp::f32>(const Shared&, std::span<const dsp::f32>, std::span<const PartInput, 1>,
@@ -288,4 +188,4 @@ template void WarpRow::controls<dsp::Pack<dsp::f32, 4>>(const Shared&, std::span
                                                         std::span<const PartInput, 4>, const RowContext&,
                                                         BlocksT<dsp::Pack<dsp::f32, 4>>&);
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::rows

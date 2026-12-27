@@ -15,31 +15,35 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-import deluge.instruments.modern.state;
-#include "plugin/instrument.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
+#include "plugin/types/resource.h"
+
+/// @file
+/// @brief A modern engine row: a whole voice chain for the voice pool, its sound (the choices that pick code),
+/// its own params, the per-part numbers it writes each block, and what it books.
+export module deluge.instruments.modern.audio.rows:contract;
 
 import std.compat;
 import deluge.dsp.vector;
 import deluge.dsp.fp.envelope;
+import deluge.instruments.modern.audio.pool;
 
-/// @file
-/// @brief A float engine row: a whole voice chain for the float voice pool, its sound (the choices that pick code),
-/// its own params, the per-part numbers it writes each block, and what it books.
-namespace deluge::instruments::fp {
+export namespace deluge::instruments::modern::audio::rows {
+
+/// @brief The most tables one row may read: a Wavetable FM row's six. The instrument's state keeps a path for each.
+inline constexpr std::size_t kMaxRowTables = 6;
 
 /// @brief What a part's controls read besides the params: its note and its note's expressions.
 struct PartInput {
-	instruments::modern::audio::pool::NoteOn on{}; ///< The part's note, velocity and unison place.
-	float tuning = 0.f;                            ///< Semitones, −128 to 128 (MPE X).
-	float brightness = 0.f;                        ///< 0 to 1 (MPE Y).
-	float pressure = 0.f;                          ///< 0 to 1 (MPE Z).
-	bool released = false;                         ///< Its note is off.
-	uint32_t release_at = 0;                       ///< In the block its note goes off: the sample it goes off on.
+	pool::NoteOn on{};       ///< The part's note, velocity and unison place.
+	float tuning = 0.f;      ///< Semitones, −128 to 128 (MPE X).
+	float brightness = 0.f;  ///< 0 to 1 (MPE Y).
+	float pressure = 0.f;    ///< 0 to 1 (MPE Z).
+	bool released = false;   ///< Its note is off.
+	uint32_t release_at = 0; ///< In the block its note goes off: the sample it goes off on.
 };
 
 /// @brief What a row's conversions read from the instrument's activation.
@@ -48,13 +52,12 @@ struct RowContext {
 	uint32_t max_block = 128;    ///< The instrument's block: a steal's, cull's or replaced pool's fade lasts one.
 };
 
-/// @brief A float engine row.
+/// @brief An engine row.
 /// @details Chain is the pool's stages; Sound the code-path choices; Shared the pool's per-stage code paths, built from
 /// the sound and the params that live in it (shared_param); Settings what a part runs its amp envelope by, built from
 /// the program the instrument hands it; BlocksT<V> a bank's block controls (Blocks one part's). controls builds a
 /// bank's at once, lane l from the row's values (by id, as V) and the note of parts[l]. params() are the row's own,
-/// numbered from 0; values holds them by id. encode_sound and decode_sound write and read the sound in the instrument's
-/// state (decode keeps what the value lacks; false on a value it cannot read). prepare() builds what the row's voices
+/// numbered from 0; values holds them by id. prepare() builds what the row's voices
 /// read and no one else does yet (tables), once, off the audio tier; a second call does nothing. reads_table says
 /// whether oscillator k (any k below kMaxRowTables: a row answers false past its own) of a sound reads a user table
 /// (the layer then leases its path); set_table gives it the table's view (a ResourceKind::FloatWavetable or
@@ -62,7 +65,7 @@ struct RowContext {
 /// oscillator k's table is, table_rate the render rate it reads it at (1 or 2: its request carries the rate a built-in
 /// is built for), and default_tables a new layer's table paths (built-ins), by slot.
 template <class R>
-concept float_engine_row =
+concept engine_row =
     requires(const R::Sound& sound, const R::Shared& shared, std::span<const float> values,
 	         std::span<const dsp::Pack<float, 2>> pair_values, std::span<const dsp::Pack<float, 4>> bank_values,
 	         std::span<const PartInput, 1> part, std::span<const PartInput, 2> pair, std::span<const PartInput, 4> bank,
@@ -74,7 +77,7 @@ concept float_engine_row =
 	    { R::shared_for(sound, values, context) } -> std::same_as<typename R::Shared>;
 	    { R::settings_for(sound, amp, context) } -> std::same_as<typename R::Settings>;
 	    { R::line_bytes(sound) } -> std::same_as<std::size_t>;
-	    { R::costs_for(sound) } -> std::same_as<instruments::modern::audio::pool::CostTable>;
+	    { R::costs_for(sound) } -> std::same_as<pool::CostTable>;
 	    R::template controls<float>(shared, values, part, context, blocks);
 	    R::template controls<dsp::Pack<float, 2>>(shared, pair_values, pair, context, pair_blocks);
 	    R::template controls<dsp::Pack<float, 4>>(shared, bank_values, bank, context, bank_blocks);
@@ -83,11 +86,7 @@ concept float_engine_row =
 	    R::set_table(std::declval<typename R::Sound&>(), std::size_t{}, static_cast<const void*>(nullptr));
 	    { R::table_kind(sound, std::size_t{}) } -> std::same_as<plugin::ResourceKind>;
 	    { R::table_rate(sound, std::size_t{}) } -> std::same_as<uint32_t>;
-	    { R::default_tables() } -> std::same_as<std::array<std::string_view, modern::state::kMaxRowTables>>;
-	    { R::encode_sound(sound) } -> std::same_as<serialization::Value>;
-	    {
-		    R::decode_sound(std::declval<const serialization::Value&>(), std::declval<typename R::Sound&>())
-	    } -> std::same_as<bool>;
+	    { R::default_tables() } -> std::same_as<std::array<std::string_view, kMaxRowTables>>;
     };
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::rows

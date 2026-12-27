@@ -15,25 +15,26 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-#include "instruments/float/engine_row.h"
-import deluge.instruments.modern.state;
-#include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
+#include "plugin/types/resource.h"
+
+/// @file
+/// @brief The Wavetable FM engine as a modern engine row: six wavetable operators and their grid (the Wavetable FM
+/// source), an SVF and an envelope amplifier (the program the instrument hands it).
+export module deluge.instruments.modern.audio.rows:wfm;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fp.envelope;
 import deluge.dsp.fp.wavetable;
+import deluge.instruments.modern.audio.pool;
+import :contract;
 
-/// @file
-/// @brief The Wavetable FM engine as a float engine row: six wavetable operators and their grid (the Wavetable FM
-/// source), an SVF and an envelope amplifier (the program the instrument hands it).
-namespace deluge::instruments::fp {
+export namespace deluge::instruments::modern::audio::rows {
 
 /// @brief An operator's params, in its block of kWfmOpParams.
 enum class WfmOpParam : uint32_t {
@@ -59,7 +60,7 @@ inline constexpr uint32_t kWfmLpgLevel = 141;          ///< The LPG's level, 0 t
 inline constexpr uint32_t kWfmLpgColour = 142;         ///< The LPG's colour, 0 to 1.
 inline constexpr uint32_t kWfmLpgDecay = 143;          ///< The LPG's decay, 0 to 1.
 inline constexpr uint32_t kWfmParamCount = 144;        ///< The row's params: kMaxRowParams exactly.
-static_assert(kWfmPhaseDepthBase == instruments::modern::audio::pool::kWfmOps * kWfmOpParams);
+static_assert(kWfmPhaseDepthBase == pool::kWfmOps * kWfmOpParams);
 
 /// @return Operator @p op 's param @p p 's id.
 [[nodiscard]] constexpr uint32_t wfm_op_param(std::size_t op, WfmOpParam p) {
@@ -72,27 +73,22 @@ namespace detail {
 /// @brief The Wavetable FM controls of each lane of V from the row's @p values (by id, a lane per part) and each lane's
 /// note in @p parts, under @p shared (which operators are pitched in Hz).
 template <class V>
-[[nodiscard]] instruments::modern::audio::pool::WfmPartControlsT<V>
-wfm_controls(const instruments::modern::audio::pool::WfmStage::Shared& shared, std::span<const V> values,
-             std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context);
+[[nodiscard]] pool::WfmPartControlsT<V> wfm_controls(const pool::WfmStage::Shared& shared, std::span<const V> values,
+                                                     std::span<const PartInput, dsp::kLanesOf<V>> parts,
+                                                     const RowContext& context);
 } // namespace detail
 
 /// @brief The Wavetable FM engine row.
 struct WfmRow {
 	static constexpr std::string_view kName = "wfm";                              ///< The engine's name in files.
 	static constexpr plugin::EngineKind kViewKind = plugin::EngineKind::FloatWfm; ///< What its engine view reads as.
-	using Sound = instruments::modern::audio::pool::WfmSound;
-	using Chain = instruments::modern::audio::pool::WfmToneChain;
-	using Shared = std::tuple<instruments::modern::audio::pool::WfmStage::Shared,
-	                          instruments::modern::audio::pool::ShaperStage::Shared,
-	                          instruments::modern::audio::pool::FilterAmpStage::Shared>;
-	using Settings =
-	    std::tuple<instruments::modern::audio::pool::NoSettings, instruments::modern::audio::pool::NoSettings,
-		           instruments::modern::audio::pool::FilterAmpStage::SettingsT>;
+	using Sound = pool::WfmSound;
+	using Chain = pool::WfmToneChain;
+	using Shared = std::tuple<pool::WfmStage::Shared, pool::ShaperStage::Shared, pool::FilterAmpStage::Shared>;
+	using Settings = std::tuple<pool::NoSettings, pool::NoSettings, pool::FilterAmpStage::SettingsT>;
 	template <class V>
-	using BlocksT = std::tuple<instruments::modern::audio::pool::WfmStage::BlockT<V>,
-	                           instruments::modern::audio::pool::ShaperStage::BlockT<V>,
-	                           instruments::modern::audio::pool::FilterAmpStage::BlockT<V>>;
+	using BlocksT =
+	    std::tuple<pool::WfmStage::BlockT<V>, pool::ShaperStage::BlockT<V>, pool::FilterAmpStage::BlockT<V>>;
 	using Blocks = BlocksT<dsp::f32>;
 
 	/// @brief Builds the saw bands the SINE operators read and the shaper's curves (once; off the audio tier).
@@ -106,46 +102,41 @@ struct WfmRow {
 	[[nodiscard]] static Settings settings_for(const Sound& sound, const dsp::fp::Program& amp,
 	                                           const RowContext& context);
 	/// @return No line per voice: the engine keeps none.
-	[[nodiscard]] static std::size_t line_bytes(const Sound& /*sound*/) { return 0; }
+	[[nodiscard]] static constexpr std::size_t line_bytes(const Sound& /*sound*/) { return 0; }
 	/// @return The bank costs a pool for @p sound books.
-	[[nodiscard]] static instruments::modern::audio::pool::CostTable costs_for(const Sound& sound);
+	[[nodiscard]] static pool::CostTable costs_for(const Sound& sound);
 	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.
 	template <class V>
 	static void controls(const Shared& shared, std::span<const V> values,
 	                     std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
 	                     BlocksT<V>& blocks);
-	/// @return @p sound as the state's value: each operator's on, shape and pitch mode, and the grid's cells.
-	[[nodiscard]] static serialization::Value encode_sound(const Sound& sound);
-	/// @brief Reads @p value into @p sound, keeping what it lacks. @return false on a value it cannot read.
-	static bool decode_sound(const serialization::Value& value, Sound& sound);
 	/// @return Whether operator @p k of @p sound reads a user wavetable: one that is on and a Wavetable.
-	[[nodiscard]] static bool reads_table(const Sound& sound, std::size_t k) {
-		return k < sound.ops.size() && sound.ops[k].on
-		       && sound.ops[k].shape == instruments::modern::audio::pool::WfmShape::Wavetable;
+	[[nodiscard]] static constexpr bool reads_table(const Sound& sound, std::size_t k) {
+		return k < sound.ops.size() && sound.ops[k].on && sound.ops[k].shape == pool::WfmShape::Wavetable;
 	}
 	/// @brief Gives operator @p k of @p sound its table's view (a `const dsp::fp::wavetable::View*`), or none.
-	static void set_table(Sound& sound, std::size_t k, const void* view) {
+	static constexpr void set_table(Sound& sound, std::size_t k, const void* view) {
 		if (k < sound.ops.size()) {
 			sound.ops[k].table = static_cast<const dsp::fp::wavetable::View*>(view);
 		}
 	}
 	/// @return Operator @p k 's table kind: always a flat read.
-	[[nodiscard]] static plugin::ResourceKind table_kind(const Sound& /*sound*/, std::size_t /*k*/) {
+	[[nodiscard]] static constexpr plugin::ResourceKind table_kind(const Sound& /*sound*/, std::size_t /*k*/) {
 		return plugin::ResourceKind::FloatWavetable;
 	}
 	/// @return The render rate @p sound 's operators read at: 2 when any cell is on, else 1.
-	[[nodiscard]] static uint32_t table_rate(const Sound& sound, std::size_t /*k*/) {
-		return std::to_underlying(instruments::modern::audio::pool::wfm_shared_for(sound).rate);
+	[[nodiscard]] static constexpr uint32_t table_rate(const Sound& sound, std::size_t /*k*/) {
+		return std::to_underlying(pool::wfm_shared_for(sound).rate);
 	}
 	/// @return A new layer's table paths, operator by operator.
-	[[nodiscard]] static std::array<std::string_view, modern::state::kMaxRowTables> default_tables() {
+	[[nodiscard]] static constexpr std::array<std::string_view, kMaxRowTables> default_tables() {
 		return {"builtin:sine-saw", "builtin:harmonic-scan", "builtin:vowels",
 		        "builtin:drawbars", "builtin:sine-saw",      "builtin:harmonic-scan"};
 	}
 	/// @return Whether a change to @p id rebuilds Shared: none of the row's params is a code path.
-	[[nodiscard]] static bool shared_param(plugin::ParamId /*id*/) { return false; }
+	[[nodiscard]] static constexpr bool shared_param(plugin::ParamId /*id*/) { return false; }
 };
 
-static_assert(float_engine_row<WfmRow>);
+static_assert(engine_row<WfmRow>);
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::rows

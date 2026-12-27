@@ -35,7 +35,6 @@ export namespace deluge::instruments::modern::state {
 inline constexpr std::size_t kMaxLayers = 4;      ///< Layers in one instrument.
 inline constexpr std::size_t kMaxPolyphony = 16;  ///< Voices in one layer.
 inline constexpr std::size_t kMaxRowParams = 144; ///< Params one engine row may publish.
-inline constexpr std::size_t kMaxRowTables = 6;   ///< Tables one layer's row may read (a Wavetable FM row's six).
 inline constexpr std::size_t kPathLength = 64;    ///< A resource path's longest form, with its terminator.
 inline constexpr uint32_t kLayerShift = 16;       ///< A layer's params are its row's ids plus layer << kLayerShift.
 inline constexpr uint32_t kLevelParam = 0x100;    ///< A layer's level, 0 to 1 (plus layer << kLayerShift).
@@ -109,12 +108,13 @@ struct Path {
 	bool operator==(const Path&) const = default;
 };
 
-/// @brief Row R's new-layer table paths (R::default_tables()) as paths.
+/// @brief Row R's new-layer table paths (R::default_tables()) as paths: one per table a row may read, the row
+/// contract's limit.
 template <class R>
-[[nodiscard]] std::array<Path, kMaxRowTables> default_paths() {
-	std::array<Path, kMaxRowTables> paths{};
-	const std::array<std::string_view, kMaxRowTables> names = R::default_tables();
-	for (std::size_t k = 0; k < kMaxRowTables; ++k) {
+[[nodiscard]] auto default_paths() {
+	const auto names = R::default_tables();
+	std::array<Path, names.size()> paths{};
+	for (std::size_t k = 0; k < names.size(); ++k) {
 		paths[k].set(names[k]);
 	}
 	return paths;
@@ -130,7 +130,8 @@ struct State {
 		VelocityRange velocities{};
 		uint8_t polyphony = 8; ///< Voices, 1 to kMaxPolyphony.
 		/// Each oscillator's table, where its row reads one: a new layer's are its (first) row's built-ins.
-		std::array<Path, kMaxRowTables> wavetables = default_paths<std::tuple_element_t<0, std::tuple<Rows...>>>();
+		decltype(default_paths<std::tuple_element_t<0, std::tuple<Rows...>>>()) wavetables =
+		    default_paths<std::tuple_element_t<0, std::tuple<Rows...>>>();
 		/// Its mod matrix's cables, the first cable_count: velocity and ENV 1 onto the parts' gain, for a new layer.
 		std::array<audio::matrix::Cable, audio::matrix::kMaxCables> cables{kVelocityCable, kEnvelopeCable};
 		uint8_t cable_count = 2;

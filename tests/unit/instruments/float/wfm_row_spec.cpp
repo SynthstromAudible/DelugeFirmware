@@ -19,9 +19,9 @@
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
 #include "filter_amp_matchers.h"
-#include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
-#include "instruments/float/rows/wfm_row.h"
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
 #include "serialization/value.h"
 import deluge.instruments.modern.audio.pool;
@@ -49,6 +49,8 @@ import deluge.dsp.fp.wavetable;
 namespace {
 
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::audio::rows;
+using namespace deluge::instruments::modern::codec;
 using namespace deluge::instruments::modern::state;
 namespace sfp = deluge::instruments::modern::audio::pool;
 namespace dfp = deluge::dsp::fp;
@@ -231,18 +233,18 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 	});
 
 	it("saves the tone with the sound and reads an old sound as NONE and SVF_AMP", _ {
-		const deluge::serialization::Value old = WfmRow::encode_sound(busy_sound());
+		const deluge::serialization::Value old = RowCodec<WfmRow>::encode(busy_sound());
 		const deluge::serialization::Value* none = nullptr;
 		expect(old.find("shaper")).to_equal(none);
 		expect(old.find("filterAmp")).to_equal(none);
 		sfp::WfmSound plain{};
-		expect(WfmRow::decode_sound(old, plain)).to_equal(true);
+		expect(RowCodec<WfmRow>::decode(old, plain)).to_equal(true);
 		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
 		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SvfAmp));
 		sfp::WfmSound toned = busy_sound();
 		toned.tone = {.shaper = sfp::ShaperKind::Table, .filter_amp = sfp::FilterAmpPath::LpgStrike};
 		sfp::WfmSound back{};
-		expect(WfmRow::decode_sound(WfmRow::encode_sound(toned), back)).to_equal(true);
+		expect(RowCodec<WfmRow>::decode(RowCodec<WfmRow>::encode(toned), back)).to_equal(true);
 		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Table));
 		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
 		const WfmRow::Shared shared = WfmRow::shared_for(toned, defaults(), kContext);
@@ -261,7 +263,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		for (const auto& [coarse, ratio] : {std::pair{2.4f, 2.f}, std::pair{2.6f, 3.f}, std::pair{0.6f, 0.5f}}) {
 			std::vector<float> v = defaults();
 			set(v, 0, WfmOpParam::Coarse, coarse);
-			const auto c = detail::wfm_controls<f32>(std::get<0>(WfmRow::shared_for(busy_sound(), v, kContext)), v,
+			const auto c = deluge::instruments::modern::audio::rows::detail::wfm_controls<f32>(std::get<0>(WfmRow::shared_for(busy_sound(), v, kContext)), v,
 			                                         std::span<const PartInput, 1>{&part, 1}, kContext);
 			expect(c.op[0].frequency).to_equal(f1 * ratio);
 		}
@@ -301,7 +303,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 	it("saves and reads its sound", _ {
 		const sfp::WfmSound s = busy_sound();
 		sfp::WfmSound back;
-		expect(WfmRow::decode_sound(WfmRow::encode_sound(s), back)).to_equal(true);
+		expect(RowCodec<WfmRow>::decode(RowCodec<WfmRow>::encode(s), back)).to_equal(true);
 		expect(back.ops[4].fixed).to_equal(true);
 		expect(static_cast<int>(back.ops[3].shape)).to_equal(static_cast<int>(sfp::WfmShape::Wavetable));
 		expect(back.phase_cells[2][2]).to_equal(true);
@@ -310,7 +312,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		auto bad = deluge::serialization::Value::make_map();
 		bad.set("ops", deluge::serialization::Value::make_text(std::string{"no"}));
 		sfp::WfmSound kept;
-		expect(WfmRow::decode_sound(bad, kept)).to_equal(false);
+		expect(RowCodec<WfmRow>::decode(bad, kept)).to_equal(false);
 	});
 
 	it("reads a table only for an operator that is on and a wavetable", _ {

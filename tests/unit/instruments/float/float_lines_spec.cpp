@@ -2,11 +2,10 @@
 // end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
-#include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/warp_row.h"
 #include "plugin/types/placement.h"
 
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.audio.pool;
 #include "test_host.h"
 
@@ -18,7 +17,6 @@ import deluge.instruments.modern.audio.pool;
 // when there is none, counted; a pool is kept only while its bytes are unchanged.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/warp_row.h"
 #include "test_host.h"
 
 #include <cstddef>
@@ -43,7 +41,7 @@ struct LineWarpRow : WarpRow {
 	static constexpr std::string_view kName = "linewarp";
 	[[nodiscard]] static std::size_t line_bytes(const Sound& /*sound*/) { return g_line_bytes; }
 };
-static_assert(float_engine_row<LineWarpRow>);
+static_assert(engine_row<LineWarpRow>);
 
 using LineInstrument = FloatInstrument<TestHost, LineWarpRow>;
 

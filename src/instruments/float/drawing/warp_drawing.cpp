@@ -17,8 +17,8 @@
 
 #include "instruments/float/drawing/warp_drawing.h"
 
-#include "instruments/float/rows/warp_row.h"
 #include "plugin/types/engine_drawing.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.audio.pool;
 
 import std.compat;
@@ -270,17 +270,18 @@ void render(const Cycle& c, std::span<float> out) {
 }
 
 /// A value by id, NaN and missing as @p otherwise.
-float value_at(std::span<const float> values, WarpParam p, float otherwise) {
+float value_at(std::span<const float> values, modern::audio::rows::WarpParam p, float otherwise) {
 	const auto id = std::size_t{std::to_underlying(p)};
 	return id < values.size() && !std::isnan(values[id]) ? values[id] : otherwise;
 }
 
 } // namespace
 
-void warp_cycles(const WarpRow::Sound& sound, std::span<const float> values, uint8_t osc, std::span<float> live,
-                 std::span<float> dry, float position, float angle_degrees) {
+void warp_cycles(const modern::audio::rows::WarpRow::Sound& sound, std::span<const float> values, uint8_t osc,
+                 std::span<float> live, std::span<float> dry, float position, float angle_degrees) {
 	const std::size_t k = std::min<std::size_t>(osc, 1);
-	const float transpose = std::clamp(value_at(values, WarpParam::Osc2Transpose, 0.f), -48.f, 48.f);
+	const float transpose =
+	    std::clamp(value_at(values, modern::audio::rows::WarpParam::Osc2Transpose, 0.f), -48.f, 48.f);
 	const float ratio = std::exp2(transpose / 12.f);
 	Cycle c{.osc = &sound.osc[k],
 	        .other = &sound.osc[1 - k],
@@ -295,9 +296,13 @@ void warp_cycles(const WarpRow::Sound& sound, std::span<const float> values, uin
 	const float render_frequency = 1.f / static_cast<float>(live.size());
 	for (std::size_t s = 0; s < 2; ++s) {
 		const auto i = static_cast<uint32_t>((2 * k) + s);
-		const auto slot_param = [&](WarpParam first) { return static_cast<WarpParam>(std::to_underlying(first) + i); };
-		const float depth = std::clamp(value_at(values, slot_param(WarpParam::Slot1aDepth), 0.f), 0.f, 1.f);
-		const float wet = std::clamp(value_at(values, slot_param(WarpParam::Slot1aWet), 1.f), 0.f, 1.f);
+		const auto slot_param = [&](modern::audio::rows::WarpParam first) {
+			return static_cast<modern::audio::rows::WarpParam>(std::to_underlying(first) + i);
+		};
+		const float depth =
+		    std::clamp(value_at(values, slot_param(modern::audio::rows::WarpParam::Slot1aDepth), 0.f), 0.f, 1.f);
+		const float wet =
+		    std::clamp(value_at(values, slot_param(modern::audio::rows::WarpParam::Slot1aWet), 1.f), 0.f, 1.f);
 		c.mode[s] = sound.osc[k].slots[s].mode;
 		c.modulator[s] = sound.osc[k].slots[s].modulator;
 		c.slot[s] = warp::slot_values(c.mode[s], warp::SlotSettings{.depth = depth, .ratio = 1.f, .wet = wet},
@@ -326,7 +331,7 @@ void warp_cycles(const WarpRow::Sound& sound, std::span<const float> values, uin
 	}
 }
 
-void warp_table_read(const WarpRow::Sound& sound, uint8_t osc, float position, float angle_degrees,
+void warp_table_read(const modern::audio::rows::WarpRow::Sound& sound, uint8_t osc, float position, float angle_degrees,
                      std::span<TablePoint> out) {
 	const WarpOscSound& o = sound.osc[std::min<std::size_t>(osc, 1)];
 	const float y = std::isnan(position) ? 0.f : std::clamp(position, 0.f, 1.f);
@@ -351,8 +356,8 @@ plugin::DrawingKind warp_overview() {
 }
 
 plugin::DrawingKind warp_drawing_for(uint32_t param_id) {
-	const bool slot =
-	    param_id >= std::to_underlying(WarpParam::Slot1aDepth) && param_id <= std::to_underlying(WarpParam::Slot2bWet);
+	const bool slot = param_id >= std::to_underlying(modern::audio::rows::WarpParam::Slot1aDepth)
+	                  && param_id <= std::to_underlying(modern::audio::rows::WarpParam::Slot2bWet);
 	return slot ? plugin::DrawingKind::TurnedCycle : plugin::DrawingKind::None;
 }
 

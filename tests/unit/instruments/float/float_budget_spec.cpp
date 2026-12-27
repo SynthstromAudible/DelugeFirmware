@@ -2,11 +2,10 @@
 // legacy voice rates itself, fades the voice a cull takes, and is culled by another instrument's admission.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
 
 #include "plugin/events.h"
 #include "plugin/types/cull_kind.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.audio.pool;
 #include "test_clap_host.h"
 #include "test_host.h"

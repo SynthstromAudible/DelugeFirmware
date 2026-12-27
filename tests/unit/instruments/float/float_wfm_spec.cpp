@@ -20,11 +20,11 @@
 // was.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/wfm_row.h"
+#include "plugin/types/float_param.h"
 
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
-#include "plugin/instrument.h"
 #include "plugin/types/param.h"
 #include "serialization/tree.h"
 import deluge.instruments.modern.audio.matrix;

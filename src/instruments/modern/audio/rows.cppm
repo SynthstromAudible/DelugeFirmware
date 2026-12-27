@@ -14,21 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
 
 /// @file
-/// @brief A float row sound's tone (its shaper kind and filter/amp path) in its saved state.
-namespace deluge::instruments::fp {
+/// @brief deluge.instruments.modern.audio.rows: the modern instrument's engine rows, each a whole voice chain for the
+/// voice pool: its sound (the choices that pick code), its own params, the per-part numbers it writes each block and
+/// what it books. Their save and load is the instrument's codec.
+export module deluge.instruments.modern.audio.rows;
 
-/// @brief Writes @p tone into the sound's @p map: `"shaper"` and `"filterAmp"`, each only when not its default, so a
-/// sound on None and SvfAmp saves as it did before the tone stages.
-void encode_tone(const instruments::modern::audio::pool::ToneSound& tone, serialization::Value& map);
-
-/// @brief Reads `"shaper"` and `"filterAmp"` from @p map into @p tone, keeping a field whose key is missing or whose
-/// word is unknown.
-void decode_tone(const serialization::Value& map, instruments::modern::audio::pool::ToneSound& tone);
-
-} // namespace deluge::instruments::fp
+export import :contract;
+export import :tone_controls;
+export import :warp;
+export import :wfm;
+export import :resonator;

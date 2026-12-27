@@ -19,9 +19,6 @@
 
 #include "effects/kinds/svf.h"
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
 #include "memory/heaps.h"
 #include "memory/plugin_memory.h"
 #include "plugin/clap/clap_host.h"
@@ -34,6 +31,7 @@
 
 import std.compat;
 #include <libdeluge/system.h>
+import deluge.instruments.modern.audio.rows;
 import deluge.base.contract;
 using namespace deluge::site::literals;
 
@@ -100,7 +98,9 @@ constexpr clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
                                                .features = nullptr};
 
 template <class H>
-using WarpInstrument = ifp::FloatInstrument<H, ifp::WarpRow, ifp::WfmRow, ifp::ResonatorRow>;
+using WarpInstrument =
+    ifp::FloatInstrument<H, instruments::modern::audio::rows::WarpRow, instruments::modern::audio::rows::WfmRow,
+	                     instruments::modern::audio::rows::ResonatorRow>;
 using Direct = WarpInstrument<BenchHost>;
 
 /// The float_pool_warp list's PLAIN sound: osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle.
@@ -122,7 +122,7 @@ using Direct = WarpInstrument<BenchHost>;
 /// cable, an LFO on level.
 [[nodiscard]] Direct::State matrix_state() {
 	namespace mf = instruments::modern::audio::matrix;
-	using ifp::WarpParam;
+	using instruments::modern::audio::rows::WarpParam;
 	const auto param = [](WarpParam p) { return static_cast<uint16_t>(p); };
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
@@ -160,7 +160,7 @@ using Direct = WarpInstrument<BenchHost>;
 /// attack.
 [[nodiscard]] Direct::State envelope_state() {
 	namespace mf = instruments::modern::audio::matrix;
-	using ifp::WarpParam;
+	using instruments::modern::audio::rows::WarpParam;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
 	const std::array<mf::Cable, 4> cables{{
@@ -206,12 +206,14 @@ using Direct = WarpInstrument<BenchHost>;
 
 /// The params set as the pool cases' controls set theirs: the slots' depths and the oscillators' levels.
 [[nodiscard]] std::array<plugin::Event, 4> params() {
-	const auto value = [](ifp::WarpParam p, float v) {
+	const auto value = [](instruments::modern::audio::rows::WarpParam p, float v) {
 		return plugin::Event{.offset = 0,
 		                     .body = plugin::ParamValue{.id = plugin::ParamId{static_cast<uint32_t>(p)}, .value = v}};
 	};
-	return {value(ifp::WarpParam::Slot1aDepth, 0.6f), value(ifp::WarpParam::Slot1bDepth, 0.3f),
-	        value(ifp::WarpParam::Osc1Level, 0.6f), value(ifp::WarpParam::Osc2Level, 0.4f)};
+	return {value(instruments::modern::audio::rows::WarpParam::Slot1aDepth, 0.6f),
+	        value(instruments::modern::audio::rows::WarpParam::Slot1bDepth, 0.3f),
+	        value(instruments::modern::audio::rows::WarpParam::Osc1Level, 0.6f),
+	        value(instruments::modern::audio::rows::WarpParam::Osc2Level, 0.4f)};
 }
 
 /// The plain state with one post-sum slot of @p kind, id 1.
@@ -315,7 +317,8 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 		hosted_storage.emplace(
 		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<WarpInstrument>(&kBenchClapHost, &kDescriptor)));
 		plugin::clap::ClapPlugin<WarpInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
-		deluge::contract::audit(ifp::matrix_takes<ifp::WarpRow>(state), "the matrix takes the case's cables"_f);
+		deluge::contract::audit(ifp::matrix_takes<instruments::modern::audio::rows::WarpRow>(state),
+		                        "the matrix takes the case's cables"_f);
 		std::ignore = hosted_storage->activate(44100.0, 1, static_cast<uint32_t>(n));
 		std::ignore = hosted_storage->start();
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), events.events(), std::span{out_left}.first(n),

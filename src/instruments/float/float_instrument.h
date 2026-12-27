@@ -20,11 +20,12 @@
 #include "effects/kinds/kinds.h"
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
-#include "instruments/float/codec.h"
-#include "instruments/float/engine_row.h"
 #include "instruments/float/generation.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
+#include "plugin/types/float_param.h"
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
 #include "plugin/clap/effect_host.h"
 #include "plugin/events.h"
@@ -64,7 +65,7 @@ inline constexpr plugin::PluginId kFloatInstrument{"deluge.float-instrument"};
 /// its host's. A layer without slots renders straight into the output.
 template <plugin::instrument_host H, class... Rows>
 class FloatInstrument {
-	static_assert((float_engine_row<Rows> && ...));
+	static_assert((modern::audio::rows::engine_row<Rows> && ...));
 	using Gen = Generation<Rows...>;
 
 public:
@@ -74,11 +75,11 @@ public:
 		return {.id = kFloatInstrument, .version = 1, .kind = plugin::PluginKind::Instrument};
 	}
 	static serialization::Value encode(const State& state, const plugin::CodecContext& /*context*/) {
-		return encode_state<Rows...>(state);
+		return modern::codec::encode_state<Rows...>(state);
 	}
 	static std::expected<void, plugin::StateError> decode(const serialization::Value& value, State& out,
 	                                                      const plugin::CodecContext& /*context*/) {
-		return decode_state<Rows...>(value, out);
+		return modern::codec::decode_state<Rows...>(value, out);
 	}
 
 	/// @return Layer 0's params: its row's (the first row's), then its own (kLayerParams: level, pan, depth slots,
@@ -156,7 +157,8 @@ public:
 		}
 		(Rows::prepare(), ...);
 		host_ = &host;
-		context_ = RowContext{.sample_rate = activate.sample_rate, .max_block = activate.max_block};
+		context_ =
+		    modern::audio::rows::RowContext{.sample_rate = activate.sample_rate, .max_block = activate.max_block};
 		frames_ = activate.max_block;
 		effect_host_.emplace(host);
 		slot_host_ = {.host = effect_host_->host(),
@@ -1048,7 +1050,7 @@ private:
 	}
 
 	H* host_ = nullptr;
-	RowContext context_{};
+	modern::audio::rows::RowContext context_{};
 	uint32_t frames_ = kMaxBlock; ///< The last block's length.
 	mf::Clock clock_{};           ///< This block's transport, as the matrix's LFOs read it.
 	State state_{};               ///< The state last set (interaction tier).

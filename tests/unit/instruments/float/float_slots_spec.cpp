@@ -7,9 +7,10 @@
 #include "effects/slot_state.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/matrix.h"
-#include "instruments/float/rows/warp_row.h"
 
 #include "instruments/float/slot_edits.h"
+#include "plugin/types/float_param.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/effect.h"
 #include "plugin/events.h"

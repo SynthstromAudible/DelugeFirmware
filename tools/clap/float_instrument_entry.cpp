@@ -21,12 +21,10 @@
 /// provider the module owns, registered as the adapter's fallback when the DAW offers no deluge.resources.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/make_plugin.h"
 #include "plugin/resources/host_seams.h"
+import deluge.instruments.modern.audio.rows;
 #include "plugin/resources/resource_provider.h"
 
 #include <clap/entry.h>
@@ -39,9 +37,9 @@
 namespace {
 
 template <class H>
-using WarpInstrument =
-    deluge::instruments::fp::FloatInstrument<H, deluge::instruments::fp::WarpRow, deluge::instruments::fp::WfmRow,
-	                                         deluge::instruments::fp::ResonatorRow>;
+using WarpInstrument = deluge::instruments::fp::FloatInstrument<H, deluge::instruments::modern::audio::rows::WarpRow,
+                                                                deluge::instruments::modern::audio::rows::WfmRow,
+                                                                deluge::instruments::modern::audio::rows::ResonatorRow>;
 
 constexpr const char* kFeatures[] = {CLAP_PLUGIN_FEATURE_INSTRUMENT, CLAP_PLUGIN_FEATURE_SYNTHESIZER,
                                      CLAP_PLUGIN_FEATURE_STEREO, nullptr};

@@ -14,19 +14,23 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/float/rows/tone_codec.h"
+
+module;
+
 #include "serialization/tree.h"
 #include "serialization/value.h"
-import deluge.instruments.modern.audio.pool;
+
+module deluge.instruments.modern.codec;
 
 import std.compat;
+import deluge.instruments.modern.audio.pool;
 
-namespace deluge::instruments::fp {
+namespace deluge::instruments::modern::codec {
 
 namespace {
 
-using instruments::modern::audio::pool::FilterAmpPath;
-using instruments::modern::audio::pool::ShaperKind;
+using audio::pool::FilterAmpPath;
+using audio::pool::ShaperKind;
 
 /// The words a state writes for each enum value, in the enum's order.
 constexpr std::array<std::string_view, 7> kShaperWords{"none", "fold", "fold2", "parabolic", "table", "crush", "drive"};
@@ -59,7 +63,7 @@ template <class E, std::size_t N>
 
 } // namespace
 
-void encode_tone(const instruments::modern::audio::pool::ToneSound& tone, serialization::Value& map) {
+void encode_tone(const audio::pool::ToneSound& tone, serialization::Value& map) {
 	if (tone.shaper != ShaperKind::None) {
 		map.set("shaper", word(kShaperWords, tone.shaper));
 	}
@@ -68,7 +72,7 @@ void encode_tone(const instruments::modern::audio::pool::ToneSound& tone, serial
 	}
 }
 
-void decode_tone(const serialization::Value& map, instruments::modern::audio::pool::ToneSound& tone) {
+void decode_tone(const serialization::Value& map, audio::pool::ToneSound& tone) {
 	if (const auto shaper = read_word<ShaperKind>(kShaperWords, map.find("shaper"))) {
 		tone.shaper = *shaper;
 	}
@@ -77,4 +81,4 @@ void decode_tone(const serialization::Value& map, instruments::modern::audio::po
 	}
 }
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::codec

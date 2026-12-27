@@ -18,19 +18,19 @@
 // A row sound's tone in its saved state: nothing written for the defaults, every kind and path round trips, and a
 // missing key or an unknown word keeps the default.
 
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/rows/tone_codec.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
 #include "serialization/value.h"
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.codec;
 import deluge.instruments.modern.audio.pool;
+import deluge.dsp.fp.warp;
 
 #include <string>
 
 #include <cppspec.hpp>
 
 namespace {
-using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::audio::rows;
+using namespace deluge::instruments::modern::codec;
 namespace sfp = deluge::instruments::modern::audio::pool;
 namespace ser = deluge::serialization;
 
@@ -93,7 +93,7 @@ describe tone_codec("a row sound's tone codec", ${
 			                                {warp::Mode::SCAN, sfp::Modulator::Self}}},
 			                     .super_count = 2};
 			sfp::WarpSound warp_back{};
-			expect(WarpRow::decode_sound(WarpRow::encode_sound(warp_sound), warp_back)).to_be_true();
+			expect(RowCodec<WarpRow>::decode(RowCodec<WarpRow>::encode(warp_sound), warp_back)).to_be_true();
 			for (std::size_t k = 0; k < 2; ++k) {
 				expect(static_cast<int>(warp_back.osc[k].shape)).to_equal(static_cast<int>(warp_sound.osc[k].shape));
 				expect(static_cast<int>(warp_back.osc[k].super_count)).to_equal(warp_sound.osc[k].super_count);
@@ -116,7 +116,7 @@ describe tone_codec("a row sound's tone codec", ${
 				wfm_sound.position_cells[(k + 2) % sfp::kWfmOps][k] = true;
 			}
 			sfp::WfmSound wfm_back{};
-			expect(WfmRow::decode_sound(WfmRow::encode_sound(wfm_sound), wfm_back)).to_be_true();
+			expect(RowCodec<WfmRow>::decode(RowCodec<WfmRow>::encode(wfm_sound), wfm_back)).to_be_true();
 			for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
 				expect(wfm_back.ops[k].on).to_equal(wfm_sound.ops[k].on);
 				expect(static_cast<int>(wfm_back.ops[k].shape)).to_equal(static_cast<int>(wfm_sound.ops[k].shape));
@@ -130,7 +130,7 @@ describe tone_codec("a row sound's tone codec", ${
 			                                          .resonator = sfp::ResonatorKind::Bowed,
 			                                          .tone = {sfp::ShaperKind::Fold2, sfp::FilterAmpPath::LpgStrike}};
 			sfp::ResonatorSound resonator_back{};
-			expect(ResonatorRow::decode_sound(ResonatorRow::encode_sound(resonator_sound), resonator_back)).to_be_true();
+			expect(RowCodec<ResonatorRow>::decode(RowCodec<ResonatorRow>::encode(resonator_sound), resonator_back)).to_be_true();
 			expect(resonator_back).to_equal(resonator_sound);
 		});
 	});

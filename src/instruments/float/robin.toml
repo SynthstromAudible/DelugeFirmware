@@ -1,6 +1,6 @@
 [library.instruments_float]
 use = ["app_warnings", "library_warnings"]
-sources = ["rows/*.cpp", "drawing/*.cpp"]
+sources = ["drawing/*.cpp"]
 public.include_dirs = ["../.."]
 deps = [
     "plugin",
@@ -9,6 +9,7 @@ deps = [
     "instruments_modern_matrix",
     "instruments_modern_audio",
     "instruments_modern_state",
+    "instruments_modern",
     "effects",
     "argon",
     "contract",

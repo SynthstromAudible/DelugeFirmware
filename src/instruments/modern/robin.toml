@@ -3,3 +3,10 @@
 use = ["app_warnings", "library_warnings"]
 sources = ["state.cppm"]
 deps = ["instruments_modern_matrix", "plugin_types", "effects", "text"]
+
+# The plugin glue over the render tier: the codec.
+[library.instruments_modern]
+use = ["app_warnings", "library_warnings"]
+sources = ["codec.cppm", "codec/*.cppm", "codec/*.cpp"]
+deps = ["instruments_modern_audio", "instruments_modern_state", "plugin", "serialization", "effects", "text",
+    "numeric", "dsp_fp", "instruments_modern_matrix"]

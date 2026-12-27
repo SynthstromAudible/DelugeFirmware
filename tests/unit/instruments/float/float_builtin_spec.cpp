@@ -3,8 +3,8 @@
 // run, then the table, for warp (flat and rotating) and for a Wavetable FM operator.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
+#include "plugin/types/resource.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/clap/clap_host.h"
 #include "plugin/clap/hosted.h"

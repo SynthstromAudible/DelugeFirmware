@@ -15,27 +15,30 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "effects/slot_state.h"
 #include "instruments/float/matrix.h"
-import deluge.instruments.modern.state;
 #include "plugin/plugin.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
 
-import std.compat;
-
 /// @file
-/// @brief The float instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,
+/// @brief The modern instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,
 /// "keys": [lo, hi], "velocities": [lo, hi], "polyphony": n, "wavetables": [path, path, ...] (at least two, up to the
 /// last in use), "cables": [...], "lfos": [...], "slots": [{"id": n, "kind": <CLAP id>, "state": <the effect's>}],
 /// "nextSlotId": n}], "priority": n}` (cables and LFOs as matrix.h writes them; a slot cable's target
 /// `slot<id>:<param>`).
-namespace deluge::instruments::fp {
+export module deluge.instruments.modern.codec:state;
 
-namespace detail {
+import std.compat;
+import deluge.instruments.modern.state;
+import :rows;
+
+export namespace deluge::instruments::modern::codec {} // namespace deluge::instruments::modern::codec
+
+namespace deluge::instruments::modern::codec::detail {
 [[nodiscard]] inline serialization::Value pair_of(int64_t a, int64_t b) {
 	auto v = serialization::Value::make_array();
 	v.append(serialization::Value::make_integer(a));
@@ -100,7 +103,9 @@ namespace detail {
 	chain = std::move(read);
 	return true;
 }
-} // namespace detail
+} // namespace deluge::instruments::modern::codec::detail
+
+export namespace deluge::instruments::modern::codec {
 
 /// @return @p state as its value.
 template <class... Rows>
@@ -117,8 +122,8 @@ template <class... Rows>
 			        [&] {
 				        if constexpr (std::same_as<Sound, typename Rows::Sound>) {
 					        v.set("engine", serialization::Value::make_text(std::string{Rows::kName}));
-					        v.set(std::string{Rows::kName}, Rows::encode_sound(sound));
-					        v.set("cables", encode_cables<Rows>(layer));
+					        v.set(std::string{Rows::kName}, RowCodec<Rows>::encode(sound));
+					        v.set("cables", fp::encode_cables<Rows>(layer));
 				        }
 			        }(),
 			        ...);
@@ -137,8 +142,8 @@ template <class... Rows>
 			tables.append(serialization::Value::make_text(std::string{layer.wavetables[k].view()}));
 		}
 		v.set("wavetables", std::move(tables));
-		v.set("lfos", encode_lfos(layer));
-		v.set("envelopes", encode_envelopes(layer));
+		v.set("lfos", fp::encode_lfos(layer));
+		v.set("envelopes", fp::encode_envelopes(layer));
 		// Always written, so a layer without slots empties one it is read over
 		v.set("slots", detail::encode_slots(layer.slots));
 		v.set("nextSlotId", serialization::Value::make_integer(layer.slots.next_id));
@@ -155,22 +160,22 @@ template <class... Rows, class Layer>
 [[nodiscard]] bool decode_layer(const serialization::Value& v, Layer& layer) {
 	if (const std::string* engine = serialization::text_of(v.find("engine"))) {
 		const std::size_t was = layer.engine.index();
-		std::ignore = ((*engine == Rows::kName
-		                    ? (
-		                          layer.engine.template emplace<typename Rows::Sound>(),
-		                          [&] {
-			                          // A layer that changes row starts from that row's built-in tables; the value's
-			                          // own list, read below, still wins
-			                          if (layer.engine.index() != was) {
-				                          layer.wavetables = modern::state::default_paths<Rows>();
-			                          }
-			                          if (const serialization::Value* sound = v.find(std::string{Rows::kName})) {
-				                          std::ignore =
-				                              Rows::decode_sound(*sound, std::get<typename Rows::Sound>(layer.engine));
-			                          }
-		                          }(),
-		                          true)
-		                    : false)
+		std::ignore = ((*engine == Rows::kName ? (
+		                                             layer.engine.template emplace<typename Rows::Sound>(),
+		                                             [&] {
+			                                             // A layer that changes row starts from that row's built-in
+			                                             // tables; the value's own list, read below, still wins
+			                                             if (layer.engine.index() != was) {
+				                                             layer.wavetables = modern::state::default_paths<Rows>();
+			                                             }
+			                                             if (const serialization::Value* sound =
+														         v.find(std::string{Rows::kName})) {
+				                                             std::ignore = RowCodec<Rows>::decode(
+				                                                 *sound, std::get<typename Rows::Sound>(layer.engine));
+			                                             }
+		                                             }(),
+		                                             true)
+		                                       : false)
 		               || ...);
 		// Another row's cables name its params: a layer that changes row starts from the default cable
 		if (layer.engine.index() != was) {
@@ -197,11 +202,11 @@ template <class... Rows, class Layer>
 			layer.wavetables[k].set(path != nullptr ? std::string_view{*path} : std::string_view{});
 		}
 	}
-	if (const serialization::Value* lfos = v.find("lfos"); lfos != nullptr && !decode_lfos(*lfos, layer)) {
+	if (const serialization::Value* lfos = v.find("lfos"); lfos != nullptr && !fp::decode_lfos(*lfos, layer)) {
 		return false;
 	}
 	if (const serialization::Value* envelopes = v.find("envelopes");
-	    envelopes != nullptr && !decode_envelopes(*envelopes, layer)) {
+	    envelopes != nullptr && !fp::decode_envelopes(*envelopes, layer)) {
 		return false;
 	}
 	// The slots before the cables: a slot cable names its slot's param
@@ -214,11 +219,11 @@ template <class... Rows, class Layer>
 		}
 	}
 	bool ok = true;
-	with_layer_row<Rows...>(layer, [&]<class R> {
+	fp::with_layer_row<Rows...>(layer, [&]<class R> {
 		if (const serialization::Value* cables = v.find("cables"); cables != nullptr) {
-			ok = decode_cables<R>(*cables, layer);
+			ok = fp::decode_cables<R>(*cables, layer);
 		}
-		ok = ok && layer_compiles<R>(layer);
+		ok = ok && fp::layer_compiles<R>(layer);
 	});
 	return ok;
 }
@@ -249,4 +254,4 @@ template <class... Rows>
 	return {};
 }
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::codec

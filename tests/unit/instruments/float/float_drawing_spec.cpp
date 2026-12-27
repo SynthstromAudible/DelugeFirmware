@@ -1,9 +1,6 @@
 #include "instruments/float/drawing/resonator_drawing.h"
 #include "instruments/float/drawing/warp_drawing.h"
 #include "instruments/float/drawing/wfm_drawing.h"
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
 
 #include <array>
 #include <cmath>
@@ -15,9 +12,12 @@
 #include "plugin/types/engine_drawing.h"
 #include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.state;
 import deluge.dsp.fp.warp;
 
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::audio::rows;
 using namespace deluge::instruments::modern::state;
 namespace warp = deluge::dsp::fp::warp;
 

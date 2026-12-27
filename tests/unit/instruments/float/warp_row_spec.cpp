@@ -3,10 +3,11 @@
 // the amp program it is given (the layer's ENV 1) becomes its settings.
 
 #include "filter_amp_matchers.h"
-#include "instruments/float/engine_row.h"
-#include "instruments/float/rows/warp_row.h"
 #include "plugin/types/mod_space.h"
 #include "serialization/value.h"
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.codec;
+import deluge.instruments.modern.state;
 import deluge.instruments.modern.audio.pool;
 
 #include <algorithm>
@@ -32,7 +33,8 @@ import deluge.dsp.fp.warp;
 
 namespace {
 
-using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::audio::rows;
+using namespace deluge::instruments::modern::codec;
 using namespace deluge::instruments::modern::state;
 constexpr std::size_t kToneBlock = 64;
 namespace sfp = deluge::instruments::modern::audio::pool;
@@ -63,7 +65,8 @@ void set(std::vector<float>& values, WarpParam p, float v) {
 /// One part's warp controls: the bank form over one lane.
 [[nodiscard]] sfp::WarpPartControls controls_for(std::span<const float> values, const PartInput& part,
                                                  const RowContext& rc) {
-	return detail::warp_controls<float>(values, std::span<const PartInput, 1>{&part, 1}, rc);
+	return deluge::instruments::modern::audio::rows::detail::warp_controls<float>(
+	    values, std::span<const PartInput, 1>{&part, 1}, rc);
 }
 
 /// Whether lane @p l of the bank's @p bank holds one part's @p one, bit for bit: the warp block whole (no padding),
@@ -254,18 +257,18 @@ describe warp_row("the warp engine row", ${
 	});
 
 	it("saves the tone with the sound and reads an old sound as NONE and SVF_AMP", _ {
-		const deluge::serialization::Value old = WarpRow::encode_sound(sound());
+		const deluge::serialization::Value old = RowCodec<WarpRow>::encode(sound());
 		const deluge::serialization::Value* none = nullptr;
 		expect(old.find("shaper")).to_equal(none);
 		expect(old.find("filterAmp")).to_equal(none);
 		sfp::WarpSound plain{};
-		expect(WarpRow::decode_sound(old, plain)).to_equal(true);
+		expect(RowCodec<WarpRow>::decode(old, plain)).to_equal(true);
 		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
 		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SvfAmp));
 		sfp::WarpSound toned = sound();
 		toned.tone = {.shaper = sfp::ShaperKind::Crush, .filter_amp = sfp::FilterAmpPath::LpgFollow};
 		sfp::WarpSound back{};
-		expect(WarpRow::decode_sound(WarpRow::encode_sound(toned), back)).to_equal(true);
+		expect(RowCodec<WarpRow>::decode(RowCodec<WarpRow>::encode(toned), back)).to_equal(true);
 		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Crush));
 		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgFollow));
 	});

@@ -19,9 +19,11 @@
 
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
-#include "instruments/float/engine_row.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
+#include "plugin/types/float_param.h"
+#include "plugin/types/resource.h"
+import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
 #include "plugin/instrument.h"
@@ -133,7 +135,7 @@ struct PartModT {
 
 /// @brief A lane's part for a pass: its note's inputs and its voice (0: an empty lane).
 struct LaneInput {
-	PartInput input{};
+	modern::audio::rows::PartInput input{};
 	uint32_t voice = 0;
 };
 
@@ -237,12 +239,12 @@ struct LayerRun {
 	bool inherited = false;     ///< The pool came from the generation this one was built from (its `source`).
 	bool dirty = false;         ///< A param its Shared holds changed.
 	/// The generation's leases on each oscillator's table, and the views last read through them (audio tier).
-	std::array<plugin::ResourceHandle, modern::state::kMaxRowTables> leases = [] {
-		std::array<plugin::ResourceHandle, modern::state::kMaxRowTables> none{};
+	std::array<plugin::ResourceHandle, modern::audio::rows::kMaxRowTables> leases = [] {
+		std::array<plugin::ResourceHandle, modern::audio::rows::kMaxRowTables> none{};
 		none.fill(plugin::kNoResource);
 		return none;
 	}();
-	std::array<const void*, modern::state::kMaxRowTables> views{};
+	std::array<const void*, modern::audio::rows::kMaxRowTables> views{};
 	/// The layer's mod matrix: its program (built with the generation), its LFOs' and envelopes' kinds, and its
 	/// destinations' places: the row's params first (row_count of them), then level, pan, the four LFO rates, the
 	/// parts' gain (row_count + 6) and the envelopes' params (row_count + 7 + 5·envelope + stage).
@@ -467,7 +469,7 @@ struct LayerRun {
 	/// @brief After a block of @p n: the view sounds when a part did, aged from the block it started in (0 then), its
 	/// row's extras filled.
 	template <class R>
-	void age_view(uint32_t n, bool newest_seen, uint32_t newest, const RowContext& context) {
+	void age_view(uint32_t n, bool newest_seen, uint32_t newest, const modern::audio::rows::RowContext& context) {
 		if (newest_seen) {
 			view_age = view_held && newest == view_order ? view_age + view_last_n : 0;
 			view_order = newest;
@@ -484,7 +486,8 @@ struct LayerRun {
 	/// a kept pool's sound may have changed, and with it what its banks cost. A changed Shared is an edit: the pool
 	/// crosses its held notes over to it in the next block.
 	template <class Layer>
-	void rebuild_shared(const Layer& layer, std::span<const float> values, const RowContext& context) {
+	void rebuild_shared(const Layer& layer, std::span<const float> values,
+	                    const modern::audio::rows::RowContext& context) {
 		std::visit(
 		    [&]<class P>(P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
@@ -502,7 +505,8 @@ struct LayerRun {
 		dirty = false;
 	}
 	template <class Layer>
-	void rebuild_if_dirty(const Layer& layer, std::span<const float> values, const RowContext& context) {
+	void rebuild_if_dirty(const Layer& layer, std::span<const float> values,
+	                      const modern::audio::rows::RowContext& context) {
 		if (dirty) {
 			rebuild_shared(layer, values, context);
 		}
@@ -510,8 +514,8 @@ struct LayerRun {
 	/// @brief Renders a block of layer @p l and adds every part into @p left and @p right, as it renders: the matrix's
 	/// layer pass and layer LFOs first, then each part's pass as the pool asks for its controls; a part's level and
 	/// pan, modulated, are its mix gains.
-	void render(uint32_t n, const LayerValues& values, std::size_t l, const RowContext& context, const NoteMap& notes,
-	            const mf::Clock& clock, std::span<float> left, std::span<float> right) {
+	void render(uint32_t n, const LayerValues& values, std::size_t l, const modern::audio::rows::RowContext& context,
+	            const NoteMap& notes, const mf::Clock& clock, std::span<float> left, std::span<float> right) {
 		std::visit(
 		    [&]<class P>(P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
@@ -575,7 +579,7 @@ struct LayerRun {
 					        if (view != nullptr) {
 						        report_newest(parts, row, R::params().size(), newest_seen, newest);
 					        }
-					        std::array<PartInput, kN> inputs{};
+					        std::array<modern::audio::rows::PartInput, kN> inputs{};
 					        for (std::size_t k = 0; k < kN; ++k) {
 						        inputs[k] = lanes[k].input;
 						        if (parts[k] != nullptr) {
@@ -584,7 +588,8 @@ struct LayerRun {
 						        }
 					        }
 					        R::template controls<V>(p.shared, std::span<const V>{row},
-							                        std::span<const PartInput, kN>{inputs}, context, blocks);
+							                        std::span<const modern::audio::rows::PartInput, kN>{inputs},
+							                        context, blocks);
 					        for (std::size_t k = 0; k < kN; ++k) {
 						        if (parts[k] == nullptr) {
 							        put_lane(blocks, k, typename R::Blocks{}); // an empty lane stays silent
@@ -669,7 +674,7 @@ struct LayerRun {
 	}
 	/// The amp stage's program for @p mode, from ENV 1's five params for ENV 1's.
 	[[nodiscard]] dsp::fp::Program amp_program(AmpMode mode, std::span<const float, 5> env1,
-	                                           const RowContext& context) const {
+	                                           const modern::audio::rows::RowContext& context) const {
 		if (mode == AmpMode::Pooled) {
 			return env_program_from(0, env1, context);
 		}
@@ -688,7 +693,7 @@ struct LayerRun {
 	/// hold or a gate when the mode changes. A released part entering ENV 1's program or a gate is released again.
 	template <class R, class V, class Settings>
 	void hand_amp(const R::Sound& sound, bool released, PartModT<V>& state, std::size_t k,
-	              const std::array<V, mf::kMaxDestinations>& modulated, const RowContext& context,
+	              const std::array<V, mf::kMaxDestinations>& modulated, const modern::audio::rows::RowContext& context,
 	              Settings& settings) const {
 		const AmpMode mode = amp_mode_at(dsp::lane_of(state.amp_depth, k));
 		const auto was = static_cast<AmpMode>(static_cast<int>(dsp::lane_of(state.amp_mode, k)));
@@ -761,12 +766,12 @@ struct LayerRun {
 	}
 	/// Envelope @p k 's program from its params in @p values (by destination).
 	[[nodiscard]] dsp::fp::Program env_program_of(std::size_t k, std::span<const float> values,
-	                                              const RowContext& context) const {
+	                                              const modern::audio::rows::RowContext& context) const {
 		return env_program_from(k, values.subspan(row_count + 7 + (5 * k), 5), context);
 	}
 	/// Envelope @p k 's program from its five params (attack, hold, decay, sustain, release).
 	[[nodiscard]] dsp::fp::Program env_program_from(std::size_t k, std::span<const float> five,
-	                                                const RowContext& context) const {
+	                                                const modern::audio::rows::RowContext& context) const {
 		return mf::env_program(
 		    envelopes[k],
 		    {.attack = five[0], .hold = five[1], .decay = five[2], .sustain = five[3], .release = five[4]},
@@ -783,8 +788,9 @@ struct LayerRun {
 
 	/// The layer pass: bases (each value plus the host's modulation), the layer LFOs started or restarted and read, the
 	/// layer destinations evaluated, the layer LFOs advanced at their (modulated) rates.
-	[[nodiscard]] Pass layer_pass(uint32_t n, const LayerValues& values, std::size_t l, const RowContext& context,
-	                              const mf::Clock& clock, std::size_t held, const NoteMap& notes) {
+	[[nodiscard]] Pass layer_pass(uint32_t n, const LayerValues& values, std::size_t l,
+	                              const modern::audio::rows::RowContext& context, const mf::Clock& clock,
+	                              std::size_t held, const NoteMap& notes) {
 		Pass pass;
 		// The layer's note sources, in semitones / 127: a depth-1 cable onto a 0–127 param gives the note
 		pass.sources[std::to_underlying(mf::Source::LastNote)] = notes.last_note(l) / 127.f;
@@ -854,7 +860,8 @@ struct LayerRun {
 	/// The layer envelopes over a block, from the params of the last pass (a new one's from the bases): one opens with
 	/// the layer's first held note, and with each new note unless legato, and releases when no note is held. Their
 	/// levels at the block's end are their sources.
-	void layer_envelopes(LayerMod& mod, Pass& pass, uint32_t n, std::size_t held, const RowContext& context) {
+	void layer_envelopes(LayerMod& mod, Pass& pass, uint32_t n, std::size_t held,
+	                     const modern::audio::rows::RowContext& context) {
 		if (!layer_envelope_runs(0) && !layer_envelope_runs(1) && !layer_envelope_runs(2) && !layer_envelope_runs(3)) {
 			mod.held = held;
 			return;
@@ -897,7 +904,7 @@ struct LayerRun {
 	/// @p state.
 	template <class V, std::size_t N>
 	void part_pass(const Pass& pass, std::span<const LaneInput, N> lanes, PartModT<V>& state, uint32_t n,
-	               const RowContext& context, const mf::Clock& clock,
+	               const modern::audio::rows::RowContext& context, const mf::Clock& clock,
 	               std::array<V, mf::kMaxDestinations>& modulated) const {
 		// The pool starts a new part's state value-initialised and moves it with its part: a lane not yet started is a
 		// new part's
@@ -934,7 +941,7 @@ struct LayerRun {
 		}
 		const auto at = [&](mf::Source s) -> V& { return sources[std::to_underlying(s)]; };
 		for (std::size_t k = 0; k < N; ++k) {
-			const PartInput& input = lanes[k].input;
+			const modern::audio::rows::PartInput& input = lanes[k].input;
 			const instruments::modern::audio::pool::NoteOn& on = input.on;
 			const uint32_t voice = lanes[k].voice;
 			dsp::put_lane(at(mf::Source::Velocity), k, on.velocity);
@@ -980,8 +987,9 @@ struct LayerRun {
 	/// The part LFOs of a bank's lanes on by a block of @p n at each lane's modulated rate.
 	template <class V, std::size_t N>
 	void advance_part_lfos(std::span<const LaneInput, N> lanes, PartModT<V>& state,
-	                       const std::array<V, mf::kMaxDestinations>& modulated, uint32_t n, const RowContext& context,
-	                       const mf::Clock& next, const mf::Clock& clock) const {
+	                       const std::array<V, mf::kMaxDestinations>& modulated, uint32_t n,
+	                       const modern::audio::rows::RowContext& context, const mf::Clock& next,
+	                       const mf::Clock& clock) const {
 		for (std::size_t e = 0; e < 4; ++e) {
 			if (lfos[e].scope != mf::ModScope::Part || !reads_lfo(e)) {
 				continue;
@@ -1000,7 +1008,8 @@ struct LayerRun {
 	/// Their levels at the block's end are their sources.
 	template <class V, std::size_t N>
 	void part_envelopes(PartModT<V>& state, std::span<const LaneInput, N> lanes, const std::array<bool, N>& fresh,
-	                    uint32_t n, const RowContext& context, mf::SourcesT<V>& sources, bool pass_depth_one) const {
+	                    uint32_t n, const modern::audio::rows::RowContext& context, mf::SourcesT<V>& sources,
+	                    bool pass_depth_one) const {
 		// While the pool applies ENV 1 alone (its cable at depth 1, no other reader), its block copy is not needed
 		const bool env1_pooled = program.pooled_alone && pass_depth_one;
 		for (std::size_t e = 0; e < 4; ++e) {
@@ -1025,7 +1034,7 @@ struct LayerRun {
 					dsp::fp::env_start(programs[k], state.envs[e], k);
 					dsp::put_lane(state.env_started[e], k, 1.f);
 				}
-				const PartInput& input = lanes[k].input;
+				const modern::audio::rows::PartInput& input = lanes[k].input;
 				if (input.released && !dsp::fp::env_released(state.envs[e], k)) {
 					release_at[k] = static_cast<int32_t>(input.release_at);
 				}

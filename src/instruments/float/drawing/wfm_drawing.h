@@ -17,9 +17,8 @@
 
 #pragma once
 
+import deluge.instruments.modern.audio.rows;
 #include "plugin/types/engine_drawing.h"
-
-#include "instruments/float/rows/wfm_row.h"
 
 import std.compat;
 
@@ -37,8 +36,8 @@ void wfm_grid(std::span<const float> values, std::array<float, 36>& depth, std::
 /// but the one from @p from (@p without). Each sending operator is read alone, at its ratio, its envelope full; a
 /// send to itself is the operator's own feedback. A fixed operator draws at the note's pitch. A cell @p sound has
 /// off, or an operator it has off, sends nothing. @pre WfmRow::prepare() has run.
-void wfm_edge_cycles(const WfmRow::Sound& sound, std::span<const float> values, uint8_t from, uint8_t to,
-                     std::span<float> with, std::span<float> without);
+void wfm_edge_cycles(const modern::audio::rows::WfmRow::Sound& sound, std::span<const float> values, uint8_t from,
+                     uint8_t to, std::span<float> with, std::span<float> without);
 
 /// @brief Wavetable FM's overview: the from→to grid with each carrier's output.
 [[nodiscard]] plugin::DrawingKind wfm_overview();

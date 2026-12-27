@@ -7,5 +7,5 @@ deps = ["dsp_core", "dsp_vector", "dsp_fp", "plugin_types", "contract"]
 
 [library.instruments_modern_audio]
 use = ["deluge_library", "dsp_code"]
-sources = ["pool.cppm", "pool/*.cppm"]
-deps = ["dsp_core", "dsp_vector", "dsp_drivers", "dsp_fp", "contract"]
+sources = ["pool.cppm", "pool/*.cppm", "rows.cppm", "rows/*.cppm", "rows/*.cpp"]
+deps = ["dsp_core", "dsp_vector", "dsp_drivers", "dsp_fp", "contract", "plugin_types", "text", "numeric"]
