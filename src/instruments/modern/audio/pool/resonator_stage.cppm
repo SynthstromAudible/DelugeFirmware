@@ -14,20 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/stage.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.base.contract;
-import deluge.dsp.fp.physical;
 
 /// @file
 /// @brief fp::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part lanes-as-time
 /// over the line its pool slot owns.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:resonator_stage;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fp.physical;
+import deluge.dsp.vector;
+import :stage;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief What strikes or drives the resonator.
 enum class ExciterKind : uint8_t {
@@ -184,7 +184,7 @@ struct ResonatorStage {
 
 	/// @return @p shape (0 to 1) as @p kind reads it: a burst falls 60 dB over 50 to 12,800 samples, a mallet strikes
 	/// 4 to 512 samples wide, particles fire with a chance of 1e-4 to 0.1 a sample.
-	[[nodiscard]] static f32 exciter_scale(ExciterKind kind, f32 shape) {
+	[[nodiscard]] static constexpr f32 exciter_scale(ExciterKind kind, f32 shape) {
 		const f32 s = std::clamp(shape, 0.f, 1.f);
 		switch (kind) {
 		case ExciterKind::Noise:
@@ -199,14 +199,15 @@ struct ResonatorStage {
 		return 1e-4f * std::pow(10.f, 3.f * s);
 	}
 
-	static CoefficientsT<f32> coefficients(const Shared& /*shared*/, const SettingsT& settings, const NoteOn& on) {
+	static constexpr CoefficientsT<f32> coefficients(const Shared& /*shared*/, const SettingsT& settings,
+	                                                 const NoteOn& on) {
 		return {.velocity = on.velocity,
 		        .exciter = static_cast<uint32_t>(settings.exciter),
 		        .resonator = static_cast<uint32_t>(settings.resonator)};
 	}
 	/// @brief A part's start: its slot's line, and noise seeded from its note and unison part (never its slot, so a
 	/// part is its solo render wherever it sits).
-	static StateT<f32> start(const Shared& /*shared*/, const SettingsT& /*settings*/, const NoteOn& on) {
+	static constexpr StateT<f32> start(const Shared& /*shared*/, const SettingsT& /*settings*/, const NoteOn& on) {
 		const uint32_t seed = (static_cast<uint32_t>(on.note * 16.f) * 2654435761U) ^ (on.unison_part * 40503U);
 		return {.line = on.slot + 1,
 		        .noise = 22222U ^ seed,
@@ -215,10 +216,13 @@ struct ResonatorStage {
 		        .chance = 1U ^ seed,
 		        .height = 777U ^ seed};
 	}
-	static void release(const Shared& /*shared*/, const CoefficientsT<f32>& /*c*/, StateT<f32>& st, uint32_t /*at*/) {
+	static constexpr void release(const Shared& /*shared*/, const CoefficientsT<f32>& /*c*/, StateT<f32>& st,
+	                              uint32_t /*at*/) {
 		st.released = 1U; // the damping and the quiet count start with the next block
 	}
-	[[nodiscard]] static bool finished(const StateT<f32>& st) { return st.released != 0 && st.quiet >= kQuietBlocks; }
+	[[nodiscard]] static constexpr bool finished(const StateT<f32>& st) {
+		return st.released != 0 && st.quiet >= kQuietBlocks;
+	}
 
 	template <class V>
 	static void render_block(const Shared& /*shared*/, const CoefficientsT<V>& c, const BlockT<V>& b, StateT<V>& st,
@@ -258,8 +262,9 @@ struct ResonatorStage {
 
 	/// @return The loop gain a pass that falls 60 dB in @p decay samples at @p frequency's period (clamped as the
 	/// string clamps it): 10^(−3·P / decay), at most the string's 0.9999 (a top note's longest ring, ~9 s at P = 6).
-	[[nodiscard]] static f32 loop_gain(f32 frequency, f32 decay, f32 shortest = 6.f,
-	                                   f32 longest = static_cast<f32>(dsp::fp::FirString<true>::kLength - 8)) {
+	[[nodiscard]] static constexpr f32 loop_gain(f32 frequency, f32 decay, f32 shortest = 6.f,
+	                                             f32 longest = static_cast<f32>(dsp::fp::FirString<true>::kLength
+	                                                                            - 8)) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		constexpr f32 kLog2Of1000 = 9.965784f; // 3·log2(10)
 		const f32 period = std::clamp(1.f / std::max(frequency, 1e-6f), shortest, longest);
@@ -526,4 +531,4 @@ private:
 static_assert(pool_stage<ResonatorStage> && has_lines<ResonatorStage>);
 static_assert(ResonatorStage::line_bytes(ResonatorKind::Modal) <= ResonatorStage::line_bytes(ResonatorKind::String));
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

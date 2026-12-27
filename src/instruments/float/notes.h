@@ -19,7 +19,7 @@
 
 #include "instruments/float/state.h"
 #include "plugin/events.h"
-#include "synth/pool/stage.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 
@@ -64,7 +64,7 @@ struct Note {
 /// taken over.
 class NoteMap {
 public:
-	static constexpr std::size_t kNotes = kMaxLayers * (kMaxPolyphony + synth::fp::kFadeSlots);
+	static constexpr std::size_t kNotes = kMaxLayers * (kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots);
 
 	/// @brief A new note for @p on.
 	/// @param evicted Set to the live note taken over when the map was full (its live flag set), for the caller to

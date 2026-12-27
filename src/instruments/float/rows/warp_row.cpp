@@ -26,12 +26,7 @@
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/tone.h"
-#include "synth/pool/warp_voice.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.core;
@@ -105,7 +100,7 @@ template <class V>
 }
 
 namespace warp = dsp::fp::warp;
-using synth::fp::Modulator;
+using instruments::modern::audio::pool::Modulator;
 
 /// The words a state writes for each enum value, in the enum's order.
 constexpr std::array<std::string_view, 6> kShapeWords{"saw", "triangle", "sine", "pulse", "wavetable", "wavetable2d"};
@@ -141,10 +136,10 @@ template <class E, std::size_t N>
 } // namespace
 
 template <class V>
-synth::fp::WarpPartControlsT<V> detail::warp_controls(std::span<const V> values,
-                                                      std::span<const PartInput, dsp::kLanesOf<V>> parts,
-                                                      const RowContext& context) {
-	synth::fp::WarpPartControlsT<V> c;
+instruments::modern::audio::pool::WarpPartControlsT<V>
+detail::warp_controls(std::span<const V> values, std::span<const PartInput, dsp::kLanesOf<V>> parts,
+                      const RowContext& context) {
+	instruments::modern::audio::pool::WarpPartControlsT<V> c;
 	// The warp oscillator's frequency is f0/fs at the output rate: a lane's pitch, exactly, as one part's
 	for (std::size_t l = 0; l < parts.size(); ++l) {
 		const float note = parts[l].on.note + parts[l].tuning;
@@ -178,24 +173,26 @@ std::span<const FloatParam> WarpRow::params() {
 
 WarpRow::Shared WarpRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
                                     const RowContext& /*context*/) {
-	return {synth::fp::warp_shared_for(sound), synth::fp::ShaperStage::Shared{.kind = sound.tone.shaper},
-	        synth::fp::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
+	return {instruments::modern::audio::pool::warp_shared_for(sound),
+	        instruments::modern::audio::pool::ShaperStage::Shared{.kind = sound.tone.shaper},
+	        instruments::modern::audio::pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
 WarpRow::Settings WarpRow::settings_for(const Sound& /*sound*/, const dsp::fp::Program& amp,
                                         const RowContext& /*context*/) {
-	return {synth::fp::NoSettings{}, synth::fp::NoSettings{},
-	        synth::fp::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
+	return {instruments::modern::audio::pool::NoSettings{}, instruments::modern::audio::pool::NoSettings{},
+	        instruments::modern::audio::pool::FilterAmpStage::SettingsT{
+	            .program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
 serialization::Value WarpRow::encode_sound(const Sound& sound) {
 	auto out = serialization::Value::make_map();
 	for (std::size_t k = 0; k < 2; ++k) {
-		const synth::fp::WarpOscSound& osc = sound.osc[k];
+		const instruments::modern::audio::pool::WarpOscSound& osc = sound.osc[k];
 		auto o = serialization::Value::make_map();
 		o.set("shape", word(kShapeWords, osc.shape));
 		auto slots = serialization::Value::make_array();
-		for (const synth::fp::WarpSlotSound& slot : osc.slots) {
+		for (const instruments::modern::audio::pool::WarpSlotSound& slot : osc.slots) {
 			auto sl = serialization::Value::make_map();
 			sl.set("mode", word(kModeWords, slot.mode));
 			sl.set("modulator", word(kModulatorWords, slot.modulator));
@@ -212,7 +209,7 @@ serialization::Value WarpRow::encode_sound(const Sound& sound) {
 
 namespace {
 /// Reads one oscillator's choices from @p o into @p osc, keeping what it lacks.
-void decode_osc(const serialization::Value& o, synth::fp::WarpOscSound& osc) {
+void decode_osc(const serialization::Value& o, instruments::modern::audio::pool::WarpOscSound& osc) {
 	if (const auto shape = read_word<warp::Shape>(kShapeWords, o.find("shape"))) {
 		osc.shape = *shape;
 	}
@@ -250,9 +247,9 @@ bool WarpRow::decode_sound(const serialization::Value& value, Sound& sound) {
 	return true;
 }
 
-synth::fp::CostTable WarpRow::costs_for(const Sound& sound) {
-	const synth::fp::CostTable voice = synth::fp::warp_costs_for(sound);
-	return voice + synth::fp::tone_costs(sound.tone);
+instruments::modern::audio::pool::CostTable WarpRow::costs_for(const Sound& sound) {
+	const instruments::modern::audio::pool::CostTable voice = instruments::modern::audio::pool::warp_costs_for(sound);
+	return voice + instruments::modern::audio::pool::tone_costs(sound.tone);
 }
 
 template <class V>
@@ -260,8 +257,8 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
                        std::span<const PartInput, dsp::kLanesOf<V>> parts, const RowContext& context,
                        BlocksT<V>& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	std::get<0>(blocks) =
-	    synth::fp::WarpStage::block(std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
+	std::get<0>(blocks) = instruments::modern::audio::pool::WarpStage::block(
+	    std::get<0>(shared), detail::warp_controls<V>(values, parts, context));
 	const auto id = [](WarpParam p) { return static_cast<uint32_t>(p); };
 	tone_controls<V>(std::get<2>(shared).path,
 	                 {.cutoff = id(WarpParam::Cutoff),
@@ -274,12 +271,12 @@ void WarpRow::controls(const Shared& shared, std::span<const V> values,
 }
 
 // The bank widths the pool renders: one part, Poly2, Poly4
-template synth::fp::WarpPartControlsT<dsp::f32>
+template instruments::modern::audio::pool::WarpPartControlsT<dsp::f32>
 detail::warp_controls<dsp::f32>(std::span<const dsp::f32>, std::span<const PartInput, 1>, const RowContext&);
-template synth::fp::WarpPartControlsT<dsp::Pack<dsp::f32, 2>>
+template instruments::modern::audio::pool::WarpPartControlsT<dsp::Pack<dsp::f32, 2>>
 detail::warp_controls<dsp::Pack<dsp::f32, 2>>(std::span<const dsp::Pack<dsp::f32, 2>>, std::span<const PartInput, 2>,
                                               const RowContext&);
-template synth::fp::WarpPartControlsT<dsp::Pack<dsp::f32, 4>>
+template instruments::modern::audio::pool::WarpPartControlsT<dsp::Pack<dsp::f32, 4>>
 detail::warp_controls<dsp::Pack<dsp::f32, 4>>(std::span<const dsp::Pack<dsp::f32, 4>>, std::span<const PartInput, 4>,
                                               const RowContext&);
 template void WarpRow::controls<dsp::f32>(const Shared&, std::span<const dsp::f32>, std::span<const PartInput, 1>,

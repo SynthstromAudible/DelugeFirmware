@@ -17,9 +17,7 @@
 #include "instruments/float/rows/tone_codec.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/tone.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 
@@ -27,8 +25,8 @@ namespace deluge::instruments::fp {
 
 namespace {
 
-using synth::fp::FilterAmpPath;
-using synth::fp::ShaperKind;
+using instruments::modern::audio::pool::FilterAmpPath;
+using instruments::modern::audio::pool::ShaperKind;
 
 /// The words a state writes for each enum value, in the enum's order.
 constexpr std::array<std::string_view, 7> kShaperWords{"none", "fold", "fold2", "parabolic", "table", "crush", "drive"};
@@ -61,7 +59,7 @@ template <class E, std::size_t N>
 
 } // namespace
 
-void encode_tone(const synth::fp::ToneSound& tone, serialization::Value& map) {
+void encode_tone(const instruments::modern::audio::pool::ToneSound& tone, serialization::Value& map) {
 	if (tone.shaper != ShaperKind::None) {
 		map.set("shaper", word(kShaperWords, tone.shaper));
 	}
@@ -70,7 +68,7 @@ void encode_tone(const synth::fp::ToneSound& tone, serialization::Value& map) {
 	}
 }
 
-void decode_tone(const serialization::Value& map, synth::fp::ToneSound& tone) {
+void decode_tone(const serialization::Value& map, instruments::modern::audio::pool::ToneSound& tone) {
 	if (const auto shaper = read_word<ShaperKind>(kShaperWords, map.find("shaper"))) {
 		tone.shaper = *shaper;
 	}

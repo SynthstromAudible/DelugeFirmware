@@ -17,7 +17,7 @@
 
 // The pool's bank shapes for each live part count, and their cost.
 
-#include "synth/pool/bank_shapes.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <array>
 #include <cstddef>
@@ -25,7 +25,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
-using namespace deluge::synth::fp;
+using namespace deluge::instruments::modern::audio::pool;
 
 // clang-format off
 describe pool_shapes_spec_body("pool bank shapes", ${

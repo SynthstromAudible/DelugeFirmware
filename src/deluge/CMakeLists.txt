@@ -212,7 +212,8 @@ if(_dsp_bench_on)
     # The app's include roots and the libraries the cases render, as the bench spec builds them
     # (tests/unit/deluge/bench); linking deluge_app itself would make a cycle with an OBJECT library.
     target_include_directories(deluge_bench_dsp_fixed_cases PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/..)
-    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon)
+    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon
+                          deluge_instruments_modern_audio)
     target_link_libraries(deluge_app PUBLIC deluge_bench_dsp_fixed_cases)
     if(DELUGE_DSP_BENCH_CASES STREQUAL "lanes")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_LANES=1)

@@ -14,22 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/blep_voice.h"
-#include "synth/pool/stage.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.drivers;
-import deluge.base.contract;
-import deluge.dsp.fp.math;
-import deluge.dsp.fp.shaping;
 
 /// @file
 /// @brief ShaperStage: a voice's shaper slot as a pool stage, one of the Macro shaping kernels or none.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:shaper_stage;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
+import deluge.dsp.fp.math;
+import deluge.dsp.fp.shaping;
+import deluge.dsp.vector;
+import :blep_voice;
+import :stage;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief What a sound's shaper slot runs.
 enum class ShaperKind : uint8_t {
@@ -126,18 +126,19 @@ struct ShaperStage {
 		    std::tuple{&StateT::folder, &StateT::table, &StateT::crush, &StateT::drive, &StateT::wet};
 	};
 	/// @brief One part's block for @p amount.
-	[[nodiscard]] static BlockT<dsp::f32> block(dsp::f32 amount) { return {.amount = amount}; }
+	[[nodiscard]] static constexpr BlockT<dsp::f32> block(dsp::f32 amount) { return {.amount = amount}; }
 	/// @brief A bank's block for @p amount, a lane per part.
 	template <class V>
-	[[nodiscard]] static BlockT<V> block(V amount) {
+	[[nodiscard]] static constexpr BlockT<V> block(V amount) {
 		return {.amount = amount};
 	}
 
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/,
+	                                                                    const NoteOn& /*on*/) {
 		return {};
 	}
 	/// @brief A part starts with every ramp at 0.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
+	[[nodiscard]] static constexpr StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
 
 	/// @brief @p io shaped in place, a whole block: the stage has no per-sample form, so a pool renders it before its
 	/// fused tail and compiles that tail for the stages after it alone. None leaves @p io as it is.
@@ -389,7 +390,7 @@ private:
 	}
 
 	/// @brief @p s's every step in every lane of a pack.
-	[[nodiscard]] static StepT<P4> broadcast(const StepT<dsp::f32>& s) {
+	[[nodiscard]] static constexpr StepT<P4> broadcast(const StepT<dsp::f32>& s) {
 		return {.folder = {.gain = P4{s.folder.gain}, .amount = P4{s.folder.amount}},
 		        .table = {.shape = P4{s.table.shape}},
 		        .crush = {.levels = P4{s.crush.levels}},
@@ -400,8 +401,9 @@ private:
 	/// @brief One part's block as sample lanes: begin over f32, its steps broadcast to every lane (bit for bit the
 	/// scalar steps, with none of begin's work again), then one dsp::sample_render. A block shorter than a pack only
 	/// runs the scalar tail, so it builds no packed steps.
-	static void render_sample_lanes(const Shared& shared, const CoefficientsT<dsp::f32>& coefficients,
-	                                const BlockT<dsp::f32>& block, StateT<dsp::f32>& state, std::span<dsp::f32> io) {
+	static constexpr void render_sample_lanes(const Shared& shared, const CoefficientsT<dsp::f32>& coefficients,
+	                                          const BlockT<dsp::f32>& block, StateT<dsp::f32>& state,
+	                                          std::span<dsp::f32> io) {
 		const StepT<dsp::f32> prepared = begin(shared, coefficients, block, state, io.size());
 		const StepT<P4> packed = io.size() >= 4 ? broadcast(prepared) : StepT<P4>{};
 		// NOLINTNEXTLINE(readability-redundant-lambda-parameter-list): the attribute needs the list
@@ -413,4 +415,4 @@ private:
 
 static_assert(pool_stage<ShaperStage> && !steppable_stage<ShaperStage>);
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

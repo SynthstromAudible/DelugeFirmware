@@ -14,26 +14,28 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
-
-import std.compat;
 
 /// @file
 /// @brief fp::OwnedPool: a voice pool with its storage inside it, for specs and bench cases that hold a pool of a
 /// fixed polyphony. An instrument allocates its pools' storage instead, sized by its polyphony.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:owned_pool;
 
-namespace detail {
+import std.compat;
+import :bank_shapes;
+import :stage;
+import :voice_pool;
+
+export namespace deluge::instruments::modern::audio::pool {} // namespace deluge::instruments::modern::audio::pool
+
+namespace deluge::instruments::modern::audio::pool::detail {
 /// The storage an OwnedPool's pool lives in, a base so it is made before the pool.
 template <std::size_t kBytes, std::size_t kAlign>
 struct PoolStorage {
 	alignas(kAlign) std::array<std::byte, kBytes> pool_storage{};
 };
-} // namespace detail
+} // namespace deluge::instruments::modern::audio::pool::detail
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A VoicePool of kPolyphony over its own storage.
 template <class Chain, std::size_t kPolyphony, std::size_t kMaxBlock = 128,
@@ -49,4 +51,4 @@ public:
 	explicit OwnedPool(CostTable costs = {}) : Pool{std::span<std::byte>{Storage::pool_storage}, kPolyphony, costs} {}
 };
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

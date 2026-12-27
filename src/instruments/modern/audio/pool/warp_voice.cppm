@@ -14,27 +14,27 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/blep_voice.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/tone.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.base.contract;
-import deluge.dsp.fp.osc;
-import deluge.dsp.fp.wavetable;
-import deluge.dsp.fp.warp;
 
 /// @file
 /// @brief The warp engine's voice source as a pool stage: two warped oscillators, noise and ratio sines, mixed at the
 /// render rate and decimated once per part.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:warp_voice;
+
+import std.compat;
+import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.warp;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.vector;
+import :bank_shapes;
+import :blep_voice;
+import :filter_amp_stage;
+import :shaper_stage;
+import :stage;
+import :tone;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 namespace warp = dsp::fp::warp;
 
@@ -81,7 +81,9 @@ struct WarpPartControlsT {
 /// @brief One part's block values for the warp source.
 using WarpPartControls = WarpPartControlsT<dsp::f32>;
 
-namespace detail {
+} // namespace deluge::instruments::modern::audio::pool
+
+namespace deluge::instruments::modern::audio::pool::detail {
 /// Whether a slot in @p mode reads its modulator's signal.
 [[nodiscard]] constexpr bool reads_signal(warp::Mode mode) {
 	return mode == warp::Mode::FM_LINEAR || mode == warp::Mode::FM_PHASE || mode == warp::Mode::SYNC_HARD
@@ -102,7 +104,9 @@ namespace detail {
 	modes.feedback_slot = -1;
 	return modes;
 }
-} // namespace detail
+} // namespace deluge::instruments::modern::audio::pool::detail
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief The warp engine's voice source as a pool stage. See the file's description.
 /// @details **Shared** holds each oscillator's modes (and its no-slot modes, for its dry render), each slot's
@@ -156,12 +160,13 @@ struct WarpStage {
 		    std::tuple{&StateT::osc, &StateT::dry, &StateT::sine_phase, &StateT::noise, &StateT::decimator};
 	};
 
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/,
+	                                                                    const NoteOn& /*on*/) {
 		return {};
 	}
 	/// @brief At rest, the noise seeded from the note and the unison part, so a part's noise is its own and the same
 	/// each time.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& on) {
+	[[nodiscard]] static constexpr StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& on) {
 		StateT<dsp::f32> state{};
 		state.noise = (std::bit_cast<uint32_t>(on.note) * 2654435761U) ^ ((on.unison_part + 1U) * 0x9E3779B9U);
 		return state;
@@ -433,7 +438,9 @@ inline constexpr CostTable kWarpSuperWavetableVoiceCosts{.mono = 1605.46f, .poly
 /// `fp_pool_warp_wt_super_warped_{1,2,4}`. Booked for SUPER on either wavetable shape in a 2× sound.
 inline constexpr CostTable kWarpSuperWarpedWavetableVoiceCosts{.mono = 6051.46f, .poly2 = 8400.82f, .poly4 = 12236.84f};
 
-namespace detail {
+} // namespace deluge::instruments::modern::audio::pool
+
+namespace deluge::instruments::modern::audio::pool::detail {
 /// The table an oscillator on a wavetable shape books: SUPER's (at the sound's rate: @p warped is a 2× sound) if it
 /// has SUPER, else its shape's.
 [[nodiscard]] constexpr const CostTable& wavetable_cost(const WarpOscSound& osc, bool warped) {
@@ -444,7 +451,9 @@ namespace detail {
 	}
 	return osc.shape == warp::Shape::WAVETABLE_2D ? kWarpWavetable2dVoiceCosts : kWarpWavetableVoiceCosts;
 }
-} // namespace detail
+} // namespace deluge::instruments::modern::audio::pool::detail
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief The bank costs a pool for @p sound is built with. Each class the sound holds is a whole measured voice: SUPER
 /// on a VA shape (SUPER beside a warp at 2×, or alone), and each oscillator on a wavetable shape
@@ -479,4 +488,4 @@ namespace detail {
 	return any ? cost : kWarpVoiceCosts;
 }
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

@@ -30,10 +30,7 @@
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 import deluge.instruments.modern.audio.matrix;
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/resonator_stage.h"
-#include "synth/pool/resonator_voice.h"
-#include "synth/pool/tone.h"
+import deluge.instruments.modern.audio.pool;
 #include "test_host.h"
 
 #include <array>
@@ -54,7 +51,7 @@ import deluge.instruments.modern.audio.matrix;
 namespace {
 
 using namespace spec_float;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace mf = deluge::instruments::modern::audio::matrix;
 
 using Resonant = FloatInstrument<TestHost, WarpRow, ResonatorRow>;

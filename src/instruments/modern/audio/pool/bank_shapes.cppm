@@ -14,14 +14,15 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+/// @file
+/// @brief The float voice pool's bank shapes: Poly4 banks for every four live parts, one bank for the rest.
+export module deluge.instruments.modern.audio.pool:bank_shapes;
 
 import std.compat;
 import deluge.dsp.core;
 
-/// @file
-/// @brief The float voice pool's bank shapes: Poly4 banks for every four live parts, one bank for the rest.
-namespace deluge::synth::fp {
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A bank's lane count; None for no remainder bank.
 enum class Width : uint8_t {
@@ -82,4 +83,4 @@ struct CostTable {
 	return cost;
 }
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

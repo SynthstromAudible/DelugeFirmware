@@ -14,23 +14,23 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/stage.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.drivers;
-import deluge.dsp.fp.osc;
-import deluge.dsp.fp.filter;
-import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief The float voice slice's voice as pool stages: a BLEP oscillator, an SVF and an envelope amplifier, each an
 /// adapter over its kernel that changes none of its arithmetic.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:blep_voice;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.osc;
+import deluge.dsp.vector;
+import :bank_shapes;
+import :stage;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief The per-note coefficients of a stage whose every coefficient is per block: none.
 template <class V>
@@ -55,13 +55,14 @@ struct BlepStage {
 	template <class V>
 	using StateT = Kernel::StateT<V>;
 
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/,
+	                                                                    const NoteOn& /*on*/) {
 		return {};
 	}
 	/// @brief A part starts its cycle at phase 0.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
+	[[nodiscard]] static constexpr StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
 	/// @brief A part's block values for @p settings.
-	[[nodiscard]] static BlockT<dsp::f32> block(const Kernel::Settings& settings) {
+	[[nodiscard]] static constexpr BlockT<dsp::f32> block(const Kernel::Settings& settings) {
 		return Kernel::coefficients(settings);
 	}
 	/// @brief Nothing prepared per block.
@@ -130,18 +131,21 @@ struct SvfStage {
 	template <class V>
 	using StateT = Kernel::StateT<V>;
 
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/,
+	                                                                    const NoteOn& /*on*/) {
 		return {};
 	}
 	/// @brief A part starts silent.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
+	[[nodiscard]] static constexpr StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
 	/// @brief The block values of each lane of V (a part per lane) for @p settings: its cutoff's tan, once per block.
 	template <class V>
-	[[nodiscard]] static BlockT<V> block(const Kernel::SettingsT<V>& settings) {
+	[[nodiscard]] static constexpr BlockT<V> block(const Kernel::SettingsT<V>& settings) {
 		return Kernel::coefficients(settings);
 	}
 	/// @brief One part's block values (a braced Settings needs no lane type).
-	[[nodiscard]] static BlockT<dsp::f32> block(const Kernel::Settings& settings) { return block<dsp::f32>(settings); }
+	[[nodiscard]] static constexpr BlockT<dsp::f32> block(const Kernel::Settings& settings) {
+		return block<dsp::f32>(settings);
+	}
 	/// @brief Nothing prepared per block.
 	template <class V>
 	using StepT = NoStep;
@@ -173,17 +177,17 @@ struct SvfStage {
 		}
 		/// @brief The filter's look-ahead form for the block (look_ahead_stepper).
 		using LookT = Kernel::LookAhead;
-		[[nodiscard]] static LookT look(const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& block,
-		                                const NoStep& /*prepared*/) {
+		[[nodiscard]] static constexpr LookT look(const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                                          const BlockT<dsp::f32>& block, const NoStep& /*prepared*/) {
 			return Kernel::template look_ahead<M>(block);
 		}
 		/// @brief No runs.
-		static void look_run(LookT& /*look*/, const CoefficientsT<dsp::f32>& /*coefficients*/,
-		                     const StateT<dsp::f32>& /*state*/) {}
+		static constexpr void look_run(LookT& /*look*/, const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                               const StateT<dsp::f32>& /*state*/) {}
 		/// @brief Four samples filtered by response @p M, in closed form.
-		[[nodiscard, gnu::always_inline]] static dsp::Pack<dsp::f32, 4>
-		step4(const LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& /*block*/,
-		      const NoStep& /*prepared*/, StateT<dsp::f32>& state, dsp::Pack<dsp::f32, 4> x) {
+		[[nodiscard, gnu::always_inline]] static dsp::Pack<dsp::f32, 4> constexpr step4(
+		    const LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& /*block*/,
+		    const NoStep& /*prepared*/, StateT<dsp::f32>& state, dsp::Pack<dsp::f32, 4> x) {
 			return Kernel::step4(look, state, x);
 		}
 	};
@@ -235,20 +239,20 @@ struct AmpStage {
 	using StateT = Envelope::StateT<V>;
 
 	/// @brief The sound's program, for this part to keep.
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const SettingsT& settings,
-	                                                          const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr CoefficientsT<dsp::f32>
+	coefficients(const Shared& /*shared*/, const SettingsT& settings, const NoteOn& /*on*/) {
 		return settings.program;
 	}
 	/// @brief From rest, gated on.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const SettingsT& settings,
-	                                            const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr StateT<dsp::f32> start(const Shared& /*shared*/, const SettingsT& settings,
+	                                                      const NoteOn& /*on*/) {
 		StateT<dsp::f32> state{};
 		Envelope::gate_on(settings.program, state);
 		return state;
 	}
 	/// @brief Gated off: into the program's release, at once for @p at 0, else on sample @p at of the next block.
-	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients, StateT<dsp::f32>& state,
-	                    uint32_t at) {
+	static constexpr void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients,
+	                              StateT<dsp::f32>& state, uint32_t at) {
 		if (at == 0) {
 			Envelope::gate_off(coefficients, state);
 		}
@@ -257,7 +261,7 @@ struct AmpStage {
 		}
 	}
 	/// @brief At rest, with no gap left to close.
-	[[nodiscard]] static bool finished(const StateT<dsp::f32>& state) {
+	[[nodiscard]] static constexpr bool finished(const StateT<dsp::f32>& state) {
 		return state.index < 0.f && !(state.gap_left > 0.f);
 	}
 	/// @brief The envelope's block values.
@@ -291,19 +295,20 @@ struct AmpStage {
 		}
 		/// @brief The envelope's look-ahead form for its run (look_ahead_stepper): set by look_run.
 		using LookT = Envelope::LookAhead;
-		[[nodiscard]] static LookT look(const CoefficientsT<dsp::f32>& /*coefficients*/,
-		                                const BlockT<dsp::f32>& /*block*/, const dsp::EmptyBlock& /*prepared*/) {
+		[[nodiscard]] static constexpr LookT look(const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                                          const BlockT<dsp::f32>& /*block*/,
+		                                          const dsp::EmptyBlock& /*prepared*/) {
 			return {};
 		}
 		/// @brief The run's map, after its prepare_run.
-		static void look_run(LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/,
-		                     const StateT<dsp::f32>& state) {
+		static constexpr void look_run(LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/,
+		                               const StateT<dsp::f32>& state) {
 			look = Envelope::look_ahead(state);
 		}
 		/// @brief Four samples times the envelope, times the gain, the envelope in closed form.
-		[[nodiscard, gnu::always_inline]] static dsp::Pack<dsp::f32, 4>
-		step4(const LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& block,
-		      const dsp::EmptyBlock& /*prepared*/, StateT<dsp::f32>& state, dsp::Pack<dsp::f32, 4> x) {
+		[[nodiscard, gnu::always_inline]] static dsp::Pack<dsp::f32, 4> constexpr step4(
+		    const LookT& look, const CoefficientsT<dsp::f32>& /*coefficients*/, const BlockT<dsp::f32>& block,
+		    const dsp::EmptyBlock& /*prepared*/, StateT<dsp::f32>& state, dsp::Pack<dsp::f32, 4> x) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 			using P = dsp::Pack<dsp::f32, 4>;
 			return (x * Envelope::step4(look, state)) * P{block.gain};
@@ -377,4 +382,4 @@ void write_blocks(const BlepVoiceControls& controls, Blocks& blocks) {
 /// docs/dev/a9_dsp_performance.md, "The fused bank render".
 inline constexpr CostTable kBlepVoiceCosts{.mono = 89.06f, .poly2 = 105.26f, .poly4 = 193.44f};
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

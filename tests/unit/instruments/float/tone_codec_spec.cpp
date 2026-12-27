@@ -20,9 +20,7 @@
 
 #include "instruments/float/rows/tone_codec.h"
 #include "serialization/value.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/tone.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <string>
 
@@ -30,7 +28,7 @@
 
 namespace {
 using namespace deluge::instruments::fp;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace ser = deluge::serialization;
 
 [[nodiscard]] sfp::ToneSound round_trip(const sfp::ToneSound& tone) {

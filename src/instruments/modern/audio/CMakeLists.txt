@@ -12,3 +12,16 @@ deluge_library_target(deluge_instruments_modern_matrix ARM)
 target_link_libraries(deluge_instruments_modern_matrix PUBLIC deluge_dsp_core deluge_dsp_vector deluge_dsp_fp
                       deluge_plugin_types deluge_base_contract)
 deluge_library_warnings(deluge_instruments_modern_matrix)
+
+# deluge_instruments_modern_audio: the rest of the tier: the voice pool.
+file(GLOB_RECURSE _units CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/*.cpp)
+list(FILTER _units EXCLUDE REGEX "/matrix/")
+file(GLOB_RECURSE _modules CONFIGURE_DEPENDS ${CMAKE_CURRENT_LIST_DIR}/*.cppm)
+list(FILTER _modules EXCLUDE REGEX "/matrix(/|\\.cppm$)")
+add_library(deluge_instruments_modern_audio STATIC ${_units})
+target_sources(deluge_instruments_modern_audio PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR}
+               FILES ${_modules})
+deluge_library_target(deluge_instruments_modern_audio ARM)
+target_link_libraries(deluge_instruments_modern_audio PUBLIC deluge_dsp_core deluge_dsp_vector deluge_dsp_drivers
+                      deluge_dsp_fp deluge_base_contract)
+deluge_library_warnings(deluge_instruments_modern_audio)

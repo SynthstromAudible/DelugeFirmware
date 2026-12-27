@@ -25,13 +25,7 @@
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/resonator_stage.h"
-#include "synth/pool/resonator_voice.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/tone.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.core;
@@ -43,12 +37,12 @@ namespace deluge::instruments::fp {
 
 namespace {
 
+using instruments::modern::audio::pool::ExciterKind;
+using instruments::modern::audio::pool::ResonatorKind;
 using plugin::FloatParam;
 using plugin::ModSpace;
 using plugin::ParamFlag;
 using plugin::ParamId;
-using synth::fp::ExciterKind;
-using synth::fp::ResonatorKind;
 
 /// The words a state writes for each kind, in the enum's order.
 constexpr std::array<std::string_view, 4> kExciterWords{"noise", "mallet", "grains", "bow"};
@@ -135,15 +129,18 @@ std::span<const FloatParam> ResonatorRow::params() {
 
 ResonatorRow::Shared ResonatorRow::shared_for(const Sound& sound, std::span<const float> /*values*/,
                                               const RowContext& /*context*/) {
-	return {synth::fp::ResonatorStage::Shared{}, synth::fp::ShaperStage::Shared{.kind = sound.tone.shaper},
-	        synth::fp::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
+	return {instruments::modern::audio::pool::ResonatorStage::Shared{},
+	        instruments::modern::audio::pool::ShaperStage::Shared{.kind = sound.tone.shaper},
+	        instruments::modern::audio::pool::FilterAmpStage::Shared{.path = sound.tone.filter_amp}};
 }
 
 ResonatorRow::Settings ResonatorRow::settings_for(const Sound& sound, const dsp::fp::Program& amp,
                                                   const RowContext& /*context*/) {
-	return {synth::fp::ResonatorStage::SettingsT{.exciter = sound.exciter, .resonator = sound.resonator},
-	        synth::fp::NoSettings{},
-	        synth::fp::FilterAmpStage::SettingsT{.program = dsp::fp::Envelope::coefficients({.program = amp})}};
+	return {instruments::modern::audio::pool::ResonatorStage::SettingsT{.exciter = sound.exciter,
+	                                                                    .resonator = sound.resonator},
+	        instruments::modern::audio::pool::NoSettings{},
+	        instruments::modern::audio::pool::FilterAmpStage::SettingsT{
+	            .program = dsp::fp::Envelope::coefficients({.program = amp})}};
 }
 
 bool ResonatorRow::set_setting(Sound& sound, ParamId id, float value) {
@@ -167,18 +164,18 @@ float ResonatorRow::setting_value(const Sound& sound, ParamId id) {
 	return 0.f;
 }
 
-synth::fp::CostTable ResonatorRow::costs_for(const Sound& sound) {
-	const synth::fp::CostTable* resonator = &synth::fp::kResonatorCosts;
+instruments::modern::audio::pool::CostTable ResonatorRow::costs_for(const Sound& sound) {
+	const instruments::modern::audio::pool::CostTable* resonator = &instruments::modern::audio::pool::kResonatorCosts;
 	if (sound.resonator == ResonatorKind::Modal) {
-		resonator = &synth::fp::kResonatorModalCosts;
+		resonator = &instruments::modern::audio::pool::kResonatorModalCosts;
 	}
 	else if (sound.resonator == ResonatorKind::Bowed) {
-		resonator = &synth::fp::kResonatorBowedCosts;
+		resonator = &instruments::modern::audio::pool::kResonatorBowedCosts;
 	}
 	else if (sound.resonator == ResonatorKind::Body) {
-		resonator = &synth::fp::kResonatorBodyCosts;
+		resonator = &instruments::modern::audio::pool::kResonatorBodyCosts;
 	}
-	return *resonator + synth::fp::tone_costs(sound.tone);
+	return *resonator + instruments::modern::audio::pool::tone_costs(sound.tone);
 }
 
 serialization::Value ResonatorRow::encode_sound(const Sound& sound) {

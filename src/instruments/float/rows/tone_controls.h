@@ -17,9 +17,7 @@
 #pragma once
 
 #include "instruments/float/engine_row.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/tone.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.vector;
@@ -41,25 +39,26 @@ struct ToneIds {
 /// @brief The shaper's and the filter/amp's blocks for a bank (a lane per part) on @p path, from the row's @p values
 /// by @p ids and, on the LPG paths, each part's pitch (note and tuning, f0/fs) for the strike's attack.
 template <class V, std::size_t N>
-void tone_controls(synth::fp::FilterAmpPath path, const ToneIds& ids, std::span<const V> values,
+void tone_controls(instruments::modern::audio::pool::FilterAmpPath path, const ToneIds& ids, std::span<const V> values,
                    std::span<const PartInput, N> parts, const RowContext& context,
-                   synth::fp::ShaperStage::BlockT<V>& shaper, synth::fp::FilterAmpStage::BlockT<V>& filter_amp) {
+                   instruments::modern::audio::pool::ShaperStage::BlockT<V>& shaper,
+                   instruments::modern::audio::pool::FilterAmpStage::BlockT<V>& filter_amp) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	V pitch{};
-	if (path != synth::fp::FilterAmpPath::SvfAmp) {
+	if (path != instruments::modern::audio::pool::FilterAmpPath::SvfAmp) {
 		for (std::size_t l = 0; l < parts.size(); ++l) {
 			const float note = parts[l].on.note + parts[l].tuning;
 			dsp::put_lane(pitch, l, 440.f * std::exp2((note - 69.f) / 12.f) / context.sample_rate);
 		}
 	}
-	synth::fp::tone_blocks<V>({.cutoff_hz = values[ids.cutoff],
-	                           .q = values[ids.resonance],
-	                           .shaper_amount = values[ids.shaper_amount],
-	                           .level = values[ids.lpg_level],
-	                           .colour = values[ids.lpg_colour],
-	                           .decay = values[ids.lpg_decay],
-	                           .pitch = pitch},
-	                          context.sample_rate, path, shaper, filter_amp);
+	instruments::modern::audio::pool::tone_blocks<V>({.cutoff_hz = values[ids.cutoff],
+	                                                  .q = values[ids.resonance],
+	                                                  .shaper_amount = values[ids.shaper_amount],
+	                                                  .level = values[ids.lpg_level],
+	                                                  .colour = values[ids.lpg_colour],
+	                                                  .decay = values[ids.lpg_decay],
+	                                                  .pitch = pitch},
+	                                                 context.sample_rate, path, shaper, filter_amp);
 }
 
 } // namespace deluge::instruments::fp

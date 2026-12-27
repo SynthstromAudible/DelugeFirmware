@@ -28,6 +28,7 @@ deluge_specs_driver(dsp_specs TREES host arm ubsan NEON
   # deluge_ui_gfx_oled: the references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
   LIBRARIES deluge_synth $<LINK_ONLY:deluge_effects> deluge_dsp_fixed deluge_dsp_fp deluge_test_dsp_closure
             deluge_ui_gfx_oled etl::etl deluge_host_memory deluge_instruments_modern_matrix
+            deluge_instruments_modern_audio
   INCLUDES ${DELUGE_DSP_SPEC_INCLUDES}
   DEFINITIONS ${DELUGE_DSP_SPEC_DEFINITIONS})
 if(TARGET dsp_specs)

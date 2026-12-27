@@ -22,8 +22,7 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/rows/warp_row.h"
 #include "instruments/float/rows/wfm_row.h"
-#include "synth/pool/blep_voice.h"
-#include "synth/pool/owned_pool.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <algorithm>
 #include <array>
@@ -32,18 +31,13 @@
 #include <span>
 #include <vector>
 
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
-#include "synth/pool/warp_voice.h"
-#include "synth/pool/wfm_voice.h"
-
 #include <cppspec.hpp>
 import deluge.dsp.fp.envelope;
 import deluge.dsp.fp.warp;
 
 namespace {
 using namespace deluge::instruments::fp;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 
 constexpr std::size_t kBlock = 64;
 constexpr std::size_t kBlocks = 24;

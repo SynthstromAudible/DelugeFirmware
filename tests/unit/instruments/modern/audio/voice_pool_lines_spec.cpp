@@ -17,9 +17,7 @@
 // Slot-owned lines: a pool stage's per-part line follows the part's slot, not its lane, so it survives every re-lay,
 // is the part's alone, starts silent in a reused slot, and a parked lane touches none.
 
-#include "synth/pool/owned_pool.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
+import deluge.instruments.modern.audio.pool;
 
 #include "pool_fake_chain.h"
 #include "pool_harness.h"
@@ -40,7 +38,7 @@ import deluge.dsp.core;
 import deluge.dsp.vector;
 import deluge.dsp.fp.math;
 
-using namespace deluge::synth::fp;
+using namespace deluge::instruments::modern::audio::pool;
 using deluge::dsp::f32;
 
 namespace {

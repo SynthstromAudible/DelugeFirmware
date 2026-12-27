@@ -107,10 +107,10 @@ using Direct = WarpInstrument<BenchHost>;
 [[nodiscard]] Direct::State plain_state() {
 	using dsp::fp::warp::Mode;
 	using dsp::fp::warp::Shape;
-	synth::fp::WarpSound s;
-	s.osc[0] = {
-	    .shape = Shape::SAW,
-	    .slots = {synth::fp::WarpSlotSound{.mode = Mode::FM_PHASE}, synth::fp::WarpSlotSound{.mode = Mode::FOLD}}};
+	instruments::modern::audio::pool::WarpSound s;
+	s.osc[0] = {.shape = Shape::SAW,
+	            .slots = {instruments::modern::audio::pool::WarpSlotSound{.mode = Mode::FM_PHASE},
+	                      instruments::modern::audio::pool::WarpSlotSound{.mode = Mode::FOLD}}};
 	s.osc[1] = {.shape = Shape::TRIANGLE};
 	Direct::State state;
 	state.layers[0].engine = s;

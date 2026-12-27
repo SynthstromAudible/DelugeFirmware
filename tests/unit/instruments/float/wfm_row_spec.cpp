@@ -24,10 +24,7 @@
 #include "instruments/float/rows/wfm_row.h"
 #include "instruments/float/state.h"
 #include "serialization/value.h"
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/tone.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <algorithm>
 #include <array>
@@ -42,19 +39,17 @@
 #include <utility>
 #include <vector>
 
-#include "synth/pool/wfm_topology.h"
-#include "synth/pool/wfm_voice.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.dsp.drivers;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.wavetable;
 
 namespace {
 
 using namespace deluge::instruments::fp;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace dfp = deluge::dsp::fp;
 using deluge::dsp::f32;
 

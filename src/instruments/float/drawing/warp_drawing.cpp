@@ -19,7 +19,7 @@
 
 #include "instruments/float/rows/warp_row.h"
 #include "plugin/types/engine_drawing.h"
-#include "synth/pool/warp_voice.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.core;
@@ -34,8 +34,8 @@ namespace {
 
 namespace dfp = dsp::fp;
 namespace warp = dsp::fp::warp;
-using synth::fp::Modulator;
-using synth::fp::WarpOscSound;
+using instruments::modern::audio::pool::Modulator;
+using instruments::modern::audio::pool::WarpOscSound;
 
 /// The band a drawing reads: 64 harmonics, more than 128 columns show.
 constexpr std::size_t kBand = 4;

@@ -28,9 +28,7 @@
 #include "plugin/types/param.h"
 #include "serialization/tree.h"
 import deluge.instruments.modern.audio.matrix;
-#include "synth/pool/warp_voice.h"
-#include "synth/pool/wfm_topology.h"
-#include "synth/pool/wfm_voice.h"
+import deluge.instruments.modern.audio.pool;
 #include "test_host.h"
 
 #include <cmath>
@@ -46,7 +44,7 @@ import deluge.dsp.fp.warp;
 namespace {
 
 using namespace spec_float;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 namespace mf = deluge::instruments::modern::audio::matrix;
 

@@ -15,12 +15,8 @@
 #include "plugin/types/placement.h"
 #include "serialization/tree.h"
 import deluge.instruments.modern.audio.matrix;
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/owned_pool.h"
+import deluge.instruments.modern.audio.pool;
 
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
-#include "synth/pool/warp_voice.h"
 #include "test_host.h"
 
 #include <algorithm>
@@ -43,7 +39,7 @@ import deluge.dsp.fp.warp;
 namespace {
 
 using namespace spec_float;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 
 [[nodiscard]] sfp::WarpSound routed_sound() {

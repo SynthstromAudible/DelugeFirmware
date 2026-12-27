@@ -29,11 +29,11 @@
 #include "plugin/types/param.h"
 #include "plugin/types/placement.h"
 import deluge.instruments.modern.audio.matrix;
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 #include <clap/host.h>
+import deluge.dsp.drivers;
 import deluge.dsp.vector;
 import deluge.dsp.fp.envelope;
 import deluge.base.text.number_format;
@@ -201,7 +201,7 @@ struct VoiceFacts {
 template <class R>
 struct RowPool {
 	using Row = R;
-	using Pool = synth::fp::VoicePool<typename R::Chain, 128, PartModT>;
+	using Pool = instruments::modern::audio::pool::VoicePool<typename R::Chain, 128, PartModT>;
 	static_assert(std::same_as<typename R::Blocks, typename Pool::Blocks>);
 	static_assert(std::same_as<typename R::Shared, typename Pool::Shared>);
 	static_assert(std::same_as<typename R::Settings, typename Pool::Settings>);
@@ -401,7 +401,7 @@ struct LayerRun {
 		std::visit(
 		    [&]<class P>(const P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
-				    std::array<uint32_t, kMaxPolyphony + synth::fp::kFadeSlots> seen{};
+				    std::array<uint32_t, kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots> seen{};
 				    std::size_t count = 0;
 				    p.pool->for_each_part([&](std::size_t /*slot*/, const auto& part) {
 					    if (std::find(seen.begin(), seen.begin() + count, part.voice) != seen.begin() + count
@@ -421,7 +421,7 @@ struct LayerRun {
 	/// @brief Every voice fades over the next block.
 	void fade_all() {
 		with_pool([](auto& p) {
-			std::array<uint32_t, kMaxPolyphony + synth::fp::kFadeSlots> voices{};
+			std::array<uint32_t, kMaxPolyphony + instruments::modern::audio::pool::kFadeSlots> voices{};
 			std::size_t count = 0;
 			p.for_each_part([&](std::size_t /*slot*/, const auto& part) {
 				if (count < voices.size()
@@ -589,7 +589,7 @@ struct LayerRun {
 				        },
 				        [&](const auto& parts, const auto& state) {
 					        constexpr std::size_t kN = std::tuple_size_v<std::remove_cvref_t<decltype(parts)>>;
-					        std::array<synth::fp::StereoGain, kN> out{};
+					        std::array<instruments::modern::audio::pool::StereoGain, kN> out{};
 					        for (std::size_t k = 0; k < kN; ++k) {
 						        const float level = dsp::lane_of(state.mix, k);
 						        const float pan = dsp::lane_of(state.pan, k);
@@ -930,7 +930,7 @@ struct LayerRun {
 		const auto at = [&](mf::Source s) -> V& { return sources[std::to_underlying(s)]; };
 		for (std::size_t k = 0; k < N; ++k) {
 			const PartInput& input = lanes[k].input;
-			const synth::fp::NoteOn& on = input.on;
+			const instruments::modern::audio::pool::NoteOn& on = input.on;
 			const uint32_t voice = lanes[k].voice;
 			dsp::put_lane(at(mf::Source::Velocity), k, on.velocity);
 			dsp::put_lane(at(mf::Source::Note), k, std::clamp((on.note - 60.f) / 64.f, -1.f, 1.f));
@@ -1300,7 +1300,7 @@ private:
 			constexpr std::size_t kLine = 32;
 			const std::size_t stride = (((line_bytes + kLine - 1) / kLine) * kLine) + kLine;
 			const std::size_t slots = pool->capacity() * stride; // a multiple of kLine: the scratch follows aligned
-			const std::size_t total = slots + (synth::fp::kLineScratchFloats * sizeof(float));
+			const std::size_t total = slots + (instruments::modern::audio::pool::kLineScratchFloats * sizeof(float));
 			lines = host.allocate(total, kLine, plugin::Placement::Render);
 			if (lines == nullptr) {
 				lines = host.allocate(total, kLine, plugin::Placement::Large);

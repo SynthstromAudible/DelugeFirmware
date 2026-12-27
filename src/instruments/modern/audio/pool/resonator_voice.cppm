@@ -14,19 +14,19 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/resonator_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/tone.h"
-
-import std;
 
 /// @file
 /// @brief The resonator engine's voice: an exciter into a resonator (fp::ResonatorStage), then the tone stages.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:resonator_voice;
+
+import std;
+import :bank_shapes;
+import :filter_amp_stage;
+import :resonator_stage;
+import :shaper_stage;
+import :tone;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A resonator sound's choices: the kinds a part takes at its start, and the tone.
 struct ResonatorSound {
@@ -54,4 +54,4 @@ inline constexpr CostTable kResonatorBodyCosts{.mono = 297.65f, .poly2 = 575.52f
 /// cases times the bank's parts, less kToneChainCosts, as the string's.
 inline constexpr CostTable kResonatorModalCosts{.mono = 318.59f, .poly2 = 557.76f, .poly4 = 1045.88f};
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

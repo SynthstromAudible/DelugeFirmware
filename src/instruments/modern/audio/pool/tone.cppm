@@ -14,20 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-
-import std.compat;
-import deluge.dsp.vector;
-import deluge.dsp.fp.filter;
 
 /// @file
 /// @brief A float row's tone: its shaper slot and its filter/amp, the sound's choices of each and the blocks a row
 /// writes for them from its params.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:tone;
+
+import std.compat;
+import deluge.dsp.fp.filter;
+import deluge.dsp.vector;
+import :bank_shapes;
+import :filter_amp_stage;
+import :shaper_stage;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A sound's tone choices: what its shaper slot runs and which filter/amp path it takes.
 struct ToneSound {
@@ -157,4 +157,4 @@ void tone_blocks(const ToneParamsT<V>& p, float sample_rate, FilterAmpPath path,
 	}
 }
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

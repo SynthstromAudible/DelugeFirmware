@@ -11,10 +11,8 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "serialization/value.h"
-#include "synth/pool/owned_pool.h"
+import deluge.instruments.modern.audio.pool;
 
-#include "synth/pool/warp_voice.h"
-#include "synth/pool/wfm_voice.h"
 #include "test_host.h"
 
 #include <array>
@@ -37,7 +35,7 @@ import deluge.dsp.fp.warp;
 namespace {
 
 using namespace spec_float;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 
 [[nodiscard]] const deluge::dsp::fp::wavetable::View* table64() {

@@ -4,7 +4,7 @@ use = ["app_warnings"]
 only = ["clap"]
 sources = ["float_instrument_entry.cpp"]
 deps = [
-    "instruments_float", "instruments_modern_matrix",
+    "instruments_float", "instruments_modern_matrix", "instruments_modern_audio",
     "text",
     "resources",
     "argon",

@@ -19,11 +19,7 @@
 // its solo bit for bit in any packing; a part alone in a Mono bank is, with it; in any packing with it, a part is
 // within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
 
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/blep_voice.h"
-#include "synth/pool/owned_pool.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
+import deluge.instruments.modern.audio.pool;
 
 #include "pool_fake_chain.h"
 #include "pool_harness.h"
@@ -45,7 +41,7 @@ import deluge.dsp.fp.osc;
 import deluge.dsp.fp.filter;
 import deluge.dsp.fp.envelope;
 
-using namespace deluge::synth::fp;
+using namespace deluge::instruments::modern::audio::pool;
 namespace dsp = deluge::dsp;
 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)

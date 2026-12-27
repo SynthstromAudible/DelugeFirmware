@@ -37,7 +37,7 @@
 #include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
 import deluge.instruments.modern.audio.matrix;
-#include "synth/pool/stage.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <climits>
 import std.compat;
@@ -688,7 +688,8 @@ private:
 			g.layers[l].note_started = true;
 			g.layers[l].with_pool([&](auto& pool) {
 				const uint32_t voice = pool.note_on(
-				    synth::fp::NoteOn{.note = static_cast<float>(e.key), .velocity = e.velocity, .offset = offset},
+				    instruments::modern::audio::pool::NoteOn{
+				        .note = static_cast<float>(e.key), .velocity = e.velocity, .offset = offset},
 				    host_->clock());
 				if (voice != 0) { // 0: the pool refused it
 					note.voices[l] = {.pool = &pool, .voice = voice};

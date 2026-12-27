@@ -22,12 +22,7 @@
 #include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/resonator_stage.h"
-#include "synth/pool/resonator_voice.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/stage.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.core;
@@ -73,15 +68,18 @@ struct ResonatorRow {
 		extra[0] = static_cast<float>(age_samples) / context.sample_rate;
 		std::fill(extra.begin() + 1, extra.begin() + 17, std::numeric_limits<float>::quiet_NaN());
 	}
-	using Sound = synth::fp::ResonatorSound;
-	using Chain = synth::fp::ResonatorToneChain;
-	using Shared = std::tuple<synth::fp::ResonatorStage::Shared, synth::fp::ShaperStage::Shared,
-	                          synth::fp::FilterAmpStage::Shared>;
-	using Settings =
-	    std::tuple<synth::fp::ResonatorStage::SettingsT, synth::fp::NoSettings, synth::fp::FilterAmpStage::SettingsT>;
+	using Sound = instruments::modern::audio::pool::ResonatorSound;
+	using Chain = instruments::modern::audio::pool::ResonatorToneChain;
+	using Shared = std::tuple<instruments::modern::audio::pool::ResonatorStage::Shared,
+	                          instruments::modern::audio::pool::ShaperStage::Shared,
+	                          instruments::modern::audio::pool::FilterAmpStage::Shared>;
+	using Settings = std::tuple<instruments::modern::audio::pool::ResonatorStage::SettingsT,
+	                            instruments::modern::audio::pool::NoSettings,
+	                            instruments::modern::audio::pool::FilterAmpStage::SettingsT>;
 	template <class V>
-	using BlocksT = std::tuple<synth::fp::ResonatorStage::BlockT<V>, synth::fp::ShaperStage::BlockT<V>,
-	                           synth::fp::FilterAmpStage::BlockT<V>>;
+	using BlocksT = std::tuple<instruments::modern::audio::pool::ResonatorStage::BlockT<V>,
+	                           instruments::modern::audio::pool::ShaperStage::BlockT<V>,
+	                           instruments::modern::audio::pool::FilterAmpStage::BlockT<V>>;
 	using Blocks = BlocksT<dsp::f32>;
 
 	/// @brief Builds the shaper's curves (once; off the audio tier).
@@ -96,10 +94,10 @@ struct ResonatorRow {
 	                                           const RowContext& context);
 	/// @return Each slot's line for @p sound's resonator, in bytes.
 	[[nodiscard]] static std::size_t line_bytes(const Sound& sound) {
-		return synth::fp::ResonatorStage::line_bytes(sound.resonator);
+		return instruments::modern::audio::pool::ResonatorStage::line_bytes(sound.resonator);
 	}
 	/// @return The bank costs a pool for @p sound books.
-	[[nodiscard]] static synth::fp::CostTable costs_for(const Sound& sound);
+	[[nodiscard]] static instruments::modern::audio::pool::CostTable costs_for(const Sound& sound);
 	/// @brief A bank's block controls, lane l from the row's @p values (by id, as V) and the note of `parts[l]`.
 	template <class V>
 	static void controls(const Shared& shared, std::span<const V> values,

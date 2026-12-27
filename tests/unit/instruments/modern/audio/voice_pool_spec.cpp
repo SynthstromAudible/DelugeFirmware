@@ -18,10 +18,7 @@
 // fp::VoicePool against a fake two-stage chain: the stage contract, placement, the packing invariant, release,
 // retire, steals, culls and cost.
 
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/owned_pool.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
+import deluge.instruments.modern.audio.pool;
 
 #include "pool_fake_chain.h"
 #include "pool_harness.h"
@@ -44,7 +41,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 
-using namespace deluge::synth::fp;
+using namespace deluge::instruments::modern::audio::pool;
 
 static_assert(pool_stage<pool_fake::Ramp>);
 static_assert(pool_stage<pool_fake::Gate>);

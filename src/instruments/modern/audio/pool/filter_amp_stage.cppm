@@ -14,22 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/pool/blep_voice.h"
-#include "synth/pool/stage.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.drivers;
-import deluge.dsp.fp.filter;
-import deluge.dsp.fp.envelope;
 
 /// @file
 /// @brief FilterAmpStage: a voice's filter and amplifier as one pool stage, the SVF into the envelope amplifier or a
 /// low-pass gate whose vactrol follows the envelope or is struck at note-on.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:filter_amp_stage;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.filter;
+import deluge.dsp.vector;
+import :blep_voice;
+import :stage;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief What a sound's filter/amp runs.
 enum class FilterAmpPath : uint8_t {
@@ -165,13 +165,14 @@ struct FilterAmpStage {
 	using StepT = NoStep;
 
 	/// @brief The part's program.
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const SettingsT& settings,
-	                                                          const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr CoefficientsT<dsp::f32>
+	coefficients(const Shared& /*shared*/, const SettingsT& settings, const NoteOn& /*on*/) {
 		return settings.program;
 	}
 	/// @brief From rest: SvfAmp and LpgFollow gate the envelope on, LpgStrike starts the vactrol rising at its first
 	/// control point.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& shared, const SettingsT& settings, const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr StateT<dsp::f32> start(const Shared& shared, const SettingsT& settings,
+	                                                      const NoteOn& /*on*/) {
 		StateT<dsp::f32> state{};
 		if (shared.path == FilterAmpPath::LpgStrike) {
 			state.gate.rising = 1.F;
@@ -184,8 +185,8 @@ struct FilterAmpStage {
 	/// @brief Gated off as AmpStage is, at once for @p at 0, else on sample @p at of the next block, on every path:
 	/// LpgStrike does not read its envelope, but a part gated on under another path and switched without a restart must
 	/// still come to rest, or it would never finish.
-	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients, StateT<dsp::f32>& state,
-	                    uint32_t at) {
+	static constexpr void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& coefficients,
+	                              StateT<dsp::f32>& state, uint32_t at) {
 		if (at == 0) {
 			Envelope::gate_off(coefficients, state.envelope);
 		}
@@ -194,7 +195,7 @@ struct FilterAmpStage {
 		}
 	}
 	/// @brief The envelope at rest and the vactrol closed (see the struct's description).
-	[[nodiscard]] static bool finished(const StateT<dsp::f32>& state) {
+	[[nodiscard]] static constexpr bool finished(const StateT<dsp::f32>& state) {
 		const bool envelope_done = state.envelope.index < 0.F && !(state.envelope.gap_left > 0.F);
 		const bool vactrol_closed = state.gate.level < kSilent && !(state.gate.rising > 0.5F);
 		return envelope_done && vactrol_closed;
@@ -455,4 +456,4 @@ private:
 
 static_assert(steppable_stage<FilterAmpStage>);
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-
 /// @file
 /// @brief The Wavetable FM grid's topology: which operators run, in what order, which of them run sample by sample
 /// (a feedback loop), and each operator's inputs with their timing.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:wfm_topology;
+
+import std.compat;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 inline constexpr std::size_t kWfmOps = 6; ///< Operators in a Wavetable FM voice.
 
@@ -210,4 +210,4 @@ inline WfmTopology compile_topology(const std::array<bool, kWfmOps>& on, const C
 	return t;
 }
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

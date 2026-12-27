@@ -5,10 +5,9 @@
 #include "instruments/float/engine_row.h"
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/rows/warp_row.h"
-#include "plugin/instrument.h"
+#include "plugin/types/placement.h"
 
-#include "synth/pool/stage.h"
-#include "synth/pool/warp_voice.h"
+import deluge.instruments.modern.audio.pool;
 #include "test_host.h"
 
 #include <array>
@@ -33,7 +32,7 @@
 namespace {
 
 using namespace spec_float;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 
 /// The bytes per slot LineWarpRow declares: set by each case before a state.
 std::size_t g_line_bytes = 0;

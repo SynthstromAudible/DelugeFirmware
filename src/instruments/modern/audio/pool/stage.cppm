@@ -14,17 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.drivers;
 
 /// @file
 /// @brief The float voice pool's stage contract: what one stage of a voice chain declares so the pool can hold it in
 /// packed banks, start it at note on, write its per-block controls and render it a block at a time.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:stage;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
+import deluge.dsp.vector;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief The slots a pool keeps beyond its polyphony for parts fading out, so a note that steals starts on its sample
 /// while the part it stole fades.
@@ -56,7 +57,7 @@ struct Lines {
 	dsp::f32* scratch = nullptr; ///< kLineScratchFloats of the pool's own, for a line stage's per-block work.
 	/// @return The region of the slot @p ref − 1, or null for @p ref 0. A line stage keeps its part's slot plus one
 	/// (NoteOn::slot + 1) in its state, so a parked lane, value-initialised, touches no line.
-	[[nodiscard]] std::byte* at(uint32_t ref) const {
+	[[nodiscard]] constexpr std::byte* at(uint32_t ref) const {
 		return ref == 0 ? nullptr : base + (std::size_t{ref - 1} * stride);
 	}
 };
@@ -70,7 +71,9 @@ struct NoSettings {
 	bool operator==(const NoSettings&) const = default;
 };
 
-namespace detail {
+} // namespace deluge::instruments::modern::audio::pool
+
+namespace deluge::instruments::modern::audio::pool::detail {
 template <class S>
 struct SettingsOf {
 	using Type = NoSettings;
@@ -79,7 +82,9 @@ template <has_settings S>
 struct SettingsOf<S> {
 	using Type = S::SettingsT;
 };
-} // namespace detail
+} // namespace deluge::instruments::modern::audio::pool::detail
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A stage's settings: its SettingsT, or NoSettings.
 template <class S>
@@ -165,13 +170,17 @@ struct NoStep {
 	static constexpr auto fields = std::tuple<>{};
 };
 
-namespace detail {
+} // namespace deluge::instruments::modern::audio::pool
+
+namespace deluge::instruments::modern::audio::pool::detail {
 /// @brief Accepts any stepper: what steppable_stage hands with_stepper to check it.
 struct AnyStepper {
 	template <class T>
 	void operator()(const T& /*stepper*/) const {}
 };
-} // namespace detail
+} // namespace deluge::instruments::modern::audio::pool::detail
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A stage's step form over lanes of @p V: begin, run_length and prepare_run as steppable_stage says.
 template <class S, class V>
@@ -227,4 +236,4 @@ concept look_ahead_stepper = requires(const S::template CoefficientsT<dsp::f32>&
 	{ St::step4(std::as_const(look), c, b, p, s, x) } -> std::same_as<dsp::Pack<dsp::f32, 4>>;
 };
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

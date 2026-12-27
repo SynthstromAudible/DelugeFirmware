@@ -15,32 +15,31 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/blep_voice.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/tone.h"
-#include "synth/pool/wfm_kernels.h"
-#include "synth/pool/wfm_topology.h"
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.osc;
-import deluge.dsp.fp.envelope;
-import deluge.dsp.fp.wavetable;
-import deluge.dsp.fp.warp;
-
 /// @file
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its
 /// output level and sending at its mod amount into any operator's phase and frame position through the grid. The
 /// topology's schedule renders an operator outside a feedback loop op-major over a chunk and a loop's members sample
 /// by sample; either way each send reads what the grid's timing rule says (wfm_kernels.h), so the stage is the scalar
 /// reference's arithmetic in every lane. Lanes are parts.
-namespace deluge::synth::fp {
+export module deluge.instruments.modern.audio.pool:wfm_voice;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.osc;
+import deluge.dsp.fp.warp;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.vector;
+import :bank_shapes;
+import :blep_voice;
+import :filter_amp_stage;
+import :shaper_stage;
+import :stage;
+import :tone;
+import :wfm_kernels;
+import :wfm_topology;
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief An operator's wave.
 enum class WfmShape : uint8_t {
@@ -172,20 +171,21 @@ struct WfmStage {
 		std::array<V, kWfmOps> step{};
 	};
 
-	[[nodiscard]] static CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/, const NoteOn& /*on*/) {
+	[[nodiscard]] static constexpr CoefficientsT<dsp::f32> coefficients(const Shared& /*shared*/,
+	                                                                    const NoteOn& /*on*/) {
 		return {};
 	}
 	/// @brief At rest; each operator's envelope is gated on by the first block it runs in (which carries its program),
 	/// so an operator switched on during a held note starts then, and one switched on after the release stays at rest.
-	[[nodiscard]] static StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
+	[[nodiscard]] static constexpr StateT<dsp::f32> start(const Shared& /*shared*/, const NoteOn& /*on*/) { return {}; }
 	/// @brief Every operator's envelope gated off on sample @p at of the next block (0: its first).
-	static void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& /*coefficients*/,
-	                    StateT<dsp::f32>& state, uint32_t at) {
+	static constexpr void release(const Shared& /*shared*/, const CoefficientsT<dsp::f32>& /*coefficients*/,
+	                              StateT<dsp::f32>& state, uint32_t at) {
 		state.release = static_cast<dsp::f32>(at) + 1.f;
 	}
 
 	/// @brief The band a Wavetable operator reads at @p render_frequency cycles a render sample.
-	[[nodiscard]] static std::size_t band_for(dsp::f32 render_frequency) {
+	[[nodiscard]] static constexpr std::size_t band_for(dsp::f32 render_frequency) {
 		return dsp::fp::saw_band_for(render_frequency);
 	}
 
@@ -355,7 +355,7 @@ private:
 	static constexpr std::size_t kAnyInputs = kWfmOps + 1; ///< run_op's input count read at run time.
 
 	/// Operator @p k 's read path.
-	[[nodiscard]] static Path path_of(const Shared& shared, std::size_t k) {
+	[[nodiscard]] static constexpr Path path_of(const Shared& shared, std::size_t k) {
 		if (shared.shape[k] == WfmShape::Sine) {
 			return Path::Sine;
 		}
@@ -846,4 +846,4 @@ inline constexpr CostTable kWfmMovingOpCosts{.mono = 250.80f, .poly2 = 588.28f, 
 	return c;
 }
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

@@ -18,8 +18,7 @@
 // WfmStage against the scalar reference: every lane of every bank width, every schedule, bit for bit; chunks as a whole
 // block; the rate; parked lanes silent; feedback bounded; a missing table silent; release into every envelope.
 
-#include "synth/pool/wfm_topology.h"
-#include "synth/pool/wfm_voice.h"
+import deluge.instruments.modern.audio.pool;
 
 #include "wfm_reference.h"
 
@@ -43,7 +42,7 @@ import deluge.dsp.drivers;
 import deluge.dsp.fp.osc;
 import deluge.dsp.fp.warp;
 
-using namespace deluge::synth::fp;
+using namespace deluge::instruments::modern::audio::pool;
 using deluge::dsp::f32;
 using deluge::dsp::Pack;
 namespace dfp = deluge::dsp::fp;

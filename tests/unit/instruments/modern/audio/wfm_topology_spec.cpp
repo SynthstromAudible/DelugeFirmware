@@ -18,7 +18,7 @@
 // The Wavetable FM grid's topology: which operators run, in what order, which run per sample (a cycle or a self edge),
 // and each operator's inputs with their timing (a send from a higher operator, or itself, is the previous sample's).
 
-#include "synth/pool/wfm_topology.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <array>
 #include <cstddef>
@@ -28,7 +28,7 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
-using namespace deluge::synth::fp;
+using namespace deluge::instruments::modern::audio::pool;
 
 namespace {
 

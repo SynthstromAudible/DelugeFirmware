@@ -14,21 +14,22 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/stage.h"
+export module deluge.instruments.modern.audio.pool:voice_pool;
 
 import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.drivers;
 import deluge.base.contract;
+import deluge.dsp.core;
+import deluge.dsp.drivers;
+import deluge.dsp.vector;
+import :bank_shapes;
+import :stage;
+
 using namespace deluge::site::literals;
 
 /// @file
 /// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.
-namespace deluge::synth::fp {
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A part's gains into a stereo mix (VoicePool::render_into).
 struct StereoGain {
@@ -67,11 +68,11 @@ struct GainRamp {
 		return min(max(from + (step * max(i - start, V{0.f})), V{0.f}), V{1.f});
 	}
 	/// @brief The gain at sample @p i.
-	[[nodiscard]] dsp::f32 at(dsp::f32 i) const { return gain(from, step, start, i); }
+	[[nodiscard]] constexpr dsp::f32 at(dsp::f32 i) const { return gain(from, step, start, i); }
 	/// @brief The ramp the next block continues after @p n samples of this one: its gain there, from there. A ramp
 	/// within kSnap of its end has ended (1/n · n need not round to 1): a rising one stops at 1, a falling one stays at
 	/// 0.
-	[[nodiscard]] GainRamp after(std::size_t n) const {
+	[[nodiscard]] constexpr GainRamp after(std::size_t n) const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const auto samples = static_cast<dsp::f32>(n);
 		GainRamp next{.from = at(samples), .step = step, .start = start > samples ? start - samples : 0.f};
@@ -86,9 +87,9 @@ struct GainRamp {
 	/// @brief How near its end a ramp has ended: far below a step of any fade, far above a rounding error.
 	static constexpr dsp::f32 kSnap = 0x1p-16f;
 	/// @brief Whether it has fallen to 0, to stay.
-	[[nodiscard]] bool ended() const { return step < 0.f && from <= 0.f; }
+	[[nodiscard]] constexpr bool ended() const { return step < 0.f && from <= 0.f; }
 	/// @brief A fall to 0 over @p samples from sample @p at, from where @p now is there.
-	[[nodiscard]] static GainRamp falling(const GainRamp& now, dsp::f32 samples, uint32_t at) {
+	[[nodiscard]] static constexpr GainRamp falling(const GainRamp& now, dsp::f32 samples, uint32_t at) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		const auto start = static_cast<dsp::f32>(at);
 		return {.from = now.at(start), .step = -1.f / samples, .start = start};
@@ -1796,4 +1797,4 @@ private:
 	bool ramped_ = false;         ///< A bank rendered through its ramps this block.
 };
 
-} // namespace deluge::synth::fp
+} // namespace deluge::instruments::modern::audio::pool

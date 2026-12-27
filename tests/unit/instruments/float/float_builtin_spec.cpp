@@ -15,8 +15,7 @@
 #include "plugin/resources/resource_provider.h"
 #include "plugin/resources/seams.h"
 
-#include "synth/pool/warp_voice.h"
-#include "synth/pool/wfm_voice.h"
+import deluge.instruments.modern.audio.pool;
 #include "test_host.h"
 
 #include <clap/plugin.h>
@@ -40,7 +39,7 @@ import deluge.dsp.fp.warp;
 namespace {
 
 using namespace spec_float;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 namespace res = deluge::plugin::resources;
 

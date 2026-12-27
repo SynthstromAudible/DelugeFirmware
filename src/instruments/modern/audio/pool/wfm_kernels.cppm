@@ -15,19 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
-import deluge.dsp.vector;
-import deluge.dsp.fp.osc;
-
 /// @file
 /// @brief The Wavetable FM operator arithmetic, one definition the stage and the specs' scalar reference both call, so
 /// the two agree bit for bit. An operator's level signal is s = read · envelope; it sends s · mod and is heard as
 /// s · output; a send to operator i reads its source's current s when the source is lower, its previous one when it is
 /// higher, and the average of its last two when it is i itself.
-namespace deluge::synth::fp::wfm {
+export module deluge.instruments.modern.audio.pool:wfm_kernels;
+
+import std.compat;
+import deluge.dsp.core;
+import deluge.dsp.fp.osc;
+import deluge.dsp.vector;
+
+export namespace deluge::instruments::modern::audio::pool::wfm {
 
 using dsp::f32;
 
@@ -85,4 +85,4 @@ template <class V>
 	return start + (step * V{i});
 }
 
-} // namespace deluge::synth::fp::wfm
+} // namespace deluge::instruments::modern::audio::pool::wfm

@@ -19,7 +19,7 @@
 // The voice pool spec's fake chain: a ramp generator and a velocity gate with a counted release, each written once
 // over V so a lane's result is the scalar's bit for bit.
 
-#include "synth/pool/stage.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <algorithm>
 #include <array>
@@ -34,8 +34,8 @@ import deluge.dsp.vector;
 namespace pool_fake {
 
 using deluge::dsp::f32;
-using deluge::synth::fp::NoStep;
-using deluge::synth::fp::NoteOn;
+using deluge::instruments::modern::audio::pool::NoStep;
+using deluge::instruments::modern::audio::pool::NoteOn;
 
 /// A generator: value (from 0, or 1 when scale is negative) += step each sample; out = (value + offset) · scale + bias;
 /// ticks counts samples (a u32 field). A bias renders in a parked lane too: only the mix specs set one.

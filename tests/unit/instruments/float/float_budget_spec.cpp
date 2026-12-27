@@ -7,10 +7,7 @@
 
 #include "plugin/events.h"
 #include "plugin/types/cull_kind.h"
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/warp_voice.h"
-#include "synth/pool/wfm_topology.h"
-#include "synth/pool/wfm_voice.h"
+import deluge.instruments.modern.audio.pool;
 #include "test_clap_host.h"
 #include "test_host.h"
 
@@ -27,7 +24,7 @@ import deluge.dsp.fp.warp;
 namespace {
 
 using namespace spec_float;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 
 [[nodiscard]] Direct::State saw_state() {

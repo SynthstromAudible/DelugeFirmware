@@ -18,8 +18,7 @@
 // is its solo render bit for bit (re-lays, Poly4's transpose, kinds per part, late notes, reused slots); a released
 // string damps and ends once quiet, and a held one never ends for a silent block.
 
-#include "synth/pool/owned_pool.h"
-#include "synth/pool/resonator_stage.h"
+import deluge.instruments.modern.audio.pool;
 
 #include "pool_harness.h"
 
@@ -32,15 +31,13 @@
 #include <tuple>
 #include <vector>
 
-#include "synth/pool/stage.h"
-
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
 
-using namespace deluge::synth::fp;
+using namespace deluge::instruments::modern::audio::pool;
 using deluge::dsp::f32;
 
 namespace {

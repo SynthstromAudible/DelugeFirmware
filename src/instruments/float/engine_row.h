@@ -21,8 +21,7 @@
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/stage.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.vector;
@@ -35,12 +34,12 @@ namespace deluge::instruments::fp {
 
 /// @brief What a part's controls read besides the params: its note and its note's expressions.
 struct PartInput {
-	synth::fp::NoteOn on{};  ///< The part's note, velocity and unison place.
-	float tuning = 0.f;      ///< Semitones, −128 to 128 (MPE X).
-	float brightness = 0.f;  ///< 0 to 1 (MPE Y).
-	float pressure = 0.f;    ///< 0 to 1 (MPE Z).
-	bool released = false;   ///< Its note is off.
-	uint32_t release_at = 0; ///< In the block its note goes off: the sample it goes off on.
+	instruments::modern::audio::pool::NoteOn on{}; ///< The part's note, velocity and unison place.
+	float tuning = 0.f;                            ///< Semitones, −128 to 128 (MPE X).
+	float brightness = 0.f;                        ///< 0 to 1 (MPE Y).
+	float pressure = 0.f;                          ///< 0 to 1 (MPE Z).
+	bool released = false;                         ///< Its note is off.
+	uint32_t release_at = 0;                       ///< In the block its note goes off: the sample it goes off on.
 };
 
 /// @brief What a row's conversions read from the instrument's activation.
@@ -75,7 +74,7 @@ concept float_engine_row =
 	    { R::shared_for(sound, values, context) } -> std::same_as<typename R::Shared>;
 	    { R::settings_for(sound, amp, context) } -> std::same_as<typename R::Settings>;
 	    { R::line_bytes(sound) } -> std::same_as<std::size_t>;
-	    { R::costs_for(sound) } -> std::same_as<synth::fp::CostTable>;
+	    { R::costs_for(sound) } -> std::same_as<instruments::modern::audio::pool::CostTable>;
 	    R::template controls<float>(shared, values, part, context, blocks);
 	    R::template controls<dsp::Pack<float, 2>>(shared, pair_values, pair, context, pair_blocks);
 	    R::template controls<dsp::Pack<float, 4>>(shared, bank_values, bank, context, bank_blocks);

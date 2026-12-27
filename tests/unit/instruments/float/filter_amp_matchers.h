@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "synth/pool/filter_amp_stage.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <bit>
 #include <cstdint>
@@ -29,7 +29,8 @@ namespace deluge::test {
 /// @brief Whether one filter/amp block @p a equals @p b field by field, bit for bit (the SVF's mode byte is padded,
 /// so not by memcmp); @p lane reads a field of @p a as its bits.
 template <class A, class Lane>
-[[nodiscard]] bool filter_amp_is(const A& a, const synth::fp::FilterAmpStage::BlockT<float>& b, const Lane& lane) {
+[[nodiscard]] bool filter_amp_is(const A& a, const instruments::modern::audio::pool::FilterAmpStage::BlockT<float>& b,
+                                 const Lane& lane) {
 	const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
 	return lane(a.svf.k) == bits(b.svf.k) && lane(a.svf.a1) == bits(b.svf.a1) && lane(a.svf.a2) == bits(b.svf.a2)
 	       && lane(a.svf.a3) == bits(b.svf.a3) && lane(a.gain) == bits(b.gain) && lane(a.level) == bits(b.level)

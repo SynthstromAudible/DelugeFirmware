@@ -22,9 +22,7 @@
 // reference. bank_order_mix sums a pool's kept block as render_into promises to, and a mixing Twin holds render_into to
 // it.
 
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/voice_pool.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <algorithm>
 #include <array>
@@ -54,8 +52,8 @@ using deluge::dsp::f32;
 	return (d <= worst) ? worst : d; // false for a NaN d
 }
 
-using deluge::synth::fp::GainRamp;
-using deluge::synth::fp::NoteOn;
+using deluge::instruments::modern::audio::pool::GainRamp;
+using deluge::instruments::modern::audio::pool::NoteOn;
 
 template <class Chain, std::size_t kBlock>
 class Solo;
@@ -66,19 +64,20 @@ template <class... Stages, std::size_t kBlock>
 class Solo<std::tuple<Stages...>, kBlock> {
 public:
 	using Shared = std::tuple<typename Stages::Shared...>;
-	using Settings = std::tuple<deluge::synth::fp::settings_t<Stages>...>;
+	using Settings = std::tuple<deluge::instruments::modern::audio::pool::settings_t<Stages>...>;
 	using Blocks = std::tuple<typename Stages::template BlockT<f32>...>;
 
 	/// A part alone, with @p line_bytes of line of its own for a chain with a line stage: it starts as slot 0, so its
 	/// line stages find that line wherever the pool put the part.
 	Solo(const Shared& shared, const Settings& settings, NoteOn on, std::size_t line_bytes = 0)
-	    : shared_{shared}, lines_(line_bytes), scratch_(deluge::synth::fp::kLineScratchFloats),
+	    : shared_{shared}, lines_(line_bytes), scratch_(deluge::instruments::modern::audio::pool::kLineScratchFloats),
 	      line_bytes_{line_bytes} {
 		on.slot = 0;
 		each([&]<std::size_t I, class S>() {
-			std::get<I>(coefficients_) =
-			    deluge::synth::fp::coefficients_for<S>(std::get<I>(shared_), std::get<I>(settings), on);
-			std::get<I>(state_) = deluge::synth::fp::start_for<S>(std::get<I>(shared_), std::get<I>(settings), on);
+			std::get<I>(coefficients_) = deluge::instruments::modern::audio::pool::coefficients_for<S>(
+			    std::get<I>(shared_), std::get<I>(settings), on);
+			std::get<I>(state_) =
+			    deluge::instruments::modern::audio::pool::start_for<S>(std::get<I>(shared_), std::get<I>(settings), on);
 		});
 	}
 	/// A chain with no settings: Settings{}.
@@ -87,7 +86,7 @@ public:
 	/// Every stage's release hook, @p at samples into the next block.
 	void release(uint32_t at = 0) {
 		each([&]<std::size_t I, class S>() {
-			if constexpr (deluge::synth::fp::has_release<S>) {
+			if constexpr (deluge::instruments::modern::audio::pool::has_release<S>) {
 				S::release(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(state_), at);
 			}
 		});
@@ -108,10 +107,11 @@ public:
 			if (std::get<I>(shared_) == std::get<I>(next)) {
 				return;
 			}
-			std::get<I>(out.coefficients_) =
-			    deluge::synth::fp::coefficients_for<S>(std::get<I>(next), std::get<I>(settings), on);
-			std::get<I>(out.state_) = deluge::synth::fp::start_for<S>(std::get<I>(next), std::get<I>(settings), on);
-			if constexpr (deluge::synth::fp::has_release<S>) {
+			std::get<I>(out.coefficients_) = deluge::instruments::modern::audio::pool::coefficients_for<S>(
+			    std::get<I>(next), std::get<I>(settings), on);
+			std::get<I>(out.state_) =
+			    deluge::instruments::modern::audio::pool::start_for<S>(std::get<I>(next), std::get<I>(settings), on);
+			if constexpr (deluge::instruments::modern::audio::pool::has_release<S>) {
 				if (release_at) {
 					S::release(std::get<I>(next), std::get<I>(out.coefficients_), std::get<I>(out.state_), *release_at);
 				}
@@ -133,7 +133,7 @@ public:
 	[[nodiscard]] bool finished() const {
 		bool done = false;
 		each([&]<std::size_t I, class S>() {
-			if constexpr (deluge::synth::fp::has_finished<S>) {
+			if constexpr (deluge::instruments::modern::audio::pool::has_finished<S>) {
 				done = done || S::finished(std::get<I>(state_));
 			}
 		});
@@ -147,11 +147,11 @@ public:
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		std::array<f32, kBlock> io{};
 		each([&]<std::size_t I, class S>() {
-			if constexpr (deluge::synth::fp::has_lines<S>) {
-				S::render_block(
-				    std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks), std::get<I>(state_),
-				    std::span<f32>{io}.first(length),
-				    deluge::synth::fp::Lines{.base = lines_.data(), .stride = line_bytes_, .scratch = scratch_.data()});
+			if constexpr (deluge::instruments::modern::audio::pool::has_lines<S>) {
+				S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks),
+				                std::get<I>(state_), std::span<f32>{io}.first(length),
+				                deluge::instruments::modern::audio::pool::Lines{
+				                    .base = lines_.data(), .stride = line_bytes_, .scratch = scratch_.data()});
 			}
 			else {
 				S::render_block(std::get<I>(shared_), std::get<I>(coefficients_), std::get<I>(blocks),
@@ -223,7 +223,7 @@ struct Harness {
 	void use_lines(std::size_t bytes) {
 		line_bytes = bytes;
 		lines.assign(pool.capacity() * bytes, std::byte{0});
-		scratch.assign(deluge::synth::fp::kLineScratchFloats, 0.f);
+		scratch.assign(deluge::instruments::modern::audio::pool::kLineScratchFloats, 0.f);
 		pool.set_lines({.base = lines.data(), .stride = bytes, .scratch = scratch.data()});
 	}
 
@@ -310,7 +310,7 @@ struct Harness {
 			}
 			typename Pool::Blocks blocks{};
 			controls(part, blocks);
-			if (part.at.width == deluge::synth::fp::Width::None) {
+			if (part.at.width == deluge::instruments::modern::audio::pool::Width::None) {
 				std::ignore = entry->second.block(blocks, kBlock - part.entry); // ran ahead from part.entry
 				return;
 			}
@@ -331,7 +331,7 @@ struct Harness {
 /// A stage's SettingsT, declared again by a wrapper of it when it has one.
 template <class S>
 struct SettingsOf {};
-template <deluge::synth::fp::has_settings S>
+template <deluge::instruments::modern::audio::pool::has_settings S>
 struct SettingsOf<S> {
 	using SettingsT = S::SettingsT;
 };
@@ -340,7 +340,7 @@ struct SettingsOf<S> {
 template <class S>
 struct BlockOnly : SettingsOf<S> {
 	using Shared = S::Shared;
-	using Settings = deluge::synth::fp::settings_t<S>;
+	using Settings = deluge::instruments::modern::audio::pool::settings_t<S>;
 	template <class V>
 	using CoefficientsT = S::template CoefficientsT<V>;
 	template <class V>
@@ -348,22 +348,22 @@ struct BlockOnly : SettingsOf<S> {
 	template <class V>
 	using StateT = S::template StateT<V>;
 	static CoefficientsT<f32> coefficients(const Shared& shared, const NoteOn& on)
-	requires(!deluge::synth::fp::has_settings<S>)
+	requires(!deluge::instruments::modern::audio::pool::has_settings<S>)
 	{
 		return S::coefficients(shared, on);
 	}
 	static StateT<f32> start(const Shared& shared, const NoteOn& on)
-	requires(!deluge::synth::fp::has_settings<S>)
+	requires(!deluge::instruments::modern::audio::pool::has_settings<S>)
 	{
 		return S::start(shared, on);
 	}
 	static CoefficientsT<f32> coefficients(const Shared& shared, const Settings& settings, const NoteOn& on)
-	requires deluge::synth::fp::has_settings<S>
+	requires deluge::instruments::modern::audio::pool::has_settings<S>
 	{
 		return S::coefficients(shared, settings, on);
 	}
 	static StateT<f32> start(const Shared& shared, const Settings& settings, const NoteOn& on)
-	requires deluge::synth::fp::has_settings<S>
+	requires deluge::instruments::modern::audio::pool::has_settings<S>
 	{
 		return S::start(shared, settings, on);
 	}
@@ -373,19 +373,19 @@ struct BlockOnly : SettingsOf<S> {
 		S::render_block(shared, c, b, st, io);
 	}
 	static void release(const Shared& shared, const CoefficientsT<f32>& c, StateT<f32>& st, uint32_t at)
-	requires deluge::synth::fp::has_release<S>
+	requires deluge::instruments::modern::audio::pool::has_release<S>
 	{
 		S::release(shared, c, st, at);
 	}
 	static bool finished(const StateT<f32>& st)
-	requires deluge::synth::fp::has_finished<S>
+	requires deluge::instruments::modern::audio::pool::has_finished<S>
 	{
 		return S::finished(st);
 	}
 };
 
 /// A part's mix gains in the specs: different per note, so a wrong lane's gain shows.
-inline deluge::synth::fp::StereoGain test_gain(const NoteOn& on) {
+inline deluge::instruments::modern::audio::pool::StereoGain test_gain(const NoteOn& on) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	return {.left = 0.25f * on.note / 64.f, .right = 0.5f - (on.note / 512.f)};
 }
@@ -400,11 +400,12 @@ void bank_order_mix(const P& pool, std::size_t n, std::span<f32> left, std::span
 		std::size_t bank;
 		std::size_t lane;
 		std::size_t slot;
-		deluge::synth::fp::StereoGain gain;
+		deluge::instruments::modern::audio::pool::StereoGain gain;
 	};
 	std::vector<Placed> placed;
 	pool.for_each_part([&](std::size_t slot, const typename P::Part& part) {
-		const std::size_t bank = part.at.width == deluge::synth::fp::Width::Poly4 ? part.at.bank : 1000;
+		const std::size_t bank =
+		    part.at.width == deluge::instruments::modern::audio::pool::Width::Poly4 ? part.at.bank : 1000;
 		placed.push_back({bank, part.at.lane, slot, test_gain(part.on)});
 	});
 	std::sort(placed.begin(), placed.end(),
@@ -459,8 +460,8 @@ struct Twin {
 		pool.b->set_shared(shared);
 	}
 	/// Both pools' Shared from the next block.
-	void set_shared(const typename A::Shared& shared,
-	                deluge::synth::fp::Change change = deluge::synth::fp::Change::Crossfade) {
+	void set_shared(const typename A::Shared& shared, deluge::instruments::modern::audio::pool::Change change =
+	                                                      deluge::instruments::modern::audio::pool::Change::Crossfade) {
 		pool.a->set_shared(shared, change);
 		pool.b->set_shared(shared, change);
 	}
@@ -492,7 +493,7 @@ struct Twin {
 		pool.b->render(block_length, controls);
 		pool.layout_differs += pool.a->live_parts() != pool.b->live_parts() ? 1 : 0;
 		pool.a->for_each_part([&](std::size_t slot, const typename A::Part& part) {
-			if (part.at.width == deluge::synth::fp::Width::None) {
+			if (part.at.width == deluge::instruments::modern::audio::pool::Width::None) {
 				return; // not placed: it keeps no block (mix_both compares a part running ahead)
 			}
 			for (std::size_t i = 0; i < block_length; ++i) {
@@ -511,8 +512,9 @@ struct Twin {
 		std::vector<f32> b_r(block_length, 0.f);
 		const auto gain = [this](const auto& part) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-			const deluge::synth::fp::StereoGain g = test_gain(part.on);
-			return deluge::synth::fp::StereoGain{.left = g.left * gain_scale, .right = g.right * gain_scale};
+			const deluge::instruments::modern::audio::pool::StereoGain g = test_gain(part.on);
+			return deluge::instruments::modern::audio::pool::StereoGain{.left = g.left * gain_scale,
+			                                                            .right = g.right * gain_scale};
 		};
 		pool.a->render_into(block_length, controls, gain, a_l, a_r);
 		pool.b->render_into(block_length, controls, gain, b_l, b_r);

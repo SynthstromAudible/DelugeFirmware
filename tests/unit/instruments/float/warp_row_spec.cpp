@@ -7,12 +7,7 @@
 #include "instruments/float/rows/warp_row.h"
 #include "plugin/types/mod_space.h"
 #include "serialization/value.h"
-#include "synth/pool/bank_shapes.h"
-#include "synth/pool/filter_amp_stage.h"
-#include "synth/pool/owned_pool.h"
-#include "synth/pool/shaper_stage.h"
-#include "synth/pool/stage.h"
-#include "synth/pool/tone.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <algorithm>
 #include <array>
@@ -27,9 +22,6 @@
 #include <tuple>
 #include <vector>
 
-#include "synth/pool/voice_pool.h"
-#include "synth/pool/warp_voice.h"
-
 #include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -42,7 +34,7 @@ namespace {
 
 using namespace deluge::instruments::fp;
 constexpr std::size_t kToneBlock = 64;
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 using deluge::test::filter_amp_is;
 

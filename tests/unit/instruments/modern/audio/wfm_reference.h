@@ -21,8 +21,7 @@
 // each send's timing taken from the grid's rule directly (a lower source's current sample, a higher one's previous, a
 // self send the average of its last two), not from the stage's schedule. The stage must match it bit for bit.
 
-#include "synth/pool/wfm_kernels.h"
-#include "synth/pool/wfm_topology.h"
+import deluge.instruments.modern.audio.pool;
 
 #include <array>
 #include <cstddef>
@@ -36,7 +35,7 @@ import deluge.dsp.fp.warp;
 
 namespace wfm_test {
 
-namespace sfp = deluge::synth::fp;
+namespace sfp = deluge::instruments::modern::audio::pool;
 namespace wt = deluge::dsp::fp::wavetable;
 using deluge::dsp::f32;
 

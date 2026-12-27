@@ -19,9 +19,7 @@
 
 #include "instruments/float/rows/wfm_row.h"
 #include "plugin/types/engine_drawing.h"
-#include "synth/pool/wfm_kernels.h"
-#include "synth/pool/wfm_topology.h"
-#include "synth/pool/wfm_voice.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.fp.wavetable;
@@ -30,9 +28,9 @@ namespace deluge::instruments::fp::drawing {
 
 namespace {
 
-using synth::fp::kWfmOps;
-using synth::fp::WfmOpSound;
-using synth::fp::WfmShape;
+using instruments::modern::audio::pool::kWfmOps;
+using instruments::modern::audio::pool::WfmOpSound;
+using instruments::modern::audio::pool::WfmShape;
 
 /// The band a drawing reads a table at: 64 harmonics, more than 128 columns show.
 constexpr std::size_t kBand = 4;
@@ -57,13 +55,13 @@ float ratio_of(const WfmOpSound& op, std::span<const float> values, std::size_t 
 /// Operator @p op 's read at phase @p p: a sine, or its table at @p position (silence without one).
 float op_read(const WfmOpSound& op, uint32_t p, float position) {
 	if (op.shape == WfmShape::Sine) {
-		return synth::fp::wfm::sine_read<float>(p);
+		return instruments::modern::audio::pool::wfm::sine_read<float>(p);
 	}
 	if (op.table == nullptr) {
 		return 0.f;
 	}
-	const auto q15 =
-	    dsp::fp::wavetable::read_view<float>(*op.table, kBand, p, synth::fp::wfm::clamp_position(position));
+	const auto q15 = dsp::fp::wavetable::read_view<float>(
+	    *op.table, kBand, p, instruments::modern::audio::pool::wfm::clamp_position(position));
 	return q15 * 0x1p-15f * op.table->gain[kBand];
 }
 
@@ -86,7 +84,7 @@ void op_cycle(const WfmRow::Sound& sound, std::span<const float> values, std::si
 		position[k] = value_at(values, wfm_op_param(k, WfmOpParam::Position), 0.f);
 		mod[k] = std::clamp(value_at(values, wfm_op_param(k, WfmOpParam::Mod), 0.f), 0.f, 1.f);
 		const float depth = std::clamp(value_at(values, kWfmPhaseDepthBase + (kWfmOps * k) + to, 0.f), 0.f, 1.f);
-		index[k] = synth::fp::wfm::phase_depth(depth);
+		index[k] = instruments::modern::audio::pool::wfm::phase_depth(depth);
 	}
 	float last = 0.f;
 	float before = 0.f;
@@ -97,12 +95,13 @@ void op_cycle(const WfmRow::Sound& sound, std::span<const float> values, std::si
 				continue;
 			}
 			// A send to itself is the operator's own last two; another's is that operator, read alone
-			const float s = k == to ? synth::fp::wfm::self_level(last, before)
+			const float s = k == to ? instruments::modern::audio::pool::wfm::self_level(last, before)
 			                        : op_read(sound.ops[k], phase_at(i, n, ratio[k]), position[k]);
 			cycles += s * mod[k] * index[k];
 		}
-		const float y =
-		    op_read(sound.ops[to], phase_at(i, n, ratio[to]) + synth::fp::wfm::phase_offset(cycles), position[to]);
+		const float y = op_read(sound.ops[to],
+		                        phase_at(i, n, ratio[to]) + instruments::modern::audio::pool::wfm::phase_offset(cycles),
+		                        position[to]);
 		out[i] = y;
 		before = last;
 		last = y;
