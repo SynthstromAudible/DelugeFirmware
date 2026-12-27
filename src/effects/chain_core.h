@@ -29,6 +29,7 @@
 #include "effects/sidechain.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -82,13 +83,12 @@ struct CoreChange {
 /// reaches the components by name for its hand-overs (the mod FX and granular types, the delay's type and reserves).
 class ChainCore {
 public:
-	/// @param mod_fx_allocator Where the mod FX's ring comes from.
-	/// @param granular_allocator Where the granular's State and ring come from.
+	/// @param memory Where the mod FX's ring and the granular's State and ring come from.
 	/// @param enter What entering Grain does to the granular: Clear for a sound, Keep for a host chain.
 	/// @param arena Where the delay's tapes come from.
 	/// @param last_post_reverb_volume The send and volume's first ramp start; std::nullopt leaves it for the first
 	/// block.
-	ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, EnterGrain enter, DelayArena& arena,
+	ChainCore(plugin::MemoryService& memory, EnterGrain enter, DelayArena& arena,
 	          std::optional<dsp::Q<27>> last_post_reverb_volume);
 	ChainCore(const ChainCore&) = delete;
 	ChainCore& operator=(const ChainCore&) = delete;

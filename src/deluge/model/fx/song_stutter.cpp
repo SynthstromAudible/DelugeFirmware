@@ -26,7 +26,7 @@
 #include "processing/players/playing_value.h"
 
 #include "libdeluge/system.h" // AudioExcludedSection
-#include "model/mod_controllable/mod_fx_allocator.h"
+#include "memory/plugin_memory.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
@@ -46,7 +46,7 @@ namespace {
 constexpr int32_t kStutterSync = 7;
 } // namespace
 
-SongStutter::SongStutter() : fx_{kStutterAllocator} {
+SongStutter::SongStutter() : fx_{deluge::memory::pluginMemory()} {
 }
 
 Error SongStutter::begin(const deluge::effects::ChainCore& owner, const deluge::effects::StutterState& settings,

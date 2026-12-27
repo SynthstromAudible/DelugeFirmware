@@ -21,9 +21,9 @@
 #include "effects/chain_core.h"
 #include "effects/delay_arena.h"
 #include "effects/filter.h"
-#include "effects/mod_fx.h"
 #include "effects/saturation.h"
 #include "effects/stutter.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -65,13 +65,11 @@ struct TrackBlock {
 /// and pan, then the compressor.
 class TrackChain {
 public:
-	/// @brief Build a chain whose mod FX and granular buffers come from the given allocators.
-	/// @param mod_fx_allocator The ring allocator for the mod FX's buffers.
-	/// @param granular_allocator The ring allocator for the granular effect's buffers.
+	/// @brief Build a chain whose mod FX and granular buffers come from the host's memory.
+	/// @param memory Where the mod FX's and the granular's buffers come from.
 	/// @param arena Where the delay's tapes come from. A host chain keeps its grains on entering GRAIN.
 	/// @param post_reverb_volume_neutral The post-reverb volume the first block ramps from.
-	TrackChain(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena,
-	           dsp::Q<27> post_reverb_volume_neutral);
+	TrackChain(plugin::MemoryService& memory, DelayArena& arena, dsp::Q<27> post_reverb_volume_neutral);
 
 	[[nodiscard]] ChainCore& core() { return core_; }
 	[[nodiscard]] const ChainCore& core() const { return core_; }

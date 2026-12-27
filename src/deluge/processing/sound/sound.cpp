@@ -58,7 +58,6 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/codec.h"
-#include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
@@ -70,13 +69,13 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
+#include "memory/plugin_memory.h"
 #include "memory/stack_guard.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
 #include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/preset_rebase.h"
 #include "model/project_bridge/arp_bridge.h"
@@ -207,8 +206,7 @@ void takeKnobsOf(Sound& sound, std::span<const deluge::plugin::RemotePage> pages
 }
 } // namespace
 
-Sound::Sound()
-    : fxSection_{deluge::model::kModFxRingAllocator, deluge::model::kGranularAllocator, deluge::model::delayArena()} {
+Sound::Sound() : fxSection_{deluge::memory::pluginMemory(), deluge::model::delayArena()} {
 
 	// The render walks every Sound's voices from the audio tier, which preempts a note-on anywhere: a publish that
 	// grew the list would move it under that walk. Reserving the engine pool's whole capacity here, before the audio

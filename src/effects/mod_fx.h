@@ -20,6 +20,7 @@
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/words.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -29,11 +30,8 @@ import deluge.dsp.fixed.mod_fx;
 
 namespace deluge::effects {
 
-/// @brief How an owner gives its mod FX memory: the app's heap, or a test's.
-struct RingAllocator {
-	void* (*allocate)(std::size_t bytes); ///< Null when out of memory.
-	void (*release)(void* block);
-};
+/// @brief A ring's alignment, in every effect that holds one.
+inline constexpr std::size_t kRingAlign = 16;
 
 /// @brief A type change's ring: the one allocated before the section, and the one taken back inside it.
 struct RingChange {
@@ -140,9 +138,9 @@ public:
 
 	using Kernel = dsp::fixed::ModFx<>;
 
-	/// @brief Takes the allocator the ring comes from and goes back to.
-	/// @param allocator The allocator for the ring.
-	explicit ModFx(RingAllocator allocator);
+	/// @brief Takes the memory the ring comes from and goes back to.
+	/// @param memory The host's memory: the ring is fast memory (on-chip while there is room).
+	explicit ModFx(plugin::MemoryService& memory);
 	/// @brief Frees the ring.
 	~ModFx();
 	ModFx(const ModFx&) = delete;
@@ -184,7 +182,7 @@ public:
 	[[nodiscard]] const Kernel::State& state() const { return mono_.state(); }
 
 private:
-	RingAllocator allocator_;
+	plugin::MemoryService& memory_;
 	dsp::Mono<Kernel> mono_;
 	std::optional<Kernel::Settings> settings_; ///< The last configured settings.
 	/// Whether the owner has rendered a type with no ring since the ring was last zeroed or handed over: set by such

@@ -22,6 +22,7 @@
 #include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "plugin/memory_service.h"
 import std.compat;
 import deluge.dsp.core;
 
@@ -45,10 +46,9 @@ void ChainCore::finish(CoreChange& change) {
 	mod_fx_.finish(change.ring);
 }
 
-ChainCore::ChainCore(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, EnterGrain enter,
-                     DelayArena& arena, std::optional<dsp::Q<27>> last_post_reverb_volume)
-    : delay_{arena}, mod_fx_{mod_fx_allocator}, granular_{granular_allocator, enter},
-      send_and_volume_{last_post_reverb_volume} {
+ChainCore::ChainCore(plugin::MemoryService& memory, EnterGrain enter, DelayArena& arena,
+                     std::optional<dsp::Q<27>> last_post_reverb_volume)
+    : delay_{arena}, mod_fx_{memory}, granular_{memory, enter}, send_and_volume_{last_post_reverb_volume} {
 }
 
 void ChainCore::render_fx(std::span<dsp::StereoSample> block, const FxInputs& in, dsp::Q<27>& post_fx_volume,

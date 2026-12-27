@@ -21,8 +21,8 @@
 #include "effects/compressor.h"
 #include "effects/delay_arena.h"
 #include "effects/granular.h"
-#include "effects/mod_fx.h"
 #include "effects/state.h"
+#include "plugin/memory_service.h"
 
 import std;
 import deluge.dsp.core;
@@ -34,8 +34,8 @@ constexpr std::array<std::string_view, 7> kOrder{"mod_fx",   "eq",      "delay",
                                                  "bitcrush", "stutter", "compressor"};
 } // namespace
 
-MasterChain::MasterChain(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena)
-    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Keep, arena, dsp::Q<27>{}} {
+MasterChain::MasterChain(plugin::MemoryService& memory, DelayArena& arena)
+    : core_{memory, EnterGrain::Keep, arena, dsp::Q<27>{}} {
 }
 
 bool MasterChain::pre_reverb(std::span<dsp::StereoSample> block, const MasterChainInputs& in, ReverbSend send) {

@@ -764,7 +764,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/mod_controllable/delay_type.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/mod_controllable/delay_type.h" = "all"
 "src/deluge/model/mod_controllable/filters/filter_config.h" = ["song-edit-roundtrip", "ui-scenes-spec"]
-"src/deluge/model/mod_controllable/mod_fx_allocator.h" = { except = ["corpus-guard"] }
 "src/deluge/model/model_log.h" = "all"
 "src/deluge/model/model_stack.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "main-keys", "midi-converter-reference", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-table-check", "param-target-check", "patch-routing", "path-operations", "peak-sidecars", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-collect-channel", "save-roundtrip", "serializer-check", "settings-channel", "song-load-channel", "song-preview-ab", "song-roundtrip", "staging-release", "startup-failsafe", "ui-menu-dump", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "xml-replay-diff"] }
 "src/deluge/model/model_stack.h" = "all"

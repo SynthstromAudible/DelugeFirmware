@@ -27,11 +27,11 @@
 #include "effects/delay.h"
 #include "effects/delay_arena.h"
 #include "effects/filter.h"
-#include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
 #include "effects/words.h"
 #include "plugin/types/sync.h"
+#include "support/memory/hook_memory.h"
 #include "util/synth_noise.h"
 
 #include <array>
@@ -58,8 +58,11 @@ inline void* ring_allocate(std::size_t bytes) {
 inline void ring_release(void* block) {
 	::operator delete(block, std::align_val_t{16});
 }
-/// The mod FX's, the granular's and the stutter's blocks: the general heap.
-inline constexpr fx::RingAllocator kAllocator{.allocate = ring_allocate, .release = ring_release};
+/// The mod FX's, the granular's and the stutter's blocks: the general heap, through a memory service.
+inline deluge::test::HookMemory& memory() {
+	static deluge::test::HookMemory hooks{ring_allocate, ring_release};
+	return hooks;
+}
 
 /// A first-fit heap over one lent region, as the arena's regions are.
 struct Heap {

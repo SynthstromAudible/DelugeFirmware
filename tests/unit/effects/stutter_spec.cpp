@@ -19,10 +19,10 @@
 // begun and ended as its owner hands the tape over, with a counting allocator over two static blocks: each workload as
 // recorded; a failed allocation; a second begin while one plays; and each tape freed once.
 
-#include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
 
+#include "plugin/types/placement.h"
 #include "raw_frame.h"
 #include "stutter_workload_records.h"
 #include "stutter_workloads.h"
@@ -33,6 +33,8 @@
 #include <cstring>
 #include <span>
 #include <tuple>
+
+#include "support/memory/hook_memory.h"
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -95,13 +97,13 @@ void test_release(void* block) {
 	}
 }
 
-constexpr RingAllocator kAllocator{.allocate = test_allocate, .release = test_release};
+deluge::test::HookMemory memory{test_allocate, test_release};
 
 /// @brief The component with the reference's calls: begun by prepare, commit and finish, as its owner hands the tape
 /// over.
 class Owner {
 public:
-	Owner() : fx_(kAllocator) {}
+	Owner() : fx_(memory) {}
 
 	void begin(uint32_t rate, const StutterState& settings, RawFrame /*fill*/ = {}) {
 		StutterChange change = fx_.prepare(rate);
@@ -134,7 +136,7 @@ describe stutter("effects::Stutter", ${
 	});
 
 	it("passes the block through, untouched, while inactive", _ {
-		Stutter fx{kAllocator};
+		Stutter fx{memory};
 		using deluge::dsp::Q;
 		std::array<StereoSample, 4> block{{{Q<31>::from_raw(1), Q<31>::from_raw(2)},
 		                                    {Q<31>::from_raw(3), Q<31>::from_raw(4)},
@@ -149,8 +151,22 @@ describe stutter("effects::Stutter", ${
 		}
 	});
 
+	it("takes its tape from SDRAM, 16-byte aligned", _ {
+		memory.forget();
+		Stutter fx{memory};
+		StutterChange change = fx.prepare(sw::kRate);
+		expect(fx.commit(change, kForward)).to_be_true();
+		fx.finish(change);
+		expect(memory.asked().size()).to_equal(std::size_t{1});
+		expect(std::to_underlying(memory.asked().front().where)).to_equal(std::to_underlying(deluge::plugin::Placement::Large));
+		expect(memory.asked().front().align).to_equal(std::size_t{16});
+		StutterChange end;
+		fx.commit_end(end);
+		fx.finish(end);
+	});
+
 	it("fails the commit and stays inactive when the tape cannot be allocated", _ {
-		Stutter fx{kAllocator};
+		Stutter fx{memory};
 		heap.fail = true;
 		StutterChange change = fx.prepare(sw::kRate);
 		expect(change.acquired).to_be_null();
@@ -162,7 +178,7 @@ describe stutter("effects::Stutter", ${
 	});
 
 	it("moves the tape it holds to released when a second commit begins anew", _ {
-		Stutter fx{kAllocator};
+		Stutter fx{memory};
 		StutterChange first = fx.prepare(sw::kRate);
 		expect(fx.commit(first, kForward)).to_be_true();
 		fx.finish(first);
@@ -181,7 +197,7 @@ describe stutter("effects::Stutter", ${
 
 	it("takes the tape back at the end, and finish frees each tape once", _ {
 		{
-			Stutter fx{kAllocator};
+			Stutter fx{memory};
 			StutterChange begin = fx.prepare(sw::kRate);
 			expect(fx.commit(begin, kForward)).to_be_true();
 			fx.finish(begin);
@@ -200,7 +216,7 @@ describe stutter("effects::Stutter", ${
 
 	it("frees the tape it holds when destroyed", _ {
 		{
-			Stutter fx{kAllocator};
+			Stutter fx{memory};
 			StutterChange begin = fx.prepare(sw::kRate);
 			expect(fx.commit(begin, kForward)).to_be_true();
 			fx.finish(begin);
@@ -211,7 +227,7 @@ describe stutter("effects::Stutter", ${
 
 	it("frees a tape prepare allocated that commit never took", _ {
 		{
-			Stutter fx{kAllocator};
+			Stutter fx{memory};
 			StutterChange unused = fx.prepare(sw::kRate);
 			fx.finish(unused);
 			expect(fx.active()).to_be_false();
