@@ -299,12 +299,20 @@ void keepRowRepeatAhead(NoteRow& row, ModelStackWithNoteRow* thisModelStack, Mod
 	if (at == offset) {
 		if (row.ahead.known && row.ahead.source_length == otherLength && row.ahead.direction == direction
 		    && row.ahead.source == other.notes()) {
+			row.ahead.kept = true;
 			return;
 		}
-		row.take_back_repeat();
+		row.take_back_repeat(offset);
 	}
 	else if (at != model::AheadRepeat::kNone) {
-		row.ahead.clear(); // the render has played into it: the take holds it now
+		// The render has played into it: the take holds it now, all but notes it held past the length the render grew
+		// to (the source's length changed since it was appended), which the next repeat replaces
+		row.ahead.clear();
+		const int32_t past = row.notes().first_at_or_after(offset);
+		if (past < std::ssize(row.notes())) {
+			NoteVector& notes = row.write_notes();
+			notes.erase(notes.begin() + past, notes.end());
+		}
 	}
 	const int32_t before = row.notes().first_at_or_after(offset) - 1;
 	const int32_t beforePos = before >= 0 ? row.notes()[before].pos : model::AheadRepeat::kNone;
@@ -323,6 +331,7 @@ void keepRowRepeatAhead(NoteRow& row, ModelStackWithNoteRow* thisModelStack, Mod
 	row.ahead.source_length = otherLength;
 	row.ahead.direction = direction;
 	row.ahead.at.store(offset, std::memory_order_release);
+	row.ahead.kept = true;
 	channel::note_repeat_held();
 }
 

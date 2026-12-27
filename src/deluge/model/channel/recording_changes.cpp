@@ -77,7 +77,8 @@ private:
 	std::optional<AudioExcludedSection> section_;
 };
 
-/// @return The room for @p kind: a take's finish may use the room kept for it, whose loss loses more than its undo.
+/// @return The room for @p kind: a take's finish and an arrangement take's end may use the room kept for them, whose
+///         loss loses more than their undo.
 std::size_t room_for(RecordingChange::Kind kind) {
 	using Kind = RecordingChange::Kind;
 	const bool kept = kind == Kind::TAKE_FINISHED || kind == Kind::AUDIO_TAKE_FINISHED || kind == Kind::TAKE_ABORTED

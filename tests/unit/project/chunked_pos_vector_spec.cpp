@@ -225,6 +225,21 @@ describe chunked_pos_vector("the model's sorted container of shared chunks", ${
 		expect(shared).to_equal(items.chunk_count());
 	});
 
+	it("a copy made on the render shares no chunk", _ {
+		const Chunked items = chunked_of(2000);
+		deluge::project::set_render_tier_query([] { return true; });
+		const Chunked copy = items;
+		Chunked assigned;
+		assigned = items;
+		deluge::project::set_render_tier_query(nullptr);
+		std::size_t shared = 0;
+		for (std::size_t c = 0; c < items.chunk_count(); c++) {
+			shared += items.shares_chunk_with(copy, c) || items.shares_chunk_with(assigned, c) ? 1 : 0;
+		}
+		expect(shared).to_equal(std::size_t{0});
+		expect(contents(copy)).to_equal(contents(items));
+	});
+
 	it("a write to a copy copies only the chunk it writes", _ {
 		Chunked items = chunked_of(2000);
 		Chunked copy = items;

@@ -453,8 +453,10 @@ public:
 	Error appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWithNoteRow* otherModelStack, int32_t offset,
 	                    int32_t whichRepeatThisIs, int32_t otherClipLength);
 	/// @brief [interaction] Take back the repeat held ahead (deluge::modulation::keepNoteRepeatsAhead()): its notes,
-	///        and the note before it the append changed. The row then holds no repeat.
-	void take_back_repeat();
+	///        and the note before it the append changed, while the row's length @p length is still where it was
+	///        appended; once the render has grown the length into it, its notes are the take's and stay. The row then
+	///        holds no repeat. Holds the render off for the caller's read of @p length to be current.
+	void take_back_repeat(int32_t length);
 	/// @return [render] Whether the row holds the repeat to play from @p offset, its length now.
 	[[nodiscard]] bool repeat_ready(int32_t offset) const { return ahead.at.load(std::memory_order_relaxed) == offset; }
 	/// @brief [render] Grow a take row's own length by @p by at its loop end: the take's length, which the render

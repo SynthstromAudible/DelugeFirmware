@@ -46,7 +46,9 @@ namespace deluge::project {
 /// without searching the spine. Every reader checks the remembered chunk before using it.
 ///
 /// A copy holds the same chunks (share() spells it), and a write to an element of a chunk another holder shares copies
-/// that chunk first, so neither holder sees the other's writes.
+/// that chunk first, so neither holder sees the other's writes. A copy made on the render copies each chunk instead:
+/// a chunk's count changes only on the tiers that edit the model (Shared), so a model write that finds its chunk
+/// unique is never overtaken by the render taking a share of it.
 ///
 /// Every structural edit (insert, erase, reorder, a chunk replaced) runs under one EditGuard from its first read of
 /// the sequence to its last write, its allocations included, as OrderedPosVector's do: the render walks these
@@ -173,12 +175,13 @@ public:
 		return same;
 	}
 
-	/// @brief A copy holding the same chunks. May throw the host's out-of-memory exception (the spine is copied).
-	ChunkedPosVector(const ChunkedPosVector& other) : spine_{other.spine_} {}
+	/// @brief A copy holding the same chunks, or on the render copies of them. May throw the host's out-of-memory
+	///        exception.
+	ChunkedPosVector(const ChunkedPosVector& other) : spine_{copy_of(other.spine_)} {}
 	/// @brief The spine is copied outside the section, the old chunks let go outside it: only the handover is masked.
 	ChunkedPosVector& operator=(const ChunkedPosVector& other) {
 		if (this != &other) {
-			model_vector<Entry> copy = other.spine_;
+			model_vector<Entry> copy = copy_of(other.spine_);
 			{
 				const EditGuard guard{kEdit};
 				spine_.swap(copy);
@@ -620,6 +623,19 @@ private:
 	static constexpr std::size_t kFirstRoom = 4;
 	/// An estimate of a Shared chunk's bytes beyond its elements: the retire link, count and flag, and the vector.
 	static constexpr std::size_t kChunkHeaderBytes = sizeof(RetireLink) + 2 * sizeof(std::uint32_t) + sizeof(Chunk);
+
+	/// @return @p from's entries, holding the same chunks, or on the render copies of them.
+	static model_vector<Entry> copy_of(const model_vector<Entry>& from) {
+		if (!on_render_tier()) {
+			return from;
+		}
+		model_vector<Entry> copy;
+		copy.reserve(from.size());
+		for (const Entry& entry : from) {
+			copy.push_back(Entry{Shared<Chunk>::make(*entry.chunk), entry.end});
+		}
+		return copy;
+	}
 
 	[[nodiscard]] int32_t chunk_start(std::size_t c) const { return c == 0 ? 0 : spine_[c - 1].end; }
 

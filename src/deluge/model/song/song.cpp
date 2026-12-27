@@ -34,6 +34,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -4889,6 +4890,10 @@ void Song::resumeClipsClonedForArrangementRecording() {
 
 		Clip* clonedClip = originalClip->output->getActiveClip();
 		if (clonedClip && clonedClip->beingRecordedFromClip == originalClip) {
+			if (clonedClip->type == ClipType::INSTRUMENT && !deluge::memory::onRenderTier()) {
+				// Its rows end at their length now: an undo's revert unlists the take before a drain could
+				deluge::channel::take_back_repeats(*static_cast<InstrumentClip*>(clonedClip));
+			}
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounterClone =
 			    modelStackClone->addTimelineCounter(clonedClip);
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounterOriginal =

@@ -43,12 +43,14 @@ inline constexpr std::size_t kEarlyNotesPerBlock = 32;
 /// The takes one render block may reach the end of at once: a scene launch's.
 inline constexpr std::size_t kTakesPerBlock = 16;
 /// The changes noted between two drains: one render block's worst case. Each take holds one extend (a clip's newer
-/// extend replaces its older) and reports one finish (TAKE_FINISHED, AUDIO_TAKE_FINISHED or TAKE_ABORTED); the takes
-/// begun report their early notes. A drain runs before every job, so a block's reports rarely meet another's.
-inline constexpr std::size_t kRecordingChanges = (2 * kTakesPerBlock) + kEarlyNotesPerBlock;
-/// Of those, the room only a take's finish may use (TAKE_FINISHED, AUDIO_TAKE_FINISHED, TAKE_ABORTED): early notes
-/// and extends that fill the rest cannot cost a take its finish.
-inline constexpr std::size_t kKeptRoom = kTakesPerBlock;
+/// extend replaces its older) and reports one finish (TAKE_FINISHED, AUDIO_TAKE_FINISHED or TAKE_ABORTED), and an
+/// arrangement take its end as well (ARRANGEMENT_TAKE_ENDED); the takes begun report their early notes. A drain runs
+/// before every job, so a block's reports rarely meet another's.
+inline constexpr std::size_t kRecordingChanges = (3 * kTakesPerBlock) + kEarlyNotesPerBlock;
+/// Of those, the room only a take's finish and an arrangement take's end may use (TAKE_FINISHED, AUDIO_TAKE_FINISHED,
+/// TAKE_ABORTED, ARRANGEMENT_TAKE_ENDED): two for each take, so early notes and extends that fill the rest cannot cost
+/// a take its finish or its end.
+inline constexpr std::size_t kKeptRoom = 2 * kTakesPerBlock;
 
 /// @brief One change the render made to a recording take.
 struct RecordingChange {

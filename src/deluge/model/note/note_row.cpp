@@ -175,10 +175,14 @@ void NoteRow::grow_take_length(int32_t by) {
 	docNoteRow_->loop_length_if_independent = length;
 }
 
-void NoteRow::take_back_repeat() {
+void NoteRow::take_back_repeat(int32_t length) {
 	using deluge::model::AheadRepeat;
 	const int32_t at = ahead.at.load(std::memory_order_relaxed);
 	if (at == AheadRepeat::kNone) {
+		return;
+	}
+	if (at != length) {
+		ahead.clear(); // the render has played into it: the take holds it now
 		return;
 	}
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
@@ -724,7 +728,7 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 		if (wrappingLeft) {
 			iLeft = played - 1;
 		}
-		Note* noteLeft = &write_notes()[iLeft];
+		const Note* noteLeft = &notes()[iLeft];
 		int32_t noteLeftEnd = noteLeft->pos + noteLeft->length;
 		if (wrappingLeft) {
 			noteLeftEnd -= loopLength;
@@ -740,7 +744,7 @@ int32_t NoteRow::attemptNoteAdd(int32_t pos, int32_t length, int32_t velocity, i
 		if (wrappingRight) {
 			iRight = 0;
 		}
-		Note* noteRight = &write_notes()[iRight];
+		const Note* noteRight = &notes()[iRight];
 		int32_t noteRightStart = noteRight->pos;
 		if (wrappingRight) {
 			noteRightStart += loopLength;
@@ -793,7 +797,7 @@ int32_t NoteRow::attemptNoteAddReversed(ModelStackWithNoteRow* modelStack, int32
 		if (wrappingLeft) {
 			iLeft = played - 1;
 		}
-		Note* noteLeft = &write_notes()[iLeft];
+		const Note* noteLeft = &notes()[iLeft];
 		int32_t noteLeftEnd = noteLeft->pos + noteLeft->length;
 		if (wrappingLeft) {
 			noteLeftEnd -= loopLength;

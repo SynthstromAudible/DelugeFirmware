@@ -37,6 +37,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -219,10 +220,10 @@ describe note_records("a row's notes, held in its model record", ${
 		if (from == nullptr || cloned == nullptr) {
 			return;
 		}
-		expect(cloned->notes.shares_chunk_with(from->notes, 0)).to_equal(true);
+		const bool shared_at_clone = cloned->notes.shares_chunk_with(from->notes, 0);
 		spec::add_note(f.clip, kPitch, 1, 6);
-		expect(std::pair{keys_of(cloned->notes).size(), cloned->notes.shares_chunk_with(from->notes, 0)})
-		    .to_equal(std::pair{std::size_t{300}, false});
+		expect(std::tuple{shared_at_clone, keys_of(cloned->notes).size(), cloned->notes.shares_chunk_with(from->notes, 0)})
+		    .to_equal(std::tuple{true, std::size_t{300}, false});
 	});
 
 	it("copies a bound row with no notes of its own, so a clone's record copy is the notes' one copy", _ {

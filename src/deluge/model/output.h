@@ -251,9 +251,8 @@ public:
 
 	virtual int32_t doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) { return 2147483647; }
 	/// @brief [audio] [interaction] Ends the arrangement take recording on this output at @p actualEndPos: the take
-	/// stops
-	///        here, and its length is quantized and its instance ended there by land_arrangement_end(), at once off the
-	///        render, at the drain on it (the render writes no record).
+	///        stops here, and its length is quantized and its instance ended there by land_arrangement_end(), at once
+	///        off the render, at the drain on it (the render writes no record).
 	void endAnyArrangementRecording(Song* song, int32_t actualEndPos, uint32_t timeRemainder);
 	/// @brief [interaction] The arrangement take of @p take, ended at @p end_pos (and @p time_remainder past its tick):
 	///        its length quantized to the arranger's zoom, held off the next instance, and its open instance ended

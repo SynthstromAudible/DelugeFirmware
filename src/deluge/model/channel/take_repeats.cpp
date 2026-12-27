@@ -19,10 +19,12 @@
 #include "definitions_cxx.hpp"
 #include "model/channel/instance_copy.h"
 #include "model/clip/instrument_clip.h"
+#include "model/note/note_row.h"
 #include "model/output.h"
 #include "model/song/song.h"
 #include "modulation/params/staged_repeat.h"
 #include "playback/playback_handler.h"
+#include "project/edit_guard.h"
 
 namespace deluge::channel {
 namespace {
@@ -35,6 +37,11 @@ std::atomic<bool> g_held{false};
 bool recording(const InstrumentClip& take) {
 	return playbackHandler.recording == RecordingMode::ARRANGEMENT && take.beingRecordedFromClip != nullptr
 	       && take.repeats.source.load(std::memory_order_relaxed) != nullptr;
+}
+
+/// @return The length @p row of @p take repeats at: its own, else the clip's.
+int32_t length_of(const InstrumentClip& take, const NoteRow& row) {
+	return row.loopLengthIfIndependent() != 0 ? row.loopLengthIfIndependent() : take.loopLength();
 }
 
 /// @return Whether a row of @p take holds a repeat ahead.
@@ -60,7 +67,17 @@ void top_up_take_repeats(Song& song) {
 		auto& take = static_cast<InstrumentClip&>(*clip);
 		InstrumentClip* source = take.repeats.source.load(std::memory_order_acquire);
 		if (source != nullptr && recording(take)) {
+			for (NoteRow& row : take.noteRows) {
+				row.ahead.kept = false;
+			}
 			modulation::keepNoteRepeatsAhead(song, take, *source);
+			// A row the keep no longer reaches (its source row gone) holds no repeat on
+			const project::EditGuard guard{project::ModelEdit::Nodes};
+			for (NoteRow& row : take.noteRows) {
+				if (!row.ahead.kept) {
+					row.take_back_repeat(length_of(take, row));
+				}
+			}
 			held = true;
 		}
 		else if (holds_repeat(take)) {
@@ -81,8 +98,9 @@ void note_repeat_held() {
 }
 
 void take_back_repeats(InstrumentClip& take) {
+	const project::EditGuard guard{project::ModelEdit::Nodes}; // the lengths current: the render grows them
 	for (NoteRow& row : take.noteRows) {
-		row.take_back_repeat();
+		row.take_back_repeat(length_of(take, row));
 	}
 }
 

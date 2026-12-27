@@ -29,6 +29,7 @@
 #include "model/fx/chain_params.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
+#include "model/note/ahead_repeat.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/output.h"
@@ -268,8 +269,11 @@ RowNotes row_notes(InstrumentClip& clip, int32_t y) {
 InstrumentClip* take_of(spec::SongFixture& f) {
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
-	if (f.clip->clone(stack, true) != Error::NONE) {
-		return nullptr;
+	{
+		const deluge::project::LaneWriteScope fresh{deluge::project::LaneWrite::Fresh}; // the clone's own lanes
+		if (f.clip->clone(stack, true) != Error::NONE) {
+			return nullptr;
+		}
 	}
 	auto* take = static_cast<InstrumentClip*>(stack->getTimelineCounter());
 	take->setSection(255);
@@ -1500,6 +1504,136 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 			stop_recording(*take);
 		}
 		fresh(*f.song);
+	});
+
+	it("refuses a note over another without copying a chunk the row shares", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		spec::add_note(f.clip, 60, 20, 10);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		ModelStackWithNoteRow* rowStack = f.clip->getNoteRowForYNote(60, stack);
+		NoteRow* row = rowStack->getNoteRow();
+		const auto held = row->notes(); // a copy, as a version holds one
+		const int32_t forward = row->attemptNoteAdd(25, 10, 64, deluge::project::kProbabilityValueCount,
+		                                            deluge::project::Iterance{},
+		                                            std::to_underlying(deluge::project::FillMode::OFF), rowStack);
+		const int32_t reversed = row->attemptNoteAddReversed(rowStack, 26, 64, true);
+		expect(std::tuple{forward, reversed, held.shares_chunk_with(row->notes(), 0)})
+		    .to_equal(std::tuple{0, 0, true});
+		fresh(*f.song);
+	});
+
+	it("takes back a take's repeat ahead when the arrangement recording stops on the interaction tier", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, 100, 20);
+		InstrumentClip* reference = reference_of(f);
+		InstrumentClip* take = take_of(f);
+		expect(reference).not_().to_be_null();
+		expect(take).not_().to_be_null();
+		if (reference != nullptr && take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			playbackHandler.recording = RecordingMode::OFF; // as an undo stops it, before its revert unlists the take
+			f.song->resumeClipsClonedForArrangementRecording();
+			expect(std::pair{row_notes(*take, 60), take->getNoteRowForYNote(60)->ahead.at.load()})
+			    .to_equal(std::pair{row_notes(*reference, 60), deluge::model::AheadRepeat::kNone});
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("keeps the notes of a repeat the render has played into when the take stops", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, 100, 20);
+		InstrumentClip* reference = reference_of(f);
+		InstrumentClip* take = take_of(f);
+		expect(reference).not_().to_be_null();
+		expect(take).not_().to_be_null();
+		if (reference != nullptr && take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			append_as_before(f, *reference);
+			render_loop_end(f, *take);
+			stop_recording(*take); // no drain between the loop end and the stop
+			deluge::channel::top_up_take_repeats(*f.song);
+			expect(std::tuple{take->loopLength(), row_notes(*take, 60), take->getNoteRowForYNote(60)->ahead.at.load()})
+			    .to_equal(std::tuple{int32_t{384}, row_notes(*reference, 60), deluge::model::AheadRepeat::kNone});
+		}
+		fresh(*f.song);
+	});
+
+	it("takes back the repeat of a take row whose source row went", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 64, 50, 12);
+		InstrumentClip* reference = reference_of(f);
+		InstrumentClip* take = take_of(f);
+		expect(reference).not_().to_be_null();
+		expect(take).not_().to_be_null();
+		if (reference != nullptr && take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			NoteRow* gone = f.clip->getNoteRowForYNote(60);
+			gone->setY(61); // the source no longer has a row at 60: no take row there repeats
+			deluge::channel::top_up_take_repeats(*f.song);
+			expect(std::pair{row_notes(*take, 60), take->getNoteRowForYNote(60)->ahead.at.load()})
+			    .to_equal(std::pair{row_notes(*reference, 60), deluge::model::AheadRepeat::kNone});
+			gone->setY(60);
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("holds no stale repeat past the length after the source shortened over the loop end", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		f.clip->sequenceDirectionMode = SequenceDirection::REVERSE;
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, 10, 12);
+		InstrumentClip* reference = reference_of(f);
+		InstrumentClip* take = take_of(f);
+		expect(reference).not_().to_be_null();
+		expect(take).not_().to_be_null();
+		if (reference != nullptr && take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song); // the repeat ahead at 192, of the source at 192 long
+			f.clip->setLoopLength(96);                      // shortened before the render reaches the loop end
+			render_loop_end(f, *take);
+			deluge::channel::top_up_take_repeats(*f.song);
+			append_as_before(f, *reference);
+			append_as_before(f, *reference);
+			// The repeat the render played into keeps what was ahead; the next one is the shortened source's alone
+			const auto from = [](RowNotes notes, int32_t pos) {
+				std::erase_if(notes, [pos](const auto& note) { return std::get<0>(note) < pos; });
+				return notes;
+			};
+			expect(std::pair{take->loopLength(), from(row_notes(*take, 60), 288)})
+			    .to_equal(std::pair{int32_t{288}, from(row_notes(*reference, 60), 288)});
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("keeps room for every arrangement take's finish and end when early notes fill the table", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		spec::add_note(f.clip, 60, 0, 12);
+		fresh(*f.song);
+		const uint32_t lost = deluge::channel::recording_changes_lost();
+		for (std::size_t n = 0; n < deluge::channel::kRecordingChanges; n++) {
+			deluge::channel::note_recording_change({.kind = Kind::NOTE_ADDED, .clip = id_of(*f.clip), .row = row_address(f, 60).row, .after = note_of(0, 1)});
+		}
+		for (std::size_t n = 0; n < deluge::channel::kTakesPerBlock; n++) {
+			deluge::channel::note_recording_change({.kind = Kind::TAKE_FINISHED, .clip = id_of(*f.clip)});
+			deluge::channel::note_recording_change({.kind = Kind::ARRANGEMENT_TAKE_ENDED, .clip = id_of(*f.clip)});
+		}
+		expect(deluge::channel::recording_changes_lost()).to_equal(lost + deluge::channel::kKeptRoom);
+		fresh(*f.song); // forgotten: the drain would land the same clip's ends again and again
 	});
 
 	it("counts a probed note-row write on the render tier, as no fault", _ {

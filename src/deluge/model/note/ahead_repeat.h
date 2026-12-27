@@ -25,6 +25,7 @@ struct AheadRepeat {
 		source_length = other.source_length;
 		direction = other.direction;
 		known = other.known;
+		kept = other.kept;
 		return *this;
 	}
 
@@ -34,6 +35,7 @@ struct AheadRepeat {
 		edited_pos = kNone;
 		source = project::NoteSequence{};
 		known = false;
+		kept = false;
 	}
 
 	static constexpr int32_t kNone = -1;
@@ -50,6 +52,9 @@ struct AheadRepeat {
 	int32_t source_length{0};
 	project::SequenceDirection direction{project::SequenceDirection::FORWARD};
 	bool known{false};
+	/// [interaction] The drain's last walk kept this repeat: a held repeat the walk no longer reaches (its source row
+	/// gone) is taken back.
+	bool kept{false};
 };
 
 } // namespace deluge::model
