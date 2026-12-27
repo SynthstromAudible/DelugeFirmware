@@ -440,24 +440,6 @@ void writeDevicesToFile() {
 	}
 	anyChangesToSave = false;
 
-	bool anyWorthWritting = dinMIDIPorts.worthWritingToFile() || upstreamUSBMIDICable1.worthWritingToFile()
-	                        || upstreamUSBMIDICable2.worthWritingToFile();
-	if (!anyWorthWritting) {
-		for (int32_t d = 0; d < hostedMIDIDevices.getNumElements(); d++) {
-			MIDICableUSBHosted* device = (MIDICableUSBHosted*)hostedMIDIDevices.getElement(d);
-			if (device->worthWritingToFile()) {
-				anyWorthWritting = true;
-				break;
-			}
-		}
-	}
-
-	if (!anyWorthWritting) {
-		// If still here, nothing worth writing. Delete the file if there was one.
-		f_unlink(MIDI_DEVICES_XML); // May give error, but no real consequence from that.
-		return;
-	}
-
 	Error error = StorageManager::createXMLFile(MIDI_DEVICES_XML, smSerializer, true);
 	if (error != Error::NONE) {
 		return;
@@ -469,15 +451,11 @@ void writeDevicesToFile() {
 	writer.writeEarliestCompatibleFirmwareVersion("4.0.0");
 	writer.writeOpeningTagEnd();
 
-	if (dinMIDIPorts.worthWritingToFile()) {
-		dinMIDIPorts.writeToFile(writer, "dinPorts");
-	}
-	if (upstreamUSBMIDICable1.worthWritingToFile()) {
-		upstreamUSBMIDICable1.writeToFile(writer, "upstreamUSBDevice");
-	}
-	if (upstreamUSBMIDICable2.worthWritingToFile()) {
-		upstreamUSBMIDICable2.writeToFile(writer, "upstreamUSBDevice2");
-	}
+	// The built-in ports are always written, because their defaults aren't all the ones worthWritingToFile() compares
+	// against.
+	dinMIDIPorts.writeToFile(writer, "dinPorts");
+	upstreamUSBMIDICable1.writeToFile(writer, "upstreamUSBDevice");
+	upstreamUSBMIDICable2.writeToFile(writer, "upstreamUSBDevice2");
 
 	for (int32_t d = 0; d < hostedMIDIDevices.getNumElements(); d++) {
 		MIDICableUSBHosted* device = (MIDICableUSBHosted*)hostedMIDIDevices.getElement(d);

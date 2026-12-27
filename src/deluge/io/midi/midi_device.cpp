@@ -191,6 +191,14 @@ void MIDICable::writePorts(Serializer& writer) {
 // Not to be called for MIDICableUSBHosted. readAHostedDeviceFromFile() handles that and needs to read the name and
 // ids.
 void MIDICable::readFromFile(Deserializer& reader) {
+	// MIDIPort::readFromFile() won't overwrite zones which are already set, and disabled zones are simply absent from
+	// the file. So start with all zones off - unless there are unsaved changes, which take priority over the file.
+	if (!MIDIDeviceManager::anyChangesToSave) {
+		for (auto& port : ports) {
+			port = MIDIPort{};
+		}
+	}
+
 	char const* tagName;
 	while (*(tagName = reader.readNextTagOrAttributeName())) {
 
