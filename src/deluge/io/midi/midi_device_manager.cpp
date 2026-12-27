@@ -23,6 +23,8 @@
 #include "hid/display/display.h"
 #include "io/midi/cable_types/din.h"
 #include "io/midi/cable_types/usb_device_cable.h"
+#include "io/midi/cable_types/usb_hosted.h"
+#include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
@@ -85,7 +87,9 @@ void slowRoutine() {
 
 		// This routine placed here because for whatever reason we can't send sysex from hostedDeviceConfigured
 		if (device->freshly_connected) {
-			device->hookOnConnected();
+			if (SpecificMidiDevice* specificDevice = getSpecificMidiDevice(*device)) {
+				specificDevice->hookOnConnected();
+			}
 			device->freshly_connected = false; // Must be set to false here or the hook will run forever
 		}
 	}
@@ -126,6 +130,10 @@ MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(String* name, uint16_
 			if (vendorId) {
 				device->vendorId = vendorId;
 				device->productId = productId;
+				// It may be only now that its ID says it's one
+				if (getSpecificMidiDevice(*device) == nullptr) {
+					createSpecificMidiDevice(*device);
+				}
 			}
 
 			return device;
@@ -150,35 +158,11 @@ MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(String* name, uint16_
 		return nullptr;
 	}
 
-	MIDICableUSBHosted* device = nullptr;
-
-	SpecificMidiDeviceType devType = getSpecificMidiDeviceType(vendorId, productId);
-	if (devType == SpecificMidiDeviceType::LUMI_KEYS) {
-		void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDIDeviceLumiKeys));
-		if (!memory) {
-			return nullptr;
-		}
-
-		MIDIDeviceLumiKeys* instDevice = new (memory) MIDIDeviceLumiKeys();
-		device = instDevice;
+	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDICableUSBHosted));
+	if (!memory) {
+		return nullptr;
 	}
-	else if (devType == SpecificMidiDeviceType::LAUNCH_CONTROL_XL) {
-		void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDIDeviceLaunchControlXL));
-		if (!memory) {
-			return nullptr;
-		}
-
-		device = new (memory) MIDIDeviceLaunchControlXL();
-	}
-	else {
-		void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDICableUSBHosted));
-		if (!memory) {
-			return nullptr;
-		}
-
-		MIDICableUSBHosted* instDevice = new (memory) MIDICableUSBHosted();
-		device = instDevice;
-	}
+	auto* device = new (memory) MIDICableUSBHosted();
 
 	if (gotAName) {
 		device->name.set(name);
@@ -193,6 +177,8 @@ MIDICableUSBHosted* getOrCreateHostedMIDIDeviceFromDetails(String* name, uint16_
 		FREEZE_WITH_ERROR("E405");
 	}
 #endif
+
+	createSpecificMidiDevice(*device);
 
 	return device;
 }
@@ -484,9 +470,8 @@ void writeDevicesToFile() {
 		if (device->worthWritingToFile()) {
 			device->writeToFile(writer, "hostedUSBDevice");
 		}
-		// Stow this for the hook  point later
-		device->hookOnWriteHostedDeviceToFile();
 	}
+	iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook::HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE);
 
 	writer.writeClosingTag("midiDevices");
 

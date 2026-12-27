@@ -17,14 +17,95 @@
 
 #pragma once
 
-#include "io/midi/device_specific/midi_device_launch_control_xl.h" // IWYU pragma: export
-#include "io/midi/device_specific/midi_device_lumi_keys.h"         // IWYU pragma: export
 #include "io/midi/midi_device.h"
 
-enum class SpecificMidiDeviceType { NONE = 0, LUMI_KEYS = 1, LAUNCH_CONTROL_XL = 2 };
+class MIDICableUSBHosted;
 
-SpecificMidiDeviceType getSpecificMidiDeviceType(uint16_t vendorId, uint16_t productId);
+/// Something the Deluge treats specially: it responds to hooks by sending the device MIDI messages of its own. It's
+/// separate from the cable it's connected by, which can be of any kind - USB either way round, or DIN.
+///
+/// Hooks reach every one of these there is, from when it's constructed until it's destroyed.
+class SpecificMidiDevice {
+public:
+	explicit SpecificMidiDevice(MIDICable& cable);
+	virtual ~SpecificMidiDevice();
+	SpecificMidiDevice(SpecificMidiDevice const&) = delete;
+	SpecificMidiDevice& operator=(SpecificMidiDevice const&) = delete;
 
-MIDICableUSBHosted* getSpecificDeviceFromMIDICable(MIDICable& sourceDevice);
+	/// @name Hooks
+	/// @{
 
-void iterateAndCallSpecificDeviceHook(MIDICableUSBHosted::Hook hook);
+	// Add new hooks to the below list.
+
+	// Gets called once for each freshly connected hosted device.
+	virtual void hookOnConnected() {};
+
+	// Gets called when something happens that changes the root note
+	virtual void hookOnChangeRootNote() {};
+
+	// Gets called when something happens that changes the scale/mode
+	virtual void hookOnChangeScale() {};
+
+	// Gets called when entering Scale Mode in a clip
+	virtual void hookOnEnterScaleMode() {};
+
+	// Gets called when exiting Scale Mode in a clip
+	virtual void hookOnExitScaleMode() {};
+
+	// Gets called when learning/unlearning a midi device to a clip
+	virtual void hookOnMIDILearn() {};
+
+	// Gets called when recalculating colour in clip mode
+	virtual void hookOnRecalculateColour() {};
+
+	// Gets called when transitioning to ArrangerView
+	virtual void hookOnTransitionToArrangerView() {};
+
+	// Gets called when transitioning to ClipView
+	virtual void hookOnTransitionToClipView() {};
+
+	// Gets called when transitioning to SessionView
+	virtual void hookOnTransitionToSessionView() {};
+
+	// Gets called when hosted device info is saved to XML (usually after changing settings)
+	virtual void hookOnWriteHostedDeviceToFile() {};
+
+	// Add an entry to this enum if adding new virtual hook functions above
+	enum class Hook {
+		HOOK_ON_CONNECTED = 0,
+		HOOK_ON_CHANGE_ROOT_NOTE,
+		HOOK_ON_CHANGE_SCALE,
+		HOOK_ON_ENTER_SCALE_MODE,
+		HOOK_ON_EXIT_SCALE_MODE,
+		HOOK_ON_MIDI_LEARN,
+		HOOK_ON_RECALCULATE_COLOUR,
+		HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,
+		HOOK_ON_TRANSITION_TO_CLIP_VIEW,
+		HOOK_ON_TRANSITION_TO_SESSION_VIEW,
+		HOOK_ON_WRITE_HOSTED_DEVICE_TO_FILE
+	};
+
+	/// @}
+
+	// Ensure to add a case to this function when adding new hooks
+	void callHook(Hook hook);
+
+	/// What the device is connected by, though it may be unplugged at the moment
+	MIDICable& cable;
+
+private:
+	friend SpecificMidiDevice* getSpecificMidiDevice(MIDICable const& cable);
+	friend void iterateAndCallSpecificDeviceHook(Hook hook);
+
+	// All of them, as a linked list
+	static SpecificMidiDevice* first;
+	SpecificMidiDevice* next;
+};
+
+/// Create the specific device for a hosted USB cable, if its vendor and product ID are of one
+void createSpecificMidiDevice(MIDICableUSBHosted& cable);
+
+/// The specific device connected by this cable, or null if there's none
+SpecificMidiDevice* getSpecificMidiDevice(MIDICable const& cable);
+
+void iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook hook);

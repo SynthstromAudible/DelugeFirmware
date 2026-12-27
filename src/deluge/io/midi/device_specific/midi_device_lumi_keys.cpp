@@ -17,7 +17,6 @@
 
 #include "io/midi/device_specific/midi_device_lumi_keys.h"
 #include "gui/ui/ui.h"
-#include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
@@ -35,8 +34,8 @@ bool MIDIDeviceLumiKeys::matchesVendorProduct(uint16_t vendorId, uint16_t produc
 }
 
 void MIDIDeviceLumiKeys::hookOnConnected() {
-	uint8_t upperZoneLastChannel = this->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeUpperZoneLastMemberChannel;
-	uint8_t lowerZoneLastChannel = this->ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeLowerZoneLastMemberChannel;
+	uint8_t upperZoneLastChannel = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeUpperZoneLastMemberChannel;
+	uint8_t lowerZoneLastChannel = cable.ports[MIDI_DIRECTION_INPUT_TO_DELUGE].mpeLowerZoneLastMemberChannel;
 
 	Scale currentScale = determineScaleAndRootNoteOffsetFromNotes(currentSong->key.modeNotes);
 
@@ -117,11 +116,8 @@ void MIDIDeviceLumiKeys::hookOnRecalculateColour() {
 	if (clip) {
 		// Determine if learned device on the current clip is the same as this one
 		LearnedMIDI* midiInput = &(((MelodicInstrument*)clip->output)->midiInput);
-		if (midiInput->containsSomething() && midiInput->cable) {
-			if (midiInput->cable->getDisplayName() == getDisplayName()
-			    && midiInput->cable->connectionFlags == connectionFlags) {
-				learnedToCurrentClip = true;
-			}
+		if (midiInput->containsSomething() && midiInput->cable == &cable) {
+			learnedToCurrentClip = true;
 		}
 
 		bool applicableUIMode = isUIModeActive(UI_MODE_NONE) || isUIModeActive(UI_MODE_MIDI_LEARN)
@@ -175,7 +171,7 @@ void MIDIDeviceLumiKeys::sendLumiCommand(uint8_t* command, uint8_t length) {
 	sysexMsg[14] = sysexChecksum(&sysexMsg[6], 8);
 	sysexMsg[15] = MIDI_DEVICE_LUMI_KEYS_SYSEX_END;
 
-	sendSysex(sysexMsg, 16);
+	cable.sendSysex(sysexMsg, 16);
 }
 
 /// @brief Fills the first 6 values at the pointer location with a 7-bit, offset representation of the 32-bit signed

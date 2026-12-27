@@ -17,6 +17,7 @@
 
 #include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "OSLikeStuff/scheduler_api.h"
+#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_follow.h"
 #include "model/settings/runtime_feature_settings.h"

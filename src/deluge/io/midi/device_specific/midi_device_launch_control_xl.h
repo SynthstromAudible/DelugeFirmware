@@ -17,15 +17,17 @@
 
 #pragma once
 
-#include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/device_specific/launch_control_xl_sysex.h"
+#include "io/midi/device_specific/specific_midi_device.h"
 #include <cstdint>
 
 /// A Novation Launch Control XL (MK1/MK2), whose mute / solo buttons MIDI Follow lights
 /// (MidiFollow::trackFeedbackChanged()). Plugged into the Deluge, it's one of these, known by its USB ID. Through a
 /// computer, it's whatever answers the identity request on USB port 3, the SysEx port
-class MIDIDeviceLaunchControlXL final : public MIDICableUSBHosted {
+class MIDIDeviceLaunchControlXL final : public SpecificMidiDevice {
 public:
+	using SpecificMidiDevice::SpecificMidiDevice;
+
 	static bool matchesVendorProduct(uint16_t vendor_id, uint16_t product_id) {
 		return vendor_id == 0x1235 && product_id == 0x0061;
 	}
