@@ -318,9 +318,11 @@ void warp_cycles(const WarpRow::Sound& sound, std::span<const float> values, uin
 	for (const float x : dry) {
 		peak = std::max(peak, std::abs(x));
 	}
+#pragma clang loop vectorize(disable) interleave(disable) // a drawing's cycle, once a redraw: nothing to gain
 	for (float& x : live) {
 		x /= peak;
 	}
+#pragma clang loop vectorize(disable) interleave(disable) // a drawing's cycle, once a redraw: nothing to gain
 	for (float& x : dry) {
 		x /= peak;
 	}
