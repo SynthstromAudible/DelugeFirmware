@@ -77,6 +77,9 @@ public:
 	                                             FoldRule rule = FoldRule::Always);
 	/// @return The pairs it holds.
 	[[nodiscard]] const project::CapturedVersions& pairs() const noexcept { return pairs_; }
+	/// @brief Drops its note-row and clip-field pairs of @p clips: clips the step itself removes on undo, which take
+	///        their rows and fields with them (the render writes them past any version a pair could hold).
+	void drop_pairs_of_clips(std::span<const project::ClipId> clips);
 	/// @brief Adds to @p into each sample file its apply binds: an audio clip's that its record goes back to.
 	void files_needed(std::vector<std::string>& into) const;
 	/// @return The run its pairs are of (StepOpening::run), or none.
@@ -124,6 +127,10 @@ private:
 void for_each_row_pair(
     const Action& step,
     deluge::base::function_ref<void(const project::PairsOf<project::NoteRowRecords>::value_type&)> visit);
+
+/// @brief Drops the note-row and clip-field pairs of @p clips from each of @p step's record pairs
+///        (RecordPairs::drop_pairs_of_clips).
+void drop_pairs_of_clips(Action& step, std::span<const project::ClipId> clips);
 
 /// @return The row @p address names as @p step's row pairs hold it before the step (the oldest record's, where two
 ///         hold it), or null where they hold none or the step made it.
