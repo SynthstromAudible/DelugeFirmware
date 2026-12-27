@@ -134,7 +134,7 @@ public:
 	/// @brief Open on @p entry, over @p clip (none in the arrangement), the context rebuilt from the model.
 	void open(const bind::AutomationEntry& entry, std::optional<project::ClipAddress> clip, const project::Song* model);
 	/// @brief As a root view opens it: the entry the host last set (`AutomationEntry::Mode::RESUME` by default).
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	/// @brief @p entry the entry an `open` without one takes while @p switch_root runs, as the host's
 	///        `RootViews::to_automation` switches the root to the view: an entry no open took ends with the switch, so
 	///        a later open (an undo coming back) resumes.

@@ -54,6 +54,9 @@ public:
 	///                 registry whose span is repointed afterwards is seen by the stack.
 	explicit SceneStack(const SceneRegistry& registry) : reg_(registry) {}
 
+	/// @brief The scene table the stack takes its scenes from: a scene by kind, whether or not it is stacked.
+	[[nodiscard]] const SceneRegistry& registry() const { return reg_; }
+
 	/// @name Operations
 	/// Every one of these marks the stack changed, so the shell re-queries greyout and the
 	/// composition gates on its next tick.

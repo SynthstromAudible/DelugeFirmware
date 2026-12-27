@@ -5,9 +5,12 @@
 #include "gui/ui/ui.h"         // send_engine_decisions
 #include "libdeluge/control_surface.h"
 #include "libdeluge/encoder_io.h"
+#include "model/edits/clip_address_for.h"
+#include "model/song/song.h"
 #include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
+#include "project/clip_address.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -16,7 +19,9 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/performance/performance_scene.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 
@@ -79,6 +84,26 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 	// What the pass left held decides what the engine may do until the next.
 	deluge::gui::ui::send_engine_decisions();
 	return wake;
+}
+
+namespace {
+
+/// @brief The song's current clip, where the root views open.
+std::optional<deluge::project::ClipAddress> current_clip() {
+	const ::Clip* const clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
+	return clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
+}
+
+} // namespace
+
+bool App::open_root(deluge::ui::shell::SceneKind kind) {
+	return deluge::ui::scenes::open_root(shell_.stack(), kind, current_clip(),
+	                                     currentSong != nullptr ? &currentSong->project : nullptr);
+}
+
+bool App::open_root_beneath(deluge::ui::shell::SceneKind kind) {
+	return deluge::ui::scenes::open_root(shell_.stack(), kind, current_clip(),
+	                                     currentSong != nullptr ? &currentSong->project : nullptr, true);
 }
 
 std::optional<uint32_t> App::shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool /*fed*/) {

@@ -81,7 +81,7 @@ public:
 	void open(const project::Song* model);
 	/// @brief As a root view opens it: on the song's record. The session shows every clip, so the current clip it is
 	///        given is kept only for the root view's question (`clip()`).
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model) {
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override {
 		clip_ = clip;
 		open(model);
 	}

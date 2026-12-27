@@ -251,6 +251,7 @@ public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 	[[nodiscard]] RootFacts root_facts() const override { return facts; }
+	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
 
 	RootFacts facts;
 };

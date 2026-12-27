@@ -124,11 +124,7 @@ public:
 
 	bool opened() override {
 		ShellRuntime& rt = runtime_();
-		rootScene().root_opening();
-		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
-		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
-		             currentSong != nullptr ? &currentSong->project : nullptr);
-		if (!rt.shell().stack().replace_root(deluge::ui::shell::SceneId{kind_, 0})) {
+		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind_, currentClip(), currentModel())) {
 			return false;
 		}
 		rt.setRootHost(this);
@@ -144,11 +140,7 @@ public:
 	///        opens on the current clip at the shell's root, under what the shell already shows, with no focus.
 	void openedInBackground() {
 		ShellRuntime& rt = runtime_();
-		rootScene().root_opening();
-		::Clip* clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
-		scene().open(clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt,
-		             currentSong != nullptr ? &currentSong->project : nullptr);
-		if (!rt.shell().stack().insert_root(deluge::ui::shell::SceneId{kind_, 0})) {
+		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind_, currentClip(), currentModel(), true)) {
 			return;
 		}
 		rt.setRootHost(this);
@@ -593,6 +585,16 @@ private:
 
 	/// @return Whether legacy's pads are animating away from or into a view (a clip collapsing into the song, an
 	///         explode or implode): not one the shell plays, which its tick draws.
+	/// @brief The song's current clip, where the view opens.
+	[[nodiscard]] static std::optional<deluge::project::ClipAddress> currentClip() {
+		::Clip* const clip = currentSong != nullptr ? currentSong->getCurrentClip() : nullptr;
+		return clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
+	}
+	/// @brief The song's model the view opens over.
+	[[nodiscard]] static const deluge::project::Song* currentModel() {
+		return currentSong != nullptr ? &currentSong->project : nullptr;
+	}
+
 	[[nodiscard]] static bool legacyAnimating() {
 		using enum deluge::gui::ClipTransitionHold;
 		const deluge::gui::ClipTransitionHold transition = deluge::gui::clip_transition_hold();

@@ -47,7 +47,7 @@ inline constexpr shell::SceneKind kKeyboardSceneKind =
 class KeyboardScene final : public RootScene {
 public:
 	/// @brief Open on the current clip: its layout made valid for its kind, the scroll put in range.
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		controls_.set_ports(ports);

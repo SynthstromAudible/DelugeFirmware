@@ -11,6 +11,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
 import std;
@@ -68,6 +69,16 @@ public:
 
 	/// @brief The shell the services serve.
 	[[nodiscard]] deluge::ui::shell::Shell& shell() { return shell_; }
+
+	/// @name The root view
+	/// @{
+	/// @brief Open the root scene of @p kind as the view, on the song's current clip (`scenes::open_root`).
+	/// @return Whether the stack took it; false for a kind with no root scene.
+	bool open_root(deluge::ui::shell::SceneKind kind);
+	/// @brief As `open_root`, beneath the scenes open over the root rather than in their place: the stack's root is
+	///        inserted under them.
+	bool open_root_beneath(deluge::ui::shell::SceneKind kind);
+	/// @}
 
 	/// @name The services
 	/// @{

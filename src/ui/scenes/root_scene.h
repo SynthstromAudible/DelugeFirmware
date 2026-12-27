@@ -8,6 +8,7 @@
 /// views and the automation view. The gold knobs, the global controls and the settings menu act differently over each,
 /// and they ask the root its facts at the moment they act, so a fact is never older than the root's own state.
 
+#include "project/clip_address.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -15,6 +16,10 @@
 #include "ui/widgets/core/input.h"
 
 import std.compat;
+
+namespace deluge::project {
+class Song;
+}
 
 namespace deluge::ui::scenes {
 
@@ -91,6 +96,9 @@ public:
 	[[nodiscard]] bool is_root() const final { return true; }
 	/// @brief The view's facts now.
 	[[nodiscard]] virtual RootFacts root_facts() const = 0;
+	/// @brief Open the view on @p clip (none: the song's view, or the view keeps what it showed) over @p model, before
+	///        the stack takes it as the root.
+	virtual void open(std::optional<project::ClipAddress> clip, const project::Song* model) = 0;
 
 	/// @name The view's part in the host's steps
 	/// Each runs where the host takes the step, beside the shell's own lifecycle; the defaults take nothing and do
@@ -187,6 +195,28 @@ public:
 		return {};
 	}
 	return static_cast<const RootScene*>(root)->root_facts();
+}
+
+/// @brief The root scene of @p kind in @p stack's table, whether or not it is stacked; null for a kind with none.
+[[nodiscard]] inline RootScene* root_scene_of(const shell::SceneStack& stack, shell::SceneKind kind) {
+	shell::Scene* const scene = stack.registry().find(kind);
+	return scene != nullptr && scene->is_root() ? static_cast<RootScene*>(scene) : nullptr;
+}
+
+/// @brief Open the root scene of @p kind as @p stack's root: its model writes (`RootScene::root_opening`), the scene
+///        opened on @p clip over @p model, then the stack's root replaced with it, or with @p beneath inserted under
+///        the scenes open over the root.
+/// @return Whether the stack took it; false for a kind with no root scene.
+inline bool open_root(shell::SceneStack& stack, shell::SceneKind kind, std::optional<project::ClipAddress> clip,
+                      const project::Song* model, bool beneath = false) {
+	RootScene* const scene = root_scene_of(stack, kind);
+	if (scene == nullptr) {
+		return false;
+	}
+	scene->root_opening();
+	scene->open(clip, model);
+	const shell::SceneId id{.kind = kind, .arg = 0};
+	return beneath ? stack.insert_root(id) : stack.replace_root(id);
 }
 
 /// @brief Whether @p stack's root view is the scene that takes input: nothing that takes input is open over it.

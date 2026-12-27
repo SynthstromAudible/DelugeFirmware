@@ -83,7 +83,7 @@ struct GridCells {
 class InstrumentClipScene final : public RootScene {
 public:
 	/// @brief Show @p clip of @p model, at the song's stored scroll and zoom.
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
 	/// @brief The song's scroll and zoom were put back (an undo's): the scene takes them.
 	void navigation_restored();

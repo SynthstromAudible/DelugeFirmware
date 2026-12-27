@@ -3,6 +3,7 @@
 /// @file
 /// @brief A root view whose facts a spec sets, registered beside the app's scenes at a kind of its own.
 
+#include "project/clip_address.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/shell/scene.h"
@@ -23,6 +24,7 @@ public:
 		return shell::Result::unhandled();
 	}
 	[[nodiscard]] RootFacts root_facts() const override { return facts; }
+	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
 
 	RootFacts facts;
 };

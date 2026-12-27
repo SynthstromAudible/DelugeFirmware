@@ -44,7 +44,7 @@ public:
 	/// @brief Bind the scene for a visit: the song's model (the root host's contract; the clip is kept only for it).
 	///        The first visit of a boot starts on the default layout and asks for the card's layout file; later visits
 	///        find the columns, presses and edits as they were left.
-	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
+	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model) override;
 	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes, which
 	///        here only rebinds.
 	[[nodiscard]] const std::optional<deluge::project::ClipAddress>& clip() const { return clip_; }

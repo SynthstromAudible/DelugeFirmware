@@ -118,7 +118,7 @@ public:
 	/// @param clip  The clip to show; nullopt leaves the scene with nothing to draw.
 	/// @param model The song's record, which holds the clip's record and its track's rows; null is treated as
 	///              "no clip". Borrowed, not owned; it must outlive the scene's use of it.
-	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model);
+	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model) override;
 
 	/// @brief Install the ports the scene reads and writes through: the app installs its own at boot
 	///        (`deluge::ports::install_scene_ports`), a spec the app's or a copy with fakes in it.

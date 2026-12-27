@@ -69,7 +69,7 @@ class ArrangerScene final : public RootScene {
 public:
 	/// @brief As a root view opens it: on the song's record. The arranger shows every track, so the current clip it is
 	///        given is kept only for the root view's question (`clip()`).
-	void open(std::optional<project::ClipAddress> clip, const project::Song* model);
+	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	/// @brief The clip the root view last opened the scene on (the song's current clip then).
 	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
 	/// @brief The arrangement's scroll and zoom changed under the view (an undo): the rows are filled again.

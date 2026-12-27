@@ -336,6 +336,7 @@ class SpecRoot final : public deluge::ui::scenes::RootScene {
 public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }
 	[[nodiscard]] deluge::ui::scenes::RootFacts root_facts() const override { return {}; }
+	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
 	Result handle(const UiEvent& e, const UiContext&) override {
 		// `claim_midi` is the port-side stand-in for a UI that overrides
 		// `noteOnReceivedForMidiLearn` and answers true -- `SoundEditor` is the one that does
