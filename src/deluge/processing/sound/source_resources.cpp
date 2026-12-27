@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/system.h" // AudioExcludedSection
+#include "memory/plugin_memory.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/ranges_retype.h"
@@ -220,7 +221,7 @@ void SourceResources::reconcileLiveInputs(OscType type) {
 	if (liveInputs.holds_for(type)) {
 		return;
 	}
-	deluge::synth::LiveInputStore next = deluge::synth::LiveInputStore::for_type(type);
+	deluge::synth::LiveInputStore next = deluge::synth::LiveInputStore::for_type(type, deluge::memory::pluginMemory());
 	{
 		AudioExcludedSection section; // the render reads the histories each block
 		liveInputs.swap(next);

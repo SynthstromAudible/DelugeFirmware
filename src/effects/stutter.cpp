@@ -19,23 +19,26 @@
 #include "effects/delay.h"
 #include "effects/mod_fx.h"
 #include "effects/state.h"
+#include "plugin/memory_service.h"
+#include "plugin/types/placement.h"
 import std.compat;
 import deluge.dsp.core;
 
 namespace deluge::effects {
 
-Stutter::Stutter(RingAllocator allocator) : allocator_{allocator} {
+Stutter::Stutter(plugin::MemoryService& memory) : memory_{memory} {
 }
 
 Stutter::~Stutter() {
 	if (storage_ != nullptr) {
-		allocator_.release(storage_);
+		memory_.free(storage_);
 	}
 }
 
 StutterChange Stutter::prepare(uint32_t rate) {
 	const TapeShape shape = tape_shape(rate, true);
-	return {.acquired = static_cast<dsp::StereoSample*>(allocator_.allocate(shape.frames * sizeof(dsp::StereoSample))),
+	return {.acquired = static_cast<dsp::StereoSample*>(
+	            memory_.allocate(shape.frames * sizeof(dsp::StereoSample), kRingAlign, plugin::Placement::Large)),
 	        .shape = shape,
 	        .rate = rate,
 	        .released = nullptr};
@@ -64,7 +67,7 @@ void Stutter::commit_end(StutterChange& change) {
 void Stutter::finish(StutterChange& change) {
 	for (dsp::StereoSample** block : {&change.acquired, &change.released}) {
 		if (*block != nullptr) {
-			allocator_.release(*block);
+			memory_.free(*block);
 			*block = nullptr;
 		}
 	}

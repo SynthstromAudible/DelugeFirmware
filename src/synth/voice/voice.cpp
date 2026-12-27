@@ -20,7 +20,6 @@
 #include "modulation/params/param.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/engine_table.h"
 #include "synth/engines/pitch.h"
@@ -46,7 +45,6 @@
 #include "synth/types/synth_mode.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
-#include "synth/voice/voice_clock.h"
 #include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h"
 
@@ -59,6 +57,8 @@ import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.interpolation;
 import deluge.dsp.fixed.curves;
 import deluge.dsp.fixed.shaping;
+import deluge.synth.engine;
+import deluge.synth.voice;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;

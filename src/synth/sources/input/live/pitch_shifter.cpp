@@ -17,7 +17,7 @@
 
 #include "synth/sources/input/live/pitch_shifter.h"
 
-#include "memory/memory_allocator_interface.h" // allocMaxSpeed / delugeDealloc (the thin allocator seam)
+#include "plugin/memory_service.h"
 #include "synth/sources/input/live/live_inputs.h"
 
 import std.compat;
@@ -36,21 +36,28 @@ using MonoShifter = LivePitchShifter<dsp::Q<31>>;
 using StereoShifter = LivePitchShifter<dsp::StereoSample>;
 } // namespace
 
-bool PitchShifter::create(InputChannel channel, int32_t phase_increment) {
+static_assert(sizeof(StereoShifter) <= kShifterBytes && sizeof(MonoShifter) <= kShifterBytes);
+
+bool PitchShifter::create(InputChannel channel, int32_t phase_increment, const LiveInputs& inputs) {
 	destroy();
-	stereo_ = channel == InputChannel::Stereo;
-	void* memory = allocMaxSpeed(stereo_ ? sizeof(StereoShifter) : sizeof(MonoShifter));
-	if (memory == nullptr) {
+	if (inputs.memory == nullptr || !inputs.shifters) {
 		return false;
 	}
-	// Placed in the allocator's block, which destroy frees
+	void* block = inputs.memory->take(inputs.shifters);
+	if (block == nullptr) {
+		return false;
+	}
+	stereo_ = channel == InputChannel::Stereo;
+	// Placed in the pool's block, which destroy gives back
 	if (stereo_) {
-		new (memory) StereoShifter(phase_increment); // NOLINT(cppcoreguidelines-owning-memory)
+		std::construct_at(static_cast<StereoShifter*>(block), phase_increment);
 	}
 	else {
-		new (memory) MonoShifter(phase_increment); // NOLINT(cppcoreguidelines-owning-memory)
+		std::construct_at(static_cast<MonoShifter*>(block), phase_increment);
 	}
-	block_ = memory;
+	block_ = block;
+	memory_ = inputs.memory;
+	pool_ = inputs.shifters;
 	return true;
 }
 
@@ -64,8 +71,10 @@ void PitchShifter::destroy() {
 	else {
 		std::destroy_at(static_cast<MonoShifter*>(block_));
 	}
-	delugeDealloc(block_);
+	memory_->give(pool_, block_);
 	block_ = nullptr;
+	memory_ = nullptr;
+	pool_ = {};
 }
 
 int32_t PitchShifter::render(dsp::Q<31>* output_buffer, int32_t num_samples, int32_t phase_increment,

@@ -3,7 +3,6 @@
 only = ["native", "arm"]
 sources = ["**/*_spec.cpp"]
 support = [
-    "alloc_seams.cpp",
     "reference_patcher.cpp",
     "matrix_rules_model.cpp",
     "../../../src/deluge/bench/analog_drum_voicing.cpp",
@@ -11,7 +10,7 @@ support = [
     "../../../src/deluge/processing/metronome/metronome.cpp",
 ]
 include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
-deps = ["synth", "dsp_fp", "dsp_closure", "gfx_oled", "argon", "neon"]
+deps = ["synth", "dsp_fp", "dsp_closure", "gfx_oled", "argon", "neon", "synth_engine", "synth_source", "synth_voice", "host_memory"]
 host_sources = [
     "triangle_distribution_spec.cpp",
     "reference_mi_drums_spec.cpp",

@@ -24,7 +24,10 @@
 #include "pitch_shift_workload_records.h"
 #include "pitch_shift_workloads.h"
 
+#include "host/memory/host_memory.h"
+#include "plugin/memory_service.h"
 #include "support/golden_update.h"
+#include "support/memory/test_platform.h"
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/pitch_shifter.h"
 
@@ -65,10 +68,12 @@ constexpr bool kRecordsHere = false;
 constexpr bool kRecordsHere = true;
 #endif
 
-/// The one history the shifters share, as one oscillator's voices do, and each block's view of the input ring.
+/// The one history the shifters share, as one oscillator's voices do, the host's shifter pool, and each block's view
+/// of the input ring.
 class WorkloadInput {
 public:
-	explicit WorkloadInput(InputChannel channel) {
+	explicit WorkloadInput(InputChannel channel)
+	    : shifters_{memory_.pool(deluge::synth::kShifterBytes, deluge::synth::kShifterAlign)} {
 		if (channel == InputChannel::Stereo) {
 			stereo_ = std::make_unique<deluge::dsp::fixed::pitch_shift::StereoLiveInput>(channel);
 		}
@@ -80,10 +85,15 @@ public:
 	[[nodiscard]] static deluge::dsp::fixed::pitch_shift::InputRing ring(const pw::BlockInput& b) {
 		return {.begin = b.ring_begin, .end = b.ring_end, .read_pos = b.read_pos, .now = b.time};
 	}
-	/// @brief The history, as the oscillator's store hands it to its voices.
-	[[nodiscard]] deluge::synth::LiveInputs inputs() const { return {.mono = mono_.get(), .stereo = stereo_.get()}; }
+	/// @brief The history and the shifters' pool, as the oscillator's store hands them to its voices.
+	[[nodiscard]] deluge::synth::LiveInputs inputs() {
+		return {.mono = mono_.get(), .stereo = stereo_.get(), .memory = &memory_, .shifters = shifters_};
+	}
 
 private:
+	deluge::test::TestPlatform platform_;
+	deluge::host::HostMemory memory_{platform_};
+	deluge::plugin::BlockPoolId shifters_;
 	std::unique_ptr<deluge::dsp::fixed::pitch_shift::MonoLiveInput> mono_;
 	std::unique_ptr<deluge::dsp::fixed::pitch_shift::StereoLiveInput> stereo_;
 };
@@ -100,8 +110,8 @@ public:
 		}
 	}
 	void create(std::size_t slot, InputChannel channel, int32_t phase) {
-		if (!shifters_[slot].create(channel, phase)) {
-			std::abort(); // The host heap has room for a shifter
+		if (!shifters_[slot].create(channel, phase, input_.inputs())) {
+			std::abort(); // The pool has a block for each shifter
 		}
 	}
 	void destroy(std::size_t slot) { shifters_[slot].destroy(); }

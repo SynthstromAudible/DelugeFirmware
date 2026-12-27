@@ -21,6 +21,7 @@
 #include "board_layout.hpp"
 #include "effects/state.h"
 #include "modulation/knob_target.h"
+#include "plugin/types/cull_kind.h"
 #include "plugin/types/engine_view.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/set_kind.h"
@@ -58,13 +59,12 @@
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/sound_config.h"
-#include "synth/voice/voice_clock.h"
-#include "synth/voice/voice_host.h"
 #include "util/containers.h"
 import std.compat;
 #include <cstddef>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.synth.voice;
 
 struct CableGroup;
 using StereoSample = deluge::dsp::StereoSample;
@@ -727,7 +727,7 @@ public:
 	/// @brief Culls the voice cullRating() names, freeing it when the cull stops it (pool's cull()).
 	/// @param kind How it is culled.
 	/// @param increment The release increment, for FAST_RELEASE.
-	void cull(deluge::synth::CullKind kind, uint32_t increment = 0);
+	void cull(deluge::plugin::CullKind kind, uint32_t increment = 0);
 	/// @brief The sound's voices, to read through the pool with the render excluded.
 	/// @return The pool.
 	[[nodiscard]] const deluge::instruments::classic::VoicePool<SoundVoiceHost>& voicePool() const {

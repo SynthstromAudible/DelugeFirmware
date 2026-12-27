@@ -112,8 +112,8 @@ bind::RowFact row_fact(::InstrumentClip& clip, int32_t note, ::NoteRow* row,
 
 /// @brief How the column starting at tick @p start is decided, as the row draws it: by the last note starting before
 ///        the column's end (the @p found - 1th), else by the last note's tail wrapped round the loop of @p loop ticks.
-std::pair<Decided, Note*> decide(::NoteRow& row, int32_t found, int32_t start, int32_t loop) {
-	Note* note = row.write_notes().try_get(found - 1);
+std::pair<Decided, const Note*> decide(const ::NoteRow& row, int32_t found, int32_t start, int32_t loop) {
+	const Note* note = row.notes().try_get(found - 1);
 	if (note != nullptr && note->pos > start) {
 		return {Decided::WITHIN, note};
 	}
@@ -122,20 +122,20 @@ std::pair<Decided, Note*> decide(::NoteRow& row, int32_t found, int32_t start, i
 	}
 	const bool wrapping = found == 0;
 	if (wrapping) {
-		note = row.write_notes().try_get_last();
+		note = row.notes().try_get_last();
 	}
 	const int32_t end = note->pos + note->length - (wrapping ? loop : 0);
 	return {end > start ? Decided::TAIL : Decided::NOTHING, note};
 }
 
 /// @return Whether @p note has a probability, iterance or fill other than the default.
-bool non_default_params(Note& note) {
+bool non_default_params(const Note& note) {
 	return note.probability != project::kProbabilityValueCount || note.iterance != project::kIteranceOff
 	       || note.fill != std::to_underlying(project::FillMode::OFF);
 }
 
 /// @brief The notes that decide @p row's columns between @p edges, within a loop of @p loop ticks.
-bind::RowCells cells_over(::NoteRow& row, const bind::SquareEdges& edges, int32_t loop) {
+bind::RowCells cells_over(const ::NoteRow& row, const bind::SquareEdges& edges, int32_t loop) {
 	bind::RowCells out;
 	if (row.notes().empty()) {
 		return out;

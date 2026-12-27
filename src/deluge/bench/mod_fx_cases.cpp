@@ -8,7 +8,7 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/mod_fx.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
+#include "memory/plugin_memory.h"
 #include "util/synth_noise.h"
 
 import std.compat;
@@ -53,7 +53,7 @@ void ModFxCase::setup(std::size_t n) {
 	// resets them), and a zeroed ring for the effects that run over one.
 	const ModFxType type = mod_fx_type(config_.kind);
 	rig.mod_fx.reset();
-	rig.mod_fx.emplace(model::kModFxRingAllocator);
+	rig.mod_fx.emplace(deluge::memory::pluginMemory());
 	effects::RingChange ring = rig.mod_fx->prepare(type);
 	rig.mod_fx->commit(type, ring);
 	rig.mod_fx->finish(ring);

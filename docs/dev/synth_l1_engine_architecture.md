@@ -36,7 +36,7 @@ blocks, note records and q31 mixing helpers are `src/synth/sources/source_blocks
 declared in `backend.h`. Neither contract names a Deluge param index: the voice derives each engine's controls from
 its param planes.
 
-### Source (`src/synth/sources/source.h`)
+### Source (`deluge.synth.source`, `src/synth/source.cppm`)
 
 `BasicSource<B>`: stateful (phase, feedback, playback position live in the source).
 
@@ -70,7 +70,7 @@ walk them. A slot holds:
 `source_for(type)` is the source that renders a slot's current type: the port-backed one by type, else the held
 oscillator, whatever its class; null when the slot holds none (a mode change under a live voice can leave it so), which renders nothing.
 
-### Engine (`src/synth/engines/engine.h`)
+### Engine (`deluge.synth.engine`, `src/synth/engine.cppm`)
 
 `BasicEngine<B>`:
 
@@ -342,10 +342,12 @@ before any fused tail, and keeps nothing in `Shared`: the crossfade's copy and t
 line (asserted). An engine declares its bytes per slot (`line_bytes(sound)`); the generation allocates the pool's lines
 with `plugin::Placement::Render`, on-chip SRAM only (memory class R in the memory layout design), and when there is no
 room takes the whole pool's lines from SDRAM and counts the spill (`FloatInstrument::lines_spilled`), never moving them
-while the pool lives. A pool is kept across states only while its engine, polyphony and bytes per slot are unchanged. A
-line nobody cleared is never heard: the kernel reads anything older than what it has written since its start as
-silence. The FIR string prefetches its lines into L1, so a spilled pool costs about 6 % more at 16 voices (11.8 %
-without; the L2's settings don't help): `docs/dev/a9_dsp_performance.md`, "Per-voice lines".
+while the pool lives. The host's block pools (`MemoryService::pool`) are the shared form of the same rule, on-chip
+chunks first and SDRAM counted after; the lines stay the generation's own because one pool's lines are one allocation. A
+pool is kept across states only while its engine, polyphony and bytes per slot are unchanged. A line nobody cleared is
+never heard: the kernel reads anything older than what it has written since its start as silence. The FIR string
+prefetches its lines into L1, so a spilled pool costs about 6 % more at 16 voices (11.8 % without; the L2's settings
+don't help): `docs/dev/a9_dsp_performance.md`, "Per-voice lines".
 
 **The resonator voice** (`src/synth/pool/resonator_stage.h`, `resonator_voice.h`) is the resonator engine's source:
 an exciter (Noise, Mallet or Grains, `dsp/fp/physical/exciters.cppm`) into a resonator (String, the FIR string,

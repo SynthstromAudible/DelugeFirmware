@@ -9,7 +9,7 @@
 #include "definitions_cxx.hpp"
 #include "effects/chain_core.h"
 #include "effects/granular.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
+#include "memory/plugin_memory.h"
 #include "util/synth_noise.h"
 
 import std.compat;
@@ -54,7 +54,7 @@ void render_block(const GranularConfig& config) {
 void GranularCase::setup(std::size_t n) {
 	// A fresh component, so each case starts from the same state; the destroyed one releases its State and ring.
 	rig.granular.reset();
-	rig.granular.emplace(model::kGranularAllocator, effects::EnterGrain::Clear);
+	rig.granular.emplace(deluge::memory::pluginMemory(), effects::EnterGrain::Clear);
 	effects::GranularBlockChange change = rig.granular->prepare(ModFxType::Grain);
 	rig.granular->commit(ModFxType::Grain, change);
 	rig.granular->finish(change);

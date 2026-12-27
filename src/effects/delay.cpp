@@ -16,12 +16,13 @@
  */
 
 #include "effects/delay.h"
-#include "effects/delay_arena.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "plugin/memory_service.h"
 #include "plugin/types/sync.h"
 
 import std.compat;
+import deluge.base.contract;
 import deluge.dsp.core;
 import deluge.dsp.fixed.delay;
 
@@ -104,7 +105,35 @@ DelayTape make_tape(std::span<dsp::StereoSample> storage, TapeShape shape, uint3
 	return tape;
 }
 
-Delay::Delay(DelayArena& arena) : arena_{&arena} {
+namespace {
+
+/// @return The count of blocks an Off delay was asked to sound, one for every delay; constant-initialised.
+std::atomic<std::uint32_t>& off_silenced() {
+	static std::atomic<std::uint32_t> count{0};
+	return count;
+}
+
+/// @return The bytes of @p frames frames of tape.
+constexpr std::size_t bytes_of(std::size_t frames) {
+	return frames * sizeof(dsp::StereoSample);
+}
+
+} // namespace
+
+void count_off_silenced() {
+	off_silenced().fetch_add(1, std::memory_order_relaxed);
+}
+
+std::uint32_t off_silenced_blocks() {
+	return off_silenced().load(std::memory_order_relaxed);
+}
+
+Delay::Delay(plugin::MemoryService& memory) : memory_{&memory} {
+}
+
+Delay::~Delay() {
+	// A reservation left open holds its room in the host's tape arena for good.
+	deluge::contract::expects(!counted_);
 }
 
 std::optional<DelayTape> Delay::take_tape(uint32_t rate, std::optional<std::size_t> refuse_size) {
@@ -112,21 +141,20 @@ std::optional<DelayTape> Delay::take_tape(uint32_t rate, std::optional<std::size
 	if (refuse_size == shape.size) {
 		return std::nullopt;
 	}
-	dsp::StereoSample* storage = arena_->take(shape.frames);
+	// A tape larger than the owner's reserve (a rate its cables or automation moved) raises the reserve for the next.
+	auto* storage = static_cast<dsp::StereoSample*>(memory_->take(reservation_, bytes_of(shape.frames)));
 	if (storage == nullptr) {
 		return std::nullopt;
 	}
-	// A tape larger than the owner's reserve (a rate its cables or automation moved) raises the reserve for the next.
-	largest_taken_ = std::max(largest_taken_, shape.frames);
-	if (counted_) {
-		arena_->raise_reserve(slot_, shape.frames);
+	if (shape.frames > largest_taken_.load(std::memory_order_relaxed)) {
+		largest_taken_.store(shape.frames, std::memory_order_relaxed);
 	}
 	return make_tape({storage, shape.frames}, shape, rate);
 }
 
 void Delay::give_back(DelayTape& tape) {
 	if (tape.is_active()) {
-		arena_->give_back(tape.begin(), tape.size_including_extra());
+		memory_->give(reservation_, tape.begin(), bytes_of(tape.size_including_extra()));
 		tape = {};
 	}
 }
@@ -188,7 +216,7 @@ Delay::State Delay::begin_block(dsp::Q<24> rate, dsp::Q<31> feedback, const Dela
 	const bool off = settings.type == DelayType::Off;
 	const bool sounds = kLeastSoundingFeedback <= feedback;
 	if (off && sounds && sound_coming_in) {
-		arena_->count_off_silenced();
+		count_off_silenced();
 	}
 	// A delay that never abandons (std::nullopt) is still sounding.
 	const bool might_sound = !off && sounds && (sound_coming_in || repeats_until_abandon_ != uint8_t{0});
@@ -303,41 +331,51 @@ void Delay::process(std::span<dsp::StereoSample> buffer, const State& state, boo
 }
 
 DelayChange Delay::prepare(DelayType type) {
-	const int on_delta = static_cast<int>(type != DelayType::Off) - static_cast<int>(counted_);
-	return {.arena = arena_->prepare(on_delta)};
+	DelayChange change;
+	if (type != DelayType::Off && !counted_) {
+		change.acquired = memory_->reserve(bytes_of(kNeutralFrames));
+	}
+	return change;
 }
 
 std::size_t Delay::reserve_for(std::size_t frames) const {
-	constexpr std::size_t kNeutralFrames = DelayArena::kNeutralTapeBytes / sizeof(dsp::StereoSample);
-	return std::max({kNeutralFrames, frames, largest_taken_});
+	return std::max({kNeutralFrames, frames, largest_taken_.load(std::memory_order_relaxed)});
 }
 
 void Delay::commit(DelayType type, DelayChange& change, std::size_t reserve_frames) {
 	if (type == DelayType::Off) {
 		discard_buffers();
-		if (counted_) {
-			arena_->close_slot(slot_);
-		}
-		largest_taken_ = 0;
+		change.releasing = std::exchange(reservation_, plugin::Reservation{});
+		largest_taken_.store(0, std::memory_order_relaxed);
+		counted_ = false;
+		return;
 	}
-	else if (!counted_) {
-		slot_ = arena_->open_slot(reserve_for(reserve_frames));
+	if (!counted_ && change.acquired) {
+		reservation_ = std::exchange(change.acquired, plugin::Reservation{});
+		reserved_frames_ = kNeutralFrames;
+		counted_ = true;
 	}
-	else {
-		arena_->set_reserve(slot_, reserve_for(reserve_frames));
-	}
-	arena_->commit(change.arena);
-	counted_ = type != DelayType::Off;
+	change.reserve_frames = counted_ ? reserve_for(reserve_frames) : 0;
 }
 
 void Delay::set_reserve(std::size_t frames) {
-	if (counted_) {
-		arena_->set_reserve(slot_, reserve_for(frames));
+	if (counted_ && reserve_for(frames) != reserved_frames_) {
+		reserved_frames_ = reserve_for(frames);
+		memory_->resize(reservation_, bytes_of(reserved_frames_));
 	}
 }
 
 void Delay::finish(DelayChange& change) {
-	arena_->finish(change.arena);
+	for (plugin::Reservation* r : {&change.releasing, &change.acquired}) {
+		if (*r) {
+			memory_->release(std::exchange(*r, plugin::Reservation{}));
+		}
+	}
+	if (change.reserve_frames != 0 && counted_ && change.reserve_frames != reserved_frames_) {
+		reserved_frames_ = change.reserve_frames;
+		memory_->resize(reservation_, bytes_of(reserved_frames_));
+	}
+	change.reserve_frames = 0;
 }
 
 } // namespace deluge::effects

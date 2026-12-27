@@ -16,13 +16,11 @@
  */
 
 #include "synth/engines/dx7_engine.h"
-#include "synth/engines/engine.h"
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/pitch.h"
 #include "synth/engines/source_levels.h"
 #include "synth/sources/backend.h"
 #include "synth/sources/dx7/dx_voice_port.h"
-#include "synth/sources/source.h"
 #include "synth/sources/source_blocks.h"
 #include "synth/sources/source_slot.h"
 #include "synth/types/osc_type.h"
@@ -33,6 +31,8 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
+import deluge.synth.engine;
+import deluge.synth.source;
 
 namespace deluge::synth {
 

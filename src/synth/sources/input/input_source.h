@@ -18,12 +18,12 @@
 
 #include "synth/sources/backend.h" // synth::Source, SourceBlock
 #include "synth/sources/input/live/pitch_shifter.h"
-#include "synth/sources/source.h" // synth::SourceRenderResult
 #include "synth/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.pitch_shift;
+import deluge.synth.source;
 
 namespace deluge::synth {
 

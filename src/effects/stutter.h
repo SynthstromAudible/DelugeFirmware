@@ -17,11 +17,11 @@
 
 #pragma once
 
-#include "effects/delay.h"  // TapeShape
-#include "effects/mod_fx.h" // RingAllocator
+#include "effects/delay.h" // TapeShape
 #include "effects/param_fragment.h"
 #include "effects/params.h"
 #include "effects/state.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -43,10 +43,11 @@ struct StutterChange {
 /// @brief The stutter: the DSP library Stutter kernel over a tape this component owns, recorded when a stutter begins
 /// and played back until it ends.
 ///
-/// The tape comes from the allocator. Its storage is not zeroed: the kernel's read head clears each sample before the
-/// write behind it reaches it, so nothing unwritten is ever played. A stutter begins and ends in three steps around
-/// the owner's audio-excluded section: @ref prepare allocates the tape for the rate, @ref commit (or @ref commit_end)
-/// swaps it inside the section, and @ref finish frees what was taken back. The render never allocates or frees.
+/// The tape comes from the host's memory, in SDRAM. Its storage is not zeroed: the kernel's read head clears each
+/// sample before the write behind it reaches it, so nothing unwritten is ever played. A stutter begins and ends in
+/// three steps around the owner's audio-excluded section: @ref prepare allocates the tape for the rate, @ref commit (or
+/// @ref commit_end) swaps it inside the section, and @ref finish frees what was taken back. The render never allocates
+/// or frees.
 class Stutter {
 public:
 	/// @brief The rate param, on the delay's rate scale (neutral 2^24).
@@ -54,9 +55,9 @@ public:
 
 	using Kernel = dsp::fixed::Stutter;
 
-	/// @brief Takes the allocator the tapes come from and go back to.
-	/// @param allocator The allocator for the tapes' storage.
-	explicit Stutter(RingAllocator allocator);
+	/// @brief Takes the memory the tapes come from and go back to.
+	/// @param memory The host's memory, for the tapes' storage.
+	explicit Stutter(plugin::MemoryService& memory);
 	/// @brief Frees the tape held; the owner's teardown runs with the render excluded.
 	~Stutter();
 	Stutter(const Stutter&) = delete;
@@ -96,7 +97,7 @@ public:
 	[[nodiscard]] const dsp::fixed::DelayTape& tape() const { return tape_; }
 
 private:
-	RingAllocator allocator_;
+	plugin::MemoryService& memory_;
 	dsp::Mono<Kernel> mono_;
 	dsp::fixed::DelayTape tape_;
 	dsp::StereoSample* storage_ = nullptr; ///< The tape's storage, while a stutter plays.

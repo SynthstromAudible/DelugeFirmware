@@ -39,6 +39,7 @@
 #include "modulation/params/arp_param_set.h"
 #include "modulation/sync.h"
 #include "plugin/plugin.h"
+#include "plugin/types/cull_kind.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/remote_controls.h"
 #include "processing/dx7/dx_patch.h"
@@ -57,7 +58,6 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/codec.h"
-#include "effects/mod_fx.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
@@ -69,13 +69,12 @@
 #include "io/midi/midi_engine.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
+#include "memory/plugin_memory.h"
 #include "memory/stack_guard.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/change_effect.h"
 #include "model/fx/chain_codec.h"
 #include "model/fx/chain_params.h"
-#include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
 #include "model/model_stack.h"
 #include "model/preset_rebase.h"
 #include "model/project_bridge/arp_bridge.h"
@@ -134,10 +133,8 @@
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/sources/source_slot.h"
-#include "synth/voice/host_block.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
-#include "synth/voice/voice_host.h"
 #include "util/functions.h"
 #include "util/misc.h"
 #include "util/structural_edit_probe.h"
@@ -145,6 +142,7 @@
 import std.compat;
 import deluge.base.contract;
 import deluge.base.profile;
+import deluge.synth.voice;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -207,8 +205,7 @@ void takeKnobsOf(Sound& sound, std::span<const deluge::plugin::RemotePage> pages
 }
 } // namespace
 
-Sound::Sound()
-    : fxSection_{deluge::model::kModFxRingAllocator, deluge::model::kGranularAllocator, deluge::model::delayArena()} {
+Sound::Sound() : fxSection_{deluge::memory::pluginMemory()} {
 
 	// The render walks every Sound's voices from the audio tier, which preempts a note-on anywhere: a publish that
 	// grew the list would move it under that walk. Reserving the engine pool's whole capacity here, before the audio
@@ -3175,7 +3172,7 @@ std::optional<uint32_t> Sound::cullRating(bool skipCullFading) const {
 	return synth_.voices().cull_rating(synth_.config().voicing.priority, skipCullFading);
 }
 
-void Sound::cull(deluge::synth::CullKind kind, uint32_t increment) {
+void Sound::cull(deluge::plugin::CullKind kind, uint32_t increment) {
 	synth_.voices().cull(synth_.config().voicing.priority, kind, increment);
 }
 

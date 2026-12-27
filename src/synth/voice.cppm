@@ -14,23 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-import std.compat;
-import deluge.dsp.core;
 
 /// @file
-/// @brief What the host's engine tells each sound's render about one block.
+/// @brief deluge.synth.voice: what an instrument's voices and their host exchange — the voice clock the cull order
+/// reads, the host's seams the voice pool runs over, and the engine's facts for one block.
+export module deluge.synth.voice;
 
-namespace deluge::synth {
-
-/// @brief The engine's facts for one block, the same for every sound it renders. The render's shared scratch is not
-/// here: it is the render's own (VoiceRenderArgs), and its types need the DSP build.
-struct HostBlock {
-	/// How far behind the engine's render is running, 0 when on time: the render takes cheaper paths as it grows.
-	int32_t cpu_direness{};
-	bool engine_in_stereo{};                    ///< The engine renders in stereo (headphones), so voices may pan
-	dsp::Q<24> pitch_adjust{dsp::Q<24>::one()}; ///< The sound's pitch adjust, from its output
-};
-
-} // namespace deluge::synth
+export import :clock;
+export import :host;
+export import :block;

@@ -19,9 +19,8 @@
 
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
-#include "effects/delay_arena.h"
-#include "effects/mod_fx.h"
 #include "effects/stutter.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -49,10 +48,8 @@ class FxSection {
 public:
 	/// @brief Builds a sound's FxSection. A sound's entry into GRAIN clears the granular, and its first block ramps
 	/// from its own post-reverb volume.
-	/// @param mod_fx_allocator   Where the mod-FX unit's storage comes from.
-	/// @param granular_allocator Where the granular's storage comes from.
-	/// @param arena              Where the delay's tapes come from.
-	FxSection(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena);
+	/// @param memory Where the mod FX's and the granular's storage and the delay's tapes come from.
+	explicit FxSection(plugin::MemoryService& memory);
 
 	[[nodiscard]] ChainCore& core() { return core_; }
 	[[nodiscard]] const ChainCore& core() const { return core_; }

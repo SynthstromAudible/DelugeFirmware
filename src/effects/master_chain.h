@@ -19,11 +19,10 @@
 
 #include "effects/bitcrush.h"
 #include "effects/chain_core.h"
-#include "effects/delay_arena.h"
 #include "effects/filter.h"
-#include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/stutter.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -66,11 +65,10 @@ struct MasterPostInputs {
 /// the song volume. Its saturation and sidechain are saved with the song and not rendered.
 class MasterChain {
 public:
-	/// @brief Build a master chain whose mod FX and granular buffers come from the given allocators.
-	/// @param mod_fx_allocator The ring allocator for the mod FX's buffers.
-	/// @param granular_allocator The ring allocator for the granular effect's buffers.
-	/// @param arena Where the delay's tapes come from. A host chain keeps its grains on entering GRAIN.
-	MasterChain(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena);
+	/// @brief Build a master chain whose mod FX and granular buffers come from the host's memory.
+	/// @param memory Where the mod FX's and the granular's buffers and the delay's tapes come from. A host chain keeps
+	/// its grains on entering GRAIN.
+	explicit MasterChain(plugin::MemoryService& memory);
 
 	[[nodiscard]] ChainCore& core() { return core_; }
 	[[nodiscard]] const ChainCore& core() const { return core_; }

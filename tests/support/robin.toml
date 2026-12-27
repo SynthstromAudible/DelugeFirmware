@@ -82,6 +82,7 @@ deps = [
     "contract",
     "dsp_core",
     "deluge_ui_l10n",
+    "synth_voice",
 ]
 private_deps = ["test_paths"]
 

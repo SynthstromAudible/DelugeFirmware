@@ -18,10 +18,9 @@
 #include "effects/fx_section.h"
 #include "effects/chain_core.h"
 #include "effects/compressor.h"
-#include "effects/delay_arena.h"
 #include "effects/granular.h"
-#include "effects/mod_fx.h"
 #include "effects/state.h"
+#include "plugin/memory_service.h"
 
 import std;
 import deluge.dsp.core;
@@ -32,8 +31,7 @@ namespace {
 constexpr std::array<std::string_view, 6> kOrder{"bitcrush", "mod_fx", "eq", "delay", "stutter", "compressor"};
 } // namespace
 
-FxSection::FxSection(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena)
-    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Clear, arena, std::nullopt} {
+FxSection::FxSection(plugin::MemoryService& memory) : core_{memory, EnterGrain::Clear, std::nullopt} {
 }
 
 bool FxSection::process(std::span<dsp::StereoSample> block, const FxSectionInputs& in, ReverbSend send) {

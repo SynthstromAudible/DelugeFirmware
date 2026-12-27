@@ -374,6 +374,14 @@ void RecordPairs::drop_passed_drums(const ::Song& song) {
 	});
 }
 
+void RecordPairs::drop_pairs_of_clips(std::span<const project::ClipId> clips) {
+	std::erase_if(pairs_.of<project::NoteRowRecords>(),
+	              [&](const auto& pair) { return std::ranges::contains(clips, pair.key.clip); });
+	std::erase_if(pairs_.of<project::ClipFieldRecords>(),
+	              [&](const auto& pair) { return std::ranges::contains(clips, project::ClipId{pair.key}); });
+	count();
+}
+
 void RecordPairs::hold_rows(::Song& song) {
 	project::model_vector<project::KitRowId> named;
 	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
@@ -660,6 +668,18 @@ void for_each_row_pair(
 		}
 		for (const auto& pair : static_cast<const RecordPairs*>(inverse)->pairs().of<project::NoteRowRecords>()) {
 			visit(pair);
+		}
+	}
+}
+
+void drop_pairs_of_clips(Action& step, std::span<const project::ClipId> clips) {
+	for (Consequence* c = step.firstConsequence; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		ReversibleEdit* inverse = static_cast<ConsequenceEdit*>(c)->inverse();
+		if (inverse != nullptr && inverse->merge_key() == MergeKey::RECORD_PAIRS) {
+			static_cast<RecordPairs*>(inverse)->drop_pairs_of_clips(clips);
 		}
 	}
 }

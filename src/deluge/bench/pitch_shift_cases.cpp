@@ -25,6 +25,7 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
+#include "memory/plugin_memory.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
 #include "synth/sources/input/audio_input_port.h"
@@ -156,13 +157,17 @@ public:
 	[[nodiscard]] const int32_t* ring_begin() const override { return input_ring.data(); }
 	[[nodiscard]] const int32_t* ring_end() const override { return input_ring.data() + input_ring.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}
-	/// The case's live input.
-	[[nodiscard]] synth::LiveInputs inputs() const { return {.mono = mono_, .stereo = stereo_}; }
+	void report_shifter_refusal() override {}
+	/// The case's live input, and the host's shifter pool.
+	[[nodiscard]] synth::LiveInputs inputs() const {
+		return {.mono = mono_, .stereo = stereo_, .memory = &memory::pluginMemory(), .shifters = shifters_};
+	}
 
 	/// Makes the case's input afresh in its storage: stereo, or the left channel.
 	void make_input(bool stereo) {
 		drop_input();
 		time_ = 0;
+		shifters_ = memory::pluginMemory().pool(synth::kShifterBytes, synth::kShifterAlign);
 		// Placed in the storage above, destroyed by drop_input
 		if (stereo) {
 			stereo_input_storage.fill(0);
@@ -189,6 +194,7 @@ private:
 
 	MonoLiveInput* mono_ = nullptr;
 	StereoLiveInput* stereo_ = nullptr;
+	plugin::BlockPoolId shifters_{};
 	uint32_t time_ = 0;
 };
 
@@ -263,7 +269,7 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 	rig.port.make_input(config_.stereo);
 	const auto channel = config_.stereo ? InputChannel::Stereo : InputChannel::Left;
 	rig.shifter.destroy();
-	std::ignore = rig.shifter.create(channel, config_.phase_increment);
+	std::ignore = rig.shifter.create(channel, config_.phase_increment, rig.port.inputs());
 	rig.noise.seed(0x1234'5678);
 	for (std::size_t done = 0; done < kShifterWarmUpFrames; done += kMaxBlock) {
 		block(kMaxBlock);

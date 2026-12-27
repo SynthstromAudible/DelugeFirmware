@@ -61,7 +61,8 @@ void EffectsBinding::project(deluge::effects::ChainCore& core, std::size_t delay
                              std::optional<ModFXParam> modFXParam) {
 	deluge::effects::CoreChange change = core.prepare(effects());
 	{
-		AudioExcludedSection section; // the render reads the copy, the ring, the grain's blocks and the delay's arena
+		AudioExcludedSection
+		    section; // the render reads the copy, the ring, the grain's blocks and the delay's reservation
 		render_effects_ = effects();
 		if (modFXParam) {
 			render_mod_fx_param_ = *modFXParam;
@@ -69,7 +70,7 @@ void EffectsBinding::project(deluge::effects::ChainCore& core, std::size_t delay
 		core.commit(render_effects_, change, delayReserve);
 		noteStructuralEdit(StructuralContainer::MOD_FX_RING);
 		noteStructuralEdit(StructuralContainer::GRAIN_BLOCK);
-		noteStructuralEdit(StructuralContainer::DELAY_TAPE);
+		noteStructuralEdit(StructuralContainer::RENDER_MEMORY);
 	}
 	core.finish(change);
 }

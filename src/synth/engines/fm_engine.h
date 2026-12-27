@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "synth/engines/engine.h"
 #include "synth/engines/slot_engine.h"
 #include "synth/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
 #include "synth/sources/backend.h"
@@ -28,6 +27,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.synth.engine;
 
 namespace deluge::synth {
 

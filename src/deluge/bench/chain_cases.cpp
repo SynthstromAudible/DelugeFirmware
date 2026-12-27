@@ -3,7 +3,7 @@
 /// @details Each block is one home's chain over the block in place: its runtime (effects::FxSection, TrackChain or
 /// MasterChain) or the same sequence written out over its components (bench/reference_chains.h), at the settings and
 /// inputs its owner would hand it, with the owner's delay working state set up first. The rings and tapes come from the
-/// app's allocators and delay arena, as an owner's do.
+/// app's memory service, as an owner's do.
 
 #include "bench/cases.h"
 
@@ -12,8 +12,7 @@
 #include "effects/fx_section.h"
 #include "effects/master_chain.h"
 #include "effects/track_chain.h"
-#include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
+#include "memory/plugin_memory.h"
 #include "processing/render_scratch.h"
 #include "util/synth_noise.h"
 
@@ -227,15 +226,15 @@ void FxChainCase::setup(std::size_t n) {
 	rig.settings = chain_settings();
 	switch (config_.home) {
 	case FxChainHome::SOUND:
-		rig.sound.emplace(model::kModFxRingAllocator, model::kGranularAllocator, model::delayArena());
+		rig.sound.emplace(deluge::memory::pluginMemory());
 		hand_over(rig.sound->core());
 		break;
 	case FxChainHome::CLIP:
-		rig.clip.emplace(model::kModFxRingAllocator, model::kGranularAllocator, model::delayArena(), kVolume);
+		rig.clip.emplace(deluge::memory::pluginMemory(), kVolume);
 		hand_over(rig.clip->core());
 		break;
 	case FxChainHome::MASTER:
-		rig.master.emplace(model::kModFxRingAllocator, model::kGranularAllocator, model::delayArena());
+		rig.master.emplace(deluge::memory::pluginMemory());
 		hand_over(rig.master->core());
 		break;
 	}

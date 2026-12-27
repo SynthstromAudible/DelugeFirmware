@@ -11,7 +11,7 @@ if(DEFINED DELUGE_CXX_STANDARD)
   set_target_properties(deluge_instruments_classic PROPERTIES CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON
                                                      CXX_EXTENSIONS ON)
 endif()
-target_link_libraries(deluge_instruments_classic PUBLIC deluge_plugin deluge_effects)
+target_link_libraries(deluge_instruments_classic PUBLIC deluge_plugin deluge_effects deluge_synth_voice)
 target_compile_options(deluge_instruments_classic PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_instruments_classic)

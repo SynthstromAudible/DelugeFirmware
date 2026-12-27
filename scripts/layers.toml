@@ -281,10 +281,9 @@ may_include = [
     "synth/modulation/envelope_state.h",
     "synth/voice/voicing_state.h",
     # the voice seam, whose instrument side the pool is
-    "synth/voice/voice_host.h",
+    "synth/voice.cppm",
     # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
     "synth/voice/block_values.h",
-    "synth/voice/host_block.h",
     # the numbers its records write as text
     "base/text/",
 ]
@@ -306,6 +305,21 @@ may_include = [
     # its effect rows are the effects' params at its ids
     "effects/params.h",
     "effects/param_row.h",
+]
+
+[[library]]
+name = "host-memory"
+root = "src/host/memory"
+prefix = "host/memory/"
+clean = true
+may_include = [
+    "base/contract/",
+    # the block pools
+    "base/containers/",
+    "base/function_ref.h",
+    "plugin/types/",
+    # the host's memory service implements the plugin contract's interface
+    "plugin/memory_service.h",
 ]
 
 [[library]]
@@ -591,6 +605,16 @@ name = "model-includes-ui"
 files = ["src/deluge/{model,playback,processing,storage,io,modulation,memory,util}/**"]
 pattern = '^(gui/|hid/)'
 reason = "the model and the engine raise notifications; they do not include the UI"
+
+# synth's contracts, what every instrument's code implements: they reach only the standard library, dsp, base and the
+# plugin types. The directory becomes a library when classic's and modern's code has left it. The layers judge a module
+# file X.cppm as X/X.cppm, so the contracts' own units are named so here.
+[[rule]]
+name = "synth-contracts-clean"
+files = ["src/synth/source.cppm", "src/synth/engine.cppm", "src/synth/voice.cppm", "src/synth/voice/*.cppm"]
+pattern = '^(?!dsp/|base/|plugin/types/|synth/(source/source|engine/engine|voice/voice)\.cppm|synth/voice/(clock/clock|host/host|block/block)\.cppm)(?:.*/|definitions.*|board_config\.h|board_layout\.hpp)'
+transitive = true
+reason = "synth's contracts name no backend, no instrument and nothing of the app"
 
 [[rule]]
 name = "notify-is-leaf"

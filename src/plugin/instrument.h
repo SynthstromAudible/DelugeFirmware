@@ -24,6 +24,7 @@
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
+#include "plugin/types/placement.h"
 
 import std.compat;
 
@@ -88,14 +89,6 @@ enum class ResourceKind : uint8_t {
 /// @brief A lease on one resource.
 using ResourceHandle = uint32_t;
 inline constexpr ResourceHandle kNoResource = 0; ///< No lease: its view is null.
-
-/// @brief Where memory should live.
-enum class Placement : uint8_t {
-	Fast,   ///< On-chip SRAM, else SDRAM.
-	Large,  ///< SDRAM.
-	Render, ///< On-chip SRAM only, null when there is none: the render's working set (memory class R). The caller
-	        ///< decides what a refusal means (a float pool spills its lines to Large and counts it).
-};
 
 /// @brief What a host gives an instrument: the budget, the voice clock, memory and resources. allocate, free,
 /// request and release are called on the interaction tier only; view on either tier.

@@ -49,6 +49,8 @@ public:
 	/// Report the time-stretch hops the pitch-shifter performed this block, for the host's per-routine CPU-load
 	/// accounting (the pitch-shifter itself stays free of that global; see PitchShifter::render's return value).
 	virtual void report_hops(int32_t hops_ended) = 0;
+	/// Report a block a pitch-shifted voice rendered silent because the host's shifter pool had no block free.
+	virtual void report_shifter_refusal() = 0;
 };
 
 } // namespace deluge::synth
