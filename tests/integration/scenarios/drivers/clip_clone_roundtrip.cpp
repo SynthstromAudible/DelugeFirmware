@@ -6,7 +6,7 @@
 //
 // It asserts:
 //   * a plain clone is a distinct clip with the same note-row/notes structure,
-//   * the clone is DEEP-INDEPENDENT (mutating the source's notes doesn't leak into the clone),
+//   * the clone's notes share the source's chunks, and a write to the source's notes doesn't leak into the clone,
 //   * the clip-level param collections are freshly allocated (distinct pointers) — real copy, not aliasing,
 //   * the drum pointer is shared (clones point at the same Drum),
 //   * a shouldFlattenReversing clone of a REVERSE clip runs end-to-end, flips direction to FORWARD, and keeps
@@ -428,9 +428,9 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 		check(std::ssize(clone->noteRows) == srcRowCount, "plain clone: note-row count matches");
 		check(clone->noteRows[row].notes().size() == srcNoteCount, "plain clone: note count matches");
 		check(clone->noteRows[row].notes()[0].pos == srcNote0Pos, "plain clone: note copied");
-		// Distinct storage: the clone's notes live in a different buffer than the source's.
-		check(&clone->noteRows[row].notes()[0] != &src->noteRows[row].notes()[0],
-		      "plain clone: notes in distinct buffer");
+		// Shared storage: the clone's notes share the source's chunks until one of them writes.
+		check(&clone->noteRows[row].notes()[0] == &src->noteRows[row].notes()[0],
+		      "plain clone: notes share the source's chunk");
 		// Drum pointer shared by design.
 		check(clone->noteRows[row].drum == srcDrum, "plain clone: shares drum pointer");
 		// Clip-level param collections are freshly allocated (real copy, not aliasing). Only meaningful for
@@ -450,10 +450,12 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 			}
 		}
 
-		// Deep independence: mutate the source's note, the clone must not move.
+		// Independence: a write to the source's note copies its chunk first, so the clone does not move.
 		src->noteRows[row].write_notes()[0].velocity = static_cast<uint8_t>(srcNote0Vel ^ 0x3F);
 		check(clone->noteRows[row].notes()[0].velocity == srcNote0Vel,
 		      "plain clone: note velocity independent of source mutation");
+		check(&clone->noteRows[row].notes()[0] != &src->noteRows[row].notes()[0],
+		      "plain clone: the source's write copies the chunk it writes");
 		src->noteRows[row].write_notes()[0].velocity =
 		    static_cast<uint8_t>(srcNote0Vel); // restore for the reverse clone below
 	}

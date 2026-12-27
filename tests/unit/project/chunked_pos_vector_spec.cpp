@@ -213,14 +213,30 @@ describe chunked_pos_vector("the model's sorted container of shared chunks", ${
 		expect(contents(chunked)).to_equal(contents(flat));
 	});
 
-	it("copies deeply", _ {
-		Chunked items = chunked_of(200);
+	it("a copy shares every chunk", _ {
+		const Chunked items = chunked_of(2000);
+		const Chunked copy = items;
+		Chunked assigned;
+		assigned = items;
+		std::size_t shared = 0;
+		for (std::size_t c = 0; c < items.chunk_count(); c++) {
+			shared += items.shares_chunk_with(copy, c) && items.shares_chunk_with(assigned, c) ? 1 : 0;
+		}
+		expect(shared).to_equal(items.chunk_count());
+	});
+
+	it("a write to a copy copies only the chunk it writes", _ {
+		Chunked items = chunked_of(2000);
 		Chunked copy = items;
 		copy[70].value = -1;
 		expect(items[70].value).to_equal(70);
+		expect(copy[70].value).to_equal(-1);
+		std::size_t apart = 0;
 		for (std::size_t c = 0; c < items.chunk_count(); c++) {
-			expect(items.shares_chunk_with(copy, c)).to_equal(false);
+			apart += items.shares_chunk_with(copy, c) ? 0 : 1;
 		}
+		expect(apart).to_equal(std::size_t{1});
+		expect(contents(items)).to_equal(contents(chunked_of(2000)));
 	});
 
 	it("shares chunks with share() and copies only the chunk a write reaches", _ {
@@ -449,22 +465,6 @@ describe chunked_pos_vector("the model's sorted container of shared chunks", ${
 			}
 		}
 		expect(unshared.size()).to_equal(std::size_t{1});
-	});
-
-	it("shares every chunk but its ends", _ {
-		Chunked source = chunked_of(300);
-		const Chunked held = source.share_with_own_ends();
-		const std::size_t last = source.chunk_count() - 1;
-		expect(held.shares_chunk_with(source, 0)).to_equal(false);
-		expect(held.shares_chunk_with(source, last)).to_equal(false);
-		for (std::size_t c = 1; c < last; c++) {
-			expect(held.shares_chunk_with(source, c)).to_equal(true);
-		}
-		const int allocations = test::counts.allocations;
-		source[source.size() - 1].value = -1;
-		source[0].value = -1;
-		expect(test::counts.allocations).to_equal(allocations);
-		expect(contents(held)).to_equal(contents(chunked_of(300)));
 	});
 
 	it("joins a small chunk into a neighbour with room, with no allocation", _ {

@@ -1,6 +1,6 @@
 // The note-row store an undo step holds versions of: a bound row read as a version sharing its notes, a version put
 // into a present row, an absent melodic row made under its record's id, a row dropped for no version, a version onto
-// an absent kit row or a held pitch refused, and a recording clip's row read with its end chunks its own.
+// an absent kit row or a held pitch refused, and a recording clip's row read sharing every chunk.
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
@@ -23,6 +23,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <tuple>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -70,7 +71,7 @@ const NoteRow* row_with_id(InstrumentClip& clip, const project::NoteRowAddress& 
 
 // clang-format off
 describe note_row_store("the note rows an undo step holds versions of", ${
-	it("reads a bound row as a version that shares its notes but for its first and last chunks", _ {
+	it("reads a bound row as a version that shares every chunk of its notes", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->setLoopLength(3072);
 		for (int32_t n = 0; n < 200; n++) {
@@ -87,9 +88,10 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		const std::size_t last = row->notes().chunk_count() - 1;
 		expect(last).to_be_greater_than(1UZ);
 		expect(version->notes.size()).to_equal(200UZ);
-		expect(version->notes.shares_chunk_with(row->notes(), 1)).to_be_true();
-		expect(version->notes.shares_chunk_with(row->notes(), 0)).to_be_false();
-		expect(version->notes.shares_chunk_with(row->notes(), last)).to_be_false();
+		expect(std::tuple{version->notes.shares_chunk_with(row->notes(), 0),
+		                  version->notes.shares_chunk_with(row->notes(), 1),
+		                  version->notes.shares_chunk_with(row->notes(), last)})
+		    .to_equal(std::tuple{true, true, true});
 	});
 
 	it("reads a row's squares without copying the chunks a version shares", _ {
@@ -247,7 +249,7 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		expect(deluge::edits::Follow<NoteRowRecords>::admits_among(ctx, address, live, pairs)).to_be_true();
 	});
 
-	it("reads a recording clip's row with its end chunks its own", _ {
+	it("reads a recording clip's row sharing every chunk", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		f.clip->setLoopLength(3072);
 		for (int32_t n = 0; n < 200; n++) {
@@ -267,9 +269,10 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		}
 		const std::size_t last = row->notes().chunk_count() - 1;
 		expect(last).to_be_greater_than(std::size_t{1});
-		expect(version->notes.shares_chunk_with(row->notes(), 0)).to_be_false();
-		expect(version->notes.shares_chunk_with(row->notes(), 1)).to_be_true();
-		expect(version->notes.shares_chunk_with(row->notes(), last)).to_be_false();
+		expect(std::tuple{version->notes.shares_chunk_with(row->notes(), 0),
+		                  version->notes.shares_chunk_with(row->notes(), 1),
+		                  version->notes.shares_chunk_with(row->notes(), last)})
+		    .to_equal(std::tuple{true, true, true});
 	});
 });
 // clang-format on

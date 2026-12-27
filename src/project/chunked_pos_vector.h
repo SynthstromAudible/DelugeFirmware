@@ -45,8 +45,8 @@ namespace deluge::project {
 /// It remembers the chunk its last search or index landed in, so a walk in order finds each next element there
 /// without searching the spine. Every reader checks the remembered chunk before using it.
 ///
-/// A copy is deep: each chunk is copied. share() makes a copy that holds the same chunks, and a write to an element
-/// of a chunk another holder shares copies that chunk first, so neither holder sees the other's writes.
+/// A copy holds the same chunks (share() spells it), and a write to an element of a chunk another holder shares copies
+/// that chunk first, so neither holder sees the other's writes.
 ///
 /// Every structural edit (insert, erase, reorder, a chunk replaced) runs under one EditGuard from its first read of
 /// the sequence to its last write, its allocations included, as OrderedPosVector's do: the render walks these
@@ -173,12 +173,12 @@ public:
 		return same;
 	}
 
-	/// @brief A deep copy: each chunk copied. May throw the host's out-of-memory exception.
-	ChunkedPosVector(const ChunkedPosVector& other) : spine_{deep_copy(other.spine_)} {}
-	/// @brief The copy is made outside the section, the old chunks let go outside it: only the handover is masked.
+	/// @brief A copy holding the same chunks. May throw the host's out-of-memory exception (the spine is copied).
+	ChunkedPosVector(const ChunkedPosVector& other) : spine_{other.spine_} {}
+	/// @brief The spine is copied outside the section, the old chunks let go outside it: only the handover is masked.
 	ChunkedPosVector& operator=(const ChunkedPosVector& other) {
 		if (this != &other) {
-			model_vector<Entry> copy = deep_copy(other.spine_);
+			model_vector<Entry> copy = other.spine_;
 			{
 				const EditGuard guard{kEdit};
 				spine_.swap(copy);
@@ -188,30 +188,11 @@ public:
 	}
 
 	/// @return A copy holding the same chunks as this one; a write to either copies the chunk it writes first.
-	[[nodiscard]] ChunkedPosVector share() const {
-		ChunkedPosVector shared;
-		shared.spine_ = spine_;
-		return shared;
-	}
+	[[nodiscard]] ChunkedPosVector share() const { return *this; }
 
 	/// @return Whether @p other holds the very chunk this one holds at chunk @p c (for checking sharing).
 	[[nodiscard]] bool shares_chunk_with(const ChunkedPosVector& other, std::size_t c) const {
 		return c < spine_.size() && c < other.spine_.size() && spine_[c].chunk == other.spine_[c].chunk;
-	}
-
-	/// @return A copy sharing every chunk but the first and the last, which it holds copies of: a holder that writes
-	///         only at its ends (the render recording into a row) then never writes a chunk this copy shares. May throw
-	///         the host's out-of-memory exception.
-	[[nodiscard]] ChunkedPosVector share_with_own_ends() const {
-		ChunkedPosVector held;
-		held.spine_ = spine_;
-		if (!held.spine_.empty()) {
-			held.spine_.front().chunk = Shared<Chunk>::make(*spine_.front().chunk);
-			if (held.spine_.size() > 1) {
-				held.spine_.back().chunk = Shared<Chunk>::make(*spine_.back().chunk);
-			}
-		}
-		return held;
 	}
 
 	/// @return The bytes this holds beyond itself, for a record's byte count (parts.h): memory_bytes().
@@ -639,15 +620,6 @@ private:
 	static constexpr std::size_t kFirstRoom = 4;
 	/// An estimate of a Shared chunk's bytes beyond its elements: the retire link, count and flag, and the vector.
 	static constexpr std::size_t kChunkHeaderBytes = sizeof(RetireLink) + 2 * sizeof(std::uint32_t) + sizeof(Chunk);
-
-	static model_vector<Entry> deep_copy(const model_vector<Entry>& from) {
-		model_vector<Entry> copy;
-		copy.reserve(from.size());
-		for (const Entry& entry : from) {
-			copy.push_back(Entry{Shared<Chunk>::make(*entry.chunk), entry.end});
-		}
-		return copy;
-	}
 
 	[[nodiscard]] int32_t chunk_start(std::size_t c) const { return c == 0 ? 0 : spine_[c - 1].end; }
 

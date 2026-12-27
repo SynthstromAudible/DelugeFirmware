@@ -188,8 +188,7 @@ Shared<DocNoteRow> Song::note_row_version(const NoteRowAddress& address) const {
 	if (row == nullptr) {
 		return {};
 	}
-	// The live row keeps its end chunks its own: a take, which may begin on the render at any time, writes them
-	return Shared<DocNoteRow>::make(row->version_with_own_ends());
+	return Shared<DocNoteRow>::make(row->version());
 }
 
 Shared<DocClipFields> Song::clip_fields_version(ClipId clip) const {

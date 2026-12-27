@@ -18,11 +18,13 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "project/capture_stores.h"
 #include "project/doc_clip.h"
 #include "project/doc_note_row.h"
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/note_probability.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
 #include "storage/document_format.h"
 #include "support/live_notes.h"
@@ -35,6 +37,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -82,6 +85,15 @@ spec::SongFixture three_notes() {
 	spec::SongFixture f = spec::make_synth_song();
 	for (const int32_t pos : {0, 24, 48}) {
 		spec::add_note(f.clip, kPitch, pos, 12);
+	}
+	return f;
+}
+
+/// A synth song whose clip's kPitch row holds @p count notes, 24 ticks apart: past several chunks.
+spec::SongFixture long_row(int32_t count) {
+	spec::SongFixture f = spec::make_synth_song();
+	for (int32_t i = 0; i < count; i++) {
+		spec::add_note(f.clip, kPitch, i * 24, 12);
 	}
 	return f;
 }
@@ -148,6 +160,69 @@ describe note_records("a row's notes, held in its model record", ${
 			expect(keys_of(record->notes)).to_equal(std::vector<int32_t>{0, 24, 48, 72});
 			expect(static_cast<const void*>(&copy->notes())).to_equal(static_cast<const void*>(&record->notes));
 		}
+	});
+
+	it("a captured row version shares its end chunks", _ {
+		spec::SongFixture f = long_row(300);
+		NoteRow* row = row_at(*f.clip);
+		const project::DocNoteRow* record = row != nullptr ? record_of(*f.clip, *row) : nullptr;
+		expect(record).not_().to_be_null();
+		if (record == nullptr) {
+			return;
+		}
+		const project::NoteRowAddress address = deluge::bridge::address_of(*f.clip, *row).value_or(project::NoteRowAddress{});
+		const project::Shared<project::DocNoteRow> version = f.song->project.note_row_version(address);
+		expect(static_cast<bool>(version)).to_be_true();
+		if (!version) {
+			return;
+		}
+		const std::size_t last = record->notes.chunk_count() - 1;
+		expect(std::pair{version->notes.shares_chunk_with(record->notes, 0),
+		                 version->notes.shares_chunk_with(record->notes, last)})
+		    .to_equal(std::pair{true, true});
+	});
+
+	it("a restore shares the version's chunks", _ {
+		spec::SongFixture f = long_row(300);
+		NoteRow* row = row_at(*f.clip);
+		const project::DocNoteRow* record = row != nullptr ? record_of(*f.clip, *row) : nullptr;
+		expect(record).not_().to_be_null();
+		if (record == nullptr) {
+			return;
+		}
+		const project::NoteRowAddress address = deluge::bridge::address_of(*f.clip, *row).value_or(project::NoteRowAddress{});
+		const project::Shared<project::DocNoteRow> version = project::Shared<project::DocNoteRow>::make(record->version());
+		project::NoteRowRecords::restore(f.song->project, address, version);
+		const project::DocNoteRow* restored = record_of(*f.clip, *row);
+		expect(restored).not_().to_be_null();
+		if (restored == nullptr) {
+			return;
+		}
+		const std::size_t last = restored->notes.chunk_count() - 1;
+		expect(std::pair{restored->notes.shares_chunk_with(version->notes, 0),
+		                 restored->notes.shares_chunk_with(version->notes, last)})
+		    .to_equal(std::pair{true, true});
+	});
+
+	it("a clone's rows share chunks until one writes", _ {
+		spec::SongFixture f = long_row(300);
+		InstrumentClip* clone = clone_of(f);
+		NoteRow* original = row_at(*f.clip);
+		NoteRow* copy = clone != nullptr ? row_at(*clone) : nullptr;
+		expect(copy).not_().to_be_null();
+		if (original == nullptr || copy == nullptr) {
+			return;
+		}
+		const project::DocNoteRow* from = record_of(*f.clip, *original);
+		const project::DocNoteRow* cloned = record_of(*clone, *copy);
+		expect(cloned).not_().to_be_null();
+		if (from == nullptr || cloned == nullptr) {
+			return;
+		}
+		expect(cloned->notes.shares_chunk_with(from->notes, 0)).to_equal(true);
+		spec::add_note(f.clip, kPitch, 1, 6);
+		expect(std::pair{keys_of(cloned->notes).size(), cloned->notes.shares_chunk_with(from->notes, 0)})
+		    .to_equal(std::pair{std::size_t{300}, false});
 	});
 
 	it("copies a bound row with no notes of its own, so a clone's record copy is the notes' one copy", _ {
