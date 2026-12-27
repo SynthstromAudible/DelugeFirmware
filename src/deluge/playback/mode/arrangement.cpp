@@ -110,11 +110,51 @@ bool Arrangement::endPlayback() {
 	return false; // No song swap
 }
 
+ArrangerLoop::Region Arrangement::getActiveLoop() {
+	if (!runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::EnableArrangerLoop) || !currentSong->arrangerLoop.on
+	    || !loopingAllowed()) {
+		return {};
+	}
+	return currentSong->arrangerLoop.getRegion(static_cast<int32_t>(arrangerView.getMaxLength()));
+}
+
+// Moves the play-head without stopping playback, so the clock, and anything synced to it, just keeps running
+void Arrangement::jumpToLoopStart(int32_t newPos) {
+	// Whatever's playing ends here, like it does at the end of its ClipInstance
+	for (Output* output = currentSong->firstOutput; output; output = output->next) {
+		if (!currentSong->isOutputActiveInArrangement(output)) {
+			continue;
+		}
+		Clip* clip = output->getActiveClip();
+		if (clip && clip->activeIfNoSolo) {
+			clip->expectNoFurtherTicks(currentSong);
+			clip->activeIfNoSolo = false;
+		}
+	}
+
+	// resetPlayPos() is made for playback beginning, and tells the arranger view so. Undo that part
+	int32_t xScrollWhenPlaybackStarted = arrangerView.xScrollWhenPlaybackStarted;
+	bool actionOnDepress = arrangerView.actionOnDepress;
+	resetPlayPos(newPos);
+	arrangerView.xScrollWhenPlaybackStarted = xScrollWhenPlaybackStarted;
+	arrangerView.actionOnDepress = actionOnDepress;
+
+	// The swung tick count carries on counting up, and this is relative to it
+	playbackStartedAtPos = newPos - static_cast<int32_t>(playbackHandler.lastSwungTickActioned);
+}
+
 void Arrangement::doTickForward(int32_t posIncrement) {
 
 	bool anyChangeToSessionClipsPlaying = false;
 
 	lastProcessedPos += posIncrement;
+
+	ArrangerLoop::Region loop = getActiveLoop();
+	if (loop.isEndReached(lastProcessedPos, posIncrement)) {
+		jumpToLoopStart(loop.wrap(lastProcessedPos));
+		posIncrement = 0; // Everything's just been set up at the new pos, same as for the first tick of playback
+		anyChangeToSessionClipsPlaying = true;
+	}
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStack* modelStack = setupModelStackWithSong(modelStackMemory, currentSong);
@@ -318,6 +358,13 @@ justDoArp:
 	if (anyChangeToSessionClipsPlaying) {
 		// use root UI in case this is called from performance view
 		sessionView.requestRendering(getRootUI(), 0, 0xFFFFFFFF);
+	}
+
+	// Make sure we come back right when we get to the end of the arranger loop. Must happen before the checks below for
+	// there being nothing further in the arrangement, because the loop may end later than that
+	if (!loop.isEmpty() && lastProcessedPos < loop.end) {
+		playbackHandler.swungTicksTilNextEvent =
+		    std::min(playbackHandler.swungTicksTilNextEvent, loop.end - lastProcessedPos);
 	}
 
 	if (playbackHandler.swungTicksTilNextEvent == 2147483647 && posIncrement > 0 && lastProcessedPos > 0

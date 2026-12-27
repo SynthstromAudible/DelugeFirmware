@@ -146,6 +146,7 @@ add_executable(UnitTests
         bar_page_layout_tests.cpp
         unipolar_cable_tests.cpp
         arrangement_meter_tests.cpp
+        arranger_loop_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)

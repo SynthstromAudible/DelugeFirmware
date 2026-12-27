@@ -1286,6 +1286,13 @@ weAreInArrangementEditorOrInClipInstance:
 	writer.writeAttribute("songGridScrollY", songGridScrollY);
 	writer.writeAttribute("sessionLayout", sessionLayout);
 	writer.writeAttribute("loopSong", loopSong);
+	if (arrangerLoop.start != 0 || arrangerLoop.end != 0) {
+		writer.writeAttribute("arrangerLoopStart", arrangerLoop.start);
+		writer.writeAttribute("arrangerLoopEnd", arrangerLoop.end);
+	}
+	if (!arrangerLoop.on) {
+		writer.writeAttribute("arrangerLoopOn", arrangerLoop.on);
+	}
 
 	writer.writeOpeningTagEnd();
 	// Attributes end
@@ -1705,6 +1712,18 @@ unknownTag:
 			else if (!strcmp(tagName, "loopSong")) {
 				loopSong = reader.readTagOrAttributeValueInt() != 0;
 				reader.exitTag("loopSong");
+			}
+			else if (!strcmp(tagName, "arrangerLoopStart")) {
+				arrangerLoop.start = std::clamp(reader.readTagOrAttributeValueInt(), 0_i32, kMaxSequenceLength);
+				reader.exitTag("arrangerLoopStart");
+			}
+			else if (!strcmp(tagName, "arrangerLoopEnd")) {
+				arrangerLoop.end = std::clamp(reader.readTagOrAttributeValueInt(), 0_i32, kMaxSequenceLength);
+				reader.exitTag("arrangerLoopEnd");
+			}
+			else if (!strcmp(tagName, "arrangerLoopOn")) {
+				arrangerLoop.on = reader.readTagOrAttributeValueInt() != 0;
+				reader.exitTag("arrangerLoopOn");
 			}
 
 			else if (!strcmp(tagName, "songGridScrollX")) {

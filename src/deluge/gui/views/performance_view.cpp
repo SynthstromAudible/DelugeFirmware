@@ -795,6 +795,7 @@ ActionResult PerformanceView::buttonAction(deluge::hid::Button b, bool on, bool 
 						display->displayError(error);
 						return ActionResult::DEALT_WITH;
 					}
+					currentSong->arrangerLoop.resetPoints();
 					playbackHandler.recording = RecordingMode::ARRANGEMENT;
 					playbackHandler.setupPlaybackUsingInternalClock();
 
