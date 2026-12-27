@@ -143,7 +143,7 @@ NoteRow::NoteRow(NoteRow const& other)
 }
 
 NoteRow& NoteRow::operator=(NoteRow const& other) {
-	NoteRow tmp(other);     // deep copy (may throw)
+	NoteRow tmp(other);     // the copy (may throw); its notes share other's chunks
 	*this = std::move(tmp); // defaulted move-assign frees this row's old resources
 	return *this;
 }
@@ -338,7 +338,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 					}
 				}
 			}
-			// oldNotes owns a real deep copy now and frees it on destruction.
+			// oldNotes holds the notes moved out of the row, and lets them go on destruction.
 		}
 	}
 

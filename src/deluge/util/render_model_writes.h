@@ -32,9 +32,9 @@ void note_model_write(ModelWriteSite site);
 /// @return The count.
 uint32_t render_model_writes(ModelWriteSite site);
 
-/// @brief [task] The render's writes of a note row's notes or a clip's fields since boot: a session take's writes are
-///        the drain's, so the render makes none but a launch's copy of the take's basics into its pending overdub,
-///        which no step holds, and an arrangement take's finish, which records no undo.
+/// @brief [task] The render's writes of a note row's notes or a clip's fields since boot: a take's writes are the
+///        drain's, so the render makes none but a launch's copy of the take's basics into its pending overdub, which
+///        no step holds.
 /// @return The count.
 uint32_t render_record_writes();
 

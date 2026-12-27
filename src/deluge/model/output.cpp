@@ -503,8 +503,8 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 					// Allocate space for the right number of notes, and remember how long it'll be before we need to do
 					// this check again
 					numElementsToAllocateFor = (uint32_t)(charsRemaining - 1) / 24 + 1;
-					loaded_instances.reserveExtra(numElementsToAllocateFor)
-					    .has_value(); // If it returns false... oh well. We'll fail later
+					// A reservation that fails makes the read fail later
+					static_cast<void>(loaded_instances.reserveExtra(numElementsToAllocateFor));
 				}
 			}
 

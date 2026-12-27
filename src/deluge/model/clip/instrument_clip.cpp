@@ -336,7 +336,7 @@ deleteClipAndGetOut:
 	}
 
 	try {
-		newClip->noteRows = noteRows; // deep copy-assign (each NoteRow's param manager + notes copied)
+		newClip->noteRows = noteRows; // each NoteRow's param manager copied, its notes sharing their chunks
 	} catch (deluge::exception&) {
 		error = Error::INSUFFICIENT_RAM;
 		goto deleteClipAndGetOut;
