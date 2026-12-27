@@ -3,6 +3,7 @@
 // holds with no allocation, and a multiply's notes go back by the step's row pairs.
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host/clip_edits.h"
+#include "gui/ui/shell_host/clip_rows.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "memory/heaps.h"
@@ -31,12 +32,16 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "project/capture_stores.h"
+#include "project/clip_address.h"
 #include "project/note_address.h"
+#include "project/row_access.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
 #include "support/live_notes.h"
 #include "support/note_edit_rig.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/bind/ports/clip_rows.h"
 #include "util/render_model_writes.h"
 
 #include <array>
@@ -616,6 +621,30 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		expect(redo()).to_be_true();
 		expect(keys_at(*f.clip)).to_equal(std::vector<int32_t>{0, 24, 48, 96, 120, 144});
 		actionLogger.deleteAllLogs();
+		spec::make_current(nullptr);
+	});
+
+	it("notes no row when the clip's rows are drawn", _ {
+		spec::SongFixture f = two_rows();
+		uint32_t noted = 0;
+		// Positional: cppspec takes the field's name for a macro of its own
+		const project::RowNoted counting{
+		    [](const project::NoteRowAddress&, const project::Shared<project::DocNoteRow>&, void* count) {
+			    ++*static_cast<uint32_t*>(count);
+		    },
+		    &noted};
+		const project::RowNoted was = f.song->project.on_row_noted(counting);
+		deluge::ui::scenes::bind::SquareEdges edges{};
+		for (std::size_t x = 0; x < edges.size(); ++x) {
+			edges[x] = static_cast<int32_t>(x) * 6;
+		}
+		const auto& facts = deluge::gui::shell_host::clip_row_facts();
+		const deluge::ui::scenes::bind::RowCells cells = facts.row_cells(address_at(*f.clip), edges);
+		const auto clip_cells = facts.clip_row_cells(project::ClipAddress{f.clip->id()}, 0, edges);
+		(void)f.song->project.on_row_noted(was);
+		expect(cells.size()).to_equal(3UZ);
+		expect(clip_cells.has_value() ? clip_cells->cells.size() : 0UZ).to_equal(3UZ);
+		expect(noted).to_equal(0U);
 		spec::make_current(nullptr);
 	});
 
