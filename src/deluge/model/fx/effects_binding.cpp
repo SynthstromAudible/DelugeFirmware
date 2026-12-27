@@ -69,7 +69,7 @@ void EffectsBinding::project(deluge::effects::ChainCore& core, std::size_t delay
 		core.commit(render_effects_, change, delayReserve);
 		noteStructuralEdit(StructuralContainer::MOD_FX_RING);
 		noteStructuralEdit(StructuralContainer::GRAIN_BLOCK);
-		noteStructuralEdit(StructuralContainer::DELAY_TAPE);
+		noteStructuralEdit(StructuralContainer::RENDER_MEMORY);
 	}
 	core.finish(change);
 }

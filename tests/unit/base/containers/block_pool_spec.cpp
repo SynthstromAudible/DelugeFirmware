@@ -69,6 +69,7 @@ describe block_pool("deluge.base.containers.BlockPool", $ {
 		Chunk render;
 		(void)pool.add_chunk(spilled.span(), false);
 		(void)pool.add_chunk(render.span(), true);
+		expect(pool.render_chunks()).to_equal(std::size_t{1});
 		for (int i = 0; i < 3; i++) {
 			expect(render.holds(pool.take())).to_be_true();
 		}

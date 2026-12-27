@@ -417,8 +417,8 @@ const char* kindName(StructuralContainer kind) {
 		return "modfxring";
 	case StructuralContainer::GRAIN_BLOCK:
 		return "grainblock";
-	case StructuralContainer::DELAY_TAPE:
-		return "delaytape";
+	case StructuralContainer::RENDER_MEMORY:
+		return "rendermemory";
 	case StructuralContainer::STUTTER_TAPE:
 		return "stuttertape";
 	case StructuralContainer::PARAM_STORE:
@@ -1691,7 +1691,7 @@ void editLeg() {
 		// through. The arena's next maintenance lends a region, and the delay starts on the next block.
 		auto& arena = deluge::model::delayArena();
 		deluge::model::maintainDelayArena();
-		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE);
+		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY);
 		if (arena.regions() != 0) {
 			setupFailed("the delay arena holds a region with no delay on");
 			break;
@@ -1714,7 +1714,7 @@ void editLeg() {
 		tearDownDelay(g_clip);
 		renderBlocks(1);
 		deluge::model::maintainDelayArena();
-		const bool noted = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE) > notedBefore;
+		const bool noted = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY) > notedBefore;
 		printf("CG-DELAYOOM injected=%d passthrough=%d recovered=%d noted=%d\n", injected ? 1 : 0, passthrough ? 1 : 0,
 		       recovered ? 1 : 0, noted ? 1 : 0);
 		fflush(stdout);
@@ -1760,7 +1760,7 @@ void editLeg() {
 		using deluge::effects::DelayType;
 		auto& arena = deluge::model::delayArena();
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
-		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE);
+		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY);
 		setUpDelay(g_clip, 0, 0);
 		auditionOn(g_clip, kRowNote, true);
 		renderBlocks(20);
@@ -1813,7 +1813,7 @@ void editLeg() {
 		renderBlocks(1);
 		deluge::model::maintainDelayArena();
 		const bool released = arena.owners_on() != 0 || arena.regions() == 0;
-		const bool noted = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE) > notedBefore;
+		const bool noted = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY) > notedBefore;
 		printf("CG-DELAYOFF off=%d on=%d hibernate=%d clone=%d count=%d destroyed=%d released=%d noted=%d\n",
 		       off ? 1 : 0, on ? 1 : 0, hibernate ? 1 : 0, clone ? 1 : 0, count ? 1 : 0, destroyed ? 1 : 0,
 		       released ? 1 : 0, noted ? 1 : 0);

@@ -310,7 +310,7 @@ void applyReserves(std::span<const std::pair<EffectsOwner, std::size_t>> reserve
 		for (const auto& [owner, frames] : reserves) {
 			owner.core->delay().set_reserve(frames);
 		}
-		deluge::noteStructuralEdit(deluge::StructuralContainer::DELAY_TAPE);
+		deluge::noteStructuralEdit(deluge::StructuralContainer::RENDER_MEMORY);
 	}
 	maintainDelayArena();
 }

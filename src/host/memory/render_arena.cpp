@@ -191,10 +191,17 @@ bool RenderArena::margin_by_count() const {
 }
 
 bool RenderArena::holds_margin_without(std::size_t skip) {
-	// Largest first packs tightest; the sort's scratch belongs to the interaction tier and was sized beforehand.
+	// Largest first packs tightest. The scratch belongs to the interaction tier and was sized beforehand; an insertion
+	// sort, as the slots are few (one an owner) and a general sort's code would cost on-chip memory.
 	const std::span<std::size_t> sorted = scratch_.first(used_);
-	std::ranges::copy(slots_.first(used_), sorted.begin());
-	std::ranges::sort(sorted, std::ranges::greater{});
+	for (std::size_t n = 0; n < used_; n++) {
+		const std::size_t reserve = slots_[n];
+		std::size_t at = n;
+		for (; at > 0 && sorted[at - 1] < reserve; at--) {
+			sorted[at] = sorted[at - 1];
+		}
+		sorted[at] = reserve;
+	}
 	if (!margin_packs(skip, sorted)) {
 		return false;
 	}

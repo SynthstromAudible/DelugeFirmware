@@ -2,4 +2,4 @@
 use = ["library_warnings"]
 sources = ["*.cpp"]
 public.include_dirs = ["../.."]
-deps = ["plugin_types", "plugin", "base", "contract"]
+deps = ["plugin_types", "plugin", "base", "contract", "containers"]

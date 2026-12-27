@@ -103,6 +103,11 @@ public:
 	}
 	/// @return The chunks the pool holds.
 	[[nodiscard]] std::size_t chunks() const { return count_; }
+	/// @return The render-class chunks the pool holds.
+	[[nodiscard]] std::size_t render_chunks() const {
+		return static_cast<std::size_t>(std::ranges::count_if(std::span{chunks_}.first(count_),
+		                                                      [](const Chunk& chunk) { return chunk.render_class; }));
+	}
 	/// @return Each block's size, its alignment included.
 	[[nodiscard]] std::size_t block_bytes() const { return stride_; }
 	/// @return Each block's alignment.

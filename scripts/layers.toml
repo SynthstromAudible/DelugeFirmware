@@ -314,6 +314,8 @@ prefix = "host/memory/"
 clean = true
 may_include = [
     "base/contract/",
+    # the block pools
+    "base/containers/",
     "base/function_ref.h",
     "plugin/types/",
     # the host's memory service implements the plugin contract's interface

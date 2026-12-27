@@ -65,7 +65,7 @@ void maintainDelayArena() {
 		{
 			AudioExcludedSection section; // the render takes from these regions
 			arena.commit(change);
-			deluge::noteStructuralEdit(deluge::StructuralContainer::DELAY_TAPE);
+			deluge::noteStructuralEdit(deluge::StructuralContainer::RENDER_MEMORY);
 		}
 		arena.finish(change);
 		if (!lent || arena.regions() <= regionsBefore || arena.margin_holds()) {
