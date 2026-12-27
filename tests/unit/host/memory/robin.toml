@@ -1,0 +1,4 @@
+[specs.host_memory_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+deps = ["host_memory"]

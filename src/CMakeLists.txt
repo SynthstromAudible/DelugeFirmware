@@ -17,6 +17,7 @@ add_subdirectory(effects) # deluge_effects: the effects' words, state and codec
 add_subdirectory(arp) # deluge_arp: the arpeggiator's param table and the values an arp plays by
 add_subdirectory(instruments/classic) # deluge_instruments_classic: the Deluge instrument's state, words and codec
 add_subdirectory(host/chains) # deluge_host_chains: the host chain's param table and pages
+add_subdirectory(host/memory) # deluge_host_memory: the host's render-tier memory
 add_subdirectory(music) # deluge_music: note sets, scales, keys and scale mapping
 add_subdirectory(midi)       # deluge_midi: pure MIDI protocol library (app + tests)
 add_subdirectory(project) # deluge_project: the project model (deluge::project::Song)

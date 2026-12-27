@@ -308,6 +308,19 @@ may_include = [
 ]
 
 [[library]]
+name = "host-memory"
+root = "src/host/memory"
+prefix = "host/memory/"
+clean = true
+may_include = [
+    "base/contract/",
+    "base/function_ref.h",
+    "plugin/types/",
+    # the host's memory service implements the plugin contract's interface
+    "plugin/memory_service.h",
+]
+
+[[library]]
 name = "serialization"
 root = "src/serialization"
 prefix = "serialization/"
