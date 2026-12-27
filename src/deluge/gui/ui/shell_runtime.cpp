@@ -21,10 +21,10 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
+#include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/clip_view_transitions.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -59,6 +59,22 @@ namespace deluge::gui::ui {
 namespace {
 /// Whether the application's ui pass lowers the board's input into the shell.
 PLACE_SDRAM_BSS bool g_pass_drives_input = false;
+
+/// @brief The current host's next tick, on the audio sample clock `nowMs()` counts, from the moment it was asked for.
+struct Wake {
+	std::optional<uint32_t> at; ///< The sample it falls due after; none to wait for input.
+	std::optional<int32_t> in;  ///< The delay asked for, in milliseconds.
+};
+PLACE_SDRAM_BSS Wake g_wake;
+PLACE_SDRAM_BSS void (*g_wake_request)(uint32_t in_ms) = nullptr;
+
+void ask(int32_t in_ms) {
+	g_wake = {.at = AudioEngine::audioSampleTimer + (static_cast<uint32_t>(in_ms) * SampleClockMs::kSamplesPerMs),
+	          .in = in_ms};
+	if (g_wake_request != nullptr) {
+		g_wake_request(static_cast<uint32_t>(in_ms));
+	}
+}
 } // namespace
 
 ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, const DelugeBoard& board,
@@ -134,7 +150,7 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
 	// The guard is on `getCurrentUI()`, not on a list of the paths that open a UI over the host, so it does not go
 	// stale when that list does. Returning early cannot strand the host: when the UI opened above it closes,
-	// `closeUI` unsets `UI_SPECIFIC` and calls the host's `focusRegained()`, which arms a tick unconditionally.
+	// `closeUI` cancels the wake and calls the host's `focusRegained()`, which asks for a tick unconditionally.
 	if (getCurrentUI() != owner) {
 		return;
 	}
@@ -145,26 +161,18 @@ void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
 		deadline = deadline.has_value() && static_cast<int32_t>(*deadline - poll) < 0 ? *deadline : poll;
 	}
 	if (!deadline.has_value()) {
-		// Nothing armed anywhere in the shell -- no gate deadline, no scene or service timer, no
-		// declared blink (`Shell::next_wake`). Legacy has already cleared the timer
-		// (`UITimerManager::routine`), so leaving it alone *is* "sleep until the next input",
-		// and every path that can wake the shell re-arms it (`armTickSoon`).
-		//
-		// Except one, which no scene can express as a deadline: a press held back by the SD-routine
-		// lock is waiting on a fact outside the shell entirely. Poll for it. At `kMinRearmMs` that
-		// is slower than main's own retry, which runs from `readButtonsAndPads` on every pass of
-		// the main loop (`origin/main:src/deluge/deluge.cpp`), so it is not a new cost -- and it only runs while
-		// the lock is actually held.
+		// Nothing armed anywhere in the shell -- no gate deadline, no scene or service timer, no declared blink
+		// (`Shell::next_wake`) -- so the wake is left spent: the shell sleeps until the next input, and every path that
+		// can wake it asks for a tick (`armTickSoon`). Except one, which no scene can express as a deadline: a press
+		// held back by the SD-routine lock is waiting on a fact outside the shell entirely, so the shell polls for it,
+		// and only while the lock is held.
 		if (shell_.lowering().sd_busy()) {
-			uiTimerManager.setTimer(TimerName::UI_SPECIFIC, kMinRearmMs);
+			ask(kMinRearmMs);
 		}
 		return;
 	}
-	// Absolute deadline minus the clock the tick ran on, in the wrap-safe difference form. A
-	// deadline at or before `now` -- which `Shell::next_wake()` reports routinely -- clamps up to
-	// `kMinRearmMs` rather than arming zero. See the class's `@par The unit mismatch` and `@par Why the floor is 1 ms`.
-	const int32_t in = static_cast<int32_t>(*deadline - now_ms);
-	uiTimerManager.setTimer(TimerName::UI_SPECIFIC, std::clamp(in, kMinRearmMs, kMaxRearmMs));
+	// A deadline at or before `now` -- which `Shell::next_wake()` reports routinely -- is due a millisecond on.
+	ask(std::max(static_cast<int32_t>(*deadline - now_ms), kMinRearmMs));
 }
 
 void ShellRuntime::showNoticesWithNoUI() {
@@ -177,7 +185,43 @@ void ShellRuntime::showNoticesWithNoUI() {
 }
 
 void ShellRuntime::armTickSoon() {
-	uiTimerManager.setTimer(TimerName::UI_SPECIFIC, kMinRearmMs);
+	ask(kMinRearmMs);
+}
+
+std::optional<uint32_t> ShellRuntime::wakeAt(uint32_t now_ms) {
+	if (!g_wake.at.has_value()) {
+		return std::nullopt;
+	}
+	const auto left = static_cast<int32_t>(*g_wake.at - AudioEngine::audioSampleTimer);
+	// Rounded up, so the pass never runs before the sample it is due after; through the FPU, not a divide.
+	const float ms =
+	    left > 0 ? std::ceil(static_cast<float>(left) / static_cast<float>(SampleClockMs::kSamplesPerMs)) : 0.0f;
+	return now_ms + static_cast<uint32_t>(ms);
+}
+
+std::optional<uint32_t> ShellRuntime::wakeSample() {
+	return g_wake.at;
+}
+
+std::optional<int32_t> ShellRuntime::wakeIn() {
+	return g_wake.in;
+}
+
+bool ShellRuntime::takeDueWake() {
+	// Past the sample, as legacy's timers fell due.
+	const bool due = g_wake.at.has_value() && static_cast<int32_t>(AudioEngine::audioSampleTimer - *g_wake.at) > 0;
+	if (due) {
+		g_wake = {};
+	}
+	return due;
+}
+
+void ShellRuntime::cancelWake() {
+	g_wake = {};
+}
+
+void ShellRuntime::setWakeRequest(void (*request)(uint32_t in_ms)) {
+	g_wake_request = request;
 }
 
 bool ShellRuntime::passDrivesInput() {

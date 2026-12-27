@@ -46,7 +46,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
@@ -289,7 +288,7 @@ struct Rig {
 		nullifyUIs();
 		// Legacy's mode and its timer, which a case's arm (RECORD's arming view, a section's hold) can leave set.
 		deluge::ui::scenes::spec::stage({});
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		setRootUILowLevel(&performanceView);
@@ -339,7 +338,7 @@ public:
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit, and
 		// the sample clock where the side found it.
 		deluge::gui::ui::wireShellGuestServices();

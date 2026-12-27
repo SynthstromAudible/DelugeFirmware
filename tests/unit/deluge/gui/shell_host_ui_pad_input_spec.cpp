@@ -306,7 +306,7 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 
 		(void)r.guest.padAction(3, 4, 64);
 
-		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
 	it("does NOT arm the tick after a pad handed on that left some other UI current", _ {
@@ -325,7 +325,7 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 		(void)r.guest.padAction(3, 4, 64);
 
 		expect(r.marker.seen.size()).to_equal(size_t(1)); // the pad was still handed on
-		expect(fakelegacyui::timer_arms.empty()).to_be_true();
+		expect(fakelegacyui::wake_asks).to_equal(0);
 
 		fakelegacyui::current_ui = &r.guest; // never leave a dangling pointer behind (see `Rig`)
 	});

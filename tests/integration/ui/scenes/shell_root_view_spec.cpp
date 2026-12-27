@@ -23,7 +23,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
@@ -230,7 +229,7 @@ struct Guard {
 		nullifyUIs();
 		shellRuntime().shell().stack().reset();
 		shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 	}
 };
 

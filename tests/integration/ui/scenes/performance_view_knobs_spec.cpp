@@ -7,7 +7,6 @@
 #include "effects/state.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
@@ -87,7 +86,7 @@ struct PerformanceRig {
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		scene().reset();
 		deluge::test::make_current(saved_song);
 		AudioEngine::audioSampleTimer = saved_samples; // the examples move the clock

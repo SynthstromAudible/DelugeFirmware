@@ -43,7 +43,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
@@ -610,41 +609,30 @@ inline constexpr ButtonId kSongSwap = ButtonId::None;
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
-/// @brief The legacy UI timers the note-editing views arm, each run as `UITimerManager::routine` runs it once due:
-///        the guest's and the views' own tick (the shortcut blinks, the root note's flash, a mod knob's pending popup,
-///        the automation display). The pad driver's timer only marks the time its greyout steps at, which the frames
-///        do not read: the shell plays the transitions.
-inline void run_timer(TimerName name) {
-	if (name == TimerName::UI_SPECIFIC) {
-		(void)getCurrentUI()->timerCallback();
-	}
+/// @return The sample, on the audio sample clock, the shell's wake falls due at (the guest's and the views' own tick:
+///         the shortcut blinks, the root note's flash, a mod knob's pending popup, the automation display); none for
+///         no wake.
+[[nodiscard]] inline std::optional<uint32_t> wake_due_sample() {
+	return deluge::gui::ui::ShellRuntime::wakeSample();
 }
 
-/// @brief The timers `run_timer` runs.
-inline constexpr std::array kRigTimers{TimerName::UI_SPECIFIC, TimerName::MATRIX_DRIVER};
+/// @brief The shell's wake, run as the ui pass runs it once due: the current UI's tick.
+inline void run_wake() {
+	deluge::gui::ui::ShellRuntime::cancelWake();
+	(void)getCurrentUI()->timerCallback();
+}
 
-/// @brief Every rig timer due by @p now run in the order they fall due, each at its own time, as the device's timer
-///        routine would have run them across the wait: a blink runs once per period, an animation frame by frame.
+/// @brief Every wake due by @p now run in the order they fall due, each at its own time, as the device's ui pass would
+///        have run them across the wait: a blink runs once per period, an animation frame by frame.
 inline void run_timers_until(uint32_t now) {
-	// Bounded: a timer a handler arms at once falls due again the next sample.
+	// Bounded: a tick that asks for the next at once falls due again a millisecond on.
 	for (int32_t fired = 0; fired < 4096; ++fired) {
-		std::optional<TimerName> earliest;
-		int32_t earliest_lead = 0;
-		for (const TimerName name : kRigTimers) {
-			const Timer& timer = uiTimerManager.getTimer(name);
-			const auto lead = static_cast<int32_t>(timer.triggerTime - now);
-			if (timer.active && lead < 0 && (!earliest || lead < earliest_lead)) {
-				earliest = name;
-				earliest_lead = lead;
-			}
-		}
-		if (!earliest) {
+		const std::optional<uint32_t> due = wake_due_sample();
+		if (!due.has_value() || static_cast<int32_t>(*due - now) >= 0) {
 			break;
 		}
-		Timer& timer = uiTimerManager.getTimer(*earliest);
-		timer.active = false;
-		AudioEngine::audioSampleTimer = timer.triggerTime + 1;
-		run_timer(*earliest);
+		AudioEngine::audioSampleTimer = *due + 1;
+		run_wake();
 	}
 	AudioEngine::audioSampleTimer = now;
 }
@@ -671,7 +659,7 @@ public:
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
 		AudioEngine::audioSampleTimer = saved_samples_;
@@ -699,9 +687,7 @@ public:
 			std::ranges::fill(column, false);
 		}
 		session::reset_legacy_leds();
-		for (const TimerName t : kRigTimers) {
-			uiTimerManager.unsetTimer(t);
-		}
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::ui::scenes::spec::stage({});

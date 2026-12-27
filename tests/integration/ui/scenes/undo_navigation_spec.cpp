@@ -14,7 +14,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/instrument_clip_root.h"
@@ -68,7 +67,7 @@ struct Guard {
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		actionLogger.deleteAllLogs();
 		ports::installEngineHost();
 	}

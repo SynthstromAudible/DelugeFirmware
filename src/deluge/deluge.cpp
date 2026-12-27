@@ -212,8 +212,6 @@ void inputRoutine() {
 	deluge_battery_start_conversion();
 
 	MIDIDeviceManager::slowRoutine();
-
-	uiTimerManager.setTimer(TimerName::READ_INPUTS, 100);
 }
 
 bool alreadyDoneScroll = false;
@@ -503,15 +501,18 @@ void registerJobs() {
 	// these ones are actually "slow" -> file manager just checks if an sd card has been inserted, audio recorder checks
 	// if recordings are finished
 	appLoop.add("audio file slow", [] { audioFileManager.slowRoutine(); }, us(0.2), 0);
+	// The jacks, the battery and the MIDI devices' slow work, polled every 100 ms.
+	appLoop.add("input signals", &inputRoutine, us(0.1), 0);
 	// It can call finishRecording(), which frees the SampleRecorder. Jobs run one at a time on this tier, so no other
 	// job is part-way through using that recorder when it does.
 	appLoop.add("audio recorder slow", [] { deluge::recording::slowRoutine(); }, us(0.1), 0);
 	// Actions undo/redo MIDI commands that had to wait for the card. Requested where a command is made to wait, and
 	// again while the card is busy -- see PlaybackHandler::slowRoutine.
 	playbackHandler.slowJob = appLoop.add("playback slow routine", [] { playbackHandler.slowRoutine(); }, kNever, 0);
-	// Runs the UI timers (animations, blinks, the graphics routine) at the next one's time: routine() and
-	// setTimer() ask for the job's next run themselves.
-	uiTimerManager.jobId = appLoop.add("ui routine", [] { uiTimerManager.routine(); }, kNever, 0);
+	// The UI timers (the drivers' animations and blinks), the shell's tick and the graphics routine, in one job after
+	// the jobs above: a run for any of them serves every one that is due. routine() and setTimer() ask for the job's
+	// next run themselves.
+	uiTimerManager.jobId = deluge::app::register_ui_tick_job();
 	// Boot armed its timers before the job existed, so nothing has asked for its first run yet.
 	appLoop.request(uiTimerManager.jobId);
 	startupJob = appLoop.add("startup/render", &startupWhenCardReady, us(0.004), 0);
@@ -644,7 +645,7 @@ static void deluge_boot(const DelugeBoard* board) {
 
 	inputRoutine();
 
-	uiTimerManager.setTimer(TimerName::GRAPHICS_ROUTINE, 50);
+	deluge::app::start_graphics_routine(50);
 
 	// ---- Boot wiring for the UI (`src/ui/scenes/registry.h`'s boot-wiring note) --------------------
 	//

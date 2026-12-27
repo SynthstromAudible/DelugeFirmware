@@ -26,7 +26,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
@@ -181,7 +180,7 @@ struct Guard {
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		g_reported = {};
 		deluge::ports::installEngineHost();
 	}

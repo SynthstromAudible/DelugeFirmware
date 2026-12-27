@@ -3,11 +3,14 @@
 #include "app/app.h"
 #include "app/composition.h"
 #include "app/rearm.h"
-#include "board_config.h" // PLACE_SDRAM_DATA
+#include "board_config.h"      // PLACE_SDRAM_DATA
+#include "definitions_cxx.hpp" // kNumBytesInColUpdateMessage
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_clock.h" // SampleClockMs
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
@@ -16,10 +19,13 @@
 #include "hid/matrix/matrix_driver.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
+#include "libdeluge/tier.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "runtime/app_loop.h"
 #include "ui/shell/profile.h"
+#include "ui/shell/profiles/deluge.h" // kGraphicsRoutineMs
 #include "ui/shell/shell.h"
 
 import std;
@@ -40,9 +46,74 @@ void run_ui_pass() {
 	}
 }
 
-/// @brief The legacy UIs' tick: the current UI runs the shell's on legacy's UI timer, with what surrounds it, as their
-///        input handlers asked it to after feeding the shell, and only then: a wake that brought no input asks nothing.
-///        The timer keeps the shell's deadline.
+/// @brief The "ui tick" job's id in the app loop.
+deluge::runtime::JobId& ui_tick_job() {
+	PLACE_SDRAM_DATA static deluge::runtime::JobId id = deluge::runtime::kNoJob;
+	return id;
+}
+
+/// @brief The audio sample the hosts' graphics routine next runs after; none before `start_graphics_routine`.
+std::optional<uint32_t>& next_graphics_sample() {
+	PLACE_SDRAM_DATA static std::optional<uint32_t> at;
+	return at;
+}
+
+/// @brief The delay before the tick job runs for something due @p samples on the audio sample clock: the samples in
+///        microseconds at the sample rate, at least 1 ms (a zero delay is a busy loop) and at most 100 ms (waking early
+///        is always safe: the job asks again).
+deluge::runtime::Micros tick_delay_us(int32_t samples) {
+	constexpr float kUsPerSample = 1'000'000.0f / static_cast<float>(kSampleRate);
+	const float us = std::clamp(static_cast<float>(samples) * kUsPerSample, 1'000.0f, 100'000.0f);
+	return static_cast<deluge::runtime::Micros>(us);
+}
+
+/// @brief The hosts' tick, as its own job: the current UI's `timerCallback`, which ticks the shell with what surrounds
+///        it, when the shell's wake is due; then its graphics routine every `kGraphicsRoutineMs`, while the pads'
+///        output has room for a column, as the main loop ran it. Then the job asks for its next run, the earlier of the
+///        two.
+void run_ui_tick() {
+	using deluge::gui::ui::ShellRuntime;
+	uiTimerManager.routine();
+	if (ShellRuntime::takeDueWake()) {
+		(void)getCurrentUI()->timerCallback();
+	}
+	const uint32_t now = AudioEngine::audioSampleTimer;
+	std::optional<uint32_t>& graphics = next_graphics_sample();
+	if (graphics.has_value() && static_cast<int32_t>(now - *graphics) > 0) {
+		if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
+			getCurrentUI()->graphicsRoutine();
+		}
+		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::gui::ui::SampleClockMs::kSamplesPerMs);
+	}
+	std::optional<uint32_t> next = graphics;
+	if (const std::optional<uint32_t> wake = ShellRuntime::wakeSample();
+	    wake.has_value() && (!next.has_value() || static_cast<int32_t>(*wake - *next) < 0)) {
+		next = wake;
+	}
+	if (next.has_value()) {
+		deluge::runtime::appLoop.requestAt(ui_tick_job(),
+		                                   deluge::runtime::nowUs() + tick_delay_us(static_cast<int32_t>(*next - now)));
+	}
+}
+
+/// @brief What a wake asks of the scheduler: the tick job, when the wake falls due. From the audio tier (a render's
+///        alert asks for a tick), `requestAt` is not allowed: the job runs next pass and asks for its own deadline
+///        then.
+void request_ui_tick(uint32_t /*in_ms*/) {
+	if (ui_tick_job() == deluge::runtime::kNoJob) {
+		return;
+	}
+	if (deluge_tier_current() != DELUGE_TIER_INTERACTION) {
+		deluge::runtime::appLoop.request(ui_tick_job());
+		return;
+	}
+	const std::optional<uint32_t> wake = deluge::gui::ui::ShellRuntime::wakeSample();
+	const int32_t samples = wake.has_value() ? static_cast<int32_t>(*wake - AudioEngine::audioSampleTimer) : 0;
+	deluge::runtime::appLoop.requestAt(ui_tick_job(), deluge::runtime::nowUs() + tick_delay_us(samples));
+}
+
+/// @brief The pass's tick: input fed this pass asks for the hosts' tick, which runs in its own job after the jobs that
+///        settle what the tick reads of the input (a press's legacy effects), as it did under legacy's timer.
 std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& /*shell*/, uint32_t /*now_ms*/, bool fed) {
 	if (fed) {
 		deluge::gui::ui::ShellRuntime::armTickSoon();
@@ -142,8 +213,22 @@ void register_ui_job() {
 	legacy_app().controls().set_host_runs_tail(false);
 }
 
+deluge::runtime::JobId register_ui_tick_job() {
+	ui_tick_job() = deluge::runtime::appLoop.add("ui tick", &run_ui_tick, deluge::runtime::kNever, 0);
+	deluge::gui::ui::ShellRuntime::setWakeRequest(&request_ui_tick);
+	return ui_tick_job();
+}
+
+void start_graphics_routine(uint32_t in_ms) {
+	const uint32_t samples = in_ms * deluge::gui::ui::SampleClockMs::kSamplesPerMs;
+	next_graphics_sample() = AudioEngine::audioSampleTimer + samples;
+	deluge::runtime::appLoop.requestAt(ui_tick_job(),
+	                                   deluge::runtime::nowUs() + tick_delay_us(static_cast<int32_t>(samples)));
+}
+
 void hand_input_to_legacy() {
 	deluge::gui::ui::ShellRuntime::setPassDrivesInput(false);
+	deluge::gui::ui::ShellRuntime::setWakeRequest(nullptr);
 	legacy_app().shell().set_reads_board(false);
 	legacy_app().knobs().set_root_presentation(nullptr);
 	legacy_app().shell().set_host_forwards(nullptr);

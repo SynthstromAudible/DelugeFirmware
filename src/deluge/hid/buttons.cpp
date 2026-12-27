@@ -23,7 +23,6 @@
 #include "gui/ui/tempo_automation.h"
 #include "gui/ui/threshold_readout.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
@@ -119,14 +118,6 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 	if (b == AFFECT_ENTIRE) {
 		if (on) {
 			deluge::base::notify::notice_cancel_popup();
-		}
-	}
-	else if (b == BACK) [[unlikely]] {
-		if (on) {
-			uiTimerManager.setTimer(TimerName::BACK_MENU_EXIT, LONG_PRESS_DURATION);
-		}
-		else {
-			uiTimerManager.unsetTimer(TimerName::BACK_MENU_EXIT);
 		}
 	}
 	else if (b == CROSS_SCREEN_EDIT) {

@@ -202,12 +202,11 @@ bool ShellHostUI::opened() {
 	// `Shell::next_wake()` is still `std::nullopt` here and there is nothing to convert. See
 	// `armTickSoon`.
 	//
-	// **Only on the success path**, and that matters rather than being tidy: `openUI` unsets
-	// `TimerName::UI_SPECIFIC` *before* calling this (`openUI` in `gui/ui/ui.cpp`) and
-	// on a refusal rolls the hierarchy back to the previous UI. A timer armed by a
-	// refused open would therefore deliver this guest's `timerCallback` to whichever UI is current
-	// instead -- `UITimerManager::routine` dispatches to `getCurrentUI()`, not to the arming object
-	// (`UITimerManager::routine`).
+	// **Only on the success path**, and that matters rather than being tidy: `openUI` cancels the
+	// shell's wake *before* calling this (`openUI` in `gui/ui/ui.cpp`) and on a refusal rolls the
+	// hierarchy back to the previous UI. A wake asked for by a refused open would therefore deliver
+	// this guest's `timerCallback` to whichever UI is current instead -- the ui pass ticks
+	// `getCurrentUI()`, not whatever asked.
 
 	armTickSoon();
 	return true;
@@ -225,9 +224,8 @@ void ShellHostUI::focusRegained() {
 	// input back.
 	shell().stack().input_top().on_resume();
 
-	// **And re-arm, because legacy just disarmed us.** Both routes into this hook clear
-	// `TimerName::UI_SPECIFIC` on the line before they call it -- `closeUI`
-	// and `openUI`'s refusal rollback. Without this the
+	// **And ask again, because legacy just cancelled the wake.** Both routes into this hook cancel
+	// it on the line before they call it -- `closeUI` and `openUI`'s refusal rollback. Without this the
 	// guest would tick normally until any UI was opened over it and then never again: frozen pads,
 	// a frozen panel, and input piling up in a queue only `Shell::tick` drains.
 	armTickSoon();
@@ -501,9 +499,8 @@ ActionResult ShellHostUI::timerCallback() {
 
 	// **The short-Back exit, which is the only exit a user actually performs.**
 	//
-	// `exitUI()` below is the LONG press: `Buttons` arms `TimerName::BACK_MENU_EXIT` for `LONG_PRESS_DURATION` on Back
-	// down (`hid/buttons.cpp`) and the manager calls `exitUI` from that arm (`UITimerManager::routine`). A short Back
-	// never reaches it -- it is fed into the shell like any other button (`buttonAction` below) and routed inside
+	// The long press is the shell's (`Shell::leave_on_held_back`). A short Back is fed into the shell like any other
+	// button (`buttonAction` below) and routed inside
 	// `Shell::tick`, where `MenuScene` answers Back at depth 0 with `Action::Kind::Remove{.pop_to = FirstApp}`
 	// (`MenuScene::handle_event`'s Back arm, `ui/scenes/menu/menu_scene.cpp`), the port of
 	// `origin/main:src/deluge/gui/ui/sound_editor.cpp`'s BACK case -> `goUpOneLevel()` -> `SoundEditor::goUpOneLevel`,
@@ -519,9 +516,9 @@ ActionResult ShellHostUI::timerCallback() {
 	// **After the tick, not before**: the tick is what routes the Back and applies the `Remove`
 	// (`Shell::tick`), so the stack cannot be seen empty until it has run. And **before
 	// `rearmTimer`**, which is skipped entirely on this path for the same reason `exitUI`'s close
-	// arms nothing: `closeUI` unsets `TimerName::UI_SPECIFIC` itself (`gui/ui/ui.cpp`) before
-	// handing focus to the UI beneath, so a re-arm here would either be undone one line later or
-	// deliver this guest's `timerCallback` to that UI (`UITimerManager::routine`).
+	// asks for nothing: `closeUI` cancels the wake itself (`gui/ui/ui.cpp`) before handing focus to
+	// the UI beneath, so an ask here would either be undone one line later or deliver this guest's
+	// `timerCallback` to that UI (the ui pass ticks `getCurrentUI()`).
 	// Nothing left that takes input -- an empty stack, or only passive overlays (a knob popup, a console line) -- is a
 	// guest with nothing to offer: it closes, and `closeGuest` hands a showing knob popup to legacy and leaves the
 	// notices' scenes to the root.
@@ -551,9 +548,8 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 	// **Only while this guest is the current UI -- which the action drain does not guarantee.** The runtime's `rearm`
 	// holds the guard; this is why the guest needs it.
 	//
-	// `TimerName::UI_SPECIFIC` is not this object's timer. It is *the current UI's* timer:
-	// `UITimerManager::routine` dispatches it to `getCurrentUI()->timerCallback()`, never to
-	// whatever armed it (`UITimerManager::routine`). Arming it while something else is
+	// The wake is not this object's. It is *the current UI's*: the ui pass runs
+	// `getCurrentUI()->timerCallback()`, never whatever asked. Asking while something else is
 	// current does not delay this guest's tick, it **delivers this guest's tick to a stranger**.
 	//
 	// `opened()` guards the same hazard for a refused open, and `timerCallback`'s close check for the short-Back exit.
@@ -564,7 +560,7 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 	// **The guard is on `getCurrentUI()`, not on a list of such arms**, so it does not go stale when the arms change.
 	//
 	// **Returning early cannot strand the guest, and that is by construction rather than by luck.**
-	// When the UI opened above it closes, `closeUI` unsets `UI_SPECIFIC` and
+	// When the UI opened above it closes, `closeUI` cancels the wake and
 	// calls `newUI->focusRegained()` -- which for this guest is an **unconditional**
 	// `armTickSoon()` (`ShellHostUI::focusRegained`), written for exactly this shape of disarm. So the guest sleeps
 	// while it is covered and re-arms the instant it is uncovered.
@@ -706,8 +702,8 @@ ActionResult ShellHostUI::padAction(int32_t x, int32_t y, int32_t velocity) {
 			//
 			// **The guest may not be current when this returns**, and nothing below may assume it is: the root scene
 			// that takes the pad may open a UI over the guest. `armTickSoon` itself is unguarded (see `rearmTimer`'s
-			// docblock) -- arming `UI_SPECIFIC` while some other UI is current would deliver the tick to *that* UI
-			// (`UITimerManager::routine`), not to this one -- so the guard is here instead: arm only when this guest is
+			// docblock) -- asking for the wake while some other UI is current would deliver the tick to *that* UI,
+			// not to this one -- so the guard is here instead: ask only when this guest is
 			// still the current UI. A menu that closed leaves the guest current, and the arm is *required* there: the
 			// tick is what notices nothing stacked takes input and closes the guest (`timerCallback`).
 			// As main's `readButtonsAndPadsMeasuring` (`origin/main:src/deluge/deluge.cpp`) notes it: every pad is
@@ -760,8 +756,8 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// whether it took it. Below the gold-knob early return: the note editors hand neither push on.
 	//
 	// **The scene may have opened or closed a UI by the time it returns**, so nothing after it touches this guest's
-	// state except through `padAction`'s `getCurrentUI() == this` guard, for its reason: `TimerName::UI_SPECIFIC` is
-	// delivered to whoever is current (`UITimerManager::routine`).
+	// state except through `padAction`'s `getCurrentUI() == this` guard, for its reason: the wake is
+	// delivered to whoever is current (the ui pass).
 	if (const std::optional<ActionResult> result = routeHandedButton(b, on)) {
 		shell().note_activity(nowMs()); // as main's `readButtonsAndPadsMeasuring`
 		if (getCurrentUI() == this) {
@@ -882,9 +878,6 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	//      the tail's chain names Play, Shift, Record, Tempo-enc, Mod-enc-0 and
 	//      Mod-enc-1 and nothing else.
 	//
-	// **The long-press-Back timer is not in that tail.** `Buttons` arms `TimerName::BACK_MENU_EXIT`
-	// *above* the `getCurrentUI()->buttonAction(...)` call and unconditionally on the value it
-	// returns. So `exitUI()` keeps being driven whatever this returns.
 	armTickSoon();
 	return ActionResult::NOT_DEALT_WITH;
 }
@@ -1238,10 +1231,8 @@ void ShellHostUI::flushPendingInput() {
 }
 
 ActionResult ShellHostUI::exitUI() {
-	// **What this hook is in legacy.** Chiefly the long-press-Back exit: `Buttons` arms
-	// `TimerName::BACK_MENU_EXIT` for `LONG_PRESS_DURATION` when Back goes down and unsets it on
-	// release (`hid/buttons.cpp`), and the timer manager calls this from that arm
-	// (`UITimerManager::routine`). `SoundEditor::exitUI` is `exitCompletely()`
+	// **What this hook is in legacy.** Chiefly the long-press-Back exit, which the shell now runs itself
+	// (`Shell::leave_on_held_back`). `SoundEditor::exitUI` is `exitCompletely()`
 	// (`origin/main:src/deluge/gui/ui/sound_editor.h`), which leaves the whole menu however deep it was, not one
 	// level of it.
 	//
@@ -1330,8 +1321,8 @@ ActionResult ShellHostUI::exitUI() {
 		// The stack moved, so the next tick will re-render everything (`SceneStack::pop` sets
 		// `changed_`, which `Shell::tick` turns into a repaint request
 		// on every gate) -- but nothing schedules that tick. This hook is
-		// reached from `TimerName::BACK_MENU_EXIT` (`UITimerManager::routine`), not from
-		// `UI_SPECIFIC`, so whatever the guest last armed is still standing and may be a long way off.
+		// reached from outside a tick, so whatever wake the guest last asked for is still standing and
+		// may be a long way off.
 		armTickSoon();
 		return ActionResult::DEALT_WITH;
 	}
@@ -1421,10 +1412,9 @@ void ShellHostUI::closeGuest() {
 	handBack(answered);
 	refreshShellSamplePreviewSounds(); // the emptied stack: no preview sounds when the guest next opens
 
-	// No arm on the close path: `UI::close()` is `closeUI(this)`, which unsets
-	// `TimerName::UI_SPECIFIC` itself before handing focus to the UI beneath. Arming here would either be undone one
-	// line later or, worse, deliver this guest's `timerCallback` to that UI -- `UITimerManager::routine` dispatches to
-	// `getCurrentUI()`.
+	// No ask on the close path: `UI::close()` is `closeUI(this)`, which cancels the wake itself before handing focus to
+	// the UI beneath. Asking here would either be undone one line later or, worse, deliver this guest's `timerCallback`
+	// to that UI -- the ui pass ticks `getCurrentUI()`.
 	close();
 
 	// `exitCompletely`'s last statement, after its `close()`: the audition the note-row editor keeps ends with the menu

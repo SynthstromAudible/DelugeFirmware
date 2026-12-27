@@ -16,9 +16,6 @@
  */
 
 #include "gui/ui_timer_manager.h"
-#include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
@@ -30,12 +27,10 @@
 
 import std.compat;
 
-#include "libdeluge/control_surface.h"
 #include "libdeluge/tier.h"
 #include "util/misc.h"
 
 UITimerManager uiTimerManager{};
-extern void inputRoutine();
 
 UITimerManager::UITimerManager() {
 	timeNextEvent = 2147483647;
@@ -82,32 +77,8 @@ void UITimerManager::routine() {
 					indicator_leds::blinkKnobIndicatorLevelTimeout();
 					break;
 
-				case TimerName::SELECTED_CLIP_PULSE:
-					break; // the session's selected clip pulses from its scene's own timer
-
 				case TimerName::MATRIX_DRIVER:
 					PadLEDs::timerRoutine();
-					break;
-
-				case TimerName::UI_SPECIFIC:
-					getCurrentUI()->timerCallback();
-					break;
-
-				case TimerName::BACK_MENU_EXIT:
-					getCurrentUI()->exitUI();
-					break;
-
-				case TimerName::READ_INPUTS:
-					inputRoutine();
-					break;
-
-					break;
-
-				case TimerName::GRAPHICS_ROUTINE:
-					if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
-						getCurrentUI()->graphicsRoutine();
-					}
-					setTimer(TimerName::GRAPHICS_ROUTINE, 15);
 					break;
 
 				case TimerName::OLED_CONSOLE: {

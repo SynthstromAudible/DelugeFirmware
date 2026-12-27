@@ -22,7 +22,6 @@
 
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/session_root.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -61,7 +60,6 @@ void saveSettingsBeforeClose() {
 	if (deluge::ui::scenes::menu_scene().menu_context().root != deluge::ui::scenes::menu::MenuContext::Root::Settings) {
 		return;
 	}
-	uiTimerManager.unsetTimer(TimerName::BACK_MENU_EXIT);
 	deluge::base::notify::notice_working("Saving settings");
 	FlashStorage::writeSettings();
 	runtimeFeatureSettings.writeSettingsToFile();

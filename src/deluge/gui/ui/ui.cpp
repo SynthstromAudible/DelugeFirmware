@@ -23,7 +23,7 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui_timer_manager.h"
+#include "gui/ui/shell_runtime.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
@@ -85,7 +85,8 @@ bool UI::pitchBendReceivedForMidiLearn(deluge::midi::GroupRef /*from*/, int32_t 
 
 void UI::graphicsRoutine() {
 	RootUI* rootUI = getRootUI();
-	if (rootUI && canSeeViewUnderneath()) {
+	// A root that is the current UI and keeps this base has no view underneath to run.
+	if (rootUI != nullptr && static_cast<UI*>(rootUI) != this && canSeeViewUnderneath()) {
 		rootUI->graphicsRoutine();
 	}
 }
@@ -162,7 +163,7 @@ bool changeUIAtLevel(UI* newUI, int32_t level) {
 		deluge::gui::ui::send_play_target();
 	}
 
-	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
 	bool success = newUI->opened();
 
@@ -192,7 +193,7 @@ void changeRootUI(UI* newUI) {
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 
-	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
 	newUI->opened(); // These all can't fail, I guess.
 
@@ -298,7 +299,7 @@ void closeUI(UI* uiToClose) {
 	numUIsOpen = u;
 	deluge::gui::ui::send_engine_decisions();
 
-	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
 	newUI->focusRegained();
 	renderUIsForOled();
@@ -335,7 +336,7 @@ bool openUI(UI* newUI) {
 	numUIsOpen++;
 	deluge::gui::ui::send_engine_decisions();
 
-	uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
 	bool success = newUI->opened();
 

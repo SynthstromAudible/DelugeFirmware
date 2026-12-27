@@ -10,8 +10,8 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // nullifyUIs, setRootUILowLevel, openUI
-#include "gui/ui_timer_manager.h"
+#include "gui/ui/shell_runtime.h"
+#include "gui/ui/ui.h" // nullifyUIs, setRootUILowLevel, openUI
 #include "gui/views/instrument_clip_root.h"
 
 #include "ui/scenes/menu/context.h"
@@ -52,7 +52,7 @@ struct GlobalGuestGuard {
 	GlobalGuestGuard() = default;
 	~GlobalGuestGuard() {
 		empty_guest_stack();
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 	}
 	/// Pop every scene off `shellHostUI`'s stack, for an example that re-opens mid-way.
 	static void empty_guest_stack() {

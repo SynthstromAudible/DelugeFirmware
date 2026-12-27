@@ -3,10 +3,10 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
@@ -347,7 +347,7 @@ void dispatchRootViewOpens() {
 	switch (open) {
 	case HostRootViews::Open::SESSION_OR_ARRANGER:
 		// `AudioClipView::buttonAction`'s SESSION short-press arm: its timer goes before the transition starts.
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		if (::RootUI* root = getRootUI(); root != nullptr) {
 			if (root->toClipMinder() != nullptr) {
 				transitionToArrangerOrSession();

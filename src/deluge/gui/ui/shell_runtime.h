@@ -41,55 +41,13 @@ class UI;
 
 namespace deluge::gui::ui {
 
-/// @brief The firmware's one shell: its surfaces, its clock, its tick and its timer, shared by every legacy `UI`
+/// @brief The firmware's one shell: its surfaces, its clock, its tick and its wake, shared by every legacy `UI`
 ///        that hosts scenes (the guest, `ShellHostUI`, and the root views whose body is a scene).
 ///
-/// A host owns none of these. It feeds input into `shell()`, calls `tick` from its `timerCallback`, and re-arms with
-/// `rearm`; the runtime keeps the one stack, so a menu opened over a root scene is the same shell's next scene.
-///
-/// @par The unit mismatch: an absolute deadline against a duration
-///
-/// `Shell::next_wake()` is an **absolute** millisecond deadline, recomputed at the bottom of every
-/// tick. `UITimerManager::setTimer` takes a **duration**
-/// and converts it to audio samples with `ms * 44` (`gui/ui_timer_manager.cpp`). The
-/// conversion is therefore `in = (int32_t)(deadline - now)`, in the wrap-safe difference form
-/// `Shell::compute_next_wake` and `RepaintGate` both use -- a plain `<` across the ~49.7-day `uint32_t` wrap picks the
-/// wrong one of two straddling deadlines -- and then clamped to `kMinRearmMs .. kMaxRearmMs`.
-///
-///  - **A deadline already past** (`in <= 0`) arms `kMinRearmMs`, not zero. It is not an error: the
-///    shell asks for `now_ms` routinely (a router repaint armed at a zero-millisecond deadline),
-///    and there is nothing to catch up on -- the tick that just ran was
-///    the one it was waiting for.
-///  - **Arming earlier than asked is always safe; arming later is not.** The next tick recomputes
-///    `next_wake()` from scratch, so an early wake costs one tick and corrects itself. That is why
-///    the clamp is one-sided in its consequences and why `kMaxRearmMs` may exist at all.
-///
-/// @par Why the floor is 1 ms and not 0 -- a 0 floor is a busy loop
-///
-/// `Scene::next_timer()` may legally return **0**, meaning "next tick" (`Scene::next_timer`), and
-/// `Shell::next_wake()` reports `now_ms` routinely (a router repaint, a fact raised mid-tick). A
-/// per-frame animation is not one of those: it is `Scene::frame_driven`, woken at the frame period.
-/// The shell only ticks when its host asks it to, and **this class arms that ask**, so the floor is here.
-///
-/// `setTimer(UI_SPECIFIC, 0)` would put `triggerTime` at exactly `AudioEngine::audioSampleTimer`
-/// (`UITimerManager::setTimerSamples` in `gui/ui_timer_manager.cpp`) and `timeNextEvent` with it. **`kMinRearmMs` (1 ms
-/// = 44 samples) is the smallest duration `setTimer`'s `ms * 44` can express that leaves `triggerTime` strictly in the
-/// future**, and that is the whole of the argument: with zero, `triggerTime` is already behind the audio sample timer
-/// by the time `UITimerManager::routine` is next called at all -- audio advances at 44.1 kHz, far faster than the main
-/// loop the routine is called from -- so `timeNextEvent` is past, the early return there (`gui/ui_timer_manager.cpp`)
-/// does not fire, and the timer's own due test in `UITimerManager::routine` is true. The whole timer sweep and the
-/// shell's whole tick would then run on **every** pass of the main loop, for as long as a host kept re-arming at
-/// zero. With 44 samples they run at most once a millisecond.
-///
-/// 1 ms rather than the 15 ms graphics routine, because a larger floor would put its latency on the repaint after
-/// *every* button press, and legacy has none there: `doAnyPendingUIRendering` runs from the main loop rather than
-/// from a timer (`gui/ui/ui.cpp`). Frame animations are paced by `ShellConfig::frame_ms`, not by this floor.
-///
-/// @note Precisely at the instant of arming, `timeNextEvent - audioSampleTimer` is **0**, and
-///       `routine`'s guard is `>= 0`, so the early return *is* taken and the timer does not fire
-///       that instant -- it becomes due one audio sample (~22.7 us) later. A zero arm does not
-///       "defeat the early return"; the conclusion rests on the sample timer advancing between two
-///       calls of `routine`, not on the guard being wrong.
+/// A host owns none of these. It feeds input into `shell()`, calls `tick` from its `timerCallback`, and asks for its
+/// next tick with `rearm`; the runtime keeps the one stack, so a menu opened over a root scene is the same shell's next
+/// scene. The application's ui pass runs the current host's `timerCallback` when the wake is due and sleeps until it
+/// otherwise: `app/rearm.h` turns the absolute deadline into the scheduler's delay, with the 1 ms floor and why.
 class ShellRuntime {
 public:
 	/// @brief Build the shell over @p board and @p registry.
@@ -112,28 +70,17 @@ public:
 	/// @brief The config the shell was built from; `edges_per_detent` is read back out of it.
 	[[nodiscard]] const deluge::ui::shell::ShellConfig& config() const { return config_; }
 
-	/// @name The timer's two clamps
-	/// @{
-	/// @brief What `UITimerManager::setTimer` multiplies a millisecond duration by
-	///        (`gui/ui_timer_manager.cpp`).
-	static constexpr int32_t kTimerSamplesPerMs = SampleClockMs::kSamplesPerMs;
-	/// @brief The shortest re-arm a host will ask for. See `@par Why the floor is 1 ms`.
+	/// @brief The shortest wake a host asks for, in milliseconds: a deadline already past, or a tick wanted at once,
+	///        is due a millisecond on, not now (`app/rearm.h`'s floor).
 	static constexpr int32_t kMinRearmMs = 1;
-	/// @brief The longest, and it is arithmetic rather than policy: `setTimer` computes `ms * 44`
-	///        into an `int32_t`, so anything above this is signed overflow. A deadline further out
-	///        than ~13.6 hours is woken early instead, which is always safe (see `@par The unit
-	///        mismatch`).
-	static constexpr int32_t kMaxRearmMs = 2147483647 / kTimerSamplesPerMs;
-	/// @}
 
 	/// @brief The shell's clock, in milliseconds, for every hook that has to stamp one, and for
 	///        host code that reads a scene's clock-driven state between ticks.
 	///
 	/// It is legacy's UI clock: `AudioEngine::audioSampleTimer` at 44 samples a millisecond, the count
-	/// `UITimerManager::setTimer` arms legacy's timers in and the shell's own wake (`UI_SPECIFIC`) with
-	/// them. On one base, a blink the shell times and one legacy times keep their phase, and both stop
-	/// when the audio stops, as legacy's do. A wall clock is forbidden inside `src/ui/shell/**` and
-	/// `src/ui/**` (`shell-no-clock`); supplying one is exactly what a host is for.
+	/// `UITimerManager::setTimer` arms legacy's timers in. On one base, a blink the shell times and one
+	/// legacy times keep their phase, and both stop when the audio stops, as legacy's do. A wall clock is forbidden
+	/// inside `src/ui/shell/**` and `src/ui/**` (`shell-no-clock`); supplying one is exactly what a host is for.
 	///
 	/// @return Milliseconds since start, wrapping every ~49.7 days, carried on across the counter's own
 	///         wrap (`SampleClockMs`). The shell's own arithmetic is unsigned differences throughout, so
@@ -187,14 +134,13 @@ public:
 	/// @param host The root view.
 	void setRootHost(const ::UI* host) { root_host_ = host; }
 
-	/// @brief Re-arm `TimerName::UI_SPECIFIC` from the shell's own deadline, while @p owner is the current UI.
+	/// @brief Ask for the next tick at the shell's own deadline, while @p owner is the current UI.
 	///
-	/// `UI_SPECIFIC` is the current UI's timer: `UITimerManager::routine` dispatches it to `getCurrentUI()`, so an
-	/// arm while something else is current would deliver this shell's tick to a stranger. Called right after `tick`,
-	/// because `Shell::next_wake()` is only authoritative immediately after a tick recomputed it. A `std::nullopt`
-	/// deadline arms nothing ("sleep until the next input"), except while the lowering holds the SD-routine lock,
-	/// whose deferred queue waits on a fact no scene can name, so the shell keeps polling. A slicer load out polls
-	/// too (`kShellSlicerPollMs`).
+	/// The wake runs the current UI's `timerCallback`, so a wake asked for while something else is current would
+	/// deliver this shell's tick to a stranger. Called right after `tick`, because `Shell::next_wake()` is only
+	/// authoritative immediately after a tick recomputed it. A `std::nullopt` deadline asks for nothing ("sleep until
+	/// the next input"), except while the lowering holds the SD-routine lock, whose deferred queue waits on a fact no
+	/// scene can name, so the shell keeps polling. A slicer load out polls too (`kShellSlicerPollMs`).
 	/// @param now_ms The clock the tick just ran on. @param owner The host that ran it.
 	void rearm(uint32_t now_ms, const ::UI* owner);
 
@@ -203,12 +149,31 @@ public:
 	[[nodiscard]] static bool passDrivesInput();
 	/// @brief Set whether the ui pass lowers the board's input (`passDrivesInput`).
 	static void setPassDrivesInput(bool drives);
-	/// @brief Ask for a tick at the earliest moment legacy can express.
+	/// @brief Ask for a tick a millisecond from now (`kMinRearmMs`).
 	///
 	/// For every path that changes the shell's state from *outside* a tick: `Shell::next_wake()` is stale there, so
-	/// the only correct answer is "soon". Arming earlier than necessary costs one tick; not arming at all freezes the
+	/// the only correct answer is "soon". Waking earlier than necessary costs one tick; not waking at all freezes the
 	/// shell until something else happens to.
 	static void armTickSoon();
+
+	/// @name The wake
+	/// The current host's next tick, which the ui pass runs when it is due.
+	/// @{
+	/// @return When the wake is due, in milliseconds on the clock that read @p now_ms; none to wait for input.
+	[[nodiscard]] static std::optional<uint32_t> wakeAt(uint32_t now_ms);
+	/// @return The audio sample the wake falls due after, for a spec that steps that clock; none for no wake.
+	[[nodiscard]] static std::optional<uint32_t> wakeSample();
+	/// @return The delay the wake was asked for, in milliseconds from its asking; none for no wake.
+	[[nodiscard]] static std::optional<int32_t> wakeIn();
+	/// @brief Spend the wake if it is due: the audio sample clock is past it.
+	/// @return Whether it was due.
+	[[nodiscard]] static bool takeDueWake();
+	/// @brief Forget the wake: a UI opened or closed, and the one current now asks for its own.
+	static void cancelWake();
+	/// @brief What asking for a wake asks of the scheduler, given the delay in milliseconds, so the pass runs; null
+	///        where a spec ticks its hosts by hand.
+	static void setWakeRequest(void (*request)(uint32_t in_ms));
+	/// @}
 
 	/// @name Feeding the shell, as every host does
 	/// @{

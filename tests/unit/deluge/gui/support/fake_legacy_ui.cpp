@@ -5,6 +5,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_pad_forward.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "gui/views/clip_view_transitions.h"
@@ -81,16 +82,10 @@ bool slicer_release_saw_close = false;
 std::vector<TimerArm> timer_arms;
 std::vector<TimerName> timer_unsets;
 
-int32_t ui_specific_armed_ms() {
-	if (!uiTimerManager.isTimerSet(TimerName::UI_SPECIFIC)) {
-		return -1;
-	}
-	for (size_t i = timer_arms.size(); i-- > 0;) {
-		if (timer_arms[i].which == TimerName::UI_SPECIFIC) {
-			return timer_arms[i].ms;
-		}
-	}
-	return -1;
+int wake_asks = 0;
+
+int32_t wake_asked_ms() {
+	return deluge::gui::ui::ShellRuntime::wakeIn().value_or(-1);
 }
 
 UI* current_ui = nullptr;
@@ -139,6 +134,9 @@ void reset() {
 	slicer_release_saw_close = false;
 	timer_arms.clear();
 	timer_unsets.clear();
+	deluge::gui::ui::ShellRuntime::cancelWake();
+	wake_asks = 0;
+	deluge::gui::ui::ShellRuntime::setWakeRequest([](uint32_t /*in_ms*/) { ++wake_asks; });
 	for (int32_t i = 0; i < util::to_underlying(TimerName::NUM_TIMERS); i++) {
 		uiTimerManager.getTimer(static_cast<TimerName>(i)).active = false;
 	}

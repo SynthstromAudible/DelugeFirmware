@@ -12,7 +12,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
@@ -477,25 +476,23 @@ inline void set_clock_ms(uint32_t ms) {
 	AudioEngine::audioSampleTimer = ms * 44;
 }
 
-/// @brief Run the guest's own timer chain for \p rounds callbacks, with **no input at all**.
+/// @brief Run the guest's own tick chain for \p rounds callbacks, with **no input at all**.
 ///
-/// Nothing here decides when the guest should run. Each round reads the duration the guest last
-/// asked `uiTimerManager` for, advances the clock by exactly that, clears the timer the way
-/// `UITimerManager::routine` does before it dispatches (`gui/ui_timer_manager.cpp`), and calls
-/// `timerCallback()` the way that function's `UI_SPECIFIC` arm does. A guest that
-/// re-arms nothing ends the loop early -- which is what makes "the blink froze on an idle system" a
-/// failed expectation rather than a slow test.
+/// Nothing here decides when the guest should run. Each round reads the delay of the wake the guest last asked for,
+/// advances the clock by exactly that, spends the wake the way the ui pass does before it ticks, and calls
+/// `timerCallback()` as the pass does. A guest that asks for nothing ends the loop early -- which is what makes "the
+/// blink froze on an idle system" a failed expectation rather than a slow test.
 /// @return The clock each callback ran at, in order; shorter than \p rounds if the chain stopped.
 inline std::vector<uint32_t> run_quiet(ShellHostUI& guest, uint32_t& now_ms, int rounds) {
 	std::vector<uint32_t> fired;
 	for (int i = 0; i < rounds; i++) {
-		const int32_t in = fakelegacyui::ui_specific_armed_ms();
+		const int32_t in = fakelegacyui::wake_asked_ms();
 		if (in < 0) {
 			break; // Nothing armed: the chain is over, and the caller's expectations say so.
 		}
 		now_ms += static_cast<uint32_t>(in);
 		set_clock_ms(now_ms);
-		uiTimerManager.getTimer(TimerName::UI_SPECIFIC).active = false;
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		(void)guest.timerCallback();
 		fired.push_back(now_ms);
 	}

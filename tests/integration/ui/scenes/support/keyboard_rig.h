@@ -14,7 +14,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/keyboard_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
@@ -461,7 +460,7 @@ public:
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		// The scene as the firmware leaves it, and the sample clock where the side found it.
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::keyboard::keyboard_scene().reset();

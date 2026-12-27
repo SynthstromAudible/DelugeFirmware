@@ -88,7 +88,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
@@ -465,7 +464,7 @@ bool loadOver() {
 	return !songLoader.loadInFlight() && currentSong != g_songBefore && !stackEmpty();
 }
 
-/// Every kind of input and UI timer the app delivers, through the app's own dispatchers.
+/// Every kind of input and tick the app delivers, through the app's own dispatchers.
 void deliverEverything() {
 	using namespace deluge::hid;
 	(void)Buttons::buttonAction(button::SYNTH, true);
@@ -476,8 +475,7 @@ void deliverEverything() {
 	encoders::functionEncoderAt(0).applyEdges(4); // scrollY
 	encoders::modEncoderAt(0).applyEdges(1);
 	(void)encoders::interpretEncoders();
-	uiTimerManager.setTimer(TimerName::UI_SPECIFIC, 1);
-	uiTimerManager.setTimer(TimerName::BACK_MENU_EXIT, 1);
+	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
 void stepLoading() {

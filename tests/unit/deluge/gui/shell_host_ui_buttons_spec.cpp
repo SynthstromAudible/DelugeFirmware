@@ -96,7 +96,7 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 
 		expect(r.base.seen.size()).to_equal(size_t(1));
 		expect(result).to_equal(ActionResult::NOT_DEALT_WITH);
-		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
 	it("gives a handed button to the scene it is handed to, feeds nothing, and answers whether that scene took it", _ {
@@ -120,7 +120,7 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 		}
 		expect(r.base.seen.empty()).to_be_true();
 		expect(r.over.seen.empty()).to_be_true();
-		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
 	it("hands a button to the menu's SAVE arm before the shell, and takes its answer", _ {
@@ -203,8 +203,8 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 		(void)r.guest.horizontalEncoderAction(1);
 		(void)r.guest.verticalEncoderAction(1);
 		expect(r.marker.seen.size()).to_equal(size_t(3));
-		expect(fakelegacyui::timer_arms.size()).to_equal(size_t(3));
-		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
+		expect(fakelegacyui::wake_asks).to_equal(3);
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
 	// ---- input: a busy card ----------------------------------------------------------------------

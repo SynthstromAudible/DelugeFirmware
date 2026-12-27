@@ -513,40 +513,39 @@ private:
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
-/// @brief The legacy UI timers the arranger and the views it opens arm, beyond the note-editing views' own
-///        (`note_edit::kRigTimers`): the LED blinks.
+/// @brief The legacy UI timers the arranger and the views it opens arm, beside the shell's wake: the LED blinks.
 inline constexpr std::array kArrangerTimers{TimerName::LED_BLINK, TimerName::LED_BLINK_TYPE_1};
 
-/// @brief Every timer the rig runs due by @p now, in the order they fall due, each at its own time, as the device's
-///        timer routine would have run them across the wait.
+/// @brief The shell's wake and every LED blink due by @p now, in the order they fall due, each at its own time, as the
+///        device's ui pass and timer routine would have run them across the wait.
 inline void run_timers_until(uint32_t now) {
 	for (int32_t fired = 0; fired < 4096; ++fired) {
-		std::optional<TimerName> earliest;
-		int32_t earliest_lead = 0;
-		const auto consider = [&](TimerName name) {
+		std::optional<uint32_t> at;
+		std::optional<TimerName> blink; // none: the wake
+		if (const std::optional<uint32_t> due = note_edit::wake_due_sample();
+		    due.has_value() && static_cast<int32_t>(*due - now) < 0) {
+			at = due;
+		}
+		for (const TimerName name : kArrangerTimers) {
 			const Timer& timer = uiTimerManager.getTimer(name);
-			const auto lead = static_cast<int32_t>(timer.triggerTime - now);
-			if (timer.active && lead < 0 && (!earliest || lead < earliest_lead)) {
-				earliest = name;
-				earliest_lead = lead;
+			if (timer.active && static_cast<int32_t>(timer.triggerTime - now) < 0
+			    && (!at.has_value() || static_cast<int32_t>(timer.triggerTime - *at) < 0)) {
+				at = timer.triggerTime;
+				blink = name;
 			}
-		};
-		std::ranges::for_each(note_edit::kRigTimers, consider);
-		std::ranges::for_each(kArrangerTimers, consider);
-		if (!earliest) {
+		}
+		if (!at.has_value()) {
 			break;
 		}
-		Timer& timer = uiTimerManager.getTimer(*earliest);
-		timer.active = false;
-		Rig::run_ticks_until(timer.triggerTime + 1);
-		switch (*earliest) {
-		case TimerName::LED_BLINK:
-		case TimerName::LED_BLINK_TYPE_1:
-			indicator_leds::ledBlinkTimeout(std::to_underlying(*earliest) - std::to_underlying(TimerName::LED_BLINK));
-			break;
-		default:
-			note_edit::run_timer(*earliest);
-			break;
+		if (blink.has_value()) {
+			uiTimerManager.getTimer(*blink).active = false;
+		}
+		Rig::run_ticks_until(*at + 1);
+		if (blink.has_value()) {
+			indicator_leds::ledBlinkTimeout(std::to_underlying(*blink) - std::to_underlying(TimerName::LED_BLINK));
+		}
+		else {
+			note_edit::run_wake();
 		}
 	}
 	Rig::run_ticks_until(now);
@@ -575,7 +574,7 @@ public:
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();
 		deluge::ui::scenes::arranger::arranger_scene().reset();
@@ -613,9 +612,7 @@ public:
 			std::ranges::fill(column, false);
 		}
 		session::reset_legacy_leds();
-		for (const TimerName t : note_edit::kRigTimers) {
-			uiTimerManager.unsetTimer(t);
-		}
+		deluge::gui::ui::ShellRuntime::cancelWake();
 		for (const TimerName t : kArrangerTimers) {
 			uiTimerManager.unsetTimer(t);
 		}

@@ -220,7 +220,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// (`gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
 		// either be undone one line later or deliver this guest's `timerCallback` to that UI
 		// (`gui/ui_timer_manager.cpp`).
-		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(-1));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 	});
 
 	it("does NOT close on a tick that leaves the stack occupied, and re-arms as usual", _ {
@@ -235,7 +235,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(fakelegacyui::closed.empty()).to_be_true();
-		expect(fakelegacyui::ui_specific_armed_ms()).to_equal(int32_t(120));
+		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
 	});
 
 	// ---- the hooks deliberately left to the base ----------------------------------------------

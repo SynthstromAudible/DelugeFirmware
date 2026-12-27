@@ -23,7 +23,7 @@
 ///
 /// The guest takes input through `shellHostUI` as legacy's UIs take it, but a press only reaches a scene on the
 /// guest's next tick, which is where the host also performs what a scene parked (claims, imports, previews). The app
-/// loop's "ui routine" job ticks the guest between scenario steps, but the headless sample clock stands still, so
+/// loop's "ui tick" job ticks the guest between scenario steps, but the headless sample clock stands still, so
 /// nothing timed comes due there: not a long press, and not the render a scene files a load's end from (a browser
 /// closing on its claim). A step that presses and reads the result, or waits on a scene, ticks it here, moving the
 /// clock as it goes.

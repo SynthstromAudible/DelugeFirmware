@@ -95,20 +95,14 @@ namespace deluge::gui::ui {
 /// hooks below only push into `InputLowering`'s queues; routing happens in `Shell::pump_input`,
 /// which only `tick()` calls, and the LEDs are composed and sent by
 /// `Shell::derive_leds`/`Shell::flush` at the last step of that same function.
-/// So a guest whose timer is not armed is a guest that is frozen, however much legacy is feeding
-/// it -- which is why the arm is re-established in every place legacy can leave it unarmed, not
-/// only in `opened()`.
+/// So a guest that asked for no wake is a guest that is frozen, however much legacy is feeding
+/// it -- which is why the ask is made again in every place legacy can cancel it, not only in `opened()`.
 ///
-/// `TimerName::UI_SPECIFIC` is the timer, dispatched to `getCurrentUI()` by
-/// `UITimerManager::routine` (`gui/ui_timer_manager.cpp`). Legacy clears it out from under
-/// its owner at four places -- `changeUIAtLevel` (`gui/ui/ui.cpp`), `changeRootUI`, `closeUI` and `openUI` -- all of
-/// them *before* the `opened()`/`focusRegained()` that follows, so arming from those two hooks is safe and is the only
-/// thing that makes the guest survive a UI opening and closing over it.
-///
-/// @par The timer's conversion and floor
-///
-/// The arithmetic that turns `Shell::next_wake()` into a `UI_SPECIFIC` duration, and why its floor is 1 ms, are the
-/// shared runtime's (`ShellRuntime`, `@par The unit mismatch` and `@par Why the floor is 1 ms`).
+/// The wake is the shared runtime's (`ShellRuntime::wakeAt`), and the ui pass runs it on `getCurrentUI()`. Legacy
+/// cancels it at four places -- `changeUIAtLevel` (`gui/ui/ui.cpp`), `changeRootUI`, `closeUI` and `openUI` -- all of
+/// them *before* the `opened()`/`focusRegained()` that follows, so asking from those two hooks is safe and is the only
+/// thing that makes the guest survive a UI opening and closing over it. The deadline's conversion into the scheduler's
+/// delay, and why its floor is 1 ms, are `app/rearm.h`'s.
 ///
 /// @par The LEDs: the ownership rule, in both directions
 ///
@@ -415,8 +409,8 @@ private:
 	/// `MenuScene::handle_event`'s Back arm, `ui/scenes/menu/menu_scene.cpp`). Neither the ring hand-back nor the close
 	/// may be skipped on either path; see the definition for why the order between them is fixed.
 	///
-	/// Arms no timer: `close()` is `closeUI(this)`, which unsets `TimerName::UI_SPECIFIC` itself
-	/// (`gui/ui/ui.cpp`). Callers must not re-arm after it.
+	/// Asks for no wake: `close()` is `closeUI(this)`, which cancels the wake itself (`gui/ui/ui.cpp`). Callers must
+	/// not ask after it.
 	void closeGuest();
 	/// @brief Empty the stack down to the root scene of the root view that is still the root
 	/// (`ShellRuntime::rootHost`),

@@ -537,7 +537,7 @@ struct UiSpecificTimerGuard {
 	UiSpecificTimerGuard(const UiSpecificTimerGuard&) = delete;
 	UiSpecificTimerGuard& operator=(const UiSpecificTimerGuard&) = delete;
 	UiSpecificTimerGuard() = default;
-	~UiSpecificTimerGuard() { uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC); }
+	~UiSpecificTimerGuard() { deluge::gui::ui::ShellRuntime::cancelWake(); }
 };
 
 /// @brief A song verb's item, the list it sits in, and the song action its press performs, counted.
@@ -1585,14 +1585,13 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 			expect(open_global_guest_on_ui_stack(nodes::perform_editor, control_song)).to_be_true();
 			expect(getCurrentUI()).to_equal(&shellHostUI);
 
-			// Cleared right before the tick, so the only thing that can set it is `rearmTimer`:
-			// `opened()` and every input hook arm it too, through `armTickSoon`
-			// (and the six input hooks).
-			uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
+			// Cancelled right before the tick, so the only thing that can ask for it is `rearmTimer`: `opened()` and every
+			// input hook ask too, through `armTickSoon`.
+			deluge::gui::ui::ShellRuntime::cancelWake();
 			(void)shellHostUI.timerCallback();
 
 			expect(getCurrentUI()).to_equal(&shellHostUI); // nothing was opened over it
-			expect(uiTimerManager.isTimerSet(TimerName::UI_SPECIFIC)).to_be_true();
+			expect(deluge::gui::ui::ShellRuntime::wakeIn().has_value()).to_be_true("the guest asked for its next tick");
 		}
 
 		GlobalGuestGuard guest_guard;
@@ -1607,7 +1606,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 
 		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
 		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
-		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC); // `buttonAction` armed it via `armTickSoon`
+		deluge::gui::ui::ShellRuntime::cancelWake(); // `buttonAction` armed it via `armTickSoon`
 		(void)shellHostUI.timerCallback();
 
 		// The arm really ran -- the view has the mode -- and the guest is gone.

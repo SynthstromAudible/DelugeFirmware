@@ -22,7 +22,7 @@
 #include "util/misc.h"
 import std.compat;
 
-/// How long the "ui routine" job waits before it runs again, in µs, when the next timer is
+/// How long the "ui tick" job waits before it runs again, in µs, when the next timer is
 /// @p remainingSamples away on the render's sample clock (zero or less: already due).
 ///
 /// At least 1 ms: a timer that asked to be reminded keeps its past trigger time, and without a
@@ -41,16 +41,11 @@ enum class TimerName {
 	LED_BLINK_TYPE_1,
 	LEVEL_INDICATOR_BLINK,
 	MATRIX_DRIVER,
-	UI_SPECIFIC,
-	BACK_MENU_EXIT,
-	READ_INPUTS,
-	GRAPHICS_ROUTINE,
 	OLED_CONSOLE,
 	OLED_SCROLLING_AND_BLINKING,
 	SYSEX_DISPLAY,
 	METER_INDICATOR_BLINK,
 	LOADING_ANIMATION,
-	SELECTED_CLIP_PULSE,
 	/// Idle countdown before the screensaver appears, then its frame clock while it shows
 	SCREENSAVER,
 	/// Total number of timers
@@ -73,7 +68,7 @@ public:
 
 	bool isTimerSet(TimerName which);
 
-	/// The "ui routine" job, which runs routine() at the next timer's time.
+	/// The "ui tick" job, which runs routine() at the next timer's time.
 	deluge::runtime::JobId jobId = deluge::runtime::kNoJob;
 
 private:

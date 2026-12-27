@@ -92,9 +92,11 @@ struct TimerArm {
 extern std::vector<TimerArm> timer_arms;
 /// Every `unsetTimer` call, in order.
 extern std::vector<TimerName> timer_unsets;
-/// @brief The `ms` of the last `TimerName::UI_SPECIFIC` arm, or -1 if it has never been armed or was
-///        unset since.
-int32_t ui_specific_armed_ms();
+/// @brief The delay, in milliseconds, of the shell's wake the guest last asked for (`ShellRuntime::wakeIn`), or -1 for
+///        none.
+int32_t wake_asked_ms();
+/// @brief How many times the shell's wake was asked for since `reset`.
+extern int wake_asks;
 /// @}
 
 /// @name The scheduler's two answers, made settable
