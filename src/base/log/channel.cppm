@@ -32,14 +32,6 @@ void register_channel(std::string_view name, std::atomic<std::uint8_t>& level);
 ///        event stream, it does nothing: the device finds its stats in `.deluge.stats`.
 void register_stat(::DelugeStat& stat);
 
-/// @brief @p name's text without its NUL: a channel name record's bytes.
-template <std::size_t N>
-consteval std::array<char, N - 1> name_bytes(const site::fixed_string<N>& name) {
-	std::array<char, N - 1> out{};
-	std::copy_n(name.text.begin(), N - 1, out.begin());
-	return out;
-}
-
 /// @brief A named source of log lines. Name one per area, beside its code, then log through it:
 ///        `using storage = log::Channel<"storage">;` and `storage::info("loaded {count} samples"_f, n)`.
 /// @tparam Name    The channel's name, as `DELUGE_LOG` and the decoder show it.
@@ -110,10 +102,17 @@ private:
 		std::uint8_t length;
 		std::array<char, Name.kLength> text;
 	};
+	/// @brief The name's text without its NUL: the record's bytes.
+	static consteval std::array<char, Name.kLength> name_bytes() noexcept {
+		std::array<char, Name.kLength> out{};
+		std::copy_n(Name.text.begin(), Name.kLength, out.begin());
+		return out;
+	}
 	static_assert(Name.kLength > 0 && Name.kLength <= 255, "a channel's name is 1 to 255 bytes");
 	static_assert(alignof(NameRecord) == 1 && sizeof(NameRecord) == 1 + Name.kLength);
-	[[gnu::used, gnu::section(".deluge.channel_names")]] static inline constinit const NameRecord kNameRecord{
-	    .length = static_cast<std::uint8_t>(Name.kLength), .text = name_bytes(Name)};
+	[[gnu::used,
+	  gnu::section(DELUGE_EVENTS_CHANNEL_NAMES_SECTION)]] static inline constinit const NameRecord kNameRecord{
+	    .length = static_cast<std::uint8_t>(Name.kLength), .text = name_bytes()};
 #endif
 
 	template <Level L, site::fixed_string F, class... A>

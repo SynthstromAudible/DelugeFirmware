@@ -80,10 +80,11 @@ typedef struct DelugeEventsChannel {
 	void* level;
 } DelugeEventsChannel;
 
-/// A channel's name record in `.deluge.channel_names` (device builds; never loaded): `[length u8][name…]`,
-/// byte-aligned, one per channel definition; a zero byte between records is padding. A host lists an image's channels
-/// by these and hashes each name (FNV-1a) to find its DelugeEventsChannel records. C++ channels and Rust's
-/// `dlog::channel!` write them; a name both declare appears twice.
+/// The section of a channel's name record (device builds; never loaded): `[length u8][name…]`, byte-aligned, one per
+/// channel definition; a zero byte between records is padding. A host lists an image's channels by these and hashes
+/// each name (FNV-1a) to find its DelugeEventsChannel records. C++ channels and Rust's `dlog::channel!` write them; a
+/// name both declare appears twice.
+#define DELUGE_EVENTS_CHANNEL_NAMES_SECTION ".deluge.channel_names"
 
 /// A stat's accumulator: in `.deluge.stats` on the device (loaded, and walked at each heartbeat), in the host sink's
 /// list on a host. One context adds to it in place; the platform reports it as a stat frame (its site id, then count,
