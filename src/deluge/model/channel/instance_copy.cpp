@@ -41,6 +41,7 @@
 #include "model/clip/clip.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/record_pairs.h"
 #include "model/edits/reversible_edit.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -489,6 +490,14 @@ void finish_take(::Song& song) {
 				}
 			}
 		}
+		// A clip the take made goes on undo with its rows and fields: a pair the take's frame noted of one (a repeat
+		// written as the clip was cloned) is past by the render's writes since, and would refuse the whole step
+		std::vector<project::ClipId> made;
+		made.reserve(recorded.size());
+		for (const Clip* clip : recorded) {
+			made.push_back(project::ClipId{clip->id()});
+		}
+		edits::drop_pairs_of_clips(*step, made);
 		// Each track the take added to, as its versions: before, the track without the take's instances
 		project::CapturedVersions taken;
 		try {
