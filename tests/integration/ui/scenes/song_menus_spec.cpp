@@ -6,6 +6,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/root_ui.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/scale_presets.h"
 #include "support/song_fixture.h"
@@ -17,13 +18,13 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/oled/popup.h"
@@ -58,7 +59,7 @@ struct Over {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::scenes::spec::make_current(song.song);
 		nullifyUIs();
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 	}
 	~Over() {
@@ -169,7 +170,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		expect(currentSong->project.scale.key.mode).to_equal(deluge::test::preset_steps("blues"));
 		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true);
 		nullifyUIs();
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.revert(BEFORE, false, false);
 		expect(currentSong->project.scale.key.mode).to_equal(before);
 		actionLogger.deleteAllLogs();

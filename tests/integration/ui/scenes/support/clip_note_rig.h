@@ -16,6 +16,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "project/lane_write_scope.h"
 #include "support/note_edit_rig.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
@@ -29,6 +30,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "util/synth_noise.h"
@@ -267,8 +269,9 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 }
 
 /// @brief Whether @p root is a view the shell draws whole (the automation view, the instrument clip view).
-[[nodiscard]] inline bool shell_drawn_root(const RootUI* root) {
-	return root == &automation_root_view() || root == &instrumentClipView;
+[[nodiscard]] inline bool shell_drawn_root() {
+	return deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kAutomation)
+	       || deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 /// @brief The repaint digest under a root the shell draws (the automation view, the instrument clip view): the shell
@@ -321,16 +324,15 @@ public:
 		diff::Frame out = inner_.frame(at_ms);
 		const std::pair<uint32_t, uint32_t> masks = take_repaint_masks(drained);
 		const uint32_t renders = deluge::gui::ui::shellRuntime().shell().grid_renders();
-		const std::string repaint = shell_drawn_root(getRootUI())
-		                                ? shell_repaint_digest(renders != grid_renders_, out, before_)
-		                                : repaint_digest(masks, out, before_);
+		const std::string repaint = shell_drawn_root() ? shell_repaint_digest(renders != grid_renders_, out, before_)
+		                                               : repaint_digest(masks, out, before_);
 		grid_renders_ = renders;
 		before_ = out;
 		// Under the automation view the root's blinks are the shell's, which it drives by turning the indicator on and
 		// off, as legacy's blinkers did. A menu over the view on the shared shell blinks as the guest's menu did,
 		// read as the indicator's state.
 		deluge::ui::test::session::g_digest_shell_blinks =
-		    getCurrentUI() == getRootUI() && shell_drawn_root(getRootUI())
+		    getCurrentUI() == getRootUI() && shell_drawn_root()
 		    && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
 		out.model += std::format(" | {} | leds={}", repaint, deluge::ui::test::session::legacy_leds());
 		deluge::ui::test::session::g_digest_shell_blinks = false;

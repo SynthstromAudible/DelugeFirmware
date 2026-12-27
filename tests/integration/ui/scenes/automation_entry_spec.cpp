@@ -13,6 +13,7 @@
 #include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
 #include "ports/view.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -92,7 +93,8 @@ void dispatched() {
 std::string entry_state() {
 	const Clip* clip = getCurrentClip();
 	return std::format("{} | shortcut={},{} mode={}", ne::ui_digest(), clip->lastSelectedParamShortcutX,
-	                   clip->lastSelectedParamShortcutY, static_cast<int32_t>(automation_scene_root().scene().mode()));
+	                   clip->lastSelectedParamShortcutY,
+	                   static_cast<int32_t>(deluge::ui::scenes::automation::automation_scene().mode()));
 }
 
 /// @brief The pads and the display at `kFrameMs`, which one run of a twin compares with the other's.
@@ -130,7 +132,7 @@ std::string shortcut() {
 
 /// @brief The automation view's editor as the digest names it: `n` note, `p` param, `o` overview, `-` not the root.
 char editor() {
-	if (getRootUI() != &automationView) {
+	if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		return '-';
 	}
 	return automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
@@ -301,7 +303,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		}
 		clip->selectedParam = *depth;
 		// Still held: the selection stays as the view comes back
-		automation_scene_root().focusRegained();
+		deluge::ui::scenes::automation::automation_scene().root_focus_regained();
 		expect(selection()).not_().to_equal(std::string{"none"});
 		// The menu's strength page at zero: the cable goes from the model's list (delete-at-zero), the player follows
 		// at the next publish
@@ -312,7 +314,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		expect(deluge::edits::apply(ctx, strength)).to_equal(Error::NONE);
 		expect(deluge::edits::cables::index_of_depth(set->cableList(), depth->target.id).has_value()).to_be_false();
-		automation_scene_root().focusRegained();
+		deluge::ui::scenes::automation::automation_scene().root_focus_regained();
 		expect(selection()).to_equal(std::string{"none"});
 	});
 
@@ -340,7 +342,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		expect(deluge::edits::cables::remove(*currentSong, owner, *index).has_value()).to_be_true();
 		// The player has not followed: its compiled cables still hold the one the model's list dropped
 		expect(set->getPatchCableIndex(cable.from, cable.destination)).not_().to_equal(uint8_t{255});
-		automation_scene_root().focusRegained();
+		deluge::ui::scenes::automation::automation_scene().root_focus_regained();
 		expect(selection()).to_equal(std::string{"none"});
 		deluge::modulation::publishDirtyLanes(true);
 	});

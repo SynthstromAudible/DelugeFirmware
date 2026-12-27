@@ -8,10 +8,10 @@
 /// `UiStackGuard` (`global_guest_menu.h`): the entry opens the menu on the singleton guest and puts the guest on
 /// legacy's UI stack.
 
-#include "gui/ui/ui.h" // setRootUILowLevel
-#include "gui/views/automation_root.h"
-#include "gui/views/keyboard_root.h"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "model/clip/instrument_clip.h"
+#include "ports/view.h"
 #include "support/board_input.h"
 #include "ui/scenes/automation/automation_scene.h" // IWYU pragma: keep — defines AutomationScene, whose members the helpers reach through the root scene
 #include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — defines KeyboardScene, whose members the helpers reach through the root scene
@@ -49,25 +49,25 @@ struct ShiftHeld {
 ///
 /// The application's node numbering is put back first: `open_menu_on_global_guest` numbers `root_song` alone, and the
 /// shortcut entry refuses a node numbered 0.
-inline bool open_shortcut_over(RootUI* root, InstrumentClip* clip, int32_t x, int32_t y) {
+inline bool open_shortcut_over(deluge::ports::view::RootKind root, InstrumentClip* clip, int32_t x, int32_t y) {
 	(void)menu::assign_node_ids(menu::nodes::kAllRoots);
-	setRootUILowLevel(root);
-	// A hosted root's scene opens with the view, as `changeRootUI` opens it: the menu's input goes to it beneath.
-	if (root == static_cast<RootUI*>(&keyboardScreen)) {
-		(void)keyboardScreen.opened();
+	seat_root(root);
+	// A hosted root's scene opens with the view, as `change_root` opens it: the menu's input goes to it beneath.
+	if (root == root_kind::kKeyboard) {
+		(void)deluge::gui::ui::shellRootView.open(root);
 	}
-	if (root == static_cast<RootUI*>(&automationView)) {
+	if (root == root_kind::kAutomation) {
 		// The clip has been in the view on this output type before, so the param the caller selected stands as the
 		// view opens (a changed output type clears it, `AutomationView::initializeView` on main).
 		clip->lastSelectedOutputType = clip->output->type;
-		(void)automationView.opened();
+		(void)deluge::gui::ui::shellRootView.open(root);
 	}
 	return deluge::gui::ui::openMenuAtShortcut(clip, x, y, false, false, false, false);
 }
 
 /// @brief `open_shortcut_over` with the automation view as the root.
 inline bool open_shortcut_over_automation(InstrumentClip* clip, int32_t x, int32_t y) {
-	return open_shortcut_over(&automationView, clip, x, y);
+	return open_shortcut_over(deluge::ui::scenes::root_kind::kAutomation, clip, x, y);
 }
 
 } // namespace deluge::ui::scenes::spec

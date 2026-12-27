@@ -19,12 +19,12 @@
 /// @brief What a pad the menu claims no part of asks of the legacy root views. See `shell_pad_forward.h`.
 
 #include "gui/ui/shell_pad_forward.h"
+#include "gui/ui/shell_root_view.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/ui.h" // getRootUI()
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/clip.h"
@@ -55,7 +55,7 @@ bool rootKeepsShortcutPad(int32_t x, int32_t y) {
 void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
 	const Clip* clip = getCurrentClip();
 	if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-		(void)instrumentClipRootView().padAction(x, y, velocity);
+		(void)shellRootView.padActionOf(deluge::ui::scenes::root_kind::kInstrumentClip, x, y, velocity);
 	}
 }
 

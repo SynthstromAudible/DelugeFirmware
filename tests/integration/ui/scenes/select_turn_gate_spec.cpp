@@ -7,9 +7,9 @@
 /// arrives through `ShellHostUI::selectEncoderAction`, the hook the firmware calls. The page is the MIDI follow
 /// CHANNEL list: a turn moves its cursor, and its first row, CHANNEL A, allows learn.
 
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 
 #include "support/held_gestures.h"
@@ -19,6 +19,7 @@
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 
@@ -47,7 +48,7 @@ struct UiModeGuard {
 
 /// @brief Open the follow CHANNEL list on the global guest over the instrument clip view, and let it draw.
 bool open_follow_list(spec::SongFixture& fx) {
-	setRootUILowLevel(&instrumentClipRootView());
+	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_follow_channel, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
 	shellHostUI.setInitialScene(

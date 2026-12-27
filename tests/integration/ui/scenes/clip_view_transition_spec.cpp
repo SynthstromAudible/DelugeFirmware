@@ -14,16 +14,14 @@
 #include "gui/ui/shell_runtime.h"
 #include "ports/view.h"
 #include "support/held_gestures.h"
+#include "support/root_view_is.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/clip_transition.h"
 
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
@@ -155,13 +153,15 @@ struct Walk {
 			}
 		}
 		const UI* const root = getRootUI();
-		const char* const root_name = root == &sessionView              ? "session"
-		                              : root == &keyboardScreen         ? "keyboard"
-		                              : root == &instrumentClipView     ? "instrument clip"
-		                              : root == &audioClipView          ? "audio clip"
-		                              : root == &automation_root_view() ? "automation"
-		                              : root == &arrangerView           ? "arranger"
-		                                                                : "other";
+		const char* const root_name =
+		    deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)    ? "session"
+			: deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kKeyboard) ? "keyboard"
+			: deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kInstrumentClip)
+		        ? "instrument clip"
+		    : deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kAudioClip)  ? "audio clip"
+		    : deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kAutomation) ? "automation"
+		    : deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kArranger)   ? "arranger"
+		                                                                                               : "other";
 		out += std::format("landed on {}, mode {}, {}\n", root_name, deluge::ports::view::gestures().bits(),
 		                   deluge::ui::scenes::services::clip_transition().running() ? "still playing" : "done");
 		return out;

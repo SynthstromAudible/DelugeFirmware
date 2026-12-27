@@ -4,7 +4,7 @@
 ///        applies.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -37,6 +37,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/structural_edit_probe.h"
 
 #include "support/pattern_card.h"
@@ -632,7 +633,7 @@ describe note_edits("the note Edits and their inverses", ${
 		spec::add_note(f.clip, 60, 48, 12);
 		const NoteRowAddress row = row_address(f, 60);
 		Context ctx{*f.song, f.song->project};
-		setRootUILowLevel(&instrumentClipRootView()); // a step opens only under a root view, as on the device
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // a step opens only under a root view, as on the device
 		Action* step = actionLogger.getNewAction(ActionType::RECORD, ActionAddition::NOT_ALLOWED);
 		ctx.step = step;
 		deluge::edits::RecordNoteOn on{row, 0, 90, false};

@@ -162,10 +162,10 @@ public:
 
 	/// @brief Take the song's clip scroll and zoom again after something else changed them (an undo), sliding to them
 	///        as `initiateXScroll` and `initiateXZoom` do.
-	void navigation_restored();
+	void navigation_restored() override;
 
 	/// @return The clip the scene shows, or nothing.
-	[[nodiscard]] const std::optional<deluge::project::ClipAddress>& clip() const { return clip_; }
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return clip_; }
 
 	/// @return Whether the SHIFT shortcut overview covers the main pads (`ClipView::shouldRenderShortcutsOverview`).
 	[[nodiscard]] bool overview_shown() const { return overview_shown_; }

@@ -4,9 +4,8 @@
 ///        presenter specs'.
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 #include "ports/engine_host.h"
@@ -83,7 +82,7 @@ describe engine_host_outcomes("the engine host's arms", $ {
 
 	it("leaves the output's change unraised under a UI that is not the shell's", _ {
 		deluge::ui::scenes::spec::SongFixture song = deluge::ui::scenes::spec::make_synth_song();
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		(void)notify::dirty().drain();
 		handle(OutcomeKind::ViewFollowUp, notify::FollowUpOutcome{notify::FollowUp::OutputChangedUnderRoot, notify::kNoId});
 		expect(notify::dirty().drain().has(notify::Dirty::OutputChanged)).to_be_false();

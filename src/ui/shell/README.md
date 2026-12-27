@@ -288,18 +288,17 @@ and the shell is the root (the root-view program, `docs/dev/roadmap.md`); then i
 | `occludes_grid()`, `Scene::stops_root_animation` | `canSeeViewUnderneath`: the root view keeps animating under the menu, and stops under a scene legacy has as a plain `UI` drawn over the view (the recorder, the song browsers) |
 
 **One shell, two hosts.** `gui::ui::ShellRuntime` (`gui/ui/shell_runtime.h`) owns the one `Shell`, its surfaces and its
-clock. `ShellHostUI` is its guest; `gui::ui::ShellRootView<Scene>` (`gui/ui/shell_root_view.h`) is a legacy root view
-whose body is a root scene at the bottom of the same stack (the audio clip view, `gui/views/audio_clip_root.h`). A menu
+clock. `ShellHostUI` is its guest; `gui::ui::shellRootView` (`gui/ui/shell_root_view.h`) is the one legacy root view, whose
+body is whichever root scene sits at the bottom of the same stack. A menu
 the guest opens over a root scene goes on top of it and closes back to it; while it is open the guest serves only the
 menu's pad regions and the root view the rest, and a pad the menu leaves reaches the root scene alone
 (`Shell::route_to_root`). The root view answers what legacy code asks of the view it stands for from `RootViewTraits`'
 constants and its scene's facts (`RootScene::root_facts`), runs the scene's part in the host's steps (`RootScene`'s
 `root_*`, each going to the host through `bind::RootSteps` or the view's own port where it needs the host's state),
 leaves the gold knobs, the mod buttons and the notices to `root_knobs` and the legacy display as every legacy root view
-does, and resends its pads and LEDs when its focus comes back. Its second parameter mixes in the members legacy code
-still calls on the view by name (`ShellRootView<ArrangerScene, ArrangerLegacyMembers>`, for the
-automation view's arranger context); while another root draws its sidebar or runs its graphics routine by name, the view
-hands both to the mixin. A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`,
+does, and resends its pads and LEDs when its focus comes back. What another root asks of a root scene that is not up
+(the automation view's arranger context drawing the arranger's sidebar and running its follow) goes to that scene's
+own free functions (`gui/views/arranger_root.h`). A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`,
 the graphics routine's 15 ms), not every tick.
 
 **Host-side requests.** A request that is not a scene -- open a legacy view, start a stem export,

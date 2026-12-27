@@ -114,6 +114,11 @@ std::optional<deluge::ui::shell::SceneKind> ShellRuntime::rootKind() {
 	return root != nullptr && root->is_root() ? std::optional{root->kind()} : std::nullopt;
 }
 
+bool ShellRuntime::hasRootScene(deluge::ui::shell::SceneKind kind) {
+	const deluge::ui::shell::Scene* const scene = shell_.stack().registry().find(kind);
+	return scene != nullptr && scene->is_root();
+}
+
 namespace {
 /// @brief Every scene over @p stack's root but the notices and the popup layer taken away, top first.
 void drop_scenes_over_root(deluge::ui::shell::SceneStack& stack) {

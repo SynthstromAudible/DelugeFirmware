@@ -710,8 +710,8 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 ### The audio clip view (`audio_clip/`)
 
-`AudioClipScene` is the audio clip view: `audioClipView` is a `gui::ui::ShellRootView` over it
-(`gui/views/audio_clip_root.h`). It is a root scene, so `is_root()` is true and `GlobalControls`' root-gated arms
+`AudioClipScene` is the audio clip view, hosted by the one root view `gui::ui::shellRootView` while it is the root
+(`gui/views/audio_clip_root.h` holds the view's legacy calls). It is a root scene, so `is_root()` is true and `GlobalControls`' root-gated arms
 (SAVE, LOAD, SYNC_SCALING, TAP_TEMPO, BACK, shift+SELECT) reach it.
 
 * **The play cursor is painted in `render_grid`.** Legacy hands a column to
@@ -740,7 +740,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 ### The performance view (`performance/`)
 
-`PerformanceScene` is the performance view: `performanceView` is a `gui::ui::ShellRootView` over it
+`PerformanceScene` is the performance view, hosted by the one root view `gui::ui::shellRootView` while it is the root
 (`gui/views/performance_root.h`), answering the session or the arranger as its context, as legacy's did.
 
 * **A press is a param write and nothing else.** Pressing a column's row writes its value through
@@ -769,7 +769,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 ### The keyboard view (`keyboard/`)
 
-`KeyboardScene` is the keyboard view, rooted by `keyboardScreen` (`gui/views/keyboard_root.h`). It plays the clip on
+`KeyboardScene` is the keyboard view, hosted by the one root view (`gui/views/keyboard_root.h`). It plays the clip on
 screen from the pads through one of seven layouts (`keyboard/layouts/`: isomorphic, in-key, piano, chord, chord
 library, velocity drums, norns) beside two sidebar columns, each showing one of eight functions (`keyboard/columns/`).
 
@@ -801,7 +801,7 @@ library, velocity drums, norns) beside two sidebar columns, each showing one of 
 
 ### The session view (`session/`)
 
-`SessionScene` is the session view, rooted by `sessionView` (`gui/views/session_root.h`). It shows the song's clips in
+`SessionScene` is the session view, hosted by the one root view (`gui/views/session_root.h`). It shows the song's clips in
 the rows layout (a clip a row, its status and section pads in the sidebar) or the grid layout (a track a column, a
 section a row, the mode column beside it), and launches, holds, makes, clones and removes them from the pads.
 
@@ -833,8 +833,8 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
 
 ### The arranger (`arranger/`)
 
-`ArrangerScene` is the arranger, rooted by `arrangerView` (`gui/views/arranger_view.h`, a `ShellRootView` with the
-members the automation view's arranger context calls). Each pad row shows a track of the song, its instances in time
+`ArrangerScene` is the arranger, hosted by the one root view (`gui/views/arranger_root.h`, which also holds
+what the automation view's arranger context calls). Each pad row shows a track of the song, its instances in time
 across the main pads, and its status and audition pads beside them.
 
 * **The model** is read through `bind::ArrangementRows` (the tracks, their instances, the play position and the
@@ -869,8 +869,8 @@ across the main pads, and its status and audition pads beside them.
 
 ### The instrument clip view (`instrument_clip/`)
 
-`InstrumentClipScene` is the instrument clip view, kind `FirstApp + 18`, rooted by `gui/views/instrument_clip_root.h`
-(`instrumentClipView`, a `ShellRootView`). It shows one synth, MIDI, CV or kit clip as rows of note squares, with each
+`InstrumentClipScene` is the instrument clip view, kind `FirstApp + 18`, hosted by the one root view
+(`gui/views/instrument_clip_root.h`). It shows one synth, MIDI, CV or kit clip as rows of note squares, with each
 row's mute and audition pads in the sidebar.
 
 * **The rows are facts.** `bind::ClipRowFacts` (`bind/ports/clip_rows.h`) answers a clip's rows by address: the pad

@@ -9,6 +9,7 @@
 /// and they ask the root its facts at the moment they act, so a fact is never older than the root's own state.
 
 #include "project/clip_address.h"
+#include "project/topology/ids.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -99,6 +100,29 @@ public:
 	/// @brief Open the view on @p clip (none: the song's view, or the view keeps what it showed) over @p model, before
 	///        the stack takes it as the root.
 	virtual void open(std::optional<project::ClipAddress> clip, const project::Song* model) = 0;
+	/// @return The clip the view shows; none for the song's view.
+	[[nodiscard]] virtual std::optional<project::ClipAddress> clip() const = 0;
+
+	/// @name What the host asks of the view
+	/// The defaults answer for a view with nothing of its own to say.
+	/// @{
+	/// @brief The song's clip scroll and zoom changed under the view (an undo): the view takes them.
+	virtual void navigation_restored() {}
+	/// @return Whether the view's own state refuses an undo or redo now.
+	[[nodiscard]] virtual bool refuses_reversion() const { return false; }
+	/// @return Whether the view's own state refuses RECORD's toggle of recording now.
+	[[nodiscard]] virtual bool refuses_record_toggle() const { return false; }
+	/// @return The rows that do not show @p track, which a UI over the view about that track greys; with no track,
+	///         the rows the view greys for one it cannot name. None, by default: the view's rows are not tracks.
+	[[nodiscard]] virtual uint32_t rows_not_showing([[maybe_unused]] std::optional<project::TrackId> track) const {
+		return 0;
+	}
+	/// @brief Playback ended; @p shown is whether the view was on screen, nothing over it.
+	virtual void playback_ended([[maybe_unused]] bool shown) {}
+	/// @brief The host drew the whole screen afresh at @p now_ms (a UI over the view closed, a popup ended).
+	/// @return Whether the view's screen changed for it, and is to be drawn again.
+	virtual bool whole_screen_rendered([[maybe_unused]] uint32_t now_ms) { return false; }
+	/// @}
 
 	/// @name The view's part in the host's steps
 	/// Each runs where the host takes the step, beside the shell's own lifecycle; the defaults take nothing and do

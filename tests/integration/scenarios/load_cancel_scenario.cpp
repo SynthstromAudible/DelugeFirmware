@@ -43,10 +43,12 @@
 ///     song, an orphaned param manager or a held sample lease.
 
 #include "base/notify/notice_queue.h"
+#include "gui/ui/root_ui.h"
 #include "model/project_bridge/param_held.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
@@ -409,7 +411,7 @@ void stepFixture() {
 		return;
 	}
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::scenes::spec::stage({});
 	auto* instrument = static_cast<Instrument*>(g_clip->output);
 	const bool opened =
@@ -651,7 +653,7 @@ void stepRefusedStart() {
 	// Closed as its long-press BACK closes it: LCF stays, as nothing of the browser's is still loading.
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::scenes::spec::stage({});
 	mark();
 	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,

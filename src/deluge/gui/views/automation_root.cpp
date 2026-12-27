@@ -19,7 +19,6 @@
 /// @brief See `automation_root.h`.
 
 #include "gui/views/automation_root.h"
-#include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
@@ -36,10 +35,8 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
-#include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -79,7 +76,7 @@ using deluge::ui::scenes::automation::Mode;
 using From = bind::AutomationEntry::From;
 
 /// The root the menu view replaced, which it goes back to.
-RootUI* g_menu_view_previous = nullptr;
+std::optional<deluge::ports::view::RootKind> g_menu_view_previous;
 
 [[nodiscard]] AutomationScene& scene() {
 	return automation_scene();
@@ -94,21 +91,6 @@ void redraw_scene() {
 }
 
 } // namespace
-
-// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
-static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::automation::AutomationScene>);
-
-PLACE_SDRAM_BSS AutomationRootView automationView{
-    &automation_scene, deluge::ui::scenes::automation::kAutomationSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::AUTOMATION, .triplets = true, .blank_while_leaving = true}};
-
-AutomationRootView& automation_scene_root() {
-	return automationView;
-}
-
-RootUI& automation_root_view() {
-	return automationView;
-}
 
 bool automation_in_note_editor() {
 	return scene().mode() == Mode::Note;
@@ -200,7 +182,8 @@ void automation_select_param(const deluge::project::PluginParam& param, bool cli
 }
 
 void automation_navigation_restored() {
-	automationView.navigationRestored();
+	scene().navigation_restored();
+	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
 void automation_follow_selection() {
@@ -217,26 +200,28 @@ bool automation_on_menu_view() {
 }
 
 void automation_enter_menu_view(const deluge::project::PluginParam& param, bool clip_minder) {
-	g_menu_view_previous = getRootUI();
+	g_menu_view_previous = deluge::ports::view::root_kind();
 	automation_select_param(param, clip_minder);
 	scene().set_menu_view(true);
-	automationView.openedInBackground();
+	open_root_beneath(deluge::ui::scenes::root_kind::kAutomation);
 }
 
 void automation_leave_menu_view() {
 	scene().set_menu_view(false);
-	RootUI* const previous = g_menu_view_previous;
-	g_menu_view_previous = nullptr;
+	const std::optional<deluge::ports::view::RootKind> previous = std::exchange(g_menu_view_previous, std::nullopt);
+	if (!previous) {
+		return;
+	}
 	// The swap gives the automation surface up; the clip's root, when it is the root it went back to, seats its scene
 	// again and takes its own.
-	if (previous == &instrumentClipRootView()) {
+	if (*previous == deluge::ui::scenes::root_kind::kInstrumentClip) {
 		instrumentClipSwapInBackground();
 		deluge::ports::note_edit::take(deluge::ports::note_edit::Surface::CLIP_GRID);
 	}
 	else {
-		swapOutRootUILowLevel(previous);
+		seat_root_beneath(*previous);
 	}
-	uiNeedsRendering(previous);
+	uiNeedsRendering(getRootUI());
 	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
@@ -244,7 +229,7 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 	if (automation_on_menu_view()) {
 		clip.onAutomationClipView = false;
 		scene().set_menu_view(false);
-		g_menu_view_previous = nullptr;
+		g_menu_view_previous = std::nullopt;
 		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, true);
 	}
 	scene().stop_toggle_blinks();
@@ -265,7 +250,7 @@ bool automation_editor_pad_held() {
 }
 
 void automation_opened_in_background() {
-	automationView.openedInBackground();
+	open_root_beneath(deluge::ui::scenes::root_kind::kAutomation);
 }
 
 void automation_redraw_screen(bool pad_selected) {

@@ -10,6 +10,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/root_ui.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/timeline_counter.h"
 #include "modulation/automation/lane_ops.h"
@@ -22,6 +23,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -36,7 +38,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -294,7 +295,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		    .to_be_false();
 		(void)rig.out.take();
 
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		rig.knobs.push(0, true, {.shift = true}, rig.out);
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"popup automation_deleted"}));

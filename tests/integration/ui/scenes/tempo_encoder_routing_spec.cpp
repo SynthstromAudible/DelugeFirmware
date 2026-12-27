@@ -5,6 +5,7 @@
 
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -14,6 +15,7 @@
 #include "playback/playback_handler.h"
 #include "ports/view.h"
 #include "storage/load/song_loader.h"
+#include "support/root_view_is.h"
 
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
@@ -98,7 +100,7 @@ describe tempo_encoder_routing("hid the tempo encoder's routing through the curr
 	it("changes the tempo with every UI taken down by a load while the song plays, its swap armed", _ {
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin();
-		RootUI* const root = getRootUI();
+		const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		deluge::storage::load::songLoader.set_arm_state(deluge::base::notify::ArmState::Armed);
 		nullifyUIs();
@@ -108,7 +110,9 @@ describe tempo_encoder_routing("hid the tempo encoder's routing through the curr
 		const uint32_t after = tempo();
 		deluge::storage::load::songLoader.clear_arm_state();
 		playbackHandler.endPlayback();
-		setRootUILowLevel(root);
+		if (root) {
+			seat_root(*root);
+		}
 		expect(after).not_().to_equal(before);
 	});
 

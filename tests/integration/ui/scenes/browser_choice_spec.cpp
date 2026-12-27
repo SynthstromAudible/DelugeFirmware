@@ -42,6 +42,8 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
@@ -1401,7 +1403,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_false();
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1474,7 +1476,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1587,7 +1589,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1614,7 +1616,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sample0_recorder, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
@@ -1644,8 +1646,8 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		setRootUILowLevel(&instrumentClipRootView());
-		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {

@@ -20,6 +20,7 @@
 /// list, recorded in the write's undo step; a look-up makes nothing; the collection follows the list.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "integration/scenarios/drivers/driver.h"
@@ -80,6 +81,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -264,7 +267,8 @@ describe midi_cc_model(
 	    it(
 	        "takes back the write and its CC in one undo, and brings both back in one redo", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		        change_root(
+		            deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		        actionLogger.deleteAllLogs();
 		        expect(turn(*f.song, cc_at(*f.clip, 74), 1 << 28)).to_equal(true);
 		        expect(actionLogger.revert(BEFORE, false, false)).to_equal(true);
@@ -292,7 +296,7 @@ describe midi_cc_model(
 	    it(
 	        "makes a display's CC with no undo step", _ {
 		        spec::SongFixture f = spec::make_midi_song();
-		        changeRootUI(&sessionView);
+		        change_root(deluge::ui::scenes::root_kind::kSession);
 		        actionLogger.deleteAllLogs();
 		        expect(deluge::edits::midi_ccs::ensure(*f.song, clip_owner(*f.clip), 40,
 				                                       deluge::edits::midi_ccs::Record::No)
@@ -352,7 +356,8 @@ describe midi_cc_model(
 	    it(
 	        "puts a CC learned on a clip that is not the active one in that clip's list, and its write in one undo", _ {
 		        KnobRig rig{20};
-		        changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		        change_root(
+		            deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		        actionLogger.deleteAllLogs();
 		        // A learned knob's lane on the second session clip, while the first is the active one
 		        const std::optional<deluge::bridge::LaneTarget> lane =

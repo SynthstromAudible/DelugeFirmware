@@ -56,6 +56,8 @@
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
 #include "board_layout.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/file_io.h"
@@ -70,12 +72,12 @@
 #include "scenarios/support/scenario_report.h"
 #include "storage/preset_acquisition.h"
 #include "support/held_gestures.h"
+#include "support/root_view_is.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"                       // currentUIMode, UI_MODE_NONE -- the clip's gestures gate on it
-#include "gui/views/arranger_view.h"         // arrangerView, whose audition pad the acquire stage presses
-#include "gui/views/session_root.h"          // the `sessionView` global driving SessionView's three gestures
+#include "gui/views/session_root.h"          // the session view's transitions
 #include "hid/button.h"                      // the SYNTH/CV buttons the Grid output-type gesture is pressed with
 #include "hid/led/pad_leds.h"                // the image both backings render into
 #include "hid/matrix/matrix_driver.h"        // padStates, which the arranger's landing asks about
@@ -267,15 +269,15 @@ public:
 	/// skipped this would look like an instantly-released pad and the audition half would correctly refuse to run,
 	/// covering nothing.
 	static void pressArrangerAuditionPad(int32_t y, bool on) {
-		if (getRootUI() != &arrangerView) {
-			changeRootUI(&arrangerView);
+		if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)) {
+			change_root(deluge::ui::scenes::root_kind::kArranger);
 		}
 		if (on) {
 			snapshotOutputs();
 		}
 		matrixDriver.padStates[kDisplayWidth + 1][y] = on;
-		(void)arrangerView.padAction(kDisplayWidth + 1, y, on ? 64 : 0);
-		(void)arrangerView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth + 1, y, on ? 64 : 0);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 	}
 	/// The first arranger row with no track on it, or -1. The press has to land on an empty row for the new-track
 	/// branch to be the one taken, and by this point in the stage most rows are occupied by earlier gestures.
@@ -307,8 +309,8 @@ public:
 	/// The arranger's root ticked, as its UI timer ticks it on the device: the shell hands the scene the tracks'
 	/// change, and the scene takes up a landing.
 	static void tickArranger() {
-		if (getRootUI() == &arrangerView) {
-			(void)arrangerView.timerCallback();
+		if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)) {
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 		}
 	}
 	/// Drives the arranger's REAL output-type gesture (the held row's type button calls the track host), rather than
@@ -2328,7 +2330,7 @@ void runDxTick() {
 
 	case DxStep::Open: {
 		// The menu needs a root UI beneath it, and the acquire stage before this one runs without one.
-		changeRootUI(&arrangerView);
+		change_root(deluge::ui::scenes::root_kind::kArranger);
 		g_dxListingWait.restart();
 		Clip* clip = makeDxClip();
 		if (clip == nullptr

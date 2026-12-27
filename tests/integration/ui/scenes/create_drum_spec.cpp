@@ -3,6 +3,7 @@
 ///        default params, and filed with no undo step (as `main`'s drum creator files none).
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
@@ -25,6 +26,8 @@
 #include <string>
 
 #include "modulation/action/action_type.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -115,7 +118,7 @@ describe create_drum("model/instrument create_drum", ${
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		setRootUILowLevel(&instrumentClipRootView()); // an undo step opens only on a root view
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		NoteRow* row =

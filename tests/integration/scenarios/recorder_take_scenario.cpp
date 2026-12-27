@@ -26,6 +26,7 @@
 /// recorder screen. The open ticks the guest until the screen is pushed, so each leg checks its take on the step that
 /// started it; after that the guest runs on its own wake, the UI timer the app loop fires.
 
+#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
@@ -37,6 +38,7 @@
 #include "support/held_gestures.h"
 #include "support/midi_settings_held.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h"
@@ -253,7 +255,7 @@ bool frontClip(const char* marker) {
 		return false;
 	}
 	currentSong->setCurrentClip(g_clip);
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	return true;
 }
 
@@ -516,7 +518,7 @@ void stepClosedRun() {
 		return;
 	}
 	nullifyUIs();
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	startSettleWait("CLOSED the take settling");
 	g_stage = Stage::ClosedWait;
 }
@@ -585,7 +587,7 @@ void stepNulledWait() {
 	if (g_recordingPath.empty() || leases > 0) {
 		g_report.fail("NULLED a take whose UI stack was nullified under it was attached to something");
 	}
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	g_stage = startTake("RT-REPLACED") ? Stage::ReplacedRun : Stage::Report;
 }
 

@@ -18,9 +18,9 @@
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -79,6 +79,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -2699,7 +2700,7 @@ describe menu_scene_editing("scenes::menu::MenuScene leaf editing", $ {
 			const auto lpf = lpf_of(r.song);
 			expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 			expect(r.song.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
-			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+			change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
 			r.button(kShiftX, kShiftY, true, 10);
 			r.enter(20);

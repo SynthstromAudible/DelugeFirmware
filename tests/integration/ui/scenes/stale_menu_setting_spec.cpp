@@ -2,12 +2,14 @@
 /// @brief A card that still carries the removed menu-mode setting: the key is an unknown setting, written back
 ///        as it was read, and the menu the clip view's SELECT opens is the menu.
 
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/view.h"
 #include "storage/storage_manager.h"
 #include "support/root_input.h"
+#include "support/root_view_is.h"
 #include "support/song_fixture.h"
 #include "support/ui_mode_guard.h"
 
@@ -34,11 +36,11 @@ struct SettingsGuard {
 
 /// @brief The root UI as an example found it, put back.
 struct RootUIGuard {
-	RootUI* saved = getRootUI();
+	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
 	RootUIGuard() = default;
 	~RootUIGuard() {
-		if (saved != nullptr) {
-			setRootUILowLevel(saved);
+		if (saved) {
+			seat_root(*saved);
 		}
 	}
 	RootUIGuard(const RootUIGuard&) = delete;

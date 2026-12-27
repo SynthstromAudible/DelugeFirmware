@@ -22,7 +22,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_root_view.h"
 
 import std.compat;
 
@@ -40,16 +39,9 @@ class ClipMinder;
 class RootUI;
 class UI;
 
-/// @brief The instrument clip scene as a legacy root view.
-using InstrumentClipRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes::instrument_clip::InstrumentClipScene>;
-
 /// @name The view itself
 /// @{
-/// @brief The instrument clip view.
-extern InstrumentClipRootView instrumentClipView;
-/// @brief The instrument clip view as the root UI it opens as.
-[[nodiscard]] RootUI& instrumentClipRootView();
-/// @brief Open the instrument clip view on the current clip, now (`changeRootUI`), its rows' colours read afresh.
+/// @brief Open the instrument clip view on the current clip, now (`change_root`), its rows' colours read afresh.
 void instrumentClipOpenNow();
 /// @brief Seat the view as the root under the UI over it, opened in the background (a menu's KEYBOARD back to it).
 void instrumentClipSwapInBackground();

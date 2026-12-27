@@ -6,6 +6,7 @@
 ///        read still out is the scene spec's, over the fake loader.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "model/drum/gate_drum.h"
 #include "modulation/action/action_type.h"
 #include "support/pattern_card.h"
@@ -29,6 +30,8 @@
 #include "definitions_cxx.hpp"
 #include "modulation/action/action_type.h"
 #include <expected>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -55,7 +58,7 @@ struct Scope {
 	explicit Scope(bind::PasteMode mode = bind::PasteMode::Plain) {
 		fx::write_card();
 		fx::make_current(song.song);
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		fx::add_note(song.clip, 62, fx::kOwnNotePos, 12);
 		actionLogger.deleteAllLogs();
 		deluge::ports::bind_pattern_load(bind::PatternRow::Melodic, mode);
@@ -186,7 +189,7 @@ describe pattern_load_port("the host's pattern loader", $ {
 		Song* const saved = currentSong;
 		fx::write_card();
 		fx::make_current(kit.song);
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)fx::add_drum<GateDrum>(kit);
 		(void)fx::add_drum<GateDrum>(kit); // selected
 		for (NoteRow& row : kit.clip->noteRows) {

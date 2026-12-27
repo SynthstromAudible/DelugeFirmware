@@ -227,7 +227,7 @@ describe menu_context("scenes::menu::context_for", $ {
 	it("keeps the wide and narrow root-UI facts on separate fields, and picks the root from the wide one", _ {
 		// `setup()` reads two different things: `!rootUIIsClipMinderScreen()` (`SoundEditor::setup` in
 		// `origin/main:src/deluge/gui/ui/sound_editor.cpp`), which chooses the song root for the session, arranger AND
-		// song-automation views alike, and `getRootUI() == &sessionView`
+		// song-automation views alike, and `deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession)`
 		// (`origin/main:src/deluge/gui/menu_item/song/midi_learn.h`), which only two items in that root ask.
 		// `context_for` takes both and must not let either stand in for the other -- so all four combinations are
 		// asserted, including the impossible one.

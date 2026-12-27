@@ -3,7 +3,7 @@
 // the baseline and keeps the entries.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -33,6 +33,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -81,7 +83,7 @@ MidiSong open() {
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 		loaded.song->project.output_structure.write(*loaded.midi->id())->track_link = true;
 	}
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

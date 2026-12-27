@@ -1,5 +1,5 @@
 /// @file
-/// @brief `bind::NoteEdits`: the host's port against the real `instrumentClipView` and a real `Song`/clip, and the
+/// @brief `bind::NoteEdits`: the host's port against the real instrument clip view and a real `Song`/clip, and the
 ///        menu's note leaves over a recording port.
 ///
 /// **Reads** resolve a span or a row by its address: a note's own velocity, a square's mean over its notes, a row's

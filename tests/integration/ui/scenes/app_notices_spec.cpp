@@ -12,16 +12,17 @@
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h" // IWYU pragma: keep — defines InstrumentClipScene, whose members the spec reaches through the root scene
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -172,7 +173,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
 		// The clip view seated beneath the guest as the shell's root, as opening an editor from it leaves it.
-		instrumentClipView.openedInBackground();
+		deluge::gui::ui::shellRootView.openInBackground(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
 		uiTimerManager.unsetTimer(TimerName::DISPLAY);
 

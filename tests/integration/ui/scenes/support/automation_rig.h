@@ -440,7 +440,7 @@ inline void reset_arranger_scene() {
 	Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
 }
 
-/// @brief The automation view, the scene's root view (`automationView`), driven through the device's hooks as its
+/// @brief The automation view, the scene's root view, driven through the device's hooks as its
 ///        input reaches it: each frame's model the automation digests, read from the scene through the root's free
 ///        functions, its LEDs off the shared shell (a blink the shell's own or legacy's blinker).
 ///

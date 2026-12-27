@@ -25,6 +25,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
@@ -43,10 +44,10 @@
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -238,7 +239,7 @@ bool setupSampleChange(const char* first, const char* second, int32_t yDisplay) 
 	// getAffectEntire() reads the current clip generically, where InstrumentClipView's dereferences
 	// getCurrentInstrumentClip() unconditionally -- null for an AudioClip, which is how a scenario that leaves the
 	// clip view as root UI takes the whole process down.
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	currentSong->setCurrentClip(g_unClip);
 	deluge::ports::focus_knobs_on(g_unClip);
 

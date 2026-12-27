@@ -256,7 +256,7 @@ inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
 	}
 }
 
-/// @brief `instrumentClipView`, the scene as the firmware hosts a root: the live views
+/// @brief The instrument clip view, the scene as the firmware hosts a root: the live views
 ///        (`clip_note::LiveSide`) with the clip opened on the scene's root view on the firmware's shell, each step
 ///        through legacy's hooks to the current UI, each frame the shell's, the model `compared_digest`.
 class ShimSide final : public diff::Side {

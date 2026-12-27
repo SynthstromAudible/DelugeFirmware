@@ -5,13 +5,17 @@
 ///        own effects with the kit-global latch set and clear, and a kit row under a stale set latch, each drawn under
 ///        its own clip view.
 
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
+#include "ports/view.h"
 #include "processing/sound/sound_drum.h"
+#include "support/root_view_is.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/menu_entry.h"
 
 #include "support/song_fixture.h"
@@ -81,15 +85,15 @@ inline std::string_view name_of(Case c) {
 
 /// @brief The root UI and the kit-global latch, put back however the caller ends.
 struct RootGuard {
-	RootUI* saved = getRootUI();
+	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
 	bool savedLatch = deluge::gui::ui::menuKitGlobalFx();
 	RootGuard() = default;
 	RootGuard(const RootGuard&) = delete;
 	RootGuard& operator=(const RootGuard&) = delete;
 	~RootGuard() {
 		deluge::gui::ui::setMenuKitGlobalFx(savedLatch);
-		if (saved != nullptr) {
-			setRootUILowLevel(saved);
+		if (saved) {
+			seat_root(*saved);
 		}
 	}
 };
@@ -161,11 +165,11 @@ inline RootUI& set_up(Case c) {
 		break;
 	case Case::Audio:
 		(void)make_audio_clip_song();
-		setRootUILowLevel(&audioClipView);
-		return audioClipView;
+		seat_root(deluge::ui::scenes::root_kind::kAudioClip);
+		return deluge::gui::ui::shellRootView;
 	}
-	setRootUILowLevel(&instrumentClipRootView());
-	return instrumentClipRootView();
+	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+	return deluge::gui::ui::shellRootView;
 }
 
 /// @brief A pad colour as the reference tables spell it: `r,g,b`.

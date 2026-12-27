@@ -17,10 +17,9 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
@@ -187,6 +186,7 @@
 #include "support/cc_invariant.h"
 #include "support/held_gestures.h"
 #include "support/lane_stacks.h"
+#include "support/root_view_is.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
@@ -194,6 +194,7 @@
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/target.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/gesture.h"
@@ -2886,9 +2887,9 @@ void padEntryTarget(Song* song) {
 		return;
 	}
 	song->setCurrentClip(clip);
-	RootUI* const root = getRootUI();
+	const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
 	// Opened as the firmware opens it, so its scene shows the clip
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = song->setupModelStackWithCurrentClip(memory);
 	// A shown row with notes, and two empty squares side by side after a gap
@@ -2921,15 +2922,17 @@ void padEntryTarget(Song* song) {
 	}
 	if (x < 0) {
 		std::fprintf(io.out, "# no-pad-entry: no shown row with three empty squares\n");
-		setRootUILowLevel(root);
+		if (root) {
+			seat_root(*root);
+		}
 		return;
 	}
 	std::fprintf(io.out, "# target pad-entry\n");
 	// The clip root's scene takes what is fed to it on its tick, which the device's UI routine runs and this driver
 	// does
-	const auto tick = [] { (void)instrumentClipRootView().timerCallback(); };
+	const auto tick = [] { (void)deluge::gui::ui::shellRootView.timerCallback(); };
 	const auto press = [&](int32_t at, bool on) {
-		(void)instrumentClipRootView().padAction(at, y, on ? 64 : 0);
+		(void)deluge::gui::ui::shellRootView.padAction(at, y, on ? 64 : 0);
 		tick();
 	};
 	const auto x_button = [&](bool on) {
@@ -2996,7 +2999,9 @@ void padEntryTarget(Song* song) {
 	check(lengths() == short_lengths, "pad extend: undone");
 	revert_checked(BEFORE, false, false); // and the note added first
 	actionLogger.deleteAllLogs();
-	setRootUILowLevel(root);
+	if (root) {
+		seat_root(*root);
+	}
 }
 
 /// A note placed through the clip grid's NoteWrites port on a pitch with no row: the row made, the note placed, one
@@ -3741,16 +3746,18 @@ void passViewChangeTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target pass-view-change\n");
-	RootUI* const root = getRootUI();
-	RootUI* const other =
-	    root == &instrumentClipRootView() ? static_cast<RootUI*>(&sessionView) : &instrumentClipRootView();
+	const deluge::ports::view::RootKind root =
+	    deluge::ui::scenes::spec::app_root_kind().value_or(deluge::ui::scenes::root_kind::kInstrumentClip);
+	const deluge::ports::view::RootKind other = root == deluge::ui::scenes::root_kind::kInstrumentClip
+	                                                ? deluge::ui::scenes::root_kind::kSession
+	                                                : deluge::ui::scenes::root_kind::kInstrumentClip;
 	const TakeState before = take_state(clip);
 	live_on(song, clip, 60, 0);
 	live_off(song, clip, 60, 24);
-	setRootUILowLevel(other);
+	seat_root(other);
 	live_on(song, clip, 64, 48);
 	live_off(song, clip, 64, 60);
-	setRootUILowLevel(root);
+	seat_root(root);
 	check(undo_steps() == 1, "pass view change: one step across the change of view");
 	revert_checked(BEFORE, false, false);
 	check(take_state(clip) == before, "pass view change: one undo brings the take back");
@@ -6062,21 +6069,22 @@ void currentClipGoneTarget(Song* song) {
 	// Again with the undo drawn, from the arranger: a step made in the gone clip's view takes no animation into it
 	Clip* overdub_again = song->createPendingNextOverdubBelowClip(a, at, OverDubType::Normal);
 	if (overdub_again != nullptr && overdub_again != a) {
-		RootUI* const root_before = getRootUI();
+		const std::optional<deluge::ports::view::RootKind> root_before = deluge::ui::scenes::spec::app_root_kind();
 		song->setCurrentClip(overdub_again);
-		setRootUILowLevel(&instrumentClipRootView()); // the step made in the clip's view
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the step made in the clip's view
 		Action* drawn = actionLogger.getNewAction(ActionType::CLIP_EDIT, ActionAddition::NOT_ALLOWED);
 		(void)deluge::channel::note_dropped_clip(*overdub_again);
 		deluge::channel::remove_dropped_clips(*song);
-		setRootUILowLevel(&arrangerView);
+		seat_root(deluge::ui::scenes::root_kind::kArranger);
 		if (drawn != nullptr) {
 			(void)actionLogger.revert(BEFORE, true, true);
 		}
 		check(null_or_held(song, getCurrentClip()), "current clip gone: undone in view, no freed clip is current");
-		check(getRootUI() == &arrangerView, "current clip gone: undone in view, the arranger stays");
+		check(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger),
+		      "current clip gone: undone in view, the arranger stays");
 		actionLogger.deleteAllLogs();
-		if (root_before != nullptr) {
-			setRootUILowLevel(root_before);
+		if (root_before) {
+			seat_root(*root_before);
 		}
 	}
 	if (before != nullptr && null_or_held(song, before)) {
@@ -6416,13 +6424,15 @@ void audioOutputNavTarget(Song* song) {
 		actionLogger.deleteAllLogs();
 		// The audio clip's own view is the root while SHIFT and the select encoder move it (in the session view the
 		// turn moves nothing): the turn's availability and mod LEDs read it
-		RootUI* const root = getRootUI();
+		const std::optional<deluge::ports::view::RootKind> root = deluge::ui::scenes::spec::app_root_kind();
 		Clip* const current = getCurrentClip();
 		song->setCurrentClip(clip);
-		setRootUILowLevel(&audioClipView);
+		seat_root(deluge::ui::scenes::root_kind::kAudioClip);
 		deluge::model::output_swaps::navigate_audio_outputs(1, *static_cast<AudioClip*>(clip),
 		                                                    deluge::ports::swap_context());
-		setRootUILowLevel(root); // the driver always has a root to put back
+		if (root) {
+			seat_root(*root); // the driver always has a root to put back
+		}
 		song->setCurrentClip(current);
 		Output* to = clip->output;
 		if (to == from) {

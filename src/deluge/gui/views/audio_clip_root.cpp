@@ -25,28 +25,17 @@
 #include "gui/views/instrument_clip_root.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
-#include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/root_kinds.h"
 
-#include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/views/automation_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 import std.compat;
 
-// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
-static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::audio_clip::AudioClipScene>);
-
-PLACE_SDRAM_BSS
-deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, deluge::gui::ui::NoLegacyMembers>
-    audioClipView{&deluge::ui::scenes::audio_clip::audio_clip_scene,
-	              deluge::ui::scenes::audio_clip::kAudioClipSceneKind,
-	              deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP, .triplets = false}};
-
 void undoClipScroll(int32_t scroll) {
 	if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAudioClip)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
-		audioClipView.navigationRestored();
+		deluge::gui::ui::shellRootView.navigationRestored();
 	}
 	else if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
@@ -62,7 +51,7 @@ void undoClipScroll(int32_t scroll) {
 void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
 	if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAudioClip)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
-		audioClipView.navigationRestored();
+		deluge::gui::ui::shellRootView.navigationRestored();
 	}
 	else if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;

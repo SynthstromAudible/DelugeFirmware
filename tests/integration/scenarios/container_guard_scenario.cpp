@@ -30,6 +30,7 @@
 
 #include "effects/chain_core.h"
 #include "extern.h"
+#include "gui/ui/root_ui.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/fx/chain_conversions.h"
@@ -55,6 +56,7 @@
 #include "support/held_gestures.h"
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "deluge_base_alloc.h"
@@ -63,7 +65,6 @@
 #include "effects/mod_fx.h"
 #include "effects/state.h"
 #include "effects/words.h"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/words.h"
@@ -2035,7 +2036,7 @@ void cleanUpLeg() {
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	currentSong->setCurrentClip(g_home);
 	deluge::ports::focus_knobs_on(g_home);
 	g_clip = nullptr;
@@ -2137,7 +2138,7 @@ void deluge_scenario_container_guard_begin(void) {
 	g_report.reset();
 	// Every leg's gesture is made from the session view (the clip view the harness boots into dereferences
 	// getCurrentInstrumentClip() unconditionally).
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	g_home = currentSong->live.clips.session_clips.size() > 0 ? currentSong->live.clips.session_clips[0] : nullptr;
 	if (g_home == nullptr) {
 		setupFailed("the boot song has no clip");

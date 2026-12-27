@@ -22,7 +22,6 @@
 ///        outside the view asks of it.
 
 #include "board_layout.hpp"
-#include "gui/ui/shell_root_view.h"
 
 import std.compat;
 
@@ -32,9 +31,6 @@ namespace deluge::ui::scenes::keyboard {
 class KeyboardScene;
 }
 class Instrument;
-
-/// @brief The keyboard view, which legacy code roots (`changeRootUI(&keyboardScreen)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene> keyboardScreen;
 
 /// @name What the code outside the view asks of it (legacy's `KeyboardScreen` members). The layout refresh and the
 ///       instrument change act on the current clip whichever view is the root, as legacy's did; the rest do nothing

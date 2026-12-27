@@ -3,8 +3,8 @@
 ///        make meanwhile when it commits, and put back part by part when it is cancelled.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/settings.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -49,6 +49,8 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -61,7 +63,7 @@ namespace {
 
 /// @brief The session view as the root UI for the scope: reversion is asked of the root.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
+	ViewUp() { change_root(deluge::ui::scenes::root_kind::kSession); }
 	~ViewUp() { nullifyUIs(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;

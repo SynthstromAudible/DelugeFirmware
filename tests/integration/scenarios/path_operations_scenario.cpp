@@ -35,20 +35,20 @@
 /// reply risks.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "scenarios/support/usb_midi_capture.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "libdeluge/file_directory.h"
 #include "libdeluge/file_io.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"
 #include "libdeluge/tier.h"
@@ -101,7 +101,7 @@ public:
 	/// Open the song save browser over the arranger, listing `dir`: a save browser lists the song's own folder, so the
 	/// song is pointed at `dir` first.
 	static bool openSaveBrowserOn(const char* dir) {
-		changeRootUI(&arrangerView);
+		change_root(deluge::ui::scenes::root_kind::kArranger);
 		currentSong->project.metadata.dir_path = dir;
 		const bool opened = deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);
 		deluge::harness::guestTick();

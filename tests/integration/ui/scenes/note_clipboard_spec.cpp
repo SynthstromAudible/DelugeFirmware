@@ -13,6 +13,7 @@
 /// clip 384 long: r1 has notes at 48, 72 and 336, r2 at 120 and 288, r3 at 216, each a square long.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "model/project_bridge/lane_target.h"
 #include "modulation/action/action_type.h"
@@ -57,6 +58,7 @@
 #include <tuple>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 
 #include "definitions_cxx.hpp"
@@ -255,7 +257,7 @@ struct PatternScope {
 	InstrumentClip& fresh(uint32_t zoom) {
 		synth.emplace(fx::make_synth_song());
 		fx::make_current(synth->song);
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		currentSong->persistentView.xZoom[NAVIGATION_CLIP] = zoom;
 		actionLogger.deleteAllLogs();
 		return *synth->clip;

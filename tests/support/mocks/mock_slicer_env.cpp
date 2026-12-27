@@ -492,7 +492,6 @@ DELUGE_STUB_FN(stub_heldDxPatchDtor, "_ZN11HeldDxPatchD1Ev")
 // Globals, merely addressed.
 // `SliceCore::begin_slice`'s Keep arm reads it; the legacy slicer these specs drive takes the Release arm.
 DELUGE_STUB_DATA(stub_sampleForPreview, "_ZN11AudioEngine16sampleForPreviewE", sizeof(void*))
-DELUGE_STUB_DATA(stub_instrumentClipView, "instrumentClipView", 8192)
 DELUGE_STUB_DATA(stub_audioEngineSounds, "_ZN11AudioEngine6soundsE", 64)
 DELUGE_STUB_DATA(stub_flashStorageDefaultSliceMode, "_ZN12FlashStorage16defaultSliceModeE", 4)
 

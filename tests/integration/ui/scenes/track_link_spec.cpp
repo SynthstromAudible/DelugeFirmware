@@ -4,6 +4,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -48,6 +49,8 @@
 #include <string_view>
 
 #include "support/test_paths.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -235,7 +238,7 @@ describe track_link("Track Link (the flag)", ${
 
 	it("is a step with a menu up, which an undo from the view below takes back", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		const MenuContext ctx = menu_at(*f.song, f.clip);
 		actionLogger.deleteAllLogs();
 		{
@@ -253,7 +256,7 @@ describe track_link("Track Link (the flag)", ${
 
 	it("toggling changes no value, ends the open step and records its own", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		// A knob's step, open for the turns after it
 		Action* const turned =

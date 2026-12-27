@@ -2,6 +2,7 @@
 // row moved, a row's drum changed and a row removed.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
@@ -20,6 +21,7 @@
 #include "serialization/value.h"
 #include "support/song_fixture.h"
 
+#include "ui/scenes/root_kinds.h"
 #include "util/misc.h"
 
 #include <algorithm>
@@ -202,7 +204,7 @@ describe kit_arp_rows("the kit arpeggiator's held notes across row changes", ${
 		auto* kit = static_cast<Kit*>(f.instrument);
 		InstrumentClip& clip = *f.clip;
 		const ActiveClip active{*kit, clip};
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		hold(*f.song, *kit, clip, a);
 		hold(*f.song, *kit, clip, b);

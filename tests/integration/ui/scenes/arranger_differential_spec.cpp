@@ -4,8 +4,9 @@
 
 #include "app/composition.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
@@ -228,10 +229,10 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		(void)matrixDriver.padAction(kStatus, 1, 0);
 		(void)matrixDriver.padAction(5, 1, 64);
 		expect(ar::instances(1).size()).to_equal(size_t{1});
-		(void)arrangerView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		expect(ar::instances(1).size()).to_equal(size_t{2});
 		(void)matrixDriver.padAction(5, 1, 0);
-		(void)arrangerView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 	});
 
 	it("ends a held track's audition when the view is left", _ {
@@ -253,7 +254,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		};
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Left with the pad still down, as a song load or another root opened from outside the view leaves it.
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		ar::ShimSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 	});
@@ -454,7 +455,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		(void)scene.frame(++at);
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
 		// Not the view's LEAVE (a song load, say): nothing carries the hold, so the view's exit ends it.
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		ar::ShimSide::drain();
 		expect("left: " + auditioning()).to_equal(std::string{"left: false"});
 		expect(arranger.held_track().has_value()).to_equal(false);
@@ -575,7 +576,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			}
 			side.feed(diff::Step::press(ButtonId::Session, true), ++at);
 			side.feed(diff::Step::press(ButtonId::Session, false), ++at);
-			ar::ShimSide::back_to_arranger(arrangerView);
+			ar::ShimSide::back_to_arranger();
 		}
 	});
 
@@ -602,7 +603,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		// The hold ends as the view is left with the pad down: the release lands under the arranger.
 		deluge::ui::scenes::spec::stage({});
 		tap(ButtonId::Session);
-		ar::ShimSide::back_to_arranger(arrangerView);
+		ar::ShimSide::back_to_arranger();
 		board_pad(kAudition, row, 0);
 		tap(ButtonId::Clip);
 		expect(automation_on_arranger_view()).to_be_true("the view again");
@@ -627,7 +628,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
 		side.feed(diff::Step::pad(kAudition, 0, true), ++at);
 		(void)side.frame(at += 100);
-		expect(arrangerView.noteOnReceivedForMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), 1, 60, 100)).to_be_true("the learn took it");
+		expect(deluge::gui::ui::shellRootView.noteOnReceivedForMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), 1, 60, 100)).to_be_true("the learn took it");
 		expect(learned()).to_be_true("the synth's input learned");
 		side.feed(diff::Step::pad(kAudition, 0, false), ++at);
 		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);
@@ -648,7 +649,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		arranger.on_model_changed({});
 		// The UI closes: the view's input is back, and the render its closing brings is the root's own.
 		arranger.on_resume();
-		(void)arranger.whole_screen_rendered();
+		(void)arranger.whole_screen_rendered(0);
 		expect(arranger.take_song_screen_rendered()).to_be_true();
 	});
 

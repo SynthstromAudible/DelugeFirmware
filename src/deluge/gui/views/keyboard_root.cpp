@@ -22,13 +22,12 @@
 #include "gui/views/keyboard_root.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_root_view.h"
+#include "gui/ui/root_ui.h"
 #include "ports/view.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
-#include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
@@ -67,14 +66,6 @@ void on_root(F change) {
 }
 
 } // namespace
-
-// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
-static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::keyboard::KeyboardScene>);
-
-PLACE_SDRAM_BSS
-deluge::gui::ui::ShellRootView<deluge::ui::scenes::keyboard::KeyboardScene, deluge::gui::ui::NoLegacyMembers>
-    keyboardScreen{&keyboard_scene, deluge::ui::scenes::keyboard::kKeyboardSceneKind,
-	               deluge::gui::ui::RootViewTraits{.type = UIType::KEYBOARD_SCREEN, .triplets = true}};
 
 void keyboardExitAuditionMode() {
 	on_root([](auto& scene) { scene.exit_audition(); });
@@ -120,5 +111,5 @@ void keyboardTransitionPads(Color image[][kDisplayWidth + kSideBarWidth],
 
 void keyboardOpenedInBackground() {
 	// Swapped in as the root under a UI open over it: the scene goes to the shell's root, beneath that UI.
-	keyboardScreen.openedInBackground();
+	open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
 }

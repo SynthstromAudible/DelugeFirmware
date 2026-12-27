@@ -18,17 +18,13 @@
 #pragma once
 
 /// @file
-/// @brief The audio clip view: `AudioClipScene` as the legacy root view `audioClipView`, hosted on the shared shell.
+/// @brief The audio clip view: `AudioClipScene`, hosted by the one root view on the shared shell.
 
-#include "gui/ui/shell_root_view.h"
 import std.compat;
 
 namespace deluge::ui::scenes::audio_clip {
 class AudioClipScene;
 }
-
-/// @brief The audio clip view, which legacy code roots (`changeRootUI(&audioClipView)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene> audioClipView;
 
 /// @brief Undo's restored clip scroll, on the current UI: a timeline view animates to it (`initiateXScroll`); the audio
 ///        clip view's scene, which is no timeline view, slides to it; the automation view's scene reads its lanes over

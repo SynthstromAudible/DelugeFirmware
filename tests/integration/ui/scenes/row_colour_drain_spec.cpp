@@ -4,6 +4,7 @@
 ///        undo the clip view draws each row of an undone kit row drag in its own colour.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/midi_io.h"
 #include "model/edits/scale_change_request.h"
@@ -36,6 +37,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -202,7 +204,7 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		const diff::Frame undone = play(cn::Steps{}.back().idle(500));
 		// The same rows drawn again from colours worked out afresh.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-		uiNeedsRendering(&instrumentClipRootView());
+		uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kInstrumentClip));
 		const diff::Frame fresh = play(cn::Steps{}.idle(100));
 		expect(diff::describe_pads(undone)).to_equal(diff::describe_pads(fresh));
 	});

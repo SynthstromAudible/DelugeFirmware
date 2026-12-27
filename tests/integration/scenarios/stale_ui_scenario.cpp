@@ -72,6 +72,8 @@
 #include "base/notify/outcome.h"
 #include "board_config.h"
 #include "board_layout.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
 #include "ports/knob_focus.h"
@@ -81,6 +83,8 @@
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
 #include "support/midi_settings_held.h"
+#include "support/root_view_is.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
@@ -455,7 +459,7 @@ Clip* frontClip(const char* stage) {
 		return nullptr;
 	}
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	return clip;
 }
 
@@ -927,10 +931,10 @@ void stepArrangeSetup() {
 		(void)currentSong->ensureAtLeastOneSessionClip();
 		currentSong->blankPresetPending = false;
 	}
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	// A row past the last clip: the new clip goes on the end.
 	Clip* clip = scenario_session::new_audio_clip(1000);
-	if (clip == nullptr || getCurrentUI() != &sessionView) {
+	if (clip == nullptr || !deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)) {
 		g_report.fail("ARRANGE no audio clip in front of the session view, so nothing was tested");
 		g_stage = Stage::Report;
 		return;
@@ -938,13 +942,13 @@ void stepArrangeSetup() {
 	clip->activeIfNoSolo = true;
 	// Each press reaches the session view's scene at its tick, which the device runs between them.
 	(void)Buttons::buttonAction(button::RECORD, true);
-	(void)sessionView.timerCallback();
+	(void)deluge::gui::ui::shellRootView.timerCallback();
 	(void)Buttons::buttonAction(button::SESSION_VIEW, true);
-	(void)sessionView.timerCallback();
+	(void)deluge::gui::ui::shellRootView.timerCallback();
 	(void)Buttons::buttonAction(button::SESSION_VIEW, false);
-	(void)sessionView.timerCallback();
+	(void)deluge::gui::ui::shellRootView.timerCallback();
 	(void)Buttons::buttonAction(button::RECORD, false);
-	(void)sessionView.timerCallback();
+	(void)deluge::gui::ui::shellRootView.timerCallback();
 	if (playbackHandler.recording != RecordingMode::ARRANGEMENT || !playbackHandler.isEitherClockActive()) {
 		g_report.fail("ARRANGE RECORD and SESSION did not start recording into the arranger, so nothing was tested");
 		g_stage = Stage::Report;

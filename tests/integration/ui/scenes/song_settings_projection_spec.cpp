@@ -6,6 +6,7 @@
 
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/edits/edit.h"
@@ -49,6 +50,8 @@
 #include "model/action/action_logger.h"
 
 #include "integration/scenarios/drivers/driver.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -219,7 +222,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("undoes the clock-out scale in one step, the MIDI clock out resynced to the scale back", _ {
 		Song* song = fresh_song();
-		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		spec::QuietAudio quiet;
 		const bool clock_out_before = playbackHandler.midiOutClockEnabled;
 		playbackHandler.midiOutClockEnabled = true;
@@ -309,7 +312,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("takes a knob turn under automation into the record, and the automation's next value takes the clock again", _ {
 		Song* song = fresh_song();
-		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
 		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
 		play_tempo_lane(*song, bpm + 20.0F);
@@ -347,7 +350,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("matches an external clock in the clock alone, saving the set scale and keeping the match through a clock-in scale", _ {
 		Song* song = fresh_song();
-		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		spec::QuietAudio quiet;
 		const bool matching_before = playbackHandler.tempoMagnitudeMatchingEnabled;
 		playbackHandler.tempoMagnitudeMatchingEnabled = true;
@@ -424,7 +427,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("plays the tempo an undo under automation restores, until the automation's next value takes the clock again", _ {
 		Song* song = fresh_song();
-		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
 		const float bpm = playbackHandler.calculateBPM(song->getTimePerTimerTickFloat());
 		play_tempo_lane(*song, bpm + 20.0F);
@@ -449,7 +452,7 @@ describe song_settings_projection_spec_body("the song's settings record and the 
 
 	it("keeps the play position on an undo that leaves a set tempo of 1000 BPM or more while automation plays", _ {
 		Song* song = fresh_song();
-		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		spec::QuietAudio quiet;
 		const uint64_t set = settings_of(*song).samples_per_timer_tick_big;
 		const int8_t swing = settings_of(*song).groove.swing_amount;

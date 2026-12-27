@@ -9,6 +9,7 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -48,6 +49,7 @@
 #include "ui/scenes/menu/nodes/sound_master.h"
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/scene.h"
 
 #include "support/feature_setting.h"
@@ -85,7 +87,7 @@ void activate(spec::SongFixture& f) {
 
 /// @brief Open @p node with @p ctx on the global guest over the instrument clip view, and let it draw.
 bool open_on_guest(const menu::Node& node, const menu::MenuContext& ctx) {
-	setRootUILowLevel(&instrumentClipRootView());
+	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(node, ctx);
 	shellHostUI.setInitialScene(

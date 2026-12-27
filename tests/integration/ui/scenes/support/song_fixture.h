@@ -85,7 +85,7 @@ inline T* place(Args&&... args) {
 }
 
 /// @brief `setupBlankSong()`'s song half minus its two UI calls
-///        (`setRootUILowLevel`, `setUIForLoadedSong`) and minus `AudioEngine`'s reverb pull.
+///        (`seat_root`, `setUIForLoadedSong`) and minus `AudioEngine`'s reverb pull.
 inline Song* make_bare_song() {
 	Song* song = place<Song>();
 	song->paramManager.setupUnpatched();

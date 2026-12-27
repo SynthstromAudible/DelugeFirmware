@@ -16,6 +16,7 @@
  */
 
 #include "gui/ui/shell_drum_creator.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "ports/browser_host.h"
 #include "ports/clip_edits.h"
@@ -27,6 +28,7 @@
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "ports/view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
@@ -123,7 +125,7 @@ void discardShellDrumCreatorBeforeClose() {
 	if (!deluge::ports::close_sample_visit(chosen || !std::exchange(creatorUndoesOnBack, false)
 	                                           ? deluge::ports::SampleVisitEnd::Chosen
 											   : deluge::ports::SampleVisitEnd::Dropped)) {
-		uiNeedsRendering(&instrumentClipRootView());
+		uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kInstrumentClip));
 		return;
 	}
 	// A history wipe let go of the visit: `SampleBrowser::exitAction`
@@ -131,7 +133,7 @@ void discardShellDrumCreatorBeforeClose() {
 	// only while the kit holds a drum no row uses.
 	if (kit->getFirstUnassignedDrum(clip) != nullptr && !chosen && drum->id()) {
 		deluge::ports::remove_drum(project::ClipAddress{.clip_id = clip->id()}, project::KitRowId{*drum->id()});
-		uiNeedsRendering(&instrumentClipRootView());
+		uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kInstrumentClip));
 	}
 }
 

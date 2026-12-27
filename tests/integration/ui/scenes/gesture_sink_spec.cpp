@@ -4,6 +4,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "instruments/classic/source_constants.h"
 #include "ports/host_ports.h"
 #include "project/clip_address.h"
@@ -19,7 +20,6 @@
 #include "ui/scenes/menu/context.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -48,6 +48,8 @@
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -114,7 +116,7 @@ describe gesture_sink("a scene's gestures through the app's sink and its clip an
 		const deluge::project::ParamAddress lpf = audio_lpf(audio);
 		expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x20000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
 		expect(audio.song->project.resolveParam(lpf)->nodes().empty()).to_be_false();
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(deluge::ports::host_ports().clip_writes->clear_clip(deluge::project::ClipAddress{audio.clip->id()},
 		                                                              /*clear_automation=*/true,

@@ -5,6 +5,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "instruments/classic/cables.h"
 #include "model/lane_owner.h"
 #include "plugin/types/param.h"
@@ -21,7 +22,6 @@
 #include "ui/scenes/menu/context.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/setting_edit.h"
@@ -50,6 +50,8 @@
 #include <ratio>
 #include <string_view>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -188,7 +190,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 
 	it("measures a param detent on a synth and on a full kit under affect-entire", _ {
 		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
-		changeRootUI(&sessionView); // each write logs its undo step, as on the device
+		change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
 		{
 			spec::SongFixture f = spec::make_synth_song();
 			f.song->setCurrentClip(f.clip);
@@ -221,7 +223,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		spec::SongFixture f = spec::make_synth_song();
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
-		changeRootUI(&sessionView); // each write logs its undo step, as on the device
+		change_root(deluge::ui::scenes::root_kind::kSession); // each write logs its undo step, as on the device
 		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const Target cable{.kind = Target::Kind::CABLE,
 		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};

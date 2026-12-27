@@ -2,7 +2,7 @@
 // the take's RECORD step where no gesture holds one, as exact inverses; a note that waits for its row is made then.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
 #include "gui/views/session_root.h"
@@ -47,6 +47,8 @@
 #include <string>
 #include <tuple>
 #include <utility>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -129,7 +131,7 @@ void finish_take(AudioClip& clip, const char* path, uint64_t start, uint64_t end
 /// A clean history and an empty channel for each case, with a view the root UI.
 void fresh(const Song& song) {
 	deluge::channel::forget_recording_changes_of(song);
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 }
 

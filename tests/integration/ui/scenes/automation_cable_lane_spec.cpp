@@ -88,7 +88,8 @@ void on_overview(InstrumentClip* clip) {
 	automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 	clip->selectedParam.reset();
 	// The view's scene opened on the clip, as the view opens it when it is the root.
-	automation_scene_root().scene().open(deluge::edits::clipAddressFor(*clip), &currentSong->project);
+	deluge::ui::scenes::automation::automation_scene().open(deluge::edits::clipAddressFor(*clip),
+	                                                        &currentSong->project);
 	deluge::ui::scenes::spec::stage({});
 }
 

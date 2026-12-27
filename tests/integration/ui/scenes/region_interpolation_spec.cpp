@@ -9,9 +9,9 @@
 #include "definitions_cxx.hpp"
 #include "project/param_address.h"
 #include "support/automation_rig.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
@@ -34,6 +34,7 @@
 #include <vector>
 
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 
 #include "definitions_cxx.hpp"
@@ -176,7 +177,7 @@ describe region_interpolation("A lane's region write and the interpolation it is
 				if (!lpf) {
 					return;
 				}
-				const bool automation_root = getRootUI() == &automationView;
+				const bool automation_root = deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kAutomation);
 				expect(automation_root).to_equal(root == Root::AUTOMATION_VIEW);
 				expect(am::ShimSide::scene().interpolation()).to_be_true("the toggle is on");
 				write_region(*lpf, SetParamValue::Resolve::EXACT, want);

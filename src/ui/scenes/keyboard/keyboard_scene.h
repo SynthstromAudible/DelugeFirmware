@@ -56,9 +56,8 @@ public:
 	[[nodiscard]] const bind::Ports* ports() const { return ports_; }
 	void set_global_controls(services::GlobalControls* controls) { global_controls_ = controls; }
 	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes.
-	[[nodiscard]] const std::optional<project::ClipAddress>& clip() const { return clip_; }
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief Nothing: the view has no timeline scroll or zoom to restore (the root host's contract).
-	void navigation_restored() {}
 	/// @brief A UI over the view closed: the whole screen is the view's again, the clip's line with it.
 	void on_resume() override { name_only_ = false; }
 	/// @brief The clip's instrument changed (legacy's `checkNewInstrument`): the DX column follows a DX7 synth.

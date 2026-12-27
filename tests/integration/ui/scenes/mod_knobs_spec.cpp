@@ -35,6 +35,7 @@
 #include "gui/l10n/language.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/learned_midi.h"
@@ -1366,7 +1367,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("leaves a MIDI CC select running when a mod button is pressed, and ends it on the release", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView()); // the select starts only from a clip minder
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the select starts only from a clip minder
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		KnobRig rig;
@@ -1398,7 +1399,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("takes the CC's name down when the knob's push is released", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		KnobRig rig;
@@ -1431,7 +1432,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("selects the CC its track's record names for the knob and mode, and ends on a release", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		auto* instrument = static_cast<MIDIInstrument*>(f.instrument);
@@ -1465,7 +1466,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("names the CC a knob sends and whether its lane is automated, for a CC, bend, aftertouch and the Y axis", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		using Cc = deluge::project::ModKnobCc;
 		struct Lane {
 			uint8_t mode;
@@ -1526,7 +1527,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("names a CC whose lane is not made, and a knob that sends nothing, unautomated, and makes no lane", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		using Cc = deluge::project::ModKnobCc;
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
@@ -1569,7 +1570,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// `View::modEncoderButtonAction` refuses a LEARN-held press only (#5290): a release ends what its press began
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		spec::SongFixture f = spec::make_midi_song();
 		deluge::test::make_current(f.song);
 		{
@@ -1702,7 +1703,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		KnobRig rig;
 		rig.set_song(f.song);
 		rig.set_target_with_timeline(f.clip, false);
-		changeRootUI(&instrumentClipView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		const int32_t before = rate();
 		DirectCtx c{1000};
@@ -1874,7 +1875,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		(void)rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx);
 		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_false();
 
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		UiEvent push{};
 		push.kind = UiEvent::Kind::EncoderButton;
@@ -2949,7 +2950,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("turns every mod LED off in the automation editor, and declares no indicator there", _ {
 		// `View::setModLedStates` (`origin/main:src/deluge/gui/views/view.cpp`) and `View::modButtonAction`
 		// (`origin/main:src/deluge/gui/views/view.cpp`). Legacy's condition is
-		// `(getRootUI() == &automationView) && automation_in_automation_editor()`; here a spec root says it is that
+		// `(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) && automation_in_automation_editor()`; here a spec root says it is that
 		// view with its editor up, as the automation scene says it of itself.
 		deluge::ui::scenes::spec::PopupCapture popups;
 

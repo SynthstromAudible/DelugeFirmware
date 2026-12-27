@@ -12,7 +12,9 @@
 
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "io/midi/learned_midi.h"
@@ -20,11 +22,13 @@
 #include "io/midi/ui_receivers.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "project/device_settings.h"
 #include "project/while_recording.h"
 #include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 #include "support/spec_device.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/midi_learn.h"
 
 #include "support/song_fixture.h"
@@ -179,10 +183,10 @@ struct Mode : deluge::ui::scenes::spec::HeldGestures {
 struct Current {
 	Song* saved_song = currentSong;
 	Song* song = deluge::ui::scenes::spec::detail::make_bare_song();
-	explicit Current(UI& ui = sessionView) {
+	explicit Current(deluge::ports::view::RootKind root = deluge::ui::scenes::root_kind::kSession) {
 		deluge::test::make_current(song);
 		nullifyUIs();
-		setRootUILowLevel(&ui);
+		seat_root(root);
 	}
 	~Current() {
 		nullifyUIs();
@@ -294,10 +298,10 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 
 describe learn_dispatch_base("the base UI answer is MIDI learn, in learn mode only", $ {
 	it("outside learn mode uses nothing, and MIDI learn is not reached", _ {
-		Current current{sessionView};
+		Current current{deluge::ui::scenes::root_kind::kSession};
 		Mode mode{false};
 		LearnHeld held{false};
-		UI& ui = sessionView;
+		UI& ui = deluge::gui::ui::shellRootView;
 		expect(ui.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 60, 100)).to_be_false();
 		expect(ui.pcReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 7)).to_be_false();
 		expect(ui.ccReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 74, 64)).to_be_false();
@@ -306,29 +310,29 @@ describe learn_dispatch_base("the base UI answer is MIDI learn, in learn mode on
 	});
 
 	it("in learn mode a note-on reaches MIDI learn and is used", _ {
-		Current current{sessionView};
+		Current current{deluge::ui::scenes::root_kind::kSession};
 		Mode mode{true};
 		LearnHeld held;
-		UI& ui = sessionView;
+		UI& ui = deluge::gui::ui::shellRootView;
 		expect(ui.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 60, 100)).to_be_true();
 		expect(held.slot.channelOrZone).to_equal(2);
 		expect(held.slot.noteOrCC).to_equal(60);
 	});
 
 	it("in learn mode a CC reaches MIDI learn as a note-on on channel + IS_A_CC, and is used", _ {
-		Current current{sessionView};
+		Current current{deluge::ui::scenes::root_kind::kSession};
 		Mode mode{true};
 		LearnHeld held;
-		UI& ui = sessionView;
+		UI& ui = deluge::gui::ui::shellRootView;
 		expect(ui.ccReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 74, 64)).to_be_true();
 		expect(held.slot.channelOrZone).to_equal(2 + IS_A_CC);
 		expect(held.slot.noteOrCC).to_equal(74);
 	});
 
 	it("in learn mode a program change is used, and a pitch bend is not", _ {
-		Current current{sessionView};
+		Current current{deluge::ui::scenes::root_kind::kSession};
 		Mode mode{true};
-		UI& ui = sessionView;
+		UI& ui = deluge::gui::ui::shellRootView;
 		expect(ui.pcReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 7)).to_be_true();
 		expect(ui.pitchBendReceivedForMidiLearn(deluge::test::group_of(cable()), 2, 0, 64)).to_be_false();
 	});

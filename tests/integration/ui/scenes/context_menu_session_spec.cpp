@@ -6,6 +6,8 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "libdeluge/control_surface.h"
 #include "modulation/action/action_type.h"
 #include "project/clip_address.h"
@@ -27,6 +29,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -179,7 +182,7 @@ describe context_menu_session("scenes/session the clip settings and launch style
 
 	it("opens the step of a launch style set from its menu with a menu up, which a legacy menu edit's does not", _ {
 		ss::Rig rig{ss::SongKind::EightClips};
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
@@ -187,7 +190,7 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		deluge::ports::launch_actions().set_launch_style(address, LaunchStyle::FILL);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		actionLogger.deleteAllLogs();
-		changeRootUI(&sessionView); // the menu goes with the stack
+		change_root(deluge::ui::scenes::root_kind::kSession); // the menu goes with the stack
 	});
 
 	it("hands the held status pad's release to the session view, which ends its hold", _ {
@@ -195,15 +198,15 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		ShellRig r;
 		// The status pad held on the session view, as SELECT with it held opens the menu.
 		auto& session = deluge::ui::scenes::session::session_scene();
-		setRootUILowLevel(&sessionView);
-		(void)sessionView.opened();
-		(void)sessionView.padAction(kDisplayWidth, 4, 64);
-		(void)sessionView.timerCallback();
+		seat_root(deluge::ui::scenes::root_kind::kSession);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
+		(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth, 4, 64);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		expect(session.idle()).to_equal(false);
 		r.open(clip_context(4), cm::DescriptorId::ClipSettings);
 		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, 16, 4, 0}, r.at);
 		r.step();
-		(void)sessionView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		expect(session.idle()).to_equal(true);
 		expect(r.menu_up()).to_equal(true);
 		nullifyUIs();

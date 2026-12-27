@@ -71,9 +71,9 @@ public:
 	///        given is kept only for the root view's question (`clip()`).
 	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
 	/// @brief The clip the root view last opened the scene on (the song's current clip then).
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief The arrangement's scroll and zoom changed under the view (an undo): the rows are filled again.
-	void navigation_restored() { refresh_rows(); }
+	void navigation_restored() override { refresh_rows(); }
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		launch_.set_ports(ports);
@@ -187,13 +187,13 @@ public:
 	/// @brief Playback has stopped: a followed arrangement's screen goes back to where its playback began, or to the
 	///        cursor's screen there when that lies further than the near bound from it; sliding only while the view
 	///        is @p shown (the current UI).
-	void playback_ended(bool shown);
+	void playback_ended(bool shown) override;
 	/// @brief The root drew its whole screen (`renderUIsForOled`): the names a gesture drew give way (a held
 	///        instance's to the resting screen, a landed track's to the held track's own, a held track's under X to the
 	///        resting screen), the tempo under a held instance is drawn as it stands, and a stem export that began or
 	///        ended since the screen was last drawn is drawn.
 	/// @return Whether the screen changed.
-	bool whole_screen_rendered();
+	bool whole_screen_rendered(uint32_t now_ms) override;
 	/// @brief Whether a whole-screen render since the last call drew the song's resting screen afresh, its tempo with
 	///        it: not one the scene asked for itself, nor one that drew a stem export or a held track's names. The root
 	///        view's graphics routine takes the tempo it shows from there, as `main`'s session screen does.
@@ -262,16 +262,16 @@ public:
 	/// @brief Whether an undo or redo must wait: any mode but a track's audition (an instance held, the record-arming
 	///        view, LOAD or SAVE held, MIDI learn, a stem export), or the way into a clip under way. The root view
 	///        answers the reversion's gate with it.
-	[[nodiscard]] bool refuses_reversion() const;
+	[[nodiscard]] bool refuses_reversion() const override;
 	/// @brief Whether recording may not be toggled now: a hold, X held, SAVE's hold, or the record-arming view (but for
 	///        RECORD's own release, which ends the view first). The root view answers the transport's record arm with
 	///        it.
-	[[nodiscard]] bool refuses_record_toggle() const;
+	[[nodiscard]] bool refuses_record_toggle() const override;
 	[[nodiscard]] const std::optional<HeldInstance>& held_instance() const { return held_instance_; }
 	[[nodiscard]] const std::optional<HeldTrack>& held_track() const { return held_track_; }
 	/// @brief Every row but the first that shows @p track, as a mask from the bottom row: what a UI over the view about
 	///        that track greys.
-	[[nodiscard]] uint32_t rows_not_showing(project::TrackId track) const;
+	[[nodiscard]] uint32_t rows_not_showing(std::optional<project::TrackId> track) const override;
 	/// @brief The track each row shows, bottom up.
 	[[nodiscard]] const std::array<std::optional<project::TrackId>, kRows>& rows() const { return rows_; }
 

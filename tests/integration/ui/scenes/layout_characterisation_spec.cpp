@@ -27,6 +27,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/pages.h"
@@ -386,9 +387,9 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	const std::vector<int32_t> row_before = param_snapshot(row_params);
 
 	for (int32_t knob = 0; knob < 2; knob++) {
-		instrumentClipRootView().modEncoderAction(knob, 5);
+		deluge::gui::ui::shellRootView.modEncoderAction(knob, 5);
 		deluge::ui::test::root_input::tick();
-		instrumentClipRootView().modEncoderAction(knob, -3);
+		deluge::gui::ui::shellRootView.modEncoderAction(knob, -3);
 		deluge::ui::test::root_input::tick();
 	}
 	deluge::gui::ui::root_knobs::mod_button(2, true);
@@ -433,7 +434,7 @@ T* kit_with_drum(spec::SongFixture& f) {
 /// @brief Turn knob @p knob of the clip view one value's worth up (`NonAudioDrum::modChange` steps once per four).
 void turn_one_step(int32_t knob) {
 	for (int32_t i = 0; i < 4; i++) {
-		instrumentClipRootView().modEncoderAction(knob, 1);
+		deluge::gui::ui::shellRootView.modEncoderAction(knob, 1);
 		deluge::ui::test::root_input::tick();
 	}
 }

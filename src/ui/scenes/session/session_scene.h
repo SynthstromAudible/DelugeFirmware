@@ -87,11 +87,10 @@ public:
 		open(model);
 	}
 	/// @brief The clip the root view last opened the scene on (the song's current clip then).
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief The song's clip scroll and zoom changed under the view (an undo): the rows draw from the song, so there
 	/// is
 	///        nothing to take.
-	void navigation_restored() {}
 	void set_ports(const bind::Ports* ports) {
 		ports_ = ports;
 		launch_.set_ports(ports);
@@ -220,7 +219,7 @@ public:
 	/// @brief Every row whose clip does not play @p track, as a mask from the bottom row
 	///        (`SessionView::getGreyedOutRowsNotRepresentingOutput`): what the audio input selector over the rows
 	///        greys.
-	[[nodiscard]] uint32_t rows_not_showing(project::TrackId track) const;
+	[[nodiscard]] uint32_t rows_not_showing(std::optional<project::TrackId> track) const override;
 
 private:
 	shell::Result dispatch(const shell::UiEvent& event, const shell::UiContext& ctx);

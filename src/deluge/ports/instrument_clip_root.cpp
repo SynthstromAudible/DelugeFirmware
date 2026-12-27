@@ -23,7 +23,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/ui.h"
 #include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/led/indicator_leds.h"
@@ -119,7 +118,8 @@ public:
 
 	[[nodiscard]] bool pads_refused() const override {
 		return deluge::ports::load_gate_holds_ui()
-		       && (getCurrentUI() == &instrumentClipRootView() || storage::load::randomizeDrums.inFlight());
+		       && (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kInstrumentClip)
+		           || storage::load::randomizeDrums.inFlight());
 	}
 
 	void playback_changed() override { auditions().reassess_all(current_audition_clip()); }

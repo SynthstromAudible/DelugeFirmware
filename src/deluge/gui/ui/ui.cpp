@@ -24,6 +24,7 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -126,7 +127,7 @@ struct Layers {
 
 	[[nodiscard]] UI* top() const { return n > 0 ? at[n - 1] : nullptr; }
 	[[nodiscard]] RootUI* root() const {
-		return n > 0 && at[0] != &shellHostUI ? static_cast<RootUI*>(at[0]) : nullptr;
+		return n > 0 && at[0] == &deluge::gui::ui::shellRootView ? &deluge::gui::ui::shellRootView : nullptr;
 	}
 };
 
@@ -137,10 +138,8 @@ std::optional<deluge::ports::view::RootKind> app_root_kind() {
 
 Layers layers() {
 	Layers l;
-	if (const std::optional<deluge::ports::view::RootKind> kind = app_root_kind()) {
-		if (RootUI* const root = root_view_for(*kind); root != nullptr) {
-			l.at[l.n++] = root;
-		}
+	if (app_root_kind()) {
+		l.at[l.n++] = &deluge::gui::ui::shellRootView;
 	}
 	if (shellHostUI.isOpen()) {
 		l.at[l.n++] = &shellHostUI;
@@ -156,20 +155,6 @@ void give_up_root_surface() {
 	}
 }
 
-/// @brief The shell's root made the scene @p ui hosts, with no view opening (@p beneath: under the scenes over it;
-///        otherwise what was over the old root goes, the popup layer aside).
-void seat_root(UI* ui, bool beneath) {
-	const RootUI* const root = ui->toRootUI();
-	if (root == nullptr) {
-		return;
-	}
-	for (const deluge::ports::view::RootKind kind : deluge::ui::scenes::root_kind::kAll) {
-		if (root_view_for(kind) == root) {
-			deluge::gui::ui::shellRuntime().seatRoot(kind, beneath);
-			return;
-		}
-	}
-}
 } // namespace
 
 /**
@@ -191,25 +176,31 @@ std::pair<uint32_t, uint32_t> getUIGreyoutColsAndRows() {
 
 // Called when we navigate between "root" UIs: the session and arranger, the clip views, automation, performance,
 // the keyboard. The guest over the old root goes with it, as the new root's stack replaces everything but the popups.
-void changeRootUI(UI* newUI) {
-	newUI = newUI->getUI();
+bool change_root(deluge::ports::view::RootKind kind) {
+	if (!deluge::gui::ui::shellRuntime().hasRootScene(kind)) {
+		return false;
+	}
 	give_up_root_surface();
 	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
 
 	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
-	newUI->opened(); // These all can't fail, I guess.
+	(void)deluge::gui::ui::shellRootView.open(kind);
 	// What PLAY starts from follows the shell's root, which the view's opening moved.
 	deluge::gui::ui::send_play_target();
 
 	renderUIsForOled();
+	return true;
 }
 
-void setRootUILowLevel(UI* newUI) {
-	newUI = newUI->getUI();
+RootUI* root_view_if(deluge::ports::view::RootKind kind) {
+	return app_root_kind() == kind ? getRootUI() : nullptr;
+}
+
+void seat_root(deluge::ports::view::RootKind kind) {
 	give_up_root_surface();
-	seat_root(newUI, false);
+	deluge::gui::ui::shellRuntime().seatRoot(kind, false);
 	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
@@ -235,12 +226,15 @@ bool rootUIIsClipMinderScreen() {
 	return rootUI != nullptr && rootUI->toClipMinder() != nullptr;
 }
 
-void swapOutRootUILowLevel(UI* newUI) {
-	newUI = newUI->getUI();
+void seat_root_beneath(deluge::ports::view::RootKind kind) {
 	give_up_root_surface();
-	seat_root(newUI, true);
+	deluge::gui::ui::shellRuntime().seatRoot(kind, true);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
+}
+
+void open_root_beneath(deluge::ports::view::RootKind kind) {
+	deluge::gui::ui::shellRootView.openInBackground(kind);
 }
 
 // Only the guest closes over the root: the root itself, or a UI not open, is left as it is.

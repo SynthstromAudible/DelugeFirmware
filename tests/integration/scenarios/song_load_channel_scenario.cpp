@@ -46,6 +46,7 @@
 ///       app's sources). Inert unless called.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "ports/view.h"
 #include "project/lane_write_scope.h"
@@ -54,6 +55,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
@@ -320,7 +322,7 @@ void runTick() {
 		// rather than arranger view because an AudioClip is about to become the current clip, and the clip
 		// views dereference getCurrentInstrumentClip() unconditionally when they draw (a SIGSEGV inside
 		// setKnobIndicatorLevels()).
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		// Give the song its sample BEFORE the save, through the same gesture the session view's own
 		// new-audio-clip does. The saved document then names the file, and loading it back has to bind it.
 		if (auto* clip = static_cast<AudioClip*>(scenario_session::new_audio_clip(0)); clip != nullptr) {
@@ -911,7 +913,8 @@ void runTick() {
 		}
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
-		changeRootUI(&sessionView); // the clip views draw the current audio clip as an instrument clip
+		change_root(deluge::ui::scenes::root_kind::kSession); // the clip views draw the current audio clip as an
+		                                                      // instrument clip
 		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Load);
 		deluge::harness::guestTick();
 		g_errorNotices = 0;

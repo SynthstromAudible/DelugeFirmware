@@ -6,6 +6,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "model/model_stack.h"
 #include "playback/playback_handler.h"
@@ -18,7 +19,6 @@
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
 
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
@@ -44,6 +44,7 @@
 #include <variant>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/auditions.h"
 
 #include "board_layout.hpp"
@@ -70,7 +71,7 @@ using K = am::SongKind;
 /// @brief The rig's song with the automation view as the root, which the undo log gates its steps on.
 struct OnView {
 	am::Rig rig;
-	explicit OnView(K k) : rig(k) { setRootUILowLevel(&automationView); }
+	explicit OnView(K k) : rig(k) { seat_root(deluge::ui::scenes::root_kind::kAutomation); }
 };
 
 project::ClipAddress current_clip() {

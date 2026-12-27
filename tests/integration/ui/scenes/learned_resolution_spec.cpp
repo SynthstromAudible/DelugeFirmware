@@ -6,6 +6,8 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -42,6 +44,7 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/plugin_id.h"
 #include "ports/host_ports.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -76,6 +79,8 @@
 #include "support/value_records.h"
 
 #include "processing/players/playing_value.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -448,9 +453,9 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		};
 		// The automation view's grid is its scene's, opened in the context the view was last given; the scene's repaint
 		// is its raise of the main pads.
-		const auto follow = [&](UI& root, const ParamAddress& address) {
-			setRootUILowLevel(&root);
-			if (&root == &automation_root_view()) {
+		const auto follow = [&](deluge::ports::view::RootKind root, const ParamAddress& address) {
+			seat_root(root);
+			if (root == deluge::ui::scenes::root_kind::kAutomation) {
 				deluge::ui::scenes::automation::automation_scene().open(
 				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
 			}
@@ -476,34 +481,33 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
 		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
-		setRootUILowLevel(&performanceView);
-		(void)performanceView.opened();
-		(void)performanceView.padAction(0, 4, 64);
-		(void)performanceView.timerCallback();
+		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::gui::ui::shellRootView.padAction(0, 4, 64);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		nullifyUIs();
 		// A clip's param: the editor's grid on the clip it shows, and nothing else.
-		expect(follow(automationView, lpf).grid).to_be_true();
-		expect(follow(automationView, lpf).display).to_be_false();
-		expect(follow(performanceView, lpf).grid).to_be_false();
-		expect(follow(performanceView, lpf).display).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_true();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).display).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, lpf).grid).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, lpf).display).to_be_false();
 		f.song->setCurrentClip(other.clip);
-		expect(follow(automationView, lpf).grid).to_be_false(); // the editor shows another clip
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_false(); // the editor shows another clip
 		f.song->setCurrentClip(f.clip);
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT);
-		expect(follow(automationView, lpf).grid).to_be_false(); // the arranger shows no clip's param
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_false(); // the arranger shows no clip's param
 		// The song's param: the arranger's grid, or off the arranger nothing in the editor; the performance display.
-		expect(follow(automationView, songVolume).grid).to_be_true();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, songVolume).grid).to_be_true();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		expect(follow(automationView, songVolume).grid).to_be_false();
-		expect(follow(performanceView, songLpf).display).to_be_true();
-		expect(follow(performanceView, songLpf).grid).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kAutomation, songVolume).grid).to_be_false();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, songLpf).display).to_be_true();
+		expect(follow(deluge::ui::scenes::root_kind::kPerformance, songLpf).grid).to_be_false();
 		// A session root follows nothing.
-		const Seen session = follow(sessionView, songVolume);
+		const Seen session = follow(deluge::ui::scenes::root_kind::kSession, songVolume);
 		expect(session.grid).to_be_false("the session's grid");
 		expect(session.display).to_be_false("the session's display");
 		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		(void)performanceView.padAction(0, 4, 0);
-		scene.reset();
+		scene.reset(); // the held column let go with the rest
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::ui::scenes::spec::make_current(saved);
 	});

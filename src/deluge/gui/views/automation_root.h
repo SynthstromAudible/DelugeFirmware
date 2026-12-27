@@ -22,7 +22,6 @@
 ///        the view asks of it. Each question is a free function (the root view is a `ShellRootView`, a template that
 ///        takes no members of its own).
 
-#include "gui/ui/shell_root_view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -37,20 +36,6 @@ class AutomationScene;
 class Clip;
 class RootUI;
 class UI;
-
-/// @brief The automation scene as a legacy root view.
-using AutomationRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes::automation::AutomationScene>;
-
-/// @brief The automation view, which legacy code roots (`changeRootUI(&automationView)`) and compares against.
-extern AutomationRootView automationView;
-
-/// @name The view itself
-/// @{
-/// @brief The automation view (`automationView`) as its scene's root view.
-[[nodiscard]] AutomationRootView& automation_scene_root();
-/// @brief The automation view as the root UI it opens as.
-[[nodiscard]] RootUI& automation_root_view();
-/// @}
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)
 /// @{

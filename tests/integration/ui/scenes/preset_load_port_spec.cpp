@@ -4,6 +4,7 @@
 ///        On `tests/fixtures/card-preset-load.card`, with real loads.
 
 #include "base/notify/outcome.h"
+#include "gui/ui/root_ui.h"
 #include "support/outcome_capture.h"
 #include "support/preset_card.h"
 #include "support/song_fixture.h"
@@ -29,6 +30,8 @@
 #include <variant>
 
 #include "definitions_cxx.hpp"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -59,7 +62,7 @@ struct Scope {
 		song.instrument->mightExistOnCard = true;
 		fx::activate(song);
 		fx::make_current(song.song);
-		setRootUILowLevel(&instrumentClipRootView()); // the browser is opened over the clip's view
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // the browser is opened over the clip's view
 		deluge::ports::bind_preset_load_instrument(OutputType::SYNTH, song.instrument, song.clip);
 		port.begin();
 		bind::Lister& lister = deluge::ports::lister();

@@ -30,6 +30,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "definitions.h"
+#include "gui/ui/root_ui.h"
 #include "model/edits/edit.h"
 #include "model/lane_change.h"
 #include "model/project_bridge/param_held.h"
@@ -47,9 +48,9 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "libdeluge/system.h"
 #include "libdeluge/types.h"
@@ -892,7 +893,7 @@ void cleanUpLeg() {
 		playbackHandler.endPlayback();
 	}
 	currentPlaybackMode = &session;
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	currentSong->setCurrentClip(g_home);
 	deluge::ports::focus_knobs_on(g_home);
 	// Stopped clips leave the next leg's song as it was: only the home clip plays.
@@ -1011,7 +1012,7 @@ void deluge_scenario_playhead_moves_begin(void) {
 	g_summaryPrinted = false;
 	g_report.reset();
 	selfTestEffects();
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	g_home = currentSong->live.clips.session_clips.size() > 0 ? currentSong->live.clips.session_clips[0] : nullptr;
 	if (g_home == nullptr) {
 		setupFailed("the boot song has no clip");

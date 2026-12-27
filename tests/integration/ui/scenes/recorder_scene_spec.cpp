@@ -29,11 +29,11 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/notify_drain.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/sound_state.h"
 #include "libdeluge/board.h"
 #include "model/fx/chain_params.h"
@@ -62,6 +62,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -714,7 +715,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		{
 			PublishedOutputRecording output;
 			expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
@@ -738,7 +739,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		expect(shellHostUI.canSeeViewUnderneath()).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
@@ -784,7 +785,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
 			(void)shellHostUI.timerCallback();
@@ -808,7 +809,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
 			(void)shellHostUI.timerCallback();
@@ -833,7 +834,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
 			(void)shellHostUI.timerCallback();
@@ -855,7 +856,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
 			(void)shellHostUI.timerCallback();
@@ -891,7 +892,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		KitRig k;
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		{
 			PublishedOutputRecording output;
 			expect(deluge::gui::ui::openMenu(k.song.clip, 0, false, false, false, false,
@@ -1128,7 +1129,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		Rig r;
-		setRootUILowLevel(&instrumentClipRootView()); // `getNewAction` logs only with a view on top
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // `getNewAction` logs only with a view on top
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

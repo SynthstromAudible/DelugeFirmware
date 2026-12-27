@@ -22,8 +22,6 @@
 ///        graphics routine the scene cannot take, what the code outside the view asks of it, and its transitions into
 ///        a clip's view and back.
 
-#include "gui/ui/shell_root_view.h"
-
 import std.compat;
 
 import deluge.ui.gfx.color;
@@ -40,15 +38,11 @@ namespace deluge::project {
 enum class SessionMacroKind : int8_t;
 }
 
-/// @brief The session view, which legacy code roots (`changeRootUI(&sessionView)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene> sessionView;
-
 /// @name What the code outside the view asks of it (what it asked of legacy's `SessionView` members). Each acts on
 ///       the hosted view; under another root, nothing, unless it says otherwise.
 /// @{
-/// @brief @p ui's pads drawn again (`requestRendering`): the performance view's sidebar only, the hosted view's main
-///        rows and sidebar as asked.
-void sessionRequestRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
+/// @brief The session view's pads drawn again (`requestRendering`): its main rows and sidebar as asked.
+void sessionRequestRendering(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 /// @brief The clip the held pad names (`getClipForLayout`): the grid's first pressed pad's or the rows' held row's.
 /// @return The clip, or null with none held.
 [[nodiscard]] Clip* sessionClipForLayout();

@@ -34,18 +34,8 @@
 ///   * **The grid repaint** main's `midiLearnFlash` asks for (`getRootUI()->midiLearnFlash()`). This layer has no
 ///     `Shell`; what is asserted here is `MidiLearn::timer_repaints()`'s claim, and the shell honouring a service's
 ///     claim is `tests/unit/ui/shell/flush_spec.cpp`'s.
-///
-/// @par Why a stub ROOT view, and why it must really be a `RootUI`
-///
-/// `getRootUI()` is a **C-style cast** of `uiNavigationHierarchy[0]` (`gui/ui/ui.cpp`), and the app's grid repaint
-/// calls `RootUI::midiLearnFlash()` through it. `global_controls_spec.cpp`'s `StubUI` derives from `UI` because
-/// nothing on its paths calls a `RootUI` virtual; here that would be a virtual call through a wrong-type pointer.
-/// `StubRootUI` below derives from `RootUI`, whose `midiLearnFlash()` is an empty virtual (`gui/ui/root_ui.h`), so
-/// the call is real and does nothing -- which is exactly what a root view that renders no pads does. It claims no
-/// button, so `UI::buttonAction`'s base (`NOT_DEALT_WITH`) hands every press on to the services.
 
 #include "gui/ui/menu_view_of.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_settings_app.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -288,21 +278,6 @@ private:
 	}
 };
 
-/// @brief A real `RootUI` that claims nothing of its own.
-///
-/// See the file docstring: it must be a `RootUI` and not merely a `UI`, because `getRootUI()`
-/// C-casts and the app's grid repaint calls `midiLearnFlash()` through the result.
-class StubRootUI final : public RootUI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-StubRootUI& stub_root_ui() {
-	static StubRootUI instance;
-	return instance;
-}
-
 /// @brief `spec::QuietAudio`, held for the whole process.
 ///
 /// Ending a learn writes the settings to flash unless `AudioEngine::audioBusy()`, which is a real card write; the
@@ -327,8 +302,7 @@ std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 	return {255, 255};
 }
 
-/// @brief A scene that declares itself a root and claims nothing -- the scene-side counterpart of
-///        `StubRootUI`, and the thing `MidiLearn`'s reachability gate reads.
+/// @brief A scene that declares itself a root and claims nothing: the thing `MidiLearn`'s reachability gate reads.
 ///
 /// Spec-local rather than a registry scene: the registry's scenes are process singletons, so pushing one would leak it
 /// into the next example.
@@ -337,12 +311,13 @@ public:
 	SceneKind kind() const override { return SceneKind::FirstApp; }
 	[[nodiscard]] deluge::ui::scenes::RootFacts root_facts() const override { return {}; }
 	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return std::nullopt; }
 	Result handle(const UiEvent& e, const UiContext&) override {
 		// `claim_midi` is the port-side stand-in for a UI that overrides
 		// `noteOnReceivedForMidiLearn` and answers true -- `SoundEditor` is the one that does
 		// (`SoundEditor::noteOnReceivedForMidiLearn`), and the scenes that will answer
 		// `learnable_at(pad)`. Off by default, so every other example in this file routes
-		// through a scene that declines exactly as `StubRootUI` does.
+		// through a scene that declines, as a root view that claims nothing does.
 		if (claim_midi && (e.kind == UiEvent::Kind::MidiNoteOn || e.kind == UiEvent::Kind::MidiCc)) {
 			midi_seen++;
 			return Result{.handled = true};
@@ -573,7 +548,6 @@ struct CableDefaults {
 // clang-format off
 describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	before_each([] {
-		setRootUILowLevel(&stub_root_ui());
 		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 		(void)cables();
@@ -1198,7 +1172,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		// The base answer reaches the shared learn only in learn mode, which the app mirrors from the service once
 		// per tick; the spec sets the global UI mode directly.
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
-		// The current UI is `StubRootUI`, not the menu, so the base answer is the branch this example is about.
+		// The current UI is not the menu, so the base answer is the branch this example is about.
 		// Asserted, because under the menu this would assert nothing.
 		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
 		learn.thing_pressed(LearnTarget::section(6), true);
@@ -1355,7 +1329,6 @@ describe midi_learn_reference("bridge::command_of: the device a learned command 
 
 describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 	before_each([] {
-		setRootUILowLevel(&stub_root_ui());
 		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 		(void)cables();

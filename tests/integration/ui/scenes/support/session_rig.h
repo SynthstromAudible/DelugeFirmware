@@ -11,7 +11,9 @@
 
 #include "board_config.h"
 #include "board_layout.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/clip_transition_running.h"
 #include "hid/display/display.h"
@@ -23,6 +25,7 @@
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/shell_drive.h"
@@ -46,12 +49,8 @@
 
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/display/oled.h"
@@ -125,32 +124,33 @@ using deluge::ui::shell::ButtonId;
 inline std::string view_digest() {
 	const RootUI* root = getRootUI();
 	char r = '?';
-	if (root == &sessionView) {
+	if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)) {
 		r = 's';
 	}
-	else if (root == &arrangerView) {
+	else if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kArranger)) {
 		r = 'a';
 	}
-	else if (root == &instrumentClipRootView()) {
+	else if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		r = 'i';
 	}
-	else if (root == &audioClipView) {
+	else if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kAudioClip)) {
 		r = 'u';
 	}
-	else if (root == &automationView) {
+	else if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kAutomation)) {
 		r = 't';
 	}
-	else if (root == &keyboardScreen) {
+	else if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kKeyboard)) {
 		r = 'k';
 	}
-	else if (root == &performanceView) {
+	else if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kPerformance)) {
 		r = 'p';
 	}
 	// The fade after a transition is no animation of the session's.
 	const deluge::gui::ClipTransitionHold hold = deluge::gui::clip_transition_hold();
 	std::string anim{hold == deluge::gui::ClipTransitionHold::Fade ? "-"
 	                                                               : deluge::ui::scenes::spec::transition_name(hold)};
-	if (root == &arrangerView && arrangerHoldingInstance()) {
+	if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kArranger)
+	    && arrangerHoldingInstance()) {
 		anim = "instance";
 	}
 	int32_t current = -1;
@@ -176,7 +176,7 @@ inline std::string legacy_leds();
 
 inline std::string model_digest() {
 	// Under a UI over the session the LEDs are the UI's, which legacy's side never ticks (the guest drives a menu's).
-	if (g_digest_leds && getCurrentUI() == &sessionView
+	if (g_digest_leds && deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)
 	    && deluge::gui::ui::shellRuntime().shell().stack().depth() <= 1) {
 		return std::format("{} | {} | {} | leds={}", song_digest(), launch_log(), view_digest(), legacy_leds());
 	}
@@ -298,7 +298,7 @@ struct Rig {
 		::session.numRepeatsTilLaunch = 0; // which the last case's playback may have left
 		// Any UI the last case opened, the guest's (a song browser, a menu) too: a browser left up reads as a load.
 		nullifyUIs();
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ports::focus_knobs_on(f.song, false);
 		retire(previous);
 	}
@@ -362,7 +362,7 @@ inline constexpr const char* kOtherRoot = "(another root view)";
 
 /// @brief Whether the session is still the root view (a transition has not opened another).
 [[nodiscard]] inline bool session_is_root() {
-	return getRootUI() == &sessionView;
+	return deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kSession);
 }
 
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
@@ -447,7 +447,8 @@ public:
 	void feed(const diff::Step& s, uint32_t case_ms) override {
 		const uint32_t at_ms = epoch_ms_ + case_ms;
 		AudioEngine::audioSampleTimer = base_samples_ + case_ms * kSamplesPerMs;
-		if (!session_is_root() || shell_.stack().depth() > 1 || getCurrentUI() != &sessionView) {
+		if (!session_is_root() || shell_.stack().depth() > 1
+		    || !deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)) {
 			return;
 		}
 		lowering_->begin_tick(at_ms);
@@ -518,7 +519,8 @@ public:
 			}
 		}
 		// A UI the scene opened over itself, on its own shell or through the host (the song's menu).
-		if (shell_.stack().depth() > 1 || getCurrentUI() != &sessionView) {
+		if (shell_.stack().depth() > 1
+		    || !deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)) {
 			out.oled = kUiOverView;
 			out.pads = {};
 		}
@@ -541,7 +543,7 @@ public:
 		deluge::ui::scenes::spec::stage({});
 		sessionTransitionToSessionView();
 		deluge::gui::end_clip_transition_hold();
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		// As `ShellRootView::opened` re-roots its scene: the stack's root replaced, every surface repainted.
 		deluge::ui::scenes::session::session_scene().open(&currentSong->project);
 		(void)shell_.stack().replace_root(
@@ -596,7 +598,7 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
-/// @brief `SessionScene` hosted as the session view (`sessionView`, `gui/views/session_root.h`) on the
+/// @brief `SessionScene` hosted as the session view (the one root view, `gui/ui/shell_root_view.h`) on the
 ///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
 ///        them, ticked through its `timerCallback`, and read back as legacy's frame is (the shell's screen, the pads
 ///        through the pad driver, greyout included), with the LEDs legacy's indicators hold.
@@ -659,9 +661,9 @@ public:
 		std::construct_at(&scene);
 		deluge::gui::ui::wireShellGuestServices();
 		scene.reset();
-		setRootUILowLevel(&sessionView);
-		(void)sessionView.opened();
-		(void)sessionView.timerCallback();
+		seat_root(deluge::ui::scenes::root_kind::kSession);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		if (after_enter != nullptr) {
 			after_enter();
 		}
@@ -670,10 +672,10 @@ public:
 
 	void feed(const diff::Step& s, uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		if (!session_is_root() || getCurrentUI() != &sessionView) {
+		if (!session_is_root() || !deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)) {
 			return;
 		}
-		auto& root = sessionView;
+		auto& root = deluge::gui::ui::shellRootView;
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
@@ -706,7 +708,7 @@ public:
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		auto& root = sessionView;
+		auto& root = deluge::gui::ui::shellRootView;
 		// The arm flash at rest, as the scene side shows it.
 		deluge::gui::ui::sharedGlobalControls().flash_play_disable();
 		if (session_is_root()) {

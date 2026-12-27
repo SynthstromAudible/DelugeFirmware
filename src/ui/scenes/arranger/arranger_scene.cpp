@@ -508,10 +508,13 @@ std::optional<uint8_t> ArrangerScene::pressed_x() const {
 	return holding_instance_alone() ? std::optional{held_instance_->x} : std::nullopt;
 }
 
-uint32_t ArrangerScene::rows_not_showing(project::TrackId track) const {
+uint32_t ArrangerScene::rows_not_showing(std::optional<project::TrackId> track) const {
 	uint32_t rows = 0xFFFFFFFFu;
+	if (!track) {
+		return rows; // a track with no name greys every row
+	}
 	for (uint8_t y = 0; y < kRows; ++y) {
-		if (rows_[y] == track) {
+		if (rows_[y] == *track) {
 			rows &= ~(1u << y);
 			break;
 		}

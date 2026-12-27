@@ -25,6 +25,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -53,6 +54,7 @@
 #include "ui/scenes/registry.h"
 
 #include "base/notify/notice_queue.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -257,7 +259,7 @@ bool title_band_blank(const std::string& pbm) {
 /// @brief The per-device page on the GLOBAL guest over the clip view, as the device list opens it for @p ctx's cable.
 bool open_device_page_on_guest(Fixture& f, const MenuContext& ctx) {
 	install_song(f.song.song);
-	setRootUILowLevel(&instrumentClipRootView());
+	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_device, ctx);
 	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});

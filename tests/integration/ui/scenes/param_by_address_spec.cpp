@@ -6,6 +6,7 @@
 
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
@@ -53,6 +54,8 @@
 #include <cstdint>
 #include <optional>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -394,7 +397,7 @@ describe param_by_address("a param set by its address", ${
 		const ParamAddress lpf = address_of(OwnerId::instrument(*synth.instrument->id()), params::Kind::Patched,
 		                                    params::LOCAL_LPF_FREQ, synth.clip->id());
 		expect(automate_and_position(*synth.song, lpf)).to_be_true();
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(clear(*synth.song, lpf)).to_equal(Error::NONE);
 		expect(shows_as_base(*synth.song, lpf, kClip)).to_be_true();

@@ -84,9 +84,9 @@ class InstrumentClipScene final : public RootScene {
 public:
 	/// @brief Show @p clip of @p model, at the song's stored scroll and zoom.
 	void open(std::optional<project::ClipAddress> clip, const project::Song* model) override;
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const { return clip_; }
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override { return clip_; }
 	/// @brief The song's scroll and zoom were put back (an undo's): the scene takes them.
-	void navigation_restored();
+	void navigation_restored() override;
 	/// @name The menu's note and note-row editors (`note_editors.cpp`)
 	/// @{
 	/// @brief SELECT with notes held: the note editor opened on them, the held notes left undeleted; "Select Note"
@@ -151,7 +151,7 @@ public:
 	/// @param now_ms The render's time.
 	/// @return Whether the display changed: a label went back to its start, or the name or the clip's line is not
 	///         what was last drawn (a preset load renames the output without a frame of its own).
-	bool whole_screen_rendered(uint32_t now_ms);
+	bool whole_screen_rendered(uint32_t now_ms) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
 	/// @brief A transition's image of the clip, as the pads slide it: row 0 the clip's rows below the screen, rows 1
 	///        to 8 the screen, row 9 those above; in each the main columns, then the mute and audition columns.

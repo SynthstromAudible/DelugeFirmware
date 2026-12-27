@@ -3,10 +3,10 @@
 ///        calls, against the note mode.
 ///
 /// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the clip's real root
-/// (`instrumentClipRootView()`), the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over the
-/// clip's root with `openUI` -- production's shape, which is what makes `ActionLogger::getNewAction`'s current-UI gate
-/// a real question. No recorder: the forwarded handlers run for real. Without that, every navigation-record example
-/// below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
+/// (the instrument clip root view), the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over
+/// the clip's root with `openUI` -- production's shape, which is what makes `ActionLogger::getNewAction`'s current-UI
+/// gate a real question. No recorder: the forwarded handlers run for real. Without that, every navigation-record
+/// example below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
 ///
 /// **What is pinned:** `note_edit::note_editor_open()`/`note_row_editor_open()` per root, closed and open; the menu's
 /// own answers to the handlers (`MenuScene::go_up_one_level`, `toggle_note_param_menu`, `read_value_again`) observed
@@ -35,16 +35,18 @@
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
 #include "support/held_gestures.h"
+#include "support/root_view_is.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // setRootUILowLevel, openUI, enterUIMode, currentUIMode
+#include "gui/ui/ui.h"            // openUI
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -299,7 +301,7 @@ struct LegacyViewGuard {
 
 	/// @brief Press (@p x, @p y) on the clip's root, and remember to release it.
 	void press(int32_t x, int32_t y) {
-		if (getRootUI() != &instrumentClipRootView()) {
+		if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			root_input::open();
 		}
 		(void)root_input::pad(x, y, 64);
@@ -374,7 +376,7 @@ ActionResult forward_grid_pad(int32_t x, int32_t y, int32_t velocity) {
 
 /// @brief The note mode @p root opened over the clip view, the clip view's scene opened first so it holds the clip.
 bool open_note_mode(SongFixture& fx, Root root) {
-	if (getRootUI() != &instrumentClipRootView()) {
+	if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		root_input::open();
 	}
 	return open_note_mode_over_clip_view(fx, root);

@@ -5,7 +5,9 @@
 
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
@@ -40,6 +42,8 @@
 
 #include "support/session_song.h"
 #include "support/song_fixture.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -165,13 +169,13 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		deluge::ui::test::session::Rig rig{deluge::ui::test::session::SongKind::EightClips};
 		deluge::gui::ui::installUiReceivers();
 		currentSong->persistentView.songViewYScroll = 0;
-		expect(sessionView.opened()).to_equal(true);
+		expect(deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession)).to_equal(true);
 		auto& view = deluge::control::ui_receivers()->follow_view();
 		const Clip* const none = view.selected_clip();
-		(void)sessionView.padAction(3, 5, 64);
-		(void)sessionView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.padAction(3, 5, 64);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		const Clip* const held = view.selected_clip();
-		(void)sessionView.padAction(3, 5, 0);
+		(void)deluge::gui::ui::shellRootView.padAction(3, 5, 0);
 		expect(none).to_be_null();
 		expect(held).not_().to_be_null();
 	});
@@ -200,7 +204,7 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		// The automation editor on the clip, editing its low-pass frequency
 		const bool savedArranger = automation_on_arranger_view();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		setRootUILowLevel(&automationView);
+		seat_root(deluge::ui::scenes::root_kind::kAutomation);
 		deluge::ui::scenes::automation::automation_scene().open(deluge::edits::clipAddressFor(*f.clip), &f.song->project);
 		const Held automation = held_of(view.shows_written_param(f.clip, lpf, 5));
 		nullifyUIs();
@@ -211,12 +215,12 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		auto& scene = deluge::ui::scenes::performance::performance_scene();
 		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
-		setRootUILowLevel(&performanceView);
-		(void)performanceView.opened();
-		(void)performanceView.padAction(0, 4, 64);
-		(void)performanceView.timerCallback();
+		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::gui::ui::shellRootView.padAction(0, 4, 64);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		const Held performance = held_of(view.shows_written_param(f.clip, songLpf, 5));
-		(void)performanceView.padAction(0, 4, 0);
+		(void)deluge::gui::ui::shellRootView.padAction(0, 4, 0);
 		nullifyUIs();
 		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT
 		                                      : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);

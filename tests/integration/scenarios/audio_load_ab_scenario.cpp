@@ -40,13 +40,14 @@
 ///       app's sources), so the Embassy host binary, which links `deluge_app`, can reach it. Inert unless called.
 
 #include "deluge_storage_sample_peaks.h"
+#include "gui/ui/root_ui.h"
 #include "libdeluge/types.h"
 #include "processing/engines/audio_engine.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
 #include "io/file.hpp"                      // the card swap's unlink + rename
 #include "libdeluge/audio_load.h"           // deluge_audio_load_set_latency_ms
@@ -788,7 +789,7 @@ bool openGuestBrowser() {
 	}
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	const bool opened = deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                                              /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                                              /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0FileSelector);

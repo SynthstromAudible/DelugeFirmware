@@ -11,7 +11,9 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
@@ -46,6 +48,7 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
@@ -271,7 +274,7 @@ struct Rig {
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		(void)f.instrument->setActiveClip(setupModelStackWithTimelineCounter(memory, f.song, f.clip),
 		                                  PgmChangeSend::NEVER);
-		setRootUILowLevel(&keyboardScreen);
+		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		deluge::ports::focus_knobs_on(f.clip, false);
 	}
 };
@@ -445,7 +448,7 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
-/// @brief `keyboardScreen`, the scene as the firmware hosts a root: legacy's hooks in, the shared shell's frame out.
+/// @brief The keyboard view, the scene as the firmware hosts a root: legacy's hooks in, the shared shell's frame out.
 class ShimSide final : public diff::Side {
 public:
 	/// @param enter_view Puts a fresh song of the case's kind in place (the same as legacy's side uses).
@@ -498,9 +501,9 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		setRootUILowLevel(&keyboardScreen);
-		(void)keyboardScreen.opened();
-		(void)keyboardScreen.timerCallback();
+		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		popups_.clear();
 	}
 
@@ -525,7 +528,7 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The guest's timer: the shell draws and sends its frame.
-		(void)keyboardScreen.timerCallback();
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
@@ -536,7 +539,7 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)keyboardScreen.timerCallback();
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 		}
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
@@ -547,8 +550,8 @@ public:
 		// While a pad animation runs (SESSION's collapse) the animation owns the pads, as legacy's `renderMainPads`
 		// answered by drawing nothing then.
 		if (!deluge::ui::scenes::spec::transition_leaving()) {
-			(void)keyboardScreen.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-			(void)keyboardScreen.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+			(void)deluge::gui::ui::shellRootView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+			(void)deluge::gui::ui::shellRootView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		}
 		for (size_t y = 0; y < diff::kPadRows; ++y) {
 			for (size_t x = 0; x < diff::kPadColumns; ++x) {

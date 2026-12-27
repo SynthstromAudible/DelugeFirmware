@@ -47,9 +47,8 @@ public:
 	void open(std::optional<deluge::project::ClipAddress> clip, const deluge::project::Song* model) override;
 	/// @brief The clip current when the view was last opened: the root host reopens the scene when it changes, which
 	///        here only rebinds.
-	[[nodiscard]] const std::optional<deluge::project::ClipAddress>& clip() const { return clip_; }
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return clip_; }
 	/// @brief Nothing: the view does not scroll or zoom (the root host's contract).
-	void navigation_restored() {}
 	/// @brief The view opened from KEYBOARD going down at @p now_ms (the shell's clock) in the session, arranger or
 	///        automation view: its release after the hold time leaves again (`timeKeyboardShortcutPress`).
 	void keyboard_peek_from(uint32_t now_ms) { keyboard_peek_from_ = now_ms; }
@@ -122,7 +121,7 @@ public:
 	/// @brief Legacy rendered the whole screen (`renderUIsForOled`), where `PerformanceView::renderOLED` drew the
 	///        view's own display: an FX display, and a held arranger track's names, last only until then.
 	/// @return Whether the display changed.
-	bool whole_screen_rendered();
+	bool whole_screen_rendered(uint32_t now_ms) override;
 	bool is_grid_overlay() const override { return false; }
 	bool occludes_grid() const override { return true; }
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return false; }

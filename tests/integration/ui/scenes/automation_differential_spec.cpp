@@ -10,7 +10,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
@@ -26,11 +25,13 @@
 #include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
 #include "support/received_midi.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/menu/context.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
@@ -1090,7 +1091,7 @@ describe automation_differential("scenes/automation the automation view against 
 
 	// A quick tap on a lower pad sets the square's velocity and keeps the note: `main`'s `velocityEditPadAction` sends
 	// it to `adjustNoteVelocity`, whose `setVelocity` clears the press's delete-on-release. A quick tap on the pad of
-	// the square's own (highest) velocity goes to `instrumentClipView.editPadAction` as a plain press on the note,
+	// the square's own (highest) velocity goes to the clip view's `editPadAction` as a plain press on the note,
 	// whose short release deletes it.
 	it("keeps the note a lower-pad tap sets, and deletes it for a tap on its own velocity's pad, as main does", _ {
 		am::Rig rig{K::SYNTH};
@@ -1204,9 +1205,9 @@ describe automation_differential("scenes/automation the automation view against 
 		// The instrument clip view's shortcut, through the host's `NOTE_VELOCITY` entry.
 		RootRun clip{K::KIT_AFFECT_ENTIRE};
 		clip.feed(Steps{}.tap(ButtonId::Clip));
-		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&instrumentClipRootView()), "the instrument clip view");
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip}, "the instrument clip view");
 		clip.feed(note_editor(K::KIT_AFFECT_ENTIRE));
-		expect(static_cast<UI*>(getRootUI())).to_equal(static_cast<UI*>(&automationView), "the clip view's shortcut opens the view");
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation}, "the clip view's shortcut opens the view");
 		expect(clip.last.model).to_contain(std::string{" mode=n "}, "on the note editor");
 	});
 

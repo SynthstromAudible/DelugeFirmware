@@ -4,7 +4,7 @@
 // and restoring the route plays them. A copy of a clip (an arrangement take's spare is one) holds its whole clip value.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
@@ -52,6 +52,8 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
@@ -87,7 +89,7 @@ deluge::plugin::ParamId controller() {
 
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 

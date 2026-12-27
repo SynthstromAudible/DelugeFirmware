@@ -293,7 +293,7 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	}
 }
 
-bool PerformanceScene::whole_screen_rendered() {
+bool PerformanceScene::whole_screen_rendered(uint32_t /*now_ms*/) {
 	if (own_render_pending_) {
 		own_render_pending_ = false; // the redraw an outside write's FX display asked for
 		// One render: a landing's ask for it beneath is spent too.

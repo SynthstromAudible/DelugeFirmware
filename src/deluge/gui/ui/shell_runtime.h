@@ -114,6 +114,8 @@ public:
 	[[nodiscard]] const ::UI* rootHost() const;
 	/// @return The kind of the stack's root scene; none with no root scene up.
 	[[nodiscard]] std::optional<deluge::ui::shell::SceneKind> rootKind();
+	/// @return Whether @p kind names a root scene the stack's table holds.
+	[[nodiscard]] bool hasRootScene(deluge::ui::shell::SceneKind kind);
 	/// @brief Make the scene of @p kind the stack's root, with no view opening.
 	/// @param kind    The root scene's kind.
 	/// @param beneath Whether it goes in under the scenes over the old root; otherwise those go, the notices and the

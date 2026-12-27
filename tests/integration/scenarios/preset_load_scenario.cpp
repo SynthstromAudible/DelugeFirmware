@@ -28,6 +28,8 @@
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "effects/words.h"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/views/clip_transition_running.h"
 #include "libdeluge/file_io.h"
@@ -49,6 +51,7 @@
 #include "storage/preset_acquisition.h"
 #include "support/held_gestures.h"
 #include "support/sound_fixtures.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
@@ -182,14 +185,14 @@ public:
 		currentSong->persistentView.songViewYScroll = 0;
 		FlashStorage::defaultUseLastClipType = false;
 		FlashStorage::defaultNewClipType = OutputType::SYNTH;
-		(void)sessionView.padAction(0, yDisplay, 64);
-		(void)sessionView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.padAction(0, yDisplay, 64);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 	}
 
 	/// The session view's row pad at @p yDisplay let go (its release, ticked).
 	static void releaseRowOnView(int32_t yDisplay) {
-		(void)sessionView.padAction(0, yDisplay, 0);
-		(void)sessionView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.padAction(0, yDisplay, 0);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 	}
 
 	/// Let go of whatever clip press a gesture left held, and go back to Rows layout.
@@ -854,7 +857,7 @@ bool openLeg() {
 	if (g_leg == Leg::MidiDef) {
 		// The definition browser opens on a clip minder whose Output is the MIDI Instrument.
 		currentSong->setCurrentClip(g_synthClip);
-		changeRootUI(&instrumentClipRootView());
+		change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
 		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
 		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
@@ -869,7 +872,7 @@ bool openLeg() {
 		return setupFailed(leg, "the leg's clip is missing");
 	}
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	auto* instrumentClip = static_cast<InstrumentClip*>(clip);
 	auto* instrument = static_cast<Instrument*>(clip->output);
 	NoteRow* row = nullptr;
@@ -1628,14 +1631,14 @@ std::vector<Clip*> clipsAdded() {
 /// A button on the clip root, ticked: its scene takes what is fed to it on the shell's tick, which the device's UI
 /// routine runs and the harness does not.
 void clipRootButton(deluge::hid::Button b, bool on) {
-	(void)instrumentClipRootView().buttonAction(b, on);
-	(void)instrumentClipRootView().timerCallback();
+	(void)deluge::gui::ui::shellRootView.buttonAction(b, on);
+	(void)deluge::gui::ui::shellRootView.timerCallback();
 }
 
 /// A turn of the select encoder on the clip root, ticked as `clipRootButton` is.
 void clipRootTurn(int32_t offset) {
-	instrumentClipRootView().selectEncoderAction(static_cast<int8_t>(offset));
-	(void)instrumentClipRootView().timerCallback();
+	deluge::gui::ui::shellRootView.selectEncoderAction(static_cast<int8_t>(offset));
+	(void)deluge::gui::ui::shellRootView.timerCallback();
 }
 
 bool focusClip(Clip* clip) {
@@ -1643,7 +1646,7 @@ bool focusClip(Clip* clip) {
 		return false;
 	}
 	currentSong->setCurrentClip(clip);
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::scenes::spec::stage({});
 	return true;
 }
@@ -1983,7 +1986,7 @@ bool actAcquire() {
 		// on the audio clock the pad handler times presses by. Nothing renders in this scenario, so that clock is moved
 		// by hand. The busy tap then holds the song's first clip before the preset lands; the queued tap is followed
 		// by a second new-track press, held, whose acquisition queues behind the first.
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		g_tapRow = emptyRow();
 		g_tapReleased = false;
 		PresetAcquireProbe::pressRowOnView(g_tapRow);
@@ -1998,8 +2001,8 @@ bool actAcquire() {
 			}
 		}
 		if (g_aqAct == 3) {
-			(void)sessionView.padAction(0, 0, 64);
-			(void)sessionView.timerCallback();
+			(void)deluge::gui::ui::shellRootView.padAction(0, 0, 64);
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 		}
 		if (g_aqAct == 4) {
 			PresetAcquireProbe::pressRowOnView(g_tapRow + 1);
@@ -2369,7 +2372,7 @@ void checkAcquireAct() {
 		Clip* const made = (added.size() == wantAdded) ? added[wantAdded - 1] : nullptr;
 		// The session scene takes what landed at its tick: held while its pad is down, entered after a tap (the
 		// host's transition into the clip), nothing after a long press let go.
-		(void)sessionView.timerCallback();
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		const auto& sessionHeld = deluge::ui::scenes::session::session_scene().held_clip();
 		const bool current = made != nullptr && currentSong->getCurrentClip() == made;
 		const bool entered =
@@ -2411,7 +2414,7 @@ void checkAcquireAct() {
 		}
 		deluge::ui::scenes::session::session_scene().reset();
 		PresetAcquireProbe::releasePress();
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::scenes::spec::stage({});
 		break;
 	}

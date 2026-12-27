@@ -52,9 +52,16 @@ public:
 	virtual void midiLearnFlash() {}
 };
 
-/// @return The root view that hosts the root scene of @p kind; null for a kind with none.
-[[nodiscard]] RootUI* root_view_for(deluge::ports::view::RootKind kind);
-
-/// @brief Make the root scene of @p kind the root view (`changeRootUI` on the view that hosts it).
-/// @return False for a kind with no root view.
+/// @brief Make the root scene of @p kind the root view: it opens on the current clip as the shell's root and takes
+///        the focus, and the guest goes.
+/// @return False for a kind with no root scene.
 bool change_root(deluge::ports::view::RootKind kind);
+/// @return The root view while the root scene of @p kind is the root; null otherwise.
+[[nodiscard]] RootUI* root_view_if(deluge::ports::view::RootKind kind);
+/// @brief Make the root scene of @p kind the shell's root with no view opening, and close the guest.
+void seat_root(deluge::ports::view::RootKind kind);
+/// @brief Make the root scene of @p kind the shell's root beneath what is open over it, with no view opening.
+void seat_root_beneath(deluge::ports::view::RootKind kind);
+/// @brief Open the root scene of @p kind as the root beneath what is open over it, on the current clip, with no
+///        focus (legacy's `openedInBackground`).
+void open_root_beneath(deluge::ports::view::RootKind kind);

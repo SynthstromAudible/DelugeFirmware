@@ -99,7 +99,7 @@ namespace deluge::gui::ui {
 /// it -- which is why the ask is made again in every place legacy can cancel it, not only in `opened()`.
 ///
 /// The wake is the shared runtime's (`ShellRuntime::wakeAt`), and the ui pass runs it on `getCurrentUI()`. Legacy
-/// cancels it at three places -- `changeRootUI`, `closeUI` and `openUI` (`gui/ui/ui.cpp`) -- all of
+/// cancels it at three places -- `change_root`, `closeUI` and `openUI` (`gui/ui/ui.cpp`) -- all of
 /// them *before* the `opened()`/`focusRegained()` that follows, so asking from those two hooks is safe and is the only
 /// thing that makes the guest survive a UI opening and closing over it. The deadline's conversion into the scheduler's
 /// delay, and why its floor is 1 ms, are `app/rearm.h`'s.

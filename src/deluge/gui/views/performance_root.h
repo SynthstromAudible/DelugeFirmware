@@ -20,7 +20,6 @@
 /// @file
 /// @brief The performance view: `PerformanceScene` as a legacy root view, hosted on the shared shell.
 
-#include "gui/ui/shell_root_view.h"
 #include "plugin/types/param.h"
 
 import std.compat;
@@ -28,11 +27,6 @@ import std.compat;
 namespace deluge::ui::scenes::performance {
 class PerformanceScene;
 }
-
-/// @brief The performance view, which legacy code roots (`changeRootUI(&performanceView)`) and compares against.
-extern deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene,
-                                      deluge::gui::ui::NoLegacyMembers>
-    performanceView;
 
 /// @brief An outside write to the song's @p param at @p knob_pos (a gold knob, a learned or MIDI-follow knob) while
 ///        the performance view is the root: the scene's `showing_param`, the shell asked to redraw (the display may

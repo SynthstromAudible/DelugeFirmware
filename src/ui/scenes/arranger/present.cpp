@@ -241,7 +241,7 @@ project::FlashCursor ArrangerScene::flash_cursor() const {
 	                                               project::device_path::kPlayCursor);
 }
 
-bool ArrangerScene::whole_screen_rendered() {
+bool ArrangerScene::whole_screen_rendered(uint32_t /*now_ms*/) {
 	if (std::exchange(own_render_pending_, false)) {
 		return false;
 	}

@@ -2,7 +2,7 @@
 // pass's RECORD step; past another gesture's step, once undone, or once wiped, it opens a new step at the front.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
@@ -22,6 +22,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -32,7 +34,7 @@ namespace {
 
 /// A clean history with a view the root UI, the pass a fresh one.
 void fresh() {
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 	actionLogger.reset_budget_for_test();
 	deluge::playback::begin_pass();

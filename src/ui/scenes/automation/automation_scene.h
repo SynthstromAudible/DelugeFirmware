@@ -164,7 +164,7 @@ public:
 	/// @brief Forget every hold and toggle, as a fresh boot finds the scene.
 	void reset();
 
-	[[nodiscard]] std::optional<project::ClipAddress> clip() const;
+	[[nodiscard]] std::optional<project::ClipAddress> clip() const override;
 	[[nodiscard]] const AutomationContext& automation_context() const { return context_; }
 	[[nodiscard]] Mode mode() const;
 	[[nodiscard]] const Editor& editor() const { return editor_; }
@@ -219,7 +219,7 @@ public:
 	[[nodiscard]] const std::optional<bind::KnobIndicators>& indicators_shown() const { return indicators_shown_; }
 	/// @brief The song's clip scroll or zoom changed under the view (an undo): the lanes read over them from now, the
 	///        main pads sliding there as `main`'s `initiateXScroll` and `initiateXZoom` slide its view.
-	void navigation_restored();
+	void navigation_restored() override;
 	/// @brief Whether a restored navigation's slide is asked for or running.
 	[[nodiscard]] bool sliding() const { return slides_.running(); }
 	/// @brief The slide asked for or running ends at once, as its last step would.

@@ -123,8 +123,6 @@ using deluge::runtime_log;
 
 using deluge::storage::load::songLoader;
 
-namespace encoders = deluge::hid::encoders;
-
 Song* currentSong = nullptr;
 Song* preLoadedSong = nullptr;
 std::atomic<bool> preLoadedSongIsComplete{false};

@@ -9,6 +9,7 @@
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "project/device_settings.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
@@ -20,7 +21,6 @@
 #include "ui/scenes/menu/shortcuts.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -40,6 +40,8 @@
 #include <string>
 
 #include "support/menu_context.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -335,7 +337,7 @@ describe arp_kit_global_drum_kinds("the kit's own arp and randomizer columns wit
 		const ArpeggiatorSettings drum_before = *drum->getArpSettings();
 		const MenuContext ctx = kit_table_context(f, /*latched=*/true);
 		menu::bindings::write(menu::nodes::arp_mode, ctx, 1);
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		menu::bindings::write(menu::nodes::spread_gate_midi, ctx, 30);
 		Action* action = actionLogger.firstAction[BEFORE];

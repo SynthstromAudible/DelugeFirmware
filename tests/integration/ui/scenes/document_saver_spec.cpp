@@ -7,14 +7,16 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/root_ui.h"
 #include "io/file.hpp"
 #include "model/project_bridge/param_held.h"
+#include "ports/view.h"
 #include "storage/save_dispatch.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
+#include "support/root_view_is.h"
 #include "support/song_fixture.h"
 
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
@@ -29,6 +31,8 @@
 #include <vector>
 
 #include "storage/save/document_jobs.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -352,8 +356,8 @@ describe document_saver("the document saver", $ {
 
 	it("writes a pattern of the clip's notes and says PATTERN SAVED, with no read-back", _ {
 		Scope scope;
-		UI* const root = getRootUI();
-		setRootUILowLevel(&instrumentClipRootView());
+		std::optional<deluge::ports::view::RootKind> const root = deluge::ui::scenes::spec::app_root_kind();
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const int32_t verified = documentSaver.savesVerified();
 		PopupCapture popups;
 		expect(documentSaver.beginSave(request_for("PATTERN1", false),
@@ -372,8 +376,8 @@ describe document_saver("the document saver", $ {
 			said = said || e.text == deluge::l10n::get(deluge::l10n::String::STRING_FOR_PATTERN_SAVED);
 		}
 		expect(said).to_be_true();
-		if (root != nullptr) {
-			setRootUILowLevel(root);
+		if (root) {
+			seat_root(*root);
 		}
 	});
 

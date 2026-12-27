@@ -23,6 +23,7 @@
 /// offsets and moves, through the save job's own write and after-write.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
@@ -74,6 +75,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -191,7 +194,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(set_lpf(song, loaded.owner, loaded.clips[1], kOtherValue + 0x08000000)).to_equal(Error::NONE);
 		(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
@@ -210,7 +213,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		expect(set_lpf(song, loaded.owner, loaded.clips[0], kSavedValue + 0x08000000)).to_equal(Error::NONE);
 		(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
@@ -227,7 +230,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		deluge::edits::Context ctx{song, song.project};
 		const project::OwnerKey key{.owner = loaded.owner, .clip_id = loaded.clips[0]->id()};

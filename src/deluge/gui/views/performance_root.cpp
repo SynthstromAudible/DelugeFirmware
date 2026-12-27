@@ -19,26 +19,14 @@
 /// @brief The performance view's one instance, and the half of its focus the scene cannot take.
 
 #include "gui/views/performance_root.h"
-#include "definitions_cxx.hpp"
-#include "gui/ui/shell_root_view.h"
 #include "plugin/types/param.h"
 #include "ports/view.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
-#include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
 import std.compat;
-
-// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
-static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::performance::PerformanceScene>);
-
-PLACE_SDRAM_BSS
-deluge::gui::ui::ShellRootView<deluge::ui::scenes::performance::PerformanceScene, deluge::gui::ui::NoLegacyMembers>
-    performanceView{&deluge::ui::scenes::performance::performance_scene,
-	                deluge::ui::scenes::performance::kPerformanceSceneKind,
-	                deluge::gui::ui::RootViewTraits{.type = UIType::PERFORMANCE, .triplets = true}};
 
 bool performanceViewShowsParam(deluge::plugin::ParamId param, int32_t knob_pos) {
 	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance)) {

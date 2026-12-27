@@ -4,8 +4,8 @@
 // nothing.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -47,6 +47,8 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -130,7 +132,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 	it("takes no undo step for a clipless track's range, as no setting does", _ {
 		Song* song = deluge::ui::scenes::spec::load_song(clipless_synth_xml());
 		deluge::test::make_current(song);
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		SoundInstrument* synth = synth_of(*song);
 		deluge::edits::bendRangeFor(*synth, nullptr, nullptr, BEND_RANGE_FINGER_LEVEL, 24);
@@ -255,7 +257,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 	it("keeps a bend range set after the write that made the expression set when an undo takes the write back", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		deluge::test::make_current(f.song);
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		const deluge::ui::scenes::bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(
 		    deluge::project::ClipAddress{.clip_id = f.clip->id()}, false);
@@ -277,7 +279,7 @@ describe bend_range_model("a clipless track's bend ranges, by Edit", ${
 	it("drops the expression set an undo takes back when no range was set on it", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		deluge::test::make_current(f.song);
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		actionLogger.deleteAllLogs();
 		const deluge::ui::scenes::bind::LaneOwner owner = deluge::ports::automation_facts().owner_of(
 		    deluge::project::ClipAddress{.clip_id = f.clip->id()}, false);

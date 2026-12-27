@@ -168,7 +168,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		}
 		return;
 	case FollowUp::SessionRows:
-		sessionRequestRendering(&sessionView);
+		sessionRequestRendering();
 		return;
 	case FollowUp::RowColoursIfClipRoot:
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)

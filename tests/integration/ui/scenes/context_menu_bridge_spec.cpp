@@ -4,16 +4,18 @@
 ///        `Scene::passes_scroll_to_root`), and the audition column is the window's.
 
 #include "gui/l10n/language.h"
+#include "gui/ui/root_ui.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/song/song.h"
 #include "ui/scenes/context_menu/context_menu_scene.h" // IWYU pragma: keep — declares namespace deluge::ui::scenes::context_menu, which the cm alias names
 
 #include <cstdint>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -32,7 +34,7 @@ struct Over {
 		deluge::l10n::chosenLanguage = &deluge::l10n::built_in::english;
 		deluge::ui::scenes::spec::make_current(song.song);
 		nullifyUIs();
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 	}
 	~Over() {
 		nullifyUIs();

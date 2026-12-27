@@ -8,12 +8,11 @@
 /// 2 and 3) hold none.
 
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
+#include "support/root_view_is.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -22,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -273,7 +273,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 			const auto synth = ab::insts(0).front();
 			hand.tap(1, 0);
 			hand.wait(400);
-			expect(getRootUI()).not_().to_equal(static_cast<RootUI*>(&arrangerView));
+			expect(deluge::ui::scenes::spec::app_root_kind()).not_().to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 			expect(currentSong->getCurrentClip()->id()).to_equal(synth.clip_id);
 		});
 
@@ -460,7 +460,7 @@ describe arranger_instances_behaviour("scenes/arranger: instances", $ {
 			hand.down(12, 0);
 			hand.tap(ButtonId::Session);
 			expect(currentSong->live.clips.session_clips.size()).to_equal(clips);
-			expect(getRootUI()).to_equal(static_cast<RootUI*>(&arrangerView));
+			expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kArranger});
 			hand.up(12, 0);
 		});
 

@@ -18,6 +18,7 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "hid/button.h"

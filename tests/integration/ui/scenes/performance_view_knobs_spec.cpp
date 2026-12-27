@@ -5,6 +5,8 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
@@ -23,6 +25,7 @@
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "support/held_gestures.h"
+#include "support/root_view_is.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/shell/gesture.h"
@@ -74,8 +77,8 @@ struct PerformanceRig {
 		deluge::test::make_current(f.song);
 		scene().set_ports(&deluge::ports::host_ports());
 		scene().reset();
-		setRootUILowLevel(&performanceView);
-		(void)performanceView.opened();
+		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
 		tick();
 	}
 	PerformanceRig(const PerformanceRig&) = delete;
@@ -91,9 +94,9 @@ struct PerformanceRig {
 		AudioEngine::audioSampleTimer = saved_samples; // the examples move the clock
 	}
 	/// @brief The guest's timer: the shell takes the input fed since, and draws.
-	static void tick() { (void)performanceView.timerCallback(); }
+	static void tick() { (void)deluge::gui::ui::shellRootView.timerCallback(); }
 	static void pad(int32_t x, int32_t y, int32_t velocity) {
-		(void)performanceView.padAction(x, y, velocity);
+		(void)deluge::gui::ui::shellRootView.padAction(x, y, velocity);
 		tick();
 	}
 };
@@ -188,10 +191,10 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig rig;
 		PerformanceRig::pad(kStutterColumn, 5, 127);
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
+		(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::KEYBOARD, true);
 		PerformanceRig::tick();
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
-		expect(getRootUI() == &performanceView).to_equal(false);
+		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_false();
 	});
 
 	it("shows a quantized stutter column's value as a length, and an unquantized one's as a number", _ {
@@ -201,7 +204,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 			deluge::model::changeEffects(*rig.f.song->live.master_channel.effectsOwner(), [](deluge::effects::EffectStates& e) { e.stutter.quantized = true; });
 		}
 		scene().reset();
-		(void)performanceView.opened();
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
 		PerformanceRig::tick();
 		PerformanceRig::pad(kStutterColumn, 0, 127);
 		expect(std::string{scene().present_display().value}).to_equal("4ths");
@@ -236,7 +239,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		(void)deluge::ports::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
 		expect(performanceViewShowsParam(deluge::host::chains::param::kLpfFrequency, 30)).to_be_true();
 		// The notice drain's whole-screen render the write's redraw causes (`notify_drain`'s `Dirty::Oled` arm).
-		performanceView.renderOLED(deluge::hid::display::OLED::main);
+		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main);
 		PerformanceRig::tick();
 		expect(scene().state().press[0].row.has_value()).to_be_true();
 		expect(scene().state().fx_display.has_value()).to_be_true();
@@ -248,7 +251,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig::pad(kStutterColumn, 7, 127);
 		expect(scene().state().fx_display.has_value()).to_be_true();
 		// `renderUIsForOled` (a mod encoder's push, a popup ending): the root view's whole-screen render.
-		performanceView.renderOLED(deluge::hid::display::OLED::main);
+		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main);
 		expect(scene().state().fx_display.has_value()).to_be_false();
 		PerformanceRig::pad(kStutterColumn, 7, 0);
 	});
@@ -262,7 +265,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, true);
 		PerformanceRig::tick();
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)).to_be_false();
-		expect(getRootUI() == &performanceView).to_equal(true);
+		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
 		(void)Buttons::buttonAction(deluge::hid::button::SAVE, false);
 		PerformanceRig::tick();
@@ -279,7 +282,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig::tick();
 		PerformanceRig::pad(0, 3, 64);
 		PerformanceRig::pad(0, 3, 0);
-		performanceView.selectEncoderAction(4);
+		deluge::gui::ui::shellRootView.selectEncoderAction(4);
 		PerformanceRig::tick();
 		// The script's timing: KEYBOARD 100 ms into SAVE's hold, SAVE released 200 ms in.
 		const auto at = [](uint32_t ms) {
@@ -294,8 +297,8 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		at(80);
 		(void)Buttons::buttonAction(deluge::hid::button::SAVE, false);
 		at(700);
-		expect(getRootUI() == &performanceView).to_equal(true);
-		expect(getCurrentUI() == &performanceView).to_equal(true);
+		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
+		expect(deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 	});
 
 	it("ends the opening KEYBOARD press's peek at the next KEYBOARD press, whichever arm takes it", _ {
@@ -313,23 +316,23 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		at(2000); // well past the hold time
 		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
 		at(20);
-		expect(getRootUI() == &performanceView).to_equal(true);
+		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 	});
 
 	it("shows the held column's param again when a gold knob moves it, and only then", _ {
 		PerformanceRig rig;
 		PerformanceRig::pad(0, 4, 127); // the song's low-pass frequency
 		// Through the root view: a turn that moves it shows it (the knob's popup is over it).
-		performanceView.renderOLED(deluge::hid::display::OLED::main); // the press's FX display taken down
+		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // the press's FX display taken down
 		(void)deluge::ports::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
-		performanceView.modEncoderAction(1, 1);
+		deluge::gui::ui::shellRootView.modEncoderAction(1, 1);
 		PerformanceRig::tick();
 		expect(scene().state().fx_display.has_value()).to_be_true();
 		// The scene's half: a turn that leaves the held param where it was draws nothing (`getParameterValue`'s
 		// compare against the press's last reading).
-		performanceView.renderOLED(deluge::hid::display::OLED::main); // the notice drain's render of that redraw
+		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // the notice drain's render of that redraw
 		expect(scene().state().fx_display.has_value()).to_be_true();
-		performanceView.renderOLED(deluge::hid::display::OLED::main); // a whole-screen render: the view's own display
+		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // a whole-screen render: the view's own display
 		expect(scene().mod_knob_turned()).to_be_false();
 		expect(scene().state().fx_display.has_value()).to_be_false();
 		PerformanceRig::pad(0, 4, 0);
@@ -363,7 +366,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	});
 
 	it("runs the session's own timer beneath it: a held section pad opens its repeats editor", _ {
-		// `PerformanceView::timerCallback` forwarded to `sessionView.timerCallback`; here the session scene beneath takes
+		// `PerformanceView::timerCallback` forwarded to the session view's `timerCallback`; here the session scene beneath takes
 		// the sidebar and keeps the hold's deadline, which the view's timer runs.
 		deluge::ui::scenes::spec::PopupCapture popups;
 		PerformanceRig rig;
@@ -387,7 +390,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig rig;
 		PerformanceRig::pad(0, 4, 127); // the low-pass frequency held, its FX display up
 		expect(performanceViewShowsParam(deluge::host::chains::param::kReverbAmount, 10)).to_be_false();
-		performanceView.renderOLED(deluge::hid::display::OLED::main); // a whole-screen render: the view's own display
+		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // a whole-screen render: the view's own display
 		expect(scene().state().fx_display.has_value()).to_be_false();
 		PerformanceRig::pad(0, 4, 0);
 	});
@@ -422,7 +425,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		AudioEngine::audioSampleTimer += 20 * 44;
 		PerformanceRig::tick();
 		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, false);
-		expect(getRootUI() == &performanceView).to_equal(false);
+		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_false();
 	});
 
 	it("claims no write while another view is the root", _ {

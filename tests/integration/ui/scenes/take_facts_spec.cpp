@@ -2,7 +2,7 @@
 // handler the app installs, which does what the session and playback make of each.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -25,6 +25,8 @@
 
 #include <cstdint>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/matchers/contract_matchers.h"
 #include "support/spec_main.h"
@@ -40,7 +42,7 @@ namespace {
 
 /// A clean history with the session view the root UI.
 void fresh() {
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	actionLogger.deleteAllLogs();
 }
 

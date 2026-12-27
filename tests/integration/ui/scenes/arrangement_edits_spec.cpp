@@ -6,6 +6,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
+#include "gui/ui/root_ui.h"
 #include "model/edits/reversible_edit.h"
 #include "modulation/action/action_type.h"
 #include "project/param_layers.h"
@@ -17,10 +18,9 @@
 #include "support/arranger_rig.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/error_code.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/track_notices.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip.h"
@@ -79,7 +79,7 @@ namespace {
 ///        root view. The rig takes the UIs down when it goes.
 struct ArrangerRig {
 	ar::Rig rig{ar::SongKind::ARRANGED};
-	ArrangerRig() { setRootUILowLevel(&arrangerView); }
+	ArrangerRig() { seat_root(deluge::ui::scenes::root_kind::kArranger); }
 	ArrangerRig(const ArrangerRig&) = delete;
 	ArrangerRig& operator=(const ArrangerRig&) = delete;
 };

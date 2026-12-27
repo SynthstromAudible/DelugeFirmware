@@ -4,8 +4,8 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/edits/midi_cc_model.h"
 #include "model/edits/move_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_cc.h"
@@ -65,6 +65,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -171,7 +173,7 @@ describe knob_records("the knob records, by Edit", ${
 	});
 
 	it("folds the song's knob mode into the newest step", _ {
-		changeRootUI(&sessionView); // a step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // a step opens only with a view as the current UI
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Song* const before = currentSong;
 		deluge::test::make_current(f.song);

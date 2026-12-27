@@ -19,6 +19,7 @@
 /// @brief See `shell_automation_glue.h`.
 
 #include "gui/ui/shell_automation_glue.h"
+#include "gui/ui/shell_root_view.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
@@ -120,7 +121,7 @@ void selectInView(const AutomationParam& param, bool clipMinder) {
 	}
 	else {
 		automation_select_param({.plugin = param.plugin, .target = param.target}, clipMinder);
-		uiNeedsRendering(&automation_root_view());
+		uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation));
 	}
 	deluge::ports::rewrite_view_leds();
 	PadLEDs::reassessGreyout();
@@ -155,7 +156,7 @@ void runTransition(const MenuTransition& t) {
 			}
 			else {
 				automation_show_overview();
-				uiNeedsRendering(&automation_root_view());
+				uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation));
 				PadLEDs::reassessGreyout();
 			}
 		}
@@ -218,7 +219,7 @@ std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool 
 	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		return std::nullopt;
 	}
-	(void)automation_root_view().buttonAction(b, on);
+	(void)shellRootView.buttonAction(b, on);
 	return ActionResult::DEALT_WITH;
 }
 
@@ -264,7 +265,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 		const bool rowEditorAuditioning = deluge::ports::note_edit::note_row_editor_open()
 		                                  && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning);
 		if (on && !engine && (deluge::ports::view::none_held() || rowEditorAuditioning)) {
-			// Closed before the root changes: `changeRootUI` drops every UI above the root without its close.
+			// Closed before the root changes: `change_root` drops every UI above the root without its close.
 			shellHostUI.closeNow();
 			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
 				(void)change_root(deluge::ui::scenes::root_kind::kArranger);
@@ -289,12 +290,12 @@ bool automationEditorTakesKnobs() {
 }
 
 void forwardAutomationGoldTurn(int32_t whichModEncoder, int32_t offset) {
-	automation_root_view().modEncoderAction(whichModEncoder, offset);
+	shellRootView.modEncoderAction(whichModEncoder, offset);
 	deluge::ui::scenes::menu_scene().read_value_again();
 }
 
 void forwardAutomationGoldPush(uint8_t whichModEncoder, bool on) {
-	automation_root_view().modEncoderButtonAction(whichModEncoder, on);
+	shellRootView.modEncoderButtonAction(whichModEncoder, on);
 	deluge::ui::scenes::menu_scene().read_value_again();
 }
 
@@ -304,7 +305,7 @@ bool forwardAutomationSelectTurn(int8_t offset) {
 		return false;
 	}
 	const int32_t scaled = Buttons::isButtonPressed(deluge::hid::button::SHIFT) ? offset * 5 : offset;
-	automation_root_view().modEncoderAction(0, scaled);
+	shellRootView.modEncoderAction(0, scaled);
 	deluge::ui::scenes::menu_scene().read_value_again();
 	return true;
 }
@@ -318,7 +319,7 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 	if (deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
 	    && !deluge::gui::ui::engine_mode_active()
 	    && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		return keyboardScreen.horizontalEncoderAction(offset);
+		return shellRootView.horizontalEncoderAction(offset);
 	}
 	using HorizontalTurn = deluge::ui::scenes::menu::MenuScene::HorizontalTurn;
 	const HorizontalTurn route = deluge::ui::scenes::menu_scene().route_horizontal_turn(
@@ -328,10 +329,10 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 	}
 	if (route == HorizontalTurn::Root) {
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
-			(void)automation_root_view().horizontalEncoderAction(offset);
+			(void)shellRootView.horizontalEncoderAction(offset);
 		}
 		else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-			(void)keyboardScreen.horizontalEncoderAction(offset);
+			(void)shellRootView.horizontalEncoderAction(offset);
 		}
 	}
 	return ActionResult::DEALT_WITH;
@@ -385,7 +386,7 @@ std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
 	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
 		return ActionResult::DEALT_WITH;
 	}
-	return instrumentClipRootView().verticalEncoderAction(offset);
+	return shellRootView.verticalEncoderAction(offset);
 }
 
 std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {

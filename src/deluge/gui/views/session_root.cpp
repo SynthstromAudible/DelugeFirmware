@@ -29,12 +29,10 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/clip_transition_running.h"
 #include "gui/views/clip_view_transitions.h"
-#include "gui/views/performance_root.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -65,14 +63,6 @@
 import std.compat;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
-
-// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
-static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::session::SessionScene>);
-
-PLACE_SDRAM_BSS
-deluge::gui::ui::ShellRootView<deluge::ui::scenes::session::SessionScene, deluge::gui::ui::NoLegacyMembers> sessionView{
-    &deluge::ui::scenes::session::session_scene, deluge::ui::scenes::session::kSessionSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::SESSION, .triplets = true}};
 
 namespace {
 
@@ -116,14 +106,8 @@ void redraw(bool oled, bool main, bool side) {
 
 } // namespace
 
-void sessionRequestRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
-	if (ui == &performanceView) {
-		uiNeedsRendering(ui, 0, whichSideRows); // its main pads are its own
-		return;
-	}
-	if (ui == &sessionView) {
-		redraw(false, whichMainRows != 0, whichSideRows != 0);
-	}
+void sessionRequestRendering(uint32_t whichMainRows, uint32_t whichSideRows) {
+	redraw(false, whichMainRows != 0, whichSideRows != 0);
 }
 
 Clip* sessionClipForLayout() {

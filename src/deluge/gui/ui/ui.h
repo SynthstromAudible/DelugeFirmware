@@ -211,18 +211,11 @@ void closeUI(UI* ui);
 /// @brief Open the guest (`shellHostUI`) over the root.
 /// @return Whether it opened; false for any other UI, which the stack does not hold.
 bool openUI(UI* newUI);
-/// @brief Make @p newUI, a root view, the root: it opens its scene as the shell's root, and the guest goes.
-void changeRootUI(UI* newUI);
 /// @brief Whether @p ui is the root view or the open guest.
 bool isUIOpen(UI* ui);
 /// @brief The TRIPLETS LED as @p ui shows it, where @p ui is the root and one of `main`'s timeline views; nothing
 ///        otherwise.
 void refreshTripletsLed(UI& ui);
-/// @brief Make the scene root view @p newUI hosts the shell's root with no view opening, and close the guest.
-void setRootUILowLevel(UI* newUI);
-/// @brief Make the scene root view @p newUI hosts the shell's root beneath what is open over it, with no view
-///        opening.
-void swapOutRootUILowLevel(UI* newUI);
 /// @brief Take every UI down, as a song load or a song clear does before the outgoing song goes.
 ///
 /// The installed teardown hook (`setUITeardownHook`) runs first, while the stack is still whole.

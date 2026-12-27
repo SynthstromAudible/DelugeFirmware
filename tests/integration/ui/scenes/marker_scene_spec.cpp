@@ -19,6 +19,8 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -46,6 +48,7 @@
 #include "ui/scenes/menu/nodes/sound_voice.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/peak_retry.h"
 #include "ui/scenes/services/view_state.h"
 
@@ -69,7 +72,6 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
@@ -1267,9 +1269,9 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::stage({});
-		setRootUILowLevel(&instrumentClipRootView());
-		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
-		expect(spec::open_shortcut_over(&instrumentClipRootView(), r.song.clip, 0, 7)).to_be_true();
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
+		expect(spec::open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, r.song.clip, 0, 7)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			(void)shellHostUI.timerCallback();
 		}
@@ -1554,7 +1556,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	});
 
 	it("greys at once over the keyboard screen and fades in elsewhere", _ {
-		// `SampleMarkerEditor::opened`: `if (getRootUI() == &keyboardScreen) PadLEDs::skipGreyoutFade()`.
+		// `SampleMarkerEditor::opened`: `if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) PadLEDs::skipGreyoutFade()`.
 		Rig r;
 		r.open(SampleMarker::START);
 		expect(marker_scene().greyout_changes_instantly()).to_be_false();

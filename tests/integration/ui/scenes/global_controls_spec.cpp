@@ -40,7 +40,7 @@
 /// @par Why the session view as the root
 ///
 /// `ActionLogger::allowedToDoReversion` asks `getCurrentUI() == getRootUI()`, which an empty stack answers false, so
-/// each example seats the session view with `setRootUILowLevel`, the door that runs no view's `opened()`. The view
+/// each example seats the session view with `seat_root`, the door that runs no view's `opened()`. The view
 /// claims none of the buttons the examples press, so `Buttons::buttonAction` hands each on to its transport tail.
 
 #include "base/notify/dirty_set.h"
@@ -49,7 +49,7 @@
 #include "definitions_cxx.hpp"
 #include "deluge/deluge.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/views/session_root.h"
+#include "gui/ui/root_ui.h"
 #include "hid/button.h"
 #include "io/midi/midi_device_manager.h"
 #include "libdeluge/control_surface.h"
@@ -70,6 +70,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/overlay/stem_export_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/learn_mode.h"
@@ -217,6 +218,7 @@ public:
 	Result handle(const UiEvent&, const UiContext&) override { return Result::unhandled(); }
 	[[nodiscard]] RootFacts root_facts() const override { return facts; }
 	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return std::nullopt; }
 
 	RootFacts facts;
 };
@@ -400,7 +402,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// current UI, and the view claims none of the buttons here, so `Buttons::buttonAction` runs its transport tail
 		// on every press. It reads `display` too (see the file docstring).
 		nullifyUIs();
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 	});

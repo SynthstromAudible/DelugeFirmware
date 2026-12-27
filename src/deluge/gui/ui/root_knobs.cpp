@@ -29,6 +29,7 @@
 #include "ui/controls/board.h"
 
 #include "base/notify/notice_queue.h"
+#include "gui/ui/root_ui.h" // IWYU pragma: keep — getRootUI() passed as a UI* needs RootUI complete
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
@@ -107,7 +108,7 @@ public:
 	///        `origin/main:src/deluge/gui/views/view.cpp`).
 	void note_tails_changed() override {
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession)) {
-			sessionRequestRendering(&sessionView, 0xFFFFFFFF, 0); // the rows draw the clips' notes too
+			sessionRequestRendering(0xFFFFFFFF, 0); // the rows draw the clips' notes too
 		}
 		else if (rootIsTimelineView()) {
 			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);

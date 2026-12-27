@@ -6,9 +6,9 @@
 ///        through the app's ui pass, and the tick it asks for runs before the step returns, so a gesture's effect is
 ///        there to read.
 
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
+#include "gui/ui/root_ui.h"
 #include "support/shell_drive.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -25,7 +25,7 @@ inline void tick() {
 
 /// @brief Open the instrument clip root on the current clip and tick it, so the scene holds the clip.
 inline void open() {
-	changeRootUI(&instrumentClipRootView());
+	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	tick();
 }
 

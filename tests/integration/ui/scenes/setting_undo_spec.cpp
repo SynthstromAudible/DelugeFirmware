@@ -6,9 +6,9 @@
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "integration/scenarios/drivers/driver.h"
@@ -59,6 +59,8 @@
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
@@ -74,7 +76,7 @@ namespace {
 /// A view as the root UI for the leg's life, and with @p menu a menu up over it, as a menu's write is made.
 struct ViewUp {
 	explicit ViewUp(bool menu = true) {
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		if (menu) {
 			(void)deluge::ui::scenes::spec::open_menu_over_root();
 		}

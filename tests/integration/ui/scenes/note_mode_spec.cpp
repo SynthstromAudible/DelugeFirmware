@@ -385,7 +385,7 @@ describe note_mode_encoders("MenuScene::hand_on -- the scroll turns the note edi
 
 describe note_mode_exit("MenuScene::on_exit -- SoundEditor::exitCompletely's note arms", $ {
 	// `SoundEditor::exitCompletely` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) runs
-	// `instrumentClipView.exitNoteEditor()` or `exitNoteRowEditor()` before its `close()`: here, the menu's own as it
+	// the clip view's `exitNoteEditor()` or `exitNoteRowEditor()` before its `close()`: here, the menu's own as it
 	// leaves the stack, whichever path removes it.
 	const auto remembered = [] { return guest::shared_note_edit_session().remembered().size(); };
 	const auto remember_one = [] {

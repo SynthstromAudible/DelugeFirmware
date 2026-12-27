@@ -5,6 +5,7 @@
 ///        the clock running, a step region held, a root UI for an undo step to open under.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/fx/chain_params.h"
@@ -21,13 +22,14 @@
 #include "storage/storage_manager.h"
 
 #include "support/song_fixture.h"
+#include "ui/scenes/root_kinds.h"
 #include <cstdint>
 
 namespace deluge::ui::scenes::spec::learned {
 
 /// @brief A view as the root UI, so an undo step can open, for one example.
 struct RootView {
-	RootView() { changeRootUI(&sessionView); }
+	RootView() { change_root(deluge::ui::scenes::root_kind::kSession); }
 	~RootView() { nullifyUIs(); }
 	RootView(const RootView&) = delete;
 	RootView& operator=(const RootView&) = delete;

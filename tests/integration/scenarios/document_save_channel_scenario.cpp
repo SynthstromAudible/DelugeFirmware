@@ -39,12 +39,12 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app`. Inert unless called.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"
 #include "memory/heaps.h"
@@ -396,7 +396,7 @@ void runTick() {
 	switch (g_stage) {
 	case Stage::Fixture: {
 		// The arranger, with nothing over it: the song save this gate runs later starts from a view.
-		changeRootUI(&arrangerView);
+		change_root(deluge::ui::scenes::root_kind::kArranger);
 		if (!DocumentSaveChannelProbe::openOn()) {
 			g_report.fail("SAVED there is no current instrument to save");
 			g_stage = Stage::Report;

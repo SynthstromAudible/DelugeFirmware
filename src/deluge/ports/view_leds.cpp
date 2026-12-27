@@ -5,6 +5,7 @@
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
@@ -53,7 +54,7 @@ public:
 	[[nodiscard]] ViewLedFacts facts() const override {
 		ViewLedFacts f;
 		const std::optional<deluge::ports::view::RootKind> kind = deluge::ports::view::root_kind();
-		RootUI* const root = kind ? root_view_for(*kind) : nullptr;
+		RootUI* const root = kind ? &deluge::gui::ui::shellRootView : nullptr;
 		if (root == nullptr || currentSong == nullptr) {
 			return f;
 		}

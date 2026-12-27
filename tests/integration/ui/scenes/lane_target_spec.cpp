@@ -2,8 +2,8 @@
 /// @brief A lane's resolution as one flat value: its owner typed, and the engine stack it stands for.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/midi_drum.h"
@@ -48,6 +48,8 @@
 #include "support/song_fixture.h"
 
 #include "synth/modulation/cable.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -302,7 +304,7 @@ describe lane_target("a lane target", ${
 			deluge::edits::Context ctx{*f.song, f.song->project};
 			deluge::edits::SetPatchCable made{address, 0x01000000, Polarity::Bipolar, deluge::project::WhileRecording::Record};
 			expect(deluge::edits::apply(ctx, made)).to_equal(Error::NONE);
-			changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+			change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 			actionLogger.deleteAllLogs();
 			deluge::edits::SetCablePolarity flip{address, Polarity::Unipolar};
 			expect(deluge::edits::apply(ctx, flip)).to_equal(Error::NONE);

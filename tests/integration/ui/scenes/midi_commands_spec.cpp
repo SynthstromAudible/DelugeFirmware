@@ -14,10 +14,10 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
@@ -44,6 +44,7 @@
 
 #include "support/current_song.h"
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
@@ -84,7 +85,7 @@ struct Rig {
 		deluge::test::make_current(song);
 		deluge::test::midi_settings::clear_commands();
 		nullifyUIs();
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::scenes::spec::stage({});
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;

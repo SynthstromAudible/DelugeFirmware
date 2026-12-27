@@ -76,11 +76,6 @@ bool g_quiet_browser = false;
 /// The clip screen's minder.
 PLACE_SDRAM_BSS InstrumentClipMinder g_minder;
 
-/// @brief The root view hosting the clip, as its own type.
-InstrumentClipRootView& root() {
-	return instrumentClipView;
-}
-
 using deluge::ui::scenes::timeline::TimelineState;
 
 /// @brief The song's clip navigation set to @p timeline's scroll and zoom, the clip root showing it told: it slides
@@ -90,7 +85,7 @@ bool follow_navigation(const TimelineState& timeline) {
 	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = timeline.x_scroll;
 	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = timeline.x_zoom;
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
-		root().navigationRestored();
+		deluge::gui::ui::shellRootView.navigationRestored();
 	}
 	else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		automation_navigation_restored();
@@ -109,27 +104,17 @@ void redraw_scene() {
 
 } // namespace
 
-// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
-static_assert(deluge::gui::ui::RootSceneMembers<InstrumentClipScene>);
-
-PLACE_SDRAM_BSS InstrumentClipRootView instrumentClipView{
-    &instrument_clip_scene, deluge::ui::scenes::instrument_clip::kInstrumentClipSceneKind,
-    deluge::gui::ui::RootViewTraits{.type = UIType::INSTRUMENT_CLIP, .triplets = true, .blank_while_leaving = true}};
-
-RootUI& instrumentClipRootView() {
-	return instrumentClipView;
-}
-
 void instrumentClipOpenNow() {
 	(void)change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 void instrumentClipSwapInBackground() {
-	root().openedInBackground();
+	open_root_beneath(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 void instrumentClipNavigationRestored() {
-	root().navigationRestored();
+	instrument_clip_scene().navigation_restored();
+	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
 InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, OutputType newOutputType, bool is_dx,
@@ -205,11 +190,13 @@ void instrumentClipDisplayZoomLevel() {
 }
 
 void instrumentClipAuditionPad(int32_t y, int32_t velocity) {
-	(void)root().routePadToScene(kDisplayWidth + 1, y, velocity);
+	(void)deluge::gui::ui::shellRootView.routePadToScene(deluge::ui::scenes::root_kind::kInstrumentClip,
+	                                                     kDisplayWidth + 1, y, velocity);
 }
 
 void instrumentClipVertical(int32_t offset) {
-	(void)root().routeTurnToScene(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+	(void)deluge::gui::ui::shellRootView.routeTurnToScene(deluge::ui::scenes::root_kind::kInstrumentClip,
+	                                                      deluge::ui::widgets::core::EncoderRole::Vertical, offset);
 }
 
 bool instrumentClipOpenNoteRowEditor(bool play_direction) {

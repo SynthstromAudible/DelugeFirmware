@@ -3,6 +3,8 @@
 ///        the eight-clip song, stopped and playing; its track members mute, solo and arm the arrangement's tracks.
 
 #include "board_layout.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "hid/button.h"
 #include "project/clip_address.h"
 #include "support/arranger_rig.h"
@@ -10,7 +12,6 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
-#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
@@ -29,6 +30,7 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -171,32 +173,32 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 			if (playing) {
 				ss::Rig::play();
 			}
-			setRootUILowLevel(&sessionView);
-			(void)sessionView.opened();
-			(void)sessionView.timerCallback();
+			seat_root(deluge::ui::scenes::root_kind::kSession);
+			(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 			if (shift) {
-				(void)sessionView.buttonAction(deluge::hid::button::SHIFT, true);
+				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SHIFT, true);
 				if (!behind_another) {
-					(void)sessionView.timerCallback();
+					(void)deluge::gui::ui::shellRootView.timerCallback();
 				}
 			}
 			else if (behind_another) {
 				// An unrelated event in the same tick: Y_ENC's press, which the session takes as nothing on its own.
-				(void)sessionView.buttonAction(deluge::hid::button::Y_ENC, true);
+				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::Y_ENC, true);
 			}
 			matrixDriver.padStates[kDisplayWidth][5] = true;
-			(void)sessionView.padAction(kDisplayWidth, 5, 64);
-			(void)sessionView.timerCallback();
+			(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth, 5, 64);
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 			matrixDriver.padStates[kDisplayWidth][5] = false;
-			(void)sessionView.padAction(kDisplayWidth, 5, 0);
-			(void)sessionView.timerCallback();
+			(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth, 5, 0);
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 			if (shift) {
-				(void)sessionView.buttonAction(deluge::hid::button::SHIFT, false);
+				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SHIFT, false);
 			}
 			else if (behind_another) {
-				(void)sessionView.buttonAction(deluge::hid::button::Y_ENC, false);
+				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::Y_ENC, false);
 			}
-			(void)sessionView.timerCallback();
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 			return ss::song_digest() + " | " + ss::launch_log();
 		};
 		for (const bool playing : {false, true}) {

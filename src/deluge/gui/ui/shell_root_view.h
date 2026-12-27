@@ -18,8 +18,8 @@
 #pragma once
 
 /// @file
-/// @brief A legacy root view whose body is a scene: the scene sits at the bottom of the shared shell's stack, and the
-///        view feeds it, ticks the shell and serves what the shell drew to legacy's renderers.
+/// @brief The legacy root view: one host over whichever root scene sits at the bottom of the shared shell's stack. It
+///        feeds the scene, ticks the shell and serves what the shell drew to legacy's renderers.
 
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
@@ -75,57 +75,32 @@ struct RootViewTraits {
 	bool blank_while_leaving = false;
 };
 
-/// @brief The legacy members a root view keeps for the code that still names them: none.
-struct NoLegacyMembers {};
+/// @return The constant answers of the root view of @p kind.
+[[nodiscard]] RootViewTraits root_view_traits(deluge::ui::shell::SceneKind kind);
 
-/// @brief Whether scene @p S, if it names the member a root view reads of it by name, gives it the signature the root
-///        view reads: a member named with another signature would otherwise go unread. A scene need not have any of
-///        them.
-template <typename S>
-concept RootSceneMembers =
-    (!requires { &S::refuses_reversion; } || requires(const S& s) { { s.refuses_reversion() } -> std::same_as<bool>; })
-    && (!requires { &S::refuses_record_toggle; }
-        || requires(const S& s) { { s.refuses_record_toggle() } -> std::same_as<bool>; })
-    && (!requires { &S::rows_not_showing; }
-        || requires(const S& s, deluge::project::TrackId track) {
-               { s.rows_not_showing(track) } -> std::same_as<uint32_t>;
-           })
-    && (!requires { &S::playback_ended; } || requires(S& s) { { s.playback_ended(true) } -> std::same_as<void>; });
-
-/// @brief A legacy root view whose body is a scene.
+/// @brief The legacy root view: whichever root scene is the root of the shared shell (`ShellRuntime`).
 ///
-/// The scene is the root of the shared shell (`ShellRuntime`): a menu the guest opens over this view goes on top of
-/// it, and closes back to it. While this view is the current UI it feeds the shell like the guest does; while a menu
-/// is open over it, the input the guest passes down to the root view (the menu's vertical turns, a button it hands on)
-/// reaches the root scene alone; a pad the menu leaves closes the menu, as `main`'s does. The gold
-/// knobs and the mod buttons are `root_knobs`' (the `UI` defaults), as under every legacy root view.
-/// Undo's scroll and zoom and the triplets LED, which `main` answers through its timeline views, are the scene's.
-/// @tparam SceneT A root scene (`is_root()`) with `open(std::optional<project::ClipAddress>, const project::Song*)`
-///                and `clip()`, the clip it shows.
-/// @tparam LegacyMembers The members legacy code calls on the view by name, mixed in. While another root runs the
-///         view's graphics routine by name (the automation view's arranger context), the view hands it to the mixin's
-///         `graphics_routine_unhosted`, when it declares one.
-template <typename SceneT, typename LegacyMembers = NoLegacyMembers>
-requires RootSceneMembers<SceneT>
-class ShellRootView final : public RootUI, public LegacyMembers {
+/// A menu the guest opens over the root goes on top of the scene, and closes back to it. While this view is the
+/// current UI it feeds the shell like the guest does; while a menu is open over it, the input the guest passes down to
+/// the root view (the menu's vertical turns, a button it hands on) reaches the root scene alone; a pad the menu leaves
+/// closes the menu, as `main`'s does. The gold knobs and the mod buttons are `root_knobs`' (the `UI` defaults), as
+/// under every legacy root view. Undo's scroll and zoom and the triplets LED, which `main` answers through its timeline
+/// views, are the scene's.
+class ShellRootView final : public RootUI {
 public:
-	/// @param scene    The scene's singleton.
-	/// @param kind     The kind it is registered under.
-	/// @param traits   The legacy view's own answers about itself.
-	/// @param runtime  The shell it hosts the scene on.
-	ShellRootView(SceneT& (*scene)(), deluge::ui::shell::SceneKind kind, RootViewTraits traits,
-	              ShellRuntime& (*runtime)() = &shellRuntime)
-	    : scene_(scene), to_root_(&asRoot), kind_(kind), traits_(traits), runtime_(runtime) {}
+	/// @param runtime The shell it hosts the root scene on.
+	explicit ShellRootView(ShellRuntime& (*runtime)() = &shellRuntime) : runtime_(runtime) {}
 
-	/// @return The scene.
-	[[nodiscard]] SceneT& scene() const { return scene_(); }
-	/// @return The scene as the root view it is: its facts and its part in the host's steps, reached where the scene's
-	///         own type is only declared.
-	[[nodiscard]] deluge::ui::scenes::RootScene& rootScene() const { return to_root_(scene_()); }
+	/// @return The root scene; the view is up only while the stack has one.
+	[[nodiscard]] deluge::ui::scenes::RootScene& rootScene() const {
+		return *static_cast<deluge::ui::scenes::RootScene*>(runtime_().shell().stack().root());
+	}
 
-	bool opened() override {
+	/// @brief The root scene of @p kind opened as the root, on the current clip, and the view's focus taken.
+	/// @return Whether the stack took it; false for a kind with no root scene.
+	bool open(deluge::ui::shell::SceneKind kind) {
 		ShellRuntime& rt = runtime_();
-		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind_, currentClip(), currentModel())) {
+		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel())) {
 			return false;
 		}
 		// What the guest holds about the root (the menus' greyout arm, the global controls' view): this view now.
@@ -136,11 +111,12 @@ public:
 		return true;
 	}
 
-	/// @brief The view swapped in as the root beneath a UI open over it (legacy's `openedInBackground`): the scene
-	///        opens on the current clip at the shell's root, under what the shell already shows, with no focus.
-	void openedInBackground() {
+	/// @brief The root scene of @p kind swapped in as the root beneath a UI open over it (legacy's
+	///        `openedInBackground`): the scene opens on the current clip at the shell's root, under what the shell
+	///        already shows, with no focus.
+	void openInBackground(deluge::ui::shell::SceneKind kind) {
 		ShellRuntime& rt = runtime_();
-		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind_, currentClip(), currentModel(), true)) {
+		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel(), true)) {
 			return;
 		}
 		send_play_target(); // what PLAY starts from follows the shell's root
@@ -213,17 +189,17 @@ public:
 		::Clip* clip = currentSong->getCurrentClip();
 		const std::optional<deluge::project::ClipAddress> at =
 		    clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
-		if (at == scene().clip()) {
+		if (at == rootScene().clip()) {
 			return false;
 		}
-		scene().open(at, &currentSong->project);
+		rootScene().open(at, &currentSong->project);
 		return true;
 	}
 
 	/// @brief The song's clip scroll and zoom changed under the view (an undo): the scene takes them, sliding, as
 	///        `TimelineView::initiateXScroll` and `initiateXZoom` did.
 	void navigationRestored() {
-		scene().navigation_restored();
+		rootScene().navigation_restored();
 		ShellRuntime::armTickSoon();
 	}
 
@@ -282,10 +258,54 @@ public:
 	}
 
 	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
-		if (rootScene().root_pad_claimed(x, y, velocity)) {
+		return padActionAs(rootScene(), x, y, velocity);
+	}
+
+	/// @brief A pad named for the root view of @p kind whichever root is up (`main`'s preset browser drives the
+	///        instrument clip view's pads over the keyboard): that view's claim first, then the pad as the root view
+	///        takes it, as the current UI only while that view is the root.
+	ActionResult padActionOf(deluge::ui::shell::SceneKind kind, int32_t x, int32_t y, int32_t velocity) {
+		deluge::ui::scenes::RootScene* const scene =
+		    deluge::ui::scenes::root_scene_of(runtime_().shell().stack(), kind);
+		if (scene == nullptr || runtime_().rootKind() == std::nullopt) {
 			return ActionResult::DEALT_WITH;
 		}
-		if (!current()) {
+		return padActionAs(*scene, x, y, velocity);
+	}
+
+private:
+	/// @return The facts pending for the shell now.
+	[[nodiscard]] static uint32_t shellDirt() {
+		return deluge::base::notify::dirty().pending_bits(deluge::base::notify::DirtyConsumer::Shell);
+	}
+
+	/// @brief Run a step of the scene's, and wake the shell if the step raised dirt for it: the next tick draws it.
+	///        Dirt raised before the step is its raiser's to wake for, as it was.
+	/// @return What the step returns.
+	template <typename Step>
+	static auto wakingForDirt(Step&& step) {
+		const uint32_t before = shellDirt();
+		const auto wake = [before] {
+			if ((shellDirt() & ~before) != 0) {
+				ShellRuntime::armTickSoon();
+			}
+		};
+		if constexpr (std::is_void_v<std::invoke_result_t<Step>>) {
+			std::forward<Step>(step)();
+			wake();
+		}
+		else {
+			auto result = std::forward<Step>(step)();
+			wake();
+			return result;
+		}
+	}
+
+	ActionResult padActionAs(deluge::ui::scenes::RootScene& claimer, int32_t x, int32_t y, int32_t velocity) {
+		if (claimer.root_pad_claimed(x, y, velocity)) {
+			return ActionResult::DEALT_WITH;
+		}
+		if (!current() || &claimer != &rootScene()) {
 			// A pad the UI over the view hands on: the release of a press that went live goes back the same way, so
 			// the note ends and the live mark with it.
 			if (velocity == 0
@@ -317,6 +337,7 @@ public:
 		return ActionResult::DEALT_WITH;
 	}
 
+public:
 	ActionResult horizontalEncoderAction(int32_t offset) override {
 		feedTurn(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
 		return ActionResult::DEALT_WITH;
@@ -335,14 +356,8 @@ public:
 
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
 	///        views beneath it runs that half (its `graphics_routine` hook). `UI::graphicsRoutine` would
-	///        forward to the root view, which is this one. Run by name under another root, it is the mixin's.
+	///        forward to the root view, which is this one.
 	void graphicsRoutine() override {
-		if constexpr (requires(LegacyMembers& m) { m.graphics_routine_unhosted(); }) {
-			if (getRootUI() != this) {
-				LegacyMembers::graphics_routine_unhosted();
-				return;
-			}
-		}
 		if (current()) {
 			keys_over_ = false;
 			rootScene().root_frame();
@@ -351,7 +366,7 @@ public:
 		// A UI over the view that draws a keyboard or a waveform on the main pads takes the tick squares off them as it
 		// comes up, as legacy's keyboards and waveform navigator do.
 		auto& stack = runtime_().shell().stack();
-		const bool keys = stack.has_input_scene() && &stack.input_top() != &scene()
+		const bool keys = stack.has_input_scene() && &stack.input_top() != stack.root()
 		                  && stack.input_top().is_grid_overlay()
 		                  && (static_cast<uint8_t>(stack.input_top().pad_regions())
 		                      & static_cast<uint8_t>(deluge::ui::shell::PadRegions::Main))
@@ -451,36 +466,17 @@ public:
 	}
 
 	ClipMinder* toClipMinder() override { return rootScene().root_facts().clip_minder ? &minder_ : nullptr; }
-	[[nodiscard]] bool supportsTriplets() const override { return traits_.triplets; }
+	[[nodiscard]] bool supportsTriplets() const override { return traits().triplets; }
 	bool getAffectEntire() override { return deluge::ports::affect_entire(rootScene().root_facts().affect_entire); }
 	/// @brief The scene's own refusal of an undo or redo, where it keeps one (an arranger instance held).
-	[[nodiscard]] bool refuses_reversion() const override {
-		if constexpr (requires(const SceneT& s) { s.refuses_reversion(); }) {
-			return scene().refuses_reversion();
-		}
-		else {
-			return false;
-		}
-	}
+	[[nodiscard]] bool refuses_reversion() const override { return rootScene().refuses_reversion(); }
 	/// @brief The rows the scene does not show @p output on, which a UI over it about that output greys (the audio
 	///        input's choice).
 	uint32_t getGreyedOutRowsNotRepresentingOutput(Output* output) override {
-		if constexpr (requires(const SceneT& s) { s.rows_not_showing(deluge::project::TrackId{}); }) {
-			return output != nullptr && output->id() ? scene().rows_not_showing(deluge::project::TrackId{*output->id()})
-			                                         : 0xFFFFFFFFu;
-		}
-		else {
-			return RootUI::getGreyedOutRowsNotRepresentingOutput(output);
-		}
+		return rootScene().rows_not_showing(
+		    output != nullptr && output->id() ? std::optional{deluge::project::TrackId{*output->id()}} : std::nullopt);
 	}
-	[[nodiscard]] bool refuses_record_toggle() const override {
-		if constexpr (requires(const SceneT& s) { s.refuses_record_toggle(); }) {
-			return scene().refuses_record_toggle();
-		}
-		else {
-			return false;
-		}
-	}
+	[[nodiscard]] bool refuses_record_toggle() const override { return rootScene().refuses_record_toggle(); }
 	UIModControllableContext getUIModControllableContext() override {
 		return deluge::ports::knobs_context(rootScene().root_facts().knobs);
 	}
@@ -490,9 +486,7 @@ public:
 	/// @{
 	void notifyPlaybackBegun() override { rootScene().root_playback_changed(); }
 	void playbackEnded() override {
-		if constexpr (requires(SceneT& s) { s.playback_ended(true); }) {
-			scene().playback_ended(current());
-		}
+		rootScene().playback_ended(current());
 		rootScene().root_playback_changed();
 		ShellRuntime::armTickSoon();
 	}
@@ -538,39 +532,35 @@ public:
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		// Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod encoder's
 		// push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the next frame.
-		bool changed = false;
-		if constexpr (requires(SceneT& s) { s.whole_screen_rendered(); }) {
-			changed = scene().whole_screen_rendered();
-		}
-		else if constexpr (requires(SceneT& s, uint32_t now) { s.whole_screen_rendered(now); }) {
-			changed = scene().whole_screen_rendered(runtime_().nowMs());
-		}
-		if (changed) {
+		if (rootScene().whole_screen_rendered(runtime_().nowMs())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 			ShellRuntime::armTickSoon();
 		}
 		runtime_().copyOled(canvas);
 	}
 
-	UIType getUIType() override { return traits_.type; }
+	UIType getUIType() override { return traits().type; }
 	UIType getUIContextType() override { return deluge::ports::ui_context_type(rootScene().root_facts().view); }
 
 	/// @name The root scene's own input, from a UI over the view that hands it on
 	/// @{
-	/// @return Whether the root scene took the turn.
-	bool routeTurnToScene(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
+	/// @return Whether the root scene of @p kind took the turn.
+	bool routeTurnToScene(deluge::ui::shell::SceneKind kind, deluge::ui::widgets::core::EncoderRole role,
+	                      int32_t offset) {
 		return routeToScene(
-		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-			                           .encoder = role,
-			                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
+		    kind, deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
+			                                 .encoder = role,
+			                                 .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
 	}
-	/// @return Whether the root scene took the pad.
-	bool routePadToScene(int32_t x, int32_t y, int32_t velocity) { return routeToScene(padEvent(x, y, velocity)); }
+	/// @return Whether the root scene of @p kind took the pad.
+	bool routePadToScene(deluge::ui::shell::SceneKind kind, int32_t x, int32_t y, int32_t velocity) {
+		return routeToScene(kind, padEvent(x, y, velocity));
+	}
 	/// @}
 
 private:
-	bool routeToScene(const deluge::ui::shell::UiEvent& event) {
-		const bool handled = deliverToScene(event);
+	bool routeToScene(deluge::ui::shell::SceneKind kind, const deluge::ui::shell::UiEvent& event) {
+		const bool handled = deliverToScene(kind, event);
 		ShellRuntime::armTickSoon();
 		return handled;
 	}
@@ -606,7 +596,7 @@ private:
 	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then: the pad driver's
 	///         animation, not one the shell plays over the view's own frame.
 	[[nodiscard]] bool leaving() const {
-		return traits_.blank_while_leaving
+		return traits().blank_while_leaving
 		       && (deluge::gui::clip_transition_hold() == deluge::gui::ClipTransitionHold::InstrumentClipCollapsing
 		           || deluge::gui::clip_transition_hold() == deluge::gui::ClipTransitionHold::Implode)
 		       && !deluge::ui::scenes::services::clip_transition().running();
@@ -614,33 +604,6 @@ private:
 
 	/// @return Whether this view is the current UI (nothing open over it).
 	[[nodiscard]] bool current() const { return getCurrentUI() == this; }
-
-	/// @return The facts pending for the shell now.
-	[[nodiscard]] static uint32_t shellDirt() {
-		return deluge::base::notify::dirty().pending_bits(deluge::base::notify::DirtyConsumer::Shell);
-	}
-
-	/// @brief Run a step of the scene's, and wake the shell if the step raised dirt for it: the next tick draws it.
-	///        Dirt raised before the step is its raiser's to wake for, as it was.
-	/// @return What the step returns.
-	template <typename Step>
-	static auto wakingForDirt(Step&& step) {
-		const uint32_t before = shellDirt();
-		const auto wake = [before] {
-			if ((shellDirt() & ~before) != 0) {
-				ShellRuntime::armTickSoon();
-			}
-		};
-		if constexpr (std::is_void_v<std::invoke_result_t<Step>>) {
-			std::forward<Step>(step)();
-			wake();
-		}
-		else {
-			auto result = std::forward<Step>(step)();
-			wake();
-			return result;
-		}
-	}
 
 	/// @return While this view is current, the greyout of the topmost scene on its shell that greys (legacy's top-down
 	///        `getUIGreyoutColsAndRows`): a menu the guest pushed over the root, else the root scene's own; nothing
@@ -684,29 +647,30 @@ private:
 	///        is the root, else to the scene itself on the current clip, as `main`'s UIs drive a view by name whichever
 	///        view is the root (the preset browser's and the marker editor's clip view over the keyboard).
 	/// @return Whether the scene took it.
-	bool deliverToScene(const deluge::ui::shell::UiEvent& event) {
+	bool deliverToScene(deluge::ui::shell::SceneKind kind, const deluge::ui::shell::UiEvent& event) {
 		ShellRuntime& rt = runtime_();
-		if (getRootUI() == this) {
+		if (rt.rootKind() == kind) {
 			return rt.shell().route_to_root(event, rt.nowMs());
 		}
-		if (currentSong == nullptr) {
+		deluge::ui::scenes::RootScene* const scene = deluge::ui::scenes::root_scene_of(rt.shell().stack(), kind);
+		if (currentSong == nullptr || scene == nullptr) {
 			return false;
 		}
 		::Clip* clip = currentSong->getCurrentClip();
 		const std::optional<deluge::project::ClipAddress> at =
 		    clip != nullptr ? deluge::edits::clipAddressFor(*clip) : std::nullopt;
-		if (at != scene().clip()) {
-			scene().open(at, &currentSong->project);
+		if (at != scene->clip()) {
+			scene->open(at, &currentSong->project);
 		}
-		return rt.shell().route_to(scene(), event, rt.nowMs());
+		return rt.shell().route_to(*scene, event, rt.nowMs());
 	}
 
-	SceneT& (*scene_)();
-	/// The scene as a `RootScene`, converted where the view is defined and the scene's type is complete.
-	deluge::ui::scenes::RootScene& (*to_root_)(SceneT&);
-	static deluge::ui::scenes::RootScene& asRoot(SceneT& s) { return s; }
-	deluge::ui::shell::SceneKind kind_;
-	RootViewTraits traits_;
+	/// @return The constant answers of the root view up now.
+	[[nodiscard]] RootViewTraits traits() const {
+		const std::optional<deluge::ui::shell::SceneKind> kind = runtime_().rootKind();
+		return kind ? root_view_traits(*kind) : RootViewTraits{.type = UIType::NONE};
+	}
+
 	ShellRuntime& (*runtime_)();
 	/// What `toClipMinder()` answers when the view is a clip screen.
 	ClipMinder minder_;
@@ -715,6 +679,9 @@ private:
 	/// The greyout the pad driver was last told of.
 	deluge::ui::widgets::grid::GreyoutMask greyout_{};
 };
+
+/// @brief The root view: up while the shell's stack has a root scene.
+extern ShellRootView shellRootView;
 
 /// @brief Gold knob @p which's turn by @p offset handed to the root scene, whichever UI is current: for a root whose
 ///        own editor claims the gold knobs ahead of the shared ones.

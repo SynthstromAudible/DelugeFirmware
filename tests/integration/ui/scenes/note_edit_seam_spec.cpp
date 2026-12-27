@@ -1,6 +1,6 @@
 /// @file
 /// @brief The clip views' seam to the shell's one note-edit session (`ports/note_edit_seam.h`), against the real
-///        session (`shared_note_edit_session()`) and the clip's root (`instrumentClipRootView()`).
+///        session (`shared_note_edit_session()`) and the clip's root (the instrument clip root view).
 ///
 /// **Covered:** a `Press` written through the seam reads back field for field from the session and from `at`;
 /// `count_on_row` and `leftmost` are the session's; `end_all` empties both; a main pad's press on the clip's root
@@ -18,18 +18,17 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/views/automation_root.h"
-#include "gui/views/session_root.h"
 #include "ports/audition_voices.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "support/held_gestures.h"
+#include "support/root_view_is.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip.h"
@@ -413,7 +412,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 
 		views.tap(ButtonId::Session);
 		views.settle(600);
-		expect(getRootUI()).to_equal(&sessionView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});
 		expect(note_edit::owner().has_value()).to_be_false();
 		expect(note_edit::root_surface().has_value()).to_be_false();
 	});
@@ -421,7 +420,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 	it("gives them to the automation view's overview and to its note editor, as each is shown", _ {
 		LiveViews views;
 		views.tap(ButtonId::Clip); // the automation view, on its overview
-		expect(getRootUI()).to_equal(&automationView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		expect(automation_on_automation_overview()).to_be_true();
 		expect(note_edit::owner()).to_equal(std::optional{Surface::AUTOMATION_PARAMS});
 
@@ -431,7 +430,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
 		views.up(kShortcutX, kShortcutY);
 		views.up(kAuditionX, kRowY);
-		expect(getRootUI()).to_equal(&automationView);
+		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		expect(note_edit::owner()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
 	});
 
@@ -460,7 +459,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_true();
 			views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
 			views.up(kShortcutX, kShortcutY);
-			expect(getRootUI()).to_equal(&automationView);
+			expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 			expect(note_edit::root_surface()).to_equal(std::optional{Surface::AUTOMATION_NOTES});
 			expect(note_edit::audition_owner(kRowY)).to_equal(std::optional{Surface::CLIP_GRID});
 

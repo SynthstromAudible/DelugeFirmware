@@ -25,6 +25,7 @@ public:
 	}
 	[[nodiscard]] RootFacts root_facts() const override { return facts; }
 	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return std::nullopt; }
 
 	RootFacts facts;
 };

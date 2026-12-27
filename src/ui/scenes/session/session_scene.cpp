@@ -108,11 +108,14 @@ bool SessionScene::on_enter(const shell::SceneId& /*id*/) {
 	return true;
 }
 
-uint32_t SessionScene::rows_not_showing(project::TrackId track) const {
+uint32_t SessionScene::rows_not_showing(std::optional<project::TrackId> track) const {
 	uint32_t rows = 0xFFFFFFFFu;
+	if (!track) {
+		return rows; // a track with no name greys every row
+	}
 	for (uint8_t y = 0; y < kRows; ++y) {
 		if (const std::optional<bind::SessionClipFact> c = clip_on_row(y);
-		    c && c->output_id == std::to_underlying(track)) {
+		    c && c->output_id == std::to_underlying(*track)) {
 			rows &= ~(1u << y);
 		}
 	}

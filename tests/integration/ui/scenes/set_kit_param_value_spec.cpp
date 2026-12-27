@@ -4,6 +4,7 @@
 
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
@@ -33,6 +34,8 @@
 
 #include <cstdint>
 #include <optional>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -108,7 +111,7 @@ describe set_kit_param_value("a param written across a kit's sound drums", ${
 
 	it("is one undo step, which restores every drum it wrote", _ {
 		Rows r;
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		const std::optional<int32_t> first = lpf_of(*r.f.song, *r.f.clip, *r.first);
 		const std::optional<int32_t> second = lpf_of(*r.f.song, *r.f.clip, *r.second);

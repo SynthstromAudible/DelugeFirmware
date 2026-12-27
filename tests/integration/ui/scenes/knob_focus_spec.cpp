@@ -8,6 +8,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
@@ -751,7 +752,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ports::focus_knobs_on(a.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(a))).to_be_true();
 		(void)deluge::ports::note_clipboard().copy_automation(deluge::ports::shown_clip_window(), 0);
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		deluge::ports::focus_knobs_on(b.clip, false);
 		expect(names(deluge::gui::ui::root_knobs::knob_address(0), pan_of(b))).to_be_true();
 		actionLogger.deleteAllLogs();
@@ -871,7 +872,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::project::edit_keep_alive().forget_all();
 		expect(deluge::ports::knobs_on_current_song()).to_be_false();
 
-		setRootUILowLevel(&sessionView); // the rings are a root view's
+		seat_root(deluge::ui::scenes::root_kind::kSession); // the rings are a root view's
 		deluge::gui::ui::root_knobs::refresh_indicators();
 		for (const uint8_t knob : {0, 1}) {
 			for (int32_t segment = 0; segment < 4; segment++) {
@@ -1073,7 +1074,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(f.song);
 		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
 		deluge::ports::focus_knobs_on(f.clip, false);
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		auto& popup = deluge::ui::scenes::overlay::param_popup_scene();
 		popup.tick(0); // the tick after a show takes nothing off its lifetime
 		popup.tick(100'000); // whatever an earlier example left has run out
@@ -1125,7 +1126,7 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		f.song->persistentView.affectEntire = true;
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
 		deluge::ports::focus_knobs_on(f.song, false);
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 
 		clearPendingUIRendering();
 		deluge::gui::ui::root_knobs::mod_button(1, true);
@@ -1186,13 +1187,13 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			return repaints;
 		};
 		// The session asks for its pads through the shell's dirty set, which the guest's next tick repaints.
-		setRootUILowLevel(&sessionView);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)deluge::base::notify::dirty().drain();
 		(void)turn_past_decay();
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::GridMain)).to_be_true();
 		deluge::ui::test::root_input::open();
 		expect(turn_past_decay()).to_equal(1);
-		setRootUILowLevel(&keyboardScreen);
+		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(turn_past_decay()).to_equal(0);
 		clearPendingUIRendering();
 		nullifyUIs();

@@ -11,11 +11,10 @@
 /// neuters are in the ledger.
 
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -29,6 +28,7 @@
 
 #include <cstdint>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
@@ -49,7 +49,7 @@ struct World {
 		deluge::ui::scenes::spec::make_current(fx.song);
 		nullifyUIs();
 		deluge::ui::scenes::spec::stage({});
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		actionLogger.deleteAllLogs();
 	}
 	World(const World&) = delete;
@@ -201,21 +201,21 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(steps_after(true, [&] { shellHostUI.closeNow(); })).to_equal(true);
 	});
 
-	it("sends with changeRootUI, setRootUILowLevel and swapOutRootUILowLevel", _ {
+	it("sends with change_root, seat_root and seat_root_beneath", _ {
 		World w;
 		(void)deluge::ui::scenes::spec::open_menu_over_root();
-		expect(steps_after(true, [&] { changeRootUI(&sessionView); })).to_equal(true);
+		expect(steps_after(true, [&] { change_root(deluge::ui::scenes::root_kind::kSession); })).to_equal(true);
 		(void)deluge::ui::scenes::spec::open_menu_over_root();
-		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(true);
+		expect(steps_after(true, [&] { seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
 		(void)deluge::ui::scenes::spec::open_menu_over_root();
 		// The guest stays over the root swapped in beneath it.
-		expect(steps_after(false, [&] { swapOutRootUILowLevel(&sessionView); })).to_equal(false);
+		expect(steps_after(false, [&] { seat_root_beneath(deluge::ui::scenes::root_kind::kSession); })).to_equal(false);
 	});
 
 	it("sends false with nullifyUIs: the song's UIs are down, and main's empty stack refuses", _ {
 		World w;
 		expect(steps_after(false, [&] { nullifyUIs(); })).to_equal(false);
-		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(true);
+		expect(steps_after(true, [&] { seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); })).to_equal(true);
 	});
 
 	it("opens a step in the note editor, the note-row editor, the pattern load and the scale list, and in no other menu", _ {

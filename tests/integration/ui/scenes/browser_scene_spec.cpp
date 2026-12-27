@@ -27,6 +27,7 @@
 #include "base/notify/notice_queue.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "io/file.hpp"
 #include "libdeluge/board.h"
@@ -54,6 +55,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/recorder/recorder_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 
 #include "ui/shell/notices.h"
@@ -73,8 +75,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -665,7 +665,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		spec::SongFixture f = spec::make_midi_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		actionLogger.deleteAllLogs();
 		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
 		expect(add_instance_step(*f.song, *f.instrument)).to_equal(Error::NONE);
@@ -688,7 +688,7 @@ describe browser_open("scenes::browser::BrowserScene opening", $ {
 		spec::SongFixture f = spec::make_midi_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
-		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
+		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		auto& midi = static_cast<MIDIInstrument&>(*f.instrument);
 		{
 			// A label and the hide flag DEVICE1.XML does not have: hideUnlabeledCC 0, no labels.
@@ -3579,7 +3579,7 @@ describe browser_record_delete("scenes::browser::BrowserScene RECORD and Shift+S
 		// `getNewAction` refuses unless the current UI is the root, so a root is set for the seed and taken down again.
 		{
 			struct RootGuard {
-				RootGuard() { setRootUILowLevel(&instrumentClipRootView()); }
+				RootGuard() { seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); }
 				~RootGuard() { nullifyUIs(); }
 				RootGuard(const RootGuard&) = delete;
 				RootGuard& operator=(const RootGuard&) = delete;

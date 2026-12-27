@@ -33,10 +33,6 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
-
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
@@ -89,10 +85,6 @@ struct TablesRoot {
 	const Node* node;
 	MenuContext ctx;
 	Song* song;
-
-	/// @brief The root UI the menu would have been opened over, for the one pair of items whose relevance reads it
-	///        (`song_midi_learn`, `configure_song_macros`). Null on every other root.
-	UI* root_ui = nullptr;
 };
 
 /// @brief Every root the third tables declare, plus the sound root the second tables did (so the `Kind` count and the
@@ -160,7 +152,7 @@ inline std::vector<TablesRoot>& roots() {
 			             spec::ctx_of(*song_view.song, deluge::gui::menuViewOf(nullptr), 0,
 			                          /*performance_view=*/true,
 			                          /*session_or_arranger_root=*/true, /*session_view_root=*/false, false),
-			             song_view.song, &performanceView});
+			             song_view.song});
 			// The song root as the SESSION view -- one of the three root UIs `SoundEditor::setup` funnels
 			// into it, and the only one where `song_midi_learn` / `configure_song_macros` are shown.
 			// The arranger and song-automation readings of this same root are the dedicated example
@@ -169,7 +161,7 @@ inline std::vector<TablesRoot>& roots() {
 			             spec::ctx_of(*song_view.song, deluge::gui::menuViewOf(nullptr), 0, false,
 			                          /*session_or_arranger_root=*/true,
 			                          /*session_view_root=*/true, false),
-			             song_view.song, &sessionView});
+			             song_view.song});
 		}
 		{ // a kit on affect-entire
 			static spec::SongFixture kit_fx = spec::make_kit_song();

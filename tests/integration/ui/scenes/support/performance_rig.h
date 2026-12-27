@@ -9,6 +9,8 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "libdeluge/control_surface.h"
 #include "model/session/session_model.h"
 #include "modulation/params/param_behaviour.h"
@@ -22,6 +24,7 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/shell_drive.h"
@@ -34,6 +37,7 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/notices.h"
@@ -158,10 +162,14 @@ inline bool g_arranger_digest = false;
 ///        (`arranger::model_digest`, no instance touched under the view), and the root.
 inline std::string model_digest() {
 	if (g_arranger_digest) {
-		return std::format("{} | root={}", arranger::model_digest("-"), getRootUI() == &performanceView ? 'p' : '?');
+		return std::format("{} | root={}", arranger::model_digest("-"),
+		                   deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance) ? 'p'
+		                                                                                                      : '?');
 	}
 	if (g_session_digest) {
-		const char root = getRootUI() == &performanceView ? 'p' : getRootUI() == &sessionView ? 's' : '?';
+		const char root = deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance) ? 'p'
+		                  : deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kSession)   ? 's'
+		                                                                                                     : '?';
 		return std::format("{} | {} | root={}", session::song_digest(), session::launch_log(), root);
 	}
 	std::string out;
@@ -290,7 +298,7 @@ struct Rig {
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
-		setRootUILowLevel(&performanceView);
+		seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ports::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {
 			playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
@@ -319,7 +327,7 @@ struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 	}
 };
 
-/// @brief `PerformanceScene` hosted as legacy's root view (`performanceView`, `gui/views/performance_root.h`) on the
+/// @brief `PerformanceScene` hosted as legacy's root view (the one root view, `gui/ui/shell_root_view.h`) on the
 ///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
 ///        them, ticked through its `timerCallback`, and read back as legacy's frame is (its OLED render, its pads
 ///        through the pad driver, greyout included).
@@ -370,9 +378,9 @@ public:
 		while (deluge::base::notify::notices().pop(n)) {}
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		setRootUILowLevel(&performanceView);
-		(void)performanceView.opened();
-		(void)performanceView.timerCallback();
+		seat_root(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		popups_.clear();
 	}
 

@@ -5,6 +5,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
@@ -43,6 +44,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
+#include "ui/scenes/root_kinds.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -288,7 +290,7 @@ describe reset_param_values("Reset Param Values", ${
 	it("keeps what there is to redo when it refuses", _ {
 		spec::SongFixture f = edited_synth();
 		const OwnerKey key = key_of(f);
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		expect(set(*f.song, lpf_of(key), kBaseline + 0x02000000)).to_equal(Error::NONE);
 		actionLogger.closeAction(ActionType::MISC);
 		actionLogger.revert(BEFORE);

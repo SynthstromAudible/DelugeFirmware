@@ -4,6 +4,7 @@
 ///        and the undo gives the row its old sound back, rebuilt from its records.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
@@ -47,6 +48,8 @@
 #include <string>
 #include <string_view>
 #include <utility>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -97,7 +100,7 @@ struct RowVisit {
 		(void)spec::add_drum<SoundDrum>(song);
 		spec::activate(song);
 		spec::make_current(song.song);
-		setRootUILowLevel(&instrumentClipRootView()); // an undo step opens only on a root view
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip); // an undo step opens only on a root view
 		if (second_clip) {
 			deluge::edits::Context ctx{*currentSong, currentSong->project};
 			deluge::edits::AddClip copy{project::TrackId{song.instrument->id().value_or(0)},
@@ -178,7 +181,7 @@ struct RowVisit {
 	/// @brief The browser, when the clip view's port opened it, closes onto the clip view, where a step undoes.
 	static void to_clip_view() {
 		nullifyUIs();
-		setRootUILowLevel(&instrumentClipRootView());
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	}
 
 	/// @brief The visit is cancelled, the browser on @p name.

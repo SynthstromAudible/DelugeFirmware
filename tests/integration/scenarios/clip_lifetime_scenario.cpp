@@ -37,6 +37,7 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
 #include "base/notify/outcome.h"
+#include "gui/ui/root_ui.h"
 #include "memory/heaps.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
@@ -50,11 +51,10 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
@@ -686,7 +686,7 @@ bool setupLeg() {
 		// The user entered the clip from the arranger and came back out: it is still the current clip and the view's.
 		// The arranger's own gesture is made from the arranger.
 		selectClip(clip);
-		changeRootUI(&arrangerView);
+		change_root(deluge::ui::scenes::root_kind::kArranger);
 		break;
 	}
 	case Leg::RecordSource: {
@@ -992,7 +992,7 @@ void cleanUpSongLeg() {
 		// The image is this run's own, but a later load leg writes the same path.
 		(void)deluge::io::unlink(kSongPath.c_str());
 	}
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	g_home = (currentSong != nullptr && !currentSong->live.clips.session_clips.empty())
 	             ? currentSong->live.clips.session_clips[0]
 	             : nullptr;
@@ -1043,7 +1043,7 @@ void cleanUpLeg() {
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	selectClip(g_home);
 	g_victim = nullptr;
 	g_recorder = nullptr;
@@ -1504,7 +1504,7 @@ void deluge_scenario_clip_lifetime_begin(void) {
 	g_reclaimDone = false;
 	// Every leg's gesture is made from the session view. The root UI has to be it: the clip view the harness boots
 	// into dereferences getCurrentInstrumentClip() unconditionally, and a leg moves the current clip away from it.
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	g_home = currentSong->live.clips.session_clips.size() > 0 ? currentSong->live.clips.session_clips[0] : nullptr;
 	if (g_home == nullptr) {
 		setupFailed("the boot song has no clip");

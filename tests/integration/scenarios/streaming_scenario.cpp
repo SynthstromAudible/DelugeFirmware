@@ -16,11 +16,11 @@
  */
 
 #include "scenarios/streaming_scenario.h"
+#include "gui/ui/root_ui.h"
 #include "ports/view.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "libdeluge/file_io.h"
 #include "model/song/song.h"
@@ -100,7 +100,7 @@ bool deluge_scenario_song_load_in_progress() {
 }
 
 void deluge_scenario_start_playback() {
-	changeRootUI(&arrangerView);
+	change_root(deluge::ui::scenes::root_kind::kArranger);
 	playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 }
 

@@ -48,12 +48,12 @@
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the
 ///       app's sources). Inert unless called.
 
+#include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "ui/scenes/root_kinds.h"
 
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "io/file.hpp"
 #include "model/song/song.h"
 #include "storage/document_format.h"
@@ -341,7 +341,7 @@ void runTick() {
 		(void)deluge::io::mkdir(kSaveDir);
 		(void)deluge::io::unlink(kSavePath);
 		// The save's popups and the load back draw over a root UI, and this harness boots without one.
-		changeRootUI(&arrangerView);
+		change_root(deluge::ui::scenes::root_kind::kArranger);
 		(void)SaveRoundtripProbe::openOn(kSaveDir);
 		g_stage = Stage::FixtureWait;
 		break;

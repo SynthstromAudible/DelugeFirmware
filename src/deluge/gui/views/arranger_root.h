@@ -18,7 +18,7 @@
 
 /// @file
 /// @brief What the code outside the arranger asks of it: the arranger scene's answers, and the transitions into a
-///        clip's view and back. The root view itself, `arrangerView`, is declared in `arranger_view.h`.
+///        clip's view and back.
 
 #include "definitions_cxx.hpp"
 #include "project/topology/ids.h"
@@ -29,25 +29,7 @@ class Clip;
 class Output;
 class UI;
 
-/// @brief The members the automation view's arranger context calls on the arranger's root view by name, mixed into
-///        that view: each forwards to the scene or the ports. Their names are the ones those callers spell.
-struct ArrangerLegacyMembers {
-	// NOLINTBEGIN(readability-identifier-naming): the names their callers spell
-	/// @brief An audition pad of row @p y pressed or let go under @p ui: the track's audition, its names on the screen
-	///        while it lasts.
-	ActionResult handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui);
-	/// @return The arrangement's length, in ticks.
-	[[nodiscard]] uint32_t getMaxLength();
-	/// @return The arrangement's widest zoom.
-	[[nodiscard]] uint32_t getMaxZoom();
-	// NOLINTEND(readability-identifier-naming)
-
-	/// @brief The arranger's graphics routine, run by name by another root: the follow of the play cursor, which
-	///        redraws that root's pads when it scrolls the arrangement.
-	void graphics_routine_unhosted();
-};
-
-/// @brief The arranger opened as the root (`changeRootUI`), for the code that may not include `arranger_view.h`.
+/// @brief The arranger opened as the root (`change_root`).
 void arrangerOpenAsRoot();
 /// @brief Whether the arranger is on screen: its root view is the root, or another root draws its sidebar (the
 ///        automation view's arranger context, the performance view over the arranger).

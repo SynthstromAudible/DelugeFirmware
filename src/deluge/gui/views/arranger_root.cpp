@@ -17,10 +17,8 @@
 
 #include "gui/views/arranger_root.h"
 #include "base/notify/outcome.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_root_view.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/clip_transition_running.h"
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
@@ -69,7 +67,6 @@
 #include "ui/widgets/grid/waveform_collapse.h"
 #include "util/outcome.h"
 
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "processing/stem_export/stem_export.h"
 #include "project/clip_address.h"
@@ -197,7 +194,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 		return ActionResult::DEALT_WITH;
 	}
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)) {
-		return arrangerView.padAction(x, y, velocity);
+		return deluge::gui::ui::shellRootView.padAction(x, y, velocity);
 	}
 	if (deluge::ports::view::held_only(deluge::ports::view::Gesture::MidiLearn)) {
 		learn_audition_pad(y, velocity);
@@ -232,19 +229,7 @@ std::optional<deluge::project::TrackId> arrangerHeldTrack() {
 	return held_track_now();
 }
 
-ActionResult ArrangerLegacyMembers::handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui) {
-	return unhosted_audition_pad(y, velocity, ui);
-}
-
-uint32_t ArrangerLegacyMembers::getMaxLength() {
-	return arrangerMaxLength();
-}
-
-uint32_t ArrangerLegacyMembers::getMaxZoom() {
-	return deluge::ports::arrangement_rows().max_zoom();
-}
-
-void ArrangerLegacyMembers::graphics_routine_unhosted() {
+void arrangerFrameUnderAnotherRoot() {
 	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	// The follow steps only in the modes the arranger follows in there: an automation pad held stops it.
 	arranger_scene().frame_following(deluge::ports::view::held_within(kFollowGestures));
@@ -252,17 +237,6 @@ void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll) {
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
-}
-
-// The root view's constraint is vacuous where the scene is only declared; the scene is complete here.
-static_assert(deluge::gui::ui::RootSceneMembers<deluge::ui::scenes::arranger::ArrangerScene>);
-
-PLACE_SDRAM_BSS deluge::gui::ui::ShellRootView<deluge::ui::scenes::arranger::ArrangerScene, ArrangerLegacyMembers>
-    arrangerView{&arranger_scene, deluge::ui::scenes::arranger::kArrangerSceneKind,
-	             deluge::gui::ui::RootViewTraits{.type = UIType::ARRANGER, .triplets = false}};
-
-void arrangerFrameUnderAnotherRoot() {
-	arrangerView.graphicsRoutine();
 }
 
 void arrangerOpenAsRoot() {
@@ -356,7 +330,7 @@ void arrangerTracksChanged() {
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();
 	arranger_scene().on_model_changed({});
 	held_track_changed(held_before);
-	uiNeedsRendering(&automation_root_view(), 0, 0xFFFFFFFF);
+	uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation), 0, 0xFFFFFFFF);
 }
 
 bool arrangerInitiateXScroll(int32_t scroll) {

@@ -16,52 +16,8 @@
  */
 
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 #include "model/song/song.h"
-#include "ports/view.h"
 
 bool RootUI::getAffectEntire() {
 	return currentSong->persistentView.affectEntire;
-}
-
-RootUI* root_view_for(deluge::ports::view::RootKind kind) {
-	namespace kinds = deluge::ui::scenes::root_kind;
-	if (kind == kinds::kSession) {
-		return &sessionView;
-	}
-	if (kind == kinds::kArranger) {
-		return &arrangerView;
-	}
-	if (kind == kinds::kKeyboard) {
-		return &keyboardScreen;
-	}
-	if (kind == kinds::kPerformance) {
-		return &performanceView;
-	}
-	if (kind == kinds::kAudioClip) {
-		return &audioClipView;
-	}
-	if (kind == kinds::kInstrumentClip) {
-		return &instrumentClipRootView();
-	}
-	if (kind == kinds::kAutomation) {
-		return &automation_root_view();
-	}
-	return nullptr;
-}
-
-bool change_root(deluge::ports::view::RootKind kind) {
-	RootUI* const view = root_view_for(kind);
-	if (view == nullptr) {
-		return false;
-	}
-	changeRootUI(view);
-	return true;
 }

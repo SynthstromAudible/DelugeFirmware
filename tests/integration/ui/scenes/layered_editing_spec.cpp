@@ -3,8 +3,9 @@
 // back as it was.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
-#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -101,6 +102,8 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
+
 #include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
@@ -131,7 +134,7 @@ struct Node {
 /// @p clips loaded on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -558,8 +561,8 @@ describe layered_editing("Layered editing", ${
 				lane->collection->notifyParamModifiedInSomeWay(
 				    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
 			}
-			setRootUILowLevel(&performanceView); // the knobs on the song
-			(void)performanceView.opened();
+			seat_root(deluge::ui::scenes::root_kind::kPerformance); // the knobs on the song
+			(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
 			deluge::ui::scenes::bind::PerformanceParams& perf = deluge::ports::performance_params();
 			const std::optional<int32_t> start = perf.knob_pos(pan_id);
 			expect(start).to_equal(std::optional<int32_t>{0});
@@ -1252,7 +1255,7 @@ describe layered_editing("Layered editing", ${
 				return;
 			}
 			spec::make_current(song);
-			changeRootUI(&sessionView);
+			change_root(deluge::ui::scenes::root_kind::kSession);
 			Kit* kit = nullptr;
 			for (Output* output = song->live.media.first_output; output != nullptr; output = output->next) {
 				if (output->type == OutputType::KIT) {

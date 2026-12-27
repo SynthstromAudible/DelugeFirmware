@@ -43,6 +43,7 @@
 #include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
+#include "ports/view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "storage/load/randomize_drums.h"
@@ -51,6 +52,7 @@
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_root.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 import std.compat;
 
@@ -213,7 +215,7 @@ public:
 		}
 		// As the current UI, the root view's button already took the push to the scene; handed on from a UI over the
 		// view, it reaches the root here.
-		if (getCurrentUI() != &automation_root_view()) {
+		if (!view::current_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			(void)gui::ui::routeGoldPushToRoot(which, on);
 		}
 		return false;
@@ -225,11 +227,11 @@ public:
 				return false;
 			}
 			audition_row_.reset();
-			(void)arrangerAuditionPadUnder(y, velocity, &automation_root_view());
+			(void)arrangerAuditionPadUnder(y, velocity, getRootUI());
 			return true;
 		}
-		if (getRootUI() != &automation_root_view() || !automation_on_arranger_view() || !overview_idle
-		    || knob_focus().vu_meter || y < 0 || y >= kDisplayHeight) {
+		if (!view::root_is(deluge::ui::scenes::root_kind::kAutomation) || !automation_on_arranger_view()
+		    || !overview_idle || knob_focus().vu_meter || y < 0 || y >= kDisplayHeight) {
 			return false;
 		}
 		const auto rows = arrangement_rows().rows_on_screen();
@@ -237,7 +239,7 @@ public:
 			return false;
 		}
 		audition_row_ = y;
-		(void)arrangerAuditionPadUnder(y, velocity, &automation_root_view());
+		(void)arrangerAuditionPadUnder(y, velocity, getRootUI());
 		return true;
 	}
 

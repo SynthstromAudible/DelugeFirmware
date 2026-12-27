@@ -7,7 +7,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
@@ -105,7 +104,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		hand.tap(ButtonId::Clip);
 		expect(automation_on_arranger_view()).to_equal(true, "the automation view over the arrangement");
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, arrangement screen"});
-		ar::ShimSide::back_to_arranger(arrangerView);
+		ar::ShimSide::back_to_arranger();
 		const deluge::model::InstanceView white = ar::instances(0)[1];
 		deluge::ports::root_views().into_clip(deluge::project::ClipAddress{.clip_id = white.clip->id()}, 9, 0,
 		                                                white.pos);
@@ -127,7 +126,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		hand.tap(ButtonId::Clip);
 		expect(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)).to_equal(true, "the clip's automation view");
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"current clip, clip screen"});
-		ar::ShimSide::back_to_arranger(arrangerView);
+		ar::ShimSide::back_to_arranger();
 		hand.tap(ButtonId::Clip);
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"session, arrangement screen"});
 	});
@@ -182,7 +181,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		deluge::ports::dispatchRootViewOpens();
 		playbackHandler.playButtonPressed(kInternalButtonPressLatency);
 		expect(currentPlaybackMode).to_equal(&::session, "the session plays");
-		ar::ShimSide::back_to_arranger(arrangerView);
+		ar::ShimSide::back_to_arranger();
 		hand.down(8, 0, ab::kLongMs);
 		hand.tap(ButtonId::Play);
 		hand.up(8, 0);

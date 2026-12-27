@@ -2,6 +2,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"

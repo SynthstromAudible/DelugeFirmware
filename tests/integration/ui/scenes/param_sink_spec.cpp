@@ -4,6 +4,7 @@
 // plays where automation moves it.
 
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
 #include "ports/host_ports.h"
@@ -24,7 +25,6 @@
 #include "ui/scenes/bind/target.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/midi_engine.h"
@@ -61,6 +61,8 @@
 #include <optional>
 #include <utility>
 #include <vector>
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 
@@ -281,7 +283,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 		spec::SongFixture synth = spec::make_synth_song();
 		const ParamAddress lpf = synth_lpf(synth);
 		expect(deluge::ports::host_ports().controls_sink->write_param(lpf, 0x10000000, 0, 24, deluge::ui::controls::Resolution::Knob)).to_be_true();
-		changeRootUI(&sessionView); // an undo step opens only with a view as the current UI
+		change_root(deluge::ui::scenes::root_kind::kSession); // an undo step opens only with a view as the current UI
 		actionLogger.deleteAllLogs();
 		expect(deluge::ports::host_ports().writes->delete_automation(lpf)).to_be_true();
 		expect(synth.song->project.resolveParam(lpf)->nodes().empty()).to_be_true();

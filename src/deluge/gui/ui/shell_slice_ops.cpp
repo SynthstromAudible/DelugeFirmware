@@ -18,10 +18,10 @@
 #include "gui/ui/shell_slice_ops.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "ports/audition_voices.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/instrument/slice_core.h"
 #include "model/instrument/sound_target.h"
 #include "model/sample/sample.h"
@@ -35,6 +35,7 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
 #include "ui/scenes/browser/browser_scene.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/slicing/slicer_scene.h"
 #include "util/notify.h"
 
@@ -142,7 +143,7 @@ public:
 			if (end->landed) {
 				// `doSlice`'s `exitAndNeverDeleteDrum` closes the menu and the browser with the slicer.
 				deluge::ui::scenes::browser::browser_scene().long_press_done(true);
-				uiNeedsRendering(&instrumentClipRootView());
+				uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kInstrumentClip));
 			}
 			else if (end->error != Error::NONE) {
 				deluge::base::notify::notice(end->error);

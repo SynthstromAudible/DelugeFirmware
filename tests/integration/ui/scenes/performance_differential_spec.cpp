@@ -6,6 +6,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
@@ -266,7 +267,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 				                   : deluge::ui::gfx::colors::black;
 			}
 		}
-		performanceView.graphicsRoutine();
+		deluge::gui::ui::shellRootView.graphicsRoutine();
 		// A turn repaints the whole frame: the meter is in it.
 		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
 		const diff::Frame f = side.frame(ms);
@@ -503,7 +504,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		// The graphics routine's level, one sample a frame.
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 12.0f;
-		performanceView.graphicsRoutine();
+		deluge::gui::ui::shellRootView.graphicsRoutine();
 		const auto left = [] {
 			const std::optional<deluge::ui::scenes::bind::VuLevels> v =
 			    deluge::ports::performance_root().arranger_vu_meter();
@@ -524,7 +525,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		(void)side.frame(++ms);
 		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
 		AudioEngine::approxRMSLevel.l = 10.0f;
-		performanceView.graphicsRoutine();
+		deluge::gui::ui::shellRootView.graphicsRoutine();
 		expect(left()).to_equal(std::format("{}", 10.0f));
 		side.feed(diff::Step::pad(17, 0, false), ++ms);
 		(void)side.frame(ms);

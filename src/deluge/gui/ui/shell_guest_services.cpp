@@ -43,13 +43,13 @@
 
 #include "gui/ui/menu_view_of.h"
 
+#include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
@@ -420,13 +420,13 @@ void refreshShellRangeDisplay() {
 	RootUI* root = getRootUI();
 	if (edges_only) {
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-			uiNeedsRendering(&keyboardScreen, 0xFFFFFFFF, 0);
+			uiNeedsRendering(root, 0xFFFFFFFF, 0);
 		}
 		return;
 	}
 	// `SoundEditor::possibleChangeToCurrentRangeDisplay`.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		uiNeedsRendering(&keyboardScreen, 0xFFFFFFFF, 0);
+		uiNeedsRendering(root, 0xFFFFFFFF, 0);
 	}
 	else if (root != nullptr && root->getUIContextType() == UIType::INSTRUMENT_CLIP) {
 		uiNeedsRendering(root, 0, 0xFFFFFFFF);
@@ -449,7 +449,7 @@ void refreshShellDxColumn() {
 	lastFlashRow = row;
 	// `blinkSideColumn`'s `uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF)`: the sidebar alone.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF);
+		uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
 	}
 }
 

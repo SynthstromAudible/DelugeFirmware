@@ -4,7 +4,7 @@
 // preset save moved the baseline moves every clip back by what the turn did.
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -46,6 +46,7 @@
 #include <utility>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
@@ -65,7 +66,7 @@ constexpr const char* kAutomated = R"(lpfFrequency="0x21000000210000000000000030
 /// @p clips loaded as layered::load() loads them, on the session view: undo opens steps only on a root view.
 Loaded open(const std::vector<std::string>& clips) {
 	Loaded loaded = load(clips);
-	changeRootUI(&sessionView);
+	change_root(deluge::ui::scenes::root_kind::kSession);
 	return loaded;
 }
 
@@ -330,7 +331,7 @@ describe track_link_params("Track Link (params)", ${
 			return;
 		}
 		spec::make_current(song);
-		changeRootUI(&sessionView);
+		change_root(deluge::ui::scenes::root_kind::kSession);
 		auto* audio = first_output<Output>(*song, OutputType::AUDIO);
 		Clip* clip = nullptr;
 		for (Clip* c : clips_of(*song, audio)) {
@@ -367,7 +368,7 @@ describe track_link_params("Track Link (params)", ${
 				return out;
 			}
 			spec::make_current(out.song);
-			changeRootUI(&sessionView);
+			change_root(deluge::ui::scenes::root_kind::kSession);
 			out.kit = first_output<Kit>(*out.song, OutputType::KIT);
 			out.clips = clips_of(*out.song, out.kit);
 			return out;

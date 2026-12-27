@@ -11,7 +11,7 @@
 #include "fakes.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "gui/ui/ui.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/views/audio_clip_root.h"
 #include "model/action/action_logger.h"
@@ -19,8 +19,10 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/host_ports.h"
+#include "ports/view.h"
 #include "storage/audio/audio_file_holder.h"
 #include "support/card_access.h"
+#include "support/root_view_is.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/ports.h"
 
@@ -31,6 +33,7 @@
 #include <initializer_list>
 #include <vector>
 
+#include "ui/scenes/root_kinds.h"
 #include "ui/widgets/core/input.h"
 
 #include "support/popup_capture.h"
@@ -83,13 +86,13 @@ void xenc_turn(Input& in, int8_t delta) {
 
 /// @brief The audio clip view the root, which an undo step opens only on.
 struct RootGuard {
-	RootUI* saved = getRootUI();
-	RootGuard() { setRootUILowLevel(&audioClipView); }
+	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
+	RootGuard() { seat_root(deluge::ui::scenes::root_kind::kAudioClip); }
 	RootGuard(const RootGuard&) = delete;
 	RootGuard& operator=(const RootGuard&) = delete;
 	~RootGuard() {
-		if (saved != nullptr) {
-			setRootUILowLevel(saved);
+		if (saved) {
+			seat_root(*saved);
 		}
 	}
 };

@@ -4,8 +4,8 @@
 #include "definitions_cxx.hpp"
 #include "effects/plugin.h"
 #include "effects/words.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/state_access.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/mapping_index_stale.h"
@@ -63,6 +63,8 @@
 
 #include "support/midi_live_group.h"
 #include "support/song_fixture.h"
+
+#include "ui/scenes/root_kinds.h"
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
@@ -134,7 +136,7 @@ SoundInstrument* make_edited_synth(const char* name) {
 
 /// A view as the root UI for the leg's life: an undo step opens only with a view as the current UI.
 struct ViewUp {
-	ViewUp() { changeRootUI(&sessionView); }
+	ViewUp() { change_root(deluge::ui::scenes::root_kind::kSession); }
 	~ViewUp() { nullifyUIs(); }
 	ViewUp(const ViewUp&) = delete;
 	ViewUp& operator=(const ViewUp&) = delete;
