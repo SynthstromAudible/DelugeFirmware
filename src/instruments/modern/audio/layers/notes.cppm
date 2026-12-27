@@ -15,18 +15,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-import deluge.instruments.modern.state;
 #include "plugin/events.h"
-import deluge.instruments.modern.audio.pool;
-
-import std.compat;
 
 /// @file
 /// @brief The float instrument's notes: the host's note ids, the voices each layer started for them, and their
 /// expressions.
-namespace deluge::instruments::fp {
+export module deluge.instruments.modern.audio.layers:notes;
+
+import std.compat;
+import deluge.instruments.modern.audio.pool;
+import deluge.instruments.modern.state;
+
+export namespace deluge::instruments::modern::audio::layers {
 
 /// @brief A layer's voice for a note: the pool it plays in (by its address) and the pool's voice id.
 struct LayerVoice {
@@ -49,13 +51,13 @@ struct Note {
 	uint32_t serial = 0; ///< The map's count of notes started, at its start: a later note has a higher one.
 
 	/// @return Whether no layer's voice is left.
-	[[nodiscard]] bool silent() const {
+	[[nodiscard]] constexpr bool silent() const {
 		return std::ranges::all_of(voices, [](const LayerVoice& v) { return v.pool == nullptr; });
 	}
 	/// @return Its pitch in semitones: its key plus its tuning.
-	[[nodiscard]] float pitch() const { return static_cast<float>(key) + tuning; }
+	[[nodiscard]] constexpr float pitch() const { return static_cast<float>(key) + tuning; }
 	/// @return The NoteEnd that reports it.
-	[[nodiscard]] plugin::NoteEnd end() const {
+	[[nodiscard]] constexpr plugin::NoteEnd end() const {
 		return {.note_id = note_id, .port = port, .channel = channel, .key = key};
 	}
 };
@@ -70,7 +72,7 @@ public:
 	/// @brief A new note for @p on.
 	/// @param evicted Set to the live note taken over when the map was full (its live flag set), for the caller to
 	/// fade and end; else its live flag is clear.
-	Note& start(const plugin::NoteOn& on, Note& evicted) {
+	constexpr Note& start(const plugin::NoteOn& on, Note& evicted) {
 		evicted = Note{};
 		Note* slot = nullptr;
 		for (Note& n : notes_) {
@@ -96,7 +98,7 @@ public:
 	}
 
 	/// @brief Records @p note, its layers' voices given, as the latest note each of those layers started.
-	void started(const Note& note) {
+	constexpr void started(const Note& note) {
 		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			if (note.voices[l].pool != nullptr) {
 				last_[l] = {.slot = static_cast<std::size_t>(&note - notes_.data()),
@@ -107,14 +109,14 @@ public:
 	}
 
 	/// @brief @p note's key lifts (a note-off or a choke reached it).
-	void release(Note& note) {
+	constexpr void release(Note& note) {
 		remember(note);
 		note.held = false;
 	}
 
 	/// @return The pitch of the latest note layer @p layer started, with its tuning, in semitones; once it has ended,
 	/// its pitch as it ended (middle C before any).
-	[[nodiscard]] float last_note(std::size_t layer) const {
+	[[nodiscard]] constexpr float last_note(std::size_t layer) const {
 		const Latest& latest = last_[layer];
 		const Note& n = notes_[latest.slot];
 		return n.live && n.serial == latest.serial ? n.pitch() : latest.pitch;
@@ -123,7 +125,7 @@ public:
 	/// @return The pitch of the lowest key held in layer @p layer, with its tuning, in semitones; while none is held,
 	/// the lowest as the last key lifted (middle C before any). A held key whose layer voice was stolen no longer
 	/// counts there: it plays nothing in the layer.
-	[[nodiscard]] float lowest_held(std::size_t layer) const {
+	[[nodiscard]] constexpr float lowest_held(std::size_t layer) const {
 		const std::optional<float> held = lowest_in(layer);
 		return held ? *held : lowest_[layer];
 	}
@@ -147,7 +149,7 @@ public:
 	}
 
 	/// @return The note playing @p voice in @p pool, or null.
-	[[nodiscard]] const Note* find(const void* pool, uint32_t voice) const {
+	[[nodiscard]] constexpr const Note* find(const void* pool, uint32_t voice) const {
 		for (const Note& n : notes_) {
 			if (!n.live) {
 				continue;
@@ -204,7 +206,7 @@ public:
 	}
 
 	/// @return Live notes.
-	[[nodiscard]] std::size_t live() const {
+	[[nodiscard]] constexpr std::size_t live() const {
 		std::size_t count = 0;
 		for (const Note& n : notes_) {
 			count += n.live ? 1 : 0;
@@ -221,7 +223,7 @@ private:
 	};
 
 	/// The lowest pitch held among @p layer's notes, or nullopt.
-	[[nodiscard]] std::optional<float> lowest_in(std::size_t layer) const {
+	[[nodiscard]] constexpr std::optional<float> lowest_in(std::size_t layer) const {
 		std::optional<float> lowest;
 		for (const Note& n : notes_) {
 			if (n.live && n.held && n.voices[layer].pool != nullptr && (!lowest || n.pitch() < *lowest)) {
@@ -233,7 +235,7 @@ private:
 
 	/// Keeps what @p note, about to stop being live or held, gives the note sources: its pitch as the latest note of
 	/// each layer it was that for, and each of its layers' lowest held pitch as it stands before it goes.
-	void remember(const Note& note) {
+	constexpr void remember(const Note& note) {
 		if (!note.live) {
 			return;
 		}
@@ -259,4 +261,4 @@ private:
 	std::array<float, modern::state::kMaxLayers> lowest_{60.f, 60.f, 60.f, 60.f};
 };
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::layers

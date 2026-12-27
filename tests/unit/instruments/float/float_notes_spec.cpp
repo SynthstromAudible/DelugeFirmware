@@ -3,7 +3,6 @@
 // cable onto a 0–127 param gives the note exactly; cables onto a layer's slot params compile into a program of their
 // own, leaving the part program as it was.
 
-#include "instruments/float/notes.h"
 #include "plugin/events.h"
 #include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"

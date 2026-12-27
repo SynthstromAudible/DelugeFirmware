@@ -3,7 +3,6 @@
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/generation.h"
 import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.audio.rows;

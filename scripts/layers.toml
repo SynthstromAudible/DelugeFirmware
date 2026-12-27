@@ -482,7 +482,9 @@ name = "instruments-modern-audio"
 root = "src/instruments/modern/audio"
 prefix = "instruments/modern/audio/"
 clean = true
-may_include = ["plugin/types/", "dsp/", "base/", "effects/", "instruments/modern/state.cppm"]
+may_include = ["plugin/types/", "plugin/events.h", "dsp/", "base/", "effects/", "instruments/modern/state.cppm"]
+# The generation builds its layers' effect slots for the CLAP host it is handed.
+system = ["clap/host.h"]
 
 [[library]]
 name = "ui-controls"

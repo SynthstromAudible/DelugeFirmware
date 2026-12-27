@@ -20,8 +20,6 @@
 #include "effects/kinds/kinds.h"
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
-#include "instruments/float/generation.h"
-#include "instruments/float/notes.h"
 #include "plugin/types/activate.h"
 #include "plugin/types/float_param.h"
 import deluge.instruments.modern.audio.layers;
@@ -69,7 +67,7 @@ inline constexpr plugin::PluginId kFloatInstrument{"deluge.float-instrument"};
 template <plugin::instrument_host H, class... Rows>
 class FloatInstrument {
 	static_assert((modern::audio::rows::engine_row<Rows> && ...));
-	using Gen = Generation<Rows...>;
+	using Gen = modern::audio::layers::Generation<Rows...>;
 
 public:
 	using State = modern::state::State<Rows...>;
@@ -174,7 +172,7 @@ public:
 			host_ = nullptr;
 			return false;
 		}
-		g.phase.store(Phase::Current, std::memory_order_relaxed);
+		g.phase.store(modern::audio::layers::Phase::Current, std::memory_order_relaxed);
 		current_ = 0;
 		latest_ = 0;
 		start_layers(g);
@@ -187,14 +185,14 @@ public:
 		}
 		pending_.store(-1, std::memory_order_relaxed);
 		for (Gen& g : gens_) {
-			if (g.phase.load(std::memory_order_relaxed) != Phase::Free) {
+			if (g.phase.load(std::memory_order_relaxed) != modern::audio::layers::Phase::Free) {
 				g.free(*host_);
 			}
 		}
 		current_ = -1;
 		fading_ = -1;
 		latest_ = -1;
-		notes_ = NoteMap{};
+		notes_ = modern::audio::layers::NoteMap{};
 		effect_host_.reset();
 		chain_status_.fill(plugin::Status::Sleep);
 		host_ = nullptr;
@@ -244,7 +242,7 @@ public:
 			publish(state_);
 			return false;
 		}
-		g.phase.store(Phase::Built, std::memory_order_relaxed);
+		g.phase.store(modern::audio::layers::Phase::Built, std::memory_order_relaxed);
 		pending_.store(slot, std::memory_order_release);
 		latest_ = slot;
 		state_ = state;
@@ -308,10 +306,11 @@ public:
 			if (fading_live_parts(f) == 0) {
 				for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 					if (!f.layers[l].handed_on && f.layers[l].pool_address() != nullptr) {
-						notes_.drop_pool(f.layers[l].pool_address(), [&](const Note& n) { report(n); });
+						notes_.drop_pool(f.layers[l].pool_address(),
+						                 [&](const modern::audio::layers::Note& n) { report(n); });
 					}
 				}
-				f.phase.store(Phase::Retired, std::memory_order_release);
+				f.phase.store(modern::audio::layers::Phase::Retired, std::memory_order_release);
 				fading_ = -1;
 				host_->request_main(); // to free it
 			}
@@ -356,7 +355,7 @@ public:
 		const Gen& g = gens_[static_cast<std::size_t>(current_)];
 		uint32_t count = 0;
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
-			g.layers[l].for_each_voice([&](const VoiceFacts& f) { count += f.leaving ? 0 : 1; });
+			g.layers[l].for_each_voice([&](const modern::audio::layers::VoiceFacts& f) { count += f.leaving ? 0 : 1; });
 		}
 		return count;
 	}
@@ -384,7 +383,7 @@ private:
 		const auto priority = static_cast<uint32_t>(g.state.priority);
 		std::optional<Victim> best;
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
-			g.layers[l].for_each_voice([&](const VoiceFacts& f) {
+			g.layers[l].for_each_voice([&](const modern::audio::layers::VoiceFacts& f) {
 				if (skip_leaving && f.leaving) {
 					return;
 				}
@@ -452,10 +451,10 @@ private:
 		current_ = p;
 		swapped_ = true;
 		Gen& next = gens_[static_cast<std::size_t>(p)];
-		next.phase.store(Phase::Current, std::memory_order_relaxed);
+		next.phase.store(modern::audio::layers::Phase::Current, std::memory_order_relaxed);
 		if (fading_ >= 0) {
 			Gen& old = gens_[static_cast<std::size_t>(fading_)];
-			old.phase.store(Phase::Fading, std::memory_order_relaxed);
+			old.phase.store(modern::audio::layers::Phase::Fading, std::memory_order_relaxed);
 			for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 				if (!old.layers[l].handed_on) {
 					old.layers[l].fade_all();
@@ -470,10 +469,11 @@ private:
 	/// generation's sound (a kept pool's sound may have changed); each block sets its pool's settings from ENV 1.
 	void start_layers(Gen& g) {
 		for (std::size_t l = 0; l < g.layer_count; ++l) {
-			LayerRun<Rows...>& run = g.layers[l];
+			modern::audio::layers::LayerRun<Rows...>& run = g.layers[l];
 			const auto row = static_cast<int>(g.state.layers[l].engine.index());
 			if (values_row_[l] != row) {
-				with_row<Rows...>(g.state.layers[l].engine.index(), [&]<class R> { reset_layer_values<R>(l); });
+				modern::audio::layers::with_row<Rows...>(g.state.layers[l].engine.index(),
+				                                         [&]<class R> { reset_layer_values<R>(l); });
 				values_row_[l] = row;
 			}
 			run.rebuild_shared(g.state.layers[l], values_.row[l], context_);
@@ -495,8 +495,8 @@ private:
 	/// Layer @p l's slot values follow its slots to @p chain: a slot with the same id and kind keeps its values (at its
 	/// new position), a new or changed one takes its kind's defaults (the tier that owns the values).
 	void remap_slots(std::size_t l, const effects::ChainState& chain) {
-		LayerValues::SlotValues next{};
-		LayerValues::SlotValues next_mod{};
+		modern::audio::layers::LayerValues::SlotValues next{};
+		modern::audio::layers::LayerValues::SlotValues next_mod{};
 		SlotTable table;
 		const std::size_t count = std::min<std::size_t>(chain.count, effects::kMaxSlots);
 		for (std::size_t k = 0; k < count; ++k) {
@@ -610,7 +610,7 @@ private:
 		// A setting's value is its layer's sound's, and its row the one a setting edit is read by
 		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
 			settings_row_[l].store(static_cast<int>(state.layers[l].engine.index()), std::memory_order_release);
-			with_row<Rows...>(state.layers[l].engine.index(), [&]<class R> {
+			modern::audio::layers::with_row<Rows...>(state.layers[l].engine.index(), [&]<class R> {
 				if constexpr (requires(const R::Sound& s) { R::setting_value(s, plugin::ParamId{}); }) {
 					const auto& sound = std::get<typename R::Sound>(state.layers[l].engine);
 					for (const plugin::FloatParam& param : R::params()) {
@@ -623,7 +623,7 @@ private:
 			});
 		}
 		// The row params a host addresses (unshifted ids) are layer 1's: its own row's, whichever engine it plays
-		with_row<Rows...>(state.layers[0].engine.index(), [&]<class R> {
+		modern::audio::layers::with_row<Rows...>(state.layers[0].engine.index(), [&]<class R> {
 			for (const plugin::FloatParam& row : R::params()) {
 				p.params[p.count++] = row;
 			}
@@ -653,14 +653,15 @@ private:
 	/// Frees the generations the audio tier retired (interaction tier).
 	void reclaim() {
 		for (Gen& g : gens_) {
-			if (g.phase.load(std::memory_order_acquire) == Phase::Retired) {
+			if (g.phase.load(std::memory_order_acquire) == modern::audio::layers::Phase::Retired) {
 				g.free(*host_);
 			}
 		}
 	}
 	[[nodiscard]] int free_generation() const {
 		for (std::size_t i = 0; i < gens_.size(); ++i) {
-			if (gens_[i].phase.load(std::memory_order_acquire) == Phase::Free && static_cast<int>(i) != latest_) {
+			if (gens_[i].phase.load(std::memory_order_acquire) == modern::audio::layers::Phase::Free
+			    && static_cast<int>(i) != latest_) {
 				return static_cast<int>(i);
 			}
 		}
@@ -683,12 +684,13 @@ private:
 		}
 		if (!any) {
 			// No layer plays it: it ends as it starts, and books nothing.
-			report(Note{.note_id = e.note_id, .port = e.port, .channel = e.channel, .key = e.key});
+			report(
+			    modern::audio::layers::Note{.note_id = e.note_id, .port = e.port, .channel = e.channel, .key = e.key});
 			return;
 		}
 		host_->admit(marginal_cost());
-		Note evicted;
-		Note& note = notes_.start(e, evicted);
+		modern::audio::layers::Note evicted;
+		modern::audio::layers::Note& note = notes_.start(e, evicted);
 		if (evicted.live) {
 			// The note map was full: its oldest note fades and ends, so no voice is left that no note can release.
 			fade_note(g, evicted);
@@ -718,17 +720,19 @@ private:
 		notes_.started(note);
 	}
 	void on(const plugin::NoteOff& e, uint32_t offset) {
-		notes_.for_each_match(e.note_id, e.port, e.channel, e.key, [&](Note& n) { notes_.release(n); });
+		notes_.for_each_match(e.note_id, e.port, e.channel, e.key,
+		                      [&](modern::audio::layers::Note& n) { notes_.release(n); });
 		for_layer_voices(e.note_id, e.port, e.channel, e.key,
 		                 [offset](auto& pool, uint32_t voice) { pool.release(voice, offset); });
 	}
 	void on(const plugin::NoteChoke& e, uint32_t offset) {
-		notes_.for_each_match(e.note_id, e.port, e.channel, e.key, [&](Note& n) { notes_.release(n); });
+		notes_.for_each_match(e.note_id, e.port, e.channel, e.key,
+		                      [&](modern::audio::layers::Note& n) { notes_.release(n); });
 		for_layer_voices(e.note_id, e.port, e.channel, e.key,
 		                 [offset](auto& pool, uint32_t voice) { pool.fade(voice, offset); });
 	}
 	void on(const plugin::NoteExpression& e, uint32_t /*offset*/) {
-		notes_.for_each_match(e.note_id, e.port, e.channel, e.key, [&](Note& n) {
+		notes_.for_each_match(e.note_id, e.port, e.channel, e.key, [&](modern::audio::layers::Note& n) {
 			switch (e.dim) {
 			case plugin::ExpressionDim::Tuning:
 				n.tuning = e.value;
@@ -824,11 +828,12 @@ private:
 	/// the host was shown: a state set while inactive, or handed over and not yet taken, included), or null.
 	[[nodiscard]] const plugin::FloatParam* setting_param(uint32_t layer, uint32_t local) const {
 		const plugin::FloatParam* found = nullptr;
-		with_row<Rows...>(static_cast<std::size_t>(settings_row_[layer].load(std::memory_order_acquire)), [&]<class R> {
-			for (const plugin::FloatParam& p : R::params()) {
-				found = p.id.value == local && p.flags.has(plugin::ParamFlag::Setting) ? &p : found;
-			}
-		});
+		modern::audio::layers::with_row<Rows...>(
+		    static_cast<std::size_t>(settings_row_[layer].load(std::memory_order_acquire)), [&]<class R> {
+			    for (const plugin::FloatParam& p : R::params()) {
+				    found = p.id.value == local && p.flags.has(plugin::ParamFlag::Setting) ? &p : found;
+			    }
+		    });
 		return found;
 	}
 
@@ -848,7 +853,7 @@ private:
 				if (!next) {
 					next = state_; // the newest: a state handed over and not yet taken included
 				}
-				with_row<Rows...>(next->layers[l].engine.index(), [&]<class R> {
+				modern::audio::layers::with_row<Rows...>(next->layers[l].engine.index(), [&]<class R> {
 					if constexpr (requires(R::Sound& s) { R::set_setting(s, plugin::ParamId{}, 0.f); }) {
 						changed = R::set_setting(std::get<typename R::Sound>(next->layers[l].engine),
 						                         plugin::ParamId{static_cast<uint32_t>(local)}, static_cast<float>(v))
@@ -866,7 +871,7 @@ private:
 
 	/// @p v held to the range of row param @p local of the row whose values layer @p layer holds.
 	[[nodiscard]] float clamp_row_value(uint32_t layer, uint32_t local, float v) const {
-		with_row<Rows...>(static_cast<std::size_t>(values_row_[layer]), [&]<class R> {
+		modern::audio::layers::with_row<Rows...>(static_cast<std::size_t>(values_row_[layer]), [&]<class R> {
 			for (const plugin::FloatParam& p : R::params()) {
 				if (p.id.value == local) {
 					v = std::clamp(v, p.min, p.max);
@@ -877,9 +882,9 @@ private:
 	}
 
 	/// Fades every voice @p note plays in @p g's pools.
-	void fade_note(Gen& g, const Note& note) {
+	void fade_note(Gen& g, const modern::audio::layers::Note& note) {
 		for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
-			const LayerVoice v = note.voices[l];
+			const modern::audio::layers::LayerVoice v = note.voices[l];
 			if (v.pool == nullptr) {
 				continue;
 			}
@@ -907,9 +912,9 @@ private:
 			return;
 		}
 		Gen& g = gens_[static_cast<std::size_t>(current_)];
-		notes_.for_each_match(note_id, port, channel, key, [&](Note& n) {
+		notes_.for_each_match(note_id, port, channel, key, [&](modern::audio::layers::Note& n) {
 			for (std::size_t l = 0; l < modern::state::kMaxLayers; ++l) {
-				const LayerVoice v = n.voices[l];
+				const modern::audio::layers::LayerVoice v = n.voices[l];
 				if (v.pool == nullptr) {
 					continue;
 				}
@@ -931,7 +936,7 @@ private:
 		std::array<bool, modern::state::kMaxLayers> fading_done{};
 		chain_status_.fill(plugin::Status::Sleep);
 		// The watched layer of the playing generation reports into the host's record this block
-		LayerRun<Rows...>* watched =
+		modern::audio::layers::LayerRun<Rows...>* watched =
 		    g != nullptr && out.engine_view != nullptr && out.engine_view_layer < g->layer_count
 		        ? &g->layers[out.engine_view_layer]
 		        : nullptr;
@@ -939,7 +944,7 @@ private:
 			watched->view = out.engine_view;
 		}
 		for (std::size_t l = 0; g != nullptr && l < g->layer_count; ++l) {
-			LayerRun<Rows...>& run = g->layers[l];
+			modern::audio::layers::LayerRun<Rows...>& run = g->layers[l];
 			run.rebuild_if_dirty(g->state.layers[l], values_.row[l], context_);
 			effects::SlotChain* chain = g->chains[l] ? &*g->chains[l] : nullptr;
 			// The block a generation without a chain here replaces one with: the old chain fades out over it
@@ -952,7 +957,7 @@ private:
 			fading_done[l] = render_chained(*g, f, l, chain, n, out);
 		}
 		for (std::size_t l = 0; f != nullptr && l < f->layer_count; ++l) {
-			LayerRun<Rows...>& run = f->layers[l];
+			modern::audio::layers::LayerRun<Rows...>& run = f->layers[l];
 			if (run.handed_on || fading_done[l]) {
 				continue;
 			}
@@ -986,7 +991,7 @@ private:
 		const std::span<float> right{layer_right_.data(), n};
 		std::ranges::fill(left, 0.f);
 		std::ranges::fill(right, 0.f);
-		LayerRun<Rows...>& run = g.layers[l];
+		modern::audio::layers::LayerRun<Rows...>& run = g.layers[l];
 		run.render(n, values_, l, context_, notes_, clock_, left, right);
 		retire_voices(run);
 		const bool predecessor = f != nullptr && l < f->layer_count;
@@ -1006,9 +1011,9 @@ private:
 	}
 
 	/// The notes of @p run's retired voices end.
-	void retire_voices(LayerRun<Rows...>& run) {
+	void retire_voices(modern::audio::layers::LayerRun<Rows...>& run) {
 		run.for_each_retired([&](const void* pool, uint32_t voice) {
-			notes_.retire(pool, voice, [&](const Note& note) { report(note); });
+			notes_.retire(pool, voice, [&](const modern::audio::layers::Note& note) { report(note); });
 		});
 	}
 
@@ -1036,7 +1041,7 @@ private:
 		}
 	}
 
-	void report(const Note& note) {
+	void report(const modern::audio::layers::Note& note) {
 		if (ends_ != nullptr) {
 			std::ignore = ends_->push(note.end());
 		}
@@ -1065,8 +1070,8 @@ private:
 	int fading_ = -1;              ///< The generation replaced at this block's edge (audio tier).
 	int latest_ = -1;              ///< The generation last handed over (interaction tier).
 	std::atomic<int> pending_{-1}; ///< A generation set_state built that the audio tier has not taken.
-	NoteMap notes_;
-	LayerValues values_{};                                    ///< The params' values (audio tier).
+	modern::audio::layers::NoteMap notes_;
+	modern::audio::layers::LayerValues values_{};             ///< The params' values (audio tier).
 	std::array<int, modern::state::kMaxLayers> values_row_{}; ///< The row whose params each layer's values hold.
 	static constexpr uint32_t kNoSetting = base::numeric::kMaxOf<uint32_t>; ///< No setting value waiting.
 	/// Each layer's setting values the audio tier took and the interaction tier has yet to write into the state
@@ -1094,7 +1099,7 @@ private:
 	std::array<HeldSlotValue, 256> held_{};                  ///< Slot values held for the next take-over (audio tier).
 	std::size_t held_count_ = 0;                             ///< The slots the values follow.
 	std::optional<plugin::clap::EffectHost<H>> effect_host_; ///< The slots' host while active.
-	SlotHost slot_host_{};                                   ///< What generations build chains with.
+	modern::audio::layers::SlotHost slot_host_{};            ///< What generations build chains with.
 	plugin::Transport transport_{};                          ///< This block's, as the chains take it.
 	bool swapped_ = false;                                   ///< This block took a new generation.
 	std::array<plugin::Status, modern::state::kMaxLayers> chain_status_{plugin::Status::Sleep, plugin::Status::Sleep,

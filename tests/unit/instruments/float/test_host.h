@@ -39,6 +39,7 @@ import deluge.dsp.fp.envelope;
 namespace spec_float {
 
 using namespace deluge::instruments::fp;
+using namespace deluge::instruments::modern::audio::layers;
 using namespace deluge::instruments::modern::audio::rows;
 using namespace deluge::instruments::modern::state;
 namespace plugin = deluge::plugin;

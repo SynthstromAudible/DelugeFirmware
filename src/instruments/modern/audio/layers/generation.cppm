@@ -15,38 +15,41 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
-#include "instruments/float/notes.h"
-#include "plugin/types/activate.h"
-#include "plugin/types/float_param.h"
-#include "plugin/types/resource.h"
-import deluge.instruments.modern.audio.layers;
-import deluge.instruments.modern.audio.rows;
-import deluge.instruments.modern.state;
 #include "plugin/events.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/engine_view.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
 #include "plugin/types/placement.h"
-import deluge.instruments.modern.audio.matrix;
-import deluge.instruments.modern.audio.pool;
-
-import std.compat;
+#include "plugin/types/resource.h"
 #include <clap/host.h>
-import deluge.dsp.drivers;
-import deluge.dsp.vector;
-import deluge.dsp.fp.envelope;
-import deluge.base.text.number_format;
 
 /// @file
 /// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on
 /// the interaction tier, played on the audio tier, retired after the block that replaced it, freed on the
 /// interaction tier.
-namespace deluge::instruments::fp {
+export module deluge.instruments.modern.audio.layers:generation;
 
-namespace mf = instruments::modern::audio::matrix;
+import std.compat;
+import deluge.base.text.number_format;
+import deluge.dsp.drivers;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.vector;
+import deluge.instruments.modern.audio.matrix;
+import deluge.instruments.modern.audio.pool;
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.state;
+import :params;
+import :destinations;
+import :notes;
+
+export namespace deluge::instruments::modern::audio::layers {
+
+namespace matrix = instruments::modern::audio::matrix;
 
 /// @brief The params' values the audio tier reads.
 struct LayerValues {
@@ -79,7 +82,7 @@ struct LeasePath {
 	    modern::state::kPathLength + 32; ///< A path, `@` and a rate's ten digits, with room.
 	std::array<char, kCapacity> text{};
 	std::size_t size = 0;
-	[[nodiscard]] std::string_view view() const { return {text.data(), size}; }
+	[[nodiscard]] constexpr std::string_view view() const { return {text.data(), size}; }
 };
 
 /// @brief The path a layer's table request names: a built-in's with its read rate in Hz (`builtin:<name>@<rate>`),
@@ -115,7 +118,7 @@ enum class AmpMode : uint8_t { None, Pooled, Hold, Gate };
 template <class V>
 struct PartModT {
 	using U = dsp::U32Of<V>;
-	std::array<mf::LfoBank<V>, 4> lfos{};        ///< Its part LFOs.
+	std::array<matrix::LfoBank<V>, 4> lfos{};    ///< Its part LFOs.
 	std::array<std::array<U, 3>, 4> lfo_stamp{}; ///< The settings each LFO was started with (lfo_stamp()).
 	std::array<V, 4> lfo_started{};              ///< 1 once each has started.
 	std::array<dsp::fp::EnvBank<V>, 4> envs{};   ///< Its part envelopes.
@@ -142,13 +145,13 @@ struct LaneInput {
 };
 
 /// @brief An LFO's settings as words, exactly: equal words are the same kind (no restart).
-[[nodiscard]] inline std::array<uint32_t, 3> lfo_stamp(const mf::LfoSettings& s) {
+[[nodiscard]] inline std::array<uint32_t, 3> lfo_stamp(const matrix::LfoSettings& s) {
 	return {static_cast<uint32_t>(s.scope) | (static_cast<uint32_t>(s.trigger) << 8U)
 	            | (static_cast<uint32_t>(s.sync) << 16U) | (static_cast<uint32_t>(s.feel) << 24U),
 	        static_cast<uint32_t>(s.shape), std::bit_cast<uint32_t>(s.phase)};
 }
 /// @brief An envelope's settings as words, exactly.
-[[nodiscard]] inline std::array<uint32_t, 4> env_stamp(const mf::EnvSettings& s) {
+[[nodiscard]] inline std::array<uint32_t, 4> env_stamp(const matrix::EnvSettings& s) {
 	return {static_cast<uint32_t>(s.kind) | (static_cast<uint32_t>(s.scope) << 8U)
 	            | (static_cast<uint32_t>(s.retrigger) << 16U) | (static_cast<uint32_t>(s.legato) << 24U),
 	        std::bit_cast<uint32_t>(s.attack_curve), std::bit_cast<uint32_t>(s.decay_curve),
@@ -176,8 +179,8 @@ void set_stamp(std::array<U, K>& stored, std::size_t k, const std::array<uint32_
 /// pool keeps them running: each LFO with the kind it was started as, the restarts so far (each restart draws anew),
 /// and the envelopes' params as the last pass left them.
 struct LayerMod {
-	mf::LfoBank<dsp::Pack<float, 4>> lfos{}; ///< Its four layer LFOs, one per lane.
-	std::array<mf::LfoSettings, 4> kinds{};
+	matrix::LfoBank<dsp::Pack<float, 4>> lfos{}; ///< Its four layer LFOs, one per lane.
+	std::array<matrix::LfoSettings, 4> kinds{};
 	std::array<bool, 4> started{};
 	uint32_t restarts = 0;
 	dsp::fp::EnvBank<dsp::Pack<float, 4>> envs{}; ///< Its four layer envelopes, one per lane.
@@ -250,13 +253,13 @@ struct LayerRun {
 	/// The layer's mod matrix: its program (built with the generation), its LFOs' and envelopes' kinds, and its
 	/// destinations' places: the row's params first (row_count of them), then level, pan, the four LFO rates, the
 	/// parts' gain (row_count + 6) and the envelopes' params (row_count + 7 + 5·envelope + stage).
-	mf::Program program{};
-	std::array<mf::LfoSettings, 4> lfos{};
-	std::array<mf::EnvSettings, 4> envelopes{};
+	matrix::Program program{};
+	std::array<matrix::LfoSettings, 4> lfos{};
+	std::array<matrix::EnvSettings, 4> envelopes{};
 	std::size_t row_count = 0;
 	LayerMod* layer_mod = nullptr; ///< The layer LFOs and envelopes, in the pool's allocation.
 	/// The layer pass's values (audio tier).
-	std::array<float, mf::kMaxDestinations> layer_values{};
+	std::array<float, matrix::kMaxDestinations> layer_values{};
 	/// What the amp program new parts start from was last built from: ENV 1's base params and settings (audio tier).
 	std::array<float, 5> amp_base_params{};
 	std::array<uint32_t, 4> amp_base_stamp{};
@@ -288,14 +291,14 @@ struct LayerRun {
 		float min = 0.f;
 		float max = 1.f;
 	};
-	mf::Program slot_program{};
-	std::array<SlotTarget, modern::audio::layers::kMaxSlotDestinations> slot_targets{};
+	matrix::Program slot_program{};
+	std::array<SlotTarget, kMaxSlotDestinations> slot_targets{};
 	std::size_t slot_target_count = 0;
 	/// The values last handed each slot, by position and index; NaN until handed (audio tier).
 	LayerValues::SlotValues slot_sent{};
 	/// The layer pass's sources and depths, which the slot program reads (audio tier).
-	mf::Sources slot_sources{};
-	std::array<float, mf::kDepthSlots> slot_depths{};
+	matrix::Sources slot_sources{};
+	std::array<float, matrix::kDepthSlots> slot_depths{};
 
 	/// @brief The matrix for @p layer under row R (interaction tier), its slot program's included. @return false when
 	/// the matrix refuses its cables.
@@ -303,13 +306,13 @@ struct LayerRun {
 	bool set_matrix(const Layer& layer) {
 		lfos = layer.lfos;
 		envelopes = layer.envelopes;
-		row_count = modern::audio::layers::LayerDestinations<R>{layer.lfos, layer.envelopes}.row_count;
-		const modern::audio::layers::LayerSlots slots{layer.slots};
+		row_count = LayerDestinations<R>{layer.lfos, layer.envelopes}.row_count;
+		const LayerSlots slots{layer.slots};
 		slot_target_count = 0;
 		for (std::size_t k = 0; k < slots.count; ++k) {
 			const std::span<const plugin::FloatParam> params = slots.slots[k].params;
 			for (std::size_t i = 0; i < params.size() && slot_target_count < slot_targets.size(); ++i) {
-				if (const std::optional<uint32_t> index = modern::audio::layers::slot_index(params[i], i)) {
+				if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
 					slot_targets[slot_target_count++] = {.position = static_cast<uint8_t>(k),
 					                                     .index = static_cast<uint8_t>(*index),
 					                                     .param = params[i].id,
@@ -321,8 +324,8 @@ struct LayerRun {
 		for (auto& slot : slot_sent) {
 			slot.fill(std::numeric_limits<float>::quiet_NaN());
 		}
-		return modern::audio::layers::compile_layer<R>(layer, program) == mf::CompileError::None
-		       && modern::audio::layers::compile_slots(layer, slots.view(), slot_program) == mf::CompileError::None;
+		return compile_layer<R>(layer, program) == matrix::CompileError::None
+		       && compile_slots(layer, slots.view(), slot_program) == matrix::CompileError::None;
 	}
 
 	/// @brief The slots' values this block (audio tier, after the layer pass): each slot param's value plus the host's
@@ -331,15 +334,15 @@ struct LayerRun {
 	template <std::size_t N>
 	void slot_events(const LayerValues& values, std::size_t l,
 	                 std::array<plugin::EventList<N>, effects::kMaxSlots>& out) {
-		std::array<float, mf::kMaxDestinations> bases{};
+		std::array<float, matrix::kMaxDestinations> bases{};
 		for (std::size_t d = 0; d < slot_target_count; ++d) {
 			const SlotTarget& t = slot_targets[d];
 			bases[d] =
 			    std::clamp(values.slot[l][t.position][t.index] + values.slot_mod[l][t.position][t.index], t.min, t.max);
 		}
-		std::array<float, mf::kMaxDestinations> now = bases;
-		if (slot_program.pass[std::to_underlying(mf::ModScope::Layer)].num_param > 0) {
-			mf::evaluate(slot_program, mf::ModScope::Layer, slot_sources, slot_depths, bases, now);
+		std::array<float, matrix::kMaxDestinations> now = bases;
+		if (slot_program.pass[std::to_underlying(matrix::ModScope::Layer)].num_param > 0) {
+			matrix::evaluate(slot_program, matrix::ModScope::Layer, slot_sources, slot_depths, bases, now);
 		}
 		for (std::size_t d = 0; d < slot_target_count; ++d) {
 			const SlotTarget& t = slot_targets[d];
@@ -517,7 +520,7 @@ struct LayerRun {
 	/// layer pass and layer LFOs first, then each part's pass as the pool asks for its controls; a part's level and
 	/// pan, modulated, are its mix gains.
 	void render(uint32_t n, const LayerValues& values, std::size_t l, const modern::audio::rows::RowContext& context,
-	            const NoteMap& notes, const mf::Clock& clock, std::span<float> left, std::span<float> right) {
+	            const NoteMap& notes, const matrix::Clock& clock, std::span<float> left, std::span<float> right) {
 		std::visit(
 		    [&]<class P>(P& p) {
 			    if constexpr (!std::same_as<P, std::monostate>) {
@@ -564,7 +567,7 @@ struct LayerRun {
 					        using V = std::remove_cvref_t<decltype(state.mix)>;
 					        // Written for the program's destinations, read for no others: no value-initialisation
 					        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): part_pass writes what is read
-					        std::array<V, mf::kMaxDestinations> modulated;
+					        std::array<V, matrix::kMaxDestinations> modulated;
 					        part_pass(pass, std::span<const LaneInput, kN>{lanes}, state, samples, context, clock,
 							          modulated);
 					        // The row's values by id, as V: the layer's, each part destination's modulated
@@ -695,8 +698,8 @@ struct LayerRun {
 	/// hold or a gate when the mode changes. A released part entering ENV 1's program or a gate is released again.
 	template <class R, class V, class Settings>
 	void hand_amp(const R::Sound& sound, bool released, PartModT<V>& state, std::size_t k,
-	              const std::array<V, mf::kMaxDestinations>& modulated, const modern::audio::rows::RowContext& context,
-	              Settings& settings) const {
+	              const std::array<V, matrix::kMaxDestinations>& modulated,
+	              const modern::audio::rows::RowContext& context, Settings& settings) const {
 		const AmpMode mode = amp_mode_at(dsp::lane_of(state.amp_depth, k));
 		const auto was = static_cast<AmpMode>(static_cast<int>(dsp::lane_of(state.amp_mode, k)));
 		dsp::put_lane(state.amp_mode, k, static_cast<float>(std::to_underlying(mode)));
@@ -734,7 +737,7 @@ struct LayerRun {
 			if ((envs & (1U << e)) == 0) {
 				continue;
 			}
-			const bool part = envelopes[e].scope == mf::ModScope::Part;
+			const bool part = envelopes[e].scope == matrix::ModScope::Part;
 			if (!(part ? dsp::fp::env_resting(state.envs[e], k) : dsp::fp::env_resting(layer_mod->envs, e))) {
 				return false;
 			}
@@ -756,15 +759,15 @@ struct LayerRun {
 
 	/// Whether a cable reads LFO @p k: one no cable reads is neither started nor moved on.
 	[[nodiscard]] bool reads_lfo(std::size_t k) const {
-		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::Lfo1) + k));
+		return program.reads(static_cast<matrix::Source>(std::to_underlying(matrix::Source::Lfo1) + k));
 	}
 	/// Whether layer envelope @p k runs: a layer-wide one a cable reads.
 	[[nodiscard]] bool layer_envelope_runs(std::size_t k) const {
-		return envelopes[k].scope == mf::ModScope::Layer && reads_env(k);
+		return envelopes[k].scope == matrix::ModScope::Layer && reads_env(k);
 	}
 	/// Whether a cable reads envelope @p k: one no cable reads is neither started nor moved on.
 	[[nodiscard]] bool reads_env(std::size_t k) const {
-		return program.reads(static_cast<mf::Source>(std::to_underlying(mf::Source::Env1) + k));
+		return program.reads(static_cast<matrix::Source>(std::to_underlying(matrix::Source::Env1) + k));
 	}
 	/// Envelope @p k 's program from its params in @p values (by destination).
 	[[nodiscard]] dsp::fp::Program env_program_of(std::size_t k, std::span<const float> values,
@@ -774,7 +777,7 @@ struct LayerRun {
 	/// Envelope @p k 's program from its five params (attack, hold, decay, sustain, release).
 	[[nodiscard]] dsp::fp::Program env_program_from(std::size_t k, std::span<const float> five,
 	                                                const modern::audio::rows::RowContext& context) const {
-		return mf::env_program(
+		return matrix::env_program(
 		    envelopes[k],
 		    {.attack = five[0], .hold = five[1], .decay = five[2], .sustain = five[3], .release = five[4]},
 		    context.sample_rate);
@@ -782,23 +785,23 @@ struct LayerRun {
 
 	/// What a block's part passes share: the destinations' bases, the depth slots, the layer's sources.
 	struct Pass {
-		std::array<float, mf::kMaxDestinations> bases{};
-		std::array<float, mf::kDepthSlots> depths{};
-		mf::Sources sources{};
-		mf::Clock next{}; ///< The clock at the next block's first sample.
+		std::array<float, matrix::kMaxDestinations> bases{};
+		std::array<float, matrix::kDepthSlots> depths{};
+		matrix::Sources sources{};
+		matrix::Clock next{}; ///< The clock at the next block's first sample.
 	};
 
 	/// The layer pass: bases (each value plus the host's modulation), the layer LFOs started or restarted and read, the
 	/// layer destinations evaluated, the layer LFOs advanced at their (modulated) rates.
 	[[nodiscard]] Pass layer_pass(uint32_t n, const LayerValues& values, std::size_t l,
-	                              const modern::audio::rows::RowContext& context, const mf::Clock& clock,
+	                              const modern::audio::rows::RowContext& context, const matrix::Clock& clock,
 	                              std::size_t held, const NoteMap& notes) {
 		Pass pass;
 		// The layer's note sources, in semitones / 127: a depth-1 cable onto a 0–127 param gives the note
-		pass.sources[std::to_underlying(mf::Source::LastNote)] = notes.last_note(l) / 127.f;
-		pass.sources[std::to_underlying(mf::Source::LowestHeldNote)] = notes.lowest_held(l) / 127.f;
+		pass.sources[std::to_underlying(matrix::Source::LastNote)] = notes.last_note(l) / 127.f;
+		pass.sources[std::to_underlying(matrix::Source::LowestHeldNote)] = notes.lowest_held(l) / 127.f;
 		for (std::size_t d = 0; d < program.num_dests; ++d) {
-			const mf::Destination& dest = program.dests[d];
+			const matrix::Destination& dest = program.dests[d];
 			const float v = dest.id < modern::state::kMaxRowParams
 			                    ? values.row[l][dest.id] + values.row_mod[l][dest.id]
 			                    : values.own[l][dest.id - modern::state::kLevelParam]
@@ -806,33 +809,35 @@ struct LayerRun {
 			pass.bases[d] = std::clamp(v, dest.space.min, dest.space.max);
 		}
 		// The host's modulation reaches the depths and macros as it reaches every param: a knob moved
-		for (std::size_t k = 0; k < mf::kDepthSlots; ++k) {
+		for (std::size_t k = 0; k < matrix::kDepthSlots; ++k) {
 			pass.depths[k] = std::clamp(values.own[l][2 + k] + values.own_mod[l][2 + k], -1.f, 1.f);
 		}
 		for (std::size_t k = 0; k < 4; ++k) {
-			pass.sources[std::to_underlying(mf::Source::Macro1) + k] =
+			pass.sources[std::to_underlying(matrix::Source::Macro1) + k] =
 			    std::clamp(values.own[l][18 + k] + values.own_mod[l][18 + k], 0.f, 1.f);
 		}
 		LayerMod& mod = *layer_mod;
 		bool any_layer_lfo = false;
 		for (std::size_t k = 0; k < 4; ++k) {
-			const mf::LfoSettings& lfo = lfos[k];
-			if (lfo.scope != mf::ModScope::Layer || !reads_lfo(k)) {
+			const matrix::LfoSettings& lfo = lfos[k];
+			if (lfo.scope != matrix::ModScope::Layer || !reads_lfo(k)) {
 				continue;
 			}
 			any_layer_lfo = true;
-			if (!mod.started[k] || !(mod.kinds[k] == lfo) || (note_started && lfo.trigger == mf::LfoTrigger::Note)) {
-				const uint32_t seed = mf::hash32(static_cast<uint32_t>((l << 8U) | k) ^ (++mod.restarts * 0x9E3779B9U));
-				mf::lfo_start(lfo, mod.lfos, seed, clock, k);
+			if (!mod.started[k] || !(mod.kinds[k] == lfo)
+			    || (note_started && lfo.trigger == matrix::LfoTrigger::Note)) {
+				const uint32_t seed =
+				    matrix::hash32(static_cast<uint32_t>((l << 8U) | k) ^ (++mod.restarts * 0x9E3779B9U));
+				matrix::lfo_start(lfo, mod.lfos, seed, clock, k);
 				mod.kinds[k] = lfo;
 				mod.started[k] = true;
 			}
 		}
 		if (any_layer_lfo) {
-			const std::array<float, 4> v = mf::lfo_values(lfos, mod.lfos);
+			const std::array<float, 4> v = matrix::lfo_values(lfos, mod.lfos);
 			for (std::size_t k = 0; k < 4; ++k) {
-				if (lfos[k].scope == mf::ModScope::Layer && reads_lfo(k)) {
-					pass.sources[std::to_underlying(mf::Source::Lfo1) + k] = v[k];
+				if (lfos[k].scope == matrix::ModScope::Layer && reads_lfo(k)) {
+					pass.sources[std::to_underlying(matrix::Source::Lfo1) + k] = v[k];
 				}
 			}
 		}
@@ -841,7 +846,7 @@ struct LayerRun {
 		slot_sources = pass.sources;
 		slot_depths = pass.depths;
 		layer_values = pass.bases;
-		mf::evaluate(program, mf::ModScope::Layer, pass.sources, pass.depths, pass.bases, layer_values);
+		matrix::evaluate(program, matrix::ModScope::Layer, pass.sources, pass.depths, pass.bases, layer_values);
 		std::copy_n(layer_values.begin() + static_cast<std::ptrdiff_t>(row_count + 7), mod.env_values.size(),
 		            mod.env_values.begin());
 		mod.env_values_known = true;
@@ -851,9 +856,9 @@ struct LayerRun {
 			                  / (60.0 * static_cast<double>(context.sample_rate));
 		}
 		for (std::size_t k = 0; k < 4; ++k) {
-			if (lfos[k].scope == mf::ModScope::Layer && reads_lfo(k)) {
-				const float hz = mf::lfo_hz(lfos[k], layer_values[row_count + 2 + k], clock);
-				mf::lfo_advance(lfos[k], mod.lfos, hz, n, context.sample_rate, pass.next, k);
+			if (lfos[k].scope == matrix::ModScope::Layer && reads_lfo(k)) {
+				const float hz = matrix::lfo_hz(lfos[k], layer_values[row_count + 2 + k], clock);
+				matrix::lfo_advance(lfos[k], mod.lfos, hz, n, context.sample_rate, pass.next, k);
 			}
 		}
 		return pass;
@@ -874,7 +879,7 @@ struct LayerRun {
 			if (!layer_envelope_runs(k)) {
 				continue;
 			}
-			const mf::EnvSettings& env = envelopes[k];
+			const matrix::EnvSettings& env = envelopes[k];
 			// The last pass's params, kept with the pool (a new state that keeps it keeps them); the bases at first
 			programs[k] = mod.env_values_known
 			                  ? env_program_from(k, std::span<const float>{mod.env_values}.subspan(5 * k, 5), context)
@@ -895,7 +900,7 @@ struct LayerRun {
 		dsp::fp::env_advance<dsp::Pack<float, 4>>(programs, mod.envs, n, release_at);
 		for (std::size_t k = 0; k < 4; ++k) {
 			if (layer_envelope_runs(k)) {
-				pass.sources[std::to_underlying(mf::Source::Env1) + k] = mod.envs.level.get(k);
+				pass.sources[std::to_underlying(matrix::Source::Env1) + k] = mod.envs.level.get(k);
 			}
 		}
 	}
@@ -906,8 +911,8 @@ struct LayerRun {
 	/// @p state.
 	template <class V, std::size_t N>
 	void part_pass(const Pass& pass, std::span<const LaneInput, N> lanes, PartModT<V>& state, uint32_t n,
-	               const modern::audio::rows::RowContext& context, const mf::Clock& clock,
-	               std::array<V, mf::kMaxDestinations>& modulated) const {
+	               const modern::audio::rows::RowContext& context, const matrix::Clock& clock,
+	               std::array<V, matrix::kMaxDestinations>& modulated) const {
 		// The pool starts a new part's state value-initialised and moves it with its part: a lane not yet started is a
 		// new part's
 		std::array<bool, N> fresh{};
@@ -917,15 +922,15 @@ struct LayerRun {
 				dsp::put_lane(state.started, k, 1.f);
 			}
 		}
-		mf::SourcesT<V> sources = note_sources<V>(pass, lanes);
+		matrix::SourcesT<V> sources = note_sources<V>(pass, lanes);
 		start_part_lfos(lanes, state, clock, sources);
 		part_envelopes(state, lanes, fresh, n, context, sources,
 		               program.pooled >= 0 && pass.depths[program.pooled_slot] == 1.f);
 		for (std::size_t d = 0; d < program.num_dests; ++d) {
 			modulated[d] = V{layer_values[d]};
 		}
-		mf::evaluate_lanes<V>(program, mf::ModScope::Part, sources, pass.depths, pass.bases, modulated,
-		                      &state.amp_depth);
+		matrix::evaluate_lanes<V>(program, matrix::ModScope::Part, sources, pass.depths, pass.bases, modulated,
+		                          &state.amp_depth);
 		// What later blocks read: the mix, the envelopes' params
 		state.mix = modulated[row_count] * modulated[row_count + 6];
 		state.pan = modulated[row_count + 1];
@@ -936,23 +941,24 @@ struct LayerRun {
 	}
 	/// The sources of a bank's lanes: the layer's in every lane, the note's own per lane.
 	template <class V, std::size_t N>
-	[[nodiscard]] static mf::SourcesT<V> note_sources(const Pass& pass, std::span<const LaneInput, N> lanes) {
-		mf::SourcesT<V> sources{};
-		for (std::size_t s = 0; s < mf::kSourceCount; ++s) {
+	[[nodiscard]] static matrix::SourcesT<V> note_sources(const Pass& pass, std::span<const LaneInput, N> lanes) {
+		matrix::SourcesT<V> sources{};
+		for (std::size_t s = 0; s < matrix::kSourceCount; ++s) {
 			sources[s] = V{pass.sources[s]};
 		}
-		const auto at = [&](mf::Source s) -> V& { return sources[std::to_underlying(s)]; };
+		const auto at = [&](matrix::Source s) -> V& { return sources[std::to_underlying(s)]; };
 		for (std::size_t k = 0; k < N; ++k) {
 			const modern::audio::rows::PartInput& input = lanes[k].input;
 			const instruments::modern::audio::pool::NoteOn& on = input.on;
 			const uint32_t voice = lanes[k].voice;
-			dsp::put_lane(at(mf::Source::Velocity), k, on.velocity);
-			dsp::put_lane(at(mf::Source::Note), k, std::clamp((on.note - 60.f) / 64.f, -1.f, 1.f));
-			dsp::put_lane(at(mf::Source::MpeX), k, std::clamp(input.tuning / 48.f, -1.f, 1.f));
-			dsp::put_lane(at(mf::Source::MpeY), k, input.brightness);
-			dsp::put_lane(at(mf::Source::MpeZ), k, input.pressure);
-			dsp::put_lane(at(mf::Source::Random), k, mf::draw(mf::hash32((voice * 0x9E3779B9U) ^ on.unison_part), 0));
-			dsp::put_lane(at(mf::Source::Unison), k,
+			dsp::put_lane(at(matrix::Source::Velocity), k, on.velocity);
+			dsp::put_lane(at(matrix::Source::Note), k, std::clamp((on.note - 60.f) / 64.f, -1.f, 1.f));
+			dsp::put_lane(at(matrix::Source::MpeX), k, std::clamp(input.tuning / 48.f, -1.f, 1.f));
+			dsp::put_lane(at(matrix::Source::MpeY), k, input.brightness);
+			dsp::put_lane(at(matrix::Source::MpeZ), k, input.pressure);
+			dsp::put_lane(at(matrix::Source::Random), k,
+			              matrix::draw(matrix::hash32((voice * 0x9E3779B9U) ^ on.unison_part), 0));
+			dsp::put_lane(at(matrix::Source::Unison), k,
 			              on.unison_count > 1
 			                  ? ((2.f * static_cast<float>(on.unison_part)) / static_cast<float>(on.unison_count - 1))
 			                        - 1.f
@@ -963,10 +969,10 @@ struct LayerRun {
 	/// The part LFOs of a bank's lanes (LFO k of every lane in one bank) read into @p sources, each lane started the
 	/// first block a cable reads it and again when its kind changes.
 	template <class V, std::size_t N>
-	void start_part_lfos(std::span<const LaneInput, N> lanes, PartModT<V>& state, const mf::Clock& clock,
-	                     mf::SourcesT<V>& sources) const {
+	void start_part_lfos(std::span<const LaneInput, N> lanes, PartModT<V>& state, const matrix::Clock& clock,
+	                     matrix::SourcesT<V>& sources) const {
 		for (std::size_t e = 0; e < 4; ++e) {
-			if (lfos[e].scope != mf::ModScope::Part || !reads_lfo(e)) {
+			if (lfos[e].scope != matrix::ModScope::Part || !reads_lfo(e)) {
 				continue;
 			}
 			const std::array<uint32_t, 3> stamp = lfo_stamp(lfos[e]);
@@ -976,32 +982,32 @@ struct LayerRun {
 				}
 				if (dsp::lane_of(state.lfo_started[e], k) == 0.f || !holds_stamp(state.lfo_stamp[e], k, stamp)) {
 					const uint32_t seed =
-					    mf::hash32((lanes[k].voice * 0x9E3779B9U) ^ (lanes[k].input.on.unison_part << 16U)
-					               ^ (0x1F3D5B79U * (e + 1)));
-					mf::lfo_start(lfos[e], state.lfos[e], seed, clock, k);
+					    matrix::hash32((lanes[k].voice * 0x9E3779B9U) ^ (lanes[k].input.on.unison_part << 16U)
+					                   ^ (0x1F3D5B79U * (e + 1)));
+					matrix::lfo_start(lfos[e], state.lfos[e], seed, clock, k);
 					set_stamp(state.lfo_stamp[e], k, stamp);
 					dsp::put_lane(state.lfo_started[e], k, 1.f);
 				}
 			}
-			sources[std::to_underlying(mf::Source::Lfo1) + e] = mf::lfo_values(lfos[e], state.lfos[e]);
+			sources[std::to_underlying(matrix::Source::Lfo1) + e] = matrix::lfo_values(lfos[e], state.lfos[e]);
 		}
 	}
 	/// The part LFOs of a bank's lanes on by a block of @p n at each lane's modulated rate.
 	template <class V, std::size_t N>
 	void advance_part_lfos(std::span<const LaneInput, N> lanes, PartModT<V>& state,
-	                       const std::array<V, mf::kMaxDestinations>& modulated, uint32_t n,
-	                       const modern::audio::rows::RowContext& context, const mf::Clock& next,
-	                       const mf::Clock& clock) const {
+	                       const std::array<V, matrix::kMaxDestinations>& modulated, uint32_t n,
+	                       const modern::audio::rows::RowContext& context, const matrix::Clock& next,
+	                       const matrix::Clock& clock) const {
 		for (std::size_t e = 0; e < 4; ++e) {
-			if (lfos[e].scope != mf::ModScope::Part || !reads_lfo(e)) {
+			if (lfos[e].scope != matrix::ModScope::Part || !reads_lfo(e)) {
 				continue;
 			}
 			for (std::size_t k = 0; k < N; ++k) {
 				if (lanes[k].voice == 0) {
 					continue;
 				}
-				const float hz = mf::lfo_hz(lfos[e], dsp::lane_of(modulated[row_count + 2 + e], k), clock);
-				mf::lfo_advance(lfos[e], state.lfos[e], hz, n, context.sample_rate, next, k);
+				const float hz = matrix::lfo_hz(lfos[e], dsp::lane_of(modulated[row_count + 2 + e], k), clock);
+				matrix::lfo_advance(lfos[e], state.lfos[e], hz, n, context.sample_rate, next, k);
 			}
 		}
 	}
@@ -1010,12 +1016,12 @@ struct LayerRun {
 	/// Their levels at the block's end are their sources.
 	template <class V, std::size_t N>
 	void part_envelopes(PartModT<V>& state, std::span<const LaneInput, N> lanes, const std::array<bool, N>& fresh,
-	                    uint32_t n, const modern::audio::rows::RowContext& context, mf::SourcesT<V>& sources,
+	                    uint32_t n, const modern::audio::rows::RowContext& context, matrix::SourcesT<V>& sources,
 	                    bool pass_depth_one) const {
 		// While the pool applies ENV 1 alone (its cable at depth 1, no other reader), its block copy is not needed
 		const bool env1_pooled = program.pooled_alone && pass_depth_one;
 		for (std::size_t e = 0; e < 4; ++e) {
-			if (envelopes[e].scope != mf::ModScope::Part || !reads_env(e) || (e == 0 && env1_pooled)) {
+			if (envelopes[e].scope != matrix::ModScope::Part || !reads_env(e) || (e == 0 && env1_pooled)) {
 				continue;
 			}
 			std::array<dsp::fp::Program, N> programs{};
@@ -1042,7 +1048,7 @@ struct LayerRun {
 				}
 			}
 			dsp::fp::env_advance<V>(programs, state.envs[e], n, release_at);
-			sources[std::to_underlying(mf::Source::Env1) + e] = state.envs[e].level;
+			sources[std::to_underlying(matrix::Source::Env1) + e] = state.envs[e].level;
 		}
 	}
 
@@ -1351,4 +1357,4 @@ private:
 	}
 };
 
-} // namespace deluge::instruments::fp
+} // namespace deluge::instruments::modern::audio::layers

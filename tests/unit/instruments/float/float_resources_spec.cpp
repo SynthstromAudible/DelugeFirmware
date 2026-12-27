@@ -2,7 +2,7 @@
 // generation that leased them, and released when it is freed.
 
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/generation.h"
+import deluge.instruments.modern.audio.layers;
 #include "plugin/types/resource.h"
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
@@ -144,7 +144,7 @@ describe float_resources("the float instrument's wavetables", ${
 	});
 
 	it("forms a lease path in a fixed buffer, without the heap", _ {
-		using deluge::instruments::fp::detail::lease_path;
+		using deluge::instruments::modern::audio::layers::detail::lease_path;
 		static_assert(std::is_trivially_copyable_v<decltype(lease_path("", 0))>);
 		expect(std::string{lease_path("builtin:harmonic-scan", 88200).view()})
 		    .to_equal(std::string{"builtin:harmonic-scan@88200"});

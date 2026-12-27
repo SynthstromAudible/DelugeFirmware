@@ -16,9 +16,12 @@
  */
 
 /// @file
-/// @brief deluge.instruments.modern.audio.layers: what the modern instrument's render reads of a layer: its own
-/// params and slot param ids, and its mod-matrix destinations and programs.
+/// @brief deluge.instruments.modern.audio.layers: the modern instrument's layers as the render plays them: a layer's
+/// own params and slot param ids, its mod-matrix destinations and programs, its notes, and the generation, which the
+/// interaction tier builds and the audio tier plays.
 export module deluge.instruments.modern.audio.layers;
 
 export import :params;
 export import :destinations;
+export import :notes;
+export import :generation;
