@@ -24,6 +24,7 @@
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
@@ -127,7 +128,6 @@ public:
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind_, currentClip(), currentModel())) {
 			return false;
 		}
-		rt.setRootHost(this);
 		// What the guest holds about the root (the menus' greyout arm, the global controls' view): this view now.
 		refreshShellRootFacts();
 		rt.shell().boot();
@@ -143,7 +143,7 @@ public:
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind_, currentClip(), currentModel(), true)) {
 			return;
 		}
-		rt.setRootHost(this);
+		send_play_target(); // what PLAY starts from follows the shell's root
 		refreshShellRootFacts();
 		greyout_ = {};
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);

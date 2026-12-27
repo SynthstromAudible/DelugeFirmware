@@ -72,13 +72,7 @@ allow = [
 # Findings on next when the gate landed, each with its reason. The list only shrinks: an entry that matches no finding
 # fails the gate, so a fixed finding's entry is deleted.
 
-# The render asks the legacy UI stack whether the sample preview or the recorder's screen is up; that code is the
-# GUI's, in SDRAM. The fix is state the render reads (base/notify), not a pin.
-[[known]]
-rule = "hot"
-function = '^getCurrentUI\(\)$'
-reason = "AudioEngine::renderSamplePreview asks the legacy UI stack which UI is open"
-
+# The render asks the GUI whether the sample preview is up; that code is the GUI's, in SDRAM. The fix is state the render reads (base/notify), not a pin.
 [[known]]
 rule = "hot"
 function = '^deluge::gui::ui::samplePreviewUIOpen\(\)$'

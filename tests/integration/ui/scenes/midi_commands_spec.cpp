@@ -14,10 +14,11 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/session_root.h"
 #include "hid/buttons.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -30,6 +31,7 @@
 #include "processing/engines/audio_engine.h"
 #include "project/device_settings.h"
 #include "support/held_gestures.h"
+#include "support/menu_over_root_up.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -67,29 +69,22 @@ SpecCable& cable() {
 	return instance;
 }
 
-/// @brief A UI that is never anything but a bare root.
-struct BareUI final : UI {
-	bool opened() override { return true; }
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
 constexpr uint8_t kNote = 50;
 
-/// @brief The state of the app for one example: a song with no tracks, a bare root UI as the only open UI, no UI mode,
+/// @brief The state of the app for one example: a song with no tracks, the session view as the only open UI, no UI
+/// mode,
 ///        no learned commands but the ones the example binds, nothing playing and nothing recording.
 struct Rig {
 	deluge::test::midi_settings::Held settings;
 	Song* saved_song = currentSong;
 	Song* song = deluge::ui::scenes::spec::detail::make_bare_song();
-	BareUI root;
 	const deluge::ui::shell::Gestures saved_mode = deluge::ui::scenes::spec::staged();
 
 	Rig() {
 		deluge::test::make_current(song);
 		deluge::test::midi_settings::clear_commands();
 		nullifyUIs();
-		setRootUILowLevel(&root);
+		setRootUILowLevel(&sessionView);
 		deluge::ui::scenes::spec::stage({});
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
@@ -327,10 +322,9 @@ describe midi_tap("a learned MIDI TAP command", $ {
 		it("taps nothing while a UI is open over the root", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::TAP);
-			BareUI over;
-			openUI(&over);
+			(void)deluge::ui::scenes::spec::open_menu_over_root();
 			rig.press();
-			closeUI(&over);
+			shellHostUI.closeNow();
 			expect(playbackHandler.tap_presses()).to_equal(0);
 		});
 });
@@ -446,10 +440,9 @@ describe midi_undo("a learned MIDI UNDO and REDO command", $ {
 		it("are not asked for while a UI is open over the root", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::UNDO);
-			BareUI over;
-			openUI(&over);
+			(void)deluge::ui::scenes::spec::open_menu_over_root();
 			rig.press();
-			closeUI(&over);
+			shellHostUI.closeNow();
 			expect(pending_of()).to_equal(Pending::None);
 		});
 });

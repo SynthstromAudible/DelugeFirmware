@@ -459,7 +459,6 @@ public:
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		// The scene as the firmware leaves it, and the sample clock where the side found it.
 		deluge::gui::ui::wireShellGuestServices();

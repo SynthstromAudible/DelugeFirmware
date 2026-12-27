@@ -10,11 +10,10 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
@@ -31,6 +30,7 @@
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
@@ -187,21 +187,23 @@ public:
 			break;
 		case Open::LEAVE:
 			if (in_arranger()) {
-				RootUI* const to = automation_on_arranger_view() ? &automation_root_view() : &arrangerView;
+				const deluge::ui::shell::SceneKind to = automation_on_arranger_view()
+				                                            ? deluge::ui::scenes::root_kind::kAutomation
+				                                            : deluge::ui::scenes::root_kind::kArranger;
 				// A held track's hold goes on into the arranger, whose pad release ends it. Another view could never
 				// end it, nor does the view's exit always reach the scene there: the scene's leave runs now, ending it.
-				if (arrangerIs(to)) {
+				if (to == deluge::ui::scenes::root_kind::kArranger) {
 					deluge::ui::scenes::arranger::arranger_scene().carry_track_hold();
 				}
 				else {
 					deluge::ui::scenes::arranger::arranger_scene().performance_left();
 				}
-				if (automation_is(to)) {
+				if (to == deluge::ui::scenes::root_kind::kAutomation) {
 					// Back into the arrangement context it left for the performance view.
 					open_automation_from_arranger();
 				}
 				else {
-					changeRootUI(to);
+					change_root(to);
 				}
 				// A carry the view's leave did not take (the root not changed) does not wait for a later leave.
 				deluge::ui::scenes::arranger::arranger_scene().carry_ended();

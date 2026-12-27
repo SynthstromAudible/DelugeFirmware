@@ -100,6 +100,10 @@ reason = "the legacy tree's name for io/midi/device_app.h"
 header = "src/deluge/io/midi/device_specific/specific_midi_device.h"
 reason = "the legacy tree's one include for the device-specific MIDI devices"
 
+[[facade]]
+header = "src/deluge/ports/view.h"
+reason = "the legacy tree names the root views' kinds through the views' port: it reaches the scenes and the shell only through the host files that wire them"
+
 # Headers the engine must never insert or remove (regexes matched against a header's path suffix), each with why.
 
 [[ignore]]

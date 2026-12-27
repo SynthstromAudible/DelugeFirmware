@@ -24,10 +24,11 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -43,15 +44,15 @@ deluge::gui::ui::ShellRootView<deluge::ui::scenes::audio_clip::AudioClipScene, d
 	              deluge::gui::ui::RootViewTraits{.type = UIType::AUDIO_CLIP, .triplets = false}};
 
 void undoClipScroll(int32_t scroll) {
-	if (getCurrentUI() == &audioClipView) {
+	if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAudioClip)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
 	}
-	else if (automation_is(getCurrentUI())) {
+	else if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
 	}
-	else if (instrumentClipIs(getCurrentUI())) {
+	else if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		instrumentClipNavigationRestored();
 	}
@@ -59,15 +60,15 @@ void undoClipScroll(int32_t scroll) {
 }
 
 void undoClipZoom(int32_t zoomMagnitude, int32_t scroll, uint32_t zoomBefore) {
-	if (getCurrentUI() == &audioClipView) {
+	if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAudioClip)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		audioClipView.navigationRestored();
 	}
-	else if (automation_is(getCurrentUI())) {
+	else if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		automation_navigation_restored();
 	}
-	else if (instrumentClipIs(getCurrentUI())) {
+	else if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 		instrumentClipNavigationRestored();
 	}

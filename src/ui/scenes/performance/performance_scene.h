@@ -5,6 +5,7 @@
 #include "ui/scenes/bind/ports/performance_layouts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -35,9 +36,8 @@ class GlobalControls;
 
 namespace deluge::ui::scenes::performance {
 
-/// @brief The scene's kind: the next free application kind.
-inline constexpr deluge::ui::shell::SceneKind kPerformanceSceneKind =
-    static_cast<deluge::ui::shell::SceneKind>(static_cast<uint8_t>(deluge::ui::shell::SceneKind::FirstApp) + 14);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kPerformanceSceneKind = deluge::ui::scenes::root_kind::kPerformance;
 
 class PerformanceScene final : public RootScene {
 public:

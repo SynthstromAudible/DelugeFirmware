@@ -12,10 +12,12 @@
 #include "ports/drum_selection.h"
 #include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
+#include "ports/view.h"
 #include "support/scene_steps.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/views/automation_root.h"
@@ -377,7 +379,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		deluge::ports::root_views().to_automation(
 		    {.mode = AutomationEntry::Mode::PARAM, .param = deluge::project::ParamAddress::of(owner, depth->target)});
 		dispatched();
-		expect(automation_is(getRootUI())).to_be_true();
+		expect(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)).to_be_true();
 		const deluge::project::ParamAddress shown_at = deluge::project::ParamAddress::of(owner, depth->target, clip->id());
 		expect(automation_possibly_refresh_editor_grid(clip, shown_at)).to_be_true();
 		// A cable the menu adds: last in the model's edit order, wherever the compile puts it

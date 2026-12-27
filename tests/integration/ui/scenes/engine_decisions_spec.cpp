@@ -10,12 +10,10 @@
 /// change, and reads what the engine holds. An example that passes with the sender missing would be a gap; the
 /// neuters are in the ledger.
 
-#include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
@@ -26,6 +24,7 @@
 #include "ports/note_edit_seam.h"
 #include "support/global_guest_menu.h"
 #include "support/held_gestures.h"
+#include "support/menu_over_root_up.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
@@ -41,24 +40,7 @@ namespace note_edit = deluge::ports::note_edit;
 using deluge::ui::scenes::spec::GlobalGuestGuard;
 using deluge::ui::scenes::spec::SongFixture;
 
-/// A UI over the root: what a legacy menu is to the stack.
-class Overlay final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-/// A UI that refuses to open.
-class Refusing final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-	bool opened() override { return false; }
-};
-
 /// @brief A synth song current over the instrument clip view, no mode, nothing recording; everything back afterwards.
-/// Its teardown takes the UIs down and the engine decisions read the current UI as it does, so an example declares
-/// its own UIs before its World: they outlive it.
 struct World {
 	SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 	Song* const saved = currentSong;
@@ -189,21 +171,19 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 });
 
 describe engine_decisions_steps("the undo-step decision the UI sends", $ {
-	it("opens a step over the root, refuses one with a UI over it, and opens one again when it closes", _ {
-		Overlay over;
+	it("opens a step over the root, refuses one with the guest over it, and opens one again when it closes", _ {
 		World w;
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 		actionLogger.deleteAllLogs();
-		expect(openUI(&over)).to_equal(true);
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
-		closeUI(&over);
+		shellHostUI.closeNow();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).not_().to_be_null();
 	});
 
-	it("still opens a recording's step and a menu's own edit under a UI over the root", _ {
-		Overlay over;
+	it("still opens a recording's step and a menu's own edit under the guest over the root", _ {
 		World w;
-		expect(openUI(&over)).to_equal(true);
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.may_open_step(ActionType::RECORD, false)).to_equal(true);
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, true)).to_equal(true);
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(false);
@@ -215,41 +195,21 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(actionLogger.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(false);
 	});
 
-	it("sends with openUI, and again when the UI refuses to open", _ {
-		Overlay over;
-		Refusing refusing;
+	it("sends as the guest opens and closes", _ {
 		World w;
-		expect(steps_after(false, [&] { (void)openUI(&over); })).to_equal(false);
-		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(true);
-		expect(openUI(&refusing)).to_equal(false);
-		expect(actionLogger.steps_allowed()).to_equal(true);
+		expect(steps_after(false, [&] { (void)deluge::ui::scenes::spec::open_menu_over_root(); })).to_equal(false);
+		expect(steps_after(true, [&] { shellHostUI.closeNow(); })).to_equal(true);
 	});
 
 	it("sends with changeRootUI, setRootUILowLevel and swapOutRootUILowLevel", _ {
-		Overlay over;
-		Overlay other_root; // a root with no scene of its own: the write is all that tells the engine
 		World w;
-		(void)openUI(&over);
-		expect(steps_after(true, [&] { changeRootUI(&other_root); })).to_equal(true);
-		(void)openUI(&over);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
+		expect(steps_after(true, [&] { changeRootUI(&sessionView); })).to_equal(true);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
 		expect(steps_after(true, [&] { setRootUILowLevel(&instrumentClipRootView()); })).to_equal(true);
-		(void)openUI(&over);
-		expect(steps_after(true, [&] { swapOutRootUILowLevel(&over); })).to_equal(true);
-	});
-
-	it("sends with changeUIAtLevel and changeUISideways, and again when the change is refused", _ {
-		Overlay over;
-		Overlay other_root;
-		Refusing refusing;
-		World w;
-		(void)openUI(&over);
-		expect(steps_after(true, [&] { (void)changeUIAtLevel(&other_root, 0); })).to_equal(true);
-		(void)openUI(&over);
-		expect(steps_after(false, [&] { (void)changeUISideways(&over); })).to_equal(false);
-		// Refused at the root: the write made the refusing UI the root, so the rollback is what puts it right.
-		expect(changeUIAtLevel(&refusing, 0)).to_equal(false);
-		expect(actionLogger.steps_allowed()).to_equal(false);
-		expect(steps_after(true, [&] { closeUI(&over); })).to_equal(true);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
+		// The guest stays over the root swapped in beneath it.
+		expect(steps_after(false, [&] { swapOutRootUILowLevel(&sessionView); })).to_equal(false);
 	});
 
 	it("sends false with nullifyUIs: the song's UIs are down, and main's empty stack refuses", _ {

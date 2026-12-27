@@ -74,6 +74,25 @@ std::optional<deluge::ui::shell::SceneKind> input_top() {
 	return s->input_top().kind();
 }
 
+std::optional<deluge::ui::shell::SceneKind> root_kind() {
+	deluge::ui::shell::SceneStack* const s = installed();
+	const deluge::ui::shell::Scene* const root = s != nullptr ? s->root() : nullptr;
+	return root != nullptr && root->is_root() ? std::optional{root->kind()} : std::nullopt;
+}
+
+bool current_is(deluge::ui::shell::SceneKind kind) {
+	return root_is(kind) && root_takes_input();
+}
+
+bool clip_minder(std::optional<deluge::ui::shell::SceneKind> kind) {
+	const deluge::ui::shell::SceneStack* const s = installed();
+	if (s == nullptr || !kind) {
+		return false;
+	}
+	const deluge::ui::scenes::RootScene* const scene = deluge::ui::scenes::root_scene_of(*s, *kind);
+	return scene != nullptr && scene->root_facts().clip_minder;
+}
+
 bool clip_screen_current() {
 	return root_takes_input() && root().clip_minder;
 }

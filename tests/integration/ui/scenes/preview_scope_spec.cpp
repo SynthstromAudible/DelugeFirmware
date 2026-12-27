@@ -6,9 +6,9 @@
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
@@ -24,6 +24,7 @@
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
 #include "project/version_capture.h"
+#include "support/menu_over_root_up.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -58,19 +59,11 @@ struct ViewUp {
 	ViewUp& operator=(ViewUp&&) = delete;
 };
 
-/// @brief A UI over the view, as a browser is: it takes nothing.
-class OverUI final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-/// @brief The session view as the root UI with @ref OverUI up over it, for the leg's life.
+/// @brief The session view as the root UI with the guest up over it, as a browser is, for the leg's life.
 struct BrowserUp {
-	OverUI over;
 	BrowserUp() {
 		setRootUILowLevel(&sessionView);
-		(void)openUI(&over);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
 	}
 	~BrowserUp() { nullifyUIs(); }
 	BrowserUp(const BrowserUp&) = delete;
@@ -288,7 +281,7 @@ describe preview_scope("a preview scope", ${
 	it("opens its own steps over the view, and no other kind", _ {
 		SynthRig r;
 		BrowserUp browser;
-		expect(getCurrentUI()).to_equal(static_cast<UI*>(&browser.over));
+		expect(getCurrentUI()).to_equal(static_cast<UI*>(&shellHostUI));
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
 		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT, false)).to_be_true();

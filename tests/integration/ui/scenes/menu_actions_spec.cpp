@@ -431,7 +431,6 @@ struct PerformViewGuard {
 	~PerformViewGuard() {
 		deluge::ui::scenes::performance::performance_scene().reset();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 	}
 };
 

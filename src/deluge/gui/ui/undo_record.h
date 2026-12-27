@@ -5,9 +5,9 @@
 ///        take the user back there. The engine's steps hold none of it: the logger names each step by its id, tells
 ///        the UI when one opens, changes, goes and reverts, and the UI keeps this record in step with it.
 
-import std.compat;
+#include "ports/view.h"
 
-class RootUI;
+import std.compat;
 
 namespace deluge::gui::ui {
 
@@ -23,17 +23,17 @@ struct ClipViewMemo {
 
 /// @brief What the user saw around one step. A pair is the value before the step (index 0) and after it (index 1).
 struct UndoView {
-	RootUI* root = nullptr;                     ///< the root view the step was made under; null for none
-	std::array<int32_t, 2> clip_x_scroll{};     ///< the clip views' horizontal scroll, in ticks
-	std::array<int32_t, 2> clip_x_zoom{};       ///< the clip views' zoom, in ticks per square
-	std::array<int32_t, 2> song_y_scroll{};     ///< the song view's rows' scroll, pending overdubs left out
-	std::array<int32_t, 2> arranger_x_scroll{}; ///< the arranger's horizontal scroll, in ticks
-	std::array<int32_t, 2> arranger_y_scroll{}; ///< the arranger's rows' scroll
-	std::array<int32_t, 2> arranger_x_zoom{};   ///< the arranger's zoom, in ticks per square
-	bool affect_entire = false;                 ///< the song view's affect-entire, as the step opened
-	bool triplets_on = false;                   ///< triplets, as the step opened
-	uint32_t triplets_level = 0;                ///< the triplet's length in ticks, as the step opened
-	std::vector<ClipViewMemo> clips;            ///< each instrument clip's view state, as the step opened
+	std::optional<deluge::ports::view::RootKind> root; ///< the root view the step was made under; none for none
+	std::array<int32_t, 2> clip_x_scroll{};            ///< the clip views' horizontal scroll, in ticks
+	std::array<int32_t, 2> clip_x_zoom{};              ///< the clip views' zoom, in ticks per square
+	std::array<int32_t, 2> song_y_scroll{};            ///< the song view's rows' scroll, pending overdubs left out
+	std::array<int32_t, 2> arranger_x_scroll{};        ///< the arranger's horizontal scroll, in ticks
+	std::array<int32_t, 2> arranger_y_scroll{};        ///< the arranger's rows' scroll
+	std::array<int32_t, 2> arranger_x_zoom{};          ///< the arranger's zoom, in ticks per square
+	bool affect_entire = false;                        ///< the song view's affect-entire, as the step opened
+	bool triplets_on = false;                          ///< triplets, as the step opened
+	uint32_t triplets_level = 0;                       ///< the triplet's length in ticks, as the step opened
+	std::vector<ClipViewMemo> clips;                   ///< each instrument clip's view state, as the step opened
 };
 
 /// @brief The UI's record of the undo steps there are, by step id: it holds one entry per step the logger holds,

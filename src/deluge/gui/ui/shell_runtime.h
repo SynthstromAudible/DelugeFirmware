@@ -110,10 +110,17 @@ public:
 	/// @brief Whether a tick is running now; a stack reset from inside one would pull the stack from under it.
 	[[nodiscard]] bool ticking() const { return ticking_; }
 
-	/// @brief The legacy root view whose body is the root scene at the bottom of the stack, or null: the root view
-	///        sets it as it opens, and the guest keeps that scene across its own sessions only while that view is
-	///        still the root.
-	[[nodiscard]] const ::UI* rootHost() const { return root_host_; }
+	/// @brief The legacy root view whose body is the root scene at the bottom of the stack, or null (`getRootUI`).
+	[[nodiscard]] const ::UI* rootHost() const;
+	/// @return The kind of the stack's root scene; none with no root scene up.
+	[[nodiscard]] std::optional<deluge::ui::shell::SceneKind> rootKind();
+	/// @brief Make the scene of @p kind the stack's root, with no view opening.
+	/// @param kind    The root scene's kind.
+	/// @param beneath Whether it goes in under the scenes over the old root; otherwise those go, the notices and the
+	///                popup layer aside. The same root again keeps its scene.
+	void seatRoot(deluge::ui::shell::SceneKind kind, bool beneath);
+	/// @brief Take every scene off the stack, the root's too.
+	void takeDownScenes();
 	/// @brief Whether a root view's ticks draw the scenes the notices show (`Shell::set_draws_notice_popups`), and any
 	///        tick the notification banner (`Shell::set_draws_notification`); the guest's draw its other notices
 	///        always. A differential sets false: the legacy frames it compares drew a root view's popups and console,
@@ -123,17 +130,13 @@ public:
 	///        guest closes onto the root, whose frames follow before its next tick.
 	/// @param owner The guest or a root view.
 	void drawNoticePopupsFor(const ::UI* owner) {
-		shell_.set_draws_notice_popups(root_notice_popups_drawn_ || owner != root_host_);
+		shell_.set_draws_notice_popups(root_notice_popups_drawn_ || owner != rootHost());
 		shell_.set_draws_notification(root_notice_popups_drawn_);
 	}
 	/// @brief Show the notices while no UI is current (a song swap), as legacy's display kept showing its popups over
 	///        its last image: the shell draws only its notice scenes over the main panel's last frame
 	///        (`Shell::tick_notices`), and the frame goes straight to the panel.
 	void showNoticesWithNoUI();
-	/// @brief Record @p host as the root scene's root view, or null when none is.
-	/// @param host The root view.
-	void setRootHost(const ::UI* host) { root_host_ = host; }
-
 	/// @brief Ask for the next tick at the shell's own deadline, while @p owner is the current UI.
 	///
 	/// The wake runs the current UI's `timerCallback`, so a wake asked for while something else is current would
@@ -264,7 +267,6 @@ private:
 	GuestSurfaceSet surfaces_;
 	deluge::ui::shell::Shell shell_;
 	bool ticking_ = false;
-	const ::UI* root_host_ = nullptr;
 	/// `setRootNoticePopupsDrawn`.
 	bool root_notice_popups_drawn_ = true;
 };

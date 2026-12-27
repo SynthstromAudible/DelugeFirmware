@@ -589,12 +589,11 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		(void)f;
 
 		// Legacy's undo-log wipe is in `setup()`'s `item == nullptr` arm only, so a call that NAMES a
-		// node must not wipe. Seeded with the guest open, because `getNewAction` refuses otherwise.
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		// node must not wipe. Seeded over the view with nothing open over it, where `getNewAction` opens a step.
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		closeGuest();
 
 		const uint16_t id = menu::node_id(nodes::file0_selector);
 		// The id is what makes the mapping possible at all, and it is `ui::scenes::assigned_node_ids()`
@@ -657,10 +656,9 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
-		closeGuest();
 
 		expect(entry::openMenu(f.clip, 0, false, false, false, false, entry::MenuNode::Dx)).to_be_true();
 		expect(opened_on())
@@ -677,10 +675,9 @@ describe menu_entry_node_arg("openMenu can name a node, not only a root", $ {
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		deluge::test::setSynthMode(*sound, deluge::instruments::classic::SynthMode::Dx7);
 		f.song->setCurrentClip(f.clip);
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
-		closeGuest();
 
 		// What the column asks on SHIFT + the release of row 5: operator index 2 (`8 - y - 1`).
 		expect(deluge::ports::keyboard_columns().open_dx_page(2)).to_be_true();
@@ -778,12 +775,11 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 	it("does not wipe the undo log", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 
-		// Seeded with the guest open, because `getNewAction` refuses otherwise.
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		// Seeded over the view with nothing open over it, where `getNewAction` opens a step.
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		closeGuest();
 
 		expect(entry::openMenuAtShortcut(f.clip, 8, 7, false, false, false, false)).to_be_true();
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
@@ -892,11 +888,10 @@ describe menu_entry_undo_log("the undo log across a menu open", $ {
 		// `ActionLogger::getNewAction` refuses unless `getCurrentUI() == getRootUI()`
 		// (`model/action/action_logger.cpp`), which in a spec process is only true while
 		// something is actually on the hierarchy. So open first, seed, then close.
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		closeGuest();
 
 		// Settings root, no clip: legacy's wipe is inside `if (item) ... else if (clip)`, so it does
 		// not happen, and neither does this one.

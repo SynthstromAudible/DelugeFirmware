@@ -20,6 +20,7 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h" // IWYU pragma: keep — host: cannot initialize return object of type 'const ::UI *' with an rvalue of type 'RootUI *'
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
 #include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_surfaces.h"
@@ -44,6 +45,7 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
+#include "ui/shell/scene_stack.h"
 #include "ui/shell/surfaces.h"
 #include "ui/widgets/core/input.h"
 
@@ -101,6 +103,49 @@ bool ShellRuntime::legacy_button_held(uint8_t x, uint8_t y) {
 
 bool ShellRuntime::legacy_shift_held() {
 	return Buttons::isShiftButtonPressed();
+}
+
+const ::UI* ShellRuntime::rootHost() const {
+	return getRootUI();
+}
+
+std::optional<deluge::ui::shell::SceneKind> ShellRuntime::rootKind() {
+	const deluge::ui::shell::Scene* const root = shell_.stack().root();
+	return root != nullptr && root->is_root() ? std::optional{root->kind()} : std::nullopt;
+}
+
+namespace {
+/// @brief Every scene over @p stack's root but the notices and the popup layer taken away, top first.
+void drop_scenes_over_root(deluge::ui::shell::SceneStack& stack) {
+	const std::span<deluge::ui::shell::Scene* const> scenes = stack.scenes();
+	std::array<deluge::ui::shell::SceneKind, deluge::ui::shell::kStackDepth> over{};
+	size_t count = 0;
+	for (size_t i = 1; i < scenes.size(); ++i) {
+		if (!deluge::ui::shell::is_notice_scene(scenes[i]->kind()) && !scenes[i]->in_popup_slot()) {
+			over[count++] = scenes[i]->kind();
+		}
+	}
+	for (size_t i = count; i-- > 0;) {
+		(void)stack.remove(over[i]);
+	}
+}
+} // namespace
+
+void ShellRuntime::seatRoot(deluge::ui::shell::SceneKind kind, bool beneath) {
+	deluge::ui::shell::SceneStack& stack = shell_.stack();
+	if (rootKind() != kind) {
+		const deluge::ui::shell::SceneId id{.kind = kind};
+		(void)(beneath ? stack.insert_root(id) : stack.replace_root(id));
+	}
+	else if (!beneath) {
+		drop_scenes_over_root(stack);
+	}
+}
+
+void ShellRuntime::takeDownScenes() {
+	if (shell_.stack().depth() > 0) {
+		shell_.stack().reset();
+	}
 }
 
 uint32_t ShellRuntime::nowMs() const {

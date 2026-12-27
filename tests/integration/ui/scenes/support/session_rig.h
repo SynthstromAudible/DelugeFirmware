@@ -613,7 +613,6 @@ public:
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();

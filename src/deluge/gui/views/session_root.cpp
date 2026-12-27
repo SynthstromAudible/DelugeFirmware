@@ -49,10 +49,12 @@
 #include "ports/root_views.h"
 #include "ports/song_clip_timeline.h"
 #include "ports/status_pad.h"
+#include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/timeline/timeline.h"
@@ -77,7 +79,7 @@ namespace {
 using deluge::ui::scenes::session::session_scene;
 
 [[nodiscard]] bool hostedIsRoot() {
-	return getRootUI() == &sessionView;
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession);
 }
 
 /// @brief The hosted view's surfaces drawn again at the next tick, which this wakes.

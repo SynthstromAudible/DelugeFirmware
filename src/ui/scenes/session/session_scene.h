@@ -17,6 +17,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/track_ops.h"
@@ -52,8 +53,8 @@ struct LearnTarget;
 
 namespace deluge::ui::scenes::session {
 
-inline constexpr shell::SceneKind kSessionSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 16);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kSessionSceneKind = deluge::ui::scenes::root_kind::kSession;
 
 /// @brief The main pads' width and the grid's height.
 inline constexpr uint8_t kMainColumns = 16;

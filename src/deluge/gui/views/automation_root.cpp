@@ -27,10 +27,12 @@
 #include "modulation/params/param.h"
 #include "playback/mode/playback_mode.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
@@ -107,10 +109,6 @@ RootUI& automation_root_view() {
 	return automationView;
 }
 
-bool automation_is(const UI* ui) {
-	return ui != nullptr && ui == &automationView;
-}
-
 bool automation_in_note_editor() {
 	return scene().mode() == Mode::Note;
 }
@@ -136,7 +134,7 @@ bool automation_on_automation_overview() {
 }
 
 bool automation_on_arranger_view() {
-	if (getRootUI() == &automationView) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		return scene().automation_context().kind == ContextKind::Arrangement;
 	}
 	return scene().next_from() == From::ARRANGEMENT;
@@ -221,7 +219,6 @@ void automation_enter_menu_view(const deluge::project::PluginParam& param, bool 
 	g_menu_view_previous = getRootUI();
 	automation_select_param(param, clip_minder);
 	scene().set_menu_view(true);
-	swapOutRootUILowLevel(&automationView);
 	automationView.openedInBackground();
 }
 
@@ -231,7 +228,7 @@ void automation_leave_menu_view() {
 	g_menu_view_previous = nullptr;
 	// The swap gives the automation surface up; the clip's root, when it is the root it went back to, seats its scene
 	// again and takes its own.
-	if (instrumentClipIs(previous)) {
+	if (previous == &instrumentClipRootView()) {
 		instrumentClipSwapInBackground();
 		deluge::ports::note_edit::take(deluge::ports::note_edit::Surface::CLIP_GRID);
 	}
@@ -251,10 +248,10 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 	}
 	scene().stop_toggle_blinks();
 	deluge::ports::note_edit::stop_blink();
-	swapOutRootUILowLevel(&keyboardScreen);
 	keyboardOpenedInBackground();
 	PadLEDs::reassessGreyout();
-	indicator_leds::setLedState(IndicatorLED::KEYBOARD, getRootUI() == &keyboardScreen);
+	indicator_leds::setLedState(IndicatorLED::KEYBOARD,
+	                            deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard));
 }
 
 bool automation_range_selected() {
@@ -267,14 +264,13 @@ bool automation_editor_pad_held() {
 }
 
 void automation_opened_in_background() {
-	swapOutRootUILowLevel(&automationView);
 	automationView.openedInBackground();
 }
 
 void automation_redraw_screen(bool pad_selected) {
 	// The automation timer and the knob refreshes come through here, as they reach `main`'s `displayAutomation`.
 	scene().show_lane_knobs(pad_selected);
-	if (getCurrentUI() == &automationView) {
+	if (deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		redraw_scene();
 		return;
 	}

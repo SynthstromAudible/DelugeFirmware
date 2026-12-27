@@ -10,6 +10,7 @@
 #include "modulation/action/action_type.h"
 #include "project/clip_address.h"
 #include "project/launch_style.h"
+#include "support/menu_over_root_up.h"
 #include "support/session_rig.h"
 
 #include "gui/l10n/strings.h"
@@ -105,13 +106,6 @@ struct ShellRig {
 	}
 };
 
-/// A menu over the root view: an undo step a legacy menu edit asks for under it is refused.
-class MenuStub final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
 MenuContext clip_context(int32_t index) {
 	MenuContext ctx{};
 	ctx.ports = deluge::ports::host_ports();
@@ -187,8 +181,7 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		ss::Rig rig{ss::SongKind::EightClips};
 		changeRootUI(&sessionView);
 		actionLogger.deleteAllLogs();
-		MenuStub menu;
-		expect(openUI(&menu)).to_equal(true);
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_equal(true);
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		const deluge::project::ClipAddress address{.clip_id = currentSong->live.clips.session_clips[2]->id()};
 		deluge::ports::launch_actions().set_launch_style(address, LaunchStyle::FILL);

@@ -14,6 +14,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/reversible_edit.h"
+#include "ports/view.h"
 #include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
 #include "support/held_gestures.h"
@@ -22,6 +23,7 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/song_fixture.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
@@ -242,7 +244,8 @@ struct RunPopups {
 ///        automation view): its screen is that UI's on both sides, which its own specs compare, as the session
 ///        rig's are.
 inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
-	if (scene_over || getCurrentUI() != getRootUI() || !instrumentClipIs(getRootUI())
+	if (scene_over || !deluge::ports::view::root_takes_input()
+	    || !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)
 	    || deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
 		out.oled = session::kUiOverView;
 		out.pads = {};
@@ -264,7 +267,6 @@ public:
 		popups_.capture.reset();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		// The scene as the firmware leaves it.
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().reset();

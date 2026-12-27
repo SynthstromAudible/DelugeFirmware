@@ -185,7 +185,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 	it("lets the view beneath show around the window, as legacy's transparent context menu does", _ {
 		Over over;
 		expect(openSongMenu(SongMenu::ClearSong)).to_be_true();
-		expect(shellHostUI.oledShowsUIUnderneath).to_be_true();
+		// The window covers only its own rectangle: the shell draws the view's root scene beneath around it.
 		const deluge::ui::gfx::oled::Size panel{128, 48};
 		expect(cm::context_menu_scene().oled_footprint(deluge::ui::shell::SurfaceRole::Main, panel) ==
 		       std::optional{deluge::ui::widgets::oled::option_window_rect(panel)})

@@ -30,6 +30,7 @@
 #include "playback/recording_pass.h"
 #include "project/clip_address.h"
 #include "project/doc_audio_clip.h"
+#include "support/menu_over_root_up.h"
 
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
@@ -124,13 +125,6 @@ void finish_take(AudioClip& clip, const char* path, uint64_t start, uint64_t end
 	clip.sampleHolder.endPos = end;
 	deluge::channel::note_audio_take_finished(clip, pre_margin, record);
 }
-
-/// A menu over the root view: an undo step a gesture asks for under it is refused.
-class MenuStub final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
 
 /// A clean history and an empty channel for each case, with a view the root UI.
 void fresh(const Song& song) {
@@ -340,8 +334,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 	it("records a take's change with a menu up: a recording is no menu's edit", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);
-		MenuStub menu;
-		expect(openUI(&menu)).to_be_true();
+		expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::NOT_ALLOWED)).to_be_null();
 		deluge::channel::note_recording_change(
 		    {.kind = Kind::CLIP_EXTENDED, .clip = id_of(*f.clip), .old_length = 96});

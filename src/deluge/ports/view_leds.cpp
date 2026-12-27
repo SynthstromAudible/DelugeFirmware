@@ -4,6 +4,7 @@
 
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
@@ -13,7 +14,9 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "ports/view_leds.h"
+#include "ui/scenes/root_kinds.h"
 
 namespace deluge::ports {
 namespace {
@@ -49,7 +52,8 @@ class HostViewLeds final : public deluge::ui::scenes::bind::ViewLeds {
 public:
 	[[nodiscard]] ViewLedFacts facts() const override {
 		ViewLedFacts f;
-		RootUI* const root = getRootViewIfAny();
+		const std::optional<deluge::ports::view::RootKind> kind = deluge::ports::view::root_kind();
+		RootUI* const root = kind ? root_view_for(*kind) : nullptr;
 		if (root == nullptr || currentSong == nullptr) {
 			return f;
 		}
@@ -62,7 +66,8 @@ public:
 		if (Clip* const clip = getCurrentClip(); clip != nullptr) {
 			f.clip_affect_entire =
 			    context == UIType::INSTRUMENT_CLIP ? static_cast<const InstrumentClip*>(clip)->affectEntire : true;
-			if (automation_is(root) && automation_in_note_editor()) {
+			if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)
+			    && automation_in_note_editor()) {
 				f.clip_affect_entire =
 				    clip->output->type == OutputType::KIT && static_cast<const InstrumentClip*>(clip)->affectEntire;
 			}

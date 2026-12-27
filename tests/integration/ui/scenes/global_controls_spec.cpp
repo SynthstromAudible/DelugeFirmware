@@ -37,16 +37,11 @@
 ///     true, so both spellings read `NONE` by the time control returns. The arm's *body running* is covered;
 ///     which of the two it chose is not. See the BACK example.
 ///
-/// @par Why a stub ROOT UI, and not just any stub UI
+/// @par Why the session view as the root
 ///
-/// `Buttons::buttonAction` dereferences `getCurrentUI()` unconditionally (`hid/buttons.cpp`), and `getCurrentUI()`
-/// (`gui/ui/ui.cpp`) in a spec process with an empty stack returns `emptyStackUI`, a UI that acts on nothing.
-/// `setRootUILowLevel` is the one door into the UI stack that runs no view's `opened()` -- `tables_3_spec.cpp`
-/// drives it for the same reason. With the stub installed, `ActionLogger::allowedToDoReversion` (which asks
-/// `getCurrentUI() == getRootUI()`) is true, which the BACK example relies on.
-///
-/// The stub claims nothing, so `UI::buttonAction`'s base (`return ActionResult::NOT_DEALT_WITH`, `gui/ui/ui.h`)
-/// hands every button on to the transport tail in `Buttons::buttonAction`.
+/// `ActionLogger::allowedToDoReversion` asks `getCurrentUI() == getRootUI()`, which an empty stack answers false, so
+/// each example seats the session view with `setRootUILowLevel`, the door that runs no view's `opened()`. The view
+/// claims none of the buttons the examples press, so `Buttons::buttonAction` hands each on to its transport tail.
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -54,8 +49,8 @@
 #include "definitions_cxx.hpp"
 #include "deluge/deluge.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/views/session_root.h"
 #include "hid/button.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/midi_device_manager.h"
 #include "libdeluge/control_surface.h"
 #include "ports/host_ports.h"
@@ -179,36 +174,6 @@ spec::QuietAudio& quiet_audio() {
 	return instance;
 }
 
-/// @brief A `UI` that stands in for the current root UI: it claims no button, so `Buttons::buttonAction` runs its
-///        transport tail on every press.
-///
-/// The service gates its non-tail arms on `Scene::is_root()`; `SpecRoot` below is the spec-local root scene.
-class StubUI final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-StubUI& stub_ui() {
-	static StubUI instance;
-	return instance;
-}
-
-/// @brief A `UI` that takes the RECORD press and nothing else, as the sample browser and the audio recorder do.
-class RecordTakingUI final : public UI {
-public:
-	ActionResult buttonAction(deluge::hid::Button b, bool on) override {
-		return on && b == deluge::hid::button::RECORD ? ActionResult::DEALT_WITH : ActionResult::NOT_DEALT_WITH;
-	}
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-RecordTakingUI& record_taking_ui() {
-	static RecordTakingUI instance;
-	return instance;
-}
-
 /// @brief `deluge_profile()`'s button matrix, inverted: the `(x, y)` a `DELUGE_EVENT_BUTTON`
 ///        carries for @p b.
 ///
@@ -241,7 +206,7 @@ deluge::hid::Button legacy_button(ButtonId b) {
 	return deluge::hid::button::fromXY(x, y);
 }
 
-/// @brief The port-side counterpart of `StubUI`: a root scene that claims nothing, so `GlobalControls`'s root gate
+/// @brief A root scene that claims nothing, so `GlobalControls`'s root gate
 ///        lets the arms above the tail through, and that answers the facts an example gives it.
 ///
 /// Spec-local rather than a registry scene: `scene_registry()`'s scenes are process singletons (`menu_scene()` and
@@ -431,8 +396,11 @@ std::vector<deluge::base::notify::Notice> take_notices() {
 // clang-format off
 describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	before_each([] {
-		// `Buttons::buttonAction` dereferences `getCurrentUI()` and `display` (see the file docstring).
-		setRootUILowLevel(&stub_ui());
+		// The session view as the root, nothing over it: `ActionLogger::allowedToDoReversion` needs the root to be the
+		// current UI, and the view claims none of the buttons here, so `Buttons::buttonAction` runs its transport tail
+		// on every press. It reads `display` too (see the file docstring).
+		nullifyUIs();
+		setRootUILowLevel(&sessionView);
 		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 	});
@@ -749,23 +717,11 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(playbackHandler.recording).to_equal(legacy_result);
 	});
 
-	it("transport tail: does not toggle recording on the release of a RECORD press a UI took, both sides", _ {
+	it("transport tail: does not toggle recording on the release of a RECORD press a UI took", _ {
 		// The sample browser's RECORD and the recorder's own stop take the press; the release reaches the tail. With
-		// no tail press in the last 500 ms, `main` does not toggle either (`Buttons::buttonAction` judges the release by
-		// the last press it stamped, long past).
+		// no tail press in the last 500 ms, `main` does not toggle either (it judged the release by the last press it
+		// stamped, long past).
 		static spec::SongFixture fixture = spec::make_synth_song();
-
-		release_all_legacy_buttons();
-		expect(reset_transport(100'000)).to_be_true();
-		AudioEngine::audioSampleTimer += kSampleRate; // any earlier stamp is long past
-		setRootUILowLevel(&record_taking_ui());
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
-		setRootUILowLevel(&stub_ui());
-		const RecordingMode legacy_result = playbackHandler.recording;
-		expect(legacy_result).to_equal(RecordingMode::OFF);
-
-		playbackHandler.recording = RecordingMode::ARRANGEMENT;
 
 		release_all_legacy_buttons();
 		GcRig rig;
@@ -774,7 +730,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.press_elsewhere(ButtonId::Record, true, 5'000);
 		rig.press(ButtonId::Record, false, 5'010);
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
-		expect(playbackHandler.recording).to_equal(legacy_result);
 	});
 
 	it("transport tail: a RECORD press a UI took does not toggle on release even right after a tail tap", _ {
@@ -874,8 +829,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// ungated service would fire undo/redo from inside any non-root scene that does not claim BACK for itself.
 		//
 		// `ActionLogger::allowedToDoReversion` tests `getCurrentUI() == getRootUI()` for itself, so it would
-		// refuse for the wrong reason if the stub root UI were not installed. With the stub installed it is true,
-		// and it is the service's own gate that refuses.
+		// refuse for the wrong reason with no root view up. With the session view the root it is true, and it is the
+		// service's own gate that refuses.
 		expect(actionLogger.allowedToDoReversion()).to_be_true();
 		constexpr int32_t kPoison = 0x5EED;
 		pending_global_midi_clusters() = kPoison;
@@ -1232,8 +1187,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		actionLogger.deleteAllLogs();
 		// `ActionLogger::allowedToDoReversion` is
 		// `currentSong && getCurrentUI() == getRootUI() && isUIModeWithinRange(reversionUIModes)`
-		// -- it does NOT ask whether there is anything to revert. With the stub root UI installed
-		// and a song, it is true, which is the arm-runs case.
+		// -- it does NOT ask whether there is anything to revert. With the session view the root and a
+		// song, it is true, which is the arm-runs case.
 		expect(actionLogger.allowedToDoReversion()).to_be_true();
 
 		constexpr int32_t kPoison = 0x5EED;

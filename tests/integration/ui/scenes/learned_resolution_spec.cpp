@@ -450,7 +450,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		// is its raise of the main pads.
 		const auto follow = [&](UI& root, const ParamAddress& address) {
 			setRootUILowLevel(&root);
-			if (automation_is(&root)) {
+			if (&root == &automation_root_view()) {
 				deluge::ui::scenes::automation::automation_scene().open(
 				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
 			}
@@ -505,7 +505,6 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		(void)performanceView.padAction(0, 4, 0);
 		scene.reset();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::ui::scenes::spec::make_current(saved);
 	});
 });

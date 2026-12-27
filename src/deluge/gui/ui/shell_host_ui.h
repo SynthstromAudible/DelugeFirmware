@@ -72,7 +72,7 @@ namespace deluge::gui::ui {
 /// |---|---|---|
 /// | `~UI` | `ui.h` | Defaulted. This class owns its members by value; the implicit destructor is correct. |
 /// | `graphicsRoutine` | `ui.h` | **Deliberately kept.** The base runs the *root* view's per-frame animation whenever `canSeeViewUnderneath()` (`UI::graphicsRoutine` in `ui.cpp`), and `SoundEditor` does not override it either -- so the clip view under an open menu keeps its playhead moving. Overriding it would stop that. |
-/// | `toClipMinder` | `ui.h` | Null, as `SoundEditor` leaves it. A guest is not a clip minder; `currentUIIsClipMinderScreen()` must keep answering about the view underneath. |
+/// | `toClipMinder` | `ui.h` | Null, as `SoundEditor` leaves it. A guest is not a clip minder; `rootUIIsClipMinderScreen()` answers about the view underneath. |
 /// | `getUI` | `ui.h` | Returns `this`, which is right: the guest is not a chooser that opens a different UI. |
 /// | `getUIContextType` | `ui.h` | Defaults to `getUIType()`, as `SoundEditor` leaves it. |
 /// | `getUIModControllableContext` | `ui.h` | `NONE`, as `SoundEditor` leaves it. |
@@ -99,7 +99,7 @@ namespace deluge::gui::ui {
 /// it -- which is why the ask is made again in every place legacy can cancel it, not only in `opened()`.
 ///
 /// The wake is the shared runtime's (`ShellRuntime::wakeAt`), and the ui pass runs it on `getCurrentUI()`. Legacy
-/// cancels it at four places -- `changeUIAtLevel` (`gui/ui/ui.cpp`), `changeRootUI`, `closeUI` and `openUI` -- all of
+/// cancels it at three places -- `changeRootUI`, `closeUI` and `openUI` (`gui/ui/ui.cpp`) -- all of
 /// them *before* the `opened()`/`focusRegained()` that follows, so asking from those two hooks is safe and is the only
 /// thing that makes the guest survive a UI opening and closing over it. The deadline's conversion into the scheduler's
 /// delay, and why its floor is 1 ms, are `app/rearm.h`'s.
@@ -294,6 +294,11 @@ public:
 	///        SESSION). The same hand-back as the guest's own two close paths (`closeGuest`).
 	void closeNow() { closeGuest(); }
 
+	/// @brief Whether the guest is open over the root: the one UI the legacy stack holds above the shell's root view.
+	[[nodiscard]] bool isOpen() const { return open_.load(std::memory_order_relaxed); }
+	/// @brief The legacy stack's record of the guest (`openUI`, `closeUI`, a root change, `nullifyUIs`).
+	void setOpen(bool open) { open_.store(open, std::memory_order_relaxed); }
+
 	/// @brief Mark this visit as one `main` runs with no editor open: the drum creator's browser or take, opened
 	///        straight over the clip view. Its close then leaves `currentUIMode` alone, as `main`'s browser's and
 	///        recorder's own exits do; every other close ends the mode, as `SoundEditor::exitCompletely` does. Call it
@@ -459,6 +464,8 @@ private:
 	deluge::ui::widgets::core::PadMask fedPads_{};
 	/// @brief Whether the visit now open is one legacy runs with no editor (`markVisitWithoutEditor`).
 	bool visitWithoutEditor_ = false;
+	/// Whether the guest is open over the root (`isOpen`); the audio tier reads it for the sample preview.
+	std::atomic<bool> open_{false};
 	/// @brief `flushPendingInput`'s tick is running.
 	bool flushing_ = false;
 

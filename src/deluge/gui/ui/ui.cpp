@@ -23,6 +23,7 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -99,11 +100,6 @@ void UI::close() {
 	closeUI(this);
 }
 
-constexpr size_t kUiNavigationHistoryLength = 16;
-static std::array<UI*, kUiNavigationHistoryLength> uiNavigationHierarchy;
-
-int32_t numUIsOpen = 0; // Will be 0 again during song load / swap
-
 namespace {
 /// @brief What getCurrentUI() reports while the UI stack is empty: a UI that acts on nothing.
 ///
@@ -121,12 +117,57 @@ public:
 
 EmptyStackUI emptyStackUI;
 
+/// @brief The legacy UIs over the shell's stack, bottom first: the view that hosts the shell's root scene, then the
+///        guest while it is open over it. The shell's stack is the one record of the root; the guest's own flag is the
+///        record of the guest.
+struct Layers {
+	std::array<UI*, 2> at{};
+	int32_t n = 0;
+
+	[[nodiscard]] UI* top() const { return n > 0 ? at[n - 1] : nullptr; }
+	[[nodiscard]] RootUI* root() const {
+		return n > 0 && at[0] != &shellHostUI ? static_cast<RootUI*>(at[0]) : nullptr;
+	}
+};
+
+/// @return The kind of the app's root scene; none with no root scene up.
+std::optional<deluge::ports::view::RootKind> app_root_kind() {
+	return deluge::gui::ui::shellRuntime().rootKind();
+}
+
+Layers layers() {
+	Layers l;
+	if (const std::optional<deluge::ports::view::RootKind> kind = app_root_kind()) {
+		if (RootUI* const root = root_view_for(*kind); root != nullptr) {
+			l.at[l.n++] = root;
+		}
+	}
+	if (shellHostUI.isOpen()) {
+		l.at[l.n++] = &shellHostUI;
+	}
+	return l;
+}
+
 /// @brief The root is about to change: the outgoing root's note surface goes with it, and the incoming clip view takes
 ///        its own as it opens.
 void give_up_root_surface() {
-	namespace note_edit = deluge::ports::note_edit;
 	if (const std::optional<deluge::ports::note_edit::Surface> root = deluge::ports::note_edit::root_surface()) {
 		deluge::ports::note_edit::give_up(*root);
+	}
+}
+
+/// @brief The shell's root made the scene @p ui hosts, with no view opening (@p beneath: under the scenes over it;
+///        otherwise what was over the old root goes, the popup layer aside).
+void seat_root(UI* ui, bool beneath) {
+	const RootUI* const root = ui->toRootUI();
+	if (root == nullptr) {
+		return;
+	}
+	for (const deluge::ports::view::RootKind kind : deluge::ui::scenes::root_kind::kAll) {
+		if (root_view_for(kind) == root) {
+			deluge::gui::ui::shellRuntime().seatRoot(kind, beneath);
+			return;
+		}
 	}
 }
 } // namespace
@@ -139,188 +180,95 @@ void give_up_root_surface() {
 std::pair<uint32_t, uint32_t> getUIGreyoutColsAndRows() {
 	uint32_t cols = 0;
 	uint32_t rows = 0;
-	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
-		bool useThis = uiNavigationHierarchy[u]->getGreyoutColsAndRows(&cols, &rows);
-		if (useThis) {
+	const Layers l = layers();
+	for (int32_t u = l.n - 1; u >= 0; u--) {
+		if (l.at[u]->getGreyoutColsAndRows(&cols, &rows)) {
 			return std::make_pair(cols, rows);
 		}
 	}
 	return std::make_pair(0, 0);
 }
 
-bool changeUIAtLevel(UI* newUI, int32_t level) {
-	UI* oldUI = getCurrentUI();
-	UI* oldRootUI = uiNavigationHierarchy[level];
-	int32_t oldNumUIs = numUIsOpen;
-	const std::optional<deluge::ports::note_edit::Surface> oldRootSurface = deluge::ports::note_edit::root_surface();
-	if (level == 0) {
-		give_up_root_surface();
-	}
-	uiNavigationHierarchy[level] = newUI;
-	numUIsOpen = level + 1;
-	deluge::gui::ui::send_engine_decisions();
-	if (level == 0) {
-		deluge::gui::ui::send_play_target();
-	}
-
-	deluge::gui::ui::ShellRuntime::cancelWake();
-	PadLEDs::reassessGreyout();
-	bool success = newUI->opened();
-
-	if (!success) {
-		numUIsOpen = oldNumUIs;
-		uiNavigationHierarchy[level] = oldRootUI;
-		deluge::gui::ui::send_engine_decisions();
-		if (level == 0 && oldRootSurface.has_value()) {
-			deluge::ports::note_edit::take(*oldRootSurface); // the old root is back, with its note surface
-		}
-		PadLEDs::reassessGreyout();
-		if (level == 0) {
-			deluge::gui::ui::send_play_target();
-		}
-		oldUI->focusRegained();
-	}
-	return success;
-}
-
 // Called when we navigate between "root" UIs: the session and arranger, the clip views, automation, performance,
-// the keyboard.
+// the keyboard. The guest over the old root goes with it, as the new root's stack replaces everything but the popups.
 void changeRootUI(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();
-	uiNavigationHierarchy[0] = newUI;
-	numUIsOpen = 1;
+	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
-	deluge::gui::ui::send_play_target();
 
 	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
 	newUI->opened(); // These all can't fail, I guess.
+	// What PLAY starts from follows the shell's root, which the view's opening moved.
+	deluge::gui::ui::send_play_target();
 
 	renderUIsForOled();
 }
 
-// Only called when setting up blank song, so don't worry about this
 void setRootUILowLevel(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();
-	uiNavigationHierarchy[0] = newUI;
-	numUIsOpen = 1;
+	seat_root(newUI, false);
+	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 	PadLEDs::reassessGreyout();
 }
 
-bool changeUISideways(UI* newUI) {
-	newUI = newUI->getUI();
-	bool success = changeUIAtLevel(newUI, numUIsOpen - 1);
-	renderUIsForOled();
-	return success;
-}
-
 bool uiStackEmpty() {
-	return numUIsOpen == 0;
+	return layers().n == 0;
 }
 
 UI* getCurrentUI() {
-	if (uiStackEmpty()) {
-		return &emptyStackUI;
-	}
-	return uiNavigationHierarchy[numUIsOpen - 1];
+	UI* const top = layers().top();
+	return top != nullptr ? top : &emptyStackUI;
 }
 
-// This will be NULL while waiting to swap songs, so you'd better check for this anytime you're gonna call a function on
-// the result!
+// Null while waiting to swap songs, so check for this anytime you're gonna call a function on the result!
 RootUI* getRootUI() {
-	if (numUIsOpen == 0) {
-		return nullptr;
-	}
-	return (RootUI*)uiNavigationHierarchy[0];
-}
-
-RootUI* getRootViewIfAny() {
-	return numUIsOpen == 0 ? nullptr : uiNavigationHierarchy[0]->toRootUI();
-}
-
-bool currentUIIsClipMinderScreen() {
-	UI* currentUI = getCurrentUI();
-	return (currentUI != nullptr && (currentUI->toClipMinder() != nullptr));
+	return layers().root();
 }
 
 bool rootUIIsClipMinderScreen() {
-	UI* rootUI = getRootUI();
-	return (rootUI != nullptr && (rootUI->toClipMinder() != nullptr));
+	RootUI* const rootUI = getRootUI();
+	return rootUI != nullptr && rootUI->toClipMinder() != nullptr;
 }
 
 void swapOutRootUILowLevel(UI* newUI) {
 	newUI = newUI->getUI();
 	give_up_root_surface();
-	uiNavigationHierarchy[0] = newUI;
+	seat_root(newUI, true);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 }
 
-UI* getUIUpOneLevel(int32_t numLevelsUp) {
-	if (numUIsOpen < (1 + numLevelsUp)) {
-		return nullptr;
-	}
-	else {
-		return uiNavigationHierarchy[numUIsOpen - 1 - numLevelsUp];
-	}
-}
-
-// If UI not found, chaos
+// Only the guest closes over the root: the root itself, or a UI not open, is left as it is.
 void closeUI(UI* uiToClose) {
-
-	bool redrawMainPads = false;
-	bool redrawSidebar = false;
-
-	int32_t u;
-	for (u = numUIsOpen - 1; u >= 1; u--) {
-
-		UI* thisUI = uiNavigationHierarchy[u];
-		redrawMainPads |= thisUI->renderMainPads();
-		redrawSidebar |= thisUI->renderSidebar();
-
-		if (thisUI == uiToClose) {
-			break;
-		}
-	}
-
-	// Not on the stack -- already closed, never opened, or the root. The loop above then ends at u == 0,
-	// or below it with nothing open, and the lines below would read uiNavigationHierarchy[-1] and call
-	// focusRegained() through whatever is there. clear_song.cpp documents the same failure worked around
-	// locally; this closes it for every caller.
-	if (u < 1) {
+	const Layers before = layers();
+	if (uiToClose != &shellHostUI || !shellHostUI.isOpen() || before.root() == nullptr) {
 		return;
 	}
+	bool redrawMainPads = uiToClose->renderMainPads();
+	bool redrawSidebar = uiToClose->renderSidebar();
 
-	UI* newUI = uiNavigationHierarchy[u - 1];
-	numUIsOpen = u;
+	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
 
 	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
-	newUI->focusRegained();
+	RootUI* const root = before.root();
+	root->focusRegained();
 	renderUIsForOled();
 
-	bool redrawMainPadsOrig = redrawMainPads;
-	bool redrawSidebarOrig = redrawSidebar;
-
-	for (u = numUIsOpen - 1; u >= 0; u--) {
-		if (!redrawMainPads && !redrawSidebar) {
-			break;
-		}
-
-		UI* thisUI = uiNavigationHierarchy[u];
-		if (redrawMainPads) {
-			redrawMainPads = !thisUI->renderMainPads(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
-		}
-		if (redrawSidebar) {
-			redrawSidebar = !thisUI->renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
-		}
+	const bool redrawMainPadsOrig = redrawMainPads;
+	const bool redrawSidebarOrig = redrawSidebar;
+	if (redrawMainPads) {
+		redrawMainPads = !root->renderMainPads(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
 	}
-
+	if (redrawSidebar) {
+		redrawSidebar = !root->renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
+	}
 	if (redrawMainPadsOrig) {
 		PadLEDs::sendOutMainPadColours();
 	}
@@ -329,19 +277,22 @@ void closeUI(UI* uiToClose) {
 	}
 }
 
+// Only the guest opens over the root; it is on the stack while it opens, as what it wakes reads it current.
 bool openUI(UI* newUI) {
 	newUI = newUI->getUI();
-	UI* oldUI = getCurrentUI();
-	uiNavigationHierarchy[numUIsOpen] = newUI;
-	numUIsOpen++;
+	UI* const oldUI = getCurrentUI();
+	const bool guest = newUI == &shellHostUI;
+	if (guest) {
+		shellHostUI.setOpen(true);
+	}
 	deluge::gui::ui::send_engine_decisions();
 
 	deluge::gui::ui::ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
-	bool success = newUI->opened();
+	const bool success = guest && newUI->opened();
 
 	if (!success) {
-		numUIsOpen--;
+		shellHostUI.setOpen(oldUI == &shellHostUI);
 		deluge::gui::ui::send_engine_decisions();
 		PadLEDs::reassessGreyout();
 		oldUI->focusRegained(); // Or maybe we should instead let the caller deal with this failure, and call this if
@@ -360,12 +311,8 @@ void refreshTripletsLed(UI& ui) {
 }
 
 bool isUIOpen(UI* ui) {
-	for (int32_t u = 0; u < numUIsOpen; u++) {
-		if (uiNavigationHierarchy[u] == ui) {
-			return true;
-		}
-	}
-	return false;
+	const Layers l = layers();
+	return std::ranges::find(l.at.begin(), l.at.begin() + l.n, ui) != l.at.begin() + l.n;
 }
 bool doesOLEDNeedRendering = false;
 
@@ -381,7 +328,9 @@ void nullifyUIs() {
 	if (uiTeardownHook != nullptr) {
 		uiTeardownHook();
 	}
-	numUIsOpen = 0;
+	// Every UI down, the root's scene too, whatever the hook did: the root view that follows opens its own.
+	deluge::gui::ui::shellRuntime().takeDownScenes();
+	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_play_target();
 	give_up_root_surface();
 	deluge::gui::ui::send_engine_decisions();
@@ -415,8 +364,9 @@ void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
 	// We might be in the middle of an audio routine or something, so just see whether the selected bit of the UI is
 	// visible
 
-	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
-		UI* thisUI = uiNavigationHierarchy[u];
+	const Layers l = layers();
+	for (int32_t u = l.n - 1; u >= 0; u--) {
+		UI* thisUI = l.at[u];
 		if (ui == thisUI) {
 			whichMainRowsNeedRendering |= whichMainRows;
 			whichSideRowsNeedRendering |= whichSideRows;
@@ -455,13 +405,14 @@ void doAnyPendingGridRendering() {
 	}
 
 	const auto profiled = deluge::profile::ui::span("grid"_f);
-	for (int32_t u = numUIsOpen - 1; u >= 0; u--) {
+	const Layers l = layers();
+	for (int32_t u = l.n - 1; u >= 0; u--) {
 
 		if (!mainRowsNow && !sideRowsNow) {
 			break;
 		}
 
-		UI* thisUI = uiNavigationHierarchy[u];
+		UI* thisUI = l.at[u];
 
 		if (mainRowsNow) {
 			bool usedUp = thisUI->renderMainPads(mainRowsNow, PadLEDs::image, PadLEDs::occupancyMask);
@@ -489,16 +440,17 @@ void doAnyPendingGridRendering() {
 void doAnyPendingOLEDRendering() {
 	if (doesOLEDNeedRendering) {
 		const auto profiled = deluge::profile::ui::span("oled"_f);
-		int32_t u = numUIsOpen - 1;
-		while ((u > 0) && uiNavigationHierarchy[u]->oledShowsUIUnderneath) {
+		const Layers l = layers();
+		int32_t u = l.n - 1;
+		while ((u > 0) && l.at[u]->oledShowsUIUnderneath) {
 			u--;
 		}
 
 		OLED::clearMainImage();
 		u = std::max<int32_t>(u, 0);
-		for (; u < numUIsOpen; u++) {
+		for (; u < l.n; u++) {
 			OLED::stopScrollingAnimation();
-			uiNavigationHierarchy[u]->renderOLED(deluge::hid::display::OLED::main);
+			l.at[u]->renderOLED(deluge::hid::display::OLED::main);
 		}
 
 		// Don't need to mark dirty because clearMainImage has already done that for us

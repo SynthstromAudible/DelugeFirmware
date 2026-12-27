@@ -11,6 +11,7 @@
 #include "ports/view.h"
 #include "ports/view_actions.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 import std.compat;
@@ -37,7 +38,7 @@ public:
 			}
 			break;
 		case AuditionEnd::KeyboardWhenAuditioning:
-			if (getRootUI() == &keyboardScreen
+			if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)
 			    && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
 			    && !gui::ui::engine_mode_active()) {
 				keyboardExitAuditionMode();

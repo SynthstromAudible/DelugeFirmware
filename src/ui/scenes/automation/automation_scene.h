@@ -28,6 +28,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -66,9 +67,8 @@ class MidiLearn;
 
 namespace deluge::ui::scenes::automation {
 
-/// @brief The automation view's scene kind: `FirstApp + 19` (`registry.h`).
-inline constexpr shell::SceneKind kAutomationSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 19);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kAutomationSceneKind = deluge::ui::scenes::root_kind::kAutomation;
 
 /// @brief The toggle shortcuts' pads (SHIFT + the pad): interpolation, and pad-selection mode. Each flashes every
 ///        `kToggleFlashMs` while its toggle is on (`main`'s 3 s interpolation and pad-selection shortcut

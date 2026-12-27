@@ -23,6 +23,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/clip_transition_running.h"
 #include "ports/knob_focus.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
@@ -36,7 +37,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/clip_view_transitions.h"
-#include "gui/views/performance_root.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
@@ -183,7 +183,7 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 		}
 		indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT,
 		                            currentSong->persistentView.arrangerAutoScrollModeActive);
-		if (automation_is(getRootUI())) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			automation_redraw_screen(true);
 		}
 	}
@@ -197,7 +197,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 	if (y < 0 || y >= kDisplayHeight) {
 		return ActionResult::DEALT_WITH;
 	}
-	if (getRootUI() == &arrangerView) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)) {
 		return arrangerView.padAction(x, y, velocity);
 	}
 	if (deluge::ports::view::held_only(deluge::ports::view::Gesture::MidiLearn)) {
@@ -266,23 +266,16 @@ void arrangerFrameUnderAnotherRoot() {
 	arrangerView.graphicsRoutine();
 }
 
-bool arrangerIs(UI* ui) {
-	return ui == &arrangerView;
-}
-
 void arrangerOpenAsRoot() {
 	changeRootUI(&arrangerView);
 }
 
 bool arrangerOnScreen() {
-	RootUI* const root = getRootUI();
-	return arrangerIs(root) || (automation_is(root) && automation_on_arranger_view())
-	       || (root == &performanceView && currentSong != nullptr
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)
+	       || (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)
+	           && automation_on_arranger_view())
+	       || (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance) && currentSong != nullptr
 	           && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1);
-}
-
-bool arrangerShowsSongScreen(UI* ui) {
-	return arrangerIs(ui) && (!arranger_scene().holding_instance_alone() || arranger_scene().entering_clip());
 }
 
 bool arrangerHoldingInstance() {
@@ -358,7 +351,7 @@ void arrangerRefreshRows(bool redraw) {
 
 void arrangerTracksChanged() {
 	// The arranger's own root and the performance view hand the scene the change themselves.
-	if (!automation_is(getRootUI()) || !automation_on_arranger_view()) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) || !automation_on_arranger_view()) {
 		return;
 	}
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();

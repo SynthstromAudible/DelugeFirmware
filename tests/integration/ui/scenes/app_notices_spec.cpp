@@ -195,7 +195,6 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 			expect(shown->remaining_ms).to_equal(std::optional<uint32_t>{500});
 		}
 
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		AudioEngine::audioSampleTimer = saved_timer;
 	});
 

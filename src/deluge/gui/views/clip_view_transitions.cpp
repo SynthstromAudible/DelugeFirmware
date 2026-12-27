@@ -19,11 +19,13 @@
 #include "model/song/song.h"
 #include "ports/host_ports.h"
 #include "ports/song_clip_timeline.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/timeline/timeline.h"
 
@@ -72,7 +74,9 @@ void take_sidebar(MarginedImage& into, const MarginedImage& from) {
 ///        off the screen.
 [[nodiscard]] MarginedImage automation_image(project::ClipAddress clip, bool sidebar, bool off_screen) {
 	const deluge::ui::gfx::grid::PadGrid pads = deluge::ui::scenes::automation::automation_scene().transition_pads(
-	    {.opening = !automation_is(getRootUI()), .clip = clip, .draw_undefined = false});
+	    {.opening = !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation),
+		 .clip = clip,
+		 .draw_undefined = false});
 	MarginedImage m;
 	for (size_t y = 0; y < kDisplayHeight; ++y) {
 		for (size_t x = 0; x < kDisplayWidth; ++x) {
@@ -187,7 +191,8 @@ MarginedImage transition_source(ClipView view, project::ClipAddress clip, Source
 	const bool keyboard = view == ClipView::KEYBOARD;
 	if (view == ClipView::AUTOMATION) {
 		// The off-screen rows of a going back come from the view only while it is the UI the user sees.
-		const bool seen = getCurrentClip()->type == ClipType::INSTRUMENT && automation_is(getCurrentUI());
+		const bool seen = getCurrentClip()->type == ClipType::INSTRUMENT
+		                  && deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation);
 		switch (use) {
 		case SourceUse::EXPLODE:
 			automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
@@ -207,7 +212,7 @@ MarginedImage transition_source(ClipView view, project::ClipAddress clip, Source
 		return m;
 	}
 	// The off-screen rows of a going back come from the view only while it is the UI the user sees.
-	const bool seen = instrumentClipIs(getCurrentUI());
+	const bool seen = deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 	switch (use) {
 	case SourceUse::EXPLODE:
 		return keyboard ? services::keyboard_source(deluge::ui::scenes::keyboard::keyboard_scene().transition_pads(),

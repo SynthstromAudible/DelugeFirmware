@@ -1201,7 +1201,6 @@ void ShellHostUI::uisTakenDown() {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
 		if (runtime_.rootHost() != nullptr) {
 			shell().stack().reset();
-			runtime_.setRootHost(nullptr);
 		}
 		return;
 	}
@@ -1210,7 +1209,6 @@ void ShellHostUI::uisTakenDown() {
 	endShellRecorderTakeForTeardown();
 	// Everything, a root scene too: it names the outgoing song, and the root view that follows opens its own.
 	shell().stack().reset();
-	runtime_.setRootHost(nullptr);
 	// As at the close: what the exits asked of the browser host is answered now.
 	deluge::ports::deliverShellBrowserAnswers();
 	shell().notices().disarm_working();
@@ -1355,7 +1353,6 @@ void ShellHostUI::clearToRoot() {
 		return;
 	}
 	shell().stack().reset();
-	runtime_.setRootHost(nullptr);
 }
 
 void ShellHostUI::closeGuest() {

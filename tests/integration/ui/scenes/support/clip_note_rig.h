@@ -268,7 +268,7 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 
 /// @brief Whether @p root is a view the shell draws whole (the automation view, the instrument clip view).
 [[nodiscard]] inline bool shell_drawn_root(const RootUI* root) {
-	return automation_is(root) || root == &instrumentClipView;
+	return root == &automation_root_view() || root == &instrumentClipView;
 }
 
 /// @brief The repaint digest under a root the shell draws (the automation view, the instrument clip view): the shell

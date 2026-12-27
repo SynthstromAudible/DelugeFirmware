@@ -16,11 +16,9 @@
  */
 
 #include "gui/ui/saved_view.h"
+#include "ports/view.h"
 
 #include "board_layout.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
 #include "hid/led/pad_leds.h"
 #include "storage/save/view_record.h"
 
@@ -38,10 +36,10 @@ namespace {
 /// holds it from the browser's opening to the save.
 storage::save::SavedView saved_view_now() {
 	storage::save::SavedView view;
-	RootUI* const root = getRootUI();
-	view.in_arrangement_view = arrangerIs(root);
-	if (root != nullptr) {
-		view.clip_view_root = root->toClipMinder() != nullptr;
+	view.in_arrangement_view = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger);
+	// None with no root view up: the save then names the view the song was loaded in.
+	if (deluge::ports::view::root_kind()) {
+		view.clip_view_root = deluge::ports::view::root().clip_minder;
 	}
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {

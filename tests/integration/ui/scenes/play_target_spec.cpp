@@ -16,12 +16,14 @@
 #include "playback/playback_handler.h"
 #include "ports/root_views.h"
 #include "ports/transport_actions.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/play_request.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
 #include "support/held_gestures.h"
 #include "support/scene_steps.h"
+#include "ui/scenes/root_kinds.h"
 
 #include <cstdint>
 #include <format>
@@ -123,7 +125,7 @@ describe play_target_spec_body("where a start plays from", $ {
 		deluge::ports::dispatchRootViewOpens();
 		(void)side.frame(diff::kFirstFrameMs + 400);
 		hand.tap(ButtonId::Clip);
-		expect(automation_is(getRootUI())).to_equal(true, "the clip's automation view");
+		expect(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)).to_equal(true, "the clip's automation view");
 		expect(target_of(playbackHandler.play_target())).to_equal(std::string{"current clip, clip screen"});
 		ar::ShimSide::back_to_arranger(arrangerView);
 		hand.tap(ButtonId::Clip);

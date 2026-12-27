@@ -23,6 +23,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
@@ -40,6 +41,7 @@
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
@@ -300,7 +302,7 @@ inline void settle_loads() {
 ///        colour (0 normal, 1 muted, 2 recording).
 [[nodiscard]] inline std::string ticks_digest() {
 	std::string out = "ticks=";
-	if (instrumentClipIs(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		// The clip's scene draws its playhead in its own frame, not into the pad driver's squares: its squares are
 		// the ones it draws.
 		deluge::ui::scenes::instrument_clip::GridCells cells;
@@ -311,7 +313,7 @@ inline void settle_loads() {
 		}
 		return out;
 	}
-	if (arrangerIs(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)) {
 		// The arranger draws its playhead in its own frame: its squares are the ones its last frame chose.
 		const auto& ticks = deluge::ui::scenes::arranger::arranger_scene().shown_ticks();
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -319,7 +321,7 @@ inline void settle_loads() {
 		}
 		return out;
 	}
-	if (automation_is(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		// So does the automation view, the arranger's squares under its arrangement context.
 		const auto ticks = deluge::ui::scenes::automation::automation_scene().shown_ticks();
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
@@ -573,7 +575,6 @@ public:
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();

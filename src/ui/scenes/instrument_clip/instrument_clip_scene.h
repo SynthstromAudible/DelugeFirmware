@@ -23,6 +23,7 @@
 #include "ui/scenes/bind/ports/note_writes.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_state.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -57,9 +58,8 @@ class NoteEditSession;
 
 namespace deluge::ui::scenes::instrument_clip {
 
-/// @brief The scene's kind: the registry's entry for the instrument clip view.
-inline constexpr shell::SceneKind kInstrumentClipSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 18);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kInstrumentClipSceneKind = deluge::ui::scenes::root_kind::kInstrumentClip;
 
 inline constexpr uint8_t kMainColumns = 16;
 inline constexpr uint8_t kRows = 8;

@@ -8,8 +8,6 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -94,23 +92,23 @@ bool clip_minder_current() {
 }
 
 bool clip_view_current() {
-	return instrumentClipIs(getCurrentUI());
+	return deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 bool automation_root_current() {
-	return automation_is(getRootUI());
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
 }
 
 bool performance_root_current() {
-	return getRootUI() == &performanceView;
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance);
 }
 
 bool root_is_session_view() {
-	return getRootUI() == &sessionView;
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession);
 }
 
 bool root_is_song_or_arranger() {
-	return root_is_session_view() || arrangerIs(getRootUI());
+	return root_is_session_view() || deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger);
 }
 
 void exit_midi_transpose_scale_mode_if_idle() {
@@ -144,28 +142,29 @@ deluge::project::PlayRequest play_request() {
 }
 
 void send_play_target() {
-	RootUI* const root = getRootUI();
 	deluge::project::PlayTarget target{};
-	if (root == nullptr) {
+	if (!deluge::ports::view::root_kind()) {
 		// Between songs: the session, or the arrangement its last clip was entered from.
 	}
-	else if (arrangerIs(root)) {
+	else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)) {
 		target = {.from = deluge::project::PlayFrom::Arrangement, .arrangement_screen = true};
 	}
-	else if (root->toClipMinder() != nullptr) {
+	else if (deluge::ports::view::root().clip_minder) {
 		target.from = deluge::project::PlayFrom::CurrentClip;
 	}
 	else {
-		target.arrangement_screen = (root == &performanceView && currentSong != nullptr
-		                             && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
-		                            || (automation_is(root) && automation_on_arranger_view());
+		target.arrangement_screen =
+		    (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance) && currentSong != nullptr
+		     && currentSong->persistentView.lastClipInstanceEnteredStartPos != -1)
+		    || (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)
+		        && automation_on_arranger_view());
 	}
 	playbackHandler.set_play_target(target);
 }
 
 bool clip_screen_current() {
-	const UI* current = getCurrentUI();
-	return instrumentClipIs(current) || ::automation_current() || current == &keyboardScreen;
+	return deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kInstrumentClip) || ::automation_current()
+	       || deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kKeyboard);
 }
 
 } // namespace deluge::gui::ui
@@ -174,7 +173,7 @@ namespace deluge::gui::ui {
 
 void run_loop_command(bool layering) {
 	LoopSource source;
-	if (getRootUI() == &sessionView && sessionClipForLayout() != nullptr) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession) && sessionClipForLayout() != nullptr) {
 		source.held = sessionClipForLayout();
 		source.held_index = sessionClipIndexForLayout();
 		source.used = [] { sessionKeepPressFromActing(); };

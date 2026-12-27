@@ -85,7 +85,6 @@ struct PerformanceRig {
 		deluge::ports::release_knobs();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		scene().reset();
 		deluge::test::make_current(saved_song);

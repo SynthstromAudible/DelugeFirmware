@@ -31,12 +31,14 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "ports/engine_host.h"
+#include "ports/view.h"
 #include "project/topology/ids.h"
 #include "support/current_song.h"
 #include "support/held_gestures.h"
 #include "support/scale_presets.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 
@@ -66,7 +68,6 @@ struct Guard {
 		nullifyUIs();
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		actionLogger.deleteAllLogs();
 		ports::installEngineHost();
@@ -113,10 +114,10 @@ int32_t redo_steps() {
 	return n;
 }
 
-/// @return The root the record keeps step @p step made under; null when it keeps no view for it.
-const RootUI* made_under(const Action& step) {
+/// @return The root the record keeps step @p step made under; none when it keeps no view for it.
+std::optional<deluge::ui::shell::SceneKind> made_under(const Action& step) {
 	const deluge::gui::ui::UndoView* const view = deluge::gui::ui::undo_view(step);
-	return view != nullptr ? view->root : nullptr;
+	return view != nullptr ? view->root : std::nullopt;
 }
 
 /// @brief Step views that log what the logger tells them and keep nothing: the logger's half alone.
@@ -299,7 +300,7 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		expect(open_step(ActionType::CLIP_INSTANCE_EDIT)).not_().to_be_null();
 		clip_root(clip_at(0));
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
-		expect(arrangerIs(getRootUI())).to_equal(true);
+		expect(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)).to_equal(true);
 	});
 
 	it("goes back to the keyboard for a step made there, and leaves it for one made in the clip view", _ {
@@ -328,12 +329,12 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		expect(actionLogger.revert(BEFORE)).to_equal(true);
 		expect(getRootUI()).to_equal(&sessionView);
 		expect(session_rig::view_digest()).to_contain(std::string{"anim=-"});
-		expect(made_under(*step)).to_equal(&sessionView, "the record now names the song view");
+		expect(made_under(*step)).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession}, "the record now names the song view");
 
 		setRootUILowLevel(&arrangerView);
 		currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] = 768;
 		expect(actionLogger.revert(AFTER)).to_equal(true);
-		expect(arrangerIs(getRootUI())).to_equal(true);
+		expect(deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)).to_equal(true);
 		expect(currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT]).to_equal(768);
 	});
 
@@ -365,7 +366,7 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		Action* const step = actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE,
 		                                               ActionAddition::ALLOWED, /*from_menu=*/true);
 		expect(step).not_().to_be_null();
-		expect(made_under(*step)).to_equal(&instrumentClipRootView());
+		expect(made_under(*step)).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 	});
 
 	// A2: the open step takes more only under the root it was made in.
@@ -453,7 +454,7 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		Action* const step = open_step();
 		expect(step).not_().to_be_null();
 		nullifyUIs();
-		expect(made_under(*step)).to_equal(&instrumentClipRootView());
+		expect(made_under(*step)).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 		actionLogger.deleteAllLogs();
 		expect(deluge::gui::ui::undo_record().size()).to_equal(std::size_t{0});
 	});

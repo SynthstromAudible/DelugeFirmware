@@ -1,6 +1,7 @@
 #include "ports/engine_host.h"
 #include "ports/board.h"
 #include "ports/view.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include "base/notify/dirty_set.h"
@@ -170,9 +171,10 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		sessionRequestRendering(&sessionView);
 		return;
 	case FollowUp::RowColoursIfClipRoot:
-		if (RootUI* const root = getRootUI(); instrumentClipIs(root) || automation_is(root)) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)
+		    || deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			base::notify::raise(base::notify::Dirty::RowColours);
-			uiNeedsRendering(root);
+			uiNeedsRendering(getRootUI());
 		}
 		return;
 	case FollowUp::ClearWorkingNow:

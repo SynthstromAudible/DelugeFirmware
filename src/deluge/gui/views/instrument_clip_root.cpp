@@ -28,13 +28,13 @@
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/clip_view_transitions.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
@@ -88,10 +88,10 @@ using deluge::ui::scenes::timeline::TimelineState;
 bool follow_navigation(const TimelineState& timeline) {
 	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = timeline.x_scroll;
 	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = timeline.x_zoom;
-	if (instrumentClipIs(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		root().navigationRestored();
 	}
-	else if (automation_is(getRootUI())) {
+	else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		automation_navigation_restored();
 	}
 	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
@@ -119,16 +119,11 @@ RootUI& instrumentClipRootView() {
 	return instrumentClipView;
 }
 
-bool instrumentClipIs(const UI* ui) {
-	return ui != nullptr && ui == &instrumentClipRootView();
-}
-
 void instrumentClipOpenNow() {
 	changeRootUI(&instrumentClipRootView());
 }
 
 void instrumentClipSwapInBackground() {
-	swapOutRootUILowLevel(&instrumentClipView);
 	root().openedInBackground();
 }
 

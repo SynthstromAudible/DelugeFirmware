@@ -34,6 +34,7 @@
 #include "support/shell_drive.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/services/clip_transition.h"
 #include "ui/scenes/services/midi_learn.h"
 
@@ -246,7 +247,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	if (ui == &instrumentClipView) {
 		return 'i';
 	}
-	if (automation_is(ui)) {
+	if (ui == &automation_root_view()) {
 		return 't';
 	}
 	if (ui == &keyboardScreen) {
@@ -332,7 +333,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	const auto& session = deluge::gui::ui::shared_note_edit_session();
 	const uint32_t held = static_cast<uint32_t>(session.auditioned_rows().to_ulong());
 	char editor = '-';
-	if (automation_is(getRootUI())) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		editor = automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
 	}
 	int32_t current = -1;
@@ -636,7 +637,7 @@ inline void run_timers_until(uint32_t now) {
 /// @brief Whether @p ui draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
 [[nodiscard]] inline bool shell_drawn(const UI* ui) {
 	return ui == &shellHostUI || ui == &sessionView || ui == &keyboardScreen || ui == &audioClipView
-	       || ui == &arrangerView || automation_is(ui) || ui == &instrumentClipView;
+	       || ui == &arrangerView || ui == &automation_root_view() || ui == &instrumentClipView;
 }
 
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
@@ -654,7 +655,6 @@ public:
 		::FlashStorage::flashCursor = saved_flash_cursor_;
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		deluge::gui::ui::wireShellGuestServices();
 		deluge::ui::scenes::session::session_scene().reset();

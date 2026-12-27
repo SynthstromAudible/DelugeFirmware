@@ -39,6 +39,7 @@
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/rename/rename_scene.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/session/session_scene.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
@@ -393,10 +394,11 @@ void dispatchRootViewOpens() {
 	case HostRootViews::Open::SONG_MENU:
 		// Site 2 of `gui/ui/menu_entry.cpp`'s table, as the session's SELECT arm opens it; under the arranger its
 		// site 3, the same root with the session view not the root.
-		(void)deluge::gui::ui::openMenu(/*clip=*/nullptr, /*sourceIndex=*/0, /*performanceView=*/false,
-		                                /*sessionOrArrangerRoot=*/true,
-		                                /*sessionViewRoot=*/!arrangerIs(getRootUI()),
-		                                /*kitGlobalFx=*/false);
+		(void)deluge::gui::ui::openMenu(
+		    /*clip=*/nullptr, /*sourceIndex=*/0, /*performanceView=*/false,
+		    /*sessionOrArrangerRoot=*/true,
+		    /*sessionViewRoot=*/!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger),
+		    /*kitGlobalFx=*/false);
 		break;
 	case HostRootViews::Open::PERFORMANCE:
 		open_performance_from_keyboard();

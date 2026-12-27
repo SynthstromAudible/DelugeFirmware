@@ -6,9 +6,10 @@
 ///
 /// The app installs its shell at construction. Until then, and with none installed, no root is up and nothing is held.
 
+#include "ui/scenes/root_kinds.h" // IWYU pragma: export — the root views' kinds, by name
 #include "ui/scenes/root_scene.h"
 #include "ui/shell/gesture.h"
-#include "ui/shell/scene.h"
+#include "ui/shell/scene.h" // IWYU pragma: export — the views' kinds are the shell's scene kinds
 
 import std.compat;
 
@@ -21,6 +22,8 @@ namespace deluge::ports::view {
 
 /// @brief The gestures the reads answer with, named here for the legacy code that asks them.
 using Gesture = deluge::ui::shell::Gesture;
+/// @brief A root view's kind (`root_kinds.h`), named here for the legacy code that asks which root is up.
+using RootKind = deluge::ui::shell::SceneKind;
 using Gestures = deluge::ui::shell::Gestures;
 
 /// @brief The shell the reads answer from; null for none.
@@ -41,6 +44,16 @@ void install(deluge::ui::shell::Shell* shell);
 
 /// @return Whether the root view takes input: nothing that takes input is open over it.
 [[nodiscard]] bool root_takes_input();
+
+/// @return The root view's kind; none with no root view up.
+[[nodiscard]] std::optional<deluge::ui::shell::SceneKind> root_kind();
+
+/// @return Whether the root view is the scene of @p kind and takes input (`root_is` and `root_takes_input`).
+[[nodiscard]] bool current_is(deluge::ui::shell::SceneKind kind);
+
+/// @return Whether the root view of @p kind is a clip screen (`RootFacts::clip_minder`), by its scene's facts now
+///         whether or not it is up; false for none.
+[[nodiscard]] bool clip_minder(std::optional<deluge::ui::shell::SceneKind> kind);
 
 /// @return The kind of the scene taking input over the root; none while the root takes it, or with nothing up.
 [[nodiscard]] std::optional<deluge::ui::shell::SceneKind> input_top();

@@ -21,6 +21,7 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -35,6 +36,7 @@
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/menu/node.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -537,7 +539,7 @@ public:
 			out.popups = diff::popups_text(shared_popups_->events());
 			shared_popups_->clear();
 		}
-		const bool root = automation_is(getRootUI());
+		const bool root = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
 		// A scene the shared shell holds over the view's (the menu, the rename) is the UI over it, as the guest is
 		// on legacy's side.
 		const bool shell_over = root && shell_holds_over_view();
@@ -558,7 +560,7 @@ public:
 				}
 			}
 		}
-		if ((getCurrentUI() != getRootUI() || !root || shell_over) && !(screens_over_ && shell_over)) {
+		if ((!deluge::ports::view::root_takes_input() || !root || shell_over) && !(screens_over_ && shell_over)) {
 			// A UI over the view is the shared shell's guest on every side: the menu and browser specs compare it.
 			out.oled = session::kUiOverView;
 			out.pads = {};
@@ -572,7 +574,8 @@ public:
 		if (root) {
 			v.mode = automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
 		}
-		v.leds = shell_owned_leds(automation_is(getCurrentUI()) && !shell_over);
+		v.leds = shell_owned_leds(deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)
+		                          && !shell_over);
 		const char type = !root ? '-' : automation_in_note_editor() ? 'V' : 'P';
 		out.model = lane_digest(type) + " | " + ui_digest(v) + (root ? menu_root_text() : std::string{});
 		return out;

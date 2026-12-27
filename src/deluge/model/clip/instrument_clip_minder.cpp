@@ -267,7 +267,8 @@ void InstrumentClipMinder::setLedStates() {
 
 	InstrumentClip* clip = getCurrentInstrumentClip();
 
-	bool in_automation_view = ((automation_is(getCurrentUI())) && !automation_in_note_editor());
+	bool in_automation_view =
+	    ((deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)) && !automation_in_note_editor());
 	if (!in_automation_view) {
 		// only light cross screen led up if you're in the automation view note editor or outside automation view
 		indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, clip->wrapEditing);

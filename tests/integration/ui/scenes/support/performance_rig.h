@@ -98,7 +98,6 @@ extern bool shiftCurrentlyStuck;
 
 /// `gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one is followed by a
 /// redraw.
-extern int32_t numUIsOpen;
 
 /// @name `PadLEDs`' greyout, which a session the grid jump opened can leave set.
 /// @{
@@ -337,7 +336,6 @@ public:
 		deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(idle_ms_);
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		// The scene as the firmware leaves it (the host's ports, the guest's controls), at a boot's first visit, and
 		// the sample clock where the side found it.

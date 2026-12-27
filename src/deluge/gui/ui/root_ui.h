@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
+#include "ports/view.h"
 import std.compat;
 class Output;
 class NoteRow;
@@ -50,3 +51,10 @@ public:
 	virtual void sampleNeedsReRendering(Sample* sample) {}
 	virtual void midiLearnFlash() {}
 };
+
+/// @return The root view that hosts the root scene of @p kind; null for a kind with none.
+[[nodiscard]] RootUI* root_view_for(deluge::ports::view::RootKind kind);
+
+/// @brief Make the root scene of @p kind the root view (`changeRootUI` on the view that hosts it).
+/// @return False for a kind with no root view.
+bool change_root(deluge::ports::view::RootKind kind);

@@ -3,25 +3,27 @@
 ///
 /// The expectations are `main`'s dispatch, split where it is decided:
 ///
-/// - `PlaybackHandler` offers a note-on, a program change, a non-MPE CC and a non-MPE pitch bend to the current UI and
-///   stops when it answers true. It never offers a note-off, an MPE member channel's CC or an MPE pitch bend.
+/// - `PlaybackHandler` offers a note-on, a program change, a non-MPE CC and a non-MPE pitch bend to the UI's receivers
+///   (`control::UiReceivers::learn`) and stops when they answer true. It never offers a note-off, an MPE member
+///   channel's CC or an MPE pitch bend.
 /// - The base `UI` answer is what `main`'s dispatchers did for a UI with no learn of its own: outside learn mode,
 ///   nothing (the message plays); in learn mode, MIDI learn for a note-on, a program change and a CC, and the
 ///   message is used up; a pitch bend is never used.
 
+#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
+#include "io/midi/ui_receivers.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "project/device_settings.h"
+#include "project/while_recording.h"
 #include "support/held_gestures.h"
 #include "support/midi_live_group.h"
-#include "support/received_midi.h"
 #include "support/spec_device.h"
 #include "ui/scenes/services/midi_learn.h"
 
@@ -62,31 +64,76 @@ struct Record {
 	int32_t number = -1;
 };
 
-/// @brief A current UI that records every learn offer and answers `answer`.
-struct SpecUI final : UI {
+/// @brief The UI's receivers for one example: every learn offer recorded and answered `answer`, the rest handed to
+///        the receivers installed before, which are put back after.
+struct SpecReceivers final : deluge::control::UiReceivers {
 	Record seen;
 	bool answer = true;
+	deluge::control::UiReceivers* const inner = deluge::control::ui_receivers();
 
-	bool opened() override { return true; }
-	bool noteOnReceivedForMidiLearn(deluge::midi::GroupRef, int32_t channel, int32_t note, int32_t) override {
-		seen = {Got::NoteOn, channel, note};
+	SpecReceivers() { deluge::control::set_ui_receivers(this); }
+	~SpecReceivers() override { deluge::control::set_ui_receivers(inner); }
+	SpecReceivers(const SpecReceivers&) = delete;
+	SpecReceivers& operator=(const SpecReceivers&) = delete;
+
+	bool learn(deluge::midi::GroupRef /*from*/, const deluge::control::Arrival& arrival) override {
+		const deluge::midi::Message& m = arrival.message;
+		// the channel, or the zone the shim found it in, as learn records note-ons and CCs
+		const int32_t corz = arrival.zone.value_or(m.channel);
+		switch (m.kind) {
+		case deluge::midi::Kind::NoteOn:
+			seen = {Got::NoteOn, corz, m.data1};
+			break;
+		case deluge::midi::Kind::ControlChange:
+			seen = {Got::Cc, corz, m.data1};
+			break;
+		case deluge::midi::Kind::ProgramChange:
+			seen = {Got::ProgramChange, m.channel, m.data1};
+			break;
+		case deluge::midi::Kind::PitchBend:
+			seen = {Got::PitchBend, m.channel, -1};
+			break;
+		default:
+			return false;
+		}
 		return answer;
 	}
-	bool pcReceivedForMidiLearn(deluge::midi::GroupRef, int32_t channel, int32_t program) override {
-		seen = {Got::ProgramChange, channel, program};
-		return answer;
+	void command(deluge::project::GlobalCommand command, deluge::control::Edge edge,
+	             const deluge::control::Control& control) override {
+		inner->command(command, edge, control);
 	}
-	bool ccReceivedForMidiLearn(deluge::midi::GroupRef, int32_t channel, int32_t cc, int32_t) override {
-		seen = {Got::Cc, channel, cc};
-		return answer;
+	void mapping(const deluge::control::Target& target, deluge::control::Edge edge) override {
+		inner->mapping(target, edge);
 	}
-	bool pitchBendReceivedForMidiLearn(deluge::midi::GroupRef, int32_t channel, uint8_t, uint8_t) override {
-		seen = {Got::PitchBend, channel, -1};
-		return answer;
-	}
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
+	[[nodiscard]] deluge::control::FollowView& follow_view() override { return inner->follow_view(); }
+	[[nodiscard]] deluge::project::WhileRecording while_recording() override { return inner->while_recording(); }
+	void incoming_note(int32_t note, uint8_t value) override { inner->incoming_note(note, value); }
+	void norns_note(int32_t note, uint8_t value) override { inner->norns_note(note, value); }
 };
+
+/// @brief A received message dispatched as `deluge::test::received`'s are, to whichever receivers are installed: those
+///        helpers install the app's first, which would take the place of an example's `SpecReceivers`.
+namespace direct {
+inline void note(deluge::midi::GroupRef from, bool on, uint8_t channel, uint8_t note, uint8_t velocity, bool* thru) {
+	playbackHandler.dispatchReceivedMidi(from,
+	                                     on ? deluge::midi::Message::note_on(channel, note, velocity)
+	                                        : deluge::midi::Message::note_off(channel, note, velocity),
+	                                     thru);
+}
+inline void cc(deluge::midi::GroupRef from, uint8_t channel, uint8_t number, uint8_t value, bool* thru) {
+	playbackHandler.dispatchReceivedMidi(from, deluge::midi::Message::control_change(channel, number, value), thru);
+}
+inline void program_change(deluge::midi::GroupRef from, uint8_t channel, uint8_t program) {
+	bool thru = false;
+	playbackHandler.dispatchReceivedMidi(from, deluge::midi::Message::program_change(channel, program), &thru);
+}
+inline void pitch_bend(deluge::midi::GroupRef from, uint8_t channel, uint8_t lsb, uint8_t msb, bool* thru) {
+	playbackHandler.dispatchReceivedMidi(
+	    from,
+	    deluge::midi::Message{.kind = deluge::midi::Kind::PitchBend, .channel = channel, .data1 = lsb, .data2 = msb},
+	    thru);
+}
+} // namespace direct
 
 constexpr uint8_t kPoisonChannel = 0xEE;
 
@@ -132,7 +179,7 @@ struct Mode : deluge::ui::scenes::spec::HeldGestures {
 struct Current {
 	Song* saved_song = currentSong;
 	Song* song = deluge::ui::scenes::spec::detail::make_bare_song();
-	explicit Current(UI& ui) {
+	explicit Current(UI& ui = sessionView) {
 		deluge::test::make_current(song);
 		nullifyUIs();
 		setRootUILowLevel(&ui);
@@ -162,36 +209,36 @@ private:
 } // namespace
 
 // clang-format off
-describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the current UI", $ {
+describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the UI's receivers", $ {
 	it("offers a note-on, in or out of learn mode", _ {
-		SpecUI ui;
-		Current current{ui};
+		SpecReceivers ui;
+		Current current;
 		for (const bool learning : {false, true}) {
 			Mode mode{learning};
 			ui.seen = {};
 			bool thru = false;
-			deluge::test::received::note(deluge::test::group_of(cable()), true, 2, 60, 100, &thru);
+			direct::note(deluge::test::group_of(cable()), true, 2, 60, 100, &thru);
 			expect(ui.seen.got).to_equal(Got::NoteOn);
 			expect(ui.seen.number).to_equal(60);
 		}
 	});
 
 	it("never offers a note-off, so a note held across learn mode does not stick", _ {
-		SpecUI ui;
-		Current current{ui};
+		SpecReceivers ui;
+		Current current;
 		Mode mode{true};
 		bool thru = false;
-		deluge::test::received::note(deluge::test::group_of(cable()), false, 2, 60, 0, &thru);
+		direct::note(deluge::test::group_of(cable()), false, 2, 60, 0, &thru);
 		expect(ui.seen.got).to_equal(Got::Nothing);
 	});
 
 	it("offers a program change, in or out of learn mode", _ {
-		SpecUI ui;
-		Current current{ui};
+		SpecReceivers ui;
+		Current current;
 		for (const bool learning : {false, true}) {
 			Mode mode{learning};
 			ui.seen = {};
-			deluge::test::received::program_change(deluge::test::group_of(cable()), 3, 7);
+			direct::program_change(deluge::test::group_of(cable()), 3, 7);
 			expect(ui.seen.got).to_equal(Got::ProgramChange);
 			expect(ui.seen.channel).to_equal(3);
 			expect(ui.seen.number).to_equal(7);
@@ -199,48 +246,48 @@ describe learn_dispatch_offers("PlaybackHandler offers learnable messages to the
 	});
 
 	it("offers a CC on a channel outside any MPE zone", _ {
-		SpecUI ui;
-		Current current{ui};
+		SpecReceivers ui;
+		Current current;
 		Mode mode{true};
 		bool thru = false;
-		deluge::test::received::cc(deluge::test::group_of(cable()), 15, 74, 64, &thru);
+		direct::cc(deluge::test::group_of(cable()), 15, 74, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::Cc);
 		expect(ui.seen.number).to_equal(74);
 	});
 
 	it("does not offer a CC on an MPE member channel", _ {
-		SpecUI ui;
-		Current current{ui};
+		SpecReceivers ui;
+		Current current;
 		MpeZone zone{4};
 		Mode mode{true};
 		bool thru = false;
-		deluge::test::received::cc(deluge::test::group_of(cable()), 2, 74, 64, &thru);
+		direct::cc(deluge::test::group_of(cable()), 2, 74, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::Nothing);
 	});
 
 	it("offers a pitch bend outside any MPE zone, and not an MPE one", _ {
-		SpecUI ui;
-		Current current{ui};
+		SpecReceivers ui;
+		Current current;
 		Mode mode{true};
 		bool thru = false;
-		deluge::test::received::pitch_bend(deluge::test::group_of(cable()), 15, 0, 64, &thru);
+		direct::pitch_bend(deluge::test::group_of(cable()), 15, 0, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::PitchBend);
 
 		MpeZone zone{4};
 		ui.seen = {};
-		deluge::test::received::pitch_bend(deluge::test::group_of(cable()), 2, 0, 64, &thru);
+		direct::pitch_bend(deluge::test::group_of(cable()), 2, 0, 64, &thru);
 		expect(ui.seen.got).to_equal(Got::Nothing);
 	});
 
-	it("stops at a UI that answers true: MIDI learn does not also run", _ {
-		SpecUI ui;
-		Current current{ui};
+	it("stops at receivers that answer true: MIDI learn does not also run", _ {
+		SpecReceivers ui;
+		Current current;
 		Mode mode{true};
 		LearnHeld held;
 		bool thru = false;
-		deluge::test::received::note(deluge::test::group_of(cable()), true, 2, 60, 100, &thru);
-		deluge::test::received::program_change(deluge::test::group_of(cable()), 3, 7);
-		deluge::test::received::cc(deluge::test::group_of(cable()), 15, 74, 64, &thru);
+		direct::note(deluge::test::group_of(cable()), true, 2, 60, 100, &thru);
+		direct::program_change(deluge::test::group_of(cable()), 3, 7);
+		direct::cc(deluge::test::group_of(cable()), 15, 74, 64, &thru);
 		expect(held.written()).to_be_false();
 	});
 });

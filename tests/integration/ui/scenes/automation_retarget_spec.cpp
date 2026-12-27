@@ -102,9 +102,9 @@ bool view_on(InstrumentClip* clip, params::Kind kind, int32_t id) {
 }
 
 /// The automation view in menu view on the LPF frequency, entered from the instrument clip view as the menu's CLIP
-/// enters it.
+/// enters it: the clip view becomes the root beneath whatever menu is open.
 void menu_view_from_clip_view() {
-	setRootUILowLevel(&instrumentClipRootView());
+	swapOutRootUILowLevel(&instrumentClipRootView());
 	automation_enter_menu_view(*deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ), true);
 }
 

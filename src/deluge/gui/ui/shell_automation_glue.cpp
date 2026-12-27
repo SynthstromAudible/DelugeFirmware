@@ -19,13 +19,14 @@
 /// @brief See `shell_automation_glue.h`.
 
 #include "gui/ui/shell_automation_glue.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, swapOutRootUILowLevel, uiNeedsRendering
+#include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, uiNeedsRendering
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
@@ -127,7 +128,7 @@ void selectInView(const AutomationParam& param, bool clipMinder) {
 
 /// `SoundEditor::handlePotentialParamMenuChange` and the shortcut pads' SELECT, for @p t.
 void runTransition(const MenuTransition& t) {
-	if (!automation_is(getRootUI())) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		return;
 	}
 	bool clipMinder = false;
@@ -171,7 +172,7 @@ void runTransition(const MenuTransition& t) {
 /// `Automation::buttonAction`'s CLIP arm, on the press: from another root into the automation view on @p param in
 /// "menu view", or out of it again.
 void clipOnParam(const AutomationParam& param, bool clipMinder) {
-	if (!automation_is(getRootUI())) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		automation_enter_menu_view({.plugin = param.plugin, .target = param.target}, clipMinder);
 	}
 	else if (automation_on_menu_view()) {
@@ -214,7 +215,7 @@ std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool 
 		return ActionResult::DEALT_WITH;
 	}
 	// X_ENC: the view's own, held for zoom and for LEARN's copy and paste.
-	if (!automation_is(getRootUI())) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		return std::nullopt;
 	}
 	(void)automation_root_view().buttonAction(b, on);
@@ -235,12 +236,11 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 		Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
 		if (on && deluge::ports::view::none_held() && !engine && clip != nullptr
 		    && clip->type == ClipType::INSTRUMENT) {
-			RootUI* root = getRootUI();
-			if (automation_is(root)) {
+			if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 				automation_menu_view_to_keyboard(*clip); // its own greyout and LED
 			}
 			else {
-				if (root == &keyboardScreen) {
+				if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 					if (clip->onAutomationClipView) {
 						automation_opened_in_background();
 					}
@@ -248,12 +248,12 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 						instrumentClipSwapInBackground();
 					}
 				}
-				else if (instrumentClipIs(root)) {
-					swapOutRootUILowLevel(&keyboardScreen);
+				else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 					keyboardOpenedInBackground();
 				}
 				PadLEDs::reassessGreyout();
-				indicator_leds::setLedState(IndicatorLED::KEYBOARD, getRootUI() == &keyboardScreen);
+				indicator_leds::setLedState(IndicatorLED::KEYBOARD,
+				                            deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard));
 			}
 			shellHostUI.refreshRootFacts();
 		}
@@ -284,7 +284,8 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 }
 
 bool automationEditorTakesKnobs() {
-	return automation_is(getRootUI()) && automation_in_automation_editor();
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)
+	       && automation_in_automation_editor();
 }
 
 void forwardAutomationGoldTurn(int32_t whichModEncoder, int32_t offset) {
@@ -298,8 +299,8 @@ void forwardAutomationGoldPush(uint8_t whichModEncoder, bool on) {
 }
 
 bool forwardAutomationSelectTurn(int8_t offset) {
-	if (!automation_is(getRootUI()) || !automation_editor_pad_held() || !menuShowsAutomationViewParam()
-	    || automation_range_selected()) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) || !automation_editor_pad_held()
+	    || !menuShowsAutomationViewParam() || automation_range_selected()) {
 		return false;
 	}
 	const int32_t scaled = Buttons::isButtonPressed(deluge::hid::button::SHIFT) ? offset * 5 : offset;
@@ -315,7 +316,8 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 	// `SoundEditor::horizontalEncoderAction`'s keyboard arm, ahead of the item: with only a keyboard note held, every
 	// turn is the keyboard's, whatever the menu shows.
 	if (deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
-	    && !deluge::gui::ui::engine_mode_active() && getRootUI() == &keyboardScreen) {
+	    && !deluge::gui::ui::engine_mode_active()
+	    && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		return keyboardScreen.horizontalEncoderAction(offset);
 	}
 	using HorizontalTurn = deluge::ui::scenes::menu::MenuScene::HorizontalTurn;
@@ -325,11 +327,10 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 		return std::nullopt;
 	}
 	if (route == HorizontalTurn::Root) {
-		RootUI* root = getRootUI();
-		if (automation_is(root)) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			(void)automation_root_view().horizontalEncoderAction(offset);
 		}
-		else if (root == &keyboardScreen) {
+		else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 			(void)keyboardScreen.horizontalEncoderAction(offset);
 		}
 	}
@@ -378,7 +379,7 @@ std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
 	const deluge::ui::scenes::browser::BrowserScene& browser = deluge::ui::scenes::browser::browser_scene();
 	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &browser
 	    || browser.browser_id() != deluge::ui::scenes::browser::BrowserId::Sample || Buttons::isShiftButtonPressed()
-	    || !instrumentClipIs(getRootUI())) {
+	    || !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		return std::nullopt;
 	}
 	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
@@ -397,7 +398,7 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 		return ActionResult::DEALT_WITH;
 	}
 	instrumentClipVertical(offset);
-	if (getRootUI() == &keyboardScreen) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		uiNeedsRendering(&shellHostUI, 0, 0xFFFFFFFF);
 	}
 	return ActionResult::DEALT_WITH;

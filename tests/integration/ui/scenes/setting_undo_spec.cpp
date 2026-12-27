@@ -6,6 +6,7 @@
 #include "effects/settings.h"
 #include "effects/state.h"
 #include "effects/words.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/sound_state.h"
@@ -37,6 +38,7 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
+#include "support/menu_over_root_up.h"
 #include "synth/sources/source_state.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -69,19 +71,12 @@ using deluge::ui::scenes::spec::dx_rig::DxRig;
 
 namespace {
 
-/// A UI over the root view, as the menu's is while it is up.
-class MenuStub final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
 /// A view as the root UI for the leg's life, and with @p menu a menu up over it, as a menu's write is made.
 struct ViewUp {
 	explicit ViewUp(bool menu = true) {
 		changeRootUI(&sessionView);
 		if (menu) {
-			(void)openUI(&menu_);
+			(void)deluge::ui::scenes::spec::open_menu_over_root();
 		}
 	}
 	~ViewUp() { nullifyUIs(); }
@@ -89,9 +84,6 @@ struct ViewUp {
 	ViewUp& operator=(const ViewUp&) = delete;
 	ViewUp(ViewUp&&) = delete;
 	ViewUp& operator=(ViewUp&&) = delete;
-
-private:
-	MenuStub menu_;
 };
 
 /// @brief Runs a write; its undo is the versions of the records it writes.
@@ -297,10 +289,9 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const SlotAddress row{SlotAddress::Kind::DRUM, id};
 		const DelayType before = sound_effects(*f.song, row).delay.type;
 		{
-			MenuStub menu;
-			expect(openUI(&menu)).to_be_true();
+			expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 			expect(delay_type({.slot = row}, "digital")).to_be_true();
-			closeUI(&menu);
+			shellHostUI.closeNow();
 		}
 		Run remove{[&](deluge::edits::Context& ctx) {
 			deluge::edits::writes::remove_kit_row(ctx, kit, deluge::project::KitRowId{id});
@@ -337,10 +328,9 @@ describe setting_undo("a menu's setting write as an undo step", ${
 		const bind::Addresses master{.chain = ChainAddress{ChainAddress::Kind::SONG, 0}};
 		const DelayType before = master_effects(*r.f.song).delay.type;
 		{
-			MenuStub menu;
-			expect(openUI(&menu)).to_be_true();
+			expect(deluge::ui::scenes::spec::open_menu_over_root()).to_be_true();
 			expect(delay_type(master, "analog")).to_be_true();
-			closeUI(&menu);
+			shellHostUI.closeNow();
 			deluge::ports::host_ports().writes->end_run(); // as the menu's exit ends its run
 		}
 		expect(delay_type(master, "digital")).to_be_true(); // the knob's push, at the root

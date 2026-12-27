@@ -49,8 +49,6 @@ using InstrumentClipRootView = deluge::gui::ui::ShellRootView<deluge::ui::scenes
 extern InstrumentClipRootView instrumentClipView;
 /// @brief The instrument clip view as the root UI it opens as.
 [[nodiscard]] RootUI& instrumentClipRootView();
-/// @brief Whether @p ui is the instrument clip view.
-[[nodiscard]] bool instrumentClipIs(const UI* ui);
 /// @brief Open the instrument clip view on the current clip, now (`changeRootUI`), its rows' colours read afresh.
 void instrumentClipOpenNow();
 /// @brief Seat the view as the root under the UI over it, opened in the background (a menu's KEYBOARD back to it).

@@ -204,24 +204,24 @@ bool uiStackEmpty();
 /// or view underneath, and drops input, timers and rendering, except the mod encoders and mod buttons, which go
 /// to the view.
 UI* getCurrentUI();
+/// @brief The view that hosts the shell's root scene; null with no root scene up (between songs).
 RootUI* getRootUI();
-/// @brief The UI at the bottom of the hierarchy when it is a root view, else null: unlike getRootUI(), safe while a UI
-///        that is not a root view sits there (a song swap's, or one a spec opens alone).
-RootUI* getRootViewIfAny();
-UI* getUIUpOneLevel(int32_t numLevelsUp);
-static UI* getUIUpOneLevel() {
-	return getUIUpOneLevel(1);
-}
+/// @brief Close the guest (`shellHostUI`) over the root: the root's focus comes back. Nothing for any other UI.
 void closeUI(UI* ui);
+/// @brief Open the guest (`shellHostUI`) over the root.
+/// @return Whether it opened; false for any other UI, which the stack does not hold.
 bool openUI(UI* newUI);
+/// @brief Make @p newUI, a root view, the root: it opens its scene as the shell's root, and the guest goes.
 void changeRootUI(UI* newUI);
-bool changeUISideways(UI* newUI);
-bool changeUIAtLevel(UI* newUI, int32_t level);
+/// @brief Whether @p ui is the root view or the open guest.
 bool isUIOpen(UI* ui);
 /// @brief The TRIPLETS LED as @p ui shows it, where @p ui is the root and one of `main`'s timeline views; nothing
 ///        otherwise.
 void refreshTripletsLed(UI& ui);
+/// @brief Make the scene root view @p newUI hosts the shell's root with no view opening, and close the guest.
 void setRootUILowLevel(UI* newUI);
+/// @brief Make the scene root view @p newUI hosts the shell's root beneath what is open over it, with no view
+///        opening.
 void swapOutRootUILowLevel(UI* newUI);
 /// @brief Take every UI down, as a song load or a song clear does before the outgoing song goes.
 ///
@@ -232,7 +232,6 @@ void nullifyUIs();
 using UITeardownHook = void (*)();
 /// @brief Install @p hook, or none (null).
 void setUITeardownHook(UITeardownHook hook);
-bool currentUIIsClipMinderScreen();
 bool rootUIIsClipMinderScreen();
 std::pair<uint32_t, uint32_t> getUIGreyoutColsAndRows();
 

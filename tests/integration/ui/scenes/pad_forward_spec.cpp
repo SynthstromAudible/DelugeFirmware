@@ -245,7 +245,6 @@ constexpr Node param_node = menu::param(
 
 } // namespace
 
-extern int32_t numUIsOpen;                  // `gui/ui/ui.cpp`: how many UIs are open
 extern uint32_t whichMainRowsNeedRendering; // `gui/ui/ui.cpp`: the main rows a render is pending for
 extern uint32_t whichSideRowsNeedRendering; // `gui/ui/ui.cpp`: the sidebar rows a render is pending for
 
@@ -776,7 +775,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(menu_scene().menu_context().root).to_equal(MenuContext::Root::NoteRowEditor);
 		expect(menu_scene().focused_value()).to_equal(&nodes::sequence_direction);
 		expect(shellHostUI.shell().stack().depth()).to_equal(2u); // the opened root and one menu: re-rooted, not stacked twice
-		expect(numUIsOpen).to_equal(2);
+		expect(isUIOpen(&shellHostUI)).to_be_true();
 		(void)shellHostUI.padAction(4, 7, 0);
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 3, 0);
 		root_input::tick(); // the clip view takes the audition on its tick

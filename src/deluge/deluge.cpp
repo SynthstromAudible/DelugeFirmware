@@ -281,9 +281,7 @@ void setUIForLoadedSong(Song* song) {
 		}
 	}
 
-	setRootUILowLevel(newUI);
-
-	getCurrentUI()->opened();
+	changeRootUI(newUI);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 
@@ -305,7 +303,6 @@ void setupBlankSong() {
 	deluge::model::initGlobalParams(&preLoadedSong->paramManager);
 	preLoadedSong->setupDefault();
 
-	setRootUILowLevel(&instrumentClipView); // Prevents crash. (Wait, I'd like to know more about what crash...)
 	preLoadedSong->ensureAtLeastOneSessionClip();
 
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going

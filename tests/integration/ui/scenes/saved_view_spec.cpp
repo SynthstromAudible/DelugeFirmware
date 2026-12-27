@@ -22,7 +22,6 @@
 ///        the save browser up, and read the same three facts back out of the file.
 
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
@@ -41,6 +40,7 @@
 #include "ports/engine_host.h"
 #include "storage/save/view_record.h"
 #include "support/held_gestures.h"
+#include "support/menu_over_root_up.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -179,21 +179,11 @@ struct Guard {
 		nullifyUIs();
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
-		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		g_reported = {};
 		deluge::ports::installEngineHost();
 	}
 };
-
-/// @brief A UI that is no view: what a menu or a browser is to the root under it.
-class OverUI final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-OverUI g_over;
 
 /// @brief The song's eight clips, `kCurrent` the current one.
 Clip* use_current_clip() {
@@ -236,7 +226,7 @@ const std::vector<Root>& roots() {
 
 void lay_over(Over over) {
 	if (over == Over::AnotherUI) {
-		(void)openUI(&g_over);
+		(void)deluge::ui::scenes::spec::open_menu_over_root();
 	}
 	else if (over == Over::SaveBrowser) {
 		(void)deluge::gui::ui::openSongBrowser(deluge::gui::ui::SongBrowser::Save);

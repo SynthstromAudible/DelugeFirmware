@@ -8,6 +8,7 @@
 
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/menu_view_of.h"
+#include "gui/views/session_root.h"
 #include "modulation/action/action_type.h"
 #include "project/device_settings.h"
 #include "project/note_address.h"
@@ -417,14 +418,12 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 	it("NoteMode::NoteEditor leaves an existing undo log intact", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 
-		// Seed a real logged action while SOME guest is open -- `ActionLogger::getNewAction` opens no step
-		// until the UI allows steps (`ActionLogger::set_steps_allowed`), exactly
-		// `menu_entry_spec.cpp`'s own undo-log examples note -- then close it again.
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		// Seed a real logged action over the view with nothing open over it, where `ActionLogger::getNewAction`
+		// opens a step (`ActionLogger::set_steps_allowed`), as `menu_entry_spec.cpp`'s own undo-log examples do.
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		closeGuest();
 
 		// The note editor, opened on a real clip: the log must survive.
 		expect(entry::openMenu(fx.clip, 0, false, false, false, false, entry::MenuNode::ContextRoot,
@@ -437,11 +436,10 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 	it("NoteMode::NoteRowEditor leaves an existing undo log intact", _ {
 		spec::SongFixture fx = spec::make_synth_song();
 
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		closeGuest();
 
 		expect(entry::openMenu(fx.clip, 0, false, false, false, false, entry::MenuNode::ContextRoot,
 		                            entry::NoteMode::NoteRowEditor))
@@ -455,11 +453,10 @@ describe note_roots_undo_log("openMenu keeps the undo log, whatever its NoteMode
 		// legacy's setup() wiped on.
 		spec::SongFixture fx = spec::make_synth_song();
 
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
+		setRootUILowLevel(&sessionView);
 		actionLogger.deleteAllLogs();
 		(void)actionLogger.getNewAction(ActionType::MISC, ActionAddition::NOT_ALLOWED);
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
-		closeGuest();
 
 		expect(entry::openMenu(fx.clip, 0, false, false, false, false)).to_be_true();
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();

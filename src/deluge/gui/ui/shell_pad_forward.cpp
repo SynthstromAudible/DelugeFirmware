@@ -19,6 +19,7 @@
 /// @brief What a pad the menu claims no part of asks of the legacy root views. See `shell_pad_forward.h`.
 
 #include "gui/ui/shell_pad_forward.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
@@ -26,7 +27,6 @@
 #include "gui/ui/ui.h" // getRootUI()
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h" // currentSong, getCurrentClip()
 #include "ports/view.h"
@@ -49,7 +49,7 @@ bool menuShowsAutomationViewParam() {
 }
 
 bool rootKeepsShortcutPad(int32_t x, int32_t y) {
-	return automation_is(getRootUI()) && x == 0 && (y == 6 || y == 7);
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) && x == 0 && (y == 6 || y == 7);
 }
 
 void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
@@ -60,13 +60,14 @@ void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
 }
 
 bool rootTakesAuditionPad() {
-	return instrumentClipIs(getRootUI());
+	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 ShortcutPadGate shortcutPadGate(bool shift) {
 	// `potentialShortcutPadAction`'s `ignoreAction`: with SHIFT up, only an audition over the instrument clip view.
 	if (!shift
-	    && !(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning) && instrumentClipIs(getRootUI()))) {
+	    && !(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)
+	         && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip))) {
 		return ShortcutPadGate::Forward;
 	}
 	// Neither a record count-in nor a stem export lets the press through.
@@ -80,7 +81,7 @@ ShortcutPadGate shortcutPadGate(bool shift) {
 
 bool renderClipViewSidebarUnderMarker(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
                                       uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
-	if (getRootUI() != &keyboardScreen) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		return false;
 	}
 	return instrumentClipRenderSidebar(whichRows, image, occupancyMask);

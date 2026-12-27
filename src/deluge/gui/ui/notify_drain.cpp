@@ -1,4 +1,5 @@
 #include "gui/ui/notify_drain.h"
+#include "ports/view.h"
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -33,15 +34,15 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	// A clip's row colours changed (an undo, a scale change, new rows, a row's colour): where a root draws an
 	// instrument clip's rows, the device hook that follows them fires once.
 	if (d.has(Dirty::RowColours)) {
-		const RootUI* drawing = getRootUI();
 		const Clip* clip = getCurrentClip();
 		if (clip != nullptr && clip->type == ClipType::INSTRUMENT
-		    && (instrumentClipIs(drawing) || automation_is(drawing))) {
+		    && (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)
+		        || deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation))) {
 			deluge::model::row_colours_changed(deluge::gui::ui::device_colours_follow_clip());
 		}
 	}
 	// The clip view peeks fill notes while fill is held.
-	if (d.has(Dirty::FillMode) && instrumentClipIs(getRootUI())) {
+	if (d.has(Dirty::FillMode) && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
 	}
 	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact), and TRIPLETS from

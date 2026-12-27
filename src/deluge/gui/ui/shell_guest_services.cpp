@@ -32,6 +32,7 @@
 #include "ports/param_names.h"
 #include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "util/notify.h"
 
@@ -47,7 +48,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -203,8 +203,7 @@ deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
 }
 
 bool rootIsTimelineView() {
-	UI* const root = getRootUI();
-	return instrumentClipIs(root) || automation_is(root) || arrangerIs(root) || root == &audioClipView;
+	return deluge::ports::view::root().timeline;
 }
 
 void refreshKnobsForRoot() {
@@ -420,13 +419,13 @@ void refreshShellRangeDisplay() {
 	// clip view's sidebar keeps the highlight it had.
 	RootUI* root = getRootUI();
 	if (edges_only) {
-		if (root == &keyboardScreen) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 			uiNeedsRendering(&keyboardScreen, 0xFFFFFFFF, 0);
 		}
 		return;
 	}
 	// `SoundEditor::possibleChangeToCurrentRangeDisplay`.
-	if (root == &keyboardScreen) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		uiNeedsRendering(&keyboardScreen, 0xFFFFFFFF, 0);
 	}
 	else if (root != nullptr && root->getUIContextType() == UIType::INSTRUMENT_CLIP) {
@@ -449,7 +448,7 @@ void refreshShellDxColumn() {
 	}
 	lastFlashRow = row;
 	// `blinkSideColumn`'s `uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF)`: the sidebar alone.
-	if (getRootUI() == &keyboardScreen) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF);
 	}
 }
@@ -476,7 +475,8 @@ void endShellRecorderTakeForTeardown() {
 }
 
 bool samplePreviewUIOpen() {
-	return getCurrentUI() == &shellHostUI && guestPreviewSounds.load(std::memory_order_relaxed);
+	// The guest is the current UI exactly while it is open: nothing opens over it.
+	return shellHostUI.isOpen() && guestPreviewSounds.load(std::memory_order_relaxed);
 }
 
 std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on) {
@@ -655,12 +655,11 @@ public:
 		if (!lane) {
 			return false;
 		}
-		RootUI* rootUI = getRootUI();
-		if (automation_is(rootUI)) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			// the clip written is the one the automation view must be editing, for the same param
 			return automation_possibly_refresh_editor_grid(clip, address);
 		}
-		if (rootUI == &performanceView) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance)) {
 			const auto [kind, id] = *lane;
 			const std::optional<deluge::project::ParamTarget> target =
 			    deluge::bridge::targetOf(deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);

@@ -23,12 +23,13 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
+#include "ports/view.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
@@ -47,7 +48,7 @@ using deluge::ui::scenes::keyboard::keyboard_scene;
 
 /// @brief The keyboard redrawn, if it is the root.
 void redraw_if_root() {
-	if (getRootUI() != &keyboardScreen) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		return;
 	}
 	deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
@@ -58,7 +59,7 @@ void redraw_if_root() {
 /// @brief @p change run on the scene, and the scene redrawn, if the keyboard is the root.
 template <typename F>
 void on_root(F change) {
-	if (getRootUI() != &keyboardScreen) {
+	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
 		return;
 	}
 	change(keyboard_scene());
@@ -119,7 +120,5 @@ void keyboardTransitionPads(Color image[][kDisplayWidth + kSideBarWidth],
 
 void keyboardOpenedInBackground() {
 	// Swapped in as the root under a UI open over it: the scene goes to the shell's root, beneath that UI.
-	if (getRootUI() == &keyboardScreen) {
-		keyboardScreen.openedInBackground();
-	}
+	keyboardScreen.openedInBackground();
 }

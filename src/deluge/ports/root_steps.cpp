@@ -6,7 +6,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "hid/display/oled.h"
@@ -20,8 +19,10 @@
 #include "playback/playback_handler.h"
 #include "ports/knob_focus.h"
 #include "ports/root_views.h"
+#include "ports/view.h"
 #include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/root_kinds.h"
 
 namespace deluge::ports {
 namespace {
@@ -82,7 +83,7 @@ public:
 	}
 
 	void arranger_tempo_readout(bool holding_instance_alone) override {
-		if (!arrangerIs(getCurrentUI()) || holding_instance_alone
+		if (!deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kArranger) || holding_instance_alone
 		    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
 			return;
 		}

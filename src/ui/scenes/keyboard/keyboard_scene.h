@@ -19,6 +19,7 @@
 #include "ui/scenes/keyboard/layouts/chords.h"
 #include "ui/scenes/keyboard/layouts/velocity_drums.h"
 #include "ui/scenes/keyboard/notes.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
 #include "ui/shell/gesture.h"
@@ -40,9 +41,8 @@ class Song;
 
 namespace deluge::ui::scenes::keyboard {
 
-/// @brief The keyboard's scene kind: `FirstApp + 15` (`registry.h`).
-inline constexpr shell::SceneKind kKeyboardSceneKind =
-    static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 15);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kKeyboardSceneKind = deluge::ui::scenes::root_kind::kKeyboard;
 
 class KeyboardScene final : public RootScene {
 public:

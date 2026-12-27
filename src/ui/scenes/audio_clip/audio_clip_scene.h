@@ -40,6 +40,7 @@
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/bind/ports/write_sink.h"
+#include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
@@ -105,9 +106,8 @@ inline constexpr uint32_t kUiModeHorizontalScroll = 1u << 29;
 inline constexpr uint32_t kUiModeEngine = 45;
 /// @}
 
-/// @brief The `SceneKind` this scene is registered under (`ui/scenes/registry.h`).
-inline constexpr deluge::ui::shell::SceneKind kAudioClipSceneKind =
-    static_cast<deluge::ui::shell::SceneKind>(static_cast<uint8_t>(deluge::ui::shell::SceneKind::FirstApp) + 9);
+/// @brief The scene's kind (`root_kinds.h`).
+inline constexpr deluge::ui::shell::SceneKind kAudioClipSceneKind = deluge::ui::scenes::root_kind::kAudioClip;
 
 /// @brief The audio clip view. One instance for the whole application (`ui/scenes/registry.h`).
 class AudioClipScene final : public RootScene {

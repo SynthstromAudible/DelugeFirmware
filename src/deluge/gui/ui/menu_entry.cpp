@@ -20,6 +20,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "ports/knob_focus.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_drum_creator.h"
@@ -30,7 +31,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "model/clip/clip.h"
@@ -265,8 +265,9 @@ std::optional<menu::MenuContext> kitGlobalShortcutContext(const menu::MenuContex
 	}
 	const bool clipMinder = rootUIIsClipMinderScreen();
 	const menu::MenuContext kitGlobal =
-	    resolveContext(clipMinder ? getCurrentClip() : nullptr, open.source_index, getRootUI() == &performanceView,
-		               !clipMinder, getRootUI() == &sessionView, /*kitGlobalFx=*/true);
+	    resolveContext(clipMinder ? getCurrentClip() : nullptr, open.source_index,
+		               deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance), !clipMinder,
+		               deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession), /*kitGlobalFx=*/true);
 	if (!kitGlobal.resolved || !kitGlobal.is_kit_global_fx) {
 		return std::nullopt;
 	}
@@ -427,8 +428,8 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 	}
 	open.clip_minder = rootUIIsClipMinderScreen();
 	open.clip = open.clip_minder ? clip : nullptr;
-	open.performance_root = getRootUI() == &performanceView;
-	open.session_root = getRootUI() == &sessionView;
+	open.performance_root = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance);
+	open.session_root = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession);
 	// With the guest open the press reads the latch as the last close and the presses since left it: a Settings menu
 	// over a kit's keyboard screen edits the kit's own effects only when a pad was played since then.
 	const menu::MenuContext ctx = resolveContext(open.clip, facts.x & 1, open.performance_root, !open.clip_minder,
@@ -441,13 +442,14 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 	const menu::Node* const padNode =
 	    menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, facts.x, facts.y);
 	facts.has_pad_node = padNode != nullptr;
-	facts.menu_over_automation = getCurrentUI() == &shellHostUI && automation_is(getRootUI());
+	facts.menu_over_automation =
+	    getCurrentUI() == &shellHostUI && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
 	facts.pad_is_automation_item = padNode != nullptr && menu::is_automation_item(*padNode);
 	facts.pad_is_sequence_direction = padNode == &menu::nodes::sequence_direction;
 	facts.instrument_clip = clip->type == ClipType::INSTRUMENT;
 	facts.horizontal_menus =
 	    runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus) == RuntimeFeatureStateToggle::On;
-	facts.instrument_clip_root = instrumentClipIs(getRootUI());
+	facts.instrument_clip_root = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 	facts.auditioned_rows = deluge::ports::note_edit::auditioned_count();
 }
 

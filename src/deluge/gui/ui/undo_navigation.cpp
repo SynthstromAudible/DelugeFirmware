@@ -35,9 +35,8 @@ namespace deluge::gui::ui {
 namespace {
 
 /// @return Whether @p ui is a clip screen; false for none.
-bool is_clip_minder(UI* ui) {
-	return ui != nullptr && ui->toClipMinder() != nullptr;
-}
+namespace kinds = deluge::ui::scenes::root_kind;
+using deluge::ports::view::RootKind;
 
 /// @return @p clip's view state now: an instrument clip's, none for another kind. A kit's selected row the kit does
 ///         not hold is let go of.
@@ -118,7 +117,7 @@ class UndoNavigation final : public ::deluge::model::StepViews {
 public:
 	bool opened(uint32_t step) override {
 		try {
-			UndoView view{.root = getRootUI(),
+			UndoView view{.root = deluge::ports::view::root_kind(),
 			              .affect_entire = currentSong->persistentView.affectEntire,
 			              .triplets_on = currentSong->persistentView.tripletsOn,
 			              .triplets_level = currentSong->persistentView.tripletsLevel};
@@ -233,16 +232,16 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 	// If it's an arrangement record action...
 	if (note.type == ActionType::ARRANGEMENT_RECORD) {
 		// If user is in song view or arranger view, just stay in that UI.
-		if (arrangerIs(getCurrentUI()) || getCurrentUI() == &sessionView) {
-			view->root = getRootUI();
+		if (deluge::ports::view::current_is(kinds::kArranger) || deluge::ports::view::current_is(kinds::kSession)) {
+			view->root = deluge::ports::view::root_kind();
 
 			// If in arranger view, don't go scrolling anywhere - that'd just visually confuse things
-			if (arrangerIs(getCurrentUI())) {
+			if (deluge::ports::view::current_is(kinds::kArranger)) {
 				view->arranger_x_scroll[time] = persistent.xScroll[NAVIGATION_ARRANGEMENT];
 			}
 		}
 	}
-	RootUI* const made_in = view->root;
+	const std::optional<RootKind> made_in = view->root;
 
 	// We only want to display one animation
 
@@ -254,54 +253,54 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 	if (note.update_visually && getCurrentUI() == getRootUI() && step_clip_held) {
 
 		// Switching between session / arranger
-		if (made_in == &sessionView && arrangerIs(getCurrentUI())) {
+		if (made_in == kinds::kSession && deluge::ports::view::current_is(kinds::kArranger)) {
 			whichAnimation = Animation::ARRANGEMENT_TO_SESSION;
 		}
-		else if (arrangerIs(made_in) && getCurrentUI() == &sessionView) {
+		else if (made_in == kinds::kArranger && deluge::ports::view::current_is(kinds::kSession)) {
 			whichAnimation = Animation::SESSION_TO_ARRANGEMENT;
 		}
 
 		// Switching between session and clip view
-		else if (made_in == &sessionView && is_clip_minder(getCurrentUI())) {
+		else if (made_in == kinds::kSession && deluge::ports::view::clip_screen_current()) {
 			whichAnimation = Animation::CLIP_MINDER_TO_SESSION;
 		}
-		else if (is_clip_minder(made_in) && getCurrentUI() == &sessionView) {
+		else if (deluge::ports::view::clip_minder(made_in) && deluge::ports::view::current_is(kinds::kSession)) {
 			whichAnimation = Animation::SESSION_TO_CLIP_MINDER;
 		}
 
 		// Entering / exiting arranger
-		else if (arrangerIs(made_in) && is_clip_minder(getCurrentUI())) {
+		else if (made_in == kinds::kArranger && deluge::ports::view::clip_screen_current()) {
 			whichAnimation = Animation::CLIP_MINDER_TO_ARRANGEMENT;
 		}
-		else if (is_clip_minder(made_in) && arrangerIs(getCurrentUI())) {
+		else if (deluge::ports::view::clip_minder(made_in) && deluge::ports::view::current_is(kinds::kArranger)) {
 			whichAnimation = Animation::ARRANGEMENT_TO_CLIP_MINDER;
 		}
 
 		// Then entering or exiting keyboard view
-		else if (made_in == &keyboardScreen && getCurrentUI() != &keyboardScreen) {
+		else if (made_in == kinds::kKeyboard && !deluge::ports::view::current_is(kinds::kKeyboard)) {
 			whichAnimation = Animation::ENTER_KEYBOARD_VIEW;
 		}
-		else if (made_in != &keyboardScreen && getCurrentUI() == &keyboardScreen) {
+		else if (made_in != kinds::kKeyboard && deluge::ports::view::current_is(kinds::kKeyboard)) {
 			whichAnimation = Animation::EXIT_KEYBOARD_VIEW;
 		}
 
 		// Then entering or exiting automation view
-		else if (automation_is(made_in) && !automation_is(getCurrentUI())) {
+		else if (made_in == kinds::kAutomation && !deluge::ports::view::current_is(kinds::kAutomation)) {
 			whichAnimation = Animation::ENTER_AUTOMATION_VIEW;
 		}
-		else if (!automation_is(made_in) && automation_is(getCurrentUI())) {
+		else if (made_in != kinds::kAutomation && deluge::ports::view::current_is(kinds::kAutomation)) {
 			whichAnimation = Animation::EXIT_AUTOMATION_VIEW;
 		}
 
 		// Or if we've changed Clip but ended up back in the same view...
-		else if (is_clip_minder(getCurrentUI()) && getCurrentClip() != step_clip_) {
+		else if (deluge::ports::view::clip_screen_current() && getCurrentClip() != step_clip_) {
 			whichAnimation = Animation::CHANGE_CLIP;
 		}
 
 		// Or if none of those is happening, we might like to do a horizontal zoom or scroll - only if [vertical
 		// scroll isn't changed], and we're not on keyboard view
-		else if (getCurrentUI() != &keyboardScreen) {
-			if (arrangerIs(getCurrentUI())) {
+		else if (!deluge::ports::view::current_is(kinds::kKeyboard)) {
+			if (deluge::ports::view::current_is(kinds::kArranger)) {
 				if (static_cast<int32_t>(persistent.xZoom[NAVIGATION_ARRANGEMENT]) != view->arranger_x_zoom[time]) {
 					whichAnimation = Animation::ZOOM;
 				}
@@ -348,28 +347,28 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 	persistent.tripletsLevel = view->triplets_level;
 
 	// Now do the animation we decided on - for animations which we prefer to set up before reverting the actual action
-	if (whichAnimation == Animation::SCROLL && arrangerIs(getCurrentUI())
+	if (whichAnimation == Animation::SCROLL && deluge::ports::view::current_is(kinds::kArranger)
 	    && !arrangerInitiateXScroll(view->arranger_x_scroll[time])) {
 		whichAnimation = Animation::NONE;
 	}
-	if (whichAnimation != Animation::SCROLL || !arrangerIs(getCurrentUI())) {
-		if (!arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
+	if (whichAnimation != Animation::SCROLL || !deluge::ports::view::current_is(kinds::kArranger)) {
+		if (!deluge::ports::view::current_is(kinds::kArranger) || whichAnimation != Animation::ZOOM) {
 			// Have to do this if we didn't do the actual scroll animation yet some scrolling happened
 			persistent.xScroll[NAVIGATION_ARRANGEMENT] = view->arranger_x_scroll[time];
 		}
 	}
 
-	if (whichAnimation == Animation::SCROLL && !arrangerIs(getCurrentUI())) {
+	if (whichAnimation == Animation::SCROLL && !deluge::ports::view::current_is(kinds::kArranger)) {
 		undoClipScroll(view->clip_x_scroll[time]);
 	}
-	else if (arrangerIs(getCurrentUI()) || whichAnimation != Animation::ZOOM) {
+	else if (deluge::ports::view::current_is(kinds::kArranger) || whichAnimation != Animation::ZOOM) {
 		// Have to do this if we didn't do the actual scroll animation yet some scrolling happened
 		persistent.xScroll[NAVIGATION_CLIP] = view->clip_x_scroll[time];
 	}
 
 	animation_ = whichAnimation;
 	if (whichAnimation == Animation::ZOOM) {
-		if (arrangerIs(getCurrentUI())) {
+		if (deluge::ports::view::current_is(kinds::kArranger)) {
 			arrangerInitiateXZoom(howMuchMoreMagnitude(view->arranger_x_zoom[time], arrangerZoomBeforeTransition),
 			                      view->arranger_x_scroll[time], arrangerZoomBeforeTransition);
 		}
@@ -414,7 +413,7 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 	}
 
 	const UndoView* const view = record_.find(note.step);
-	RootUI* const made_in = view != nullptr ? view->root : nullptr;
+	const std::optional<RootKind> made_in = view != nullptr ? view->root : std::nullopt;
 	// Some "animations", we prefer to do after we've reverted the action
 	switch (std::exchange(animation_, Animation::NONE)) {
 	case Animation::ENTER_KEYBOARD_VIEW:
@@ -437,8 +436,8 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 		break;
 	case Animation::CHANGE_CLIP:
 		// A step made under no root (none was open) stays in the view on screen
-		if (made_in != nullptr && made_in != getCurrentUI()) {
-			changeRootUI(made_in);
+		if (made_in && !deluge::ports::view::current_is(*made_in)) {
+			change_root(*made_in);
 		}
 		else {
 			getCurrentUI()->focusRegained();
@@ -527,7 +526,7 @@ void send_step_gates() {
 		actionLogger.set_step_gates(std::nullopt); // no record: every step's root is the one on screen
 		return;
 	}
-	const RootUI* const root = getRootUI();
+	const std::optional<RootKind> root = deluge::ports::view::root_kind();
 	const bool no_mode = deluge::ports::view::none_held();
 	ActionLogger::StepGates gates;
 	const auto made_here = [&](const Action& step) {

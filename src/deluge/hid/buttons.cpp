@@ -31,6 +31,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "storage/flash_storage.h"
@@ -215,8 +216,9 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 				playbackHandler.commandDisplaySwingInterval();
 			}
 			else {
-				UI* currentUI = getCurrentUI();
-				bool isOLEDSessionView = (currentUI == &sessionView || arrangerIs(currentUI));
+				const bool isOLEDSessionView =
+				    deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kSession)
+				    || deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kArranger);
 				// only display tempo pop-up if we're using 7SEG or we're not currently in Song / Arranger View
 				if (!songLoader.isLoadingSong() && !isOLEDSessionView) {
 					playbackHandler.commandDisplayTempo();

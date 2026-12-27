@@ -50,8 +50,6 @@ extern AutomationRootView automationView;
 [[nodiscard]] AutomationRootView& automation_scene_root();
 /// @brief The automation view as the root UI it opens as.
 [[nodiscard]] RootUI& automation_root_view();
-/// @brief Whether @p ui is the automation view.
-[[nodiscard]] bool automation_is(const UI* ui);
 /// @}
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)

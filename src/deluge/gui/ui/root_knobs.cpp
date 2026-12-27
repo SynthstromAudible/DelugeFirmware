@@ -21,6 +21,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/views/session_root.h"
 #include "ports/knob_focus.h"
+#include "ui/scenes/root_kinds.h"
 
 #include "ports/view.h"
 #include "project/owner_plugin.h"
@@ -105,7 +106,7 @@ public:
 	/// @brief The main pads of a timeline view (main's `View::modEncoderAction_existentParam`,
 	///        `origin/main:src/deluge/gui/views/view.cpp`).
 	void note_tails_changed() override {
-		if (getRootUI() == &sessionView) {
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession)) {
 			sessionRequestRendering(&sessionView, 0xFFFFFFFF, 0); // the rows draw the clips' notes too
 		}
 		else if (rootIsTimelineView()) {
@@ -206,7 +207,7 @@ void refresh_indicators() {
 		return;
 	}
 	// The automation editor's rings are its own: it redraws them with its screen.
-	if (automation_is(getRootUI()) && automation_in_automation_editor()) {
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) && automation_in_automation_editor()) {
 		automation_redraw_screen();
 		return;
 	}
