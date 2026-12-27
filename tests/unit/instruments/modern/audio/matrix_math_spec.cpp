@@ -15,12 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The float mod matrix's numbers: its polynomials against the standard library's, its spaces and its cable shapes;
+// The modern matrix's numbers: its polynomials against the standard library's, its spaces and its cable shapes;
 // a digest of a sweep pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
 #include "plugin/types/mod_space.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/math.h"
+import deluge.instruments.modern.audio.matrix;
 
 #include <algorithm>
 #include <array>
@@ -37,7 +36,7 @@ import deluge.dsp.vector;
 namespace {
 
 using deluge::dsp::f32;
-namespace mf = deluge::synth::matrix_float;
+namespace mf = deluge::instruments::modern::audio::matrix;
 using mf::ModSpace;
 using mf::Polarity;
 
@@ -75,7 +74,7 @@ uint32_t digest() {
 } // namespace
 
 // clang-format off
-describe matrix_float_math_spec_body("float mod matrix numbers", ${
+describe matrix_math_spec_body("modern matrix numbers", ${
 	it("raises 2 to a power within 3e-7, exactly at whole numbers", _ {
 		expect(worst_relative([](f32 x) { return mf::exp2(x); }, [](double x) { return std::exp2(x); }, -20.0, 20.0, 20000))
 		    .to_be_less_than(3e-7);
@@ -160,4 +159,4 @@ describe matrix_float_math_spec_body("float mod matrix numbers", ${
 	});
 });
 // clang-format on
-DELUGE_SPEC(matrix_float_math_spec, matrix_float_math_spec_body)
+DELUGE_SPEC(matrix_math_spec, matrix_math_spec_body)

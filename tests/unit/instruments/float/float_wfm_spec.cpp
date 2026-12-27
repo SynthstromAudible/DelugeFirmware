@@ -27,7 +27,7 @@
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"
 #include "serialization/tree.h"
-#include "synth/matrix_float/descriptors.h"
+import deluge.instruments.modern.audio.matrix;
 #include "synth/pool/warp_voice.h"
 #include "synth/pool/wfm_topology.h"
 #include "synth/pool/wfm_voice.h"
@@ -48,7 +48,7 @@ namespace {
 using namespace spec_float;
 namespace sfp = deluge::synth::fp;
 namespace warp = deluge::dsp::fp::warp;
-namespace mf = deluge::synth::matrix_float;
+namespace mf = deluge::instruments::modern::audio::matrix;
 
 [[nodiscard]] plugin::Event note_on(plugin::NoteId id, int16_t key) {
 	return {.offset = 0, .body = plugin::NoteOn{.note_id = id, .key = key}};

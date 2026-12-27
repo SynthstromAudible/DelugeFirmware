@@ -14,14 +14,13 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "synth/matrix_float/compiler.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/program.h"
+
+module deluge.instruments.modern.audio.matrix;
 
 import std.compat;
 import deluge.base.contract;
 
-namespace deluge::synth::matrix_float {
+namespace deluge::instruments::modern::audio::matrix {
 
 namespace {
 
@@ -210,4 +209,4 @@ CompileError compile(std::span<const Cable> cables, std::span<const Destination>
 	return CompileError::None;
 }
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

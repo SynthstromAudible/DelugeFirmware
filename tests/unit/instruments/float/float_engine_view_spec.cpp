@@ -9,7 +9,7 @@
 #include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
-#include "synth/matrix_float/descriptors.h"
+import deluge.instruments.modern.audio.matrix;
 #include "synth/pool/resonator_voice.h"
 #include "synth/pool/warp_voice.h"
 #include "test_host.h"
@@ -30,7 +30,7 @@ namespace {
 
 using namespace spec_float;
 namespace sfp = deluge::synth::fp;
-namespace mf = deluge::synth::matrix_float;
+namespace mf = deluge::instruments::modern::audio::matrix;
 using deluge::plugin::EngineKind;
 using deluge::plugin::EngineView;
 

@@ -14,16 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/program.h"
-
-import std;
 
 /// @file
 /// @brief Compiles a layer's cables into a Program (interaction tier).
-namespace deluge::synth::matrix_float {
+export module deluge.instruments.modern.audio.matrix:compiler;
+
+import std;
+import :descriptors;
+import :program;
+
+export namespace deluge::instruments::modern::audio::matrix {
 
 /// @brief The scopes of a layer's modulators: a part LFO or a part envelope is a part source.
 struct ModulatorScopes {
@@ -41,4 +41,4 @@ struct ModulatorScopes {
 /// @brief Whether @p source is a part source, given the modulators' scopes.
 [[nodiscard]] bool is_part_source(Source source, const ModulatorScopes& scopes);
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

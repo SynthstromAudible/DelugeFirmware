@@ -11,10 +11,8 @@
 #include "plugin/instrument.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/evaluator.h"
+import deluge.instruments.modern.audio.matrix;
 
-#include "synth/matrix_float/program.h"
 #include "test_host.h"
 
 #include <array>

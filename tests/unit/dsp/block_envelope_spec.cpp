@@ -19,7 +19,7 @@
 // four lanes at once against four scalars, stages ending inside a block, retriggers, live changes, rest, and the
 // same levels on host and ARM.
 
-#include "synth/matrix_float/envelope.h"
+import deluge.instruments.modern.audio.matrix;
 
 #include <algorithm>
 #include <array>
@@ -39,7 +39,7 @@ import deluge.dsp.drivers;
 import deluge.dsp.fp.envelope;
 
 using namespace deluge::dsp;
-namespace mf = deluge::synth::matrix_float;
+namespace mf = deluge::instruments::modern::audio::matrix;
 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 

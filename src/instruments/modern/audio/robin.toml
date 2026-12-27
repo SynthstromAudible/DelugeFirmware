@@ -1,0 +1,6 @@
+# The modern instrument's render tier: ARM and the library flags on the device. The matrix is its own library: the
+# instrument's public state imports it, and this tier imports the state.
+[library.instruments_modern_matrix]
+use = ["deluge_library", "dsp_code"]
+sources = ["matrix.cppm", "matrix/*.cppm", "matrix/*.cpp"]
+deps = ["dsp_core", "dsp_vector", "dsp_fp", "plugin_types", "contract"]

@@ -27,11 +27,8 @@
 #include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/envelope.h"
-#include "synth/matrix_float/evaluator.h"
-#include "synth/matrix_float/lfo.h"
-#include "synth/matrix_float/program.h"
+#include "plugin/types/placement.h"
+import deluge.instruments.modern.audio.matrix;
 #include "synth/pool/stage.h"
 #include "synth/pool/voice_pool.h"
 

@@ -16,7 +16,7 @@
 #include "plugin/instrument.h"
 #include "plugin/types/param.h"
 #include "serialization/value.h"
-#include "synth/matrix_float/descriptors.h"
+import deluge.instruments.modern.audio.matrix;
 #include "synth/pool/warp_voice.h"
 #include "test_host.h"
 

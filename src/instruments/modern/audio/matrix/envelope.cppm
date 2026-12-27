@@ -15,18 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/math.h"
-
-import std.compat;
-import deluge.dsp.fp.envelope;
-
 /// @file
 /// @brief A layer's envelopes as the matrix sees them: each one's kind and settings, its params, and the Program they
 /// make, which dsp::fp::EnvBank steps a block at a time and the amp stage a sample at a time.
-namespace deluge::synth::matrix_float {
+export module deluge.instruments.modern.audio.matrix:envelope;
+
+import std.compat;
+import deluge.dsp.fp.envelope;
+import :descriptors;
+import :math;
+
+export namespace deluge::instruments::modern::audio::matrix {
 
 /// @brief An envelope's stages.
 enum class EnvKind : uint8_t {
@@ -92,4 +91,4 @@ struct EnvParams {
 	return p;
 }
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

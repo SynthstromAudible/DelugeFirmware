@@ -6,6 +6,7 @@ deps = [
     "plugin",
     "serialization",
     "synth",
+    "instruments_modern_matrix",
     "effects",
     "argon",
     "contract",

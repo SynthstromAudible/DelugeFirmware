@@ -14,17 +14,18 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+/// @file
+/// @brief The modern matrix's own functions: 2^x, log2, a power and a sine, as polynomials, so the host and the
+/// A9 compute the same bits (no libm) and every spec can pin its results. Each rounds as written: no contraction, no
+/// reassociation, no reciprocals.
+export module deluge.instruments.modern.audio.matrix:math;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
 
-/// @file
-/// @brief The float mod matrix's own functions: 2^x, log2, a power and a sine, as polynomials, so the host and the
-/// A9 compute the same bits (no libm) and every spec can pin its results. Each rounds as written: no contraction, no
-/// reassociation, no reciprocals.
-namespace deluge::synth::matrix_float {
+export namespace deluge::instruments::modern::audio::matrix {
 
 using dsp::f32;
 
@@ -127,4 +128,4 @@ template <class V>
 	return std::sqrt(x);
 }
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

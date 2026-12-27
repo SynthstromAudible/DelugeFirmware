@@ -20,7 +20,7 @@
 #include "effects/slot_state.h"
 #include "instruments/float/matrix.h"
 #include "instruments/float/state.h"
-#include "synth/matrix_float/descriptors.h"
+import deluge.instruments.modern.audio.matrix;
 
 import std.compat;
 

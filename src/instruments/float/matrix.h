@@ -26,11 +26,7 @@
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
-#include "synth/matrix_float/compiler.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/envelope.h"
-#include "synth/matrix_float/lfo.h"
-#include "synth/matrix_float/program.h"
+import deluge.instruments.modern.audio.matrix;
 
 import std.compat;
 
@@ -41,7 +37,7 @@ import deluge.base.text.number_format;
 /// and its cables and LFOs as values in the state.
 namespace deluge::instruments::fp {
 
-namespace mf = synth::matrix_float;
+namespace mf = instruments::modern::audio::matrix;
 
 namespace detail {
 inline constexpr std::array<std::string_view, 16> kDepthNames{

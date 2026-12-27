@@ -23,6 +23,7 @@ add_subdirectory(midi)       # deluge_midi: pure MIDI protocol library (app + te
 add_subdirectory(project) # deluge_project: the project model (deluge::project::Song)
 add_subdirectory(control) # deluge_control: what a received control does (the MIDI dispatcher)
 add_subdirectory(synth)      # deluge_synth: the synth library (sources, modulation core)
+add_subdirectory(instruments/modern/audio) # deluge_instruments_modern_matrix: the modern instrument's render tier
 add_subdirectory(instruments/float) # deluge_instruments_float: the float instrument over the float voice pool
 add_subdirectory(ui)         # deluge_ui_*: gfx, widgets, controls, shell, the waveform view and the scenes (src/ui/CMakeLists.txt)
 add_subdirectory(storage/files) # deluge_storage_files: the browser's name order

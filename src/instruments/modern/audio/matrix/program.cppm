@@ -14,17 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/math.h"
-
-import std.compat;
 
 /// @file
-/// @brief The float mod matrix's compiled program: a layer's cables per scope, as structures of arrays, depth cables
+/// @brief The modern matrix's compiled program: a layer's cables per scope, as structures of arrays, depth cables
 /// first. Immutable once compiled; it lives inline in the layer, no allocation.
-namespace deluge::synth::matrix_float {
+export module deluge.instruments.modern.audio.matrix:program;
+
+import std.compat;
+import :descriptors;
+import :math;
+
+export namespace deluge::instruments::modern::audio::matrix {
 
 inline constexpr std::size_t kMaxDestinations = 176; ///< A layer's modulatable params: a row's and the layer's own.
 
@@ -80,7 +80,7 @@ struct Program {
 	bool pooled_alone = false;
 
 	/// @brief Whether a cable reads @p s.
-	[[nodiscard]] bool reads(Source s) const { return (sources_read & (1U << static_cast<uint32_t>(s))) != 0; }
+	[[nodiscard]] constexpr bool reads(Source s) const { return (sources_read & (1U << std::to_underlying(s))) != 0; }
 };
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

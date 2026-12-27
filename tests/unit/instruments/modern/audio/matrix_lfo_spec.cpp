@@ -15,10 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The float mod matrix's LFOs: each shape, free and synced rates, the beat lock, the random shapes' draws, and the
+// The modern matrix's LFOs: each shape, free and synced rates, the beat lock, the random shapes' draws, and the
 // warbler's smooth curve; a digest pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
-#include "synth/matrix_float/lfo.h"
+import deluge.instruments.modern.audio.matrix;
 
 #include <array>
 #include <bit>
@@ -34,7 +34,7 @@ import deluge.dsp.vector;
 namespace {
 
 using deluge::dsp::f32;
-namespace mf = deluge::synth::matrix_float;
+namespace mf = deluge::instruments::modern::audio::matrix;
 using mf::LfoShape;
 using mf::LfoSync;
 
@@ -65,7 +65,7 @@ uint32_t digest() {
 } // namespace
 
 // clang-format off
-describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
+describe matrix_lfo_spec_body("modern matrix LFOs", ${
 	it("gives each lane of a bank of four what it gives alone, every shape, bit for bit", _ {
 		const std::array<mf::LfoSettings, 4> first{{{.shape = LfoShape::Sine},
 		                                            {.shape = LfoShape::Triangle, .phase = 0.3f},
@@ -234,4 +234,4 @@ describe matrix_float_lfo_spec_body("float mod matrix LFOs", ${
 	});
 });
 // clang-format on
-DELUGE_SPEC(matrix_float_lfo_spec, matrix_float_lfo_spec_body)
+DELUGE_SPEC(matrix_lfo_spec, matrix_lfo_spec_body)

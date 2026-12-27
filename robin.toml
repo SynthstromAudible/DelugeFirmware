@@ -555,6 +555,7 @@ deps = [
     "plugin_types",
     "plugin",
     "instruments_classic",
+    "instruments_modern_matrix",
     "instruments_float",
     "effects",
     "host_chains",

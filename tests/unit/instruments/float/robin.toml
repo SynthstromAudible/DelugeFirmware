@@ -2,4 +2,4 @@
 use = ["app_warnings"]
 sources = ["**/*_spec.cpp"]
 include_dirs = ["../../../../tests/unit/dsp", "../../../../tests/unit/plugin/clap"]
-deps = ["instruments_float", "resources", "argon", "neon", "dsp_fp"]
+deps = ["instruments_float", "instruments_modern_matrix", "resources", "argon", "neon", "dsp_fp"]

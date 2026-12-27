@@ -14,17 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+module;
 
 #include "plugin/types/mod_space.h"
-#include "synth/matrix_float/math.h"
-
-import std.compat;
 
 /// @file
-/// @brief The float mod matrix's vocabulary: a destination's space, the sources, and a cable with how it shapes its
+/// @brief The modern matrix's vocabulary: a destination's space, the sources, and a cable with how it shapes its
 /// source.
-namespace deluge::synth::matrix_float {
+export module deluge.instruments.modern.audio.matrix:descriptors;
+
+import std.compat;
+import :math;
+
+export namespace deluge::instruments::modern::audio::matrix {
 
 using plugin::ModScope;
 using plugin::ModSpace;
@@ -39,7 +42,7 @@ struct Space {
 	f32 max = 1.f; ///< The highest value.
 
 	/// @brief @p v into the space.
-	[[nodiscard]] f32 to_mod(f32 v) const {
+	[[nodiscard]] constexpr f32 to_mod(f32 v) const {
 		switch (kind) {
 		case ModSpace::Log:
 			return log2(v);
@@ -52,7 +55,7 @@ struct Space {
 		return v;
 	}
 	/// @brief @p m out of the space, clamped to the range.
-	[[nodiscard]] f32 to_value(f32 m) const { return to_value_lanes(m); }
+	[[nodiscard]] constexpr f32 to_value(f32 m) const { return to_value_lanes(m); }
 
 	/// @brief @p m out of the space, clamped to the range, in each lane of @p V: what to_value computes, lane by lane.
 	template <class V>
@@ -69,7 +72,7 @@ struct Space {
 		return clamp_lanes(v, min, max);
 	}
 	/// @brief The range's width in the space: what a depth of 1 sweeps.
-	[[nodiscard]] f32 span() const {
+	[[nodiscard]] constexpr f32 span() const {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 		switch (kind) {
 		case ModSpace::Log:
@@ -204,4 +207,4 @@ template <class V>
 	return curve == 0.f ? 1.f : exp2(2.f * curve);
 }
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

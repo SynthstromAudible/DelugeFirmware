@@ -15,13 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The float mod matrix's compiler and evaluator: the one rule in each param's space, depth cables, scopes, clamps,
+// The modern matrix's compiler and evaluator: the one rule in each param's space, depth cables, scopes, clamps,
 // uncabled params untouched, and every refusal.
 
 #include "plugin/types/mod_space.h"
-#include "synth/matrix_float/compiler.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/evaluator.h"
+import deluge.instruments.modern.audio.matrix;
 
 #include <array>
 #include <bit>
@@ -31,9 +29,6 @@
 #include <tuple>
 #include <vector>
 
-#include "synth/matrix_float/math.h"
-#include "synth/matrix_float/program.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -42,7 +37,7 @@ import deluge.dsp.vector;
 namespace {
 
 using deluge::dsp::f32;
-namespace mf = deluge::synth::matrix_float;
+namespace mf = deluge::instruments::modern::audio::matrix;
 using mf::Cable;
 using mf::CompileError;
 using mf::ModScope;
@@ -132,7 +127,7 @@ f32 eval_scale(f32 base, std::vector<ScaleCable> cables) {
 } // namespace
 
 // clang-format off
-describe matrix_float_spec_body("float mod matrix", ${
+describe matrix_spec_body("modern matrix", ${
 	it("writes no destination it has no cable for: the caller's bases stand, exactly", _ {
 		const Run r = run({}, sources_with(Source::Velocity, 1.f), depth_at(0, 1.f));
 		expect(r.error).to_equal(CompileError::None);
@@ -351,4 +346,4 @@ describe matrix_float_spec_body("float mod matrix", ${
 	});
 });
 // clang-format on
-DELUGE_SPEC(matrix_float_spec, matrix_float_spec_body)
+DELUGE_SPEC(matrix_spec, matrix_spec_body)

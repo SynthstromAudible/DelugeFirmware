@@ -121,7 +121,7 @@ using Direct = WarpInstrument<BenchHost>;
 /// The plain state with 16 cables (its two, ENV 1 and velocity onto the gain, and 14): every kind of source, a depth
 /// cable, an LFO on level.
 [[nodiscard]] Direct::State matrix_state() {
-	namespace mf = synth::matrix_float;
+	namespace mf = instruments::modern::audio::matrix;
 	using ifp::WarpParam;
 	const auto param = [](WarpParam p) { return static_cast<uint16_t>(p); };
 	Direct::State state = plain_state();
@@ -151,7 +151,7 @@ using Direct = WarpInstrument<BenchHost>;
 /// The plain state with ENV 2 to 4 (per note) on the cutoff, a slot's depth and the pan, and velocity onto ENV 1's
 /// attack.
 [[nodiscard]] Direct::State envelope_state() {
-	namespace mf = synth::matrix_float;
+	namespace mf = instruments::modern::audio::matrix;
 	using ifp::WarpParam;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];

@@ -20,9 +20,7 @@
 #include "effects/slot_state.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/envelope.h"
-#include "synth/matrix_float/lfo.h"
+import deluge.instruments.modern.audio.matrix;
 
 import std.compat;
 
@@ -53,30 +51,33 @@ inline constexpr std::size_t kLayerParamCount = 47; ///< A layer's own: level, p
 
 /// @brief A new layer's cable: velocity onto its parts' gain (a SCALE param, 1 unmodulated) on depth slot 1 (1 by
 /// default), squared by its curve of a half: a factor of velocity², times the layer's level.
-inline constexpr synth::matrix_float::Cable kVelocityCable{.source = synth::matrix_float::Source::Velocity,
-                                                           .target = static_cast<uint16_t>(kGainParam),
-                                                           .slot = 0,
-                                                           .curve = 0.5f};
+inline constexpr instruments::modern::audio::matrix::Cable kVelocityCable{
+    .source = instruments::modern::audio::matrix::Source::Velocity,
+    .target = static_cast<uint16_t>(kGainParam),
+    .slot = 0,
+    .curve = 0.5f};
 
 /// @brief A new layer's second cable: ENV 1 onto its parts' gain on the last depth slot, 16 (1 by default), which
 /// the pool applies sample by sample: the amp envelope. Slots 2 to 15 stay free for a layer's own cables.
-inline constexpr synth::matrix_float::Cable kEnvelopeCable{
-    .source = synth::matrix_float::Source::Env1, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
+inline constexpr instruments::modern::audio::matrix::Cable kEnvelopeCable{
+    .source = instruments::modern::audio::matrix::Source::Env1,
+    .target = static_cast<uint16_t>(kGainParam),
+    .slot = 15};
 
 /// @brief A new layer's envelopes: four ADSRs, one per part.
-inline constexpr std::array<synth::matrix_float::EnvSettings, 4> kDefaultEnvelopes{};
+inline constexpr std::array<instruments::modern::audio::matrix::EnvSettings, 4> kDefaultEnvelopes{};
 
 /// @brief A new layer's LFOs: 1 and 3 one for the layer, free-running sines; 2 and 4 one per part, restarted by
 /// its note, triangles.
-inline constexpr std::array<synth::matrix_float::LfoSettings, 4> kDefaultLfos{{
+inline constexpr std::array<instruments::modern::audio::matrix::LfoSettings, 4> kDefaultLfos{{
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-	 .trigger = synth::matrix_float::LfoTrigger::Note,
-	 .shape = synth::matrix_float::LfoShape::Triangle},
+	 .trigger = instruments::modern::audio::matrix::LfoTrigger::Note,
+	 .shape = instruments::modern::audio::matrix::LfoShape::Triangle},
     {.scope = plugin::ModScope::Layer},
     {.scope = plugin::ModScope::Part,
-	 .trigger = synth::matrix_float::LfoTrigger::Note,
-	 .shape = synth::matrix_float::LfoShape::Triangle},
+	 .trigger = instruments::modern::audio::matrix::LfoTrigger::Note,
+	 .shape = instruments::modern::audio::matrix::LfoShape::Triangle},
 }};
 
 /// @brief The keys a layer plays, inclusive.
@@ -131,10 +132,12 @@ struct State {
 		/// Each oscillator's table, where its row reads one: a new layer's are its (first) row's built-ins.
 		std::array<Path, kMaxRowTables> wavetables = default_paths<std::tuple_element_t<0, std::tuple<Rows...>>>();
 		/// Its mod matrix's cables, the first cable_count: velocity and ENV 1 onto the parts' gain, for a new layer.
-		std::array<synth::matrix_float::Cable, synth::matrix_float::kMaxCables> cables{kVelocityCable, kEnvelopeCable};
+		std::array<instruments::modern::audio::matrix::Cable, instruments::modern::audio::matrix::kMaxCables> cables{
+		    kVelocityCable, kEnvelopeCable};
 		uint8_t cable_count = 2;
-		std::array<synth::matrix_float::LfoSettings, 4> lfos = kDefaultLfos;           ///< Its LFOs' kinds.
-		std::array<synth::matrix_float::EnvSettings, 4> envelopes = kDefaultEnvelopes; ///< Its envelopes' kinds.
+		std::array<instruments::modern::audio::matrix::LfoSettings, 4> lfos = kDefaultLfos; ///< Its LFOs' kinds.
+		std::array<instruments::modern::audio::matrix::EnvSettings, 4> envelopes =
+		    kDefaultEnvelopes;       ///< Its envelopes' kinds.
 		effects::ChainState slots{}; ///< Its post-sum chain: the effects its summed voices run through.
 	};
 	std::array<Layer, kMaxLayers> layers{};

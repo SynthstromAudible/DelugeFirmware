@@ -36,7 +36,7 @@
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
-#include "synth/matrix_float/descriptors.h"
+import deluge.instruments.modern.audio.matrix;
 #include "synth/pool/stage.h"
 
 #include <climits>

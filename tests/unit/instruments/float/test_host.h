@@ -13,7 +13,8 @@
 #include "plugin/instrument.h"
 
 #include "plugin/types/engine_view.h"
-#include "synth/matrix_float/envelope.h"
+#include "plugin/types/placement.h"
+import deluge.instruments.modern.audio.matrix;
 #include "test_clap_host.h"
 
 #include <algorithm>
@@ -42,7 +43,7 @@ namespace plugin = deluge::plugin;
 
 /// The amp program a new layer's ENV 1 makes at 44.1 kHz: the pool's settings the instrument sets.
 [[nodiscard]] inline deluge::dsp::fp::Program default_amp() {
-	return deluge::synth::matrix_float::env_program({}, {}, 44100.f);
+	return deluge::instruments::modern::audio::matrix::env_program({}, {}, 44100.f);
 }
 
 /// @brief The direct path's host.

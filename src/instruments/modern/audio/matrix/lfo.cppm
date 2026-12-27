@@ -14,20 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/math.h"
+/// @file
+/// @brief The modern matrix's LFOs: each its own kind by its settings (scope, trigger, sync, shape, start phase),
+/// evaluated once a block. Shapes are computed, not tabled; random shapes draw from a hash of the LFO's seed and its
+/// cycle, so every architecture computes the same values.
+export module deluge.instruments.modern.audio.matrix:lfo;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import :descriptors;
+import :math;
 
-/// @file
-/// @brief The float mod matrix's LFOs: each its own kind by its settings (scope, trigger, sync, shape, start phase),
-/// evaluated once a block. Shapes are computed, not tabled; random shapes draw from a hash of the LFO's seed and its
-/// cycle, so every architecture computes the same values.
-namespace deluge::synth::matrix_float {
+export namespace deluge::instruments::modern::audio::matrix {
 
 /// @brief An LFO's wave.
 enum class LfoShape : uint8_t { Sine, Triangle, Square, Saw, SampleAndHold, RandomWalk, Warbler };
@@ -132,7 +132,9 @@ using LfoState = LfoBank<f32>;
 	return s.sync != LfoSync::Free && s.trigger == LfoTrigger::Free && clock.valid && clock.beat_valid && clock.playing;
 }
 
-namespace detail {
+} // namespace deluge::instruments::modern::audio::matrix
+
+namespace deluge::instruments::modern::audio::matrix::detail {
 /// @brief The phase a beat-locked LFO has at the clock's beat, in [0, 1) (a beat before the song's start too).
 [[nodiscard]] inline f32 locked_phase(const LfoSettings& s, const Clock& clock) {
 	const double cycles =
@@ -214,7 +216,9 @@ template <class V>
 	}
 	return 0.f;
 }
-} // namespace detail
+} // namespace deluge::instruments::modern::audio::matrix::detail
+
+export namespace deluge::instruments::modern::audio::matrix {
 
 /// @brief Starts lane @p l of @p b for an LFO of @p s with @p seed: at its start phase, or the beat's when it locks.
 /// A part LFO that runs free (no note restarts it, no beat to lock to) starts at its phase plus one drawn from @p seed,
@@ -296,4 +300,4 @@ void lfo_advance(const LfoSettings& s, LfoBank<V>& b, f32 hz, uint32_t samples, 
 	detail::move(s, b, l, (hz * static_cast<f32>(samples)) / sample_rate);
 }
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

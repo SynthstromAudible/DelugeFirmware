@@ -1,0 +1,4 @@
+[specs.instruments_modern_audio_specs]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../../../tests/unit/dsp"]
+deps = ["instruments_modern_matrix", "argon", "neon", "dsp_fp"]

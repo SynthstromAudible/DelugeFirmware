@@ -4,7 +4,8 @@ use = ["app_warnings"]
 only = ["clap"]
 sources = ["float_instrument_entry.cpp"]
 deps = [
-    "instruments_float",
+    "instruments_float", "instruments_modern_matrix",
+    "text",
     "resources",
     "argon",
     "contract",
@@ -22,5 +23,5 @@ file = "deluge-fx.clap"
 use = ["app_warnings"]
 only = ["clap"]
 sources = ["fx_entry.cpp"]
-deps = ["effects", "numeric"]
+deps = ["effects", "numeric", "text"]
 private_deps = ["neon"]

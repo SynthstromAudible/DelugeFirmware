@@ -14,14 +14,13 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "synth/matrix_float/evaluator.h"
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/math.h"
-#include "synth/matrix_float/program.h"
+
+module deluge.instruments.modern.audio.matrix;
+
 import std;
 import deluge.base.contract;
 
-namespace deluge::synth::matrix_float {
+namespace deluge::instruments::modern::audio::matrix {
 
 void evaluate(const Program& program, ModScope scope, const Sources& sources, std::span<const f32, kDepthSlots> depths,
               std::span<const f32> bases, std::span<f32> values, f32* pooled_depth) {
@@ -29,4 +28,4 @@ void evaluate(const Program& program, ModScope scope, const Sources& sources, st
 	evaluate_lanes<f32>(program, scope, sources, depths, bases, values, pooled_depth);
 }
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

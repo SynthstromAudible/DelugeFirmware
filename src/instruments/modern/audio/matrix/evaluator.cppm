@@ -14,17 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
-
-#include "synth/matrix_float/descriptors.h"
-#include "synth/matrix_float/math.h"
-#include "synth/matrix_float/program.h"
-
-import std.compat;
 
 /// @file
 /// @brief Evaluates one scope's pass of a layer's Program: once a block for the layer, once a block for each part.
-namespace deluge::synth::matrix_float {
+export module deluge.instruments.modern.audio.matrix:evaluator;
+
+import std.compat;
+import :descriptors;
+import :math;
+import :program;
+
+export namespace deluge::instruments::modern::audio::matrix {
 
 /// @brief Every source's value, by Source; the evaluator reads those its cables name.
 using Sources = std::array<f32, kSourceCount>;
@@ -100,4 +100,4 @@ void evaluate_lanes(const Program& program, ModScope scope, const SourcesT<V>& s
 	}
 }
 
-} // namespace deluge::synth::matrix_float
+} // namespace deluge::instruments::modern::audio::matrix

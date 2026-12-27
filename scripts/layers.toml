@@ -451,9 +451,17 @@ name = "instruments-float"
 root = "src/instruments/float"
 prefix = "instruments/float/"
 clean = true
-may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
+may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/", "instruments/modern/"]
 # Its generator is handed the CLAP host.
 system = ["clap/host.h"]
+
+# The modern instrument's render tier: the matrix, then the voice pool, the rows and the layers.
+[[library]]
+name = "instruments-modern-audio"
+root = "src/instruments/modern/audio"
+prefix = "instruments/modern/audio/"
+clean = true
+may_include = ["plugin/types/", "dsp/", "base/"]
 
 [[library]]
 name = "ui-controls"
