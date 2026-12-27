@@ -21,6 +21,7 @@
 #include "gui/views/automation_root.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/views/arranger_root.h"
 #include "model/edits/clip_address_for.h"
@@ -151,7 +152,7 @@ void automation_set_entry(const bind::AutomationEntry& entry) {
 		return;
 	}
 	// The scene opens on the entry itself, as the root the switch opens.
-	scene().open_on(entry, [] { changeRootUI(&automationView); });
+	scene().open_on(entry, [] { (void)change_root(deluge::ui::scenes::root_kind::kAutomation); });
 	if (entry.mode == bind::AutomationEntry::Mode::NOTE_VELOCITY) {
 		// The AFFECT ENTIRE LED shows the note editor's fold, as `main` sets the LEDs on the entry.
 		deluge::ports::rewrite_view_leds();

@@ -9,7 +9,6 @@
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
@@ -130,7 +129,7 @@ void transition_arrived() {
 	if (playing.fades) {
 		g_playing.held_mode = ClipTransitionHold::Fade;
 	}
-	changeRootUI(playing.arrival.root);
+	(void)change_root(playing.arrival.root);
 	if (playing.arrival.zooms && deluge::ports::clip_arrival_zoom(true)) {
 		uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
 	}
@@ -160,18 +159,19 @@ ClipView clip_view(project::ClipAddress clip) {
 	return found->type == ClipType::AUDIO ? ClipView::AUDIO_CLIP : ClipView::INSTRUMENT_CLIP;
 }
 
-UI* clip_view_root(ClipView view) {
+deluge::ports::view::RootKind clip_view_root(ClipView view) {
+	namespace kinds = deluge::ui::scenes::root_kind;
 	switch (view) {
 	case ClipView::KEYBOARD:
-		return &keyboardScreen;
+		return kinds::kKeyboard;
 	case ClipView::AUTOMATION:
-		return &automation_root_view();
+		return kinds::kAutomation;
 	case ClipView::AUDIO_CLIP:
-		return &audioClipView;
+		return kinds::kAudioClip;
 	case ClipView::INSTRUMENT_CLIP:
 		break;
 	}
-	return &instrumentClipView;
+	return kinds::kInstrumentClip;
 }
 
 MarginedImage shown_pads(uint8_t first_row, bool keyboard) {

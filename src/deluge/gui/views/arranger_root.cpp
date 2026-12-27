@@ -34,7 +34,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/clip_view_transitions.h"
 #include "hid/led/indicator_leds.h"
@@ -267,7 +266,7 @@ void arrangerFrameUnderAnotherRoot() {
 }
 
 void arrangerOpenAsRoot() {
-	changeRootUI(&arrangerView);
+	(void)change_root(deluge::ui::scenes::root_kind::kArranger);
 }
 
 bool arrangerOnScreen() {
@@ -419,7 +418,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		waveform = deluge::ui::scenes::services::waveform_source(deluge::ports::host_ports(), currentSong->project,
 		                                                         address, y);
 		if (!waveform) {
-			changeRootUI(&audioClipView);
+			(void)change_root(deluge::ui::scenes::root_kind::kAudioClip);
 			return true;
 		}
 	}
@@ -444,7 +443,8 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		// No fade after it: the audio clip view has no sidebar to fade in.
 		spec.kind = ClipTransitionSpec::Kind::WaveformExplode;
 		spec.waveform = *waveform;
-		deluge::gui::play_clip_transition(spec, deluge::gui::ClipTransitionHold::Explode, {.root = &audioClipView});
+		deluge::gui::play_clip_transition(spec, deluge::gui::ClipTransitionHold::Explode,
+		                                  {.root = deluge::ui::scenes::root_kind::kAudioClip});
 	}
 	else {
 		const bool keyboard = view == deluge::gui::ClipView::KEYBOARD;
@@ -466,7 +466,7 @@ bool arrangerTransitionToArrangementEditor() {
 	const deluge::gui::ClipView view = deluge::gui::clip_view(address);
 	const bool audio = view == deluge::gui::ClipView::AUDIO_CLIP;
 	if (audio && getCurrentAudioClip()->sampleHolder.audioFile == nullptr) {
-		changeRootUI(&arrangerView); // no sample: straight back
+		(void)change_root(deluge::ui::scenes::root_kind::kArranger); // no sample: straight back
 		return true;
 	}
 
@@ -536,7 +536,7 @@ bool arrangerTransitionToArrangementEditor() {
 		                                          persistent.arrangementYScroll + scroll_by);
 	}
 	deluge::gui::play_clip_transition(spec, deluge::gui::ClipTransitionHold::Implode,
-	                                  {.root = &arrangerView, .no_fade_if_following = true});
+	                                  {.root = deluge::ui::scenes::root_kind::kArranger, .no_fade_if_following = true});
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,
 	                                 deluge::gui::ui::device_colours_follow_clip());

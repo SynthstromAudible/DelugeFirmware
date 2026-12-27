@@ -21,6 +21,7 @@
 #include "gui/views/instrument_clip_root.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
@@ -120,7 +121,7 @@ RootUI& instrumentClipRootView() {
 }
 
 void instrumentClipOpenNow() {
-	changeRootUI(&instrumentClipRootView());
+	(void)change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 void instrumentClipSwapInBackground() {

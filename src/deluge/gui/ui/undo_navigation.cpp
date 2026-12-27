@@ -11,7 +11,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -417,21 +416,21 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 	// Some "animations", we prefer to do after we've reverted the action
 	switch (std::exchange(animation_, Animation::NONE)) {
 	case Animation::ENTER_KEYBOARD_VIEW:
-		changeRootUI(&keyboardScreen);
+		(void)change_root(kinds::kKeyboard);
 		break;
 	case Animation::EXIT_KEYBOARD_VIEW:
-		changeRootUI(getCurrentClip()->onAutomationClipView ? &automation_root_view() : &instrumentClipRootView());
+		(void)change_root(getCurrentClip()->onAutomationClipView ? kinds::kAutomation : kinds::kInstrumentClip);
 		break;
 	case Animation::ENTER_AUTOMATION_VIEW:
-		changeRootUI(&automation_root_view());
+		(void)change_root(kinds::kAutomation);
 		break;
 	case Animation::EXIT_AUTOMATION_VIEW:
 		automation_reset_shortcut_blinking();
 		if (getCurrentClip()->type == ClipType::INSTRUMENT) {
-			changeRootUI(&instrumentClipRootView());
+			(void)change_root(kinds::kInstrumentClip);
 		}
 		else {
-			changeRootUI(&audioClipView);
+			(void)change_root(kinds::kAudioClip);
 		}
 		break;
 	case Animation::CHANGE_CLIP:
@@ -453,20 +452,20 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 		break;
 	case Animation::ARRANGEMENT_TO_CLIP_MINDER:
 		if (getCurrentClip()->type == ClipType::AUDIO) {
-			changeRootUI(&audioClipView);
+			(void)change_root(kinds::kAudioClip);
 		}
 		else if (getCurrentInstrumentClip()->onKeyboardScreen) {
-			changeRootUI(&keyboardScreen);
+			(void)change_root(kinds::kKeyboard);
 		}
 		else if (getCurrentClip()->onAutomationClipView) {
-			changeRootUI(&automation_root_view());
+			(void)change_root(kinds::kAutomation);
 		}
 		else {
-			changeRootUI(&instrumentClipRootView());
+			(void)change_root(kinds::kInstrumentClip);
 		}
 		break;
 	case Animation::ARRANGEMENT_TO_SESSION:
-		changeRootUI(&sessionView);
+		(void)change_root(kinds::kSession);
 		break;
 	default:
 		break;

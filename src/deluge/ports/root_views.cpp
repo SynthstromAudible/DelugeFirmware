@@ -8,12 +8,10 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/led/indicator_leds.h"
@@ -223,7 +221,7 @@ void automation_params_drum_changed() {
 }
 
 void sessionAsRoot() {
-	changeRootUI(&sessionView);
+	(void)change_root(deluge::ui::scenes::root_kind::kSession);
 }
 
 void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
@@ -254,7 +252,7 @@ void updateCompressorLeds() {
 void sessionToArranger() {
 	currentSong->persistentView.xZoomForReturnToSongView = currentSong->persistentView.xZoom[NAVIGATION_CLIP];
 	currentSong->persistentView.xScrollForReturnToSongView = currentSong->persistentView.xScroll[NAVIGATION_CLIP];
-	changeRootUI(&arrangerView);
+	(void)change_root(deluge::ui::scenes::root_kind::kArranger);
 }
 
 void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::ArrangementPlacement& placed, uint8_t x,
@@ -267,7 +265,7 @@ void sessionToArrangerHolding(::Output& output, const deluge::ui::scenes::bind::
 void arranger_to_session() {
 	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = currentSong->persistentView.xScrollForReturnToSongView;
 	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = currentSong->persistentView.xZoomForReturnToSongView;
-	changeRootUI(&sessionView);
+	(void)change_root(deluge::ui::scenes::root_kind::kSession);
 }
 
 void arranger_to_session_holding(deluge::project::ClipAddress address, uint8_t x, uint8_t y) {
@@ -297,7 +295,7 @@ void open_automation_from_arranger() {
 
 void open_performance_from_keyboard() {
 	performanceViewOpenedByKeyboard();
-	changeRootUI(&performanceView);
+	(void)change_root(deluge::ui::scenes::root_kind::kPerformance);
 }
 
 void open_track_name_scene(deluge::project::TrackId track) {
@@ -425,13 +423,13 @@ void dispatchRootViewOpens() {
 		(void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::CancelStemExport);
 		break;
 	case HostRootViews::Open::ARRANGER_BACK:
-		changeRootUI(&arrangerView);
+		(void)change_root(deluge::ui::scenes::root_kind::kArranger);
 		break;
 	case HostRootViews::Open::AUDIO_CLIP:
-		changeRootUI(&audioClipView);
+		(void)change_root(deluge::ui::scenes::root_kind::kAudioClip);
 		break;
 	case HostRootViews::Open::KEYBOARD:
-		changeRootUI(&keyboardScreen);
+		(void)change_root(deluge::ui::scenes::root_kind::kKeyboard);
 		break;
 	case HostRootViews::Open::NONE:
 		break;

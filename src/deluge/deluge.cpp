@@ -20,22 +20,19 @@
 #include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/arranger_view.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/halt_hook.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
-#include "hid/encoder_input.h"
 #include "io/debug/event_drain.h"
 #include "io/midi/mapping_index_stale.h"
 #include "io/midi/midi_device_manager.h"
@@ -52,6 +49,7 @@
 #include "model/project_bridge/lane_write_hooks.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "project/edit_keep_alive.h"
 #include "storage/browse/folder_import.h"
 #include "storage/browse/sample_claim.h"
@@ -250,38 +248,28 @@ bool isShortPress(uint32_t pressTime) {
 }
 
 void setUIForLoadedSong(Song* song) {
-
-	UI* newUI;
+	namespace kinds = deluge::ui::scenes::root_kind;
+	deluge::ports::view::RootKind kind = kinds::kSession;
 	Clip* currentClip = song->getCurrentClip();
 	// If in a Clip-minder view
 	if (currentClip && song->runtimeView.inClipMinderViewOnLoad) {
 		if (currentClip->onAutomationClipView) {
-			newUI = &automation_root_view();
+			kind = kinds::kAutomation;
 		}
 		else if (currentClip->type == ClipType::INSTRUMENT) {
-			if (((InstrumentClip*)currentClip)->onKeyboardScreen) {
-				newUI = &keyboardScreen;
-			}
-			else {
-				newUI = &instrumentClipView;
-			}
+			kind = ((InstrumentClip*)currentClip)->onKeyboardScreen ? kinds::kKeyboard : kinds::kInstrumentClip;
 		}
 		else {
-			newUI = &audioClipView;
+			kind = kinds::kAudioClip;
 		}
 	}
 
 	// Otherwise we're in session or arranger view
-	else {
-		if (song->persistentView.lastClipInstanceEnteredStartPos != -1) {
-			newUI = &arrangerView;
-		}
-		else {
-			newUI = &sessionView;
-		}
+	else if (song->persistentView.lastClipInstanceEnteredStartPos != -1) {
+		kind = kinds::kArranger;
 	}
 
-	changeRootUI(newUI);
+	(void)change_root(kind);
 	deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 }
 

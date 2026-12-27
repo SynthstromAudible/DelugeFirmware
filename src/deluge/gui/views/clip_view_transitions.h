@@ -5,13 +5,12 @@
 ///        arrives in its view and lands.
 
 #include "gui/views/clip_transition_running.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "ui/scenes/services/clip_transition.h"
 
 import std.compat;
 import deluge.ui.gfx.grid.clip_transition;
-
-class UI;
 
 namespace deluge::gui {
 
@@ -22,8 +21,8 @@ enum class ClipView : uint8_t { INSTRUMENT_CLIP, KEYBOARD, AUTOMATION, AUDIO_CLI
 ///        for a clip the song lacks.
 [[nodiscard]] ClipView clip_view(project::ClipAddress clip);
 
-/// @brief The root @p view is.
-[[nodiscard]] UI* clip_view_root(ClipView view);
+/// @brief The kind of root @p view is.
+[[nodiscard]] deluge::ports::view::RootKind clip_view_root(ClipView view);
 
 /// @brief Which transition a source is for, which fixes what of the view it takes: `EXPLODE` (the main pads and the
 ///        rows just off the screen), `EXPAND` (as `EXPLODE` with the sidebar; the keyboard's visible rows from margined
@@ -60,7 +59,7 @@ struct ClipTimeWindow {
 ///        does, and whether its fade is skipped where the arrangement has started following (legacy's arranger had no
 ///        time to fade then).
 struct ClipArrival {
-	UI* root = nullptr;
+	deluge::ports::view::RootKind root = deluge::ui::scenes::root_kind::kSession;
 	bool zooms = false;
 	bool no_fade_if_following = false;
 };

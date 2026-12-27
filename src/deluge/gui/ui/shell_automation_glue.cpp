@@ -23,12 +23,12 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, uiNeedsRendering
 #include "gui/views/arranger_root.h"
-#include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -267,10 +267,10 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 			// Closed before the root changes: `changeRootUI` drops every UI above the root without its close.
 			shellHostUI.closeNow();
 			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
-				changeRootUI(&arrangerView);
+				(void)change_root(deluge::ui::scenes::root_kind::kArranger);
 			}
 			else {
-				changeRootUI(&sessionView);
+				(void)change_root(deluge::ui::scenes::root_kind::kSession);
 			}
 		}
 		return ActionResult::DEALT_WITH;

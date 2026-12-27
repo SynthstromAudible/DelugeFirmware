@@ -28,10 +28,10 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/audio_clip_root.h"
 #include "gui/views/clip_transition_running.h"
 #include "gui/views/clip_view_transitions.h"
 #include "gui/views/performance_root.h"
@@ -287,7 +287,7 @@ using services::ClipTransitionSpec;
 
 /// @brief Back to the session, its root: no clip view zooms on the way.
 [[nodiscard]] ClipArrival toSession() {
-	return {.root = &sessionView};
+	return {.root = deluge::ui::scenes::root_kind::kSession};
 }
 
 /// @brief Straight back to the session from a clip with nothing to move: the pads shown fade into the session's, as
@@ -309,7 +309,7 @@ void gridToClip(Clip* clip) {
 	if (view == ClipView::AUDIO_CLIP) {
 		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipY);
 		if (!waveform) {
-			changeRootUI(&audioClipView);
+			(void)change_root(deluge::ui::scenes::root_kind::kAudioClip);
 			return;
 		}
 		// No fade after it: the audio clip view has no sidebar to fade in.
@@ -318,7 +318,7 @@ void gridToClip(Clip* clip) {
 		                                        .x_start_big = clipX << 16,
 		                                        .x_width_big = 1 << 16,
 		                                        .duration_ms = kClipCollapseSpeed},
-		                     ClipTransitionHold::Explode, {.root = &audioClipView});
+		                     ClipTransitionHold::Explode, {.root = deluge::ui::scenes::root_kind::kAudioClip});
 		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 		return;
 	}
@@ -400,7 +400,7 @@ void sessionTransitionToViewForClip(Clip* clip) {
 	if (destination == ClipView::AUDIO_CLIP) {
 		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipPlaceOnScreen);
 		if (!waveform) {
-			changeRootUI(&audioClipView);
+			(void)change_root(deluge::ui::scenes::root_kind::kAudioClip);
 			return;
 		}
 		// The frames draw no sidebar, as the audio clip view has none.
@@ -408,7 +408,8 @@ void sessionTransitionToViewForClip(Clip* clip) {
 		                                        .waveform = *waveform,
 		                                        .duration_ms = kClipCollapseSpeed,
 		                                        .cadence_ms = UI_MS_PER_REFRESH},
-		                     ClipTransitionHold::AudioClipExpanding, {.root = &audioClipView});
+		                     ClipTransitionHold::AudioClipExpanding,
+		                     {.root = deluge::ui::scenes::root_kind::kAudioClip});
 		return;
 	}
 	const bool keyboard = destination == ClipView::KEYBOARD;
