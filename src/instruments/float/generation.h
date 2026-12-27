@@ -20,13 +20,13 @@
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
 #include "instruments/float/notes.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/float_param.h"
 #include "plugin/types/resource.h"
 import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
-#include "plugin/instrument.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/param.h"
 #include "plugin/types/placement.h"

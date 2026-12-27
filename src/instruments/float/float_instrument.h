@@ -22,6 +22,7 @@
 #include "effects/slot_state.h"
 #include "instruments/float/generation.h"
 #include "instruments/float/notes.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/float_param.h"
 import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.audio.rows;

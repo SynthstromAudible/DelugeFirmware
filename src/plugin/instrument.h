@@ -19,6 +19,7 @@
 
 #include "plugin/events.h"
 #include "plugin/plugin.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/cull_kind.h"
 #include "plugin/types/engine_view.h"
 #include "plugin/types/float_param.h"
@@ -32,12 +33,6 @@ import std.compat;
 /// @brief The instrument concept: CLAP's lifecycle, events and ports in C++, statically dispatched inside an
 /// instrument. plugin/clap/make_plugin.h turns any such instrument into a clap_plugin_t, the boundary the host calls.
 namespace deluge::plugin {
-
-/// @brief What activation fixes until deactivation.
-struct Activate {
-	float sample_rate = 44100.f; ///< Hz.
-	uint32_t max_block = 128;    ///< The longest block process() is given, in samples.
-};
 
 /// @brief One block in.
 struct ProcessIn {

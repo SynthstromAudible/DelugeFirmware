@@ -15,7 +15,9 @@
 #include "plugin/effect.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/param.h"
+#include "plugin/types/placement.h"
 
 #include <algorithm>
 #include <array>
