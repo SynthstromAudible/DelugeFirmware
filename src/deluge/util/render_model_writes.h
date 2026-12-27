@@ -2,7 +2,8 @@
 
 // A probe for model-record writes the render makes. The render should only read the model: the one write it may make
 // until the engine's running length is apart from the model's (P5-4) is a recording take's length, and the pending
-// overdub's basics copied at a launch. A gate checks every other site stays at 0 on the render.
+// overdub's basics copied at a launch. A note-row write is a fault that fails the scene run and the harness; a clip's
+// fields stay counted, the pending overdub's basics their one known writer.
 //
 // Compiled in only with ALPHA_OR_BETA_VERSION (definitions.h); otherwise note_model_write() counts nothing.
 
@@ -18,6 +19,7 @@ enum class ModelWriteSite : uint8_t {
 	TOPOLOGY_MINT, ///< a clip id minted with its record (the Clip constructor)
 	NOTE_ROW,      ///< a bound note row's notes (NoteRow::write_notes)
 	CLIP_FIELDS,   ///< a clip's own fields (Clip::write_fields)
+	ROW_LENGTH,    ///< an arrangement take row's own length grown at its loop end (NoteRow::grow_take_length)
 	COUNT_,
 };
 
@@ -36,6 +38,24 @@ uint32_t render_model_writes(ModelWriteSite site);
 /// @return The count.
 uint32_t render_record_writes();
 
+/// @brief [task] The render's writes of a bound note row's notes since boot outside any RenderWriteProbe: each is a
+///        fault, since a take's notes are the drain's (model/channel/recording_changes.h).
+/// @return The count.
+uint32_t render_note_row_faults();
+
+/// @brief [task] Marks the render's note-row writes made in its lifetime as deliberate: a spec probing the counter
+///        writes on the render on purpose. They count in render_model_writes(), not in render_note_row_faults().
+class RenderWriteProbe {
+public:
+	RenderWriteProbe();
+	~RenderWriteProbe();
+	RenderWriteProbe(const RenderWriteProbe&) = delete;
+	RenderWriteProbe& operator=(const RenderWriteProbe&) = delete;
+
+private:
+	uint32_t note_rows_at_;
+};
+
 /// @brief [task] [audio] Counts a model allocation (deluge_model_alloc) when the caller is on the render tier: a write
 ///        the render makes to a record a step shares takes a copy, which it must never need.
 void note_model_allocation();
@@ -47,6 +67,10 @@ uint32_t render_model_allocations();
 } // namespace deluge
 
 /// @brief [task] The render's writes of a bound note row's notes since boot (render_model_writes() at
-///        ModelWriteSite::NOTE_ROW), for the harness and the scene audit.
+///        ModelWriteSite::NOTE_ROW).
 /// @return The count.
 extern "C" uint32_t deluge_render_note_row_writes(void);
+
+/// @brief [task] render_note_row_faults(), for the harness and the scene audit: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_render_note_row_faults(void);

@@ -21,7 +21,9 @@
 #include "base/function_ref.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
+#include "memory/heaps.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
@@ -35,6 +37,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_manager.h"
 #include "playback/playback_handler.h"
+#include "project/edit_guard.h"
 #include "project/param_edit.h"
 
 import std.compat;
@@ -277,6 +280,52 @@ bool swapRepeats(TakeRepeats& repeats, int32_t offset, ManagerWalk walk) {
 	return true;
 }
 
+/// Keep one repeat of the source row @p otherRow names appended past take row @p row's length, ahead of the render
+/// (model::AheadRepeat): appended once, taken back and appended again when the source's notes, length or direction
+/// changed since, and let go once the render has played into it. On the render (a take's clone, its rows not yet the
+/// model's) the repeat is appended with its source unknown, so the drain appends it again.
+/// A row the append fails on holds no repeat, and its loop end counts it late.
+void keepRowRepeatAhead(NoteRow& row, ModelStackWithNoteRow* thisModelStack, ModelStackWithNoteRow* otherModelStack) {
+	NoteRow& other = *otherModelStack->getNoteRow();
+	const SequenceDirection direction = other.getEffectiveSequenceDirectionMode(otherModelStack);
+	// The lengths read with the render held off: it grows them at a loop end
+	const project::EditGuard guard{project::ModelEdit::Nodes};
+	const int32_t offset = thisModelStack->getLoopLength();
+	const int32_t otherLength = otherModelStack->getLoopLength();
+	if (otherLength <= 0) {
+		return;
+	}
+	const int32_t at = row.ahead.at.load(std::memory_order_relaxed);
+	if (at == offset) {
+		if (row.ahead.known && row.ahead.source_length == otherLength && row.ahead.direction == direction
+		    && row.ahead.source == other.notes()) {
+			return;
+		}
+		row.take_back_repeat();
+	}
+	else if (at != model::AheadRepeat::kNone) {
+		row.ahead.clear(); // the render has played into it: the take holds it now
+	}
+	const int32_t before = row.notes().first_at_or_after(offset) - 1;
+	const int32_t beforePos = before >= 0 ? row.notes()[before].pos : model::AheadRepeat::kNone;
+	const int32_t beforeLength = before >= 0 ? row.notes()[before].length : 0;
+	const int32_t whichRepeatThisIs =
+	    static_cast<int32_t>(static_cast<uint32_t>(offset) / static_cast<uint32_t>(otherLength));
+	if (row.appendNoteRow(thisModelStack, otherModelStack, offset, whichRepeatThisIs, otherLength) != Error::NONE) {
+		return;
+	}
+	const bool edited = before >= 0 && row.notes()[before].length != beforeLength;
+	row.ahead.edited_pos = edited ? beforePos : model::AheadRepeat::kNone;
+	row.ahead.edited_length = beforeLength;
+	// On the render the source's notes are not shared (that copies their spine): the drain appends the repeat again
+	row.ahead.known = !memory::onRenderTier();
+	row.ahead.source = row.ahead.known ? other.notes().share() : project::NoteSequence{};
+	row.ahead.source_length = otherLength;
+	row.ahead.direction = direction;
+	row.ahead.at.store(offset, std::memory_order_release);
+	channel::note_repeat_held();
+}
+
 /// Stage @p take's next repeat, and each of its rows' with its own length, where caught up: one counted and not yet in
 /// the model would be staged at the wrong length, and the next commit catches up.
 void stage(Song& song, InstrumentClip& take) {
@@ -383,6 +432,13 @@ void countRepeat(InstrumentClip& take) {
 void countRowRepeat(NoteRow& row) {
 	row.repeats.appended.fetch_add(1, std::memory_order_release);
 	g_repeatsPending.store(true, std::memory_order_release);
+}
+
+void keepNoteRepeatsAhead(Song& song, InstrumentClip& take, InstrumentClip& source) {
+	TakeStacks stacks{song, take, source};
+	constexpr auto keep = &keepRowRepeatAhead;
+	take.forEachRowWithOwnLength(stacks.take, stacks.source, keep, false);
+	take.forEachRowWithOwnLength(stacks.take, stacks.source, keep, true);
 }
 
 void catchUpArrangementTakes(Song& song) {

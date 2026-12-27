@@ -31,6 +31,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/drum_name.h"
@@ -867,8 +868,20 @@ void InstrumentClip::posReachedEnd(ModelStackWithTimelineCounter* thisModelStack
 		    setupModelStackWithSong(otherModelStackMemory, thisModelStack->song)
 		        ->addTimelineCounter(beingRecordedFromClip);
 
-		// The notes and the length; the interaction tier appends the repeat's automation before its next job
-		if (appendClip(thisModelStack, otherModelStack) == Error::NONE) {
+		// The notes are already past the length, written ahead by the drain (keepNoteRepeatsAhead()): the render grows
+		// the length into them. A kit whose rows no longer match its source's repeats nothing. The interaction tier
+		// appends the repeat's automation before its next job
+		bool late = false;
+		const Error rows = forEachRepeatedRow(*this, thisModelStack, otherModelStack,
+		                                      [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow*) {
+			                                      late = late || !row.repeat_ready(loopLength());
+			                                      return Error::NONE;
+		                                      });
+		if (rows == Error::NONE) {
+			if (late) {
+				deluge::channel::note_take_repeat_late();
+			}
+			(void)Clip::appendClip(thisModelStack, otherModelStack);
 			deluge::modulation::appendRepeatIntoTakeCopies(*this, thisModelStack, otherModelStack);
 			// The repeat plays from its staged snapshots, published here
 			(void)deluge::modulation::swapStagedRepeat(*this, thisModelStack, otherModelStack);
@@ -880,14 +893,14 @@ void InstrumentClip::posReachedEnd(ModelStackWithTimelineCounter* thisModelStack
 
 void InstrumentClip::forEachRowWithOwnLength(
     ModelStackWithTimelineCounter* thisModelStack, ModelStackWithTimelineCounter* otherModelStack,
-    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit) {
+    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit, bool ownLength) {
 	(void)forEachRepeatedRow(
 	    *this, thisModelStack, otherModelStack,
 	    [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
 		    visit(row, thisRow, otherRow);
 		    return Error::NONE;
 	    },
-	    true);
+	    ownLength);
 }
 
 void InstrumentClip::forEachRepeatedManager(

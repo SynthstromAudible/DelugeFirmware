@@ -21,6 +21,7 @@
 #include "libdeluge/system.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -224,6 +225,8 @@ void commitBeforeJob(::Song& song) {
 	takeOpen = recording;
 	channel::remove_dropped_clips(song); // no gesture holds a clip or a place here
 	commit_take(song);
+	// Each arrangement take's next repeat, ahead of the render, from its source as the take now stands
+	channel::top_up_take_repeats(song);
 }
 
 void commit_take(::Song& song) {

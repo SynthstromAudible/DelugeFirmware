@@ -31,6 +31,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/instance_edits.h"
@@ -671,6 +672,10 @@ void Output::land_arrangement_end(Song& song, Clip& take, int32_t end_pos, uint3
 	    open->pos, end_pos, song.persistentView.xZoom[NAVIGATION_ARRANGEMENT],
 	    next < instances.size() ? std::optional{instances[next].pos} : std::nullopt);
 	deluge::edits::record_take_writes(song, nullptr, [&] {
+		// The repeat held ahead goes first: a length quantized past where the take played holds no notes there
+		if (take.type == ClipType::INSTRUMENT) {
+			deluge::channel::take_back_repeats(static_cast<InstrumentClip&>(take));
+		}
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, &song, &take);
 		take.quantizeLengthForArrangementRecording(modelStack, end_pos - open->pos, time_remainder, length.suggested,

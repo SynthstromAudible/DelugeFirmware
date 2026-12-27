@@ -299,11 +299,12 @@ public:
 	/// @brief Call @p visit with each param manager of this take that a repeat at @p offset of the clip
 	///        @p otherModelStack names appends to, the source's paired one, and the append's arguments: as
 	///        the interaction tier appends them (deluge::modulation::catchUpArrangementTakes()).
-	/// @brief Call @p visit with each note row of this take whose source row has its own length, and that source row:
-	///        those repeat at their own end, each in its own stacks.
+	/// @brief Call @p visit with each note row of this take whose source row has its own length (@p ownLength), or
+	///        with each of the rest (they repeat with the clip), and that source row, each in its own stacks.
 	void forEachRowWithOwnLength(
 	    ModelStackWithTimelineCounter* thisModelStack, ModelStackWithTimelineCounter* otherModelStack,
-	    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit);
+	    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit,
+	    bool ownLength = true);
 	void forEachRepeatedManager(
 	    ModelStackWithTimelineCounter* thisModelStack, ModelStackWithTimelineCounter* otherModelStack, int32_t offset,
 	    deluge::base::function_ref<void(ParamManagerForTimeline&, ParamManagerForTimeline&, const RepeatArgs&)> visit);
