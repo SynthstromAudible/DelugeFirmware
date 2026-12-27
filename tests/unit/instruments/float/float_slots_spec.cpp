@@ -6,10 +6,10 @@
 #include "effects/kinds/svf.h"
 #include "effects/slot_state.h"
 #include "instruments/float/float_instrument.h"
-#include "instruments/float/matrix.h"
 
 #include "instruments/float/slot_edits.h"
 #include "plugin/types/float_param.h"
+import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/effect.h"
@@ -70,7 +70,10 @@ using StringFx = effects::kinds::StringFx<TestHost>;
 }
 /// Slot @p id's param at @p index (dry/wet 31) of layer 0 set to @p value.
 [[nodiscard]] plugin::Event slot_param(uint32_t id, uint32_t index, float value) {
-	return {.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{slot_param_id(id, index)}, .value = value}};
+	return {.offset = 0,
+	        .body = plugin::ParamValue{
+	            .id = plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(id, index)},
+	            .value = value}};
 }
 [[nodiscard]] plugin::Event own_param(uint32_t local, float value) {
 	return {.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{local}, .value = value}};
@@ -137,7 +140,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("tracks the played note at depth 1 from LAST_NOTE on a string slot's pitch", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.string")});
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::LastNote, .target = static_cast<uint16_t>(slot_param_id(1, 0)), .slot = 1};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::LastNote, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(1, 0)), .slot = 1};
 		DirectRig rig{st};
 		const auto pitch = [&] { return rig.inst.slot_chain(0)->slot(1)->param(StringFx::kPitch).value_or(-1.0); };
 		std::vector<double> seen;
@@ -175,8 +178,8 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		const auto has = [&](uint32_t id, std::string_view name) {
 			return std::ranges::any_of(rig.inst.params(), [&](const plugin::FloatParam& p) { return p.id.value == id && p.name == name; });
 		};
-		expect(has(slot_param_id(1, 1), "tuning")).to_be_true();
-		expect(has(slot_param_id(1, 5), "level")).to_be_true();
+		expect(has(deluge::instruments::modern::audio::layers::slot_param_id(1, 1), "tuning")).to_be_true();
+		expect(has(deluge::instruments::modern::audio::layers::slot_param_id(1, 5), "level")).to_be_true();
 	});
 
 	it("round-trips slots through the codec, an unknown kind's state and a slot cable included", _ {
@@ -184,7 +187,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		unknown.set("knob", serialization::Value::make_integer(3));
 		Direct::State st = with_slots({slot(2, "deluge.fx.svf"), effects::SlotState{.id = 5, .kind = "acme.fx.thing", .state = unknown}});
 		st.layers[0].slots.next_id = 9;
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(2, 1)), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(2, 1)), .slot = 3};
 		Direct::State back;
 		expect(Direct::decode(Direct::encode(st, {}), back, {}).has_value()).to_be_true();
 		expect(back.layers[0].slots).to_equal(st.layers[0].slots);
@@ -198,18 +201,18 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		const auto has = [&](uint32_t id, std::string_view name) {
 			return std::ranges::any_of(inst->params(), [&](const plugin::FloatParam& p) { return p.id.value == id && p.name == name; });
 		};
-		expect(has(slot_param_id(1, 1), "cutoff")).to_be_true();
-		expect(has(slot_param_id(1, 31), "dry/wet")).to_be_true();
-		expect(has(slot_param_id(2, 0), "pitch")).to_be_true();
+		expect(has(deluge::instruments::modern::audio::layers::slot_param_id(1, 1), "cutoff")).to_be_true();
+		expect(has(deluge::instruments::modern::audio::layers::slot_param_id(1, 31), "dry/wet")).to_be_true();
+		expect(has(deluge::instruments::modern::audio::layers::slot_param_id(2, 0), "pitch")).to_be_true();
 		expect(inst->set_state(with_slots({slot(2, "deluge.fx.string"), slot(1, "deluge.fx.svf")}))).to_be_true();
-		expect(has(slot_param_id(1, 1), "cutoff")).to_be_true();
-		expect(has(slot_param_id(2, 0), "pitch")).to_be_true();
-		expect(inst->value(plugin::ParamId{slot_param_id(1, 1)})).to_equal(2000.f);
+		expect(has(deluge::instruments::modern::audio::layers::slot_param_id(1, 1), "cutoff")).to_be_true();
+		expect(has(deluge::instruments::modern::audio::layers::slot_param_id(2, 0), "pitch")).to_be_true();
+		expect(inst->value(plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(1, 1)})).to_equal(2000.f);
 	});
 
 	it("rescans on a kind change (a CLAP host is asked to restart) and drops the cables to the old kind's params", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.svf")});
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(1, 1)), .slot = 3};
 		ClapRig rig{st};
 		expect(rig.host.restarts_asked).to_equal(0U);
 		const Direct::State changed = with_slot_kind(st, 0, 1, "deluge.fx.ladder");
@@ -246,9 +249,9 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("keeps a preset's own slot cables when it is loaded over a different kind at the same slot id", _ {
 		Direct::State a = with_slots({slot(1, "deluge.fx.svf")});
-		a.layers[0].cables[a.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		a.layers[0].cables[a.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(1, 1)), .slot = 3};
 		Direct::State b = with_slots({slot(1, "deluge.fx.string")});
-		b.layers[0].cables[b.layers[0].cable_count++] = {.source = mf::Source::LastNote, .target = static_cast<uint16_t>(slot_param_id(1, 0)), .slot = 4};
+		b.layers[0].cables[b.layers[0].cable_count++] = {.source = mf::Source::LastNote, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(1, 0)), .slot = 4};
 		DirectRig rig{a};
 		Direct::State loaded = rig.inst.state(); // a load decodes into the current state, as the adapter does
 		expect(Direct::decode(Direct::encode(b, {}), loaded, {}).has_value()).to_be_true();
@@ -263,7 +266,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		bad.layers[0].cables[bad.layers[0].cable_count++] = {.source = mf::Source::Macro1, .to_depth = true, .target = 5, .slot = 6};
 		expect(rig.inst.set_state(bad)).to_be_false();
 		Direct::State gone = with_slots({slot(1, "deluge.fx.svf")});
-		gone.layers[0].cables[gone.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		gone.layers[0].cables[gone.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(1, 1)), .slot = 3};
 		gone.layers[0].cables[gone.layers[0].cable_count++] = {.source = mf::Source::Lfo1, .to_depth = true, .target = 3, .slot = 4};
 		const Direct::State removed = with_slot_removed(gone, 0, 1); // its cable goes, and the depth cable onto it
 		expect(removed.layers[0].cable_count).to_equal(uint8_t{2});
@@ -273,7 +276,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 	it("refuses a depth slot that a part cable and a slot cable both use", _ {
 		Direct::State st = with_slots({slot(1, "deluge.fx.svf")});
 		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 3};
-		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro2, .target = static_cast<uint16_t>(slot_param_id(1, 1)), .slot = 3};
+		st.layers[0].cables[st.layers[0].cable_count++] = {.source = mf::Source::Macro2, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(1, 1)), .slot = 3};
 		auto inst = std::make_unique<Direct>();
 		expect(inst->set_state(st)).to_be_false();
 	});
@@ -287,12 +290,12 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		std::ignore = rig.inst.process({.frames = 0, .events = cutoff}, none);
 		std::ignore = run(rig, {}, 1);
 		expect(rig.inst.slot_chain(0)->slot(1)->param(SvfFx::kCutoff).value_or(-1.0)).to_equal(500.0);
-		expect(rig.inst.value(plugin::ParamId{slot_param_id(1, 1)})).to_equal(500.f);
+		expect(rig.inst.value(plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(1, 1)})).to_equal(500.f);
 		expect(rig.inst.set_state(with_slot_kind(rig.inst.state(), 0, 1, "deluge.fx.ladder"))).to_be_true();
 		const std::array<plugin::Event, 1> ladder_cutoff{slot_param(1, 2, 700.f)};
 		std::ignore = rig.inst.process({.frames = 0, .events = ladder_cutoff}, none);
 		std::ignore = run(rig, {}, 1);
-		expect(rig.inst.value(plugin::ParamId{slot_param_id(1, 2)})).to_equal(700.f);
+		expect(rig.inst.value(plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(1, 2)})).to_equal(700.f);
 	});
 
 	it("writes an empty chain, so a preset without slots empties a slotted instance it loads over", _ {
@@ -325,7 +328,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 
 	it("keeps a kept slot's host modulation across a take-over", _ {
 		DirectRig rig{with_slots({slot(1, "deluge.fx.svf")})};
-		const plugin::Event mod{.offset = 0, .body = plugin::ParamMod{.id = plugin::ParamId{slot_param_id(1, 1)}, .amount = 100.f}};
+		const plugin::Event mod{.offset = 0, .body = plugin::ParamMod{.id = plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(1, 1)}, .amount = 100.f}};
 		std::ignore = run(rig, {{0, {mod}}}, 2);
 		expect(rig.inst.slot_chain(0)->slot(1)->param(SvfFx::kCutoff).value_or(-1.0)).to_equal(2100.0);
 		Direct::State more = rig.inst.state();
@@ -340,7 +343,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		expect(rig.inst.set_state(with_slots({slot(1, "deluge.fx.svf")}))).to_be_true(); // handed over, not yet taken
 		rig.host.refuse_large = true;
 		expect(rig.inst.set_state(with_slots({slot(1, "deluge.fx.string")}))).to_be_false();
-		const bool published_svf = std::ranges::any_of(rig.inst.params(), [](const plugin::FloatParam& p) { return p.id.value == slot_param_id(1, 1); });
+		const bool published_svf = std::ranges::any_of(rig.inst.params(), [](const plugin::FloatParam& p) { return p.id.value == deluge::instruments::modern::audio::layers::slot_param_id(1, 1); });
 		expect(published_svf).to_equal(rig.inst.state().layers[0].slots.count > 0);
 	});
 
@@ -348,8 +351,8 @@ describe float_slots("a float layer's post-sum slot chain", ${
 		DirectRig rig{with_slots({slot(1, "deluge.fx.svf"), slot(2, "deluge.fx.string")})};
 		std::ignore = run(rig, {{0, {slot_param(1, 1, 900.f), slot_param(2, 0, 40.f)}}}, 1);
 		expect(rig.inst.set_state(with_slots({slot(2, "deluge.fx.string"), slot(1, "deluge.fx.svf")}))).to_be_true();
-		expect(rig.inst.value(plugin::ParamId{slot_param_id(1, 1)})).to_equal(900.f);
-		expect(rig.inst.value(plugin::ParamId{slot_param_id(2, 0)})).to_equal(40.f);
+		expect(rig.inst.value(plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(1, 1)})).to_equal(900.f);
+		expect(rig.inst.value(plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(2, 0)})).to_equal(40.f);
 	});
 
 	it("frees everything, its slots' memory included, when destroyed while active", _ {
@@ -381,7 +384,7 @@ describe float_slots("a float layer's post-sum slot chain", ${
 	it("ignores a slot param value that is not a number", _ {
 		DirectRig rig{with_slots({slot(1, "deluge.fx.svf")})};
 		std::ignore = run(rig, {{0, {slot_param(1, 1, std::numeric_limits<float>::quiet_NaN())}}}, 1);
-		expect(rig.inst.value(plugin::ParamId{slot_param_id(1, 1)})).to_equal(2000.f);
+		expect(rig.inst.value(plugin::ParamId{deluge::instruments::modern::audio::layers::slot_param_id(1, 1)})).to_equal(2000.f);
 	});
 
 	it("refuses a chain the host cannot allocate, keeping the old state", _ {

@@ -31,6 +31,8 @@
 
 import std.compat;
 #include <libdeluge/system.h>
+import deluge.instruments.modern.audio.layers;
+import deluge.instruments.modern.codec;
 import deluge.instruments.modern.audio.rows;
 import deluge.base.contract;
 using namespace deluge::site::literals;

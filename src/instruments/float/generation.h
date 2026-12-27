@@ -19,10 +19,10 @@
 
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
-#include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
 #include "plugin/types/float_param.h"
 #include "plugin/types/resource.h"
+import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
@@ -45,6 +45,8 @@ import deluge.base.text.number_format;
 /// the interaction tier, played on the audio tier, retired after the block that replaced it, freed on the
 /// interaction tier.
 namespace deluge::instruments::fp {
+
+namespace mf = instruments::modern::audio::matrix;
 
 /// @brief The params' values the audio tier reads.
 struct LayerValues {
@@ -287,7 +289,7 @@ struct LayerRun {
 		float max = 1.f;
 	};
 	mf::Program slot_program{};
-	std::array<SlotTarget, kMaxSlotDestinations> slot_targets{};
+	std::array<SlotTarget, modern::audio::layers::kMaxSlotDestinations> slot_targets{};
 	std::size_t slot_target_count = 0;
 	/// The values last handed each slot, by position and index; NaN until handed (audio tier).
 	LayerValues::SlotValues slot_sent{};
@@ -301,13 +303,13 @@ struct LayerRun {
 	bool set_matrix(const Layer& layer) {
 		lfos = layer.lfos;
 		envelopes = layer.envelopes;
-		row_count = LayerDestinations<R>{layer.lfos, layer.envelopes}.row_count;
-		const LayerSlots slots{layer.slots};
+		row_count = modern::audio::layers::LayerDestinations<R>{layer.lfos, layer.envelopes}.row_count;
+		const modern::audio::layers::LayerSlots slots{layer.slots};
 		slot_target_count = 0;
 		for (std::size_t k = 0; k < slots.count; ++k) {
 			const std::span<const plugin::FloatParam> params = slots.slots[k].params;
 			for (std::size_t i = 0; i < params.size() && slot_target_count < slot_targets.size(); ++i) {
-				if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
+				if (const std::optional<uint32_t> index = modern::audio::layers::slot_index(params[i], i)) {
 					slot_targets[slot_target_count++] = {.position = static_cast<uint8_t>(k),
 					                                     .index = static_cast<uint8_t>(*index),
 					                                     .param = params[i].id,
@@ -319,8 +321,8 @@ struct LayerRun {
 		for (auto& slot : slot_sent) {
 			slot.fill(std::numeric_limits<float>::quiet_NaN());
 		}
-		return compile_layer<R>(layer, program) == mf::CompileError::None
-		       && compile_slots(layer, slots.view(), slot_program) == mf::CompileError::None;
+		return modern::audio::layers::compile_layer<R>(layer, program) == mf::CompileError::None
+		       && modern::audio::layers::compile_slots(layer, slots.view(), slot_program) == mf::CompileError::None;
 	}
 
 	/// @brief The slots' values this block (audio tier, after the layer pass): each slot param's value plus the host's

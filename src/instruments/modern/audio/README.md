@@ -14,9 +14,13 @@ Built ARM with the library flags on the device: `deluge_instruments_modern_matri
   a whole voice chain over the pool: its sound (the choices that pick code), its params, the per-part numbers it
   writes each block and the tables it reads. `:contract` is what a row is, and owns the most tables a row may read.
   A row's save and load are the instrument's codec (`../codec/`), not the row's.
+- `layers.cppm`, `layers/` — `deluge.instruments.modern.audio.layers`: what the render reads of a layer. `:params`:
+  its own params (level, pan, depth slots, macros, LFO rates, the parts' gain, the envelopes') and its post-sum slots'
+  param ids, both ways. `:destinations`: its mod-matrix destinations and the two programs its cables compile to (the
+  parts' and the slots').
 
 Rules:
-- Import only the DSP library, the plugin types, the contract and the standard library (`scripts/layers.toml`,
-  library `instruments-modern-audio`).
-- No file here includes or imports `serialization`: the render tier never saves or loads. What the instrument's state
-  carries for its effects (each slot's own state tree) reaches it only through the state.
+- Include only the DSP library, the plugin types, the effects library, the contract and the standard library, and
+  import the instrument's state (`scripts/layers.toml`, library `instruments-modern-audio`).
+- No file here includes or imports `serialization`: the render tier never saves or loads. What the effects carry
+  for a slot (its own state tree) reaches it only through the effects library and the instrument's state.

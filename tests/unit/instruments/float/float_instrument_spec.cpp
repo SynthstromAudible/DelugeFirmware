@@ -4,7 +4,8 @@
 
 #include "instruments/float/float_instrument.h"
 #include "instruments/float/generation.h"
-#include "instruments/float/matrix.h"
+import deluge.instruments.modern.audio.layers;
+import deluge.instruments.modern.codec;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.state;
 #include "plugin/events.h"
@@ -1168,7 +1169,7 @@ describe float_instrument("the float instrument", ${
 			values.row[0][p.id.value] = p.default_value;
 		}
 		for (std::size_t k = 0; k < kLayerParamCount; ++k) {
-			values.own[0][k] = kLayerParams[k].default_value;
+			values.own[0][k] = deluge::instruments::modern::audio::layers::kLayerParams[k].default_value;
 		}
 		values.own[0][2 + 1] = 0.125f; // depth 2: velocity's
 		values.own[0][2 + 2] = 0.25f;  // depth 3: the macro's onto depth 2
@@ -1203,11 +1204,11 @@ describe float_instrument("the float instrument", ${
 		expect(st.layers[0].cables[0] == kVelocityCable).to_equal(true);
 		expect(st.layers[0].cables[1] == kEnvelopeCable).to_equal(true);
 		expect(st.layers[0].envelopes == kDefaultEnvelopes).to_equal(true);
-		expect(kLayerParams[2 + 15].default_value).to_equal(1.f); // depth slot 16, ENV 1's
+		expect(deluge::instruments::modern::audio::layers::kLayerParams[2 + 15].default_value).to_equal(1.f); // depth slot 16, ENV 1's
 		expect(st.layers[0].lfos == kDefaultLfos).to_equal(true);
 		expect(static_cast<int>(st.layers[0].lfos[0].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::Layer));
 		expect(static_cast<int>(st.layers[0].lfos[1].scope)).to_equal(static_cast<int>(deluge::plugin::ModScope::Part));
-		expect(kLayerParams[2].default_value).to_equal(1.f); // depth slot 1, the velocity cable's
+		expect(deluge::instruments::modern::audio::layers::kLayerParams[2].default_value).to_equal(1.f); // depth slot 1, the velocity cable's
 	});
 
 	it("round-trips a layer's cables and LFOs by name", _ {
@@ -1254,7 +1255,7 @@ describe float_instrument("the float instrument", ${
 		e.set("kind", Value::make_text(std::string{"adsrr"}));
 		bad.append(std::move(e));
 		Direct::State::Layer layer;
-		expect(decode_envelopes(bad, layer)).to_equal(false);
+		expect(deluge::instruments::modern::codec::decode_envelopes(bad, layer)).to_equal(false);
 		expect(layer.envelopes == kDefaultEnvelopes).to_equal(true);
 	});
 
@@ -1299,11 +1300,11 @@ describe float_instrument("the float instrument", ${
 			}
 			Direct::State::Layer layer;
 			layer.engine = routed_sound();
-			if (!decode_cables<WarpRow>(list, layer)) {
+			if (!deluge::instruments::modern::codec::decode_cables<WarpRow>(list, layer)) {
 				return false;
 			}
 			mf::Program program;
-			return compile_layer<WarpRow>(layer, program) == mf::CompileError::None;
+			return deluge::instruments::modern::audio::layers::compile_layer<WarpRow>(layer, program) == mf::CompileError::None;
 		};
 		expect(takes({cable("lfo1", "cutoff", "depth1")})).to_equal(true);
 		expect(takes({cable("env3", "env1Decay", "depth1")})).to_equal(true);

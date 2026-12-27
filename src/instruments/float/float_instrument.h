@@ -21,9 +21,9 @@
 #include "effects/slot_chain.h"
 #include "effects/slot_state.h"
 #include "instruments/float/generation.h"
-#include "instruments/float/matrix.h"
 #include "instruments/float/notes.h"
 #include "plugin/types/float_param.h"
+import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
@@ -48,6 +48,8 @@ import deluge.base.numeric.int_limits;
 /// @brief The float instrument: layers of float engine rows, each playing its voices in a pool the instrument
 /// allocates by the layer's polyphony, behind the instrument interface.
 namespace deluge::instruments::fp {
+
+namespace mf = instruments::modern::audio::matrix;
 
 /// @brief The float instrument's plugin id.
 inline constexpr plugin::PluginId kFloatInstrument{"deluge.float-instrument"};
@@ -112,10 +114,10 @@ public:
 		if (layer >= modern::state::kMaxLayers) {
 			return 0.f;
 		}
-		if (layer_param(local)) {
+		if (modern::audio::layers::layer_param(local)) {
 			return shown_own_[layer][local - modern::state::kLevelParam].load(std::memory_order_relaxed);
 		}
-		if (slot_param(local)) {
+		if (modern::audio::layers::slot_param(local)) {
 			// By the slot's id, as the values are kept: right between a reorder and the block that takes it
 			const auto slot_id =
 			    static_cast<effects::SlotId>((local - modern::state::kSlotParam) / modern::state::kSlotParamStride);
@@ -125,7 +127,8 @@ public:
 					    .load(std::memory_order_relaxed);
 				}
 			}
-			const std::optional<SlotParamAt> at = find_slot_param(state_.layers[layer].slots, local);
+			const std::optional<modern::audio::layers::SlotParamAt> at =
+			    modern::audio::layers::find_slot_param(state_.layers[layer].slots, local);
 			return at ? effects::kinds::kind_params(state_.layers[layer].slots.slots[at->position].kind)[at->param]
 			                .default_value
 			          : 0.f;
@@ -207,7 +210,7 @@ public:
 		}
 		const State state = without_unresolved_slot_cables(next);
 		// Cables the matrix refuses are refused before anything changes: the state, a pending generation, memory
-		if (!matrix_takes<Rows...>(state)) {
+		if (!modern::codec::matrix_takes<Rows...>(state)) {
 			return false;
 		}
 		if (host_ == nullptr) {
@@ -398,7 +401,7 @@ private:
 	}
 	struct Published {
 		std::array<plugin::FloatParam, modern::state::kMaxRowParams + modern::state::kLayerParamCount
-		                                   + (modern::state::kMaxLayers * kMaxSlotDestinations)>
+		                                   + (modern::state::kMaxLayers * modern::audio::layers::kMaxSlotDestinations)>
 		    params{};
 		std::size_t count = 0;
 	};
@@ -423,8 +426,8 @@ private:
 			reset_layer_values<First>(l);
 			values_row_[l] = 0;
 			for (std::size_t k = 0; k < modern::state::kLayerParamCount; ++k) {
-				values_.own[l][k] = kLayerParams[k].default_value;
-				shown_own_[l][k].store(kLayerParams[k].default_value, std::memory_order_relaxed);
+				values_.own[l][k] = modern::audio::layers::kLayerParams[k].default_value;
+				shown_own_[l][k].store(modern::audio::layers::kLayerParams[k].default_value, std::memory_order_relaxed);
 			}
 		}
 	}
@@ -512,7 +515,7 @@ private:
 			}
 			if (!kept) {
 				for (std::size_t i = 0; i < params.size(); ++i) {
-					if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
+					if (const std::optional<uint32_t> index = modern::audio::layers::slot_index(params[i], i)) {
 						next[k][*index] = params[i].default_value;
 					}
 				}
@@ -541,7 +544,8 @@ private:
 			std::size_t count = 0;
 			for (std::size_t c = 0; c < layer.cable_count; ++c) {
 				const mf::Cable& cable = layer.cables[c];
-				if (!cable.to_depth && slot_param(cable.target) && !find_slot_param(layer.slots, cable.target)) {
+				if (!cable.to_depth && modern::audio::layers::slot_param(cable.target)
+				    && !modern::audio::layers::find_slot_param(layer.slots, cable.target)) {
 					if (cable.slot < freed.size()) {
 						freed[cable.slot] = true;
 					}
@@ -587,7 +591,7 @@ private:
 			}
 			for (std::size_t i = 0; i < table.params[k].size(); ++i) {
 				const plugin::FloatParam& p = table.params[k][i];
-				if (slot_index(p, i) == index) {
+				if (modern::audio::layers::slot_index(p, i) == index) {
 					const float v = std::clamp(value, p.min, p.max);
 					values_.slot[layer][k][index] = v;
 					shown_slot_[layer][k][index].store(v, std::memory_order_relaxed);
@@ -623,18 +627,19 @@ private:
 				p.params[p.count++] = row;
 			}
 		});
-		for (const plugin::FloatParam& own : kLayerParams) {
+		for (const plugin::FloatParam& own : modern::audio::layers::kLayerParams) {
 			p.params[p.count++] = own;
 		}
 		for (std::size_t l = 0; l < std::min<std::size_t>(state.layer_count, modern::state::kMaxLayers); ++l) {
-			const LayerSlots slots{state.layers[l].slots};
+			const modern::audio::layers::LayerSlots slots{state.layers[l].slots};
 			std::size_t published = 0;
 			for (std::size_t k = 0; k < slots.count; ++k) {
 				const std::span<const plugin::FloatParam> params = slots.slots[k].params;
-				for (std::size_t i = 0; i < params.size() && published < kMaxSlotDestinations; ++i) {
-					if (const std::optional<uint32_t> index = slot_index(params[i], i)) {
+				for (std::size_t i = 0; i < params.size() && published < modern::audio::layers::kMaxSlotDestinations;
+				     ++i) {
+					if (const std::optional<uint32_t> index = modern::audio::layers::slot_index(params[i], i)) {
 						plugin::FloatParam param = params[i];
-						param.id = plugin::ParamId{slot_param_id(slots.slots[k].slot, *index)
+						param.id = plugin::ParamId{modern::audio::layers::slot_param_id(slots.slots[k].slot, *index)
 						                           + (static_cast<uint32_t>(l) << modern::state::kLayerShift)};
 						p.params[p.count++] = param;
 						++published;
@@ -742,14 +747,14 @@ private:
 		if (layer >= modern::state::kMaxLayers || std::isnan(e.value)) {
 			return; // a value that is not a number changes nothing
 		}
-		if (layer_param(local)) {
-			const plugin::FloatParam& p = kLayerParams[local - modern::state::kLevelParam];
+		if (modern::audio::layers::layer_param(local)) {
+			const plugin::FloatParam& p = modern::audio::layers::kLayerParams[local - modern::state::kLevelParam];
 			const float v = std::clamp(e.value, p.min, p.max);
 			values_.own[layer][local - modern::state::kLevelParam] = v;
 			shown_own_[layer][local - modern::state::kLevelParam].store(v, std::memory_order_relaxed);
 			return;
 		}
-		if (slot_param(local)) {
+		if (modern::audio::layers::slot_param(local)) {
 			const bool landed = set_slot_value(layer, local, e.value);
 			// A value for a state handed over and not yet taken (a load's values come in a block of 0 frames before the
 			// block that takes it), or for a slot the playing chain lacks, is held for the take-over
@@ -795,10 +800,10 @@ private:
 		if (layer >= modern::state::kMaxLayers) {
 			return;
 		}
-		if (layer_param(local)) {
+		if (modern::audio::layers::layer_param(local)) {
 			values_.own_mod[layer][local - modern::state::kLevelParam] = e.amount;
 		}
-		else if (slot_param(local)) {
+		else if (modern::audio::layers::slot_param(local)) {
 			const SlotTable& table = slot_table_[layer];
 			const auto id =
 			    static_cast<effects::SlotId>((local - modern::state::kSlotParam) / modern::state::kSlotParamStride);

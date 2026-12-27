@@ -20,6 +20,7 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
 
 import std.compat;
@@ -37,9 +38,6 @@ struct EffectBlock {
 	std::span<float> left;         ///< frames long, read and written.
 	std::span<float> right;        ///< frames long, read and written.
 };
-
-/// @brief Every effect's dry/wet param id: 0 dry, 1 wet, equal-power.
-inline constexpr ParamId kDryWetParam{0xFFFF};
 
 /// @brief An effect over host H: activation, state, params and the block, as CLAP's plugin has them.
 /// @details activate, deactivate and set_state run on the interaction tier and may allocate through the host (delay

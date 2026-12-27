@@ -23,4 +23,5 @@ export module deluge.instruments.modern.codec;
 
 export import :tone;
 export import :rows;
+export import :matrix;
 export import :state;

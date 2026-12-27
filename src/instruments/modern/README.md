@@ -9,7 +9,8 @@ A plugin instrument of float engine rows over a shared voice pool, by tier.
   the render tier and the glue both import it.
 - `audio/` — the render tier: its matrix, voice pool and engine rows (`audio/README.md`).
 - `codec.cppm`, `codec/` — `deluge.instruments.modern.codec` (library `deluge_instruments_modern`): the state as a
-  value, its save and load: each row's sound (one `RowCodec<R>` per row), a row sound's tone, and the layers.
+  value, its save and load: each row's sound (one `RowCodec<R>` per row), a row sound's tone, a layer's cables,
+  LFOs and envelopes by the names files hold, and the layers.
 
 Rules:
 - The state includes only the plugin types and `effects/slot_state.h`, and imports only the render tier's matrix and

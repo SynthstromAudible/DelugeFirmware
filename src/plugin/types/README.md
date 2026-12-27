@@ -7,8 +7,8 @@ The vocabulary the host↔plugin contract shares with everything that names a pa
 plugin's stable id (`plugin_id.h`), and the words a host and its plugins share about voices and playback
 (`voice_priority.h`, `cull_kind.h`, `interpolation_mode.h`, `mod_space.h`, `rate_tables.h`), and the engine-view record every engine reports its sound's state through for the screen to draw
 (`engine_view.h`), with the names of the drawings an engine shows (`engine_drawing.h`). A param a plugin publishes
-(`float_param.h`) and what it leases from its host (`resource.h`) are here too, so code that only renders can name
-them without the plugin contract.
+(`float_param.h`), what it leases from its host (`resource.h`) and every effect's dry/wet param id (`param.h`) are
+here too, so code that only renders can name them without the plugin contract.
 
 Rules:
 - Include only `base/numeric/` (fixed point: a menu number is a Q31 word times its steps) and the standard library

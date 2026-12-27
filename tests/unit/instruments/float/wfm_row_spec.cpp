@@ -19,7 +19,7 @@
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
 #include "filter_amp_matchers.h"
-#include "instruments/float/matrix.h"
+import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
@@ -48,7 +48,6 @@ import deluge.dsp.fp.wavetable;
 
 namespace {
 
-using namespace deluge::instruments::fp;
 using namespace deluge::instruments::modern::audio::rows;
 using namespace deluge::instruments::modern::codec;
 using namespace deluge::instruments::modern::state;
@@ -189,7 +188,7 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 	});
 
 	it("makes every param a matrix destination", _ {
-		const LayerDestinations<WfmRow> d{kDefaultLfos, kDefaultEnvelopes};
+		const deluge::instruments::modern::audio::layers::LayerDestinations<WfmRow> d{kDefaultLfos, kDefaultEnvelopes};
 		expect(d.row_count).to_equal(std::size_t{144});
 	});
 

@@ -18,7 +18,7 @@
 #pragma once
 
 #include "effects/slot_state.h"
-#include "instruments/float/matrix.h"
+import deluge.instruments.modern.audio.layers;
 import deluge.instruments.modern.state;
 import deluge.instruments.modern.audio.matrix;
 
@@ -30,6 +30,8 @@ import std.compat;
 /// route (a preset loaded) keeps its own cables.
 namespace deluge::instruments::fp {
 
+namespace mf = instruments::modern::audio::matrix;
+
 /// @brief Drops from @p layer every cable onto a param of slot @p id, and each depth cable onto one of those cables'
 /// depth slots that no cable left uses.
 template <class Layer>
@@ -39,7 +41,7 @@ void drop_slot_cables(Layer& layer, effects::SlotId id) {
 	std::size_t count = 0;
 	for (std::size_t c = 0; c < layer.cable_count; ++c) {
 		const mf::Cable& cable = layer.cables[c];
-		const bool onto_slot = !cable.to_depth && slot_param(cable.target)
+		const bool onto_slot = !cable.to_depth && modern::audio::layers::slot_param(cable.target)
 		                       && (cable.target - modern::state::kSlotParam) / modern::state::kSlotParamStride == id;
 		if (onto_slot) {
 			if (cable.slot < freed.size()) {

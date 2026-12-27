@@ -18,7 +18,6 @@
 module;
 
 #include "effects/slot_state.h"
-#include "instruments/float/matrix.h"
 #include "plugin/plugin.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
@@ -35,6 +34,7 @@ export module deluge.instruments.modern.codec:state;
 import std.compat;
 import deluge.instruments.modern.state;
 import :rows;
+import :matrix;
 
 export namespace deluge::instruments::modern::codec {} // namespace deluge::instruments::modern::codec
 
@@ -123,7 +123,7 @@ template <class... Rows>
 				        if constexpr (std::same_as<Sound, typename Rows::Sound>) {
 					        v.set("engine", serialization::Value::make_text(std::string{Rows::kName}));
 					        v.set(std::string{Rows::kName}, RowCodec<Rows>::encode(sound));
-					        v.set("cables", fp::encode_cables<Rows>(layer));
+					        v.set("cables", encode_cables<Rows>(layer));
 				        }
 			        }(),
 			        ...);
@@ -142,8 +142,8 @@ template <class... Rows>
 			tables.append(serialization::Value::make_text(std::string{layer.wavetables[k].view()}));
 		}
 		v.set("wavetables", std::move(tables));
-		v.set("lfos", fp::encode_lfos(layer));
-		v.set("envelopes", fp::encode_envelopes(layer));
+		v.set("lfos", encode_lfos(layer));
+		v.set("envelopes", encode_envelopes(layer));
 		// Always written, so a layer without slots empties one it is read over
 		v.set("slots", detail::encode_slots(layer.slots));
 		v.set("nextSlotId", serialization::Value::make_integer(layer.slots.next_id));
@@ -202,11 +202,11 @@ template <class... Rows, class Layer>
 			layer.wavetables[k].set(path != nullptr ? std::string_view{*path} : std::string_view{});
 		}
 	}
-	if (const serialization::Value* lfos = v.find("lfos"); lfos != nullptr && !fp::decode_lfos(*lfos, layer)) {
+	if (const serialization::Value* lfos = v.find("lfos"); lfos != nullptr && !decode_lfos(*lfos, layer)) {
 		return false;
 	}
 	if (const serialization::Value* envelopes = v.find("envelopes");
-	    envelopes != nullptr && !fp::decode_envelopes(*envelopes, layer)) {
+	    envelopes != nullptr && !decode_envelopes(*envelopes, layer)) {
 		return false;
 	}
 	// The slots before the cables: a slot cable names its slot's param
@@ -219,11 +219,11 @@ template <class... Rows, class Layer>
 		}
 	}
 	bool ok = true;
-	fp::with_layer_row<Rows...>(layer, [&]<class R> {
+	with_layer_row<Rows...>(layer, [&]<class R> {
 		if (const serialization::Value* cables = v.find("cables"); cables != nullptr) {
-			ok = fp::decode_cables<R>(*cables, layer);
+			ok = decode_cables<R>(*cables, layer);
 		}
-		ok = ok && fp::layer_compiles<R>(layer);
+		ok = ok && layer_compiles<R>(layer);
 	});
 	return ok;
 }

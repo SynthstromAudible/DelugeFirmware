@@ -467,6 +467,8 @@ may_include = [
     "effects/slot_state.h",
     "instruments/modern/audio/",
     # the glue
+    "base/",
+    "effects/kinds/kinds.h",
     "dsp/",
     "plugin/plugin.h",
     "serialization/",
@@ -480,7 +482,7 @@ name = "instruments-modern-audio"
 root = "src/instruments/modern/audio"
 prefix = "instruments/modern/audio/"
 clean = true
-may_include = ["plugin/types/", "dsp/", "base/"]
+may_include = ["plugin/types/", "dsp/", "base/", "effects/", "instruments/modern/state.cppm"]
 
 [[library]]
 name = "ui-controls"
