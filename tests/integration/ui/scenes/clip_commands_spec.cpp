@@ -18,6 +18,7 @@
 #include "ports/clip_commands.h"
 #include "ports/host_ports.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/mapping_table.h"
 #include "project/note_address.h"
@@ -60,6 +61,7 @@
 #include <string>
 #include <vector>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -192,9 +194,9 @@ std::string row_colours_and_song() {
 	return out + "| " + ne::model_digest();
 }
 
-/// @brief What the quantize release leaves: quantize's bit, the held auditions and the song.
+/// @brief What the quantize release leaves: whether a quantize is held, the held auditions and the song.
 std::string quantize_and_song() {
-	return std::format("quantize={} held={} | {}", (currentUIMode & UI_MODE_QUANTIZE) != 0,
+	return std::format("quantize={} held={} | {}", deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing),
 	                   deluge::ports::note_edit::auditioned_count(), ne::model_digest());
 }
 
@@ -352,12 +354,13 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin({Step::press(ButtonId::Save, true)});
 		expect(guest_top()).to_equal(std::string{"closed"});
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)).to_be_true("SAVE holds");
 
-		expect(deluge::ports::clip_commands().save_kit_row(address_at(1))).to_be_true();
+		run.feed({Step::pad(kAudition, 1, true)});
 
 		expect(guest_top()).to_equal(std::format("kind={} save=true",
 		                                         static_cast<int32_t>(deluge::ui::scenes::save::kSaveSceneKind)));
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)).to_be_false("the browser took the hold");
 	});
 
 	it("saves no row of a melodic clip", _ {
@@ -437,15 +440,13 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		const QuantizeOn quantize;
 		ne::TwinRun run{ne::SongKind::SYNTH};
 		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1)});
-		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_true();
 
 		// the audition's own release is the caller's
-		exitUIMode(UI_MODE_DRAGGING_KIT_NOTEROW);
 		(void)deluge::ports::auditions().press(
 		    {.clip = deluge::ports::current_audition_clip(), .y = kRow, .on = false, .silent = true});
+		// the quantize is the scene's to end: the port tells it so
 		expect(deluge::ports::clip_commands().stop_quantize(current_clip())).to_be_true();
-
-		expect(currentUIMode & UI_MODE_QUANTIZE).to_equal(0u);
 	});
 
 	it("leaves quantize and the audition held while an audition is held", _ {
@@ -456,7 +457,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 
 		expect(deluge::ports::clip_commands().stop_quantize(current_clip())).to_be_false();
 
-		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_true();
 		expect(deluge::ports::note_edit::row_auditioned(kRow)).to_be_true();
 		expect(ne::ui_digest()).to_equal(before);
 	});
@@ -552,7 +553,6 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		           Step::pad(kShortcutX, kShortcutY, true), Step::pad(kShortcutX, kShortcutY, false)});
 		expect(ne::ui_letter(getRootUI())).to_equal('t');
 		expect(automation_in_note_editor()).to_be_true();
-		expect(currentUIMode & UI_MODE_QUANTIZE).not_().to_equal(0u);
 		run.feed({Step::pad(kAudition, kRow, false)});
 
 		expect(legacy).to_contain(std::string{"quantize=false held=0"});

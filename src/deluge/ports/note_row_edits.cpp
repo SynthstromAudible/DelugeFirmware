@@ -13,11 +13,11 @@
 #include "ports/error_code.h"
 #include "ports/note_row_edits.h"
 #include "ports/note_writes.h"
+#include "ports/view.h"
 #include "ui/scenes/bind/ports/error_code.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
@@ -49,6 +49,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
+#include "ui/shell/gesture.h"
 #include "util/outcome.h"
 #include "util/sound_menu_open.h"
 
@@ -671,8 +672,8 @@ public:
 			return;
 		}
 		const bool kit = clip->output->type == OutputType::KIT;
-		const bool may_select_drum = !isUIModeActive(UI_MODE_STUTTERING) && !automation_notes_root()
-		                             && !deluge::ports::note_edit::note_row_editor_open();
+		const bool may_select_drum = !deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)
+		                             && !automation_notes_root() && !deluge::ports::note_edit::note_row_editor_open();
 		// The row is made directly, before the mute's step opens, as main makes it
 		if (const std::optional<deluge::bridge::RowTarget> target = row_for_edit(row, /*create=*/true);
 		    target.has_value() && target->row != nullptr) {

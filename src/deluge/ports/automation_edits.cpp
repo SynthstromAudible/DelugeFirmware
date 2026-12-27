@@ -11,14 +11,12 @@
 
 #include "ports/automation_edits.h"
 
-#include "gui/ui/legacy_ui_modes.h"
 #include "ports/knob_focus.h"
 
 #include "ports/automation_lanes.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/cable_records.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/mod_matrix.h"
@@ -382,15 +380,10 @@ public:
 		}
 	}
 
-	void begin_hold() override { gui::ui::publish_ui_mode(UI_MODE_NOTES_PRESSED, true); }
-
 	void end_hold() override {
 		deluge::ports::set_mod_region();
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
-		gui::ui::publish_ui_mode(UI_MODE_NOTES_PRESSED, false);
 	}
-
-	void x_hold(bool held) override { gui::ui::publish_ui_mode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON, held); }
 
 	void shift(const ParamAddress& address, int32_t ticks) override {
 		const ParamAddress at = lane_address(address);

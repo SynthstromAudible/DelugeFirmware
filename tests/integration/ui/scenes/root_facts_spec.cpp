@@ -103,9 +103,6 @@ public:
 	[[nodiscard]] bool clip_may_leave() const override { return false; }
 	void to_view_for_clip() override {}
 	void leave() override {}
-	void end_save_load_hold() override {}
-	[[nodiscard]] bool holding_save() const override { return false; }
-	[[nodiscard]] bool holding_load() const override { return false; }
 	void open_menu() override {}
 	void focus_regained() override { ++focus; }
 	void frame() override { ++frames; }

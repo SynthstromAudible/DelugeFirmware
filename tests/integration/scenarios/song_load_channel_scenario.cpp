@@ -47,6 +47,7 @@
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/file_io.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "project/song_settings.h"
 #include "runtime/app_loop.h"
@@ -86,6 +87,7 @@
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/song_load/song_load_scene.h"
+#include "ui/shell/gesture.h"
 #include <cstdint>
 #include <cstdio>
 #include <expected>
@@ -434,7 +436,7 @@ void runTick() {
 		SongLoadChannelProbe::pressLoadBack();
 		const bool dropped = !songLoader.loadInFlight();
 		// A load cancelled while it stages has taken nothing down: what was in front of it still is.
-		const bool browserStayed = getCurrentUI() == g_uiBefore && currentUIMode == UI_MODE_NONE;
+		const bool browserStayed = getCurrentUI() == g_uiBefore && deluge::ports::view::none_held();
 		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool animation = deluge::base::notify::working_up();
@@ -699,7 +701,7 @@ void runTick() {
 	case Stage::NextCancel: {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		deluge_file_directory_set_latency_ms(kNextHoldMs);
-		const uint8_t modeBefore = currentUIMode;
+		const deluge::ui::shell::Gestures modeBefore = deluge::ports::view::gestures();
 		currentSong->loadNextSong();
 		const bool listing = songLoader.listingNextSong();
 		const deluge::storage::CancelResult result = songLoader.cancelLoad();
@@ -708,7 +710,7 @@ void runTick() {
 		printf("SL-NEXT-CANCEL listing=%d result=%d dropped=%d animation=%d\n", listing ? 1 : 0,
 		       static_cast<int>(result), dropped ? 1 : 0, animation ? 1 : 0);
 		if (!listing || result != deluge::storage::CancelResult::Cancelled || !dropped || animation
-		    || currentUIMode != modeBefore) {
+		    || deluge::ports::view::gestures() != modeBefore) {
 			g_report.fail("NEXT-CANCEL a cancel while NEXT_SONG listed did not drop it with nothing shown");
 		}
 		deluge_file_directory_set_latency_ms(0);

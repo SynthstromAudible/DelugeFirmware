@@ -18,15 +18,16 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/ui.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/view.h"
 #include "project/launch_style.h"
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/shell/gesture.h"
 #include "ui/widgets/grid/sidebar.h"
 
 import deluge.ui.gfx.palette;
@@ -59,7 +60,7 @@ deluge::ui::widgets::grid::StatusPad status_pad_of(const Clip& clip, bool allow_
 	    .arm_flash_on = gui::ui::sharedGlobalControls().clip_arm_flash_on(),
 	    .midi_flash_on = learn.flash_on(),
 	    .allow_midi_flash = allow_midi_flash,
-	    .viewing_record_arming = currentUIMode == UI_MODE_VIEWING_RECORD_ARMING,
+	    .viewing_record_arming = deluge::ports::view::held(deluge::ui::shell::Gesture::ViewingRecordArming),
 	    .blink_on = false,
 	    .has_midi_command = clip.muteMIDICommand.containsSomething(),
 	    .midi_learn_selected = learn.pressed().mapping == project::MappingTarget{project::ClipMuteTarget{clip.id()}},

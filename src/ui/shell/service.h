@@ -1,6 +1,7 @@
 #pragma once
 #include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -64,6 +65,8 @@ public:
 	/// @return Milliseconds from now, or `std::nullopt` for "no timer".
 	/// @see timer_repaints, for which surfaces (if any) that deadline arms.
 	virtual std::optional<uint32_t> next_timer() const { return std::nullopt; }
+	/// @return What this service is in the middle of, from its own state (`gesture.h`): none by default.
+	[[nodiscard]] virtual Gestures gestures() const { return {}; }
 
 	/// @brief Which surfaces `next_timer()`'s deadline should repaint.
 	///

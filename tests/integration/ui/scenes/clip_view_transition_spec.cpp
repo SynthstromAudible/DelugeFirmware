@@ -12,6 +12,8 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_runtime.h"
+#include "ports/view.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/clip_transition.h"
 
@@ -160,7 +162,7 @@ struct Walk {
 		                              : root == &automation_root_view() ? "automation"
 		                              : root == &arrangerView           ? "arranger"
 		                                                                : "other";
-		out += std::format("landed on {}, mode {}, {}\n", root_name, static_cast<uint32_t>(currentUIMode),
+		out += std::format("landed on {}, mode {}, {}\n", root_name, deluge::ports::view::gestures().bits(),
 		                   deluge::ui::scenes::services::clip_transition().running() ? "still playing" : "done");
 		return out;
 	}
@@ -320,7 +322,7 @@ describe clip_view_transition("the transitions into a clip's view and back", $ {
 		w.rig.playing = false;
 		const std::vector<diff::Step> steps = case_steps(S::SESSION_ROWS, false);
 		const std::string walked = w.watch(steps, triggers(S::SESSION_ROWS, true).open, 50,
-		                                   [] { currentUIMode = UI_MODE_NONE; });
+		                                   [] { deluge::ui::scenes::spec::stage({}); });
 		expect(landing(walked)).to_equal(std::string{"landed on session, mode 0, done\n"});
 	});
 

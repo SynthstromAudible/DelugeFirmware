@@ -8,7 +8,6 @@
 #include "ports/drum_selection.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -155,15 +154,6 @@ public:
 		}
 		Drum* drum = static_cast<Kit*>(clip->output)->getDrumFromNoteCode(clip, note.note);
 		deluge::ports::select_drum(drum, true, nullptr, /*send_midi_feedback=*/false);
-	}
-
-	void set_auditioning(bool on) override {
-		if (on) {
-			enterUIMode(UI_MODE_AUDITIONING);
-		}
-		else {
-			exitUIMode(UI_MODE_AUDITIONING);
-		}
 	}
 };
 

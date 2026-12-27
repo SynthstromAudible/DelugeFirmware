@@ -16,11 +16,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/ui.h"
 #include "modulation/params/param.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
 #include "project/device_settings.h"
+#include "support/held_gestures.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/ui_facts.h"
@@ -36,6 +36,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/mod_knobs.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
@@ -354,15 +355,15 @@ describe boot_services("the three services, installed into the guest's own Shell
 		const auto* knobs = static_cast<services::ModKnobs*>(shellHostUI.shell().services().mod_knobs);
 		const deluge::ui::scenes::bind::UiFacts* const ui = knobs->ports()->ui;
 		expect(ui).not_().to_be_null();
-		const uint32_t saved_mode = currentUIMode;
+		const deluge::ui::shell::Gestures saved_mode = deluge::ui::scenes::spec::staged();
 
-		currentUIMode = UI_MODE_HORIZONTAL_SCROLL; // a mode outside View's list
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::SaveHeld}); // a gesture outside View's list
 		expect(ui->mod_buttons_in_range()).to_equal(false);
 
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(ui->mod_buttons_in_range()).to_equal(true);
 
-		currentUIMode = saved_mode;
+		deluge::ui::scenes::spec::stage(saved_mode);
 		deluge::test::make_current(saved_song);
 		deluge::gui::ui::wireShellGuestServices();
 	});

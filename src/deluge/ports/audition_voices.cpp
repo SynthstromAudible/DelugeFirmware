@@ -5,7 +5,6 @@
 #include "extern.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action_logger.h"
@@ -29,6 +28,7 @@
 #include "ports/note_edit_seam.h"
 #include "ports/note_edits.h"
 #include "ports/note_row_edits.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
@@ -41,6 +41,7 @@
 #include "ui/scenes/menu/nodes/sound_actions.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/auditions.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "util/sound_menu_open.h"
 
@@ -161,7 +162,7 @@ public:
 		    .count_in = playbackHandler.count_in_active(),
 		    .range_picker = deluge::gui::ui::rangePickerOpen(),
 		    .y_encoder_held = deluge::ports::board::held(deluge::ui::shell::ButtonId::YEnc),
-		    .quantizing = isUIModeActive(UI_MODE_QUANTIZE),
+		    .quantizing = deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing),
 		};
 	}
 
@@ -291,10 +292,10 @@ public:
 	void preview(bool allowed) override { instrumentClipSetFileBrowserShouldNotPreview(!allowed); }
 
 	void enter_auditioning() override {
-		if (!gui::ui::ui_mode_held(UI_MODE_AUDITIONING)) {
+		// The first audition of a run frees the turns an earlier one blocked.
+		if (!std::exchange(auditioning_, true)) {
 			note_edit::unblock_turns(note_edit::Axis::VERTICAL);
 			note_edit::unblock_turns(note_edit::Axis::HORIZONTAL);
-			gui::ui::publish_ui_mode(UI_MODE_AUDITIONING, true);
 		}
 	}
 
@@ -317,7 +318,7 @@ public:
 
 	bind::ShownNote shown(project::ClipAddress /*clip*/, uint8_t y) override { return shown_note(y); }
 
-	void auditions_ended() override { gui::ui::publish_ui_mode(UI_MODE_AUDITIONING, false); }
+	void auditions_ended() override { auditioning_ = false; }
 
 	void close_row_edits() override {
 		actionLogger.closeAction(ActionType::EUCLIDEAN_NUM_EVENTS_EDIT);
@@ -325,19 +326,18 @@ public:
 	}
 
 	void auditions_cancelled() override {
-		gui::ui::publish_ui_mode(UI_MODE_AUDITIONING, false);
+		auditioning_ = false;
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}
 
 	void render_sidebar(uint32_t /*rows*/) override { base::notify::raise(base::notify::Dirty::GridSidebar); }
 
 private:
-	/// @brief The clip's pads drawn again for a recorded note, unless the screen scrolls.
-	static void render_unless_scrolling(uint8_t /*y*/) {
-		if (!gui::ui::ui_mode_held(UI_MODE_HORIZONTAL_SCROLL)) {
-			base::notify::raise(base::notify::Dirty::GridMain);
-		}
-	}
+	/// @brief The clip's pads drawn again for a recorded note.
+	static void render_unless_scrolling(uint8_t /*y*/) { base::notify::raise(base::notify::Dirty::GridMain); }
+
+	/// Whether a run of auditions is under way: from its first audition until they end or are cancelled.
+	bool auditioning_ = false;
 };
 
 /// @brief What naming a pad row does to it.

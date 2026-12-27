@@ -65,11 +65,10 @@ void init() {
 }
 
 bool shouldNotRenderDuringTimerRoutine() {
-	return (renderingLock || currentUIMode == UI_MODE_EXPLODE_ANIMATION || currentUIMode == UI_MODE_IMPLODE_ANIMATION
-	        || currentUIMode == UI_MODE_ANIMATION_FADE || currentUIMode == UI_MODE_HORIZONTAL_ZOOM
-	        || currentUIMode == UI_MODE_HORIZONTAL_SCROLL || currentUIMode == UI_MODE_INSTRUMENT_CLIP_EXPANDING
-	        || currentUIMode == UI_MODE_INSTRUMENT_CLIP_COLLAPSING
-	        || currentUIMode == UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING);
+	using enum deluge::gui::ClipTransitionHold;
+	const deluge::gui::ClipTransitionHold transition = deluge::gui::clip_transition_hold();
+	return renderingLock || transition == Explode || transition == Implode || transition == Fade
+	       || transition == InstrumentClipExpanding || transition == InstrumentClipCollapsing;
 }
 
 void clearTickSquares(bool shouldSend) {
@@ -218,8 +217,7 @@ const Color flashColours[3] = {
 };
 
 Color prepareColour(int32_t x, int32_t y, Color colourSource) {
-	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x
-	    && currentUIMode != UI_MODE_HORIZONTAL_SCROLL) {
+	if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW && slowFlashSquares[y] == x) {
 		if (slowFlashColours[y] == 1) { // If it's to be the "muted" colour, get that
 			colourSource =
 			    deluge::ui::gfx::colors::kPadChoices[FlashStorage::padColours[FlashStorage::PAD_COLOUR_MUTED]];

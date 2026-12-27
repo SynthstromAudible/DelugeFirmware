@@ -3,7 +3,6 @@
 #include "gui/support/fake_legacy_hid.h"
 #include "gui/support/fake_legacy_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "support/shell_host_ui_rig.h"
 
@@ -209,7 +208,7 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 	});
 
 	it("takes the main columns back when legacy's scroll finishes", _ {
-		// `SampleBrowser::scrollFinished` leaves the scroll's UI mode; the guest then repaints what it owns.
+		// After `SampleBrowser::scrollFinished` the guest repaints what it owns.
 		Rig r;
 		expect(r.open()).to_be_true();
 		fakelegacyui::reset();
@@ -217,9 +216,6 @@ describe shell_host_ui_pad_input("gui::ui::ShellHostUI: pad input and the grid-p
 		fakelegacy::column_sends.clear();
 		r.guest.scrollFinished();
 		expect(r.guest.surfaces().main_columns_held()).to_be_false();
-		expect(fakelegacyui::modes_exited.size()).to_equal(size_t(1));
-		expect(fakelegacyui::modes_exited.empty() ? 0u : fakelegacyui::modes_exited[0])
-		    .to_equal(static_cast<uint32_t>(UI_MODE_HORIZONTAL_SCROLL));
 		expect(fakelegacy::column_sends.empty()).to_be_false();
 	});
 

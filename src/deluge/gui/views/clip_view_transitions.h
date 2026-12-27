@@ -4,6 +4,7 @@
 ///        clip opens in, what that view shows for a transition, and the transition played with the UI held until it
 ///        arrives in its view and lands.
 
+#include "gui/views/clip_transition_running.h"
 #include "project/clip_address.h"
 #include "ui/scenes/services/clip_transition.h"
 
@@ -64,9 +65,9 @@ struct ClipArrival {
 	bool no_fade_if_following = false;
 };
 
-/// @brief @p spec played on the shell, the UI held in @p mode until it arrives as @p arrival says: input waits for the
-///        transition, as legacy's mode made it, and the fade after it holds the fade's mode until it lands.
-void play_clip_transition(const deluge::ui::scenes::services::ClipTransitionSpec& spec, uint32_t mode,
+/// @brief @p spec played on the shell, the UI held for @p hold until it arrives as @p arrival says: input waits for
+///        the transition, and the fade after it holds the UI until it lands.
+void play_clip_transition(const deluge::ui::scenes::services::ClipTransitionSpec& spec, ClipTransitionHold hold,
                           ClipArrival arrival);
 
 /// @brief Every clip transition dropped as a boot finds it: the shell's tween stopped if a transition paints it, no

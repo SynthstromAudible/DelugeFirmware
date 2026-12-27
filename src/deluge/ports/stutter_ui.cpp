@@ -16,7 +16,6 @@
  */
 
 #include "model/fx/stutter_ui.h"
-#include "gui/ui/ui.h"
 #include "project/owner_key.h"
 #include "util/played_automation.h"
 
@@ -29,14 +28,12 @@ void began(const std::optional<deluge::project::OwnerKey>& owner) {
 	if (owner) {
 		deluge::gui::ui::notify_param_automation(*owner);
 	}
-	enterUIMode(UI_MODE_STUTTERING);
 }
 
 void ended(const std::optional<deluge::project::OwnerKey>& owner) {
 	if (owner) {
 		deluge::gui::ui::notify_param_automation(*owner);
 	}
-	exitUIMode(UI_MODE_STUTTERING);
 }
 
 } // namespace deluge::model::stutter_ui

@@ -13,9 +13,7 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
@@ -51,6 +49,7 @@
 #include "ports/error_code.h"
 #include "ports/knob_focus.h"
 #include "ports/scale_commands.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
@@ -65,6 +64,7 @@
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/error_code.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "util/synth_noise.h"
 
@@ -300,18 +300,15 @@ public:
 		if (!current_instrument_clip(clip)) {
 			return false;
 		}
-		deluge::gui::ui::set_ui_mode(UI_MODE_SCALE_MODE_BUTTON_PRESSED);
 		scale_commands::hold_root();
 		return true;
 	}
-
-	void release_scale_button() override { exitUIMode(UI_MODE_SCALE_MODE_BUTTON_PRESSED); }
 
 	bind::ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) override {
 		if (!current_instrument_clip(clip)) {
 			return {};
 		}
-		if (isUIModeActive(UI_MODE_AUDITIONING)) {
+		if (deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)) {
 			auditions().cancel_all(current_audition_clip());
 		}
 		scale_commands::root_from_row(*getCurrentInstrumentClip(), *currentSong, y);

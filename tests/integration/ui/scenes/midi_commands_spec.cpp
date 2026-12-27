@@ -29,6 +29,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/device_settings.h"
+#include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -40,6 +41,8 @@
 #include <cstdint>
 
 #include "support/current_song.h"
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -80,14 +83,14 @@ struct Rig {
 	Song* saved_song = currentSong;
 	Song* song = deluge::ui::scenes::spec::detail::make_bare_song();
 	BareUI root;
-	uint32_t saved_mode = currentUIMode;
+	const deluge::ui::shell::Gestures saved_mode = deluge::ui::scenes::spec::staged();
 
 	Rig() {
 		deluge::test::make_current(song);
 		deluge::test::midi_settings::clear_commands();
 		nullifyUIs();
 		setRootUILowLevel(&root);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		playbackHandler.playbackState = 0;
 		playbackHandler.recording = RecordingMode::OFF;
 		playbackHandler.ticksLeftInCountIn = 0;
@@ -103,7 +106,7 @@ struct Rig {
 		playbackHandler.recording = RecordingMode::OFF;
 		playbackHandler.ticksLeftInCountIn = 0;
 		pendingGlobalMIDICommand = GlobalMIDICommand::NONE;
-		currentUIMode = saved_mode;
+		deluge::ui::scenes::spec::stage(saved_mode);
 		nullifyUIs();
 		deluge::test::make_current(saved_song);
 	}
@@ -198,7 +201,7 @@ describe midi_play("a learned MIDI PLAY command", $ {
 		it("plays in a mode that refuses RECORD: it asks the UI nothing", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::PLAY);
-			currentUIMode = UI_MODE_NOTES_PRESSED;
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 			rig.press();
 			expect(play_of()).to_equal(Play::Playing);
 		});
@@ -217,20 +220,17 @@ describe midi_record("a learned MIDI RECORD command", $ {
 			rig.press();
 			expect(recording_of()).to_equal(Rec::Normal);
 		});
-		it("toggles in the modes the RECORD button allows: zoom, scroll and auditioning", _ {
-			for (const uint32_t mode : {uint32_t{UI_MODE_HORIZONTAL_ZOOM}, uint32_t{UI_MODE_HORIZONTAL_SCROLL},
-			                            uint32_t{UI_MODE_AUDITIONING}}) {
-				Rig rig;
-				rig.bind(GlobalCommand::RECORD);
-				currentUIMode = mode;
-				rig.press();
-				expect(recording_of()).to_equal(Rec::Normal);
-			}
+		it("toggles with what the RECORD button allows held: an audition", _ {
+			Rig rig;
+			rig.bind(GlobalCommand::RECORD);
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
+			rig.press();
+			expect(recording_of()).to_equal(Rec::Normal);
 		});
 		it("toggles nothing in a mode the RECORD button refuses", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::RECORD);
-			currentUIMode = UI_MODE_NOTES_PRESSED;
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 			rig.press();
 			expect(recording_of()).to_equal(Rec::Off);
 		});
@@ -305,7 +305,7 @@ describe midi_tap("a learned MIDI TAP command", $ {
 		it("taps nothing in a UI mode", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::TAP);
-			currentUIMode = UI_MODE_NOTES_PRESSED;
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 			rig.press();
 			expect(playbackHandler.tap_presses()).to_equal(0);
 		});
@@ -354,7 +354,7 @@ describe midi_loop("a learned MIDI LOOP and LAYER command", $ {
 			for (const GlobalCommand command : {GlobalCommand::LOOP, GlobalCommand::LOOP_CONTINUOUS_LAYERING}) {
 				Rig rig;
 				rig.bind(command);
-				currentUIMode = UI_MODE_NOTES_PRESSED;
+				deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 				rig.press();
 				expect(play_of()).to_equal(Play::Stopped);
 			}
@@ -364,7 +364,7 @@ describe midi_loop("a learned MIDI LOOP and LAYER command", $ {
 				Rig rig;
 				rig.bind(command);
 				count_in();
-				currentUIMode = UI_MODE_NOTES_PRESSED;
+				deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 				rig.press();
 				expect(play_of()).to_equal(Play::Stopped);
 			}
@@ -392,12 +392,11 @@ describe midi_undo("a learned MIDI UNDO and REDO command", $ {
 			rig.press();
 			expect(pending_of()).to_equal(Pending::Redo);
 		});
-		it("are asked for in the modes reversion allows", _ {
-			for (const uint32_t mode : {uint32_t{UI_MODE_AUDITIONING}, uint32_t{UI_MODE_CLIP_PRESSED_IN_SONG_VIEW},
-			                            uint32_t{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON}}) {
+		it("are asked for with what reversion allows held", _ {
+			for (const deluge::ui::shell::Gesture held : {deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::ArrangementRowHeld, deluge::ui::shell::Gesture::XEncoderHeld}) {
 				Rig rig;
 				rig.bind(GlobalCommand::UNDO);
-				currentUIMode = mode;
+				deluge::ui::scenes::spec::stage({held});
 				rig.press();
 				expect(pending_of()).to_equal(Pending::Undo);
 			}
@@ -405,7 +404,7 @@ describe midi_undo("a learned MIDI UNDO and REDO command", $ {
 		it("are not asked for in a mode reversion refuses", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::UNDO);
-			currentUIMode = UI_MODE_NOTES_PRESSED;
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 			rig.press();
 			expect(pending_of()).to_equal(Pending::None);
 		});
@@ -459,7 +458,7 @@ describe midi_fill("a learned MIDI FILL command", $ {
 		it("holds fill while the note is held, in a mode that refuses RECORD", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::FILL);
-			currentUIMode = UI_MODE_NOTES_PRESSED;
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 			rig.press();
 			expect(held_of(rig.song->isFillModeActive())).to_equal(Held::Yes);
 			rig.release();

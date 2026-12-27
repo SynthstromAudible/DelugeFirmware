@@ -61,6 +61,7 @@
 #include "ports/knob_focus.h"
 #include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
+#include "ports/view.h"
 #include "ports/view_leds.h"
 #include "processing/engines/audio_engine.h"
 #include "project/clip_address.h"
@@ -74,6 +75,7 @@
 #include "storage/load/instrument_load.h"
 #include "support/arranger_rig.h"
 #include "support/automation_rig.h"
+#include "support/held_gestures.h"
 #include "support/keyboard_rig.h"
 #include "support/menu_context.h"
 #include "support/scene_steps.h"
@@ -103,6 +105,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/grid/frame.h"
@@ -1336,7 +1339,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		(void)sessionView.padAction(3, 5, 0);
 		(void)sessionView.timerCallback();
 		(void)sessionView.timerCallback();
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 		expect(address(getRootUI())).to_equal(address(&sessionView));
 	});
 
@@ -1438,10 +1441,10 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		expect(open_session_root()).to_be_true();
 		deluge::ports::dispatchRootViewOpens();
 		// No way into a clip begun (a clip view's open starts the row's expansion), and no learn.
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 		expect(address(getRootUI())).to_equal(address(&sessionView));
 		expect(session_scene().learning()).to_be_false();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		sessionExitMidiLearnMode();
 	});
 
@@ -1460,9 +1463,9 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		(void)sessionView.padAction(3, 5, 0);
 		(void)sessionView.timerCallback();
 		(void)sessionView.timerCallback();
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 		expect(address(getRootUI())).to_equal(address(&sessionView));
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		playbackHandler.endPlayback();
 	});
 
@@ -1743,13 +1746,13 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		// scroll stays.
 		arrangerReassessFollow();
 		expect(deluge::gui::shared_arrangement_follow().following()).to_be_true("following");
-		enterUIMode(UI_MODE_NOTES_PRESSED);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::NotesHeld);
 		const int32_t held_scroll = persistent.xScroll[NAVIGATION_ARRANGEMENT];
 		squares_on(3);
 		arrangerView.graphicsRoutine();
 		expect(persistent.xScroll[NAVIGATION_ARRANGEMENT]).to_equal(held_scroll);
 		// Let go, it follows.
-		exitUIMode(UI_MODE_NOTES_PRESSED);
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::NotesHeld);
 		arrangerView.graphicsRoutine();
 		expect(persistent.xScroll[NAVIGATION_ARRANGEMENT]).not_().to_equal(held_scroll);
 		side.feed(diff::Step::press(ButtonId::Clip, false), diff::kFirstFrameMs + 4);
@@ -1763,15 +1766,15 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		side.feed(diff::Step::press(ButtonId::Clip, true), diff::kFirstFrameMs + 1);
 		expect(address(getRootUI())).to_equal(address(&automationView));
 		// An automation pad held (the automation editor's mode for it): the mixin does not audition.
-		enterUIMode(UI_MODE_NOTES_PRESSED);
-		const uint32_t held_mode = currentUIMode;
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::NotesHeld);
+		const deluge::ui::shell::Gestures held_mode = deluge::ports::view::gestures();
 		(void)arrangerView.handleAuditionPadAction(1, 64, &automationView);
 		expect(kit_auditioning()).to_be_false("no audition");
 		(void)arrangerView.handleAuditionPadAction(1, 0, &automationView);
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(held_mode));
-		exitUIMode(UI_MODE_NOTES_PRESSED);
+		expect(deluge::ports::view::gestures().bits()).to_equal(held_mode.bits());
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::NotesHeld);
 		// MIDI learn: the synth's audition pad is a learn press of its input, not an audition.
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::ui::scenes::services::MidiLearn& learn = deluge::gui::ui::sharedMidiLearn();
 		learn.begin();
 		(void)arrangerView.handleAuditionPadAction(0, 64, &automationView);
@@ -1805,7 +1808,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 			side.feed(diff::Step::pad(kDisplayWidth, y, velocity != 0), ++at);
 		};
 		audition(1, 64);
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::ArrangementRowHeld)).to_be_true();
 		status(1, 64);
 		status(1, 0);
 		expect(muted(1)).to_be_false("the auditioned row's own status pad does nothing");
@@ -1817,7 +1820,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		status(2, 0);
 		expect(muted(2)).to_be_false("and unmutes");
 		audition(1, 0);
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("runs the record-arming view under the automation view's arranger context as the arranger runs it: opened by "
@@ -1869,7 +1872,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		// RECORD's release ends it: no mode left behind, the sidebar steady.
 		record(false);
 		expect(arming()).to_be_false("ended by RECORD's release");
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 		sidebars.clear();
 		routine_until(ms + 300);
 		expect(flips()).to_equal(size_t{0});
@@ -1890,7 +1893,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		root_tick(); // the root the press asked for opens after the view's tick
 		expect(address(getRootUI())).to_equal(address(&arrangerView));
 		expect(arranger_scene().mode()).not_().to_equal(Mode::ArmingView, "not open in the arranger");
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("times RECORD's 500 ms under the automation view's arranger context from the press, holds the arranger's arming "
@@ -1914,7 +1917,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 			}
 		};
 		const auto arming = [] { return deluge::ui::scenes::automation::automation_scene().arming(); };
-		const auto mode = [] { return static_cast<int>(currentUIMode); };
+		const auto mode = [] { return deluge::ports::view::gestures().bits(); };
 		// RECORD pressed, the routine first seeing it 14 ms on: the view opens 500 ms from the press, not the poll. The
 		// scene's 500 ms count on the shell's clock from the press.
 		const uint32_t pressed = ms + 1;
@@ -1934,7 +1937,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(arming()).to_be_false("not before 500 ms from the press");
 		shell_routine_until(500);
 		expect(arming()).to_be_true("open 500 ms from the press");
-		expect(mode()).to_equal(static_cast<int>(UI_MODE_VIEWING_RECORD_ARMING));
+		expect(mode()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::ViewingRecordArming}.bits());
 		// CLIP leaves the automation view only with no mode held, as the arranger's arming view keeps it.
 		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
 		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
@@ -1950,7 +1953,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		side.feed(diff::Step::press(ButtonId::Record, false), ms + 1);
 		routine_until(ms + 1);
 		expect(arming()).to_be_false("ended by RECORD's release");
-		expect(mode()).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(mode()).to_equal(0u);
 		side.feed(diff::Step::press(ButtonId::Clip, true), ms + 1);
 		side.feed(diff::Step::press(ButtonId::Clip, false), ms + 2);
 		root_tick(); // the root the press asked for opens after the view's tick
@@ -2001,7 +2004,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		   run_until(ms + 700, false);
 		   (void)arrangerView.timerCallback();
 		   expect(arranger_scene().mode()).not_().to_equal(Mode::ArmingView, "no arming view in the arranger");
-		   expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		   expect(deluge::ports::view::none_held()).to_be_true();
 	   });
 
 	it("is one record-arming view seen from the automation view's arranger context and the arranger's scene: opened by "
@@ -2034,7 +2037,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		   routine_until(ms + 1);
 		   expect(automation_arming()).to_be_false("ended by RECORD's release");
 		   expect(arranger_arming()).to_be_false("ended for the arranger's scene too");
-		   expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		   expect(deluge::ports::view::none_held()).to_be_true();
 	   });
 
 	it("ends RECORD's hold begun under the automation view's arranger context when the performance view opens from "
@@ -2119,7 +2122,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		   expect(automation_on_arranger_view()).to_be_true("on the arranger context");
 		   run_until(ms + 700, true);
 		   expect(deluge::ui::scenes::automation::automation_scene().arming()).to_be_false("no arming view");
-		   expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		   expect(deluge::ports::view::none_held()).to_be_true();
 	   });
 });
 
@@ -2228,7 +2231,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		press(ButtonId::Save, true);
 		press(ButtonId::Synth, true);
 		expect(address(getCurrentUI())).not_().to_equal(address(&automation_scene_root()));
-		expect(static_cast<int>(currentUIMode)).not_().to_equal(static_cast<int>(UI_MODE_HOLDING_SAVE_BUTTON));
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::SaveHeld)).to_be_false();
 		press(ButtonId::Synth, false);
 		press(ButtonId::Save, false);
 	});
@@ -2552,14 +2555,13 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(pad_flashes_at(t0 + 3220, 15, 1)).to_equal(1, "the next cycle's flash on the old phase");
 	});
 
-	// `main`'s `TimelineView::scrollFinished` ends legacy's horizontal scroll (a row-length turn's, under an audition)
-	// out of `UI_MODE_HORIZONTAL_SCROLL`, the root view drawn again over the pads the scroll left.
-	it("takes the pads back as legacy's horizontal scroll under it ends, out of the scroll's UI mode, as main does", _ {
+	// `main`'s `TimelineView::scrollFinished` ends legacy's horizontal scroll (a row-length turn's, under an audition):
+	// the root view drawn again over the pads the scroll left.
+	it("takes the pads back as legacy's horizontal scroll under it ends, as main does", _ {
 		am::Rig rig{K::SYNTH};
 		am::ShimSide side{rig};
 		opened(side);
 		open_editor();
-		enterUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		// What the scroll left on the main pads: another view's grid.
 		constexpr Color kLeft{1, 2, 3};
 		for (auto& row : PadLEDs::image) {
@@ -2571,7 +2573,6 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(asked.has(deluge::base::notify::Dirty::GridMain)).to_be_true("the main pads asked for");
 		expect(asked.has(deluge::base::notify::Dirty::GridSidebar))
 		    .to_be_false("not the sidebar, as main's uiNeedsRendering(root, 0xFFFFFFFF, 0)");
-		expect(isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)).to_be_false("out of the scroll's mode");
 		size_t left = 0;
 		for (const auto& row : PadLEDs::image) {
 			left += static_cast<size_t>(std::count(row, row + kDisplayWidth, kLeft));
@@ -2831,11 +2832,11 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		open_arranger(side);
 		(void)arrangerView.padAction(1, 0, 64);
 		(void)arrangerView.timerCallback();
-		enterUIMode(UI_MODE_STUTTERING);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Stuttering);
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(1);
 		expect(t.popups.size()).to_equal(size_t{0});
-		exitUIMode(UI_MODE_STUTTERING);
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::Stuttering);
 		const Shown after = tempo();
 		expect(after.redraws).to_equal(0);
 		expect(after.popups.size()).to_equal(size_t{1});

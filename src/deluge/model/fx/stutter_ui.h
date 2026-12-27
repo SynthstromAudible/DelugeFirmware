@@ -18,7 +18,8 @@
 #pragma once
 
 /// @file
-/// @brief The UI half of a stutter gesture: entering and leaving UI_MODE_STUTTERING with the LED redraw. Declared
+/// @brief The UI half of a stutter gesture: the LED redraw as it begins and ends (the UI reports the stutter as its
+/// `Stuttering` gesture while the song's stutter runs). Declared
 /// here for model/fx's stutter functions and defined by the app's UI (ports/stutter_ui.cpp), so model/ calls no UI of
 /// its own.
 
@@ -28,11 +29,11 @@ import std;
 
 namespace deluge::model::stutter_ui {
 
-/// @brief A stutter began: the LEDs are redrawn for @p owner when given, then the UI enters UI_MODE_STUTTERING.
+/// @brief A stutter began: the LEDs are redrawn for @p owner when given.
 /// @param owner The owner stuttering, or none.
 void began(const std::optional<project::OwnerKey>& owner);
 
-/// @brief A stutter ended: the LEDs are redrawn for @p owner when given, then the UI leaves UI_MODE_STUTTERING.
+/// @brief A stutter ended: the LEDs are redrawn for @p owner when given.
 /// @param owner The owner that stuttered, or none for no redraw.
 void ended(const std::optional<project::OwnerKey>& owner);
 

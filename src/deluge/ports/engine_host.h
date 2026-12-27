@@ -31,4 +31,11 @@ ActionResult randomize_drum_samples();
 /// @brief The handler itself, for specs that drive it directly.
 void handleOutcome(const base::notify::Outcome& outcome);
 
+/// @return Whether a load holds the UI: a song's, an instrument's, a folder's import, a sample's claim or the drums'
+///        randomizing, from its gate's closing until its opening (a song's from its release to its swap's end).
+[[nodiscard]] bool load_gate_closed();
+
+/// @return Whether a load's gate holds the UI back: closed, and no song's swap armed under it.
+[[nodiscard]] bool load_gate_holds_ui();
+
 } // namespace deluge::ports

@@ -22,6 +22,7 @@
 #include "gui/views/session_root.h"
 #include "ports/knob_focus.h"
 
+#include "ports/view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/controls/board.h"
@@ -44,6 +45,7 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/mod_target.h"
+#include "ui/shell/gesture.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
 #include "util/notify.h"
@@ -217,7 +219,7 @@ void refresh_indicators() {
 		indicator_leds::clearKnobIndicatorLevels();
 		return;
 	}
-	const bool stuttering = isUIModeActive(UI_MODE_STUTTERING);
+	const bool stuttering = deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 	for (int32_t k = 0; k < knobs->board().slots; k++) {
 		if (indicator_leds::isKnobIndicatorBlinking(k)) {
 			continue;

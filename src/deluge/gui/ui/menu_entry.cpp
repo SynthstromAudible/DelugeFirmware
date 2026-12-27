@@ -41,6 +41,7 @@
 #include "ports/browser_host.h" // publishMenuTarget
 #include "ports/host_ports.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -53,6 +54,7 @@
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/menu_entry.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 #include "util/notify.h"
 #include "util/sound_menu_open.h"
@@ -287,7 +289,8 @@ void setMenuKitGlobalFx(bool latched) {
 
 void latchMenuKitGlobalFxOnReentry() {
 	entry().latch_on_reentry(currentSong != nullptr && kitAffectEntireNow(getCurrentClip()),
-	                         Buttons::isShiftButtonPressed(), isUIModeActive(UI_MODE_AUDITIONING));
+	                         Buttons::isShiftButtonPressed(),
+	                         deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning));
 }
 
 void wireShellKitGlobalShortcuts() {

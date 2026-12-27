@@ -13,9 +13,12 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/views/arranger_root.h"
+#include "gui/views/clip_transition_running.h"
 #include "hid/display/display.h"
 #include "libdeluge/control_surface.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
+#include "support/held_gestures.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
@@ -144,18 +147,12 @@ inline std::string view_digest() {
 	else if (root == &performanceView) {
 		r = 'p';
 	}
-	std::string anim = "-";
-	for (const uint32_t mode :
-	     {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING, UI_MODE_AUDIO_CLIP_EXPANDING,
-	      UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION}) {
-		if (isUIModeActive(mode)) {
-			anim = std::format("{}", mode);
-		}
-	}
-	// Legacy's arranger held an instance in a UI mode of its own, which the digest carries as this value.
-	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
+	// The fade after a transition is no animation of the session's.
+	const deluge::gui::ClipTransitionHold hold = deluge::gui::clip_transition_hold();
+	std::string anim{hold == deluge::gui::ClipTransitionHold::Fade ? "-"
+	                                                               : deluge::ui::scenes::spec::transition_name(hold)};
 	if (root == &arrangerView && arrangerHoldingInstance()) {
-		anim = std::format("{}", kLegacyArrangerInstanceHold);
+		anim = "instance";
 	}
 	int32_t current = -1;
 	const auto& clips = currentSong->live.clips.session_clips;
@@ -413,7 +410,7 @@ public:
 		                                                               deluge::ui::shell::LoweringConfig{});
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		enter_view_();
 		loads_.begin();
 		services_.emplace();
@@ -539,12 +536,12 @@ public:
 	/// @brief Back from the clip a case entered: the clip view's way out (the host's collapse or implode), then the
 	///        session the root again, the scene entered afresh on its shell as a root returns.
 	void come_back() {
-		if (session_is_root() && currentUIMode == UI_MODE_NONE) {
+		if (session_is_root() && deluge::ports::view::none_held()) {
 			return;
 		}
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		sessionTransitionToSessionView();
-		currentUIMode = UI_MODE_NONE;
+		deluge::gui::end_clip_transition_hold();
 		setRootUILowLevel(&sessionView);
 		// As `ShellRootView::opened` re-roots its scene: the stack's root replaced, every surface repainted.
 		deluge::ui::scenes::session::session_scene().open(&currentSong->project);
@@ -643,7 +640,7 @@ public:
 		}
 		reset_legacy_leds();
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);

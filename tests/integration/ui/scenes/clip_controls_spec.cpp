@@ -96,7 +96,6 @@ struct RecordingEdits final : bind::ClipEdits {
 	}
 	bool exit_scale_mode(deluge::project::ClipAddress, bind::ScalePresentation) override { return true; }
 	bool hold_scale_button(deluge::project::ClipAddress) override { return true; }
-	void release_scale_button() override {}
 	bind::ScaleOutcome root_from_row(deluge::project::ClipAddress, uint8_t) override { return {.ran = true}; }
 	bind::ScaleOutcome learn_user_scale(deluge::project::ClipAddress) override { return {.ran = true}; }
 	bool change_root_note(deluge::project::ClipAddress, int8_t) override { return true; }

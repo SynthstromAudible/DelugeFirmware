@@ -34,6 +34,7 @@
 #include "scenarios/slot_coherence.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
+#include "support/held_gestures.h"
 #include "support/midi_settings_held.h"
 #include "support/sound_fixtures.h"
 
@@ -654,7 +655,7 @@ void stepReplacedEnding() {
 
 void stepNextListing() {
 	nullifyUIs();
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	deluge::test::midi_settings::learn_command(deluge::project::GlobalCommand::NEXT_SONG, nullptr, 0, kNextSongNote);
 	// NEXT_SONG moves on only while the song plays.
 	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});

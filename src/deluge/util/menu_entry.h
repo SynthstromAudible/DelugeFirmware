@@ -91,7 +91,7 @@ enum class MenuNode : uint8_t {
 	DxParam,
 };
 
-/// @brief Which of the two `currentUIMode`-driven roots a caller wants, in place of whatever `context_for` resolved --
+/// @brief Which of the two gesture-driven roots a caller wants, in place of whatever `context_for` resolved --
 /// the note editor and note-row
 ///        editor have no `MenuNode` of their own because they are roots
 ///        (`MenuContext::Root::NoteEditor`/`NoteRowEditor`), not leaves the way
@@ -99,7 +99,7 @@ enum class MenuNode : uint8_t {
 ///
 /// `openMenu` sets `ctx.root` from this after resolving the rest of the context, exactly as
 /// `InstrumentClipView::enterNoteEditor`/`enterNoteRowEditor` pass an explicit item to
-/// `SoundEditor::setup` instead of letting it infer one from `currentUIMode`.
+/// `SoundEditor::setup` instead of letting it infer one from main's `currentUIMode`.
 enum class NoteMode : uint8_t {
 	/// @brief Use whatever root `context_for` resolved -- every caller except the note family.
 	None,
@@ -108,7 +108,7 @@ enum class NoteMode : uint8_t {
 	NoteEditor,
 	/// @brief `MenuContext::Root::NoteRowEditor`, named as `enterNoteRowEditor` names its root: the same two rules.
 	NoteRowEditor,
-	/// @brief `MenuContext::Root::NoteEditor` as `setup(clip)` infers it under `UI_MODE_NOTES_PRESSED` with no item
+	/// @brief `MenuContext::Root::NoteEditor` as main's `setup(clip)` infers it with notes held and no item
 	///        named (the automation view's SELECT): the undo log is wiped as for any inferred root, and a kit's
 	///        `affectEntire` is left as it is.
 	NoteEditorFromUiMode,
@@ -134,7 +134,7 @@ enum class NoteMode : uint8_t {
 ///                               the latch then says, under the root the clip's affect-entire picks.
 /// @param node                   Which node to land on; `ContextRoot` for the resolved root.
 /// @param noteMode               Override the resolved root with the note editor or the note-row editor, which
-///                               `src/ui/scenes` cannot infer from `currentUIMode`. `NoteEditor`/`NoteRowEditor` are
+///                               `src/ui/scenes` cannot infer from the held gestures. `NoteEditor`/`NoteRowEditor` are
 ///                               `enterNoteEditor`/`enterNoteRowEditor`'s explicit item: no undo-log wipe, and the
 ///                               kit `affectEntire` clear. `NoteEditorFromUiMode` is `setup(clip)`'s own inference:
 ///                               the wipe, no clear. `None` for every other caller.

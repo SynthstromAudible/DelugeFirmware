@@ -23,11 +23,12 @@
 #include "plugin/types/param.h"
 #include "ports/drum_selection.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "processing/sound/sound_drum.h"
 
 #include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // setRootUILowLevel, nullifyUIs, currentUIMode, UI_MODE_*
+#include "gui/ui/ui.h"            // setRootUILowLevel, nullifyUIs
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
@@ -35,7 +36,9 @@
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/topology/ids.h"
 #include "serialization/value.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -70,6 +73,7 @@
 #include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/slicing/slicer_scene.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h" // SceneKind
 
 #include "support/global_guest_menu.h"
@@ -263,7 +267,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		open_menu_node(*fx.song, fx.clip, no_param_node);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(pad_taker(clip_root(), kDisplayWidth + 1, 4, 64)).to_equal(scene_of(clip_root()));
 		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(the_menu());
 	});
@@ -281,12 +285,12 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		open_menu_node(*fx.song, fx.clip, no_param_node);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(pad_taker(session_root(), 3, 4, 64)).to_equal(the_menu());
 		expect(pad_taker(session_root(), 3, 4, 0)).to_be_null();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(pad_taker(session_root(), 3, 4, 64)).to_be_null();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("pops up the diagnostic each firmware version pad names, and stays open", _ {
@@ -296,7 +300,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_node_on_global_guest(*fx.song, fx.clip, nodes::firmware_version)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::ui::scenes::spec::PopupCapture popups;
 		const auto popped = [&popups](int32_t x) {
 			deluge::base::notify::Notice n;
@@ -325,7 +329,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_node_on_global_guest(*fx.song, fx.clip, no_param_node)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)shellHostUI.padAction(15, 7, 64);
 		shellHostUI.shell().tick(1);
 		expect(menu_stacked()).to_be_false();
@@ -341,16 +345,16 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(scene_of(clip_root()));
 		expect(pad_taker(clip_root(), kDisplayWidth - 1, 7, 0)).to_equal(scene_of(clip_root()));
 		expect(pad_taker(clip_root(), kDisplayWidth, 4, 64)).to_equal(the_menu());
 		expect(pad_taker(clip_root(), kDisplayWidth + 1, 4, 64)).to_equal(the_menu());
 		expect(pad_taker(clip_root(), kDisplayWidth, 4, 0)).to_equal(the_menu());
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(pad_taker(clip_root(), kDisplayWidth + 1, 2, 64)).to_equal(the_menu());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("under the note-row editor over the clip root, hands every pad to the clip", _ {
@@ -359,15 +363,15 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		for (const auto& [x, v] : {std::pair{3, 64}, std::pair{kDisplayWidth, 64}, std::pair{kDisplayWidth + 1, 64},
 		                           std::pair{3, 0}}) {
 			expect(pad_taker(clip_root(), x, 4, v)).to_equal(scene_of(clip_root()));
 		}
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(scene_of(clip_root()));
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("takes the note arms only while the menu is on the guest's stack", _ {
@@ -379,7 +383,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
 		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(menu_scene().menu_context().root).to_equal(MenuContext::Root::NoteEditor);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		expect(pad_taker(clip_root(), 3, 4, 64)).to_equal(the_menu()); // the tail
 		expect(pad_taker(clip_root(), kDisplayWidth + 1, 4, 64)).to_equal(scene_of(clip_root()));
@@ -390,7 +394,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		expect(pad_taker(keyboard_root(), 3, 4, 64)).to_equal(scene_of(keyboard_root()));
 		expect(pad_taker(performance_root(), 3, 4, 64)).to_equal(scene_of(performance_root()));
@@ -403,7 +407,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		spec::SongFixture fx = spec::make_synth_song();
 		root_input::open(); // the clip root's scene, under the menu
 		expect(open_menu_on_global_guest_at(fx, MenuContext::Root::NoteEditor)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		(void)shellHostUI.padAction(3, 4, 64);
 		(void)shellHostUI.padAction(3, 4, 0);
@@ -428,7 +432,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		spec::SongFixture fx = spec::make_synth_song();
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		open_menu_node(*fx.song, fx.clip, param_node);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(scene_of(automation_root()));
@@ -446,7 +450,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::filters_group);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(scene_of(automation_root()));
 
 		GlobalGuestGuard::empty_guest_stack();
@@ -469,7 +473,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		fx.clip->selectedParam = deluge::bridge::pluginParamOf(params::Kind::Patched, params::LOCAL_LPF_FREQ);
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		ShiftHeld shift;
 		expect(pad_taker(automation_root(), 0, 6, 64)).to_equal(scene_of(automation_root()));
 		(void)shellHostUI.padAction(0, 6, 64);
@@ -491,7 +495,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		ShiftHeld shift;
 		(void)shellHostUI.padAction(0, 6, 64);
 		shellHostUI.shell().tick(1);
@@ -505,7 +509,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		ShiftHeld shift;
 		(void)shellHostUI.padAction(kDisplayWidth, 2, 64);
 		shellHostUI.shell().tick(1);
@@ -518,7 +522,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		open_menu_node(*fx.song, fx.clip, param_node);
 		fx.song->setCurrentClip(nullptr);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(pad_taker(automation_root(), 3, 2, 64)).to_equal(the_menu());
 	});
 
@@ -541,13 +545,13 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 0, 5)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::multi_range);
 
-		currentUIMode = UI_MODE_AUDITIONING; // under a UI mode SAVE does nothing, and is still the menu's
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning}); // under a UI mode SAVE does nothing, and is still the menu's
 		{
 			ShiftHeld shift;
 			expect(shellHostUI.buttonAction(deluge::hid::button::SAVE, true)).to_equal(ActionResult::DEALT_WITH);
 		}
 		expect(static_cast<int32_t>(std::ssize(sound->sourceResources[0].ranges))).to_equal(3);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		{
 			ShiftHeld shift;
 			expect(shellHostUI.buttonAction(deluge::hid::button::SAVE, true)).to_equal(ActionResult::DEALT_WITH);
@@ -577,7 +581,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.clip->onAutomationClipView = false;
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(getRootUI()).to_equal(&keyboardScreen);
 		expect(led_on(IndicatorLED::KEYBOARD)).to_be_true();
@@ -596,7 +600,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.clip->onAutomationClipView = true;
 		expect(open_shortcut_over(&keyboardScreen, fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true);
 		expect(getRootUI()).to_equal(&automationView);
 		fx.clip->onAutomationClipView = false;
@@ -607,10 +611,10 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(getRootUI()).to_equal(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("leaves the menu for the session view on SESSION, or for the arranger when a clip instance was entered", _ {
@@ -622,7 +626,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
 		const bool open = openUI(&shellHostUI) || isUIOpen(&shellHostUI);
 		expect(open).to_be_true("shellHostUI neither opened nor was open");
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)shellHostUI.buttonAction(deluge::hid::button::SESSION_VIEW, true);
 		expect(getRootUI()).to_equal(&sessionView);
 		expect(isUIOpen(&shellHostUI)).to_be_false();
@@ -644,21 +648,24 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		spec::SongFixture fx = spec::make_synth_song();
 		fx.song->persistentView.lastClipInstanceEnteredStartPos = -1;
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		(void)shellHostUI.buttonAction(deluge::hid::button::SESSION_VIEW, true);
 		expect(getRootUI()).to_equal(&instrumentClipRootView());
 		expect(isUIOpen(&shellHostUI)).to_be_true();
+		deluge::ui::scenes::spec::stage({});
 
 		GlobalGuestGuard::empty_guest_stack();
 		nullifyUIs();
+		// the row the editor holds, and nothing else
+		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{fx.clip->id()}, std::nullopt, std::nullopt);
 		expect(spec::open_note_mode_over_clip_view(fx, MenuContext::Root::NoteRowEditor)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING; // the row the editor holds, and nothing else
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)).to_be_true("the editor's row");
 		(void)shellHostUI.buttonAction(deluge::hid::button::SESSION_VIEW, true);
 		expect(getRootUI()).to_equal(&sessionView);
 		// `exitCompletely` exits the note-row editor before its close, which ends the row's audition: the guest's own
 		// close (`closeNow`), not a bare removal of the menu.
-		expect(isUIModeActive(UI_MODE_AUDITIONING)).to_be_false();
-		currentUIMode = UI_MODE_NONE;
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)).to_be_false();
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("holds fill on SYNC-SCALING under the menu when its action is Fill, on the press and the release", _ {
@@ -690,33 +697,33 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(deluge::gui::ui::forwardMenuViewButton(deluge::hid::button::KEYBOARD, true).has_value()).to_be_false();
 		expect(deluge::gui::ui::forwardMenuViewButton(deluge::hid::button::SESSION_VIEW, true).has_value()).to_be_false();
 		expect(getRootUI()).to_equal(&instrumentClipRootView());
 	});
 
 	it("opens the shortcut gate on shift or on an audition over the clip view, and swallows outside its two modes", _ {
-		// `potentialShortcutPadAction`: without shift, only `isUIModeActive(UI_MODE_AUDITIONING)` over the instrument
+		// `potentialShortcutPadAction`: without shift, only `deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)` over the instrument
 		// clip view; past that, only within {AUDITIONING, HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR}, else `DEALT_WITH`.
 		using deluge::gui::ui::ShortcutPadGate;
 		using deluge::gui::ui::shortcutPadGate;
 		UiStackGuard ui_guard;
 		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Forward);
 		expect(shortcutPadGate(true)).to_equal(ShortcutPadGate::Shift);
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Audition);
 		setRootUILowLevel(&keyboardScreen);
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Forward);
 		setRootUILowLevel(&automationView);
 		expect(shortcutPadGate(false)).to_equal(ShortcutPadGate::Forward);
-		currentUIMode = UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::AffectEntireHeld});
 		expect(shortcutPadGate(true)).to_equal(ShortcutPadGate::Shift);
-		currentUIMode = UI_MODE_NOTES_PRESSED;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 		expect(shortcutPadGate(true)).to_equal(ShortcutPadGate::Swallow);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("claims an audition-held main-grid press over the clip view, and the menu jumps on it", _ {
@@ -726,12 +733,12 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		root_input::open(); // the clip root's scene, under the menu: the audition gate is the clip root's
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 2, 0)).to_be_true(); // OSC1 level: any page but the filters
 		shellHostUI.shell().tick(1);
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		(void)shellHostUI.padAction(8, 7, 64);
 		(void)shellHostUI.padAction(8, 7, 0);
 		shellHostUI.shell().tick(2);
 		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq); // the menu's, not handed on
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("swallows a shift-held main-grid press under the menu while notes are pressed", _ {
@@ -741,7 +748,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 2, 0)).to_be_true();
 		shellHostUI.shell().tick(1);
 		const Node* before = menu_scene().focused_value();
-		currentUIMode = UI_MODE_NOTES_PRESSED;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 		ShiftHeld shift;
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true); // the guest's shell holds SHIFT too
 		(void)shellHostUI.padAction(8, 7, 64);
@@ -749,7 +756,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
 		expect(menu_stacked()).to_be_true();
 		expect(menu_scene().focused_value()).to_equal(before);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("opens the note-row editor on PLAY DIRECTION from the open menu on audition + the sequence-direction pad", _ {
@@ -761,7 +768,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		shellHostUI.shell().tick(1);
 		(void)shellHostUI.padAction(kDisplayWidth + 1, 3, 64);
 		root_input::tick(); // the clip view takes the audition on its tick
-		expect(isUIModeActive(UI_MODE_AUDITIONING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)).to_be_true();
 		expect(deluge::ports::note_edit::auditioned_count()).to_equal(uint8_t{1});
 		(void)shellHostUI.padAction(4, 7, 64);
 		shellHostUI.shell().tick(2);
@@ -876,20 +883,20 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		fx.clip->affectEntire = false;
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true(); // the row's FILTER page
 		shellHostUI.shell().tick(1);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t(UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR));
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::AffectEntireHeld)).to_be_true();
 		expect(menu::bindings::writes_whole_kit(menu_scene().menu_context())).to_be_true();
 		expect(fx.clip->affectEntire).to_be_false();
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, false);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 		expect(menu::bindings::writes_whole_kit(menu_scene().menu_context())).to_be_false();
 		// The hold starts only with no UI mode up (`currentUIMode == UI_MODE_NONE`).
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
 		expect(menu::bindings::writes_whole_kit(menu_scene().menu_context())).to_be_false();
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, false);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		GlobalGuestGuard::empty_guest_stack();
 		nullifyUIs();
@@ -900,7 +907,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
 		expect(fx.clip->affectEntire).to_be_true();
 		expect(menu_scene().menu_context().affect_entire).to_be_true();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, false);
 		(void)shellHostUI.buttonAction(deluge::hid::button::AFFECT_ENTIRE, true);
 		expect(fx.clip->affectEntire).to_be_false();
@@ -949,7 +956,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(deluge::gui::ui::rangePickerOpen()).to_be_true();
 		expect(deluge::gui::ui::rangeDependentMenuOpen()).to_be_true();
 		expect(static_cast<int>(menu_scene().menu_context().range_index)).to_equal(1);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		whichSideRowsNeedRendering = 0;
 		deluge::gui::ui::refreshShellRangeDisplay(); // the range is new to the root: a sidebar render
 		expect(whichSideRowsNeedRendering).not_().to_equal(0);
@@ -1079,7 +1086,7 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		expect(open_shortcut_over(&keyboardScreen, fx.clip, 0, 5)).to_be_true();
 		expect(menu_scene().focused()).to_equal(&nodes::multi_range);
 		shellHostUI.shell().tick(1);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const int32_t start = static_cast<int32_t>(menu_scene().menu_context().range_index);
 
 		// The pad whose note is lowest on the keyboard, then its range's other half.

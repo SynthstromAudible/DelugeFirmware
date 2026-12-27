@@ -30,9 +30,11 @@
 #include "modulation/action/action_type.h"
 #include "ports/host_ports.h"
 #include "project/lane_write_scope.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/song_actions.h"
+#include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/menu/action.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -51,6 +53,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "model/edits/clip_address_for.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -71,7 +74,6 @@
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
@@ -587,14 +589,14 @@ bool song_window_up(deluge::ui::shell::SceneStack& stack, deluge::ui::scenes::co
 /// what an example after this one would see of them is `SessionGridModeLaunch` and whatever it was. Stated rather than
 /// left to be found.
 struct MidiLearnGuard {
-	uint32_t saved_ui_mode = currentUIMode;
+	const deluge::ui::shell::Gestures saved_ui_mode = deluge::ui::scenes::spec::staged();
 	MidiLearnGuard(const MidiLearnGuard&) = delete;
 	MidiLearnGuard& operator=(const MidiLearnGuard&) = delete;
 	MidiLearnGuard() = default;
 	~MidiLearnGuard() {
 		// The session's learn, which the song menu's item arms on the session scene now.
 		deluge::ui::scenes::session::session_scene().exit_midi_learn();
-		currentUIMode = saved_ui_mode;
+		deluge::ui::scenes::spec::stage(saved_ui_mode);
 	}
 };
 
@@ -674,7 +676,7 @@ spec::AudioSongFixture seat_audio_clip_with_sample() {
 ///   * `AudioEngine::audioSampleTimer` -- the shell's clock, which the KEYBOARD peek's hold time is measured on.
 ///   * shift -- held through the root view's own feed, and released by it.
 struct PerformGestureGuard {
-	uint32_t saved_ui_mode = currentUIMode;
+	const deluge::ui::shell::Gestures saved_ui_mode = deluge::ui::scenes::spec::staged();
 	int32_t saved_entered_pos = currentSong->persistentView.lastClipInstanceEnteredStartPos;
 	SessionLayoutType saved_layout = currentSong->persistentView.sessionLayout;
 	bool saved_affect_entire = currentSong->persistentView.affectEntire;
@@ -689,7 +691,7 @@ struct PerformGestureGuard {
 		currentSong->persistentView.affectEntire = saved_affect_entire;
 		currentSong->persistentView.sessionLayout = saved_layout;
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = saved_entered_pos;
-		currentUIMode = saved_ui_mode;
+		deluge::ui::scenes::spec::stage(saved_ui_mode);
 	}
 };
 
@@ -698,7 +700,7 @@ struct PerformGestureGuard {
 /// Every example asserts the fact answers that seed before its gesture, so no green after the gesture is a residue of
 /// the example before.
 void enter_perform_view(PerformanceEditingMode mode) {
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	set_view_mode(PerformanceEditingMode::DISABLED);
 	setRootUILowLevel(&performanceView);
 	(void)performanceView.opened();
@@ -1073,28 +1075,25 @@ describe menu_action_perform("scenes::menu PerformEditorItem", $ {
 });
 
 describe menu_action_dispatch("scenes::menu actions under the guest", $ {
-	it("the file selector's opening leaves the keyboard's audition mode at once, and files nothing", _ {
+	it("the file selector's opening asks the keyboard's audition to end, and files nothing", _ {
 		// `FileSelector::beginSession`: with the keyboard at the root and a note auditioning, opening the file selector
-		// stops it before the browser opens; anywhere else it does nothing.
+		// stops it before the browser opens. The view actions port decides whether one is held there.
 		select_language();
 		UiStackGuard ui_guard;
-		// The audition ends through the context's view actions port, the app's here.
+		struct Recorded final : deluge::ui::scenes::bind::ViewActions {
+			std::vector<deluge::ui::scenes::bind::AuditionEnd> ends;
+			void end_audition(deluge::ui::scenes::bind::AuditionEnd how) override { ends.push_back(how); }
+			void release_pad_beneath(uint8_t /*x*/, uint8_t /*y*/) override {}
+		} actions;
 		menu::MenuContext ctx{};
 		ctx.ports = deluge::ports::host_ports();
+		ctx.ports.view_actions = &actions;
 
-		setRootUILowLevel(&keyboardScreen);
-		currentUIMode = UI_MODE_AUDITIONING;
 		menu::MenuState state{};
 		nodes::file0_selector.custom->on_focus(ctx, state);
-		expect(static_cast<uint32_t>(currentUIMode)).not_().to_equal(UI_MODE_AUDITIONING);
+		// The keyboard's audition, ended if one is held.
+		expect(actions.ends).to_equal(decltype(actions.ends){deluge::ui::scenes::bind::AuditionEnd::KeyboardWhenAuditioning});
 		expect(state.walk.pending_action.engaged()).to_be_false();
-
-		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_AUDITIONING;
-		menu::MenuState other{};
-		nodes::file0_selector.custom->on_focus(ctx, other);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_AUDITIONING);
-		currentUIMode = UI_MODE_NONE;
 	});
 
 	it("performs the press the closing guest's last input made, before it closes", _ {
@@ -1490,7 +1489,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		setRootUILowLevel(&sessionView);
 		// `View::startMIDILearn` only arms from `UI_MODE_NONE` or `UI_MODE_MIDI_LEARN`, so the seed is the mode under
 		// which legacy succeeds.
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(deluge::ui::scenes::session::session_scene().learning()).to_be_false();
 		expect(press_child(r, nodes::root_song, nodes::song_midi_learn)).to_be_true();
 
@@ -1543,7 +1542,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		expect(scene.learning()).to_equal(learning_before);
 		(void)sessionView.buttonAction(deluge::hid::button::SAVE, false);
 		(void)sessionView.timerCallback();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("OpenSongMacros: enters the macros grid mode and opens the context menu", _ {
@@ -1817,7 +1816,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 			return (int32_t{p[0]} << 16) | (int32_t{p[1]} << 8) | int32_t{p[2]};
 		};
 		const Color saved_pad = PadLEDs::image[2][2];
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		PadLEDs::needToSendOutMainPadColours = false;
 		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
 		PadLEDs::slowFlashSquares[2] = 3; // row 2's square on column 3: columns 2 and 3 go out as one pair

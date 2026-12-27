@@ -201,6 +201,8 @@ bool SceneStack::replace_root(SceneId id) {
 	for (size_t i = n_; i > 0; i--) {
 		Scene* scene = stack_[i - 1];
 		const SceneId scene_id = ids_[i - 1];
+		// Off the stack before its exit, as `pop` takes it: what the exit asks of the stack sees only what stays.
+		n_ = i - 1;
 		stack_[i - 1] = nullptr;
 		ids_[i - 1] = SceneId{};
 		if (on_popup_layer(*scene)) {

@@ -20,10 +20,13 @@
 #include "modulation/action/action_type.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/shell/gesture.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "support/popup_capture.h"
@@ -79,7 +82,7 @@ struct PerformanceRig {
 	PerformanceRig(const PerformanceRig&) = delete;
 	PerformanceRig& operator=(const PerformanceRig&) = delete;
 	~PerformanceRig() {
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::ports::release_knobs();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
@@ -178,18 +181,18 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("stutters while a stutter column is held and ends it on release", _ {
 		PerformanceRig rig;
 		PerformanceRig::pad(kStutterColumn, 3, 127);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		PerformanceRig::pad(kStutterColumn, 3, 0);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 	});
 
 	it("ends a performance-view stutter when the view is left", _ {
 		PerformanceRig rig;
 		PerformanceRig::pad(kStutterColumn, 5, 127);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
 		PerformanceRig::tick();
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 		expect(getRootUI() == &performanceView).to_equal(false);
 	});
 
@@ -252,16 +255,18 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig::pad(kStutterColumn, 7, 0);
 	});
 
-	it("ends legacy's SAVE hold on SAVE + KEYBOARD, so SAVE's release opens no song saver", _ {
+	it("ends SAVE's hold on SAVE + KEYBOARD, so SAVE's release opens no song saver", _ {
 		PerformanceRig rig;
-		// SAVE as the device's button path takes it: `View::buttonAction`'s SAVE arm, in legacy's tail, holds it; the
-		// shell's lowering never sees it.
-		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, true);
+		// SAVE as the device's button path takes it: the global controls hold it.
+		(void)Buttons::buttonAction(deluge::hid::button::SAVE, true);
 		PerformanceRig::tick();
-		expect(isUIModeActive(UI_MODE_HOLDING_SAVE_BUTTON)).to_be_false();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)).to_be_true("SAVE holds");
+		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, true);
+		PerformanceRig::tick();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)).to_be_false();
 		expect(getRootUI() == &performanceView).to_equal(true);
-		(void)performanceView.buttonAction(deluge::hid::button::KEYBOARD, false);
+		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
+		(void)Buttons::buttonAction(deluge::hid::button::SAVE, false);
 		PerformanceRig::tick();
 	});
 
@@ -336,10 +341,10 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig rig;
 		// The scene's half (`gui/views/performance_root.cpp` tells it the push is the stutter knob's: mod 6's upper).
 		PerformanceRig::pad(kStutterColumn, 3, 127);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		expect(scene().mod_knob_pushed(/*on=*/true, /*stutter_knob=*/false)).to_be_true(); // held and stuttering
 		expect(scene().mod_knob_pushed(/*on=*/true, /*stutter_knob=*/true)).to_be_false();
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 		PerformanceRig::pad(kStutterColumn, 3, 0);
 	});
 

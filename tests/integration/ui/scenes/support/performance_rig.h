@@ -18,6 +18,7 @@
 #include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
+#include "support/held_gestures.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
@@ -287,7 +288,7 @@ struct Rig {
 		f.song->persistentView.affectEntire = true;
 		nullifyUIs();
 		// Legacy's mode and its timer, which a case's arm (RECORD's arming view, a section's hold) can leave set.
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
@@ -355,7 +356,7 @@ public:
 		for (auto& column : matrixDriver.padStates) {
 			std::ranges::fill(column, false);
 		}
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		nullifyUIs();
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
 		// hands it to whatever root is up by then.

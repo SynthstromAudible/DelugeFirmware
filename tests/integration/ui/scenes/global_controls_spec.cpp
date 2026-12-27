@@ -65,6 +65,7 @@
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/transport.h"
@@ -78,6 +79,7 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/learn_mode.h"
 #include "ui/scenes/services/view_state.h"
+#include "ui/shell/gesture.h"
 #include "unit/ui/widgets/support/frames.h"
 
 #include "ui/shell/input_lowering.h"
@@ -554,11 +556,11 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_equal(true);
-		const uint32_t saved_mode = currentUIMode;
-		currentUIMode = UI_MODE_NOTES_PRESSED;
+		const deluge::ui::shell::Gestures saved_mode = deluge::ui::scenes::spec::staged();
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
 		rig.press(ButtonId::Record, true, 1'000);
 		rig.press(ButtonId::Record, false, 1'010);
-		currentUIMode = saved_mode;
+		deluge::ui::scenes::spec::stage(saved_mode);
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 	});
 

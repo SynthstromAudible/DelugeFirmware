@@ -21,7 +21,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
@@ -50,6 +49,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param_mapping.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound.h"
@@ -65,6 +65,7 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/shell/gesture.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
@@ -188,7 +189,7 @@ bool shows_middle(const bridge::LaneTarget& lane) {
 		const std::optional<model::EffectsOwner> fx = model::effects_owner_of(lane.owner);
 		return fx.has_value()
 		       && model::stutterRateIndicatesMiddle(fx->effects().stutter,
-		                                            deluge::gui::ui::ui_mode_held(UI_MODE_STUTTERING));
+		                                            deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering));
 	}
 	return params::indicates_middle(lane.kind, lane.param_id);
 }
@@ -868,8 +869,6 @@ public:
 	[[nodiscard]] std::optional<project::TrackId> arranger_held_track() const override { return arrangerHeldTrack(); }
 
 	[[nodiscard]] bool vu_meter_on() const override { return deluge::ports::knob_focus().vu_meter; }
-
-	void row_audition_changed(bool held) override { arrangerRowAuditionModeFollows(held); }
 
 	[[nodiscard]] bool row_audition_held() const override { return arrangerRowAuditionModeHeld(); }
 };

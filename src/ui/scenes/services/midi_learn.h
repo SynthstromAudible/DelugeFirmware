@@ -130,6 +130,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "ui/shell/scene.h"
@@ -360,6 +361,12 @@ public:
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	void tick(uint32_t now_ms, uint32_t dt_ms) override;
 	std::optional<uint32_t> next_timer() const override;
+	/// @return MIDI learn, while on.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::MidiLearn, active_);
+		return held;
+	}
 	/// @brief The grid, and never the OLED. See the class doc's flash section.
 	/// @return `{.oled = false, .grid = true}`.
 	deluge::ui::shell::Scene::RepaintSurfaces timer_repaints() const override { return {.oled = false, .grid = true}; }

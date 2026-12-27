@@ -4,6 +4,7 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "libdeluge/control_surface.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
 #include "ui/shell/notices.h"
@@ -1917,6 +1918,18 @@ std::string Shell::state_lines() const {
 		out += '\n';
 	}
 	return out;
+}
+
+Gestures Shell::gestures() const {
+	Gestures held;
+	for (const Scene* const scene : stack_.scenes()) {
+		held |= scene->gestures();
+	}
+	for (const Service* const service :
+	     {services_.mod_knobs, services_.global_controls, services_.midi_learn, services_.load_save, services_.edits}) {
+		held |= service->gestures();
+	}
+	return held;
 }
 
 } // namespace deluge::ui::shell

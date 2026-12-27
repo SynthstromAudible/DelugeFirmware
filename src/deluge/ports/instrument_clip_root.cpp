@@ -38,15 +38,18 @@
 #include "ports/audition_voices.h"
 #include "ports/board.h"
 #include "ports/drum_selection.h"
+#include "ports/engine_host.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/randomize_drums.h"
 #include "ui/scenes/bind/ports/instrument_clip_root.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 import std.compat;
 
@@ -63,7 +66,7 @@ using deluge::ui::scenes::instrument_clip::InstrumentClipScene;
 ///        rows, as the clip view draws them as it opens: what the fade ends on. The shell's fade needs none: it
 ///        fades toward the live pads.
 void pads_into_fade_store(const InstrumentClip& clip) {
-	if (currentUIMode != UI_MODE_ANIMATION_FADE || gui::clip_transition_running()) {
+	if (!gui::clip_transition_fading() || gui::clip_transition_running()) {
 		return;
 	}
 	static const deluge::ui::scenes::bind::Ports ports = host_ports();
@@ -115,14 +118,15 @@ public:
 	void frame() override { storage::load::randomizeDrums.routine(); }
 
 	[[nodiscard]] bool pads_refused() const override {
-		return gui::ui::loading_gate_held()
+		return deluge::ports::load_gate_holds_ui()
 		       && (getCurrentUI() == &instrumentClipRootView() || storage::load::randomizeDrums.inFlight());
 	}
 
 	void playback_changed() override { auditions().reassess_all(current_audition_clip()); }
 
 	[[nodiscard]] bool record_opens_drum_recorder() const override {
-		const bool over_row = isUIModeActive(UI_MODE_AUDITIONING) || isUIModeActive(UI_MODE_ADDING_DRUM_NOTEROW);
+		const bool over_row = deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)
+		                      || deluge::ports::view::held(deluge::ui::shell::Gesture::AddingDrumRow);
 		const InstrumentClip* const clip = getCurrentInstrumentClip();
 		return over_row && clip != nullptr && clip->output->type == OutputType::KIT
 		       && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE
@@ -132,7 +136,8 @@ public:
 
 	void drum_knob_turned(int32_t which, int32_t offset) override {
 		InstrumentClip* const clip = getCurrentInstrumentClip();
-		if (clip == nullptr || clip->output->type != OutputType::KIT || !isUIModeActive(UI_MODE_AUDITIONING)) {
+		if (clip == nullptr || clip->output->type != OutputType::KIT
+		    || !deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)) {
 			return;
 		}
 		auto& kit = static_cast<Kit&>(*clip->output);

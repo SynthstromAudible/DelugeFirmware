@@ -5,10 +5,10 @@
 ///        each outcome passes between.
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "playback/mode/session.h"
 #include "ports/engine_host.h"
 #include "storage/load/song_loader.h"
+#include "support/held_gestures.h"
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "util/outcome.h"
@@ -34,10 +34,10 @@ std::string shown_for(notify::OutcomeKind kind, notify::Payload payload = {}) {
 	return capture.seen_text();
 }
 
-/// @brief The engine host's handling of @p kind, and the UI mode it leaves.
-uint32_t mode_after(notify::OutcomeKind kind, notify::Payload payload) {
+/// @brief The engine host's handling of @p kind, and whether it leaves the load gate closed.
+bool gate_closed_after(notify::OutcomeKind kind, notify::Payload payload) {
 	deluge::ports::handleOutcome({kind, payload});
-	return currentUIMode;
+	return deluge::ports::load_gate_closed();
 }
 
 } // namespace
@@ -46,7 +46,7 @@ uint32_t mode_after(notify::OutcomeKind kind, notify::Payload payload) {
 describe song_load_outcomes("what a song load shows, and the gate it keeps", $ {
 	after_each([] {
 		uitest::present_outcomes();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		songLoader.clear_arm_state();
 	});
 
@@ -80,17 +80,17 @@ describe song_load_outcomes("what a song load shows, and the gate it keeps", $ {
 	});
 
 	it("closes the loading gate for a clear and opens it for either owner", _ {
-		expect(mode_after(OutcomeKind::GateChanged, notify::GateOutcome{true, notify::GateOwner::ClearSong}))
-		    .to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
-		expect(mode_after(OutcomeKind::GateChanged, notify::GateOutcome{false, notify::GateOwner::ClearSong}))
-		    .to_equal(uint32_t{UI_MODE_NONE});
-		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
-		expect(mode_after(OutcomeKind::GateChanged, notify::GateOutcome{false, notify::GateOwner::SongLoad}))
-		    .to_equal(uint32_t{UI_MODE_NONE});
+		expect(gate_closed_after(OutcomeKind::GateChanged, notify::GateOutcome{true, notify::GateOwner::ClearSong}))
+		    .to_be_true();
+		expect(gate_closed_after(OutcomeKind::GateChanged, notify::GateOutcome{false, notify::GateOwner::ClearSong}))
+		    .to_be_false();
+		deluge::ui::scenes::spec::set_load_gate(true);
+		expect(gate_closed_after(OutcomeKind::GateChanged, notify::GateOutcome{false, notify::GateOwner::SongLoad}))
+		    .to_be_false();
 	});
 
 	it("closes the gate as the old song is released", _ {
-		expect(mode_after(OutcomeKind::SongReleasing, {})).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(gate_closed_after(OutcomeKind::SongReleasing, {})).to_be_true();
 	});
 
 	it("counts the armed launch's loops on a select turn", _ {

@@ -49,6 +49,7 @@
 #include "ports/cc_names.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "processing/players/playing_value.h"
 #include "processing/players/set_kind.h"
 #include "project/clip_address.h"
@@ -60,6 +61,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
+#include "support/held_gestures.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
 #include "support/spec_root.h"
@@ -86,6 +88,7 @@
 #include "ports/knob_focus.h"
 
 #include "ui/scenes/services/mod_target.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -1061,18 +1064,18 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// The chain's own rule, asked of its buttons: the stutter's mode, which `View` refuses the mod buttons in, is
 		// left out of the gate here.
 		rig.ports.ui = &rig.ui;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)deluge::ports::host_ports().controls_sink->stutter(rig.knobs.focus(), true);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		// main's `GlobalEffectableForClip::modButtonAction`: the reverb button leaves the stutter playing.
 		rig.knobs.mod_button_action(4, true);
 		rig.knobs.mod_button_action(4, false);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		// main's `GlobalEffectable::modButtonAction`: any other button ends it.
 		rig.knobs.mod_button_action(3, true);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 		rig.knobs.mod_button_action(3, false);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1375,20 +1378,20 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.button = ButtonId::ModEnc0;
 		push.on = true;
 		(void)rig.knobs.handle(push, c.ctx);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		expect(rig.knobs.gestures().bits()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::SelectingMidiCc}.bits());
 		drain_notices();
 		expect(popups.last(deluge::ui::scenes::spec::PopupEvent::Kind::PERSISTENT)).to_have_value("the CC's name, up while the push is held");
 		popups.clear();
 
 		rig.knobs.mod_button_action(3, true);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		expect(rig.knobs.gestures().bits()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::SelectingMidiCc}.bits());
 		expect(popups.seen()).to_equal(std::vector<std::string>{});
 		expect(rig.knobs.mode()).to_equal(0);
 
 		rig.knobs.mod_button_action(3, false);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
+		expect(rig.knobs.gestures().none()).to_be_true();
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1413,7 +1416,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.on = false;
 		(void)rig.knobs.handle(push, c.ctx);
 		drain_notices();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
+		expect(rig.knobs.gestures().none()).to_be_true();
 		expect(popups.seen()).to_equal(std::vector<std::string>{"cancel: "});
 
 		// A release with no select running takes nothing down.
@@ -1421,7 +1424,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		(void)rig.knobs.handle(push, c.ctx);
 		drain_notices();
 		expect(popups.seen()).to_equal(std::vector<std::string>{});
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1446,18 +1449,16 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		auto& sink = *deluge::ports::host_ports().controls_sink;
 		expect(sink.midi_cc_select(focus, 1, true)).to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::SelectingMidiCc); // as the knobs report the select
 		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
 		// A select already running takes no second press.
 		expect(sink.midi_cc_select(focus, 0, true)).not_().to_have_value();
 		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
-		// A release with no select running leaves a menu's mode alone.
-		currentUIMode = UI_MODE_HORIZONTAL_SCROLL;
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::SelectingMidiCc); // the knobs end it on the release
+		// A release with no select running takes nothing.
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_HORIZONTAL_SCROLL);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1518,7 +1519,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				expect(sink.midi_cc_select(focus, lane.knob, false)).not_().to_have_value();
 			}
 		}
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1559,8 +1560,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::bind::KnobFocus elsewhere = focus;
 		std::get<deluge::ui::scenes::bind::MidiFocus>(elsewhere.owner).clip = deluge::project::ClipAddress{f.clip->id() + 1000};
 		expect(sink.midi_cc_select(elsewhere, 0, true)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
-		currentUIMode = UI_MODE_NONE;
+		expect(deluge::ports::view::none_held()).to_be_true();
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 
@@ -1578,18 +1579,18 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			rig.set_target_with_timeline(f.clip, false);
 			CountingPresentation out;
 			rig.knobs.push(1, true, {}, out);
-			expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_SELECTING_MIDI_CC);
+			expect(rig.knobs.gestures().bits()).to_equal(deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::SelectingMidiCc}.bits());
 			rig.knobs.push(1, false, {.learn = true}, out);
-			expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_NONE);
+			expect(rig.knobs.gestures().none()).to_be_true();
 		}
 		// A held horizontal encoder over the choice: the release ends the choice and keeps the encoder's mode
 		auto& sink = *deluge::ports::host_ports().controls_sink;
 		const deluge::ui::scenes::bind::KnobFocus focus = focus_of(*f.song, f.clip);
 		expect(sink.midi_cc_select(focus, 1, true)).to_have_value();
-		enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::XEncoderHeld);
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON);
-		currentUIMode = UI_MODE_NONE;
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::XEncoderHeld)).to_be_true();
+		deluge::ui::scenes::spec::stage({});
 		deluge::test::make_current(nullptr);
 	});
 

@@ -466,9 +466,6 @@ Result AutomationScene::editor_pad(const UiEvent& event, const UiContext& ctx) {
 	if (!session->press(press)) {
 		return handled();
 	}
-	if (session->count() == 1 && edits != nullptr) {
-		edits->begin_hold();
-	}
 	if (Range* range = std::get_if<Range>(&editor->selection)) {
 		range->from_hold = false;
 	}
@@ -633,9 +630,6 @@ Result AutomationScene::x_enc_button(bool on, const UiContext& ctx) {
 		x_holding_ = false;
 		if (held_x) {
 			base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-			if (ports_ != nullptr && ports_->automation_edits != nullptr) {
-				ports_->automation_edits->x_hold(false);
-			}
 		}
 		return handled();
 	}
@@ -726,9 +720,6 @@ void AutomationScene::end_save_load_hold() {
 
 void AutomationScene::hold_x() {
 	x_holding_ = true;
-	if (ports_ != nullptr && ports_->automation_edits != nullptr) {
-		ports_->automation_edits->x_hold(true);
-	}
 }
 
 Result AutomationScene::clear_button(bool on) {

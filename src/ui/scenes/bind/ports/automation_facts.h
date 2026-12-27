@@ -234,9 +234,6 @@ public:
 	/// level and pan, or a clip's knobs already showing it), which is what the sidebar's colours follow; a press
 	/// refused under a meter the knobs hide is legacy's, kept.
 	[[nodiscard]] virtual bool vu_meter_on() const = 0;
-	/// @brief A track's row auditioned (@p held) or let go: the UI mode the arranger's audition holds, which the
-	///        buttons, the knobs and the session's launches read.
-	virtual void row_audition_changed(bool held) { (void)held; }
 	/// @brief Whether a row's audition is held, the view's own or the arranger's on a row with no track: the UI mode
 	///        `main`'s leaves and pads wait for.
 	[[nodiscard]] virtual bool row_audition_held() const = 0;

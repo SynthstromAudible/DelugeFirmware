@@ -183,7 +183,7 @@ namespace deluge::gui::ui {
 ///  - **Then the base `UI` answer**, which is legacy's learn mode reaching `View` -- the song context menu's MIDI-learn
 ///    entry sets it from under the guest.
 ///
-/// No learn mode is mirrored into `currentUIMode`: each learner keeps its own, and a message is used by whichever is
+/// Each learner keeps its own learn mode, reported as the `MidiLearn` gesture, and a message is used by whichever is
 /// on.
 ///
 /// @par Shift: two state machines, and what actually keeps them in step
@@ -274,8 +274,8 @@ public:
 	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override;
 	/// @brief Feed mod button @p whichButton as its matrix button.
 	void modButtonAction(uint8_t whichButton, bool on) override;
-	/// @brief Legacy's horizontal scroll, which the sample browser starts through the host, has ended: leave
-	///        `UI_MODE_HORIZONTAL_SCROLL` and take the main columns back (`SampleBrowser::scrollFinished`).
+	/// @brief Legacy's horizontal scroll, which the sample browser starts through the host, has ended: take the main
+	///        columns back (`SampleBrowser::scrollFinished`).
 	void scrollFinished() override;
 	ActionResult timerCallback() override;
 	/// @brief Arm a tick at once if the shell has model facts to drain and this guest is the current UI.

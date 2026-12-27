@@ -30,6 +30,7 @@
 #include "ui/scenes/services/quantize_gesture.h"
 #include "ui/scenes/services/row_blink.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
@@ -125,6 +126,9 @@ public:
 	void finish_slides() { slides_.finish(); }
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kInstrumentClipSceneKind; }
+	/// @return The quantize turn, the held horizontal encoder, SCALE held for its chord and a kit row dragged or
+	///        being added.
+	[[nodiscard]] shell::Gestures gestures() const override;
 	[[nodiscard]] RootFacts root_facts() const override;
 	void root_opening() override;
 	void root_focus_regained() override;

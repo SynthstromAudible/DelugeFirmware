@@ -21,6 +21,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "support/automation_rig.h"
+#include "support/held_gestures.h"
 #include "support/knob_indicators.h"
 #include "support/midi_live_group.h"
 #include "support/note_edit_rig.h"
@@ -33,6 +34,7 @@
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -1118,23 +1120,6 @@ describe automation_differential("scenes/automation the automation view against 
 		expect(static_cast<int>(deluge::gui::ui::shared_note_edit_session().count())).to_equal(0);
 	});
 
-	// The tempo encoder under an audition quantizes until the audition's release, which ends it, as main's
-	// `commandStopQuantize` does. The quantize is entered directly: the scene's root leaves the tempo encoder to the host.
-	it("ends the tempo encoder's quantize with the audition's release, as main does", _ {
-		am::Rig rig{K::SYNTH};
-		am::ShimSide scene{rig};
-		scene.enter();
-		uint32_t at = diff::kFirstFrameMs;
-		const uint8_t row = note_row(K::SYNTH, 0);
-		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
-		(void)scene.frame(++at);
-		enterUIMode(UI_MODE_QUANTIZE);
-		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
-		(void)scene.frame(++at);
-		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false("the release ends the quantize");
-		expect(isUIModeActive(UI_MODE_AUDITIONING)).to_be_false("and the audition");
-	});
-
 	// Three detents left under a held audition shorten the synth's first row by three squares, so square 14 is past the
 	// row's own loop end. `main` makes the press's velocity the instrument's default before the
 	// clip's pad press refuses a square past the row's end, so no note lands but the default has moved; the view refuses
@@ -1188,20 +1173,20 @@ describe automation_differential("scenes/automation the automation view against 
 	});
 
 	// An audition pressed while the tempo encoder quantizes sounds nothing, as main's `auditioningSilently` makes it.
+	// The quantize is held for the scene: the rig's root leaves the tempo encoder to the host.
 	it("auditions a row silently while the tempo encoder quantizes, as main does", _ {
 		am::Rig rig{K::SYNTH};
 		am::ShimSide scene{rig};
 		scene.enter();
 		uint32_t at = diff::kFirstFrameMs;
 		const uint8_t row = note_row(K::SYNTH, 0);
-		enterUIMode(UI_MODE_QUANTIZE);
+		deluge::ui::scenes::spec::HeldGestures quantizing{{deluge::ui::shell::Gesture::Quantizing}};
 		scene.feed(diff::Step::pad(kAudition, row, true), ++at);
 		(void)scene.frame(++at);
 		expect(deluge::ports::note_edit::silent()).to_be_true("the audition is silent");
 		expect(deluge::gui::ui::shared_note_edit_session().row_velocity(row)).to_equal(std::optional<uint8_t>{});
 		scene.feed(diff::Step::pad(kAudition, row, false), ++at);
 		(void)scene.frame(++at);
-		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false("the release ends the quantize");
 	});
 
 	// ---- The velocity fold (`main`'s #5365). `main` decides each: the values are its `VelocityFold`'s on the same
@@ -1600,13 +1585,13 @@ describe automation_differential("scenes/automation the automation view against 
 	// lasts, as `main`'s do, and its pads do nothing.
 	it("refuses a leave while the arranger holds a row's audition under it, as main does", _ {
 		RootRun run{K::ARRANGEMENT};
-		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::ArrangementRowHeld});
 		for (const ButtonId b : {ButtonId::Clip, ButtonId::Session, ButtonId::Keyboard}) {
 			run.feed(Steps{}.tap(b));
 			expect(run.last.model)
 			    .to_contain(std::string{" root=t "}, std::format("the view is still the root after button {}", static_cast<int>(b)));
 		}
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		run.feed(Steps{}.tap(ButtonId::Session));
 		expect(run.last.model).not_().to_contain(std::string{" root=t "}, "the view leaves once nothing is held");
 	});
@@ -1620,10 +1605,10 @@ describe automation_differential("scenes/automation the automation view against 
 		}();
 		RootRun run{K::ARRANGEMENT};
 		expect(untouched).to_contain(std::string{" mode=p "}, "a main pad selects a param when nothing is held");
-		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::ArrangementRowHeld});
 		run.feed(Steps{}.pad(kLpfX, kLpfY));
 		expect(run.last.model).to_contain(std::string{" mode=o "}, "the pad is refused while the hold lasts");
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 });
 // clang-format on

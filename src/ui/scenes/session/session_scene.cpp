@@ -551,7 +551,14 @@ Result SessionScene::button(const UiEvent& event, const UiContext& ctx) {
 	if (const std::optional<project::TrackKind> kind = type_button_kind(b); kind && held_) {
 		if (on && !ctx.shift) {
 			held_->release_acts = false;
+			const bool browse = ctx.held.has(ButtonId::Load)
+			                    && (*kind == project::TrackKind::SYNTH || *kind == project::TrackKind::KIT);
 			tracks_.type_button(held_->clip, *kind, ctx.held.has(ButtonId::Load));
+			if (browse) {
+				// The preset browser opens over the view and takes the pad's release: the hold is over, as main's
+				// clip press mode ends with the browser's open, the knobs left on the clip.
+				held_.reset();
+			}
 		}
 		return repaint();
 	}

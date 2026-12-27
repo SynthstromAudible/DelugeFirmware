@@ -23,6 +23,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/clip_sidebar.h"
@@ -438,17 +439,11 @@ void InstrumentClipScene::x_button(bool on, const shell::UiContext& ctx) {
 		}
 		(void)held_x_button();
 		state_.x_mode = true;
-		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
-			ports_->automation_edits->x_hold(true);
-		}
 		return;
 	}
 	(void)audition_button(ButtonId::XEnc, false, ctx);
 	if (std::exchange(state_.x_mode, false)) {
 		base::notify::notice_kind(base::notify::Notice::Kind::CancelPopup);
-		if (ports_ != nullptr && ports_->automation_edits != nullptr) {
-			ports_->automation_edits->x_hold(false);
-		}
 	}
 	else if (const services::NoteEditSession* s = session();
 	         s != nullptr && s->count() != 0 && !s->auditioning() && !state_.session_held) {
@@ -601,6 +596,16 @@ void InstrumentClipScene::leds(widgets::core::LedFrame& frame) {
 		(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Kit),
 		                widgets::core::LedState::shared(widgets::core::BlinkRate::Fast));
 	}
+}
+
+shell::Gestures InstrumentClipScene::gestures() const {
+	shell::Gestures held;
+	held.set(shell::Gesture::Quantizing, quantize_.running());
+	held.set(shell::Gesture::XEncoderHeld, state_.x_mode);
+	held.set(shell::Gesture::ScaleButtonHeld, root_flash_.blinking());
+	held.set(shell::Gesture::DraggingKitRow, state_.dragging_kit_row);
+	held.set(shell::Gesture::AddingDrumRow, state_.new_kit_row.has_value());
+	return held;
 }
 
 } // namespace deluge::ui::scenes::instrument_clip

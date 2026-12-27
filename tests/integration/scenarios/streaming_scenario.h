@@ -107,7 +107,7 @@ bool deluge_scenario_start_recording();
 /// which phase of the song load it's parked in (e.g.
 /// the essential-samples gate vs. the song load's armed swap) without a
 /// debugger attach. Not part of the scenario's normal control flow.
-/// @return The current `currentUIMode` bitmask.
+/// @return What the UI holds (`deluge::ports::view::gestures`), as its word.
 uint32_t deluge_scenario_debug_ui_mode();
 
 /// @brief Debug-only: finer-grained load-state bits than deluge_scenario_debug_ui_mode().

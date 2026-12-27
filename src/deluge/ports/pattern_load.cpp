@@ -8,6 +8,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "ports/pattern_load.h"
+#include "ports/view.h"
 #include "storage/byte_channel.h"
 #include "storage/load/pattern_loader.h"
 #include "storage/make_folder.h"
@@ -89,7 +90,7 @@ public:
 		return std::exchange(outcome_, std::nullopt);
 	}
 	[[nodiscard]] bool ui_mode_set() const override {
-		return currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active();
+		return !deluge::ports::view::none_held() || deluge::gui::ui::engine_mode_active();
 	}
 
 private:

@@ -414,9 +414,6 @@ void InstrumentClipScene::silent_audition(project::ClipAddress clip, uint8_t y, 
 	if (done.alert_session && controls_ != nullptr) {
 		controls_->alert_session(now_ms_);
 	}
-	if (ports_->clip_notes != nullptr) {
-		ports_->clip_notes->set_auditioning(s->auditioning());
-	}
 }
 
 bool InstrumentClipScene::editable_row_at(uint8_t y) const {

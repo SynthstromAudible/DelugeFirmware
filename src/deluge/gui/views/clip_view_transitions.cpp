@@ -99,12 +99,22 @@ void take_sidebar(MarginedImage& into, const MarginedImage& from) {
 struct Playing {
 	ClipArrival arrival{};
 	bool fades = false;
-	uint32_t held_mode = UI_MODE_NONE;
+	ClipTransitionHold held_mode = ClipTransitionHold::None;
 };
 Playing g_playing;
 
+/// The transition's hold on the UI: what it plays (or its fade), until it lands or another gesture ends it
+/// (`end_clip_transition_hold`). It holds only while the transition runs (`current_hold`): one the shell abandons
+/// leaves nothing held.
+ClipTransitionHold g_hold = ClipTransitionHold::None;
+
+/// @return What the transition holds now: `g_hold` while the shell plays it or its fade, none otherwise.
+[[nodiscard]] ClipTransitionHold current_hold() {
+	return services::clip_transition().running() ? g_hold : ClipTransitionHold::None;
+}
+
 [[nodiscard]] bool transition_held() {
-	return isUIModeActive(g_playing.held_mode);
+	return g_hold != ClipTransitionHold::None && g_hold == g_playing.held_mode;
 }
 
 /// @brief The moving part has ended: the mode first, as legacy set it before the root changed (the fade's, or none
@@ -112,22 +122,22 @@ Playing g_playing;
 ///        is a clip's view. An arranger that has started following has no fade: its mode goes, which drops it.
 void transition_arrived() {
 	const Playing playing = std::exchange(g_playing, {.held_mode = g_playing.held_mode});
-	currentUIMode = playing.fades ? UI_MODE_ANIMATION_FADE : UI_MODE_NONE;
+	g_hold = playing.fades ? ClipTransitionHold::Fade : ClipTransitionHold::None;
 	if (playing.fades) {
-		g_playing.held_mode = UI_MODE_ANIMATION_FADE;
+		g_playing.held_mode = ClipTransitionHold::Fade;
 	}
 	changeRootUI(playing.arrival.root);
 	if (playing.arrival.zooms && deluge::ports::clip_arrival_zoom(true)) {
 		uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
 	}
 	if (playing.fades && playing.arrival.no_fade_if_following && shared_arrangement_follow().following()) {
-		currentUIMode = UI_MODE_NONE;
+		g_hold = ClipTransitionHold::None;
 	}
 }
 
 /// @brief The transition and its fade have ended: input is taken again.
 void transition_landed() {
-	currentUIMode = UI_MODE_NONE;
+	g_hold = ClipTransitionHold::None;
 }
 
 } // namespace
@@ -235,14 +245,35 @@ bool clip_arrival_would_zoom() {
 	return timeline.zoom_to_max(getCurrentClip()->getMaxZoom(), true);
 }
 
-void play_clip_transition(const services::ClipTransitionSpec& spec, uint32_t mode, ClipArrival arrival) {
-	currentUIMode = mode;
+void play_clip_transition(const services::ClipTransitionSpec& spec, ClipTransitionHold mode, ClipArrival arrival) {
+	g_hold = mode;
 	g_playing = {.arrival = arrival, .fades = spec.then_fade_ms != 0, .held_mode = mode};
 	deluge::gui::ui::ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
 	services::clip_transition().start(
 	    runtime.shell(), spec, runtime.nowMs(),
 	    {.arrived = &transition_arrived, .landed = &transition_landed, .held = &transition_held});
 	deluge::gui::ui::ShellRuntime::armTickSoon();
+}
+
+bool clip_transition_holds() {
+	return current_hold() != ClipTransitionHold::None;
+}
+
+bool clip_transition_moving() {
+	const ClipTransitionHold hold = current_hold();
+	return hold != ClipTransitionHold::None && hold != ClipTransitionHold::Fade;
+}
+
+bool clip_transition_fading() {
+	return current_hold() == ClipTransitionHold::Fade;
+}
+
+ClipTransitionHold clip_transition_hold() {
+	return current_hold();
+}
+
+void end_clip_transition_hold() {
+	g_hold = ClipTransitionHold::None;
 }
 
 bool clip_transition_running() {
@@ -252,6 +283,7 @@ bool clip_transition_running() {
 void forget_clip_transitions() {
 	deluge::ui::scenes::services::clip_transition().forget(ui::shellRuntime().shell());
 	g_playing = {};
+	g_hold = ClipTransitionHold::None;
 }
 
 void clip_transition_before_tick(uint32_t now_ms) {

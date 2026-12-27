@@ -23,16 +23,18 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/ui.h" // getRootUI(), currentUIMode, UI_MODE_NONE
+#include "gui/ui/ui.h" // getRootUI()
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h" // currentSong, getCurrentClip()
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/gesture.h"
 
 import std.compat;
 
@@ -63,13 +65,14 @@ bool rootTakesAuditionPad() {
 
 ShortcutPadGate shortcutPadGate(bool shift) {
 	// `potentialShortcutPadAction`'s `ignoreAction`: with SHIFT up, only an audition over the instrument clip view.
-	if (!shift && !(isUIModeActive(UI_MODE_AUDITIONING) && instrumentClipIs(getRootUI()))) {
+	if (!shift
+	    && !(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning) && instrumentClipIs(getRootUI()))) {
 		return ShortcutPadGate::Forward;
 	}
-	static constexpr uint32_t kShortcutPadUIModes[] = {UI_MODE_AUDITIONING,
-	                                                   UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
-	// The list names neither a record count-in's mode nor a stem export's.
-	if (!isUIModeWithinRange(kShortcutPadUIModes) || deluge::gui::ui::engine_mode_active()) {
+	// Neither a record count-in nor a stem export lets the press through.
+	if (!deluge::ports::view::held_within(
+	        {deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::AffectEntireHeld})
+	    || deluge::gui::ui::engine_mode_active()) {
 		return ShortcutPadGate::Swallow;
 	}
 	return shift ? ShortcutPadGate::Shift : ShortcutPadGate::Audition;

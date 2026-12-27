@@ -81,14 +81,6 @@ void arrangerOpenAsRoot();
 ///        arranger's graphics routine for another root, run by that root's frame.
 void arrangerFrameUnderAnotherRoot();
 
-/// @brief The record-arming view's mode is the UI's while @p arming under the automation view's arranger context, as
-///        the arranger's view holds it; a mode the root holds of its own is left as it is, and the arranger's root and
-///        the performance view over it read the view from the arranger's scene. The shared record-arming view's hook
-///        (`shared_record_arming`).
-void arrangerArmingModeFollows(bool arming);
-/// @brief A track's row audition's mode is the UI's while @p held, under another root drawing the arranger's sidebar,
-///        as the arranger's view holds it; let go, the mode ends unless the UI holds another.
-void arrangerRowAuditionModeFollows(bool held);
 /// @brief Whether a track's row audition holds the UI's mode, the arranger's own press on an empty row included.
 [[nodiscard]] bool arrangerRowAuditionModeHeld();
 /// @brief The track the arranger's scene holds by its audition pad, if any: under another root that draws its sidebar,

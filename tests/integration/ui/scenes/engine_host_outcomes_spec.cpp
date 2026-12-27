@@ -10,9 +10,13 @@
 #include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 #include "ports/engine_host.h"
+#include "ports/view.h"
 #include "support/current_song.h"
+#include "support/held_gestures.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -45,7 +49,7 @@ void still(IndicatorLED led) {
 // clang-format off
 describe engine_host_outcomes("the engine host's arms", $ {
 	after_each([] {
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		still(IndicatorLED::RECORD);
 		still(IndicatorLED::SYNC_SCALING);
 		(void)notify::dirty().drain();
@@ -68,13 +72,13 @@ describe engine_host_outcomes("the engine host's arms", $ {
 	it("closes the loading gate for an import and opens only its own mode again", _ {
 		using notify::GateOwner;
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{true, GateOwner::FolderImport});
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Loading)).to_be_true();
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::FolderImport});
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
+		expect(deluge::ports::view::none_held()).to_be_true();
 
-		currentUIMode = UI_MODE_STUTTERING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Stuttering});
 		handle(OutcomeKind::GateChanged, notify::GateOutcome{false, GateOwner::SampleClaim});
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 	});
 
 	it("leaves the output's change unraised under a UI that is not the shell's", _ {
@@ -107,13 +111,13 @@ describe engine_host_outcomes("the engine host's arms", $ {
 	});
 
 	it("does nothing with an outcome whose payload is not its kind's", _ {
-		currentUIMode = UI_MODE_STUTTERING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Stuttering});
 		still(IndicatorLED::RECORD);
 		handle(OutcomeKind::GateChanged);
 		handle(OutcomeKind::RecordArmChanged);
 		handle(OutcomeKind::ViewFollowUp);
 		handle(OutcomeKind::OutputTypeBlink);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_STUTTERING});
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		expect(blinking(IndicatorLED::RECORD)).to_be_false();
 	});
 });

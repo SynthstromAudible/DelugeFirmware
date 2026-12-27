@@ -39,6 +39,7 @@
 #include "ui/scenes/services/scale_outcome.h"
 #include "ui/scenes/services/song_notices.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -1004,7 +1005,6 @@ void AutomationScene::scale_press(project::ClipAddress clip, bool in_scale, cons
 
 void AutomationScene::scale_release(project::ClipAddress clip, bool in_scale, const UiContext& ctx) {
 	bind::ClipEdits& scale = *ports_->clip_edits;
-	scale.release_scale_button();
 	root_flash_.stop();
 	const uint32_t hold_ms = ctx.lowering != nullptr ? ctx.lowering->hold_time_ms() : 100;
 	const std::optional<uint32_t> pressed = std::exchange(scale_pressed_ms_, std::nullopt);
@@ -1236,6 +1236,16 @@ Result AutomationScene::cross_screen(bool on, const UiContext& /*ctx*/) {
 		scroll->set_follow_mode(!scroll->follow_mode());
 	}
 	return handled();
+}
+
+shell::Gestures AutomationScene::gestures() const {
+	shell::Gestures held;
+	held.set(shell::Gesture::Quantizing, quantize_.running());
+	held.set(shell::Gesture::XEncoderHeld, x_holding_);
+	held.set(shell::Gesture::ScaleButtonHeld, root_flash_.blinking());
+	held.set(shell::Gesture::ArrangementRowHeld, track_audition_.has_value());
+	held.set(shell::Gesture::ViewingRecordArming, launch_.arming_view());
+	return held;
 }
 
 } // namespace deluge::ui::scenes::automation

@@ -62,6 +62,7 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
 #include "support/received_midi.h"
@@ -75,6 +76,7 @@
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/view_state.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/leds.h"
 #include "ui/shell/profile.h"
@@ -1149,7 +1151,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		// The dispatcher's learn gate is the global UI mode, which the app mirrors from the service once per tick;
 		// the spec sets it directly. Without it the dispatcher falls through to `offerNoteToLearnedThings` and this
 		// example would assert two untouched slots.
-		currentUIMode = UI_MODE_MIDI_LEARN;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
 		learn.thing_pressed(LearnTarget::section(5), true);
 		bool thru = false;
 		deluge::test::received::note(deluge::test::group_of(cables().a), /*on=*/true, 3, 64, 127, &thru);
@@ -1158,7 +1160,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(Learned::of(slot).note_or_cc).to_equal(64);
 		learn.thing_pressed(LearnTarget::section(5), false);
 		learn.end();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		// --- Poison ---------------------------------------------------------------------------
 		expect(poison(slot)).to_be_true();
@@ -1194,7 +1196,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		learn.begin();
 		// The base answer reaches the shared learn only in learn mode, which the app mirrors from the service once
 		// per tick; the spec sets the global UI mode directly.
-		currentUIMode = UI_MODE_MIDI_LEARN;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
 		// The current UI is `StubRootUI`, not the menu, so the base answer is the branch this example is about.
 		// Asserted, because under the menu this would assert nothing.
 		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
@@ -1208,7 +1210,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(Learned::of(slot).note_or_cc).to_equal(74);
 		learn.thing_pressed(LearnTarget::section(6), false);
 		learn.end();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 
 		expect(poison(slot)).to_be_true();
 

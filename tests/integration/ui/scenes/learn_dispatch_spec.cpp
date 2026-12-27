@@ -19,6 +19,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "project/device_settings.h"
+#include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
 #include "support/spec_device.h"
@@ -26,6 +27,7 @@
 
 #include "support/song_fixture.h"
 
+#include "ui/shell/gesture.h"
 #include "util/misc.h"
 
 #include <cstdint>
@@ -119,12 +121,10 @@ struct LearnHeld {
 };
 
 /// @brief Learn mode for one example, put back after it.
-struct Mode {
-	int32_t saved_mode = currentUIMode;
-	explicit Mode(bool learning) { currentUIMode = learning ? UI_MODE_MIDI_LEARN : UI_MODE_NONE; }
-	~Mode() { currentUIMode = saved_mode; }
-	Mode(const Mode&) = delete;
-	Mode& operator=(const Mode&) = delete;
+struct Mode : deluge::ui::scenes::spec::HeldGestures {
+	explicit Mode(bool learning)
+	    : HeldGestures(learning ? deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::MidiLearn}
+		                        : deluge::ui::shell::Gestures{}) {}
 };
 
 /// @brief A song with no tracks, and @p ui as the only open UI, for one example. A message the dispatcher passes on

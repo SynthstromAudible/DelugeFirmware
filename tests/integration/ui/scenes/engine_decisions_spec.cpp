@@ -4,9 +4,11 @@
 ///
 /// Main's two gates read the UI at the moment of the event: `noteRecordingUIModes` against the UI mode, and
 /// `getNewAction`'s `getCurrentUI() != getRootUI()` with its note-editor, note-row-editor, pattern-load and scale-list
-/// exceptions. The engine reads neither now, so each input's writer must send: every example here sets the decision to
-/// the answer it must NOT become, makes the one write, and reads what the engine holds. An example that passes with
-/// the write's sender missing would be a gap; the neuters are in the ledger.
+/// exceptions. The engine reads neither now, so the UI sends: what is held at the end of each UI pass
+/// (`send_engine_decisions`, the app's pass's last call), and each change of the UI stack, the shell's scene stack or
+/// the note-edit owner at once. Every example here sets the decision to the answer it must NOT become, makes the one
+/// change, and reads what the engine holds. An example that passes with the sender missing would be a gap; the
+/// neuters are in the ledger.
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
@@ -23,9 +25,12 @@
 #include "playback/playback_handler.h"
 #include "ports/note_edit_seam.h"
 #include "support/global_guest_menu.h"
+#include "support/held_gestures.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -61,7 +66,7 @@ struct World {
 	World() {
 		deluge::ui::scenes::spec::make_current(fx.song);
 		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		setRootUILowLevel(&instrumentClipRootView());
 		actionLogger.deleteAllLogs();
 	}
@@ -70,7 +75,7 @@ struct World {
 	~World() {
 		GlobalGuestGuard::empty_guest_stack();
 		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		actionLogger.deleteAllLogs();
 		playbackHandler.recording = RecordingMode::OFF;
 		playbackHandler.playbackState = 0;
@@ -102,10 +107,21 @@ void start_recording() {
 	playbackHandler.recording = RecordingMode::NORMAL;
 }
 
-constexpr uint32_t kRecordingModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING};
-constexpr uint32_t kOtherModes[] = {UI_MODE_HOLDING_SAVE_BUTTON, UI_MODE_NOTES_PRESSED,
-                                    UI_MODE_MIDI_LEARN,          UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
-                                    UI_MODE_STUTTERING,          UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON};
+using deluge::ui::shell::Gesture;
+using deluge::ui::shell::Gestures;
+
+/// @brief The gestures notes record under besides none: `main`'s `noteRecordingUIModes`, its zoom and scroll holding
+///        nothing here.
+constexpr Gestures kRecordingGestures{Gesture::Auditioning};
+/// @brief Gestures notes do not record under.
+constexpr std::array kOtherGestures{Gesture::SaveHeld, Gesture::NotesHeld,  Gesture::MidiLearn,
+                                    Gesture::Loading,  Gesture::Stuttering, Gesture::XEncoderHeld};
+
+/// @brief @p held staged, then a UI pass's end: the decisions sent.
+void pass_ends_holding(Gestures held) {
+	deluge::ui::scenes::spec::stage(held);
+	deluge::gui::ui::send_engine_decisions();
+}
 
 } // namespace
 
@@ -119,52 +135,40 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 		expect(fresh.may_open_step(ActionType::NOTE_EDIT, false)).to_equal(true);
 	});
 
-	it("sends true as every mode the recording list holds is entered, however it is written", _ {
+	it("sends true as a pass ends with nothing held, or only what the recording list holds", _ {
 		World w;
-		for (const uint32_t mode : kRecordingModes) {
-			expect(notes_after(true, [&] { enterUIMode(mode); })).to_equal(true);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
-			expect(notes_after(true, [&] { currentUIMode = mode; })).to_equal(true);
-			expect(notes_after(true, [&] { currentUIMode |= mode; })).to_equal(true);
-			currentUIMode = UI_MODE_NONE;
+		expect(notes_after(true, [] { pass_ends_holding({}); })).to_equal(true);
+		expect(notes_after(true, [] { pass_ends_holding(kRecordingGestures); })).to_equal(true);
+	});
+
+	it("sends false as a pass ends with any other gesture held, and true once one ends with it let go", _ {
+		World w;
+		for (const Gesture g : kOtherGestures) {
+			expect(notes_after(false, [&] { pass_ends_holding({g}); })).to_equal(false);
+			expect(notes_after(true, [] { pass_ends_holding({}); })).to_equal(true);
 		}
 	});
 
-	it("sends false as any other mode is entered, and true as it is left, however it is written", _ {
+	it("sends false for a gesture held beside a recording one, as main's list refuses it", _ {
 		World w;
-		for (const uint32_t mode : kOtherModes) {
-			expect(notes_after(false, [&] { enterUIMode(mode); })).to_equal(false);
-			expect(notes_after(true, [&] { exitUIMode(mode); })).to_equal(true);
-			expect(notes_after(false, [&] { currentUIMode = mode; })).to_equal(false);
-			expect(notes_after(true, [&] { currentUIMode = UI_MODE_NONE; })).to_equal(true);
-			expect(notes_after(false, [&] { currentUIMode |= mode; })).to_equal(false);
-			expect(notes_after(true, [&] { currentUIMode &= ~mode; })).to_equal(true);
-			currentUIMode = UI_MODE_NONE;
-		}
-	});
-
-	it("sends false for a mode held beside a recording one, as main's list refuses it", _ {
-		World w;
-		currentUIMode = UI_MODE_AUDITIONING;
-		expect(notes_after(false, [&] { enterUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(false);
-		expect(notes_after(true, [&] { exitUIMode(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON); })).to_equal(true);
+		expect(notes_after(false, [] { pass_ends_holding({Gesture::Auditioning, Gesture::XEncoderHeld}); }))
+		    .to_equal(false);
+		expect(notes_after(true, [] { pass_ends_holding({Gesture::Auditioning}); })).to_equal(true);
 	});
 
 	it("stops recording notes for a mode the list does not hold, and records in the others", _ {
 		World w;
 		start_recording();
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
-		for (const uint32_t mode : kRecordingModes) {
-			currentUIMode = mode;
-			expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
-		}
-		for (const uint32_t mode : kOtherModes) {
-			currentUIMode = mode;
+		pass_ends_holding(kRecordingGestures);
+		expect(playbackHandler.shouldRecordNotesNow()).to_equal(true);
+		for (const Gesture g : kOtherGestures) {
+			pass_ends_holding({g});
 			expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		}
 	});
 
-	it("records in a count-in's last 100 ms with no UI mode, as main's count-in mode allowed", _ {
+	it("records in a count-in's last 100 ms with nothing held, as main's count-in mode allowed", _ {
 		World w;
 		start_recording();
 		playbackHandler.ticksLeftInCountIn = 1;
@@ -172,7 +176,7 @@ describe engine_decisions_notes("the notes decision the UI sends", $ {
 		playbackHandler.ticksLeftInCountIn = 1 << 20;
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 		playbackHandler.ticksLeftInCountIn = 1;
-		currentUIMode = UI_MODE_HOLDING_SAVE_BUTTON;
+		pass_ends_holding({Gesture::SaveHeld});
 		expect(playbackHandler.shouldRecordNotesNow()).to_equal(false);
 	});
 

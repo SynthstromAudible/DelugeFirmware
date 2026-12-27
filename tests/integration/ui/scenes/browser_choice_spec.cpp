@@ -48,8 +48,10 @@
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
+#include "support/held_gestures.h"
 #include "support/outcome_capture.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
@@ -1473,7 +1475,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			(void)shellHostUI.timerCallback();
@@ -1491,7 +1493,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		}
 		expect(browser::browser_scene().sliding()).to_be_true();
 		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 		browser::browser_scene().finish_slide();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		(void)shellHostUI.timerCallback();
@@ -1505,7 +1507,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(lit).to_be_greater_than(0); // the waveform, whole
 		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
 		preview->sampleHolder.audioFile = nullptr;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("lets the menu declare no LEDs while the browser its entry opened covers it", _ {
@@ -1586,7 +1588,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			(void)shellHostUI.timerCallback();
@@ -1613,7 +1615,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		menu_scene().open(nodes::sample0_recorder, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
 		setRootUILowLevel(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			(void)shellHostUI.timerCallback();
@@ -1644,7 +1646,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		setRootUILowLevel(&instrumentClipRootView());
 		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			(void)shellHostUI.timerCallback();

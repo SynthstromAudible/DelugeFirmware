@@ -42,6 +42,7 @@
 #include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
+#include "ports/engine_host.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
 #include "project/lane_write_scope.h"
@@ -1112,8 +1113,7 @@ void restoreHandlers() {
 bool songLegOver() {
 	if (isClearLeg(g_leg)) {
 		const bool pending = currentSong != nullptr && currentSong->blankPresetPending;
-		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !pending
-		       && !deluge::storage::load::instrumentLoad.inFlight();
+		return !deluge::ports::load_gate_closed() && !pending && !deluge::storage::load::instrumentLoad.inFlight();
 	}
 	return !songLoader.loadInFlight();
 }

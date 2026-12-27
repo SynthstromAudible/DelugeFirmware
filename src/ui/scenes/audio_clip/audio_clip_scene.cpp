@@ -497,7 +497,7 @@ Result AudioClipScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 // -- The UI-mode word (`gui/ui/ui.cpp`), transcribed ------------------------------------
 
 void AudioClipScene::enter_ui_mode(uint32_t mode) {
-	// `enterUIMode` (`gui/ui/ui.cpp`).
+	// main's `enterUIMode` (`origin/main:src/deluge/gui/ui/ui.cpp`).
 	if (mode > kExclusiveUiModesMask) {
 		ui_mode_ |= mode;
 	}
@@ -507,7 +507,7 @@ void AudioClipScene::enter_ui_mode(uint32_t mode) {
 }
 
 void AudioClipScene::exit_ui_mode(uint32_t mode) {
-	// `exitUIMode` (`gui/ui/ui.cpp`).
+	// main's `exitUIMode` (`origin/main:src/deluge/gui/ui/ui.cpp`).
 	if (mode > kExclusiveUiModesMask) {
 		ui_mode_ &= ~mode;
 	}
@@ -517,7 +517,7 @@ void AudioClipScene::exit_ui_mode(uint32_t mode) {
 }
 
 bool AudioClipScene::ui_mode_active(uint32_t mode) const {
-	// `isUIModeActive` (`gui/ui/ui.cpp`).
+	// main's `isUIModeActive` (`origin/main:src/deluge/gui/ui/ui.cpp`).
 	const uint32_t word = mode_word();
 	if (mode > kExclusiveUiModesMask) {
 		return (word & mode) != 0u;

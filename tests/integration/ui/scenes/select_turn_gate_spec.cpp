@@ -12,12 +12,14 @@
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 
+#include "support/held_gestures.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
 #include "ui/scenes/menu/nodes/settings.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 
 #include "support/global_guest_menu.h"
@@ -35,12 +37,12 @@ namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace spec = deluge::ui::scenes::spec;
 using deluge::ui::scenes::menu_scene;
 
-/// @brief Put `currentUIMode` back however an example ends.
+/// @brief Stage nothing held however an example ends.
 struct UiModeGuard {
 	UiModeGuard() = default;
 	UiModeGuard(const UiModeGuard&) = delete;
 	UiModeGuard& operator=(const UiModeGuard&) = delete;
-	~UiModeGuard() { currentUIMode = UI_MODE_NONE; }
+	~UiModeGuard() { deluge::ui::scenes::spec::stage({}); }
 };
 
 /// @brief Open the follow CHANNEL list on the global guest over the instrument clip view, and let it draw.
@@ -79,7 +81,7 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const int32_t before = cursor();
 		select_turn();
 		expect(cursor()).to_equal(before + 1);
@@ -91,7 +93,7 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		const int32_t before = cursor();
 		select_turn();
 		expect(cursor()).to_equal(before + 1);
@@ -103,7 +105,7 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
 		const int32_t before = cursor();
 		select_turn();
 		expect(cursor()).to_equal(before);
@@ -115,7 +117,7 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const int32_t before = cursor();
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();

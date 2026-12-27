@@ -14,24 +14,24 @@ import std.compat;
 
 namespace deluge::ui::scenes::spec {
 
-/// @brief Install @p shell's lowering and stack in the ports' reaches for this object's lifetime.
+/// @brief Install @p shell and its lowering in the ports' reaches for this object's lifetime.
 class ReachShell {
 public:
 	explicit ReachShell(deluge::ui::shell::Shell& shell)
-	    : lowering_(deluge::ports::board::lowering()), stack_(deluge::ports::view::stack()) {
+	    : lowering_(deluge::ports::board::lowering()), shell_(deluge::ports::view::shell()) {
 		deluge::ports::board::install(&shell.lowering());
-		deluge::ports::view::install(&shell.stack());
+		deluge::ports::view::install(&shell);
 	}
 	~ReachShell() {
 		deluge::ports::board::install(lowering_);
-		deluge::ports::view::install(stack_);
+		deluge::ports::view::install(shell_);
 	}
 	ReachShell(const ReachShell&) = delete;
 	ReachShell& operator=(const ReachShell&) = delete;
 
 private:
 	deluge::ui::shell::InputLowering* lowering_;
-	deluge::ui::shell::SceneStack* stack_;
+	deluge::ui::shell::Shell* shell_;
 };
 
 /// @brief The installed stack's root made the scene of @p kind for this object's lifetime, as legacy's root is set

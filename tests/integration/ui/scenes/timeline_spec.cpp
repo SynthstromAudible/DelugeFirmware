@@ -38,9 +38,9 @@
 
 #include "definitions_cxx.hpp"
 #include "ports/host_ports.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/timeline/timeline.h"
 
-#include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/clip/audio_clip.h"
@@ -124,7 +124,7 @@ struct Rig {
 
 	Rig() {
 		ensure_display();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	}
 
 	/// @brief Put @p s into the `Song`, which is what the port reads from.
@@ -134,7 +134,7 @@ struct Rig {
 		f.song->persistentView.tripletsOn = s.triplets_on;
 		f.song->persistentView.tripletsLevel = s.triplets_level;
 		f.clip->setLoopLength(s.loop_length);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	}
 
 	/// @brief A port state adopted from the song, with an audio clip's `supportsTriplets() == false`.

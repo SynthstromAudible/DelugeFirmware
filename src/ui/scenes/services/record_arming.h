@@ -21,11 +21,6 @@ public:
 	/// @brief The view's blink half-period (legacy's fast flash).
 	static constexpr uint32_t kArmingBlinkMs = 60;
 
-	/// @brief Told each time the view opens (`true`) or ends (`false`).
-	using ChangeHook = void (*)(bool arming);
-	/// @brief The hook told each time the view opens or ends; none (the default) for a state no host follows.
-	void set_change_hook(ChangeHook hook) { hook_ = hook; }
-
 	/// @brief RECORD pressed (@p on) or released at @p now_ms: a press starts the 500 ms, a release ends them and the
 	///        view.
 	/// @return Whether the view ended.
@@ -52,8 +47,7 @@ public:
 	[[nodiscard]] bool blink_on() const { return blink_on_; }
 
 private:
-	void set_open(bool open);
-	ChangeHook hook_ = nullptr;
+	void set_open(bool open) { open_ = open; }
 	std::optional<uint32_t> record_since_ms_;
 	uint32_t next_blink_ms_ = 0;
 	bool record_down_ = false;

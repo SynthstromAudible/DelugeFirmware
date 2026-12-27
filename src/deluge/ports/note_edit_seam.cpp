@@ -26,6 +26,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/gesture.h"
 
 import std.compat;
 import deluge.base.containers.fixed_vector;
@@ -400,6 +401,10 @@ std::optional<Surface> audition_owner(uint8_t y) {
 
 uint32_t now_ms() {
 	return deluge::gui::ui::shellRuntime().nowMs();
+}
+
+deluge::ui::shell::Gestures gestures() {
+	return session().gestures();
 }
 
 } // namespace deluge::ports::note_edit

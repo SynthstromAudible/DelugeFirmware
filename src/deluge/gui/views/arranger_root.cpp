@@ -21,6 +21,7 @@
 #include "board_layout.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "gui/views/arranger_view.h"
+#include "gui/views/clip_transition_running.h"
 #include "ports/knob_focus.h"
 
 #include "base/notify/dirty_set.h"
@@ -53,6 +54,7 @@
 #include "ports/host_ports.h"
 #include "ports/instance_lookup.h"
 #include "ports/root_views.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
@@ -103,15 +105,14 @@ using deluge::ui::scenes::arranger::arranger_scene;
 	return track ? deluge::ports::output_for(*track) : nullptr;
 }
 
-/// @brief The UI modes under which the arranger follows the play cursor under another root, none held included; 0
-///        ends the list.
-constexpr std::array<uint32_t, 4> kFollowUIModes{UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
-                                                 UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION, UI_MODE_HORIZONTAL_ZOOM, 0};
+/// @brief What may be held while the arranger follows the play cursor under another root.
+constexpr deluge::ports::view::Gestures kFollowGestures{deluge::ports::view::Gesture::XEncoderHeld,
+                                                        deluge::ports::view::Gesture::ArrangementRowHeld};
 
 /// @return Whether the arranger takes an audition pad's press under another root in the UI mode now: not during a
 ///         record count-in or a stem export, each a mode of its own in `main`.
 [[nodiscard]] bool audition_press_taken() {
-	return (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)
+	return deluge::ports::view::held_within({deluge::ports::view::Gesture::ArrangementRowHeld})
 	       && !deluge::gui::ui::engine_mode_active();
 }
 
@@ -168,7 +169,6 @@ void learn_audition_pad(int32_t y, int32_t velocity) {
 void held_track_changed(std::optional<deluge::project::TrackId> before) {
 	const std::optional<deluge::project::TrackId> held = held_track_now();
 	if (held && held != before) {
-		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
 		if (Output* const output = deluge::ports::output_for(*held)) {
 			deluge::outcome::raise(
 			    deluge::outcome::OutcomeKind::OutputTypeBlink,
@@ -177,7 +177,6 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 		}
 	}
 	else if (before && !held) {
-		currentUIMode = UI_MODE_NONE;
 		// The type LED the held track's name blinked goes out, and CROSS SCREEN shows the follow mode again.
 		for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV}) {
 			indicator_leds::setLedState(led, false);
@@ -191,7 +190,7 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 }
 
 /// @brief An audition pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
-///        as the hardware holds them, X as that root's X hold (`UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON`), and
+///        as the hardware holds them, X as that root's X hold (`Gesture::XEncoderHeld`), and
 ///        @p ui's sidebar drawn again.
 ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 	constexpr uint8_t x = kDisplayWidth + 1;
@@ -201,7 +200,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 	if (getRootUI() == &arrangerView) {
 		return arrangerView.padAction(x, y, velocity);
 	}
-	if (currentUIMode == UI_MODE_MIDI_LEARN) {
+	if (deluge::ports::view::held_only(deluge::ports::view::Gesture::MidiLearn)) {
 		learn_audition_pad(y, velocity);
 		return ActionResult::DEALT_WITH;
 	}
@@ -211,7 +210,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 	}
 	auto& scene = arranger_scene();
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();
-	scene.performance_x_button(isUIModeActive(UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON));
+	scene.performance_x_button(deluge::ports::view::held(deluge::ports::view::Gesture::XEncoderHeld));
 	(void)deluge::gui::ui::shellRuntime().with_legacy_context(
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
@@ -226,35 +225,12 @@ ActionResult arrangerAuditionPadUnder(int32_t y, int32_t velocity, UI* ui) {
 	return unhosted_audition_pad(y, velocity, ui);
 }
 
-void arrangerRowAuditionModeFollows(bool held) {
-	if (held) {
-		currentUIMode = UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
-	}
-	else if (currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
-		currentUIMode = UI_MODE_NONE;
-	}
-}
-
 bool arrangerRowAuditionModeHeld() {
-	return currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION;
+	return deluge::ports::view::held(deluge::ports::view::Gesture::ArrangementRowHeld);
 }
 
 std::optional<deluge::project::TrackId> arrangerHeldTrack() {
 	return held_track_now();
-}
-
-void arrangerArmingModeFollows(bool arming) {
-	// Only the automation view holds the mode: the arranger's root and the performance view over it read the view
-	// from the arranger's scene. Its end clears the mode whatever the root, should it end as the view is left.
-	if (arming && !automation_is(getRootUI())) {
-		return;
-	}
-	if (arming && currentUIMode == UI_MODE_NONE && !deluge::gui::ui::engine_mode_active()) {
-		currentUIMode = UI_MODE_VIEWING_RECORD_ARMING;
-	}
-	else if (!arming && currentUIMode == UI_MODE_VIEWING_RECORD_ARMING) {
-		currentUIMode = UI_MODE_NONE;
-	}
 }
 
 ActionResult ArrangerLegacyMembers::handleAuditionPadAction(int32_t y, int32_t velocity, UI* ui) {
@@ -272,10 +248,9 @@ uint32_t ArrangerLegacyMembers::getMaxZoom() {
 void ArrangerLegacyMembers::graphics_routine_unhosted() {
 	const int32_t scroll = currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT];
 	// The follow steps only in the modes the arranger follows in there: an automation pad held stops it.
-	arranger_scene().frame_following(isUIModeWithinRange(kFollowUIModes.data()));
+	arranger_scene().frame_following(deluge::ports::view::held_within(kFollowGestures));
 	// The follow moved the arrangement under the root drawing it, which draws its pads again.
-	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll
-	    && !isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {
+	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll) {
 		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
 	}
 }
@@ -451,7 +426,6 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		waveform = deluge::ui::scenes::services::waveform_source(deluge::ports::host_ports(), currentSong->project,
 		                                                         address, y);
 		if (!waveform) {
-			currentUIMode = UI_MODE_NONE; // no sample: straight there
 			changeRootUI(&audioClipView);
 			return true;
 		}
@@ -477,7 +451,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		// No fade after it: the audio clip view has no sidebar to fade in.
 		spec.kind = ClipTransitionSpec::Kind::WaveformExplode;
 		spec.waveform = *waveform;
-		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION, {.root = &audioClipView});
+		deluge::gui::play_clip_transition(spec, deluge::gui::ClipTransitionHold::Explode, {.root = &audioClipView});
 	}
 	else {
 		const bool keyboard = view == deluge::gui::ClipView::KEYBOARD;
@@ -486,7 +460,7 @@ bool arrangerTransitionToClip(Clip* entered, uint8_t x, uint8_t y, int32_t insta
 		// A clip view fades its sidebar in, unless its arrival zooms; the keyboard shows it as it arrives.
 		spec.then_fade_ms =
 		    !keyboard && !deluge::gui::clip_arrival_would_zoom() ? deluge::ui::scenes::services::kTransitionFadeMs : 0;
-		deluge::gui::play_clip_transition(spec, UI_MODE_EXPLODE_ANIMATION,
+		deluge::gui::play_clip_transition(spec, deluge::gui::ClipTransitionHold::Explode,
 		                                  {.root = deluge::gui::clip_view_root(view), .zooms = !keyboard});
 	}
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
@@ -568,7 +542,7 @@ bool arrangerTransitionToArrangementEditor() {
 		                                          persistent.xZoom[NAVIGATION_ARRANGEMENT],
 		                                          persistent.arrangementYScroll + scroll_by);
 	}
-	deluge::gui::play_clip_transition(spec, UI_MODE_IMPLODE_ANIMATION,
+	deluge::gui::play_clip_transition(spec, deluge::gui::ClipTransitionHold::Implode,
 	                                  {.root = &arrangerView, .no_fade_if_following = true});
 	deluge::gui::shared_arrangement_follow().stop(); // judged again where the screen lands
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_ARRANGER_VIEW,

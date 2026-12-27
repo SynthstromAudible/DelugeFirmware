@@ -79,16 +79,6 @@ void refreshShellRootFacts();
 ///        or the guest's, gives them the new one.
 void forgetShellServicesSong();
 
-/// @brief After a shell tick: `currentUIMode` takes the learn mode the shell's LEARN began or ended, as `main`'s
-///        `View::startMIDILearn` and `endMIDILearn` set it, for legacy's readers of the mode. Only the learn service's
-///        own changes move it, so a learn a legacy view began is left alone.
-void mirrorShellLearnUiMode();
-
-/// @brief `mirrorShellLearnUiMode` for a learn service @p active now, @p was_active at the last mirror (updated): a
-///        learn begun puts `currentUIMode` in learn from none and clears the legacy views' held learn target, as
-///        `View::startMIDILearn` does, which their learn pads and sidebar read; a learn ended leaves the mode.
-void mirrorLearnUiMode(bool active, bool& was_active);
-
 /// @brief Tell the shared gold knobs (`sharedModKnobs()`) the song now, before a root view's gesture reads it:
 ///        `currentSong` moves between events, with no menu open to re-read it.
 void refreshKnobsForRoot();
@@ -160,10 +150,10 @@ bool drumSelectionFrozenBy(uint8_t kind, uint16_t which);
 /// @param kind The scene's `SceneKind`, as its underlying integer (this header names no port type).
 [[nodiscard]] bool clearsTickSquaresOver(uint8_t kind);
 
-/// @brief Tell the menu how `SoundEditor::buttonAction`'s UI-mode gates answer `currentUIMode` now: LEARN's
-///        press acts only with no mode on, SELECT and BACK only in exactly one of five. Called before each button
-///        is fed. The events run at the tick, so a mode change between two buttons inside one tick is read by the
-///        later button's own refresh; no input path can put two buttons around a mode change in one tick.
+/// @brief Tell the menu how `SoundEditor::buttonAction`'s UI-mode gates answer the held gestures now: LEARN's
+///        press acts only with nothing held, SELECT and BACK only with exactly one of five. Called before each button
+///        is fed. The events run at the tick, so a gesture change between two buttons inside one tick is read by the
+///        later button's own refresh; no input path can put two buttons around a gesture change in one tick.
 void refreshMenuModeGates();
 
 /// @brief Whether the menu is in its learn mode (`MenuScene::learn_mode`).

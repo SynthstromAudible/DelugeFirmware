@@ -32,6 +32,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/audio_clip_root.h"
+#include "gui/views/clip_transition_running.h"
 #include "gui/views/clip_view_transitions.h"
 #include "gui/views/performance_root.h"
 #include "io/midi/device_specific/specific_midi_device.h"
@@ -242,6 +243,7 @@ namespace services = deluge::ui::scenes::services;
 using deluge::gui::clip_view;
 using deluge::gui::clip_view_root;
 using deluge::gui::ClipArrival;
+using deluge::gui::ClipTransitionHold;
 using deluge::gui::ClipView;
 using deluge::gui::play_clip_transition;
 using deluge::gui::SourceUse;
@@ -293,7 +295,7 @@ void fadeBackFromShown() {
 	                                        .source = deluge::gui::shown_pads(1, false),
 	                                        .duration_ms = 0,
 	                                        .then_fade_ms = kFadeSpeed},
-	                     UI_MODE_ANIMATION_FADE, toSession());
+	                     ClipTransitionHold::Fade, toSession());
 }
 
 /// @brief The grid's explode into @p clip's view (`gridTransitionToViewForClip`).
@@ -305,7 +307,6 @@ void gridToClip(Clip* clip) {
 	if (view == ClipView::AUDIO_CLIP) {
 		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipY);
 		if (!waveform) {
-			currentUIMode = UI_MODE_NONE; // no sample: straight there
 			changeRootUI(&audioClipView);
 			return;
 		}
@@ -315,7 +316,7 @@ void gridToClip(Clip* clip) {
 		                                        .x_start_big = clipX << 16,
 		                                        .x_width_big = 1 << 16,
 		                                        .duration_ms = kClipCollapseSpeed},
-		                     UI_MODE_EXPLODE_ANIMATION, {.root = &audioClipView});
+		                     ClipTransitionHold::Explode, {.root = &audioClipView});
 		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 		return;
 	}
@@ -330,7 +331,7 @@ void gridToClip(Clip* clip) {
 		                   .y_origin_big = clipY << 16,
 		                   .duration_ms = kClipCollapseSpeed,
 		                   .then_fade_ms = fade ? deluge::ui::scenes::services::kTransitionFadeMs : 0u},
-	    UI_MODE_EXPLODE_ANIMATION, {.root = clip_view_root(view), .zooms = !keyboard});
+	    ClipTransitionHold::Explode, {.root = clip_view_root(view), .zooms = !keyboard});
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_CLIP_VIEW, kColoursUnasked);
 }
 
@@ -353,7 +354,7 @@ void gridBack() {
 		                                        .x_width_big = 1 << 16,
 		                                        .duration_ms = kClipCollapseSpeed,
 		                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
-		                     UI_MODE_IMPLODE_ANIMATION, toSession());
+		                     ClipTransitionHold::Implode, toSession());
 		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
 		                                 deluge::gui::ui::device_colours_follow_clip());
 		return;
@@ -365,7 +366,7 @@ void gridBack() {
 	                                        .y_origin_big = clipY << 16,
 	                                        .duration_ms = kClipCollapseSpeed,
 	                                        .then_fade_ms = deluge::ui::scenes::services::kTransitionFadeMs},
-	                     UI_MODE_IMPLODE_ANIMATION, toSession());
+	                     ClipTransitionHold::Implode, toSession());
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
 	                                 deluge::gui::ui::device_colours_follow_clip());
 }
@@ -397,7 +398,6 @@ void sessionTransitionToViewForClip(Clip* clip) {
 	if (destination == ClipView::AUDIO_CLIP) {
 		const std::optional<WaveformTransition> waveform = audioWaveform(address, clipPlaceOnScreen);
 		if (!waveform) {
-			currentUIMode = UI_MODE_NONE; // no sample: straight there
 			changeRootUI(&audioClipView);
 			return;
 		}
@@ -406,7 +406,7 @@ void sessionTransitionToViewForClip(Clip* clip) {
 		                                        .waveform = *waveform,
 		                                        .duration_ms = kClipCollapseSpeed,
 		                                        .cadence_ms = UI_MS_PER_REFRESH},
-		                     UI_MODE_AUDIO_CLIP_EXPANDING, {.root = &audioClipView});
+		                     ClipTransitionHold::AudioClipExpanding, {.root = &audioClipView});
 		return;
 	}
 	const bool keyboard = destination == ClipView::KEYBOARD;
@@ -415,7 +415,8 @@ void sessionTransitionToViewForClip(Clip* clip) {
 	                                        .collapse = rowsCollapse(*clip, keyboard, clipPlaceOnScreen, true),
 	                                        .duration_ms = kClipCollapseSpeed,
 	                                        .cadence_ms = kClipExpandCollapseRefreshMs},
-	                     UI_MODE_INSTRUMENT_CLIP_EXPANDING, {.root = clip_view_root(destination), .zooms = !keyboard});
+	                     ClipTransitionHold::InstrumentClipExpanding,
+	                     {.root = clip_view_root(destination), .zooms = !keyboard});
 	if (clip->type == ClipType::INSTRUMENT) {
 		iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
 		                                 deluge::gui::ui::device_colours_follow_clip());
@@ -438,7 +439,7 @@ void sessionTransitionToSessionView() {
 			                                        .duration_ms = kClipCollapseSpeed,
 			                                        .cadence_ms = UI_MS_PER_REFRESH,
 			                                        .then_fade_ms = kFadeSpeed},
-			                     UI_MODE_AUDIO_CLIP_COLLAPSING, toSession());
+			                     ClipTransitionHold::AudioClipCollapsing, toSession());
 		}
 		else {
 			fadeBackFromShown(); // no sample: straight back
@@ -455,7 +456,7 @@ void sessionTransitionToSessionView() {
 	                        .cadence_ms = kClipExpandCollapseRefreshMs,
 	                        .then_fade_ms = kFadeSpeed};
 	spec.collapse = rowsCollapse(*clip, keyboard, toRow, false);
-	play_clip_transition(spec, UI_MODE_INSTRUMENT_CLIP_COLLAPSING, toSession());
+	play_clip_transition(spec, ClipTransitionHold::InstrumentClipCollapsing, toSession());
 	iterateAndCallSpecificDeviceHook(SpecificDeviceHook::HOOK_ON_TRANSITION_TO_SESSION_VIEW,
 	                                 deluge::gui::ui::device_colours_follow_clip());
 }

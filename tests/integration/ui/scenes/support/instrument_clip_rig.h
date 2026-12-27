@@ -16,6 +16,7 @@
 #include "model/edits/reversible_edit.h"
 #include "project/topology/ids.h"
 #include "support/clip_note_rig.h"
+#include "support/held_gestures.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"
@@ -219,16 +220,6 @@ using NoteKey = std::tuple<int32_t, int32_t, int32_t, int32_t>;
 	       + note_log(start, clip_notes());
 }
 
-/// @brief `compared_digest` with the scene's holds and collapse at @p now_ms read as the UI modes legacy enters for
-///        them (`note_edit::clip_scene_ui_mode`).
-[[nodiscard]] inline std::string scene_compared_digest(const std::vector<NoteKey>& start, uint32_t now_ms) {
-	const uint32_t mode = currentUIMode;
-	currentUIMode = ne::clip_scene_ui_mode(now_ms);
-	std::string out = compared_digest(start);
-	currentUIMode = mode;
-	return out;
-}
-
 /// @brief The popups of a compared case's run, one capture both sides read: each side's `enter` makes it afresh, so
 ///        it is the capture in force (the newest) for that side's whole run, whatever captures the sides hold inside.
 struct RunPopups {
@@ -258,7 +249,7 @@ inline void blank_ui_over_view(diff::Frame& out, bool scene_over) {
 		out.pads = {};
 	}
 	// A pad animation (SESSION's collapse, an implode) owns the pads, as legacy's renderMainPads then draws nothing
-	if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+	if (deluge::ui::scenes::spec::transition_leaving()) {
 		out.pads = {};
 	}
 }
@@ -312,7 +303,7 @@ public:
 			out = inner_.frame(at_ms);
 		}
 		blank_ui_over_view(out, false);
-		out.model = scene_compared_digest(start_, deluge::gui::ui::shellRuntime().nowMs());
+		out.model = compared_digest(start_);
 		out.popups = popups_.take();
 		return out;
 	}

@@ -15,7 +15,6 @@
 #include "ui/scenes/session/session_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -34,6 +33,7 @@
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/shell/gesture.h"
 #include "ui/views/waveform/peaks.h"
 
 import std.compat;
@@ -351,15 +351,7 @@ public:
 	}
 
 	[[nodiscard]] bool transitioning() const override {
-		// Exclusive modes, which a held button's mode bits ORed in do not end.
-		for (const uint32_t mode : {UI_MODE_INSTRUMENT_CLIP_EXPANDING, UI_MODE_INSTRUMENT_CLIP_COLLAPSING,
-		                            UI_MODE_AUDIO_CLIP_EXPANDING, UI_MODE_AUDIO_CLIP_COLLAPSING,
-		                            UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION, UI_MODE_ANIMATION_FADE}) {
-			if (isUIModeActive(mode)) {
-				return true;
-			}
-		}
-		return false;
+		return deluge::ports::view::held(deluge::ui::shell::Gesture::ClipTransition);
 	}
 
 	[[nodiscard]] int32_t rows_scroll() const override {

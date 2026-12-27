@@ -16,6 +16,7 @@
  */
 
 #include "scenarios/streaming_scenario.h"
+#include "ports/view.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
@@ -112,7 +113,7 @@ bool deluge_scenario_start_recording() {
 }
 
 uint32_t deluge_scenario_debug_ui_mode() {
-	return currentUIMode;
+	return deluge::ports::view::gestures().bits();
 }
 
 uint32_t deluge_scenario_debug_load_state() {

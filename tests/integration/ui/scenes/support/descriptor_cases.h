@@ -10,7 +10,6 @@
 #include "effects/settings.h"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/settings.h"
 #include "model/lane_owner.h"
 #include "modulation/sync.h"
@@ -36,6 +35,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
 #include "serialization/value.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/menu/context.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with locals named `it` in the project headers.
@@ -84,7 +84,7 @@ inline void install(const MenuContext& ctx, Song* song) {
 	if (engine.clip != nullptr) {
 		song->setCurrentClip(engine.clip);
 	}
-	currentUIMode = 0;
+	deluge::ui::scenes::spec::stage({});
 }
 
 /// Where a case's row is shown, and what the sound there is set up as first.

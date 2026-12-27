@@ -2,7 +2,6 @@
 // or arp lane, a note lock, a performance pad and a clip recording automation edit live; a clip's set of a linked
 // track edits its baseline, unless it is the stutter rate under a quantized stutter; anything else its clip value.
 
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/clip/clip.h"
@@ -17,10 +16,13 @@
 #include "project/param_address.h"
 #include "serialization/value.h"
 
+#include "support/held_gestures.h"
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 
@@ -53,11 +55,11 @@ ControlLayer layer(Song& song, const project::ParamAddress& address, ControlCont
 struct Transport {
 	uint8_t state = playbackHandler.playbackState;
 	RecordingMode recording = playbackHandler.recording;
-	uint32_t ui_mode = currentUIMode;
+	const deluge::ui::shell::Gestures ui_mode = deluge::ui::scenes::spec::staged();
 	~Transport() {
 		playbackHandler.playbackState = state;
 		playbackHandler.recording = recording;
-		currentUIMode = ui_mode;
+		deluge::ui::scenes::spec::stage(ui_mode);
 	}
 };
 
@@ -212,7 +214,7 @@ describe control_layer("the layer a control edits", ${
 		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::make_integer(0));
 		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(1));
 		expect(layer(song, rate)).to_equal(ControlLayer::Baseline);
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({});
 		expect(deluge::bridge::stutterAt(song, rate, true)).to_be_true();
 		expect(layer(song, rate)).to_equal(ControlLayer::ClipValue);
 		expect(layer(song, lpf_of(loaded.owner, loaded.clips[0]))).to_equal(ControlLayer::Baseline);

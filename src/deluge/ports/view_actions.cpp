@@ -8,8 +8,10 @@
 #include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/view.h"
 #include "ports/view_actions.h"
 #include "ui/scenes/bind/ports/view_actions.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 import std.compat;
 
@@ -24,7 +26,8 @@ public:
 		switch (how) {
 		// Auditioning alone: a record count-in held its own mode beside the audition in `main`.
 		case AuditionEnd::ClipViewWhenAuditioning:
-			if (currentUIMode == UI_MODE_AUDITIONING && !gui::ui::engine_mode_active()) {
+			if (deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
+			    && !gui::ui::engine_mode_active()) {
 				instrumentClipCancelAllAuditioning();
 			}
 			break;
@@ -34,7 +37,8 @@ public:
 			}
 			break;
 		case AuditionEnd::KeyboardWhenAuditioning:
-			if (getRootUI() == &keyboardScreen && currentUIMode == UI_MODE_AUDITIONING
+			if (getRootUI() == &keyboardScreen
+			    && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
 			    && !gui::ui::engine_mode_active()) {
 				keyboardExitAuditionMode();
 			}

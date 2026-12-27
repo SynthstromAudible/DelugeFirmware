@@ -9,11 +9,13 @@
 #include "gui/ui/shell_host_ui.h"
 #include "ports/clip_edits.h"
 #include "ports/drum_creator.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/drum_type.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "storage/load/randomize_drums.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 
 #include "definitions_cxx.hpp"
@@ -45,6 +47,8 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 
 #include "storage/multi_range/multisample_range.h"
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -255,7 +259,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 	it("randomizes nothing for a drum with no sample, and starts the walk for one with a sample", _ {
 		ne::TwinRun run{ne::SongKind::KIT};
 		run.begin();
-		const uint32_t mode = currentUIMode;
+		const deluge::ui::shell::Gestures before = deluge::ports::view::gestures();
 		Drum* drum = kit().selected_drum();
 		expect(drum).not_().to_be_null();
 		if (drum == nullptr) {
@@ -263,7 +267,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		}
 		expect(deluge::storage::load::drum_is_randomizable(drum)).to_be_false();
 		expect(creator().randomize(current_clip())).to_be_false();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(mode);
+		expect(deluge::ports::view::gestures().bits()).to_equal(before.bits());
 
 		MultiRange* range = static_cast<SoundDrum*>(drum)->sourceResources[0].getOrCreateFirstRange();
 		expect(range).not_().to_be_null();
@@ -273,10 +277,10 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		range->getAudioFileHolder()->filePath = "SAMPLES/NONE.WAV";
 		expect(deluge::storage::load::drum_is_randomizable(drum)).to_be_true();
 		expect(creator().randomize(current_clip())).to_be_true();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(static_cast<uint32_t>(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES));
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Loading)).to_be_true();
 		deluge::storage::load::randomizeDrums.cancelWalk();
 		range->getAudioFileHolder()->filePath.clear();
-		currentUIMode = mode;
+		deluge::ui::scenes::spec::set_load_gate(false);
 	});
 });
 // clang-format on

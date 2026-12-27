@@ -5,7 +5,6 @@
 #include "ports/track_audition.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -19,9 +18,11 @@
 #include "ports/arrangement_rows.h"
 #include "ports/board.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/track_audition.h"
+#include "ui/shell/gesture.h"
 
 import std.compat;
 import deluge.base.text.ascii;
@@ -87,10 +88,12 @@ public:
 	void begin_audition(project::TrackId track) override { begin_track_audition(track); }
 	void end_audition(project::TrackId track) override { end_track_audition(track); }
 	void point_knobs(project::TrackId track) override { point_knobs_at_track(track); }
-	[[nodiscard]] bool knobs_stuttering() const override { return ::isUIModeActive(UI_MODE_STUTTERING); }
+	[[nodiscard]] bool knobs_stuttering() const override {
+		return deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
+	}
 	void end_knobs_stutter() override {
 		// Only a stutter the knobs hold ends.
-		if (::isUIModeActive(UI_MODE_STUTTERING)) {
+		if (deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)) {
 			deluge::ports::end_knobs_stutter();
 		}
 	}

@@ -145,6 +145,7 @@
 #include "ports/note_row_edits.h"
 #include "ports/note_writes.h"
 #include "ports/song_clip_timeline.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/param_reads.h"
@@ -184,6 +185,7 @@
 #include "storage/value_tree_deserializer.h"
 #include "support/cable_invariant.h"
 #include "support/cc_invariant.h"
+#include "support/held_gestures.h"
 #include "support/lane_stacks.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
@@ -194,6 +196,7 @@
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/gesture.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
 #include "util/render_model_writes.h"
@@ -9395,12 +9398,12 @@ void stutterRateDetentByStateTarget(Song* song) {
 					next.stutter.quantized = quantized;
 					deluge::model::storeEffects(effects, next);
 					if (stuttering) {
-						enterUIMode(UI_MODE_STUTTERING);
+						deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Stuttering);
 					}
-					const bool marked = deluge::model::stutterRateIndicatesMiddle(effects.effects().stutter,
-					                                                              isUIModeActive(UI_MODE_STUTTERING));
+					const bool marked = deluge::model::stutterRateIndicatesMiddle(
+					    effects.effects().stutter, deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering));
 					if (stuttering) {
-						exitUIMode(UI_MODE_STUTTERING);
+						deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::Stuttering);
 					}
 					const bool quantized_now = follows_song ? song_quantized : quantized;
 					// The knobs' own rule for the turn's detent (`ModKnobs::turn`).

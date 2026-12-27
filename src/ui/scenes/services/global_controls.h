@@ -186,6 +186,7 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/learn_mode.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
@@ -216,7 +217,7 @@ public:
 	/// to grow a name for it: every test here is against a *specific* mode, so `Other` correctly
 	/// fails all of them.
 	enum class UiMode : uint8_t {
-		None,          ///< `UI_MODE_NONE` (`gui/ui/ui.h`, which is 0).
+		None,          ///< `UI_MODE_NONE` (`origin/main:src/deluge/gui/ui/ui.h`, which is 0).
 		MidiLearn,     ///< `UI_MODE_MIDI_LEARN`, which `LearnMode` owns.
 		Auditioning,   ///< `UI_MODE_AUDITIONING` -- read by the `LOAD` release arm of `View::buttonAction`.
 		HoldingSave,   ///< `UI_MODE_HOLDING_SAVE_BUTTON` (`View::buttonAction` in
@@ -379,6 +380,13 @@ public:
 	/// @brief The device-level outcomes: what the USB host stack did, as a console line.
 	void on_outcome(const base::notify::Outcome& outcome) override;
 	std::optional<uint32_t> next_timer() const override;
+	/// @return SAVE or LOAD held for its chord.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::SaveHeld, holding_save_);
+		held.set(shell::Gesture::LoadHeld, holding_load_);
+		return held;
+	}
 	/// @brief The grid while the clip-arm flash is armed: its phase's readers are pad renderers. Nothing otherwise.
 	deluge::ui::shell::Scene::RepaintSurfaces timer_repaints() const override {
 		return {.oled = false, .grid = clip_arm_flash_deadline_ms_.has_value()};

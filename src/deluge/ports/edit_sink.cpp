@@ -6,7 +6,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "instruments/classic/cables.h"
@@ -64,6 +63,7 @@
 #include "ports/error_code.h"
 #include "ports/ports.h"
 #include "ports/take_visit.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "project/baseline_address.h"
 #include "project/clip_address.h"
@@ -722,14 +722,10 @@ bool HostEditSink::write_effect(const deluge::ui::scenes::bind::EffectOwner& own
 std::optional<deluge::ui::controls::MidiCcChoice>
 HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32_t knob, bool on) {
 	if (!on) {
-		// Another mode may be held over the choice (a held horizontal encoder): end only this one
-		if (gui::ui::ui_mode_held(UI_MODE_SELECTING_MIDI_CC)) {
-			exitUIMode(UI_MODE_SELECTING_MIDI_CC);
-		}
 		return std::nullopt;
 	}
 	const auto* midi = std::get_if<deluge::ui::scenes::bind::MidiFocus>(&focus.owner);
-	if (currentSong == nullptr || midi == nullptr || !midi->clip || !gui::ui::ui_mode_is(UI_MODE_NONE)
+	if (currentSong == nullptr || midi == nullptr || !midi->clip || !deluge::ports::view::none_held()
 	    || gui::ui::engine_mode_active() || !gui::ui::clip_minder_current()) {
 		return std::nullopt;
 	}
@@ -752,7 +748,6 @@ HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32
 		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, *lane);
 		automated = found && found->auto_param != nullptr && !bridge::doc_of(*found)->nodes().empty();
 	}
-	gui::ui::set_ui_mode(UI_MODE_SELECTING_MIDI_CC);
 	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);
 	// The CC as the current MIDI output's device names it, as a MIDI track's own CC names read
 	etl::string<30> name;

@@ -1,7 +1,6 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/ui.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
@@ -25,6 +24,7 @@
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/midi_learn.h"
+#include "ui/shell/gesture.h"
 #include "util/sound_menu_open.h"
 
 import std.compat;
@@ -56,7 +56,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 	        kit && clip.affectEntire
 	        && !(deluge::ports::view::root_takes_input()
 	             && deluge::ports::view::root().view == deluge::ui::scenes::RootContext::InstrumentClip),
-	    .scale_mode_button = currentUIMode == UI_MODE_SCALE_MODE_BUTTON_PRESSED,
+	    .scale_mode_button = deluge::ports::view::held(deluge::ui::shell::Gesture::ScaleButtonHeld),
 	    .selecting_ranges = selecting_ranges,
 	    .note_row_editor = deluge::ports::note_edit::note_row_editor_open(),
 	    .active =

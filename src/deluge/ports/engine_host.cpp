@@ -60,6 +60,7 @@
 #include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/output_type_leds.h"
 #include "ui/scenes/services/song_readouts.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "util/functions.h"
@@ -96,24 +97,27 @@ public:
 	}
 };
 
+/// Whether a load holds the UI (`load_gate_closed`).
+PLACE_SDRAM_BSS bool g_load_gate_closed;
+
 void onGateChanged(const base::notify::GateOutcome& gate) {
 	using base::notify::GateOwner;
 	switch (gate.owner) {
 	case GateOwner::SongLoad:
 	case GateOwner::ClearSong:
-		currentUIMode = gate.closed ? UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES : UI_MODE_NONE;
+		g_load_gate_closed = gate.closed;
 		return;
 	case GateOwner::InstrumentLoad:
 	case GateOwner::FolderImport:
 	case GateOwner::SampleClaim:
 	case GateOwner::RandomizeDrums:
+		// Clear-song and song-load hold the same gate: a load's or an import's opening never releases the song load's
+		// while its swap is under way.
 		if (gate.closed) {
-			currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+			g_load_gate_closed = true;
 		}
-		// Clear-song and song-load close the same mode: only the load's or import's own is released, and never the
-		// song load's while its swap is under way.
-		else if (currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !storage::load::songLoader.arm_engaged()) {
-			currentUIMode = UI_MODE_NONE;
+		else if (!storage::load::songLoader.arm_engaged()) {
+			g_load_gate_closed = false;
 		}
 		return;
 	default:
@@ -196,7 +200,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		return;
 	case FollowUp::EndKnobsStutter:
 		// Only a stutter the knobs hold ends.
-		if (isUIModeActive(UI_MODE_STUTTERING)) {
+		if (deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)) {
 			end_knobs_stutter();
 		}
 		return;
@@ -380,11 +384,19 @@ void takeUndone(const base::notify::ClipOutcome& take) {
 
 } // namespace
 
+bool load_gate_closed() {
+	return g_load_gate_closed;
+}
+
+bool load_gate_holds_ui() {
+	return g_load_gate_closed && !storage::load::songLoader.arm_engaged();
+}
+
 void handleOutcome(const base::notify::Outcome& outcome) {
 	using base::notify::OutcomeKind;
 	switch (outcome.kind) {
 	case OutcomeKind::SongReleasing:
-		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		g_load_gate_closed = true;
 		indicator_leds::setLedState(IndicatorLED::LOAD, false);
 		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		return;
@@ -398,7 +410,7 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 	case OutcomeKind::SongLoaded:
 		PadLEDs::doGreyoutInstantly(); // faded out by the new song's first render
 		setUIForNewSong(currentSong);
-		currentUIMode = UI_MODE_NONE;
+		g_load_gate_closed = false;
 		return;
 	case OutcomeKind::SongFellBack: {
 		const auto* fell = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
@@ -500,17 +512,13 @@ storage::load::RandomizeRequest randomize_request() {
 	    .kit = kit,
 	    .instrumentClip = clip,
 	    .randomizeAll = deluge::ports::board::held(deluge::ui::shell::ButtonId::AffectEntire),
-	    .auditioning = isUIModeActive(UI_MODE_AUDITIONING),
+	    .auditioning = deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning),
 	    .auditioned = ports::note_edit::auditioned_rows(),
 	    .selectedDrum = kit->selected_drum(),
 	};
 }
 
 ActionResult randomize_drum_samples() {
-	if (isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON)) {
-		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
-	}
-
 	// The rows are chosen as the gesture is pressed: the walk spans ticks, and never reads the live state again
 	const storage::load::RandomizeRequest request = randomize_request();
 	InstrumentClip& clip = *request.instrumentClip;
@@ -544,7 +552,7 @@ ActionResult randomize_drum_samples() {
 model::output_swaps::SwapContext swap_context() {
 	// A record count-in or a running stem export held the UI mode in `main`, which no swap runs under.
 	return {.ui_idle = !deluge::gui::ui::engine_mode_active()
-	                   && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_CLIP_PRESSED_IN_SONG_VIEW),
+	                   && deluge::ports::view::held_within({deluge::ui::shell::Gesture::ClipHeld}),
 	        .from_song_view = deluge::ports::view::root_is(deluge::ui::scenes::session::kSessionSceneKind)};
 }
 

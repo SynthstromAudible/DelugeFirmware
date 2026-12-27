@@ -31,7 +31,7 @@ App::App(deluge::ui::shell::Shell& shell)
 	deluge::ports::install_knob_resolvers(knobs_);
 	// What the ports read of the board is what the shell holds.
 	deluge::ports::board::install(&shell.lowering());
-	deluge::ports::view::install(&shell.stack());
+	deluge::ports::view::install(&shell);
 	knobs_.set_publishing(true);
 	// Which note surface owns edits is part of what the engine's decisions are made of (a menu's note editor).
 	note_edits_.set_owner_observer(&deluge::gui::ui::send_engine_decisions);
@@ -47,6 +47,7 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 	shell_.lowering().set_hold_time_ms(
 	    static_cast<uint16_t>(static_cast<uint32_t>(FlashStorage::holdTime) * 1000u / kSampleRate));
 	if (board_host_ != nullptr && board_host_(shell_, now_ms)) {
+		deluge::gui::ui::send_engine_decisions();
 		return std::nullopt;
 	}
 	shell_.lowering().set_exporting(exporting_ != nullptr && exporting_());
@@ -74,7 +75,10 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 			shell_.on_encoder_edges(static_cast<uint8_t>(i), runs[r].edges, now_ms, runs[r].time_us);
 		}
 	}
-	return tick_(shell_, now_ms, fed);
+	const std::optional<uint32_t> wake = tick_(shell_, now_ms, fed);
+	// What the pass left held decides what the engine may do until the next.
+	deluge::gui::ui::send_engine_decisions();
+	return wake;
 }
 
 std::optional<uint32_t> App::shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool /*fed*/) {

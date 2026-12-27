@@ -35,6 +35,7 @@
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
 #include "storage/flash_storage.h"
+#include "support/held_gestures.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
@@ -50,7 +51,6 @@
 #include "ui/widgets/core/input.h"
 
 #include "board_config.h"
-#include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action.h"
@@ -271,7 +271,7 @@ struct Rig {
 	    : profile(p), fake(board, p), shell(fake, p, reg, deluge::ui::shell::Services{},
 		                                    ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		ensure_display();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::ui::scenes::spec::make_current(
 		    f.song);                    // the app's sink and facts resolve the clip's address in the current song
 		f.song->setCurrentClip(f.clip); // a length undo finds its clip as the current one
@@ -314,7 +314,7 @@ struct Rig {
 		FlashStorage::flashCursor = saved_flash_cursor;
 		playbackHandler.playbackState = saved_playback_state;
 		currentlyActioningSwungTickOrResettingPlayPos = saved_swung_latch;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		f.song->setCurrentClip(nullptr);
 		deluge::ui::scenes::spec::make_current(saved_song);
 	}

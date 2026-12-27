@@ -20,27 +20,28 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/play_request.h"
 #include "storage/flash_storage.h"
-#include "storage/load/song_loader.h"
 
 import std.compat;
 
 namespace deluge::gui::ui {
 
 namespace {
-/// The UI modes notes record in, besides none: what `origin/main:src/deluge/playback/playback_handler.cpp`'s
-/// `noteRecordingUIModes` lists but for the count-in and the stem export, which are no UI mode here (the engine reads
-/// them itself).
-constexpr uint32_t kNoteRecordingModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING, 0};
+using deluge::ports::view::Gesture;
+using deluge::ports::view::Gestures;
 
-/// The UI modes a stutter begins in, besides none: `stutterUIModes` of
-/// `origin/main:src/deluge/model/mod_controllable/mod_controllable_audio.cpp` `ModControllableAudio::beginStutter`,
-/// less `UI_MODE_HOLDING_ARRANGEMENT_ROW`, which this tree does not define. The count-in and the stem export are no UI
-/// mode here: the engine refuses a stutter during either itself.
-constexpr uint32_t kStutterModes[] = {UI_MODE_CLIP_PRESSED_IN_SONG_VIEW, UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-                                      UI_MODE_AUDITIONING, 0};
+/// What notes record while held: `origin/main:src/deluge/playback/playback_handler.cpp`'s `noteRecordingUIModes` but
+/// for the count-in and the stem export, which the engine reads itself, and the zoom and scroll, which hold nothing
+/// here.
+constexpr Gestures kNoteRecordingGestures{Gesture::Auditioning};
+
+/// What a stutter begins while held: `stutterUIModes` of
+/// `origin/main:src/deluge/model/mod_controllable/mod_controllable_audio.cpp` `ModControllableAudio::beginStutter`.
+/// The count-in and the stem export are the engine's: it refuses a stutter during either itself.
+constexpr Gestures kStutterGestures{Gesture::ClipHeld, Gesture::ArrangementRowHeld, Gesture::Auditioning};
 
 /// Whether the UI has no overlay up that an undo step is not meant for: it shows the root; or the note editor, the
 /// note-row editor, the pattern load or the scale list is up, whose edits are undoable. An empty stack (a song load)
@@ -52,9 +53,9 @@ bool steps_allowed_by_ui() {
 } // namespace
 
 void send_engine_decisions() {
-	playbackHandler.set_note_recording_allowed(isUIModeWithinRange(kNoteRecordingModes));
+	playbackHandler.set_note_recording_allowed(deluge::ports::view::held_within(kNoteRecordingGestures));
 	actionLogger.set_steps_allowed(steps_allowed_by_ui());
-	deluge::model::set_stutter_allowed(isUIModeWithinRange(kStutterModes));
+	deluge::model::set_stutter_allowed(deluge::ports::view::held_within(kStutterGestures));
 	deluge::gui::ui::send_step_gates();
 }
 
@@ -62,46 +63,13 @@ bool engine_mode_active() {
 	return playbackHandler.count_in_active() || stemExport.running();
 }
 
-void publish_ui_mode(uint32_t mode, bool on) {
-	if (on) {
-		enterUIMode(mode);
-	}
-	else {
-		exitUIMode(mode);
-	}
-}
-
-void set_ui_mode(uint32_t mode) {
-	currentUIMode = mode;
-}
-
-bool ui_mode_held(uint32_t mode) {
-	return isUIModeActive(mode);
-}
-
-bool ui_mode_is(uint32_t mode) {
-	return currentUIMode == mode;
-}
-
-bool loading_gate_held() {
-	return isUIModeActive(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES) && !deluge::storage::load::songLoader.arm_engaged();
-}
-
-bool loading_gate_is() {
-	return currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES && !deluge::storage::load::songLoader.arm_engaged();
-}
-
-namespace {
-/// The UI modes the RECORD toggle works in, besides none.
-constexpr uint32_t kRecordToggleModes[] = {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL, UI_MODE_AUDITIONING, 0};
-} // namespace
-
 bool record_toggle_allowed() {
-	return isUIModeWithinRange(kRecordToggleModes) && !rootUIRefusesRecordToggle() && !stemExport.running();
+	return deluge::ports::view::held_within({Gesture::Auditioning}) && !rootUIRefusesRecordToggle()
+	       && !stemExport.running();
 }
 
 bool midi_tap_allowed() {
-	return getCurrentUI() == getRootUI() && currentUIMode == UI_MODE_NONE && !engine_mode_active();
+	return getCurrentUI() == getRootUI() && deluge::ports::view::none_held() && !engine_mode_active();
 }
 
 bool reversion_allowed() {
@@ -113,13 +81,11 @@ bool loop_allowed() {
 }
 
 void end_save_load_hold() {
-	const bool save = currentUIMode == UI_MODE_HOLDING_SAVE_BUTTON;
-	currentUIMode = UI_MODE_NONE;
-	indicator_leds::setLedState(save ? IndicatorLED::SAVE : IndicatorLED::LOAD, false);
+	indicator_leds::setLedState(deluge::ports::view::held(Gesture::SaveHeld) ? IndicatorLED::SAVE : IndicatorLED::LOAD,
+	                            false);
 }
 
 void end_save_hold() {
-	currentUIMode = UI_MODE_NONE;
 	indicator_leds::setLedState(IndicatorLED::SAVE, false);
 }
 
@@ -148,7 +114,7 @@ bool root_is_song_or_arranger() {
 }
 
 void exit_midi_transpose_scale_mode_if_idle() {
-	if (engine_mode_active() || currentUIMode != UI_MODE_NONE
+	if (engine_mode_active() || !deluge::ports::view::none_held()
 	    || getRootUI()->getUIContextType() != UIType::INSTRUMENT_CLIP) {
 		return;
 	}
@@ -157,8 +123,8 @@ void exit_midi_transpose_scale_mode_if_idle() {
 
 bool device_colours_follow_clip() {
 	return !engine_mode_active()
-	       && (isUIModeActive(UI_MODE_NONE) || isUIModeActive(UI_MODE_MIDI_LEARN)
-	           || isUIModeActive(UI_MODE_CLIP_PRESSED_IN_SONG_VIEW));
+	       && deluge::ports::view::held_within(deluge::ports::view::kConcurrentGestures
+	                                           | Gestures{Gesture::MidiLearn, Gesture::ClipHeld});
 }
 
 bool knob_indicator_blinking() {
@@ -173,8 +139,7 @@ deluge::project::PlayRequest play_request() {
 	if (arrangerHoldingInstance()) {
 		held = arrangerLastInteractedArrangementPos();
 	}
-	const bool idle = (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON)
-	                  && getCurrentUI() == getRootUI();
+	const bool idle = deluge::ports::view::held_within({Gesture::XEncoderHeld}) && getCurrentUI() == getRootUI();
 	return {.restart_shortcut = restart, .held_pos = held, .allow_count_in = idle};
 }
 

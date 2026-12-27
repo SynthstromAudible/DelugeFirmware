@@ -11,8 +11,10 @@
 #include "hid/buttons.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/view.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -38,7 +40,6 @@ namespace fakelegacyui {
 
 std::vector<UI*> closed;
 int oled_redraws = 0;
-std::vector<uint32_t> modes_exited;
 int mod_encoder_actions = 0;
 int mod_button_actions = 0;
 int mod_encoder_button_actions = 0;
@@ -97,7 +98,6 @@ UI* current_ui = nullptr;
 void reset() {
 	closed.clear();
 	oled_redraws = 0;
-	modes_exited.clear();
 	mod_encoder_actions = 0;
 	mod_button_actions = 0;
 	mod_encoder_button_actions = 0;
@@ -308,15 +308,8 @@ bool isUIOpen(UI* ui) {
 	return ui == fakelegacyui::current_ui;
 }
 
-void exitUIMode(uint32_t uiMode) {
-	fakelegacyui::modes_exited.push_back(uiMode);
-}
-
-// `gui/ui/ui.cpp`'s, which `ShellHostUI::closeGuest` ends as `SoundEditor::exitCompletely` does.
-UiModeWord currentUIMode;
-
-// `gui/ui/legacy_ui_modes.cpp`'s: this suite links no engine to tell, so a write of the mode tells nobody, and no
-// engine runs a count-in or a stem export.
+// `gui/ui/legacy_ui_modes.cpp`'s: this suite links no engine to tell, and no engine runs a count-in or a stem
+// export.
 namespace deluge::gui::ui {
 void send_engine_decisions() {
 }
@@ -325,12 +318,13 @@ bool engine_mode_active() {
 }
 } // namespace deluge::gui::ui
 
-// `ui.cpp`'s list and check, which `ShellHostUI::selectEncoderAction` gates the menu's
-// turns on. This suite never sets a UI mode, and with none on every list admits it.
-const uint32_t selectEncoderUIModes[] = {0};
-bool isUIModeWithinRange(const uint32_t* /*modes*/) {
+// `ports/view.cpp`'s, which `ShellHostUI::selectEncoderAction` gates the menu's turns on. Nothing is held in this
+// suite, so every gate admits.
+namespace deluge::ports::view {
+bool held_within(deluge::ui::shell::Gestures /*allowed*/) {
 	return true;
 }
+} // namespace deluge::ports::view
 
 void renderUIsForOled() {
 	fakelegacyui::oled_redraws++;
@@ -543,9 +537,6 @@ void forgetMenuContext() {
 }
 
 void forgetShellServicesSong() {
-}
-
-void mirrorShellLearnUiMode() {
 }
 
 void endShellRecorderTakeForTeardown() {

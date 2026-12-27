@@ -43,6 +43,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/note_address.h"
 #include "project/param_address.h"
 #include "project/param_layers.h"
@@ -51,6 +52,7 @@
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
+#include "support/held_gestures.h"
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
 
@@ -129,6 +131,7 @@
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"
+#include "ui/shell/gesture.h"
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
@@ -1828,7 +1831,8 @@ void editLeg() {
 		auto* track = static_cast<AudioOutput*>(g_audio->output);
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE);
 		deluge::model::beginStutter(*track->effectsOwner(), g_audio->paramManager);
-		const bool first = stutter.isStuttering(*track->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
+		const bool first = stutter.isStuttering(*track->effectsOwner()->core)
+		                   && deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		renderBlocks(20);
 		const auto rate = static_cast<uint32_t>(
 		    deluge::model::stutterRate(&g_clip->paramManager, 0, currentSong->getInputTickMagnitude(),
@@ -1840,7 +1844,7 @@ void editLeg() {
 		renderBlocks(20);
 		deluge::model::endStutter(&g_clip->paramManager);
 		renderBlocks(5);
-		const bool ended = !stutter.active() && !isUIModeActive(UI_MODE_STUTTERING);
+		const bool ended = !stutter.active() && !deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		const bool noted = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE) >= notedBefore + 3;
 		printf("CG-STUTTERHANDOFF first=%d second=%d ended=%d noted=%d\n", first ? 1 : 0, second ? 1 : 0, ended ? 1 : 0,
 		       noted ? 1 : 0);
@@ -1868,7 +1872,7 @@ void editLeg() {
 		deluge::model::beginStutter(*g_kit->effectsOwner(), g_clip->paramManager);
 		const bool injected = quantized && !deluge::memory::allocationFailurePending();
 		const bool stuttering = stutter.active();
-		const bool uiMode = isUIModeActive(UI_MODE_STUTTERING);
+		const bool uiMode = deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		const bool restored =
 		    deluge::players::shownValue(*unpatched, deluge::modulation::params::UNPATCHED_STUTTER_RATE) == before
 		    && stutter.lastQuantizedKnobDiff == 0;
@@ -1899,7 +1903,7 @@ void editLeg() {
 		AudioEngine::retire(static_cast<Output*>(lone));
 		renderBlocks(3);
 		AudioEngine::reclaimRetired();
-		const bool ended = !stutter.active() && !isUIModeActive(UI_MODE_STUTTERING);
+		const bool ended = !stutter.active() && !deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		const bool cleared = stutter.lastQuantizedKnobDiff == 0 && stutter.valueBeforeStuttering == 0;
 		printf("CG-STUTTERDELETE began=%d ended=%d cleared=%d\n", began ? 1 : 0, ended ? 1 : 0, cleared ? 1 : 0);
 		fflush(stdout);
@@ -1912,8 +1916,8 @@ void editLeg() {
 		// from the outgoing song before it is retired.
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE);
 		deluge::model::beginStutter(*g_kit->effectsOwner(), g_clip->paramManager);
-		const bool began =
-		    currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
+		const bool began = currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core)
+		                   && deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		renderBlocks(20);
 		Song* const outgoing = currentSong;
 		AudioEngine::songSwapAboutToHappen();
@@ -1930,7 +1934,7 @@ void editLeg() {
 		AudioEngine::retire(outgoing);
 		AudioEngine::awaitRetired();
 		setUIForLoadedSong(currentSong);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		// The scenario goes on in the new song.
 		g_kit = nullptr;
 		g_clip = nullptr;
@@ -1948,8 +1952,8 @@ void editLeg() {
 		// the accept, so only the hand-over it notes can be read.
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::STUTTER_TAPE);
 		deluge::model::beginStutter(*g_kit->effectsOwner(), g_clip->paramManager);
-		const bool began =
-		    currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core) && isUIModeActive(UI_MODE_STUTTERING);
+		const bool began = currentSong->live.stutter.isStuttering(*g_kit->effectsOwner()->core)
+		                   && deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 		renderBlocks(20);
 		deluge::storage::load::clearSong();
 		// The begin noted one hand-over and the end, before the old song was let go, another.

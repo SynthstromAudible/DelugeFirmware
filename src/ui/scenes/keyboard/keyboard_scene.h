@@ -21,6 +21,7 @@
 #include "ui/scenes/keyboard/notes.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/note_keyboard.h"
@@ -80,6 +81,12 @@ public:
 	void reset();
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kKeyboardSceneKind; }
+	/// @return Auditioning from a pad's note sounding until the last pad lets go.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::Auditioning, audition_sounded_);
+		return held;
+	}
 	[[nodiscard]] RootFacts root_facts() const override;
 	void root_focus_regained() override;
 	/// @brief Every pad plays or sets something the moment it is pressed: the main pads notes, the sidebar a column.
@@ -175,7 +182,10 @@ private:
 	bool name_only_ = false;
 	bool clip_led_restart_ = false; ///< the blink starts lit now, as legacy's `blinkLed` starts one
 	bool x_enc_held_ = false;
-	bool scale_held_ = false;   ///< SCALE down (legacy's `UI_MODE_SCALE_MODE_BUTTON_PRESSED`)
+	bool scale_held_ = false; ///< SCALE down (legacy's `UI_MODE_SCALE_MODE_BUTTON_PRESSED`)
+	/// A held pad's note sounded (a row playing its sequence sounds none), until the last pad lets go or the audition
+	/// is ended (`exit_audition`): what the UI holds as an audition.
+	bool audition_sounded_ = false;
 	bool scale_toggle_ = false; ///< SCALE's release toggles scale mode: nothing else used the hold
 	uint32_t scale_pressed_ms_ = 0;
 	std::array<uint8_t, kHeight> flashed_ticks_ = [] {

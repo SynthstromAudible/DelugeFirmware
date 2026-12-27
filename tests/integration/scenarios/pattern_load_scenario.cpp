@@ -53,6 +53,7 @@
 #include "ports/song_clip_timeline.h"
 #include "storage/load/pattern_loader.h"
 #include "storage/storage_manager.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/timeline/timeline.h"
@@ -224,7 +225,7 @@ bool patternBrowserOnTop() {
 
 /// Open the pattern browser on the clip, as the clip view's LOAD gesture does.
 bool openBrowser(const char* leg) {
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	const bool opened = deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
 	deluge::harness::guestTick();
 	printf("PT-OPEN leg=%s opened=%d browserOnTop=%d\n", leg, opened ? 1 : 0, patternBrowserOnTop() ? 1 : 0);

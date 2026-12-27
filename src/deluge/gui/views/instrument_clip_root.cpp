@@ -23,6 +23,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_root_view.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -156,13 +157,12 @@ InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, Outpu
 }
 
 void instrumentClipCancelAllAuditioning() {
-	if (!isUIModeActive(UI_MODE_AUDITIONING)) {
+	if (!deluge::ports::view::held(deluge::ports::view::Gesture::Auditioning)) {
 		return;
 	}
 	deluge::ports::note_edit::end_auditions();
 	// Every row now let go, each still sounding is silenced
 	deluge::ports::auditions().reassess_all(deluge::ports::current_audition_clip());
-	exitUIMode(UI_MODE_AUDITIONING);
 	redraw_scene();
 }
 

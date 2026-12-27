@@ -41,6 +41,7 @@
 #include "model/song/song.h"
 #include "ports/engine_host.h"
 #include "storage/save/view_record.h"
+#include "support/held_gestures.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -177,7 +178,7 @@ struct Guard {
 	Guard& operator=(const Guard&) = delete;
 	~Guard() {
 		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);

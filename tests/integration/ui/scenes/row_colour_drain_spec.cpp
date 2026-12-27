@@ -9,6 +9,7 @@
 #include "model/edits/scale_change_request.h"
 #include "project/note_params.h"
 #include "support/clip_note_rig.h"
+#include "support/held_gestures.h"
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
@@ -35,6 +36,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 
@@ -142,17 +144,17 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 
 	it("takes the colours to follow the clip with no mode set, in learn, and with a clip pressed in the song view, and not in other modes", _ {
 		OnClipView on;
-		const uint32_t saved = currentUIMode;
-		currentUIMode = UI_MODE_NONE;
+		const deluge::ui::shell::Gestures saved = deluge::ui::scenes::spec::staged();
+		deluge::ui::scenes::spec::stage({});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
-		currentUIMode = UI_MODE_MIDI_LEARN;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(1);
-		currentUIMode = UI_MODE_EXPLODE_ANIMATION;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::ClipTransition});
 		expect(static_cast<int>(deluge::gui::ui::device_colours_follow_clip())).to_equal(0);
 		expect(static_cast<int>(coloursFollowClipNow())).to_equal(0, "a hook fired outside the UI asks the same");
-		currentUIMode = saved;
+		deluge::ui::scenes::spec::stage(saved);
 	});
 
 	it("raises the fact for a row's colour shift, firing the hook only at the drain", _ {

@@ -60,8 +60,8 @@ enum class ShortcutPadGate : uint8_t {
 };
 
 /// @brief `potentialShortcutPadAction`'s gate for a press inside the main grid: SHIFT, or else an audition held over
-///        the instrument clip view; then the UI modes it allows, `UI_MODE_AUDITIONING` and
-///        `UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR`, outside which the press is swallowed.
+///        the instrument clip view; then what it allows held, nothing or only an audition or a held AFFECT ENTIRE
+///        (`Auditioning`, `AffectEntireHeld`), outside which the press is swallowed.
 /// @param shift Whether SHIFT is held (`Buttons::isShiftButtonPressed()`).
 ShortcutPadGate shortcutPadGate(bool shift);
 

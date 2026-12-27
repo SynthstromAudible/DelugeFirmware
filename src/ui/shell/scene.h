@@ -1,5 +1,6 @@
 #pragma once
 #include "base/notify/dirty_set.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
@@ -736,6 +737,9 @@ public:
 	/// @return True for a root view; false (the default) for every overlay, menu, browser and
 	///         editor.
 	virtual bool is_root() const { return false; }
+
+	/// @return What this scene is in the middle of, from its own state (`gesture.h`): none by default.
+	[[nodiscard]] virtual Gestures gestures() const { return {}; }
 	/// @}
 
 	/// @brief Whether this scene's own screen shows @p what as it stands, so that a request to show it needs no popup.

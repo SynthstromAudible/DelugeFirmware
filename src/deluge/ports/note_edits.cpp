@@ -16,7 +16,6 @@
 #include "ports/note_writes.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
@@ -616,7 +615,6 @@ void forget_ended_presses() {
 void close_edit_presses_if_none() {
 	if (ports::note_edit::count() == 0) {
 		deluge::ports::set_mod_region();
-		exitUIMode(UI_MODE_NOTES_PRESSED);
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 	}
 }

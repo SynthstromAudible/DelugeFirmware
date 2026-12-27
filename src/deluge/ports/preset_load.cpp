@@ -164,7 +164,7 @@ public:
 	}
 
 	[[nodiscard]] bool ui_mode_set() const override {
-		return currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active();
+		return !deluge::ports::view::none_held() || deluge::gui::ui::engine_mode_active();
 	}
 	[[nodiscard]] bool root_shows_audition() const override { return deluge::ports::root_shows_audition_pads(); }
 	void audition(uint8_t y, int32_t velocity) override { instrumentClipAuditionPad(y, velocity); }

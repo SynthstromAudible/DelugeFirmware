@@ -919,8 +919,7 @@ note editor is the instrument clip's alone.
   param selection is written through `bind::AutomationSelection`, which `AutomationFacts::selected` reads back. The
   arrangement context reads its tracks and row audition through `bind::AutomationArrangement`.
 * **The lane edits** are `bind::AutomationEdits`: a region set to a knob, a two-pad line, the knobs' region, a shift,
-  the clears, copy and paste, and a MIDI CC's rename. Each is one undo step; `begin_hold` and `end_hold` bracket a held
-  gesture.
+  the clears, copy and paste, and a MIDI CC's rename. Each is one undo step; `end_hold` closes a held gesture's.
 * **The velocity editor** reads a row's squares through `bind::VelocityFacts` and writes through `bind::VelocityEdits`.
   Every write joins the hold's open step until `end_step`. A kit under affect entire folds its rows into one, through
   `FoldStep` and `FoldBars`.
@@ -928,7 +927,7 @@ note editor is the instrument clip's alone.
   `automation_sidebar`) and `automation/present_oled.cpp` (the screen, through `views::oled::value_editor`).
 * **Shared shapes** the rest of the tree calls:
   - SCALE's arms on `bind::ClipEdits` (`enter_scale_mode`, `exit_scale_mode`, `hold_scale_button`,
-    `release_scale_button`, `root_from_row`, `learn_user_scale`), which the scene chooses and the host runs over the
+    `root_from_row`, `learn_user_scale`), which the scene chooses and the host runs over the
     current clip: the model's Edits and the device hook (`ports/scale_commands.h`), nothing shown. The entry, the
     root from a row and the learn answer a `bind::ScaleOutcome`, which the instrument clip and automation scenes show
     with `services::show_scale_outcome` (the refusal, the key, then "USER"). `ScalePresentation` says whose entry it
@@ -938,8 +937,7 @@ note editor is the instrument clip's alone.
     arranger and the automation view's arranger context, so a RECORD hold begun under one is seen by the other.
   - `bind::LaneFacts::under_grey`, `bind::TimelineLimits::loop_length`, `automation::ParamEditor::middle_y`.
   - `AutomationScene::open_on` (the entry a root switch carries), `set_controls`, `sliding()` and `finish_slides()`.
-  - `AutomationEdits::begin_hold` and `x_hold`; `AutomationSelection::view_resumed`;
-    `AutomationArrangement::row_audition_changed`.
+  - `AutomationSelection::view_resumed`.
   - `edits::HoldExpressionSet` (`model/edits/expression_set.h`), with `bridge::hold_expression_set` and
     `ParamManager::dropExpressionParamSet`: a held expression's param set is one Edit.
   - On the shell side: `InputLowering::adopt_held`, `ClipWrites::resize_clip`, the root scene's pad claim

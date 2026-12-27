@@ -14,9 +14,11 @@
 #include "ports/arrangement_rows.h"
 #include "ports/knob_focus.h"
 #include "ports/track_edits.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "project/topology/ids.h"
 #include "support/arranger_rig.h"
+#include "support/held_gestures.h"
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
 #include "support/preset_card.h"
@@ -31,6 +33,7 @@
 #include "support/scene_steps.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/views/oled/clip_name.h"
 #include "ui/views/oled/session_main.h"
@@ -490,8 +493,8 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			}
 			expect(getCurrentUI()).to_equal(static_cast<UI*>(getRootUI()));
 			expect(currentSong->getNumOutputs()).to_equal(tracks + 1);
-			expect(std::format("held {} mode {}", arranger.held_track().has_value(), static_cast<int>(currentUIMode)))
-			    .to_equal(std::format("held false mode {}", static_cast<int>(UI_MODE_NONE)));
+			expect(std::format("held {} idle {}", arranger.held_track().has_value(), deluge::ports::view::none_held()))
+			    .to_equal(std::string{"held false idle true"});
 		}
 	});
 
@@ -559,14 +562,13 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			                                               : std::string{"not held"};
 			expect(held).to_equal(let_go_first ? std::string{"not held"}
 			                                   : std::format("held t{}", std::to_underlying(ar::track(tracks))));
-			expect(static_cast<int>(currentUIMode))
-			    .to_equal(static_cast<int>(let_go_first ? UI_MODE_NONE : UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION));
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::ArrangementRowHeld)).to_equal(!let_go_first);
 			(void)side.frame(++at); // the held track's names, drawn at the shell's tick
 			expect(screen() != before).to_equal(!let_go_first);
 			if (!let_go_first) {
 				board_pad(kAudition, row, 0);
 				expect(arranger.held_track().has_value()).to_be_false("let go");
-				expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+				expect(deluge::ports::view::none_held()).to_be_true();
 				// The automation view draws its own screen again on the shell's next frame.
 				(void)side.frame(++at);
 				expect(screen()).to_equal(before);
@@ -596,10 +598,9 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		const auto row = static_cast<uint8_t>(currentSong->getNumOutputs() - currentSong->persistentView.arrangementYScroll);
 		board_pad(kAudition, row, 64); // the automation view hands it to the arranger
 		ar::settle_loads();
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION),
-		                                                 "the arranger holds the track it made");
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::ArrangementRowHeld)).to_be_true("the arranger holds the track it made");
 		// The hold ends as the view is left with the pad down: the release lands under the arranger.
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		tap(ButtonId::Session);
 		ar::ShimSide::back_to_arranger(arrangerView);
 		board_pad(kAudition, row, 0);

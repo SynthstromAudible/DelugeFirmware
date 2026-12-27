@@ -11,6 +11,7 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
@@ -29,6 +30,7 @@
 #include "ports/knob_focus.h"
 #include "ports/performance_root.h"
 #include "ports/root_views.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
@@ -235,7 +237,7 @@ void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
 void updateCompressorLeds() {
 	static int counter = 0;
 	// A record count-in or a running stem export held the UI mode `main` reads here as busy.
-	if (currentUIMode != UI_MODE_NONE || deluge::gui::ui::engine_mode_active()) {
+	if (!deluge::ports::view::none_held() || deluge::gui::ui::engine_mode_active()) {
 		return;
 	}
 	// The compressor view is the song's: the meter is the master compressor's.
@@ -277,7 +279,7 @@ void arranger_to_session_holding(deluge::project::ClipAddress address, uint8_t x
 	const int32_t row = index - currentSong->persistentView.songViewYScroll;
 	arranger_to_session();
 	// The rows hold the clip under the pad still pressed, its release doing nothing; the grid holds none.
-	currentUIMode = UI_MODE_NONE;
+	deluge::gui::end_clip_transition_hold();
 	if (currentSong->persistentView.sessionLayout == SessionLayoutType::SessionLayoutTypeRows && index >= 0) {
 		deluge::ui::scenes::session::session_scene().take_held_clip(address, x, y, row);
 	}

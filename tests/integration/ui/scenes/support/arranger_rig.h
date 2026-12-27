@@ -13,6 +13,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
+#include "gui/views/clip_transition_running.h"
 #include "gui/views/clip_view_transitions.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/performance_root.h"
@@ -26,6 +27,7 @@
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
+#include "support/held_gestures.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
 #include "support/root_input.h"
@@ -285,16 +287,10 @@ inline void settle_loads() {
 }
 
 /// @brief The view: the root and current UI (`ui_letter`, `p` the performance view, `a` the arranger), the animation
-///        under way (the transition's UI mode, `-` for none) and the current clip's id.
+///        under way (`spec::transition_name`, `-` for none) and the current clip's id.
 [[nodiscard]] inline std::string view_digest() {
 	const auto letter = [](const UI* ui) { return ui == &performanceView ? 'p' : note_edit::ui_letter(ui); };
-	std::string anim = "-";
-	for (const uint32_t mode : {UI_MODE_EXPLODE_ANIMATION, UI_MODE_IMPLODE_ANIMATION, UI_MODE_AUDIO_CLIP_EXPANDING,
-	                            UI_MODE_AUDIO_CLIP_COLLAPSING, UI_MODE_ANIMATION_FADE}) {
-		if (isUIModeActive(mode)) {
-			anim = std::format("{:x}", mode);
-		}
-	}
+	const std::string_view anim = deluge::ui::scenes::spec::transition_name(deluge::gui::clip_transition_hold());
 	const Clip* const clip = currentSong->getCurrentClip();
 	return std::format("root={} ui={} anim={} clip={}", letter(getRootUI()), letter(getCurrentUI()), anim,
 	                   clip != nullptr ? std::format("c{}", clip->id()) : std::string{"-"});
@@ -623,7 +619,7 @@ public:
 		for (const TimerName t : kArrangerTimers) {
 			uiTimerManager.unsetTimer(t);
 		}
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
 		::PadLEDs::greyoutCols = 0;
@@ -774,15 +770,13 @@ public:
 	/// @brief The arranger (@p arranger) opened again as the root when a step has left it: every UI over it taken down,
 	///        an animation under way dropped, and the arranger opened as the app opens a root.
 	static void back_to_arranger(RootUI& arranger) {
-		const bool animating = isUIModeActive(UI_MODE_EXPLODE_ANIMATION) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)
-		                       || isUIModeActive(UI_MODE_ANIMATION_FADE) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
-		                       || isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING);
+		const bool animating = deluge::gui::clip_transition_holds();
 		if (getRootUI() == &arranger && getCurrentUI() == &arranger && !animating) {
 			return;
 		}
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		uiTimerManager.unsetTimer(TimerName::MATRIX_DRIVER);
 		deluge::gui::ui::wireShellGuestServices();
 		changeRootUI(&arranger);
@@ -840,12 +834,6 @@ private:
 			if (getCurrentUI() == ui) {
 				break;
 			}
-		}
-		if (isUIModeActive(UI_MODE_HORIZONTAL_ZOOM)) {
-			exitUIMode(UI_MODE_HORIZONTAL_ZOOM);
-		}
-		if (isUIModeActive(UI_MODE_HORIZONTAL_SCROLL)) {
-			exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		}
 	}
 

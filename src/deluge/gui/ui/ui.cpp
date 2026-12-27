@@ -32,6 +32,7 @@
 #include "libdeluge/control_surface.h"
 #include "model/song/song.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 import std.compat;
 import deluge.base.profile;
 import deluge.midi.device;
@@ -57,7 +58,7 @@ void UI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 
 bool UI::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
                                     int32_t velocity) {
-	if (currentUIMode != UI_MODE_MIDI_LEARN) {
+	if (!deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn)) {
 		return false;
 	}
 	deluge::gui::ui::learnNoteOn(deluge::midi::id_of(from.device()), channelOrZone, note, velocity);
@@ -66,11 +67,11 @@ bool UI::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel
 
 bool UI::pcReceivedForMidiLearn(deluge::midi::GroupRef /*from*/, int32_t /*channel*/, int32_t /*program*/) {
 	// A program change learns nothing, but is taken while learning
-	return currentUIMode == UI_MODE_MIDI_LEARN;
+	return deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn);
 }
 
 bool UI::ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value) {
-	if (currentUIMode != UI_MODE_MIDI_LEARN) {
+	if (!deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn)) {
 		return false;
 	}
 	deluge::gui::ui::learnCc(deluge::midi::id_of(from.device()), channelOrZone, cc, value);
@@ -440,14 +441,8 @@ void doAnyPendingGridRendering() {
 		return;
 	}
 
-	bool horizontalScroll = currentUIMode == UI_MODE_HORIZONTAL_SCROLL;
-	if (currentUIMode == UI_MODE_HORIZONTAL_ZOOM) {
-		return;
-	}
 	// Make a local copy of our instructions
-	// A timeline scroll animates only the main pads; the stationary sidebar must
-	// still render clip-launch flashes. Leave main-pad redraws pending until it ends.
-	uint32_t mainRowsNow = horizontalScroll ? 0 : (whichMainRowsNeedRendering | whichMainRowsNeedRefinement);
+	uint32_t mainRowsNow = whichMainRowsNeedRendering | whichMainRowsNeedRefinement;
 	uint32_t sideRowsNow = whichSideRowsNeedRendering;
 
 	// Clear only the requests being handled, so renders can enqueue more work.
@@ -535,77 +530,9 @@ void doAnyPendingUIRendering() {
 	}
 }
 
-UiModeWord currentUIMode;
-
-bool isUIModeActive(uint32_t uiMode) {
-	if (uiMode > EXCLUSIVE_UI_MODES_MASK) {
-		return (currentUIMode & uiMode);
-	}
-	else {
-		uint32_t exclusivesOnly = currentUIMode & EXCLUSIVE_UI_MODES_MASK;
-		return (exclusivesOnly == uiMode);
-	}
-}
-
-bool isUIModeActiveExclusively(uint32_t uiMode) {
-	return (currentUIMode == uiMode);
-}
-
-const uint32_t selectEncoderUIModes[] = {UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, UI_MODE_NOTES_PRESSED,
-                                         UI_MODE_AUDITIONING, UI_MODE_STUTTERING, 0};
-
 bool rootUIRefusesRecordToggle() {
 	const RootUI* const root = getRootUI();
 	return root != nullptr && root->refuses_record_toggle();
-}
-
-// Checks that all of the currently active UI modes are within the list of modes provided. As well as making things
-// tidy, the main point of this is to still return true when more than one of the modes on the list provided is active.
-// Terminate the list with a 0.
-bool isUIModeWithinRange(const uint32_t* modes) {
-	uint32_t exclusivesOnly = currentUIMode & EXCLUSIVE_UI_MODES_MASK;
-	uint32_t nonExclusivesOnly = currentUIMode & ~EXCLUSIVE_UI_MODES_MASK;
-	while (*modes) {
-		// If looking at an exclusive mode...
-		if (*modes <= EXCLUSIVE_UI_MODES_MASK) {
-			if (*modes == exclusivesOnly) {
-				exclusivesOnly = 0;
-			}
-		}
-
-		// Or if looking at a non-exclusive mode...
-		else {
-			nonExclusivesOnly &= ~*modes;
-		}
-		modes++;
-	}
-
-	return (!exclusivesOnly && !nonExclusivesOnly);
-}
-
-bool isNoUIModeActive() {
-	return !currentUIMode;
-}
-
-// You can safely call this even if you don't know whether said UI mode is active.
-void exitUIMode(uint32_t uiMode) {
-	if (uiMode > EXCLUSIVE_UI_MODES_MASK) {
-		currentUIMode = currentUIMode & ~uiMode;
-	}
-	else {
-		if ((currentUIMode & EXCLUSIVE_UI_MODES_MASK) == uiMode) {
-			currentUIMode = currentUIMode & ~EXCLUSIVE_UI_MODES_MASK;
-		}
-	}
-}
-
-void enterUIMode(uint32_t uiMode) {
-	if (uiMode > EXCLUSIVE_UI_MODES_MASK) {
-		currentUIMode |= uiMode;
-	}
-	else {
-		currentUIMode = (currentUIMode & ~EXCLUSIVE_UI_MODES_MASK) | uiMode;
-	}
 }
 
 #if ENABLE_MATRIX_DEBUG

@@ -3,18 +3,21 @@
 ///        to "new song playing", playback's stop swaps a load still waiting on its arm, and a gate another load
 ///        releases leaves the UI mode alone while a swap is under way.
 #include "base/notify/outcome.h"
-#include "gui/ui/ui.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/render_requests.h"
 #include "ports/drum_creator.h"
 #include "ports/engine_host.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "storage/load/song_loader.h"
+#include "support/held_gestures.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 
 #include <cstdint>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -28,7 +31,7 @@ using Arm = notify::ArmState;
 /// @brief The load's arm cleared and the mode back to none, so the next example starts from no load.
 void reset() {
 	songLoader.clear_arm_state();
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 }
 
 /// @return What playback's stop answers with a load waiting on its swap and @p state its arm: whether to swap at once.
@@ -44,15 +47,16 @@ int32_t swaps_at_stop(Arm state) {
 	return swapped;
 }
 
-/// @return What the instrument load's gate release leaves of the mode @p before, with the loader's arm @p arm.
-uint32_t mode_after_release(uint32_t before, bool arm) {
-	currentUIMode = before;
+/// @return Whether the load gate, closed first, stays closed past the instrument load's release, with the loader's arm
+///         @p arm.
+bool gate_closed_after_release(bool arm) {
+	deluge::ui::scenes::spec::set_load_gate(true);
 	if (arm) {
 		songLoader.set_arm_state(Arm::Armed);
 	}
 	deluge::ports::handleOutcome(
 	    {notify::OutcomeKind::GateChanged, notify::GateOutcome{false, notify::GateOwner::InstrumentLoad}});
-	return currentUIMode;
+	return deluge::ports::load_gate_closed();
 }
 
 } // namespace
@@ -73,11 +77,11 @@ describe song_arm_state("the song load owns its arm", $ {
 		expect(static_cast<int>(songLoader.arm_engaged())).to_equal(1);
 	});
 
-	it("leaves the UI mode alone when the swap happens", _ {
-		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	it("leaves the load gate alone when the swap happens", _ {
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Loading});
 		songLoader.set_arm_state(Arm::Armed);
 		deluge::playback::songSwappedOut(nullptr);
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Loading)).to_be_true();
 	});
 
 	it("swaps a load still waiting on its arm when playback stops", _ {
@@ -88,34 +92,33 @@ describe song_arm_state("the song load owns its arm", $ {
 		expect(swaps_at_stop(Arm::Armed)).to_equal(0);
 	});
 
-	it("keeps the UI mode a swap under way holds when another load's gate is released", _ {
-		expect(mode_after_release(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES, true))
-		    .to_equal(uint32_t{UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES});
+	it("keeps the gate a swap under way holds when another load's gate is released", _ {
+		expect(gate_closed_after_release(true)).to_be_true();
 	});
 
 	it("opens the gate another load released when no swap is under way", _ {
-		expect(mode_after_release(UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES, false)).to_equal(uint32_t{UI_MODE_NONE});
+		expect(gate_closed_after_release(false)).to_be_false();
 	});
 
 	it("reports the essential-samples gate as the drum creator's loading", _ {
-		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Loading});
 		expect(static_cast<int>(deluge::ports::drum_creator().loading())).to_equal(1);
 	});
 
 	it("lets the drum creator act in a song swap's arm phase, where main's mode was not the gate's", _ {
-		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Loading});
 		songLoader.set_arm_state(Arm::Armed);
 		expect(static_cast<int>(deluge::ports::drum_creator().loading())).to_equal(0);
 	});
 
 	it("offers the mod buttons in the load's gate, up to the swap", _ {
-		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Loading});
 		songLoader.set_arm_state(Arm::Armed);
 		expect(static_cast<int>(deluge::ports::mod_button_ui_mode_in_range())).to_equal(1);
 	});
 
 	it("withholds the mod buttons once the loaded song has swapped in, as main's mode did", _ {
-		currentUIMode = UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Loading});
 		songLoader.set_arm_state(Arm::NewSongPlaying);
 		expect(static_cast<int>(deluge::ports::mod_button_ui_mode_in_range())).to_equal(0);
 	});

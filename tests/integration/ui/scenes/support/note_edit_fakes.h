@@ -487,7 +487,6 @@ struct RecordingClipEdits final : bind::ClipEdits {
 		calls.push_back(std::format("hold_scale_button {}", clip.clip_id));
 		return done;
 	}
-	void release_scale_button() override { calls.push_back("release_scale_button"); }
 	bind::ScaleOutcome root_from_row(project::ClipAddress clip, uint8_t y) override {
 		calls.push_back(std::format("root_from_row {} {}", clip.clip_id, y));
 		return scale_outcome.value_or(bind::ScaleOutcome{.ran = done});
@@ -843,10 +842,6 @@ struct RecordingDrumCreator final : bind::DrumCreator {
 	bool randomizable = true;
 	void delete_row(project::NoteRowAddress row, uint8_t y) override {
 		calls.push_back(std::format("delete_row {} y={}", describe(project::RowAddress{row}), y));
-	}
-	void hold_mode(bind::KitRowMode mode, bool held) override {
-		calls.push_back(
-		    std::format("{} {}", mode == bind::KitRowMode::AddingRow ? "adding" : "dragging", held ? "on" : "off"));
 	}
 };
 

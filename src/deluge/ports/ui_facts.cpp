@@ -3,7 +3,6 @@
 #include "extern.h"
 #include "gui/ui/root_ui.h" // IWYU pragma: keep — defines RootUI, whose pointer is compared with a UI pointer (a conversion to its base)
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
@@ -19,6 +18,7 @@
 #include "libdeluge/build_identity.h"
 #include "serialization/release_version.h"
 #include "ui/scenes/performance/performance_state.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 
 #include "serialization/semver.h"
@@ -44,7 +44,9 @@ static_assert(std::to_underlying(PerformanceEditing::Param) == std::to_underlyin
 
 class HostUiFacts final : public deluge::ui::scenes::bind::UiFacts {
 public:
-	[[nodiscard]] bool auditioning() const override { return isUIModeActive(UI_MODE_AUDITIONING); }
+	[[nodiscard]] bool auditioning() const override {
+		return deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning);
+	}
 	[[nodiscard]] bool popup_showing() const override {
 		// `display->hasPopup()` for the guest: its popups and notifications are scenes on its stack.
 		for (const deluge::ui::shell::Scene* scene : deluge::gui::ui::shellRuntime().shell().stack().scenes()) {
@@ -81,11 +83,10 @@ public:
 		                                   : BatteryLevel::Charged;
 	}
 	[[nodiscard]] std::string_view firmware_version() const override { return firmwareVersion_.view(); }
-	[[nodiscard]] bool ui_mode_none() const override { return isNoUIModeActive(); }
+	[[nodiscard]] bool ui_mode_none() const override { return deluge::ports::view::none_held(); }
 	[[nodiscard]] bool in_shortcut_pad_modes() const override {
-		static constexpr uint32_t kShortcutPadUIModes[] = {UI_MODE_AUDITIONING,
-		                                                   UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR, 0};
-		return isUIModeWithinRange(kShortcutPadUIModes);
+		return deluge::ports::view::held_within(
+		    {deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::AffectEntireHeld});
 	}
 	[[nodiscard]] bool shift_held() const override { return deluge::ports::board::shift(); }
 	[[nodiscard]] std::optional<deluge::project::PluginParam> automation_selected_param() const override {

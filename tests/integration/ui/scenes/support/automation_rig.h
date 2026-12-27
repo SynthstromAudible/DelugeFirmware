@@ -25,6 +25,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
+#include "support/held_gestures.h"
 #include "support/knob_indicators.h"
 #include "support/note_edit_rig.h"
 #include "support/popup_capture.h"
@@ -551,7 +552,7 @@ public:
 		const bool shell_over = root && shell_holds_over_view();
 		// While a pad animation runs (SESSION's collapse, an implode) the animation owns the pads, as legacy's
 		// `renderMainPads` answers by drawing nothing then.
-		if (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+		if (deluge::ui::scenes::spec::transition_leaving()) {
 			out.pads = {};
 		}
 		if (screens_over_ && shell_over) {

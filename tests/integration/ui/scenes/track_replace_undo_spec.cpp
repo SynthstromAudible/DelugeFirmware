@@ -54,6 +54,7 @@
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 
@@ -74,6 +75,8 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -1209,10 +1212,10 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		visit.land("SYNT001");
 		visit.land("SYNT002");
 		setRootUILowLevel(&instrumentClipRootView());
-		enterUIMode(UI_MODE_AUDITIONING); // a mode up on another root view: the step stays where it is
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Auditioning); // a mode up on another root view: the step stays where it is
 		visit.port.revert(Visit::at("SYNT002"));
 		run_out();
-		exitUIMode(UI_MODE_AUDITIONING);
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::Auditioning);
 		setRootUILowLevel(&arrangerView);
 		expect(visit.on_track()->name).to_equal(std::string{"SYNT002"});
 		expect(undo_steps()).to_equal(steps + 1);

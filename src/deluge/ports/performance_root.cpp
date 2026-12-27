@@ -27,9 +27,11 @@
 #include "ports/knob_focus.h"
 #include "ports/performance_root.h"
 #include "ports/root_views.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/shell/gesture.h"
 #include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 
@@ -127,26 +129,18 @@ public:
 			}
 			return;
 		}
-		if ((currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
+		if (deluge::ports::view::held_within({deluge::ui::shell::Gesture::Stuttering})
 		    && !deluge::gui::ui::engine_mode_active() && was_active && !session_used_ && !grid_pad_held) {
 			(void)deluge::model::session_model::end_arrangement_record();
 			session_used_ = false;
 		}
 	}
 
-	void end_save_load_hold() override {
-		exitUIMode(UI_MODE_HOLDING_SAVE_BUTTON);
-		exitUIMode(UI_MODE_HOLDING_LOAD_BUTTON);
-	}
-
-	[[nodiscard]] bool holding_save() const override { return isUIModeActive(UI_MODE_HOLDING_SAVE_BUTTON); }
-	[[nodiscard]] bool holding_load() const override { return isUIModeActive(UI_MODE_HOLDING_LOAD_BUTTON); }
-
 	void show_root_note_and_scale() override { currentSong->displayCurrentRootNoteAndScaleName(); }
 
 	[[nodiscard]] bool clip_may_leave() const override {
 		// A row held in the arranger's scene beneath is main's arranger UI mode, which refuses CLIP as any mode does.
-		return (currentUIMode == UI_MODE_NONE || isUIModeActive(UI_MODE_STUTTERING))
+		return deluge::ports::view::held_within({deluge::ui::shell::Gesture::Stuttering})
 		       && !deluge::gui::ui::engine_mode_active() && playbackHandler.recording != RecordingMode::ARRANGEMENT
 		       && !(in_arranger() && deluge::ui::scenes::arranger::arranger_scene().holding_row());
 	}

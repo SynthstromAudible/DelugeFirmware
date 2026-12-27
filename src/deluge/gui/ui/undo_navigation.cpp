@@ -23,6 +23,7 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/view.h"
 #include "project/edit_keep_alive.h"
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
@@ -473,14 +474,10 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 	}
 }
 
-/// The UI modes an undo or redo works in, besides none.
-constexpr uint32_t kReversionUIModes[] = {
-    UI_MODE_AUDITIONING,
-    UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-    UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
-    UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON,
-    0,
-};
+/// What an undo or redo works with held.
+constexpr deluge::ports::view::Gestures kReversionGestures{
+    deluge::ports::view::Gesture::Auditioning, deluge::ports::view::Gesture::ArrangementRowHeld,
+    deluge::ports::view::Gesture::XEncoderHeld, deluge::ports::view::Gesture::ClipHeld};
 
 /// An undo or redo runs only from an unobstructed root, in one of those modes, not while the root refuses it, and not
 /// during a record count-in or a stem export, whose modes the list does not name.
@@ -488,7 +485,7 @@ bool reversionAllowed() {
 	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
 		return false;
 	}
-	return isUIModeWithinRange(kReversionUIModes) && !engine_mode_active();
+	return deluge::ports::view::held_within(kReversionGestures) && !engine_mode_active();
 }
 
 UndoNavigation& navigation() {
@@ -531,7 +528,7 @@ void send_step_gates() {
 		return;
 	}
 	const RootUI* const root = getRootUI();
-	const bool no_mode = isNoUIModeActive();
+	const bool no_mode = deluge::ports::view::none_held();
 	ActionLogger::StepGates gates;
 	const auto made_here = [&](const Action& step) {
 		const UndoView* const view = undo_view(step);

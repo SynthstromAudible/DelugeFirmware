@@ -1,24 +1,46 @@
 #include "ports/view.h"
 
 #include "board_config.h"
+#include "gui/views/clip_transition_running.h"
+#include "model/song/song.h"
+#include "ports/engine_host.h"
+#include "ports/note_edit_seam.h"
+#include "ui/scenes/arranger/arranger_scene.h"
+#include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/root_scene.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
+#include "ui/shell/shell.h"
 
 import std.compat;
 
 namespace deluge::ports::view {
 namespace {
 
-deluge::ui::shell::SceneStack*& installed() {
-	PLACE_SDRAM_BSS static deluge::ui::shell::SceneStack* stack = nullptr;
-	return stack;
+deluge::ui::shell::Gestures& staged_gestures() {
+	PLACE_SDRAM_BSS static deluge::ui::shell::Gestures held;
+	return held;
+}
+
+deluge::ui::shell::Shell*& installed_shell() {
+	PLACE_SDRAM_BSS static deluge::ui::shell::Shell* shell = nullptr;
+	return shell;
+}
+
+deluge::ui::shell::SceneStack* installed() {
+	deluge::ui::shell::Shell* const s = installed_shell();
+	return s != nullptr ? &s->stack() : nullptr;
 }
 
 } // namespace
 
-void install(deluge::ui::shell::SceneStack* stack) {
-	installed() = stack;
+void install(deluge::ui::shell::Shell* shell) {
+	installed_shell() = shell;
+}
+
+deluge::ui::shell::Shell* shell() {
+	return installed_shell();
 }
 
 deluge::ui::shell::SceneStack* stack() {
@@ -54,6 +76,51 @@ std::optional<deluge::ui::shell::SceneKind> input_top() {
 
 bool clip_screen_current() {
 	return root_takes_input() && root().clip_minder;
+}
+
+deluge::ui::shell::Gestures gestures() {
+	using deluge::ui::shell::Gesture;
+	deluge::ui::shell::Gestures held = note_edit::gestures();
+	if (const deluge::ui::shell::Shell* const s = installed_shell(); s != nullptr) {
+		held |= s->gestures();
+	}
+	held.set(Gesture::ClipTransition, deluge::gui::clip_transition_holds());
+	// The arranger's sidebar drawn under another root (the performance view's) holds a track's audition there too.
+	const deluge::ui::shell::SceneStack* const st = installed();
+	const bool arranger_stacked =
+	    st != nullptr && std::ranges::any_of(st->scenes(), [](const deluge::ui::shell::Scene* scene) {
+		    return scene->kind() == deluge::ui::scenes::arranger::kArrangerSceneKind;
+	    });
+	if (!arranger_stacked) {
+		held |= deluge::ui::scenes::arranger::arranger_scene().gestures();
+	}
+	held.set(Gesture::Stuttering, currentSong != nullptr && currentSong->live.stutter.active());
+	held.set(Gesture::Loading, load_gate_closed());
+	return held | staged_gestures();
+}
+
+void stage(deluge::ui::shell::Gestures held) {
+	staged_gestures() = held;
+}
+
+deluge::ui::shell::Gestures staged() {
+	return staged_gestures();
+}
+
+bool held(deluge::ui::shell::Gesture g) {
+	return gestures().has(g);
+}
+
+bool none_held() {
+	return gestures().none();
+}
+
+bool held_within(deluge::ui::shell::Gestures allowed) {
+	return gestures().within(allowed);
+}
+
+bool held_only(deluge::ui::shell::Gesture g) {
+	return gestures() == deluge::ui::shell::Gestures{g};
 }
 
 } // namespace deluge::ports::view

@@ -48,6 +48,7 @@
 #include "ui/scenes/menu/voice_usage.h"
 #include "ui/scenes/menu/walk.h"
 #include "ui/scenes/services/menu_entry.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/encoder_acceleration.h"
@@ -114,6 +115,12 @@ public:
 	void reset_process_state();
 
 	deluge::ui::shell::SceneKind kind() const override;
+	/// @return AFFECT ENTIRE held over a kit row's menu.
+	[[nodiscard]] deluge::ui::shell::Gestures gestures() const override {
+		deluge::ui::shell::Gestures held;
+		held.set(deluge::ui::shell::Gesture::AffectEntireHeld, holding_affect_entire_);
+		return held;
+	}
 	void render_oled(deluge::ui::shell::SurfaceRole role, deluge::ui::widgets::oled::OledFrame& frame) override;
 	void render_grid(deluge::ui::widgets::grid::GridFrame& frame) override;
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;

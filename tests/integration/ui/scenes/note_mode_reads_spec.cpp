@@ -34,6 +34,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/note.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -72,6 +73,7 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 
 #include "support/feature_setting.h"
@@ -237,7 +239,7 @@ struct LegacyViewGuard {
 		currentPlaybackMode = &session;
 		deluge::hid::display::OLED::removePopup();
 		display = &oled_display;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		drain_notices();
 	}
 
@@ -250,7 +252,7 @@ struct LegacyViewGuard {
 		// clears the note editor's remembered selection
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().note_editor_closed();
 		deluge::gui::ui::shared_note_edit_session() = saved_session;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		// `closeAction`, not `deleteAllLogs()` -- see `note_edits_port_spec.cpp`'s `ActionLogGuard`.
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
@@ -312,7 +314,7 @@ struct LegacyViewGuard {
 		if (const std::optional<deluge::ui::scenes::services::SelectedRow> selected = session.selected_row()) {
 			session.audition_press(selected->y, selected->row);
 		}
-		enterUIMode(UI_MODE_AUDITIONING);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Auditioning);
 	}
 
 	static void drain_notices() {
@@ -699,7 +701,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 
-		exitUIMode(UI_MODE_AUDITIONING);
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::Auditioning);
 		deluge::gui::ui::shared_note_edit_session().end_auditions();
 		deluge::ui::scenes::spec::PopupCapture popups;
 		expect(row_editor_pad(0, 0, 0)).to_be_true();
@@ -1141,7 +1143,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
 		menu_scene().enter_submenu(nodes::sequence_direction);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		menu_scene().read_value_again();
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 	});

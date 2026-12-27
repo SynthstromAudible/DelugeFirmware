@@ -5,6 +5,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "unit/ui/widgets/support/frames.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -56,6 +57,12 @@ public:
 		if (seq != nullptr) {
 			exit_at = (*seq)++;
 		}
+		if (watched != nullptr) {
+			const std::span<Scene* const> stacked = watched->scenes();
+			stacked_at_exit = static_cast<int>(stacked.size());
+			stacked_self_at_exit = std::ranges::find(stacked, this) != stacked.end();
+			saw_empty_slot = std::ranges::find(stacked, nullptr) != stacked.end();
+		}
 	}
 	void on_resume() override { resumes++; }
 	bool on_reenter(const SceneId& id) override {
@@ -75,7 +82,12 @@ public:
 
 	int* seq = nullptr; ///< Shared exit-order clock, or null to not record order.
 	int exit_at = -1;   ///< When this scene last exited, from `seq`.
-	bool root = false;  ///< What `is_root()` answers.
+	/// The stack whose scenes the exit reads, as a gesture read from an exit does, or null to read none.
+	const SceneStack* watched = nullptr;
+	int stacked_at_exit = -1;          ///< How many scenes `watched` held at the last exit.
+	bool stacked_self_at_exit = false; ///< Whether this scene was among them.
+	bool saw_empty_slot = false;       ///< Whether any was an empty slot.
+	bool root = false;                 ///< What `is_root()` answers.
 	uint16_t arg = 0;
 	uint16_t restored = 0;
 	deluge::ui::widgets::grid::GreyoutMask greyout{}; ///< What `greyout_mask()` answers.
@@ -261,6 +273,18 @@ describe shell_scene_stack("shell::SceneStack", $ {
 		expect(r.a.exits).to_equal(1);
 		expect(r.p.exits).to_equal(0);
 		expect(r.p.saves).to_equal(0);
+	});
+
+	it("replace_root takes each scene off the stack before its exit, so the exit reads only what stays", _ {
+		PopupRig r;
+		r.a.watched = &r.st;
+		expect(r.st.push({kA})).to_be_true();
+		expect(r.st.push({SceneKind::Popup})).to_be_true();
+		expect(r.st.replace_root({kB})).to_be_true();
+		expect(r.a.exits).to_equal(1);
+		expect(r.a.stacked_at_exit).to_equal(0);
+		expect(r.a.stacked_self_at_exit).to_be_false();
+		expect(r.a.saw_empty_slot).to_be_false();
 	});
 
 	it("replace_root keeps an application's popup-slot scene over the new root too, unexited", _ {

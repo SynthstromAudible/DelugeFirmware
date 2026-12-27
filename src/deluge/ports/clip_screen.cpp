@@ -18,7 +18,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -35,6 +34,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/owner_key.h"
 #include "project/setting_group.h"
@@ -42,6 +42,7 @@
 #include "storage/flash_storage.h"
 #include "storage/load/instrument_load.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
+#include "ui/shell/gesture.h"
 #include "util/functions.h"
 #include "util/menu_entry.h"
 
@@ -106,10 +107,9 @@ OutputType output_type_of(project::TrackKind kind) {
 class HostClipScreen final : public deluge::ui::scenes::bind::ClipScreen {
 public:
 	[[nodiscard]] SaveLoadHold hold() const override {
-		using deluge::gui::ui::ui_mode_is;
-		return ui_mode_is(UI_MODE_HOLDING_SAVE_BUTTON)   ? SaveLoadHold::Save
-		       : ui_mode_is(UI_MODE_HOLDING_LOAD_BUTTON) ? SaveLoadHold::Load
-		                                                 : SaveLoadHold::None;
+		return deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)   ? SaveLoadHold::Save
+		       : deluge::ports::view::held(deluge::ui::shell::Gesture::LoadHeld) ? SaveLoadHold::Load
+		                                                                         : SaveLoadHold::None;
 	}
 
 	void end_hold() override { deluge::gui::ui::end_save_load_hold(); }
@@ -187,7 +187,7 @@ public:
 	}
 
 	[[nodiscard]] bool selecting_midi_cc() const override {
-		return deluge::gui::ui::ui_mode_is(UI_MODE_SELECTING_MIDI_CC);
+		return deluge::ports::view::held(deluge::ui::shell::Gesture::SelectingMidiCc);
 	}
 
 	MidiCcTurn turn_midi_cc(int8_t offset, bool select_held) override {

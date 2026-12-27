@@ -20,12 +20,14 @@
 #include "project/play_request.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
+#include "support/held_gestures.h"
 #include "support/scene_steps.h"
 
 #include <cstdint>
 #include <format>
 #include <string>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
@@ -194,9 +196,9 @@ describe play_target_spec_body("where a start plays from", $ {
 		Hand hand{side};
 		const CountIn count_in{1};
 		playbackHandler.recording = RecordingMode::NORMAL;
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		hand.tap(ButtonId::Play);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(playbackHandler.count_in_active()).to_equal(false, "a UI mode set");
 		playbackHandler.endPlayback();
 		playbackHandler.recording = RecordingMode::NORMAL;

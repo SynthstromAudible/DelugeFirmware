@@ -31,31 +31,11 @@ class RootUI;
 
 namespace deluge::gui::ui {
 /// @brief Tells the engine the decisions made of the UI's state (whether notes record now, whether an undo step may
-///        open, whether a stutter may begin), so the engine reads none of the UI. Every writer of that state calls it
-///        after its write: the UI modes (`UiModeWord`), the UI stack (`ui.cpp`), the shell's scene stack and the
-///        note-edit owner (observers installed by the shell host).
+///        open, whether a stutter may begin), so the engine reads none of the UI. The UI stack (`ui.cpp`), the shell's
+///        scene stack and the note-edit owner (observers installed by the shell host) call it on each change, and the
+///        UI job after each pass, for what scenes and services hold (`deluge::ports::view::gestures`).
 void send_engine_decisions();
 } // namespace deluge::gui::ui
-
-/// @brief The UI mode word. Reads as a `uint32_t`; every write sends the engine's decisions
-///        (`deluge::gui::ui::send_engine_decisions`), so no writer of a mode can leave one stale.
-class UiModeWord {
-public:
-	constexpr UiModeWord() = default;
-	constexpr operator uint32_t() const { return value_; }
-	UiModeWord& operator=(uint32_t mode) {
-		value_ = mode;
-		deluge::gui::ui::send_engine_decisions();
-		return *this;
-	}
-	UiModeWord& operator|=(uint32_t modes) { return *this = value_ | modes; }
-	UiModeWord& operator&=(uint32_t modes) { return *this = value_ & modes; }
-
-private:
-	uint32_t value_ = 0;
-};
-
-extern UiModeWord currentUIMode;
 
 /// Set while pad and OLED rendering (or a session-view scroll setup) is running, so a nested render or a
 /// horizontal-encoder action arriving inside it is refused rather than re-entering.
@@ -72,55 +52,6 @@ public:
 private:
 	bool& lock_;
 };
-
-// Exclusive UI modes - only one of these can be active at a time.
-#define UI_MODE_NONE 0
-#define UI_MODE_HORIZONTAL_ZOOM 2
-#define UI_MODE_VERTICAL_SCROLL 1
-#define UI_MODE_INSTRUMENT_CLIP_COLLAPSING 4
-#define UI_MODE_INSTRUMENT_CLIP_EXPANDING 5
-#define UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING 7
-#define UI_MODE_CLIP_PRESSED_IN_SONG_VIEW 9
-#define UI_MODE_MIDI_LEARN 11
-#define UI_MODE_NOTES_PRESSED 12
-#define UI_MODE_SCALE_MODE_BUTTON_PRESSED 14
-#define UI_MODE_SOLO_BUTTON_HELD 15
-// Gaps here
-#define UI_MODE_WAITING_FOR_NEXT_FILE_TO_LOAD 27
-#define UI_MODE_ADDING_DRUM_NOTEROW 28
-#define UI_MODE_CREATING_CLIP 29
-// Gaps here
-#define UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES 34
-#define UI_MODE_SELECTING_MIDI_CC 38
-#define UI_MODE_HOLDING_SECTION_PAD 40
-#define UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION 41
-#define UI_MODE_EXPLODE_ANIMATION 43
-#define UI_MODE_ANIMATION_FADE 44
-#define UI_MODE_HOLDING_BUTTON_POTENTIAL_LONG_PRESS 47
-#define UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR 48
-#define UI_MODE_HOLDING_BACKSPACE 49
-#define UI_MODE_VIEWING_RECORD_ARMING 50
-#define UI_MODE_HOLDING_SAVE_BUTTON 51
-#define UI_MODE_HOLDING_LOAD_BUTTON 52
-#define UI_MODE_AUDIO_CLIP_EXPANDING 54
-#define UI_MODE_AUDIO_CLIP_COLLAPSING 55
-#define UI_MODE_MODULATING_PARAM_HOLDING_ENCODER_DOWN 58
-#define UI_MODE_PATCHING_SOURCE_HOLDING_BUTTON_DOWN 59
-#define UI_MODE_MACRO_SETTING_UP 60
-#define UI_MODE_DRAGGING_KIT_NOTEROW 61
-#define UI_MODE_HOLDING_STATUS_PAD 62
-#define UI_MODE_IMPLODE_ANIMATION 63
-#define UI_MODE_HOLDING_SONG_BUTTON 65
-
-#define EXCLUSIVE_UI_MODES_MASK ((uint32_t)255)
-
-// Non-exclusive UI modes, which can (if the code allows) occur at the same time as other ones, including the
-// "exclusive" ones above.
-#define UI_MODE_QUANTIZE (1 << 27)
-#define UI_MODE_STUTTERING (1 << 28)
-#define UI_MODE_HORIZONTAL_SCROLL (1 << 29)
-#define UI_MODE_AUDITIONING (1 << 30)
-#define UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON ((uint32_t)1 << 31)
 
 #define LONG_PRESS_DURATION 400
 class UI {
@@ -317,15 +248,5 @@ void doAnyPendingUIRendering();
 
 void renderUIsForOled();
 
-// UI modes
-bool isUIModeActive(uint32_t uiMode);
-bool isUIModeActiveExclusively(uint32_t uiMode);
-bool isUIModeWithinRange(const uint32_t* modes);
 /// @brief Whether the root UI's own state refuses RECORD's toggle of recording (`UI::refuses_record_toggle`).
 bool rootUIRefusesRecordToggle();
-/// @brief The UI modes in which the menu's select encoder edits, zero-terminated. The guest's menu gates its
-///        select turns on it.
-extern const uint32_t selectEncoderUIModes[];
-bool isNoUIModeActive();
-void exitUIMode(uint32_t uiMode);
-void enterUIMode(uint32_t uiMode);

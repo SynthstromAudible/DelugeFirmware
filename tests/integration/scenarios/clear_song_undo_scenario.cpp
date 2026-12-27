@@ -30,7 +30,9 @@
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/param_held.h"
 #include "modulation/action/action_type.h"
+#include "ports/engine_host.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "scenarios/support/scenario_declare.h"
@@ -319,8 +321,8 @@ void checkSong() {
 
 /// CS-GATE: the clear left no gate closed behind it, and the UI takes input again.
 void checkGate() {
-	const bool released = currentUIMode == UI_MODE_NONE;
-	// A press the UI must accept: with the mode stranded, `isUIModeWithinRange()` would refuse it.
+	const bool released = deluge::ports::view::none_held();
+	// A press the UI must accept: with a gesture stranded, every gate asking for none would refuse it.
 	const bool accepted = released && getCurrentUI() != nullptr;
 	printf("CS-GATE released=%d accepted=%d\n", released ? 1 : 0, accepted ? 1 : 0);
 	if (!released || !accepted) {
@@ -473,7 +475,7 @@ void runTick() {
 		// Read the instant it returns: a dispatched body has not run yet, a synchronous one is done.
 		Instrument* instrument = firstInstrument();
 		g_swappedOnReturn = instrument == nullptr || instrument->name != kOldSongMark;
-		g_modeReleasedOnReturn = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		g_modeReleasedOnReturn = !deluge::ports::load_gate_closed();
 		g_readsOnReturn = deluge::storage::load::instrumentLoad.documentReads();
 		g_loadsOnReturn = deluge::storage::load::instrumentLoad.sampleLoads();
 		printf("CS-PROBE cleared swappedOnReturn=%d modeReleased=%d\n", g_swappedOnReturn ? 1 : 0,
@@ -485,7 +487,7 @@ void runTick() {
 	case Stage::Wait: {
 		// The clear is over once the swap has happened, its gate is released, and the new song's own preset
 		// request has landed.
-		const bool cleared = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool cleared = !deluge::ports::load_gate_closed();
 		const bool acquired = deluge::storage::load::PresetAcquirer::acquisitionsRun() > g_runsBefore;
 		const bool ended = cleared && acquired && !deluge::storage::load::instrumentLoad.inFlight();
 		switch (g_wait.poll(ended)) {

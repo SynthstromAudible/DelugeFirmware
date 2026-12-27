@@ -1,6 +1,7 @@
 #pragma once
 #include "base/notify/dirty_set.h"
 #include "libdeluge/control_surface.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/host_forwards.h"
 #include "ui/shell/input_lowering.h"
 #include "ui/shell/loading_scene.h"
@@ -542,6 +543,8 @@ public:
 	/// @brief The slots `set_services` last installed, for a host or a spec that wants to say which
 	///        objects are wired in without owning them itself.
 	const Services& services() const { return services_; }
+	/// @return Every gesture the stack's scenes and the services are in the middle of.
+	[[nodiscard]] Gestures gestures() const;
 	const SurfaceSet& surfaces() const { return surfaces_; }
 	/// @brief The topmost non-empty `greyout_mask()` on the stack (`SceneStack::topmost_greyout`),
 	///        as re-queried on the last tick the stack changed.

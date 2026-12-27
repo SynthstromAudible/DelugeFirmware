@@ -21,6 +21,7 @@
 #include "modulation/knob_target.h"
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/controller_mapping.h"
 #include "project/doc_output.h"
@@ -34,6 +35,7 @@
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
 
@@ -112,6 +114,8 @@
 #include <variant>
 
 #include <vector>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 
@@ -645,18 +649,18 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		// The session's held clip let go: the scene sends the knobs back to the song, which ends the stutter.
 		deluge::ports::session_edits().focus_clip(project::ClipAddress{.clip_id = f.clip->id()});
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		deluge::ports::session_edits().focus_clip(std::nullopt);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 
 		// The knobs on the clip again, as a held instance points them, and its stutter ended with the arranger's
 		// hold.
 		deluge::ports::focus_knobs_on(f.clip, false);
 		(void)deluge::bridge::stutterAt(*f.song, owner, true);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		deluge::ports::track_audition().end_knobs_stutter();
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_false();
-		currentUIMode = UI_MODE_NONE;
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
+		deluge::ui::scenes::spec::stage({});
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});

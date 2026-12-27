@@ -7,7 +7,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
+#include "gui/views/clip_transition_running.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
@@ -178,8 +178,8 @@ Color keyboard_note_colour(InstrumentClip& clip, int32_t note) {
 
 TickSquare keyboard_tick_square(::Clip& clip) {
 	if (!playbackHandler.isEitherClockActive() || !playbackHandler.isCurrentlyRecording()
-	    || !currentSong->isClipActive(&clip) || currentUIMode == UI_MODE_EXPLODE_ANIMATION
-	    || currentUIMode == UI_MODE_IMPLODE_ANIMATION || playbackHandler.ticksLeftInCountIn) {
+	    || !currentSong->isClipActive(&clip) || deluge::gui::clip_transition_moving()
+	    || playbackHandler.ticksLeftInCountIn) {
 		return {};
 	}
 	const int64_t square = static_cast<int64_t>(

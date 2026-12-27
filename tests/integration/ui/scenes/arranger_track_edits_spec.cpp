@@ -28,6 +28,7 @@
 #include "ports/arrangement_rows.h"
 #include "ports/knob_focus.h"
 #include "ports/track_edits.h"
+#include "ports/view.h"
 #include "processing/audio_output.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
@@ -35,6 +36,7 @@
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
+#include "support/held_gestures.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "ui/scenes/bind/ports/session_edits.h"
@@ -122,7 +124,7 @@ struct FourTracks {
 		f.song->persistentView.arrangementYScroll = 0;
 		nullifyUIs();
 		setRootUILowLevel(&arrangerView); // an undo step opens only on a root view
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		actionLogger.deleteAllLogs();
 	}
 	FourTracks(const FourTracks&) = delete;
@@ -482,7 +484,7 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		expect(currentSong->getNumOutputs()).to_equal(7);
 		expect(static_cast<int>(deluge::ports::arrangement_rows().tracks()[6].kind))
 		    .to_equal(static_cast<int>(TrackKind::SYNTH));
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("moves a track up the song's order with +1, keeping the history: the move a step above the older one", _ {

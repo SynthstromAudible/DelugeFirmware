@@ -21,8 +21,10 @@
 #include "gui/views/session_root.h"
 #include "ports/audition_voices.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/note_edit_session.h"
 
@@ -60,6 +62,7 @@
 #include <optional>
 #include <variant>
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
@@ -454,7 +457,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 			LiveViews views;
 			views.down(kAuditionX, kRowY);
 			views.feed(diff::Step::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1)); // quantize begins
-			expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_true();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_true();
 			views.down(kShortcutX, kShortcutY); // the velocity shortcut: the automation view's note editor
 			views.up(kShortcutX, kShortcutY);
 			expect(getRootUI()).to_equal(&automationView);
@@ -464,7 +467,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 			views.up(kAuditionX, kRowY); // the release ends the audition and quantize together, on the clip grid
 			expect(note_edit::row_auditioned(kRowY)).to_be_false();
 			expect(note_edit::audition_owner(kRowY).has_value()).to_be_false();
-			expect(isUIModeActive(UI_MODE_QUANTIZE)).to_be_false();
+			expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_be_false();
 		}
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::Quantize, quantize);
 	});
@@ -490,7 +493,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		note_edit::end_auditions();
 		note_edit::audition_press(0, clip, std::nullopt, std::nullopt);
 		note_edit::audition_press(2, clip, std::nullopt, std::nullopt);
-		enterUIMode(UI_MODE_AUDITIONING);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Auditioning);
 
 		const deluge::storage::load::RandomizeRequest request = deluge::ports::randomize_request();
 		expect(request.auditioning).to_be_true();

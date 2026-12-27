@@ -29,11 +29,14 @@
 #include "board_layout.hpp"
 #include "effects/words.h"
 #include "gui/ui/shell_runtime.h"
+#include "gui/views/clip_transition_running.h"
 #include "libdeluge/file_io.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_held.h"
+#include "ports/engine_host.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
@@ -44,6 +47,7 @@
 #include "scenarios/support/scenario_report.h"
 #include "scenarios/support/tier_window.h"
 #include "storage/preset_acquisition.h"
+#include "support/held_gestures.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -164,7 +168,7 @@ public:
 	static void pressEmptyRow(int32_t yDisplay, OutputType type = OutputType::SYNTH, int32_t /*velocity*/ = 1) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		currentSong->persistentView.songViewYScroll = 0;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)deluge::ports::session_edits().create_clip(kindOf(type),
 		                                                 deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
 	}
@@ -190,14 +194,14 @@ public:
 
 	/// Let go of whatever clip press a gesture left held, and go back to Rows layout.
 	static void releasePress() {
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 	}
 
 	/// @p source copied onto the grid's new-track column, in its own section (the scene's call into the host).
 	static bool cloneIntoEmptyColumn(Clip* source) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)deluge::ports::session_edits().clone_clip(
 		    deluge::project::ClipAddress{.clip_id = source->id()},
 		    deluge::ui::scenes::bind::ClipPlace{.section = static_cast<uint8_t>(source->section())});
@@ -851,7 +855,7 @@ bool openLeg() {
 		// The definition browser opens on a clip minder whose Output is the MIDI Instrument.
 		currentSong->setCurrentClip(g_synthClip);
 		changeRootUI(&instrumentClipRootView());
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		// Linked to the leg's file first, so the browser lands on it, as it lands on a linked track's file.
 		deluge::edits::trackSettingFor(*g_synthClip->output, "deviceDefinitionFileName",
 		                               deluge::serialization::Value::make_text(std::string{legPreset()}));
@@ -1063,7 +1067,7 @@ void tickRevert() {
 	}
 	g_revertTried = true;
 	g_revertClosedAtOnce = !presetBrowser().is_open();
-	g_revertGateClosed = currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	g_revertGateClosed = deluge::ports::load_gate_closed();
 	deluge_file_bytes_set_latency_ms(0);
 }
 
@@ -1073,7 +1077,7 @@ void tickGate() {
 		return;
 	}
 	g_gateTried = true;
-	g_gateWhileRunning = currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	g_gateWhileRunning = deluge::ports::load_gate_closed();
 	if (!g_gateWhileRunning) {
 		return;
 	}
@@ -1183,7 +1187,7 @@ void checkRevert() {
 	const bool reverted = instrument->name == g_revertName;
 	const bool bound = boundTo(holder, g_revertSample.c_str());
 	const bool holderEmpty = holder != nullptr && holder->audioFile == nullptr;
-	const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	const bool released = !deluge::ports::load_gate_closed();
 	const int32_t giveUps = deluge::storage::load::instrumentLoad.giveUps() - g_revertGiveUpsBefore;
 	if (g_leg == Leg::RevertCard) {
 		printf("RV-CARD reverted=%d bound=%d closedAtOnce=%d gateClosed=%d released=%d name=%s ticks=%d\n",
@@ -1307,7 +1311,7 @@ void checkLeg() {
 	}
 	case Leg::Gate: {
 		deluge_audio_load_set_latency_ms(0);
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		auto* instrument = static_cast<Instrument*>(g_synthClip->output);
 		const bool loaded = instrument->name == kGateName;
 		printf("PL-GATE whileRunning=%d typeRefused=%d encoderRefused=%d released=%d loaded=%d browserClosed=%d "
@@ -1333,7 +1337,7 @@ void checkLeg() {
 		                              ? firstHolder(*static_cast<SoundInstrument*>(instrument), 0)
 		                              : nullptr;
 		const bool holderEmpty = holder != nullptr && holder->audioFile == nullptr;
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		// How the load ended: on the async sample load's stall bound, not on some other failure.
 		printf("PL-PROBE leg=stall giveUps=%d supersessions=%d\n", deluge::storage::load::instrumentLoad.giveUps(),
 		       deluge::storage::load::instrumentLoad.supersessions());
@@ -1640,7 +1644,7 @@ bool focusClip(Clip* clip) {
 	}
 	currentSong->setCurrentClip(clip);
 	changeRootUI(&instrumentClipRootView());
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	return true;
 }
 
@@ -2368,12 +2372,13 @@ void checkAcquireAct() {
 		(void)sessionView.timerCallback();
 		const auto& sessionHeld = deluge::ui::scenes::session::session_scene().held_clip();
 		const bool current = made != nullptr && currentSong->getCurrentClip() == made;
-		const bool entered = current && currentUIMode == UI_MODE_INSTRUMENT_CLIP_EXPANDING;
+		const bool entered =
+		    current && deluge::gui::clip_transition_hold() == deluge::gui::ClipTransitionHold::InstrumentClipExpanding;
 		const bool held = made != nullptr && sessionHeld && sessionHeld->clip.clip_id == made->id();
 		const bool otherHeld = sessionHeld && (made == nullptr || sessionHeld->clip.clip_id != made->id());
 		printf("AQ-TAP gesture=%s clipsAdded=%d released=%d entered=%d held=%d mode=%d runs=%d name=%s\n",
 		       kTapGestures[g_aqAct], static_cast<int32_t>(added.size()), g_tapReleased ? 1 : 0, entered ? 1 : 0,
-		       held ? 1 : 0, static_cast<int>(currentUIMode), runs,
+		       held ? 1 : 0, static_cast<int>(deluge::ports::view::gestures().bits()), runs,
 		       made != nullptr && made->output != nullptr ? made->output->name.c_str() : "");
 		if (made == nullptr) {
 			g_report.fail("AQ-TAP the new-track press made no track");
@@ -2407,7 +2412,7 @@ void checkAcquireAct() {
 		deluge::ui::scenes::session::session_scene().reset();
 		PresetAcquireProbe::releasePress();
 		changeRootUI(&sessionView);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		break;
 	}
 	case Leg::AqClone: {
@@ -3020,7 +3025,7 @@ void runBlankTick() {
 		break;
 	case BlankStep::Wait: {
 		// The clear runs as one operation behind the gate it closes: the gate reopening is the new song arriving.
-		const bool cleared = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool cleared = !deluge::ports::load_gate_closed();
 		if (g_leg == Leg::BlankEdited && !g_blankEdited && cleared) {
 			// The user edits the new song's default synth while the preset it asked for is still being read.
 			Instrument* instrument = blankInstrument();

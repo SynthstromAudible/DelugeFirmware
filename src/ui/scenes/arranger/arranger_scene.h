@@ -25,6 +25,7 @@
 #include "ui/scenes/services/clip_launch.h"
 #include "ui/scenes/services/playback_edges.h"
 #include "ui/scenes/services/track_ops.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/views/grid/arrangement.h"
@@ -95,6 +96,12 @@ public:
 	void refresh_rows();
 
 	[[nodiscard]] shell::SceneKind kind() const override { return kArrangerSceneKind; }
+	/// @return A track's audition pad held.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::ArrangementRowHeld, held_track_.has_value());
+		return held;
+	}
 	[[nodiscard]] RootFacts root_facts() const override;
 	void root_focus_regained() override;
 	void root_frame() override { frame_following(true); }

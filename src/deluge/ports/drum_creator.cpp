@@ -27,7 +27,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -46,6 +45,7 @@
 #include "ports/engine_host.h"
 #include "ports/note_edit_seam.h"
 #include "ports/sample_visit.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
@@ -58,6 +58,7 @@
 #include "ui/scenes/bind/ports/clip_edits.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 #include "ui/scenes/bind/ports/error_code.h"
+#include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 
 #include "base/error.h"
@@ -134,7 +135,7 @@ bool open_synth_file(::InstrumentClip& clip) {
 	if (counting_in()) {
 		return false;
 	}
-	if (gui::ui::ui_mode_held(UI_MODE_AUDITIONING)) {
+	if (deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)) {
 		auditions().cancel_all(current_audition_clip());
 	}
 	return deluge::gui::ui::openMenu(&clip, /*sourceIndex=*/0, /*performanceView=*/false,
@@ -190,7 +191,6 @@ public:
 			return bind::DrumMade{.closes = false, .shown = std::nullopt};
 		}
 		std::optional<project::NoteRowAddress> given;
-		gui::ui::set_ui_mode(UI_MODE_AUDITIONING);
 		// The row with no drum the pad shows, or a new one at that end of the rows
 		const ::NoteRow* shown = ic->getNoteRowOnScreen(y, currentSong);
 		const std::optional<project::NoteRowAddress> empty =
@@ -314,7 +314,7 @@ public:
 		if (record && row->drum != nullptr) {
 			row->drum->drumWontBeRenderedForAWhile();
 		}
-		if (gui::ui::ui_mode_held(UI_MODE_AUDITIONING)) {
+		if (deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)) {
 			auditions().cancel_all(current_audition_clip());
 		}
 		if (!record && row->drum != nullptr) {
@@ -326,10 +326,10 @@ public:
 		return true;
 	}
 
-	[[nodiscard]] bool loading() const override { return gui::ui::loading_gate_held(); }
+	[[nodiscard]] bool loading() const override { return deluge::ports::load_gate_holds_ui(); }
 
 	bool randomize(project::ClipAddress clip) override {
-		if (current_kit_clip(clip) == nullptr || gui::ui::loading_gate_is()) {
+		if (current_kit_clip(clip) == nullptr || deluge::ports::load_gate_holds_ui()) {
 			return false;
 		}
 		return randomize_drum_samples() == ActionResult::DEALT_WITH;
@@ -338,22 +338,7 @@ public:
 	void delete_row(project::NoteRowAddress row, uint8_t y) override {
 		close_edit_presses_if_none();
 		auditions().reassess(current_audition_clip(), y);
-		if (!delete_kit_row(row)) {
-			return;
-		}
-		gui::ui::set_ui_mode(UI_MODE_NONE);
-	}
-
-	void hold_mode(bind::KitRowMode mode, bool held) override {
-		if (mode == bind::KitRowMode::DraggingRow) {
-			gui::ui::publish_ui_mode(UI_MODE_DRAGGING_KIT_NOTEROW, held);
-		}
-		else if (held) {
-			gui::ui::set_ui_mode(UI_MODE_ADDING_DRUM_NOTEROW);
-		}
-		else if (gui::ui::ui_mode_is(UI_MODE_ADDING_DRUM_NOTEROW)) {
-			gui::ui::set_ui_mode(UI_MODE_NONE);
-		}
+		(void)delete_kit_row(row);
 	}
 
 	std::expected<std::optional<uint8_t>, bind::ErrorCode> flip_auditioned(project::ClipAddress clip,

@@ -20,7 +20,6 @@
 #include "ui/scenes/bind/ports/note_edits.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -456,7 +455,6 @@ public:
 			return;
 		}
 		(void)actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED);
-		enterUIMode(UI_MODE_NOTES_PRESSED);
 		::NoteRow& row = *target->row;
 		::InstrumentClip* clip = target->clip;
 		if (clip->output->type == OutputType::KIT) {

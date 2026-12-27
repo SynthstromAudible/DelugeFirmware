@@ -63,11 +63,13 @@
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
 #include "ports/engine_host.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "storage/preset_acquisition.h"
+#include "support/held_gestures.h"
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"
@@ -329,7 +331,7 @@ public:
 		// can leave currentUIMode sitting on whatever mode its own simulated browsing left behind.
 		// Forcing it to NONE here reproduces the precondition a real gesture would already have,
 		// rather than either skipping the check or leaving this probe at the mercy of stage order.
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::model::output_swaps::navigate_presets_for_clip(offset, *clip, deluge::ports::swap_context(), true);
 	}
 	/// Drives the host's REAL output-type gesture on `clip`. See navigateThroughPresetsForInstrumentClip()
@@ -381,7 +383,7 @@ public:
 	/// The held clip's preset stepped @p offset: the session scene's SELECT turn into the host
 	/// (`TrackEdits::navigate_preset`), whose dispatch reads the card for a synth or kit.
 	static void commandChangeClipPreset(int8_t offset) {
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)deluge::ports::track_edits().navigate_preset(deluge::project::ClipAddress{.clip_id = subject->id()},
 		                                                   offset);
 	}
@@ -403,7 +405,7 @@ public:
 	static void pressEmptyPad(int32_t /*xDisplay*/, int32_t yDisplay) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeRows;
 		currentSong->persistentView.songViewYScroll = 0;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)deluge::ports::session_edits().create_clip(deluge::project::TrackKind::SYNTH,
 		                                                 deluge::ui::scenes::bind::ClipPlace{.row = yDisplay});
 	}
@@ -412,7 +414,7 @@ public:
 	/// host (`SessionEdits::create_grid_track`), whose dispatch reads the card.
 	static void beginGridNewTrackEnter(int32_t /*x*/, int32_t y) {
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const int32_t section = (kDisplayHeight - 1) - y + currentSong->persistentView.songGridScrollY;
 		(void)deluge::ports::session_edits().create_grid_track(deluge::project::TrackKind::SYNTH,
 		                                                       static_cast<uint8_t>(section));
@@ -1945,7 +1947,7 @@ void runAcquireTick() {
 		const int32_t added =
 		    static_cast<int32_t>(std::ssize(currentSong->live.clips.session_clips)) - g_acqNewTrackClipsBefore;
 		printf("SP-ACQUIRE session-newtrack dispatches=%d clipsAdded=%d uiMode=%d\n", dispatched, added,
-		       static_cast<int>(currentUIMode));
+		       static_cast<int>(deluge::ports::view::gestures().bits()));
 		if (dispatched != 1) {
 			g_report.fail("ACQUIRE the empty-pad gesture ran %d op(s), expected 1", dispatched);
 		}
@@ -2043,7 +2045,7 @@ void runAcquireTick() {
 		const int32_t added =
 		    static_cast<int32_t>(std::ssize(currentSong->live.clips.session_clips)) - g_acqNewTrackClipsBefore;
 		printf("SP-ACQUIRE session-newtrack-enter dispatches=%d clipsAdded=%d uiMode=%d\n", dispatched, added,
-		       static_cast<int>(currentUIMode));
+		       static_cast<int>(deluge::ports::view::gestures().bits()));
 		if (dispatched != 1) {
 			g_report.fail("ACQUIRE the grid ENTER gesture ran %d op(s), expected 1", dispatched);
 		}

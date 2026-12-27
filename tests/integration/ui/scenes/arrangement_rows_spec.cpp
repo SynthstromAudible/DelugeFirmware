@@ -6,7 +6,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_edits.h"
@@ -27,6 +26,7 @@
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/arrangement_scroll.h"
@@ -121,7 +121,7 @@ struct ArrangedSong {
 			(void)remove.apply(ctx);
 		}
 		f.song->persistentView.arrangementYScroll = 0;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	}
 
 	[[nodiscard]] static TrackId track_of(const Output& output) { return TrackId{output.id().value_or(0)}; }

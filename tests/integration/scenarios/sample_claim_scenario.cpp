@@ -32,6 +32,8 @@
 #include "io/midi/midi_settings_app.h"
 #include "memory/heaps.h"
 #include "model/project_bridge/param_held.h"
+#include "ports/engine_host.h"
+#include "ports/view.h"
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
 #include "project/instrument_slot.h"
@@ -1234,7 +1236,8 @@ bool openRandomizeLeg(const char* leg, SoundDrum* drum) {
 	}
 	const bool onTop = getCurrentUI() == &instrumentClipRootView();
 	printf("SC-SETUP leg=%s clipViewOnTop=%d selected=%d mode=%d\n", leg, onTop ? 1 : 0,
-	       (drum != nullptr && kit->selected_drum() == drum) ? 1 : 0, (int)currentUIMode);
+	       (drum != nullptr && kit->selected_drum() == drum) ? 1 : 0,
+	       static_cast<int>(deluge::ports::view::gestures().bits()));
 	return onTop || setupFailed(leg, "the clip view could not be made current");
 }
 
@@ -2004,7 +2007,7 @@ void tickRandomizeGate() {
 		return;
 	}
 	g_rdGateTried = true;
-	g_rdGateWhileRunning = currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	g_rdGateWhileRunning = deluge::ports::load_gate_closed();
 	if (!g_rdGateWhileRunning) {
 		return;
 	}
@@ -2032,7 +2035,7 @@ void tickImportGate() {
 		return;
 	}
 	g_imGateTried = true;
-	g_imGateWhileRunning = currentUIMode == UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+	g_imGateWhileRunning = deluge::ports::load_gate_closed();
 	if (!g_imGateWhileRunning) {
 		return;
 	}
@@ -2469,29 +2472,27 @@ bool legEnded() {
 		return g_cancelLoadingFired && !deluge::storage::browse::sampleClaim.inFlight();
 	}
 	if (g_leg == Leg::ImportGate) {
-		return g_imGateTried && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		return g_imGateTried && !deluge::ports::load_gate_closed();
 	}
 	if (g_leg == Leg::ImportEmpty) {
 		// Told either way: an abort tells the completion too, and leaves the browser open. A success closes the guest
 		// onto the clip view.
-		return g_imEmptyTold && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES
-		       && (!g_imEmptySucceeded || !isUIOpen(&shellHostUI));
+		return g_imEmptyTold && !deluge::ports::load_gate_closed() && (!g_imEmptySucceeded || !isUIOpen(&shellHostUI));
 	}
 	if (g_leg == Leg::ImportStall) {
 		// An import that aborts closes just the menu and releases the gate; one that finishes closes the browser too.
-		return currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES
-		       && !guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
+		return !deluge::ports::load_gate_closed() && !guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 	}
 	if (g_leg == Leg::RandomizeCancelScan) {
 		// Every round releases the gate as it cancels, so the mode says nothing until the ordinary randomize the
 		// rounds are there to set up: the leg ends when THAT one has ended.
-		return g_rdCancelFinalPressed && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		return g_rdCancelFinalPressed && !deluge::ports::load_gate_closed();
 	}
 	if (isRandomize()) {
 		// The gesture closes the gate and the walk releases it: the leg ends when the mode is gone -- for the gate leg,
 		// once its presses have been tried. The stall leg's walk gives up on a load the loader still holds under the
 		// leg's latency; the loader is single-flight, so that load has to finish before the next leg's own can start.
-		return (g_leg != Leg::RandomizeGate || g_rdGateTried) && currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES
+		return (g_leg != Leg::RandomizeGate || g_rdGateTried) && !deluge::ports::load_gate_closed()
 		       && (g_leg != Leg::RandomizeStall || deluge_audio_load_can_progress(randomizeStallHeldPath().c_str()));
 	}
 	if (isSupersede()) {
@@ -2507,7 +2508,7 @@ bool legEnded() {
 	}
 	if (g_leg == Leg::Stall) {
 		// A claim that gives up leaves the browser open and releases the gate; one that binds closes the browser.
-		return !browserOnTop() || currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		return !browserOnTop() || !deluge::ports::load_gate_closed();
 	}
 	return !browserOnTop();
 }
@@ -2648,7 +2649,7 @@ void checkLeg() {
 	case Leg::Gate: {
 		deluge_audio_load_set_latency_ms(0);
 		// Released is the gate's own mode gone: a preview's scroll may hold a mode of its own.
-		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("SC-GATE input=selectEncoder claimOut=%d refused=%d released=%d ticks=%d\n", g_gateClaimOut ? 1 : 0,
 		       g_gateMoved ? 0 : 1, released ? 1 : 0, g_wait.ticks());
 		if (!g_gateClaimOut) {
@@ -2668,7 +2669,7 @@ void checkLeg() {
 		AudioFileHolder* holder = firstHolder(*g_synth, 0);
 		const bool bound = holder != nullptr && holder->audioFile != nullptr;
 		const bool browserOpen = browserOnTop();
-		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
+		const bool released = !deluge::ports::load_gate_closed();
 		const int32_t giveUps = deluge::storage::browse::sampleClaim.giveUps() - g_giveUpsBefore;
 		printf("SC-STALL bound=%d browserOpen=%d released=%d giveUps=%d ticks=%d\n", bound ? 1 : 0, browserOpen ? 1 : 0,
 		       released ? 1 : 0, giveUps, g_wait.ticks());
@@ -2832,7 +2833,7 @@ void checkLeg() {
 		const int32_t transpose = holder != nullptr ? static_cast<SampleHolderForVoice*>(holder)->transpose : 0;
 		const int32_t giveUps = deluge::storage::browse::sampleClaim.pitchGiveUps() - g_pitchGiveUpsBefore;
 		const bool inFlight = deluge::storage::browse::sampleClaim.inFlight();
-		const bool released = (currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES);
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("SC-PITCH-STALL bound=%d noteError=%d transpose=%d giveUps=%d inFlight=%d released=%d ticks=%d\n",
 		       bound ? 1 : 0, noteError ? 1 : 0, transpose, giveUps, inFlight ? 1 : 0, released ? 1 : 0,
 		       g_wait.ticks());
@@ -2938,7 +2939,7 @@ void checkLeg() {
 	}
 	case Leg::ImportGate: {
 		deluge_audio_load_set_latency_ms(0);
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		int32_t drums = 0;
 		for (Drum* drum : static_cast<Kit*>(g_importGateClip->output)->drums()) {
 			drums++;
@@ -2968,7 +2969,7 @@ void checkLeg() {
 		}
 		const bool browserClosed = !browserOnTop();
 		const bool onClipView = getCurrentUI() == &instrumentClipRootView();
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("IM-EMPTY succeeded=%d drums=%d browserClosed=%d onClipView=%d released=%d listings=%d\n",
 		       g_imEmptySucceeded ? 1 : 0, drums, browserClosed ? 1 : 0, onClipView ? 1 : 0, released ? 1 : 0,
 		       deluge::storage::browse::folderImport.listingsRun());
@@ -2993,7 +2994,7 @@ void checkLeg() {
 		}
 		const bool menuClosed = !guestTop(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		const bool browserOpen = browserOnTop();
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		// How the import ended: on the async sample load's stall bound, not on some other failure.
 		printf("SC-PROBE leg=import-stall giveUps=%d\n", deluge::storage::browse::folderImport.giveUps());
 		printf("IM-STALL rangesKept=%d reasonsKept=%d menuClosed=%d browserOpen=%d released=%d\n", rangesKept ? 1 : 0,
@@ -3143,7 +3144,7 @@ void checkLeg() {
 	}
 	case Leg::RandomizeGate: {
 		deluge_audio_load_set_latency_ms(0);
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		if (released && g_rdGateWhileRunning) {
 			// The same pad, now the gate is open: taken, then taken away again so the clip is as it was.
 			g_rdGateEditTakenAfter = pressGateEditPad();
@@ -3177,7 +3178,7 @@ void checkLeg() {
 		const bool secondUnbound = held != nullptr && held->audioFile == nullptr;
 		// Untouched: still named as the preset named it, which a randomize would have replaced with its file's name.
 		const bool thirdUntouched = third->name() == kRandomizeDrums[2].name;
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		// How the walk ended: on the async sample load's stall bound, not on some other failure.
 		printf("SC-PROBE leg=randomize-stall giveUps=%d\n", deluge::storage::load::randomizeDrums.giveUps());
 		printf("RD-STALL keptFirst=%d secondUnbound=%d thirdUntouched=%d released=%d\n", keptFirst ? 1 : 0,
@@ -3201,7 +3202,7 @@ void checkLeg() {
 		// collects and drops one looks identical from the outside until the slots run out.
 		const bool landed =
 		    holder != nullptr && holder->audioFile != nullptr && holder->filePath.rfind(kRandomizeFolder, 0) == 0;
-		const bool released = currentUIMode != UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES;
+		const bool released = !deluge::ports::load_gate_closed();
 		printf("RD-CANCELSCAN rounds=%d entered=%d collected=%d drained=%d rowUntouched=%d landed=%d released=%d "
 		       "ticks=%d\n",
 		       g_rdCancelRound, entered, collected, g_rdCancelDrained, g_rdCancelRowUntouched ? 1 : 0, landed ? 1 : 0,

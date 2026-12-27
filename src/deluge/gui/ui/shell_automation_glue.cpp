@@ -25,7 +25,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, swapOutRootUILowLevel, uiNeedsRendering, currentUIMode
+#include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, swapOutRootUILowLevel, uiNeedsRendering
 #include "gui/views/arranger_root.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_root.h"
@@ -54,6 +54,7 @@
 #include "ports/automation_facts.h"
 #include "ports/knob_focus.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "project/clip_address.h"
@@ -64,6 +65,7 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
@@ -231,7 +233,8 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	const bool engine = deluge::gui::ui::engine_mode_active();
 	if (b == KEYBOARD) {
 		Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
-		if (on && currentUIMode == UI_MODE_NONE && !engine && clip != nullptr && clip->type == ClipType::INSTRUMENT) {
+		if (on && deluge::ports::view::none_held() && !engine && clip != nullptr
+		    && clip->type == ClipType::INSTRUMENT) {
 			RootUI* root = getRootUI();
 			if (automation_is(root)) {
 				automation_menu_view_to_keyboard(*clip); // its own greyout and LED
@@ -258,9 +261,9 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	}
 	if (b == SESSION_VIEW) {
 		// The note-row editor holds its row auditioning while open; closing the editor ends that audition.
-		const bool rowEditorAuditioning =
-		    deluge::ports::note_edit::note_row_editor_open() && isUIModeActiveExclusively(UI_MODE_AUDITIONING);
-		if (on && !engine && (currentUIMode == UI_MODE_NONE || rowEditorAuditioning)) {
+		const bool rowEditorAuditioning = deluge::ports::note_edit::note_row_editor_open()
+		                                  && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning);
+		if (on && !engine && (deluge::ports::view::none_held() || rowEditorAuditioning)) {
 			// Closed before the root changes: `changeRootUI` drops every UI above the root without its close.
 			shellHostUI.closeNow();
 			if (currentSong->persistentView.lastClipInstanceEnteredStartPos != -1) {
@@ -311,8 +314,8 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 	}
 	// `SoundEditor::horizontalEncoderAction`'s keyboard arm, ahead of the item: with only a keyboard note held, every
 	// turn is the keyboard's, whatever the menu shows.
-	if (currentUIMode == UI_MODE_AUDITIONING && !deluge::gui::ui::engine_mode_active()
-	    && getRootUI() == &keyboardScreen) {
+	if (deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
+	    && !deluge::gui::ui::engine_mode_active() && getRootUI() == &keyboardScreen) {
 		return keyboardScreen.horizontalEncoderAction(offset);
 	}
 	using HorizontalTurn = deluge::ui::scenes::menu::MenuScene::HorizontalTurn;

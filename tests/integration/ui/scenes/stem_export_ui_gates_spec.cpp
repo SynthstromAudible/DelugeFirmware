@@ -11,12 +11,12 @@
 #include "ports/knob_focus.h"
 #include "processing/stem_export/stem_export.h"
 #include "support/clip_note_rig.h"
+#include "support/held_gestures.h"
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
 #include "support/stem_export_run.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
@@ -33,6 +33,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/root_steps.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 
 #include <cstdint>
@@ -81,14 +82,8 @@ struct TransposeClip {
 	}
 };
 
-/// @brief A UI mode on beside the others for a scope: the root is then not idle.
-struct ModeHeld {
-	uint32_t saved = currentUIMode;
-	explicit ModeHeld(uint32_t mode) { currentUIMode = mode; }
-	ModeHeld(const ModeHeld&) = delete;
-	ModeHeld& operator=(const ModeHeld&) = delete;
-	~ModeHeld() { currentUIMode = saved; }
-};
+/// @brief A gesture held for a scope: the root is then not idle.
+using ModeHeld = deluge::ui::scenes::spec::HeldGestures;
 
 /// @brief The song's count-in, in bars, for a scope; recording off again at its end.
 struct CountIn {
@@ -122,14 +117,14 @@ describe stem_export_ui_gates("what a running stem export closes", $ {
 
 		it("leaves scale mode from the exit itself whatever UI mode is set: the callers decide when it runs", _ {
 			TransposeClip t;
-			const ModeHeld held{UI_MODE_AUDITIONING};
+			const ModeHeld held{deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::Auditioning}};
 			MIDITranspose::exitScaleModeForMIDITransposeClips();
 			expect(t.clip->in_scale_mode()).to_equal(false);
 		});
 
 		it("keeps a MIDI transpose clip in scale mode while a UI mode is set, from each root that regains focus", _ {
 			TransposeClip t;
-			const ModeHeld held{UI_MODE_AUDITIONING};
+			const ModeHeld held{deluge::ui::shell::Gestures{deluge::ui::shell::Gesture::Auditioning}};
 			deluge::ports::instrument_clip_root().focus();
 			expect(t.clip->in_scale_mode()).to_equal(true, "the instrument clip's root");
 			deluge::ports::root_steps().keyboard_focus();

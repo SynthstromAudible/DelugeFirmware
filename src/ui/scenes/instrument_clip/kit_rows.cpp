@@ -75,18 +75,11 @@ namespace {
 } // namespace
 
 void InstrumentClipScene::set_creator(std::optional<NewKitRow> creator) {
-	const bool was_open = state_.new_kit_row.has_value();
 	state_.new_kit_row = creator;
-	if (was_open != creator.has_value() && ports_ != nullptr && ports_->drum_creator != nullptr) {
-		ports_->drum_creator->hold_mode(bind::KitRowMode::AddingRow, creator.has_value());
-	}
 }
 
 void InstrumentClipScene::set_dragging(bool dragging) {
-	if (std::exchange(state_.dragging_kit_row, dragging) != dragging && ports_ != nullptr
-	    && ports_->drum_creator != nullptr) {
-		ports_->drum_creator->hold_mode(bind::KitRowMode::DraggingRow, dragging);
-	}
+	state_.dragging_kit_row = dragging;
 }
 
 bool InstrumentClipScene::kit_pad_row_without_drum(uint8_t y) const {

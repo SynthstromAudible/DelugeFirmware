@@ -8,7 +8,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/setting_names.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -26,6 +25,7 @@
 #include "plugin/types/plugin_id.h"
 #include "ports/knob_focus.h"
 #include "ports/performance_params.h"
+#include "ports/view.h"
 #include "processing/players/playing_value.h"
 #include "project/param_address.h"
 #include "ui/controls/knob_focus.h"
@@ -34,6 +34,7 @@
 #include "effects/state.h"
 #include "modulation/action/action_type.h"
 #include "project/param_address.h"
+#include "ui/shell/gesture.h"
 import std.compat;
 
 namespace deluge::ports {
@@ -107,7 +108,9 @@ public:
 		(void)deluge::bridge::stutterAt(*currentSong, {.owner = deluge::project::OwnerId::song()}, on);
 	}
 
-	[[nodiscard]] bool stuttering() const override { return isUIModeActive(UI_MODE_STUTTERING); }
+	[[nodiscard]] bool stuttering() const override {
+		return deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
+	}
 
 	[[nodiscard]] std::string_view name(deluge::plugin::ParamId id) const override {
 		if (currentSong == nullptr) {

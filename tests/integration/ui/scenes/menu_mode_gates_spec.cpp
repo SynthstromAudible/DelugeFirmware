@@ -1,11 +1,11 @@
 /// @file
 /// @brief `SoundEditor`'s UI-mode arms under the menu: the keyboard's horizontal turn while one of its notes is
-///        held (`SoundEditor::horizontalEncoderAction`), and the `currentUIMode` gates on LEARN, SELECT and BACK
+///        held (`SoundEditor::horizontalEncoderAction`), and the UI-mode gates on LEARN, SELECT and BACK
 ///        (`SoundEditor::buttonAction`).
 ///
 /// The menu is opened on the global guest over a real root, through the entry the firmware uses, and every input
-/// arrives through the `ShellHostUI` hook the firmware calls. `currentUIMode` is set as the forwarded pads would
-/// leave it.
+/// arrives through the `ShellHostUI` hook the firmware calls. The gestures are staged as the forwarded pads would
+/// leave them.
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_automation_glue.h"
@@ -19,12 +19,14 @@
 #include "model/lane_owner.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "processing/sound/sound.h"
 
 #include "project/device_settings.h"
 #include "project/keyboard_state.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -36,6 +38,7 @@
 #include "ui/scenes/menu/nodes/sound_root.h"
 #include "ui/scenes/menu/shortcuts.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
@@ -145,7 +148,7 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		seat_isomorphic(fx.clip);
 		expect(open_lpf_page_over(&keyboardScreen, fx.clip)).to_be_true();
 		expect(menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		(void)shellHostUI.horizontalEncoderAction(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(61);
 		// The forward answers with the keyboard's own result, so the guest returns it and does not feed the menu.
@@ -163,7 +166,7 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
 		expect(open_lpf_page_over(&keyboardScreen, fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)shellHostUI.horizontalEncoderAction(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(60);
 	});
@@ -177,7 +180,7 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
 		expect(open_lpf_page_over(&keyboardScreen, fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::XEncoderHeld});
 		(void)shellHostUI.horizontalEncoderAction(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(60);
 	});
@@ -190,7 +193,7 @@ describe menu_mode_gates_horizontal("gui::ui::ShellHostUI::horizontalEncoderActi
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_isomorphic(fx.clip);
 		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		(void)shellHostUI.horizontalEncoderAction(1);
 		expect(keyboard_scroll(fx.clip)).to_equal(60);
 	});
@@ -405,7 +408,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();
 		expect(menu_scene().learn_mode()).to_be_false();
@@ -419,7 +422,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_lpf_page_over(&instrumentClipRootView(), fx.clip)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();
 		expect(menu_scene().learn_mode()).to_be_true();
@@ -442,7 +445,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		expect(ctx.ports.learn->learn(*target, deluge::project::MidiCommand{.channel_or_zone = 18, .note_or_cc = 20},
 		                              std::nullopt))
 		    .to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();
@@ -467,7 +470,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		expect(ctx.ports.learn->learn(*target, deluge::project::MidiCommand{.channel_or_zone = 18, .note_or_cc = 20},
 		                              std::nullopt))
 		    .to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		spec::ShiftHeld shift_held; // legacy's side of the Shift the shortcut pad's gate reads
 		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
 		(void)shellHostUI.padAction(8, 7, 127);
@@ -476,7 +479,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		expect(std::ranges::any_of(shellHostUI.shell().lowering().held_pads().cols,
 		                           [](uint32_t col) { return col != 0; }))
 		    .to_be_true();
-		expect(static_cast<uint32_t>(currentUIMode)).to_equal(uint32_t{UI_MODE_NONE});
+		expect(deluge::ports::view::none_held()).to_be_true();
 		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
 		(void)shellHostUI.timerCallback();
 		expect(menu_scene().menu_context().model->mappings.find(*target)).to_be_null();
@@ -492,10 +495,10 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
 		tap(deluge::hid::button::SELECT_ENC);
 		expect(depth()).to_equal(uint8_t{0});
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		tap(deluge::hid::button::SELECT_ENC);
 		expect(depth()).to_equal(uint8_t{1});
 	});
@@ -508,10 +511,10 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		expect(open_follow_list(fx)).to_be_true();
 		tap(deluge::hid::button::SELECT_ENC);
 		expect(depth()).to_equal(uint8_t{1});
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
 		tap(deluge::hid::button::BACK);
 		expect(depth()).to_equal(uint8_t{1});
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		tap(deluge::hid::button::BACK);
 		expect(depth()).to_equal(uint8_t{0});
 	});
@@ -522,10 +525,10 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_HOLDING_HORIZONTAL_ENCODER_BUTTON;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
 		tap(deluge::hid::button::BACK);
 		expect(menu_on_guest()).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		tap(deluge::hid::button::BACK);
 		expect(menu_on_guest()).to_be_false();
 	});
@@ -538,7 +541,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
 		tap(deluge::hid::button::SELECT_ENC);
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_NOTES_PRESSED;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
 		tap(deluge::hid::button::BACK);
 		expect(depth()).to_equal(uint8_t{1});
 	});
@@ -573,10 +576,10 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		const auto back = deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 		                                             .on = true,
 		                                             .button = deluge::ui::shell::ButtonId::Back};
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_NOTES_PRESSED;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
 		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_be_false();
 	});
@@ -590,7 +593,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		const auto back = deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 		                                             .on = true,
 		                                             .button = deluge::ui::shell::ButtonId::Back};
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		const CountIn count_in;
 		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_equal(false, "BACK");
@@ -609,7 +612,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		currentUIMode = UI_MODE_AUDITIONING | UI_MODE_NOTES_PRESSED;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
 		tap(deluge::hid::button::BACK); // refused; sets the menu's gates for this mode
 		const int32_t before = menu_scene().state().list[depth()].cursor;
 		shellHostUI.selectEncoderAction(1);

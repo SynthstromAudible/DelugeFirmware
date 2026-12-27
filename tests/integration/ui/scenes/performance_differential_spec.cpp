@@ -17,6 +17,7 @@
 #include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "support/arranger_rig.h"
+#include "support/held_gestures.h"
 #include "support/performance_rig.h"
 #include "support/preset_card.h"
 #include "support/scene_steps.h"
@@ -377,7 +378,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		rig.arranged = false;
 		g_rig = nullptr;
 	});
@@ -466,7 +467,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		expect("entered: " + auditioning()).to_equal(std::string{"entered: false"});
 		side.feed(diff::Step::pad(17, 1, false), ++ms);
 		(void)side.frame(ms);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		rig.arranged = false;
 		g_rig = nullptr;
 	});

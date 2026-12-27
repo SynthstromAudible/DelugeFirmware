@@ -45,7 +45,7 @@ void beginStutter(EffectsOwner owner, ParamManagerForTimeline& paramManager,
 
 /// @brief Ends the current song's stutter, putting the rate param back where the gesture expects it when
 /// @p paramManager is given (a quantized stutter's value before its snap; a free one's below-middle value to middle),
-/// and leaves UI_MODE_STUTTERING.
+/// and redraws the LEDs (`stutter_ui::ended`).
 /// @param paramManager The params of the owner that stuttered, or null to restore and redraw nothing.
 /// @param key          The owner as the view knows it (its automation notice's), or none.
 void endStutter(ParamManagerForTimeline* paramManager, const std::optional<project::OwnerKey>& key = std::nullopt);

@@ -6,11 +6,11 @@
 /// The arranged song (`support/arranger_rig.h`): tracks 0 synth, 1 kit, 2 MIDI, 3 CV, 4 and 5 audio, each holding a
 /// session clip; the arrangement shows a track a row from the first.
 
-#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/kit.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
@@ -205,7 +205,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		hand.up(kAudition, 1);
 		expect(scene().held_track().has_value()).to_be_false("let go");
 		expect(kit.isAnyAuditioningHappening()).to_be_false("silent");
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("hands the hold to a second audition pad, whose release then ends it, and the first pad's does not", _ {
@@ -384,7 +384,7 @@ describe arranger_tracks_behaviour("scenes/arranger: tracks", $ {
 		expect(std::to_underlying(scene().held_track()->track)).to_equal(std::to_underlying(ar::track(2)));
 		hand.up(kAudition, 2);
 		expect(scene().held_track().has_value()).to_be_false();
-		expect(static_cast<int>(currentUIMode)).to_equal(static_cast<int>(UI_MODE_NONE));
+		expect(deluge::ports::view::none_held()).to_be_true();
 	});
 
 	it("turns a held CV track into an audio track on SELECT's press, in its place", _ {

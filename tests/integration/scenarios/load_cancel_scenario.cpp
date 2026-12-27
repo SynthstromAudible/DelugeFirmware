@@ -70,8 +70,8 @@
 #include "storage/load/cancel_result.h"
 #include "storage/load/instrument_load.h"
 #include "storage/preset_acquisition.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
-#include "util/functions.h" // getInstrumentFolder
 
 #include <cstdint>
 #include <cstdio>
@@ -410,7 +410,7 @@ void stepFixture() {
 	}
 	currentSong->setCurrentClip(g_clip);
 	changeRootUI(&instrumentClipRootView());
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	auto* instrument = static_cast<Instrument*>(g_clip->output);
 	const bool opened =
 	    deluge::gui::ui::openPresetLoadBrowser(instrument->type, *instrument, g_clip) && preset_load_scene().is_open();
@@ -652,7 +652,7 @@ void stepRefusedStart() {
 	deluge::harness::guestClose();
 	currentSong->setCurrentClip(g_clip);
 	changeRootUI(&instrumentClipRootView());
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 	mark();
 	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
 	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);

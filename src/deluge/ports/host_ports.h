@@ -12,9 +12,7 @@ namespace deluge::ports {
 [[nodiscard]] const deluge::ui::scenes::bind::Ports& host_ports();
 
 /// @brief The shell's one record-arming view (`Ports::record_arming`), shared by the arranger and the automation
-///        view's arranger context. Its hook is `arrangerArmingModeFollows`, installed with the ports
-///        (`install_scene_ports`): while it is open under the automation view, the UI holds the arranger's arming
-///        mode, which the buttons and pads that view hands on read.
+///        view's arranger context.
 [[nodiscard]] deluge::ui::scenes::services::RecordArming& shared_record_arming();
 
 } // namespace deluge::ports

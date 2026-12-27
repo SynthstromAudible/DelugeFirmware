@@ -75,6 +75,7 @@
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/device_settings.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -870,7 +871,7 @@ void stepHoldRelease() {
 	if (!settled(loadOver())) {
 		if (g_wait.expired()) {
 			printf("SU-HOLD loadSeen=%d unarmedSeen=%d mode=%u steps=%d\n", g_loadSeen ? 1 : 0, g_unarmedSeen ? 1 : 0,
-			       currentUIMode, g_wait.ticks());
+			       deluge::ports::view::gestures().bits(), g_wait.ticks());
 			if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
 				(void)Buttons::buttonAction(deluge::hid::button::LOAD, false);
 			}

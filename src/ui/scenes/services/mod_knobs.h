@@ -76,6 +76,7 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_target.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -331,6 +332,12 @@ public:
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override;
 	void tick(uint32_t now_ms, uint32_t dt_ms) override;
 	std::optional<uint32_t> next_timer() const override;
+	/// @return A MIDI track's knob choosing its CC.
+	[[nodiscard]] shell::Gestures gestures() const override {
+		shell::Gestures held;
+		held.set(shell::Gesture::SelectingMidiCc, selecting_cc_);
+		return held;
+	}
 	/// @}
 
 	/// @name Observable state

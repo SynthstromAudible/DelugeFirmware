@@ -34,9 +34,11 @@
 #include "ports/engine_host.h"
 #include "project/topology/ids.h"
 #include "support/current_song.h"
+#include "support/held_gestures.h"
 #include "support/scale_presets.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "ui/shell/gesture.h"
 #include "util/menu_entry.h"
 
 #include <cstdint>
@@ -63,7 +65,7 @@ struct Guard {
 	Guard& operator=(const Guard&) = delete;
 	~Guard() {
 		nullifyUIs();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		deluge::gui::ui::shellRuntime().setRootHost(nullptr);
 		uiTimerManager.unsetTimer(TimerName::UI_SPECIFIC);
@@ -391,11 +393,11 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		expect(open_step()).not_().to_be_null();
 		expect(session_root()).to_equal(true);
 		expect(open_step()).not_().to_be_null();
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::ClipHeld});
 		expect(actionLogger.revert(BEFORE)).to_equal(true, "the song view's own step");
 		expect(actionLogger.revert(BEFORE)).to_equal(false, "the clip view's, refused");
 		expect(undo_steps()).to_equal(1);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(actionLogger.revert(BEFORE)).to_equal(true, "allowed with no mode");
 	});
 
@@ -404,11 +406,11 @@ describe undo_navigation_ui("the UI's half: where each step was made, and the wa
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		changeRootUI(&sessionView);
 		expect(actionLogger.allowedToDoReversion()).to_equal(true, "the root, no mode");
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(actionLogger.allowedToDoReversion()).to_equal(true, "auditioning");
-		currentUIMode = UI_MODE_HORIZONTAL_ZOOM;
-		expect(actionLogger.allowedToDoReversion()).to_equal(false, "a mode that refuses");
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::NotesHeld});
+		expect(actionLogger.allowedToDoReversion()).to_equal(false, "a gesture that refuses");
+		deluge::ui::scenes::spec::stage({});
 		expect(actionLogger.allowedToDoReversion()).to_equal(true);
 	});
 

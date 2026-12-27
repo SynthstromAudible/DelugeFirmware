@@ -21,7 +21,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/ui.h"
 #include "gui/ui/undo_record.h"
 #include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
@@ -156,7 +155,6 @@ public:
 		}
 		deluge::ports::note_edit::set_silent(true);
 		auditions().reassess_all(current_audition_clip());
-		enterUIMode(UI_MODE_QUANTIZE);
 	}
 
 	bool stop_quantize(project::ClipAddress clip) override {
@@ -164,7 +162,6 @@ public:
 		if (current_clip_at(clip) == nullptr || deluge::ports::note_edit::auditioned_count() != 0) {
 			return false;
 		}
-		exitUIMode(UI_MODE_QUANTIZE);
 		return true;
 	}
 

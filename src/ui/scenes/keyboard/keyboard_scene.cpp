@@ -81,6 +81,7 @@ void KeyboardScene::reset() {
 	keyboard_used_ = false;
 	x_enc_held_ = false;
 	scale_held_ = false;
+	audition_sounded_ = false;
 	scale_toggle_ = false;
 	for (Layout* l : layouts_) {
 		l->velocity = 64;
@@ -148,10 +149,7 @@ void KeyboardScene::exit_audition() {
 		// bound, which is the one they were played on.
 		release_pads();
 	}
-	// Out of audition mode whether or not a note was held, as legacy's `exitAuditionMode` leaves it.
-	if (ports_ != nullptr && ports_->clip_notes != nullptr) {
-		ports_->clip_notes->set_auditioning(false);
-	}
+	audition_sounded_ = false; // whether or not a note was held, as legacy's `exitAuditionMode` leaves it
 }
 
 void KeyboardScene::scale_changed() {
@@ -377,7 +375,7 @@ void KeyboardScene::play_changes() {
 			    && state_.layout != project::KeyboardLayout::ChordLibrary && ctx_.facts->note_names_shown()) {
 				note_popup(n.note, ctx_.clip.spelling);
 			}
-			port->set_auditioning(true);
+			audition_sounded_ = true;
 		}
 	}
 	for (uint8_t j = 0; j < last_notes_.count; ++j) {
@@ -386,7 +384,7 @@ void KeyboardScene::play_changes() {
 		}
 	}
 	if (last_notes_.count != 0 && notes_.count == 0) {
-		port->set_auditioning(false);
+		audition_sounded_ = false;
 		deluge::base::notify::notice_kind(deluge::base::notify::Notice::Kind::CancelPopup);
 	}
 }

@@ -30,7 +30,9 @@
 #include "model/clip/instrument_clip_minder.h"
 #include "ports/knob_focus.h"
 #include "ports/param_names.h"
+#include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
+#include "ui/shell/gesture.h"
 #include "util/notify.h"
 
 #include "board_config.h"
@@ -227,26 +229,6 @@ void setServicesSong(const deluge::project::Song* song) {
 }
 } // namespace
 
-namespace {
-PLACE_SDRAM_BSS bool g_learn_was_active = false;
-} // namespace
-
-void mirrorShellLearnUiMode() {
-	mirrorLearnUiMode(guestServices().learn().active(), g_learn_was_active);
-}
-
-void mirrorLearnUiMode(bool active, bool& was_active) {
-	if (active == std::exchange(was_active, active)) {
-		return;
-	}
-	if (active && currentUIMode == UI_MODE_NONE) {
-		currentUIMode = UI_MODE_MIDI_LEARN;
-	}
-	else if (!active && currentUIMode == UI_MODE_MIDI_LEARN) {
-		currentUIMode = UI_MODE_NONE;
-	}
-}
-
 void forgetShellServicesSong() {
 	// A learn under way names its held thing by the outgoing song's ids, which the next song's reuse.
 	guestServices().learn().end();
@@ -399,13 +381,13 @@ const deluge::ui::scenes::menu::Node* lastScreen = nullptr;
 void refreshMenuModeGates() {
 	// A record count-in or a stem export held a mode of its own in `main`, which neither gate names.
 	const bool engine = engine_mode_active();
-	const bool selectAndBack =
-	    !engine
-	    && (currentUIMode == UI_MODE_NONE || currentUIMode == UI_MODE_AUDITIONING
-	        || currentUIMode == UI_MODE_NOTES_PRESSED || currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR
-	        || currentUIMode == UI_MODE_STUTTERING);
-	deluge::ui::scenes::menu_scene().set_host_mode_gates(
-	    {.learn = !engine && currentUIMode == UI_MODE_NONE, .select_and_back = selectAndBack});
+	using deluge::ports::view::held_only;
+	using deluge::ui::shell::Gesture;
+	const bool none = deluge::ports::view::none_held();
+	const bool selectAndBack = !engine
+	                           && (none || held_only(Gesture::Auditioning) || held_only(Gesture::NotesHeld)
+	                               || held_only(Gesture::AffectEntireHeld) || held_only(Gesture::Stuttering));
+	deluge::ui::scenes::menu_scene().set_host_mode_gates({.learn = !engine && none, .select_and_back = selectAndBack});
 }
 
 bool menuLearnMode() {
@@ -504,7 +486,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 	// `SoundEditor::buttonAction`'s SAVE arm; `soundMenuOpen` is its `!inSettingsMenu()`.
 	const Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
 	const bool instrument_clip_view = clip != nullptr && clip->type == ClipType::INSTRUMENT;
-	if (on && currentUIMode == UI_MODE_NONE && !engine_mode_active() && instrument_clip_view) {
+	if (on && deluge::ports::view::none_held() && !engine_mode_active() && instrument_clip_view) {
 		if (Buttons::isShiftButtonPressed()) {
 			deluge::ui::scenes::menu_scene().delete_range_press();
 		}
@@ -529,14 +511,12 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 	const bool engine = engine_mode_active();
 	if (menu.takes_affect_entire()) {
 		if (on) {
-			if (currentUIMode == UI_MODE_NONE && !engine) {
-				currentUIMode = UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR;
+			if (deluge::ports::view::none_held() && !engine) {
 				menu.set_affect_entire_hold(true);
 			}
 		}
-		else if (currentUIMode == UI_MODE_HOLDING_AFFECT_ENTIRE_IN_SOUND_EDITOR) {
+		else if (deluge::ports::view::held(deluge::ui::shell::Gesture::AffectEntireHeld)) {
 			deluge::ports::rewrite_view_leds();
-			currentUIMode = UI_MODE_NONE;
 			menu.set_affect_entire_hold(false);
 		}
 		return ActionResult::DEALT_WITH;

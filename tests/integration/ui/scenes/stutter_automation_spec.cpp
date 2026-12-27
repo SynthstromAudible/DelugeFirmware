@@ -4,7 +4,6 @@
 // and the param is back where it was when the stutter ends.
 
 #include "effects/state.h"
-#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/song_stutter.h"
 #include "model/fx/stutter_gesture.h"
@@ -14,9 +13,11 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
+#include "support/held_gestures.h"
 #include "support/param_values.h"
 
 #include "support/song_fixture.h"
@@ -25,6 +26,8 @@
 #include <cstdint>
 
 #include "support/current_song.h"
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 
@@ -74,9 +77,9 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		const int32_t began_at = deluge::modulation::params::value_for_knob(unpatched->kind, deluge::modulation::params::UNPATCHED_STUTTER_RATE, 20); // snaps to 32nds: knob position 8
 		setValueForTest(*unpatched, params::UNPATCHED_STUTTER_RATE, began_at);
 
-		enterUIMode(UI_MODE_AUDITIONING);
+		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Auditioning);
 		deluge::model::beginStutter(*sound.effectsOwner(), f.clip->paramManager);
-		expect(isUIModeActive(UI_MODE_STUTTERING)).to_be_true();
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
 		expect(stutter_rate(f)).to_equal(rate_at(f, 8));
 
 		// Automation playing back sets the param to its recorded, absolute value: unchanged, the rate stays put.
@@ -87,7 +90,7 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		expect(stutter_rate(f)).to_equal(rate_at(f, 12));
 
 		deluge::model::endStutter(&f.clip->paramManager);
-		exitUIMode(UI_MODE_AUDITIONING);
+		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::Auditioning);
 		expect(deluge::players::shownValue(*unpatched, params::UNPATCHED_STUTTER_RATE)).to_equal(began_at);
 		deluge::test::make_current(saved);
 	});
@@ -100,7 +103,7 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 		const auto stutters = [&] {
 			deluge::model::beginStutter(*sound.effectsOwner(), f.clip->paramManager);
-			const bool began = isUIModeActive(UI_MODE_STUTTERING);
+			const bool began = deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 			if (began) {
 				deluge::model::endStutter(&f.clip->paramManager);
 			}
@@ -130,19 +133,19 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 		const auto stutters = [&] {
 			deluge::model::beginStutter(*sound.effectsOwner(), f.clip->paramManager);
-			const bool began = isUIModeActive(UI_MODE_STUTTERING);
+			const bool began = deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 			if (began) {
 				deluge::model::endStutter(&f.clip->paramManager);
 			}
 			return began;
 		};
-		currentUIMode = UI_MODE_HOLDING_SECTION_PAD;
-		const bool holding_section = stutters();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::SaveHeld});
+		const bool holding_save = stutters();
+		deluge::ui::scenes::spec::stage({});
 		const bool idle = stutters();
 		deluge::test::make_current(saved);
-		expect(holding_section).to_equal(false, "a section pad held");
-		expect(idle).to_equal(true, "no mode");
+		expect(holding_save).to_equal(false, "SAVE held");
+		expect(idle).to_equal(true, "nothing held");
 	});
 });
 

@@ -31,6 +31,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "support/held_gestures.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -85,7 +86,7 @@ void on_overview(InstrumentClip* clip) {
 	clip->selectedParam.reset();
 	// The view's scene opened on the clip, as the view opens it when it is the root.
 	automation_scene_root().scene().open(deluge::edits::clipAddressFor(*clip), &currentSong->project);
-	currentUIMode = UI_MODE_NONE;
+	deluge::ui::scenes::spec::stage({});
 }
 
 /// The automation view's editor on @p clip's LPF frequency.
@@ -396,7 +397,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		expect(open_shortcut_over_automation(fx.clip, 8, 7)).to_be_true();
 		menu_view_from_clip_view();
 		fx.clip->onAutomationClipView = true;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(shellHostUI.buttonAction(deluge::hid::button::KEYBOARD, true)).to_equal(ActionResult::DEALT_WITH);
 		expect(getRootUI()).to_equal(&keyboardScreen);
 		expect(automation_on_menu_view()).to_be_false();
@@ -411,7 +412,7 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(deluge::gui::ui::forwardAutomationButton(deluge::hid::button::KEYBOARD, true).has_value()).to_be_false();
 		expect(getRootUI()).to_equal(&instrumentClipRootView());
 	});
@@ -487,7 +488,7 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		GlobalGuestGuard guest_guard;
 		UiStackGuard ui_guard;
 		spec::SongFixture fx = spec::make_synth_song();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		setRootUILowLevel(&instrumentClipRootView());
 		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
 		expect(open_shortcut_over(&instrumentClipRootView(), fx.clip, 8, 7)).to_be_true();

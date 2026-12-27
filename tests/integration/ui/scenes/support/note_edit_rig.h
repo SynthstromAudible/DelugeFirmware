@@ -20,11 +20,13 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "project/keyboard_state.h"
 #include "project/lane_write_scope.h"
 #include "project/note_address.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
+#include "support/held_gestures.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"
@@ -94,8 +96,8 @@
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/session/session_scene.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
-#include "ui/shell/router.h"
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 #include "unit/ui/gfx/support/pbm.h"
@@ -349,11 +351,10 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 			drum = std::format("{}", *selected->id());
 		}
 	}
-	// Legacy's arranger held an instance in a UI mode of its own, which the digest carries as this value.
-	constexpr uint32_t kLegacyArrangerInstanceHold = 42;
-	uint32_t mode = currentUIMode;
-	if (getRootUI() == &arrangerView && arrangerHoldingInstance() && (mode & EXCLUSIVE_UI_MODES_MASK) == 0) {
-		mode |= kLegacyArrangerInstanceHold;
+	// The arranger's held instance, which no gesture names, is a bit of the word past the gestures'.
+	uint32_t mode = deluge::ports::view::gestures().bits();
+	if (getRootUI() == &arrangerView && arrangerHoldingInstance()) {
+		mode |= uint32_t{1} << static_cast<uint8_t>(deluge::ui::shell::Gesture::Count);
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
 	                   held, deluge::ports::note_edit::selected_y().value_or(0), drum, mode, ui_letter(getRootUI()),
@@ -654,37 +655,6 @@ inline void run_timers_until(uint32_t now) {
 	       || ui == &arrangerView || automation_is(ui) || ui == &instrumentClipView;
 }
 
-/// @brief The UI mode legacy holds while the clip scene is the root: the global controls' SAVE and LOAD holds, the
-///        learn, the scene's SESSION hold and its row collapse at @p now_ms read as the modes legacy enters for them
-///        (the scene leaves the holds and the learn to the services and draws the collapse itself, setting no legacy
-///        mode), `currentUIMode` otherwise.
-[[nodiscard]] inline uint32_t clip_scene_ui_mode(uint32_t now_ms) {
-	const uint32_t mode = currentUIMode;
-	if (mode != UI_MODE_NONE) {
-		return mode;
-	}
-	const deluge::ui::shell::Services& services = deluge::gui::ui::shellRuntime().shell().services();
-	const auto& controls = *static_cast<const deluge::ui::scenes::services::GlobalControls*>(services.global_controls);
-	const auto& learn = *static_cast<const deluge::ui::scenes::services::MidiLearn*>(services.midi_learn);
-	const auto& scene = deluge::ui::scenes::instrument_clip::instrument_clip_scene();
-	if (controls.holding_save()) {
-		return UI_MODE_HOLDING_SAVE_BUTTON;
-	}
-	if (controls.holding_load()) {
-		return UI_MODE_HOLDING_LOAD_BUTTON;
-	}
-	if (learn.active()) {
-		return UI_MODE_MIDI_LEARN;
-	}
-	if (scene.session_held()) {
-		return UI_MODE_HOLDING_SONG_BUTTON;
-	}
-	if (scene.collapsing(now_ms)) {
-		return UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING;
-	}
-	return mode;
-}
-
 /// @brief The live legacy views, driven through their own hooks as the device's input reaches them (each step to the
 ///        current UI, legacy's held-button state set first, the tempo encoder's quantize as the encoder routine
 ///        decides it), ticked through the guest's and hosted roots' timer callbacks and legacy's due UI timers, and
@@ -734,7 +704,7 @@ public:
 		}
 		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
 		deluge::gui::ui::sharedMidiLearn().end();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
@@ -802,7 +772,7 @@ public:
 			}
 			session::legacy_hold(s.button, s.down);
 			// Under MIDI learn PLAY is a learn target, the view's learn arm's
-			if (s.button == ButtonId::Play && currentUIMode != UI_MODE_MIDI_LEARN) {
+			if (s.button == ButtonId::Play && !deluge::ports::view::held(deluge::ui::shell::Gesture::MidiLearn)) {
 				// The transport's own button, as the session rig's sides run it.
 				if (s.down) {
 					if (playbackHandler.playbackState != 0) {
@@ -877,7 +847,7 @@ public:
 				}
 			}
 		}
-		else if (root != nullptr && currentUIMode != UI_MODE_NOTEROWS_EXPANDING_OR_COLLAPSING) {
+		else if (root != nullptr) {
 			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 			(void)root->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
@@ -890,15 +860,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		{
-			// The clip scene's holds as the UI modes legacy enters for them
-			const uint32_t mode = currentUIMode;
-			if (root == &instrumentClipView) {
-				currentUIMode = clip_scene_ui_mode(deluge::gui::ui::shellRuntime().nowMs());
-			}
-			out.model = model_digest() + " | " + ui_digest();
-			currentUIMode = mode;
-		}
+		out.model = model_digest() + " | " + ui_digest();
 		if (rig_.record_store) {
 			out.model += "\n" + store_digest();
 		}
@@ -1021,11 +983,6 @@ private:
 			deluge::ports::dispatchRootViewOpens();
 			if (getCurrentUI() == ui) {
 				break;
-			}
-		}
-		for (const uint32_t slide : {UI_MODE_HORIZONTAL_ZOOM, UI_MODE_HORIZONTAL_SCROLL}) {
-			if (isUIModeActive(slide)) {
-				exitUIMode(slide);
 			}
 		}
 		// The automation view's slide ends too: the frames compare settled views.

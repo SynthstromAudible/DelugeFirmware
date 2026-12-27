@@ -21,7 +21,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
-#include "gui/ui/shell_guest_services.h"  // mirrorShellLearnUiMode
 #include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
@@ -129,7 +128,6 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 		const Restore restore{.flag = ticking_, .outer = std::exchange(ticking_, true)};
 		shell_.tick(now_ms);
 	}
-	mirrorShellLearnUiMode();
 	deluge::gui::clip_transition_after_tick();
 }
 

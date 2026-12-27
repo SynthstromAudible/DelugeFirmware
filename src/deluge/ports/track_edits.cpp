@@ -24,7 +24,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
@@ -371,7 +370,6 @@ std::expected<void, EditRefusal> open_track_preset_browser(project::TrackId trac
 	if (const std::optional<EditRefusal> refused = type_change_refused(*output, type)) {
 		return std::unexpected{*refused};
 	}
-	deluge::gui::ui::set_ui_mode(UI_MODE_NONE);
 	end_track_audition(track);
 	(void)gui::ui::openPresetLoadBrowser(type, *static_cast<Instrument*>(output), nullptr);
 	return {};

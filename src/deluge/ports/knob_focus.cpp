@@ -14,6 +14,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/timeline_counter.h"
+#include "ports/view.h"
 #include "processing/sound/sound_drum.h"
 
 #include "board_controls.hpp"
@@ -36,6 +37,7 @@
 #include "storage/load/song_loader.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -186,12 +188,11 @@ namespace {
 
 namespace services = deluge::ui::scenes::services;
 
-const uint32_t kModButtonUIModes[] = {UI_MODE_AUDITIONING,
-                                      UI_MODE_CLIP_PRESSED_IN_SONG_VIEW,
-                                      UI_MODE_NOTES_PRESSED,
-                                      UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION,
-                                      UI_MODE_LOADING_SONG_ESSENTIAL_SAMPLES,
-                                      0};
+/// What may be held while a mod button chooses the knobs' mode.
+constexpr deluge::ui::shell::Gestures kModButtonGestures{
+    deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::ClipHeld,
+    deluge::ui::shell::Gesture::NotesHeld, deluge::ui::shell::Gesture::ArrangementRowHeld,
+    deluge::ui::shell::Gesture::Loading};
 
 /// The song the compressor view was opened in, as an identity only: a new song starts out of it.
 const ::Song* comp_song = nullptr;
@@ -362,7 +363,8 @@ bool mod_button_ui_mode_in_range() {
 	const deluge::storage::load::SongLoader& loader = deluge::storage::load::songLoader;
 	const bool swapped_in = loader.arm_engaged() && loader.arm_state() == ArmState::NewSongPlaying;
 	// The list names neither a record count-in's mode nor a stem export's.
-	return !swapped_in && isUIModeWithinRange(kModButtonUIModes) && !deluge::gui::ui::engine_mode_active();
+	return !swapped_in && deluge::ports::view::held_within(kModButtonGestures)
+	       && !deluge::gui::ui::engine_mode_active();
 }
 
 const deluge::ui::controls::CompView& knob_comp() {

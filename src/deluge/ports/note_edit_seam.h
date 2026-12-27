@@ -31,6 +31,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
+#include "ui/shell/gesture.h"
 
 import std.compat;
 import deluge.base.containers.fixed_vector;
@@ -193,6 +194,9 @@ void give_up(Surface surface);
 /// @brief The root surface when row @p y's held audition began, which its release goes to; none when no audition is
 ///        held on that row.
 [[nodiscard]] std::optional<Surface> audition_owner(uint8_t y);
+
+/// @return What the note session is in the middle of: a row's audition, a held note.
+[[nodiscard]] deluge::ui::shell::Gestures gestures();
 
 /// @brief The shell's clock, in milliseconds (`shellRuntime().nowMs()`).
 [[nodiscard]] uint32_t now_ms();

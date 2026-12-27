@@ -4,9 +4,9 @@
 ///        behind), and undoing every step brings back the song the walk began with, redoing them the song it ended
 ///        with.
 
-#include "gui/ui/ui.h"
 #include "model/song/song.h"
 #include "ports/arrangement_rows.h"
+#include "ports/view.h"
 #include "support/arranger_behaviour.h"
 #include "support/arranger_rig.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -149,8 +149,8 @@ std::string broken_invariant() {
 	if (arranger.held_track().has_value() || arranger.held_instance().has_value()) {
 		return "a hold is left";
 	}
-	if (currentUIMode != UI_MODE_NONE) {
-		return std::format("UI mode {:x} is left", static_cast<uint32_t>(currentUIMode));
+	if (!deluge::ports::view::none_held()) {
+		return std::format("gestures {:x} are left", deluge::ports::view::gestures().bits());
 	}
 	return {};
 }

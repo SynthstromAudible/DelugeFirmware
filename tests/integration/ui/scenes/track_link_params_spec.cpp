@@ -29,6 +29,7 @@
 #include "project/param_automation.h"
 #include "project/param_node.h"
 #include "serialization/value.h"
+#include "support/held_gestures.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -44,6 +45,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "ui/shell/gesture.h"
 
 #include "cppspec.hpp"
 
@@ -114,11 +117,11 @@ void end_step() {
 struct Transport {
 	uint8_t state = playbackHandler.playbackState;
 	RecordingMode recording = playbackHandler.recording;
-	uint32_t ui_mode = currentUIMode;
+	const deluge::ui::shell::Gestures ui_mode = deluge::ui::scenes::spec::staged();
 	~Transport() {
 		playbackHandler.playbackState = state;
 		playbackHandler.recording = recording;
-		currentUIMode = ui_mode;
+		deluge::ui::scenes::spec::stage(ui_mode);
 	}
 };
 
@@ -287,7 +290,7 @@ describe track_link_params("Track Link (params)", ${
 		using deluge::serialization::Value;
 		deluge::edits::changeEffect(song, owner, "stutter/useSongStutter", Value::make_integer(0));
 		deluge::edits::changeEffect(song, owner, "stutter/quantized", Value::make_integer(1));
-		currentUIMode = UI_MODE_CLIP_PRESSED_IN_SONG_VIEW;
+		deluge::ui::scenes::spec::stage({});
 		expect(deluge::bridge::stutterAt(song, rate, true)).to_be_true();
 		const int64_t before = offset_of(song, rate);
 		expect(turn(rate, 0x10000000)).to_be_true();

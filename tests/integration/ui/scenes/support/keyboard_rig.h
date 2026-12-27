@@ -36,6 +36,7 @@
 #include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "project/keyboard_state.h"
+#include "support/held_gestures.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
@@ -325,7 +326,7 @@ public:
 		                                                               deluge::ui::shell::LoweringConfig{});
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		enter_view_();
 		services_.emplace();
 		services_->song = currentSong;
@@ -483,7 +484,7 @@ public:
 		::PadLEDs::greyoutCols = 0;
 		::PadLEDs::greyoutRows = 0;
 		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		nullifyUIs();
 		// Nothing held on the runtime's lowering either: a case that opened a UI over the view may have taken a
 		// release the lowering never saw.
@@ -554,7 +555,7 @@ public:
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		// While a pad animation runs (SESSION's collapse) the animation owns the pads, as legacy's `renderMainPads`
 		// answered by drawing nothing then.
-		if (!isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) && !isUIModeActive(UI_MODE_IMPLODE_ANIMATION)) {
+		if (!deluge::ui::scenes::spec::transition_leaving()) {
 			(void)keyboardScreen.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
 			(void)keyboardScreen.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		}

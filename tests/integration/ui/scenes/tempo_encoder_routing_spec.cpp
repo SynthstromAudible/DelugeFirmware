@@ -12,11 +12,13 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/view.h"
 #include "storage/load/song_loader.h"
 
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
 
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include <cstdint>
@@ -116,7 +118,7 @@ describe tempo_encoder_routing("hid the tempo encoder's routing through the curr
 		run.begin({Step::pad(kAudition, 3, true)});
 		const uint32_t before = tempo();
 		run.feed({Step::turn(EncoderRole::Tempo, 1)});
-		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_equal(true, "the quantize run open");
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_equal(true, "the quantize run open");
 		expect(tempo()).to_equal(before);
 		run.feed({Step::pad(kAudition, 3, false)});
 	});
@@ -127,7 +129,7 @@ describe tempo_encoder_routing("hid the tempo encoder's routing through the curr
 		run.begin({Step::pad(kAudition, 3, true)});
 		const uint32_t before = tempo();
 		run.feed({Step::turn(EncoderRole::Tempo, 1), Step::turn(EncoderRole::Tempo, 1)});
-		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_equal(false);
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_equal(false);
 		expect(tempo()).not_().to_equal(before);
 		run.feed({Step::pad(kAudition, 3, false)});
 	});
@@ -170,7 +172,7 @@ describe tempo_encoder_routing("hid the tempo encoder's routing through the curr
 		expect(automation_in_note_editor()).to_equal(true, "the note editor open");
 		const uint32_t before = tempo();
 		run.feed({Step::turn(EncoderRole::Tempo, 1)});
-		expect(isUIModeActive(UI_MODE_QUANTIZE)).to_equal(true, "the quantize run open");
+		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Quantizing)).to_equal(true, "the quantize run open");
 		expect(tempo()).to_equal(before);
 		run.feed({Step::pad(kAudition, 3, false)});
 	});

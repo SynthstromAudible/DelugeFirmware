@@ -68,7 +68,6 @@
 #include "board_config.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/views/arranger_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_step.h"
@@ -177,14 +176,13 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 
 deluge::ui::scenes::services::RecordArming& shared_record_arming() {
 	// Only the UI tier reads it, so it sits in SDRAM, off the audio tier's SRAM budget; it is constant-initialised to
-	// all zeros there, its first state with no hook.
+	// all zeros there, its first state.
 	PLACE_SDRAM_BSS static deluge::ui::scenes::services::RecordArming arming;
 	return arming;
 }
 
 void install_scene_ports() {
 	const deluge::ui::scenes::bind::Ports& ports = deluge::ports::host_ports();
-	shared_record_arming().set_change_hook(&arrangerArmingModeFollows);
 	deluge::ui::scenes::overlay::screensaver_scene().set_device(ports.device);
 	deluge::ui::scenes::overlay::stem_export_scene().set_audio(ports.audio);
 	deluge::ui::scenes::slicing::slicer_scene().set_ports(&ports);

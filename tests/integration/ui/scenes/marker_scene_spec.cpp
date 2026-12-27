@@ -33,6 +33,7 @@
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
 #include "storage/flash_storage.h"
+#include "support/held_gestures.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -49,6 +50,7 @@
 #include "ui/scenes/services/view_state.h"
 
 #include "ui/scenes/services/waveform_paint.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
@@ -945,11 +947,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 			r.tick(40);
 			r.pad(kDisplayWidth, 0, false, 45);
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 0}, 45);
-			currentUIMode = UI_MODE_AUDITIONING;
+			deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 255}, 50);
 			r.tick(50);
 			expect(on_stack(r)).to_be_true();
-			currentUIMode = UI_MODE_NONE;
+			deluge::ui::scenes::spec::stage({});
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 0}, 55);
 			r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, 7, 1, 255}, 60);
 			r.tick(60);
@@ -1004,11 +1006,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.pad(9, 3, false, 235);
 		r.x_enc_button(false, 240);
 		r.tick(240);
-		currentUIMode = UI_MODE_AUDITIONING; // a turn scrolls while auditioning
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning}); // a turn scrolls while auditioning
 		const int64_t scroll = r.view().has_value() ? r.view()->scroll : -1;
 		r.turn_horizontal(1, 250);
 		r.tick(250);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		expect(static_cast<int32_t>(marker_scene().x_zoom())).to_equal(zoomed);
 		expect(r.view().has_value()).to_be_true();
 		if (r.view().has_value()) {
@@ -1165,11 +1167,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(static_cast<int>(r.top())).to_equal(static_cast<int>(kMarkerSceneKind));
 		const std::array<uint64_t, 4> after{h.startPos, h.endPos, h.loopStartPos, h.loopEndPos};
 		expect(after).to_equal(before);
-		currentUIMode = UI_MODE_AUDITIONING;
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		r.pad(8, 7, true, 110); // LPF frequency while auditioning: the marker's own press
 		r.tick(110);
 		r.pad(8, 7, false, 115);
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		r.tick(120);
 		expect(static_cast<int>(r.top())).to_equal(static_cast<int>(kMarkerSceneKind));
 		r.pad(8, 7, true, 130); // LPF frequency: the menu, on its page, focused on it
@@ -1264,7 +1266,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		Rig r;
 		spec::UiStackGuard ui_guard;
 		spec::GlobalGuestGuard guest_guard;
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 		setRootUILowLevel(&instrumentClipRootView());
 		(void)instrumentClipRootView().opened(); // the scene holds the clip, whose rows the turn scrolls
 		expect(spec::open_shortcut_over(&instrumentClipRootView(), r.song.clip, 0, 7)).to_be_true();
@@ -1403,14 +1405,14 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		r.tick(0);
 		r.pad(2, 3, true, 10); // hold START
 		r.tick(10);
-		currentUIMode = UI_MODE_AUDITIONING; // a note auditioned under the hold
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning}); // a note auditioned under the hold
 		r.pad(6, 3, true, 20);
 		r.pad(6, 3, false, 25);
 		r.pad(2, 3, false, 30); // the held pad's release, refused too
 		r.tick(30);
 		expect(static_cast<int32_t>(r.range->sampleHolder.loopStartPos)).to_equal(0);
 		expect(marker_scene().holding_marker()).to_be_true();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("takes a tap and the held pad's release under an audition that was already sounding when the hold began", _ {
@@ -1419,7 +1421,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		q.range->sampleHolder.endPos = 12 * kZoomMax;
 		q.open(SampleMarker::START);
 		q.tick(0);
-		currentUIMode = UI_MODE_AUDITIONING; // already sounding when START goes down
+		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning}); // already sounding when START goes down
 		q.pad(2, 3, true, 10);
 		q.tick(10);
 		q.pad(6, 3, true, 20);
@@ -1429,7 +1431,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		q.pad(2, 3, false, 30);
 		q.tick(30);
 		expect(marker_scene().holding_marker()).to_be_false();
-		currentUIMode = UI_MODE_NONE;
+		deluge::ui::scenes::spec::stage({});
 	});
 
 	it("pops LOCK and then FREE as the loop lock toggles, and FREE as a loop marker is removed", _ {

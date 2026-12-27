@@ -29,6 +29,7 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
+#include "gui/views/clip_transition_running.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -202,11 +203,9 @@ public:
 	}
 
 	/// @brief Legacy's horizontal scroll under the view (a row-length turn's) has ended, as
-	///        `TimelineView::scrollFinished` ends it: out of `UI_MODE_HORIZONTAL_SCROLL`, the scene's main pads written
-	///        over the ones the scroll left (`main` asks for the main pads alone, `uiNeedsRendering(root, 0xFFFFFFFF,
-	///        0)`).
+	///        `TimelineView::scrollFinished` ends it: the scene's main pads written over the ones the scroll left
+	///        (`main` asks for the main pads alone, `uiNeedsRendering(root, 0xFFFFFFFF, 0)`).
 	void scrollFinished() override {
-		exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 		runtime_().surfaces().take_grid();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		ShellRuntime::armTickSoon();
@@ -595,9 +594,10 @@ private:
 	/// @return Whether legacy's pads are animating away from or into a view (a clip collapsing into the song, an
 	///         explode or implode): not one the shell plays, which its tick draws.
 	[[nodiscard]] static bool legacyAnimating() {
-		return (isUIModeActive(UI_MODE_AUDIO_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_AUDIO_CLIP_EXPANDING)
-		        || isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_EXPLODE_ANIMATION)
-		        || isUIModeActive(UI_MODE_IMPLODE_ANIMATION))
+		using enum deluge::gui::ClipTransitionHold;
+		const deluge::gui::ClipTransitionHold transition = deluge::gui::clip_transition_hold();
+		return (transition == AudioClipCollapsing || transition == AudioClipExpanding
+		        || transition == InstrumentClipCollapsing || transition == Explode || transition == Implode)
 		       && !deluge::ui::scenes::services::clip_transition().running();
 	}
 
@@ -605,7 +605,8 @@ private:
 	///         animation, not one the shell plays over the view's own frame.
 	[[nodiscard]] bool leaving() const {
 		return traits_.blank_while_leaving
-		       && (isUIModeActive(UI_MODE_INSTRUMENT_CLIP_COLLAPSING) || isUIModeActive(UI_MODE_IMPLODE_ANIMATION))
+		       && (deluge::gui::clip_transition_hold() == deluge::gui::ClipTransitionHold::InstrumentClipCollapsing
+		           || deluge::gui::clip_transition_hold() == deluge::gui::ClipTransitionHold::Implode)
 		       && !deluge::ui::scenes::services::clip_transition().running();
 	}
 

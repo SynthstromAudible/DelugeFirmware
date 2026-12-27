@@ -44,9 +44,11 @@
 #include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/browser_host.h"
+#include "ports/view.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
+#include "ui/shell/gesture.h"
 #include "ui/shell/host_forwards.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/router.h"
@@ -63,6 +65,13 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.geometry;
 import deluge.base.contract;
 import deluge.base.numeric.int_limits;
+
+namespace {
+/// What the menu edits with held under a select turn: `origin/main`'s `selectEncoderUIModes`.
+constexpr deluge::ui::shell::Gestures kSelectEncoderGestures{
+    deluge::ui::shell::Gesture::AffectEntireHeld, deluge::ui::shell::Gesture::NotesHeld,
+    deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::Stuttering};
+} // namespace
 
 using namespace deluge::site::literals;
 
@@ -824,8 +833,8 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// exists and a guard against one would be untestable. So a guard here would be a second copy of a check that
 	// already holds. A mutation removing one is unkillable, which is the evidence.
 	//
-	// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on `currentUIMode`, which the shell does not see: the
-	// menu is given this button's answer before it is fed.
+	// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on the UI mode, which the menu does not see: it is
+	// given this button's answer, from the held gestures, before it is fed.
 	refreshMenuModeGates();
 	const Cartesian xy = deluge::hid::button::toXY(b);
 	feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(xy.x), static_cast<uint8_t>(xy.y),
@@ -914,7 +923,6 @@ void ShellHostUI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 }
 
 void ShellHostUI::scrollFinished() {
-	exitUIMode(UI_MODE_HORIZONTAL_SCROLL);
 	surfaces().hold_main_columns(false);
 	surfaces().take_grid();
 }
@@ -1041,12 +1049,12 @@ void ShellHostUI::selectEncoderAction(int8_t offset) {
 	}
 	// `SoundEditor::selectEncoderAction`'s gate, after its automation-view forward: the menu edits only in the UI modes
 	// `selectEncoderUIModes` lists (no count-in, no stem export), and not in learn mode, which the menu holds itself
-	// rather than in `currentUIMode` (`MenuScene::learn_mode`). The press's gate, a different test, is the menu's
+	// (`MenuScene::learn_mode`). The press's gate, a different test, is the menu's
 	// (`MenuScene::set_host_mode_gates`). Only the menu is a sound editor screen; a scene it opened takes its turns as
 	// before.
 	const deluge::ui::shell::Scene& top = shell().stack().input_top();
 	if (top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
-	    && (!isUIModeWithinRange(selectEncoderUIModes) || engine_mode_active() || menuLearnMode())) {
+	    && (!deluge::ports::view::held_within(kSelectEncoderGestures) || engine_mode_active() || menuLearnMode())) {
 		return;
 	}
 	// `void`: legacy discards nothing because there is nothing to discard
@@ -1094,8 +1102,8 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 					return answered(*result);
 				}
 			}
-			// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on `currentUIMode`, which the shell does not
-			// see: the menu is given this button's answer before it takes it.
+			// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on the UI mode, which the menu does not see:
+			// it is given this button's answer, from the held gestures, before it takes it.
 			refreshMenuModeGates();
 			// Fed to the scene, and the transport's tail kept off it: RECORD a browser or the recorder takes, PLAY the
 			// pattern browser takes.
@@ -1132,9 +1140,9 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 				}
 				// `selectEncoderAction`'s gate: the menu edits only in the UI modes it lists, and not in learn mode.
 				const deluge::ui::shell::Scene& top = shell().stack().input_top();
-				return either(
-				    top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
-				    && (!isUIModeWithinRange(selectEncoderUIModes) || engine_mode_active() || menuLearnMode()));
+				return either(top.kind() == deluge::ui::scenes::menu::kMenuSceneKind
+				              && (!deluge::ports::view::held_within(kSelectEncoderGestures) || engine_mode_active()
+				                  || menuLearnMode()));
 			}
 			default:
 				return Taken::No;
@@ -1419,11 +1427,10 @@ void ShellHostUI::closeGuest() {
 	// `getCurrentUI()`.
 	close();
 
-	// `exitCompletely`'s last statement, after its `close()`: the modes the menu was left under end with it (a held
-	// AFFECT ENTIRE, the audition the note-row editor keeps, a browser scroll). A visit `main` runs with no editor open
-	// (`markVisitWithoutEditor`) ends as `main`'s browser's and recorder's exits do, with the mode untouched.
+	// `exitCompletely`'s last statement, after its `close()`: the audition the note-row editor keeps ends with the menu
+	// (a held AFFECT ENTIRE ends in the menu's own exit). A visit `main` runs with no editor open
+	// (`markVisitWithoutEditor`) ends as `main`'s browser's and recorder's exits do, the audition untouched.
 	if (!std::exchange(visitWithoutEditor_, false)) {
-		currentUIMode = UI_MODE_NONE;
 		// The audition pads still held stay held, out of the audition mode: a main pad then edits notes again.
 		deluge::ports::note_edit::leave_audition_mode();
 	}
