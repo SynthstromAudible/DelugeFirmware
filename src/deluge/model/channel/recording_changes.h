@@ -62,6 +62,8 @@ struct RecordingChange {
 		NOTE_DEFERRED,       ///< The note @ref after waits for the drain to make the clip's row at @ref y and add it.
 		AUDIO_TAKE_FINISHED, ///< An audio take took its sample, which its clip's holder has: its record to land.
 		TAKE_ABORTED,        ///< An audio take was aborted: a step holding only its start goes.
+		ARRANGEMENT_TAKE_ENDED, ///< An arrangement take ended at @ref end_pos: its length to quantize, its instance to
+		                        ///< end there (Output::land_arrangement_end()).
 	};
 	Kind kind = Kind::NONE;
 	const ::Song* song = nullptr; ///< The song it was noted in (set when noted): clip ids are each song's own.
@@ -80,6 +82,8 @@ struct RecordingChange {
 	bool pre_margin = false;        ///< AUDIO_TAKE_FINISHED: whether the take kept a margin before its start, which
 	                                ///< its attack softens.
 	uint32_t new_length = 0;        ///< CLIP_EXTENDED: the length the render reached.
+	int32_t end_pos = 0;            ///< ARRANGEMENT_TAKE_ENDED: where the take ended, in the arrangement.
+	uint32_t time_remainder = 0;    ///< ARRANGEMENT_TAKE_ENDED: the time past @ref end_pos's tick it ended at.
 	Note after;                     ///< NOTE_ADDED, NOTE_DEFERRED: the note to add.
 };
 

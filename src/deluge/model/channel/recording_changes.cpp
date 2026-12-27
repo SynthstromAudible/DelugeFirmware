@@ -32,6 +32,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
@@ -79,7 +80,8 @@ private:
 /// @return The room for @p kind: a take's finish may use the room kept for it, whose loss loses more than its undo.
 std::size_t room_for(RecordingChange::Kind kind) {
 	using Kind = RecordingChange::Kind;
-	const bool kept = kind == Kind::TAKE_FINISHED || kind == Kind::AUDIO_TAKE_FINISHED || kind == Kind::TAKE_ABORTED;
+	const bool kept = kind == Kind::TAKE_FINISHED || kind == Kind::AUDIO_TAKE_FINISHED || kind == Kind::TAKE_ABORTED
+	                  || kind == Kind::ARRANGEMENT_TAKE_ENDED;
 	return kept ? kRecordingChanges : kRecordingChanges - kKeptRoom;
 }
 
@@ -256,6 +258,10 @@ void record_change(::Song& song, const RecordingChange& change, DrainStep& steps
 		}
 		Action* const step = change.arrangement ? nullptr : steps.get(change.pass);
 		edits::record_take_writes(song, step, [&] { clip->land_extend(static_cast<int32_t>(change.new_length)); });
+		return;
+	}
+	if (change.kind == Kind::ARRANGEMENT_TAKE_ENDED) {
+		clip->output->land_arrangement_end(song, *clip, change.end_pos, change.time_remainder);
 		return;
 	}
 	if (change.kind == Kind::AUDIO_TAKE_FINISHED) {

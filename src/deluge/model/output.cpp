@@ -30,9 +30,11 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/take_writes.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -43,6 +45,7 @@
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
+#include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
@@ -615,58 +618,66 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 }
 
 void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternalTicks, uint32_t timeRemainder) {
-
-	if (recordingInArrangement) {
-
-		// The take's instance is its working copy's open one
-		const std::optional<deluge::channel::OpenTakeInstance> take = deluge::channel::open_take_instance(*this);
-		if (!take || take->clip != activeClip) {
-			if (!take) {
-				deluge::contract::fail("E261"_f);
-			}
-			else {
-				// Michael B got, in 3.2.0-alpha10. Possibly a general memory corruption thing?
-				deluge::contract::fail("E262"_f);
-			}
-
-			// If resumed, don't touch (or dereference) the instance - that would corrupt the arrangement. Just stop
-			// the recording.
-			if (activeClip) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithTimelineCounter* modelStack =
-				    setupModelStackWithTimelineCounter(modelStackMemory, song, activeClip);
-				activeClip->finishLinearRecording(modelStack);
-				activeClip->expectNoFurtherTicks(song);
-				activeClip->activeIfNoSolo = false;
-			}
-			recordingInArrangement = false;
-			return;
-		}
-
-		const int32_t takePos = take->pos;
-		int32_t lengthSoFarInternalTicks = actualEndPosInternalTicks - takePos;
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, song, activeClip);
-		activeClip->finishLinearRecording(modelStack);
-
-		activeClip->expectNoFurtherTicks(song);
-		activeClip->activeIfNoSolo = false;
-
-		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
-		const int32_t next = instances.first_at_or_after(takePos + 1);
-		const deluge::channel::ArrangementTakeLength length = deluge::channel::arrangement_take_length(
-		    takePos, actualEndPosInternalTicks, song->persistentView.xZoom[NAVIGATION_ARRANGEMENT],
-		    next < instances.size() ? std::optional{instances[next].pos} : std::nullopt);
-		activeClip->quantizeLengthForArrangementRecording(modelStack, lengthSoFarInternalTicks, timeRemainder,
-		                                                  length.suggested, length.longer);
-
-		// The take's instance ends at the Clip's new length; the commit records the change in the RECORD step
-		deluge::channel::set_open_take_instance(*this, *activeClip, activeClip->loopLength(), true);
-
-		recordingInArrangement = false;
+	if (!recordingInArrangement) {
+		return;
 	}
+	recordingInArrangement = false;
+	// The take's instance is its working copy's open one
+	const std::optional<deluge::channel::OpenTakeInstance> take = deluge::channel::open_take_instance(*this);
+	const bool found = take && take->clip == activeClip;
+	if (!found) {
+		if (!take) {
+			deluge::contract::fail("E261"_f);
+		}
+		else {
+			// Michael B got, in 3.2.0-alpha10. Possibly a general memory corruption thing?
+			deluge::contract::fail("E262"_f);
+		}
+		// If resumed, don't touch (or dereference) the instance - that would corrupt the arrangement. Just stop the
+		// recording.
+	}
+	if (activeClip == nullptr) {
+		return;
+	}
+	Clip& clip = *activeClip;
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, song, &clip);
+	clip.finishLinearRecording(modelStack);
+	clip.expectNoFurtherTicks(song);
+	clip.activeIfNoSolo = false;
+	if (!found) {
+		return;
+	}
+	if (deluge::memory::onRenderTier()) {
+		// The drain quantizes it, after the finish noted above, so a held note it lengthens may choose the longer
+		// length
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::ARRANGEMENT_TAKE_ENDED,
+		                                        .clip = deluge::project::ClipId{clip.id()},
+		                                        .end_pos = actualEndPosInternalTicks,
+		                                        .time_remainder = timeRemainder});
+		return;
+	}
+	land_arrangement_end(*song, clip, actualEndPosInternalTicks, timeRemainder);
+}
+
+void Output::land_arrangement_end(Song& song, Clip& take, int32_t end_pos, uint32_t time_remainder) {
+	const std::optional<deluge::channel::OpenTakeInstance> open = deluge::channel::open_take_instance(*this);
+	if (!open || open->clip != &take) {
+		return; // its instance went, or another took its place: nothing of the take's is left to end
+	}
+	const deluge::model::InstanceList instances = deluge::model::instances_of(song, *this);
+	const int32_t next = instances.first_at_or_after(open->pos + 1);
+	const deluge::channel::ArrangementTakeLength length = deluge::channel::arrangement_take_length(
+	    open->pos, end_pos, song.persistentView.xZoom[NAVIGATION_ARRANGEMENT],
+	    next < instances.size() ? std::optional{instances[next].pos} : std::nullopt);
+	deluge::edits::record_take_writes(song, nullptr, [&] {
+		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, &song, &take);
+		take.quantizeLengthForArrangementRecording(modelStack, end_pos - open->pos, time_remainder, length.suggested,
+		                                           length.longer);
+	});
+	// The take's instance ends at the clip's new length; the commit records the change in the take's step
+	deluge::channel::set_open_take_instance(*this, take, take.loopLength(), true);
 }
 
 void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {

@@ -13,6 +13,7 @@
 #include "model/channel/recording_changes.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
@@ -24,14 +25,20 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/take_facts.h"
 #include "model/edits/take_writes.h"
+#include "model/fx/chain_params.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/setting_projection.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/instance_list.h"
+#include "model/topology/render_instances.h"
 #include "modulation/action/action_type.h"
+#include "modulation/automation/record_events.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -188,6 +195,54 @@ std::size_t pairs_count(const Action* step) {
 }
 
 /// A clean history and an empty channel for each case, with a view the root UI.
+/// An arrangement take of @p clip from the arrangement's start, recording on the render: its instance open in its
+/// output's copy, the clip @p length long, the arranger zoomed to 96 ticks a square.
+/// @return 0, or which step of the setup failed.
+int32_t begin_take_of(::Song& song, Clip& clip, int32_t length) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, &song, &clip);
+	clip.setLoopLength(length);
+	song.persistentView.xZoom[NAVIGATION_ARRANGEMENT] = 96;
+	Output& output = *clip.output;
+	(void)output.setActiveClip(stack, PgmChangeSend::NEVER);
+	if (output.getActiveClip() != &clip) {
+		return 1;
+	}
+	if (!deluge::channel::arm_instance_copy(output)) {
+		return 2;
+	}
+	if (!deluge::channel::begin_take_instance(output, clip, 0, length, true)) {
+		return 3;
+	}
+	playbackHandler.recording = RecordingMode::ARRANGEMENT;
+	output.recordingInArrangement = true;
+	return clip.beginLinearRecording(stack, 0) == Error::NONE ? 0 : 4;
+}
+
+/// @brief begin_take_of() for @p f's clip, with a note at 0 (and near its end, @p late_note).
+int32_t begin_arrangement_take(spec::SongFixture& f, int32_t length, ModelStackWithTimelineCounter* /*stack*/,
+                               bool late_note = true) {
+	spec::add_note(f.clip, 60, 0, 12);
+	if (late_note) {
+		spec::add_note(f.clip, 60, length - 172, 12);
+	}
+	return begin_take_of(*f.song, *f.clip, length);
+}
+
+/// @brief The arrangement take on @p output ends: its copy is released and its added ids forgotten.
+void end_take_on(::Song& song, Output& output) {
+	playbackHandler.recording = RecordingMode::OFF;
+	output.recordingInArrangement = false;
+	deluge::channel::end_take_instances(output);
+	deluge::channel::commit_instance_copies(song);
+	deluge::channel::forget_take_added(output);
+}
+
+/// The arrangement take on @p f's output ends: recording stops and the take's copy goes.
+void end_arrangement_take(spec::SongFixture& f) {
+	end_take_on(*f.song, *f.clip->output);
+}
+
 void fresh(const Song& song) {
 	deluge::channel::forget_recording_changes_of(song);
 	changeRootUI(&sessionView);
@@ -660,6 +715,126 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		playbackHandler.recording = RecordingMode::OFF;
 		expect(f.clip->getNoteRowForYNote(60)->notes()[1].length).to_equal(24);
 		expect(actionLogger.firstAction[BEFORE]).to_equal(newest); // the arrangement's takes record no undo
+		fresh(*f.song);
+	});
+
+	it("reports an arrangement take's end, and the drain quantizes it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(begin_arrangement_take(f, 3072, stack)).to_equal(0);
+		Output& output = *f.clip->output;
+		const uint32_t writes = deluge_render_note_row_writes();
+		deluge::memory::noteRenderBlock(true);
+		output.endAnyArrangementRecording(f.song, 950, 0);
+		deluge::memory::noteRenderBlock(false);
+		expect(deluge_render_note_row_writes()).to_equal(writes);
+		expect(f.clip->loopLength()).to_equal(3072);
+		expect(notes_at(f, 60)).to_equal(2UZ);
+		const std::optional<deluge::channel::OpenTakeInstance> open = deluge::channel::open_take_instance(output);
+		expect(open.has_value()).to_be_true();
+		expect(open ? open->length : 0).to_equal(3072);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(f.clip->loopLength()).to_equal(960);
+		expect(notes_at(f, 60)).to_equal(1UZ); // the note past the end trimmed
+		expect(deluge::channel::open_take_instance(output).has_value()).to_be_false();
+		end_arrangement_take(f);
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*f.song, output);
+		expect(instances.size()).to_equal(1);
+		expect(instances.size() == 1 ? instances[0].length : 0).to_equal(960);
+		fresh(*f.song);
+	});
+
+	it("chooses the longer length when a held note runs past the quantized end", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(begin_arrangement_take(f, 3072, stack, false)).to_equal(0);
+		expect(spec::record_live_note(*f.song, *f.clip, 64, 900)).not_().to_equal(0);
+		auto& melodic = *static_cast<MelodicInstrument*>(f.clip->output);
+		melodic.notesAuditioned[64] = {.velocity = 90, .still_active = true}; // held as the take ends
+		deluge::memory::noteRenderBlock(true);
+		f.clip->output->endAnyArrangementRecording(f.song, 1000, 0);
+		deluge::memory::noteRenderBlock(false);
+		melodic.notesAuditioned.erase(64);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(f.clip->loopLength()).to_equal(1056); // the later square: the lengthened note runs past 960
+		end_arrangement_take(f);
+		fresh(*f.song);
+	});
+
+	it("lands an arrangement end reached off the render at once", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(begin_arrangement_take(f, 3072, stack)).to_equal(0);
+		f.clip->output->endAnyArrangementRecording(f.song, 950, 0); // a stop, on the interaction tier
+		expect(f.clip->loopLength()).to_equal(960);
+		expect(notes_at(f, 60)).to_equal(1UZ);
+		expect(deluge::channel::open_take_instance(*f.clip->output).has_value()).to_be_false();
+		end_arrangement_take(f);
+		fresh(*f.song);
+	});
+
+	it("keeps the take's instance copy until its end lands", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		expect(begin_arrangement_take(f, 3072, stack)).to_equal(0);
+		Output& output = *f.clip->output;
+		deluge::memory::noteRenderBlock(true);
+		output.endAnyArrangementRecording(f.song, 950, 0);
+		deluge::memory::noteRenderBlock(false);
+		playbackHandler.recording = RecordingMode::OFF; // a stop before the drain: the job's commit ends the copies
+		deluge::modulation::commitBeforeJob(*f.song);
+		const deluge::model::InstanceList instances = deluge::model::instances_of(*f.song, output);
+		expect(instances.size()).to_equal(1);
+		expect(instances.size() == 1 ? instances[0].length : 0).to_equal(960);
+		end_arrangement_take(f);
+		fresh(*f.song);
+	});
+
+	it("quantizes an audio take's end at the drain", _ {
+		spec::AudioSongFixture f = spec::make_audio_clip_song();
+		fresh(*f.song);
+		expect(begin_take_of(*f.song, *f.clip, 3072)).to_equal(0);
+		deluge::memory::noteRenderBlock(true);
+		f.output->endAnyArrangementRecording(f.song, 950, 0);
+		deluge::memory::noteRenderBlock(false);
+		expect(f.clip->loopLength()).to_equal(3072);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(f.clip->loopLength()).to_equal(960);
+		end_take_on(*f.song, *f.output);
+		fresh(*f.song);
+	});
+
+	it("lands the ends of two outputs ended together", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		auto* audio = spec::detail::place<AudioClip>(*f.song);
+		audio->paramManager.setupUnpatched();
+		deluge::model::initGlobalParams(&audio->paramManager);
+		(void)f.song->live.clips.session_clips.insertClipAt(audio, 1);
+		AudioOutput* audio_output = f.song->createNewAudioOutput();
+		audio->output = audio_output;
+		deluge::model::clip_writes::adopt_all(*f.song);
+		deluge::bridge::refresh_topology(*f.song);
+		fresh(*f.song);
+		spec::add_note(f.clip, 60, 0, 12);
+		expect(begin_take_of(*f.song, *f.clip, 3072)).to_equal(0);
+		expect(begin_take_of(*f.song, *audio, 3072)).to_equal(0);
+		deluge::memory::noteRenderBlock(true);
+		f.clip->output->endAnyArrangementRecording(f.song, 950, 0);
+		audio_output->endAnyArrangementRecording(f.song, 1300, 0);
+		deluge::memory::noteRenderBlock(false);
+		deluge::channel::record_recording_changes(*f.song);
+		expect(f.clip->loopLength()).to_equal(960);
+		expect(audio->loopLength()).to_equal(1344);
+		end_take_on(*f.song, *f.clip->output);
+		end_take_on(*f.song, *audio_output);
 		fresh(*f.song);
 	});
 

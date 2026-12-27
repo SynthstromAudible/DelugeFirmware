@@ -207,6 +207,8 @@ void commitRecording(::Song& song) {
 void commitBeforeJob(::Song& song) {
 	const project::VersionCapture frame{song.project, project::VersionCapture::Keeps::Nothing}; // the take is its undo
 	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
+	// What the render reported, first: an arrangement take's end closes its instance before its copy ends below
+	channel::record_take(song);
 	// A take's instances: copies armed while recording, ended once it stops (the commit below releases them)
 	channel::arm_or_end_instance_copies(song);
 	const bool recording = playbackHandler.recording != RecordingMode::OFF;
