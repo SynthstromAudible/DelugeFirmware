@@ -562,8 +562,9 @@ glue around the kernel's `DelayProcessor`) holds the reservation.
   voice's live pitch shifter takes its block from one. A pool's first four
   chunks are on-chip (`Placement::Render`); a chunk the firmware refuses there,
   and every later one, comes from SDRAM and is counted. The job tops a pool up
-  below eight free blocks and trims a free chunk from one holding a chunk's
-  worth more than that. A take that finds no block free is refused and counted, and its owner
+  below eight free blocks, and gives free chunks back, spilled ones first,
+  while a pool holds a chunk's worth more than that; a give that crosses that
+  mark wakes it. A take that finds no block free is refused and counted, and its owner
   renders nothing that block.
 
 ### A kernel over a tape its engine component owns, handed over by the song: `Stutter`

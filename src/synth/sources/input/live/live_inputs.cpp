@@ -91,7 +91,8 @@ bool LiveInputStore::holds_for(OscType type) const {
 	const bool mono_held =
 	    channel ? inputs_.mono != nullptr && inputs_.mono->channel() == *channel : inputs_.mono == nullptr;
 	const bool stereo_held = (type == OscType::InputStereo) == (inputs_.stereo != nullptr);
-	return mono_held && stereo_held;
+	const bool pool_held = !channel || static_cast<bool>(inputs_.shifters);
+	return mono_held && stereo_held && pool_held;
 }
 
 void LiveInputStore::swap(LiveInputStore& other) noexcept {

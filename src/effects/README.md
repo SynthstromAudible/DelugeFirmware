@@ -1,8 +1,9 @@
 # deluge_effects
 
-The built-in effects, for the instruments' FX sections and the host's chains: delay, reverb, compressor, mod FX, granular, bitcrush, equalizer and filters; the sound FX section and the
-master chain; the slot chain and its kinds (`kinds/`: ladder, SVF, modal, string, sympathetic), each hosted across
-CLAP's ABI; and the effects' params, setting rows and codec.
+The built-in effects, for the instruments' FX sections and the host's chains: delay, reverb, compressor, mod FX,
+granular, bitcrush, equalizer and filters; the sound FX section and the master chain; the slot chain and its kinds
+(`kinds/`: ladder, SVF, modal, string, sympathetic), each hosted across CLAP's ABI; and the effects' params, setting
+rows and codec.
 
 Rules:
 - Include only `plugin/`, `serialization/`, `dsp/`, `base/panic.h`, `base/sample_rate.h`, `base/numeric/` (the

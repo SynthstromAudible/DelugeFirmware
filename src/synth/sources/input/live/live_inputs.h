@@ -80,7 +80,8 @@ public:
 	/// @param memory Where the histories come from; it must outlive this store and every store it swaps with.
 	[[nodiscard]] static LiveInputStore for_type(OscType type, plugin::MemoryService& memory);
 
-	/// @brief Whether this holds exactly the histories @p type reads, every one present.
+	/// @brief Whether this holds exactly the histories @p type reads, every one present, and an input type's shifters'
+	/// pool.
 	[[nodiscard]] bool holds_for(OscType type) const;
 
 	/// @brief Exchanges histories with @p other.

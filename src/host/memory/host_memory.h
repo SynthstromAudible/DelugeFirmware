@@ -51,7 +51,7 @@ public:
 
 	/// @brief What the service has done, for the scenarios and the bench.
 	struct Stats {
-		std::uint32_t shortfalls;     ///< takes against a reservation that found no room
+		std::uint32_t shortfalls;     ///< takes that found no room, or no reservation (one that was refused)
 		std::uint32_t regions;        ///< regions the arena holds
 		std::uint32_t reservations;   ///< reservations open
 		std::uint32_t pool_refusals;  ///< pool takes that found no free block
@@ -84,13 +84,13 @@ public:
 	void give(plugin::BlockPoolId p, void* block) override;
 
 	/// @brief [interaction, outside any section] The job: lends regions, one a pass, until the arena's margin holds;
-	/// adds a chunk to each pool under its low water; removes a free chunk from each pool with a chunk's worth of
-	/// blocks spare, a spilled one first.
+	/// adds a chunk to each pool under its low water; removes free chunks from each pool, spilled ones first, while it
+	/// holds a chunk's worth of blocks past its low water. A give that crosses that mark wakes it.
 	void maintain();
 
 	/// @return What the service has done.
 	[[nodiscard]] Stats stats() const;
-	/// @brief [interaction, or the render itself] How many blocks of @p p are taken.
+	/// @brief [the render, or inside the platform's section] How many blocks of @p p are taken.
 	/// @param p A pool pool() returned.
 	/// @return The blocks taken, 0 for a pool this service never made.
 	[[nodiscard]] std::size_t taken(plugin::BlockPoolId p) const;
@@ -107,8 +107,8 @@ private:
 
 	/// Adds a chunk to @p pool: allocated before the section, added inside it. @return Whether it was added.
 	bool grow(Pool& pool);
-	/// Removes a free chunk from @p pool inside a section, and frees it after.
-	void trim(Pool& pool);
+	/// Removes a free chunk from @p pool inside a section, and frees it after. @return Whether there was one.
+	bool trim(Pool& pool);
 	/// @return The slot of @p r.
 	[[nodiscard]] static std::size_t slot_of(plugin::Reservation r);
 	/// @return The pool of @p p.
@@ -121,6 +121,7 @@ private:
 	/// Pools the render may take from: published once each pool is whole, after the interaction tier made it.
 	std::atomic<std::size_t> pools_published_{0};
 	std::atomic<std::uint32_t> pool_refusals_{0};
+	std::atomic<std::uint32_t> unreserved_takes_{0}; ///< takes against no reservation (one that was refused)
 	std::uint32_t chunks_spilled_ = 0;
 	std::uint32_t runs_ = 0;
 };

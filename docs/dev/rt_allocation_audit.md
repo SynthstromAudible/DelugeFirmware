@@ -48,12 +48,12 @@ not an allocation), mirroring the cluster-miss fallback.
 
 Two effects take heap work on the audio tier on purpose; neither belongs to the families above.
 
-- **The host's tape arena.** A delay that needs a tape (it starts, or its rate needs a larger one) takes it
-  against its reservation (`MemoryService::take`, `host::RenderArena::take`): a bounded-time heap allocation from the
-  first region the interaction tier lent with room, given back the same way. When a take leaves less than the margin
-  for the largest tapes, it wakes the render memory job off the audio tier; the margin check's trial takes and gives
-  back are heap calls too, made inside the job's section. A voice's live pitch shifter takes a block from the host's
-  shifter pool, a free-list pop, and allocates nothing.
+- **The host's tape arena.** A delay that needs a tape (it starts, or its rate needs a larger one) takes it against its
+  reservation (`MemoryService::take`, `host::RenderArena::take`): a bounded-time heap allocation from the first region
+  the interaction tier lent with room, given back the same way. When a take leaves less than the margin for the largest
+  tapes, it wakes the render memory job off the audio tier; the margin check's trial takes and gives back are heap calls
+  too, made inside the service's sections (the job's, a reservation's and a release's). A voice's live pitch shifter
+  takes a block from the host's shifter pool, a free-list pop, and allocates nothing.
 - **`Reverb::clear`** (`src/effects/reverb.cpp:72`, from `AudioEngine`, `audio_engine.cpp:1505`, so the old tail
   does not play when the reverb starts again) zeroes the held model's part of the reverb's buffer through
   `reset_model` (`reverb.cpp:41`): Freeverb's 28,522 words or the plate's 32,768 floats, the 128 KB union

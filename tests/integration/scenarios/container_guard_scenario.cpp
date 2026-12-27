@@ -1693,7 +1693,7 @@ void editLeg() {
 		deluge::memory::hostMemory().maintain();
 		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY);
 		if (memory.arena().regions() != 0) {
-			setupFailed("the delay arena holds a region with no delay on");
+			setupFailed("the tape arena holds a region with no delay on");
 			break;
 		}
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);

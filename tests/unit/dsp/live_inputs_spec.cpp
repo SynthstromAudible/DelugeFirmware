@@ -147,6 +147,15 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 		expect(static_cast<bool>(store.inputs().shifters)).to_be_false(); // the pool's chunk is refused too
 	});
 
+	it("does not hold what an input type reads without its shifters' pool", _ {
+		TestMemory memory;
+		memory.platform.refuse_from(1);
+		const LiveInputStore store = LiveInputStore::for_type(deluge::synth::OscType::InputL, memory.service);
+		expect(store.inputs().mono).not_().to_be_null();
+		expect(static_cast<bool>(store.inputs().shifters)).to_be_false();
+		expect(store.holds_for(deluge::synth::OscType::InputL)).to_be_false();
+	});
+
 	it("frees swapped histories through the memory that gave them", _ {
 		TestMemory first;
 		TestMemory second;

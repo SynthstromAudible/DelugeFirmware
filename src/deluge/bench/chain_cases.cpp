@@ -3,7 +3,7 @@
 /// @details Each block is one home's chain over the block in place: its runtime (effects::FxSection, TrackChain or
 /// MasterChain) or the same sequence written out over its components (bench/reference_chains.h), at the settings and
 /// inputs its owner would hand it, with the owner's delay working state set up first. The rings and tapes come from the
-/// app's allocators and delay arena, as an owner's do.
+/// app's memory service, as an owner's do.
 
 #include "bench/cases.h"
 

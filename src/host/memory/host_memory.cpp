@@ -43,6 +43,8 @@ HostMemory::~HostMemory() {
 			continue;
 		}
 		base::containers::BlockPool& blocks = *pool.blocks;
+		// a chunk with a block still taken cannot be freed
+		deluge::contract::expects(blocks.taken() == 0);
 		for (std::span<std::byte> chunk = blocks.remove_free_chunk(); !chunk.empty();
 		     chunk = blocks.remove_free_chunk()) {
 			platform_.free(chunk.data());
@@ -103,6 +105,8 @@ void HostMemory::release(Reservation r) {
 
 void* HostMemory::take(Reservation r, std::size_t bytes) {
 	if (!r) {
+		// an owner whose reservation was refused: as short as a take the arena has no room for
+		unreserved_takes_.fetch_add(1, std::memory_order_relaxed);
 		return nullptr;
 	}
 	arena_.raise_reserve(slot_of(r), bytes);
@@ -161,7 +165,12 @@ void* HostMemory::take(BlockPoolId p) {
 }
 
 void HostMemory::give(BlockPoolId p, void* block) {
-	pool_of(p).give(block);
+	base::containers::BlockPool& pool = pool_of(p);
+	pool.give(block);
+	// Past the trim mark, once: the job gives the surplus chunks back.
+	if (pool.free_blocks() == kPoolChunkBlocks + kPoolLowWater + 1) {
+		platform_.wake();
+	}
 }
 
 bool HostMemory::grow(Pool& pool) {
@@ -192,13 +201,17 @@ bool HostMemory::grow(Pool& pool) {
 	return true;
 }
 
-void HostMemory::trim(Pool& pool) {
+bool HostMemory::trim(Pool& pool) {
 	if (!pool.blocks) {
-		return;
+		return false;
 	}
 	std::span<std::byte> chunk;
 	platform_.exclude_render([&] { chunk = pool.blocks->remove_free_chunk(); });
+	if (chunk.empty()) {
+		return false;
+	}
 	platform_.free(chunk.data());
+	return true;
 }
 
 // ---- The job --------------------------------------------------------------------------------------------------------
@@ -226,8 +239,11 @@ void HostMemory::maintain() {
 		if (free[i] < kPoolLowWater) {
 			(void)grow(pools_[i]);
 		}
-		else if (free[i] > kPoolChunkBlocks + kPoolLowWater) {
-			trim(pools_[i]);
+		else {
+			// every wholly free chunk past the mark, spilled first
+			while (free[i] > kPoolChunkBlocks + kPoolLowWater && trim(pools_[i])) {
+				free[i] -= kPoolChunkBlocks;
+			}
 		}
 	}
 	runs_++;
@@ -243,7 +259,7 @@ std::size_t HostMemory::taken(BlockPoolId p) const {
 
 HostMemory::Stats HostMemory::stats() const {
 	return Stats{
-	    .shortfalls = arena_.shortfalls(),
+	    .shortfalls = arena_.shortfalls() + unreserved_takes_.load(std::memory_order_relaxed),
 	    .regions = static_cast<std::uint32_t>(arena_.regions()),
 	    .reservations = static_cast<std::uint32_t>(arena_.open_slots()),
 	    .pool_refusals = pool_refusals_.load(std::memory_order_relaxed),

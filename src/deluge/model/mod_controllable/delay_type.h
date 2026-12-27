@@ -87,7 +87,7 @@ void onDelayParamModified(const deluge::bridge::LaneTarget& lane, int32_t oldVal
 [[nodiscard]] std::size_t delayReserveFrames(Song& song, const deluge::effects::ChainCore& core,
                                              const deluge::effects::DelayState& settings, bool sound);
 
-/// @brief [task] Sets @p owner's reserve in the delay arena from its settings, then maintains the arena.
+/// @brief [task] Sets @p owner's reserve in the host's tape arena from its settings, then runs the render memory job.
 /// @param song  The song the owner belongs to.
 /// @param owner The delay's owner.
 void refreshDelayReserve(Song& song, EffectsOwner owner);

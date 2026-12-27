@@ -92,6 +92,13 @@ describe host_memory("the host's memory service", ${
 			memory.release(r);
 		});
 
+		it("counts a take against no reservation as a shortfall", _ {
+			TestPlatform platform;
+			HostMemory memory{platform};
+			expect(memory.take(Reservation{}, 4096)).to_be_null();
+			expect(memory.stats().shortfalls).to_equal(std::uint32_t{1});
+		});
+
 		it("raises a reservation that a take outgrows", _ {
 			TestPlatform platform;
 			HostMemory memory{platform};
@@ -223,6 +230,30 @@ describe host_memory("the host's memory service", ${
 				memory.maintain();
 			}
 			expect(platform.live_at(Placement::Large)).to_equal(std::size_t{0});
+			expect(platform.live_at(Placement::Render)).to_equal(std::size_t{1});
+		});
+
+		it("wakes the job when gives leave a chunk's worth spare, and the job gives every surplus chunk back", _ {
+			TestPlatform platform;
+			HostMemory memory{platform};
+			const BlockPoolId p = memory.pool(kShifterBytes, 16);
+			std::vector<void*> held;
+			for (int round = 0; round < 3; round++) {
+				for (void* block : drain(memory, p)) {
+					held.push_back(block);
+				}
+				memory.maintain();
+			}
+			for (void* block : drain(memory, p)) {
+				held.push_back(block);
+			}
+			expect(platform.live_at(Placement::Render)).to_equal(std::size_t{4});
+			const std::size_t wakes = platform.wakes();
+			for (void* block : held) {
+				memory.give(p, block);
+			}
+			expect(platform.wakes()).to_equal(wakes + 1);
+			memory.maintain();
 			expect(platform.live_at(Placement::Render)).to_equal(std::size_t{1});
 		});
 
