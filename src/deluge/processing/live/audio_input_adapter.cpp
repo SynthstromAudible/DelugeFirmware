@@ -39,6 +39,20 @@ const int32_t* AudioInputAdapter::ring_end() const {
 	return AudioEngine::inputRingEnd();
 }
 
+namespace {
+
+std::atomic<uint32_t> g_shifterRefusals{0};
+
+} // namespace
+
+void AudioInputAdapter::report_shifter_refusal() {
+	g_shifterRefusals.fetch_add(1, std::memory_order_relaxed);
+}
+
+uint32_t AudioInputAdapter::shifterRefusals() {
+	return g_shifterRefusals.load(std::memory_order_relaxed);
+}
+
 void AudioInputAdapter::report_hops(int32_t hopsEnded) {
 	// The pitch shifter's hops count against the routine's budget, as the stretchers' do
 	AudioEngine::hopBudget().hops = static_cast<uint8_t>(AudioEngine::hopBudget().hops + hopsEnded);

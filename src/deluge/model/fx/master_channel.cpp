@@ -16,14 +16,13 @@
  */
 
 #include "model/fx/master_channel.h"
+#include "memory/plugin_memory.h"
 #include "model/fx/channel_setup.h"
 #include "model/fx/stutter_gesture.h"
-#include "model/mod_controllable/delay_arena_app.h"
-#include "model/mod_controllable/mod_fx_allocator.h"
 
 namespace deluge::model {
 
-MasterChannel::MasterChannel() : chain_{kModFxRingAllocator, kGranularAllocator, delayArena()} {
+MasterChannel::MasterChannel() : chain_{deluge::memory::pluginMemory()} {
 	initChannelSettings(binding_, view_, chain_.core(), chain_.filter());
 }
 

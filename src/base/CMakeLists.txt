@@ -19,10 +19,12 @@ target_sources(deluge_base_numeric PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE
 )
 target_compile_features(deluge_base_numeric PUBLIC cxx_std_23)
 
-# deluge_base_containers — deluge.base.containers.*: FixedVector (capacity in the type, nothing allocated) and
-# SegmentedVector (grows by segments, elements never move). Imports the contract.
+# deluge_base_containers — deluge.base.containers.*: FixedVector (capacity in the type, nothing allocated),
+# SegmentedVector (grows by segments, elements never move) and BlockPool (fixed-size blocks in chunks the owner adds).
+# Imports the contract.
 add_library(deluge_base_containers STATIC)
 target_sources(deluge_base_containers PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
+    containers/block_pool.cppm
     containers/fixed_vector.cppm
     containers/segmented_vector.cppm
 )

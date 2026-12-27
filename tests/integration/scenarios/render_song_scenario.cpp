@@ -63,9 +63,9 @@
 ///   - `RS-STREAM reads=<n>`: card reads while playing, which is the sample data streaming in.
 ///   - `RS-UNDERRUN wait=<n> unassign=<n>`: sample data playback needed and did not have.
 ///   - `RS-DELAY-OFF silenced=<n>`: blocks in which a delay that is OFF had feedback enough to sound and sound coming
-///     in (the delay arena's off_silenced_blocks); the check requires none.
-///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the delay arena
-///     (the check requires none), the regions it holds at the end, and how often its job maintained it.
+///     in (deluge::effects::off_silenced_blocks); the check requires none.
+///   - `RS-DELAY-ARENA shortfalls=<n> regions=<r> jobs=<j>`: tapes the render could not take from the host's tape
+///     arena (the check requires none), the regions it holds at the end, and how often the render memory job ran.
 ///   - `RS-REACTIONS lpf=<n> patching=<n> arp_rate=<n> reverb_flag=<n> expression=<n> cc_send=<n>`: the reactions to
 ///     played values' changes, counted by kind whichever path made them; recorded with the render (`reactions`).
 ///   - `RS-PLAYER-READS manager_reads=<n> sound=<n> track=<n> song=<n> tick_automation=<n> tick_step=<n> arp=<n>
@@ -118,6 +118,9 @@
 ///   - `RS-RESULT failures=<n>`.
 
 #include "definitions.h"
+#include "effects/delay.h"
+#include "host/memory/host_memory.h"
+#include "memory/plugin_memory.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/launch_command.h"
@@ -161,7 +164,6 @@
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "model/model_stack.h"
 #include "model/output.h"
 #include "model/project_bridge/param_ids.h"
@@ -1840,9 +1842,9 @@ void report() {
 			g_report.fail("TAKE-PLAYED no take grew by a repeat with automation in it");
 		}
 	}
-	printf("RS-DELAY-OFF silenced=%u\n", deluge::model::delayArena().off_silenced_blocks());
-	printf("RS-DELAY-ARENA shortfalls=%u regions=%zu jobs=%u\n", deluge::model::delayArena().shortfalls(),
-	       deluge::model::delayArena().regions(), deluge::model::delayArenaMaintenanceRuns());
+	printf("RS-DELAY-OFF silenced=%u\n", deluge::effects::off_silenced_blocks());
+	const deluge::host::HostMemory::Stats memory = deluge::memory::hostMemory().stats();
+	printf("RS-DELAY-ARENA shortfalls=%u regions=%u jobs=%u\n", memory.shortfalls, memory.regions, memory.runs);
 	printf("RS-CAPTURE frames=%llu stereo=%d\n", static_cast<unsigned long long>(g_captured), g_stereo ? 1 : 0);
 	if (g_wrongWidthTicks != 0) {
 		g_report.fail("CAPTURE %s", g_stereo ? "the app rendered in mono with headphones plugged in"

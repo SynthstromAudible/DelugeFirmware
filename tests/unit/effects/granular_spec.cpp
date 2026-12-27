@@ -23,8 +23,8 @@
 #include "definitions_cxx.hpp"
 #include "effects/granular.h"
 
-#include "effects/mod_fx.h"
 #include "granular_workloads.h"
+#include "plugin/types/placement.h"
 #include "raw_frame.h"
 #include "reference_granular.h"
 #include "util/synth_noise.h"
@@ -39,6 +39,8 @@
 #include <string_view>
 #include <tuple>
 #include <vector>
+
+#include "support/memory/hook_memory.h"
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
@@ -115,12 +117,12 @@ void test_release(void* block) {
 	}
 }
 
-constexpr RingAllocator kAllocator{.allocate = test_allocate, .release = test_release};
+deluge::test::HookMemory memory{test_allocate, test_release};
 
 /// @brief The component with the reference's calls, on the type GRAIN from the start.
 class Owner {
 public:
-	explicit Owner(EnterGrain enter = EnterGrain::Clear) : fx_(kAllocator, enter) { change(ModFxType::Grain); }
+	explicit Owner(EnterGrain enter = EnterGrain::Clear) : fx_(memory, enter) { change(ModFxType::Grain); }
 
 	void clearGrainFXBuffer() { fx_.clear(); }
 	void startSkippingRendering() { fx_.start_skipping_rendering(); }
@@ -413,10 +415,24 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 		owner.startSkippingRendering();
 	});
 
+	it("takes its State and ring from SDRAM, 16-byte aligned", _ {
+		heap.reset();
+		memory.forget();
+		Granular fx(memory, EnterGrain::Clear);
+		GranularBlockChange c = fx.prepare(ModFxType::Grain);
+		fx.commit(ModFxType::Grain, c);
+		fx.finish(c);
+		expect(memory.asked().size()).to_equal(std::size_t{2});
+		for (const deluge::test::HookMemory::Asked& asked : memory.asked()) {
+			expect(std::to_underlying(asked.where)).to_equal(std::to_underlying(deluge::plugin::Placement::Large));
+			expect(asked.align).to_equal(std::size_t{16});
+		}
+	});
+
 	it("holds one unwritten ring while the type is GRAIN and none otherwise, with no leak", _ {
 		heap.reset();
 		{
-			Granular fx(kAllocator, EnterGrain::Clear);
+			Granular fx(memory, EnterGrain::Clear);
 			expect(fx.prepare(ModFxType::Chorus).acquired_ring).to_be_null();
 			expect(fx.prepare(ModFxType::None).acquired_ring).to_be_null();
 			expect(heap.allocations).to_equal(0);
@@ -457,7 +473,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 
 	it("recovers at the next GRAIN after a failed allocation", _ {
 		heap.reset();
-		Granular fx(kAllocator, EnterGrain::Clear);
+		Granular fx(memory, EnterGrain::Clear);
 		heap.fail = true;
 		GranularBlockChange c = fx.prepare(ModFxType::Grain);
 		expect(c.acquired_ring).to_be_null();
@@ -474,7 +490,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 	it("keeps the block it holds when a second is acquired, and frees the spare", _ {
 		heap.reset();
 		{
-			Granular fx(kAllocator, EnterGrain::Clear);
+			Granular fx(memory, EnterGrain::Clear);
 			GranularBlockChange first = fx.prepare(ModFxType::Grain);
 			GranularBlockChange second = fx.prepare(ModFxType::Grain);
 			expect(heap.allocations).to_equal(4);
@@ -492,7 +508,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 
 	it("frees an acquired block that a commit did not take", _ {
 		heap.reset();
-		Granular fx(kAllocator, EnterGrain::Clear);
+		Granular fx(memory, EnterGrain::Clear);
 		GranularBlockChange c = fx.prepare(ModFxType::Grain);
 		fx.finish(c);
 		expect(heap.releases).to_equal(2);
@@ -502,7 +518,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 
 	it("keeps its State when only the ring cannot be allocated, and passes through until it can", _ {
 		heap.reset();
-		Granular fx(kAllocator, EnterGrain::Clear);
+		Granular fx(memory, EnterGrain::Clear);
 		heap.fail_rings = true;
 		GranularBlockChange c = fx.prepare(ModFxType::Grain);
 		expect(c.acquired_ring).to_be_null();
@@ -597,7 +613,7 @@ describe granular("an owner's granular effect on the DSP library kernel", ${
 	it("renders a State that has no ring as a pass-through, touching nothing of the State", _ {
 		heap.reset();
 		{
-			Granular fx(kAllocator, EnterGrain::Clear);
+			Granular fx(memory, EnterGrain::Clear);
 			heap.fail_rings = true;
 			GranularBlockChange c = fx.prepare(ModFxType::Grain);
 			fx.commit(ModFxType::Grain, c);

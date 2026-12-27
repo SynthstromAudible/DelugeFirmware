@@ -25,7 +25,7 @@ enum class StructuralContainer : uint8_t {
 	PATCH_CABLES,       ///< a patch cable set's cables (PatchCableSet::patchCables)
 	MOD_FX_RING,        ///< an owner's mod FX ring hand-over (model::projectEffects)
 	GRAIN_BLOCK,        ///< an owner's granular State and ring hand-over (the same projection)
-	DELAY_TAPE,         ///< an owner's delay tapes given back, or the delay arena's regions changed
+	RENDER_MEMORY,      ///< an owner's render memory given back, or the host's regions, slots or chunks changed
 	STUTTER_TAPE,       ///< the song's stutter tape handed to the render or taken back (SongStutter)
 	PARAM_STORE,        ///< a store the render resolves automation lanes through: a song's clip and backed-param maps,
 	                    ///< a manager's cable-depth and CC lanes, and an owner's store moved into them (relocation)

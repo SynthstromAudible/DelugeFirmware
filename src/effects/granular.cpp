@@ -18,6 +18,8 @@
 #include "effects/granular.h"
 #include "effects/mod_fx.h"
 #include "effects/words.h"
+#include "plugin/memory_service.h"
+#include "plugin/types/placement.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.base.contract;
@@ -25,24 +27,24 @@ import deluge.dsp.fixed.noise;
 
 namespace deluge::effects {
 
-void Granular::destroy_state(RingAllocator allocator, void* state) {
+void Granular::destroy_state(plugin::MemoryService& memory, void* state) {
 	std::destroy_at(static_cast<Mono*>(state));
-	allocator.release(state);
+	memory.free(state);
 }
 
 void Granular::idle(Kernel::State& state) {
 	state.wraps_to_shutdown = -1;
 }
 
-Granular::Granular(RingAllocator allocator, EnterGrain enter) : allocator_(allocator), enter_(enter) {
+Granular::Granular(plugin::MemoryService& memory, EnterGrain enter) : memory_(memory), enter_(enter) {
 }
 
 Granular::~Granular() {
 	if (ring_ != nullptr) {
-		allocator_.release(ring_);
+		memory_.free(ring_);
 	}
 	if (mono_ != nullptr) {
-		destroy_state(allocator_, mono_);
+		destroy_state(memory_, mono_);
 	}
 }
 
@@ -52,7 +54,7 @@ GranularBlockChange Granular::prepare(ModFxType type) const {
 		return change;
 	}
 	if (mono_ == nullptr) {
-		void* state = allocator_.allocate(sizeof(Mono));
+		void* state = memory_.allocate(sizeof(Mono), std::max(alignof(Mono), kRingAlign), plugin::Placement::Large);
 		if (state == nullptr) {
 			return change;
 		}
@@ -60,7 +62,7 @@ GranularBlockChange Granular::prepare(ModFxType type) const {
 	}
 	if (ring_ == nullptr) {
 		constexpr std::size_t kBytes = Kernel::kRingFrames * sizeof(dsp::StereoSample);
-		void* ring = allocator_.allocate(kBytes);
+		void* ring = memory_.allocate(kBytes, kRingAlign, plugin::Placement::Large);
 		if (ring != nullptr) {
 			change.acquired_ring = ring;
 		}
@@ -96,13 +98,13 @@ void Granular::commit(ModFxType type, GranularBlockChange& change) {
 
 void Granular::finish(GranularBlockChange& change) {
 	if (change.released_ring != nullptr) {
-		allocator_.release(std::exchange(change.released_ring, nullptr));
+		memory_.free(std::exchange(change.released_ring, nullptr));
 	}
 	if (change.acquired_ring != nullptr) {
-		allocator_.release(std::exchange(change.acquired_ring, nullptr));
+		memory_.free(std::exchange(change.acquired_ring, nullptr));
 	}
 	if (change.acquired_state != nullptr) {
-		destroy_state(allocator_, std::exchange(change.acquired_state, nullptr));
+		destroy_state(memory_, std::exchange(change.acquired_state, nullptr));
 	}
 }
 

@@ -32,9 +32,9 @@ adds what depends on the song, and why each check is here:
     RS-DELAY-OFF      no block in which a delay that is OFF had feedback enough to sound with sound coming in: a song
                       whose file saves no delay type has its delays set OFF only where no param of theirs could
                       lift the feedback, so a delay that renders silent here is one that rendered before.
-    RS-DELAY-ARENA    no tape the render could not take from the delay arena: a delay that finds it short passes the
-                      audio through until the arena's job tops it up, so on these songs every delay starts on the
-                      block it asks to.
+    RS-DELAY-ARENA    no tape the render could not take from the host's tape arena: a delay that finds it short passes
+                      the audio through until the render memory job tops it up, so on these songs every delay starts
+                      on the block it asks to.
     RS-ALLOC          a gate that sets a ceiling (RENDER_ALLOC_MAX) only: the audio-tier allocations made while the
                       output was captured are no more than it. A stretched song's render allocates where a stretcher
                       crossfades out of a cache, and a rewrite that allocated more would still render the same output.
@@ -336,13 +336,15 @@ def _check_reverb_switch(gate, result, song_model: int | None) -> None:
 
 
 def _check_delay_arena(gate, result) -> None:
-    """No delay found the arena short (see RS-DELAY-ARENA)."""
+    """No delay found the tape arena short (see RS-DELAY-ARENA)."""
     line = result.last("RS-DELAY-ARENA ")
     shortfalls = int_field(line, "shortfalls")
     if shortfalls is None:
         gate.fail("RS-DELAY-ARENA — no RS-DELAY-ARENA shortfalls= line")
     elif shortfalls != 0:
-        gate.fail(f"RS-DELAY-ARENA — {shortfalls} tapes found the arena short ({line})")
+        gate.fail(
+            f"RS-DELAY-ARENA — {shortfalls} tapes found the tape arena short ({line})"
+        )
 
 
 def _check_allocations(gate, result) -> None:

@@ -16,9 +16,9 @@
  */
 
 // The delay's tapes read only what they have written: every recorded workload renders the same over fresh storage
-// holding zeros, the allocator's fill or a second pattern, so the delay's arena may hand out recycled storage without
-// zeroing it. The tapes' digest at the end is left out: it hashes the whole storage, the resampled write's run-off
-// included, which nothing reads.
+// holding zeros, the allocator's fill or a second pattern, so the host's tape arena may hand out recycled storage
+// without zeroing it. The tapes' digest at the end is left out: it hashes the whole storage, the resampled write's
+// run-off included, which nothing reads.
 
 #include "delay_workloads.h"
 

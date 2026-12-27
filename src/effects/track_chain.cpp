@@ -17,11 +17,10 @@
 
 #include "effects/track_chain.h"
 #include "effects/chain_core.h"
-#include "effects/delay_arena.h"
 #include "effects/granular.h"
-#include "effects/mod_fx.h"
 #include "effects/saturation.h"
 #include "effects/state.h"
+#include "plugin/memory_service.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -34,9 +33,8 @@ constexpr std::array<std::string_view, 8> kOrder{"saturation", "filter", "bitcru
                                                  "eq",         "delay",  "stutter",  "compressor"};
 } // namespace
 
-TrackChain::TrackChain(RingAllocator mod_fx_allocator, RingAllocator granular_allocator, DelayArena& arena,
-                       dsp::Q<27> post_reverb_volume_neutral)
-    : core_{mod_fx_allocator, granular_allocator, EnterGrain::Keep, arena, post_reverb_volume_neutral} {
+TrackChain::TrackChain(plugin::MemoryService& memory, dsp::Q<27> post_reverb_volume_neutral)
+    : core_{memory, EnterGrain::Keep, post_reverb_volume_neutral} {
 }
 
 TrackBlock TrackChain::begin_block(const TrackChainInputs& in, std::size_t frames) {

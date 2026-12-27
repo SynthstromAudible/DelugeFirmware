@@ -17,15 +17,28 @@
 
 #include "memory/plugin_memory.h"
 
+#include "base/function_ref.h"
+#include "board_config.h"
+#include "deluge_base_alloc.h"
+#include "host/memory/host_memory.h"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "plugin/memory_service.h"
 #include "plugin/types/placement.h"
+#include "runtime/app_loop.h"
+#include "util/structural_edit_probe.h"
 
 import std;
 
 namespace deluge::memory {
 
-void* PluginMemory::allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
+namespace {
+
+deluge::runtime::JobId g_job = deluge::runtime::kNoJob;
+
+} // namespace
+
+void* FirmwarePlatform::allocate(std::size_t bytes, std::size_t align, plugin::Placement where) {
 	switch (where) {
 	case plugin::Placement::Fast:
 		return alloc_fast(bytes, align);
@@ -37,13 +50,48 @@ void* PluginMemory::allocate(std::size_t bytes, std::size_t align, plugin::Place
 	return alloc_sdram(bytes, align);
 }
 
-void PluginMemory::free(void* p) {
-	dealloc(p); // null is a no-op
+void FirmwarePlatform::free(void* block) {
+	dealloc(block); // null is a no-op
+}
+
+void* FirmwarePlatform::create_heap(void* region, std::size_t bytes) {
+	return deluge_heap_create(region, bytes);
+}
+
+void* FirmwarePlatform::heap_alloc(void* heap, std::size_t bytes) {
+	return deluge_alloc(static_cast<DelugeHeap*>(heap), bytes, 16);
+}
+
+void FirmwarePlatform::heap_free(void* heap, void* block) {
+	deluge_free(static_cast<DelugeHeap*>(heap), block);
+}
+
+void FirmwarePlatform::exclude_render(base::function_ref<void()> body) {
+	AudioExcludedSection section;
+	body();
+	noteStructuralEdit(StructuralContainer::RENDER_MEMORY);
+}
+
+void FirmwarePlatform::wake() {
+	if (g_job != deluge::runtime::kNoJob) {
+		deluge::runtime::appLoop.request(g_job);
+	}
+}
+
+host::HostMemory& hostMemory() {
+	static FirmwarePlatform platform;
+	// SDRAM: the pools' and the arena's tables (about 7 KB), which the render reads only as a voice or a tape starts
+	// and ends, never per sample.
+	PLACE_SDRAM_BSS static host::HostMemory memory{platform};
+	return memory;
 }
 
 plugin::MemoryService& pluginMemory() {
-	static PluginMemory memory;
-	return memory;
+	return hostMemory();
+}
+
+void registerRenderMemoryJob() {
+	g_job = deluge::runtime::appLoop.add("render memory", [] { hostMemory().maintain(); }, deluge::runtime::kNever, 0);
 }
 
 } // namespace deluge::memory

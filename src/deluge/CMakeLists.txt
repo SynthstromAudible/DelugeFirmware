@@ -149,6 +149,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_instruments_float # the float instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec
     deluge_host_chains # the host chain's param table and pages
+    deluge_host_memory # the host's memory service: render-tier reservations and block pools
     deluge_arp # the arpeggiator's param table and the values an arp plays by
     deluge_serialization # the document tree and its XML and JSON parsers
     deluge_music # note sets, scales, keys and scale mapping

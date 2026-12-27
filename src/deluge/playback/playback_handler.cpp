@@ -3377,7 +3377,7 @@ void PlaybackHandler::follow_settings(const Song& song) {
 		followed_tick_ = settings.samples_per_timer_tick_big;
 		clock_.tempo_from_automation = false;
 		play_tick_length(settings.samples_per_timer_tick_big);
-		// Synced delays' tapes follow the tempo: their reserves in the delay arena with them
+		// Synced delays' tapes follow the tempo: their reserves in the host's tape arena with them
 		if (!deluge_in_audio_context() && !deluge::memory::inRenderBlock()) {
 			deluge::model::refreshDelayReserves(*currentSong);
 		}

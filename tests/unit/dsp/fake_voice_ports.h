@@ -119,9 +119,13 @@ public:
 	[[nodiscard]] const int32_t* ring_read_pos() const override { return ring_.data(); }
 	[[nodiscard]] const int32_t* ring_end() const override { return ring_.data() + ring_.size(); }
 	void report_hops(int32_t /*hops_ended*/) override {}
+	void report_shifter_refusal() override { refusals_++; }
+	/// @return The shifter refusals reported.
+	[[nodiscard]] int refusals() const { return refusals_; }
 
 private:
 	std::vector<int32_t> ring_ = std::vector<int32_t>(256);
+	int refusals_ = 0;
 };
 
 } // namespace deluge::synth::test

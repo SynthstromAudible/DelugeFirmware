@@ -69,6 +69,7 @@
 #include "libdeluge/types.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
+#include "memory/plugin_memory.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -90,7 +91,6 @@
 #include "model/fx/song_stutter.h"
 #include "model/fx/stutter_gesture.h"
 #include "model/instrument/kit.h"
-#include "model/mod_controllable/delay_arena_app.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -417,8 +417,8 @@ const char* kindName(StructuralContainer kind) {
 		return "modfxring";
 	case StructuralContainer::GRAIN_BLOCK:
 		return "grainblock";
-	case StructuralContainer::DELAY_TAPE:
-		return "delaytape";
+	case StructuralContainer::RENDER_MEMORY:
+		return "rendermemory";
 	case StructuralContainer::STUTTER_TAPE:
 		return "stuttertape";
 	case StructuralContainer::PARAM_STORE:
@@ -711,14 +711,14 @@ void tearDownDelay(InstrumentClip* clip) {
 }
 
 /// @return How many owners of the song have a delay that is not OFF.
-int32_t ownersWithDelayOn() {
+std::size_t ownersWithDelayOn() {
 	std::vector<deluge::model::EffectsOwner> owners;
 	deluge::model::forEachChain(*currentSong, [&](deluge::model::EffectsOwner owner, ParamManager&) {
 		if (std::ranges::none_of(owners, [&](const auto& seen) { return seen.core == owner.core; })) {
 			owners.push_back(owner);
 		}
 	});
-	return static_cast<int32_t>(std::ranges::count_if(owners, [](const deluge::model::EffectsOwner& owner) {
+	return static_cast<std::size_t>(std::ranges::count_if(owners, [](const deluge::model::EffectsOwner& owner) {
 		return owner.effects().delay.type != deluge::effects::DelayType::Off;
 	}));
 }
@@ -1689,11 +1689,11 @@ void editLeg() {
 		g_step = "delayType";
 		// The arena's region made to fail when a synth's delay is set on: the delay cannot start and the audio passes
 		// through. The arena's next maintenance lends a region, and the delay starts on the next block.
-		auto& arena = deluge::model::delayArena();
-		deluge::model::maintainDelayArena();
-		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE);
-		if (arena.regions() != 0) {
-			setupFailed("the delay arena holds a region with no delay on");
+		auto& memory = deluge::memory::hostMemory();
+		deluge::memory::hostMemory().maintain();
+		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY);
+		if (memory.arena().regions() != 0) {
+			setupFailed("the tape arena holds a region with no delay on");
 			break;
 		}
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
@@ -1701,20 +1701,20 @@ void editLeg() {
 		// region its projection lends is the one made to fail.
 		turnParam(synth, g_clip, g_clip->paramManager,
 		          static_cast<int32_t>(deluge::modulation::params::GLOBAL_DELAY_RATE), 0);
-		deluge::memory::failNextAllocationOfSize(deluge::effects::DelayArena::kRegionBytes);
+		deluge::memory::failNextAllocationOfSize(deluge::host::HostMemory::kTapeArena.region_bytes);
 		turnDelayFeedback(synth, g_clip, g_clip->paramManager, 0);
 		const bool injected = !deluge::memory::allocationFailurePending()
 		                      && synth->effects().delay.type == deluge::effects::DelayType::Digital;
 		auditionOn(g_clip, kRowNote, true);
 		renderBlocks(8);
-		const bool passthrough = !synth->core().delay().is_active() && arena.regions() == 0;
-		deluge::model::maintainDelayArena();
+		const bool passthrough = !synth->core().delay().is_active() && memory.arena().regions() == 0;
+		deluge::memory::hostMemory().maintain();
 		renderBlocks(8);
-		const bool recovered = synth->core().delay().is_active() && arena.regions() >= 1;
+		const bool recovered = synth->core().delay().is_active() && memory.arena().regions() >= 1;
 		tearDownDelay(g_clip);
 		renderBlocks(1);
-		deluge::model::maintainDelayArena();
-		const bool noted = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE) > notedBefore;
+		deluge::memory::hostMemory().maintain();
+		const bool noted = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY) > notedBefore;
 		printf("CG-DELAYOOM injected=%d passthrough=%d recovered=%d noted=%d\n", injected ? 1 : 0, passthrough ? 1 : 0,
 		       recovered ? 1 : 0, noted ? 1 : 0);
 		fflush(stdout);
@@ -1725,7 +1725,7 @@ void editLeg() {
 		// Five synths' delays at their slowest rate, the largest tapes, starting on the same block: their reserves,
 		// worked out from their settings as each is set up, are in the arena before the downbeat, so every one starts
 		// on that block.
-		auto& arena = deluge::model::delayArena();
+		auto& memory = deluge::memory::hostMemory();
 		std::array<InstrumentClip*, 5> clips{g_clip, makeSynthClip(), makeSynthClip(), makeSynthClip(),
 		                                     makeSynthClip()};
 		if (std::ranges::find(clips, nullptr) != clips.end()) {
@@ -1734,12 +1734,12 @@ void editLeg() {
 		for (InstrumentClip* clip : clips) {
 			setUpDelay(clip, 0, std::numeric_limits<int32_t>::min());
 		}
-		const uint32_t shortfallsBefore = arena.shortfalls();
+		const uint32_t shortfallsBefore = memory.stats().shortfalls;
 		for (InstrumentClip* clip : clips) {
 			auditionOn(clip, kRowNote, true);
 		}
 		renderBlocks(1);
-		const bool shortfall = arena.shortfalls() > shortfallsBefore;
+		const bool shortfall = memory.stats().shortfalls > shortfallsBefore;
 		const bool started = std::ranges::all_of(clips, [](InstrumentClip* clip) {
 			return static_cast<SoundInstrument*>(clip->output)->core().delay().is_active();
 		});
@@ -1747,7 +1747,7 @@ void editLeg() {
 			tearDownDelay(clip);
 		}
 		renderBlocks(1);
-		deluge::model::maintainDelayArena();
+		deluge::memory::hostMemory().maintain();
 		printf("CG-DELAYMARGIN shortfall=%d started=%d\n", shortfall ? 1 : 0, started ? 1 : 0);
 		fflush(stdout);
 		break;
@@ -1758,16 +1758,16 @@ void editLeg() {
 		// hibernating owner gives its tapes back; a clone is counted; a destroyed owner leaves the count; and with
 		// every delay OFF the arena returns its regions.
 		using deluge::effects::DelayType;
-		auto& arena = deluge::model::delayArena();
+		auto& memory = deluge::memory::hostMemory();
 		auto* synth = static_cast<SoundInstrument*>(g_clip->output);
-		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE);
+		const uint32_t notedBefore = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY);
 		setUpDelay(g_clip, 0, 0);
 		auditionOn(g_clip, kRowNote, true);
 		renderBlocks(20);
-		const std::size_t liveRinging = arena.live_tapes();
+		const std::size_t liveRinging = memory.arena().live_blocks();
 		setDelayType(synth, DelayType::Off);
 		const bool off = synth->core().delay().is_active() == false && !synth->core().delay().counted()
-		                 && arena.live_tapes() < liveRinging;
+		                 && memory.arena().live_blocks() < liveRinging;
 		setDelayType(synth, DelayType::Digital);
 		renderBlocks(20);
 		const bool on = synth->core().delay().is_active() && synth->core().delay().counted();
@@ -1790,7 +1790,7 @@ void editLeg() {
 			});
 			clone = second->core().delay().counted() && second->effects().delay.type == DelayType::Digital;
 		}
-		const bool count = arena.owners_on() == ownersWithDelayOn();
+		const bool count = memory.arena().open_slots() == ownersWithDelayOn();
 
 		// A synth outside the song with its delay on, retired as a deleted output is: once destroyed it is not counted.
 		ParamManagerForTimeline paramManager;
@@ -1799,11 +1799,11 @@ void editLeg() {
 		bool destroyed = false;
 		if (lone != nullptr) {
 			setDelayType(lone, DelayType::Digital);
-			const int32_t withLone = arena.owners_on();
+			const std::size_t withLone = memory.arena().open_slots();
 			AudioEngine::retire(static_cast<Output*>(lone));
 			renderBlocks(3);
 			AudioEngine::reclaimRetired();
-			destroyed = arena.owners_on() == withLone - 1;
+			destroyed = memory.arena().open_slots() == withLone - 1;
 		}
 
 		tearDownDelay(g_clip);
@@ -1811,9 +1811,9 @@ void editLeg() {
 			setDelayType(static_cast<SoundInstrument*>(other->output), DelayType::Off);
 		}
 		renderBlocks(1);
-		deluge::model::maintainDelayArena();
-		const bool released = arena.owners_on() != 0 || arena.regions() == 0;
-		const bool noted = deluge::notedStructuralEdits(StructuralContainer::DELAY_TAPE) > notedBefore;
+		deluge::memory::hostMemory().maintain();
+		const bool released = memory.arena().open_slots() != 0 || memory.arena().regions() == 0;
+		const bool noted = deluge::notedStructuralEdits(StructuralContainer::RENDER_MEMORY) > notedBefore;
 		printf("CG-DELAYOFF off=%d on=%d hibernate=%d clone=%d count=%d destroyed=%d released=%d noted=%d\n",
 		       off ? 1 : 0, on ? 1 : 0, hibernate ? 1 : 0, clone ? 1 : 0, count ? 1 : 0, destroyed ? 1 : 0,
 		       released ? 1 : 0, noted ? 1 : 0);

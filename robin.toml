@@ -558,6 +558,7 @@ deps = [
     "instruments_float",
     "effects",
     "host_chains",
+    "host_memory",
     "arp",
     "serialization",
     "music",

@@ -79,6 +79,10 @@ LiveInputStore LiveInputStore::for_type(OscType type, plugin::MemoryService& mem
 	if (type == OscType::InputStereo) {
 		store.inputs_.stereo = make<dsp::StereoSample>(memory, InputChannel::Stereo);
 	}
+	if (mono_channel(type)) {
+		store.inputs_.memory = &memory;
+		store.inputs_.shifters = memory.pool(kShifterBytes, kShifterAlign);
+	}
 	return store;
 }
 
@@ -87,12 +91,12 @@ bool LiveInputStore::holds_for(OscType type) const {
 	const bool mono_held =
 	    channel ? inputs_.mono != nullptr && inputs_.mono->channel() == *channel : inputs_.mono == nullptr;
 	const bool stereo_held = (type == OscType::InputStereo) == (inputs_.stereo != nullptr);
-	return mono_held && stereo_held;
+	const bool pool_held = !channel || static_cast<bool>(inputs_.shifters);
+	return mono_held && stereo_held && pool_held;
 }
 
 void LiveInputStore::swap(LiveInputStore& other) noexcept {
-	std::swap(inputs_.mono, other.inputs_.mono);
-	std::swap(inputs_.stereo, other.inputs_.stereo);
+	std::swap(inputs_, other.inputs_);
 	std::swap(memory_, other.memory_);
 }
 
