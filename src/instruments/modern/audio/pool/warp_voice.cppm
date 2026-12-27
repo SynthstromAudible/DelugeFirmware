@@ -34,9 +34,13 @@ import :shaper_stage;
 import :stage;
 import :tone;
 
-export namespace deluge::instruments::modern::audio::pool {
+namespace deluge::instruments::modern::audio::pool {
 
 namespace warp = dsp::fp::warp;
+
+} // namespace deluge::instruments::modern::audio::pool
+
+export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief Where a warp slot's signal comes from.
 enum class Modulator : uint8_t {

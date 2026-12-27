@@ -19,8 +19,6 @@
 // The voice pool spec's fake chain: a ramp generator and a velocity gate with a counted release, each written once
 // over V so a lane's result is the scalar's bit for bit.
 
-import deluge.instruments.modern.audio.pool;
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -30,6 +28,7 @@ import deluge.instruments.modern.audio.pool;
 #include <type_traits>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.instruments.modern.audio.pool;
 
 namespace pool_fake {
 

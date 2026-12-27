@@ -1,5 +1,0 @@
-[specs.instruments_float_specs]
-use = ["app_warnings"]
-sources = ["**/*_spec.cpp"]
-include_dirs = ["../../../../tests/unit/dsp", "../../../../tests/unit/plugin/clap"]
-deps = ["instruments_float", "instruments_modern_matrix", "instruments_modern_audio", "instruments_modern_state", "instruments_modern", "resources", "argon", "neon", "dsp_fp"]

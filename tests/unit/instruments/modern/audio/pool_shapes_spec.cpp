@@ -17,13 +17,13 @@
 
 // The pool's bank shapes for each live part count, and their cost.
 
-import deluge.instruments.modern.audio.pool;
-
 #include <array>
 #include <cstddef>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.instruments.modern.audio.pool;
 
 using namespace deluge::instruments::modern::audio::pool;
 

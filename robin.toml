@@ -558,7 +558,6 @@ deps = [
     "instruments_modern_matrix",
     "instruments_modern_audio",
     "instruments_modern_state", "instruments_modern",
-    "instruments_float",
     "effects",
     "host_chains",
     "host_memory",

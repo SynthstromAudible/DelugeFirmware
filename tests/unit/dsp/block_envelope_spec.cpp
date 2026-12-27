@@ -19,8 +19,6 @@
 // four lanes at once against four scalars, stages ending inside a block, retriggers, live changes, rest, and the
 // same levels on host and ARM.
 
-import deluge.instruments.modern.audio.matrix;
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -34,9 +32,10 @@ import deluge.instruments.modern.audio.matrix;
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.envelope;
+import deluge.dsp.vector;
+import deluge.instruments.modern.audio.matrix;
 
 using namespace deluge::dsp;
 namespace mf = deluge::instruments::modern::audio::matrix;

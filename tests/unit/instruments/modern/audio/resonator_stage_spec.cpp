@@ -18,8 +18,6 @@
 // is its solo render bit for bit (re-lays, Poly4's transpose, kinds per part, late notes, reused slots); a released
 // string damps and ends once quiet, and a held one never ends for a silent block.
 
-import deluge.instruments.modern.audio.pool;
-
 #include "pool_harness.h"
 
 #include <algorithm>
@@ -36,6 +34,7 @@ import deluge.instruments.modern.audio.pool;
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
+import deluge.instruments.modern.audio.pool;
 
 using namespace deluge::instruments::modern::audio::pool;
 using deluge::dsp::f32;

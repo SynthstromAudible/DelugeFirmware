@@ -167,7 +167,7 @@ when every part's sources ended. It derives each engine's controls from its para
 
 ## The float instrument plugin
 
-The float instrument (`src/instruments/float`, `FloatInstrument<H, Rows...>`) is built from float engine rows, each a
+The float instrument (`src/instruments/modern`, `modern::instrument::Instrument<H, Rows...>`) is built from float engine rows, each a
 **whole voice chain**: a pool chain type (a tuple of stages), its `Sound` (the choices that pick code, which become the
 pool's `Shared`), the values a part takes at its start (its settings: the envelope's program, from the envelope's
 params), its own params numbered from 0, the per-part block controls it writes each block, and the bank costs
@@ -214,7 +214,7 @@ cull rating, cull, voice count) and `deluge.budget-host` (admit, CPU pressure, t
 one, each hosted instrument as another (`processing/engines/cull_participants.h`). The same instrument builds as a
 desktop `.clap` (`tools/clap`), which clap-validator checks.
 
-**The mod matrix** (`src/synth/matrix_float`, wired in `instruments/float/matrix.h` and `generation.h`): each layer
+**The mod matrix** (`instruments/modern/audio/matrix`, wired in the render tier's layers and the codec): each layer
 routes sources onto any of its params by up to 16 cables, held in its state; their depths are params (16 depth slots,
 −1 to 1, a fraction of the destination's span). One rule: a param declares its mod space (`LINEAR` plain units, `LOG`
 octaves, `LEVEL` a level's square root, `SCALE` a factor) and scope (per part, or one for the layer); a cable adds
@@ -341,7 +341,7 @@ the slot plus one in its state, so a parked lane (value-initialised) touches no 
 before any fused tail, and keeps nothing in `Shared`: the crossfade's copy and the bank then step it alike over the same
 line (asserted). An engine declares its bytes per slot (`line_bytes(sound)`); the generation allocates the pool's lines
 with `plugin::Placement::Render`, on-chip SRAM only (memory class R in the memory layout design), and when there is no
-room takes the whole pool's lines from SDRAM and counts the spill (`FloatInstrument::lines_spilled`), never moving them
+room takes the whole pool's lines from SDRAM and counts the spill (`Instrument::lines_spilled`), never moving them
 while the pool lives. The host's block pools (`MemoryService::pool`) are the shared form of the same rule, on-chip
 chunks first and SDRAM counted after; the lines stay the generation's own because one pool's lines are one allocation. A
 pool is kept across states only while its engine, polyphony and bytes per slot are unchanged. A line nobody cleared is

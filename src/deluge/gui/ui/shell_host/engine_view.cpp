@@ -1,9 +1,6 @@
 #include "gui/ui/shell_host/engine_view.h"
 
 #include "definitions_cxx.hpp"
-#include "instruments/float/drawing/resonator_drawing.h"
-#include "instruments/float/drawing/warp_drawing.h"
-#include "instruments/float/drawing/wfm_drawing.h"
 #include "io/midi/mapping_index_stale.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -18,10 +15,11 @@
 #include "storage/multi_range/multi_range.h"
 #include "synth/engines/drawing/classic_drawing.h"
 #include "synth/engines/drawing/frame_cache.h"
-import deluge.instruments.modern.audio.rows;
 #include "ui/scenes/bind/ports/engine_view.h"
 
 import std.compat;
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.drawing;
 
 namespace deluge::gui::shell_host {
 namespace {
@@ -33,7 +31,7 @@ using deluge::ui::scenes::bind::DrawingRequest;
 using deluge::ui::scenes::bind::EngineDrawing;
 using deluge::ui::scenes::bind::EngineLive;
 namespace classic = deluge::synth::drawing;
-namespace floats = deluge::instruments::fp::drawing;
+namespace modern = deluge::instruments::modern::drawing;
 
 /// The synth @p owner names in the current song; null when gone (or not a synth: kit drums are not watched yet).
 Sound* sound_of(const project::OwnerId& owner) {
@@ -57,11 +55,11 @@ bool is_float(EngineKind kind) {
 DrawingKind drawing_of(EngineKind kind, DrawingRequest r) {
 	switch (kind) {
 	case EngineKind::FloatWarp:
-		return r.turned ? floats::warp_drawing_for(r.param_id) : floats::warp_overview();
+		return r.turned ? modern::warp_drawing_for(r.param_id) : modern::warp_overview();
 	case EngineKind::FloatWfm:
-		return r.turned ? floats::wfm_drawing_for(r.param_id) : floats::wfm_overview();
+		return r.turned ? modern::wfm_drawing_for(r.param_id) : modern::wfm_overview();
 	case EngineKind::FloatResonator:
-		return r.turned ? floats::resonator_drawing_for(r.param_id) : floats::resonator_overview();
+		return r.turned ? modern::resonator_drawing_for(r.param_id) : modern::resonator_overview();
 	default:
 		return r.turned ? classic::drawing_for(kind, r.param_id) : classic::overview_for(kind);
 	}
@@ -168,18 +166,18 @@ void fill_float(const EngineView& view, DrawingRequest r, EngineDrawing& out) {
 	case DrawingKind::OpGrid: {
 		std::array<float, 36> depth{};
 		std::array<float, 6> output{};
-		floats::wfm_grid(values, depth, output, out.carriers);
+		modern::wfm_grid(values, depth, output, out.carriers);
 		out.grid = depth;
 		std::ranges::copy(output, out.marks.begin());
 		break;
 	}
 	case DrawingKind::ResonatorString:
-		floats::resonator_string(values, view.extra[0], 1.0F, out.a);
+		modern::resonator_string(values, view.extra[0], 1.0F, out.a);
 		out.x = value(instruments::modern::audio::rows::kResonatorPosition);
 		break;
 	case DrawingKind::TurnedDecay:
 		out.x = value(r.param_id);
-		out.y = floats::resonator_decay_point(values);
+		out.y = modern::resonator_decay_point(values);
 		break;
 	case DrawingKind::TurnedModes:
 	case DrawingKind::TurnedSignedDepth:

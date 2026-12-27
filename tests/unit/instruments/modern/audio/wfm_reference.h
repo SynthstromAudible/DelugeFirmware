@@ -21,8 +21,6 @@
 // each send's timing taken from the grid's rule directly (a lower source's current sample, a higher one's previous, a
 // self send the average of its last two), not from the stage's schedule. The stage must match it bit for bit.
 
-import deluge.instruments.modern.audio.pool;
-
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -30,8 +28,9 @@ import deluge.instruments.modern.audio.pool;
 #include <vector>
 import deluge.dsp.core;
 import deluge.dsp.fp.osc;
-import deluge.dsp.fp.wavetable;
 import deluge.dsp.fp.warp;
+import deluge.dsp.fp.wavetable;
+import deluge.instruments.modern.audio.pool;
 
 namespace wfm_test {
 

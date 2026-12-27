@@ -3117,8 +3117,8 @@ enum class InstrumentLoad : uint8_t {
 	MODAL_SLOT,  ///< PLAIN, through a post-sum modal slot at its defaults.
 };
 
-/// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's
-/// PLAIN sound, one block at a time.
+/// @brief The modern instrument (ModernInstrument, its warp row playing) with kParts notes of the float_pool_warp
+/// list's PLAIN sound, one block at a time.
 /// @details **Timed state:** the instrument activated at the block size, its params set as the pool cases' controls set
 /// theirs (slot depths 0.6 and 0.3, levels 0.6 and 0.4), kParts notes (keys 60 …) rendered into sustain; while timed it
 /// processes one block with no events: its pool, its controls, its mixdown, and with kViaClap the CLAP boundary

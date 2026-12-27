@@ -22,8 +22,6 @@
 // reference. bank_order_mix sums a pool's kept block as render_into promises to, and a mixing Twin holds render_into to
 // it.
 
-import deluge.instruments.modern.audio.pool;
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -38,6 +36,7 @@ import deluge.instruments.modern.audio.pool;
 #include <utility>
 #include <vector>
 import deluge.dsp.core;
+import deluge.instruments.modern.audio.pool;
 
 namespace pool_harness {
 

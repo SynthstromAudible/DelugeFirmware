@@ -4,9 +4,34 @@ use = ["app_warnings", "library_warnings"]
 sources = ["state.cppm"]
 deps = ["instruments_modern_matrix", "plugin_types", "effects", "text"]
 
-# The plugin glue over the render tier: the codec.
+# The plugin glue over the render tier: the instrument, its codec and its drawings.
 [library.instruments_modern]
 use = ["app_warnings", "library_warnings"]
-sources = ["codec.cppm", "codec/*.cppm", "codec/*.cpp"]
-deps = ["instruments_modern_audio", "instruments_modern_state", "plugin", "serialization", "effects", "text",
-    "numeric", "dsp_fp", "instruments_modern_matrix"]
+sources = [
+    "instrument.cppm",
+    "instrument/*.cppm",
+    "codec.cppm",
+    "codec/*.cppm",
+    "codec/*.cpp",
+    "drawing.cppm",
+    "drawing/*.cppm",
+    "drawing/*.cpp",
+]
+deps = [
+    "instruments_modern_audio",
+    "instruments_modern_state",
+    "instruments_modern_matrix",
+    "plugin",
+    "serialization",
+    "effects",
+    "text",
+    "numeric",
+    "argon",
+    "contract",
+    "dsp_core",
+    "dsp_drivers",
+    "dsp_vector",
+    "dsp_fp",
+]
+private_deps = ["neon"]
+link_deps = ["dsp_closure"]

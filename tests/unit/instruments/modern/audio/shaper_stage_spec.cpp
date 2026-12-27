@@ -18,8 +18,6 @@
 // The shaper slot as a pool stage: the input exactly at amount 0 and in NONE, each kernel at full depth and fully wet
 // at amount 1, every bank width as its lanes alone, and bounded on loud inputs and wild amounts.
 
-import deluge.instruments.modern.audio.pool;
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -36,10 +34,11 @@ import deluge.instruments.modern.audio.pool;
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.drivers;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.shaping;
+import deluge.dsp.vector;
+import deluge.instruments.modern.audio.pool;
 
 using namespace deluge::instruments::modern::audio::pool;
 namespace dsp = deluge::dsp;

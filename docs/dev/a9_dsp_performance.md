@@ -2158,7 +2158,7 @@ record the medians of three runs here, with the commit and date.
 
 ## Float instrument shell
 
-The `float_instrument` bench list times the float instrument (`FloatInstrument` over the warp row) one block at a time
+The `float_instrument` bench list times the float instrument (`modern::instrument::Instrument` over the warp row) one block at a time
 with 1 and 4 notes of the `float_pool_warp` list's PLAIN sound, through CLAP's ABI (`Hosted` → `clap_plugin_t` → the
 adapter) and directly, beside the bare warp pool with 1 and 4 parts, all in one image. Cycles per voice-sample at
 n = 128, three runs on the rig (2026-12-02, spread within ±0.5):
@@ -2302,7 +2302,7 @@ each a matrix destination, so the float instrument's caps rose: `kMaxRowParams` 
 64 → 176. A slot chain keeps its own cap, `kMaxSlotDestinations` = 64, and the validation programs (the codec's, the
 state check's) compile out of line in `layer_compiles`: with the wider program held inline, `ClapPlugin::decode`
 reserved 9,204 B and `compile_slots` 9,076 B of stack, past the placement check's 8,192 B. A program is now 5,124 B;
-the warp instrument (`FloatInstrument<TestHost, WarpRow>`, host build) 372,416 B.
+the warp instrument (`Instrument<TestHost, WarpRow>`, host build) 372,416 B.
 
 The per-block work walks the row's and the program's counts, not the caps: the part pass's destinations, the bank's
 `modulated` and `row` arrays (no longer value-initialised each block) and the evaluator's mod-space array. The

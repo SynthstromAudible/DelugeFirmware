@@ -37,7 +37,7 @@ src/dsp	library-readme	0
 src/effects	library-readme	0
 src/host/chains	library-readme	0
 src/instruments/classic	library-readme	0
-src/instruments/float	library-readme	0
+src/instruments/modern	library-readme	0
 src/music/core	library-readme	0
 src/music/key_change	library-readme	0
 src/music/note_length	library-readme	0

@@ -19,7 +19,6 @@
 // a digest of a sweep pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
 #include "plugin/types/mod_space.h"
-import deluge.instruments.modern.audio.matrix;
 
 #include <algorithm>
 #include <array>
@@ -32,6 +31,7 @@ import deluge.instruments.modern.audio.matrix;
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.instruments.modern.audio.matrix;
 
 namespace {
 

@@ -47,9 +47,13 @@ import :params;
 import :destinations;
 import :notes;
 
-export namespace deluge::instruments::modern::audio::layers {
+namespace deluge::instruments::modern::audio::layers {
 
 namespace matrix = instruments::modern::audio::matrix;
+
+} // namespace deluge::instruments::modern::audio::layers
+
+export namespace deluge::instruments::modern::audio::layers {
 
 /// @brief The params' values the audio tier reads.
 struct LayerValues {

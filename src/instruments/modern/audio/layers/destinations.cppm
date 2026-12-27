@@ -31,10 +31,14 @@ import deluge.instruments.modern.state;
 import deluge.instruments.modern.audio.matrix;
 import :params;
 
-export namespace deluge::instruments::modern::audio::layers {
+namespace deluge::instruments::modern::audio::layers {
 
 namespace matrix = instruments::modern::audio::matrix;
 namespace state = instruments::modern::state;
+
+} // namespace deluge::instruments::modern::audio::layers
+
+export namespace deluge::instruments::modern::audio::layers {
 
 /// @brief A layer's mod-matrix destinations for row @p R: the row's modulatable params (row_count of them), then
 /// level, pan, the four LFO rates (each the scope of its LFO in @p lfos), the parts' gain, and the envelopes' params

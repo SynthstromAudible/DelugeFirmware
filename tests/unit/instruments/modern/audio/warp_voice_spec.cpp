@@ -20,8 +20,6 @@
 // depth; a block rendered in chunks equals it whole; under CPU pressure it renders at 1x with its warps; a parked
 // lane is silent; noise is the part's own.
 
-import deluge.instruments.modern.audio.pool;
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -36,11 +34,12 @@ import deluge.instruments.modern.audio.pool;
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
-import deluge.dsp.fp.wavetable;
 import deluge.dsp.fp.warp;
+import deluge.dsp.fp.wavetable;
+import deluge.dsp.vector;
+import deluge.instruments.modern.audio.pool;
 
 using namespace deluge::instruments::modern::audio::pool;
 namespace dsp = deluge::dsp;

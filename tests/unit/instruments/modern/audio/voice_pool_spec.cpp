@@ -18,8 +18,6 @@
 // fp::VoicePool against a fake two-stage chain: the stage contract, placement, the packing invariant, release,
 // retire, steals, culls and cost.
 
-import deluge.instruments.modern.audio.pool;
-
 #include "pool_fake_chain.h"
 #include "pool_harness.h"
 
@@ -40,6 +38,7 @@ import deluge.instruments.modern.audio.pool;
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fp.math;
+import deluge.instruments.modern.audio.pool;
 
 using namespace deluge::instruments::modern::audio::pool;
 

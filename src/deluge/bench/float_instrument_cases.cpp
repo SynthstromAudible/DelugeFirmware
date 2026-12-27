@@ -18,7 +18,6 @@
 #include "bench/cases.h"
 
 #include "effects/kinds/svf.h"
-#include "instruments/float/float_instrument.h"
 #include "memory/heaps.h"
 #include "memory/plugin_memory.h"
 #include "plugin/clap/clap_host.h"
@@ -32,8 +31,9 @@
 import std.compat;
 #include <libdeluge/system.h>
 import deluge.instruments.modern.audio.layers;
-import deluge.instruments.modern.codec;
 import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.codec;
+import deluge.instruments.modern.instrument;
 import deluge.base.contract;
 using namespace deluge::site::literals;
 
@@ -41,7 +41,7 @@ namespace deluge::bench {
 
 namespace {
 
-namespace ifp = instruments::fp;
+using instruments::modern::instrument::ModernInstrument;
 
 /// Samples rendered at setup, into the envelope's sustain (as float_pool_cases.cpp's cases).
 constexpr std::size_t kSustainSamples = 8192;
@@ -99,11 +99,7 @@ constexpr clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
                                                .description = "",
                                                .features = nullptr};
 
-template <class H>
-using WarpInstrument =
-    ifp::FloatInstrument<H, instruments::modern::audio::rows::WarpRow, instruments::modern::audio::rows::WfmRow,
-	                     instruments::modern::audio::rows::ResonatorRow>;
-using Direct = WarpInstrument<BenchHost>;
+using Direct = ModernInstrument<BenchHost>;
 
 /// The float_pool_warp list's PLAIN sound: osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle.
 [[nodiscard]] Direct::State plain_state() {
@@ -295,7 +291,8 @@ template <std::size_t kParts, InstrumentLoad kLoad>
 	if constexpr (kLoad == InstrumentLoad::SVF_SLOT) {
 		std::ignore = list.push(
 		    {.offset = 0,
-			 .body = plugin::ParamValue{.id = plugin::ParamId{ifp::slot_param_id(1, 1)}, .value = kSvfCutoff}});
+			 .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::audio::layers::slot_param_id(1, 1)},
+			                            .value = kSvfCutoff}});
 	}
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = list.push(
@@ -317,10 +314,11 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 		drop_direct();
 		hosted_storage.reset();
 		hosted_storage.emplace(
-		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<WarpInstrument>(&kBenchClapHost, &kDescriptor)));
-		plugin::clap::ClapPlugin<WarpInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
-		deluge::contract::audit(ifp::matrix_takes<instruments::modern::audio::rows::WarpRow>(state),
-		                        "the matrix takes the case's cables"_f);
+		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<ModernInstrument>(&kBenchClapHost, &kDescriptor)));
+		plugin::clap::ClapPlugin<ModernInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
+		deluge::contract::audit(
+		    instruments::modern::codec::matrix_takes<instruments::modern::audio::rows::WarpRow>(state),
+		    "the matrix takes the case's cables"_f);
 		std::ignore = hosted_storage->activate(44100.0, 1, static_cast<uint32_t>(n));
 		std::ignore = hosted_storage->start();
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), events.events(), std::span{out_left}.first(n),

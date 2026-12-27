@@ -19,8 +19,6 @@
 // a low-pass gate; LpgStrike a struck vactrol into the gate; each finishes when it should and stays finite on wild
 // blocks; MI's vactrol rates.
 
-import deluge.instruments.modern.audio.pool;
-
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -36,11 +34,12 @@ import deluge.instruments.modern.audio.pool;
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.drivers;
-import deluge.dsp.fp.math;
-import deluge.dsp.fp.filter;
 import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.filter;
+import deluge.dsp.fp.math;
+import deluge.dsp.vector;
+import deluge.instruments.modern.audio.pool;
 
 using namespace deluge::instruments::modern::audio::pool;
 namespace dsp = deluge::dsp;

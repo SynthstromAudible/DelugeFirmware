@@ -19,8 +19,6 @@
 // slice's Mono<Chain<BlepOscillator, Svf, Vca<Envelope>>> bit for bit; a value-initialised lane renders silence; the
 // amplifier finishes after its release and after a fade, and not before.
 
-import deluge.instruments.modern.audio.pool;
-
 #include "pool_harness.h"
 
 #include <algorithm>
@@ -34,13 +32,14 @@ import deluge.instruments.modern.audio.pool;
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
-import deluge.dsp.vector;
 import deluge.dsp.drivers;
+import deluge.dsp.fp.envelope;
+import deluge.dsp.fp.filter;
 import deluge.dsp.fp.math;
 import deluge.dsp.fp.osc;
-import deluge.dsp.fp.filter;
 import deluge.dsp.fp.vca;
-import deluge.dsp.fp.envelope;
+import deluge.dsp.vector;
+import deluge.instruments.modern.audio.pool;
 
 using namespace deluge::instruments::modern::audio::pool;
 namespace dsp = deluge::dsp;

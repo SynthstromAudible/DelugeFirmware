@@ -19,7 +19,6 @@
 // uncabled params untouched, and every refusal.
 
 #include "plugin/types/mod_space.h"
-import deluge.instruments.modern.audio.matrix;
 
 #include <array>
 #include <bit>
@@ -33,6 +32,7 @@ import deluge.instruments.modern.audio.matrix;
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.instruments.modern.audio.matrix;
 
 namespace {
 

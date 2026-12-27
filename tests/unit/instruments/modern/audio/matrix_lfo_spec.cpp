@@ -18,8 +18,6 @@
 // The modern matrix's LFOs: each shape, free and synced rates, the beat lock, the random shapes' draws, and the
 // warbler's smooth curve; a digest pins every bit, the same on the host, the A9 and under the firmware's float flags.
 
-import deluge.instruments.modern.audio.matrix;
-
 #include <array>
 #include <bit>
 #include <cmath>
@@ -30,6 +28,7 @@ import deluge.instruments.modern.audio.matrix;
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.vector;
+import deluge.instruments.modern.audio.matrix;
 
 namespace {
 

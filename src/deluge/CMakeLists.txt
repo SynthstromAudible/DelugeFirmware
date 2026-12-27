@@ -146,7 +146,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_plugin_types # the host–plugin contract's data-only types
     deluge_plugin # the host–plugin contract's interface
     deluge_instruments_classic # the Deluge instrument's state, words and codec
-    deluge_instruments_float # the float instrument behind the CLAP boundary
+    deluge_instruments_modern # the modern instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec
     deluge_host_chains # the host chain's param table and pages
     deluge_host_memory # the host's memory service: render-tier reservations and block pools

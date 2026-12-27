@@ -19,8 +19,6 @@
 // index (two cycles per unit send at depth 1), a send's timing (a lower operator's current sample, a higher one's
 // previous, a self send the average of its last two), and the frame position clamped to the table.
 
-import deluge.instruments.modern.audio.pool;
-
 #include "wfm_reference.h"
 
 #include <array>
@@ -34,6 +32,7 @@ import deluge.instruments.modern.audio.pool;
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.fp.osc;
+import deluge.instruments.modern.audio.pool;
 
 using namespace wfm_test;
 namespace wfm = deluge::instruments::modern::audio::pool::wfm;
