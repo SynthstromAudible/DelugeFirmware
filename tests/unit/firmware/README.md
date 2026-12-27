@@ -39,8 +39,9 @@ such as macOS. CTest runs both binaries with the other tests.
   anything else shown. Like the OLED, it chooses English, so the firmware's strings can be read.
 - **What a test sets and reads.** `firmware_host.h`: the error the display last showed, the last popup's text, no
   UI shown, a UI open over the root one as while a song is written, playback running on the internal clock,
-  ticks past its last event, and a USB host's multitrack session (`usbMultitrackSession()`), which no host has
-  started unless a test says so.
+  ticks past its last event, a USB host's multitrack session (`usbMultitrackSession()`), which no host has started
+  unless a test says so, and the tasks the firmware schedules to run once, which a test can collect and run
+  (`OnceTasks`).
 - **Portability.** The firmware's sources build for the host as they are, but for three lines: `std::max` given
   both an `int32_t` and a `long` (`gui/ui/ui.cpp`), a header of the firmware's C library (`rhythm.h`), and the byte
   swaps, which are ARM instructions on the device and the compiler's builtins elsewhere (`util/functions.h`).
