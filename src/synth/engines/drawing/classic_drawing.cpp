@@ -91,6 +91,7 @@ void scale_to_one(std::span<float> out) {
 		peak = std::max(peak, std::abs(x));
 	}
 	if (peak > 0.f) {
+#pragma clang loop vectorize(disable) interleave(disable) // a drawing's cycle, once a redraw: nothing to gain
 		for (float& x : out) {
 			x /= peak;
 		}
@@ -136,6 +137,7 @@ void ring_cycle(OscType a, OscType b, std::span<const float> params, std::span<f
 	render(a, pulse_width_of(params, 0), out.size(),
 	       [&](std::size_t at, std::span<const float> piece) { std::ranges::copy(piece, out.subspan(at).begin()); });
 	render(b, pulse_width_of(params, 1), out.size(), [&](std::size_t at, std::span<const float> piece) {
+#pragma clang loop vectorize(disable) interleave(disable) // a drawing's cycle, once a redraw: nothing to gain
 		for (std::size_t i = 0; i < piece.size(); ++i) {
 			out[at + i] *= piece[i];
 		}
