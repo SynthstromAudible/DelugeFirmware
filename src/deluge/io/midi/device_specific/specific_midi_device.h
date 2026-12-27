@@ -18,6 +18,8 @@
 #pragma once
 
 #include "io/midi/midi_device.h"
+#include <cstdint>
+#include <span>
 
 class MIDICableUSBHosted;
 
@@ -37,7 +39,7 @@ public:
 
 	// Add new hooks to the below list.
 
-	// Gets called once for each freshly connected hosted device.
+	// Gets called once each time the device is connected.
 	virtual void hookOnConnected() {};
 
 	// Gets called when something happens that changes the root note
@@ -109,3 +111,20 @@ void createSpecificMidiDevice(MIDICableUSBHosted& cable);
 SpecificMidiDevice* getSpecificMidiDevice(MIDICable const& cable);
 
 void iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook hook);
+
+/// @name Devices behind a computer
+/// The Deluge can't see what's connected to the computer it's plugged into, so it asks for it over SysEx on USB port 3,
+/// which the user routes to the device. If a device answers that it's one of those treated specially, it gets a
+/// specific device on port 3 until the computer's disconnected.
+/// @{
+
+/// Ask which device is there, unless that's known already. Only call this when there's something to send it, as it's
+/// not to be asked for on a timer
+void askUpstreamForSpecificDevice();
+/// A device answered. Its reply can come in on any port, but it's port 3 which reached it.
+/// Returns whether the SysEx was the reply of a device that's treated specially
+bool upstreamIdentityReplyReceived(std::span<uint8_t const> sysex);
+void upstreamUSBConnected();
+void upstreamUSBDisconnected();
+
+/// @}

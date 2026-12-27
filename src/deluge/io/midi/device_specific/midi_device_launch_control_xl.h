@@ -22,8 +22,8 @@
 #include <cstdint>
 
 /// A Novation Launch Control XL (MK1/MK2), whose mute / solo buttons MIDI Follow lights
-/// (MidiFollow::trackFeedbackChanged()). Plugged into the Deluge, it's one of these, known by its USB ID. Through a
-/// computer, it's whatever answers the identity request on USB port 3, the SysEx port
+/// (MidiFollow::trackFeedbackChanged()). Plugged into the Deluge, it's known by its USB ID. Through a computer, it's
+/// known by its reply to the identity request
 class MIDIDeviceLaunchControlXL final : public SpecificMidiDevice {
 public:
 	using SpecificMidiDevice::SpecificMidiDevice;
@@ -37,16 +37,4 @@ public:
 	static MIDICable* findConnected();
 	/// Set both rows of buttons' LEDs, in every template so whichever is selected shows them
 	static void sendLEDs(MIDICable& cable, launch_control_xl::Columns const& columns);
-
-	/// Ask for a unit through the computer. Called instead of sending the LEDs when there's no unit to send them to, so
-	/// it's never asked for on a timer, nor while the community feature is off
-	static void askUpstream();
-	/// A unit answered. Its reply can come in on any port, but it's port 3 which reached it
-	static void foundUpstream();
-	/// The computer was connected, so whatever was found before may be gone. Asks once it's had time to set up its MIDI
-	static void upstreamConnected();
-	static void upstreamDisconnected() { found_upstream = false; }
-
-private:
-	static bool found_upstream;
 };

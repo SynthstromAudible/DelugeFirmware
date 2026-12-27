@@ -1441,7 +1441,7 @@ void MidiFollow::sendTrackMuteSoloFeedback() {
 	MIDICable* cable = MIDIDeviceLaunchControlXL::findConnected();
 	if (cable == nullptr) {
 		// If one answers, this is called again
-		MIDIDeviceLaunchControlXL::askUpstream();
+		askUpstreamForSpecificDevice();
 		return;
 	}
 

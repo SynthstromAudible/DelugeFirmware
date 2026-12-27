@@ -27,7 +27,8 @@ TEST(LaunchControlXLTests, RecognisesAnyDeviceIDAndFirmware) {
 }
 
 TEST(LaunchControlXLTests, IgnoresOtherSysEx) {
-	CHECK_FALSE(isIdentityReply(kIdentityRequest));
+	// The identity request itself
+	CHECK_FALSE(isIdentityReply(std::array<uint8_t, 6>{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7}));
 
 	auto other_model = kReply;
 	other_model[8] = 0x48;

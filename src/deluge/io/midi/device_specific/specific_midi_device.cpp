@@ -16,10 +16,15 @@
  */
 
 #include "io/midi/device_specific/specific_midi_device.h"
+#include "OSLikeStuff/scheduler_api.h"
 #include "io/midi/cable_types/usb_hosted.h"
 #include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/device_specific/midi_device_lumi_keys.h"
+#include "io/midi/midi_device_manager.h"
+#include "io/midi/midi_follow.h"
 #include "memory/general_memory_allocator.h"
+#include "model/settings/runtime_feature_settings.h"
+#include <array>
 #include <new>
 
 SpecificMidiDevice* SpecificMidiDevice::first = nullptr;
@@ -110,4 +115,43 @@ void iterateAndCallSpecificDeviceHook(SpecificMidiDevice::Hook hook) {
 	for (SpecificMidiDevice* device = SpecificMidiDevice::first; device != nullptr; device = device->next) {
 		device->callHook(hook);
 	}
+}
+
+void askUpstreamForSpecificDevice() {
+	// The universal identity request
+	constexpr std::array<uint8_t, 6> kIdentityRequest{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
+	MIDICable& cable = MIDIDeviceManager::upstreamUSBMIDICable3;
+	if (cable.connectionFlags != 0 && getSpecificMidiDevice(cable) == nullptr) {
+		cable.sendSysex(kIdentityRequest.data(), kIdentityRequest.size());
+	}
+}
+
+bool upstreamIdentityReplyReceived(std::span<uint8_t const> sysex) {
+	if (!launch_control_xl::isIdentityReply(sysex)) {
+		return false;
+	}
+	MIDICable& cable = MIDIDeviceManager::upstreamUSBMIDICable3;
+	// Not if it answered some other software's request while the feature's off, or answers twice
+	if (cable.connectionFlags != 0 && getSpecificMidiDevice(cable) == nullptr
+	    && runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
+		create<MIDIDeviceLaunchControlXL>(cable);
+		if (SpecificMidiDevice* device = getSpecificMidiDevice(cable)) {
+			device->hookOnConnected();
+		}
+	}
+	return true;
+}
+
+void upstreamUSBDisconnected() {
+	if (SpecificMidiDevice* device = getSpecificMidiDevice(MIDIDeviceManager::upstreamUSBMIDICable3)) {
+		device->~SpecificMidiDevice();
+		delugeDealloc(device);
+	}
+}
+
+void upstreamUSBConnected() {
+	upstreamUSBDisconnected(); // Whatever was found before may be gone
+	// Ask once the computer's had time to set up its MIDI. The setting's checked when this runs, as at startup it may
+	// not have been read from the card yet
+	addOnceTask([]() { midiFollow.resendTrackFeedback(); }, 30, 3, "ask upstream device", RESOURCE_NONE);
 }

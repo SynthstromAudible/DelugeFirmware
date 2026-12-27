@@ -24,7 +24,6 @@
 #include "io/midi/cable_types/din.h"
 #include "io/midi/cable_types/usb_device_cable.h"
 #include "io/midi/cable_types/usb_hosted.h"
-#include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
@@ -305,7 +304,7 @@ extern "C" void configuredAsPeripheral(int32_t ip) {
 	upstreamUSBMIDICable1.connectedNow(0);
 	upstreamUSBMIDICable2.connectedNow(0);
 	upstreamUSBMIDICable3.connectedNow(0);
-	MIDIDeviceLaunchControlXL::upstreamConnected();
+	upstreamUSBConnected();
 	recountSmallestMPEZones();
 }
 
@@ -318,7 +317,7 @@ extern "C" void detachedAsPeripheral(int32_t ip) {
 	upstreamUSBMIDICable1.connectionFlags = 0;
 	upstreamUSBMIDICable2.connectionFlags = 0;
 	upstreamUSBMIDICable3.connectionFlags = 0;
-	MIDIDeviceLaunchControlXL::upstreamDisconnected();
+	upstreamUSBDisconnected();
 	anyUSBSendingStillHappening[ip] = 0; // Reset this again. Been meaning to do this, and can no longer quite remember
 	                                     // reason or whether technically essential, but adds to safety at least.
 

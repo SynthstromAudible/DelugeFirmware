@@ -27,10 +27,8 @@
 /// Guide. The identity reply isn't in the guide: it's what the units send
 namespace launch_control_xl {
 
-/// The universal identity request, which the unit answers with its identity reply
-constexpr std::array<uint8_t, 6> kIdentityRequest{0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7};
-
-/// Whether this is a Launch Control XL's identity reply: F0 7E <device ID> 06 02 00 20 29 61 00 00 00 <version> F7
+/// Whether this is a Launch Control XL's reply to the universal identity request: F0 7E <device ID> 06 02 00 20 29 61
+/// 00 00 00 <version> F7
 constexpr bool isIdentityReply(std::span<uint8_t const> sysex) {
 	constexpr std::array<uint8_t, 2> kUniversal{0xF0, 0x7E};
 	// Identity reply, Novation, then the family and model
