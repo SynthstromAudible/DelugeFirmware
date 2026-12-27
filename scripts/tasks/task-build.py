@@ -30,6 +30,7 @@ import llvm_root
 import memory_routines
 import robin_build
 import stage_uf2
+import unloaded_sections
 import util
 import zero_sections
 
@@ -273,6 +274,11 @@ def stage_artifacts(root: Path, config: str) -> int:
     try:
         memory_routines.check(staging, nm)
     except memory_routines.MemoryRoutineError as e:
+        print(f"stage: {e}", file=sys.stderr)
+        return 1
+    try:
+        unloaded_sections.check(staging)
+    except unloaded_sections.LoadedRecords as e:
         print(f"stage: {e}", file=sys.stderr)
         return 1
 
