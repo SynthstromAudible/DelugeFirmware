@@ -12,5 +12,6 @@ deluge_specs_driver(app_specs TREES host NEON
     ${DELUGE_REPO_ROOT}/src/deluge/playback/clock_output_scheduler.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/storage/DX7Cartridge.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/util/colour_seed.cpp
+    ${DELUGE_REPO_ROOT}/src/deluge/model/channel/arrangement_take_length.cpp
     ${DELUGE_REPO_ROOT}/src/deluge/processing/render_scratch.cpp
   LIBRARIES deluge_spec deluge_midi deluge_music deluge_project deluge_dsp_fixed)

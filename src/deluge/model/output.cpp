@@ -16,6 +16,7 @@
  */
 
 #include "model/output.h"
+#include "model/channel/arrangement_take_length.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
@@ -653,65 +654,13 @@ void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternal
 		activeClip->expectNoFurtherTicks(song);
 		activeClip->activeIfNoSolo = false;
 
-		uint32_t xZoom = song->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
-		int32_t alternativeLongerLength = 0;
-
-		bool hadToShuffleOver = false;
-
-		// Round to nearest square at current zoom level
-		int32_t quantizedEndPos = (actualEndPosInternalTicks + (xZoom >> 1)) / xZoom * xZoom;
-
-		// But if that's taken us back to or before the clipInstance start, go forward a square
-		if (quantizedEndPos <= takePos) {
-			quantizedEndPos += xZoom;
-			hadToShuffleOver = true;
-		}
-
-		// But if we're not overlapping the next instance...
 		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
 		const int32_t next = instances.first_at_or_after(takePos + 1);
-		const std::optional<deluge::model::InstanceView> nextClipInstance =
-		    next < instances.size() ? std::optional{instances[next]} : std::nullopt;
-		if (nextClipInstance) {
-			if (nextClipInstance->pos < quantizedEndPos) {
-
-				hadToShuffleOver = true;
-
-				// If can go back a whole square, do that
-				int32_t backOneSquare = quantizedEndPos - xZoom;
-				if (backOneSquare > takePos) {
-					quantizedEndPos = backOneSquare;
-				}
-
-				// Otherwise, go back just to the start of this next instance
-				else {
-					quantizedEndPos = nextClipInstance->pos;
-				}
-			}
-		}
-
-		// If we didn't have to do any extra adjusting above, and we rounded backwards, possibly give another later
-		// option
-		if (!hadToShuffleOver && actualEndPosInternalTicks > quantizedEndPos) {
-			int32_t alternativeLaterEndPos = quantizedEndPos + xZoom;
-
-			// But, if that'll interfere with the next clip, adjust
-			if (nextClipInstance && nextClipInstance->pos < alternativeLaterEndPos) {
-				alternativeLaterEndPos = nextClipInstance->pos;
-
-				// And if that's ended up just being the same as our main option, ditch it
-				if (alternativeLaterEndPos == quantizedEndPos) {
-					goto skipThat;
-				}
-			}
-
-			alternativeLongerLength = alternativeLaterEndPos - takePos;
-		}
-skipThat:
-		{}
+		const deluge::channel::ArrangementTakeLength length = deluge::channel::arrangement_take_length(
+		    takePos, actualEndPosInternalTicks, song->persistentView.xZoom[NAVIGATION_ARRANGEMENT],
+		    next < instances.size() ? std::optional{instances[next].pos} : std::nullopt);
 		activeClip->quantizeLengthForArrangementRecording(modelStack, lengthSoFarInternalTicks, timeRemainder,
-		                                                  quantizedEndPos - takePos, alternativeLongerLength);
+		                                                  length.suggested, length.longer);
 
 		// The take's instance ends at the Clip's new length; the commit records the change in the RECORD step
 		deluge::channel::set_open_take_instance(*this, *activeClip, activeClip->loopLength(), true);
