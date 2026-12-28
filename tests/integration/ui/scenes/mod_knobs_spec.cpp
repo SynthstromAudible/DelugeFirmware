@@ -379,7 +379,7 @@ struct DirectCtx {
 	UiContext ctx;
 	/// Both clocks at @p now_ms: the tick's, and the one acceleration is timed on.
 	explicit DirectCtx(uint32_t now_ms = 0)
-	    : ctx{held, pads, false, false, now_ms, deluge_profile(), nullptr, now_ms} {}
+	    : ctx{held, pads, false, false, now_ms, deluge::ui::shell::deluge_profile(), nullptr, now_ms} {}
 };
 
 /// Empty the notice queue, so a case counts only what it raises.
@@ -456,7 +456,7 @@ struct RouteRig {
 	SceneRegistry reg{};
 	SceneStack stack{reg};
 	RecordingService mod_knobs;
-	InputLowering lowering{deluge_profile(), {}};
+	InputLowering lowering{deluge::ui::shell::deluge_profile(), {}};
 	Router router{stack, Services{&mod_knobs}, lowering};
 
 	RouteRig() {
@@ -520,7 +520,7 @@ struct KnobRig {
 	spec::WithSpecRoot with_root;
 	SceneRegistry reg = with_root.registry();
 	SceneStack stack{reg};
-	InputLowering lowering{deluge_profile(), {}};
+	InputLowering lowering{deluge::ui::shell::deluge_profile(), {}};
 	ModKnobs knobs{overlay::param_popup_scene(), stack, lowering, kDelugeControls};
 	Song* song = nullptr;
 	/// The app's ports, which an example may point at a fake.
@@ -1885,7 +1885,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			deluge::ui::shell::ButtonSet held{};
 			deluge::ui::widgets::core::PadMask pads{};
 			UiContext ctx;
-			ShiftCtx() : ctx{held, pads, true, false, 0, deluge_profile()} {}
+			ShiftCtx() : ctx{held, pads, true, false, 0, deluge::ui::shell::deluge_profile()} {}
 		} shifted;
 		(void)rig.knobs.handle(push, shifted.ctx);
 		expect(f.song->project.resolveParam(pan)->nodes().empty()).to_be_true();
@@ -1917,7 +1917,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			deluge::ui::shell::ButtonSet held{};
 			deluge::ui::widgets::core::PadMask pads{};
 			UiContext ctx;
-			ShiftCtx() : ctx{held, pads, true, false, 2000, deluge_profile()} {}
+			ShiftCtx() : ctx{held, pads, true, false, 2000, deluge::ui::shell::deluge_profile()} {}
 		} shifted;
 		UiEvent push{};
 		push.kind = UiEvent::Kind::EncoderButton;
@@ -3198,7 +3198,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			deluge::ui::shell::ButtonSet held{};
 			deluge::ui::widgets::core::PadMask pads{};
 			UiContext ctx;
-			ShiftCtx() : ctx{held, pads, true, false, 0, deluge_profile()} {}
+			ShiftCtx() : ctx{held, pads, true, false, 0, deluge::ui::shell::deluge_profile()} {}
 		} shifted;
 		const Result deleted = rig.knobs.handle(push, shifted.ctx);
 		expect(deleted.handled).to_be_true();
@@ -3211,7 +3211,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		struct LearnCtx {
 			deluge::ui::shell::ButtonSet held = learn_held();
 			deluge::ui::widgets::core::PadMask pads{};
-			UiContext ctx{held, pads, true, false, 0, deluge_profile()};
+			UiContext ctx{held, pads, true, false, 0, deluge::ui::shell::deluge_profile()};
 			static deluge::ui::shell::ButtonSet learn_held() {
 				deluge::ui::shell::ButtonSet b{};
 				b.set(ButtonId::Learn, true);

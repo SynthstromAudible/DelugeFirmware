@@ -41,6 +41,7 @@
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
 #include "support/real_services.h"
+#include "support/root_input.h"
 #include "support/scene_steps.h"
 #include "support/shell_drive.h"
 #include "support/song_fixture.h"
@@ -221,6 +222,7 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		deluge::ports::release_knobs();
 		nullifyUIs();
 		actionLogger.deleteAllLogs();

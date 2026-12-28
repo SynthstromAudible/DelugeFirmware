@@ -450,6 +450,7 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		stop();
 		playbackHandler.recording = RecordingMode::OFF;
 		deluge::modulation::commitBeforeJob(*f.song); // a take still open ends before its song goes

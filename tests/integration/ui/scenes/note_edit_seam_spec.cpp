@@ -382,7 +382,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		    .to_be_true();
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 
-		(void)shellHostUI.padAction(0, 0, 0); // the note editor hands the clip its edit pad's release
+		deluge::ui::test::root_input::pad(0, 0, 0); // the note editor hands the clip its edit pad's release
 		root_input::tick();
 		guard.pressed = false;
 		expect(note_edit::count()).to_equal(uint8_t{0});

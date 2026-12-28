@@ -247,6 +247,9 @@ std::optional<int32_t> SliceCore::play_position() {
 
 	MultisampleRange* range;
 	Kit* kit = getCurrentKit();
+	if (kit == nullptr) {
+		return std::nullopt; // a slicer opens on a kit's drum: with no kit current, nothing of it plays
+	}
 	SoundDrum* drum = (SoundDrum*)kit->drum_at(0);
 
 	if (getCurrentClip()->type == ClipType::INSTRUMENT && drum->hasActiveVoices()) {

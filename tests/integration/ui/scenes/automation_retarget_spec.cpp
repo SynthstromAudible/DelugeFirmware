@@ -34,6 +34,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "support/held_gestures.h"
+#include "support/root_input.h"
 #include "support/root_view_is.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -47,6 +48,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/router.h"
 #include "ui/shell/scene.h"
@@ -359,12 +361,12 @@ describe automation_menu_view("CLIP, X_ENC and KEYBOARD reach the automation vie
 		deluge::ui::scenes::automation::automation_scene().set_menu_view(false);
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 8, 7)).to_be_true();
 		expect(shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true)).to_equal(ActionResult::DEALT_WITH);
-		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Clip, false);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kAutomation});
 		expect(automation_on_menu_view()).to_be_true();
 		expect(view_on(fx.clip, params::Kind::Patched, params::LOCAL_LPF_FREQ)).to_be_true();
 		expect(std::to_underlying(menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Automation));
-		(void)shellHostUI.buttonAction(deluge::hid::button::CLIP_VIEW, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Clip, true);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 		expect(automation_on_menu_view()).to_be_false();
 		expect(std::to_underlying(menu_scene().menu_context().root_view)).not_().to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Automation));
@@ -498,12 +500,12 @@ describe automation_encoders("the knobs and encoders under the menu", $ {
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 8, 7)).to_be_true();
 		const int32_t before = fx.clip->yScroll;
-		(void)shellHostUI.verticalEncoderAction(1);
+		deluge::ui::test::root_input::vertical(1);
 		expect(fx.clip->yScroll).not_().to_equal(before);
 		const int32_t moved = fx.clip->yScroll;
 		{
 			spec::ShiftHeld shift;
-			(void)shellHostUI.verticalEncoderAction(1);
+			deluge::ui::test::root_input::vertical(1);
 		}
 		expect(fx.clip->yScroll).to_equal(moved);
 	});

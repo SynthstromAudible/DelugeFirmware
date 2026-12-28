@@ -29,7 +29,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/midi/learned_midi.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -38,6 +37,7 @@
 #include "ports/host_ports.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
+#include "support/root_input.h"
 #include "support/spec_device.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
@@ -266,16 +266,16 @@ bool open_device_page_on_guest(Fixture& f, const MenuContext& ctx) {
 	if (!openUI(&shellHostUI)) {
 		return false;
 	}
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::tick();
 	return true;
 }
 
 /// @brief One SELECT press through the guest, and the ticks that act on its release.
 void guest_select() {
-	(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-	(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
-	(void)shellHostUI.timerCallback();
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
+	deluge::ui::test::root_input::tick();
+	deluge::ui::test::root_input::tick();
 }
 
 /// @brief What the member-channel page reads for @p ctx at (@p direction, @p zone), off the scene.
@@ -782,8 +782,8 @@ describe midi_device_mpe("scenes::menu: the MPE direction, zone and member-chann
 		expect(open_device_page_on_guest(f, ctx)).to_be_true();
 		guest_select(); // into the direction
 		guest_select(); // into the zone
-		shellHostUI.selectEncoderAction(1); // UPPER ZONE
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::select(1); // UPPER ZONE
+		deluge::ui::test::root_input::tick();
 		expect(int(menu_scene().state().walk.mpe_zone)).to_equal(1);
 		(void)deluge::base::notify::dirty().drain();
 		deluge::gui::ui::mpeZonesPotentiallyUpdated();

@@ -7,6 +7,8 @@
 ///        there to read.
 
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_runtime.h"
+#include "libdeluge/control_surface.h"
 #include "support/shell_drive.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/profile.h"
@@ -16,9 +18,10 @@
 
 namespace deluge::ui::test::root_input {
 
-/// @brief A few milliseconds of the ui tick: the scene takes what came in, draws, and a press's view or UI change opens
-///        over it.
+/// @brief A tick asked for, then a few milliseconds of the ui tick: the scene takes what came in, draws, and a press's
+///        view or UI change opens over it.
 inline void tick() {
+	deluge::gui::ui::ShellRuntime::armTickSoon(); // a tick due whether or not the shell asked for one
 	deluge::test::ShellDrive drive;
 	drive.run(deluge::test::ShellDrive::kSettleMs);
 }
@@ -45,6 +48,20 @@ inline void button(deluge::ui::shell::ButtonId b, bool on) {
 inline void vertical(int32_t offset) {
 	deluge::test::ShellDrive drive;
 	drive.turn(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+}
+
+/// @brief Every hand off the board: the board's "no presses" report, which releases whatever the shell still holds, as
+///        the device's safety net does. For an example's end, so a press it left held does not reach the next.
+inline void let_go() {
+	deluge::test::ShellDrive drive;
+	host_script_push_event(DELUGE_EVENT_NO_PRESSES, 0, 0, 0);
+	drive.step();
+}
+
+/// @brief A select turn of @p offset detents.
+inline void select(int32_t offset) {
+	deluge::test::ShellDrive drive;
+	drive.turn(deluge::ui::widgets::core::EncoderRole::Select, offset);
 }
 
 /// @brief A horizontal turn of @p offset detents.

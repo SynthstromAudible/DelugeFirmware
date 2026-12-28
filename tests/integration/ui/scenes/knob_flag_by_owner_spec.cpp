@@ -1,6 +1,5 @@
 // Played automation's notice keyed by owner: a change arms the knobs' show only when the knobs move its owner (or the
 // sound menu edits it), its owner being an OwnerId and the clip whose override it is, not a param manager's address.
-#include "gui/ui/shell_host_ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "ports/knob_focus.h"
@@ -8,6 +7,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
+#include "support/root_input.h"
 #include "util/played_automation.h"
 
 #include "ui/scenes/menu/context.h"
@@ -57,7 +57,7 @@ describe knob_flag_by_owner("the automation notice, by owner", ${
 		SoundDrum* drum = spec::add_drum<SoundDrum>(fx);
 		deluge::ports::release_knobs();
 		expect(spec::open_note_mode_over_clip_view(fx, menu::MenuContext::Root::Sound)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(arms(OwnerKey{OwnerId::drum(*drum->id()), fx.clip->id() + 1})).to_equal(false);
 		expect(arms(OwnerKey{OwnerId::drum(*drum->id()), fx.clip->id()})).to_equal(true);
 	});

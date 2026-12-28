@@ -49,7 +49,6 @@
 #include "gui/ui/ui.h"            // openUI
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/action/action_logger.h"
@@ -339,7 +338,7 @@ struct LegacyViewGuard {
 /// @brief A pad through the guest's own hook, which the note editor hands the clip, then the root's tick that takes
 ///        it.
 void editor_pad(int32_t x, int32_t y, int32_t velocity) {
-	(void)shellHostUI.padAction(x, y, velocity);
+	deluge::ui::test::root_input::pad(x, y, velocity);
 	root_input::tick();
 }
 
@@ -513,7 +512,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 
 		menu_scene().go_up_one_level();
 		expect(menu_on_guest_stack()).to_be_true(); // the close is filed, and the menu acts on it as it renders
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(menu_on_guest_stack()).to_be_false();
 		expect(note_mode()).to_equal(MenuNoteMode::None);
 	});
@@ -944,7 +943,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
 
 		HeldButton x_enc(deluge::hid::button::X_ENC);
-		(void)shellHostUI.buttonAction(deluge::hid::button::X_ENC, true); // the root's scene sees X held too
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::XEnc, true); // the root's scene sees X held too
 		root_input::tick();
 		// Nudged left from tick 0, the note wraps to the row's end (`nudgeNotes`' `newPos +=
 		// noteRowEffectiveLength`), which leaves square 0 empty.
@@ -1101,10 +1100,10 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		LegacyViewGuard::drain_notices();
 
-		(void)Buttons::buttonAction(deluge::hid::button::SYNC_SCALING, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, true);
 		expect(currentSong->isFillModeActive()).to_be_true();
 		expect(popup_raised()).to_be_false();
-		(void)Buttons::buttonAction(deluge::hid::button::SYNC_SCALING, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, false);
 		currentSong->changeFillMode(false);
 	});
 });

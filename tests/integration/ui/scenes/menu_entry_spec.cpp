@@ -368,14 +368,14 @@ struct LatchedKit {
 
 /// @brief SHIFT held for the guest and for legacy, and a Shift + (@p x, @p y) press and release the guest takes.
 void guest_shortcut(int32_t x, int32_t y) {
-	(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-	(void)shellHostUI.padAction(x, y, 64);
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+	deluge::ui::test::root_input::pad(x, y, 64);
 	for (int i = 0; i < 3; i++) {
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 	}
-	(void)shellHostUI.padAction(x, y, 0);
-	(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::pad(x, y, 0);
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
+	deluge::ui::test::root_input::tick();
 }
 
 /// @brief A new row at the foot of a kit fixture's clip, by its address, for the drum creator's entry.
@@ -1021,7 +1021,7 @@ describe menu_entry_tick_rate("the guest's tick rate with MenuScene as its tenan
 				expect(*timer).to_be_greater_than(0);
 			}
 
-			shellHostUI.shell().tick(now);
+			deluge::ui::test::root_input::tick();
 			const std::optional<uint32_t> wake = shellHostUI.shell().next_wake();
 			// The condition that would end the reprieve is a deadline AT `now`, which is what a
 			// zero `next_timer()` produces. A deadline in the future is a normal blink.
@@ -1154,12 +1154,12 @@ struct HeldPadInAutomation {
 		if (clip && getCurrentClip()->type == ClipType::INSTRUMENT) {
 			press(8, 7); // the low-pass filter's shortcut: its editor
 			// SHIFT + this: pad-selection mode. SHIFT through the view, so the shell holds it as the scene reads it.
-			(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SHIFT, true);
+			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 			settle();
 			press(0, 7);
-			(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SHIFT, false);
+			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 			settle();
-			(void)deluge::gui::ui::shellRootView.padAction(4, 3, 64); // held
+			deluge::ui::test::root_input::pad(4, 3, 64); // held
 			settle();
 		}
 	}
@@ -1169,7 +1169,7 @@ struct HeldPadInAutomation {
 			if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 				seat_root(deluge::ui::scenes::root_kind::kAutomation);
 			}
-			(void)deluge::gui::ui::shellRootView.padAction(4, 3, 0);
+			deluge::ui::test::root_input::pad(4, 3, 0);
 		}
 		deluge::ui::scenes::spec::stage(saved_mode);
 		display = saved_display;
@@ -1178,19 +1178,19 @@ struct HeldPadInAutomation {
 	HeldPadInAutomation& operator=(const HeldPadInAutomation&) = delete;
 	/// The SELECT push the view hands the menu: its press, and its release while the view is still the current UI.
 	void select() {
-		(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SELECT_ENC, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		settle();
 		if (deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kAutomation)) {
-			(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SELECT_ENC, false);
+			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 			settle();
 		}
 	}
 
 private:
 	static void press(int32_t x, int32_t y) {
-		(void)deluge::gui::ui::shellRootView.padAction(x, y, 64);
+		deluge::ui::test::root_input::pad(x, y, 64);
 		settle();
-		(void)deluge::gui::ui::shellRootView.padAction(x, y, 0);
+		deluge::ui::test::root_input::pad(x, y, 0);
 		settle();
 	}
 	/// @brief What runs after input before the next frame: the current UI's tick, whose input waits for it, and the
@@ -1288,8 +1288,8 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		expect(static_cast<int32_t>(deluge::ui::scenes::menu_scene().state().depth)).to_equal(0);
 		expect(entry::forwardMenuAffectEntire(deluge::hid::button::AFFECT_ENTIRE, true).has_value()).to_be_true();
 
-		(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
+		deluge::ui::test::root_input::tick();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(deluge::ports::view::gestures().bits()).to_equal(0u, "nothing held");
 	});
@@ -1323,8 +1323,8 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::OUTPUT);
 		(void)deluge::ports::enter_drum_creator(*row.address, true);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
-		(void)shellHostUI.timerCallback(); // the recorder refuses; the menu lands on the file selector
-		(void)shellHostUI.timerCallback(); // whose hook pushes the browser
+		deluge::ui::test::root_input::tick(); // the recorder refuses; the menu lands on the file selector
+		deluge::ui::test::root_input::tick(); // whose hook pushes the browser
 		AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::NONE);
 		expect(deluge::ui::scenes::menu_scene().pushed_scene_refused()).to_be_true();
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
@@ -1334,7 +1334,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 			(void)shellHostUI.exitUI(); // the browser goes
 		}
 		for (int32_t i = 0; i < 3 && isUIOpen(&shellHostUI); i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		if (isUIOpen(&shellHostUI)) {
 			(void)shellHostUI.exitUI(); // the editor, on the file selector, if its resume kept it
@@ -1356,13 +1356,13 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		}
 		(void)deluge::ports::enter_drum_creator(*row.address, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
-		(void)shellHostUI.timerCallback(); // the file selector's hook pushes the browser
+		deluge::ui::test::root_input::tick(); // the file selector's hook pushes the browser
 		expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt); // an audition pad held over the browser
 
 		(void)shellHostUI.exitUI(); // the browser goes; the menu goes up from its root on the resume
 		for (int32_t i = 0; i < 3 && isUIOpen(&shellHostUI); i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)).to_be_true();
@@ -1406,9 +1406,9 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 			// `GridPadClaim::None` on the settings root: the guest forwards the pad to the root view's `padAction`, whose
 			// first statement is the shortcut entry.
 			HeldShift shift;
-			(void)shellHostUI.padAction(8, 7, 64);
+			deluge::ui::test::root_input::pad(8, 7, 64);
 		}
-		(void)shellHostUI.timerCallback(); // the `Replace` the re-root filed
+		deluge::ui::test::root_input::tick(); // the `Replace` the re-root filed
 		expect(getCurrentUI()).to_equal(&shellHostUI);
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Sound);
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
@@ -1433,9 +1433,9 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		expect(deluge::ui::scenes::menu_scene().menu_context().is_kit_global_fx).to_be_false();
 		{
 			HeldShift shift;
-			(void)shellHostUI.padAction(8, 7, 64);
+			deluge::ui::test::root_input::pad(8, 7, 64);
 		}
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		const menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
 		expect(ctx.is_kit_global_fx).to_be_false();
 		expect(ctx.is_drum).to_be_true();
@@ -1453,16 +1453,16 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		entry::clearMenuKitGlobalFx();
 		// A pad played on the keyboard screen with the menu closed: the shortcut entry is its first statement.
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 64);
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 0);
+		deluge::ui::test::root_input::pad(0, 0, 64);
+		deluge::ui::test::root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		// Shift + SELECT's Settings leaves the fact alone, and the forwarded Shift + pad reads it.
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		{
 			HeldShift shift;
-			(void)shellHostUI.padAction(8, 7, 64);
+			deluge::ui::test::root_input::pad(8, 7, 64);
 		}
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		const menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
 		expect(ctx.root).to_equal(menu::MenuContext::Root::KitGlobalFx);
 		expect(ctx.is_kit_global_fx).to_be_true();
@@ -1479,8 +1479,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		f.clip->affectEntire = true;
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 64);
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 0);
+		deluge::ui::test::root_input::pad(0, 0, 64);
+		deluge::ui::test::root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		// A menu opened and exited after the pad.
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
@@ -1491,9 +1491,9 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		{
 			HeldShift shift;
-			(void)shellHostUI.padAction(8, 7, 64);
+			deluge::ui::test::root_input::pad(8, 7, 64);
 		}
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		const menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
 		expect(ctx.is_kit_global_fx).to_be_false();
 		expect(ctx.is_drum).to_be_true();
@@ -1550,7 +1550,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::global_lpf_freq);
 		expect(deluge::ui::scenes::menu_scene().menu_context().is_kit_global_fx).to_be_true();
 		// With affect-entire off `updatePadLightsFor` scans the sound table, which has no kit LPF: nothing blinks.
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ui::scenes::menu_scene().state().blink_plan.param.valid).to_be_false();
 		closeGuest();
 	});
@@ -1588,15 +1588,15 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		// `getAffectEntire` reads `setupKitGlobalFXMenu` under the sound menu, which the latch is.
 		expect(deluge::ports::affect_entire(deluge::ui::scenes::automation::automation_scene().root_facts().affect_entire)).to_be_true();
 		HeldShift shift;
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-		(void)shellHostUI.padAction(8, 7, 64);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::pad(8, 7, 64);
 		// One tick: the press, then the drains that hand the move to the automation view. The editor is on the kit's
 		// own effects by then, as legacy's `setup()` re-points it before the view refreshes.
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(std::get<Kit*>(entry::sound_menu_owner())).to_equal(static_cast<Kit*>(k.f.instrument));
 		expect(deluge::ports::affect_entire(deluge::ui::scenes::automation::automation_scene().root_facts().affect_entire)).to_be_true();
-		(void)shellHostUI.padAction(8, 7, 0);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		deluge::ui::test::root_input::pad(8, 7, 0);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		closeGuest();
 	});
 
@@ -1645,8 +1645,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		expect(entry::openMenu(k.f.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Drum);
 		HeldShift shift;
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::tick();
 		const auto shown = [] {
 			deluge::ui::test::GridRig grid;
 			grid.input.shift = true; // SHIFT held: the overlay is up
@@ -1655,16 +1655,16 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 			return grid.state();
 		};
 		const auto kit_map = shown();
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		closeGuest(); // the close clears the latch
 		expect(entry::openMenu(k.f.clip, 0, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().is_kit_global_fx).to_be_false();
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::tick();
 		const auto drum_map = shown();
 		expect(kit_map).not_().to_equal(deluge::ui::test::GridRig{}.state());
 		expect(kit_map).not_().to_equal(drum_map);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		closeGuest();
 	});
 
@@ -1677,8 +1677,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		kit.clip->affectEntire = true;
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 64);
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 0);
+		deluge::ui::test::root_input::pad(0, 0, 64);
+		deluge::ui::test::root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		root_input::open();
 		DrumRow row{kit};
@@ -1742,18 +1742,18 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   deluge::ui::scenes::menu_scene().reroot_at(*menu::MenuScene::roots()[static_cast<size_t>(drum_ctx.root)],
 		                                          drum_ctx, menu::node_id(nodes::sample0_start), nullptr);
 		   for (int i = 0; i < 3; i++) {
-			   (void)shellHostUI.timerCallback();
+			   deluge::ui::test::root_input::tick();
 		   }
 		   expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::marker::kMarkerSceneKind);
 		   HeldShift shift;
-		   (void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
+		   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		   const auto shortcut = [] {
-			   (void)shellHostUI.padAction(8, 7, 64);
+			   deluge::ui::test::root_input::pad(8, 7, 64);
 			   for (int i = 0; i < 3; i++) {
-				   (void)shellHostUI.timerCallback();
+				   deluge::ui::test::root_input::tick();
 			   }
-			   (void)shellHostUI.padAction(8, 7, 0);
-			   (void)shellHostUI.timerCallback();
+			   deluge::ui::test::root_input::pad(8, 7, 0);
+			   deluge::ui::test::root_input::tick();
 		   };
 		   // Both firmwares land on the drum's LPF; legacy's re-entry from the marker editor latches the fact.
 		   shortcut();
@@ -1761,13 +1761,13 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
 		   expect(entry::menuKitGlobalFx()).to_be_true();
 		   // `updatePadLightsFor` takes the kit's own table from now on, which has no drum LPF: nothing blinks.
-		   (void)shellHostUI.timerCallback();
+		   deluge::ui::test::root_input::tick();
 		   expect(deluge::ui::scenes::menu_scene().state().blink_plan.param.valid).to_be_false();
 		   // The next press reads it: the kit's own LPF.
 		   shortcut();
 		   expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::global_lpf_freq);
 		   expect(deluge::ui::scenes::menu_scene().menu_context().is_kit_global_fx).to_be_true();
-		   (void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		   closeGuest();
 	   });
 
@@ -1787,27 +1787,27 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		expect(entry::openMenu(f.clip, 0, false, false, false, /*kitGlobalFx=*/false,
 		                            entry::MenuNode::Osc0FileSelector))
 		    .to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
 		HeldShift shift;
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		// The claim lands with SHIFT held: legacy's `claimCurrentFile` re-enters its editor and latches the fact.
 		deluge::ports::shellSampleClaimDone(true);
 		// The browser leaves on its claim's success; no file was pressed here, so it is taken off as it takes itself.
 		(void)shellHostUI.shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 		for (int i = 0; i < 3; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		expect(shellHostUI.shell().stack().input_top().kind()).to_equal(shell::SceneKind::FirstApp);
-		(void)shellHostUI.padAction(8, 7, 64);
+		deluge::ui::test::root_input::pad(8, 7, 64);
 		for (int i = 0; i < 3; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
-		(void)shellHostUI.padAction(8, 7, 0);
+		deluge::ui::test::root_input::pad(8, 7, 0);
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::global_lpf_freq);
 		expect(deluge::ui::scenes::menu_scene().menu_context().is_kit_global_fx).to_be_true();
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		closeGuest();
 	});
 
@@ -1826,16 +1826,16 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   expect(entry::openMenu(f.clip, 0, false, false, false, /*kitGlobalFx=*/false,
 		                               entry::MenuNode::Osc0FileSelector))
 		       .to_be_true();
-		   (void)shellHostUI.timerCallback();
+		   deluge::ui::test::root_input::tick();
 		   {
 			   HeldShift shift;
-			   (void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
+			   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 			   deluge::ports::shellSampleClaimDone(true);
 			   (void)shellHostUI.shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 			   for (int i = 0; i < 3; i++) {
-				   (void)shellHostUI.timerCallback();
+				   deluge::ui::test::root_input::tick();
 			   }
-			   (void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
+			   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		   }
 		   expect(entry::menuKitGlobalFx()).to_be_true();
 		   const menu::Node* const group = deluge::ui::scenes::menu_scene().focused();
@@ -1843,16 +1843,16 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::file0_selector);
 		   const auto column = deluge::ui::scenes::menu_scene().state().columns[0].focused;
 		   // SELECT on the file selector opens the browser; a second claim, SHIFT released, goes back up one level.
-		   (void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		   (void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		   for (int i = 0; i < 3; i++) {
-			   (void)shellHostUI.timerCallback();
+			   deluge::ui::test::root_input::tick();
 		   }
 		   expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
 		   deluge::ports::shellSampleClaimDone(true);
 		   (void)shellHostUI.shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 		   for (int i = 0; i < 3; i++) {
-			   (void)shellHostUI.timerCallback();
+			   deluge::ui::test::root_input::tick();
 		   }
 		   expect(deluge::ui::scenes::menu_scene().focused()).to_equal(group);
 		   expect(deluge::ui::scenes::menu_scene().state().columns[0].focused).to_equal(column);
@@ -1866,7 +1866,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		root_input::open();
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
 		expect(entry::openMenuAtShortcut(f.clip, 9, 7, false, false, false, false)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::hpf_freq);
 		(void)shellHostUI.exitUI();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
@@ -1985,7 +1985,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		{
 			HeldShift shift;
-			(void)shellHostUI.padAction(8, 7, 64);
+			deluge::ui::test::root_input::pad(8, 7, 64);
 		}
 		expect(getCurrentUI()).to_equal(&shellHostUI);
 		closeGuest();
@@ -2047,7 +2047,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::menu_scene().reroot(*menu::MenuScene::roots()[static_cast<size_t>(ctx.root)], ctx,
 		                                    nodes::note_row_probability);
 		for (int32_t i = 0; i < 3; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::note_row_probability);
 		closeGuest();
@@ -2076,14 +2076,14 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::menu_scene().reroot(*menu::MenuScene::roots()[static_cast<size_t>(ctx.root)], ctx,
 		                                    nodes::note_row_probability);
 		for (int32_t i = 0; i < 3; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::note_row_probability);
 
 		const size_t cancels = popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::CANCEL);
 		expect(entry::openShellNoteRowEditor(f.clip, true)).to_be_true();
 		for (int32_t i = 0; i < 3; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::CANCEL)).to_be_greater_than(cancels);
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::sequence_direction);
@@ -2303,7 +2303,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{f.clip->id()}, std::nullopt, std::nullopt); // a row held as SELECT reaches the recorder item
 		expect(entry::openMenu(f.clip, 0, false, false, false, false, entry::MenuNode::Osc0Recorder))
 		    .to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ports::view::gestures().bits()).to_equal(0u, "nothing held");
 	});
 
@@ -2315,7 +2315,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		root_input::open();
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{f.clip->id()}, std::nullopt, std::nullopt);
 		expect(entry::openMenuAtShortcut(f.clip, 0, 5, false, false, false, false)).to_be_true(); // BROWSE
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ports::view::gestures().bits()).to_equal(0u, "nothing held");
 	});
 
@@ -2327,7 +2327,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		root_input::open();
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
 		expect(entry::openMenuAtShortcut(kit.clip, 11, 5, false, false, false, false)).to_be_true(); // drum name
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ports::view::gestures().bits()).to_equal(0u, "nothing held");
 	});
 
@@ -2341,7 +2341,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
 		deluge::ports::note_edit::leave_audition_mode();
 		expect(entry::openMenuAtShortcut(kit.clip, 11, 5, false, false, false, false)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ports::view::gestures().bits()).to_equal(0u, "nothing held");
 		expect(deluge::ports::note_edit::row_auditioned(0)).to_be_true();
 		deluge::ports::note_edit::audition_release(0);
@@ -2369,13 +2369,13 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(entry::openMenuAtShortcut(audio.clip, 11, 5, false, false, false, false)).to_be_true();
 		for (int i = 0; i < 3; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(deluge::ui::scenes::menu_scene().focused()).to_equal(&nodes::edit_name);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		for (int i = 0; i < 3; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(shellHostUI.shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::rename::kRenameSceneKind);
 		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)).to_be_true();
@@ -2390,10 +2390,10 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		give_drum_a_sample(f, *sound, make_marker_sample());
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 64);
+		deluge::ui::test::root_input::pad(0, 0, 64);
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)).to_be_true("the pad's note sounds");
 		expect(entry::openMenuAtShortcut(f.clip, 0, 7, false, false, false, false)).to_be_true(); // START
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ports::view::gestures().bits()).to_equal(0u, "nothing held");
 	});
 
@@ -2407,7 +2407,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		root_input::open();
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning});
 		expect(entry::openMenuAtShortcut(f.clip, 0, 7, false, false, false, false)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)).to_be_true();
 	});
 });

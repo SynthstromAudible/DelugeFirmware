@@ -25,10 +25,12 @@
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "support/held_gestures.h"
+#include "support/root_input.h"
 #include "support/root_view_is.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "support/popup_capture.h"
@@ -84,6 +86,7 @@ struct PerformanceRig {
 	PerformanceRig(const PerformanceRig&) = delete;
 	PerformanceRig& operator=(const PerformanceRig&) = delete;
 	~PerformanceRig() {
+		deluge::ui::test::root_input::let_go();
 		deluge::ui::scenes::spec::stage({});
 		deluge::ports::release_knobs();
 		nullifyUIs();
@@ -96,7 +99,7 @@ struct PerformanceRig {
 	/// @brief The guest's timer: the shell takes the input fed since, and draws.
 	static void tick() { (void)deluge::gui::ui::shellRootView.timerCallback(); }
 	static void pad(int32_t x, int32_t y, int32_t velocity) {
-		(void)deluge::gui::ui::shellRootView.padAction(x, y, velocity);
+		deluge::ui::test::root_input::pad(x, y, velocity);
 		tick();
 	}
 };
@@ -191,7 +194,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig rig;
 		PerformanceRig::pad(kStutterColumn, 5, 127);
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
-		(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::KEYBOARD, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true);
 		PerformanceRig::tick();
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering)).to_be_false();
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_false();
@@ -274,28 +277,28 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("saves on SAVE + KEYBOARD through the device's own button dispatch, and stays", _ {
 		PerformanceRig rig;
 		// Value editing, a row's value changed: `p30-performance-save`'s path to the chord.
-		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, true);
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true);
 		PerformanceRig::tick();
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
-		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		PerformanceRig::tick();
 		PerformanceRig::pad(0, 3, 64);
 		PerformanceRig::pad(0, 3, 0);
-		deluge::gui::ui::shellRootView.selectEncoderAction(4);
+		deluge::ui::test::root_input::select(4);
 		PerformanceRig::tick();
 		// The script's timing: KEYBOARD 100 ms into SAVE's hold, SAVE released 200 ms in.
 		const auto at = [](uint32_t ms) {
 			AudioEngine::audioSampleTimer += ms * 44;
 			PerformanceRig::tick();
 		};
-		(void)Buttons::buttonAction(deluge::hid::button::SAVE, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Save, true);
 		at(100);
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true);
 		at(20);
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, false);
 		at(80);
-		(void)Buttons::buttonAction(deluge::hid::button::SAVE, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Save, false);
 		at(700);
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 		expect(deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
@@ -309,12 +312,12 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		};
 		performanceViewOpenedByKeyboard(); // the session's KEYBOARD, released at once
 		at(20);
-		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, true);
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, true); // the walk into value editing
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true); // the walk into value editing
 		at(20);
-		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		at(2000); // well past the hold time
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, false);
 		at(20);
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 	});
@@ -418,13 +421,13 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		performanceViewOpenedByKeyboard();
 		AudioEngine::audioSampleTimer += 20 * 44;
 		PerformanceRig::tick();
-		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		AudioEngine::audioSampleTimer += 2000 * 44;
 		PerformanceRig::tick();
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, false);
 		AudioEngine::audioSampleTimer += 20 * 44;
 		PerformanceRig::tick();
-		(void)Buttons::buttonAction(deluge::hid::button::SHIFT, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_false();
 	});
 

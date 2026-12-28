@@ -55,6 +55,7 @@
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
+#include "support/root_input.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
@@ -483,8 +484,8 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		scene.reset();
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
-		(void)deluge::gui::ui::shellRootView.padAction(0, 4, 64);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(0, 4, 64);
+		deluge::ui::test::root_input::tick();
 		nullifyUIs();
 		// A clip's param: the editor's grid on the clip it shows, and nothing else.
 		expect(follow(deluge::ui::scenes::root_kind::kAutomation, lpf).grid).to_be_true();

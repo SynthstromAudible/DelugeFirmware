@@ -13,6 +13,7 @@
 #include "project/clip_address.h"
 #include "project/launch_style.h"
 #include "support/menu_over_root_up.h"
+#include "support/root_input.h"
 #include "support/session_rig.h"
 
 #include "gui/l10n/strings.h"
@@ -200,13 +201,13 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		auto& session = deluge::ui::scenes::session::session_scene();
 		seat_root(deluge::ui::scenes::root_kind::kSession);
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
-		(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth, 4, 64);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(kDisplayWidth, 4, 64);
+		deluge::ui::test::root_input::tick();
 		expect(session.idle()).to_equal(false);
 		r.open(clip_context(4), cm::DescriptorId::ClipSettings);
 		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, 16, 4, 0}, r.at);
 		r.step();
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(session.idle()).to_equal(true);
 		expect(r.menu_up()).to_equal(true);
 		nullifyUIs();

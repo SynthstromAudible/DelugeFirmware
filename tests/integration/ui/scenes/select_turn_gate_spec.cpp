@@ -10,7 +10,7 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "hid/button.h"
+#include "support/root_input.h"
 
 #include "support/held_gestures.h"
 #include "ui/scenes/menu/context.h"
@@ -21,6 +21,7 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 
 #include "support/global_guest_menu.h"
@@ -57,7 +58,7 @@ bool open_follow_list(spec::SongFixture& fx) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 	}
 	return true;
 }
@@ -68,8 +69,8 @@ int32_t cursor() {
 
 /// @brief One select detent through the guest, and the tick that acts on it.
 void select_turn() {
-	shellHostUI.selectEncoderAction(1);
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::select(1);
+	deluge::ui::test::root_input::tick();
 }
 
 } // namespace
@@ -120,13 +121,13 @@ describe select_turn_gate("gui::ui::ShellHostUI::selectEncoderAction under the m
 		expect(open_follow_list(fx)).to_be_true();
 		deluge::ui::scenes::spec::stage({});
 		const int32_t before = cursor();
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, true);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_true();
 		select_turn();
 		expect(cursor()).to_equal(before);
-		(void)shellHostUI.buttonAction(deluge::hid::button::LEARN, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
+		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_false();
 		select_turn();
 		expect(cursor()).to_equal(before + 1);

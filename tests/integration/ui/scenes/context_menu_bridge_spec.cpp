@@ -5,6 +5,7 @@
 
 #include "gui/l10n/language.h"
 #include "gui/ui/root_ui.h"
+#include "support/root_input.h"
 #include "support/song_fixture.h"
 
 #include "gui/ui/shell_host_ui.h"
@@ -52,17 +53,17 @@ describe context_menu_bridge_body("the guest's bridge under a song mode window",
 		it("hands the first sidebar column and the vertical scroll to the view beneath, and stays open", _ {
 			Over over;
 			expect(openSongMenu(menu)).to_be_true();
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 			// The song's one clip's status pad, on the row the scroll puts it: the session toggles the clip, playback
 			// being off.
 			const int32_t scroll = currentSong->persistentView.songViewYScroll;
 			const int32_t row = -scroll;
 			const bool was_active = over.song.clip->activeIfNoSolo;
-			(void)shellHostUI.padAction(16, row, 64);
-			(void)shellHostUI.padAction(16, row, 0);
+			deluge::ui::test::root_input::pad(16, row, 64);
+			deluge::ui::test::root_input::pad(16, row, 0);
 			expect(over.song.clip->activeIfNoSolo).to_equal(!was_active);
 			// The scroll stands at its floor, the clip on the top row: a turn up moves it.
-			(void)shellHostUI.verticalEncoderAction(1);
+			deluge::ui::test::root_input::vertical(1);
 			expect(currentSong->persistentView.songViewYScroll).not_().to_equal(scroll);
 			expect(isUIOpen(&shellHostUI)).to_be_true();
 		});
@@ -70,9 +71,9 @@ describe context_menu_bridge_body("the guest's bridge under a song mode window",
 		it("keeps the audition column, whose press closes the window", _ {
 			Over over;
 			expect(openSongMenu(menu)).to_be_true();
-			(void)shellHostUI.timerCallback();
-			(void)shellHostUI.padAction(17, 3, 64);
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
+			deluge::ui::test::root_input::pad(17, 3, 64);
+			deluge::ui::test::root_input::tick();
 			expect(isUIOpen(&shellHostUI)).to_be_false();
 		});
 	}

@@ -38,6 +38,7 @@
 #include "support/held_gestures.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
@@ -305,6 +306,7 @@ struct Rig {
 	/// @brief Tear the stack down, so `AudioClipScene` -- a process singleton -- never carries state
 	///        into the next example. `slicer_scene_spec.cpp`'s `~Rig`, for its reason.
 	~Rig() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}

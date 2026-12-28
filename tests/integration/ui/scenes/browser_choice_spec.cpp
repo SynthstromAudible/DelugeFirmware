@@ -57,6 +57,7 @@
 #include "support/outcome_capture.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -1407,7 +1408,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_false();
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(&shellHostUI.shell().stack().input_top()).to_equal(&browser::browser_scene());
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_true();
@@ -1480,10 +1481,10 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
-		shellHostUI.selectEncoderAction(1);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::select(1);
+		deluge::ui::test::root_input::tick();
 		// The landed preview, as the previewer leaves it: its sample in the preview drum.
 		auto* preview = static_cast<MultisampleRange*>(AudioEngine::sampleForPreview->getOrCreateFirstRange(0));
 		Sample* sample = make_sample();
@@ -1491,14 +1492,14 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		preview->sampleHolder.audioFile = sample;
 		browser::browser_scene().preview_settled(true);
 		for (int32_t i = 0; i < 4 && !browser::browser_scene().sliding(); i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(browser::browser_scene().sliding()).to_be_true();
 		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
 		expect(deluge::ports::view::none_held()).to_be_true();
 		browser::browser_scene().finish_slide();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		const deluge::ui::gfx::grid::PadGrid& grid = shellHostUI.surfaces().grid().grid();
 		int32_t lit = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
@@ -1593,7 +1594,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, false)).to_equal(ActionResult::DEALT_WITH);
 		// The browser goes, and any notice over it: a popup stays above the scene that raised it.
@@ -1620,7 +1621,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(deluge::ui::scenes::recorder::recorder_scene().recording()).to_be_true();
 		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, true)).to_equal(ActionResult::DEALT_WITH);
@@ -1651,11 +1652,11 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::ui::scenes::spec::stage({});
 		expect(openUI(&shellHostUI)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(&shellHostUI.shell().stack().input_top()).to_equal(&browser::browser_scene());
 		const int32_t before = model.song.clip->yScroll;
-		(void)shellHostUI.verticalEncoderAction(1);
+		deluge::ui::test::root_input::vertical(1);
 		expect(model.song.clip->yScroll).not_().to_equal(before);
 		const int32_t moved = model.song.clip->yScroll;
 		// With X_ENC held the clip view would transpose the notes on screen; the browser keeps the turn.
@@ -1676,7 +1677,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		const int32_t note_y = row->y();
 		const auto xy = deluge::hid::button::toXY(deluge::hid::button::X_ENC);
 		Buttons::buttonStates[xy.x][xy.y] = true;
-		(void)shellHostUI.verticalEncoderAction(1);
+		deluge::ui::test::root_input::vertical(1);
 		Buttons::buttonStates[xy.x][xy.y] = false;
 		expect(model.song.clip->yScroll).to_equal(moved);
 		NoteRow* still = model.song.clip->getNoteRowForYNote(note_y);

@@ -16,11 +16,11 @@
 #include "project/topology/ids.h"
 #include "storage/load/randomize_drums.h"
 #include "support/held_gestures.h"
+#include "support/root_input.h"
 #include "ui/scenes/bind/ports/drum_creator.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "hid/button.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -49,6 +49,8 @@
 #include "storage/multi_range/multisample_range.h"
 
 #include "ui/shell/gesture.h"
+
+#include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -125,10 +127,10 @@ deluge::ui::scenes::bind::DrumCreator& creator() {
 
 /// @brief Backs out of the browser the creator opened: BACK, then the guest's ticks until it closes.
 void back_out() {
-	(void)shellHostUI.buttonAction(deluge::hid::button::BACK, true);
-	(void)shellHostUI.buttonAction(deluge::hid::button::BACK, false);
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
+	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
 	for (int tick = 0; tick < 8 && isUIOpen(&shellHostUI); ++tick) {
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 	}
 }
 

@@ -32,6 +32,7 @@
 #include "ports/host_ports.h"
 #include "project/lane_write_scope.h"
 #include "support/held_gestures.h"
+#include "support/root_input.h"
 #include "support/root_view_is.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -461,10 +462,10 @@ void seed_view_away_from(PerformanceEditingMode /*mode*/) {
 	set_view_mode(PerformanceEditingMode::DISABLED);
 	seat_root(deluge::ui::scenes::root_kind::kPerformance);
 	(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
-	(void)deluge::gui::ui::shellRootView.padAction(0, 4, 64);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
-	(void)deluge::gui::ui::shellRootView.padAction(0, 4, 0);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
+	deluge::ui::test::root_input::pad(0, 4, 64);
+	deluge::ui::test::root_input::tick();
+	deluge::ui::test::root_input::pad(0, 4, 0);
+	deluge::ui::test::root_input::tick();
 	nullifyUIs();
 }
 
@@ -705,7 +706,7 @@ void enter_perform_view(PerformanceEditingMode mode) {
 	set_view_mode(PerformanceEditingMode::DISABLED);
 	seat_root(deluge::ui::scenes::root_kind::kPerformance);
 	(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
+	deluge::ui::test::root_input::tick();
 	set_view_mode_keeping_root(mode);
 }
 
@@ -713,7 +714,7 @@ void enter_perform_view(PerformanceEditingMode mode) {
 ///        it asked for).
 void perform_button(deluge::hid::Button b, bool on) {
 	(void)deluge::gui::ui::shellRootView.buttonAction(b, on);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
+	deluge::ui::test::root_input::tick();
 }
 
 /// @brief The host's `UiFacts::performance_editing_mode()` and `readCurrentValue`'s answer for the view as it
@@ -1115,10 +1116,10 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::stem_export)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(openUI(&shellHostUI)).to_be_true();
-		(void)shellHostUI.timerCallback(); // settle the first frame
+		deluge::ui::test::root_input::tick(); // settle the first frame
 
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		shellHostUI.closeNow();
 
 		expect(isUIOpen(&shellHostUI)).to_be_false();
@@ -1527,8 +1528,8 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
 		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself: SAVE held is a mode of its own.
 		auto& scene = deluge::ui::scenes::session::session_scene();
-		(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SAVE, true);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Save, true);
+		deluge::ui::test::root_input::tick();
 		expect(scene.idle()).to_equal(false);
 		const auto grid_mode_before = scene.present_grid().modes.active;
 		const bool learning_before = scene.learning();
@@ -1541,8 +1542,8 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		// Nothing of the mode is left behind: the session's grid mode and its learning stay as they were.
 		expect(static_cast<int>(scene.present_grid().modes.active)).to_equal(static_cast<int>(grid_mode_before));
 		expect(scene.learning()).to_equal(learning_before);
-		(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SAVE, false);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Save, false);
+		deluge::ui::test::root_input::tick();
 		deluge::ui::scenes::spec::stage({});
 	});
 
@@ -1770,8 +1771,8 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 
 		// `kDisplayWidth + 1` is the second sidebar column, `GridMode::GREEN` one of its two mode pads.
-		(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth + 1, GridMode::GREEN, 1);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(kDisplayWidth + 1, GridMode::GREEN, 1);
+		deluge::ui::test::root_input::tick();
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});

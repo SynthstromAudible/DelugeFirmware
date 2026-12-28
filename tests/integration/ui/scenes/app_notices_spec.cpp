@@ -19,6 +19,7 @@
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "processing/engines/audio_engine.h"
+#include "support/root_input.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h" // IWYU pragma: keep — defines InstrumentClipScene, whose members the spec reaches through the root scene
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/registry.h"
@@ -158,7 +159,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{1});
 		expect(display->hasPopupOfType(PopupType::General)).to_be_false();
 
-		(void)shellHostUI.timerCallback(); // the guest owns the queue while current, and pops it
+		deluge::ui::test::root_input::tick(); // the guest owns the queue while current, and pops it
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
 	});
 
@@ -178,13 +179,14 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		uiTimerManager.unsetTimer(TimerName::DISPLAY);
 
 		deluge::base::notify::notice_text("SD CARD ERROR");
-		(void)shellHostUI.timerCallback(); // the guest's shell pops it into its own popup
+		deluge::ui::test::root_input::tick(); // the guest's shell pops it into its own popup
 		expect(display->hasPopupOfType(PopupType::General)).to_be_false();
+		const uint32_t shown_at = deluge::gui::ui::shellRuntime().nowMs();
 
 		// 300 ms on, the menu leaves and nothing that takes input is left, so the guest's next tick closes it.
 		AudioEngine::audioSampleTimer += 300 * 44;
 		expect(shellHostUI.shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(display->hasPopup()).to_be_false();
 		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
@@ -192,8 +194,10 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(shown.has_value()).to_be_true();
 		if (shown) {
 			expect(shown->text).to_equal(std::string{"SD CARD ERROR"});
-			// 800 ms (`Notices::timeout_for`) less the 300 it already showed.
-			expect(shown->remaining_ms).to_equal(std::optional<uint32_t>{500});
+			// 800 ms (`Notices::timeout_for`) less what it already showed: the 300 and the ticks' milliseconds.
+			const uint32_t showed = deluge::gui::ui::shellRuntime().nowMs() - shown_at;
+			expect(showed).to_be_greater_than(300u);
+			expect(shown->remaining_ms).to_equal(std::optional<uint32_t>{800 - showed});
 		}
 
 		AudioEngine::audioSampleTimer = saved_timer;
@@ -229,7 +233,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
 		expect(shellHostUI.shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(display->hasPopup()).to_be_false();
 	});

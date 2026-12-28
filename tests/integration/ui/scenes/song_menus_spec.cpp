@@ -8,6 +8,7 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/root_ui.h"
 #include "support/printers/pitch_class_set_printer.h"
+#include "support/root_input.h"
 #include "support/scale_presets.h"
 #include "support/song_fixture.h"
 
@@ -18,7 +19,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "hid/button.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "processing/stem_export/stem_export.h"
@@ -94,10 +94,10 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		Over over;
 		deluge::ui::scenes::spec::PopupCapture popups;
 		expect(openSongMenu(SongMenu::CancelStemExport)).to_be_true();
-		(void)shellHostUI.timerCallback();
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
+		deluge::ui::test::root_input::tick();
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		drain_notifications();
 		expect(popups.last_popup()).to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_STOP_EXPORT_STEMS)});
@@ -129,8 +129,8 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		stemExport.renderOffline = true;
 		expect(openSongMenu(SongMenu::CancelStemExport)).to_be_true();
 		// No timerCallback: the UI timers stand still while the export waits on the card.
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		stemExport.processStarted = false;
 		stemExport.renderOffline = false;
@@ -198,7 +198,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
 		// The global controls take the fact on the shell's tick and ask for DONE, which the next drain opens.
 		drain_notifications();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		drain_notifications();
 		expect(showing(cm::DescriptorId::DoneStemExport)).to_be_true();
 	});
@@ -210,7 +210,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::StemExportFinished);
 		// The global controls take the fact on the shell's tick and ask for DONE, which the next drain opens.
 		drain_notifications();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		drain_notifications();
 		expect(showing(cm::DescriptorId::DoneStemExport)).to_be_true();
 		expect(context_menus()).to_equal(std::size_t{1});

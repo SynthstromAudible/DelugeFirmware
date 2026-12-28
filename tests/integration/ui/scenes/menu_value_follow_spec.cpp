@@ -8,7 +8,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
@@ -18,6 +17,7 @@
 #include "model/song/song.h"
 #include "ports/knob_focus.h"
 #include "processing/sound/sound_instrument.h"
+#include "support/root_input.h"
 
 #include "project/param_address.h"
 #include "project/while_recording.h"
@@ -78,7 +78,7 @@ bool open_sound_menu_at(spec::SongFixture& fx, const menu::Node& node) {
 		return false;
 	}
 	menu_scene().enter_submenu(node);
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::tick();
 	return menu_scene().focused() == &node;
 }
 
@@ -129,7 +129,7 @@ describe menu_value_follow("played automation's show under the menu scene", $ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(spec::open_note_mode_over_clip_view(fx, menu::MenuContext::Root::Settings)).to_be_true();
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		(void)deluge::base::notify::dirty().drain();
 		display_automation_fires();
 		expect(shell_asked_for_a_frame()).to_be_true();

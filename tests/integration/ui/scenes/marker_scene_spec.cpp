@@ -36,6 +36,7 @@
 #include "project/sample_marker.h"
 #include "storage/flash_storage.h"
 #include "support/held_gestures.h"
+#include "support/root_input.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -1273,11 +1274,11 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		expect(spec::open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, r.song.clip, 0, 7)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
-			(void)shellHostUI.timerCallback();
+			deluge::ui::test::root_input::tick();
 		}
 		expect(&shellHostUI.shell().stack().input_top()).to_equal(&marker_scene());
 		const int32_t before = r.song.clip->yScroll;
-		(void)shellHostUI.verticalEncoderAction(1);
+		deluge::ui::test::root_input::vertical(1);
 		expect(r.song.clip->yScroll).not_().to_equal(before);
 		const int32_t moved = r.song.clip->yScroll;
 		// With SHIFT or X_ENC held the clip view would move or transpose the notes on screen; the editor keeps the
@@ -1299,7 +1300,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		const int32_t colour = r.song.clip->colourOffset();
 		{
 			spec::ShiftHeld shift;
-			(void)shellHostUI.verticalEncoderAction(1);
+			deluge::ui::test::root_input::vertical(1);
 		}
 		expect(r.song.clip->yScroll).to_equal(moved);
 		expect(r.song.clip->colourOffset()).to_equal(colour); // the clip view would shift its colours
@@ -1309,7 +1310,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		}
 		const auto xy = deluge::hid::button::toXY(deluge::hid::button::X_ENC);
 		Buttons::buttonStates[xy.x][xy.y] = true;
-		(void)shellHostUI.verticalEncoderAction(1);
+		deluge::ui::test::root_input::vertical(1);
 		Buttons::buttonStates[xy.x][xy.y] = false;
 		NoteRow* still = r.song.clip->getNoteRowForYNote(note_y);
 		expect(still).not_().to_be_null();

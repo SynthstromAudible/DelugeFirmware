@@ -30,6 +30,7 @@
 #include "support/held_gestures.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
@@ -481,6 +482,7 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	~Rig() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held goes before the next example
 		if (playbackHandler.playbackState != 0) {
 			playbackHandler.endPlayback();
 		}

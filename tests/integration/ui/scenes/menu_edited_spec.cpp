@@ -31,6 +31,7 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
+#include "support/root_input.h"
 
 #include "ports/host_ports.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -96,15 +97,15 @@ bool open_on_guest(const menu::Node& node, const menu::MenuContext& ctx) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 	}
 	return true;
 }
 
 /// @brief One select detent through the guest, and the tick that acts on it.
 void select_turn() {
-	shellHostUI.selectEncoderAction(1);
-	(void)shellHostUI.timerCallback();
+	deluge::ui::test::root_input::select(1);
+	deluge::ui::test::root_input::tick();
 }
 
 /// @brief A synth built the way a preset load builds one, its params backed up with the song, not yet in it.

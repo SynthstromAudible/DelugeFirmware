@@ -13,6 +13,7 @@
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // nullifyUIs, openUI
+#include "support/root_input.h"
 
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -38,7 +39,10 @@ struct UiStackGuard {
 	UiStackGuard(const UiStackGuard&) = delete;
 	UiStackGuard& operator=(const UiStackGuard&) = delete;
 	UiStackGuard() = default;
-	~UiStackGuard() { nullifyUIs(); }
+	~UiStackGuard() {
+		deluge::ui::test::root_input::let_go();
+		nullifyUIs();
+	}
 };
 
 /// @brief Empty the GLOBAL guest's scene stack and unset `TimerName::UI_SPECIFIC`, whichever way the
@@ -52,6 +56,7 @@ struct GlobalGuestGuard {
 	GlobalGuestGuard& operator=(const GlobalGuestGuard&) = delete;
 	GlobalGuestGuard() = default;
 	~GlobalGuestGuard() {
+		deluge::ui::test::root_input::let_go();
 		empty_guest_stack();
 		deluge::gui::ui::ShellRuntime::cancelWake();
 	}

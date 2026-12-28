@@ -5,10 +5,10 @@
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "hid/button.h"
 #include "project/clip_address.h"
 #include "support/arranger_rig.h"
 #include "support/popup_capture.h"
+#include "support/root_input.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
@@ -175,30 +175,30 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 			}
 			seat_root(deluge::ui::scenes::root_kind::kSession);
 			(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::ui::test::root_input::tick();
 			if (shift) {
-				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SHIFT, true);
+				deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 				if (!behind_another) {
-					(void)deluge::gui::ui::shellRootView.timerCallback();
+					deluge::ui::test::root_input::tick();
 				}
 			}
 			else if (behind_another) {
 				// An unrelated event in the same tick: Y_ENC's press, which the session takes as nothing on its own.
-				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::Y_ENC, true);
+				deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::YEnc, true);
 			}
 			matrixDriver.padStates[kDisplayWidth][5] = true;
-			(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth, 5, 64);
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::ui::test::root_input::pad(kDisplayWidth, 5, 64);
+			deluge::ui::test::root_input::tick();
 			matrixDriver.padStates[kDisplayWidth][5] = false;
-			(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth, 5, 0);
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::ui::test::root_input::pad(kDisplayWidth, 5, 0);
+			deluge::ui::test::root_input::tick();
 			if (shift) {
-				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::SHIFT, false);
+				deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 			}
 			else if (behind_another) {
-				(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::Y_ENC, false);
+				deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::YEnc, false);
 			}
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::ui::test::root_input::tick();
 			return ss::song_digest() + " | " + ss::launch_log();
 		};
 		for (const bool playing : {false, true}) {

@@ -148,6 +148,9 @@ void ShellRuntime::seatRoot(deluge::ui::shell::SceneKind kind, bool beneath) {
 }
 
 void ShellRuntime::takeDownScenes() {
+	// The slicer's open sample and audition go with the scenes, as the guest's close lets them go: the next song's
+	// ticks would otherwise poll them over a clip they were never opened on.
+	releaseShellSlicerBeforeClose();
 	if (shell_.stack().depth() > 0) {
 		shell_.stack().reset();
 	}

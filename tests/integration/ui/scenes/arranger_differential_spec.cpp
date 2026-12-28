@@ -9,7 +9,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
-#include "hid/matrix/matrix_driver.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/arrangement_rows.h"
@@ -23,6 +22,7 @@
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
 #include "support/preset_card.h"
+#include "support/root_input.h"
 
 #include "gui/views/arranger_root.h"
 #include "hid/display/oled.h"
@@ -74,7 +74,7 @@ namespace {
 ///        legacy's matrix, as this spec's rig drives the views.
 void board_pad(uint8_t x, uint8_t y, uint8_t velocity) {
 	deluge::app::legacy_app().shell().lowering().note_live_pad(x, y, velocity);
-	(void)matrixDriver.padAction(x, y, velocity);
+	deluge::ui::test::root_input::pad(x, y, velocity);
 }
 
 } // namespace
@@ -220,19 +220,18 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		expect(ar::undo_depth()).to_equal(steps - 1);
 	});
 
-	it("lands a status pad's mute at the press, before the shell ticks, and leaves a main pad's instance to the tick", _ {
+	it("mutes a track from its status pad at the press, and makes a main pad's instance at the press", _ {
 		ar::Rig rig;
 		ar::ShimSide scene{rig};
 		scene.enter();
-		(void)matrixDriver.padAction(kStatus, 1, 64);
+		deluge::ui::test::root_input::pad(kStatus, 1, 64);
 		expect(currentSong->getOutputFromIndex(1)->mutedInArrangementMode).to_be_true("muted at the press");
-		(void)matrixDriver.padAction(kStatus, 1, 0);
-		(void)matrixDriver.padAction(5, 1, 64);
+		deluge::ui::test::root_input::pad(kStatus, 1, 0);
 		expect(ar::instances(1).size()).to_equal(size_t{1});
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(5, 1, 64);
 		expect(ar::instances(1).size()).to_equal(size_t{2});
-		(void)matrixDriver.padAction(5, 1, 0);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(5, 1, 0);
+		deluge::ui::test::root_input::tick();
 	});
 
 	it("ends a held track's audition when the view is left", _ {
