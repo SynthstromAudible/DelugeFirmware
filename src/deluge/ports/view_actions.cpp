@@ -3,7 +3,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
@@ -13,7 +12,6 @@
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
-#include "ui/shell/scene.h"
 import std.compat;
 
 namespace deluge::ports {
@@ -48,25 +46,11 @@ public:
 	}
 
 	void release_pad_beneath(uint8_t x, uint8_t y) override {
-		RootUI* const root = getRootUI();
-		if (root == nullptr) {
+		// The root scene's own release, at once, under the UI that hands it here.
+		if (gui::ui::shellRuntime().rootKind() == std::nullopt) {
 			return;
 		}
-		// A root scene on the shell the menu is on: its own release, at once. Through `RootUI::padAction` it would be
-		// fed to the shell again, whose input top is the menu that hands it here.
-		gui::ui::ShellRuntime& rt = gui::ui::shellRuntime();
-		if (static_cast<const ::UI*>(root) == rt.rootHost()) {
-			const uint32_t now = rt.nowMs();
-			if (!rt.shell().release_live_pad(x, y, now)) {
-				(void)rt.shell().route_to_root(
-				    deluge::ui::shell::UiEvent{
-				        .kind = deluge::ui::shell::UiEvent::Kind::Pad, .x = x, .y = y, .on = false},
-				    now);
-			}
-			gui::ui::ShellRuntime::armTickSoon();
-			return;
-		}
-		(void)root->padAction(x, y, 0);
+		gui::ui::padToRoot(x, y, 0);
 	}
 };
 

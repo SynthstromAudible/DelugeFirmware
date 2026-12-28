@@ -18,7 +18,6 @@
 #include "gui/views/arranger_root.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_root_view.h"
 #include "gui/views/clip_transition_running.h"
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
@@ -194,7 +193,8 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 		return ActionResult::DEALT_WITH;
 	}
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger)) {
-		return deluge::gui::ui::shellRootView.padAction(x, y, velocity);
+		deluge::gui::ui::padToRoot(x, y, velocity);
+		return ActionResult::DEALT_WITH;
 	}
 	if (deluge::ports::view::held_only(deluge::ports::view::Gesture::MidiLearn)) {
 		learn_audition_pad(y, velocity);

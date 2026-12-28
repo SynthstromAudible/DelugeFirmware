@@ -220,7 +220,7 @@ public:
 		case Open::SESSION_GRID:
 			// The session the root, the mode pad's press its own.
 			sessionAsRoot();
-			(void)getRootUI()->padAction(grid_pad_.x, grid_pad_.y, grid_pad_.on);
+			deluge::gui::ui::padToRoot(grid_pad_.x, grid_pad_.y, grid_pad_.on);
 			break;
 		case Open::NONE:
 			break;

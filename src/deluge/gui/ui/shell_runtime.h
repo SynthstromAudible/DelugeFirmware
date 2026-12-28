@@ -288,6 +288,12 @@ private:
 	                                  .on = velocity != 0};
 }
 
+/// @brief The pad at (@p x, @p y) pressed at @p velocity, or let go at 0, to the root scene alone, now: a release of a
+///        pad that sounded a note ends it (`Shell::release_live_pad`), a press the root plays a note on sounds it
+///        (`Shell::route_live_pad`), and any other goes through the root's own claims (`Shell::route_to_root`). For a
+///        pad another UI hands the root, or one a root just opened is to take as its own.
+void padToRoot(int32_t x, int32_t y, int32_t velocity);
+
 /// @brief What a user's write to a lane does while the lane records: with SHIFT held or latched on the shell, it
 /// deletes the lane's automation. Every user write the host makes (a knob, a menu, a learned or followed MIDI knob, an
 /// expression, the automation editor, a performance pad) reads it at the write, as each read SHIFT there in main.

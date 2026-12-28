@@ -131,10 +131,10 @@ bool recorderTakesRecord(bool on);
 /// @return Whether the recorder scene is the input top and the release is one the root view is to see.
 bool recorderPassesFillRelease(deluge::hid::Button b, bool on);
 
-/// @brief The root view's answer to a button the guest passes on to it.
+/// @brief A button the guest passes on, to the root scene alone, through its own claims.
 /// @param b The button.
 /// @param on Whether this is the press.
-/// @return `getRootUI()->buttonAction(b, on)`.
+/// @return `DEALT_WITH`: the root scene has it, as a root under a UI takes what that UI hands it.
 ActionResult rootViewButtonAction(deluge::hid::Button b, bool on);
 
 /// @brief The selected lane's address and the knob position its indicators show.

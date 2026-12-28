@@ -368,3 +368,18 @@ deluge::gui::ui::ShellRuntime& deluge::gui::ui::shellRuntime() {
 deluge::project::WhileRecording deluge::gui::ui::userWriteWhileRecording() {
 	return deluge::project::while_recording(theShellRuntime.shell().lowering().shift());
 }
+
+void deluge::gui::ui::padToRoot(int32_t x, int32_t y, int32_t velocity) {
+	deluge::ui::shell::Shell& shell = theShellRuntime.shell();
+	const uint32_t now = theShellRuntime.nowMs();
+	const auto px = static_cast<uint8_t>(x);
+	const auto py = static_cast<uint8_t>(y);
+	if (velocity == 0 && shell.release_live_pad(px, py, now)) {}
+	else if (velocity != 0 && shell.live_pad_open(px, py, true)) {
+		(void)shell.route_live_pad(px, py, padVelocity(velocity), now);
+	}
+	else {
+		(void)shell.route_to_root(padEvent(x, y, velocity), now);
+	}
+	ShellRuntime::armTickSoon();
+}

@@ -19,7 +19,8 @@
 /// @brief See `shell_automation_glue.h`.
 
 #include "gui/ui/shell_automation_glue.h"
-#include "gui/ui/shell_root_view.h"
+#include "base/notify/dirty_set.h"
+#include "gui/ui/root_knobs.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
@@ -67,7 +68,10 @@
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
 
@@ -90,6 +94,67 @@ namespace {
 
 namespace params = deluge::modulation::params;
 using deluge::ui::scenes::menu::AutomationParam;
+using deluge::ui::shell::UiEvent;
+using deluge::ui::widgets::core::EncoderRole;
+
+// -- The root scene under the UI that hands it an input -------------------------------------------------------------
+// Each event goes to the root scene alone, through its own claims (`RootScene::handle_routed`), as the root takes what
+// a scene over it hands on.
+
+/// @brief @p event to the root scene.
+void toRoot(const UiEvent& event) {
+	ShellRuntime& rt = shellRuntime();
+	(void)rt.shell().route_to_root(event, rt.nowMs());
+}
+
+/// @brief A turn of @p role's encoder, @p offset detents, to the root scene.
+void rootTurn(EncoderRole role, int32_t offset) {
+	toRoot(UiEvent{.kind = UiEvent::Kind::Encoder,
+	               .encoder = role,
+	               .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))});
+}
+
+/// @brief A press (@p on) or release of @p b to the root scene.
+void rootButton(deluge::hid::Button b, bool on) {
+	const Cartesian xy = deluge::hid::button::toXY(b);
+	const deluge::ui::shell::BoardProfile& p = shellRuntime().shell().lowering().profile();
+	const auto i = static_cast<size_t>(xy.y) * p.button_cols + static_cast<size_t>(xy.x);
+	const deluge::ui::shell::ButtonId id = xy.x >= 0 && xy.y >= 0 && i < p.button_by_matrix.size()
+	                                           ? p.button_by_matrix[i]
+	                                           : deluge::ui::shell::ButtonId::None;
+	toRoot(UiEvent{.kind = UiEvent::Kind::Button, .on = on, .button = id});
+}
+
+/// @return The root scene, which the stack always holds under a UI that hands it input.
+deluge::ui::scenes::RootScene& rootScene() {
+	return *static_cast<deluge::ui::scenes::RootScene*>(shellRuntime().shell().stack().root());
+}
+
+/// @brief A gold knob's turn: the root scene's if it claims it, else the knobs' over the root, as every root takes it.
+void rootKnobTurn(int32_t which, int32_t offset) {
+	ShellRuntime& rt = shellRuntime();
+	rt.shell().note_activity(rt.nowMs());
+	if (rootScene().root_knob_turn_claimed(which, offset)) {
+		ShellRuntime::armTickSoon();
+		return;
+	}
+	root_knobs::turn(which, offset);
+}
+
+/// @brief A gold knob's push: the root scene's if it claims it (woken for what that raised), else the knobs'.
+void rootKnobPush(uint8_t which, bool on) {
+	ShellRuntime& rt = shellRuntime();
+	rt.shell().note_activity(rt.nowMs());
+	using deluge::base::notify::DirtyConsumer;
+	const uint32_t before = deluge::base::notify::dirty().pending_bits(DirtyConsumer::Shell);
+	const bool claimed = rootScene().root_knob_push_claimed(which, on);
+	if ((deluge::base::notify::dirty().pending_bits(DirtyConsumer::Shell) & ~before) != 0) {
+		ShellRuntime::armTickSoon();
+	}
+	if (!claimed) {
+		root_knobs::push(which, on);
+	}
+}
 using deluge::ui::scenes::menu::MenuTransition;
 using deluge::ui::scenes::menu::Node;
 using deluge::ui::scenes::menu::TransitionCause;
@@ -219,7 +284,7 @@ std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool 
 	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		return std::nullopt;
 	}
-	(void)shellRootView.buttonAction(b, on);
+	rootButton(b, on);
 	return ActionResult::DEALT_WITH;
 }
 
@@ -290,12 +355,12 @@ bool automationEditorTakesKnobs() {
 }
 
 void forwardAutomationGoldTurn(int32_t whichModEncoder, int32_t offset) {
-	shellRootView.modEncoderAction(whichModEncoder, offset);
+	rootKnobTurn(whichModEncoder, offset);
 	deluge::ui::scenes::menu_scene().read_value_again();
 }
 
 void forwardAutomationGoldPush(uint8_t whichModEncoder, bool on) {
-	shellRootView.modEncoderButtonAction(whichModEncoder, on);
+	rootKnobPush(whichModEncoder, on);
 	deluge::ui::scenes::menu_scene().read_value_again();
 }
 
@@ -305,7 +370,7 @@ bool forwardAutomationSelectTurn(int8_t offset) {
 		return false;
 	}
 	const int32_t scaled = Buttons::isButtonPressed(deluge::hid::button::SHIFT) ? offset * 5 : offset;
-	shellRootView.modEncoderAction(0, scaled);
+	rootKnobTurn(0, scaled);
 	deluge::ui::scenes::menu_scene().read_value_again();
 	return true;
 }
@@ -319,7 +384,8 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 	if (deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
 	    && !deluge::gui::ui::engine_mode_active()
 	    && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		return shellRootView.horizontalEncoderAction(offset);
+		rootTurn(EncoderRole::Horizontal, offset);
+		return ActionResult::DEALT_WITH;
 	}
 	using HorizontalTurn = deluge::ui::scenes::menu::MenuScene::HorizontalTurn;
 	const HorizontalTurn route = deluge::ui::scenes::menu_scene().route_horizontal_turn(
@@ -328,11 +394,9 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 		return std::nullopt;
 	}
 	if (route == HorizontalTurn::Root) {
-		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
-			(void)shellRootView.horizontalEncoderAction(offset);
-		}
-		else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-			(void)shellRootView.horizontalEncoderAction(offset);
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)
+		    || deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
+			rootTurn(EncoderRole::Horizontal, offset);
 		}
 	}
 	return ActionResult::DEALT_WITH;
@@ -345,7 +409,8 @@ std::optional<ActionResult> forwardMenuVertical(int32_t offset) {
 	if (Buttons::isShiftButtonPressed() || Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
 		return ActionResult::DEALT_WITH;
 	}
-	return getRootUI()->verticalEncoderAction(offset);
+	rootTurn(EncoderRole::Vertical, offset);
+	return ActionResult::DEALT_WITH;
 }
 
 bool browserTakesRecord() {
@@ -373,7 +438,8 @@ bool recorderPassesFillRelease(deluge::hid::Button b, bool on) {
 }
 
 ActionResult rootViewButtonAction(deluge::hid::Button b, bool on) {
-	return getRootUI()->buttonAction(b, on);
+	rootButton(b, on);
+	return ActionResult::DEALT_WITH;
 }
 
 std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
@@ -386,7 +452,8 @@ std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
 	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
 		return ActionResult::DEALT_WITH;
 	}
-	return shellRootView.verticalEncoderAction(offset);
+	rootTurn(EncoderRole::Vertical, offset);
+	return ActionResult::DEALT_WITH;
 }
 
 std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
