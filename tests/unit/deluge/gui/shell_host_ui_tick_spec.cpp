@@ -82,12 +82,8 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 
 	it("arms NOTHING when it is no longer the current UI, however loudly the shell asks for a wake", _ {
 		// **The guard at `ShellHostUI::rearmTimer`'s top**.
-		// The wake is the *current* UI's -- the ui pass runs `getCurrentUI()->timerCallback()` and never
-		// whatever asked -- so asking for it while something else is current hands this guest's tick to
-		// that something else.
-		//
-		// The state arises when a UI opens over the guest while its menu stays stacked, so the `depth() == 0` close
-		// does not fire and control reaches `rearmTimer` with a foreign UI on top.
+		// The wake is the *current* host's -- the ui pass ticks `ShellRuntime::currentHost()` and never whatever
+		// asked -- so asking for it while the guest is not the current host hands its tick to another.
 		Rig r;
 		// A scene that wants a wake on every tick, so "nothing was armed" cannot be the shell simply
 		// having nothing to ask for -- `next_wake()` answering `nullopt` takes a different early
@@ -101,10 +97,9 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		(void)r.guest.timerCallback();
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
 
-		// Now something else is the current UI -- the state an arm ending in `openUI(...)` leaves.
+		// Now the guest is no longer the current host: the state its close leaves.
 		fakelegacyui::wake_asks = 0;
-		OtherUI someone_else;
-		fakelegacyui::current_ui = &someone_else;
+		r.guest.setOpen(false);
 		set_clock_ms(600);
 		expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
 
@@ -113,9 +108,8 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(fakelegacyui::wake_asks).to_equal(0);
 
 		// And it recovers the moment the guest is current again, which is the half that says the
-		// guard is not a wedge. In production `closeUI` does this through `focusRegained`
-		// (`gui/ui/ui.cpp`); here the topology is declared rather than simulated.
-		fakelegacyui::current_ui = &r.guest;
+		// guard is not a wedge; here the topology is declared rather than simulated.
+		r.guest.setOpen(true);
 		set_clock_ms(700);
 		(void)r.guest.timerCallback();
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));

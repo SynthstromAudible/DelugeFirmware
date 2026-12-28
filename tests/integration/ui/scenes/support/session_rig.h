@@ -380,6 +380,8 @@ public:
 		         deluge::ui::shell::ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
 		ports_ = deluge::ports::host_ports();
 		deluge::ui::scenes::session::session_scene().set_ports(&ports_);
+		// The app's shell, which this one stands in for, sends the engine its decisions as its stack changes.
+		shell_.stack().set_observer(&deluge::gui::ui::send_engine_decisions);
 	}
 	~SceneSide() override {
 		deluge::ui::scenes::session::session_scene().set_learn(nullptr);

@@ -23,13 +23,13 @@ using namespace shell_host_ui_rig;
 // clang-format off
 describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, handed events and a busy card", $ {
 
-	// ---- MIDI learn: the four `UI` learn offers --------------------------------------------------
+	// ---- MIDI learn: the four learn offers ----------------------------------------------------------
 	//
-	// Each override routes the message through the guest's chain as one `UiEvent` and answers with the chain's
-	// answer, falling back to the base `UI` answer (legacy's learn mode reaching `View`) when nothing in the chain
-	// used it. What the menu and `services::MidiLearn` do with the event is `tests/integration/ui/scenes`'s.
+	// The host routes each offer through the shell's chain as one `UiEvent` and answers with the chain's answer
+	// (`ShellRuntime::route_midi_learn`); what it does when nothing in the chain used it is `learn_dispatch_spec`'s, and
+	// what the menu and `services::MidiLearn` do with the event is `tests/integration/ui/scenes`'s.
 
-	it("each learn offer routes one event carrying the message, and falls back to the base answer", _ {
+	it("each learn offer routes one event carrying the message, and answers what the chain answers", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
 		struct Case {
@@ -41,29 +41,14 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 		                     Case{UiEvent::Kind::MidiCc, 74, 64}, Case{UiEvent::Kind::MidiPitchBend, 5, 70}}) {
 			fakelegacyui::reset();
 			r.base.seen.clear();
-			bool handled = true;
-			switch (c.kind) {
-			case UiEvent::Kind::MidiNoteOn:
-				handled = r.guest.noteOnReceivedForMidiLearn(fake_from(), 9, c.data1, c.data2);
-				break;
-			case UiEvent::Kind::MidiProgramChange:
-				handled = r.guest.pcReceivedForMidiLearn(fake_from(), 9, c.data1);
-				break;
-			case UiEvent::Kind::MidiCc:
-				handled = r.guest.ccReceivedForMidiLearn(fake_from(), 9, c.data1, c.data2);
-				break;
-			default:
-				handled = r.guest.pitchBendReceivedForMidiLearn(fake_from(), 9, c.data1, c.data2);
-				break;
-			}
+			const bool handled = r.runtime.route_midi_learn(c.kind, fake_from(), 9, c.data1, c.data2);
 			expect(r.base.seen.size()).to_equal(size_t(1));
 			expect(r.base.seen[0].ev.kind).to_equal(c.kind);
 			expect(r.base.seen[0].ev.channel).to_equal(uint8_t(9));
 			expect(r.base.seen[0].ev.data1).to_equal(c.data1);
 			expect(r.base.seen[0].ev.data2).to_equal(c.data2);
 			expect(deluge::midi::cable_of(r.base.seen[0].ev.device)).to_equal(&fake_cable());
-			// `PatternScene` declines and this rig installs no services, so the base answer decides.
-			expect(fakelegacyui::base_learn_offers).to_equal(1);
+			// `PatternScene` declines and this rig installs no services: the chain uses nothing.
 			expect(handled).to_be_false();
 		}
 	});
@@ -73,9 +58,8 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 		expect(r.open()).to_be_true();
 		fakelegacyui::reset();
 		r.base.handle_midi = true;
-		expect(r.guest.ccReceivedForMidiLearn(fake_from(), 9, 74, 64)).to_be_true();
+		expect(r.runtime.route_midi_learn(UiEvent::Kind::MidiCc, fake_from(), 9, 74, 64)).to_be_true();
 		expect(r.base.seen.size()).to_equal(size_t(1));
-		expect(fakelegacyui::base_learn_offers).to_equal(0);
 	});
 
 	// ---- input: events a stacked scene hands on (`Shell::route_handed`) -----------------------------

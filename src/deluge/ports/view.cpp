@@ -61,6 +61,32 @@ bool root_is(deluge::ui::shell::SceneKind kind) {
 	return root != nullptr && root->is_root() && root->kind() == kind;
 }
 
+namespace {
+const deluge::ui::scenes::RootScene* root_scene() {
+	deluge::ui::shell::SceneStack* const s = installed();
+	deluge::ui::shell::Scene* const root = s != nullptr ? s->root() : nullptr;
+	return root != nullptr && root->is_root() ? static_cast<const deluge::ui::scenes::RootScene*>(root) : nullptr;
+}
+} // namespace
+
+bool root_refuses_record_toggle() {
+	const deluge::ui::scenes::RootScene* const root = root_scene();
+	return root != nullptr && root->refuses_record_toggle();
+}
+
+bool root_refuses_reversion() {
+	const deluge::ui::scenes::RootScene* const root = root_scene();
+	return root != nullptr && root->refuses_reversion();
+}
+
+bool between_songs() {
+	deluge::ui::shell::SceneStack* const s = installed();
+	if (s == nullptr) {
+		return true;
+	}
+	return !root_kind() && (!s->has_input_scene() || s->input_top().kind() == deluge::ui::shell::SceneKind::Loading);
+}
+
 bool root_takes_input() {
 	const deluge::ui::shell::SceneStack* const s = installed();
 	return s != nullptr && deluge::ui::scenes::root_takes_input(*s);

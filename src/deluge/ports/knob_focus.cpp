@@ -211,8 +211,8 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 	deluge::ports::rewrite_view_leds();
 	// A VU meter still showing in a session, arranger or performance sidebar redraws: affect-entire turned off, or a
 	// clip selected.
-	if (deluge::gui::ui::root_knobs::vu_cache().rendered && !rootUIIsClipMinderScreen()) {
-		uiNeedsRendering(getRootUI(), 0);
+	if (deluge::gui::ui::root_knobs::vu_cache().rendered && !deluge::ports::view::root().clip_minder) {
+		rootNeedsRendering(0);
 	}
 	// The learned params' values may have changed: MIDI follow's CCs go again.
 	if (send_midi_feedback) {

@@ -233,7 +233,8 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		World w;
 		expect(steps_after(true, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }))
 		    .to_equal(1);
-		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(false);
+		// Its close hands the board back to the root, whose decision it is again.
+		expect(steps_after(true, [&] { shellHostUI.shell().stack().pop(); })).to_equal(true);
 		GlobalGuestGuard::empty_guest_stack();
 		closeUI(&shellHostUI);
 		expect(steps_after(false, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong); }))
@@ -245,7 +246,8 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(steps_after(true, [&] {
 			(void)deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
 		})).to_equal(1);
-		expect(steps_after(false, [&] { shellHostUI.shell().stack().pop(); })).to_equal(false);
+		// Its close hands the board back to the root, whose decision it is again.
+		expect(steps_after(true, [&] { shellHostUI.shell().stack().pop(); })).to_equal(true);
 	});
 });
 // clang-format on

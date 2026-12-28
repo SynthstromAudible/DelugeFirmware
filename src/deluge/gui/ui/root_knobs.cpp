@@ -101,7 +101,7 @@ public:
 	/// @brief Only the sidebar, and only while the VU meter is drawn there (`View::modButtonAction`).
 	void vu_sidebar_changed() override {
 		if (vu_rendered()) {
-			uiNeedsRendering(getRootUI(), 0);
+			rootNeedsRendering(0);
 		}
 	}
 	/// @brief The main pads of a timeline view (main's `View::modEncoderAction_existentParam`,
@@ -111,7 +111,7 @@ public:
 			sessionRequestRendering(0xFFFFFFFF, 0); // the rows draw the clips' notes too
 		}
 		else if (rootIsTimelineView()) {
-			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+			rootNeedsRendering(0xFFFFFFFF, 0);
 		}
 	}
 
@@ -204,7 +204,7 @@ void mod_button(uint8_t button, bool on) {
 }
 
 void refresh_indicators() {
-	if (getRootUI() == nullptr) {
+	if (!deluge::ports::view::root_kind()) {
 		return;
 	}
 	// The automation editor's rings are its own: it redraws them with its screen.

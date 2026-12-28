@@ -6,7 +6,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
@@ -347,10 +346,8 @@ void dispatchRootViewOpens() {
 	case HostRootViews::Open::SESSION_OR_ARRANGER:
 		// `AudioClipView::buttonAction`'s SESSION short-press arm: its timer goes before the transition starts.
 		deluge::gui::ui::ShellRuntime::cancelWake();
-		if (::RootUI* root = getRootUI(); root != nullptr) {
-			if (root->toClipMinder() != nullptr) {
-				transitionToArrangerOrSession();
-			}
+		if (deluge::ports::view::root().clip_minder) {
+			transitionToArrangerOrSession();
 		}
 		break;
 	case HostRootViews::Open::AUTOMATION:

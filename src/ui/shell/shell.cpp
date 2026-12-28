@@ -319,11 +319,9 @@ void Shell::song_loading(bool loading) {
 	if (loading) {
 		stack_.reset();
 		(void)stack_.push(SceneId{SceneKind::Loading, 0});
-		lowering_.set_input_lock(true);
 		return;
 	}
 	stack_.pop(SceneKind::Loading);
-	lowering_.set_input_lock(false);
 	if (song_hooks_.root_for_song != nullptr) {
 		(void)stack_.replace_root(song_hooks_.root_for_song(song_hooks_.ctx));
 	}
@@ -332,6 +330,12 @@ void Shell::song_loading(bool loading) {
 }
 
 // -- Feeding ----------------------------------------------------------------------------------
+
+void Shell::route_input(uint32_t now_ms) {
+	sync_sd_busy(/*may_release=*/true);
+	pump_input(now_ms);
+	leave_on_held_back(now_ms);
+}
 
 void Shell::ensure_tick_window(uint32_t now_ms) {
 	if (!tick_open_) {

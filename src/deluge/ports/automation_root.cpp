@@ -24,7 +24,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
@@ -205,7 +204,7 @@ public:
 				return false;
 			}
 			audition_row_.reset();
-			(void)arrangerAuditionPadUnder(y, velocity, getRootUI());
+			(void)arrangerAuditionPadUnder(y, velocity);
 			return true;
 		}
 		if (!view::root_is(deluge::ui::scenes::root_kind::kAutomation) || !automation_on_arranger_view()
@@ -217,7 +216,7 @@ public:
 			return false;
 		}
 		audition_row_ = y;
-		(void)arrangerAuditionPadUnder(y, velocity, getRootUI());
+		(void)arrangerAuditionPadUnder(y, velocity);
 		return true;
 	}
 

@@ -40,6 +40,7 @@ import deluge.ui.gfx.oled.geometry;
 class UI;
 
 namespace deluge::gui::ui {
+class ShellHostUI;
 
 /// @brief The firmware's one shell: its surfaces, its clock, its tick and its wake, shared by every legacy `UI`
 ///        that hosts scenes (the guest, `ShellHostUI`, and the root views whose body is a scene).
@@ -110,8 +111,14 @@ public:
 	/// @brief Whether a tick is running now; a stack reset from inside one would pull the stack from under it.
 	[[nodiscard]] bool ticking() const { return ticking_; }
 
-	/// @brief The legacy root view whose body is the root scene at the bottom of the stack, or null (`getRootUI`).
+	/// @brief The legacy root view whose body is the root scene at the bottom of the stack, or null.
 	[[nodiscard]] const ::UI* rootHost() const;
+	/// @brief Name the root view that hosts the root scenes; it does so as it opens one.
+	void setRootHost(::UI* host) { root_host_ = host; }
+	/// @brief Name the guest that opens over the root; it does so as it opens.
+	void setGuest(ShellHostUI* guest) { guest_ = guest; }
+	/// @brief The host on top: the guest while it is open over the root, else the root view; null between songs.
+	[[nodiscard]] ::UI* currentHost() const;
 	/// @return The kind of the stack's root scene; none with no root scene up.
 	[[nodiscard]] std::optional<deluge::ui::shell::SceneKind> rootKind();
 	/// @return Whether @p kind names a root scene the stack's table holds.
@@ -257,6 +264,10 @@ private:
 	GuestSurfaceSet surfaces_;
 	deluge::ui::shell::Shell shell_;
 	bool ticking_ = false;
+	::UI* root_host_ = nullptr;
+	ShellHostUI* guest_ = nullptr;
+	/// @return Whether a root scene is up at the bottom of the stack.
+	[[nodiscard]] bool rootUp() const;
 	/// `setRootNoticePopupsDrawn`.
 	bool root_notice_popups_drawn_ = true;
 };

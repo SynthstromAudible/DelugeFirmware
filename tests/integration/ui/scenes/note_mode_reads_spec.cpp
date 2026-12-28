@@ -23,12 +23,14 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
+#include "gui/ui/song_menus.h"
 #include "model/lane_owner.h"
 #include "modulation/action/action_type.h"
 #include "playback/mode/playback_mode.h"
 #include "ports/audition_voices.h"
 #include "ports/knob_focus.h"
 #include "ports/note_edit_seam.h"
+#include "ports/view.h"
 #include "project/iterance.h"
 #include "project/note_address.h"
 #include "project/note_params.h"
@@ -1041,12 +1043,10 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		expect(menu_on_guest_stack()).to_be_false();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).not_().to_be_null();
 
-		// The guest current over the root, the menu then taken off its stack: a current UI that is neither
-		// the root, the sound editor nor `loadPatternUI`.
-		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
-		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		// A scene over the root that is neither a menu nor the pattern load: the clear's prompt.
+		expect(deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong)).to_be_true();
 		expect(menu_on_guest_stack()).to_be_false();
-		expect(getCurrentUI()).to_equal(static_cast<UI*>(&shellHostUI));
+		expect(deluge::ports::view::root_takes_input()).to_be_false();
 		expect(actionLogger.getNewAction(ActionType::NOTE_EDIT, ActionAddition::ALLOWED)).to_be_null();
 	});
 

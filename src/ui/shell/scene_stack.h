@@ -189,6 +189,7 @@ public:
 	/// @brief The bottom scene.
 	/// @return The root scene, or null when the stack is empty.
 	Scene* root();
+	[[nodiscard]] const Scene* root() const { return n_ > 0 ? stack_[0] : nullptr; }
 	/// @brief A count that moves whenever the bottom scene is entered or left: a root pushed onto an empty stack,
 	///        replaced, inserted or popped. Equal counts mean the same visit of the same root.
 	[[nodiscard]] uint32_t root_generation() const { return root_generation_; }

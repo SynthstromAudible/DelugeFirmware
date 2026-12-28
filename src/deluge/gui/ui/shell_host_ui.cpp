@@ -95,6 +95,7 @@ ShellHostUI::ShellHostUI(ShellRuntime& runtime) : runtime_(runtime) {
 // ---------------------------------------------------------------------------------------------
 
 bool ShellHostUI::opened() {
+	runtime_.setGuest(this);
 	// A profile whose Main surface legacy's single `OLED::main` cannot hold has nowhere to put its
 	// bytes: `GuestSurfaceSet::blit` would drop every frame and the user would see the last thing
 	// legacy drew, forever. Refusing here is what `canReachMainPanel()` was built for, and legacy
@@ -572,7 +573,7 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 	// construction, and `focusRegained`'s is the one arm that MUST fire while this guard is
 	// suppressing, so guarding it too would be the wedge this one avoids. **The eleventh is not**:
 	// `padAction`'s forward branch runs a legacy view's pad handler, which may open a UI over the guest -- so that
-	// one site carries its own `getCurrentUI() == this` guard rather than relying on this
+	// one site carries its own `isOpen()` guard rather than relying on this
 	// precondition; see the comment there. Nor are the three note-mode forwards in
 	// `buttonAction`, `horizontalEncoderAction` and `verticalEncoderAction`, which call legacy
 	// handlers from inside this guest's hooks in the same way, and carry the same guard.
@@ -582,7 +583,7 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 void ShellHostUI::wakeForPendingFacts() {
 	// A notice left for this guest's shell (`drain_notifications` skips the queue while it is current) wakes it too,
 	// and so does an engine's outcome, which its presenters turn into notices on that tick.
-	if (getCurrentUI() == this
+	if (isOpen()
 	    && (deluge::base::notify::dirty().pending(deluge::base::notify::DirtyConsumer::Shell)
 	        || deluge::base::notify::notices().size() != 0 || deluge::base::notify::outcomes().size() != 0)) {
 		armTickSoon();
@@ -593,7 +594,7 @@ void ShellHostUI::armTickSoon() {
 	// While an offline stem export waits on the card, the sample clock the UI timers run on hardly moves, so an armed
 	// tick would wait for the export: the cancel window would not draw, nor take its OK. The guest ticks at once
 	// instead, as legacy's UIs act inside their own handlers.
-	if (stemExportRendersOffline() && getCurrentUI() == this && !runtime_.ticking()) {
+	if (stemExportRendersOffline() && isOpen() && !runtime_.ticking()) {
 		(void)timerCallback();
 		return;
 	}
@@ -639,7 +640,7 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 	using deluge::ui::shell::ButtonId;
 	using deluge::ui::shell::UiEvent;
 	using Taken = deluge::ui::shell::HostForwards::Taken;
-	if (getCurrentUI() != this) {
+	if (!isOpen()) {
 		return Taken::No;
 	}
 	// A button arm's answer, as legacy's tail read it: dealt with, or the tail's to finish.
@@ -717,7 +718,7 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 			return Taken::No;
 		}
 	}();
-	if (taken != Taken::No && getCurrentUI() == this) {
+	if (taken != Taken::No && isOpen()) {
 		armTickSoon();
 	}
 	return taken;
@@ -747,8 +748,7 @@ void ShellHostUI::tickShell(uint32_t now) {
 	using deluge::ui::shell::PadRegions;
 	// A root scene a legacy root view has since replaced is left at the bottom unhosted: its pads are no one's.
 	if (const PadRegions redrawn = surfaces().take_root_redraws();
-	    redrawn != PadRegions::None && runtime_.rootHost() != nullptr
-	    && static_cast<const ::UI*>(getRootUI()) == runtime_.rootHost()) {
+	    redrawn != PadRegions::None && runtime_.rootHost() != nullptr) {
 		uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
 		                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
 	}
@@ -770,7 +770,7 @@ void ShellHostUI::uisTakenDown() {
 	forgetMenuContext();
 	forgetShellServicesSong();
 	deluge::ports::forgetRootViewOpens();
-	if (!isUIOpen(this)) {
+	if (!isOpen()) {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
 		if (runtime_.rootHost() != nullptr) {
 			shell().stack().reset();
@@ -903,8 +903,7 @@ ActionResult ShellHostUI::exitUI() {
 
 bool ShellHostUI::rootKeepsPopups() {
 	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
-	return runtime_.rootHost() != nullptr && static_cast<const ::UI*>(getRootUI()) == runtime_.rootHost()
-	       && !scenes.empty() && scenes[0]->is_root();
+	return runtime_.rootHost() != nullptr && !scenes.empty() && scenes[0]->is_root();
 }
 
 void ShellHostUI::clearToRoot() {
@@ -1001,33 +1000,6 @@ void ShellHostUI::closeGuest() {
 // See `@par MIDI learn` on the class. Each offer goes to the guest's chain -- the input-top scene, then the song view's
 // learn -- and, when nothing there uses it, to the base answer, which is legacy's own learn mode reaching `View`.
 
-bool ShellHostUI::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
-                                             int32_t velocity) {
-	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return runtime_.route_midi_learn(Kind::MidiNoteOn, from, channelOrZone, note, velocity)
-	       || UI::noteOnReceivedForMidiLearn(from, channelOrZone, note, velocity);
-}
-
-bool ShellHostUI::pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program) {
-	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return runtime_.route_midi_learn(Kind::MidiProgramChange, from, channel, program, 0)
-	       || UI::pcReceivedForMidiLearn(from, channel, program);
-}
-
-bool ShellHostUI::ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc,
-                                         int32_t value) {
-	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return runtime_.route_midi_learn(Kind::MidiCc, from, channelOrZone, cc, value)
-	       || UI::ccReceivedForMidiLearn(from, channelOrZone, cc, value);
-}
-
-bool ShellHostUI::pitchBendReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, uint8_t data1,
-                                                uint8_t data2) {
-	using Kind = deluge::ui::shell::UiEvent::Kind;
-	return runtime_.route_midi_learn(Kind::MidiPitchBend, from, channel, data1, data2)
-	       || UI::pitchBendReceivedForMidiLearn(from, channel, data1, data2);
-}
-
 } // namespace deluge::gui::ui
 
 // SDRAM: the guest is menu-time state, never read by the audio tier or an interrupt. Its shell is the runtime's.
@@ -1042,7 +1014,7 @@ public:
 		return shellHostUI.takeForwarded(event, now_ms);
 	}
 	void root_may_have_moved() override {
-		if (getCurrentUI() == &shellHostUI) {
+		if (shellHostUI.isOpen()) {
 			shellHostUI.refreshRootFacts();
 		}
 	}

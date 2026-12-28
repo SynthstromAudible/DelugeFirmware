@@ -45,7 +45,6 @@ int mod_encoder_actions = 0;
 int mod_button_actions = 0;
 int mod_encoder_button_actions = 0;
 int graphics_routines = 0;
-int base_learn_offers = 0;
 std::vector<RenderRequest> render_requests;
 std::vector<UiCall> ui_calls;
 double system_time_s = 0.0;
@@ -94,7 +93,6 @@ void reset() {
 	mod_button_actions = 0;
 	mod_encoder_button_actions = 0;
 	graphics_routines = 0;
-	base_learn_offers = 0;
 	render_requests.clear();
 	ui_calls.clear();
 	system_time_s = 0.0;
@@ -253,26 +251,6 @@ void UI::displayOrLanguageChanged() {
 
 // The MIDI-learn offers' base answers are the song view's learn (`gui/ui/ui.cpp`), and there is no `View` here: they
 // record the offer and use nothing.
-bool UI::noteOnReceivedForMidiLearn(deluge::midi::GroupRef, int32_t, int32_t, int32_t) {
-	fakelegacyui::base_learn_offers++;
-	return false;
-}
-
-bool UI::pcReceivedForMidiLearn(deluge::midi::GroupRef, int32_t, int32_t) {
-	fakelegacyui::base_learn_offers++;
-	return false;
-}
-
-bool UI::ccReceivedForMidiLearn(deluge::midi::GroupRef, int32_t, int32_t, int32_t) {
-	fakelegacyui::base_learn_offers++;
-	return false;
-}
-
-bool UI::pitchBendReceivedForMidiLearn(deluge::midi::GroupRef, int32_t, uint8_t, uint8_t) {
-	fakelegacyui::base_learn_offers++;
-	return false;
-}
-
 void UI::close() {
 	closeUI(this);
 }

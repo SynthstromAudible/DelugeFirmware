@@ -1281,7 +1281,7 @@ deluge::model::SoundTarget osc2Target(Clip& clip) {
 	        .rangeIndex = 0,
 	        .sourceIndex = 1,
 	        .source = &source,
-	        .clip_screen = rootUIIsClipMinderScreen()};
+	        .clip_screen = deluge::ports::view::root().clip_minder};
 }
 
 /// The boot synth's clip current under the clip view; for the wavetable leg, oscillator 2 a sample oscillator first,

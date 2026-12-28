@@ -12,7 +12,7 @@
 namespace deluge::ports {
 
 bool open_guest_scene(const deluge::ui::shell::SceneId& scene) {
-	if (isUIOpen(&shellHostUI)) {
+	if (shellHostUI.isOpen()) {
 		const bool pushed = shellHostUI.shell().stack().push(scene);
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 		return pushed;

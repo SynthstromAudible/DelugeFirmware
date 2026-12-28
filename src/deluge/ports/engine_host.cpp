@@ -1,4 +1,5 @@
 #include "ports/engine_host.h"
+#include "gui/ui/shell_root_view.h"
 #include "ports/board.h"
 #include "ports/view.h"
 #include "ui/scenes/root_kinds.h"
@@ -174,7 +175,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)
 		    || deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			base::notify::raise(base::notify::Dirty::RowColours);
-			uiNeedsRendering(getRootUI());
+			rootNeedsRendering();
 		}
 		return;
 	case FollowUp::ClearWorkingNow:
@@ -367,7 +368,7 @@ void sessionTakeBegan(const base::notify::SessionTakeOutcome& take) {
 	}
 	else if (take.current_shares_output && deluge::ports::view::clip_screen_current()) {
 		currentSong->setCurrentClip(clip);
-		getCurrentUI()->focusRegained();
+		gui::ui::shellRootView.focusRegained();
 		base::notify::raise(base::notify::Dirty::GridMain);
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}
@@ -423,7 +424,7 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 			setupBlankSong();
 		}
 		// The old song survived, its UIs taken down: put its root UI back, or nothing would take input again.
-		else if (uiStackEmpty()) {
+		else if (deluge::ports::view::between_songs()) {
 			setUIForLoadedSong(currentSong);
 		}
 		return;

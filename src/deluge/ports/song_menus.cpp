@@ -8,7 +8,6 @@
 #include "ui/scenes/context_menu/context_menu_scene.h"
 
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ports/guest_scenes.h"
@@ -55,7 +54,7 @@ bool open_context_menu(deluge::ui::scenes::context_menu::DescriptorId id,
                        const deluge::ui::scenes::menu::MenuContext& ctx) {
 	namespace cm = deluge::ui::scenes::context_menu;
 	const deluge::ui::shell::SceneId scene{.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(id)};
-	if (isUIOpen(&shellHostUI)) {
+	if (shellHostUI.isOpen()) {
 		// One context menu at a time: DONE takes the cancel window's place when the export ends under it. Only the
 		// export's windows can be up then: MIDI learn and the song macros do not open while an export runs. The scene
 		// is one object, and the remove's exit clears its context, so it is pointed at this one after.

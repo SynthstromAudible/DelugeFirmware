@@ -5,7 +5,7 @@
 #include "app/composition.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/session_root.h"
@@ -627,7 +627,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
 		side.feed(diff::Step::pad(kAudition, 0, true), ++at);
 		(void)side.frame(at += 100);
-		expect(deluge::gui::ui::shellRootView.noteOnReceivedForMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), 1, 60, 100)).to_be_true("the learn took it");
+		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), deluge::midi::Kind::NoteOn, 1, 60, 100)).to_be_true("the learn took it");
 		expect(learned()).to_be_true("the synth's input learned");
 		side.feed(diff::Step::pad(kAudition, 0, false), ++at);
 		side.feed(diff::Step::press(ButtonId::Learn, false), ++at);

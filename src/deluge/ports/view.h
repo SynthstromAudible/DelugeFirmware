@@ -42,6 +42,16 @@ void install(deluge::ui::shell::Shell* shell);
 ///        context it shares).
 [[nodiscard]] bool root_is(deluge::ui::shell::SceneKind kind);
 
+/// @return Whether the root view refuses a record toggle now (`RootScene::refuses_record_toggle`); false with none up.
+[[nodiscard]] bool root_refuses_record_toggle();
+
+/// @return Whether the root view refuses an undo or redo now (`RootScene::refuses_reversion`); false with none up.
+[[nodiscard]] bool root_refuses_reversion();
+
+/// @return Whether a song load has taken every scene down: no root view up, and nothing that takes input but the
+///         load's own window.
+[[nodiscard]] bool between_songs();
+
 /// @return Whether the root view takes input: nothing that takes input is open over it.
 [[nodiscard]] bool root_takes_input();
 

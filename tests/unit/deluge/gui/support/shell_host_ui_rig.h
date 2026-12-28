@@ -53,19 +53,6 @@ using namespace deluge::ui::shell;
 inline constexpr SceneKind kBase = SceneKind::FirstApp;
 inline constexpr SceneKind kOver = static_cast<SceneKind>(static_cast<uint8_t>(SceneKind::FirstApp) + 1);
 
-/// @brief Some other `UI`, for the examples that need `getCurrentUI()` to answer "not the
-///        guest".
-///
-/// A real `UI` rather than a cast pointer: `rearmTimer`'s guard only ever compares the address, but
-/// an example that lies about a type to make a comparison come out right is one nobody can later
-/// change safely. `UI` has exactly two pure virtuals (`UI::renderOLED` and `UI::getUIType`, `gui/ui/ui.h`), and neither
-/// is reached here -- nothing renders this and nothing asks its type.
-class OtherUI final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
 /// @brief A scene that paints a colour derived from (x, y), so a copy that transposes, offsets or
 ///        drops a column is visible rather than merely "different".
 ///
@@ -296,16 +283,13 @@ struct Rig {
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
 		fakelegacy::reset();
 		fakelegacyui::reset();
-		fakelegacyui::current_ui = &guest;
+		guest.setOpen(true);
 	}
 	explicit Rig(const DelugeBoard& board, const BoardProfile& profile) : runtime(fill(), board, profile) {
 		fakelegacy::reset();
 		fakelegacyui::reset();
-		fakelegacyui::current_ui = &guest;
+		guest.setOpen(true);
 	}
-	/// Never leave `getCurrentUI()` pointing at a destroyed guest. Only ever compared, never
-	/// dereferenced -- but a dangling pointer that is only compared is still a dangling pointer.
-	~Rig() { fakelegacyui::current_ui = nullptr; }
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 

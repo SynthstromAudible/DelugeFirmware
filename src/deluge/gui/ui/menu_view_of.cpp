@@ -1,12 +1,13 @@
 #include "gui/ui/menu_view_of.h"
 
 #include "definitions_cxx.hpp"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/track_kind.h"
 
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/automation_root.h"
 
 #include "model/clip/clip.h"
@@ -49,11 +50,10 @@ deluge::ui::scenes::services::MenuView menuViewOf(::Clip* clip) {
 
 deluge::ui::scenes::menu::RootView menuRootView() {
 	using deluge::ui::scenes::menu::RootView;
-	RootUI* const root = getRootUI();
-	if (root == nullptr) {
+	if (!deluge::ports::view::root_kind()) {
 		return RootView::Other;
 	}
-	switch (root->getUIType()) {
+	switch (deluge::gui::ui::shellRootView.getUIType()) {
 	case UIType::SESSION:
 		return RootView::Session;
 	case UIType::ARRANGER:
@@ -75,11 +75,10 @@ deluge::ui::scenes::menu::RootView menuRootView() {
 
 deluge::ui::scenes::menu::MenuContext::RootGreyout menuRootGreyout() {
 	using RootGreyout = deluge::ui::scenes::menu::MenuContext::RootGreyout;
-	RootUI* root = getRootUI();
-	if (root == nullptr) {
+	if (!deluge::ports::view::root_kind()) {
 		return RootGreyout::Menu;
 	}
-	switch (root->getUIType()) {
+	switch (deluge::gui::ui::shellRootView.getUIType()) {
 	case UIType::KEYBOARD_SCREEN:
 		return RootGreyout::Nothing;
 	case UIType::AUTOMATION:

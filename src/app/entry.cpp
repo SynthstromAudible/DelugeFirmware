@@ -11,7 +11,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
 #include "hid/encoder_input.h"
@@ -21,10 +20,11 @@
 #include "libdeluge/control_surface.h"
 #include "libdeluge/tier.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
 #include "runtime/app_loop.h"
-#include "ui/shell/profile.h"
+#include "storage/load/song_loader.h"
 #include "ui/shell/profiles/deluge.h" // kGraphicsRoutineMs
 #include "ui/shell/shell.h"
 
@@ -97,8 +97,14 @@ void request_ui_tick(uint32_t /*in_ms*/) {
 }
 
 /// @brief The pass's tick: input fed this pass asks for the hosts' tick, which runs in its own job after the jobs that
-///        settle what the tick reads of the input (a press's legacy effects), as it did under legacy's timer.
-std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& /*shell*/, uint32_t /*now_ms*/, bool fed) {
+///        settle what the tick reads of the input (a press's legacy effects), as it did under legacy's timer. Between
+///        songs nothing ticks, and no scene may draw the song being replaced: the load's window routes the input at
+///        once, as `main`'s dispatch did with every UI down.
+std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool fed) {
+	if (deluge::ports::view::between_songs()) {
+		shell.route_input(now_ms);
+		return std::nullopt;
+	}
 	if (fed) {
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
@@ -127,50 +133,6 @@ void observe_board(const DelugeInputEvent& event) {
 	}
 }
 
-/// @brief While a song load has taken every legacy UI down, the board is the load's, as main's dispatch had it: LOAD
-///        and SELECT answer the load, a select turn sets the armed swap's loops, and every other press has its global
-///        handling (`Buttons::buttonAction`, `interpretEncoders`). Nothing ticks the shell then, and no scene may read
-///        the song, so none of it is lowered; the shell's held buttons still follow the board, unrouted.
-bool take_load_window(deluge::ui::shell::Shell& shell, uint32_t now_ms) {
-	if (!uiStackEmpty()) {
-		return false;
-	}
-	const deluge::ui::shell::BoardProfile& profile = shell.lowering().profile();
-	DelugeInputEvent ev;
-	while (deluge_control_poll_event(&ev)) {
-		switch (ev.kind) {
-		case DELUGE_EVENT_PAD:
-			deluge::hid::display::Screensaver::noteActivity();
-			matrixDriver.padAction(ev.x, ev.y, ev.value);
-			if (ev.value != 0) {
-				Buttons::ignoreCurrentShiftForSticky();
-			}
-			break;
-		case DELUGE_EVENT_BUTTON: {
-			deluge::hid::display::Screensaver::noteActivity();
-			const size_t i = (static_cast<size_t>(ev.y) * profile.button_cols) + ev.x;
-			if (ev.x < profile.button_cols && i < profile.button_by_matrix.size()) {
-				shell.lowering().note_routed_button(profile.button_by_matrix[i], ev.value != 0, now_ms);
-			}
-			Buttons::buttonAction(deluge::hid::button::fromXY(ev.x, ev.y), ev.value != 0);
-			break;
-		}
-		case DELUGE_EVENT_NO_PRESSES:
-			matrixDriver.noPressesHappening();
-			Buttons::noPressesHappening();
-			break;
-		default:
-			break;
-		}
-	}
-	if (Buttons::shiftHasChanged()
-	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed) == RuntimeFeatureStateToggle::On) {
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-	}
-	(void)deluge::hid::encoders::interpretEncoders();
-	return true;
-}
-
 } // namespace
 
 extern "C" uint32_t deluge_app_ui_pass(uint32_t now_ms) {
@@ -187,7 +149,9 @@ void register_ui_job() {
 	// The board's input goes to the shell through the pass, as the firmware runs.
 	legacy_app().set_tick(&host_tick);
 	legacy_app().set_board_observer(&observe_board);
-	legacy_app().set_board_host(&take_load_window);
+	legacy_app().shell().set_load_window_hooks(
+	    [](bool on) { deluge::storage::load::songLoader.loadButtonAction(on); },
+	    [](int8_t delta) { deluge::storage::load::songLoader.armedSelectEncoderAction(delta); });
 	legacy_app().set_exporting([] { return stemExport.processStarted; });
 	// The root views' claims and knob presentation, which their legacy hosts ran around the shell.
 	legacy_app().shell().set_reads_board(true);
@@ -199,13 +163,16 @@ std::optional<uint32_t> tick_ui() {
 	using deluge::gui::ui::ShellRuntime;
 	uiTimerManager.routine();
 	if (ShellRuntime::takeDueWake()) {
-		(void)getCurrentUI()->timerCallback();
+		if (::UI* const host = deluge::gui::ui::shellRuntime().currentHost(); host != nullptr) {
+			(void)host->timerCallback();
+		}
 	}
 	const uint32_t now = AudioEngine::audioSampleTimer;
 	std::optional<uint32_t>& graphics = next_graphics_sample();
 	if (graphics.has_value() && static_cast<int32_t>(now - *graphics) > 0) {
-		if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
-			getCurrentUI()->graphicsRoutine();
+		if (::UI* const host = deluge::gui::ui::shellRuntime().currentHost();
+		    host != nullptr && deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
+			host->graphicsRoutine();
 		}
 		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::gui::ui::SampleClockMs::kSamplesPerMs);
 	}

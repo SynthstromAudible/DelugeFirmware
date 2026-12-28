@@ -20,10 +20,10 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h" // IWYU pragma: keep — host: cannot initialize return object of type 'const ::UI *' with an rvalue of type 'RootUI *'
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
 #include "gui/ui/shell_clock.h"
 #include "gui/ui/shell_guest_surfaces.h"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "gui/views/clip_view_transitions.h"
@@ -103,7 +103,19 @@ bool ShellRuntime::legacy_shift_held() {
 }
 
 const ::UI* ShellRuntime::rootHost() const {
-	return getRootUI();
+	return rootUp() ? root_host_ : nullptr;
+}
+
+bool ShellRuntime::rootUp() const {
+	const deluge::ui::shell::Scene* const root = shell_.stack().root();
+	return root != nullptr && root->is_root();
+}
+
+::UI* ShellRuntime::currentHost() const {
+	if (guest_ != nullptr && guest_->isOpen()) {
+		return guest_;
+	}
+	return rootUp() ? root_host_ : nullptr;
 }
 
 std::optional<deluge::ui::shell::SceneKind> ShellRuntime::rootKind() {
@@ -148,9 +160,8 @@ void ShellRuntime::takeDownScenes() {
 	// The slicer's open sample and audition go with the scenes, as the guest's close lets them go: the next song's
 	// ticks would otherwise poll them over a clip they were never opened on.
 	releaseShellSlicerBeforeClose();
-	if (shell_.stack().depth() > 0) {
-		shell_.stack().reset();
-	}
+	// The load's window is all that is left up.
+	shell_.song_loading(true);
 }
 
 uint32_t ShellRuntime::nowMs() const {
@@ -180,7 +191,7 @@ uint32_t ShellRuntime::accelerationClockMs() {
 void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 	shell_.set_screensaver_inhibit(hostInhibitsScreensaver());
 	shell_.set_acceleration_clock_ms(accelerationClockMs());
-	shell_.set_owns_notices(getCurrentUI() == owner);
+	shell_.set_owns_notices(currentHost() == owner);
 	drawNoticePopupsFor(owner);
 	deluge::gui::clip_transition_before_tick(now_ms);
 	{
@@ -201,7 +212,7 @@ void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
 	// The guard is on `getCurrentUI()`, not on a list of the paths that open a UI over the host, so it does not go
 	// stale when that list does. Returning early cannot strand the host: when the UI opened above it closes,
 	// `closeUI` cancels the wake and calls the host's `focusRegained()`, which asks for a tick unconditionally.
-	if (getCurrentUI() != owner) {
+	if (currentHost() != owner) {
 		return;
 	}
 

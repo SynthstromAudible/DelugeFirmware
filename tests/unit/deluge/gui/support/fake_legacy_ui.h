@@ -54,8 +54,6 @@ extern int mod_encoder_actions;
 extern int mod_button_actions;
 extern int mod_encoder_button_actions;
 extern int graphics_routines;
-/// Every call of one of `UI`'s four base MIDI-learn offers.
-extern int base_learn_offers;
 /// @brief One recorded `uiNeedsRendering` call.
 struct RenderRequest {
 	UI* ui;

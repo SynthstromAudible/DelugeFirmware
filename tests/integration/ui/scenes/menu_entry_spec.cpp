@@ -527,13 +527,15 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		closeGuest();
 	});
 
-	it("a UI teardown empties the guest and forgets the song the menu was open on", _ {
+	it("a UI teardown leaves only the load's window and forgets the song the menu was open on", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().model).not_().to_be_null();
 		// A song load or a clear takes every UI down (`nullifyUIs`) before the song the menu was open on goes.
 		nullifyUIs();
-		expect(shellHostUI.shell().stack().depth()).to_equal(size_t{0});
+		expect(shellHostUI.shell().stack().depth()).to_equal(size_t{1});
+		expect(shellHostUI.shell().stack().top().kind()).to_equal(deluge::ui::shell::SceneKind::Loading);
+		expect(deluge::ports::view::between_songs()).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().model).to_be_null();
 		closeGuest();
 	});
@@ -1074,7 +1076,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		// Released: the next message is the song's, not the menu's.
 		press_learn(false);
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 9, 65, 100)).to_be_false();
+		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(cable()), deluge::midi::Kind::NoteOn, 9, 65, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		closeGuest();
@@ -1101,14 +1103,14 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		expect(shellHostUI.shell().stack().push(shell::SceneId{.kind = popup, .arg = 0})).to_be_true();
 		expect(shellHostUI.shell().stack().top().kind()).to_equal(popup);
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 3, 40, 100)).to_be_true();
+		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(cable()), deluge::midi::Kind::NoteOn, 3, 40, 100)).to_be_true();
 		expect(slot.channelOrZone).to_equal(3);
 		expect(slot.noteOrCC).to_equal(40);
 
 		// The menu gone with LEARN still held: the note is not used, so it plays.
 		expect(shellHostUI.shell().stack().remove(shell::SceneKind::FirstApp)).to_be_true();
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 3, 40, 100)).to_be_false();
+		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(cable()), deluge::midi::Kind::NoteOn, 3, 40, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		press_learn(false);
@@ -1129,7 +1131,7 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 		closeGuest(); // a song load tears the UIs down the same way
 		expect(openGuestOnPlayCommand(*f.song)).to_be_true();
 		expect(poison(slot)).to_be_true();
-		expect(shellHostUI.noteOnReceivedForMidiLearn(deluge::test::group_of(cable()), 3, 40, 100)).to_be_false();
+		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(cable()), deluge::midi::Kind::NoteOn, 3, 40, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
 
 		press_learn(false);

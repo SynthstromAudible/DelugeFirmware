@@ -131,7 +131,7 @@ void transition_arrived() {
 	}
 	(void)change_root(playing.arrival.root);
 	if (playing.arrival.zooms && deluge::ports::clip_arrival_zoom(true)) {
-		uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
+		rootNeedsRendering(0, 0xFFFFFFFF);
 	}
 	if (playing.fades && playing.arrival.no_fade_if_following && shared_arrangement_follow().following()) {
 		g_hold = ClipTransitionHold::None;

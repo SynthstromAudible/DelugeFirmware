@@ -1,7 +1,7 @@
 #include "ui/scenes/bind/ports/clip_writes.h"
 #include "base/error.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
 #include "hid/led/indicator_leds.h"
@@ -24,6 +24,7 @@
 #include "model/project_bridge/setting_projection.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
@@ -163,8 +164,8 @@ public:
 		currentSong->persistentView.tripletsOn = on;
 		currentSong->persistentView.tripletsLevel = level;
 		// `TimelineView::setTripletsLEDState`: lit while the root shows triplets and supports them.
-		const RootUI* const root = getRootUI();
-		indicator_leds::setLedState(IndicatorLED::TRIPLETS, on && root != nullptr && root->supportsTriplets());
+		indicator_leds::setLedState(IndicatorLED::TRIPLETS, on && deluge::ports::view::root_kind()
+		                                                        && deluge::gui::ui::shellRootView.supportsTriplets());
 	}
 
 	bool shift_clip_horizontally(project::ClipAddress clip, int32_t amount) override {

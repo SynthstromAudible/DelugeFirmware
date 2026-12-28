@@ -1216,10 +1216,10 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
   hands no pads back, saves no settings and runs no note-mode exit, as `main`'s `nullifyUIs` does none of them.
 * **Activity.** Every pad, button and encoder the guest sees, forwarded or not, is screensaver
   activity (`Shell::note_activity`).
-* **MIDI learn.** `PlaybackHandler` offers note-on, program change, CC and pitch bend to the current UI
-  (`UI::noteOnReceivedForMidiLearn` and its three siblings). The guest routes each as a `UiEvent` MIDI kind:
-  the menu learns into the row, column or item under the cursor in its own learn mode (`MenuLearn::offer`),
-  then `services::MidiLearn` in its learn mode, then the base answer (legacy's learn mode, `View`).
+* **MIDI learn.** `PlaybackHandler` offers note-on, program change, CC and pitch bend to the host's MIDI receiver,
+  which routes each as a `UiEvent` MIDI kind (`Shell::route_midi`): the menu learns into the row, column or item
+  under the cursor in its own learn mode (`MenuLearn::offer`), then `services::MidiLearn` in its learn mode, then
+  legacy's learn mode (`View`). Between songs only legacy's learns.
 
 ## Boot wiring this layer does not do for itself
 

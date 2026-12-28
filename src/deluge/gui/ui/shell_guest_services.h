@@ -22,6 +22,7 @@
 
 import std.compat;
 import deluge.midi.device;
+import deluge.midi.wire;
 
 /// @file
 /// @brief The legacy side of the UI's services: what they borrow from legacy, read again on each wiring.
@@ -45,9 +46,18 @@ namespace deluge::gui::ui {
 /// uncovered.
 void wireShellGuestServices();
 
-/// @brief Install the UI's receivers of received MIDI (`control::UiReceivers`): learn offers go to the current UI, and
-///        global commands to the shell's `GlobalControls`, which meets them with the gates the panel's buttons meet.
-///        Idempotent; `wireShellGuestServices()` calls it.
+/// @brief Offer a received message for MIDI learn: through the shell's input chain (the scene, then the services, the
+///        song view's learn among them), then to legacy's own learn in its learn mode; between songs, to legacy's
+///        alone. A note-on and a CC go to legacy's learn and are used up; a program change is used up and learns
+///        nothing; a pitch bend is used only by the chain.
+/// @param channelOrZone The channel, or the MPE zone a note-on or CC arrived in.
+/// @return Whether it was used for learn, so it does not also act.
+bool offerMidiLearn(deluge::midi::GroupRef from, deluge::midi::Kind kind, int32_t channelOrZone, int32_t data1,
+                    int32_t data2);
+
+/// @brief Install the UI's receivers of received MIDI (`control::UiReceivers`): learn offers go to `offerMidiLearn`,
+///        and global commands to the shell's `GlobalControls`, which meets them with the gates the panel's buttons
+///        meet. Idempotent; `wireShellGuestServices()` calls it.
 void installUiReceivers();
 
 /// @brief Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's, as main's

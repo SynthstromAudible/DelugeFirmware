@@ -43,14 +43,14 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	}
 	// The clip view peeks fill notes while fill is held.
 	if (d.has(Dirty::FillMode) && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
-		uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+		rootNeedsRendering(0xFFFFFFFF, 0);
 	}
 	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact), and TRIPLETS from
 	// the song's triplets view, which an undo puts back (`TimelineView::setTripletsLEDState`: a timeline root's,
 	// nothing over it).
 	if (d.has(Dirty::ViewLeds)) {
 		deluge::ports::resend_view_leds();
-		refreshTripletsLed(*getCurrentUI());
+		refreshTripletsLed();
 	}
 }
 
@@ -67,10 +67,8 @@ void drain_notifications() {
 	apply_drained_facts(d);
 	if (d.any()) {
 		const LegacyRedraw r = legacy_redraw_for(d);
-		RootUI* root = getRootUI();
-
-		if (root && (r.main_rows || r.sidebar_rows)) {
-			uiNeedsRendering(root, r.main_rows ? 0xFFFFFFFF : 0, r.sidebar_rows ? 0xFFFFFFFF : 0);
+		if (r.main_rows || r.sidebar_rows) {
+			rootNeedsRendering(r.main_rows ? 0xFFFFFFFF : 0, r.sidebar_rows ? 0xFFFFFFFF : 0);
 		}
 		if (r.oled) {
 			renderUIsForOled();
@@ -91,7 +89,7 @@ void drain_notifications() {
 
 	// With no UI current (a song swap) nothing ticks the shell, and no scene may read the song; its notices still show,
 	// as legacy's display kept compositing its popups.
-	if (uiStackEmpty()) {
+	if (deluge::ports::view::between_songs()) {
 		deluge::gui::ui::shellRuntime().showNoticesWithNoUI();
 	}
 	// The shell keeps its own copy of every fact and shows every notice; a guest asleep when one arrives is woken for
@@ -100,7 +98,7 @@ void drain_notifications() {
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it, a knob
 	// turn's popup shows.
 	if (const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
-	    root != nullptr && getCurrentUI() == root
+	    root != nullptr && !shellHostUI.isOpen()
 	    && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0
 	        || deluge::base::notify::outcomes().size() != 0)) {
 		deluge::gui::ui::ShellRuntime::armTickSoon();

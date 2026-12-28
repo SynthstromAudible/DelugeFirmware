@@ -216,7 +216,8 @@ public:
 
 /// @brief Open the root scene of @p kind as @p stack's root: its model writes (`RootScene::root_opening`), the scene
 ///        opened on @p clip over @p model, then the stack's root replaced with it, or with @p beneath inserted under
-///        the scenes open over the root.
+///        the scenes open over the root. A song load's window (`SceneKind::Loading`) is never kept over it: the song
+///        it waited for is in.
 /// @return Whether the stack took it; false for a kind with no root scene.
 inline bool open_root(shell::SceneStack& stack, shell::SceneKind kind, std::optional<project::ClipAddress> clip,
                       const project::Song* model, bool beneath = false) {
@@ -227,7 +228,8 @@ inline bool open_root(shell::SceneStack& stack, shell::SceneKind kind, std::opti
 	scene->root_opening();
 	scene->open(clip, model);
 	const shell::SceneId id{.kind = kind, .arg = 0};
-	return beneath ? stack.insert_root(id) : stack.replace_root(id);
+	const bool loading = stack.has_input_scene() && stack.input_top().kind() == shell::SceneKind::Loading;
+	return beneath && !loading ? stack.insert_root(id) : stack.replace_root(id);
 }
 
 /// @brief Whether @p stack's root view is the scene that takes input: nothing that takes input is open over it.

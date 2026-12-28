@@ -5,8 +5,8 @@
 #include "ports/keyboard_columns.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "instruments/classic/source_constants.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/setting_edit.h"
@@ -150,7 +150,9 @@ public:
 		}
 	}
 
-	bool exit_overlay() override { return getCurrentUI()->exitUI() == ActionResult::ACTIONED_AND_CAUSED_CHANGE; }
+	bool exit_overlay() override {
+		return shellHostUI.isOpen() && shellHostUI.exitUI() == ActionResult::ACTIONED_AND_CAUSED_CHANGE;
+	}
 };
 
 } // namespace

@@ -135,7 +135,7 @@ ActionResult buttonAction(deluge::hid::Button b, bool on) {
 
 	// With every UI taken down by a load, the only UI behaviour a button still has is the one the load answers.
 	// Every other button goes on to the global handling below.
-	if (uiStackEmpty()) {
+	if (deluge::ports::view::between_songs()) {
 		if (b == LOAD || b == SELECT_ENC) {
 			songLoader.loadButtonAction(on);
 			goto dealtWith;

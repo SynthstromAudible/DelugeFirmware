@@ -162,22 +162,6 @@ namespace deluge::gui::ui {
 /// **What it costs.** On the automation view's overview a gold turn edits through `ModKnobs`, where legacy hands
 /// every turn to `automationView.modEncoderAction` -- in learn mode too; both edit the knob's param there.
 ///
-/// @par MIDI learn
-///
-/// `PlaybackHandler` offers every note-on, program change, and CC or pitch bend outside an MPE zone to the current UI
-/// before acting on it (`UI::noteOnReceivedForMidiLearn` and its three siblings). This class overrides all four: each
-/// offer becomes a `UiEvent` MIDI kind routed through the guest's chain with `Shell::route_midi`, and the answer
-/// goes back to `PlaybackHandler`, which acts on the message only when nothing used it.
-///
-///  - **The input-top scene first.** The menu learns into its focused item while its own learn mode is on
-///    (`MenuLearn::offer`, `SoundEditor`'s answers), and uses nothing otherwise.
-///  - **Then `services::MidiLearn`**, the song view's learn, in its own learn mode.
-///  - **Then the base `UI` answer**, which is legacy's learn mode reaching `View` -- the song context menu's MIDI-learn
-///    entry sets it from under the guest.
-///
-/// Each learner keeps its own learn mode, reported as the `MidiLearn` gesture, and a message is used by whichever is
-/// on.
-///
 /// @par Shift: two state machines, and what actually keeps them in step
 ///
 /// The rule is that legacy `Buttons::` state is *read* into `UiContext`, not duplicated.
@@ -305,15 +289,6 @@ public:
 	bool renderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
 	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
 	ActionResult exitUI() override;
-	/// @name MIDI learn offers, routed through the guest's chain; see `@par MIDI learn`.
-	/// @{
-	bool noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
-	                                int32_t velocity) override;
-	bool pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program) override;
-	bool ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value) override;
-	bool pitchBendReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, uint8_t data1,
-	                                   uint8_t data2) override;
-	/// @}
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override;
 	UIType getUIType() override { return UIType::SHELL_HOST; }
 

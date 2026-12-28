@@ -330,8 +330,8 @@ public:
 	///                       signature is legacy's and a future arm has it.
 	///
 	/// @note **Routed, not called.** Its transport is `UiEvent::Kind::MidiNoteOn`, routed by
-	///       `ShellHostUI::noteOnReceivedForMidiLearn` after the input-top scene declines it; `handle()` is its
-	///       caller. Public because the spec drives it directly against legacy, and `cc_received` re-enters it.
+	///       the host's MIDI receiver through `Shell::route_midi` after the input-top scene declines it; `handle()` is
+	///       its caller. Public because the spec drives it directly against legacy, and `cc_received` re-enters it.
 	void note_on_received(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t note, int32_t velocity);
 	/// @brief `View::ccReceivedForMIDILearn`.
 	///

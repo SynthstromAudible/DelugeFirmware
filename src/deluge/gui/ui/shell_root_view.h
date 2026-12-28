@@ -101,6 +101,7 @@ public:
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel())) {
 			return false;
 		}
+		rt.setRootHost(this);
 		// What the guest holds about the root (the menus' greyout arm, the global controls' view): this view now.
 		refreshShellRootFacts();
 		rt.shell().boot();
@@ -117,6 +118,7 @@ public:
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel(), true)) {
 			return;
 		}
+		rt.setRootHost(this);
 		send_play_target(); // what PLAY starts from follows the shell's root
 		refreshShellRootFacts();
 		greyout_ = {};
@@ -328,34 +330,6 @@ public:
 	void midiLearnFlash() override { ShellRuntime::armTickSoon(); }
 	/// @}
 
-	/// @name MIDI learn: each offer goes to the input chain (the scene, then the services, the song view's learn among
-	///       them), as the guest's does, and to legacy's own learn when nothing there takes it.
-	/// @{
-	bool noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
-	                                int32_t velocity) override {
-		using Kind = deluge::ui::shell::UiEvent::Kind;
-		return runtime_().route_midi_learn(Kind::MidiNoteOn, from, channelOrZone, note, velocity)
-		       || RootUI::noteOnReceivedForMidiLearn(from, channelOrZone, note, velocity);
-	}
-	bool pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program) override {
-		using Kind = deluge::ui::shell::UiEvent::Kind;
-		return runtime_().route_midi_learn(Kind::MidiProgramChange, from, channel, program, 0)
-		       || RootUI::pcReceivedForMidiLearn(from, channel, program);
-	}
-	bool ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc,
-	                            int32_t value) override {
-		using Kind = deluge::ui::shell::UiEvent::Kind;
-		return runtime_().route_midi_learn(Kind::MidiCc, from, channelOrZone, cc, value)
-		       || RootUI::ccReceivedForMidiLearn(from, channelOrZone, cc, value);
-	}
-	bool pitchBendReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, uint8_t data1,
-	                                   uint8_t data2) override {
-		using Kind = deluge::ui::shell::UiEvent::Kind;
-		return runtime_().route_midi_learn(Kind::MidiPitchBend, from, channel, data1, data2)
-		       || RootUI::pitchBendReceivedForMidiLearn(from, channel, data1, data2);
-	}
-	/// @}
-
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
 		// Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod encoder's
 		// push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the next frame.
@@ -422,7 +396,7 @@ private:
 	}
 
 	/// @return Whether this view is the current UI (nothing open over it).
-	[[nodiscard]] bool current() const { return getCurrentUI() == this; }
+	[[nodiscard]] bool current() const { return runtime_().currentHost() == this; }
 
 	/// @return While this view is current, the greyout of the topmost scene on its shell that greys (legacy's top-down
 	///        `getUIGreyoutColsAndRows`): a menu the guest pushed over the root, else the root scene's own; nothing

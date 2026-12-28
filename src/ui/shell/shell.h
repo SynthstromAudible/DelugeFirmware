@@ -323,11 +323,10 @@ public:
 	/// @brief The shell's half of the song-load protocol: what the firmware calls from
 	///        the load path to bracket a song read.
 	///
-	/// `loading=true`: reset the whole stack, push the shell's own `LoadingScene`, and take the
-	/// input lock -- the port of `nullifyUIs()` (`nullifyUIs` in `gui/ui/ui.cpp`) plus the input side of
-	/// legacy `LoadSongUI`'s "loading" presentation. `loading=false`: pop the loading
-	/// scene, release the lock, and -- only if `set_song_hooks` was given a real
-	/// `root_for_song` -- `replace_root()` to whatever it returns for the now-loaded song.
+	/// `loading=true`: reset the whole stack and push the shell's own `LoadingScene`, the load's window (the port of
+	/// `nullifyUIs()` and `main`'s dispatch with every UI down). `loading=false`: pop the loading scene and -- only if
+	/// `set_song_hooks` was given a real `root_for_song` -- `replace_root()` to whatever it returns for the now-loaded
+	/// song.
 	///
 	/// @note With no hooks set, `loading=false` pops `Loading` and stops there: the stack is left
 	///       empty (`top()` is the `NullScene`, which draws nothing and swallows every event) --
@@ -335,6 +334,14 @@ public:
 	///       finally being set and a bare `Dirty::SongSwapped` arriving.
 	/// @param loading True as loading starts, false once the song is ready.
 	void song_loading(bool loading);
+	/// @brief Install the load's answers to its window's LOAD, SELECT push and SELECT turn (`LoadingScene::set_hooks`).
+	void set_load_window_hooks(LoadingScene::LoadButton load_button, LoadingScene::SelectTurn select_turn) {
+		loading_.set_hooks(load_button, select_turn);
+	}
+	/// @brief Lower and route the input fed since the last tick, with nothing rendered: the load's window, where no
+	///        scene may draw the song being replaced.
+	/// @param now_ms The wall clock.
+	void route_input(uint32_t now_ms);
 
 	/// @brief One pass of the whole UI, in the shell's tick order.
 	/// @param now_ms The tick's wall clock.
@@ -535,6 +542,7 @@ public:
 	/// @name Inspection
 	/// @{
 	SceneStack& stack() { return stack_; }
+	[[nodiscard]] const SceneStack& stack() const { return stack_; }
 	/// @brief How many times the pad grid has been drawn: a step that drew it changed this. Test-only inspection: no
 	///        scene or host decides from it.
 	[[nodiscard]] uint32_t grid_renders() const { return grid_renders_; }

@@ -221,7 +221,7 @@ void automation_leave_menu_view() {
 	else {
 		seat_root_beneath(*previous);
 	}
-	uiNeedsRendering(getRootUI());
+	rootNeedsRendering();
 	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 
@@ -274,7 +274,7 @@ void automation_audio_clip_length_to_sample() {
 
 bool automation_current() {
 	const std::optional<deluge::ports::note_edit::Surface> owner = deluge::ports::note_edit::owner();
-	return getCurrentUI() == getRootUI()
+	return deluge::ports::view::root_takes_input()
 	       && (owner == deluge::ports::note_edit::Surface::AUTOMATION_NOTES
 	           || owner == deluge::ports::note_edit::Surface::AUTOMATION_PARAMS);
 }

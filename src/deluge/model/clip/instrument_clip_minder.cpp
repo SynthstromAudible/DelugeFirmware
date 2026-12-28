@@ -48,6 +48,7 @@
 #include "playback/playback_handler.h"
 #include "ports/clip_screen.h"
 #include "ports/knob_focus.h"
+#include "ports/root_answers.h"
 #include "ports/view.h"
 #include "processing/sound/sound_instrument.h"
 #include "processing/stem_export/stem_export.h"
@@ -298,7 +299,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 		}
 		else if (b == X_ENC) {
 			deluge::ui::scenes::services::show_pattern_refusal(
-			    screen.open_pattern_save(getRootUI()->getAffectEntire()));
+			    screen.open_pattern_save(deluge::ports::affect_entire(deluge::ports::view::root().affect_entire)));
 		}
 		else if ((b == SYNTH && getCurrentOutputType() == OutputType::SYNTH)
 		         || (b == KIT && getCurrentOutputType() == OutputType::KIT)
@@ -322,7 +323,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
 				: Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
 				                                                                 : PatternPaste::Plain,
-			    getRootUI()->getAffectEntire()));
+			    deluge::ports::affect_entire(deluge::ports::view::root().affect_entire)));
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
 			screen.end_hold();

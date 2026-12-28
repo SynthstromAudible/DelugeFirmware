@@ -18,6 +18,7 @@
 #include "gui/views/arranger_root.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
+#include "gui/ui/shell_root_view.h"
 #include "gui/views/clip_transition_running.h"
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
@@ -126,7 +127,7 @@ bool open_audio_input_menu(::Output& output) {
 	ctx.is_audio_clip = true;
 	ctx.addresses.track = deluge::project::TrackAddress{.output_id = *id};
 	cm::context_menu_scene().open(ctx);
-	cm::context_menu_scene().grey_rows(getRootUI()->getGreyedOutRowsNotRepresentingOutput(&output));
+	cm::context_menu_scene().grey_rows(deluge::gui::ui::shellRootView.getGreyedOutRowsNotRepresentingOutput(&output));
 	return deluge::ports::open_guest_scene(
 	    {.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(cm::DescriptorId::AudioSource)});
 }
@@ -187,7 +188,7 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 /// @brief An audition pad of the arranger's taken by the scene while another root draws the sidebar: the buttons held
 ///        as the hardware holds them, X as that root's X hold (`Gesture::XEncoderHeld`), and
 ///        @p ui's sidebar drawn again.
-ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
+ActionResult unhosted_audition_pad(int32_t y, int32_t velocity) {
 	constexpr uint8_t x = kDisplayWidth + 1;
 	if (y < 0 || y >= kDisplayHeight) {
 		return ActionResult::DEALT_WITH;
@@ -211,14 +212,14 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity, UI* ui) {
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
 	held_track_changed(held_before);
-	uiNeedsRendering(ui, 0, 0xFFFFFFFF);
+	rootNeedsRendering(0, 0xFFFFFFFF);
 	return ActionResult::DEALT_WITH;
 }
 
 } // namespace
 
-ActionResult arrangerAuditionPadUnder(int32_t y, int32_t velocity, UI* ui) {
-	return unhosted_audition_pad(y, velocity, ui);
+ActionResult arrangerAuditionPadUnder(int32_t y, int32_t velocity) {
+	return unhosted_audition_pad(y, velocity);
 }
 
 bool arrangerRowAuditionModeHeld() {
@@ -235,7 +236,7 @@ void arrangerFrameUnderAnotherRoot() {
 	arranger_scene().frame_following(deluge::ports::view::held_within(kFollowGestures));
 	// The follow moved the arrangement under the root drawing it, which draws its pads again.
 	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll) {
-		uiNeedsRendering(getCurrentUI(), 0xFFFFFFFF, 0);
+		topNeedsRendering(0xFFFFFFFF, 0);
 	}
 }
 

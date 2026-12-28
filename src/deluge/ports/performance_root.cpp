@@ -13,7 +13,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
-#include "gui/ui/ui.h"
 #include "gui/views/automation_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
@@ -233,7 +232,7 @@ private:
 	///         pad's transition there would wait for the menu to close.
 	[[nodiscard]] static bool sidebar_pads_taken() {
 		return !(deluge::ports::knob_focus().vu_meter && deluge::ports::knob_mode() == 0)
-		       && getCurrentUI() == getRootUI();
+		       && deluge::ports::view::root_takes_input();
 	}
 
 	enum class Open : uint8_t { NONE, CLIP, LEAVE, MENU, SESSION_GRID };

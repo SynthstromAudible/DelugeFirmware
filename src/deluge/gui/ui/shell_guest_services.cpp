@@ -24,12 +24,14 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/song_menus.h"
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "ports/knob_focus.h"
 #include "ports/param_names.h"
+#include "ports/root_answers.h"
 #include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/root_kinds.h"
@@ -54,6 +56,7 @@
 #include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
+#include "io/midi/device_registry.h"
 #include "io/midi/ui_receivers.h"
 #include "model//clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -249,7 +252,7 @@ bool routeTempoTurn(int8_t offset) {
 }
 
 bool menuCurrent() {
-	return getCurrentUI() == &shellHostUI
+	return shellHostUI.isOpen()
 	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
 }
 
@@ -290,7 +293,7 @@ bool clearsTickSquaresOver(uint8_t raw_kind) {
 }
 
 bool drumSelectionFrozen() {
-	if (getCurrentUI() != &shellHostUI) {
+	if (!shellHostUI.isOpen()) {
 		return false;
 	}
 	const deluge::ui::shell::Scene& top = deluge::gui::ui::shellRuntime().shell().stack().input_top();
@@ -305,7 +308,7 @@ bool drumSelectionFrozen() {
 }
 
 bool rangeDependentMenuOpen() {
-	if (getCurrentUI() != &shellHostUI) {
+	if (!shellHostUI.isOpen()) {
 		return false;
 	}
 	const deluge::ui::shell::Scene* top = &deluge::gui::ui::shellRuntime().shell().stack().input_top();
@@ -398,19 +401,19 @@ void refreshShellRangeDisplay() {
 	lastScreen = screen;
 	// An edge moved: `MultiRange::selectEncoderAction`'s edge arm re-renders the keyboard and nothing else, so the
 	// clip view's sidebar keeps the highlight it had.
-	RootUI* root = getRootUI();
 	if (edges_only) {
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-			uiNeedsRendering(root, 0xFFFFFFFF, 0);
+			rootNeedsRendering(0xFFFFFFFF, 0);
 		}
 		return;
 	}
 	// `SoundEditor::possibleChangeToCurrentRangeDisplay`.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		uiNeedsRendering(root, 0xFFFFFFFF, 0);
+		rootNeedsRendering(0xFFFFFFFF, 0);
 	}
-	else if (root != nullptr && root->getUIContextType() == UIType::INSTRUMENT_CLIP) {
-		uiNeedsRendering(root, 0, 0xFFFFFFFF);
+	else if (deluge::ports::view::root_kind()
+	         && deluge::ports::ui_context_type(deluge::ports::view::root().view) == UIType::INSTRUMENT_CLIP) {
+		rootNeedsRendering(0, 0xFFFFFFFF);
 	}
 }
 
@@ -430,7 +433,7 @@ void refreshShellDxColumn() {
 	lastFlashRow = row;
 	// `blinkSideColumn`'s `uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF)`: the sidebar alone.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		uiNeedsRendering(getRootUI(), 0, 0xFFFFFFFF);
+		rootNeedsRendering(0, 0xFFFFFFFF);
 	}
 }
 
@@ -465,7 +468,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 		return std::nullopt;
 	}
 	// `SoundEditor::buttonAction`'s SAVE arm; `soundMenuOpen` is its `!inSettingsMenu()`.
-	const Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
+	const Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;
 	const bool instrument_clip_view = clip != nullptr && clip->type == ClipType::INSTRUMENT;
 	if (on && deluge::ports::view::none_held() && !engine_mode_active() && instrument_clip_view) {
 		if (Buttons::isShiftButtonPressed()) {
@@ -482,7 +485,7 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 	if (b != deluge::hid::button::AFFECT_ENTIRE || !menuCurrent()) {
 		return std::nullopt;
 	}
-	const Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
+	const Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;
 	if (clip == nullptr || clip->type != ClipType::INSTRUMENT || deluge::ports::note_edit::note_editor_open()
 	    || deluge::ports::note_edit::note_row_editor_open()) {
 		return std::nullopt;
@@ -527,6 +530,7 @@ void mpeZonesPotentiallyUpdated() {
 
 void wireShellGuestServices() {
 	deluge::app::App& services = guestServices();
+	shellRuntime().setRootHost(&shellRootView);
 	installUiReceivers();
 	ShellHostUI::setCloseHook(&handOffGuestOverlays);
 	// From boot on, not from the first open: the slicer's and the drum creator's state is dropped on a teardown
@@ -590,11 +594,7 @@ using deluge::project::GlobalCommand;
 class HostFollowView final : public deluge::control::FollowView {
 public:
 	Clip* selected_clip() override {
-		RootUI* rootUI = getRootUI();
-		UIType uiType = UIType::NONE;
-		if (rootUI) {
-			uiType = rootUI->getUIType();
-		}
+		const UIType uiType = deluge::ports::view::root_kind() ? shellRootView.getUIType() : UIType::NONE;
 		switch (uiType) {
 		case UIType::SESSION:
 			// in the song view, a clip pad held controls that clip
@@ -647,8 +647,48 @@ public:
 	}
 };
 
-/// What of a received MIDI message is the user's input: MIDI learn goes to the current UI, which routes it through the
-/// shell's scenes and falls back to legacy's own learn; a global command goes to the shell's `GlobalControls`.
+} // namespace
+
+bool offerMidiLearn(deluge::midi::GroupRef from, deluge::midi::Kind kind, int32_t channelOrZone, int32_t data1,
+                    int32_t data2) {
+	using UiKind = deluge::ui::shell::UiEvent::Kind;
+	const bool learning = deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn);
+	const auto routed = [&](UiKind ui_kind, int32_t d2) {
+		return !deluge::ports::view::between_songs()
+		       && shellRuntime().route_midi_learn(ui_kind, from, channelOrZone, data1, d2);
+	};
+	switch (kind) {
+	case deluge::midi::Kind::NoteOn:
+		if (routed(UiKind::MidiNoteOn, data2)) {
+			return true;
+		}
+		if (learning) {
+			learnNoteOn(deluge::midi::id_of(from.device()), channelOrZone, data1, data2);
+		}
+		return learning;
+	case deluge::midi::Kind::ControlChange:
+		if (routed(UiKind::MidiCc, data2)) {
+			return true;
+		}
+		if (learning) {
+			learnCc(deluge::midi::id_of(from.device()), channelOrZone, data1, data2);
+		}
+		return learning;
+	case deluge::midi::Kind::ProgramChange:
+		// A program change learns nothing, but is taken while learning.
+		return routed(UiKind::MidiProgramChange, 0) || learning;
+	case deluge::midi::Kind::PitchBend:
+		return routed(UiKind::MidiPitchBend, data2);
+	default:
+		return false;
+	}
+}
+
+namespace {
+
+/// What of a received MIDI message is the user's input: MIDI learn goes to the shell's input chain (the scene, then
+/// the services, the song view's learn among them), and to legacy's own learn when nothing there takes it; between
+/// songs, to legacy's alone. A global command goes to the shell's `GlobalControls`.
 class HostUiReceivers final : public deluge::control::UiReceivers {
 public:
 	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
@@ -657,15 +697,10 @@ public:
 		const int32_t corz = arrival.zone.value_or(m.channel);
 		switch (m.kind) {
 		case Kind::NoteOn:
-			return getCurrentUI()->noteOnReceivedForMidiLearn(from, corz, m.data1, m.data2);
 		case Kind::ControlChange:
-			return getCurrentUI()->ccReceivedForMidiLearn(from, corz, m.data1, m.data2);
-		case Kind::ProgramChange:
-			return getCurrentUI()->pcReceivedForMidiLearn(from, m.channel, m.data1);
-		case Kind::PitchBend:
-			return getCurrentUI()->pitchBendReceivedForMidiLearn(from, m.channel, m.data1, m.data2);
+			return offerMidiLearn(from, m.kind, corz, m.data1, m.data2);
 		default:
-			return false;
+			return offerMidiLearn(from, m.kind, m.channel, m.data1, m.data2);
 		}
 	}
 

@@ -227,7 +227,7 @@ const menu::Node* rootNodeFor(const menu::MenuContext& ctx) {
 /// @return Whether the guest is now open.
 bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t arg, const menu::Node* shortcut,
                const menu::Node* pageColumn = nullptr) {
-	if (isUIOpen(&shellHostUI)) {
+	if (shellHostUI.isOpen()) {
 		// `setup()` on the open editor, then `enterOrUpdateSoundEditor`'s already-open arm, `beginScreen`: the open
 		// menu re-roots in place. A Shift + pad the Settings root forwards to the keyboard screen or the performance
 		// view arrives here; `openUI` would push the guest over itself.
@@ -264,7 +264,7 @@ std::optional<menu::MenuContext> kitGlobalShortcutContext(const menu::MenuContex
 	if (!entry().kit_global_fx() || currentSong == nullptr) {
 		return std::nullopt;
 	}
-	const bool clipMinder = rootUIIsClipMinderScreen();
+	const bool clipMinder = deluge::ports::view::root().clip_minder;
 	const menu::MenuContext kitGlobal =
 	    resolveContext(clipMinder ? getCurrentClip() : nullptr, open.source_index,
 		               deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance), !clipMinder,
@@ -447,7 +447,7 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 	if (clip == nullptr) {
 		return;
 	}
-	open.clip_minder = rootUIIsClipMinderScreen();
+	open.clip_minder = deluge::ports::view::root().clip_minder;
 	open.clip = open.clip_minder ? clip : nullptr;
 	open.performance_root = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kPerformance);
 	open.session_root = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kSession);
@@ -464,7 +464,7 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 	    menu::shortcut_node(ctx.root, menu::shortcuts_version(ctx), false, facts.x, facts.y);
 	facts.has_pad_node = padNode != nullptr;
 	facts.menu_over_automation =
-	    getCurrentUI() == &shellHostUI && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
+	    shellHostUI.isOpen() && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation);
 	facts.pad_is_automation_item = padNode != nullptr && menu::is_automation_item(*padNode);
 	facts.pad_is_sequence_direction = padNode == &menu::nodes::sequence_direction;
 	facts.instrument_clip = clip->type == ClipType::INSTRUMENT;
@@ -479,7 +479,7 @@ void shortcutFactsPastGate(services::ShortcutPressFacts& facts, ShortcutOpen& op
 ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	// Legacy's first statement, ahead of every exit below: with the editor closed, any press it is asked about -- a
 	// release, a sidebar pad, a note played on the keyboard screen, a clip view's edit pad -- rewrites the latch.
-	if (!isUIOpen(&shellHostUI)) {
+	if (!shellHostUI.isOpen()) {
 		entry().rewrite_on_press(currentSong != nullptr && kitAffectEntireNow(getCurrentClip()));
 	}
 	const bool shift = Buttons::isShiftButtonPressed();
@@ -518,7 +518,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 }
 
 bool openShellDxColumn(int32_t op) {
-	if (isUIOpen(&shellHostUI)) {
+	if (shellHostUI.isOpen()) {
 		deluge::ui::scenes::menu_scene().dx_column_press(op);
 		return true;
 	}
@@ -535,7 +535,7 @@ namespace {
 
 /// @brief Open the note-row editor on @p clip (`openShellNoteRowEditor`), its live presses left as they are.
 bool openNoteRowEditorMenu(Clip* clip, bool onPlayDirection) {
-	const bool guestOpen = isUIOpen(&shellHostUI);
+	const bool guestOpen = shellHostUI.isOpen();
 	if (!guestOpen && !onPlayDirection) {
 		return openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false, /*sessionOrArrangerRoot=*/false,
 		                /*sessionViewRoot=*/false, /*kitGlobalFx=*/false, MenuNode::ContextRoot,

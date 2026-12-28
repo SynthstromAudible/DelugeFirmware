@@ -180,7 +180,7 @@ bool menuTakesInput() {
 
 /// Whether `Automation::buttonAction` acts at all: over a clip minder, or the arranger. @p clipMinder is set to which.
 bool automationButtonsAct(bool& clipMinder) {
-	clipMinder = rootUIIsClipMinderScreen();
+	clipMinder = deluge::ports::view::root().clip_minder;
 	return clipMinder || currentSong->persistentView.lastClipInstanceEnteredStartPos != -1;
 }
 
@@ -262,7 +262,7 @@ void dispatchMenuTransitions() {
 	}
 	runTransition(*t);
 	// Not for a guest an action of this tick has already put behind a legacy UI.
-	if (getCurrentUI() == &shellHostUI) {
+	if (shellHostUI.isOpen()) {
 		shellHostUI.refreshRootFacts();
 	}
 }
@@ -304,7 +304,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	// Both arms act from no mode, which a record count-in or a stem export was in `main`.
 	const bool engine = deluge::gui::ui::engine_mode_active();
 	if (b == KEYBOARD) {
-		Clip* clip = rootUIIsClipMinderScreen() ? getCurrentClip() : nullptr;
+		Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;
 		if (on && deluge::ports::view::none_held() && !engine && clip != nullptr
 		    && clip->type == ClipType::INSTRUMENT) {
 			if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {

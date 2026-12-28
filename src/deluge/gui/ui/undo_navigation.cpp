@@ -5,6 +5,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_record.h"
 #include "gui/views/arranger_root.h"
@@ -249,7 +250,7 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 	// now (the revert may bring it back) takes no animation: they enter or change to that clip
 	const bool step_clip_held = !note.current_clip || step_clip_ != nullptr;
 	Animation whichAnimation = Animation::NONE;
-	if (note.update_visually && getCurrentUI() == getRootUI() && step_clip_held) {
+	if (note.update_visually && deluge::ports::view::root_takes_input() && step_clip_held) {
 
 		// Switching between session / arranger
 		if (made_in == kinds::kSession && deluge::ports::view::current_is(kinds::kArranger)) {
@@ -439,7 +440,8 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 			change_root(*made_in);
 		}
 		else {
-			getCurrentUI()->focusRegained();
+			// The view whose clip changed under it takes it up, as its focus coming back does.
+			deluge::gui::ui::shellRootView.focusRegained();
 			// if changing clips, the section / clip name may need to be refreshed on the display
 			renderUIsForOled();
 			// The view stays but its clip changed under it: the pads redraw for the clip now current
@@ -480,7 +482,7 @@ constexpr deluge::ports::view::Gestures kReversionGestures{
 /// An undo or redo runs only from an unobstructed root, in one of those modes, not while the root refuses it, and not
 /// during a record count-in or a stem export, whose modes the list does not name.
 bool reversionAllowed() {
-	if (const UI* ui = getCurrentUI(); ui != getRootUI() || (ui != nullptr && ui->refuses_reversion())) {
+	if (!deluge::ports::view::root_takes_input() || deluge::ports::view::root_refuses_reversion()) {
 		return false;
 	}
 	return deluge::ports::view::held_within(kReversionGestures) && !engine_mode_active();

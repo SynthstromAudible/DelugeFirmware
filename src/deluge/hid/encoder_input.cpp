@@ -28,6 +28,7 @@
 #include "hid/led/pad_timing.h"
 #include "libdeluge/encoder_io.h"
 #include "model/song/song.h"
+#include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/load/song_loader.h"
 
@@ -72,8 +73,8 @@ void tempoTurned(UI& ui, int8_t detents, bool encoder_pressed, bool shift_presse
 	// The shell's UIs hand every turn they do not take to the global controls themselves. With every UI taken down by a
 	// song load (the empty stack) nothing would: the turn goes to the global controls from here, so the tempo turns
 	// whatever is up, as `main`'s `interpretEncoders` turned it.
-	if (ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed) == ActionResult::NOT_DEALT_WITH && uiStackEmpty()
-	    && deluge::gui::ui::routeTempoTurn(detents)) {
+	if (ui.tempoEncoderAction(detents, encoder_pressed, shift_pressed) == ActionResult::NOT_DEALT_WITH
+	    && deluge::ports::view::between_songs() && deluge::gui::ui::routeTempoTurn(detents)) {
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 }
@@ -169,7 +170,7 @@ bool interpretEncoders() {
 			}
 		}
 		// With every UI taken down by a load, the select encoder sets the armed swap's loop count.
-		else if (uiStackEmpty()) {
+		else if (deluge::ports::view::between_songs()) {
 			songLoader.armedSelectEncoderAction(saturatedDelta);
 		}
 		else {

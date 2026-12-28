@@ -107,9 +107,8 @@ struct Rig {
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
 		fakelegacy::reset();
 		fakelegacyui::reset();
-		// The guest is the current UI, which is the precondition the real `UITimerManager` would
-		// have dispatched `timerCallback()` under -- and what `rearmTimer`'s guard reads.
-		fakelegacyui::current_ui = &guest;
+		// The guest is the current host, which the ui pass ticks -- and what `rearmTimer`'s guard reads.
+		guest.setOpen(true);
 	}
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
@@ -126,7 +125,6 @@ struct Rig {
 		// and `fakelegacyui::reset()` in the constructor is the belt to this file's braces.
 		fakelegacyui::on_transition_dispatch = nullptr;
 		fakelegacyui::on_browser_answer_delivery = nullptr;
-		fakelegacyui::current_ui = nullptr;
 	}
 
 	const SceneRegistry& fill() {

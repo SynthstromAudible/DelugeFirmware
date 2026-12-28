@@ -2,13 +2,11 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
@@ -19,6 +17,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/note_edit_seam.h"
+#include "ports/root_answers.h"
 #include "ports/view.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/play_request.h"
@@ -43,10 +42,9 @@ constexpr Gestures kNoteRecordingGestures{Gesture::Auditioning};
 constexpr Gestures kStutterGestures{Gesture::ClipHeld, Gesture::ArrangementRowHeld, Gesture::Auditioning};
 
 /// Whether the UI has no overlay up that an undo step is not meant for: it shows the root; or the note editor, the
-/// note-row editor, the pattern load or the scale list is up, whose edits are undoable. An empty stack (a song load)
-/// has no root: `getRootUI()` answers null against the empty-stack UI.
+/// note-row editor, the pattern load or the scale list is up, whose edits are undoable. A song load has no root.
 bool steps_allowed_by_ui() {
-	return getCurrentUI() == getRootUI() || deluge::ports::note_edit::note_editor_open()
+	return deluge::ports::view::root_takes_input() || deluge::ports::note_edit::note_editor_open()
 	       || deluge::ports::note_edit::note_row_editor_open() || patternLoadOpen() || scaleListOpen();
 }
 } // namespace
@@ -63,12 +61,12 @@ bool engine_mode_active() {
 }
 
 bool record_toggle_allowed() {
-	return deluge::ports::view::held_within({Gesture::Auditioning}) && !rootUIRefusesRecordToggle()
-	       && !stemExport.running();
+	return deluge::ports::view::held_within({Gesture::Auditioning})
+	       && !deluge::ports::view::root_refuses_record_toggle() && !stemExport.running();
 }
 
 bool midi_tap_allowed() {
-	return getCurrentUI() == getRootUI() && deluge::ports::view::none_held() && !engine_mode_active();
+	return deluge::ports::view::root_takes_input() && deluge::ports::view::none_held() && !engine_mode_active();
 }
 
 bool reversion_allowed() {
@@ -89,7 +87,7 @@ void end_save_hold() {
 }
 
 bool clip_minder_current() {
-	return getCurrentUI()->toClipMinder() != nullptr;
+	return deluge::ports::view::root_takes_input() && deluge::ports::view::root().clip_minder;
 }
 
 bool clip_view_current() {
@@ -114,7 +112,7 @@ bool root_is_song_or_arranger() {
 
 void exit_midi_transpose_scale_mode_if_idle() {
 	if (engine_mode_active() || !deluge::ports::view::none_held()
-	    || getRootUI()->getUIContextType() != UIType::INSTRUMENT_CLIP) {
+	    || deluge::ports::ui_context_type(deluge::ports::view::root().view) != UIType::INSTRUMENT_CLIP) {
 		return;
 	}
 	MIDITranspose::exitScaleModeForMIDITransposeClips();
@@ -138,7 +136,8 @@ deluge::project::PlayRequest play_request() {
 	if (arrangerHoldingInstance()) {
 		held = arrangerLastInteractedArrangementPos();
 	}
-	const bool idle = deluge::ports::view::held_within({Gesture::XEncoderHeld}) && getCurrentUI() == getRootUI();
+	const bool idle =
+	    deluge::ports::view::held_within({Gesture::XEncoderHeld}) && deluge::ports::view::root_takes_input();
 	return {.restart_shortcut = restart, .held_pos = held, .allow_count_in = idle};
 }
 

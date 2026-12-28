@@ -19,7 +19,6 @@
 #include "base/notify/notice_queue.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
@@ -135,7 +134,7 @@ void Screensaver::timerEvent() {
 	// `TimerName::SCREENSAVER` unarmed until the next `noteActivity()`, and this class must be ready
 	// the instant the guest closes. `noteActivity()` itself is left alone: it is idempotent against
 	// a screensaver that is not showing, and it is what re-arms both sides on a press.
-	if (getCurrentUI() == &shellHostUI) {
+	if (shellHostUI.isOpen()) {
 		if (active_) {
 			active_ = false;
 			OLED::markChanged();

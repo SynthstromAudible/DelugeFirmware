@@ -2,7 +2,7 @@
 /// @brief `SessionScene` on its own shell and through its root view: the grid layout's reach, the same-moment pads it
 ///        claims, MIDI learn through the root view, a status pad's launch log and a held section pad's repeats editor.
 
-#include "gui/ui/shell_root_view.h"
+#include "gui/ui/shell_guest_services.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -204,7 +204,7 @@ describe session_differential("scenes/session SessionScene on its shell and thro
 		side.feed(diff::Step::press(ButtonId::Learn, true), ++at);
 		side.feed(diff::Step::pad(16, 0, true), ++at);
 		(void)side.frame(at += 100);
-		expect(deluge::gui::ui::shellRootView.noteOnReceivedForMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), 1, 60, 100))
+		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(deluge::ui::test::learn_cable()), deluge::midi::Kind::NoteOn, 1, 60, 100))
 		    .to_be_true("the learn took it");
 		expect(clip->muteMIDICommand.containsSomething()).to_be_true("the clip's launch learned");
 		side.feed(diff::Step::pad(16, 0, false), ++at);

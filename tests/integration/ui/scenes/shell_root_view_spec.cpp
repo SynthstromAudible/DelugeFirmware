@@ -252,6 +252,20 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		audio_clip_scene().set_ports(kept);
 	});
 
+	it("takes the load's window down as it opens a root beneath, so the root takes input once the song is in", _ {
+		Guard guard;
+		Rig r;
+		expect(open_root(r)).to_be_true();
+		deluge::gui::ui::shellRuntime().shell().song_loading(true);
+		expect(deluge::ports::view::between_songs()).to_be_true();
+
+		deluge::gui::ui::shellRootView.openInBackground(deluge::ui::scenes::root_kind::kAudioClip);
+		expect(stack().depth()).to_equal(size_t{1});
+		expect(stack().root()->kind()).to_equal(deluge::ui::scenes::audio_clip::kAudioClipSceneKind);
+		expect(deluge::ports::view::between_songs()).to_be_false();
+		expect(deluge::ports::view::root_takes_input()).to_be_true();
+	});
+
 	it("keeps its scene under a menu the guest opens over it, and the guest closes back to it", _ {
 		Guard guard;
 		Rig r;
@@ -296,7 +310,7 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		Rig r;
 		expect(open_root(r)).to_be_true();
 		expect(deluge::gui::ui::shellRootView.toClipMinder()).not_().to_be_null();
-		expect(rootUIIsClipMinderScreen()).to_be_true();
+		expect(deluge::ports::view::root().clip_minder).to_be_true();
 		expect(deluge::gui::ui::shellRootView.getUIModControllableContext()).to_equal(UIModControllableContext::CLIP);
 		expect(deluge::gui::ui::shellRootView.supportsTriplets()).to_be_false();
 		expect(deluge::gui::ui::shellRootView.getUIType()).to_equal(UIType::AUDIO_CLIP);
@@ -471,7 +485,7 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		expect(open_performance_root(r)).to_be_true();
 		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIModControllableContext())).to_equal(static_cast<int>(UIModControllableContext::SONG));
 		expect(deluge::gui::ui::shellRootView.toClipMinder()).to_be_null();
-		expect(rootUIIsClipMinderScreen()).to_be_false();
+		expect(deluge::ports::view::root().clip_minder).to_be_false();
 		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
 		expect(r.f.song->persistentView.affectEntire).to_be_true();
@@ -1705,16 +1719,16 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		// An automation pad held (the automation editor's mode for it): the mixin does not audition.
 		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::NotesHeld);
 		const deluge::ui::shell::Gestures held_mode = deluge::ports::view::gestures();
-		(void)arrangerAuditionPadUnder(1, 64, &deluge::gui::ui::shellRootView);
+		(void)arrangerAuditionPadUnder(1, 64);
 		expect(kit_auditioning()).to_be_false("no audition");
-		(void)arrangerAuditionPadUnder(1, 0, &deluge::gui::ui::shellRootView);
+		(void)arrangerAuditionPadUnder(1, 0);
 		expect(deluge::ports::view::gestures().bits()).to_equal(held_mode.bits());
 		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::NotesHeld);
 		// MIDI learn: the synth's audition pad is a learn press of its input, not an audition.
 		deluge::ui::scenes::spec::stage({});
 		deluge::ui::scenes::services::MidiLearn& learn = deluge::gui::ui::sharedMidiLearn();
 		learn.begin();
-		(void)arrangerAuditionPadUnder(0, 64, &deluge::gui::ui::shellRootView);
+		(void)arrangerAuditionPadUnder(0, 64);
 		expect(static_cast<int>(learn.pressed().kind))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::INSTRUMENT_INPUT));
 		const auto* const held_input = learn.pressed().mapping
@@ -1722,7 +1736,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		                                   : nullptr;
 		expect(held_input != nullptr ? held_input->output_id : 0u)
 		    .to_equal(*currentSong->getOutputFromIndex(0)->id());
-		(void)arrangerAuditionPadUnder(0, 0, &deluge::gui::ui::shellRootView);
+		(void)arrangerAuditionPadUnder(0, 0);
 		expect(static_cast<int>(learn.pressed().kind))
 		    .to_equal(static_cast<int>(deluge::ui::scenes::services::LearnKind::NONE));
 		learn.end();

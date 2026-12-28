@@ -21,7 +21,6 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
@@ -30,7 +29,6 @@
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
-#include "io/midi/device_registry.h"
 #include "libdeluge/control_surface.h"
 #include "model/song/song.h"
 #include "ports/note_edit_seam.h"
@@ -56,33 +54,6 @@ void UI::modButtonAction(uint8_t whichButton, bool on) {
 
 void UI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
 	deluge::gui::ui::root_knobs::push(whichModEncoder, on);
-}
-
-bool UI::noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
-                                    int32_t velocity) {
-	if (!deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn)) {
-		return false;
-	}
-	deluge::gui::ui::learnNoteOn(deluge::midi::id_of(from.device()), channelOrZone, note, velocity);
-	return true;
-}
-
-bool UI::pcReceivedForMidiLearn(deluge::midi::GroupRef /*from*/, int32_t /*channel*/, int32_t /*program*/) {
-	// A program change learns nothing, but is taken while learning
-	return deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn);
-}
-
-bool UI::ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value) {
-	if (!deluge::ports::view::held(deluge::ports::view::Gesture::MidiLearn)) {
-		return false;
-	}
-	deluge::gui::ui::learnCc(deluge::midi::id_of(from.device()), channelOrZone, cc, value);
-	return true;
-}
-
-bool UI::pitchBendReceivedForMidiLearn(deluge::midi::GroupRef /*from*/, int32_t /*channel*/, uint8_t /*data1*/,
-                                       uint8_t /*data2*/) {
-	return false;
 }
 
 void UI::graphicsRoutine() {
@@ -221,11 +192,6 @@ RootUI* getRootUI() {
 	return layers().root();
 }
 
-bool rootUIIsClipMinderScreen() {
-	RootUI* const rootUI = getRootUI();
-	return rootUI != nullptr && rootUI->toClipMinder() != nullptr;
-}
-
 void seat_root_beneath(deluge::ports::view::RootKind kind) {
 	give_up_root_surface();
 	deluge::gui::ui::shellRuntime().seatRoot(kind, true);
@@ -296,11 +262,10 @@ bool openUI(UI* newUI) {
 	return success;
 }
 
-void refreshTripletsLed(UI& ui) {
-	RootUI* const root = getRootUI();
-	if (&ui == root && deluge::gui::ui::rootIsTimelineView()) {
-		indicator_leds::setLedState(IndicatorLED::TRIPLETS,
-		                            root->supportsTriplets() && currentSong->persistentView.tripletsOn);
+void refreshTripletsLed() {
+	if (deluge::ports::view::root_takes_input() && deluge::gui::ui::rootIsTimelineView()) {
+		indicator_leds::setLedState(IndicatorLED::TRIPLETS, deluge::gui::ui::shellRootView.supportsTriplets()
+		                                                        && currentSong->persistentView.tripletsOn);
 	}
 }
 
@@ -377,6 +342,18 @@ void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
 		if (!whichMainRows && !whichSideRows) {
 			break;
 		}
+	}
+}
+
+void rootNeedsRendering(uint32_t whichMainRows, uint32_t whichSideRows) {
+	if (RootUI* const root = layers().root(); root != nullptr) {
+		uiNeedsRendering(root, whichMainRows, whichSideRows);
+	}
+}
+
+void topNeedsRendering(uint32_t whichMainRows, uint32_t whichSideRows) {
+	if (UI* const top = layers().top(); top != nullptr) {
+		uiNeedsRendering(top, whichMainRows, whichSideRows);
 	}
 }
 
@@ -475,11 +452,6 @@ void doAnyPendingUIRendering() {
 		doAnyPendingGridRendering();
 		doAnyPendingOLEDRendering();
 	}
-}
-
-bool rootUIRefusesRecordToggle() {
-	const RootUI* const root = getRootUI();
-	return root != nullptr && root->refuses_record_toggle();
 }
 
 #if ENABLE_MATRIX_DEBUG

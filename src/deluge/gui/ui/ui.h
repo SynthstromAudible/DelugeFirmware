@@ -102,43 +102,6 @@ public:
 	virtual RootUI* toRootUI() { return nullptr; }
 
 	virtual void scrollFinished() {}
-	/// @name MIDI learn
-	/// `PlaybackHandler` offers each learnable message to the current UI before acting on it. The base answers are the
-	/// song view's learn: outside learn mode nothing is used; in learn mode a note-on, a program change and a CC go to
-	/// `View`'s learn and are used up; a pitch bend is never used. A UI with learn targets of its own overrides them.
-	/// @{
-
-	/// @brief Offer a note-on (never a note-off) for MIDI learn.
-	/// @param from          The device and group it arrived on.
-	/// @param channelOrZone The channel, or the MPE zone it belongs to.
-	/// @param note          The note number.
-	/// @param velocity      The velocity.
-	/// @return True when it was used for learn, so it does not also play.
-	virtual bool noteOnReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t note,
-	                                        int32_t velocity);
-	/// @brief Offer a program change for MIDI learn.
-	/// @param from    The device and group it arrived on.
-	/// @param channel The channel.
-	/// @param program The program number.
-	/// @return True when it was used for learn, so it is not offered to learned commands.
-	virtual bool pcReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, int32_t program);
-	/// @brief Offer a CC from a channel outside any MPE zone for MIDI learn.
-	/// @param from          The device and group it arrived on.
-	/// @param channelOrZone The channel, or the MPE zone it belongs to.
-	/// @param cc            The CC number.
-	/// @param value         The CC value.
-	/// @return True when it was used for learn, so it does not also act.
-	virtual bool ccReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channelOrZone, int32_t cc, int32_t value);
-	/// @brief Offer a pitch bend from a channel outside any MPE zone for MIDI learn.
-	/// @param from    The device and group it arrived on.
-	/// @param channel The channel.
-	/// @param data1   The bend's low seven bits.
-	/// @param data2   The bend's high seven bits.
-	/// @return True when it was used for learn, so it does not also bend.
-	virtual bool pitchBendReceivedForMidiLearn(deluge::midi::GroupRef from, int32_t channel, uint8_t data1,
-	                                           uint8_t data2);
-	/// @}
-
 	virtual bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
 		return false;
 	} // Returning false means obey UI under me
@@ -213,9 +176,9 @@ void closeUI(UI* ui);
 bool openUI(UI* newUI);
 /// @brief Whether @p ui is the root view or the open guest.
 bool isUIOpen(UI* ui);
-/// @brief The TRIPLETS LED as @p ui shows it, where @p ui is the root and one of `main`'s timeline views; nothing
-///        otherwise.
-void refreshTripletsLed(UI& ui);
+/// @brief The TRIPLETS LED as the root view shows it, while it takes input and is one of `main`'s timeline views;
+///        nothing otherwise.
+void refreshTripletsLed();
 /// @brief Take every UI down, as a song load or a song clear does before the outgoing song goes.
 ///
 /// The installed teardown hook (`setUITeardownHook`) runs first, while the stack is still whole.
@@ -225,10 +188,13 @@ void nullifyUIs();
 using UITeardownHook = void (*)();
 /// @brief Install @p hook, or none (null).
 void setUITeardownHook(UITeardownHook hook);
-bool rootUIIsClipMinderScreen();
 std::pair<uint32_t, uint32_t> getUIGreyoutColsAndRows();
 
 void uiNeedsRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
+/// @brief The root view's rows, as much of them as nothing over it draws; nothing with no root view up.
+void rootNeedsRendering(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
+/// @brief The rows of whichever of the guest and the root view is on top.
+void topNeedsRendering(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 void renderingNeededRegardlessOfUI(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
 void clearPendingUIRendering();
 
@@ -239,6 +205,3 @@ void retryMainPadRendering(uint32_t whichRows);
 void doAnyPendingUIRendering();
 
 void renderUIsForOled();
-
-/// @brief Whether the root UI's own state refuses RECORD's toggle of recording (`UI::refuses_record_toggle`).
-bool rootUIRefusesRecordToggle();
