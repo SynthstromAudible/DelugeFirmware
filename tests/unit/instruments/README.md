@@ -21,6 +21,7 @@ instrument tests, by file:
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
+| `param_collection_tests.cpp` | Every parameter collection of each kind of clip reached by each operation which goes through them all |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -281,6 +282,33 @@ clip is a bar of 16ths, its arp going up over 2 octaves (a kit's over 1, its key
 | `AClipArmedToStopStaysArmed` | A playing clip armed to stop stays armed through the freeze, undo and redo |
 | `UndoAfterNewRowsMovedOthersLeavesNoFrozenNotes` | Undo after new rows moved others in memory leaves no frozen notes behind |
 | `AnUnsyncedLockedRandomizerStartsAgainEachPass` | An unsynced arp's locked randomizer starts its sequence again each pass of a ping-pong clip, and is reset once frozen |
+
+## Parameter collections
+
+A clip's parameters, and a kit row's, are held in collections: a sound's unpatched and patched parameters, its patch
+cables and its expression, a kit's or an audio output's own parameters, and a MIDI clip's CCs. Many operations go
+through every collection a clip's parameters hold. `param_collection_tests.cpp` automates a parameter in every
+collection of a synth's clip, a kit's clip and its row, a MIDI clip, a CV clip and an audio clip, then runs each
+operation and checks every collection. A collection of a kind the tests give no parameter fails them all
+(`laneIdFor()`), so a new collection is checked by every test once it's given one.
+
+| Test | Shows |
+| --- | --- |
+| `EveryCollectionTakesAutomation` | Every collection takes automation, and the list of them all, where a new one shows first |
+| `AutomationInAnyOneCollectionIsPlayed` | Automation in any one collection makes its clip play automation, and none makes it play none, but a MIDI collection always says it may have some |
+| `PlaybackPlaysEveryCollection` | Setting a clip's position, and playing on from it, sets every collection's value from its automation |
+| `ShiftingAutomationShiftsEveryCollectionButExpression` | A clip's shift with its automation shifts every collection but MPE expression |
+| `ShiftingTheSequenceShiftsOnlyExpression` | A shift of a clip's notes shifts MPE expression, and no other collection |
+| `NudgingAutomationMovesEveryCollectionsNode` | A nudge at a position moves every collection's node there, expression's too |
+| `NudgingANotesRegionMovesEveryCollectionsNodeButExpressions` | A nudge of a note's region moves every collection's node there but expression's |
+| `ClearingAutomationClearsEveryCollectionButExpressionAndUndoRestoresThem` | Clearing a clip's automation clears every collection but expression, and undo restores them |
+| `ClearingTheSequenceClearsOnlyExpression` | Clearing a clip's notes clears expression, and no other collection |
+| `RepeatingAClipRepeatsEveryCollection` | Lengthening a clip with repeats repeats every collection's automation |
+| `ChoppingAClipTrimsEveryCollection` | Chopping a clip trims every collection, one left with a single value keeping it as its clip value |
+| `ACloneCopiesEveryCollection` | A clone has its own copy of every collection's automation |
+| `AFlattenedCloneOfAReversedClipReversesEveryCollection` | A reversed clip's flattened clone has every collection's automation reversed |
+| `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
+| `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
 
 ## How it's built
 
