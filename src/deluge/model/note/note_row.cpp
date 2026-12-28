@@ -243,6 +243,16 @@ void NoteRow::deleteOldDrumNames(bool shouldUpdatePointer) {
 	}
 }
 
+namespace {
+/// Moves the last of @p notes' range [@p first, @p last) back to where its position sorts among the others: a reversed
+/// repeat's wrapped note, written after the reversed notes it starts before.
+void sort_last_into_place(NoteVector& notes, int32_t first, int32_t last) {
+	for (int32_t i = last - 1; i > first && notes[i - 1].pos > notes[i].pos; --i) {
+		std::swap(notes[i - 1], notes[i]);
+	}
+}
+} // namespace
+
 // Post-clone flatten of a reversed sequence. The row was already deep-copied (copy ctor) reverse-agnostically;
 // here we reverse the notes + automation in place (only if this row effectively plays reversed) and collapse
 // the direction mode to OBEY_PARENT. Owned-move semantics: the notes are
@@ -308,6 +318,9 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 						newNote->anchor = oldNote->anchor;
 						newNote->iterance = oldNote->iterance;
 						newNote->fill = static_cast<uint8_t>(oldNote->fill);
+					}
+					if (numNotesBesidesWrapping < numNotes) {
+						sort_last_into_place(write_notes(), 0, numNotes);
 					}
 				}
 
@@ -2497,10 +2510,6 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					}
 
 					newPos += oldLoopLength * r;
-					if (newPos >= newLoopLength) {
-						break; // Crude way of stopping part-way through the final repeat if it was only a
-						       // partial one.
-					}
 
 					int32_t iNew = iNewWithinRepeat + numNotesBefore * r;
 					Note* newNote = &write_notes()[iNew];
@@ -2512,8 +2521,21 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 					newNote->anchor = oldNote->anchor;
 					newNote->iterance = oldNote->iterance;
 					newNote->fill = static_cast<uint8_t>(oldNote->fill);
-
-					highestNoteIndex = iNew;
+				}
+				const int32_t repeatStart = numNotesBefore * r;
+				if ((r & 1) && anyWrapping) {
+					sort_last_into_place(write_notes(), repeatStart, repeatStart + numNotesBefore);
+				}
+				// A partial final repeat keeps the notes that start before the new end, now they are in order
+				int32_t kept = 0;
+				while (kept < numNotesBefore && write_notes()[repeatStart + kept].pos < newLoopLength) {
+					++kept;
+				}
+				if (kept != 0) {
+					highestNoteIndex = repeatStart + kept - 1;
+				}
+				if (kept < numNotesBefore) {
+					break;
 				}
 			}
 		}
@@ -3598,6 +3620,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 				}
 			}
 
+			const int32_t repeatStart = insertIndex;
 			for (int32_t iNewWithinRepeat = 0; iNewWithinRepeat < numToInsert; iNewWithinRepeat++) {
 				int32_t iOld = numToInsert - 1 - iNewWithinRepeat - anyWrapping;
 				if (iOld < 0) {
@@ -3628,6 +3651,9 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 				newNote->anchor = oldNote->anchor;
 				newNote->iterance = oldNote->iterance;
 				newNote->fill = static_cast<uint8_t>(oldNote->fill);
+			}
+			if (anyWrapping) {
+				sort_last_into_place(write_notes(), repeatStart, insertIndex);
 			}
 		}
 

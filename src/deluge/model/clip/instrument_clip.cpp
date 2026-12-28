@@ -3667,13 +3667,11 @@ bool InstrumentClip::deleteSoundsWhichWontSound(Song* song) {
 						AudioEngine::retire(soundDrum);
 					}
 					else {
-						// MIDI and gate drums have no voices and are never in renderingDrums: there is
-						// nothing for the render to let go of, so destroy them directly.
+						// MIDI and gate drums have no voices and are never in renderingDrums, but the published
+						// track table may still name one: it leaves through the retire list too.
 						kit->removeDrum(drum);
-
-						void* toDealloc = dynamic_cast<void*>(drum);
-						drum->~Drum();
-						delugeDealloc(toDealloc);
+						drum->kit = nullptr;
+						AudioEngine::retire(drum);
 					}
 				}
 

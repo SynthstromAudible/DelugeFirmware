@@ -200,27 +200,27 @@ void refresh_topology_if_dirty(::Song& song) {
 		incoming_song = nullptr;
 		model::retire_swapped_out_publications(); // the outgoing song's, which nothing below may replace
 	}
+	// What this builds waits for the pass's batch (RowPublishing::publish()), which the render takes whole
 	if (refreshed_generation != generation) {
 		refresh_topology(song); // on a failure nothing below runs: the change stays unrefreshed for the next try
 		refreshed_generation = generation;
-		// Every instance write republished it; this brings in the outputs the list gained or lost, and the ids the
-		// refresh minted
-		model::publish_tracks(song);
+		// The outputs the list gained or lost, and the ids the refresh minted
+		model::stage_tracks(song);
 	}
-	else if (model::tracks_table_of(song) == nullptr) {
-		model::publish_tracks(song); // a song with no table yet (a load, a new song)
+	else if (model::newest_tracks(song) == nullptr) {
+		model::stage_tracks(song); // a song with no table yet (a load, a new song)
 	}
-	if (model::published_topology() == nullptr || model::published_generation() != *refreshed_generation) {
-		if (!model::publish_topology(song, *refreshed_generation)) {
+	if (model::newest_topology(song) == nullptr || model::newest_generation(song) != *refreshed_generation) {
+		if (!model::stage_topology(song, *refreshed_generation)) {
 			refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 		}
 	}
 }
 
-void publish_topology_at_operation_end(::Song& song) {
+void stage_topology_at_operation_end(::Song& song) {
 	const uint32_t generation = model::topology_generation();
-	if (refreshed_generation == generation && model::published_topology() != nullptr
-	    && model::published_generation() == generation) {
+	if (refreshed_generation == generation && model::newest_topology(song) != nullptr
+	    && model::newest_generation(song) == generation) {
 		return;
 	}
 	if (refreshed_generation != generation) {
@@ -228,7 +228,7 @@ void publish_topology_at_operation_end(::Song& song) {
 		refresh_topology(song); // on a failure nothing below runs: the next publish point tries again
 		refreshed_generation = generation;
 	}
-	if (!model::publish_topology(song, generation)) {
+	if (!model::stage_topology(song, generation)) {
 		refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 	}
 }
@@ -241,6 +241,9 @@ bool publish_incoming(::Song& song) noexcept {
 		return false;
 	};
 	try {
+		if (currentSong != nullptr) {
+			currentSong->live.rows.settle_staged(*currentSong); // the incoming snapshot and table take the slots
+		}
 		refresh_topology(song);
 		const uint32_t generation = model::topology_generation();
 		if (!model::publish_incoming_topology(song, generation) || !model::publish_incoming_tracks(song)) {
