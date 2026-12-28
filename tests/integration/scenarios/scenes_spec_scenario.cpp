@@ -29,6 +29,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/shell/shell.h"
@@ -267,7 +268,8 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	}
 	// A batch's topology snapshot and track table are taken with it, never left behind (model/note/row_publication.h)
 	const uint32_t declined = deluge::model::batch_parts_declined();
-	std::printf("BATCH-TAKE %s declined=%u\n", id, static_cast<unsigned>(declined));
+	std::printf("BATCH-TAKE %s declined=%u render_operation_ends=%u\n", id, static_cast<unsigned>(declined),
+	            static_cast<unsigned>(deluge::model::render_operation_ends()));
 	if (declined != 0 && g_exit == 0) {
 		g_exit = 1;
 	}

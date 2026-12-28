@@ -9,11 +9,13 @@
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/instrument.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/render_walk.h"
 #include "model/topology/topology_generation.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
@@ -26,6 +28,7 @@
 #include "project/note.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
+#include "storage/storage_manager.h"
 #include "support/card_access.h"
 #include "support/current_song.h"
 #include "support/instrument_clip_behaviour.h"
@@ -222,6 +225,20 @@ void settled(spec::SongFixture& f) {
 void end_topology_pass(spec::SongFixture& f) {
 	deluge::bridge::refresh_topology_if_dirty(*f.song);
 	(void)f.song->live.rows.publish(*f.song);
+}
+
+/// A MIDI track with no clip, added to @p f's song in one operation.
+Output* add_midi_track(spec::SongFixture& f) {
+	Instrument* const track = StorageManager::createNewNonAudioInstrument(OutputType::MIDI_OUT, 5, 0);
+	f.song->addOutput(track);
+	return track;
+}
+
+/// Whether an interaction-tier walk over @p f's outputs visits @p output.
+bool walk_visits(spec::SongFixture& f, const Output* output) {
+	bool found = false;
+	deluge::model::for_each_output(*f.song, [&](const Output& each) { found = found || &each == output; });
+	return found;
 }
 
 /// @p f's song current, everything it holds published and taken.
@@ -662,6 +679,56 @@ describe row_publication("an instrument clip's rows, published to the render one
 		                  deluge::model::tracks_direct_swaps() - tracks})
 		    .to_equal(std::tuple{0u, 0u});
 		start_window(f);
+		deluge::test::make_current(nullptr);
+	});
+
+	it("takes a pass's new track with its rows in the same block", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		current_and_settled(f);
+		Output* const track = add_midi_track(f);
+		end_topology_pass(f);
+		start_window(f);
+		expect(deluge::model::published_topology_names(track)).to_be_true();
+		expect(deluge::model::published_tracks()->find(*track)).not_().to_be_null();
+		deluge::test::make_current(nullptr);
+	});
+
+	it("walks an output an operation added before its pass ends", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		current_and_settled(f);
+		Output* const track = add_midi_track(f);
+		expect(walk_visits(f, track)).to_be_true();
+		expect(deluge::model::published_topology_names(track)).to_be_false();
+		end_topology_pass(f);
+		start_window(f);
+		deluge::test::make_current(nullptr);
+	});
+
+	it("adds a track in an operation without swapping the topology or table in at its end", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		current_and_settled(f);
+		const uint32_t topology = deluge::model::topology_direct_swaps();
+		const uint32_t tracks = deluge::model::tracks_direct_swaps();
+		(void)add_midi_track(f);
+		expect(std::tuple{deluge::model::topology_direct_swaps() - topology,
+		                  deluge::model::tracks_direct_swaps() - tracks})
+		    .to_equal(std::tuple{0u, 0u});
+		end_topology_pass(f);
+		start_window(f);
+		deluge::test::make_current(nullptr);
+	});
+
+	it("promotes an incoming song with the outgoing song's batch still staged", _ {
+		spec::SongFixture a = spec::make_synth_song();
+		spec::SongFixture b = spec::make_synth_song();
+		current_and_settled(a);
+		const uint32_t unpublished = deluge::model::swaps_unpublished();
+		deluge::model::note_topology_change();
+		end_topology_pass(a); // a's batch, staged
+		expect(deluge::model::incoming_held()).to_be_true(); // the staged slot holds a's snapshot
+		deluge::test::make_current(b.song); // publishes b incoming and promotes it, as a load's swap does
+		expect(deluge::model::published_topology()->song).to_equal(static_cast<const Song*>(b.song));
+		expect(deluge::model::swaps_unpublished() - unpublished).to_equal(0u);
 		deluge::test::make_current(nullptr);
 	});
 });

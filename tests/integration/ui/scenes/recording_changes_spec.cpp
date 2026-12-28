@@ -617,6 +617,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
 		const std::size_t before = row.notes().size();
+		f.song->live.rows.settle(*f.song); // the drum's row reaches the render with its pass's batch
 		deluge::memory::noteRenderBlock(true);
 		expect(f.clip->beginLinearRecording(stack, 0)).to_equal(Error::NONE);
 		deluge::memory::noteRenderBlock(false);

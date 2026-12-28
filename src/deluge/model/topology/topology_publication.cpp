@@ -58,6 +58,9 @@ std::atomic<uint32_t> incoming_gen{0};
 /// [interaction] The snapshot the pass rebuilt, waiting for its batch, and the generation it reflects.
 std::unique_ptr<TopologySnapshot> held;
 uint32_t held_gen{0};
+/// Whether a snapshot is held: set before the held snapshot, cleared after it is staged or let go, so the render,
+/// which reads it, never sees neither it nor the staged one while a snapshot newer than the published one waits.
+std::atomic<bool> snapshot_held{false};
 /// [interaction] The generation the snapshot staged with the waiting batch reflects, and whether the staged snapshot is
 /// a batch's (or an incoming song's, whose generation is incoming_gen).
 uint32_t staged_gen{0};
@@ -150,6 +153,11 @@ bool publish_topology(::Song& song, uint32_t generation) {
 
 void clear_published_topology() {
 	swap_in(nullptr);
+	// A held snapshot is the going song's too: none is left for a reader off the render to find
+	if (held != nullptr) {
+		held.reset();
+		snapshot_held.store(false, std::memory_order_release);
+	}
 }
 
 bool stage_topology(::Song& song, uint32_t generation) {
@@ -167,7 +175,9 @@ bool stage_topology(::Song& song, uint32_t generation) {
 #endif
 		return false;
 	}
-	held = std::make_unique<TopologySnapshot>(std::move(*built));
+	auto next = std::make_unique<TopologySnapshot>(std::move(*built));
+	snapshot_held.store(true, std::memory_order_release);
+	held = std::move(next);
 	held_gen = generation;
 	return true;
 }
@@ -194,6 +204,7 @@ std::optional<uint32_t> stage_held_topology() noexcept {
 	staged_gen = held_gen;
 	staged_with_batch = true;
 	g_topology.stage(decltype(g_topology)::Owned{held.release()});
+	snapshot_held.store(false, std::memory_order_release);
 	return staged_gen;
 }
 
@@ -221,7 +232,18 @@ void discard_staged_topology() {
 void drop_held_topology() noexcept {
 	if (held != nullptr) {
 		held.reset();
+		snapshot_held.store(false, std::memory_order_release);
 		note_topology_change();
+	}
+}
+
+bool topology_behind_newest() noexcept {
+	return snapshot_held.load(std::memory_order_acquire) || g_topology.staged() != nullptr;
+}
+
+void drop_held_topology_naming(const void* object) noexcept {
+	if (held != nullptr && (held->song == object || snapshot_names(*held, object))) {
+		drop_held_topology();
 	}
 }
 
@@ -431,7 +453,10 @@ void note_mismatch_site() noexcept {
 } // namespace
 
 void check_topology_shadow(const ::Song& song) noexcept {
-	const TopologySnapshot* snapshot = published_topology();
+	if (memory::onRenderTier() && topology_behind_newest()) {
+		return; // the render reads the snapshot its last batch carried: a newer one waits for the next take
+	}
+	const TopologySnapshot* snapshot = memory::onRenderTier() ? published_topology() : newest_topology(song);
 	if (snapshot == nullptr || snapshot->song != &song) {
 		missing.fetch_add(1, std::memory_order_relaxed);
 		return;

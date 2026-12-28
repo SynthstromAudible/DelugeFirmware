@@ -36,8 +36,8 @@ namespace deluge::model {
 /// @return Whether a snapshot was published.
 [[nodiscard]] bool publish_topology(::Song& song, uint32_t generation);
 
-/// @brief [interaction] Withdraws the published snapshot, retiring it: an object it names, or its whole song, is
-///        going. The next publish point publishes again.
+/// @brief [interaction] Withdraws the published snapshot, retiring it, and lets a held one go: an object it names, or
+///        its whole song, is going. The next publish point publishes again.
 void clear_published_topology();
 
 /// @brief [interaction] Builds @p song's snapshot from its records into the incoming slot, for the swap that makes it
@@ -115,6 +115,14 @@ void discard_staged_topology();
 
 /// @brief [interaction] Lets the held snapshot go, noting a change so the next pass builds it again.
 void drop_held_topology() noexcept;
+
+/// @brief [interaction] Lets the held snapshot go if it names @p object (an output, a clip or a song), which is
+/// leaving:
+///        one that does not stays the newest.
+void drop_held_topology_naming(const void* object) noexcept;
+
+/// @return [either tier] Whether a snapshot newer than the published one waits, held or staged.
+[[nodiscard]] bool topology_behind_newest() noexcept;
 
 /// @brief [interaction] The newest snapshot of @p song: the held one, else the staged one, else the published one.
 /// @param song The song the caller walks.

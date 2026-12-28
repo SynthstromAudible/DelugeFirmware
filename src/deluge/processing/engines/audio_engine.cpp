@@ -2407,7 +2407,7 @@ namespace {
 void republish_without(const void* object, bool republish_tracks = true) {
 	// A waiting batch first: what it carries was built before @p object left its list, and may name it
 	if (currentSong != nullptr) {
-		currentSong->live.rows.settle_staged(*currentSong);
+		currentSong->live.rows.settle_staged(*currentSong, object);
 	}
 	deluge::model::republish_topology_without(object);
 	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going

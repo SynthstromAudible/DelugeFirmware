@@ -117,7 +117,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		expect(walked(*kit)).to_equal(std::vector<Drum*>{c, a});
 	});
 
-	it("the render reads a kit's drums from the published table, a row added while it plays at once", _ {
+	it("the render reads a kit's drums from the published table, a row added while it plays from the block after its pass", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		auto* kit = static_cast<Kit*>(f.instrument);
 		GateDrum* a = spec::add_drum<GateDrum>(f);
@@ -136,6 +136,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		const std::vector<Drum*> published =
 		    track != nullptr ? std::vector<Drum*>(track->rows.begin(), track->rows.end()) : std::vector<Drum*>{};
 		const uint32_t reads_before = deluge::model::render_rows_view_reads();
+		f.song->live.rows.settle(*f.song); // the pass end hands the table over, and the next block's top takes it
 		std::vector<Drum*> rendered;
 		{
 			const deluge::memory::RenderBlock block;

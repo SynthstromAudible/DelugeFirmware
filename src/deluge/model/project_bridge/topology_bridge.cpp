@@ -217,10 +217,10 @@ void refresh_topology_if_dirty(::Song& song) {
 	}
 }
 
-void publish_topology_at_operation_end(::Song& song) {
+void stage_topology_at_operation_end(::Song& song) {
 	const uint32_t generation = model::topology_generation();
-	if (refreshed_generation == generation && model::published_topology() != nullptr
-	    && model::published_generation() == generation) {
+	if (refreshed_generation == generation && model::newest_topology(song) != nullptr
+	    && model::newest_generation() == generation) {
 		return;
 	}
 	if (refreshed_generation != generation) {
@@ -228,7 +228,7 @@ void publish_topology_at_operation_end(::Song& song) {
 		refresh_topology(song); // on a failure nothing below runs: the next publish point tries again
 		refreshed_generation = generation;
 	}
-	if (!model::publish_topology(song, generation)) {
+	if (!model::stage_topology(song, generation)) {
 		refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 	}
 }

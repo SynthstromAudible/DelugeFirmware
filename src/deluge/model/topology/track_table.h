@@ -105,6 +105,9 @@ void discard_staged_tracks();
 /// @brief [interaction] Lets the held table go, noting a change so the next pass builds it again.
 void drop_held_tracks() noexcept;
 
+/// @return [either tier] Whether a table newer than the published one waits, held or staged.
+[[nodiscard]] bool tracks_behind_newest() noexcept;
+
 /// @brief [interaction] The newest table of @p song: the held one, else the staged one, else the published one.
 [[nodiscard]] const TrackTable* newest_tracks(const ::Song& song) noexcept;
 
@@ -142,6 +145,8 @@ void retire_swapped_out_tracks();
 [[nodiscard]] bool incoming_tracks_held() noexcept;
 /// @brief Whether a table a swap moved out waits for the interaction tier to retire it.
 [[nodiscard]] bool swapped_out_tracks_held() noexcept;
+/// @brief Outermost record operations that ended on the render: each noted a change for the next pass.
+[[nodiscard]] uint32_t render_operation_ends() noexcept;
 /// @brief Tables swapped straight into the published slot on the interaction tier (not taken with a batch).
 [[nodiscard]] uint32_t tracks_direct_swaps() noexcept;
 #endif

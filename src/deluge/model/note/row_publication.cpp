@@ -351,7 +351,7 @@ void RowPublishing::gone(InstrumentClip& clip) {
 	}
 }
 
-void RowPublishing::settle_staged(::Song& song) noexcept {
+void RowPublishing::settle_staged(::Song& song, const void* leaving) noexcept {
 	{
 		const AudioExcludedSection section;
 		if (batch_.displaced_held()) {
@@ -365,7 +365,13 @@ void RowPublishing::settle_staged(::Song& song) noexcept {
 		take(song);
 	}
 	if (!memory::onRenderTier()) {
-		drop_held_topology(); // the interaction tier's: the next pass builds them again
+		// The interaction tier's: the next pass builds what is let go of again
+		if (leaving == nullptr) {
+			drop_held_topology();
+		}
+		else {
+			drop_held_topology_naming(leaving);
+		}
 		drop_held_tracks();
 	}
 }

@@ -68,9 +68,10 @@ inline void mark_topology_dirty(std::source_location where = std::source_locatio
 void refresh_topology_if_dirty(::Song& song);
 
 /// @brief [interaction] At the end of a write to the current song's lists (RecordOperation): refreshes the records
-///        and rebases the lanes when a change was noted, and publishes the snapshot, before the render resumes.
+///        and rebases the lanes when a change was noted, and holds the snapshot for the pass's batch, which the render
+///        takes whole; readers off the render read it at once.
 /// @param song The current song.
-void publish_topology_at_operation_end(::Song& song);
+void stage_topology_at_operation_end(::Song& song);
 
 /// @brief [interaction] Before a swap makes @p song current: refreshes its records and publishes its snapshot and
 ///        table into the incoming slots, so the render reads them from the swap's first block on.

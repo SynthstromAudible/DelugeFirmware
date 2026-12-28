@@ -56,6 +56,7 @@ std::atomic<uint32_t> g_depth{0};
 std::atomic<uint32_t> g_agreed{0};
 std::atomic<uint32_t> g_mismatches{0};
 std::atomic<uint32_t> g_publishes{0};
+std::atomic<uint32_t> g_render_operation_ends{0};
 #endif
 
 } // namespace
@@ -165,13 +166,21 @@ void publish_tracks(::Song& song) noexcept {
 namespace {
 /// [interaction] The table the pass rebuilt, waiting for its batch.
 std::unique_ptr<TrackTable> held_table;
+/// Whether a table is held: set before the held table, cleared after it is staged or let go, so the render, which
+/// reads it, never sees neither it nor the staged one while a table newer than the published one waits.
+std::atomic<bool> table_held{false};
 } // namespace
 
 void stage_tracks(::Song& song) noexcept {
 	try {
-		held_table = build_table(song);
+		std::unique_ptr<TrackTable> table = build_table(song);
+		table_held.store(true, std::memory_order_release);
+		held_table = std::move(table);
 	} catch (...) {
-		publish_tracks(song); // no room to build one: withdrawn, as a publish out of memory leaves it
+		// No room to build one: withdrawn, as a publish out of memory leaves it, after any batch whose table would
+		// otherwise be taken over the withdrawal
+		song.live.rows.settle_staged(song);
+		publish_tracks(song);
 	}
 }
 
@@ -196,6 +205,7 @@ bool stage_held_tracks() noexcept {
 		return false;
 	}
 	g_tracks.stage(decltype(g_tracks)::Owned{held_table.release()});
+	table_held.store(false, std::memory_order_release);
 	return true;
 }
 
@@ -215,8 +225,13 @@ void discard_staged_tracks() {
 void drop_held_tracks() noexcept {
 	if (held_table != nullptr) {
 		held_table.reset();
+		table_held.store(false, std::memory_order_release);
 		note_topology_change();
 	}
+}
+
+bool tracks_behind_newest() noexcept {
+	return table_held.load(std::memory_order_acquire) || g_tracks.staged() != nullptr;
 }
 
 const TrackTable* newest_tracks(const ::Song& song) noexcept {
@@ -255,6 +270,10 @@ bool incoming_tracks_held() noexcept {
 
 bool swapped_out_tracks_held() noexcept {
 	return g_tracks.displaced_held();
+}
+
+uint32_t render_operation_ends() noexcept {
+	return g_render_operation_ends.load(std::memory_order_relaxed);
 }
 
 uint32_t tracks_direct_swaps() noexcept {
@@ -357,16 +376,23 @@ RecordOperation::~RecordOperation() {
 	// change to the lists is refreshed into the records and published with the table before the render resumes, unless
 	// a whole operation (an Edit, an undo, a take) is open: its end publishes them, its model whole again.
 	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
-		song_->live.rows.settle_staged(*song_); // a waiting batch before what this publishes, never after it
-		if (deluge_tier_current() == DELUGE_TIER_INTERACTION && !memory::onRenderTier()
-		    && !modulation::laneOperationOpen()) {
+		if (memory::onRenderTier()) {
+			// The render builds nothing: the next pass's refresh rebuilds the snapshot and table
+			note_topology_change();
+#ifdef DELUGE_HOST
+			g_render_operation_ends.fetch_add(1, std::memory_order_relaxed);
+#endif
+			return;
+		}
+		// Held for the pass's batch, which the render takes whole; readers off the render read them at once
+		if (deluge_tier_current() == DELUGE_TIER_INTERACTION && !modulation::laneOperationOpen()) {
 			try {
-				bridge::publish_topology_at_operation_end(*song_);
+				bridge::stage_topology_at_operation_end(*song_);
 			} catch (...) {
 				// No room to refresh: the change stays noted for the next publish point
 			}
 		}
-		publish_tracks(*song_);
+		stage_tracks(*song_);
 	}
 }
 
@@ -483,6 +509,9 @@ bool track_table_agrees(const ::Song& song) noexcept {
 void check_track_shadow(const ::Song& song) noexcept {
 	if (tracks_table_of(song) == nullptr || g_depth.load(std::memory_order_relaxed) != 0) {
 		return;
+	}
+	if (memory::onRenderTier() && tracks_behind_newest()) {
+		return; // the render reads the table its last batch carried: a newer one waits, checked off the render
 	}
 	(track_table_agrees(song) ? g_agreed : g_mismatches).fetch_add(1, std::memory_order_relaxed);
 }
