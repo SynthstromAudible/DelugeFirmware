@@ -88,8 +88,9 @@ public:
 	ArpeggiatorSettings defaultArpSettings;
 
 	/// For a pad or key released while a note is recorded on its row (InstrumentClip::recordNoteOff()): whether its
-	/// note-off is to wait, as the sustain pedal is holding the note on. It's recorded as the pedal is released
-	/// (ccReceivedFromInputMIDIChannel()), or as the note is struck again (recordHeldBackNoteOff()).
+	/// note-off is to wait, as the sustain pedal is holding the note on and MIDI > Latch > Mode is Hold Note Off. It's
+	/// recorded as the pedal is released (ccReceivedFromInputMIDIChannel()), or as the note is struck again
+	/// (recordHeldBackNoteOff()).
 	bool holdBackRecordedNoteOff(int32_t note, int32_t velocity);
 	/// For a note being recorded on modelStack's row (InstrumentClip::recordNoteOn()): records the note-off the pedal
 	/// was holding back for the row's note before, if there is one, as striking the note again ends the note it held.

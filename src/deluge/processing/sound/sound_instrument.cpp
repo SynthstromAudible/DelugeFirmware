@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "dsp/stereo_sample.h"
 #include "gui/views/view.h"
+#include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
@@ -138,7 +139,8 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 }
 
 bool SoundInstrument::holdBackRecordedNoteOff(int32_t note, int32_t velocity) {
-	if (!sustainPedalDown) {
+	// Only MIDI > Latch > Mode's Hold Note Off has the sustain hold recorded notes on. Record Automation doesn't yet.
+	if (!sustainPedalDown || midiEngine.midiLatchMode != MIDILatchMode::HOLD_NOTE_OFF) {
 		return false;
 	}
 	heldBackNoteOffs_[static_cast<int16_t>(note)] = {.velocity = static_cast<uint8_t>(velocity)};
