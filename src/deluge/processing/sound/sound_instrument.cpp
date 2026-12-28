@@ -113,8 +113,8 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 		if (modelStack && modelStack->song) {
 			const bool shouldRecordNotes =
 			    playbackHandler.shouldRecordNotesNow() && modelStack->song->isOutputActiveInArrangement(this);
-			for (auto [note, velocity] : heldBackNoteOffs_) {
-				recordNoteOffIntoActiveClip(modelStack, note, velocity, shouldRecordNotes);
+			for (auto [note, info] : heldBackNoteOffs_) {
+				recordNoteOffIntoActiveClip(modelStack, note, info.velocity, shouldRecordNotes);
 			}
 		}
 		heldBackNoteOffs_.clear();
@@ -140,7 +140,7 @@ bool SoundInstrument::holdBackRecordedNoteOff(int32_t note, int32_t velocity) {
 	if (!sustainPedalDown) {
 		return false;
 	}
-	heldBackNoteOffs_[static_cast<int16_t>(note)] = static_cast<uint8_t>(velocity);
+	heldBackNoteOffs_[static_cast<int16_t>(note)] = {.velocity = static_cast<uint8_t>(velocity)};
 	return true;
 }
 
@@ -150,7 +150,7 @@ void SoundInstrument::recordHeldBackNoteOff(ModelStackWithTimelineCounter* model
 	if (held == heldBackNoteOffs_.end()) {
 		return;
 	}
-	const int32_t velocity = held->second;
+	const int32_t velocity = held->second.velocity;
 	heldBackNoteOffs_.erase(held);
 	recordNoteOffIntoActiveClip(modelStack, note, velocity, shouldRecordNotes);
 }

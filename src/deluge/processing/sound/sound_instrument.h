@@ -93,6 +93,7 @@ private:
 	                           bool shouldRecordNotes) override;
 
 	/// The notes being recorded whose keys were released with the sustain pedal down, and their release velocities:
-	/// they end as the pedal is released (ccReceivedFromInputMIDIChannel()), or as their key is struck again.
-	deluge::fast_map<int16_t, uint8_t> heldBackNoteOffs_;
+	/// they end as the pedal is released (ccReceivedFromInputMIDIChannel()), or as their key is struck again. The map
+	/// is the type of earlyNotes's, so it shares that's code.
+	deluge::fast_map<int16_t, EarlyNoteInfo> heldBackNoteOffs_;
 };
