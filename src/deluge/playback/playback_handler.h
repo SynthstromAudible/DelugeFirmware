@@ -111,6 +111,10 @@ public:
 	void forceResetPlayPos(Song* song, bool restartingPlaybackAtBeginning = false,
 	                       const deluge::project::PlayRequest& request = {});
 	void expectEvent();
+	/// @brief [render] Bring the next-event schedule forward to the next swung tick, if one is due: the render tier's
+	/// own, which reaches nothing of the interaction tier's edit path (expectEvent's other arm, which the placement
+	/// walk cannot tell apart at link time).
+	void expectEventRendered();
 	void setMidiInClockEnabled(bool newValue);
 	int32_t getActualArrangementRecordPos();
 	int32_t getArrangementRecordPosAtLastActionedSwungTick();

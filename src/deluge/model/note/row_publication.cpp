@@ -25,6 +25,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
 #include "project/row_access.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
@@ -288,7 +289,7 @@ void RowPublishing::take(::Song& song) noexcept {
 		if (entry.expect) {
 			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
 			entry.clip->ticksTilNextNoteRowEvent = 0;
-			entry.clip->Clip::expectEvent();
+			playbackHandler.expectEventRendered();
 		}
 	}
 }
