@@ -27,9 +27,9 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
-#include "synth/sources/source_state.h"
 
 import std.compat;
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 namespace {
@@ -43,7 +43,7 @@ namespace {
 
 /// Slot @p source set to @p type: ranges of the other kind keep only their top notes (one open range where there are
 /// none), otherwise the slot takes @p held.
-void apply_osc_type(SourceState& source, OscType type, std::span<const synth::SourceRange> held,
+void apply_osc_type(SourceState& source, OscType type, std::span<const state::SourceRange> held,
                     bool held_are_wavetable) {
 	source.osc_type = type;
 	const bool plays_ranges = type == OscType::Sample || type == OscType::Wavetable;
@@ -57,7 +57,7 @@ void apply_osc_type(SourceState& source, OscType type, std::span<const synth::So
 	}
 	else {
 		source.ranges.clear();
-		for (const synth::SourceRange& range : held) {
+		for (const state::SourceRange& range : held) {
 			source.ranges.push_back(range_state_of(range));
 		}
 	}
@@ -99,7 +99,7 @@ SoundState switch_engine(SoundState state, SynthMode mode) {
 	return state;
 }
 
-SoundState switch_source(SoundState state, SourceId id, OscType type, std::span<const synth::SourceRange> held,
+SoundState switch_source(SoundState state, SourceId id, OscType type, std::span<const state::SourceRange> held,
                          bool held_are_wavetable) {
 	edit_slot(state, slot_index(id),
 	          [&](SlotEdit& edit) { apply_osc_type(edit.source, type, held, held_are_wavetable); });

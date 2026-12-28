@@ -26,7 +26,6 @@
 #include "processing/sound/sound.h"
 #include "support/menu_context.h"
 #include "support/menu_engine.h"
-#include "synth/modulation/envelope_state.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/sound_env.h"
@@ -47,12 +46,13 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.ui.l10n;
+import deluge.instruments.classic.state;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
+using deluge::instruments::classic::state::EnvelopeMode;
 using deluge::plugin::ParamKind;
-using deluge::synth::EnvelopeMode;
 using menu::MenuContext;
 using menu::Node;
 
@@ -67,7 +67,7 @@ struct SynthSong {
 	void set(std::string_view path, std::string_view word) const {
 		sound_setting(*spec::menu_engine(ctx(), *song.song).sound, path, word);
 	}
-	[[nodiscard]] deluge::synth::EnvelopeState envelope(size_t e) const {
+	[[nodiscard]] deluge::instruments::classic::state::EnvelopeState envelope(size_t e) const {
 		return deluge::instruments::classic::envelope(spec::menu_engine(ctx(), *song.song).sound->state(), e);
 	}
 };
@@ -140,8 +140,8 @@ describe envelope_menu("an envelope's page", ${
 		menu::bindings::write(nodes::env1_mode, s.ctx(), 3);
 		menu::bindings::write(nodes::env1_curve, s.ctx(), -50);
 		menu::bindings::write(nodes::env1_follow, s.ctx(), 1);
-		expect(s.envelope(0)).to_equal(deluge::synth::EnvelopeState{
-		    .mode = EnvelopeMode::Mpe, .follow = deluge::synth::EnvelopeFollow::Y, .curve = -50});
+		expect(s.envelope(0)).to_equal(deluge::instruments::classic::state::EnvelopeState{
+		    .mode = EnvelopeMode::Mpe, .follow = deluge::instruments::classic::state::EnvelopeFollow::Y, .curve = -50});
 		const menu::IntRange range = menu::bindings::range(nodes::env1_curve, s.ctx());
 		expect(range.min).to_equal(-50);
 		expect(range.max).to_equal(50);

@@ -16,7 +16,6 @@
  */
 #include "instruments/classic/words.h"
 #include "synth/engines/engine_set.h"
-#include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
 
 #include <array>
@@ -28,16 +27,17 @@
 #include <variant>
 
 #include "synth/sources/backend.h"
-#include "synth/sources/source_state.h"
 #include "synth/table_rows.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::state;
 using deluge::instruments::classic::parse_synth_mode;
 using deluge::instruments::classic::to_string;
 

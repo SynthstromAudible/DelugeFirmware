@@ -23,7 +23,6 @@
 #include "synth/sources/backend.h"
 #include "synth/sources/source_blocks.h"
 #include "synth/sources/source_slot.h"
-#include "synth/sources/source_state.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
@@ -36,6 +35,7 @@ import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.osc;
 import deluge.synth.engine;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 using namespace deluge;
 
@@ -386,7 +386,7 @@ bool FMEngine::note_on(const EngineNote& note) {
 	for (int32_t u = 0; u < num_unison; u++) {
 		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 			const uint32_t retrigger_phase = note.config->engine.modulators[m].retrigger_phase;
-			if (retrigger_phase != kFreeRunningPhase) {
+			if (retrigger_phase != instruments::classic::state::kFreeRunningPhase) {
 				// The retrigger phase's word is the phase it adds
 				modulator_phase_[u][m] = UQ<32>::from_raw(initial_phase + retrigger_phase);
 			}

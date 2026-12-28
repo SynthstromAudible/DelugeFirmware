@@ -23,11 +23,7 @@
 #include "support/printers/fixed_point_printer.h"
 #include "support/printers/list_printer.h"
 #include "support/printers/optional_printer.h"
-#include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/voice/voicing_state.h"
 
 #include <cstddef>
 #include <format>
@@ -36,6 +32,8 @@
 #include <utility>
 #include <variant>
 
+import deluge.instruments.classic.state;
+
 /// @file
 /// @brief Printers for a sound's record and its components' states, every field, an enum as its number.
 ///
@@ -43,7 +41,7 @@
 /// as its address. The operators live in the values' own namespace so that lookup finds them from inside CppSpec.
 /// Every spec that compares these types includes this header: whether a type streams is decided once per type in a
 /// binary, so a spec linked with others that print the same type must agree with them.
-namespace deluge::synth {
+namespace deluge::instruments::classic::state {
 
 /// @brief Prints a DX7 patch as its 156 voice bytes, its engine mode and its random detune.
 inline std::ostream& operator<<(std::ostream& os, const DxPatch& p) {
@@ -142,7 +140,7 @@ inline std::ostream& operator<<(std::ostream& os, const FmState& s) {
 }
 
 /// @brief Prints whichever engine plays.
-inline std::ostream& operator<<(std::ostream& os, const EngineState& s) {
+inline std::ostream& operator<<(std::ostream& os, const synth::EngineState& s) {
 	std::visit([&](const auto& engine) { os << engine; }, s);
 	return os;
 }
@@ -165,7 +163,7 @@ inline std::ostream& operator<<(std::ostream& os, const LfoState& l) {
 	                         std::to_underlying(l.sync_type), std::to_underlying(l.sync_level));
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::state
 
 namespace deluge::instruments::classic {
 

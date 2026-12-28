@@ -23,10 +23,10 @@
 #include "synth/modulation/envelope.h"
 #include <cstdint>
 
-#include "synth/modulation/envelope_state.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.state;
 
 namespace {
 using Stage = Envelope::Stage;
@@ -40,7 +40,7 @@ constexpr uint32_t kRate = 65536;     // a moderate per-sample rate (a stage spa
 int32_t render(Envelope& env, uint32_t attack, uint32_t decay, uint32_t sustain, uint32_t release) {
 	return env
 	    .render(kBlock, attack, decay, deluge::dsp::Q<31>::from_raw(static_cast<int32_t>(sustain)), release,
-	            deluge::synth::EnvelopeState{}, deluge::dsp::Q<31>{})
+	            deluge::instruments::classic::state::EnvelopeState{}, deluge::dsp::Q<31>{})
 	    .raw();
 }
 

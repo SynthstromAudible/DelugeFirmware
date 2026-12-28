@@ -16,6 +16,9 @@ sound's record (`record_edit.h`), what its voices read each block (`block_facts.
 - `deluge.instruments.classic.types` (`types.cppm`, `types/`): its words: the oscillator types, the synth modes,
   polyphony, the LFO and sample repeat types, the MIDI characteristics a voice keeps, and the sound's counts (sources,
   envelopes, modulators, unison parts, LFO slots, bend ranges).
+- `deluge.instruments.classic.state` (`state.cppm`, `state/`): its persistent state, what the codec writes and the
+  model reads: each source's (`:source`), each engine's (`:engine`), the voicing's (`:voicing`), and the envelopes'
+  (`:envelope`) and LFOs' (`:lfo`) settings.
 
 Rules:
 - Include only `plugin/`, `effects/`, `host/chains/`, `serialization/`, `base/panic.h`, `base/numeric/`, the

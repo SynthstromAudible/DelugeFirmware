@@ -1,7 +1,7 @@
 #include "synth/modulation/lfo.h"
-#include "synth/modulation/lfo_state.h"
 import deluge.dsp.core;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace {
 using deluge::dsp::UQ;
@@ -63,12 +63,12 @@ void LFO::emplace_wave(deluge::instruments::classic::types::LFOType type) {
 // LFO2 always starts from the negative extreme (it triggers per note-on), but LFO1
 // has historically waveform-specific behaviour when synced.
 
-void LFO::set_local_initial_phase(const deluge::synth::LfoState& config) {
+void LFO::set_local_initial_phase(const deluge::instruments::classic::state::LfoState& config) {
 	emplace_wave(config.shape); // fresh wave → accumulators zeroed (matches a per-note-on reset)
 	phase_ = get_lfo_initial_phase_for_negative_extreme(config.shape);
 }
 
-void LFO::set_global_initial_phase(const deluge::synth::LfoState& config, bool reset_state) {
+void LFO::set_global_initial_phase(const deluge::instruments::classic::state::LfoState& config, bool reset_state) {
 	// Clock re-syncs call this repeatedly during playback, so they only realign the phase: the random waveforms
 	// keep their held value and filter state. Playback start resets that state too.
 	if (reset_state) {

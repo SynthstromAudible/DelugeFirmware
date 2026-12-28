@@ -118,7 +118,7 @@ inline void effectSettingFor(deluge::model::LaneOwner owner, std::string_view pa
 /// @param ranges The source's new ranges.
 /// @param step   The undo step a user's gesture opens; none for a write no gesture made, which folds into the newest.
 /// @return Error::NONE when the ranges landed, else why not (INSUFFICIENT_RAM for a range that could not be made).
-inline Error rangesFor(::Sound& sound, int32_t s, std::vector<synth::SourceRange> ranges,
+inline Error rangesFor(::Sound& sound, int32_t s, std::vector<instruments::classic::state::SourceRange> ranges,
                        const std::optional<StepOpening>& step = std::nullopt) {
 	Error error = Error::NONE;
 	if (const std::optional<deluge::project::SlotAddress> slot = songSlotOf(sound)) {
@@ -140,7 +140,7 @@ inline Error rangesFor(::Sound& sound, int32_t s, std::vector<synth::SourceRange
 /// @return Error::NONE when it landed; UNSPECIFIED when the source has no range @p i.
 template <class Change>
 Error editRange(::Sound& sound, int32_t s, size_t i, Change&& change) {
-	std::vector<synth::SourceRange> ranges = deluge::instruments::classic::source_ranges(
+	std::vector<instruments::classic::state::SourceRange> ranges = deluge::instruments::classic::source_ranges(
 	    sound.state(), static_cast<deluge::instruments::classic::SourceId>(s));
 	if (i >= ranges.size()) {
 		return Error::UNSPECIFIED;

@@ -16,10 +16,10 @@ namespace deluge::ui::scenes::spec {
 /// where there is no record.
 /// @param slot The slot.
 /// @return The ranges.
-inline std::vector<synth::SourceRange> first_ranges(project::SlotAddress slot) {
+inline std::vector<instruments::classic::state::SourceRange> first_ranges(project::SlotAddress slot) {
 	const instruments::classic::SoundState* state = deluge::gui::shell_host::host_ports().sound->sound_state(slot);
 	return state != nullptr ? instruments::classic::source_ranges(*state, instruments::classic::SourceId::A)
-	                        : std::vector<synth::SourceRange>{};
+	                        : std::vector<instruments::classic::state::SourceRange>{};
 }
 
 } // namespace deluge::ui::scenes::spec

@@ -38,8 +38,6 @@
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
-#include "instruments/classic/state_access.h"
-
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
@@ -52,7 +50,7 @@
 #include "cppspec.hpp"
 
 using namespace deluge::ui::scenes;
-using deluge::synth::SourceRange;
+using deluge::instruments::classic::state::SourceRange;
 using deluge::ui::scenes::bind::Target;
 using deluge::ui::scenes::menu::MenuContext;
 namespace params = deluge::modulation::params;

@@ -16,7 +16,6 @@
 #include "support/printers/plugin_result_printer.h"
 #include "support/printers/value_printer.h"
 #include "support/record_state.h"
-#include "synth/sources/source_state.h"
 
 #include <algorithm>
 #include <array>
@@ -29,6 +28,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.state;
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::DisplayMappingKind;
@@ -72,7 +73,8 @@ SoundState sampleSources(bool ranged) {
 	for (const SourceId id : {SourceId::A, SourceId::B}) {
 		state = deluge::test::with_kind(state, id, OscType::Sample);
 		if (ranged) {
-			state = with_ranges(std::move(state), id, {deluge::synth::SourceRange{.file_path = "SAMPLES/x.wav"}});
+			state = with_ranges(std::move(state), id,
+			                    {deluge::instruments::classic::state::SourceRange{.file_path = "SAMPLES/x.wav"}});
 		}
 	}
 	return state;

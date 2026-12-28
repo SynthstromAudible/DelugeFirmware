@@ -24,10 +24,10 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"
-#include "synth/modulation/envelope_state.h"
 
 import deluge.ui.l10n.id;
 import std.compat;
+import deluge.instruments.classic.state;
 
 namespace deluge::ui::scenes::services {
 
@@ -559,15 +559,16 @@ std::optional<TextId> envelope_param_name(plugin::ParamId id, const EnvelopeMode
 	                                  TextId::ParamLocalEnv2Hold, TextId::ParamLocalEnv3Hold};
 	static constexpr std::array kLevel{TextId::ParamLocalEnv0Level, TextId::ParamLocalEnv1Level,
 	                                   TextId::ParamLocalEnv2Level, TextId::ParamLocalEnv3Level};
-	if (const auto e = envelope_of(kDecay); e && modes[*e] == synth::EnvelopeMode::Ahd) {
+	if (const auto e = envelope_of(kDecay); e && modes[*e] == instruments::classic::state::EnvelopeMode::Ahd) {
 		return kHold[*e];
 	}
-	if (const auto e = envelope_of(kRelease); e && modes[*e] == synth::EnvelopeMode::Ahd) {
+	if (const auto e = envelope_of(kRelease); e && modes[*e] == instruments::classic::state::EnvelopeMode::Ahd) {
 		const plugin::ParamId decay{kDecay + *e};
 		return brief ? patched_param_short_name(decay) : param_name(project::OwnerPlugin::INSTRUMENT, decay);
 	}
-	if (const auto e = envelope_of(kSustain);
-	    e && (modes[*e] == synth::EnvelopeMode::Ar || modes[*e] == synth::EnvelopeMode::Mpe)) {
+	if (const auto e = envelope_of(kSustain); e
+	                                          && (modes[*e] == instruments::classic::state::EnvelopeMode::Ar
+	                                              || modes[*e] == instruments::classic::state::EnvelopeMode::Mpe)) {
 		return kLevel[*e];
 	}
 	return std::nullopt;

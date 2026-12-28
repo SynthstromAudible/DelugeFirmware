@@ -15,15 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "plugin/types/voice_priority.h"
-#include "synth/sources/source_state.h"
+
+export module deluge.instruments.classic.state:voicing;
 
 import std.compat;
 import deluge.instruments.classic.types;
+import :source;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::state {
 
 /// @brief How many unison parts each voice plays, how far apart they are tuned and how wide they spread.
 struct UnisonState {
@@ -35,7 +37,7 @@ struct UnisonState {
 
 /// @brief How a sound's voices are allocated and tuned as a whole.
 struct VoicingState {
-	instruments::classic::types::PolyphonyMode polyphony{instruments::classic::types::PolyphonyMode::Poly};
+	types::PolyphonyMode polyphony{types::PolyphonyMode::Poly};
 	uint8_t max_voices{8};
 	plugin::VoicePriority priority{plugin::VoicePriority::Medium};
 	Tuning master;
@@ -43,4 +45,4 @@ struct VoicingState {
 	bool operator==(const VoicingState&) const = default;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::state

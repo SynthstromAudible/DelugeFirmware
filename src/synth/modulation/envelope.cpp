@@ -17,19 +17,17 @@
 
 #include "synth/modulation/envelope.h"
 
-#include "synth/modulation/envelope_state.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.envelope;
 import deluge.dsp.fixed.osc;
+import deluge.instruments.classic.state;
 
 using deluge::dsp::Q;
 using deluge::dsp::fixed::carried;
 using deluge::dsp::fixed::EnvelopeCurve;
-using deluge::synth::eighths_of;
-using deluge::synth::EnvelopeEighths;
-using deluge::synth::EnvelopeMode;
+using deluge::instruments::classic::state::EnvelopeEighths;
+using deluge::instruments::classic::state::EnvelopeMode;
 
 namespace {
 
@@ -98,7 +96,7 @@ constexpr Q<31> kFloor = deluge::dsp::q<31>(0x1p-31);
 // A voice renders this every block for each envelope it uses. Each stage is one case: its rate, whether it ends in the
 // block, its level. What an end takes is out of line.
 [[gnu::always_inline]] inline Q<31> Envelope::run(uint32_t num_samples, const Rates& rates, Q<31> sustain_level,
-                                                  EnvelopeEighths eighths) {
+                                                  deluge::instruments::classic::state::EnvelopeEighths eighths) {
 	switch (stage_) {
 	case Stage::Attack:
 		if (moves(rates.attack, num_samples)) [[likely]] {
@@ -133,12 +131,14 @@ constexpr Q<31> kFloor = deluge::dsp::q<31>(0x1p-31);
 }
 
 Q<31> Envelope::render(uint32_t num_samples, uint32_t attack_rate, uint32_t decay_rate, Q<31> sustain_level,
-                       uint32_t release_rate, const deluge::synth::EnvelopeState& state, Q<31> follow_input) {
+                       uint32_t release_rate, const deluge::instruments::classic::state::EnvelopeState& state,
+                       Q<31> follow_input) {
 	// The sound's mode now: its hold and its note-off rules follow it, so a note must too
 	mode_ = state.mode;
 	const Rates rates{.attack = attack_rate, .hold = kStageEnd, .decay = decay_rate, .release = release_rate};
-	const EnvelopeEighths eighths = eighths_of(state.curve);
-	if (mode_ != EnvelopeMode::Adsr) [[unlikely]] {
+	const deluge::instruments::classic::state::EnvelopeEighths eighths =
+	    deluge::instruments::classic::state::eighths_of(state.curve);
+	if (mode_ != deluge::instruments::classic::state::EnvelopeMode::Adsr) [[unlikely]] {
 		return run_mode(num_samples, rates, sustain_level, eighths, follow_input);
 	}
 	return run(num_samples, rates, sustain_level, eighths);
@@ -148,12 +148,13 @@ Q<31> Envelope::render_audio_clip(uint32_t num_samples, uint32_t attack_rate, ui
                                   uint32_t release_rate) {
 	return run_out_of_line(num_samples,
 	                       {.attack = attack_rate, .hold = 0, .decay = decay_rate, .release = release_rate},
-	                       sustain_level, deluge::synth::kAudioClipEighths);
+	                       sustain_level, deluge::instruments::classic::state::kAudioClipEighths);
 }
 
 [[gnu::noinline]] Q<31> Envelope::run_mode(uint32_t num_samples, Rates rates, Q<31> sustain_level,
-                                           EnvelopeEighths eighths, Q<31> follow_input) {
-	if (mode_ == EnvelopeMode::Ahd) {
+                                           deluge::instruments::classic::state::EnvelopeEighths eighths,
+                                           Q<31> follow_input) {
+	if (mode_ == deluge::instruments::classic::state::EnvelopeMode::Ahd) {
 		// The ADSR params at other jobs: the hold from decay, the decay from release, no sustain
 		rates.hold = rates.decay >= kStageEnd / kAhdHoldSpeedup ? kStageEnd : rates.decay * kAhdHoldSpeedup;
 		rates.decay = rates.release;
@@ -164,7 +165,7 @@ Q<31> Envelope::render_audio_clip(uint32_t num_samples, uint32_t attack_rate, ui
 	}
 	if (stage_ < Stage::Release) {
 		return follow(num_samples, rates, sustain_level, eighths.decay,
-		              mode_ == EnvelopeMode::Mpe ? follow_input : Q<31>{});
+		              mode_ == deluge::instruments::classic::state::EnvelopeMode::Mpe ? follow_input : Q<31>{});
 	}
 	return run_out_of_line(num_samples, rates, sustain_level, eighths);
 }
@@ -187,12 +188,12 @@ uint32_t Envelope::rate_of(Stage stage, const Rates& rates) const {
 }
 
 [[gnu::noinline]] Q<31> Envelope::run_out_of_line(uint32_t num_samples, const Rates& rates, Q<31> sustain_level,
-                                                  EnvelopeEighths eighths) {
+                                                  deluge::instruments::classic::state::EnvelopeEighths eighths) {
 	return run(num_samples, rates, sustain_level, eighths);
 }
 
 [[gnu::noinline]] Q<31> Envelope::run_through(uint32_t num_samples, const Rates& rates, Q<31> sustain_level,
-                                              EnvelopeEighths eighths) {
+                                              deluge::instruments::classic::state::EnvelopeEighths eighths) {
 	if (stage_ == Stage::FastRelease) {
 		fast_release_rate_ = std::max(fast_release_rate_, doubled(rates.release));
 	}
@@ -230,13 +231,13 @@ uint32_t Envelope::rate_of(Stage stage, const Rates& rates) const {
 		Stage next = Stage::Off;
 		switch (stage_) {
 		case Stage::Attack:
-			next = mode_ == EnvelopeMode::Ahd ? Stage::Hold : Stage::Decay;
+			next = mode_ == deluge::instruments::classic::state::EnvelopeMode::Ahd ? Stage::Hold : Stage::Decay;
 			break;
 		case Stage::Hold:
 			next = Stage::Decay;
 			break;
 		case Stage::Decay:
-			next = mode_ == EnvelopeMode::Ahd ? Stage::Off : Stage::Sustain;
+			next = mode_ == deluge::instruments::classic::state::EnvelopeMode::Ahd ? Stage::Off : Stage::Sustain;
 			break;
 		default: // a release
 			break;
@@ -296,16 +297,18 @@ Q<31> Envelope::note_on(bool directly_to_decay, Q<31> initial_sustain) {
 	return note_on(directly_to_decay, initial_sustain, {});
 }
 
-Q<31> Envelope::note_on(bool directly_to_decay, Q<31> initial_sustain, const deluge::synth::EnvelopeState& state) {
+Q<31> Envelope::note_on(bool directly_to_decay, Q<31> initial_sustain,
+                        const deluge::instruments::classic::state::EnvelopeState& state) {
 	mode_ = state.mode;
 	curve_ = state.curve;
-	const bool ahd = mode_ == EnvelopeMode::Ahd;
+	const bool ahd = mode_ == deluge::instruments::classic::state::EnvelopeMode::Ahd;
 	smoothed_sustain_ = ahd ? Q<31>{} : initial_sustain;
 	ignored_note_off_ = false;
 	position_.position = 0;
 	level_rest_ = 0;
 	// The followers reach their target on the first render even without an attack, whose rate is then huge
-	if (!directly_to_decay || mode_ == EnvelopeMode::Ar || mode_ == EnvelopeMode::Mpe) {
+	if (!directly_to_decay || mode_ == deluge::instruments::classic::state::EnvelopeMode::Ar
+	    || mode_ == deluge::instruments::classic::state::EnvelopeMode::Mpe) {
 		level_ = Q<31>{};
 		set_state(Stage::Attack);
 	}
@@ -317,10 +320,10 @@ Q<31> Envelope::note_on(bool directly_to_decay, Q<31> initial_sustain, const del
 }
 
 void Envelope::note_off(bool has_sustain) {
-	if (mode_ == EnvelopeMode::Ahd) {
+	if (mode_ == deluge::instruments::classic::state::EnvelopeMode::Ahd) {
 		has_sustain = false; // a one-shot
 	}
-	else if (mode_ != EnvelopeMode::Adsr) {
+	else if (mode_ != deluge::instruments::classic::state::EnvelopeMode::Adsr) {
 		has_sustain = true; // held while the note is
 	}
 	if (!has_sustain) {
@@ -356,9 +359,11 @@ void Envelope::resume_attack(Q<31> resume_level) {
 		return;
 	}
 	level_ = resume_level; // the followers carry on from it
-	if (mode_ == EnvelopeMode::Adsr || mode_ == EnvelopeMode::Ahd) {
+	if (mode_ == deluge::instruments::classic::state::EnvelopeMode::Adsr
+	    || mode_ == deluge::instruments::classic::state::EnvelopeMode::Ahd) {
 		// Short of the end, so that the attack is what resumes
-		position_.position =
-		    std::min(EnvelopeCurve{eighths_of(curve_).attack}.position_of(resume_level), kStageEnd - 1);
+		position_.position = std::min(
+		    EnvelopeCurve{deluge::instruments::classic::state::eighths_of(curve_).attack}.position_of(resume_level),
+		    kStageEnd - 1);
 	}
 }

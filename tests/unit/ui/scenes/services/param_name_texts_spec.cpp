@@ -25,20 +25,20 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"
-#include "synth/modulation/envelope_state.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
 import std.compat;
+import deluge.instruments.classic.state;
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;
+using deluge::instruments::classic::state::EnvelopeMode;
 using deluge::plugin::ParamId;
 using deluge::plugin::ParamKind;
 using deluge::project::OwnerPlugin;
-using deluge::synth::EnvelopeMode;
 namespace services = deluge::ui::scenes::services;
 
 namespace {

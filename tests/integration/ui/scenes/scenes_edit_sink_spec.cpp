@@ -76,7 +76,6 @@
 #include "project/record_store.h"
 #include "project/setting_group.h"
 #include "serialization/value.h"
-#include "synth/voice/voicing_state.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -86,6 +85,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.state;
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

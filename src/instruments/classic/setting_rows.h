@@ -29,9 +29,9 @@
 #include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/modulation/envelope_state.h"
 
 import std.compat;
+import deluge.instruments.classic.state;
 
 /// The menu-time tables: read when a menu or an Edit looks a setting up, never by the audio tier or an interrupt.
 /// The device image places this namespace's data in SDRAM (linker/sdram_sections.x matches its name).
@@ -343,7 +343,7 @@ consteval std::array<SettingInfo, 3> lfo_rows(std::size_t lfo) {
 }
 
 /// The follow input shows for an MPE envelope alone.
-inline constexpr std::array<int32_t, 1> kMpeValue{std::to_underlying(synth::EnvelopeMode::Mpe)};
+inline constexpr std::array<int32_t, 1> kMpeValue{std::to_underlying(state::EnvelopeMode::Mpe)};
 inline constexpr std::array<std::array<plugin::SettingCondition, 1>, 4> kEnvelopeIsMpe{
     {{plugin::setting_is("envelope1Settings/mode", kMpeValue)},
 	 {plugin::setting_is("envelope2Settings/mode", kMpeValue)},
@@ -372,9 +372,9 @@ consteval std::array<SettingInfo, 3> envelope_rows(std::size_t envelope) {
 	    SettingInfo{.path = path[0], .kind = Choice, .choices = kEnvelopeModes},
 	    SettingInfo{.path = path[1],
 		            .choices = {},
-		            .min = synth::kMinCurve,
-		            .max = synth::kMaxCurve,
-		            .default_value = synth::kClassicCurve},
+		            .min = state::kMinCurve,
+		            .max = state::kMaxCurve,
+		            .default_value = state::kClassicCurve},
 	    SettingInfo{
 	        .path = path[2], .kind = Choice, .choices = kEnvelopeFollows, .extras = &kEnvelopeFollowExtras[envelope]},
 	};

@@ -31,9 +31,6 @@
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/printers/value_printer.h"
-#include "synth/engines/engine_state.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/sources/source_state.h"
 
 #include <array>
 #include <charconv>
@@ -49,12 +46,14 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace {
 
 namespace sch = deluge::serialization::schema;
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::state;
 using namespace deluge::dsp::fixed::pitch_shift;
 using deluge::instruments::classic::SlotMemory;
 using deluge::instruments::classic::SoundState;

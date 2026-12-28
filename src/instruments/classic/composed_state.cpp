@@ -21,14 +21,12 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
 import deluge.dsp.fixed.pitch_shift;
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 
@@ -36,13 +34,13 @@ using dsp::fixed::pitch_shift::InputChannel;
 
 // The flat record and the synth config carry the phase as the file's 32-bit word; the composed state holds it typed,
 // so the crossing is here and in phase_word.
-synth::Retrigger retrigger_of_word(uint32_t phase) {
-	return phase == kFreeRunningPhase ? synth::Retrigger{} : synth::Retrigger{base::numeric::UQ<32>::from_raw(phase)};
+state::Retrigger retrigger_of_word(uint32_t phase) {
+	return phase == kFreeRunningPhase ? state::Retrigger{} : state::Retrigger{base::numeric::UQ<32>::from_raw(phase)};
 }
 
 namespace {
 
-synth::Pitch pitch_of(int16_t transpose, int8_t cents, uint32_t phase) {
+state::Pitch pitch_of(int16_t transpose, int8_t cents, uint32_t phase) {
 	return {.tuning = {.transpose = transpose, .cents = cents}, .retrigger = retrigger_of_word(phase)};
 }
 
@@ -50,11 +48,11 @@ bool is_va(OscType type) {
 	return type <= OscType::Supersaw;
 }
 
-synth::VaShape shape_of(OscType type) {
-	return static_cast<synth::VaShape>(std::to_underlying(type));
+state::VaShape shape_of(OscType type) {
+	return static_cast<state::VaShape>(std::to_underlying(type));
 }
 
-OscType type_of(synth::VaShape shape) {
+OscType type_of(state::VaShape shape) {
 	return static_cast<OscType>(std::to_underlying(shape));
 }
 
@@ -83,11 +81,11 @@ OscType type_of(InputChannel channel) {
 
 // What slot @p src plays, its phase @p phase; @p kept takes what the kind does not hold, the fields it does left at
 // their defaults.
-synth::SlotState pack_kind(const SourceState& src, uint32_t phase, SourceState& kept,
-                           synth::Retrigger& kept_retrigger) {
+state::SlotState pack_kind(const SourceState& src, uint32_t phase, SourceState& kept,
+                           state::Retrigger& kept_retrigger) {
 	kept = src;
 	kept_retrigger.reset();
-	const synth::Pitch pitch = pitch_of(src.transpose, src.cents, phase);
+	const state::Pitch pitch = pitch_of(src.transpose, src.cents, phase);
 	const auto keep_no_tuning = [&] {
 		kept.transpose = 0;
 		kept.cents = 0;
@@ -95,12 +93,12 @@ synth::SlotState pack_kind(const SourceState& src, uint32_t phase, SourceState& 
 	kept.osc_type = SourceState{}.osc_type;
 	if (is_va(src.osc_type)) {
 		keep_no_tuning();
-		return synth::VaState{.pitch = pitch, .shape = shape_of(src.osc_type)};
+		return state::VaState{.pitch = pitch, .shape = shape_of(src.osc_type)};
 	}
 	switch (src.osc_type) {
 	case OscType::Wavetable: {
 		keep_no_tuning();
-		synth::WavetableState wavetable{.pitch = pitch, .ranges = {}};
+		state::WavetableState wavetable{.pitch = pitch, .ranges = {}};
 		for (const RangeState& r : src.ranges) {
 			wavetable.ranges.push_back({.top_note = r.top_note, .file_path = r.file_path});
 		}
@@ -108,7 +106,7 @@ synth::SlotState pack_kind(const SourceState& src, uint32_t phase, SourceState& 
 		return wavetable;
 	}
 	case OscType::Sample: {
-		synth::SampleState sample{.playback = {.repeat_mode = src.repeat_mode,
+		state::SampleState sample{.playback = {.repeat_mode = src.repeat_mode,
 		                                       .time_stretch_amount = src.time_stretch_amount,
 		                                       .interpolation = src.interpolation_mode,
 		                                       .pitch_and_speed_independent = src.pitch_and_speed_independent,
@@ -130,18 +128,18 @@ synth::SlotState pack_kind(const SourceState& src, uint32_t phase, SourceState& 
 	case OscType::Dx7:
 		// No slot plays a DX7: it is an engine of its own, and the codec refuses one on an oscillator
 		keep_no_tuning();
-		return synth::VaState{.pitch = pitch, .shape = synth::VaShape::Square};
+		return state::VaState{.pitch = pitch, .shape = state::VaShape::Square};
 	default:
 		keep_no_tuning();
-		return synth::InputState{.pitch = pitch, .channel = channel_of(src.osc_type)};
+		return state::InputState{.pitch = pitch, .channel = channel_of(src.osc_type)};
 	}
 }
 
 // @p slot as a flat source, over @p kept (what its kind does not hold); its retrigger phase word into @p phase.
-SourceState unpack_kind(const synth::SlotState& slot, const SourceState& kept, const synth::Retrigger& kept_retrigger,
+SourceState unpack_kind(const state::SlotState& slot, const SourceState& kept, const state::Retrigger& kept_retrigger,
                         uint32_t& phase) {
 	SourceState src = kept;
-	const auto take_pitch = [&](const synth::Pitch& pitch) {
+	const auto take_pitch = [&](const state::Pitch& pitch) {
 		src.transpose = pitch.tuning.transpose;
 		src.cents = pitch.tuning.cents;
 		phase = phase_word(pitch.retrigger);
@@ -149,19 +147,19 @@ SourceState unpack_kind(const synth::SlotState& slot, const SourceState& kept, c
 	std::visit(
 	    [&](const auto& state) {
 		    using T = std::decay_t<decltype(state)>;
-		    if constexpr (std::is_same_v<T, synth::VaState>) {
+		    if constexpr (std::is_same_v<T, state::VaState>) {
 			    src.osc_type = type_of(state.shape);
 			    take_pitch(state.pitch);
 		    }
-		    else if constexpr (std::is_same_v<T, synth::WavetableState>) {
+		    else if constexpr (std::is_same_v<T, state::WavetableState>) {
 			    src.osc_type = OscType::Wavetable;
 			    take_pitch(state.pitch);
 			    src.ranges.clear();
-			    for (const synth::SourceRange& r : state.ranges) {
+			    for (const state::SourceRange& r : state.ranges) {
 				    src.ranges.push_back({.top_note = r.top_note, .file_path = r.file_path});
 			    }
 		    }
-		    else if constexpr (std::is_same_v<T, synth::SampleState>) {
+		    else if constexpr (std::is_same_v<T, state::SampleState>) {
 			    src.osc_type = OscType::Sample;
 			    phase = phase_word(kept_retrigger);
 			    src.repeat_mode = state.playback.repeat_mode;
@@ -170,7 +168,7 @@ SourceState unpack_kind(const synth::SlotState& slot, const SourceState& kept, c
 			    src.pitch_and_speed_independent = state.playback.pitch_and_speed_independent;
 			    src.reversed = state.playback.reversed;
 			    src.ranges.clear();
-			    for (const synth::SourceRange& r : state.ranges) {
+			    for (const state::SourceRange& r : state.ranges) {
 				    src.ranges.push_back(range_state_of(r));
 			    }
 		    }
@@ -183,11 +181,11 @@ SourceState unpack_kind(const synth::SlotState& slot, const SourceState& kept, c
 	return src;
 }
 
-synth::LfoState lfo_from_flat(const FlatSoundState& f, size_t i) {
+state::LfoState lfo_from_flat(const FlatSoundState& f, size_t i) {
 	return {.shape = f.lfo_wave_type[i], .sync_type = f.lfo_sync_type[i], .sync_level = f.lfo_sync_level[i]};
 }
 
-void put_lfo(FlatSoundState& f, size_t i, const synth::LfoState& lfo) {
+void put_lfo(FlatSoundState& f, size_t i, const state::LfoState& lfo) {
 	f.lfo_wave_type[i] = lfo.shape;
 	f.lfo_sync_type[i] = lfo.sync_type;
 	f.lfo_sync_level[i] = lfo.sync_level;
@@ -195,28 +193,28 @@ void put_lfo(FlatSoundState& f, size_t i, const synth::LfoState& lfo) {
 
 } // namespace
 
-const synth::DualSourceState* dual_of(const ComposedState& plays) noexcept {
+const state::DualSourceState* dual_of(const ComposedState& plays) noexcept {
 	return synth::oscillators_of(plays.engine);
 }
 
-synth::DualSourceState* dual_of(ComposedState& plays) noexcept {
+state::DualSourceState* dual_of(ComposedState& plays) noexcept {
 	return synth::oscillators_of(plays.engine);
 }
 
-OscType osc_type_of(const synth::SlotState& kind) noexcept {
-	if (const auto* va = std::get_if<synth::VaState>(&kind)) {
+OscType osc_type_of(const state::SlotState& kind) noexcept {
+	if (const auto* va = std::get_if<state::VaState>(&kind)) {
 		return type_of(va->shape);
 	}
-	if (std::holds_alternative<synth::WavetableState>(kind)) {
+	if (std::holds_alternative<state::WavetableState>(kind)) {
 		return OscType::Wavetable;
 	}
-	if (std::holds_alternative<synth::SampleState>(kind)) {
+	if (std::holds_alternative<state::SampleState>(kind)) {
 		return OscType::Sample;
 	}
-	return type_of(std::get_if<synth::InputState>(&kind)->channel);
+	return type_of(std::get_if<state::InputState>(&kind)->channel);
 }
 
-uint32_t phase_word(const synth::Retrigger& retrigger) noexcept {
+uint32_t phase_word(const state::Retrigger& retrigger) noexcept {
 	return retrigger ? retrigger->raw() : kFreeRunningPhase;
 }
 
@@ -224,7 +222,7 @@ namespace {
 
 // The memory of a playing slot whose kind does not hold @p kept (its other fields in the file's layout) or
 // @p retrigger (a sample's).
-SlotMemory remember(const SourceState& kept, const synth::Retrigger& retrigger) {
+SlotMemory remember(const SourceState& kept, const state::Retrigger& retrigger) {
 	SlotMemory memory{
 	    .parked = std::nullopt,
 	    .playback = {.repeat_mode = kept.repeat_mode,
@@ -242,7 +240,7 @@ SlotMemory remember(const SourceState& kept, const synth::Retrigger& retrigger) 
 }
 
 // The kept fields and retrigger @p memory holds for a playing slot, in the file's layout.
-SourceState recall(const SlotMemory& memory, synth::Retrigger& retrigger) {
+SourceState recall(const SlotMemory& memory, state::Retrigger& retrigger) {
 	SourceState kept{.osc_type = SourceState{}.osc_type,
 	                 .transpose = memory.sample_pitch.tuning.transpose,
 	                 .cents = memory.sample_pitch.tuning.cents,
@@ -253,7 +251,7 @@ SourceState recall(const SlotMemory& memory, synth::Retrigger& retrigger) {
 	                 .reversed = memory.playback.reversed,
 	                 .ranges = {}};
 	kept.ranges.reserve(memory.ranges.size());
-	for (const synth::SourceRange& r : memory.ranges) {
+	for (const state::SourceRange& r : memory.ranges) {
 		kept.ranges.push_back(range_state_of(r));
 	}
 	retrigger = memory.sample_pitch.retrigger;
@@ -264,13 +262,13 @@ SourceState recall(const SlotMemory& memory, synth::Retrigger& retrigger) {
 
 PackedSlot pack_slot(const SourceState& source, uint32_t phase) {
 	SourceState kept;
-	synth::Retrigger retrigger;
-	synth::SlotState kind = pack_kind(source, phase, kept, retrigger);
+	state::Retrigger retrigger;
+	state::SlotState kind = pack_kind(source, phase, kept, retrigger);
 	return {.kind = std::move(kind), .memory = remember(kept, retrigger)};
 }
 
-UnpackedSlot unpack_slot(const synth::SlotState& kind, const SlotMemory& memory) {
-	synth::Retrigger retrigger;
+UnpackedSlot unpack_slot(const state::SlotState& kind, const SlotMemory& memory) {
+	state::Retrigger retrigger;
 	const SourceState kept = recall(memory, retrigger);
 	UnpackedSlot unpacked;
 	unpacked.source = unpack_kind(kind, kept, retrigger, unpacked.phase);
@@ -287,7 +285,7 @@ SlotMemory park_slot(SourceState source) {
 
 SourceState unpark_slot(const SlotMemory& memory) {
 	// A slot parks its kind whenever FM plays; one without is a new synth's square
-	return unpack_slot(memory.parked.value_or(synth::VaState{}), memory).source;
+	return unpack_slot(memory.parked.value_or(state::VaState{}), memory).source;
 }
 
 SlotMemory park_whole_slot(const SourceState& source, uint32_t phase) {
@@ -297,16 +295,16 @@ SlotMemory park_whole_slot(const SourceState& source, uint32_t phase) {
 }
 
 UnpackedSlot unpark_whole_slot(const SlotMemory& memory) {
-	return unpack_slot(memory.parked.value_or(synth::VaState{}), memory);
+	return unpack_slot(memory.parked.value_or(state::VaState{}), memory);
 }
 
 namespace {
 
-synth::Dx7State dx7_of(const Dx7FileState& file) {
+state::Dx7State dx7_of(const Dx7FileState& file) {
 	return {.pitch = pitch_of(file.transpose, file.cents, file.retrigger_phase), .patch = file.patch};
 }
 
-Dx7FileState dx7_file_of(const synth::Dx7State& dx7) {
+Dx7FileState dx7_file_of(const state::Dx7State& dx7) {
 	return {.transpose = dx7.pitch.tuning.transpose,
 	        .cents = dx7.pitch.tuning.cents,
 	        .retrigger_phase = phase_word(dx7.pitch.retrigger),
@@ -322,19 +320,19 @@ std::pair<ComposedState, Recall> compose(const FlatSoundState& f) {
 		            .priority = f.voice_priority,
 		            .master = {.transpose = f.transpose, .cents = f.cents},
 		            .unison = {.count = f.num_unison, .detune = f.unison_detune, .spread = f.unison_stereo_spread}},
-	    .engine = synth::SubtractiveState{},
+	    .engine = state::SubtractiveState{},
 	    .instrument_lfos = {lfo_from_flat(f, 0), lfo_from_flat(f, 2)},
 	    .voice_lfos = {lfo_from_flat(f, 1), lfo_from_flat(f, 3)},
 	    .envelopes = f.envelopes,
 	    .fx = f.effects,
 	};
 	Recall recall;
-	std::array<synth::Pitch, 2> modulators{};
+	std::array<state::Pitch, 2> modulators{};
 	for (size_t m = 0; m < 2; m++) {
 		modulators[m] = pitch_of(f.modulator_transpose[m], f.modulator_cents[m], f.modulator_retrigger_phase[m]);
 	}
 	if (f.synth_mode == SynthMode::Fm) {
-		synth::FmState fm{
+		state::FmState fm{
 		    .carriers = {}, .modulators = modulators, .modulator1_to_modulator0 = f.modulator1_to_modulator0};
 		for (size_t s = 0; s < 2; s++) {
 			fm.carriers[s] = pitch_of(f.sources[s].transpose, f.sources[s].cents, f.osc_retrigger_phase[s]);
@@ -354,13 +352,13 @@ std::pair<ComposedState, Recall> compose(const FlatSoundState& f) {
 		state.engine = dx7_of(f.dx7);
 	}
 	else {
-		synth::DualSourceState dual{.slots = {}, .sync = f.oscillator_sync};
+		state::DualSourceState dual{.slots = {}, .sync = f.oscillator_sync};
 		for (size_t s = 0; s < 2; s++) {
 			auto [kind, memory] = pack_slot(f.sources[s], f.osc_retrigger_phase[s]);
 			dual.slots[s] = std::move(kind);
 			recall.slots[s] = std::move(memory);
 		}
-		if (std::holds_alternative<synth::SampleState>(dual.slots[1])) {
+		if (std::holds_alternative<state::SampleState>(dual.slots[1])) {
 			// The file writes the sync in the second oscillator's pitch, which a sample oscillator has none of
 			recall.sync = dual.sync;
 			dual.sync = false;
@@ -389,7 +387,7 @@ FlatSoundState flatten(const ComposedState& state, const Recall& recall) {
 	put_lfo(f, 3, state.voice_lfos[1]);
 	f.envelopes = state.envelopes;
 	f.effects = state.fx;
-	const auto put_modulators = [&](const std::array<synth::Pitch, 2>& modulators, bool m1_to_m0) {
+	const auto put_modulators = [&](const std::array<state::Pitch, 2>& modulators, bool m1_to_m0) {
 		for (size_t m = 0; m < 2; m++) {
 			f.modulator_transpose[m] = modulators[m].tuning.transpose;
 			f.modulator_cents[m] = modulators[m].tuning.cents;
@@ -397,7 +395,7 @@ FlatSoundState flatten(const ComposedState& state, const Recall& recall) {
 		}
 		f.modulator1_to_modulator0 = m1_to_m0;
 	};
-	if (const auto* fm = std::get_if<synth::FmState>(&state.engine)) {
+	if (const auto* fm = std::get_if<state::FmState>(&state.engine)) {
 		f.synth_mode = SynthMode::Fm;
 		put_modulators(fm->modulators, fm->modulator1_to_modulator0);
 		for (size_t s = 0; s < 2; s++) {
@@ -411,7 +409,7 @@ FlatSoundState flatten(const ComposedState& state, const Recall& recall) {
 		return f;
 	}
 	put_modulators(recall.modulators, recall.modulator1_to_modulator0);
-	if (const auto* dx7 = std::get_if<synth::Dx7State>(&state.engine)) {
+	if (const auto* dx7 = std::get_if<state::Dx7State>(&state.engine)) {
 		f.synth_mode = SynthMode::Dx7;
 		for (size_t s = 0; s < 2; s++) {
 			auto [source, phase] = unpark_whole_slot(recall.slots[s]);
@@ -422,7 +420,7 @@ FlatSoundState flatten(const ComposedState& state, const Recall& recall) {
 		f.dx7 = dx7_file_of(*dx7);
 		return f;
 	}
-	const synth::DualSourceState& dual = *dual_of(state);
+	const state::DualSourceState& dual = *dual_of(state);
 	f.synth_mode = synth::mode_of(state.engine);
 	f.dx7 = dx7_file_of(recall.dx7);
 	for (size_t s = 0; s < 2; s++) {
@@ -430,7 +428,7 @@ FlatSoundState flatten(const ComposedState& state, const Recall& recall) {
 		f.sources[s] = std::move(source);
 		f.osc_retrigger_phase[s] = phase;
 	}
-	f.oscillator_sync = std::holds_alternative<synth::SampleState>(dual.slots[1]) ? recall.sync : dual.sync;
+	f.oscillator_sync = std::holds_alternative<state::SampleState>(dual.slots[1]) ? recall.sync : dual.sync;
 	return f;
 }
 

@@ -18,7 +18,6 @@
 #include "synth/sources/input/input_source.h"
 #include "synth/sources/sample/sample_source.h"
 #include "synth/sources/source_slot.h"
-#include "synth/sources/source_state.h"
 #include "synth/sources/source_table.h"
 
 #include "fake_voice_ports.h"
@@ -45,10 +44,13 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.osc;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 using namespace deluge::synth;
 
 using namespace deluge::instruments::classic::types;
+
+using namespace deluge::instruments::classic::state;
 
 namespace {
 

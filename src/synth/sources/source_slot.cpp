@@ -19,7 +19,6 @@
 #include "synth/engines/engine_table.h"
 #include "synth/sources/backend.h"
 #include "synth/sources/source_blocks.h"
-#include "synth/sources/source_state.h"
 #include "synth/sources/source_table.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
 #include "synth/table_rows.h"
@@ -28,6 +27,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace deluge::synth {
 
@@ -93,7 +93,7 @@ void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type,
                                   uint32_t osc_retrigger_phase, bool reset_everything, dsp::fixed::Cong& noise) {
 	// The retrigger phase's word is the phase it adds; kFreeRunningPhase marks none
 	const auto seed_phase = dsp::UQ<32>::from_raw(va_shape::initial_phase_for_zero(osc_type) + osc_retrigger_phase);
-	const bool retrigger = osc_retrigger_phase != kFreeRunningPhase;
+	const bool retrigger = osc_retrigger_phase != instruments::classic::state::kFreeRunningPhase;
 	const HeldBuild build{.type = osc_type,
 	                      .seed = seed_phase,
 	                      .retrigger = retrigger,

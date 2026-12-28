@@ -38,8 +38,6 @@
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
-#include "instruments/classic/state_access.h"
-
 #include "support/menu_context.h"
 
 #include <algorithm>
@@ -251,7 +249,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		deluge::edits::recordRanges(sound, 0);
-		std::vector<deluge::synth::SourceRange> ranges =
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 		    deluge::ui::scenes::spec::first_ranges(slot);
 		ranges[0].zone.end = 100000;
 		const bind::RangesCause marker{.kind = bind::RangesCause::Kind::Marker,

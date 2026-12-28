@@ -25,15 +25,15 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"
-#include "synth/modulation/envelope_state.h"
 
 import deluge.ui.l10n.id;
 import std.compat;
+import deluge.instruments.classic.state;
 
 namespace deluge::ui::scenes::services {
 
 /// @brief A sound's four envelopes' modes, which name some of their params.
-using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
+using EnvelopeModes = std::array<instruments::classic::state::EnvelopeMode, 4>;
 
 /// @brief The name of an envelope param its envelope's mode gives another job: an AHD's decay is its hold and its
 ///        release its decay; an AR's or MPE's sustain is its level.

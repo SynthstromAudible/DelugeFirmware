@@ -521,9 +521,10 @@ ValueText file_label(const MenuContext& ctx, int32_t source, ValueTextUse use, s
 	if (sound == nullptr) {
 		return ValueText{};
 	}
-	const std::vector<synth::SourceRange> ranges =
+	const std::vector<instruments::classic::state::SourceRange> ranges =
 	    instruments::classic::source_ranges(*sound, static_cast<instruments::classic::SourceId>(source));
-	if (std::ranges::none_of(ranges, [](const synth::SourceRange& r) { return !r.file_path.empty(); })) {
+	if (std::ranges::none_of(ranges,
+	                         [](const instruments::classic::state::SourceRange& r) { return !r.file_path.empty(); })) {
 		return kValueTextFallback;
 	}
 	if (ranges.size() > 1) {

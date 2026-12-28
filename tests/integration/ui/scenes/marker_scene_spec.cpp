@@ -327,9 +327,9 @@ struct FakeMarkerRig {
 		    deluge::instruments::classic::SoundState{}, SourceId::A, deluge::instruments::classic::OscType::Sample);
 		fakes.hold_synth(deluge::instruments::classic::with_ranges(
 		    sample, SourceId::A,
-		    {deluge::synth::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
-			                            .file_path = "SAMPLES/a.wav",
-			                            .zone = {.start = 0, .end = 1000}}}));
+		    {deluge::instruments::classic::state::SourceRange{.top_note = deluge::instruments::classic::kOpenTopNote,
+			                                                  .file_path = "SAMPLES/a.wav",
+			                                                  .zone = {.start = 0, .end = 1000}}}));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			fakes.model.getOrCreateDocAudioClip(spec::FakeHostRig::kSynthClip)->end_pos = 1000;
@@ -669,8 +669,8 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		// The range is the one a source makes for itself, as legacy's getOrCreateFirstRange leaves it.
 		deluge::edits::settingFor(*sound, "osc2/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound->getOrCreateFirstRange(1);
-		const std::vector<deluge::synth::SourceRange> legacy = deluge::bridge::rangesOf(sound->sourceResources[1]);
-		const std::vector<deluge::synth::SourceRange> first =
+		const std::vector<deluge::instruments::classic::state::SourceRange> legacy = deluge::bridge::rangesOf(sound->sourceResources[1]);
+		const std::vector<deluge::instruments::classic::state::SourceRange> first =
 		    deluge::ui::scenes::spec::first_ranges(slot);
 		expect(legacy.empty()).to_be_false();
 		expect(first.empty()).to_be_false();

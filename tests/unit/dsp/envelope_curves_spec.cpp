@@ -26,17 +26,16 @@
 #include <cstdint>
 #include <numbers>
 
-#include "synth/modulation/envelope_state.h"
-
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.instruments.classic.state;
 
 using deluge::dsp::Q;
-using deluge::synth::EnvelopeFollow;
-using deluge::synth::EnvelopeMode;
-using deluge::synth::EnvelopeState;
+using deluge::instruments::classic::state::EnvelopeFollow;
+using deluge::instruments::classic::state::EnvelopeMode;
+using deluge::instruments::classic::state::EnvelopeState;
 using Stage = Envelope::Stage;
 
 namespace {

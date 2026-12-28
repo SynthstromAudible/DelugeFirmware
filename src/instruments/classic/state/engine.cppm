@@ -15,13 +15,12 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-#include "synth/sources/source_state.h"
+export module deluge.instruments.classic.state:engine;
 
 import std;
+import :source;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::state {
 
 /// @brief Two oscillator slots, the second hard-synced to the first when @c sync.
 struct DualSourceState {
@@ -54,4 +53,4 @@ struct FmState {
 	bool operator==(const FmState&) const = default;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::state

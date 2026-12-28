@@ -58,7 +58,6 @@
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "synth/sources/source_slot.h"
-#include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
@@ -66,6 +65,7 @@
 import std.compat;
 import deluge.base.text.number_format;
 import deluge.base.contract;
+import deluge.instruments.classic.state;
 
 using namespace deluge::site::literals;
 
@@ -158,7 +158,7 @@ void SliceCore::sound_audition(const AuditionTarget& target) {
 	if (target.on) {
 		SoundDrum* drum = (SoundDrum*)getCurrentKit()->drum_at(0);
 		(void)drum->getOrCreateFirstRange(0);
-		(void)deluge::edits::editRange(*drum, 0, 0, [&](synth::SourceRange& range) {
+		(void)deluge::edits::editRange(*drum, 0, 0, [&](instruments::classic::state::SourceRange& range) {
 			range.zone.start = target.startPoint;
 			if (target.endPoint != -1) {
 				range.zone.end = target.endPoint;
@@ -233,7 +233,7 @@ bool SliceCore::restore_full_range() {
 	if (sample == nullptr) {
 		return false;
 	}
-	(void)deluge::edits::editRange(*soundDrum, 0, 0, [&](synth::SourceRange& range) {
+	(void)deluge::edits::editRange(*soundDrum, 0, 0, [&](instruments::classic::state::SourceRange& range) {
 		range.zone.start = 0;
 		range.zone.end = sample->lengthInSamples;
 		range.tuning.transpose = 0;
@@ -342,7 +342,7 @@ std::optional<SliceCore::SliceEnd> SliceCore::tick_slice() {
 			for (int32_t i = 0; i < pending_.sliceCount; i++) {
 				SoundDrum* soundDrum = static_cast<SoundDrum*>(kit->drum_at(i));
 				(void)soundDrum->getOrCreateFirstRange(0);
-				(void)deluge::edits::editRange(*soundDrum, 0, 0, [&](synth::SourceRange& range) {
+				(void)deluge::edits::editRange(*soundDrum, 0, 0, [&](instruments::classic::state::SourceRange& range) {
 					range.zone.start = pending_.manualPoints[i].startPos;
 					range.zone.end = (i == pending_.sliceCount - 1) ? length : pending_.manualPoints[i + 1].startPos;
 					range.tuning.transpose = static_cast<int16_t>(pending_.manualPoints[i].transpose);
@@ -409,7 +409,7 @@ Error SliceCore::do_slice(int32_t sliceCount) {
 		const bool zoneMoves =
 		    firstRange->sampleHolder.startPos != 0 || firstRange->sampleHolder.endPos != nextDrumStart
 		    || firstRange->sampleHolder.loopStartPos != 0 || firstRange->sampleHolder.loopEndPos != 0;
-		(void)deluge::edits::editRange(*firstDrum, 0, 0, [&](synth::SourceRange& range) {
+		(void)deluge::edits::editRange(*firstDrum, 0, 0, [&](instruments::classic::state::SourceRange& range) {
 			range.zone.start = 0;
 			range.zone.end = nextDrumStart;
 			range.zone.loop_start = 0;

@@ -1749,6 +1749,11 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/instruments/classic/settings.h" = "all"
 "src/instruments/classic/sound_state.h" = "all"
 "src/instruments/classic/source_constants.h" = "all"
+"src/instruments/classic/state/engine.cppm" = "all"
+"src/instruments/classic/state/envelope.cppm" = "all"
+"src/instruments/classic/state/lfo.cppm" = "all"
+"src/instruments/classic/state/source.cppm" = "all"
+"src/instruments/classic/state/voicing.cppm" = "all"
 "src/instruments/classic/state_access.cpp" = { except = ["corpus-guard"] }
 "src/instruments/classic/state_access.h" = "all"
 "src/instruments/classic/state_rules.cpp" = { except = ["corpus-guard"] }
@@ -2115,7 +2120,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/synth/engines/dx7_engine.h" = { except = ["corpus-guard"] }
 "src/synth/engines/engine_controls.h" = { except = ["corpus-guard"] }
 "src/synth/engines/engine_set.h" = { except = ["corpus-guard"] }
-"src/synth/engines/engine_state.h" = "all"
 "src/synth/engines/engine_table.h" = "all"
 "src/synth/engines/fm_engine.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "effect-owners", "favourites-channel", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-cancel", "load-policy", "load-policy-wavetable-churn", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "preset-load", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "sample-claim", "sample-collect-channel", "save-roundtrip", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-load-channel", "song-preview-ab", "song-roundtrip", "song-save-channel", "song-settings", "staging-release", "startup-failsafe", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-layered", "xml-replay-diff"] }
 "src/synth/engines/fm_engine.h" = { except = ["corpus-guard"] }
@@ -2143,10 +2147,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/synth/modulation/cable_depth.h" = { except = ["corpus-guard"] }
 "src/synth/modulation/envelope.cpp" = { except = ["corpus-guard"] }
 "src/synth/modulation/envelope.h" = "all"
-"src/synth/modulation/envelope_state.h" = "all"
 "src/synth/modulation/lfo.cpp" = { except = ["corpus-guard"] }
 "src/synth/modulation/lfo.h" = "all"
-"src/synth/modulation/lfo_state.h" = "all"
 "src/synth/modulation/lfo_sync.h" = { except = ["corpus-guard"] }
 "src/synth/modulation/param_plane.h" = "all"
 "src/synth/modulation/patch_routing.cpp" = { except = ["corpus-guard"] }
@@ -2174,7 +2176,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/synth/sources/source_blocks.h" = { except = ["corpus-guard"] }
 "src/synth/sources/source_slot.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "clock-input", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "recorder-roundtrip", "sample-collect-channel", "settings-channel", "staging-release", "ui-menu-dump", "ui-timer-deadline", "xml-replay-diff"] }
 "src/synth/sources/source_slot.h" = { except = ["corpus-guard"] }
-"src/synth/sources/source_state.h" = "all"
 "src/synth/sources/source_table.h" = { except = ["corpus-guard"] }
 "src/synth/sources/supersaw/supersaw_source.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "clock-input", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "recorder-roundtrip", "sample-collect-channel", "settings-channel", "staging-release", "ui-menu-dump", "ui-timer-deadline", "xml-replay-diff"] }
 "src/synth/sources/supersaw/supersaw_source.h" = { except = ["corpus-guard"] }
@@ -2197,7 +2198,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/synth/voice/voice.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clip-clone-roundtrip", "clock-input", "corpus-guard", "document-save-channel", "document-version", "drum-rebuild", "edit-substrate", "effect-owners", "favourites-channel", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-cancel", "load-policy", "load-policy-wavetable-churn", "main-keys", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "model-decode-diff", "offset-io", "param-clone", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "preset-load", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "sample-collect-channel", "save-roundtrip", "scale-change", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-load-channel", "song-preview-ab", "song-roundtrip", "song-save-channel", "song-settings", "staging-release", "startup-failsafe", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "upgrade-layered", "xml-replay-diff"] }
 "src/synth/voice/voice.h" = { except = ["corpus-guard"] }
 "src/synth/voice/voice_inputs.h" = { except = ["corpus-guard"] }
-"src/synth/voice/voicing_state.h" = "all"
 "src/ui/controls/board.cpp" = ["stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/ui/controls/board.h" = "all"
 "src/ui/controls/facts.h" = "all"

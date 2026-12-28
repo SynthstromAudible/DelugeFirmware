@@ -29,7 +29,6 @@
 #include "synth/matrix/param_format.h"
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/lfo.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/sources/dx7/dx_voice_port.h"
@@ -43,6 +42,7 @@ import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.filter;
 import deluge.synth.voice;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace deluge::synth {
 
@@ -78,7 +78,8 @@ public:
 		Evaluator::run_uncabled_param(matrix_pass(), control_block, param);
 	}
 
-	dsp::UQ<32> get_local_lfo_phase_increment(const LfoState& config, deluge::modulation::params::Local param,
+	dsp::UQ<32> get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
+	                                          deluge::modulation::params::Local param,
 	                                          dsp::UQ<32> synced_phase_increment);
 	/// Renders one block, adding into @p args.buffer. @return false once the voice has ended and must be unassigned.
 	bool render(const matrix::MatrixBlock& control_block, const SoundConfig& config, const BlockValues& cfg,

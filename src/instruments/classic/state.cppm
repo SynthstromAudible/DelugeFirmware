@@ -15,20 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief deluge.instruments.classic.state: The Deluge instrument's persistent state: each source's, each engine's, the
+/// voicing's, and the envelopes' and LFOs' settings.
+export module deluge.instruments.classic.state;
 
-#include "plugin/types/sync.h"
-
-import deluge.instruments.classic.types;
-
-namespace deluge::synth {
-
-/// @brief What an LFO saves: its shape, and how it follows the song's tempo (level NONE runs free).
-struct LfoState {
-	instruments::classic::types::LFOType shape{instruments::classic::types::LFOType::Triangle};
-	plugin::SyncType sync_type{plugin::SyncType::Even};
-	plugin::SyncLevel sync_level{plugin::SyncLevel::None};
-	bool operator==(const LfoState&) const = default;
-};
-
-} // namespace deluge::synth
+export import :engine;
+export import :envelope;
+export import :lfo;
+export import :source;
+export import :voicing;

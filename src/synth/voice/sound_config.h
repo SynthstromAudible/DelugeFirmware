@@ -19,14 +19,12 @@
 
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h" // kFreeRunningPhase
 #include "synth/voice/unison.h"
 
 import std.compat;
 import deluge.dsp.fixed.pitch;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 /// @file
 /// @brief A sound's settings as its voices play them.
@@ -61,8 +59,8 @@ struct EngineSettings {
 	instruments::classic::types::SynthMode mode{instruments::classic::types::SynthMode::Subtractive};
 	bool osc_sync{false};
 	/// Each oscillator's retrigger phase, a fraction of 2^32; kFreeRunningPhase = free-running
-	std::array<uint32_t, instruments::classic::types::kNumSources> osc_retrigger_phase{kFreeRunningPhase,
-	                                                                                   kFreeRunningPhase};
+	std::array<uint32_t, instruments::classic::types::kNumSources> osc_retrigger_phase{
+	    instruments::classic::state::kFreeRunningPhase, instruments::classic::state::kFreeRunningPhase};
 	std::array<ModulatorSettings, instruments::classic::types::kNumModulators> modulators{
 	    ModulatorSettings{}, ModulatorSettings{.transpose = -12, .cents = 0, .tune = {}, .retrigger_phase = 0}};
 	bool modulator1_to_modulator0{false}; ///< FM: modulator 1 modulates modulator 0 rather than the carriers
@@ -95,12 +93,12 @@ struct Dx7Config {
 struct SoundConfig {
 	Voicing voicing;
 	EngineSettings engine;
-	std::array<LfoState, instruments::classic::types::kLfoSlots>
+	std::array<instruments::classic::state::LfoState, instruments::classic::types::kLfoSlots>
 	    lfos{}; ///< each LFO's wave and sync; LFO1 and LFO3 run per sound, 2 and 4 per voice
 	std::array<SourceConfig, instruments::classic::types::kNumSources>
 	    sources{}; ///< each oscillator's playback settings
 	Dx7Config dx7; ///< the DX7 engine's pitch (DX7 mode)
-	std::array<EnvelopeState, instruments::classic::types::kNumEnvelopes>
+	std::array<instruments::classic::state::EnvelopeState, instruments::classic::types::kNumEnvelopes>
 	    envelopes{}; ///< each envelope's mode, curve and follow input
 	bool operator==(const SoundConfig&) const = default;
 };

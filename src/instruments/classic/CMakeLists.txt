@@ -8,9 +8,12 @@ target_sources(deluge_instruments_classic_public PUBLIC FILE_SET CXX_MODULES BAS
                FILES ${CMAKE_CURRENT_LIST_DIR}/types.cppm ${CMAKE_CURRENT_LIST_DIR}/types/lfo_type.cppm
                      ${CMAKE_CURRENT_LIST_DIR}/types/limits.cppm ${CMAKE_CURRENT_LIST_DIR}/types/midi_characteristic.cppm
                      ${CMAKE_CURRENT_LIST_DIR}/types/osc_type.cppm ${CMAKE_CURRENT_LIST_DIR}/types/polyphony_mode.cppm
-                     ${CMAKE_CURRENT_LIST_DIR}/types/sample_repeat_mode.cppm ${CMAKE_CURRENT_LIST_DIR}/types/synth_mode.cppm)
+                     ${CMAKE_CURRENT_LIST_DIR}/types/sample_repeat_mode.cppm ${CMAKE_CURRENT_LIST_DIR}/types/synth_mode.cppm
+                     ${CMAKE_CURRENT_LIST_DIR}/state.cppm ${CMAKE_CURRENT_LIST_DIR}/state/source.cppm
+                     ${CMAKE_CURRENT_LIST_DIR}/state/engine.cppm ${CMAKE_CURRENT_LIST_DIR}/state/voicing.cppm
+                     ${CMAKE_CURRENT_LIST_DIR}/state/envelope.cppm ${CMAKE_CURRENT_LIST_DIR}/state/lfo.cppm)
 target_compile_features(deluge_instruments_classic_public PUBLIC cxx_std_23)
-target_link_libraries(deluge_instruments_classic_public PUBLIC deluge_plugin_types)
+target_link_libraries(deluge_instruments_classic_public PUBLIC deluge_plugin_types deluge_dsp_core deluge_dsp_fixed)
 target_compile_options(deluge_instruments_classic_public PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 deluge_library_warnings(deluge_instruments_classic_public)
 

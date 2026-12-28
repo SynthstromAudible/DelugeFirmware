@@ -14,7 +14,6 @@
 #include "synth/matrix/program.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/envelope.h"
-#include "synth/modulation/envelope_state.h"
 #include "synth/modulation/patch_routing.h"
 
 #include "synth/modulation/patch_source.h"
@@ -34,10 +33,13 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 using namespace deluge::synth;
 
 using namespace deluge::instruments::classic::types;
+
+using namespace deluge::instruments::classic::state;
 using namespace deluge::synth::test;
 
 // clang-format off

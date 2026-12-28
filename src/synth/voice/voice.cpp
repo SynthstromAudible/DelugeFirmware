@@ -27,8 +27,6 @@
 #include "synth/matrix/param_format.h"
 #include "synth/matrix/program.h"
 #include "synth/modulation/envelope.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
 #include "synth/sources/backend.h"
@@ -55,6 +53,7 @@ import deluge.dsp.fixed.shaping;
 import deluge.synth.engine;
 import deluge.synth.voice;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 using namespace deluge;
 using deluge::dsp::fixed::get_decay4;
@@ -168,7 +167,8 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 		const Q<31> sustain =
 		    matrix::param_value_at<params::LOCAL_ENV_0_SUSTAIN, instruments::classic::types::kNumEnvelopes>(
 		        params_.param_final_values, e);
-		bool directly_to_decay = (attack > kInstantAttack); // Skip a (near-)instant attack straight to decay.
+		const bool directly_to_decay =
+		    (attack > instruments::classic::state::kInstantAttack); // Skip a (near-)instant attack straight to decay.
 		// The source values are Q31 words
 		params_.source_values[std::to_underlying(PatchSource::Envelope0) + e] =
 		    envelopes_[e].note_on(directly_to_decay, sustain, config.envelopes[e]).raw();
@@ -345,7 +345,8 @@ void Voice::note_off(const deluge::synth::ReleaseInfo& release, bool allow_relea
 		         static_cast<int32_t>(priority_rating(release.voice_priority, release.num_active_voices)));
 }
 
-dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge::modulation::params::Local param,
+dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
+                                                 deluge::modulation::params::Local param,
                                                  dsp::UQ<32> synced_phase_increment) {
 	if (config.sync_level == deluge::plugin::SyncLevel::None) {
 		// The LFO rate params' words are phase increments (param_format.h)
@@ -378,7 +379,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	auto_release_if_due(config, cfg, block, overall_pitch_adjust);
 
 	if (!done_first_render_
-	    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values) > kInstantAttack) {
+	    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values)
+	           > instruments::classic::state::kInstantAttack) {
 		engines_.fm().set_levels(modulator_volumes());
 	}
 
@@ -431,7 +433,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const LfoState& config, deluge:
 	}
 	else {
 		if (first_render
-		    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values) > kInstantAttack) {
+		    && matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values)
+		           > instruments::classic::state::kInstantAttack) {
 			overall_osc_amplitude_last_time_ = overall_osc_amplitude;
 		}
 		overall_oscillator_amplitude_increment =
@@ -546,8 +549,9 @@ bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const So
 				release = override_amplitude_envelope_release_rate_;
 			}
 			// What MPE mode follows: pressure (aftertouch, MPE Z) or Y (the mod wheel, MPE Y), as main reads them
-			const PatchSource follow =
-			    config.envelopes[e].follow == EnvelopeFollow::Y ? PatchSource::Y : PatchSource::Aftertouch;
+			const PatchSource follow = config.envelopes[e].follow == instruments::classic::state::EnvelopeFollow::Y
+			                               ? PatchSource::Y
+			                               : PatchSource::Aftertouch;
 			// The source values are Q31 words, the follow input's among them
 			params_.source_values[std::to_underlying(PatchSource::Envelope0) + e] =
 			    envelopes_[e]

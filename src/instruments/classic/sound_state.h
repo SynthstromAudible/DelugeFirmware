@@ -18,9 +18,9 @@
 #pragma once
 
 #include "instruments/classic/composed_state.h"
-#include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
-#include "synth/sources/source_state.h" // IWYU pragma: export — the sound's state is composed of its sources' states
+
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 
@@ -35,13 +35,13 @@ struct SoundState {
 	///        step holding a version of it counts.
 	[[nodiscard]] std::size_t heap_bytes() const noexcept {
 		std::size_t bytes = 0;
-		if (const synth::DualSourceState* oscillators = synth::oscillators_of(plays.engine)) {
-			for (const synth::SlotState& slot : oscillators->slots) {
-				bytes += synth::heap_bytes(slot);
+		if (const state::DualSourceState* oscillators = synth::oscillators_of(plays.engine)) {
+			for (const state::SlotState& slot : oscillators->slots) {
+				bytes += state::heap_bytes(slot);
 			}
 		}
 		for (const SlotMemory& slot : recall.slots) {
-			bytes += synth::heap_bytes(slot.ranges) + (slot.parked ? synth::heap_bytes(*slot.parked) : 0);
+			bytes += state::heap_bytes(slot.ranges) + (slot.parked ? state::heap_bytes(*slot.parked) : 0);
 		}
 		return bytes;
 	}

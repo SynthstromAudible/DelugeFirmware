@@ -17,10 +17,10 @@
 
 #pragma once
 
-#include "synth/modulation/envelope_state.h" // kInstantAttack
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace deluge::synth {
 
@@ -41,7 +41,8 @@ struct SourceLevels {
 	/// @return Whether the block's levels jump to their targets rather than ramping: on the first block for an instant
 	/// attack, later whenever the filter gain changed.
 	[[nodiscard]] bool take_filter_gain(bool first_render, int32_t env0_attack, dsp::Q<28> filter_gain) {
-		const bool jumps = first_render ? env0_attack > kInstantAttack : filter_gain_last_time != filter_gain;
+		const bool jumps = first_render ? env0_attack > instruments::classic::state::kInstantAttack
+		                                : filter_gain_last_time != filter_gain;
 		filter_gain_last_time = filter_gain;
 		return jumps;
 	}

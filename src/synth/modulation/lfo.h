@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "synth/modulation/lfo_state.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.bandlimited;
 import deluge.dsp.fixed.osc;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 /// The individual LFO waveform generators.
 ///
@@ -182,13 +182,15 @@ public:
 
 	/// Re-seat the waveform and set the phase for a fresh note (local LFOs always start at the negative
 	/// extreme), resetting the waveform's accumulators.
-	void set_local_initial_phase(const deluge::synth::LfoState& config);
+	void set_local_initial_phase(const deluge::instruments::classic::state::LfoState& config);
 	/// Set the phase for a transport re-sync (global LFOs). The waveform's accumulators are kept, so a
 	/// sample-and-hold keeps holding across re-syncs, unless @p reset_state (playback start / song swap).
-	void set_global_initial_phase(const deluge::synth::LfoState& config, bool reset_state = false);
+	void set_global_initial_phase(const deluge::instruments::classic::state::LfoState& config,
+	                              bool reset_state = false);
 
 	/// Render one block of @p config's wave (see the LFOType overload).
-	[[gnu::always_inline]] deluge::dsp::Q<31> render(int32_t num_samples, const deluge::synth::LfoState& config,
+	[[gnu::always_inline]] deluge::dsp::Q<31> render(int32_t num_samples,
+	                                                 const deluge::instruments::classic::state::LfoState& config,
 	                                                 deluge::dsp::UQ<32> phase_increment,
 	                                                 deluge::dsp::fixed::Cong& noise) {
 		return render(num_samples, config.shape, phase_increment, noise);

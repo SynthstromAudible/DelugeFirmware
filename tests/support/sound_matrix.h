@@ -95,7 +95,7 @@ inline instruments::classic::SoundState plain_sound(instruments::classic::SynthM
 		detail::put(s, detail::osc(i, "cents"), "-7");
 		detail::put(s, detail::osc(i, "loopMode"), std::to_string(std::to_underlying(SampleRepeatMode::Loop)));
 		detail::put(s, detail::osc(i, "reversed"), "1");
-		std::vector<synth::SourceRange> ranges{
+		std::vector<instruments::classic::state::SourceRange> ranges{
 		    {.top_note = 40, .file_path = "SAMPLES/A.WAV", .zone = {.start = 10, .end = 900}},
 		    {.top_note = 127, .file_path = "SAMPLES/B.WAV", .zone = {.end = 400}, .tuning = {.transpose = 2}}};
 		s = with_ranges(std::move(s), id, std::move(ranges));
@@ -165,10 +165,11 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 
 	SoundState sample = with_kind(SoundState{}, SourceId::A, OscType::Sample);
 	set(sample, "osc1/loopMode", "1"); // ONCE
-	sample =
-	    with_ranges(std::move(sample), SourceId::A,
-		            {synth::SourceRange{.top_note = 60, .file_path = "SAMPLES/a.wav", .zone = {.end = 100}},
-		             synth::SourceRange{.top_note = kOpenTopNote, .file_path = "SAMPLES/b.wav", .zone = {.end = 200}}});
+	sample = with_ranges(
+	    std::move(sample), SourceId::A,
+	    {instruments::classic::state::SourceRange{.top_note = 60, .file_path = "SAMPLES/a.wav", .zone = {.end = 100}},
+		 instruments::classic::state::SourceRange{
+	         .top_note = kOpenTopNote, .file_path = "SAMPLES/b.wav", .zone = {.end = 200}}});
 	states.emplace_back("ranged sample", sample);
 
 	DxPatchState patch{.engine_mode = 2, .random_detune = 5};
@@ -178,8 +179,9 @@ inline std::vector<std::pair<std::string, instruments::classic::SoundState>> cor
 	states.emplace_back("dx7", with_dx7_patch(std::move(dx), patch));
 
 	SoundState wavetable = with_kind(SoundState{}, SourceId::A, OscType::Wavetable);
-	wavetable = with_ranges(std::move(wavetable), SourceId::A,
-	                        {synth::SourceRange{.top_note = kOpenTopNote, .file_path = "WAVETABLES/w.wav"}});
+	wavetable = with_ranges(
+	    std::move(wavetable), SourceId::A,
+	    {instruments::classic::state::SourceRange{.top_note = kOpenTopNote, .file_path = "WAVETABLES/w.wav"}});
 	set(wavetable, "osc2/oscillatorSync", "1");
 	states.emplace_back("wavetable", wavetable);
 

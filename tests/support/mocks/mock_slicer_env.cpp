@@ -134,7 +134,7 @@ Sample* g_preview_sample = nullptr;
 LoadAnswer loadAnswer = LoadAnswer::Loaded;
 int32_t auditionNoteCount = 0;
 int32_t lastAuditionOn = -1;
-std::vector<synth::SourceRange> lastAppliedRanges;
+std::vector<instruments::classic::state::SourceRange> lastAppliedRanges;
 
 void resetSlicerEnv() {
 	loadAnswer = LoadAnswer::Loaded;
@@ -163,7 +163,7 @@ void resetSlicerEnv() {
 	std::construct_at(&const_cast<deluge::instruments::classic::SoundState&>(g_drum.get()->state()),
 	                  deluge::instruments::classic::with_ranges(deluge::instruments::classic::SoundState{},
 	                                                            deluge::instruments::classic::SourceId::A,
-	                                                            {synth::SourceRange{}}));
+	                                                            {instruments::classic::state::SourceRange{}}));
 
 	// AUDIO, so graphicsRoutine()'s voice-position lookup short-circuits before it reaches the
 	// voice machinery. It is the deferral re-ask at the top of that function the specs are after.
@@ -531,10 +531,11 @@ std::optional<deluge::project::SlotAddress> slotAddressOf(::Sound& /*sound*/) {
 ::Sound* soundAt(::Song& /*song*/, deluge::project::SlotAddress /*address*/) {
 	return nullptr;
 }
-std::vector<synth::SourceRange> rangesOf(const ::SourceResources& /*source*/) {
+std::vector<instruments::classic::state::SourceRange> rangesOf(const ::SourceResources& /*source*/) {
 	return {};
 }
-Error applyRanges(::Sound& /*sound*/, int32_t /*s*/, const std::vector<synth::SourceRange>& ranges) {
+Error applyRanges(::Sound& /*sound*/, int32_t /*s*/,
+                  const std::vector<instruments::classic::state::SourceRange>& ranges) {
 	deluge::test::lastAppliedRanges = ranges;
 	return Error::NONE;
 }

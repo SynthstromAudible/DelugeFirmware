@@ -127,8 +127,6 @@
 #include "synth/modulation/cable.h"
 #include "synth/modulation/cable_depth.h"
 #include "synth/modulation/envelope.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/lfo_sync.h"
 #include "synth/modulation/patch_routing.h"
 #include "synth/modulation/patch_source.h"
@@ -143,6 +141,7 @@ import std.compat;
 import deluge.base.contract;
 import deluge.base.profile;
 import deluge.synth.voice;
+import deluge.instruments.classic.state;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -2130,14 +2129,14 @@ void Sound::getArpBackInTimeAfterSkippingRendering(ArpeggiatorSettings* arpSetti
 
 template <deluge::modulation::params::Global P>
 deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
-	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return deluge::synth::matrix::global_param_value<P>(params.param_final_values);
 	}
 	return getSyncedLFOPhaseIncrement(config);
 }
 
-deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config) {
+deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments::classic::state::LfoState& config) {
 	// The synced increment comes from the transport's integer tick maths
 	return deluge::dsp::UQ<32>::from_raw(deluge::synth::synced_phase_increment(
 	    playbackHandler.getTimePerInternalTickInverse(), config.sync_level, config.sync_type));
@@ -2152,7 +2151,7 @@ void Sound::resyncGlobalLFOs(bool reset_state) {
 }
 
 void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
-	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return;
 	}
@@ -2604,7 +2603,8 @@ Error Sound::deriveRanges(int32_t s, const deluge::instruments::classic::SoundSt
 	const bool wavetable = type == OscType::Wavetable;
 	source.ranges.clear();
 	(void)source.ranges.changeType(wavetable ? sizeof(MultiWaveTableRange) : sizeof(MultisampleRange));
-	for (const deluge::synth::SourceRange& range : deluge::instruments::classic::source_ranges(state, id)) {
+	for (const deluge::instruments::classic::state::SourceRange& range :
+	     deluge::instruments::classic::source_ranges(state, id)) {
 		MultiRangeArray::RangeVariant variant =
 		    wavetable ? MultiRangeArray::RangeVariant(std::in_place_type<MultiWaveTableRange>)
 			          : MultiRangeArray::RangeVariant(std::in_place_type<MultisampleRange>);
@@ -2985,14 +2985,14 @@ deluge::storage::Walk Sound::walkSourceDemands(deluge::storage::SampleLoadVisito
 namespace {
 /// Whether an envelope in @p mode holds its note, where the mode alone says: an AHD is a one-shot, AR and MPE hold
 /// while the note does. An ADSR's params decide.
-std::optional<bool> holds_by_mode(deluge::synth::EnvelopeMode mode) {
+std::optional<bool> holds_by_mode(deluge::instruments::classic::state::EnvelopeMode mode) {
 	switch (mode) {
-	case deluge::synth::EnvelopeMode::Ahd:
+	case deluge::instruments::classic::state::EnvelopeMode::Ahd:
 		return false;
-	case deluge::synth::EnvelopeMode::Ar:
-	case deluge::synth::EnvelopeMode::Mpe:
+	case deluge::instruments::classic::state::EnvelopeMode::Ar:
+	case deluge::instruments::classic::state::EnvelopeMode::Mpe:
 		return true;
-	case deluge::synth::EnvelopeMode::Adsr:
+	case deluge::instruments::classic::state::EnvelopeMode::Adsr:
 		break;
 	}
 	return std::nullopt;

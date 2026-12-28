@@ -269,16 +269,12 @@ may_include = [
     # (`deluge.dsp.fixed.filter`'s `:filter_modes`)
     "base/numeric/",
     "dsp/fixed/filter.cppm",
-    # the components' states, which the instrument's state is composed of
-    "synth/sources/source_state.h",
     # the input channel an input oscillator's state names (`deluge.dsp.fixed.pitch_shift`'s `:input_channel`)
     "dsp/fixed/pitch_shift.cppm",
-    "synth/engines/engine_state.h",
+    # the DSP core's numbers the sources' states hold
+    "dsp/core.cppm",
     "synth/engines/engine_table.h",
     "synth/table_rows.h",
-    "synth/modulation/lfo_state.h",
-    "synth/modulation/envelope_state.h",
-    "synth/voice/voicing_state.h",
     # the voice seam, whose instrument side the pool is
     "synth/voice.cppm",
     # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
@@ -742,7 +738,7 @@ reason = "the application reaches the hardware only through libdeluge"
 name = "synth-boundary"
 files = ["src/synth/**"]
 # The instrument's public modules are the synth's words until its code moves into the instrument.
-pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/types(\.cppm$|/))'
+pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/(types|state)(\.cppm$|/))'
 allow = [
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",

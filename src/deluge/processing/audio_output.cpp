@@ -48,13 +48,13 @@
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/matrix/descriptors.h"        // kParamNeutral, kParamRange
-#include "synth/modulation/envelope_state.h" // kInstantAttack
+#include "synth/matrix/descriptors.h" // kParamNeutral, kParamRange
 #include "util/container/enum_to_string_map.hpp"
 #include "util/functions.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.instruments.classic.state;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -326,7 +326,8 @@ renderEnvelope:
 
 			else {
 
-				if (amplitudeLastTime == deluge::dsp::Q<31>{} && attack > deluge::synth::kInstantAttack) {
+				if (amplitudeLastTime == deluge::dsp::Q<31>{}
+				    && attack > deluge::instruments::classic::state::kInstantAttack) {
 					amplitudeLastTime = amplitudeLocal;
 				}
 

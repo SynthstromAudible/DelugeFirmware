@@ -1,9 +1,5 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/sync.h"
-#include "synth/engines/engine_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/voice/voicing_state.h"
 
 #include <variant>
 
@@ -11,10 +7,10 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.types;
-
-using namespace deluge::synth;
+import deluge.instruments.classic.state;
 
 using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::state;
 
 // clang-format off
 describe component_states("what a sound's components save, as a new synth starts", ${

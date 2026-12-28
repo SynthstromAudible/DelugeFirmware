@@ -81,7 +81,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "scenarios/slot_coherence.h"
 #include "storage/load/instrument_load.h"
-#include "synth/sources/source_state.h"
 #include "util/structural_edit_probe.h"
 
 #include <algorithm>
@@ -95,6 +94,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.instruments.classic.state;
 
 // The app's printf.h aliases printf to an implementation that writes through putchar_, which the Rust BSP builds do not
 // define; this harness links the Rust BSP, so the alias would leave every line below an undefined symbol.
@@ -255,8 +256,9 @@ const char* markerName(MarkerType marker) {
 void moveZoneMarker() {
 	Clip* clip = currentSong->live.clips.session_clips[0];
 	auto& sound = *static_cast<SoundInstrument*>(clip->output);
-	std::vector<deluge::synth::SourceRange> ranges = deluge::bridge::rangesOf(sound.sourceResources[0]);
-	deluge::synth::SampleZone& zone = ranges[0].zone;
+	std::vector<deluge::instruments::classic::state::SourceRange> ranges =
+	    deluge::bridge::rangesOf(sound.sourceResources[0]);
+	deluge::instruments::classic::state::SampleZone& zone = ranges[0].zone;
 	switch (g_zoneMoveMarker) {
 	case MarkerType::START:
 		zone.start = g_zoneMoveFrame;

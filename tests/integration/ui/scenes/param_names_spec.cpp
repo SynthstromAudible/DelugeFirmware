@@ -26,7 +26,6 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"
-#include "synth/modulation/envelope_state.h"
 
 #include <cstdint>
 #include <string>
@@ -36,6 +35,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.instruments.classic.state;
 
 using namespace deluge;
 using plugin::ParamKind;
@@ -82,7 +82,7 @@ describe param_names_cases("param display names", ${
 		}
 	});
 	it("names the envelope params by id as by their patched index, in every mode", _ {
-		for (const synth::EnvelopeMode mode : {synth::EnvelopeMode::Adsr, synth::EnvelopeMode::Ahd, synth::EnvelopeMode::Ar, synth::EnvelopeMode::Mpe}) {
+		for (const instruments::classic::state::EnvelopeMode mode : {instruments::classic::state::EnvelopeMode::Adsr, instruments::classic::state::EnvelopeMode::Ahd, instruments::classic::state::EnvelopeMode::Ar, instruments::classic::state::EnvelopeMode::Mpe}) {
 			const services::EnvelopeModes modes{mode, mode, mode, mode};
 			for (uint32_t i = 0; i < instruments::classic::kParamBlocks[0].count; i++) {
 				for (const bool brief : {false, true}) {
@@ -95,7 +95,7 @@ describe param_names_cases("param display names", ${
 				}
 			}
 		}
-		const services::EnvelopeModes ahd{synth::EnvelopeMode::Ahd, synth::EnvelopeMode::Ahd, synth::EnvelopeMode::Ahd, synth::EnvelopeMode::Ahd};
+		const services::EnvelopeModes ahd{instruments::classic::state::EnvelopeMode::Ahd, instruments::classic::state::EnvelopeMode::Ahd, instruments::classic::state::EnvelopeMode::Ahd, instruments::classic::state::EnvelopeMode::Ahd};
 		expect(services::envelope_param_name(instruments::classic::param::kPortamento, ahd).has_value()).to_be_false();
 	});
 	it("names an unpatched sound param, the shared ones and portamento", _ {

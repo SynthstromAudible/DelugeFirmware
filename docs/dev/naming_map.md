@@ -31,7 +31,7 @@ for routing edges and summing buffers.
 | `instruments::classic::SoundState` | `DelugeSynth::State` | at the split (the float instrument's arrival) | composed of its components' states (`plays`) and `Recall` already; the directory and namespace rename with it |
 | app `Source` (`processing/source.h`) | `SourceResources`: an oscillator's files, patch and inputs; its settings in the state and the config | done | `synth::Source` keeps its name |
 | `Sound::sources` | `Sound::sourceResources` | done | |
-| `LFOConfig` | `synth::LfoState` | done | an LFO's component state, from the record to the render |
+| `LFOConfig` | `instruments::classic::state::LfoState` | done | an LFO's component state, from the record to the render |
 | `ModControllableSnapshot` | deleted | done | an effects binding's render copy is its own `renderEffects()` and `renderModFXParam()` |
 | `FlatSoundState` | the codec's parse form, inside the library | done | outside `src/instruments/classic` only the composition spec names it |
 | `synth::SampleRange`, `synth::WavetableRange` | `synth::SourceRange` | done | a source's key-split range in the record, a sample's or a wavetable's (which has only its note and file); `source_ranges` returns them as the record holds them |
