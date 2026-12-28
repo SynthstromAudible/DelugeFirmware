@@ -587,6 +587,7 @@ void Voice::noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage
 
 		// Or, do the release-stage
 		else {
+<<<<<<< HEAD
 			envelopes[0].noteOff(0, &sound, paramManager);
 
 			// Only start releasing envelope 2 if release wasn't at max value.
@@ -595,6 +596,10 @@ void Voice::noteOff(ModelStackWithSoundFlags* modelStack, bool allowReleaseStage
 			// it with 42 read out of bounds into unrelated Sound members.)
 			if (paramFinalValues[params::LOCAL_ENV_1_RELEASE] >= 9) {
 				envelopes[1].noteOff(1, &sound, paramManager);
+=======
+			for (int32_t e = 0; e < kNumEnvelopes; e++) {
+				envelopes[e].noteOff(e, &sound, paramManager, this);
+>>>>>>> ef60d30df1 (Fix/envelope 3 4 note off (#5548))
 			}
 		}
 	}
