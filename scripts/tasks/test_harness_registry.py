@@ -1191,6 +1191,36 @@ class BuildsTest(unittest.TestCase):
             build_closure.main([tree, "--closures", "app"])
         self.assertIn("configure it first", err.getvalue())
 
+    def run_closure_build(self, reads, results):
+        """build_closure.main on a configured tree whose closure reads `reads` in turn and whose builds return
+        `results` in turn: the exit code and the target lists built."""
+        tree = Path(tempfile.mkdtemp())
+        (tree / "CMakeCache.txt").write_text("")
+        (tree / "link_closure" / "app").mkdir(parents=True)
+        (tree / "link_closure" / "app" / "targets.txt").write_text("")
+        builds = []
+
+        def run(argv, check):
+            builds.append(argv[argv.index("--target") + 1 :])
+            return mock.Mock(returncode=results[len(builds) - 1])
+
+        with (
+            mock.patch.object(build_closure.link_closure, "targets", side_effect=reads),
+            mock.patch.object(build_closure.subprocess, "run", side_effect=run),
+        ):
+            return build_closure.main([str(tree), "--closures", "app"]), builds
+
+    def test_a_closure_build_that_dropped_a_target_by_reconfiguring_builds_the_new_list(
+        self,
+    ):
+        # The build reconfigures the tree, then fails on a target its closure no longer names: read it again.
+        code, builds = self.run_closure_build([["old"], ["new"], ["new"]], [1, 0])
+        self.assertEqual((code, builds), (0, [["old"], ["new"]]))
+
+    def test_a_closure_build_that_fails_with_the_same_targets_fails(self):
+        code, builds = self.run_closure_build([["a"], ["a"]], [2])
+        self.assertEqual((code, builds), (2, [["a"]]))
+
     def test_order_puts_dependencies_first_and_each_once(self):
         known = tb.products(Path("/repo"))
         self.assertEqual(
