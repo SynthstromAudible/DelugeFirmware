@@ -3,6 +3,7 @@
 // function has the firmware's signature and fails the test which calls it (unbuilt.h); each variable has its type
 // and the value audio_engine.cpp gives it.
 #include "dsp/reverb/reverb.hpp"
+#include "firmware_host.h"
 #include "model/voice/voice_sample.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
@@ -101,13 +102,16 @@ void timeStretcherUnassigned(TimeStretcher* /*timeStretcher*/) {
 void voiceSampleUnassigned(VoiceSample* voiceSample) {
 	delete voiceSample;
 }
+// A test which renders starts voices without counting their time (firmware_host::voicesStart()).
 void voiceStarted(uint32_t /*ticksTaken*/) {
-	unbuiltFirmware();
+	if (!firmware_host::voicesStart()) {
+		unbuiltFirmware();
+	}
 }
 // With no codec, no render runs to start a voice in: a note waits for one (DeferredNoteOns), e.g. the note a pad in
-// the clip view auditions.
+// the clip view auditions. Unless a test renders, as one playing the song as the audio routine would does.
 bool wouldRefuseVoiceStart() {
-	return true;
+	return !firmware_host::voicesStart();
 }
 
 // NOLINTBEGIN(cppcoreguidelines-avoid-c-arrays,cppcoreguidelines-avoid-non-const-global-variables)
@@ -123,6 +127,7 @@ int32_t sizeLastSideChainHit;
 Metronome metronome{};
 StereoFloatSample approxRMSLevel{};
 SoundDrum* sampleForPreview;
+ParamManagerForTimeline* paramManagerForSamplePreview;
 int32_t cpuDireness = 0;
 uint32_t timeThereWasLastSomeReverb = 0x8FFFFFFF;
 uint32_t nextVoiceState = 1;
