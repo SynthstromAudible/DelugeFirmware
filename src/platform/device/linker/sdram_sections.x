@@ -48,7 +48,7 @@ SECTIONS {
          * which their own tier touches after the boot has zeroed this region. */
         /* BEGIN placement bss */
         __placement_note_devices_arp_bss_start = .;
-        *(.bss.*6deluge12note_devices3arp*)
+        *(.bss.*6deluge12note_devices3arp6params*)
         __placement_note_devices_arp_bss_end = .;
         __placement_ui_bss_start = .;
         *(.bss.*6deluge2ui*)
@@ -106,9 +106,9 @@ SECTIONS {
         __sdram_text_start = .;
         /* The libraries scripts/layers.toml's [[placement]] table places in SDRAM, by namespace. */
         /* BEGIN placement text */
-        /* deluge::note_devices::arp: the arp's param table, read when an arp's set is made, loaded or saved; the engine reads the set's words */
+        /* deluge::note_devices::arp::params: the arp's param table, read when an arp's set is made, loaded or saved; the engine reads the set's words. Only its params namespace: the arp's runtime stays in SRAM when it joins this directory */
         __placement_note_devices_arp_text_start = .;
-        *(.text.*6deluge12note_devices3arp*)
+        *(.text.*6deluge12note_devices3arp6params*)
         __placement_note_devices_arp_text_end = .;
         /* deluge::ui: the UI tier, at menu and input rate; it reaches the audio tier only through base/notify queues */
         __placement_ui_text_start = .;
@@ -167,7 +167,7 @@ SECTIONS {
         /* The placed libraries' read-only and initialised data, their vtables among them. */
         /* BEGIN placement data */
         __placement_note_devices_arp_data_start = .;
-        *(.rodata.*6deluge12note_devices3arp* .data.*6deluge12note_devices3arp*)
+        *(.rodata.*6deluge12note_devices3arp6params* .data.*6deluge12note_devices3arp6params*)
         __placement_note_devices_arp_data_end = .;
         __placement_ui_data_start = .;
         *(.rodata.*6deluge2ui* .data.*6deluge2ui*)
@@ -266,7 +266,7 @@ SECTIONS {
      * pattern matching and the library sits in SRAM. */
     /* BEGIN placement asserts */
     ASSERT(__placement_note_devices_arp_data_end - __placement_note_devices_arp_data_start > 512,
-           "sdram_sections.x: deluge::note_devices::arp's data fell back to SRAM (scripts/layers.toml [[placement]])")
+           "sdram_sections.x: deluge::note_devices::arp::params's data fell back to SRAM (scripts/layers.toml [[placement]])")
     ASSERT(__placement_ui_text_end - __placement_ui_text_start > 153600,
            "sdram_sections.x: deluge::ui's code fell back to SRAM (scripts/layers.toml [[placement]])")
     ASSERT(__placement_ui_data_end - __placement_ui_data_start > 65536,

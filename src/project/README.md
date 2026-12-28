@@ -8,10 +8,10 @@ baselines (`param_layers.h`, `param_node.h`, `baselines.h`); the arrangement, cl
 (what each track plays) and `schema/` (the clean documents' schemas).
 
 Rules:
-- Include only `plugin/types/`, `arp/`, the four `plugin/` headers its row names (`state_handle.h`, `plugin.h`,
-  `setting_fields.h`, `sync_codec.h`), `serialization/`, `music/`, `base/panic.h`, `base/numeric/` (fixed point,
-  division, limits) and the standard library (`scripts/layers.toml`). Model layer: never `host/`, `storage/`, `ui/`
-  or `app/`.
+- Include only `plugin/types/`, `note_devices/arp/`, the four `plugin/` headers its row names (`state_handle.h`,
+  `plugin.h`, `setting_fields.h`, `sync_codec.h`), `serialization/`, `music/`, `base/panic.h`, `base/numeric/`
+  (fixed point, division, limits) and the standard library (`scripts/layers.toml`). Model layer: never `host/`,
+  `storage/`, `ui/` or `app/`.
 - The engine is a player of the model: it builds runtime snapshots from it and owns nothing persistent.
 - What the model needs from its host — memory (`model_memory.h`), excluding the render around a structural edit
   (`edit_guard.h`) — is supplied by the host at link time.

@@ -9,4 +9,4 @@ Rules:
 - Import or include only `plugin/types/` and the standard library (`scripts/layers.toml`).
 - Ids are dense from 0 in the table's order.
 - Every body is `constexpr`: the table is data an importer folds, and the module emits no function of its own.
-- The arpeggiator's runtime joins this directory as sibling modules when it leaves the legacy tree.
+- The arpeggiator's runtime joins this directory as sibling modules when it leaves `src/deluge`.

@@ -157,7 +157,7 @@ constexpr ParamRef chain_param(deluge::plugin::ParamId id) {
 	return {.table = deluge::ui::scenes::bind::ParamTable::CHAIN, .id = id};
 }
 
-/// @brief The arp param @p id: an `note_devices::arp::params` constant, on whichever owner holds the arp.
+/// @brief The arp param @p id: a `note_devices::arp::params` constant, on whichever owner holds the arp.
 constexpr ParamRef arp_param(deluge::plugin::ParamId id) {
 	return {.table = deluge::ui::scenes::bind::ParamTable::ARP, .id = id};
 }

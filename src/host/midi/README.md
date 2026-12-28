@@ -3,8 +3,8 @@
 The host's MIDI runtime. Today it holds the dispatcher, the module `deluge.host.midi.control` (`control.cppm`, its
 implementation unit `control.cpp`): which of learn, MPE expression, global commands, the song's section and clip
 mappings, MIDI follow, the song's knobs and the outputs hear a received channel-voice message, in what order, and
-which of them claims it. MIDI follow, learn and routing join it here as sibling modules when they leave the legacy
-tree.
+which of them claims it. MIDI follow, learn and routing join it here as sibling modules when they leave
+`src/deluge`.
 
 Rules:
 - Import or include only `midi/` (the message), `project/` (the target types), `base/function_ref.h` and the standard

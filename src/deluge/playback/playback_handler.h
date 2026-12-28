@@ -269,7 +269,7 @@ public:
 	void toggleMetronomeStatus();
 	void commandDisplayTempo();
 	void setMidiOutClockMode(bool newValue);
-	/// @brief Hand a received channel-voice message to the control layer's dispatcher
+	/// @brief Hand a received channel-voice message to the MIDI dispatcher
 	/// (deluge::host::midi::control::dispatch), which decides what hears it: MIDI learn, MPE expression, the global
 	/// commands and the song's section and clip mappings (as MidiBindings and the mapping index match them), MIDI
 	/// follow, the song's learned knobs and the outputs.

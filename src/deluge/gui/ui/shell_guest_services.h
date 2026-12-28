@@ -66,9 +66,8 @@ namespace deluge::gui::ui {
 void wireShellGuestServices();
 
 /// @brief Install the UI's receivers of received MIDI (`host::midi::control::UiReceivers`): learn offers go to the
-/// current UI, and
-///        global commands to the shell's `GlobalControls`, which meets them with the gates the panel's buttons meet.
-///        Idempotent; `wireShellGuestServices()` calls it.
+///        current UI, and global commands to the shell's `GlobalControls`, which meets them with the gates the panel's
+///        buttons meet. Idempotent; `wireShellGuestServices()` calls it.
 void installUiReceivers();
 
 /// @brief Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's, as main's
