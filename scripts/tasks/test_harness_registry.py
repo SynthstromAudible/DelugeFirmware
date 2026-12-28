@@ -1670,6 +1670,7 @@ class CiMatrixTest(unittest.TestCase):
                 "content-card",
                 "rig",
                 "deluge-usb",
+                "dbt-toolchain",
             },
         )
 
@@ -1683,6 +1684,12 @@ class CiMatrixTest(unittest.TestCase):
         self.assertEqual(
             matrix["include"], [{"job": "unit", "tests": "p", "prebuilt": ""}]
         )
+
+    def test_ci_matrix_omits_a_test_that_builds_the_device_image(self):
+        image = dataclasses.replace(
+            entry("i"), job="tooling", requires=["dbt-toolchain", "cargo"]
+        )
+        self.assertEqual(hr.ci_matrix([image])["include"], [])
 
     def test_no_build_product_requires_a_local_only_item(self):
         root = Path(__file__).resolve().parents[2]
