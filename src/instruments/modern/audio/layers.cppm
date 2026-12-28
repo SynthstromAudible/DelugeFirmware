@@ -25,3 +25,22 @@ export import :params;
 export import :destinations;
 export import :notes;
 export import :generation;
+
+import deluge.instruments.modern.audio.rows;
+
+export namespace deluge::instruments::modern::audio::layers {
+
+/// @brief The instrument's engines' layer run, as the device and the CLAP plugin build them; instantiated once, in
+/// this module's ARM unit (layers/engines.cpp) with the library flags, which every importer links.
+using EngineRun = LayerRun<rows::WarpRow, rows::WfmRow, rows::ResonatorRow>;
+/// @brief The instrument's engines' generation, instantiated as EngineRun is.
+using EngineGeneration = Generation<rows::WarpRow, rows::WfmRow, rows::ResonatorRow>;
+
+} // namespace deluge::instruments::modern::audio::layers
+
+namespace deluge::instruments::modern::audio::layers {
+
+extern template struct LayerRun<rows::WarpRow, rows::WfmRow, rows::ResonatorRow>;
+extern template struct Generation<rows::WarpRow, rows::WfmRow, rows::ResonatorRow>;
+
+} // namespace deluge::instruments::modern::audio::layers
