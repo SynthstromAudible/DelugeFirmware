@@ -120,7 +120,11 @@ public:
 	bool currentlyScrollableAndZoomable() override;
 	void recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t velocity, bool forcePos0 = false,
 	                  int16_t const* mpeValuesOrNull = nullptr, int32_t fromMIDIChannel = MIDI_CHANNEL_NONE);
+	/// Ends the note being recorded on modelStack's row, as its pad or key is released, unless the sustain pedal of a
+	/// synth holds it on: then it ends as the pedal is released (SoundInstrument::holdBackRecordedNoteOff()).
 	void recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t velocity = kDefaultLiftValue);
+	/// Ends the note being recorded on modelStack's row now, whatever holds it.
+	void recordNoteOffNow(ModelStackWithNoteRow* modelStack, int32_t velocity);
 
 	void copyBasicsFrom(Clip const* otherClip) override;
 
