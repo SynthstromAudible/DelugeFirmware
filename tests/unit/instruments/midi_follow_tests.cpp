@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -124,6 +125,10 @@ struct MappingFileRoundTrip {
 		firmware_host::CardIn card;
 		CHECK(card.mounted == Error::NONE);
 		written = midiFollow.writeDefaultsToFile();
+		// As the firmware starts again: MIDI Follow reads its file only the first time it's asked
+		// (MidiFollow::readDefaultsFromFile()), and another test may have had it read already
+		std::destroy_at(&midiFollow);
+		std::construct_at(&midiFollow);
 		std::ranges::fill(midiFollow.ccToSoundParam, kNoParam);
 		std::ranges::fill(midiFollow.ccToGlobalParam, kNoParam);
 		std::ranges::fill(midiFollow.soundParamToCC, MIDI_CC_NONE);
