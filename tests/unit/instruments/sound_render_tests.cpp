@@ -253,6 +253,8 @@ TEST(SoundRender, PhaserInMono) {
 }
 
 TEST(SoundRender, EffectsAreNotMonoAfterStereo) {
+	// Reached through `synth`, the test's own member, GCC's UBSan build of these calls reads `this` before it's set
+	Sound& sound = synth;
 	std::vector<StereoSample> wide(64);
 	std::ranges::generate(wide, [n = 0]() mutable { return StereoSample{.l = ++n << 20, .r = -n << 18}; });
 	int32_t volume = 1 << 27;
@@ -262,12 +264,12 @@ TEST(SoundRender, EffectsAreNotMonoAfterStereo) {
 		synth.distortionMode = mode;
 		auto buffer = wide;
 		synth.processSRRAndBitcrushing(std::span(buffer), &volume, &params_, 1.f);
-		CHECK_FALSE((synth.*Effects::kDecimationIsMono)(0));
+		CHECK_FALSE((sound.*Effects::kDecimationIsMono)(0));
 	}
 	auto buffer = wide;
-	(synth.*Effects::kStereoEQ)(buffer, &params_, 0x30000000, 0x30000000);
-	CHECK_FALSE((synth.*Effects::kEQIsMono)(0x30000000, 0));
-	CHECK_FALSE((synth.*Effects::kEQIsMono)(0, 0x30000000));
+	(sound.*Effects::kStereoEQ)(buffer, &params_, 0x30000000, 0x30000000);
+	CHECK_FALSE((sound.*Effects::kEQIsMono)(0x30000000, 0));
+	CHECK_FALSE((sound.*Effects::kEQIsMono)(0, 0x30000000));
 	buffer = wide;
 	synth.modfx.processModFX(buffer, ModFXType::PHASER, 2000000, 0x40000000, &volume, &params_, true);
 	CHECK_FALSE(synth.modfx.phaserMemoryIsMono());
