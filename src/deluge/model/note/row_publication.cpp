@@ -368,11 +368,12 @@ void RowPublishing::settle_staged(::Song& song, const void* leaving) noexcept {
 		// The interaction tier's: the next pass builds what is let go of again
 		if (leaving == nullptr) {
 			drop_held_topology();
+			drop_held_tracks();
 		}
 		else {
 			drop_held_topology_naming(leaving);
+			drop_held_tracks_naming(leaving);
 		}
-		drop_held_tracks();
 	}
 }
 

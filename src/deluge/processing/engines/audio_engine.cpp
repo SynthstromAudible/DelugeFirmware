@@ -2413,6 +2413,7 @@ void republish_without(const void* object, bool republish_tracks = true) {
 	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going
 	if (currentSong != nullptr && object != currentSong) {
 		if (republish_tracks) {
+			deluge::model::drop_held_tracks(); // the table built now, from the records, is the newest
 			deluge::model::publish_tracks(*currentSong);
 		}
 	}

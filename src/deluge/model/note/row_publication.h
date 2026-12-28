@@ -117,9 +117,8 @@ public:
 	/// @brief [either tier] Takes a waiting batch (the render held off, off the render) and lets go of the topology
 	///        snapshot and track table a pass holds: every direct publish of the topology or the table calls it first,
 	///        so nothing older than what it publishes can be taken after it.
-	/// @param leaving For a retire: the object leaving. The held snapshot stays unless it names it (it is newer than
-	///                the published one the retire republishes without it); the held table goes, the retire rebuilding
-	///                the table from the records.
+	/// @param leaving For a retire: the object leaving. A held snapshot or table stays unless it names it: it is
+	///                newer than the published one the retire republishes without it.
 	void settle_staged(::Song& song, const void* leaving = nullptr) noexcept;
 	/// @brief [interaction] @p clip is leaving the render's reach: a waiting batch naming it is withdrawn, its other
 	///        clips marked again.

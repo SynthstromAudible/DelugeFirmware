@@ -105,6 +105,10 @@ void discard_staged_tracks();
 /// @brief [interaction] Lets the held table go, noting a change so the next pass builds it again.
 void drop_held_tracks() noexcept;
 
+/// @brief [interaction] Lets the held table go if it names @p object (a drum, an output, a clip or a song), which is
+///        leaving: one that does not stays the newest.
+void drop_held_tracks_naming(const void* object) noexcept;
+
 /// @return [either tier] Whether a table newer than the published one waits, held or staged.
 [[nodiscard]] bool tracks_behind_newest() noexcept;
 

@@ -230,6 +230,20 @@ void drop_held_tracks() noexcept {
 	}
 }
 
+void drop_held_tracks_naming(const void* object) noexcept {
+	if (held_table == nullptr) {
+		return;
+	}
+	const bool names =
+	    held_table->song == object || std::ranges::any_of(held_table->tracks, [&](const TrackEntry& track) {
+		    return track.runtime == object || std::ranges::contains(track.rows, object)
+		           || std::ranges::any_of(track.views, [&](const InstanceView& view) { return view.clip == object; });
+	    });
+	if (names) {
+		drop_held_tracks();
+	}
+}
+
 bool tracks_behind_newest() noexcept {
 	return table_held.load(std::memory_order_acquire) || g_tracks.staged() != nullptr;
 }

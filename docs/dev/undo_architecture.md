@@ -205,7 +205,9 @@ events become writes to the note records, and an undo applies a transaction's in
     - **Published rows (P5-5 plan B-iii-b-ii-a).** The render plays a row only as its clip last published it, one
       batch per pass (`model::RowPublishing`, `docs/dev/song_topology.md`, "Published rows"), so a restore, an Edit
       and a take's frame write the row's record and notes with the render running (`ModelEdit::RowRecord`): a restore
-      swaps a version in whole, and the render hears it with the next batch.
+      swaps a version in whole, and the render hears it with the next batch. An operation's topology snapshot and
+      track table ride in the same batch (P5-5 plan B-iii-b-ii-b-i): a restore that adds or removes a track is heard
+      whole, with its rows, from the block that takes the batch.
     - **Takes are frames (P5-5 plan B-iii-a).** A live note-on and note-off, a take's extend, its early notes and its
       finish (the trim, the move-out into the next overdub, the held notes' lengthen) are frames whose pairs the take's
       pass's RECORD step holds; the take holds no inverse of its own. A frame's pair folds into the step's pair of the
