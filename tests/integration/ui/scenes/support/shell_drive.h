@@ -34,6 +34,10 @@ namespace deluge::test {
 /// The clock is the audio sample counter: `run` moves it a millisecond at a time and runs the ui tick's work at
 /// each, so what the shell asked to be woken for falls due as on the device. Each input step runs a pass and then
 /// `kSettleMs`, the tick the pass asks for a millisecond on included.
+///
+/// The steps are static: an app that already takes the board's input (a scenario's, whose app loop runs as the
+/// firmware's does) is driven through them without an object, which would hand its input to the legacy handlers on
+/// the way out.
 class ShellDrive {
 public:
 	/// @brief How long each input step runs after its pass: the tick a millisecond on, and the tick after.
@@ -79,31 +83,31 @@ public:
 	static void pass() { (void)deluge_app_ui_pass(now_ms()); }
 
 	/// @brief Press (@p on) or release a button, its pass, then `kSettleMs` of ticks.
-	void button(deluge::ui::shell::ButtonId b, bool on) {
+	static void button(deluge::ui::shell::ButtonId b, bool on) {
 		queue_button(b, on);
 		step();
 	}
 
 	/// @brief Strike a pad at @p velocity (0 releases it), its pass, then `kSettleMs` of ticks.
-	void pad(uint8_t x, uint8_t y, uint8_t velocity) {
+	static void pad(uint8_t x, uint8_t y, uint8_t velocity) {
 		queue_pad(x, y, velocity);
 		step();
 	}
 
 	/// @brief Turn @p role by @p detents clicks, its pass, then `kSettleMs` of ticks.
-	void turn(deluge::ui::widgets::core::EncoderRole role, int32_t detents) {
+	static void turn(deluge::ui::widgets::core::EncoderRole role, int32_t detents) {
 		queue_turn(role, detents);
 		step();
 	}
 
 	/// @brief The pass for what is queued, then `kSettleMs` of ticks.
-	void step() {
+	static void step() {
 		pass();
 		run(kSettleMs);
 	}
 
 	/// @brief Move the clock on @p ms, a millisecond at a time, running the ui tick's work at each.
-	void run(uint32_t ms) {
+	static void run(uint32_t ms) {
 		for (uint32_t i = 0; i < ms; ++i) {
 			AudioEngine::audioSampleTimer += deluge::gui::ui::SampleClockMs::kSamplesPerMs;
 			(void)deluge::app::tick_ui();

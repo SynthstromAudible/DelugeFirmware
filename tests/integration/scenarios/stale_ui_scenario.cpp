@@ -73,17 +73,18 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "libdeluge/file_io.h"
 #include "model/lane_owner.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "project/device_settings.h"
+#include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
 #include "session_clips.h"
 #include "support/midi_settings_held.h"
 #include "support/root_view_is.h"
+#include "support/shell_drive.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "base/notify/notice_queue.h"
@@ -98,7 +99,6 @@
 #include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/encoder_input.h"
-#include "hid/encoders.h"
 #include "hid/matrix/matrix_driver.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
@@ -119,6 +119,8 @@
 #include "storage/load/song_loader.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
 
 #include <algorithm>
@@ -468,17 +470,18 @@ bool loadOver() {
 	return !songLoader.loadInFlight() && currentSong != g_songBefore && !stackEmpty();
 }
 
-/// Every kind of input and tick the app delivers, through the app's own dispatchers.
+/// Every kind of input and tick the app delivers, from the board through the app's ui pass.
 void deliverEverything() {
-	using namespace deluge::hid;
-	(void)Buttons::buttonAction(button::SYNTH, true);
-	(void)Buttons::buttonAction(button::SYNTH, false);
-	(void)matrixDriver.padAction(3, 3, 64);
-	(void)matrixDriver.padAction(3, 3, 0);
-	encoders::functionEncoderAt(1).applyEdges(4); // scrollX
-	encoders::functionEncoderAt(0).applyEdges(4); // scrollY
-	encoders::modEncoderAt(0).applyEdges(1);
-	(void)encoders::interpretEncoders();
+	using deluge::test::ShellDrive;
+	using deluge::ui::widgets::core::EncoderRole;
+	ShellDrive::queue_button(deluge::ui::shell::ButtonId::Synth, true);
+	ShellDrive::queue_button(deluge::ui::shell::ButtonId::Synth, false);
+	ShellDrive::queue_pad(3, 3, 64);
+	ShellDrive::queue_pad(3, 3, 0);
+	ShellDrive::queue_turn(EncoderRole::Horizontal, 1);
+	ShellDrive::queue_turn(EncoderRole::Vertical, 1);
+	ShellDrive::queue_turn(EncoderRole::GoldLower, 1);
+	ShellDrive::pass();
 	deluge::gui::ui::ShellRuntime::armTickSoon();
 }
 
@@ -535,14 +538,14 @@ void stepInertRun() {
 		if (!g_repeatsTried && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_repeatsTried = true;
 			const int32_t before = session.numRepeatsTilLaunch;
-			deluge::hid::encoders::functionEncoderAt(3).applyEdges(4);
-			(void)deluge::hid::encoders::interpretEncoders();
+			deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::Select, 1);
+			deluge::test::ShellDrive::pass();
 			g_repeatsMoved = session.numRepeatsTilLaunch == before + 1;
 			// That raised the LOADING popup; a knob turn on the still-playing song must leave it the one shown once the
 			// pass's outcomes are presented.
 			g_popupTried = true;
-			deluge::hid::encoders::modEncoderAt(0).applyEdges(1);
-			(void)deluge::hid::encoders::interpretEncoders();
+			deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::GoldLower, 1);
+			deluge::test::ShellDrive::pass();
 			deluge::gui::ui::shellRuntime().shell().drain_outcomes();
 			g_popupKept = loadingPopupUp();
 		}
@@ -550,11 +553,13 @@ void stepInertRun() {
 		const bool swapped = currentSong != g_songBefore;
 		if (!swapped && !g_modButtonPressed) {
 			g_modButtonPressed = true;
-			(void)Buttons::buttonAction(deluge::hid::button::MOD_ENCODER_0, true);
+			deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::ModEnc0, true);
+			deluge::test::ShellDrive::pass();
 		}
 		else if (swapped && g_modButtonPressed && !g_modButtonReleased) {
 			g_modButtonReleased = true;
-			(void)Buttons::buttonAction(deluge::hid::button::MOD_ENCODER_0, false);
+			deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::ModEnc0, false);
+			deluge::test::ShellDrive::pass();
 		}
 	}
 	if (!settled(loadOver())) {
@@ -744,10 +749,10 @@ void stepAuditionSetup() {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
 	g_auditioned = static_cast<Instrument*>(clip->output);
-	(void)matrixDriver.padAction(kAuditionX, 0, 64);
+	deluge::harness::guestPad(kAuditionX, 0, 64, 1);
 	if (!deluge::ports::note_edit::row_auditioned(0) || !g_auditioned->isAnyAuditioningHappening()) {
 		g_report.fail("AUDITION the audition pad did not start an audition, so nothing was tested");
-		(void)matrixDriver.padAction(kAuditionX, 0, 0);
+		deluge::harness::guestPad(kAuditionX, 0, 0, 1);
 		g_stage = Stage::Report;
 		return;
 	}
@@ -784,7 +789,7 @@ void stepAuditionRun() {
 		return;
 	}
 	// The finger lifts once the new song's UI is up.
-	(void)matrixDriver.padAction(kAuditionX, 0, 0);
+	deluge::harness::guestPad(kAuditionX, 0, 0, 1);
 	printf("SU-AUDITION checked=%d padStillPressed=%d stillAuditioning=%d steps=%d\n", g_auditionChecked ? 1 : 0,
 	       g_padStillPressed ? 1 : 0, g_stillAuditioning ? 1 : 0, g_wait.ticks());
 	if (!g_auditionChecked) {
@@ -821,9 +826,9 @@ void stepNoteSetup() {
 	if (!playbackHandler.isEitherClockActive()) {
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 	}
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 64);
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 0);
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 64);
+	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
+	deluge::harness::guestPad(kNoteX, kNoteY, 0, 1);
+	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
 	g_noteTapped = matrixDriver.isPadPressed(kNoteX, kNoteY);
 	g_songBefore = currentSong;
 	g_loadSeen = false;
@@ -837,7 +842,7 @@ void stepNoteRun() {
 	if (!settled(loadOver())) {
 		return;
 	}
-	(void)matrixDriver.padAction(kNoteX, kNoteY, 0);
+	deluge::harness::guestPad(kNoteX, kNoteY, 0, 1);
 	const bool undoEmpty = actionLogger.firstAction[0] == nullptr && actionLogger.firstAction[1] == nullptr;
 	printf("SU-UNDO loadSeen=%d noteTapped=%d undoEmpty=%d steps=%d\n", g_loadSeen ? 1 : 0, g_noteTapped ? 1 : 0,
 	       undoEmpty ? 1 : 0, g_wait.ticks());
@@ -868,14 +873,16 @@ void stepHoldRelease() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!g_unarmedSeen && songLoader.arm_state() == deluge::base::notify::ArmState::Unarmed) {
 		g_unarmedSeen = true;
-		(void)Buttons::buttonAction(deluge::hid::button::LOAD, false);
+		deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::Load, false);
+		deluge::test::ShellDrive::pass();
 	}
 	if (!settled(loadOver())) {
 		if (g_wait.expired()) {
 			printf("SU-HOLD loadSeen=%d unarmedSeen=%d mode=%u steps=%d\n", g_loadSeen ? 1 : 0, g_unarmedSeen ? 1 : 0,
 			       deluge::ports::view::gestures().bits(), g_wait.ticks());
 			if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
-				(void)Buttons::buttonAction(deluge::hid::button::LOAD, false);
+				deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::Load, false);
+				deluge::test::ShellDrive::pass();
 			}
 		}
 		return;
@@ -923,7 +930,6 @@ void stepFailedRun() {
 /// stopped -- with a new audio clip launched. The knobs are put on the clip, and a knob turn then writes the
 /// arrangement-only clip the arranger records it into, which the knobs then resolve to.
 void stepArrangeSetup() {
-	using namespace deluge::hid;
 	if (playbackHandler.isEitherClockActive()) {
 		playbackHandler.endPlayback();
 	}
@@ -941,22 +947,19 @@ void stepArrangeSetup() {
 	}
 	clip->activeIfNoSolo = true;
 	// Each press reaches the session view's scene at its tick, which the device runs between them.
-	(void)Buttons::buttonAction(button::RECORD, true);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
-	(void)Buttons::buttonAction(button::SESSION_VIEW, true);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
-	(void)Buttons::buttonAction(button::SESSION_VIEW, false);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
-	(void)Buttons::buttonAction(button::RECORD, false);
-	(void)deluge::gui::ui::shellRootView.timerCallback();
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Record, true, 1);
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Session, true, 1);
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Session, false, 1);
+	deluge::harness::guestButton(deluge::ui::shell::ButtonId::Record, false, 1);
 	if (playbackHandler.recording != RecordingMode::ARRANGEMENT || !playbackHandler.isEitherClockActive()) {
 		g_report.fail("ARRANGE RECORD and SESSION did not start recording into the arranger, so nothing was tested");
 		g_stage = Stage::Report;
 		return;
 	}
 	deluge::ports::focus_knobs_on(clip);
-	encoders::modEncoderAt(0).applyEdges(1);
-	(void)encoders::interpretEncoders();
+	deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::GoldLower, 1);
+	deluge::test::ShellDrive::pass();
+	deluge::harness::guestTick(1);
 	Clip* into = static_cast<Clip*>(KnobOwner{}.counter());
 	if (into == nullptr || into == clip || into->beingRecordedFromClip != clip) {
 		g_report.fail("ARRANGE the knob turn did not move the knobs on to the clip the arranger records into");

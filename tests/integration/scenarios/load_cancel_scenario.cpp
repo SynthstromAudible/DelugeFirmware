@@ -52,9 +52,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
@@ -74,6 +72,7 @@
 #include "storage/preset_acquisition.h"
 #include "support/held_gestures.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
+#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -197,11 +196,9 @@ bool settled(bool met) {
 	return state == WaitState::Met;
 }
 
-/// BACK pressed and let go on the current UI, and the guest tick that delivers it to the browser.
+/// BACK pressed and let go on the board, and the ticks that deliver it to the browser.
 void pressBack() {
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, true);
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, false);
-	guestTick();
+	deluge::harness::guestPress(deluge::ui::shell::ButtonId::Back);
 }
 
 /// Ticks the browser while its listing runs, and says whether it still is.

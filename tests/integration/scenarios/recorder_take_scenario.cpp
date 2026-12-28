@@ -41,10 +41,8 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -72,6 +70,7 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/recorder/recorder_scene.h"
+#include "ui/shell/profile.h"
 #include "util/menu_entry.h"
 
 #include "modulation/action/action_type.h"
@@ -270,7 +269,7 @@ void openRecorder() {
 	                               /*kitGlobalFx=*/false, deluge::gui::ui::MenuNode::Osc0Recorder)) {
 		return;
 	}
-	for (int32_t t = 0; t < 8 && !guestTop(kRecorderSceneKind) && isUIOpen(&shellHostUI); t++) {
+	for (int32_t t = 0; t < 8 && !guestTop(kRecorderSceneKind) && deluge::harness::guestOpen(); t++) {
 		guestTick(0); // the menu's push of the recorder screen runs from the guest's tick
 	}
 	// Read once the menu is open: entering it gives a source with no range its first one.
@@ -298,8 +297,7 @@ bool startTake(const char* marker) {
 }
 
 void pressBack() {
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, true);
-	(void)getCurrentUI()->buttonAction(deluge::hid::button::BACK, false);
+	deluge::harness::guestTap(deluge::ui::shell::ButtonId::Back);
 }
 
 /// Waits for the take to be over; false while it runs, and after a take that never settles ends the run.
@@ -446,7 +444,7 @@ void stepMidiEnding() {
 	printf("RT-ATTACH osc=%d attached=%d pathsAgree=%d frames=%llu path=%s editorOnTop=%d steps=%d\n",
 	       static_cast<int>(g_sound->oscType(0)), sample != nullptr ? 1 : 0, pathsAgree ? 1 : 0,
 	       static_cast<unsigned long long>(frames), sample != nullptr ? sample->filePath.c_str() : "(none)",
-	       isUIOpen(&shellHostUI) ? 1 : 0, g_wait.ticks());
+	       deluge::harness::guestOpen() ? 1 : 0, g_wait.ticks());
 	if (!isSample || sample == nullptr || !pathsAgree) {
 		g_report.fail("ATTACH the take's sample was not attached to the source it was recorded for");
 	}
@@ -497,9 +495,7 @@ void stepRefuseStart() {
 			pressBack();
 		}
 	}
-	if (isUIOpen(&shellHostUI)) {
-		(void)shellHostUI.exitUI();
-	}
+	deluge::harness::guestClose();
 	startSettleWait("REFUSED the acquisition and the refused take settling");
 	g_stage = Stage::RefuseSettle;
 }

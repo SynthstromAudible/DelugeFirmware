@@ -54,13 +54,10 @@
 
 #include "definitions_cxx.hpp"
 #include "deluge_storage_sample_source.h"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
@@ -119,6 +116,7 @@
 #include "synth/modulation/cable.h"
 #include "synth/voice/sound_config.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
+#include "ui/shell/profile.h"
 #include "unit/dsp/wavetable_band_crc.h"
 
 #include "base/notify/message.h"
@@ -1977,22 +1975,15 @@ int32_t selectedDrumY() {
 	return -1;
 }
 
-/// The clip root's shell ticked: its scene takes what is fed to it on that tick, which the device's UI routine runs and
-/// the harness does not.
-void tickClipRoot() {
-	(void)deluge::gui::ui::shellRootView.timerCallback();
-}
-
-/// A pad on the clip root, ticked.
+/// A pad on the board, and the clip root's tick that delivers it: its scene takes what is fed to it on that tick, which
+/// the device's UI routine runs and the harness's frozen clock does not.
 void clipRootPad(int32_t x, int32_t y, int32_t velocity) {
-	(void)deluge::gui::ui::shellRootView.padAction(x, y, velocity);
-	tickClipRoot();
+	deluge::harness::guestPad(static_cast<uint8_t>(x), static_cast<uint8_t>(y), static_cast<uint8_t>(velocity), 1);
 }
 
-/// A button through the hardware's dispatch (which holds it for `Buttons::isButtonPressed`), the clip root ticked.
-void clipRootButton(deluge::hid::Button b, bool on) {
-	(void)Buttons::buttonAction(b, on);
-	tickClipRoot();
+/// A button on the board, and the clip root's tick that delivers it.
+void clipRootButton(deluge::ui::shell::ButtonId b, bool on) {
+	deluge::harness::guestButton(b, on, 1);
 }
 
 /// One press and release of the gate leg's edit pad; whether it changed the clip's notes.
@@ -2017,14 +2008,13 @@ void tickRandomizeGate() {
 	if (!g_rdGateWhileRunning) {
 		return;
 	}
-	using namespace deluge::hid::button;
 	// Requests that reached the randomizer: what the gate stops. (A scan count cannot tell -- a second walk would not
 	// have scanned yet in this window.)
 	const int32_t requestsBefore = deluge::storage::load::randomizeDrums.requestsReceived();
-	clipRootButton(LOAD, true);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, true);
 	clipRootPad(15, 2, 1);
 	clipRootPad(15, 2, 0);
-	clipRootButton(LOAD, false);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, false);
 	g_rdGateSecondWalkRefused = deluge::storage::load::randomizeDrums.requestsReceived() == requestsBefore;
 	g_rdGateEditRefused = !pressGateEditPad();
 }
@@ -2054,20 +2044,18 @@ void tickImportGate() {
 	g_imGateSecondRefused = deluge::storage::browse::folderImport.requestsReceived() == requestsBefore;
 }
 
-/// The randomizer's gesture: LOAD held (which the randomizer reads through Buttons::isButtonPressed), AFFECT_ENTIRE
-/// held too when @p affectEntire, then the pad. Buttons::buttonAction is what sets the held state a press reads.
+/// The randomizer's gesture on the board: LOAD held, AFFECT_ENTIRE held too when @p affectEntire, then the pad.
 void pressRandomize(bool affectEntire) {
-	using namespace deluge::hid::button;
-	clipRootButton(LOAD, true);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, true);
 	if (affectEntire) {
-		clipRootButton(AFFECT_ENTIRE, true);
+		clipRootButton(deluge::ui::shell::ButtonId::AffectEntire, true);
 	}
 	clipRootPad(15, 2, 1);
 	clipRootPad(15, 2, 0);
 	if (affectEntire) {
-		clipRootButton(AFFECT_ENTIRE, false);
+		clipRootButton(deluge::ui::shell::ButtonId::AffectEntire, false);
 	}
-	clipRootButton(LOAD, false);
+	clipRootButton(deluge::ui::shell::ButtonId::Load, false);
 }
 
 /// The completion the empty import leg's request came with, which the leg's own completion passes the end on to.
@@ -2381,11 +2369,10 @@ void actLeg() {
 	g_cancelsBefore = deluge::storage::browse::sampleClaim.cancels();
 	g_finishesBefore = deluge::storage::browse::sampleClaim.finishes();
 	if (isSupersede()) {
-		using namespace deluge::hid::button;
 		// Auto-load on (the Load button toggles it as it is released), then the cursor brought onto the file again by
 		// its favourite: the preview of it that lands asks for the auto-load claim.
 		g_supersedeFired = false;
-		deluge::harness::guestPress(LOAD);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Load);
 		const bool recalled = deluge::harness::guestRecallFavourite(legFile());
 		printf("SC-PROBE leg=%s autoLoad=%d recalled=%d\n", legName(g_leg),
 		       deluge::ui::scenes::browser::browser_scene().auto_load() ? 1 : 0, recalled ? 1 : 0);
@@ -2410,8 +2397,7 @@ void actLeg() {
 		const std::string before = guestSelectedName();
 		guestSelect();
 		// Browser input while the claim is in flight: the select encoder, turned back one file.
-		shellHostUI.selectEncoderAction(-1);
-		guestTick();
+		deluge::harness::guestTurn(-1);
 		const std::string after = guestSelectedName();
 		g_gateMoved = (after != before);
 		g_gateClaimOut = deluge::storage::browse::sampleClaim.explicitInFlight();
@@ -2485,7 +2471,8 @@ bool legEnded() {
 	if (g_leg == Leg::ImportEmpty) {
 		// Told either way: an abort tells the completion too, and leaves the browser open. A success closes the guest
 		// onto the clip view.
-		return g_imEmptyTold && !deluge::ports::load_gate_closed() && (!g_imEmptySucceeded || !isUIOpen(&shellHostUI));
+		return g_imEmptyTold && !deluge::ports::load_gate_closed()
+		       && (!g_imEmptySucceeded || !deluge::harness::guestOpen());
 	}
 	if (g_leg == Leg::ImportStall) {
 		// An import that aborts closes just the menu and releases the gate; one that finishes closes the browser too.
@@ -2765,7 +2752,7 @@ void checkLeg() {
 		// Auto-load off again, and out of the browser, which auto-load leaves open.
 		deluge::harness::guestHideKeyboard();
 		if (browserOnTop()) {
-			deluge::harness::guestPress(deluge::hid::button::LOAD);
+			deluge::harness::guestPress(deluge::ui::shell::ButtonId::Load);
 		}
 		guestClose();
 		break;
@@ -3596,7 +3583,7 @@ void runTick() {
 	case Step::Wait:
 		// The guest's own clock: a scene files what its load's end asks for (a browser closing) from its render, which
 		// a frozen clock never asks for.
-		if (isUIOpen(&shellHostUI)) {
+		if (deluge::harness::guestOpen()) {
 			guestTick();
 		}
 		if (isSupersede()) {

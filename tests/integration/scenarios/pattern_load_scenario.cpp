@@ -41,7 +41,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "libdeluge/tier.h"
@@ -58,6 +57,7 @@
 #include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/pattern_load/pattern_load_scene.h"
 #include "ui/scenes/timeline/timeline.h"
+#include "ui/shell/profile.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -323,10 +323,10 @@ void reportLeg() {
 void actOverHeldRead() {
 	using namespace deluge::hid::button;
 	if (g_leg == Leg::Discard) {
-		deluge::harness::guestPress(BACK);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Back);
 	}
 	else {
-		deluge::harness::guestPress(SELECT_ENC);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::SelectEnc);
 	}
 }
 
@@ -335,16 +335,16 @@ void act() {
 	using namespace deluge::hid::button;
 	switch (g_leg) {
 	case Leg::Load:
-		deluge::harness::guestPress(SELECT_ENC);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::SelectEnc);
 		break;
 	case Leg::Preview:
 		// Press and release: the press previews, and each edge toggles playback, so the pair leaves it stopped.
-		deluge::harness::guestPress(PLAY);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Play);
 		break;
 	case Leg::Discard:
 	case Leg::Supersede:
 		// The preview first; the second press waits in Stage::Hold until the channel holds the preview's buffer.
-		deluge::harness::guestPress(PLAY);
+		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Play);
 		break;
 	default:
 		break;

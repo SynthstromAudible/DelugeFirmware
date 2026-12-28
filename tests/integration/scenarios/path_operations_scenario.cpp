@@ -36,7 +36,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_host_ui.h"
 #include "scenarios/guest_drive.h"
 #include "scenarios/support/scenario_declare.h"
 #include "scenarios/support/scenario_report.h"
@@ -146,9 +145,7 @@ public:
 			if (at == target) {
 				return true;
 			}
-			shellHostUI.selectEncoderAction(
-			    static_cast<int8_t>(std::clamp<int32_t>(target - (at < 0 ? -1 : at), -63, 63)));
-			deluge::harness::guestTick();
+			deluge::harness::guestTurn(std::clamp<int32_t>(target - (at < 0 ? -1 : at), -63, 63));
 		}
 		return false;
 	}
@@ -159,7 +156,7 @@ public:
 		deluge::ui::scenes::menu::MenuContext ctx{};
 		ctx.ports = deluge::ports::host_ports();
 		cm::context_menu_scene().open(ctx);
-		(void)shellHostUI.shell().stack().push(
+		(void)deluge::harness::guestStack().push(
 		    deluge::ui::shell::SceneId{cm::kContextMenuSceneKind, std::to_underlying(cm::DescriptorId::DeleteFile)});
 		deluge::harness::guestTick();
 		return deleteMenuOpen();

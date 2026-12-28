@@ -57,7 +57,6 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/file_io.h"
@@ -78,9 +77,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/views/session_root.h"          // the session view's transitions
-#include "hid/button.h"                      // the SYNTH/CV buttons the Grid output-type gesture is pressed with
 #include "hid/led/pad_leds.h"                // the image both backings render into
-#include "hid/matrix/matrix_driver.h"        // padStates, which the arranger's landing asks about
 #include "io/file.hpp"                       // the card swap's unlink + rename
 #include "libdeluge/file_prefix.h"           // deluge_file_prefix_set_latency_ms
 #include "model/clip/instrument_clip.h"      // the boot song's session clip, driven by the clip's gestures
@@ -113,8 +110,9 @@
 #include "ui/scenes/menu/menu_scene.h" // the cartridge page the read lands on
 #include "ui/scenes/menu/nodes/dx.h"
 #include "ui/scenes/registry.h" // menu_scene()
-#include "util/functions.h"     // getInstrumentFolder, to pin kAcqDir against drift
-#include "util/menu_entry.h"    // openMenu, the DX stage's door to the menu
+#include "ui/shell/profile.h"
+#include "util/functions.h"  // getInstrumentFolder, to pin kAcqDir against drift
+#include "util/menu_entry.h" // openMenu, the DX stage's door to the menu
 
 #include "board_layout.hpp"
 #include "instruments/classic/words.h"
@@ -275,9 +273,7 @@ public:
 		if (on) {
 			snapshotOutputs();
 		}
-		matrixDriver.padStates[kDisplayWidth + 1][y] = on;
-		(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth + 1, y, on ? 64 : 0);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::harness::guestPad(kDisplayWidth + 1, static_cast<uint8_t>(y), on ? 64 : 0, 1);
 	}
 	/// The first arranger row with no track on it, or -1. The press has to land on an empty row for the new-track
 	/// branch to be the one taken, and by this point in the stage most rows are occupied by earlier gestures.
@@ -310,7 +306,7 @@ public:
 	/// change, and the scene takes up a landing.
 	static void tickArranger() {
 		if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)) {
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::harness::guestTick(1);
 		}
 	}
 	/// Drives the arranger's REAL output-type gesture (the held row's type button calls the track host), rather than
@@ -392,12 +388,12 @@ public:
 
 	/// The held clip's track changed by the type button @p b: the session scene's press into the host
 	/// (`TrackEdits::change_type`).
-	static void sessionButtonChangeOutputType(deluge::hid::button::Button b) {
-		using namespace deluge::hid::button;
-		const OutputType type = b == CV     ? OutputType::CV
-		                        : b == MIDI ? OutputType::MIDI_OUT
-		                        : b == KIT  ? OutputType::KIT
-		                                    : OutputType::SYNTH;
+	static void sessionButtonChangeOutputType(deluge::ui::shell::ButtonId b) {
+		using deluge::ui::shell::ButtonId;
+		const OutputType type = b == ButtonId::Cv     ? OutputType::CV
+		                        : b == ButtonId::Midi ? OutputType::MIDI_OUT
+		                        : b == ButtonId::Kit  ? OutputType::KIT
+		                                              : OutputType::SYNTH;
 		(void)deluge::ports::track_edits().change_type(deluge::project::ClipAddress{.clip_id = subject->id()},
 		                                               kindOf(type));
 	}
@@ -1884,7 +1880,7 @@ void runAcquireTick() {
 			break;
 		}
 		g_acqViewBefore = acqDispatches();
-		SongPreviewAcquireProbe::sessionButtonChangeOutputType(deluge::hid::button::CV);
+		SongPreviewAcquireProbe::sessionButtonChangeOutputType(deluge::ui::shell::ButtonId::Cv);
 		printf("SP-ACQUIRE session-changetype-cv type=%d\n", static_cast<int>(g_viewClip->output->type));
 		if (g_viewClip->output->type != OutputType::CV) {
 			g_report.fail("ACQUIRE SessionView's Grid changeOutputType(CV) did not complete synchronously");
@@ -1911,7 +1907,7 @@ void runAcquireTick() {
 			break;
 		}
 		g_acqViewBefore = acqDispatches();
-		SongPreviewAcquireProbe::sessionButtonChangeOutputType(deluge::hid::button::SYNTH);
+		SongPreviewAcquireProbe::sessionButtonChangeOutputType(deluge::ui::shell::ButtonId::Synth);
 		g_acquireStep = AcquireStep::SessionChangeTypeSynthCheck;
 		break;
 	}

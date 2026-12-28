@@ -18,29 +18,29 @@
 #pragma once
 
 /// @file
-/// @brief Driving the shell guest from an integration scenario: its tick, its input, what it has on top, and the
-///        browser's selection.
+/// @brief Driving the shell's scenes from an integration scenario as the board does: its presses and turns, the ticks
+///        that deliver them, what is on top, and the browser's selection.
 ///
-/// The guest takes input through `shellHostUI` as legacy's UIs take it, but a press only reaches a scene on the
-/// guest's next tick, which is where the host also performs what a scene parked (claims, imports, previews). The app
-/// loop's "ui tick" job ticks the guest between scenario steps, but the headless sample clock stands still, so
-/// nothing timed comes due there: not a long press, and not the render a scene files a load's end from (a browser
-/// closing on its claim). A step that presses and reads the result, or waits on a scene, ticks it here, moving the
-/// clock as it goes.
-
-#include "gui/ui/shell_clock.h"
-#include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
-#include "hid/button.h"
+/// The scenario's app takes the board's input as the firmware's does: a press is queued as a libdeluge event, the
+/// app's ui pass lowers it into the shell, and the shell's tick delivers it to a scene and performs what a scene
+/// parked (claims, imports, previews). The app loop runs that tick between scenario steps, but the headless sample
+/// clock stands still, so nothing timed comes due there: not a long press, and not the render a scene files a load's
+/// end from (a browser closing on its claim). A step that presses and reads the result, or waits on a scene, ticks it
+/// here, moving the clock as it goes.
+#include "app/composition.h"
+#include "gui/ui/shell_runtime.h"
 #include "model/favourite/favourite_manager.h"
 #include "model/favourite/favourites_policy.h"
-#include "processing/engines/audio_engine.h"
+#include "support/shell_drive.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/browser/core/file_browse.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/shell/scene_stack.h"
 #include "ui/shell/shell.h"
+#include "ui/widgets/core/input.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -49,55 +49,96 @@
 
 namespace deluge::harness {
 
-/// One guest tick @p ms on: legacy's UI clock moved as the render would move it, then the host's tick, which performs
-/// what the browser parked (claims, imports, previews).
+/// @p ms of the shell's ticks, a tick asked for at once: the clock moved a millisecond at a time, as the render moves
+/// it, with the app's ui tick at each. At least `ShellDrive::kSettleMs`: a wake falls due once the clock is past it,
+/// so the tick asked for a millisecond on runs at the second.
 inline void guestTick(uint32_t ms = 10) {
-	AudioEngine::audioSampleTimer += ms * deluge::gui::ui::SampleClockMs::kSamplesPerMs;
-	if (isUIOpen(&shellHostUI)) {
-		(void)shellHostUI.timerCallback();
-	}
+	deluge::gui::ui::ShellRuntime::armTickSoon();
+	deluge::test::ShellDrive::run(std::max(ms, deluge::test::ShellDrive::kSettleMs));
 }
 
-/// Whether the guest is open with @p kind taking its input.
+/// The shell's scene stack.
+inline deluge::ui::shell::SceneStack& guestStack() {
+	return deluge::app::legacy_app().shell().stack();
+}
+
+/// Whether a scene over the root has @p kind taking its input.
 inline bool guestTop(deluge::ui::shell::SceneKind kind) {
-	return isUIOpen(&shellHostUI) && shellHostUI.shell().stack().input_top().kind() == kind;
+	deluge::ui::shell::SceneStack& stack = guestStack();
+	return stack.has_input_scene_above_root() && stack.input_top().kind() == kind;
 }
 
 inline bool browserOnTop() {
 	return guestTop(deluge::ui::scenes::browser::kBrowserSceneKind);
 }
 
-/// The guest closed as its long-press BACK closes it, if it is open.
+/// Every scene over the root left, and the tick that closes the guest once nothing over the root takes input. Not
+/// BACK: a BACK each scene also takes as its own press (a browser goes up a folder) would move what a scenario's next
+/// stage starts from.
 inline void guestClose() {
-	if (isUIOpen(&shellHostUI)) {
-		(void)shellHostUI.exitUI();
-	}
+	guestStack().pop_to_root();
+	guestTick();
 }
 
-/// A short press of @p button on the guest, and the tick that delivers it.
-inline void guestPress(deluge::hid::Button button) {
-	(void)shellHostUI.buttonAction(button, true);
-	(void)shellHostUI.buttonAction(button, false);
+/// A short press of @p button, lowered into the shell by a ui pass; the app loop's tick delivers it.
+inline void guestTap(deluge::ui::shell::ButtonId button) {
+	using deluge::test::ShellDrive;
+	ShellDrive::queue_button(button, true);
+	ShellDrive::queue_button(button, false);
+	ShellDrive::pass();
+}
+
+/// A short press of @p button, and the ticks that deliver it.
+inline void guestPress(deluge::ui::shell::ButtonId button) {
+	guestTap(button);
 	guestTick();
+}
+
+/// Whether a scene over the root takes input: what legacy called the guest being open.
+inline bool guestOpen() {
+	return guestStack().has_input_scene_above_root();
 }
 
 /// The Select encoder's short press, as a user's press delivers it.
 inline void guestSelect() {
-	guestPress(deluge::hid::button::SELECT_ENC);
+	guestPress(deluge::ui::shell::ButtonId::SelectEnc);
 }
 
 inline void guestBack() {
-	guestPress(deluge::hid::button::BACK);
+	guestPress(deluge::ui::shell::ButtonId::Back);
+}
+
+/// @p detents of the Select encoder, and @p ms of the ticks that deliver them.
+inline void guestTurn(int32_t detents, uint32_t ms = 10) {
+	deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::Select, detents);
+	deluge::test::ShellDrive::pass();
+	guestTick(ms);
+}
+
+/// A pad struck at @p velocity (0 lets it go), and @p ms of the ticks that deliver it.
+inline void guestPad(uint8_t x, uint8_t y, uint8_t velocity, uint32_t ms = 10) {
+	deluge::test::ShellDrive::queue_pad(x, y, velocity);
+	deluge::test::ShellDrive::pass();
+	guestTick(ms);
+}
+
+/// @p button pressed (@p on) or let go, and @p ms of the ticks that deliver it.
+inline void guestButton(deluge::ui::shell::ButtonId button, bool on, uint32_t ms = 10) {
+	deluge::test::ShellDrive::queue_button(button, on);
+	deluge::test::ShellDrive::pass();
+	guestTick(ms);
 }
 
 /// Select held past the browser's long press, then let go: the context menu for what the browser chooses for.
 inline void guestLongPressSelect() {
-	using namespace deluge::hid::button;
-	(void)shellHostUI.buttonAction(SELECT_ENC, true);
+	using deluge::test::ShellDrive;
+	ShellDrive::queue_button(deluge::ui::shell::ButtonId::SelectEnc, true);
+	ShellDrive::pass();
 	for (uint32_t t = 0; t <= deluge::ui::scenes::browser::kLongPressMs + 20; t += 10) {
 		guestTick();
 	}
-	(void)shellHostUI.buttonAction(SELECT_ENC, false);
+	ShellDrive::queue_button(deluge::ui::shell::ButtonId::SelectEnc, false);
+	ShellDrive::pass();
 	guestTick();
 }
 
@@ -107,8 +148,7 @@ inline void guestLongPressSelect() {
 inline bool guestPickOption(uint8_t option) {
 	auto& menu = deluge::ui::scenes::context_menu::context_menu_scene();
 	for (int32_t i = 0; i < 8 && menu.selected_option() != option; i++) {
-		shellHostUI.selectEncoderAction(1);
-		guestTick();
+		guestTurn(1);
 	}
 	if (menu.selected_option() != option) {
 		return false;
@@ -145,8 +185,7 @@ inline bool guestTurnTo(std::string_view name) {
 			return false;
 		}
 		const int32_t offset = found - browser.file_index();
-		shellHostUI.selectEncoderAction(static_cast<int8_t>(std::clamp<int32_t>(offset, -63, 63)));
-		guestTick();
+		guestTurn(std::clamp<int32_t>(offset, -63, 63));
 	}
 	return guestSelectedName() == name;
 }
@@ -170,20 +209,18 @@ inline bool guestRecallFavourite(std::string_view path) {
 	favouritesManager.setFavorite(0, FavouritesManager::favouriteDefaultColor, std::string{path});
 	auto& browser = deluge::ui::scenes::browser::browser_scene();
 	if (!browser.keyboard_always_visible()) {
-		guestPress(deluge::hid::button::KEYBOARD);
+		guestPress(deluge::ui::shell::ButtonId::Keyboard);
 	}
-	const int32_t row = browser.favourite_row();
-	(void)shellHostUI.padAction(0, row, 64);
-	guestTick();
-	(void)shellHostUI.padAction(0, row, 0);
-	guestTick();
+	const auto row = static_cast<uint8_t>(browser.favourite_row());
+	guestPad(0, row, 64);
+	guestPad(0, row, 0);
 	return true;
 }
 
 /// KEYBOARD again, once a recall's listing is in: the keyboard goes back to showing only while typing.
 inline void guestHideKeyboard() {
 	if (browserOnTop() && deluge::ui::scenes::browser::browser_scene().keyboard_always_visible()) {
-		guestPress(deluge::hid::button::KEYBOARD);
+		guestPress(deluge::ui::shell::ButtonId::Keyboard);
 	}
 }
 
