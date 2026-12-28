@@ -1206,3 +1206,77 @@ TEST(NoteRecordingTests, APressOverANotePlayingPingpongSoundsInsteadOfIt) {
 		CHECK(!press.row_still_playing);
 	}
 }
+
+namespace {
+// What happens next to the synth's note from MIDI input, or to its sustain pedal (CC 64), on the synth's channel.
+enum class Input64 : uint8_t { PRESS, RELEASE, PEDAL_DOWN, PEDAL_UP };
+
+// Notes recorded into the synth from MIDI input, playing its clip forward from the step at 12: each event comes so many
+// ticks after the one before. The synth's row's notes, once they're all done.
+Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<int32_t, Input64>> events) {
+	InstrumentClip* clip = world.synth_clip;
+	world.song->setCurrentClip(clip);
+	world.song->xZoom[NAVIGATION_CLIP] = 6;
+	world.song->xScroll[NAVIGATION_CLIP] = 0;
+	deluge::gui::changeRootUI(&instrumentClipView);
+	Notes notes;
+	{
+		Recording recording(world, clip);
+		Recording::play(1);
+		for (int32_t ticks = 0; static_cast<int32_t>(clip->getLivePos() % 96) != 12 && ticks < 300; ++ticks) {
+			Recording::play(1);
+		}
+		for (auto [ticks, input] : events) {
+			Recording::play(ticks);
+			if (input == Input64::PRESS || input == Input64::RELEASE) {
+				pressInput(world, Input::MIDI, false, input == Input64::PRESS);
+				continue;
+			}
+			bool thru = false;
+			std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+			world.synth->receivedCC(world.stack(stack_memory)->addTimelineCounter(clip), world.cable,
+			                        MIDIMatchType::CHANNEL, 0, 64, input == Input64::PEDAL_DOWN ? 127 : 0, &thru);
+		}
+		for (int32_t i = 0; i < clip->noteRows.getNumElements(); ++i) {
+			if (clip->noteRows.getElement(i)->notes.getNumElements() != 0) {
+				notes = notesOf(*clip->noteRows.getElement(i));
+			}
+		}
+	}
+	world.song->setCurrentClip(nullptr);
+	firmware_host::showNoUI();
+	return notes;
+}
+} // namespace
+
+// A note recorded from MIDI input into a synth while its sustain pedal is down lasts until the pedal's release, as it
+// sounds, not just as long as its key was held: before, the key's release ended it, and only the sound went on. A note
+// whose key is released after the pedal, or with no pedal, lasts as long as its key was held, as before.
+TEST(NoteRecordingTests, ANoteRecordedWhileTheSustainPedalIsDownLastsUntilThePedalsRelease) {
+	using enum Input64;
+	{
+		Instruments world;
+		CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}})
+		       == Notes{{12, 30}}));
+	}
+	{
+		Instruments world;
+		CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {20, PEDAL_UP}, {10, RELEASE}})
+		       == Notes{{12, 30}}));
+	}
+	{
+		Instruments world;
+		CHECK((recordedWithThePedal(world, {{0, PRESS}, {10, RELEASE}, {20, PEDAL_DOWN}, {10, PEDAL_UP}})
+		       == Notes{{12, 10}}));
+	}
+}
+
+// A key struck again while the sustain pedal holds its note ends that note there, as re-striking a held key does, and
+// the new note lasts until the pedal's release.
+TEST(NoteRecordingTests, ANoteStruckAgainWhileTheSustainPedalHoldsItEndsThere) {
+	using enum Input64;
+	Instruments world;
+	CHECK((recordedWithThePedal(world,
+	                            {{0, PEDAL_DOWN}, {0, PRESS}, {6, RELEASE}, {18, PRESS}, {6, RELEASE}, {18, PEDAL_UP}})
+	       == Notes{{12, 24}, {36, 24}}));
+}
