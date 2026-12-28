@@ -129,6 +129,9 @@ void View::focusRegained() {
 	if (auto* timeline = getCurrentUI()->toTimelineView()) {
 		timeline->setTripletsLEDState();
 	}
+	else {
+		setSustainLatchLEDState();
+	}
 
 	indicator_leds::setLedState(IndicatorLED::LOAD, false);
 	indicator_leds::setLedState(IndicatorLED::SAVE, false);
@@ -474,11 +477,112 @@ possiblyRevert:
 			openUI(&soundEditor);
 		}
 	}
+	// The triplets button where there's no triplets view, as in the keyboard view, only latches
+	else if (b == TRIPLETS && tripletsButtonLatches(on)) {
+		if (inCardRoutine) {
+			return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+		}
+		sustainLatchButtonAction(on);
+	}
 	else {
 		return ActionResult::NOT_DEALT_WITH;
 	}
 
 	return ActionResult::DEALT_WITH;
+}
+
+namespace {
+RuntimeFeatureStateTripletsButton tripletsButtonAction() {
+	return static_cast<RuntimeFeatureStateTripletsButton>(
+	    runtimeFeatureSettings.get(RuntimeFeatureSettingType::TripletsButtonAction));
+}
+
+// Whether a clip is shown, so the triplets button has a sound to latch the sustain of
+bool clipShown() {
+	return getCurrentUI()->toClipMinder() != nullptr && currentSong->getCurrentClip() != nullptr;
+}
+
+// The synth whose sustain the triplets button latches: the shown clip's, if it's a synth's
+SoundInstrument* sustainLatchTarget() {
+	if (!clipShown()) {
+		return nullptr;
+	}
+	Output* output = currentSong->getCurrentClip()->output;
+	return (output != nullptr && output->type == OutputType::SYNTH) ? static_cast<SoundInstrument*>(output) : nullptr;
+}
+} // namespace
+
+namespace {
+// Latches the synth's sustain, or lets it go, the same way in as a sustain pedal on its MIDI input, so what it holds
+// is recorded the same way
+void setSustainLatch(SoundInstrument& synth, bool down) {
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack =
+	    setupModelStackWithSong(modelStackMemory, currentSong)->addTimelineCounter(synth.getActiveClip());
+	synth.ccReceivedFromInputMIDIChannel(64, down ? 127 : 0, modelStack);
+	display->displayPopup(l10n::get(down ? l10n::String::STRING_FOR_LATCH_ON : l10n::String::STRING_FOR_LATCH_OFF));
+}
+} // namespace
+
+bool View::tripletsButtonLatches(bool on) {
+	if (!on) {
+		return sustainLatchPressed_;
+	}
+	if (!clipShown()) {
+		return false;
+	}
+	switch (tripletsButtonAction()) {
+	case RuntimeFeatureStateTripletsButton::TripletsThenLatch:
+		return Buttons::isShiftButtonPressed();
+	case RuntimeFeatureStateTripletsButton::LatchThenTriplets:
+		return !Buttons::isShiftButtonPressed();
+	default:
+		return false;
+	}
+}
+
+void View::sustainLatchButtonAction(bool on) {
+	SoundInstrument* synth = sustainLatchTarget();
+	if (synth != nullptr && synth->getActiveClip() == nullptr) {
+		synth = nullptr;
+	}
+	if (on) {
+		if (synth == nullptr) {
+			display->displayPopup(l10n::get(l10n::String::STRING_FOR_LATCH_SYNTHS_ONLY));
+			return;
+		}
+		sustainLatchPressed_ = true;
+		sustainLatchedBeforePress_ = synth->sustainPedalDown;
+		timeSustainLatchPressed_ = AudioEngine::audioSampleTimer;
+		if (!sustainLatchedBeforePress_) {
+			setSustainLatch(*synth, true);
+		}
+		return;
+	}
+
+	sustainLatchPressed_ = false;
+	if (synth == nullptr || !synth->sustainPedalDown) {
+		return;
+	}
+	// The same short press as sticky shift's: unsigned, so the sample timer wrapping round doesn't matter
+	const bool shortPress =
+	    AudioEngine::audioSampleTimer - timeSustainLatchPressed_ < static_cast<uint32_t>(FlashStorage::holdTime);
+	// A short press leaves the sustain latched, unless it was before; a long one lets go of what it latched
+	if (sustainLatchedBeforePress_ ? shortPress : !shortPress) {
+		setSustainLatch(*synth, false);
+	}
+}
+
+bool View::tripletsLEDShowsLatch() {
+	return clipShown() && tripletsButtonAction() == RuntimeFeatureStateTripletsButton::LatchThenTriplets;
+}
+
+void View::setSustainLatchLEDState() {
+	if (!tripletsLEDShowsLatch()) {
+		return;
+	}
+	SoundInstrument* synth = sustainLatchTarget();
+	indicator_leds::setLedState(IndicatorLED::TRIPLETS, synth != nullptr && synth->sustainPedalDown);
 }
 
 void View::startMIDILearn() {

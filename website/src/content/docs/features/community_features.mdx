@@ -1737,6 +1737,20 @@ Note: these settings are saved to `SETTINGS/CommunityFeatures.XML` on your SD ca
   - When On, a limiter holds the Deluge's own mix (the song and the metronome) just below clipping, without adding
     latency. Monitored inputs are mixed in after it, so they can still clip the output. The VU meter shows the level
     going into the limiter, so its clipping indicator lights when the limiter is working. Off by default.
+- `Triplets button (TRIP)` <Badge text="c1.4" variant="tip" />
+  - `Triplets (TRIP)` (default): :key[Triplets] toggles triplets view, as it always has.
+  - `Triplets + Latch (TR-L)`: :key[Triplets] toggles triplets view, and :key[Shift + Triplets] latches the sustain of
+    the synth whose clip is shown, as holding down its sustain pedal (CC 64) does. Press it again to let go.
+  - `Latch + Triplets (L-TR)`: :key[Triplets] latches the synth's sustain, and :key[Shift + Triplets] toggles triplets
+    view. The :key[Triplets] LED shows the latch.
+  - The latch works as sticky shift does, timed by the `Hold Press Time` setting: a short press latches, and the next
+    short press lets go. A long press latches only while you hold the button.
+  - With the latch on, a note played again ends the note it was holding, as it would without the latch, so a row's
+    notes don't stack up voices.
+  - The latch works in clip view and keyboard view, for synth clips. It's the synth's sustain pedal, so a pedal on
+    the synth's MIDI input lets go of what the button latched and the other way round. Notes recorded while it's
+    latched last until it lets go, as with the pedal. In song and arranger views the button stays the triplets
+    button.
 
 ## 6. Sysex Handling
 

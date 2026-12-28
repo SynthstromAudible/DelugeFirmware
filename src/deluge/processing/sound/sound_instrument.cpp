@@ -104,6 +104,7 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 		return;
 	}
 	sustainPedalDown = down;
+	view.setSustainLatchLEDState(); // The triplets button's LED can show the pedal as its latch
 	if (down) {
 		return;
 	}

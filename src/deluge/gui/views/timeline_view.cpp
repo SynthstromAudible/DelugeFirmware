@@ -92,7 +92,13 @@ ActionResult TimelineView::buttonAction(deluge::hid::Button b, bool on, bool inC
 
 	// Triplets button
 	else if (b == TRIPLETS) {
-		if (on) {
+		if (view.tripletsButtonLatches(on)) {
+			if (inCardRoutine) {
+				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
+			}
+			view.sustainLatchButtonAction(on);
+		}
+		else if (on) {
 			if (inCardRoutine) {
 				return ActionResult::REMIND_ME_OUTSIDE_CARD_ROUTINE;
 			}
@@ -451,6 +457,10 @@ void TimelineView::tripletsButtonPressed() {
 }
 
 void TimelineView::setTripletsLEDState() {
+	if (view.tripletsLEDShowsLatch()) {
+		view.setSustainLatchLEDState();
+		return;
+	}
 	indicator_leds::setLedState(IndicatorLED::TRIPLETS, inTripletsView());
 }
 
