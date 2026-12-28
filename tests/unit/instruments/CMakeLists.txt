@@ -24,7 +24,8 @@ add_executable(InstrumentTests
   voice_note_off_tests.cpp
   warper_controls_tests.cpp
   warble_load_tests.cpp
-  odd_meter_grid_tests.cpp)
+  odd_meter_grid_tests.cpp
+  param_collection_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(InstrumentTests PRIVATE FirmwareHost)
 # The values the value tests check against, recorded from the firmware (recording.h). Re-record a deliberate change by
