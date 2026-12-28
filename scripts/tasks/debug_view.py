@@ -46,3 +46,9 @@ def rig_host(source: list[str]) -> str | None:
     if source[:1] != ["--jlink"]:
         return None
     return rig_lock.host_of(source[1])
+
+
+def exit_code(returncode: int) -> int:
+    """dbt's exit code for the view's @p returncode: a view ended by signal N (Python's -N) exits 128 + N, as a shell
+    reports it."""
+    return 128 - returncode if returncode < 0 else returncode

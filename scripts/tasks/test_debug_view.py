@@ -57,6 +57,15 @@ class ArgsTests(unittest.TestCase):
         self.assertEqual(args[-1], "e.elf")
 
 
+class ExitTests(unittest.TestCase):
+    def test_a_view_ended_by_a_signal_exits_as_a_shell_says(self):
+        self.assertEqual(debug_view.exit_code(-2), 130)
+
+    def test_the_views_own_exit_code_passes_through(self):
+        self.assertEqual(debug_view.exit_code(0), 0)
+        self.assertEqual(debug_view.exit_code(3), 3)
+
+
 class RigTests(unittest.TestCase):
     def test_a_run_on_the_rig_holds_its_lock(self):
         self.assertEqual(debug_view.rig_host(["--jlink", "IP=rig"]), "pi@rig")

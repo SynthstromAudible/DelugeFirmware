@@ -117,7 +117,7 @@ def main(argv=None) -> int:
         # waits for it to end, then lets the rig go. A handler, not SIG_IGN, which the view would inherit.
         previous = signal.signal(signal.SIGINT, lambda *_: None)
         try:
-            return subprocess.run(cmd, check=False).returncode
+            return debug_view.exit_code(subprocess.run(cmd, check=False).returncode)
         finally:
             signal.signal(signal.SIGINT, previous)
 
