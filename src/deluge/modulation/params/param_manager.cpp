@@ -75,23 +75,38 @@ constexpr uint32_t alignCollection(uint32_t size) {
 } // namespace
 
 Error ParamManager::setupMIDI() {
-	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDIParamCollection));
+	// The MIDI and sequencer collections share one allocation, as a sound's main collections do.
+	constexpr uint32_t sequencer_offset = alignCollection(sizeof(MIDIParamCollection));
+	auto* memory =
+	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(sequencer_offset + sizeof(SequencerParamSet)));
 	if (!memory) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
-	summaries[1] = summaries[0];             // Shuffle the expression params over.
+	summaries[2] = summaries[0];             // Shuffle the expression params over.
 	summaries[0].paramCollection = new (memory) MIDIParamCollection(&summaries[0]);
-	summaries[2] = {0};
-	expressionParamSetOffset = 1;
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[1].paramCollection = new (memory + sequencer_offset) SequencerParamSet(&summaries[1]);
+	expressionParamSetOffset = 2;
 	countParamCollections();
 	return Error::NONE;
 }
 
 Error ParamManager::setupUnpatched() {
-	// Alone, the set's resolved values take a block of their own, keeping the set in the 1 KB size class.
-	void* memory_unpatched = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(UnpatchedParamSet));
+	return setupUnpatched(false);
+}
+
+Error ParamManager::setupUnpatchedWithSequencer() {
+	return setupUnpatched(true);
+}
+
+Error ParamManager::setupUnpatched(bool withSequencer) {
+	// The set's resolved values take a block of their own, keeping the set, with any sequencer collection after it, in
+	// the 1 KB size class.
+	constexpr uint32_t sequencer_offset = alignCollection(sizeof(UnpatchedParamSet));
+	auto* memory_unpatched = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
+	    withSequencer ? sequencer_offset + sizeof(SequencerParamSet) : sizeof(UnpatchedParamSet)));
 	if (memory_unpatched == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
@@ -102,13 +117,17 @@ Error ParamManager::setupUnpatched() {
 	}
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
-	summaries[1] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
+	int32_t offset = withSequencer ? 2 : 1;
+	summaries[offset] = summaries[0]; // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[0].paramCollection =
 	    new (memory_unpatched) UnpatchedParamSet(&summaries[0], static_cast<int32_t*>(memory_resolved));
-	summaries[2] = {0};
-	expressionParamSetOffset = 1;
+	if (withSequencer) {
+		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+		summaries[1].paramCollection = new (memory_unpatched + sequencer_offset) SequencerParamSet(&summaries[1]);
+	}
+	expressionParamSetOffset = offset;
 	countParamCollections();
 	return Error::NONE;
 }
@@ -118,17 +137,19 @@ Error ParamManager::setupWithPatching() {
 	// allocation: one block in the allocator's size classes rather than three.
 	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes);
 	constexpr uint32_t patch_cables_offset = patched_offset + alignCollection(sizeof(PatchedParamSet));
+	constexpr uint32_t sequencer_offset = patch_cables_offset + alignCollection(sizeof(PatchCableSet));
 	auto* memory =
-	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(patch_cables_offset + sizeof(PatchCableSet)));
+	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(sequencer_offset + sizeof(SequencerParamSet)));
 	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
 	void* memory_unpatched = memory;
 	void* memory_patched = memory + patched_offset;
 	void* memory_patch_cables = memory + patch_cables_offset;
+	void* memory_sequencer = memory + sequencer_offset;
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
-	summaries[3] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
+	summaries[4] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0], nullptr);
@@ -136,8 +157,9 @@ Error ParamManager::setupWithPatching() {
 	summaries[1].paramCollection = new (memory_patched) PatchedParamSet(&summaries[1]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[2].paramCollection = new (memory_patch_cables) PatchCableSet(&summaries[2]);
-	summaries[4] = {0};
-	expressionParamSetOffset = 3;
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	summaries[3].paramCollection = new (memory_sequencer) SequencerParamSet(&summaries[3]);
+	expressionParamSetOffset = 4;
 	countParamCollections();
 	return Error::NONE;
 }
@@ -428,6 +450,19 @@ bool ParamManager::ensureExpressionParamSetExists(bool forDrum) {
 		countParamCollections();
 	}
 	return true;
+}
+
+ParamCollectionSummary* ParamManager::getSequencerParamSetSummary() {
+	if (expressionParamSetOffset == 0) {
+		return nullptr;
+	}
+	ParamCollectionSummary* last = &summaries[expressionParamSetOffset - 1];
+	return last->paramCollection->getParamKind() == deluge::modulation::params::Kind::SEQUENCER ? last : nullptr;
+}
+
+SequencerParamSet* ParamManager::getSequencerParamSet() {
+	ParamCollectionSummary* summary = getSequencerParamSetSummary();
+	return summary != nullptr ? static_cast<SequencerParamSet*>(summary->paramCollection) : nullptr;
 }
 
 ExpressionParamSet* ParamManager::getOrCreateExpressionParamSet(bool forDrum) {
