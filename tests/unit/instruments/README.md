@@ -21,11 +21,11 @@ instrument tests, by file:
 | `mod_fx_level_tests.cpp` | How loud each wet mod FX plays, the version a warble or dimension saves with, and the volume of an old one made up for on load: in the sound, its clips and presets, kits, audio tracks and the song; and of a song, a synth and a kit c1.3.0 saved itself (`old_files/`) |
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
-| `arp_param_tests.cpp` | The arp's parameters reached each way the firmware reaches them: MIDI Follow's CCs and its feedback, its mapping file, the arp's menus, knobs learned from them, automation and the song file; and the notes the arp plays with them |
+| `arp_param_tests.cpp` | The arp's parameters reached each way the firmware reaches them: MIDI Follow's CCs and its feedback, the arp's menus, knobs learned from them, automation and the song file; and the notes the arp plays with them |
+| `midi_follow_tests.cpp` | MIDI Follow's mapping file, written to a card and read back, and its default mappings |
 | `sound_editor_setup_tests.cpp` | The sound editor opened on a menu item for a sound, as a shortcut opens it: the item shown or refused by the sound it's opened for |
 | `heard_notes.h` | Notes heard as they play: a clip played and rendered as the audio routine plays and renders it, each note a sound plays heard as a voice starting and releasing |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
-| `midi_follow_tests.cpp` | MIDI Follow's default mappings |
 | `param_collection_tests.cpp` | Every parameter collection of each kind of clip reached by each operation which goes through them all |
 | `preset_file_tests.cpp` | Presets saved to a card and loaded back from it, and a clip changed to a synth taking a preset from the card |
 
@@ -334,13 +334,18 @@ clip is a bar of 16ths, its arp going up over 2 octaves (a kit's over 1, its key
 
 ## MIDI Follow
 
-`midi_follow_tests.cpp` checks MIDI Follow's own state: its default mappings (`MidiFollow::initDefaultMappings()`).
-Its CCs reaching the current clip, its track channels and its echo filter are with the instrument input tests.
+`midi_follow_tests.cpp` checks MIDI Follow's own state: its mapping file (`MIDIFollow.XML`), written to a card held in
+memory and read back into emptied mappings, and its default mappings (`MidiFollow::initDefaultMappings()`). A parameter
+that's both a sound's and a kit's or an audio clip's own is listed once in the file, and its CC maps both. MIDI Follow's
+CCs and feedback for each arp parameter are with the arp's tests, and its CCs reaching the current clip, its track
+channels and its echo filter with the instrument input tests.
 
 | Test | Shows |
 | --- | --- |
 | `MidiFollowsDefaultMappingsAgreeEachWay` | Each CC's parameter has that CC, and each parameter's CC maps back to it, for the sound's parameters and the global ones |
 | `ASharedParametersGlobalTwinHasItsCCByDefault` | A global parameter with a sound parameter's name in the mapping file has that parameter's CC by default, as reading the file gives it: the arp's parameters, the compressor's threshold, and swap and glide probability among them, so their CCs reach a kit's and an audio clip's own parameters without `MIDIFollow.XML` |
+| `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the sound parameter it did, and the kit's arp rate's CC to it |
+| `MidiFollowsMappingFileLoadsBackEachGlobalMapping` (ignored) | MIDI Follow's mapping file, written to a card and read back, maps each CC to the global parameter it did, and each to its CC. Ignored: MIDI Follow reads its file only the first time it's asked, so a second round trip in a run reads nothing back |
 
 ## Parameter collections
 
@@ -389,8 +394,6 @@ is read where the firmware sends it, the MIDI DIN port's buffer (`midi_out.h`).
 | `EachArpParametersAutomationPlaysIntoTheArpeggiator` | Each arp parameter automated from the loop's start and half way renders as recorded at each, where playback is put (`ParamManager::setPlayPos()`) |
 | `KnobsLearnedFromTheArpsMenusLoadBackWithTheSong` | A CC learned from each arp menu, as holding learn and turning a controller's knob learns one, reaches its parameter, and for a sound a gold knob learned from each too; the song saved and loaded back, each knob reaches the same parameter. The song names each by the parameter's name, which a load looks up |
 | `ASongWritesItsArpParametersAsRecorded` | Each line a song writes naming an arp parameter, as recorded, keyed by its owner (the song, each output and kit drum, each clip after its output, and each kit row after its drum) and its place among that owner's lines: each owner's set apart, the gate automated, and the knobs above learned. A move of where they're kept writes the same file, which firmware from before the move reads |
-| `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the sound parameter it did, and the kit's arp rate's CC to it |
-| `MidiFollowsMappingFileLoadsBackEachGlobalMapping` (ignored) | MIDI Follow's mapping file, written to a card and read back, maps each CC to the global parameter it did, and each to its CC. Ignored: MIDI Follow reads its file only the first time it's asked, so a second round trip in a run reads nothing back |
 | `ARandomizerMenuIsShownByTheArpOfTheSoundItsOpenedFor` | A randomizer menu is shown by the arp of the sound it's opened for, not the one edited before: the sound editor sets its sound and arp settings before it asks the menu (`SoundEditor::setup()`) |
 
 ### What the arp plays

@@ -6,13 +6,13 @@ add_executable(InstrumentTests
   arp_freeze_tests.cpp
   arp_param_tests.cpp
   sound_editor_setup_tests.cpp
+  midi_follow_tests.cpp
   arp_note_off_tests.cpp
   arranger_view_tests.cpp
   automation_editor.cpp
   automation_region_tests.cpp
   automation_view_tests.cpp
   menu_hierarchy_tests.cpp
-  midi_follow_tests.cpp
   mod_fx_level_tests.cpp
   instrument_input_tests.cpp
   knob_value_tests.cpp
