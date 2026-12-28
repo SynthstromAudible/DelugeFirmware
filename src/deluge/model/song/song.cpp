@@ -4409,7 +4409,7 @@ void Song::deleteBackedUpParamManagersForModControllable(ModControllableAudio* m
 namespace {
 // Whether any of a manager's parameters is bound to one of an owner's baselines.
 PLACE_SDRAM_TEXT bool boundToBaselinesOf(ParamManager& manager, const ModControllableAudio& owner) {
-	for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager.summaries; summary != manager.paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		auto kind = collection->getParamKind();
 		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND

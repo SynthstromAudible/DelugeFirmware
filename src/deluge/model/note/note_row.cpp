@@ -4272,10 +4272,11 @@ void NoteRow::shiftHorizontally(int32_t amount, ModelStackWithNoteRow* modelStac
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ParamCollectionSummary* summary = paramManager.summaries;
+		ParamCollectionSummary* const summariesEnd = paramManager.paramCollectionsEnd();
 
 		int32_t i = 0;
 
-		while (summary->paramCollection) {
+		while (summary != summariesEnd) {
 
 			ModelStackWithParamCollection* modelStackWithParamCollection =
 			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);
@@ -4314,10 +4315,11 @@ void NoteRow::clear(Action* action, ModelStackWithNoteRow* modelStack, bool clea
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ParamCollectionSummary* summary = paramManager.summaries;
+		ParamCollectionSummary* const summariesEnd = paramManager.paramCollectionsEnd();
 
 		int32_t i = 0;
 
-		while (summary->paramCollection) {
+		while (summary != summariesEnd) {
 
 			ModelStackWithParamCollection* modelStackWithParamCollection =
 			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);

@@ -115,7 +115,8 @@ struct Lane {
 // laneIdFor() gives no parameter.
 std::vector<Lane> lanesOf(Song& song, Subject const& subject, bool create) {
 	std::vector<Lane> found;
-	for (ParamCollectionSummary* summary = subject.manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (ParamCollectionSummary* summary = subject.manager->summaries;
+	     summary != subject.manager->paramCollectionsEnd(); ++summary) {
 		ParamCollection* collection = summary->paramCollection;
 		Kind kind = collection->getParamKind();
 		std::optional<int32_t> id = laneIdFor(kind);

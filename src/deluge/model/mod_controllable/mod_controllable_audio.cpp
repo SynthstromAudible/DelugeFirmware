@@ -792,7 +792,7 @@ void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamM
 
 // A song holds a fixed collection's parameters in one tag, keyed by name. Each one's string holds its whole state.
 void ModControllableAudio::writeLayeredParamTags(Serializer& writer, ParamManager* paramManager) {
-	for (auto* summary = paramManager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = paramManager->summaries; summary != paramManager->paramCollectionsEnd(); ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
 		bool patched = kind == params::Kind::PATCHED;
 		if (!patched && kind != params::Kind::UNPATCHED_SOUND && kind != params::Kind::UNPATCHED_GLOBAL) {

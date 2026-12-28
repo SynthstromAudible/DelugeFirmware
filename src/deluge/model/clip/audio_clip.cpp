@@ -1424,10 +1424,11 @@ bool AudioClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ParamCollectionSummary* summary = paramManager.summaries;
+		ParamCollectionSummary* const summariesEnd = paramManager.paramCollectionsEnd();
 
 		int32_t i = 0;
 
-		while (summary->paramCollection) {
+		while (summary != summariesEnd) {
 
 			ModelStackWithParamCollection* modelStackWithParamCollection =
 			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);

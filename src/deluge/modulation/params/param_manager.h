@@ -82,6 +82,12 @@ public:
 
 	inline int32_t getExpressionParamSetOffset() { return expressionParamSetOffset; }
 
+	/// How many collections are in use: the main ones, then expression if it exists. Every slot after them is empty,
+	/// but a full array has none after them, so walk the collections to paramCollectionsEnd(), not to an empty slot.
+	[[nodiscard]] int32_t numParamCollections() const { return numParamCollections_; }
+	[[nodiscard]] ParamCollectionSummary* paramCollectionsEnd() { return &summaries[numParamCollections_]; }
+	[[nodiscard]] ParamCollectionSummary const* paramCollectionsEnd() const { return &summaries[numParamCollections_]; }
+
 	ExpressionParamSet* getOrCreateExpressionParamSet(bool forDrum = false); // Will return NULL if can't create
 
 	inline ParamCollectionSummary* getExpressionParamSetSummary() { // Will return one containing NULL if didn't exist
@@ -174,8 +180,19 @@ public:
 	bool resonanceBackwardsCompatibilityProcessed;
 	uint8_t expressionParamSetOffset;
 
-	// This list should be terminated by an object whose values are all zero. Yes, all of them must be zero, because if
-	// we know this, we can check for stuff faster.
+private:
+	// Counts the collections again, after a change to them: the main ones, then expression if it exists
+	void countParamCollections() {
+		numParamCollections_ =
+		    expressionParamSetOffset + (summaries[expressionParamSetOffset].paramCollection != nullptr ? 1 : 0);
+	}
+
+	// numParamCollections(), kept in what would otherwise be padding, so walking the collections reads one byte
+	uint8_t numParamCollections_ = 0;
+
+public:
+	// The main collections, then any expression params. Every slot after them is all zero - pointer and flags - but
+	// there may be none: the main collections can fill all but the last slot, and expression the last.
 	ParamCollectionSummary summaries[PARAM_COLLECTIONS_STORAGE_NUM];
 };
 

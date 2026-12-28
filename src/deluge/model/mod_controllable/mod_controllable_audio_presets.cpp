@@ -247,7 +247,7 @@ bool ModControllableAudio::isBoundToPresetValues(ParamManager* manager) {
 	if (presets_ == nullptr) {
 		return true;
 	}
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
 		bool patched = kind == params::Kind::PATCHED;
 		if (patched || kind == params::Kind::UNPATCHED_SOUND || kind == params::Kind::UNPATCHED_GLOBAL) {
@@ -264,7 +264,7 @@ bool ModControllableAudio::isBoundToPresetValues(ParamManager* manager) {
 }
 
 PLACE_SDRAM_TEXT void ModControllableAudio::detachPresetValues(ParamManager* manager) {
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
 		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
 		    || kind == params::Kind::UNPATCHED_GLOBAL) {
@@ -285,7 +285,7 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::bindPresetValues(ParamManager* manag
 		presets_late_ = true;
 		return false;
 	}
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		auto kind = collection->getParamKind();
 		if (kind == params::Kind::PATCH_CABLE) {
@@ -393,7 +393,7 @@ PLACE_SDRAM_TEXT int32_t* ModControllableAudio::reuseZeroPresetPatchCable(Song* 
 		return nullptr;
 	}
 	auto detach = [&](ParamManager& manager) {
-		for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+		for (auto* summary = manager.summaries; summary != manager.paramCollectionsEnd(); ++summary) {
 			if (summary->paramCollection->getParamKind() == params::Kind::PATCH_CABLE) {
 				static_cast<PatchCableSet*>(summary->paramCollection)->detachPresetSlot(slot);
 			}
