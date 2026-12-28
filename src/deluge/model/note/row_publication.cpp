@@ -25,6 +25,9 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
+#include "processing/engines/audio_engine.h"
 #include "project/row_access.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
@@ -32,6 +35,10 @@
 namespace deluge::model {
 
 namespace {
+
+/// The retires staging a batch with its topology snapshot and track table can make: for each slot, its displaced and
+/// its waiting value, and the current value a take may displace first.
+constexpr std::size_t kBatchRetireRoom = 9;
 
 [[nodiscard]] project::ClipId clip_id_of(const InstrumentClip& clip) {
 	return static_cast<project::ClipId>(clip.id());
@@ -202,8 +209,10 @@ bool RowPublishing::publish(::Song& song) {
 		batch_.reserve_displaced();
 		batch_.retire_displaced();
 	}
-	if (batch_.staged() != nullptr) {
-		++held_back_; // the render has yet to take the last batch: these changes wait for the next pass
+	if (batch_.staged() != nullptr || !topology_slot_free_for(song) || !tracks_slot_free_for(song)) {
+		// The render has yet to take the last batch, or another song's incoming snapshot waits for its swap: these
+		// changes wait for the next pass
+		++held_back_;
 		return false;
 	}
 	if (all_marked_) {
@@ -216,7 +225,8 @@ bool RowPublishing::publish(::Song& song) {
 		}
 		all_marked_ = false;
 	}
-	if (changed_.empty()) {
+	const bool parts = held_topology_for(song) || held_tracks_for(song);
+	if (changed_.empty() && !parts) {
 		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
 	}
@@ -250,8 +260,13 @@ bool RowPublishing::publish(::Song& song) {
 			clip->newest_rows = table.release(); // the staged batch's
 		}
 		batch->seal();
-		if (!batch->entries.empty()) {
+		if (!batch->entries.empty() || parts) {
+			// Room for all three stages at once: each reserve below asks only for its own room beyond what the list
+			// holds, so on their own they would not add up
+			AudioEngine::reserveRetirements(kBatchRetireRoom);
 			batch_.reserve_stage();
+			reserve_held_topology();
+			reserve_held_tracks();
 		}
 	} catch (...) {
 		// Nothing handed over: the tables go with the batch, and every change waits for the next pass
@@ -261,11 +276,14 @@ bool RowPublishing::publish(::Song& song) {
 		return false;
 	}
 	changed_.clear();
-	if (batch->entries.empty()) {
+	if (batch->entries.empty() && !parts) {
 		expects_.clear();
 		return false;
 	}
 	expects_.clear();
+	// The parts first: the render takes them only with the batch that names them
+	batch->topology_generation = stage_held_topology();
+	batch->tracks = stage_held_tracks();
 	const RowBatch* staged = batch.get();
 	batch_.stage(decltype(batch_)::Owned{batch.release()});
 #ifdef DELUGE_HOST
@@ -281,6 +299,12 @@ void RowPublishing::take(::Song& song) noexcept {
 		return;
 	}
 	const RowBatch* batch = batch_.current();
+	if (batch->topology_generation) {
+		take_staged_topology(song, *batch->topology_generation);
+	}
+	if (batch->tracks) {
+		take_staged_tracks(song);
+	}
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];
 		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));
@@ -311,8 +335,39 @@ void RowPublishing::gone(InstrumentClip& clip) {
 			}
 		}
 	}
+	const bool topology = staged->topology_generation.has_value();
+	const bool tracks = staged->tracks;
 	batch_.reserve_stage();
 	batch_.discard_staged(); // a take that won the race left nothing staged: the clip is still alive for it
+	if (batch_.current() == staged) {
+		return; // taken, its parts with it
+	}
+	// Withdrawn: its parts go too, the render never taking them without their batch
+	if (topology) {
+		discard_staged_topology();
+	}
+	if (tracks) {
+		discard_staged_tracks();
+	}
+}
+
+void RowPublishing::settle_staged(::Song& song) noexcept {
+	{
+		const AudioExcludedSection section;
+		if (batch_.displaced_held()) {
+			try {
+				batch_.reserve_displaced();
+				batch_.retire_displaced(); // or the take below would decline
+			} catch (...) {
+				// No room: the take declines, and the staged parts stay for the next take
+			}
+		}
+		take(song);
+	}
+	if (!memory::onRenderTier()) {
+		drop_held_topology(); // the interaction tier's: the next pass builds them again
+		drop_held_tracks();
+	}
 }
 
 void RowPublishing::expect(project::ClipId clip) {

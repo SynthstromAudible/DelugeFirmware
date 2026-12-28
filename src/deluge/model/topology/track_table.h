@@ -74,6 +74,40 @@ struct TrackTable {
 /// @param song The current song.
 void publish_tracks(::Song& song) noexcept;
 
+/// @brief [interaction] Builds @p song's table and holds it for the pass's batch (RowPublishing::publish()), which
+///        stages it; the render takes it with the batch. A newer one replaces it. Out of memory, it publishes as
+///        publish_tracks() does, which withdraws the table.
+/// @param song The current song.
+void stage_tracks(::Song& song) noexcept;
+
+/// @return [interaction] Whether a table of @p song waits for its pass's batch.
+[[nodiscard]] bool held_tracks_for(const ::Song& song) noexcept;
+
+/// @return [interaction] Whether the staged slot is free for @p song's batch: nothing staged, or @p song's.
+[[nodiscard]] bool tracks_slot_free_for(const ::Song& song) noexcept;
+
+/// @brief [interaction] Room for stage_held_tracks().
+/// @throws The allocator's exception when there is no room on the retire list.
+void reserve_held_tracks();
+
+/// @brief [interaction] Stages the held table for the batch about to be staged. Room: reserve_held_tracks().
+/// @return Whether a table was held.
+[[nodiscard]] bool stage_held_tracks() noexcept;
+
+/// @brief [audio], or [interaction] with the render held off: a batch carrying a table of @p song is taken, and the
+///        table with it. One the slot cannot take is counted (host builds) and noted as a change, for the next pass to
+///        rebuild; the render keeps the one it has.
+void take_staged_tracks(const ::Song& song) noexcept;
+
+/// @brief [interaction] Withdraws a staged table whose batch was withdrawn.
+void discard_staged_tracks();
+
+/// @brief [interaction] Lets the held table go, noting a change so the next pass builds it again.
+void drop_held_tracks() noexcept;
+
+/// @brief [interaction] The newest table of @p song: the held one, else the staged one, else the published one.
+[[nodiscard]] const TrackTable* newest_tracks(const ::Song& song) noexcept;
+
 /// @brief [interaction] Withdraws the published table, retiring it: its song is going.
 void clear_published_tracks() noexcept;
 
@@ -81,7 +115,8 @@ void clear_published_tracks() noexcept;
 /// @return The table, or nullptr when none is published.
 [[nodiscard]] const TrackTable* published_tracks() noexcept;
 
-/// @brief [audio] [interaction] The published table when it is @p song's.
+/// @brief [audio] [interaction] The table of @p song a reader reads: on the render, the published one, taken with the
+///        batch of its last change; off it, the newest (newest_tracks()).
 /// @param song The song the caller reads.
 /// @return The table, or nullptr.
 [[nodiscard]] const TrackTable* tracks_table_of(const ::Song& song) noexcept;
@@ -107,6 +142,8 @@ void retire_swapped_out_tracks();
 [[nodiscard]] bool incoming_tracks_held() noexcept;
 /// @brief Whether a table a swap moved out waits for the interaction tier to retire it.
 [[nodiscard]] bool swapped_out_tracks_held() noexcept;
+/// @brief Tables swapped straight into the published slot on the interaction tier (not taken with a batch).
+[[nodiscard]] uint32_t tracks_direct_swaps() noexcept;
 #endif
 
 /// @brief [audio] [interaction] The drums @p kit's rows play, in the records' order: on the render tier

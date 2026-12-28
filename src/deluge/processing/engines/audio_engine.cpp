@@ -1106,6 +1106,10 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// A new block: advance the lifetime epoch, then let go of everything retired since the last one -- before any
 	// walk below can reach it.
 	renderRetirementStep();
+	// The last pass's batch, whole, before anything this block plays reads it: its rows, lists and tracks together
+	if (currentSong != nullptr) {
+		currentSong->live.rows.take(*currentSong);
+	}
 #ifdef DELUGE_HOST
 	// The published topology snapshot, held to the lists this block walks
 	if (currentSong != nullptr) {
@@ -1377,8 +1381,6 @@ WindowSinks stemExportSinks() {
 /// end at the next sequencer event), then the render.
 void stepWindow(size_t& numSamples, const WindowSinks& sinks) {
 	if (currentSong != nullptr) {
-		// The rows the last pass changed, for every clip at once, before anything plays them
-		currentSong->live.rows.take(*currentSong);
 		deluge::modulation::applyRecordEvents(*currentSong);
 		const uint32_t playersStart = deluge::render_stats::cycles();
 		{
@@ -1772,6 +1774,10 @@ uint32_t routine() {
 				// The interaction tier runs this block's render work, as deluge_app_render's block holds it: the
 				// recorded values, the ticks and the render. It is the render tier while it does.
 				deluge::memory::RenderBlock renderBlock;
+				if (currentSong != nullptr) {
+					currentSong->live.rows.take(
+					    *currentSong); // each offline block takes the last pass's batch, as a live one
+				}
 				stepWindow(numSamples, stemExportSinks());
 			}
 			sideChainHitPending = 0;
@@ -2399,6 +2405,10 @@ deluge::base::concurrency::SnapshotDomain& renderDomain() {
 /// the render never reads it after its handover.
 namespace {
 void republish_without(const void* object, bool republish_tracks = true) {
+	// A waiting batch first: what it carries was built before @p object left its list, and may name it
+	if (currentSong != nullptr) {
+		currentSong->live.rows.settle_staged(*currentSong);
+	}
 	deluge::model::republish_topology_without(object);
 	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going
 	if (currentSong != nullptr && object != currentSong) {

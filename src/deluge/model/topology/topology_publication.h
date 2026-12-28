@@ -76,6 +76,54 @@ void discard_incoming() noexcept;
 /// @param object The output, clip or song being retired.
 void republish_topology_without(const void* object) noexcept;
 
+/// @brief [interaction] Builds @p song's snapshot from its records and holds it for the pass's batch
+///        (RowPublishing::publish()), which stages it; the render takes it with the batch. A newer one replaces it.
+///        Records that name a missing runtime object, or name one twice, hold nothing.
+/// @param song       The current song.
+/// @param generation The generation of noted changes the records were refreshed from.
+/// @return Whether a snapshot is held.
+/// @throws The allocator's exception when there is no room.
+[[nodiscard]] bool stage_topology(::Song& song, uint32_t generation);
+
+/// @return [interaction] Whether a snapshot of @p song waits for its pass's batch.
+[[nodiscard]] bool held_topology_for(const ::Song& song) noexcept;
+
+/// @return [interaction] Whether the staged slot is free for @p song's batch: nothing staged, or @p song's. Another
+///         song's incoming snapshot waits there for its swap.
+[[nodiscard]] bool topology_slot_free_for(const ::Song& song) noexcept;
+
+/// @brief [interaction] Room for stage_held_topology().
+/// @throws The allocator's exception when there is no room on the retire list.
+void reserve_held_topology();
+
+/// @brief [interaction] Stages the held snapshot for the batch about to be staged. Room: reserve_held_topology().
+/// @return The generation it reflects, or none when nothing was held.
+[[nodiscard]] std::optional<uint32_t> stage_held_topology() noexcept;
+
+/// @brief [audio], or [interaction] with the render held off: a batch carrying a snapshot of @p song is taken, and
+///        the snapshot with it. One the slot cannot take is counted (host builds) and noted as a change, for the next
+///        pass to rebuild; the render keeps the one it has.
+/// @param song       The batch's song.
+/// @param generation The generation the batch's snapshot reflects.
+void take_staged_topology(const ::Song& song, uint32_t generation) noexcept;
+
+/// @brief [audio] Counts a batch's part the render could not take with it (host builds).
+void note_batch_part_declined() noexcept;
+
+/// @brief [interaction] Withdraws a staged snapshot whose batch was withdrawn, noting a change for the next pass.
+void discard_staged_topology();
+
+/// @brief [interaction] Lets the held snapshot go, noting a change so the next pass builds it again.
+void drop_held_topology() noexcept;
+
+/// @brief [interaction] The newest snapshot of @p song: the held one, else the staged one, else the published one.
+/// @param song The song the caller walks.
+/// @return The snapshot, or nullptr when there is none of @p song.
+[[nodiscard]] const TopologySnapshot* newest_topology(const ::Song& song) noexcept;
+
+/// @brief [interaction] The generation newest_topology()'s snapshot reflects.
+[[nodiscard]] uint32_t newest_generation() noexcept;
+
 /// @brief [audio] [interaction] The snapshot published last.
 /// @return The snapshot, or nullptr when none is published.
 [[nodiscard]] const TopologySnapshot* published_topology() noexcept;
@@ -84,10 +132,10 @@ void republish_topology_without(const void* object) noexcept;
 /// @return The generation.
 [[nodiscard]] uint32_t published_generation() noexcept;
 
-/// @brief [audio] [interaction] The published snapshot of @p song: every change to its lists is published before the
-///        render runs again (at the end of the operation that made it), so it is the render's lists.
+/// @brief [audio] [interaction] The snapshot of @p song a walk reads: on the render, the published one, which the
+///        render took with the batch of its lists' last change; off it, the newest (newest_topology()).
 /// @param song The song the caller walks.
-/// @return The snapshot, or nullptr when none of @p song is published.
+/// @return The snapshot, or nullptr when there is none of @p song.
 [[nodiscard]] const TopologySnapshot* render_topology(const ::Song& song) noexcept;
 
 #ifdef DELUGE_HOST
@@ -123,6 +171,15 @@ void check_retired_unnamed(const void* object) noexcept;
 
 /// @brief Retires seen while the published snapshot still named the object.
 [[nodiscard]] uint32_t topology_retired_while_named() noexcept;
+
+/// @brief Snapshots swapped straight into the published slot on the interaction tier (not taken with a batch).
+[[nodiscard]] uint32_t topology_direct_swaps() noexcept;
+
+/// @brief A batch's parts the render could not take with it (BATCH-TAKE declined).
+[[nodiscard]] uint32_t batch_parts_declined() noexcept;
+
+/// @return Whether the published snapshot names @p object as a track's output or a clip.
+[[nodiscard]] bool published_topology_names(const void* object) noexcept;
 #endif
 
 } // namespace deluge::model

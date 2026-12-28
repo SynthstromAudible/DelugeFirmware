@@ -14,6 +14,10 @@
 #include "model/note/row_publication.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_generation.h"
+#include "model/topology/topology_publication.h"
+#include "model/topology/topology_snapshot.h"
+#include "model/topology/track_table.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_note_row.h"
@@ -211,6 +215,20 @@ InstrumentClip* clone_of(spec::SongFixture& f) {
 /// Starts from a song whose rows are all published and taken.
 void settled(spec::SongFixture& f) {
 	f.song->live.rows.settle(*f.song);
+}
+
+/// The end of a service pass whose jobs changed the topology: its snapshot and table rebuilt, and handed over with
+/// the pass's batch.
+void end_topology_pass(spec::SongFixture& f) {
+	deluge::bridge::refresh_topology_if_dirty(*f.song);
+	(void)f.song->live.rows.publish(*f.song);
+}
+
+/// @p f's song current, everything it holds published and taken.
+void current_and_settled(spec::SongFixture& f) {
+	deluge::test::make_current(f.song);
+	end_topology_pass(f);
+	start_window(f);
 }
 
 } // namespace
@@ -584,6 +602,67 @@ describe row_publication("an instrument clip's rows, published to the render one
 		add_note(*row_of(f, *f.clip, 67), 36);
 		settled(f);
 		expect(f.song->live.rows.check(*f.song)).to_equal(0);
+	});
+
+	it("takes a pass's topology at the block's take, not at the pass end", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		current_and_settled(f);
+		const deluge::model::TopologySnapshot* before = deluge::model::published_topology();
+		deluge::model::note_topology_change();
+		end_topology_pass(f);
+		expect(deluge::model::published_topology()).to_equal(before);
+		start_window(f);
+		expect(deluge::model::published_topology()).not_().to_equal(before);
+		expect(deluge::model::published_generation()).to_equal(deluge::model::topology_generation());
+		deluge::test::make_current(nullptr);
+	});
+
+	it("hands a held-back pass's topology over from the lists of the pass that hands it over", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		current_and_settled(f);
+		const uint32_t held = f.song->live.rows.passes_held_back();
+		deluge::model::note_topology_change();
+		end_topology_pass(f); // staged, not taken
+		deluge::model::note_topology_change();
+		end_topology_pass(f); // held back
+		expect(f.song->live.rows.passes_held_back() - held).to_equal(1u);
+		start_window(f);
+		end_topology_pass(f);
+		start_window(f);
+		expect(deluge::model::published_generation()).to_equal(deluge::model::topology_generation());
+		deluge::test::make_current(nullptr);
+	});
+
+	it("takes a staged batch before a retire republishes without its clip", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		(void)spec::add_session_synth(f, "SYNT002");
+		InstrumentClip& clip = second_clip(f);
+		current_and_settled(f);
+		expect(deluge::model::published_topology_names(&clip)).to_be_true();
+		const uint32_t declined = deluge::model::batch_parts_declined();
+		deluge::model::note_topology_change();
+		end_topology_pass(f); // a snapshot naming the clip, staged
+		const auto& clips = f.song->live.clips.session_clips;
+		const auto at = std::ranges::find(clips, &clip);
+		f.song->removeSessionClip(&clip, static_cast<int32_t>(at - clips.begin()), false, false);
+		start_window(f);
+		expect(deluge::model::published_topology_names(&clip)).to_be_false();
+		expect(deluge::model::batch_parts_declined() - declined).to_equal(0u);
+		deluge::test::make_current(nullptr);
+	});
+
+	it("hands a pass's topology and track table over without swapping either in at the pass end", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		current_and_settled(f);
+		const uint32_t topology = deluge::model::topology_direct_swaps();
+		const uint32_t tracks = deluge::model::tracks_direct_swaps();
+		deluge::model::note_topology_change();
+		end_topology_pass(f);
+		expect(std::tuple{deluge::model::topology_direct_swaps() - topology,
+		                  deluge::model::tracks_direct_swaps() - tracks})
+		    .to_equal(std::tuple{0u, 0u});
+		start_window(f);
+		deluge::test::make_current(nullptr);
 	});
 });
 // clang-format on

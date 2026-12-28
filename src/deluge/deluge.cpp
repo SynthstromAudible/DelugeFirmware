@@ -794,22 +794,24 @@ extern "C" uint64_t deluge_app_service(uint64_t now_us, DelugeWake reasons) noex
 		const uint64_t next = appLoop.service(now_us, reasons);
 		// The lanes the jobs changed, published for the render now the jobs are done with them
 		deluge::modulation::publishDirtyLanes(true);
-		// The rows the jobs (and the drain) changed, as one batch, before the topology: a clip's rows never lag it
+#ifdef DELUGE_HOST
+		// Every instance write the jobs made rebuilt the track table: held to the store before the refresh below
+		// rebuilds it anyway
+		if (currentSong != nullptr) {
+			deluge::model::check_track_shadow(*currentSong);
+		}
+#endif
+		// The topology the jobs (and the render, since the last job) changed, into the model; its snapshot and track
+		// table wait for the batch below
+		deluge::bridge::refresh_topology_if_dirty();
+		// The rows the jobs (and the drain) changed, with that snapshot and table, as one batch the render takes at
+		// the top of a block: a block sees the pass's rows, lists and tracks together
 		if (currentSong != nullptr) {
 			static_cast<void>(currentSong->live.rows.publish(*currentSong));
 		}
 		if (currentSong != nullptr) {
 			deluge::players::reserveExpressionRoom(*currentSong); // room for the rows a launch may bind on the render
 		}
-#ifdef DELUGE_HOST
-		// Every instance write the jobs made published the track table: held to the store before the refresh below
-		// republishes it anyway
-		if (currentSong != nullptr) {
-			deluge::model::check_track_shadow(*currentSong);
-		}
-#endif
-		// The topology the jobs (and the render, since the last job) changed, into the model
-		deluge::bridge::refresh_topology_if_dirty();
 		// No gesture holds an undo step between jobs: a history a failed record broke is dropped here
 		actionLogger.settle();
 		return next;
@@ -854,6 +856,9 @@ void deleteOldSongBeforeLoadingNew() {
 	// loader reads the new song over many jobs, and every other job that runs between them must find no song, not the
 	// freed one.
 	Song* toDelete = currentSong;
+	if (toDelete != nullptr) {
+		toDelete->live.rows.settle_staged(*toDelete); // its waiting batch leaves the slots before the song goes
+	}
 	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
 	currentSong = nullptr;
 	deluge::markSongChanged(); // the index and the takeover states are the current song's

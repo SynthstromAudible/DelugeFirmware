@@ -30,6 +30,8 @@
 #include "model/song/song.h"
 #include "model/topology/reconcile.h"
 #include "model/topology/render_instances.h"
+#include "model/topology/topology_generation.h"
+#include "model/topology/topology_publication.h"
 #include "model/topology/topology_snapshot.h"
 #include "modulation/params/lane_publication.h"
 #include "processing/engines/audio_engine.h"
@@ -160,6 +162,74 @@ void publish_tracks(::Song& song) noexcept {
 	}
 }
 
+namespace {
+/// [interaction] The table the pass rebuilt, waiting for its batch.
+std::unique_ptr<TrackTable> held_table;
+} // namespace
+
+void stage_tracks(::Song& song) noexcept {
+	try {
+		held_table = build_table(song);
+	} catch (...) {
+		publish_tracks(song); // no room to build one: withdrawn, as a publish out of memory leaves it
+	}
+}
+
+bool held_tracks_for(const ::Song& song) noexcept {
+	return held_table != nullptr && held_table->song == &song;
+}
+
+bool tracks_slot_free_for(const ::Song& song) noexcept {
+	const TrackTable* staged = g_tracks.staged();
+	return staged == nullptr || staged->song == &song;
+}
+
+void reserve_held_tracks() {
+	if (held_table != nullptr) {
+		AudioEngine::reclaimRetired(); // the tables earlier batches displaced, freed once the render is past them
+		g_tracks.reserve_stage();
+	}
+}
+
+bool stage_held_tracks() noexcept {
+	if (held_table == nullptr) {
+		return false;
+	}
+	g_tracks.stage(decltype(g_tracks)::Owned{held_table.release()});
+	return true;
+}
+
+void take_staged_tracks(const ::Song& song) noexcept {
+	if (!g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; })) {
+		note_batch_part_declined();
+		note_topology_change(); // the next pass builds the table again
+	}
+}
+
+void discard_staged_tracks() {
+	g_tracks.reserve_stage();
+	g_tracks.discard_staged();
+	note_topology_change(); // withdrawn with its batch: the next pass builds it again
+}
+
+void drop_held_tracks() noexcept {
+	if (held_table != nullptr) {
+		held_table.reset();
+		note_topology_change();
+	}
+}
+
+const TrackTable* newest_tracks(const ::Song& song) noexcept {
+	if (held_tracks_for(song)) {
+		return held_table.get();
+	}
+	if (const TrackTable* staged = g_tracks.staged(); staged != nullptr && staged->song == &song) {
+		return staged;
+	}
+	const TrackTable* table = published_tracks();
+	return table != nullptr && table->song == &song ? table : nullptr;
+}
+
 bool publish_incoming_tracks(::Song& song) {
 	std::unique_ptr<TrackTable> table = build_table(song);
 	g_tracks.reserve_stage();
@@ -185,6 +255,10 @@ bool incoming_tracks_held() noexcept {
 
 bool swapped_out_tracks_held() noexcept {
 	return g_tracks.displaced_held();
+}
+
+uint32_t tracks_direct_swaps() noexcept {
+	return g_publishes.load(std::memory_order_relaxed);
 }
 #endif
 
@@ -260,6 +334,9 @@ Drum* TrackEntry::drum_of(project::KitRowId row) const noexcept {
 }
 
 const TrackTable* tracks_table_of(const ::Song& song) noexcept {
+	if (!memory::onRenderTier()) {
+		return newest_tracks(song); // the interaction tier owns the store: it reads its newest table
+	}
 	const TrackTable* table = published_tracks();
 	return table != nullptr && table->song == &song ? table : nullptr;
 }
@@ -280,6 +357,7 @@ RecordOperation::~RecordOperation() {
 	// change to the lists is refreshed into the records and published with the table before the render resumes, unless
 	// a whole operation (an Edit, an undo, a take) is open: its end publishes them, its model whole again.
 	if (g_depth.fetch_sub(1, std::memory_order_relaxed) == 1 && song_ != nullptr && song_ == currentSong) {
+		song_->live.rows.settle_staged(*song_); // a waiting batch before what this publishes, never after it
 		if (deluge_tier_current() == DELUGE_TIER_INTERACTION && !memory::onRenderTier()
 		    && !modulation::laneOperationOpen()) {
 			try {

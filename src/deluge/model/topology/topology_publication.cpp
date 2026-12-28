@@ -18,6 +18,7 @@
 #include "model/topology/topology_publication.h"
 
 #include "libdeluge/system.h"
+#include "memory/heaps.h"
 #include "model/clip/clip_array.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
@@ -53,6 +54,18 @@ std::atomic<uint32_t> g_incomplete_publishes{0};
 
 /// The generation of noted changes the incoming snapshot was built at.
 std::atomic<uint32_t> incoming_gen{0};
+
+/// [interaction] The snapshot the pass rebuilt, waiting for its batch, and the generation it reflects.
+std::unique_ptr<TopologySnapshot> held;
+uint32_t held_gen{0};
+/// [interaction] The generation the snapshot staged with the waiting batch reflects, and whether the staged snapshot is
+/// a batch's (or an incoming song's, whose generation is incoming_gen).
+uint32_t staged_gen{0};
+bool staged_with_batch{false};
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> g_direct_swaps{0};
+std::atomic<uint32_t> g_parts_declined{0};
+#endif
 #ifdef DELUGE_HOST
 std::atomic<uint32_t> g_swaps_unpublished{0};
 #endif
@@ -74,6 +87,9 @@ std::unique_ptr<TopologySnapshot> spare;
 void swap_in(std::unique_ptr<TopologySnapshot> next) {
 	g_topology.reserve_publish(next.get());
 	g_topology.publish(std::move(next));
+#ifdef DELUGE_HOST
+	g_direct_swaps.fetch_add(1, std::memory_order_relaxed);
+#endif
 }
 
 /// Makes the spare as roomy as @p like, and the retire list room for a publish that replaces @p like; on no room the
@@ -136,6 +152,100 @@ void clear_published_topology() {
 	swap_in(nullptr);
 }
 
+bool stage_topology(::Song& song, uint32_t generation) {
+#ifdef DELUGE_HOST
+	revert_probe::note_publish();
+#endif
+	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
+	if (!built) {
+		return false;
+	}
+	if (!built->complete) {
+		// The records name an object twice or miss one: the render keeps the snapshot it has
+#ifdef DELUGE_HOST
+		g_incomplete_publishes.fetch_add(1, std::memory_order_relaxed);
+#endif
+		return false;
+	}
+	held = std::make_unique<TopologySnapshot>(std::move(*built));
+	held_gen = generation;
+	return true;
+}
+
+bool held_topology_for(const ::Song& song) noexcept {
+	return held != nullptr && held->song == &song;
+}
+
+bool topology_slot_free_for(const ::Song& song) noexcept {
+	const TopologySnapshot* staged = g_topology.staged();
+	return staged == nullptr || staged->song == &song;
+}
+
+void reserve_held_topology() {
+	if (held != nullptr) {
+		g_topology.reserve_stage();
+	}
+}
+
+std::optional<uint32_t> stage_held_topology() noexcept {
+	if (held == nullptr) {
+		return std::nullopt;
+	}
+	staged_gen = held_gen;
+	staged_with_batch = true;
+	g_topology.stage(decltype(g_topology)::Owned{held.release()});
+	return staged_gen;
+}
+
+void take_staged_topology(const ::Song& song, uint32_t generation) noexcept {
+	if (!g_topology.take_staged([&](const TopologySnapshot& in) { return in.song == &song; })) {
+		note_batch_part_declined();
+		note_topology_change(); // the next pass builds the snapshot again
+		return;
+	}
+	published_gen.store(generation, std::memory_order_release);
+}
+
+void note_batch_part_declined() noexcept {
+#ifdef DELUGE_HOST
+	g_parts_declined.fetch_add(1, std::memory_order_relaxed);
+#endif
+}
+
+void discard_staged_topology() {
+	g_topology.reserve_stage();
+	g_topology.discard_staged();
+	note_topology_change(); // withdrawn with its batch: the next pass builds it again
+}
+
+void drop_held_topology() noexcept {
+	if (held != nullptr) {
+		held.reset();
+		note_topology_change();
+	}
+}
+
+const TopologySnapshot* newest_topology(const ::Song& song) noexcept {
+	if (held_topology_for(song)) {
+		return held.get();
+	}
+	if (const TopologySnapshot* staged = g_topology.staged(); staged != nullptr && staged->song == &song) {
+		return staged;
+	}
+	const TopologySnapshot* current = g_topology.current();
+	return current != nullptr && current->song == &song ? current : nullptr;
+}
+
+uint32_t newest_generation() noexcept {
+	if (held != nullptr) {
+		return held_gen;
+	}
+	if (g_topology.staged() != nullptr) {
+		return staged_with_batch ? staged_gen : incoming_gen.load(std::memory_order_relaxed);
+	}
+	return published_gen.load(std::memory_order_acquire);
+}
+
 bool publish_incoming_topology(::Song& song, uint32_t generation) {
 	retire_swapped_out();
 	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
@@ -147,6 +257,7 @@ bool publish_incoming_topology(::Song& song, uint32_t generation) {
 	// The generation and the snapshot change together: a swap on the render's tick takes both or neither
 	const AudioExcludedSection section;
 	incoming_gen.store(generation, std::memory_order_relaxed);
+	staged_with_batch = false;
 	g_topology.stage(std::move(next));
 	return true;
 }
@@ -239,6 +350,9 @@ void republish_topology_without(const void* object) noexcept {
 		(void)g_topology.withdraw_unretired();
 	}
 	g_topology.publish(std::move(next));
+#ifdef DELUGE_HOST
+	g_direct_swaps.fetch_add(1, std::memory_order_relaxed);
+#endif
 	reserve_spare(*g_topology.current());
 }
 
@@ -255,7 +369,10 @@ Output* first_listed_output(const ::Song& song) noexcept {
 }
 
 const TopologySnapshot* render_topology(const ::Song& song) noexcept {
-	// Every change to the lists is published before the render runs again: its song's newest snapshot is the lists
+	if (!memory::onRenderTier()) {
+		return newest_topology(song); // the interaction tier owns the lists: it reads their newest snapshot
+	}
+	// The render reads what it took with the batch of its lists' last change
 	const TopologySnapshot* snapshot = published_topology();
 	return snapshot != nullptr && snapshot->song == &song ? snapshot : nullptr;
 }
@@ -387,6 +504,19 @@ void check_retired_unnamed(const void* object) noexcept {
 
 uint32_t topology_retired_while_named() noexcept {
 	return retired_while_named.load(std::memory_order_relaxed);
+}
+
+uint32_t topology_direct_swaps() noexcept {
+	return g_direct_swaps.load(std::memory_order_relaxed);
+}
+
+uint32_t batch_parts_declined() noexcept {
+	return g_parts_declined.load(std::memory_order_relaxed);
+}
+
+bool published_topology_names(const void* object) noexcept {
+	const TopologySnapshot* snapshot = published_topology();
+	return snapshot != nullptr && snapshot_names(*snapshot, object);
 }
 
 } // namespace deluge::model

@@ -17,8 +17,9 @@
 #pragma once
 /// @file
 /// @brief How an instrument clip's row records reach the render: each clip's rows as one immutable table (ClipRows),
-/// an operation's tables handed over together as one batch the render takes at the start of a window, so a block sees
-/// every clip an operation changed, or none of them.
+/// an operation's tables handed over together as one batch, with the topology snapshot and track table its pass
+/// rebuilt, which the render takes at the top of a block: a block sees an operation's rows, lists and tracks whole,
+/// or none of them.
 
 #include "processing/engines/render_domain.h"
 #include "project/doc_note_row.h"
@@ -65,6 +66,10 @@ public:
 	};
 	const ::Song* song{nullptr};
 	std::vector<Entry> entries;
+	/// The generation of the topology snapshot staged with the batch, taken with it; none: it carries none.
+	std::optional<uint32_t> topology_generation;
+	/// Whether a track table was staged with the batch, taken with it.
+	bool tracks{false};
 
 	RowBatch() = default;
 	RowBatch(const RowBatch&) = delete;
@@ -106,8 +111,13 @@ public:
 	///        or out of memory, it hands over nothing: its clips stay marked for the next pass.
 	/// @return Whether a batch was handed over.
 	bool publish(::Song& song);
-	/// @brief [render], or [interaction] with the render held off: takes the waiting batch whole.
+	/// @brief [render], or [interaction] with the render held off: takes the waiting batch whole, with the topology
+	///        snapshot and track table staged with it. The render calls it once per block, at the block's top.
 	void take(::Song& song) noexcept;
+	/// @brief [either tier] Takes a waiting batch (the render held off, off the render) and lets go of the topology
+	///        snapshot and track table a pass holds: every direct publish of the topology or the table calls it first,
+	///        so nothing older than what it publishes can be taken after it.
+	void settle_staged(::Song& song) noexcept;
 	/// @brief [interaction] @p clip is leaving the render's reach: a waiting batch naming it is withdrawn, its other
 	///        clips marked again.
 	void gone(InstrumentClip& clip);
