@@ -13,7 +13,6 @@
 #include "gui/ui_timer_manager.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
-#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*

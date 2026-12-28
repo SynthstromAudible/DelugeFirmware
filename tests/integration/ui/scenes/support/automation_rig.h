@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
@@ -425,19 +424,10 @@ template <typename Lit>
 	return std::format(" menu_root={} depth={}", index, static_cast<int>(menu.state().depth));
 }
 
-/// @brief RECORD's press time, as the button matrix stamps it for the step @p s fed at the clock now: the arranger's
-///        500 ms under another root count from it.
-inline void stamp_record_press(const diff::Step& s) {
-	if (s.kind == diff::Step::Kind::Button && s.button == ButtonId::Record && s.down) {
-		Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
-	}
-}
-
-/// @brief The arranger's scene as each case starts: no hold, no record-arming view and RECORD up. The view runs its
+/// @brief The arranger's scene as each case starts: no hold and no record-arming view. The view runs its
 ///        frame in the arrangement context, so nothing of one case reaches the next.
 inline void reset_arranger_scene() {
 	deluge::ui::scenes::arranger::arranger_scene().reset();
-	Buttons::timeRecordButtonPressed = AudioEngine::audioSampleTimer;
 }
 
 /// @brief The automation view, the scene's root view, driven through the device's hooks as its
@@ -521,10 +511,7 @@ public:
 		popups().clear();
 	}
 
-	void feed(const diff::Step& s, uint32_t at_ms) override {
-		live_.feed(s, at_ms);
-		stamp_record_press(s);
-	}
+	void feed(const diff::Step& s, uint32_t at_ms) override { live_.feed(s, at_ms); }
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		// The UI timers and the transport's ticks due by the frame run first; then the shell's popups are recorded and

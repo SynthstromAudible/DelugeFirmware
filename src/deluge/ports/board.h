@@ -37,7 +37,4 @@ void spend_record_press();
 /// @brief SHIFT unstuck: the sticky setting went off.
 void clear_shift_sticky();
 
-/// @brief The pads held forgotten: their releases may never come (a song swap's end of held presses).
-void forget_held_pads();
-
 } // namespace deluge::ports::board

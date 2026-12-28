@@ -151,7 +151,7 @@ namespace deluge::gui::ui {
 ///    delivery and is not fed. On the view's overview the knobs' service does what the view would, and keeps the
 ///    menu's readout following the knob.
 ///  - **A mod button is fed as its matrix button.** `Buttons` hands the eight to `modButtonAction`
-///    and never to `buttonAction` (`hid/buttons.cpp`).
+///    and never to `buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`).
 ///  - **The knob popup outlives the guest.** `ModKnobs`' param popup is a passive overlay; when only
 ///    such overlays are left the guest closes, and its close hook shows the popup through legacy's
 ///    display notification for the lifetime it had left, as legacy's own popup outlives the menu.
@@ -184,7 +184,8 @@ namespace deluge::gui::ui {
 ///    (`deluge/ports/device_settings.cpp`) writes `FlashStorage::holdTime` from inside the guest, so a
 ///    per-open seed would lag it by a whole session.
 ///  - **Mod buttons.** Legacy clears `considerShiftReleaseForSticky` on every button press including
-///    the eight mod buttons (`buttonAction` in `hid/buttons.cpp`); `modButtonAction` feeds them as matrix buttons,
+///    the eight mod buttons (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`); `modButtonAction` feeds them
+///    as matrix buttons,
 ///    so `InputLowering::on_button` clears its own on the same presses.
 class ShellHostUI final : public ::UI {
 public:

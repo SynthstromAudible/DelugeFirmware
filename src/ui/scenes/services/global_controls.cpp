@@ -491,7 +491,7 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 	Result r;
 
 	switch (button) {
-	case ButtonId::Play: { // `Buttons::buttonAction` (`hid/buttons.cpp`)
+	case ButtonId::Play: { // `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`)
 		if (!on) {
 			r.handled = true; // the arm is `if (on)`-only, and the tail always ends `dealtWith`
 			return r;
@@ -766,7 +766,8 @@ Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	// proof (in `main`, `grep "public RootUI"` finds exactly `TimelineView` and `KeyboardScreen`, and both
 	// forward). A non-root current UI returns `NOT_DEALT_WITH` from its own `buttonAction` and
 	// legacy goes straight to the tail, which is what `ViewArm::NotAnArm` means here. The tail
-	// itself is deliberately **not** gated: `Buttons::buttonAction` (`hid/buttons.cpp`) runs it for any current UI
+	// itself is deliberately **not** gated: `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`) runs it
+	// for any current UI
 	// that declined, root or not.
 	Result r;
 	const ViewArm arm =

@@ -55,9 +55,7 @@
 #include "gui/ui_timer_manager.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
-#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -614,7 +612,6 @@ public:
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		::Buttons::considerCrossScreenReleaseForCrossScreenMode = false;
 		for (auto& column : matrixDriver.padStates) {
 			std::ranges::fill(column, false);
 		}

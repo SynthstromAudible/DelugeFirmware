@@ -24,17 +24,17 @@
 /// load that fails after that puts the surviving song's UI back (SU-FAILED).
 ///
 /// Gate stale-ui:
-///     a song load takes every UI down for its whole length, and while the UI stack is empty nothing may act on a UI
-///     the load took down. inert_while_empty: with a probe UI open over the clip view and the song playing, a learned
-///     MIDI NEXT_SONG arrives on DIN; on every step the stack is empty, a button, a pad, the scroll and mod encoders
-///     are delivered through the app's own dispatchers and the UI-specific and BACK long-press timers are set to fire,
-///     and a mod encoder button is pressed before the swap and released after it; neither getCurrentUI() nor any of
-///     those, nor the graphics routine, may reach the probe (SU-INERT). The armed swap's loop count must still follow
+///     a song load takes every scene down for its whole length, and while only the load's window is up nothing may act
+///     on a scene the load took down. inert_while_empty: with a probe scene (the scale list) open over the clip view
+///     and the song playing, a learned MIDI NEXT_SONG arrives on DIN; on every step the window is up, a button, a pad,
+///     the scroll and mod encoders are delivered through the app's ui pass, and a mod encoder button is pressed before
+///     the swap and released after it; no scene from before the load may be on the stack, and no host may be current
+///     for the ui pass to tick or draw (SU-INERT). The armed swap's loop count must still follow
 ///     the select encoder, though the UI the load took down was not the load browser (SU-REPEATS), and a knob turn on
 ///     the still-playing song must leave the load's LOADING popup up (SU-POPUP), and once the load is over no action
 ///     the knobs logged against the outgoing song may be left in the undo history (SU-KNOBUNDO). retired_song: with the
 ///     menu open on a synth clip, as the clip view's SELECT opens it, NEXT_SONG loads the next song; on both sides of
-///     the swap the stack is empty, and getCurrentUI() must not report the menu, whose sound belongs to the outgoing
+///     the swap the stack is empty, and the menu, whose sound belongs to the outgoing
 ///     song the load frees; once the load is over the menu must not be open on that song, and the view must no longer
 ///     point into it (SU-RETIRED). swap_work: in the same leg, MIDI follow holds the outgoing song's clip for a
 ///     note-off when NEXT_SONG arrives; the render makes the armed swap and only asks the interaction tier for its side
@@ -55,8 +55,8 @@
 ///     history once the load ends (SU-UNDO). hold_load_to_launch: LOAD pressed in the load browser starts a load and,
 ///     held, keeps the swap waiting; its release, with the stack empty, must arm the swap and the load must end
 ///     (SU-HOLD). failed_load: playing, NEXT_SONG moves on to a song whose one clip names an instrument it lacks, so
-///     the parse fails after every UI was taken down; the old song must survive and be back in front of a root UI that
-///     getCurrentUI() reports (SU-FAILED). arrangement_record: an audio clip is recorded into the arranger through the
+///     the parse fails after every UI was taken down; the old song must survive and be back in front of a root view
+///     that takes input (SU-FAILED). arrangement_record: an audio clip is recorded into the arranger through the
 ///     session view's own gesture (RECORD held, SESSION pressed) and a knob turn writes the arrangement-only clip it
 ///     records into; at the loop end the render moves the recording on to a new clone, and the knobs, still on the
 ///     session clip, must resolve to the new clip, its param manager and its output (SU-ARRANGE). Only the interaction
@@ -70,7 +70,6 @@
 ///     made on the audio tier, the globals are compared across each render block).
 
 #include "base/notify/outcome.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
@@ -92,13 +91,9 @@
 #include "extern.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
+#include "gui/ui/song_menus.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
-#include "hid/encoder_input.h"
 #include "hid/matrix/matrix_driver.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
@@ -155,11 +150,6 @@ int32_t deluge_host_midi_script_start(const char* path);
 uint32_t deluge_host_midi_script_released(void);
 }
 
-namespace Buttons {
-/// What `Buttons::buttonAction` records of each button before it dispatches the press (`hid/buttons.cpp`).
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
-
 namespace {
 
 using deluge::scenarios::ScenarioReport;
@@ -177,63 +167,14 @@ struct KnobOwner {
 	[[nodiscard]] TimelineCounter* counter() const { return lane ? lane->timeline : nullptr; }
 };
 
-/// A UI that counts every call made into it after it has left the UI stack. Anything that reaches it then is acting
-/// on a UI the user can no longer see, against whatever song it was opened over.
-class StaleProbeUI final : public UI {
-public:
-	int32_t stale = 0;
-	int32_t calls = 0;
+/// The probe: the scene opened over the clip view before the load, and the clip view's own. Compared by address only.
+const deluge::ui::shell::Scene* g_probeScene = nullptr;
+const deluge::ui::shell::Scene* g_rootBefore = nullptr;
 
-	ActionResult padAction(int32_t, int32_t, int32_t) override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	ActionResult buttonAction(deluge::hid::Button, bool) override {
-		note();
-		return ActionResult::NOT_DEALT_WITH;
-	}
-	ActionResult horizontalEncoderAction(int32_t) override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	ActionResult verticalEncoderAction(int32_t) override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	void selectEncoderAction(int8_t) override { note(); }
-	void modEncoderAction(int32_t, int32_t) override { note(); }
-	void modButtonAction(uint8_t, bool) override { note(); }
-	void modEncoderButtonAction(uint8_t, bool) override { note(); }
-	void graphicsRoutine() override { note(); }
-	ActionResult timerCallback() override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	ActionResult exitUI() override {
-		note();
-		return ActionResult::DEALT_WITH;
-	}
-	void scrollFinished() override { note(); }
-	bool renderMainPads(uint32_t, Color image[][kDisplayWidth + kSideBarWidth],
-	                    uint8_t[][kDisplayWidth + kSideBarWidth], bool) override {
-		if (image != nullptr) {
-			note();
-		}
-		return true;
-	}
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override { note(); }
-	UIType getUIType() override { return UIType::NONE; }
-
-private:
-	void note() {
-		calls++;
-		if (!isUIOpen(this)) {
-			stale++;
-		}
-	}
-};
-
-StaleProbeUI g_probe;
+/// @return Whether @p scene is on the app's scene stack.
+bool onStack(const deluge::ui::shell::Scene* scene) {
+	return scene != nullptr && std::ranges::contains(deluge::gui::ui::shellRuntime().shell().stack().scenes(), scene);
+}
 
 enum class Stage : uint8_t {
 	Loading,       ///< The blank song's preset load.
@@ -289,9 +230,11 @@ deluge::model::LaneOwner g_modBefore;
 const deluge::project::Song* g_modelBefore = nullptr;
 bool g_loadSeen = false;
 
-/// inert_while_empty: what was delivered while the stack was empty, and what reached a UI from before the load.
+/// inert_while_empty: the steps delivered while only the load's window was up, those a host was current on, and those a
+/// scene from before the load was still stacked on.
 int32_t g_emptySteps = 0;
 int32_t g_staleCurrent = 0;
+int32_t g_staleStacked = 0;
 bool g_repeatsTried = false;
 bool g_repeatsMoved = false;
 /// The armed swap's LOADING popup, and whether a knob turn left it up.
@@ -399,7 +342,7 @@ bool settled(bool met) {
 }
 
 bool stackEmpty() {
-	return getRootUI() == nullptr;
+	return deluge::ports::view::between_songs();
 }
 
 /// An external MIDI keyboard's note on @p output (a melodic instrument of the current song), as MIDI input auditions
@@ -506,13 +449,14 @@ void stepListing() {
 
 	// inert_while_empty: NEXT_SONG moves on only while the song plays.
 	playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
-	if (frontClip("INERT") == nullptr || !openUI(&g_probe) || getCurrentUI() != &g_probe) {
-		g_report.fail("INERT the probe UI could not be opened over the clip view");
+	if (frontClip("INERT") == nullptr || !deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale)
+	    || !shellHostUI.isOpen()) {
+		g_report.fail("INERT the probe scene could not be opened over the clip view");
 		g_stage = Stage::Report;
 		return;
 	}
-	g_probe.stale = 0;
-	g_probe.calls = 0;
+	g_probeScene = &deluge::gui::ui::shellRuntime().shell().stack().input_top();
+	g_rootBefore = deluge::gui::ui::shellRuntime().shell().stack().root();
 	g_songBefore = currentSong;
 	g_scriptPath = writeNextSongScript();
 	g_events = g_scriptPath.empty() ? -1 : deluge_host_midi_script_start(g_scriptPath.c_str());
@@ -530,10 +474,13 @@ void stepInertRun() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (songLoader.loadInFlight() && stackEmpty()) {
 		g_emptySteps++;
-		if (getCurrentUI() == &g_probe) {
+		if (deluge::gui::ui::shellRuntime().currentHost() != nullptr) {
 			g_staleCurrent++;
 		}
 		deliverEverything();
+		if (onStack(g_probeScene) || onStack(g_rootBefore)) {
+			g_staleStacked++;
+		}
 		// The armed swap's loop count is the select encoder's to change, whichever UI the load took down.
 		if (!g_repeatsTried && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_repeatsTried = true;
@@ -565,8 +512,8 @@ void stepInertRun() {
 	if (!settled(loadOver())) {
 		return;
 	}
-	printf("SU-INERT loadSeen=%d emptySteps=%d staleCurrent=%d probeStale=%d probeCalls=%d modButton=%d/%d steps=%d\n",
-	       g_loadSeen ? 1 : 0, g_emptySteps, g_staleCurrent, g_probe.stale, g_probe.calls, g_modButtonPressed ? 1 : 0,
+	printf("SU-INERT loadSeen=%d emptySteps=%d staleCurrent=%d staleStacked=%d modButton=%d/%d steps=%d\n",
+	       g_loadSeen ? 1 : 0, g_emptySteps, g_staleCurrent, g_staleStacked, g_modButtonPressed ? 1 : 0,
 	       g_modButtonReleased ? 1 : 0, g_wait.ticks());
 	if (!g_loadSeen || g_emptySteps == 0) {
 		g_report.fail("INERT no step saw the load with the UI stack empty, so nothing was tested");
@@ -575,10 +522,10 @@ void stepInertRun() {
 		g_report.fail("INERT no mod encoder button was held across the swap, so that was not tested");
 	}
 	if (g_staleCurrent != 0) {
-		g_report.fail("INERT getCurrentUI() reported a UI from before the load while the stack was empty");
+		g_report.fail("INERT a host was current for the ui pass to tick while only the load's window was up");
 	}
-	if (g_probe.stale != 0) {
-		g_report.fail("INERT input or a UI timer reached a UI the load had taken down");
+	if (g_staleStacked != 0) {
+		g_report.fail("INERT a scene from before the load was on the stack while only the load's window was up");
 	}
 	printf("SU-REPEATS tried=%d moved=%d repeats=%d\n", g_repeatsTried ? 1 : 0, g_repeatsMoved ? 1 : 0,
 	       static_cast<int>(session.numRepeatsTilLaunch));
@@ -599,8 +546,8 @@ void stepInertRun() {
 	if (g_popupTried && !g_popupKept) {
 		g_report.fail("POPUP a knob turn during the load replaced its LOADING popup");
 	}
-	if (isUIOpen(&g_probe)) {
-		g_report.fail("INERT the probe UI is still on the stack after the load");
+	if (onStack(g_probeScene)) {
+		g_report.fail("INERT the probe scene is still on the stack after the load");
 	}
 	g_stage = Stage::EditorSetup;
 }
@@ -627,8 +574,7 @@ void stepEditorSetup() {
 	if (!deluge::gui::ui::openMenu(clip, /*sourceIndex=*/0, /*performanceView=*/false,
 	                               /*sessionOrArrangerRoot=*/false, /*sessionViewRoot=*/false,
 	                               /*kitGlobalFx=*/false)
-	    || getCurrentUI() != &shellHostUI
-	    || deluge::ui::scenes::menu_scene().menu_context().model != &currentSong->project) {
+	    || !shellHostUI.isOpen() || deluge::ui::scenes::menu_scene().menu_context().model != &currentSong->project) {
 		g_report.fail("RETIRED the menu could not be opened on the synth clip");
 		g_stage = Stage::Report;
 		return;
@@ -660,7 +606,7 @@ void stepEditorRun() {
 		if (!swapped && !g_externalAuditioned && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_externalAuditioned = auditionFromExternalMidi(g_clipBefore->output);
 		}
-		if (getCurrentUI() == &shellHostUI) {
+		if (deluge::gui::ui::shellRuntime().currentHost() != nullptr || onStack(&deluge::ui::scenes::menu_scene())) {
 			g_staleEditor++;
 		}
 		if (swapped && (KnobOwner{}.counter() == g_clipBefore || KnobOwner{}.owner() == g_modBefore)) {
@@ -685,7 +631,7 @@ void stepEditorRun() {
 		return;
 	}
 	// The load took every UI down; nothing may have put the menu back on the song it freed.
-	g_guestOnOldSong = isUIOpen(&shellHostUI) && deluge::ui::scenes::menu_scene().menu_context().model == g_modelBefore;
+	g_guestOnOldSong = shellHostUI.isOpen() && deluge::ui::scenes::menu_scene().menu_context().model == g_modelBefore;
 	printf("SU-RETIRED loadSeen=%d preSwap=%d postSwap=%d staleEditor=%d staleView=%d guestOnOldSong=%d "
 	       "renderWrites=%d steps=%d\n",
 	       g_loadSeen ? 1 : 0, g_preSwapSteps, g_postSwapSteps, g_staleEditor, g_staleView, g_guestOnOldSong ? 1 : 0,
@@ -861,9 +807,9 @@ void stepNoteRun() {
 void stepHoldStart() {
 	g_songBefore = currentSong;
 	g_loadSeen = false;
-	// The press the browser takes: `Buttons::buttonAction` records LOAD held before the browser's LOAD begins the load.
-	const auto load = deluge::hid::button::toXY(deluge::hid::button::LOAD);
-	Buttons::buttonStates[load.x][load.y] = true;
+	// The press the browser takes: LOAD is held on the board before the browser's LOAD begins the load.
+	deluge::gui::ui::ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
+	runtime.shell().lowering().adopt_held(deluge::ui::shell::ButtonId::Load, runtime.nowMs());
 	songLoader.beginLoad(currentSong->getSongFullPath());
 	startWait("HOLD the load held on LOAD, ending once LOAD is released");
 	g_stage = Stage::HoldRelease;
@@ -880,7 +826,7 @@ void stepHoldRelease() {
 		if (g_wait.expired()) {
 			printf("SU-HOLD loadSeen=%d unarmedSeen=%d mode=%u steps=%d\n", g_loadSeen ? 1 : 0, g_unarmedSeen ? 1 : 0,
 			       deluge::ports::view::gestures().bits(), g_wait.ticks());
-			if (Buttons::isButtonPressed(deluge::hid::button::LOAD)) {
+			if (deluge::gui::ui::shellRuntime().shell().lowering().held().has(deluge::ui::shell::ButtonId::Load)) {
 				deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::Load, false);
 				deluge::test::ShellDrive::pass();
 			}
@@ -914,7 +860,7 @@ void stepFailedRun() {
 		return;
 	}
 	const bool survived = currentSong == g_songBefore;
-	const bool restored = !stackEmpty() && getCurrentUI() == getRootUI();
+	const bool restored = deluge::ports::view::root_takes_input();
 	printf("SU-FAILED loadSeen=%d survived=%d restored=%d steps=%d\n", g_loadSeen ? 1 : 0, survived ? 1 : 0,
 	       restored ? 1 : 0, g_wait.ticks());
 	if (!g_loadSeen || !survived) {

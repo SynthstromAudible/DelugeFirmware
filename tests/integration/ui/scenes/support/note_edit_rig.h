@@ -54,7 +54,6 @@
 #include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/encoder_input.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"

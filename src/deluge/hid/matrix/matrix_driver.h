@@ -18,7 +18,6 @@
 #pragma once
 
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp"
 import std.compat;
 
 class AudioClip;
@@ -28,10 +27,6 @@ public:
 	MatrixDriver();
 
 	bool isPadPressed(int32_t x, int32_t y);
-
-	ActionResult padAction(int32_t x, int32_t y, int32_t velocity);
-
-	void noPressesHappening();
 
 	/// @brief Keep what is held as a board pad event says, for legacy's readers of it (`isPadPressed`), without
 	///        handing it to a UI: the board's input goes to the shell.

@@ -41,9 +41,6 @@ namespace fakelegacyui {
 
 std::vector<UI*> closed;
 int oled_redraws = 0;
-int mod_encoder_actions = 0;
-int mod_button_actions = 0;
-int mod_encoder_button_actions = 0;
 int graphics_routines = 0;
 std::vector<RenderRequest> render_requests;
 std::vector<UiCall> ui_calls;
@@ -89,9 +86,6 @@ UI* current_ui = nullptr;
 void reset() {
 	closed.clear();
 	oled_redraws = 0;
-	mod_encoder_actions = 0;
-	mod_button_actions = 0;
-	mod_encoder_button_actions = 0;
 	graphics_routines = 0;
 	render_requests.clear();
 	ui_calls.clear();
@@ -203,7 +197,7 @@ extern "C" bool isSDRoutineActive(void) {
 }
 
 // ---------------------------------------------------------------------------
-// gui/ui/ui.cpp's share: the seven non-inline members of `UI`, plus `closeUI`
+// gui/ui/ui.cpp's share: the non-inline members of `UI`, plus `closeUI`
 // and `renderUIsForOled`, which two of them call.
 // ---------------------------------------------------------------------------
 
@@ -212,28 +206,6 @@ extern "C" bool isSDRoutineActive(void) {
 // `ShellHostUI::canSeeViewUnderneath`). Reproduced rather than approximated so a spec can read it.
 UI::UI() {
 	oledShowsUIUnderneath = false;
-}
-
-// The three mod hooks forward to `view` in legacy (`UI::modEncoderAction`, `UI::modButtonAction` and
-// `UI::modEncoderButtonAction` in `gui/ui/ui.cpp`). `view` is the legacy `View` global; here they only record, which is
-// enough for the one thing a guest spec asks of them -- that they still exist and that `ShellHostUI` does not override
-// them.
-void UI::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
-	(void)whichModEncoder;
-	(void)offset;
-	fakelegacyui::mod_encoder_actions++;
-}
-
-void UI::modButtonAction(uint8_t whichButton, bool on) {
-	(void)whichButton;
-	(void)on;
-	fakelegacyui::mod_button_actions++;
-}
-
-void UI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
-	(void)whichModEncoder;
-	(void)on;
-	fakelegacyui::mod_encoder_button_actions++;
 }
 
 // `UI::graphicsRoutine` (`gui/ui/ui.cpp`) runs the ROOT view's per-frame animation when

@@ -164,6 +164,12 @@ void ShellRuntime::takeDownScenes() {
 	shell_.song_loading(true);
 }
 
+void ShellRuntime::releaseHeldPads() {
+	const uint32_t now = nowMs();
+	shell_.lowering().release_held_pads(now);
+	shell_.route_input(now);
+}
+
 uint32_t ShellRuntime::nowMs() const {
 	return clock_.advance(AudioEngine::audioSampleTimer);
 }

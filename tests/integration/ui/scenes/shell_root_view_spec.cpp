@@ -32,7 +32,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "hid/display/oled.h"
-#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -1304,7 +1303,8 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		deluge::ui::test::root_input::tick();
 		const auto session_led = [] { return indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::SESSION_VIEW)]; };
 		expect(session_led()).to_be_true();
-		// `View::setModLedStates`: the knobs on the held clip put SESSION out (`origin/main:src/deluge/gui/views/view.cpp`),
+		// `View::setModLedStates`: the knobs on the held clip put SESSION out
+		// (`origin/main:src/deluge/gui/views/view.cpp`),
 		// and a UI opened over the view then (the preset browser, from LOAD and a type button) leaves it out.
 		deluge::ui::test::root_input::pad(3, 5, 64);
 		deluge::ui::test::root_input::tick();

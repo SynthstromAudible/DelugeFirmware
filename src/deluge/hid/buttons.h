@@ -20,22 +20,19 @@
 #include "libdeluge/control_surface.h"
 
 #include "button.h"
-#include "definitions_cxx.hpp"
 import std.compat;
 #include <stddef.h>
 
 namespace Buttons {
 
-ActionResult buttonAction(deluge::hid::Button b, bool on);
 void commandToggleShift(bool on);
 bool isButtonPressed(deluge::hid::Button b);
 bool isAnyOfButtonsPressed(std::initializer_list<deluge::hid::Button> buttons);
 bool isShiftButtonPressed();
 bool isShiftStuck();
-void noPressesHappening();
 void ignoreCurrentShiftForSticky();
 /// @brief Keep the buttons' held state and SHIFT's for a board event the shell acts on: what is held and whether SHIFT
-///        is pressed or stuck, as `buttonAction` would leave them, with none of its actions.
+///        is pressed or stuck.
 void noteBoardEvent(const DelugeInputEvent& ev);
 const char* getButtonName(deluge::hid::Button b);
 
@@ -50,9 +47,4 @@ void clearShiftSticky();
  */
 bool shiftHasChanged();
 
-extern bool recordButtonPressUsedUp;
-/// `AudioEngine::audioSampleTimer` when RECORD was last pressed.
-extern uint32_t timeRecordButtonPressed;
-extern bool considerCrossScreenReleaseForCrossScreenMode;
-extern bool selectButtonPressUsedUp;
 } // namespace Buttons

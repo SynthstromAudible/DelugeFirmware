@@ -50,7 +50,7 @@
 1200   snapshot gold-turn
 
 # Back out. A SHORT Back, which is the exit a user actually performs: the long press goes through
-# `TimerName::BACK_MENU_EXIT` -> `exitUI()` (`Buttons::buttonAction` in `hid/buttons.cpp`,
+# `TimerName::BACK_MENU_EXIT` -> `exitUI()` (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`,
 # `UITimerManager::routine` in `gui/ui_timer_manager.cpp`), and the short one does not. A menu that mishandles it is
 # left wedged here with an empty shell stack and every later press swallowed.
 1300   button Back down

@@ -17,23 +17,12 @@
 
 #include "hid/buttons.h"
 #include "board_config.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/tempo_automation.h"
-#include "gui/ui/threshold_readout.h"
-#include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/hid_log.h" // IWYU pragma: keep — the ENABLE_MATRIX_DEBUG lines log on its channel
 #include "libdeluge/control_surface.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "playback/mode/playback_mode.h"
-#include "playback/playback_handler.h"
-#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/recording/foreground_recording.h"
 #include "storage/flash_storage.h"
 #include "storage/load/song_loader.h"
 import std.compat;
@@ -42,16 +31,10 @@ import std.compat;
 using namespace deluge::log::literals;
 #endif
 
-#include "util/functions.h"
-#include "util/notify.h"
-
 using deluge::storage::load::songLoader;
 
 namespace Buttons {
 
-bool recordButtonPressUsedUp;
-uint32_t timeRecordButtonPressed;
-bool selectButtonPressUsedUp;
 /**
  * AudioEngine::audioSampleTimer value at which the shift button was pressed. Used to distinguish between short and
  * long shift presses, for sticky keys.
@@ -75,169 +58,8 @@ bool shiftHasChangedSinceLastCheck;
  * release of the shift for the purposes of toggling sticky shift.
  */
 bool considerShiftReleaseForSticky;
-/**
- * Flag that represents whether another button was pressed while cross screen was held, and therefore we should ignore
- * the release of the cross screen for the purposes of toggling cross screen mode.
- */
-bool considerCrossScreenReleaseForCrossScreenMode;
 
 bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS]; // The extra col is for "fake" buttons
-
-ActionResult buttonAction(deluge::hid::Button b, bool on) {
-	using namespace deluge::hid::button;
-
-	// Must happen up here before it's actioned, because if its action accesses SD card, we might multiple-enter this
-	// function, and don't want to then be setting this after that later action, erasing what it set
-	auto xy = deluge::hid::button::toXY(b);
-	buttonStates[xy.x][xy.y] = on;
-
-// This is a debug feature that allows us to output SYSEX debug logging button presses
-// See contributing.md for more information
-#if ENABLE_MATRIX_DEBUG
-	deluge::hid::hid_log::debug("button ui={} button={} on={}"_f, deluge::site::capped<40>(getCurrentUI()->getUIName()),
-	                            deluge::site::capped<40>(getButtonName(b)), on);
-#endif
-	if (on) {
-		// If the user presses a different button while holding shift, don't consider the shift press for the purposes
-		// of toggling sticky shift.
-		considerShiftReleaseForSticky = false;
-		// If the user presses a different button while holding cross screen, don't consider the cross screen press for
-		// for the purposes of toggling cross screen mode
-		considerCrossScreenReleaseForCrossScreenMode = false;
-	}
-
-	// See if it was one of the mod buttons
-	for (int32_t i = 0; i < kNumModButtons; i++) {
-
-		if (xy.x == modButtonX[i] && xy.y == modButtonY[i]) {
-
-			getCurrentUI()->modButtonAction(i, on);
-			goto dealtWith;
-		}
-	}
-
-	if (b == AFFECT_ENTIRE) {
-		if (on) {
-			deluge::base::notify::notice_cancel_popup();
-		}
-	}
-	else if (b == CROSS_SCREEN_EDIT) {
-		if (on) {
-			// The next release has a chance of toggling cross screen mode
-			considerCrossScreenReleaseForCrossScreenMode = true;
-		}
-	}
-	else if (b == SELECT_ENC) {
-		if (on) {
-			selectButtonPressUsedUp = false;
-		}
-	}
-
-	// With every UI taken down by a load, the only UI behaviour a button still has is the one the load answers.
-	// Every other button goes on to the global handling below.
-	if (deluge::ports::view::between_songs()) {
-		if (b == LOAD || b == SELECT_ENC) {
-			songLoader.loadButtonAction(on);
-			goto dealtWith;
-		}
-	}
-	else if (getCurrentUI()->buttonAction(b, on) == ActionResult::DEALT_WITH) {
-		goto dealtWith;
-	}
-
-	// Play button
-	if (b == PLAY) {
-		if (on) {
-
-			if (AudioEngine::foregroundRecordingSource() > AudioInputChannel::NONE && isButtonPressed(RECORD)) {
-				// Stop output-recording at end of loop
-				if (!recordButtonPressUsedUp && playbackHandler.isEitherClockActive()) {
-					currentPlaybackMode->stopOutputRecordingAtLoopEnd();
-				}
-			}
-
-			else {
-
-				playbackHandler.playButtonPressed(kInternalButtonPressLatency, deluge::gui::ui::play_request());
-
-				// Begin output-recording simultaneously with playback
-				if (isButtonPressed(RECORD) && playbackHandler.playbackState && !recordButtonPressUsedUp) {
-					deluge::recording::beginOutputRecording();
-				}
-			}
-
-			recordButtonPressUsedUp = true;
-		}
-	}
-	// Shift button
-	else if (b == SHIFT) {
-		commandToggleShift(on);
-	}
-	// Record button
-	else if (b == RECORD) {
-		// Press on
-		if (on) {
-			timeRecordButtonPressed = AudioEngine::audioSampleTimer;
-
-			recordButtonPressUsedUp = false;
-
-			if (AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE) {
-				if (isShiftButtonPressed()) {
-					deluge::recording::beginOutputRecording();
-					recordButtonPressUsedUp = true;
-				}
-			}
-		}
-
-		// Press off
-		else {
-			if (deluge::gui::ui::threshold_readout::up()) {
-				deluge::base::notify::notice_cancel_popup();
-			}
-			else if (!recordButtonPressUsedUp
-			         && (int32_t)(AudioEngine::audioSampleTimer - timeRecordButtonPressed) < kShortPressTime) {
-				if (deluge::recording::isCurrentlyResampling()) {
-					deluge::recording::endRecordingSoon(kInternalButtonPressLatency);
-				}
-				else if (deluge::gui::ui::record_toggle_allowed()) {
-					playbackHandler.recordButtonPressed();
-				}
-			}
-		}
-	}
-
-	// Tempo encoder button
-	else if (b == TEMPO_ENC) {
-		if (on) {
-			if (isShiftButtonPressed()) {
-				deluge::gui::ui::clear_tempo_automation();
-			}
-			else if (isButtonPressed(TAP_TEMPO)) {
-				playbackHandler.commandDisplaySwingInterval();
-			}
-			else {
-				const bool isOLEDSessionView =
-				    deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kSession)
-				    || deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kArranger);
-				// only display tempo pop-up if we're using 7SEG or we're not currently in Song / Arranger View
-				if (!songLoader.isLoadingSong() && !isOLEDSessionView) {
-					playbackHandler.commandDisplayTempo();
-				}
-			}
-		}
-	}
-
-	// Mod encoder buttons
-	else if (b == MOD_ENCODER_0) {
-		getCurrentUI()->modEncoderButtonAction(0, on);
-	}
-	else if (b == MOD_ENCODER_1) {
-		getCurrentUI()->modEncoderButtonAction(1, on);
-	}
-dealtWith:
-
-	return ActionResult::DEALT_WITH;
-}
 
 void commandToggleShift(bool on) {
 	if (on) {
@@ -316,16 +138,6 @@ bool shiftHasChanged() {
 	return toReturn;
 }
 
-// Correct any misunderstandings
-void noPressesHappening() {
-	for (int32_t x = 0; x < NUM_BUTTON_COLS; x++) {
-		for (int32_t y = 0; y < NUM_BUTTON_ROWS; y++) {
-			if (buttonStates[x][y]) {
-				buttonAction(deluge::hid::button::fromXY(x, y), false);
-			}
-		}
-	}
-}
 void noteBoardEvent(const DelugeInputEvent& ev) {
 	switch (ev.kind) {
 	case DELUGE_EVENT_BUTTON: {

@@ -19,7 +19,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
@@ -42,18 +41,6 @@ using namespace deluge::site::literals;
 
 UI::UI() {
 	oledShowsUIUnderneath = false;
-}
-
-void UI::modEncoderAction(int32_t whichModEncoder, int32_t offset) {
-	deluge::gui::ui::root_knobs::turn(whichModEncoder, offset);
-}
-
-void UI::modButtonAction(uint8_t whichButton, bool on) {
-	deluge::gui::ui::root_knobs::mod_button(whichButton, on);
-}
-
-void UI::modEncoderButtonAction(uint8_t whichModEncoder, bool on) {
-	deluge::gui::ui::root_knobs::push(whichModEncoder, on);
 }
 
 void UI::graphicsRoutine() {

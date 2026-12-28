@@ -38,7 +38,6 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/settings/runtime_feature_settings.h"

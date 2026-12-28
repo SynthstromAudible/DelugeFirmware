@@ -78,7 +78,8 @@
 ///
 /// `handle()` runs `View::buttonAction`'s arms first and the `Buttons::buttonAction` tail second,
 /// because that is the order legacy runs them in and the first can suppress the second: an arm
-/// that reaches `View::buttonAction`'s `return ActionResult::DEALT_WITH` makes `Buttons::buttonAction` (`buttons.cpp`)
+/// that reaches `View::buttonAction`'s `return ActionResult::DEALT_WITH` makes `Buttons::buttonAction`
+/// (`origin/main:src/deluge/hid/buttons.cpp`)
 /// jump straight to `dealtWith` and the tail never runs. The one place that matters is `PLAY` and
 /// `RECORD`: under MIDI learn `View` claims them (`View::buttonAction`'s PLAY and RECORD arms) and the transport tail
 /// is skipped; outside learn the arm's `&& currentUIMode == UI_MODE_MIDI_LEARN` fails, the chain
@@ -140,9 +141,10 @@
 ///     it.
 ///   * `selectButtonPressUsedUp = false` -- ported, and generalised: `InputLowering` clears the used-up bit for
 ///     **every** button on its own press (`InputLowering::on_button`), which subsumes both this and the `RECORD` arm of
-///     `Buttons::buttonAction` (`buttons.cpp`): `recordButtonPressUsedUp = false`.
+///     `Buttons::buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`): `recordButtonPressUsedUp = false`.
 ///
-/// And the tail's `SHIFT` arm (`Buttons::buttonAction` in `hid/buttons.cpp`, `Buttons::commandToggleShift`) is already
+/// And the tail's `SHIFT` arm (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`,
+/// `Buttons::commandToggleShift`) is already
 /// `InputLowering::toggle_shift` (`ui/shell/input_lowering.cpp`),
 /// called from `on_button` *before* the event is ever emitted. `handle()` therefore reports
 /// `ButtonId::Shift` handled -- legacy's tail does deal with it -- and does nothing.
@@ -452,7 +454,8 @@ private:
 	/// @brief What `View::buttonAction` did with a button, in the three shapes that matter here.
 	///
 	/// Legacy has only two answers -- `DEALT_WITH` and `NOT_DEALT_WITH` (`View::buttonAction`'s two returns) --
-	/// and the tail runs only for the second (`Buttons::buttonAction` in `hid/buttons.cpp`). The port needs a third,
+	/// and the tail runs only for the second (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`).
+	/// The port needs a third,
 	/// because four of the arms are `MidiLearn`'s: legacy *deals with* them, so the tail must be
 	/// skipped, but this service does none of the work, so the event must still be reported
 	/// unhandled to the router. Collapsing the two would either run the transport tail under MIDI
@@ -483,7 +486,8 @@ private:
 	/// @return The turn, handled.
 	deluge::ui::shell::Result tempo_turn(const deluge::ui::shell::UiEvent& event,
 	                                     const deluge::ui::shell::UiContext& ctx);
-	/// @brief A select-encoder turn of @p delta detents while RECORD is held (`hid/encoder_input.cpp`'s arm): with the
+	/// @brief A select-encoder turn of @p delta detents while RECORD is held
+	/// (`origin/main:src/deluge/hid/encoder_input.cpp`'s arm): with the
 	///        record-threshold readout up, the song's threshold mode steps by it, clamped to off and high; then the
 	///        readout shows the mode, up until RECORD's release takes it down.
 	void threshold_turn(int32_t delta);

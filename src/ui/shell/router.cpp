@@ -14,8 +14,9 @@ namespace {
 /// `mod_knobs` is the port of `View`, and `View` is what `UI`'s **base-class** implementations of
 /// `modEncoderAction`/`modButtonAction` forward to in main (`origin/main:src/deluge/gui/ui/ui.cpp`; `gui/ui/ui.cpp`'s
 /// hooks call `root_knobs::turn`/`mod_button` instead). The dispatchers call the current UI, never `view` directly --
-/// `interpretEncoders` in `hid/encoder_input.cpp`, `Buttons::buttonAction`'s mod-button loop at `hid/buttons.cpp` -- so
-/// a UI that overrides the hook wins and one that does not falls through to `View`. Hence: scene first, service second.
+/// `interpretEncoders` in `origin/main:src/deluge/hid/encoder_input.cpp`, `Buttons::buttonAction`'s mod-button loop in
+/// `origin/main:src/deluge/hid/buttons.cpp` -- so a UI that overrides the hook wins and one that does not falls through
+/// to `View`. Hence: scene first, service second.
 /// See `Router::route`'s doc for the override census.
 ///
 /// A gold knob's own push (`ButtonId::ModEnc0`/`ModEnc1`) is included too, from one step further down the same

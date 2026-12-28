@@ -124,12 +124,13 @@ public:
 	///        input is locked.
 	void on_host_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut_without_shift, uint32_t now_ms);
 	/// @brief Lower the A-pin edges one encoder has accumulated -- the device path
-	///        (`deluge_encoder_take_quadrature_edges`, folded in by `hid/encoder_input.cpp`'s `interpretEncoders`).
+	///        (`deluge_encoder_take_quadrature_edges`, folded in by `origin/main:src/deluge/hid/encoder_input.cpp`'s
+	///        `interpretEncoders`).
 	///
 	/// @note While `sd_busy()` the edges are held with the board's events and handed over when it is released, in
 	///       arrival order: legacy's encoders kept counting while a card routine ran and were acted on after it. A run
 	///       of one encoder's edges is held as one entry. `input_locked()` drops them, matching the stem-export
-	///       bail-out at `encoder_input.cpp`'s `interpretEncoders`.
+	///       bail-out at `origin/main:src/deluge/hid/encoder_input.cpp`'s `interpretEncoders`.
 	/// @param index  The board's encoder index, looked up in `BoardProfile::encoder_by_index`.
 	/// @param edges  Signed A-pin edge count since the last call.
 	/// @param now_ms The wall clock.
@@ -237,6 +238,11 @@ public:
 	/// @brief Forget every held pad without a release event: the shell is starting over, and the scenes that heard
 	///        those presses are gone. Unlike `clear_all_held`, nothing is emitted.
 	void forget_held_pads() { held_pads_ = widgets::core::PadMask{}; }
+	/// @brief Release every held pad, a release event each, through the path a real release takes; buttons stay held.
+	///        What a song load does before it takes the scenes down, so each press ends through the scene that heard
+	///        it while the song it plays is alive (`main`'s `MatrixDriver::noPressesHappening`).
+	/// @param now_ms The clock to record the releases at.
+	void release_held_pads(uint32_t now_ms);
 	/// @brief Record a pad the shell handed to the root at the press (`Shell::route_live_pad`): its level, and the
 	///        sticky-shift rule a pad press applies (`on_pad`), with no event queued and no tick window opened.
 	void note_live_pad(uint8_t x, uint8_t y, uint8_t velocity);
@@ -307,7 +313,8 @@ public:
 	uint32_t held_since(ButtonId b) const;
 	/// @brief Was \p b's most recent press shorter than `LoweringConfig::short_press_ms`?
 	///
-	/// The legacy record-release test (`buttonAction` in `buttons.cpp`), which reads the press time *after*
+	/// The legacy record-release test (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`), which reads the
+	/// press time *after*
 	/// the release, so this deliberately does not require \p b to still be held.
 	/// @param b      The button.
 	/// @param now_ms The clock to measure against.
@@ -449,7 +456,7 @@ private:
 	///          `tests/integration/ui/scenes/slicer_scene_spec.cpp` is split into <= 63-detent turns.
 	///
 	///          **Legacy saturates where this wraps, and does so on the far side of the detent
-	///          division.** `interpretEncoders` (`hid/encoder_input.cpp`) takes whole detents
+	///          division.** `interpretEncoders` (`origin/main:src/deluge/hid/encoder_input.cpp`) takes whole detents
 	///          from the encoder (`int32_t detentDelta = fe.take()`) and then makes two different choices, in a
 	///          comment that says so: tempo and select get
 	///          `static_cast<int8_t>(std::clamp(detentDelta, -128, 127))`, while horizontal and vertical are handed the

@@ -482,7 +482,8 @@ void InputLowering::on_button(ButtonId b, bool on, uint32_t now_ms) {
 	}
 	had_input_ = true;
 	if (on) {
-		// `buttonAction` (`buttons.cpp`): any press disarms the pending sticky-shift toggle; the shift press
+		// `buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`): any press disarms the pending sticky-shift
+		// toggle; the shift press
 		// itself re-arms it in `toggle_shift` immediately below.
 		consider_shift_release_for_sticky_ = false;
 		held_.set(b, true);
@@ -573,23 +574,28 @@ void InputLowering::set_shift_is_sticky(bool sticky) {
 	}
 }
 
-void InputLowering::clear_all_held(uint32_t now_ms) {
+void InputLowering::release_held_pads(uint32_t /*now_ms*/) {
 	had_input_ = true;
-	for (size_t i = 1; i < kButtonCount; i++) {
-		const ButtonId b = static_cast<ButtonId>(i);
-		if (held_.has(b)) {
-			on_button(b, false, now_ms);
-		}
-	}
 	for (uint8_t x = 0; x < widgets::core::PadMask::kCols; x++) {
 		// Copied out first: `on_pad` clears the bit it is standing on.
 		uint32_t column = held_pads_.cols[x];
 		while (column != 0) {
-			const uint8_t y = static_cast<uint8_t>(std::countr_zero(column));
+			const auto y = static_cast<uint8_t>(std::countr_zero(column));
 			column &= column - 1;
 			on_pad(x, y, 0);
 		}
 	}
+}
+
+void InputLowering::clear_all_held(uint32_t now_ms) {
+	had_input_ = true;
+	for (size_t i = 1; i < kButtonCount; i++) {
+		const auto b = static_cast<ButtonId>(i);
+		if (held_.has(b)) {
+			on_button(b, false, now_ms);
+		}
+	}
+	release_held_pads(now_ms);
 	push_out(UiEvent{UiEvent::Kind::AllReleased});
 }
 

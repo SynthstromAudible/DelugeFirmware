@@ -372,8 +372,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/hid/display/screensaver.cpp" = { except = ["corpus-guard"] }
 "src/deluge/hid/display/screensaver.h" = "all"
 "src/deluge/hid/display/seven_segment_tombstone.h" = { except = ["corpus-guard"] }
-"src/deluge/hid/encoder_input.cpp" = ["path-operations", "preset-load", "sample-claim", "stale-ui", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/hid/encoder_input.h" = "all"
 "src/deluge/hid/encoders.cpp" = ["stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/hid/encoders.h" = { except = ["corpus-guard"] }
 "src/deluge/hid/hid_log.h" = "all"

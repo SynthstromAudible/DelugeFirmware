@@ -130,6 +130,9 @@ public:
 	void seatRoot(deluge::ui::shell::SceneKind kind, bool beneath);
 	/// @brief Take every scene off the stack, the root's too.
 	void takeDownScenes();
+	/// @brief End every held pad's press now, through the scene that heard it: its release lowered and routed at once.
+	///        A song load does this before it takes the scenes down, while the song they play is alive.
+	void releaseHeldPads();
 	/// @brief Whether a root view's ticks draw the scenes the notices show (`Shell::set_draws_notice_popups`), and any
 	///        tick the notification banner (`Shell::set_draws_notification`); the guest's draw its other notices
 	///        always. A differential sets false: the legacy frames it compares drew a root view's popups and console,

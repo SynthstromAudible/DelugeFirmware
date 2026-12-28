@@ -22,7 +22,8 @@
 ///     menu through `gui::ui::openSongMenu`), so the arm's decision is asserted and the open is counted through
 ///     `GlobalControls::song_opens(SongOpen)`, a tally per SITE so an assertion about one arm cannot be satisfied
 ///     by another.
-///   * **The `THRESHOLD_RECORDING_MODE` popup arm** (`buttonAction` in `hid/buttons.cpp`). A behaviour difference
+///   * **The `THRESHOLD_RECORDING_MODE` popup arm** (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`). A
+///   behaviour difference
 ///     rather than a missing call; there is no service-side state that could be driven into it.
 ///   * **The `SYNC_SCALING` fill-mode arm's note halves** (`origin/main:src/deluge/gui/views/view.cpp`). The
 ///     note-editor test needs no service (`global_controls.h`); the fill adjustments name `instrumentClipView`.
@@ -396,7 +397,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("shows the threshold readout on a select turn with RECORD held, steps the mode while it is up, and RECORD's "
 	   "release takes it down without recording", _ {
-		// `hid/encoder_input.cpp`'s RECORD-held arm ahead of the current UI's, and `Buttons::buttonAction`'s release:
+		// `origin/main:src/deluge/hid/encoder_input.cpp`'s RECORD-held arm ahead of the current UI's, and
+		// `Buttons::buttonAction`'s release:
 		// the readout up, the release cancels it and does nothing else.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		GcRig rig;
@@ -662,7 +664,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// `RootUI` (`TimelineView::buttonAction` in `origin/main:src/deluge/gui/views/timeline_view.cpp`,
 		// `KeyboardScreen::buttonAction`, and those two classes are the entire result of
 		// `grep "public RootUI"`); `Buttons::buttonAction`'s tail runs for any current UI that
-		// returned `NOT_DEALT_WITH` (`Buttons::buttonAction` in `hid/buttons.cpp`), root or not.
+		// returned `NOT_DEALT_WITH` (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`), root or not.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
 		GcRig rig;

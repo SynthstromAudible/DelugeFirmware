@@ -51,10 +51,4 @@ void clear_shift_sticky() {
 	}
 }
 
-void forget_held_pads() {
-	if (deluge::ui::shell::InputLowering* const l = installed(); l != nullptr) {
-		l->forget_held_pads();
-	}
-}
-
 } // namespace deluge::ports::board

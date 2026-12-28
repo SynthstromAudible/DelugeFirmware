@@ -2153,7 +2153,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("accelerates a repeated turn through InputLowering::calc_next_knob_speed", _ {
 		// `calc_next_knob_speed` itself is pinned by
 		// `tests/unit/ui/shell/input_lowering_spec.cpp` against the legacy arithmetic; what is checked
-		// here is that `ModKnobs` is the consumer legacy's `interpretEncoders` (`hid/encoder_input.cpp`) is -- i.e.
+		// here is that `ModKnobs` is the consumer legacy's `interpretEncoders`
+		// (`origin/main:src/deluge/hid/encoder_input.cpp`) is -- i.e.
 		// that a fast repeat moves the model further than a slow one does.
 		deluge::ui::scenes::spec::PopupCapture popups;
 
@@ -2572,7 +2573,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	it("takes a gold turn, a mod button and a gold push only after the scene declines them", _ {
 		// All three of `View`'s base-class-fallback hooks, against the real service event set.
 		// Legacy dispatches every one of them through `getCurrentUI()` and reaches `view` only
-		// through `UI`'s own forwarding bodies: `modEncoderAction` (`interpretEncoders` in `hid/encoder_input.cpp`,
+		// through `UI`'s own forwarding bodies: `modEncoderAction` (`interpretEncoders` in
+		// `origin/main:src/deluge/hid/encoder_input.cpp`,
 		// then `UI::modEncoderAction` in `gui/ui/ui.cpp`), `modButtonAction` (`Buttons::buttonAction`,
 		// then `UI::modButtonAction`) and `modEncoderButtonAction` (`Buttons::buttonAction`, then
 		// `UI::modEncoderButtonAction`). The scene gets each first and the service only after it
@@ -2979,7 +2981,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			for (int32_t i = 0; i < 8; i++) {
 				expect(port_mod_led(frame, i).value()).to_equal(ModLed{false, false});
 			}
-			// `View::setKnobIndicatorLevels`'s early return (main's `origin/main:src/deluge/gui/views/view.cpp`): legacy leaves both columns exactly as
+			// `View::setKnobIndicatorLevels`'s early return (main's `origin/main:src/deluge/gui/views/view.cpp`):
+			// legacy leaves both columns exactly as
 			// they were, which here is "declares nothing".
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Lower)).to_be_null();
 			expect(frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Upper)).to_be_null();
@@ -3121,7 +3124,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	});
 
 	it("clears both indicator columns when the knobs point at nothing, as clearKnobIndicatorLevels does", _ {
-		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`). `indicator_leds::clearKnobIndicatorLevels`
+		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`).
+		// `indicator_leds::clearKnobIndicatorLevels`
 		// (`hid/led/indicator_leds.cpp`) is `setKnobIndicatorLevel(i, 0)` for both, so the
 		// legacy side is driven through exactly that and read back from the same shadow.
 		KnobRig rig;
@@ -3146,7 +3150,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	});
 
 	it("declares no indicator at all with an empty scene stack, as legacy declares none with no root UI", _ {
-		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`). The mod LEDs are unaffected -- that block is below the
+		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`). The mod LEDs are unaffected --
+		// that block is below the
 		// early return in legacy and outside `declare_indicators` here -- so this also pins that the two halves of
 		// `leds()` are gated separately.
 		spec::SongFixture f = spec::make_synth_song();
@@ -3185,7 +3190,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		push.on = true;
 
 		// Claimed unconditionally: legacy's tail always reaches `dealtWith`
-		// (`buttonAction` in `hid/buttons.cpp`).
+		// (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`).
 		DirectCtx plain{0};
 		const Result r = rig.knobs.handle(push, plain.ctx);
 		expect(r.handled).to_be_true();

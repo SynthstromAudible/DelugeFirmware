@@ -47,12 +47,6 @@ namespace fakelegacyui {
 extern std::vector<UI*> closed;
 /// How many times `renderUIsForOled()` was asked for a redraw.
 extern int oled_redraws;
-/// Every `UI::modEncoderAction` / `modButtonAction` / `modEncoderButtonAction` / `graphicsRoutine`
-/// call, as a running count -- the four base implementations a guest must not silently inherit
-/// without meaning to.
-extern int mod_encoder_actions;
-extern int mod_button_actions;
-extern int mod_encoder_button_actions;
 extern int graphics_routines;
 /// @brief One recorded `uiNeedsRendering` call.
 struct RenderRequest {

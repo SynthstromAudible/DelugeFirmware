@@ -186,7 +186,8 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 	// ---- the SHORT Back, which is the exit a user actually performs -----------------------------
 	//
 	// `exitUI` above is the LONG press only: `Buttons` arms `TimerName::BACK_MENU_EXIT` on Back
-	// down (`Buttons::buttonAction` in `hid/buttons.cpp`) and the manager calls `exitUI` from that arm alone
+	// down (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) and the manager calls `exitUI` from
+	// that arm alone
 	// (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`). A short Back is fed into the shell like any other
 	// button and routed inside `Shell::tick`, where a scene can take itself off the stack --
 	// `MenuScene`'s `Action::Kind::Remove` at depth 0. If nothing closed the guest
@@ -367,7 +368,8 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before "
 	   "close()", _ {
-		// `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) runs before its
+		// `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) runs before
+		// its
 		// `close()`; `closeGuest` is the body of both of the guest's close paths, so both
 		// must reach it, and neither survive path may.
 		{

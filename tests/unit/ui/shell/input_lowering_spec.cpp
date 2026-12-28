@@ -128,7 +128,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.sticky()).to_be_false();
 		expect(in.shift()).to_be_false();
 
-		// Another button pressed while shift was held disarms the toggle (`buttonAction` in `buttons.cpp`).
+		// Another button pressed while shift was held disarms the toggle (`buttonAction` in
+		// `origin/main:src/deluge/hid/buttons.cpp`).
 		InputLowering armed(uitest::test_profile_input(), LoweringConfig{.shift_is_sticky = true});
 		armed.begin_tick(0);
 		armed.on_board_event(button_ev(8, 0, true), 0);
@@ -184,7 +185,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(e.delta).to_equal(int8_t(1));
 		expect(in.snapshot().turn).to_equal(int8_t(1));
 
-		// Index 4 is mod1, the upper gold knob (`encoders.h`'s `modEncoderAt`, `encoder_input.cpp`'s `interpretEncoders`).
+		// Index 4 is mod1, the upper gold knob (`encoders.h`'s `modEncoderAt`,
+		// `origin/main:src/deluge/hid/encoder_input.cpp`'s `interpretEncoders`).
 		in.begin_tick(6);
 		in.on_encoder_edges(4, 3, 6);                     // gold knob: raw edges through
 		in.end_tick(6);
@@ -434,8 +436,37 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.held().has(ButtonId::Record)).to_be_false();
 	});
 
+	it("releases every held pad through a release event, and leaves the buttons held", _ {
+		InputLowering in(uitest::test_profile_input(), {});
+		in.begin_tick(1);
+		in.on_board_event(button_ev(8, 3, true), 1);      // Play
+		in.on_board_event(pad_ev(3, 5, 90), 1);
+		in.on_board_event(pad_ev(6, 1, 90), 1);
+		UiEvent e;
+		while (in.next(e)) {}                             // drain the presses
+
+		in.release_held_pads(2);
+		bool released_3_5 = false;
+		bool released_6_1 = false;
+		int events = 0;
+		while (in.next(e)) {
+			++events;
+			expect(e.kind).to_equal(UiEvent::Kind::Pad);
+			expect(e.velocity).to_equal(uint8_t(0));
+			released_3_5 = released_3_5 || (e.x == 3 && e.y == 5);
+			released_6_1 = released_6_1 || (e.x == 6 && e.y == 1);
+		}
+		expect(events).to_equal(2);
+		expect(released_3_5).to_be_true();
+		expect(released_6_1).to_be_true();
+		expect(in.held_pads().test(3, 5)).to_be_false();
+		expect(in.held_pads().test(6, 1)).to_be_false();
+		expect(in.held().has(ButtonId::Play)).to_be_true();
+	});
+
 	it("drops pads and encoders while a stem export runs, and lets buttons through", _ {
-		// `origin/main:src/deluge/hid/matrix/matrix_driver.cpp` and `hid/encoder_input.cpp` act on no pad and no
+		// `origin/main:src/deluge/hid/matrix/matrix_driver.cpp` and `origin/main:src/deluge/hid/encoder_input.cpp` act
+		// on no pad and no
 		// encoder while `stemExport.processStarted`; buttons still reach the UI, BACK to cancel the export.
 		InputLowering in(uitest::test_profile_input(), {});
 		in.begin_tick(1);
@@ -556,7 +587,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		in.mark_press_used_up(ButtonId::Record);
 		expect(in.press_used_up(ButtonId::Record)).to_be_true();
 		in.on_board_event(button_ev(8, 2, false), 2);
-		expect(in.press_used_up(ButtonId::Record)).to_be_true();  // `buttonAction` (`buttons.cpp`): cleared on press
+		// `buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`): cleared on press
+		expect(in.press_used_up(ButtonId::Record)).to_be_true();
 		in.on_board_event(button_ev(8, 2, true), 3);
 		expect(in.press_used_up(ButtonId::Record)).to_be_false();
 	});

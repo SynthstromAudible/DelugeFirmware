@@ -19,7 +19,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
 import std.compat;
 
@@ -58,24 +57,6 @@ class UI {
 public:
 	virtual ~UI() = default;
 	UI();
-
-	virtual ActionResult padAction(int32_t x, int32_t y, int32_t velocity) { return ActionResult::DEALT_WITH; }
-	virtual ActionResult buttonAction(deluge::hid::Button b, bool on) { return ActionResult::NOT_DEALT_WITH; }
-	virtual ActionResult horizontalEncoderAction(int32_t offset) { return ActionResult::DEALT_WITH; }
-	virtual ActionResult verticalEncoderAction(int32_t offset) { return ActionResult::DEALT_WITH; }
-	virtual void selectEncoderAction(int8_t offset) {}
-	/// @brief The tempo encoder turned. A UI that uses it (quantize over held auditions) answers DEALT_WITH; the
-	/// default
-	///        leaves it to the playback handler's tempo.
-	/// @param offset The detents turned.
-	/// @param encoderButtonPressed Whether the tempo encoder is held down.
-	/// @param shiftButtonPressed Whether SHIFT is held.
-	virtual ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) {
-		return ActionResult::NOT_DEALT_WITH;
-	}
-	virtual void modEncoderAction(int32_t whichModEncoder, int32_t offset);
-	virtual void modButtonAction(uint8_t whichButton, bool on);
-	virtual void modEncoderButtonAction(uint8_t whichModEncoder, bool on);
 
 	virtual void graphicsRoutine();
 	virtual ActionResult timerCallback() { return ActionResult::DEALT_WITH; }

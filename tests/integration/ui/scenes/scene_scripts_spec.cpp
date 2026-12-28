@@ -123,7 +123,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -307,7 +306,6 @@ struct SceneReset {
 		playbackHandler.currentVisualCountForCountIn = saved_count_in;
 		playbackHandler.recording = saved_recording;
 		playbackHandler.metronomeOn = saved_metronome;
-		Buttons::recordButtonPressUsedUp = false;
 		AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::NONE);
 		currentlyActioningSwungTickOrResettingPlayPos = saved_swung_latch;
 		std::memset(matrixDriver.padStates, 0, sizeof(matrixDriver.padStates));
@@ -441,7 +439,6 @@ void attach_audio_sample(spec::AudioSongFixture& f, Sample* sample) {
 	playbackHandler.playbackState = 0;
 	playbackHandler.recording = RecordingMode::OFF;
 	playbackHandler.metronomeOn = false;
-	Buttons::recordButtonPressUsedUp = false;
 	// `Clip::getLivePos()`'s SIGFPE guard -- `audio_clip_scene_spec.cpp`'s `Rig` sets the same
 	// latch for the same reason, and `audio_clip.txt` needs it because that script starts real
 	// playback and `AudioClipScene::compute_tick_square` then asks the clip where it is.
