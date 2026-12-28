@@ -305,14 +305,17 @@ function instead.
 
 **Watching the stream: `dbt debug-view`.** `./dbt debug-view` builds the device dev image (`relwithdebinfo`, or the
 configuration named; `--file ELF` for one already built), loads it on the rig over J-Link (`--jlink SELECT` for
-another probe, `--usb` for a unit in dev mode on this machine, `--no-upload` to attach to what runs) and opens
+another probe, `--usb` for a unit in dev mode on this machine, `--no-upload` to attach to what runs, decoding with the
+ELF built last or `--file`'s, which must be the running image's) and opens
 deluge-sdk's debug view (`cargo deluge view`, from the SDK at the pin; its README in `tools/cargo-deluge` says what the
 page shows). The page has the log with its query box; the spans, counters and stats on one timeline; each channel's
 level, sent to the device, which confirms it; a fault's backtrace with what the halted core's ring still held; and a
-Perfetto export of what it shows. The view records the stream into `build/view-captures/`, and `cargo deluge view
---open <capture>` replays one with no device. It holds the rig's lock while it runs (`--wait` waits for it); restart
+Perfetto export of what it shows. The view records the stream into `build/view-captures/`; `cargo deluge view --open
+<capture>`, run in a deluge-sdk checkout (or with cargo-deluge installed), replays one with no device. Against the rig
+(a probe selected by `IP=`) it holds the rig's lock while it runs (`--wait` waits for it); restart
 the rig first if a previous session wedged the probe (`tools/rig.py restart`), and park it after (`tools/rig.py
-park`). Anything after `--` goes to the view: `--no-open` prints the page's URL instead of opening a browser. The
+park`). After `--` go the view's page options: `--no-open` prints the page's URL instead of opening a browser, `--http-port`
+and `--host` choose where the page is served; the task refuses there the options it sets itself. The
 capture links (`deluge_jlink.py`, `rig_session.py`) stay the tools' and the benches' way in.
 
 What the trace, the PMU and the L2 cache's counters can each see, how they connect on the chip, and how to combine

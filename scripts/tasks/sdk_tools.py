@@ -53,18 +53,42 @@ def find_sdk(root: Path, config_args: list[str]) -> tuple[Path, str]:
     return sdk, host
 
 
+def _cargo_flags(
+    sdk: Path, target_dir: Path, host: str, features: list[str] | None
+) -> list[str]:
+    chosen = [] if features is None else ["--no-default-features"]
+    if features:
+        chosen += ["--features", ",".join(features)]
+    return [
+        "--quiet", "--release", "--locked", *chosen,
+        "--manifest-path", str(sdk / "tools/cargo-deluge/Cargo.toml"),
+        "--target-dir", str(target_dir),
+        "--target", host,
+    ]  # fmt: skip
+
+
+def cargo_deluge_build_command(
+    sdk: Path, target_dir: Path, host: str, features: list[str] | None
+) -> list[str]:
+    """Builds the tool `cargo_deluge_command` runs, to `cargo_deluge_binary(target_dir, host)`."""
+    return ["cargo", "build", *_cargo_flags(sdk, target_dir, host, features)]
+
+
+def cargo_deluge_binary(target_dir: Path, host: str) -> Path:
+    """The tool `cargo_deluge_build_command` builds."""
+    return target_dir / host / "release" / "cargo-deluge"
+
+
 def cargo_deluge_command(
     sdk: Path, target_dir: Path, host: str, args: list[str], features: list[str] | None
 ) -> list[str]:
     """`cargo deluge <args>`, built from @p sdk into @p target_dir for @p host: with the tool's default features when
     @p features is None, else with exactly those."""
-    chosen = [] if features is None else ["--no-default-features"]
-    if features:
-        chosen += ["--features", ",".join(features)]
     return [
-        "cargo", "run", "--quiet", "--release", "--locked", *chosen,
-        "--manifest-path", str(sdk / "tools/cargo-deluge/Cargo.toml"),
-        "--target-dir", str(target_dir),
-        "--target", host,
-        "--", "deluge", *args,
-    ]  # fmt: skip
+        "cargo",
+        "run",
+        *_cargo_flags(sdk, target_dir, host, features),
+        "--",
+        "deluge",
+        *args,
+    ]

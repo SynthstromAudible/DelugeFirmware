@@ -17,12 +17,50 @@ def source_args(usb: bool, jlink: str | None, probe_host: str | None) -> list[st
     if usb:
         return ["--usb"]
     if jlink:
+        kind, eq, where = jlink.partition("=")
+        if not (jlink == "USB" or (eq and where and kind in ("USB", "IP"))):
+            raise ValueError(
+                f"--jlink {jlink}: the view selects a probe by USB, USB=<serial> or IP=<host>"
+            )
         return ["--jlink", jlink]
     if probe_host:
         return ["--jlink", f"IP={rig_lock.address(probe_host)}"]
     raise ValueError(
         "no probe: pass --jlink SELECT or --usb, or set DELUGE_PROBE_HOST to the rig's Pi"
     )
+
+
+# The view's options dbt debug-view sets itself, or that would pick a source, an ELF or captures other than its own.
+TASK_OPTIONS = (
+    "--jlink",
+    "--usb",
+    "--gdb",
+    "--rtt",
+    "--open",
+    "--elf",
+    "--no-upload",
+    "--capture-dir",
+    "--port",
+    "--midi",
+)
+
+
+def check_extra(extra: list[str]) -> None:
+    """Refuses an option for the view (after `--`) that dbt debug-view owns or that would pick another source, ELF or
+    where captures go: the view takes the first of each, so it would be ignored or would run what dbt debug-view did not
+    build or lock the rig for."""
+    for arg in extra:
+        name = arg.partition("=")[0]
+        if name in TASK_OPTIONS:
+            raise ValueError(
+                f"{name} after --: give dbt debug-view's own options before --"
+            )
+
+
+def builds(file: str | None, no_upload: bool) -> bool:
+    """Whether the task builds the image: not for a named ELF, and not to attach, which decodes with the ELF of the
+    image that runs (the one built before), so a rebuild of changed sources would not match it."""
+    return file is None and not no_upload
 
 
 def view_args(

@@ -57,7 +57,8 @@ def argparser():
     parser.add_argument(
         "--no-upload",
         action="store_true",
-        help="Attach to the image that runs; upload nothing.",
+        help="Attach to the image that runs, upload nothing, and build nothing: the ELF is --file's, else the one built"
+        " last for the configuration, which must be the running image's.",
     )
     parser.add_argument(
         "--capture-dir",
@@ -80,6 +81,7 @@ def main(argv=None) -> int:
         source = debug_view.source_args(
             args.usb, args.jlink, os.environ.get("DELUGE_PROBE_HOST")
         )
+        debug_view.check_extra(extra)
     except ValueError as e:
         util.note(f"ERROR: {e}")
         return 2
@@ -90,9 +92,10 @@ def main(argv=None) -> int:
             util.note(f"ERROR: {elf} does not exist.")
             return 1
     else:
-        result = task_build.main([args.config])
-        if result != 0:
-            return result
+        if debug_view.builds(args.file, args.no_upload):
+            result = task_build.main([args.config])
+            if result != 0:
+                return result
         try:
             elf = Path(task_run.find_elf(args.config))
         except RuntimeError as e:
@@ -107,10 +110,16 @@ def main(argv=None) -> int:
     view = debug_view.view_args(
         source, elf.resolve(), args.no_upload, Path(args.capture_dir).resolve(), extra
     )
-    # Its own target directory: the uf2 staging builds the same tool without its default features.
-    cmd = sdk_tools.cargo_deluge_command(
-        sdk, root / "target" / "cargo-deluge-view", host, view, None
+    # Its own target directory: the uf2 staging builds the same tool without its default features. Built before the
+    # rig is held, so a first build or a compile error keeps no one else off it.
+    target = root / "target" / "cargo-deluge-view"
+    built = subprocess.run(
+        sdk_tools.cargo_deluge_build_command(sdk, target, host, None), check=False
     )
+    if built.returncode != 0:
+        util.note("ERROR: deluge-sdk's view did not build")
+        return built.returncode
+    cmd = [str(sdk_tools.cargo_deluge_binary(target, host)), "deluge", *view]
 
     def run() -> int:
         # Ctrl-C is the view's to act on (it stops; a capture's torn last chunk is dropped when read): this process

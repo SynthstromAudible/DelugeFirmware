@@ -66,6 +66,18 @@ class SdkToolsTests(unittest.TestCase):
         self.assertIn("--no-default-features", some)
         self.assertEqual(some[some.index("--features") + 1], "a,b")
 
+    def test_the_build_matches_the_run_and_names_its_binary(self):
+        run = sdk_tools.cargo_deluge_command(
+            Path("/s"), Path("/t"), "h", ["view"], None
+        )
+        build = sdk_tools.cargo_deluge_build_command(Path("/s"), Path("/t"), "h", None)
+        self.assertEqual(build[:2], ["cargo", "build"])
+        self.assertEqual(build[2:], run[2 : run.index("--")])
+        self.assertEqual(
+            sdk_tools.cargo_deluge_binary(Path("/t"), "h"),
+            Path("/t/h/release/cargo-deluge"),
+        )
+
     def test_finding_the_sdk_says_why_it_cannot(self):
         def run(argv, **kw):
             if argv[0] == "cargo":
