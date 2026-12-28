@@ -3,6 +3,7 @@
 // recordNoteOff(), NoteRow::recordNoteOff()), and what doubling the clip then makes of the row's notes.
 #include "CppUTest/TestHarness.h"
 #include "firmware_host.h"
+#include "gui/menu_item/midi/latch.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
@@ -10,6 +11,7 @@
 #include "hid/buttons.h"
 #include "hid/led/pad_leds.h"
 #include "instruments.h"
+#include "io/midi/midi_engine.h"
 #include "model/note/note.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "processing/engines/audio_engine.h"
@@ -1214,9 +1216,12 @@ namespace {
 enum class Input64 : uint8_t { PRESS, RELEASE, PEDAL_DOWN, PEDAL_UP, LATCH };
 
 // Notes recorded into the synth from the input, MIDI unless said, playing its clip forward from the step at 12: each
-// event comes so many ticks after the one before. The synth's row's notes, once they're all done.
+// event comes so many ticks after the one before. The synth's row's notes, once they're all done. MIDI > Latch > Mode
+// is Hold Note Off, unless said, while they're recorded.
 Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<int32_t, Input64>> events,
-                           Input from = Input::MIDI) {
+                           Input from = Input::MIDI, MIDILatchMode mode = MIDILatchMode::HOLD_NOTE_OFF) {
+	const MIDILatchMode saved_mode = midiEngine.midiLatchMode;
+	midiEngine.midiLatchMode = mode;
 	InstrumentClip* clip = world.synth_clip;
 	world.song->setCurrentClip(clip);
 	world.song->xZoom[NAVIGATION_CLIP] = 6;
@@ -1254,9 +1259,16 @@ Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<i
 	}
 	world.song->setCurrentClip(nullptr);
 	firmware_host::showNoUI();
+	midiEngine.midiLatchMode = saved_mode;
 	return notes;
 }
 } // namespace
+
+// The MIDI menu's item, which menus.cpp defines without declaring.
+namespace deluge::gui {
+// NOLINTNEXTLINE(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+extern menu_item::midi::LatchMode midi_latch_mode_menu;
+} // namespace deluge::gui
 
 // A note recorded from MIDI input into a synth while its sustain pedal is down lasts until the pedal's release, as it
 // sounds, not just as long as its key was held: before, the key's release ended it, and only the sound went on. A note
@@ -1330,4 +1342,52 @@ TEST(NoteRecordingTests, ANoteRecordedWhileTheTripletsButtonLatchesSustainLastsU
 		CHECK_FALSE(world.synth->sustainPedalDown);
 	}
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
+}
+
+// With MIDI > Latch > Mode at Record Automation, for now, a note recorded while the sustain pedal, or the triplets
+// button's latch, holds it on is as long as its key was held, as before there was a mode: only Hold Note Off has it
+// last until the sustain lets go.
+TEST(NoteRecordingTests, AtRecordAutomationANoteRecordedWhileTheSustainIsDownIsAsLongAsItsKey) {
+	using enum Input64;
+	const uint32_t action = runtimeFeatureSettings.get(RuntimeFeatureSettingType::TripletsButtonAction);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction,
+	                           static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::LatchThenTriplets));
+	for (Input from : {Input::MIDI, Input::CLIP_VIEW, Input::KEYBOARD}) {
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}}, from,
+			                            MIDILatchMode::RECORD_AUTOMATION)
+			       == Notes{{12, 10}}));
+		}
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, LATCH}, {0, PRESS}, {10, RELEASE}, {20, LATCH}}, from,
+			                            MIDILatchMode::RECORD_AUTOMATION)
+			       == Notes{{12, 10}}));
+		}
+	}
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
+}
+
+// MIDI > Latch > Mode shows the latch mode, offers Record Automation (AUTO) and Hold Note Off (HOLD), and sets the mode
+// it's turned to.
+TEST(NoteRecordingTests, TheMIDILatchMenusModeSetsTheLatchMode) {
+	using deluge::gui::midi_latch_mode_menu;
+	using OptType = deluge::gui::menu_item::Selection::OptType;
+	const MIDILatchMode saved_mode = midiEngine.midiLatchMode;
+	auto options = midi_latch_mode_menu.getOptions(OptType::FULL);
+	CHECK_EQUAL(2, options.size());
+	CHECK(options[0] == "Record Automation");
+	CHECK(options[1] == "Hold Note Off");
+	options = midi_latch_mode_menu.getOptions(OptType::SHORT);
+	CHECK(options[0] == "AUTO");
+	CHECK(options[1] == "HOLD");
+
+	midiEngine.midiLatchMode = MIDILatchMode::HOLD_NOTE_OFF;
+	midi_latch_mode_menu.readCurrentValue();
+	CHECK(midi_latch_mode_menu.getValue<MIDILatchMode>() == MIDILatchMode::HOLD_NOTE_OFF);
+	midi_latch_mode_menu.setValue(MIDILatchMode::RECORD_AUTOMATION);
+	midi_latch_mode_menu.writeCurrentValue();
+	CHECK(midiEngine.midiLatchMode == MIDILatchMode::RECORD_AUTOMATION);
+	midiEngine.midiLatchMode = saved_mode;
 }

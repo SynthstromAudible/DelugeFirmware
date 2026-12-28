@@ -244,6 +244,7 @@ MidiEngine::MidiEngine() {
 	midiFollowFeedbackFilter = false;
 	midiTakeover = MIDITakeoverMode::JUMP;
 	midiSelectKitRow = false;
+	midiLatchMode = MIDILatchMode::RECORD_AUTOMATION;
 
 	g_usb_peri_connected = 0; // Needs initializing with A2 driver
 

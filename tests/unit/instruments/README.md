@@ -15,7 +15,7 @@ instrument tests, by file:
 | `knob_value_tests.cpp`, `song_round_trip_tests.cpp` | The values a parameter of each kind takes from the firmware's own controls and files, and the automation view's selection a song keeps: an old song's, numbered before a move of parameters, loads as the parameter it was saved on |
 | `automation_region_tests.cpp` | Automation written over a region of a clip, as the automation editor writes a pad's |
 | `automation_view_tests.cpp` | The automation view as its documentation describes it |
-| `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, notes held by a synth's sustain pedal (CC 64) or the triplets button's latch, and doubling the clip they're in |
+| `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, notes held by a synth's sustain pedal (CC 64) or the triplets button's latch, as MIDI > Latch > Mode has them, and doubling the clip they're in |
 | `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
 | `warble_load_tests.cpp` | The version a warble LFO saves with, which warbles a file marks as saved before it, and the scaling of an old warble's cable depths |
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |

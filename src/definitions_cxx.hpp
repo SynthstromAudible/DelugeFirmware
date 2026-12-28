@@ -689,6 +689,14 @@ enum class MIDITransposeControlMethod : uint8_t {
 };
 constexpr auto kNumMIDITransposeControlMethods = util::to_underlying(MIDITransposeControlMethod::CHORD) + 1;
 
+/// MIDI > Latch > Mode: what a synth's sustain, from its pedal (CC 64) or the triplets button's latch, does to the
+/// notes recorded while it holds them on
+enum class MIDILatchMode : uint8_t {
+	RECORD_AUTOMATION, ///< For now, nothing: they're as long as their keys were held, as with no sustain
+	HOLD_NOTE_OFF,     ///< They last until the sustain lets go of them
+};
+constexpr auto kNumMIDILatchModes = util::to_underlying(MIDILatchMode::HOLD_NOTE_OFF) + 1;
+
 constexpr int32_t kNumClustersLoadedAhead = 2;
 constexpr int32_t kMaxNumClustersLoadedAhead = 8;
 // How many further Clusters an AudioClip asks to be loaded beyond those it holds, without holding reasons on them

@@ -116,6 +116,7 @@
 #include "gui/menu_item/midi/follow/follow_feedback_automation.h"
 #include "gui/menu_item/midi/follow/follow_feedback_channel_type.h"
 #include "gui/menu_item/midi/follow/follow_kit_root_note.h"
+#include "gui/menu_item/midi/latch.h"
 #include "gui/menu_item/midi/learn_list.h"
 #include "gui/menu_item/midi/mpe_to_mono.h"
 #include "gui/menu_item/midi/pgm.h"
@@ -1353,6 +1354,16 @@ Submenu midiTransposeSubmenu{
     },
 };
 
+// MIDI latch: what a synth's sustain does to the notes recorded while it holds them on
+midi::LatchMode midi_latch_mode_menu{STRING_FOR_MODE};
+Submenu midiLatchSubmenu{
+    STRING_FOR_LATCH,
+    STRING_FOR_LATCH,
+    {
+        &midi_latch_mode_menu,
+    },
+};
+
 // MIDI commands submenu
 midi::Command playbackRestartMidiCommand{STRING_FOR_RESTART, GlobalMIDICommand::PLAYBACK_RESTART};
 midi::Command playMidiCommand{STRING_FOR_PLAY, GlobalMIDICommand::PLAY};
@@ -1424,6 +1435,7 @@ Submenu midiMenu{
     {
         &midiClockMenu,
         &midi_learn_settings_menu,
+        &midiLatchSubmenu,
         &midiSelectKitRowMenu,
         &midiThruMenu,
         &midiTakeoverMenu,

@@ -42,6 +42,7 @@
   "midiTransposeSubmenu": "c1.1",
   "midiTakeoverMenu": "c1.0",
   "midi_learn_settings_menu": "c1.4",
+  "midiLatchSubmenu": "c1.4",
   "midi_mappings": "c1.4",
   "fillMidiCommand": "c1.0",
   "nextSongMidiCommand": "c1.3",
