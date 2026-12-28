@@ -444,15 +444,37 @@ may_include = [
     "base/function_ref.h",
 ]
 
-# The float instrument: behind the instrument boundary, over the float voice pool, its engine rows and the float DSP
-# library.
+# The modern instrument: its public state (its structure, which its render tier and its glue both read) and its glue
+# (the instrument behind the plugin interface, its codec: the state's save and load, and its drawings).
 [[library]]
-name = "instruments-float"
-root = "src/instruments/float"
-prefix = "instruments/float/"
+name = "instruments-modern"
+root = "src/instruments/modern"
+prefix = "instruments/modern/"
 clean = true
-may_include = ["plugin/", "synth/", "dsp/", "base/", "serialization/", "effects/"]
-# Its generator is handed the CLAP host.
+may_include = [
+    "plugin/types/",
+    "effects/slot_state.h",
+    "instruments/modern/audio/",
+    # the glue
+    "base/",
+    "effects/kinds/kinds.h",
+    "dsp/",
+    "plugin/plugin.h",
+    "plugin/instrument.h",
+    "plugin/events.h",
+    "plugin/clap/effect_host.h",
+    "effects/slot_chain.h",
+    "serialization/",
+]
+
+# The modern instrument's render tier: the matrix, then the voice pool, the rows and the layers.
+[[library]]
+name = "instruments-modern-audio"
+root = "src/instruments/modern/audio"
+prefix = "instruments/modern/audio/"
+clean = true
+may_include = ["plugin/types/", "plugin/events.h", "dsp/", "base/", "effects/", "instruments/modern/state.cppm"]
+# The generation builds its layers' effect slots for the CLAP host it is handed.
 system = ["clap/host.h"]
 
 [[library]]
@@ -617,6 +639,14 @@ transitive = true
 reason = "synth's contracts name no backend, no instrument and nothing of the app"
 
 [[rule]]
+name = "instruments-modern-audio-no-serialization"
+files = ["src/instruments/modern/audio/**"]
+pattern = '^serialization/'
+# Direct includes only: the state and the effects reach serialization by design, until a render snapshot exists.
+transitive = false
+reason = "the render tier reads the state, it never saves or loads it: a row's save and load are the instrument's codec"
+
+[[rule]]
 name = "notify-is-leaf"
 files = ["src/base/notify/**"]
 pattern = '^(?!base/notify/).*/'
@@ -728,17 +758,17 @@ pattern = '^definitions_cxx\.hpp$'
 transitive = true
 reason = "the synth's words are its own (synth/types, synth/modulation/patch_source.h); definitions_cxx.hpp re-exports them to the app"
 
-# Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace (or
-# the entry's `namespace`, where a path component is a C++ keyword: src/instruments/float is instruments::fp), so
-# scripts/tasks/placement.py turns each entry into mangled-name linker patterns in
-# src/platform/device/linker/sdram_sections.x's placement blocks, and tools/check_placement.py fails the build when
-# the boot, the audio or streaming tier or an interrupt reaches the placed code by a direct call. min_text, min_data
-# and min_bss are the sizes the link must find, so a rename that stops a pattern matching fails the link. match =
-# "defined" takes only what the namespace defines, not the templates instantiated over its types elsewhere (std::'s
-# over serialization::Value, which the audio tier's card mount destroys) nor legacy methods that take them. It takes
-# the namespace's vtables too, and check_placement's vtable rule reads only SRAM's: a virtual call from a hot root
-# into such a class (the walk's Reader and Writer) would go unseen, so a defined entry's classes are for load and save
-# alone, and one the audio or streaming tier calls through stays out of its namespace's entry.
+# Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace (or the
+# entry's `namespace`, where a path component is a C++ keyword), so scripts/tasks/placement.py turns each entry into
+# mangled-name linker patterns in src/platform/device/linker/sdram_sections.x's placement blocks, and
+# tools/check_placement.py fails the build when the boot, the audio or streaming tier or an interrupt reaches the placed
+# code by a direct call. min_text, min_data and min_bss are the sizes the link must find, so a rename that stops a
+# pattern matching fails the link. match = "defined" takes only what the namespace defines, not the templates
+# instantiated over its types elsewhere (std::'s over serialization::Value, which the audio tier's card mount destroys)
+# nor legacy methods that take them. It takes the namespace's vtables too, and check_placement's vtable rule reads only
+# SRAM's: a virtual call from a hot root into such a class (the walk's Reader and Writer) would go unseen, so a defined
+# entry's classes are for load and save alone, and one the audio or streaming tier calls through stays out of its
+# namespace's entry.
 
 [[placement]]
 path = "src/arp"
@@ -782,8 +812,7 @@ match = "defined"
 reason = "an effect chain's node descriptors, read by the schema walk alone"
 
 [[placement]]
-path = "src/instruments/float/drawing"
-namespace = "deluge::instruments::fp::drawing"
+path = "src/instruments/modern/drawing"
 memory = "sdram"
 reason = "drawing data, computed on the UI task"
 

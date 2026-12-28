@@ -21,6 +21,7 @@ target_link_libraries(deluge_effects PRIVATE $<LINK_ONLY:deluge_dsp_fixed>)
 # The float kinds and the plate reverb import the float DSP library's modules, and the resonator kinds voice through
 # its compiled tables (dsp/fp/physical/voicing.cpp).
 target_link_libraries(deluge_effects PRIVATE $<LINK_ONLY:deluge_dsp_fp>)
-target_compile_options(deluge_effects PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
+# Its own warning set, as Robin's: a library that links the effects takes none of it.
+target_compile_options(deluge_effects PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/library_warnings.cmake)
 deluge_library_warnings(deluge_effects)

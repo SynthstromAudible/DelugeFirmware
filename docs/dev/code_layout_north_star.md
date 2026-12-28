@@ -57,8 +57,9 @@ src/                      directories and CMakeLists.txt only
   instruments/            deluge::instruments  one directory per instrument plugin (L3)
     classic/              the q31 instrument: Fixed backend, params, codec, legacy file format, sound FX chain,
                           clap/ (its CLAP export)
-    modern/               the float instrument: float backend, voice pool, its matrix rule set, its own params
-                          and format, clap/
+    modern/               the modern instrument (float arithmetic), by tier: state.cppm (its structure); audio/
+                          (the render tier: matrix, voice pool, engine rows, layers; never serialization); the
+                          glue (instrument, codec: its own format, drawing)
   effects/                deluge::effects    built-in effects, for the instruments' FX sections and the host's chains
   note_devices/           deluge::note_devices  arpeggiator, transpose, chord
   project/                deluge::project    the project model

@@ -22,8 +22,7 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "memory/heaps.h"
-#include "synth/pool/tone.h"
-#include "synth/pool/wfm_voice.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.base.contract;
@@ -37,10 +36,10 @@ namespace deluge::bench {
 namespace {
 
 namespace wt = dsp::fp::wavetable;
-using synth::fp::kWfmOps;
-using synth::fp::WfmShape;
-using synth::fp::WfmSound;
-using synth::fp::WfmStage;
+using instruments::modern::audio::pool::kWfmOps;
+using instruments::modern::audio::pool::WfmShape;
+using instruments::modern::audio::pool::WfmSound;
+using instruments::modern::audio::pool::WfmStage;
 
 constexpr uint32_t kTableFrames = 64;
 constexpr dsp::f32 kSampleRate = 44100.f;
@@ -145,9 +144,9 @@ template <std::size_t N>
 
 /// Each lane's controls: 110 Hz · 1.5^lane, ratios 1, 2, 3, ½, 1.5 and 5, position 0.35 + 0.15·lane, every depth ½.
 template <class V>
-[[nodiscard]] synth::fp::WfmPartControlsT<V> controls() {
+[[nodiscard]] instruments::modern::audio::pool::WfmPartControlsT<V> controls() {
 	constexpr std::array<dsp::f32, kWfmOps> kRatio{1.f, 2.f, 3.f, 0.5f, 1.5f, 5.f};
-	synth::fp::WfmPartControlsT<V> c;
+	instruments::modern::audio::pool::WfmPartControlsT<V> c;
 	for (std::size_t l = 0; l < dsp::kLanesOf<V>; ++l) {
 		const dsp::f32 note = (110.f * std::pow(1.5f, static_cast<dsp::f32>(l))) / kSampleRate;
 		for (std::size_t k = 0; k < kWfmOps; ++k) {
@@ -176,7 +175,7 @@ void WfmCase<N>::setup(std::size_t n) {
 	flush_.enable();
 	dsp::fp::build_saw_bands();
 	auto& r = rig_for<N>();
-	r.shared = synth::fp::wfm_shared_for(recipe_sound(config_.recipe), config_.schedule);
+	r.shared = instruments::modern::audio::pool::wfm_shared_for(recipe_sound(config_.recipe), config_.schedule);
 	r.block = WfmStage::block<V>(r.shared, controls<V>());
 	r.state = {};
 	n_ = n;
@@ -245,7 +244,7 @@ private:
 };
 
 WfmHeapPool wfm_pool_storage;
-synth::fp::WfmStage::Shared wfm_pool_shared{};
+instruments::modern::audio::pool::WfmStage::Shared wfm_pool_shared{};
 
 [[nodiscard]] WfmSound pool_sound(WfmPoolRecipe recipe) {
 	switch (recipe) {
@@ -265,11 +264,11 @@ synth::fp::WfmStage::Shared wfm_pool_shared{};
 
 /// One part's block values: its note's pitch, operators heard at 0.4 and sending at 0.7, every depth ½, the envelopes
 /// held at 0.7 after a 10-sample attack; the SVF half open; the amplifier at 0.5.
-[[nodiscard]] auto wfm_stage_block(const synth::fp::NoteOn& on) {
+[[nodiscard]] auto wfm_stage_block(const instruments::modern::audio::pool::NoteOn& on) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	constexpr std::array<dsp::f32, kWfmOps> kRatio{1.f, 2.f, 3.f, 0.5f, 1.5f, 5.f};
 	const dsp::f32 note = (440.f * std::exp2((on.note - 69.f) / 12.f)) / kSampleRate;
-	synth::fp::WfmPartControlsT<dsp::f32> c;
+	instruments::modern::audio::pool::WfmPartControlsT<dsp::f32> c;
 	for (std::size_t k = 0; k < kWfmOps; ++k) {
 		c.op[k] = {.frequency = note * kRatio[k],
 		           .position = 0.5f,
@@ -288,7 +287,7 @@ synth::fp::WfmStage::Shared wfm_pool_shared{};
 }
 void wfm_pool_controls(const FloatWfmPool::Part& part, FloatWfmPool::Blocks& blocks) {
 	std::get<0>(blocks) = wfm_stage_block(part.on);
-	std::get<1>(blocks) = synth::fp::SvfStage::block({.cutoff = 0.2f, .q = 0.8f});
+	std::get<1>(blocks) = instruments::modern::audio::pool::SvfStage::block({.cutoff = 0.2f, .q = 0.8f});
 	std::get<2>(blocks).gain = 0.5f;
 }
 
@@ -298,11 +297,12 @@ template <std::size_t kParts, WfmPoolRecipe kRecipe>
 void WfmPoolCase<kParts, kRecipe>::setup(std::size_t n) {
 	flush_.enable();
 	dsp::fp::build_saw_bands();
-	wfm_pool_shared = synth::fp::wfm_shared_for(pool_sound(kRecipe));
+	wfm_pool_shared = instruments::modern::audio::pool::wfm_shared_for(pool_sound(kRecipe));
 	FloatWfmPool& pool = wfm_pool_storage.emplace();
-	pool.set_shared({wfm_pool_shared, synth::fp::SvfStage::Shared{}, synth::fp::AmpStage::Shared{}});
-	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
-	                   synth::fp::AmpStage::SettingsT{
+	pool.set_shared({wfm_pool_shared, instruments::modern::audio::pool::SvfStage::Shared{},
+	                 instruments::modern::audio::pool::AmpStage::Shared{}});
+	pool.set_settings({instruments::modern::audio::pool::NoSettings{}, instruments::modern::audio::pool::NoSettings{},
+	                   instruments::modern::audio::pool::AmpStage::SettingsT{
 	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	for (std::size_t p = 0; p < kParts; ++p) {
@@ -349,11 +349,13 @@ dsp::f32 wfm_case_peak(const Case& c) {
 
 namespace {
 /// @brief The WFM tone chain's one-part pool forced to @p kLook (LookAheadMonoCase<Wfm>).
-template <synth::fp::LookAhead kLook>
-using WfmTonePool = synth::fp::OwnedPool<synth::fp::WfmToneChain, 1, kMaxBlock, synth::fp::NoPartState, kLook>;
+template <instruments::modern::audio::pool::LookAhead kLook>
+using WfmTonePool =
+    instruments::modern::audio::pool::OwnedPool<instruments::modern::audio::pool::WfmToneChain, 1, kMaxBlock,
+	                                            instruments::modern::audio::pool::NoPartState, kLook>;
 
 /// @brief A WFM tone pool on the app's heap: one at a time, freed when the next is made.
-template <synth::fp::LookAhead kLook>
+template <instruments::modern::audio::pool::LookAhead kLook>
 WfmTonePool<kLook>* wfm_tone_pool = nullptr;
 
 /// One part's block values: wfm_pool_controls' operators, the tone blocks on SvfAmp with the SVF as wfm_pool_controls
@@ -362,31 +364,34 @@ template <class Pool>
 void wfm_tone_controls(const typename Pool::Part& part, typename Pool::Blocks& blocks) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	std::get<0>(blocks) = wfm_stage_block(part.on);
-	synth::fp::tone_blocks<dsp::f32>({.cutoff_hz = 0.2f * kSampleRate,
-	                                  .q = 0.8f,
-	                                  .shaper_amount = 0.f,
-	                                  .level = 0.5f,
-	                                  .colour = 1.f,
-	                                  .decay = 1.f,
-	                                  .pitch = 0.f},
-	                                 kSampleRate, synth::fp::FilterAmpPath::SvfAmp, std::get<1>(blocks),
-	                                 std::get<2>(blocks));
+	instruments::modern::audio::pool::tone_blocks<dsp::f32>(
+	    {.cutoff_hz = 0.2f * kSampleRate,
+		 .q = 0.8f,
+		 .shaper_amount = 0.f,
+		 .level = 0.5f,
+		 .colour = 1.f,
+		 .decay = 1.f,
+		 .pitch = 0.f},
+	    kSampleRate, instruments::modern::audio::pool::FilterAmpPath::SvfAmp, std::get<1>(blocks), std::get<2>(blocks));
 	std::get<2>(blocks).gain = 0.5f;
 }
 
-template <synth::fp::LookAhead kLook>
+template <instruments::modern::audio::pool::LookAhead kLook>
 void setup_wfm_tone(std::size_t n) {
 	release_wfm_tone_pools();
 	dsp::fp::build_saw_bands();
-	wfm_pool_shared = synth::fp::wfm_shared_for(pool_sound(WfmPoolRecipe::BASE));
+	wfm_pool_shared = instruments::modern::audio::pool::wfm_shared_for(pool_sound(WfmPoolRecipe::BASE));
 	void* memory = memory::alloc_fast(sizeof(WfmTonePool<kLook>), alignof(WfmTonePool<kLook>));
 	deluge::contract::audit(memory != nullptr, "the bench image's heap holds the pool"_f);
 	auto& pool = *std::construct_at(static_cast<WfmTonePool<kLook>*>(memory));
 	wfm_tone_pool<kLook> = &pool;
-	pool.set_shared({wfm_pool_shared, synth::fp::ShaperStage::Shared{.kind = synth::fp::ShaperKind::None},
-	                 synth::fp::FilterAmpStage::Shared{.path = synth::fp::FilterAmpPath::SvfAmp}});
-	pool.set_settings({synth::fp::NoSettings{}, synth::fp::NoSettings{},
-	                   synth::fp::FilterAmpStage::SettingsT{
+	pool.set_shared({wfm_pool_shared,
+	                 instruments::modern::audio::pool::ShaperStage::Shared{
+	                     .kind = instruments::modern::audio::pool::ShaperKind::None},
+	                 instruments::modern::audio::pool::FilterAmpStage::Shared{
+	                     .path = instruments::modern::audio::pool::FilterAmpPath::SvfAmp}});
+	pool.set_settings({instruments::modern::audio::pool::NoSettings{}, instruments::modern::audio::pool::NoSettings{},
+	                   instruments::modern::audio::pool::FilterAmpStage::SettingsT{
 	                       .program = dsp::fp::Envelope::coefficients({.program = float_voice_program(0)})}});
 	pool.set_fade_samples(static_cast<dsp::f32>(n));
 	std::ignore = pool.note_on({.note = 60.f}, 1);
@@ -398,7 +403,7 @@ void setup_wfm_tone(std::size_t n) {
 } // namespace
 
 void release_wfm_tone_pools() {
-	using synth::fp::LookAhead;
+	using instruments::modern::audio::pool::LookAhead;
 	const auto free = []<LookAhead L>() {
 		if (wfm_tone_pool<L> != nullptr) {
 			std::destroy_at(wfm_tone_pool<L>);
@@ -410,21 +415,23 @@ void release_wfm_tone_pools() {
 	free.template operator()<LookAhead::On>();
 }
 
-void wfm_tone_setup(std::size_t n, synth::fp::LookAhead look) {
-	if (look == synth::fp::LookAhead::On) {
-		setup_wfm_tone<synth::fp::LookAhead::On>(n);
+void wfm_tone_setup(std::size_t n, instruments::modern::audio::pool::LookAhead look) {
+	if (look == instruments::modern::audio::pool::LookAhead::On) {
+		setup_wfm_tone<instruments::modern::audio::pool::LookAhead::On>(n);
 	}
 	else {
-		setup_wfm_tone<synth::fp::LookAhead::Off>(n);
+		setup_wfm_tone<instruments::modern::audio::pool::LookAhead::Off>(n);
 	}
 }
 
-void wfm_tone_render(std::size_t n, synth::fp::LookAhead look) {
-	if (look == synth::fp::LookAhead::On) {
-		wfm_tone_pool<synth::fp::LookAhead::On>->render(n, wfm_tone_controls<WfmTonePool<synth::fp::LookAhead::On>>);
+void wfm_tone_render(std::size_t n, instruments::modern::audio::pool::LookAhead look) {
+	if (look == instruments::modern::audio::pool::LookAhead::On) {
+		wfm_tone_pool<instruments::modern::audio::pool::LookAhead::On>->render(
+		    n, wfm_tone_controls<WfmTonePool<instruments::modern::audio::pool::LookAhead::On>>);
 	}
 	else {
-		wfm_tone_pool<synth::fp::LookAhead::Off>->render(n, wfm_tone_controls<WfmTonePool<synth::fp::LookAhead::Off>>);
+		wfm_tone_pool<instruments::modern::audio::pool::LookAhead::Off>->render(
+		    n, wfm_tone_controls<WfmTonePool<instruments::modern::audio::pool::LookAhead::Off>>);
 	}
 }
 

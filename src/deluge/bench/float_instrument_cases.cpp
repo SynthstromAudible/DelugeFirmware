@@ -18,10 +18,6 @@
 #include "bench/cases.h"
 
 #include "effects/kinds/svf.h"
-#include "instruments/float/float_instrument.h"
-#include "instruments/float/rows/resonator_row.h"
-#include "instruments/float/rows/warp_row.h"
-#include "instruments/float/rows/wfm_row.h"
 #include "memory/heaps.h"
 #include "memory/plugin_memory.h"
 #include "plugin/clap/clap_host.h"
@@ -34,6 +30,12 @@
 
 import std.compat;
 #include <libdeluge/system.h>
+import deluge.instruments.modern.audio.layers;
+import deluge.instruments.modern.audio.matrix;
+import deluge.instruments.modern.audio.rows;
+import deluge.instruments.modern.codec;
+import deluge.instruments.modern.instrument;
+import deluge.instruments.modern.state;
 import deluge.base.contract;
 using namespace deluge::site::literals;
 
@@ -41,7 +43,7 @@ namespace deluge::bench {
 
 namespace {
 
-namespace ifp = instruments::fp;
+using instruments::modern::instrument::ModernInstrument;
 
 /// Samples rendered at setup, into the envelope's sustain (as float_pool_cases.cpp's cases).
 constexpr std::size_t kSustainSamples = 8192;
@@ -99,18 +101,16 @@ constexpr clap_plugin_descriptor_t kDescriptor{.clap_version = CLAP_VERSION,
                                                .description = "",
                                                .features = nullptr};
 
-template <class H>
-using WarpInstrument = ifp::FloatInstrument<H, ifp::WarpRow, ifp::WfmRow, ifp::ResonatorRow>;
-using Direct = WarpInstrument<BenchHost>;
+using Direct = ModernInstrument<BenchHost>;
 
 /// The float_pool_warp list's PLAIN sound: osc 1 a saw with FM phase from osc 2 and a fold, osc 2 a triangle.
 [[nodiscard]] Direct::State plain_state() {
 	using dsp::fp::warp::Mode;
 	using dsp::fp::warp::Shape;
-	synth::fp::WarpSound s;
-	s.osc[0] = {
-	    .shape = Shape::SAW,
-	    .slots = {synth::fp::WarpSlotSound{.mode = Mode::FM_PHASE}, synth::fp::WarpSlotSound{.mode = Mode::FOLD}}};
+	instruments::modern::audio::pool::WarpSound s;
+	s.osc[0] = {.shape = Shape::SAW,
+	            .slots = {instruments::modern::audio::pool::WarpSlotSound{.mode = Mode::FM_PHASE},
+	                      instruments::modern::audio::pool::WarpSlotSound{.mode = Mode::FOLD}}};
 	s.osc[1] = {.shape = Shape::TRIANGLE};
 	Direct::State state;
 	state.layers[0].engine = s;
@@ -121,28 +121,38 @@ using Direct = WarpInstrument<BenchHost>;
 /// The plain state with 16 cables (its two, ENV 1 and velocity onto the gain, and 14): every kind of source, a depth
 /// cable, an LFO on level.
 [[nodiscard]] Direct::State matrix_state() {
-	namespace mf = synth::matrix_float;
-	using ifp::WarpParam;
+	namespace matrix = instruments::modern::audio::matrix;
+	using instruments::modern::audio::rows::WarpParam;
 	const auto param = [](WarpParam p) { return static_cast<uint16_t>(p); };
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
-	const std::array<mf::Cable, 14> cables{{
-	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Cutoff), .slot = 1},
-	    {.source = mf::Source::Lfo2, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 2},
-	    {.source = mf::Source::Lfo3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
-	    {.source = mf::Source::Lfo4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 4},
-	    {.source = mf::Source::Macro1, .to_depth = true, .target = 1, .slot = 5},
-	    {.source = mf::Source::Note, .target = param(WarpParam::Cutoff), .slot = 6},
-	    {.source = mf::Source::MpeX, .target = param(WarpParam::Osc2Transpose), .slot = 7},
-	    {.source = mf::Source::Random, .target = param(WarpParam::Slot1bDepth), .slot = 8},
-	    {.source = mf::Source::Macro2, .target = static_cast<uint16_t>(ifp::kLfoRateParam), .slot = 9},
-	    {.source = mf::Source::Velocity, .target = param(WarpParam::Resonance), .slot = 10},
-	    {.source = mf::Source::MpeZ, .target = static_cast<uint16_t>(ifp::kLevelParam), .slot = 11},
-	    {.source = mf::Source::Unison, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 12},
-	    {.source = mf::Source::Macro3, .target = param(WarpParam::NoiseLevel), .slot = 13},
-	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
+	const std::array<matrix::Cable, 14> cables{{
+	    {.source = matrix::Source::Lfo1, .target = param(WarpParam::Cutoff), .slot = 1},
+	    {.source = matrix::Source::Lfo2,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kLevelParam),
+		 .slot = 2},
+	    {.source = matrix::Source::Lfo3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
+	    {.source = matrix::Source::Lfo4,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kPanParam),
+		 .slot = 4},
+	    {.source = matrix::Source::Macro1, .to_depth = true, .target = 1, .slot = 5},
+	    {.source = matrix::Source::Note, .target = param(WarpParam::Cutoff), .slot = 6},
+	    {.source = matrix::Source::MpeX, .target = param(WarpParam::Osc2Transpose), .slot = 7},
+	    {.source = matrix::Source::Random, .target = param(WarpParam::Slot1bDepth), .slot = 8},
+	    {.source = matrix::Source::Macro2,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kLfoRateParam),
+		 .slot = 9},
+	    {.source = matrix::Source::Velocity, .target = param(WarpParam::Resonance), .slot = 10},
+	    {.source = matrix::Source::MpeZ,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kLevelParam),
+		 .slot = 11},
+	    {.source = matrix::Source::Unison,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kPanParam),
+		 .slot = 12},
+	    {.source = matrix::Source::Macro3, .target = param(WarpParam::NoiseLevel), .slot = 13},
+	    {.source = matrix::Source::Lfo1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
 	}};
-	for (const mf::Cable& c : cables) {
+	for (const matrix::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
 	}
 	return state;
@@ -151,17 +161,21 @@ using Direct = WarpInstrument<BenchHost>;
 /// The plain state with ENV 2 to 4 (per note) on the cutoff, a slot's depth and the pan, and velocity onto ENV 1's
 /// attack.
 [[nodiscard]] Direct::State envelope_state() {
-	namespace mf = synth::matrix_float;
-	using ifp::WarpParam;
+	namespace matrix = instruments::modern::audio::matrix;
+	using instruments::modern::audio::rows::WarpParam;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
-	const std::array<mf::Cable, 4> cables{{
-	    {.source = mf::Source::Env2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
-	    {.source = mf::Source::Env3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
-	    {.source = mf::Source::Env4, .target = static_cast<uint16_t>(ifp::kPanParam), .slot = 3},
-	    {.source = mf::Source::Velocity, .target = static_cast<uint16_t>(ifp::kEnvParam), .slot = 4},
+	const std::array<matrix::Cable, 4> cables{{
+	    {.source = matrix::Source::Env2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
+	    {.source = matrix::Source::Env3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
+	    {.source = matrix::Source::Env4,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kPanParam),
+		 .slot = 3},
+	    {.source = matrix::Source::Velocity,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kEnvParam),
+		 .slot = 4},
 	}};
-	for (const mf::Cable& c : cables) {
+	for (const matrix::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
 	}
 	return state;
@@ -172,7 +186,8 @@ using Direct = WarpInstrument<BenchHost>;
 	std::array<plugin::Event, 4> out{};
 	for (uint32_t k = 0; k < 4; ++k) {
 		out[k] = {.offset = 0,
-		          .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kDepthParam + 1 + k}, .value = 0.1f}};
+		          .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::state::kDepthParam + 1 + k},
+		                                     .value = 0.1f}};
 	}
 	return out;
 }
@@ -182,23 +197,27 @@ using Direct = WarpInstrument<BenchHost>;
 	std::array<plugin::Event, 18> out{};
 	for (uint32_t k = 0; k < 14; ++k) {
 		out[k] = {.offset = 0,
-		          .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kDepthParam + 1 + k}, .value = 0.1f}};
+		          .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::state::kDepthParam + 1 + k},
+		                                     .value = 0.1f}};
 	}
 	for (uint32_t k = 0; k < 4; ++k) {
 		out[14 + k] = {.offset = 0,
-		               .body = plugin::ParamValue{.id = plugin::ParamId{ifp::kMacroParam + k}, .value = 0.5f}};
+		               .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::state::kMacroParam + k},
+		                                          .value = 0.5f}};
 	}
 	return out;
 }
 
 /// The params set as the pool cases' controls set theirs: the slots' depths and the oscillators' levels.
 [[nodiscard]] std::array<plugin::Event, 4> params() {
-	const auto value = [](ifp::WarpParam p, float v) {
+	const auto value = [](instruments::modern::audio::rows::WarpParam p, float v) {
 		return plugin::Event{.offset = 0,
 		                     .body = plugin::ParamValue{.id = plugin::ParamId{static_cast<uint32_t>(p)}, .value = v}};
 	};
-	return {value(ifp::WarpParam::Slot1aDepth, 0.6f), value(ifp::WarpParam::Slot1bDepth, 0.3f),
-	        value(ifp::WarpParam::Osc1Level, 0.6f), value(ifp::WarpParam::Osc2Level, 0.4f)};
+	return {value(instruments::modern::audio::rows::WarpParam::Slot1aDepth, 0.6f),
+	        value(instruments::modern::audio::rows::WarpParam::Slot1bDepth, 0.3f),
+	        value(instruments::modern::audio::rows::WarpParam::Osc1Level, 0.6f),
+	        value(instruments::modern::audio::rows::WarpParam::Osc2Level, 0.4f)};
 }
 
 /// The plain state with one post-sum slot of @p kind, id 1.
@@ -278,7 +297,8 @@ template <std::size_t kParts, InstrumentLoad kLoad>
 	if constexpr (kLoad == InstrumentLoad::SVF_SLOT) {
 		std::ignore = list.push(
 		    {.offset = 0,
-			 .body = plugin::ParamValue{.id = plugin::ParamId{ifp::slot_param_id(1, 1)}, .value = kSvfCutoff}});
+			 .body = plugin::ParamValue{.id = plugin::ParamId{instruments::modern::audio::layers::slot_param_id(1, 1)},
+			                            .value = kSvfCutoff}});
 	}
 	for (std::size_t p = 0; p < kParts; ++p) {
 		std::ignore = list.push(
@@ -300,9 +320,11 @@ void FloatInstrumentCase<kParts, kViaClap, kLoad>::setup(std::size_t n) {
 		drop_direct();
 		hosted_storage.reset();
 		hosted_storage.emplace(
-		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<WarpInstrument>(&kBenchClapHost, &kDescriptor)));
-		plugin::clap::ClapPlugin<WarpInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
-		deluge::contract::audit(ifp::matrix_takes<ifp::WarpRow>(state), "the matrix takes the case's cables"_f);
+		    *plugin::clap::Hosted::adopt(plugin::clap::make_plugin<ModernInstrument>(&kBenchClapHost, &kDescriptor)));
+		plugin::clap::ClapPlugin<ModernInstrument>::of(hosted_storage->plugin()).instrument().set_state(state);
+		deluge::contract::audit(
+		    instruments::modern::codec::matrix_takes<instruments::modern::audio::rows::WarpRow>(state),
+		    "the matrix takes the case's cables"_f);
 		std::ignore = hosted_storage->activate(44100.0, 1, static_cast<uint32_t>(n));
 		std::ignore = hosted_storage->start();
 		std::ignore = hosted_storage->process(static_cast<uint32_t>(n), events.events(), std::span{out_left}.first(n),

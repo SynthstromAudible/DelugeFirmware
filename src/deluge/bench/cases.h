@@ -34,13 +34,7 @@
 #include "bench/reference_impulse_response.h"
 #include "bench/runner.h"
 #include "bench/serialization_cases.h"
-#include "synth/pool/blep_voice.h"
-#include "synth/pool/owned_pool.h"
-#include "synth/pool/resonator_voice.h"
-#include "synth/pool/voice_pool.h"
-#include "synth/pool/warp_voice.h"
-#include "synth/pool/wfm_topology.h"
-#include "synth/pool/wfm_voice.h"
+import deluge.instruments.modern.audio.pool;
 
 import std.compat;
 import deluge.dsp.core;
@@ -2750,10 +2744,10 @@ enum class WfmRecipe : uint8_t {
 /// @brief One wfm case: a recipe under a schedule.
 struct WfmConfig {
 	WfmRecipe recipe = WfmRecipe::ADDITIVE;
-	synth::fp::Schedule schedule = synth::fp::Schedule::Split;
+	instruments::modern::audio::pool::Schedule schedule = instruments::modern::audio::pool::Schedule::Split;
 };
 
-/// @brief The Wavetable FM stage (synth::fp::WfmStage) over N parts, a block at a time.
+/// @brief The Wavetable FM stage (instruments::modern::audio::pool::WfmStage) over N parts, a block at a time.
 /// @details **Timed state:** each lane at its own pitch (110 Hz · 1.5^lane), position 0.35 + 0.15·lane, every
 /// depth 0.5; the operators' envelopes gated on in the first block and held at their sustain after it; phases, levels
 /// and the decimator carry from block to block from rest at setup, under flush-to-zero. Its WAVETABLE operators read a
@@ -2793,10 +2787,11 @@ enum class WfmPoolRecipe : uint8_t {
 };
 
 /// @brief The wfm cases' pool: the Wavetable FM voice, up to 4 parts, blocks up to kMaxBlock.
-using FloatWfmPool = synth::fp::OwnedPool<synth::fp::WfmVoiceChain, 4, kMaxBlock>;
+using FloatWfmPool =
+    instruments::modern::audio::pool::OwnedPool<instruments::modern::audio::pool::WfmVoiceChain, 4, kMaxBlock>;
 
-/// @brief The Wavetable FM voice (its operators, the SVF and the amplifier) through fp::VoicePool with kParts parts
-/// held.
+/// @brief The Wavetable FM voice (its operators, the SVF and the amplifier) through audio::pool::VoicePool with kParts
+/// parts held.
 /// @details **Timed state:** kRecipe's sound (WfmPoolRecipe), parts p = 0 … kParts − 1 noted on at setup (note
 /// 60 + p) and rendered into sustain; while timed the pool writes every part's block values and renders. The wavetable
 /// operators read the wfm cases' hashed 64-frame table. Cycles are per voice-sample.
@@ -2838,9 +2833,10 @@ void float_wavetable_map_256();
 void float_wavetable_transforms(bool inverse, uint32_t count);
 
 /// @brief The float_pool cases' pool: the BLEP voice, up to 8 parts (two Poly4 banks), blocks up to kMaxBlock.
-using FloatPool = synth::fp::OwnedPool<synth::fp::BlepVoiceChain, 8, kMaxBlock>;
+using FloatPool =
+    instruments::modern::audio::pool::OwnedPool<instruments::modern::audio::pool::BlepVoiceChain, 8, kMaxBlock>;
 
-/// @brief The BLEP voice through fp::VoicePool with kParts parts held: one bank shape's steady cost.
+/// @brief The BLEP voice through audio::pool::VoicePool with kParts parts held: one bank shape's steady cost.
 /// @details **Timed state:** parts p = 0 … kParts − 1 noted on at setup (note 60 + p; its block values those of
 /// FloatBlepVoiceSettings' lane p: pitch, cutoff, Q and gain; every part on float_voice_program(0), the sound's
 /// program) and rendered into sustain under flush-to-zero; while timed the pool writes every part's block values and
@@ -2861,8 +2857,8 @@ private:
 	FloatBenchFlush flush_;
 };
 
-/// @brief The BLEP voice through fp::VoicePool, its shapes changing: two parts held, a third noted on, released and
-/// culled in turn.
+/// @brief The BLEP voice through audio::pool::VoicePool, its shapes changing: two parts held, a third noted on,
+/// released and culled in turn.
 /// @details **Timed state:** two parts held in sustain from setup, as FloatPoolCase<2>, and a three-block cycle: a
 /// note on (admitted at the next edge: Poly2 → Poly4, two lanes moved, a part started), a release and a cull (it fades
 /// over that block), a block after its retirement (Poly4 → Poly2, two lanes moved). The cycle's blocks render 3, 3
@@ -2885,7 +2881,8 @@ private:
 };
 
 /// @brief The float_pool warp cases' pool: the warp voice, up to 4 parts, blocks up to kMaxBlock.
-using FloatWarpPool = synth::fp::OwnedPool<synth::fp::WarpVoiceChain, 4, kMaxBlock>;
+using FloatWarpPool =
+    instruments::modern::audio::pool::OwnedPool<instruments::modern::audio::pool::WarpVoiceChain, 4, kMaxBlock>;
 
 /// @brief The sound a float_pool_warp case plays.
 enum class WarpPoolSound : uint8_t {
@@ -2901,7 +2898,7 @@ enum class WarpPoolSound : uint8_t {
 	WT_SUPER_WARPED, ///< WT_SUPER with FM linear from osc 2 at wet 0.5 too (each copy's dry read): 2×.
 };
 
-/// @brief The warp voice through fp::VoicePool with kParts parts held.
+/// @brief The warp voice through audio::pool::VoicePool with kParts parts held.
 /// @details **Timed state:** the sound of float_pool_cases.cpp's warp_sound(kSound) (WarpPoolSound; osc 1 and osc 2
 /// both mixed) at its rate, or at 1× with its warps when kDire; parts p = 0 … kParts − 1
 /// noted on at setup (note 60 + p, osc 1 at FloatBlepVoiceSettings' lane p pitch, osc 2 at half of it) and rendered
@@ -2925,12 +2922,14 @@ private:
 };
 
 /// @brief The float_pool_stages cases' pool: the warp row's voice (the warp source, the shaper slot, the filter/amp).
-using FloatTonePool = synth::fp::OwnedPool<synth::fp::WarpToneChain, 4, kMaxBlock>;
+using FloatTonePool =
+    instruments::modern::audio::pool::OwnedPool<instruments::modern::audio::pool::WarpToneChain, 4, kMaxBlock>;
 
-/// @brief The warp voice's PLAIN sound through fp::VoicePool on the tone chain, its shaper kind @p kShaper (amount 0.6)
-/// and filter/amp path @p kPath (the LPG at level 0.8, colour 1, decay 1, so a struck part stays open through the
-/// timing), kParts parts held as FloatWarpPoolCase holds them. Cycles are per voice-sample.
-template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::FilterAmpPath kPath>
+/// @brief The warp voice's PLAIN sound through audio::pool::VoicePool on the tone chain, its shaper kind @p kShaper
+/// (amount 0.6) and filter/amp path @p kPath (the LPG at level 0.8, colour 1, decay 1, so a struck part stays open
+/// through the timing), kParts parts held as FloatWarpPoolCase holds them. Cycles are per voice-sample.
+template <std::size_t kParts, instruments::modern::audio::pool::ShaperKind kShaper,
+          instruments::modern::audio::pool::FilterAmpPath kPath>
 class FloatTonePoolCase {
 public:
 	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
@@ -2944,7 +2943,8 @@ private:
 };
 
 /// @brief The tone chain's pool with room for 8 parts: the sample_lanes cases' (1 to 8 parts, one pool type).
-using SampleLanesTonePool = synth::fp::OwnedPool<synth::fp::WarpToneChain, 8, kMaxBlock>;
+using SampleLanesTonePool =
+    instruments::modern::audio::pool::OwnedPool<instruments::modern::audio::pool::WarpToneChain, 8, kMaxBlock>;
 
 /// @brief The bytes sweep_cache walks: twice the RZ/A1L's 128 KB L2 (an L2C-310; the RZ/A1L hardware manual's
 /// overview), so no line of the case's state survives a sweep in L1 or L2.
@@ -2958,7 +2958,8 @@ void sweep_cache();
 /// @brief The breakover bench's tone voice: FloatTonePoolCase on SvfAmp with shaper kind @p kShaper, its shaper laid
 /// out as @p kLayout, at kParts parts (1, 2, 3, 4, 5 or 8: the pool's bank shapes). With @p kCold each block first
 /// sweeps the caches (sweep_cache), whose own cost CacheSweepCase measures for the reader to subtract.
-template <std::size_t kParts, synth::fp::ShaperKind kShaper, synth::fp::LaneLayout kLayout, bool kCold>
+template <std::size_t kParts, instruments::modern::audio::pool::ShaperKind kShaper,
+          instruments::modern::audio::pool::LaneLayout kLayout, bool kCold>
 class SampleLanesToneCase {
 public:
 	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
@@ -2988,13 +2989,14 @@ enum class LookAheadVoice : uint8_t {
 	Resonator,
 };
 
-/// @brief One part of @p kVoice alone in a Mono bank, its tail stepped as @p kLook forces (synth::fp::LookAhead::Off,
-/// exact, or On, four samples at a time in closed form): the breakover of look-ahead. With @p kCold each block first
-/// sweeps the caches (sweep_cache), whose cost CacheSweepCase measures for the reader to subtract.
+/// @brief One part of @p kVoice alone in a Mono bank, its tail stepped as @p kLook forces
+/// (instruments::modern::audio::pool::LookAhead::Off, exact, or On, four samples at a time in closed form): the
+/// breakover of look-ahead. With @p kCold each block first sweeps the caches (sweep_cache), whose cost CacheSweepCase
+/// measures for the reader to subtract.
 /// @details **Timed state:** the voice's pool case's sound and block values (FloatPoolCase's, the tone cases' on
 /// SvfAmp, WfmPoolCase's BASE, FloatResonatorPoolCase's String), one part noted on and rendered into sustain under
 /// flush-to-zero. Cycles are per voice-sample.
-template <LookAheadVoice kVoice, synth::fp::LookAhead kLook, bool kCold>
+template <LookAheadVoice kVoice, instruments::modern::audio::pool::LookAhead kLook, bool kCold>
 class LookAheadMonoCase {
 public:
 	static constexpr std::size_t kLanes = 1; ///< One part.
@@ -3025,22 +3027,25 @@ private:
 
 /// @brief The WFM tone chain's one-part pool on SvfAmp, forced to @p look, for LookAheadMonoCase<Wfm>: set up afresh
 /// (WfmPoolCase's BASE sound and operator values, the tone blocks at a cutoff of 0.2 and Q 0.8), and one block of it.
-void wfm_tone_setup(std::size_t n, synth::fp::LookAhead look);
-void wfm_tone_render(std::size_t n, synth::fp::LookAhead look);
+void wfm_tone_setup(std::size_t n, instruments::modern::audio::pool::LookAhead look);
+void wfm_tone_render(std::size_t n, instruments::modern::audio::pool::LookAhead look);
 /// @brief Frees the WFM tone pools, if any: release_look_ahead_pools' part for the WFM case's pools.
 void release_wfm_tone_pools();
 
-/// @brief The resonator voice (ResonatorRow's chain) through fp::VoicePool, a part per voice of @p kKind: a
+/// @brief The resonator voice (ResonatorRow's chain) through audio::pool::VoicePool, a part per voice of @p kKind: a
 /// burst-struck FIR string, a mallet-struck modal voice (16 modes, marimba), a bowed string (the Bow) or a
 /// mallet-struck body (the four-line FDN), its line in
 /// on-chip SRAM as the pool's RENDER placement gives it, the shaper at NONE and the SVF and amp.
-using FloatResonatorPool = synth::fp::OwnedPool<synth::fp::ResonatorToneChain, 4, kMaxBlock>;
+using FloatResonatorPool =
+    instruments::modern::audio::pool::OwnedPool<instruments::modern::audio::pool::ResonatorToneChain, 4, kMaxBlock>;
 /// @details **Timed state:** kParts parts held into sustain, each rendering its exciter (String's a 2,000-sample burst,
 /// Modal's a mallet, Bowed's bow, whose ~9,800-sample attack is still rising when timing starts after the 8,192-sample
 /// warm-up: it is a per-block value, so the cost doesn't depend on it) and its resonator; with @p kGlide every part's
 /// pitch moves each block (vibrato), so the string glides as any pitch movement makes it. Cycles are per voice-sample:
 /// the engine's per-bank costs are these times the bank's parts.
-template <std::size_t kParts, bool kGlide, synth::fp::ResonatorKind kKind = synth::fp::ResonatorKind::String>
+template <std::size_t kParts, bool kGlide,
+          instruments::modern::audio::pool::ResonatorKind kKind =
+              instruments::modern::audio::pool::ResonatorKind::String>
 class FloatResonatorPoolCase {
 public:
 	static constexpr std::size_t kLanes = kParts; ///< The parts per block.
@@ -3053,7 +3058,7 @@ private:
 	FloatBenchFlush flush_;
 };
 
-/// @brief The warp voice through fp::VoicePool with kParts notes starting mid-block every block.
+/// @brief The warp voice through audio::pool::VoicePool with kParts notes starting mid-block every block.
 /// @details **Timed state:** the PLAIN sound of FloatWarpPoolCase; each block chokes the last block's kParts notes
 /// (they fade over the block in their bank) and notes on kParts more at sample 37 (n − 1 for a shorter block), which
 /// run ahead alone from there: against fp_pool_warp_kParts, the cost of starting notes mid-block. The timed block
@@ -3078,7 +3083,7 @@ private:
 	uint32_t order_ = 0;                    ///< The last note's order.
 };
 
-/// @brief The warp voice through fp::VoicePool with kParts parts held and its Shared edited every 8th block.
+/// @brief The warp voice through audio::pool::VoicePool with kParts parts held and its Shared edited every 8th block.
 /// @details **Timed state:** FloatWarpPoolCase's PLAIN sound and parts; every 8th block the sound alternates between
 /// PLAIN and PLAIN_NO_FOLD (the same rate), set as an edit, so that block crosses every part over: each bank renders a
 /// copy under the old Shared, then itself under the new. Against the mean of fp_pool_warp_kParts and
@@ -3112,8 +3117,8 @@ enum class InstrumentLoad : uint8_t {
 	MODAL_SLOT,  ///< PLAIN, through a post-sum modal slot at its defaults.
 };
 
-/// @brief The float instrument (FloatInstrument over the warp row) playing kParts notes of the float_pool_warp list's
-/// PLAIN sound, one block at a time.
+/// @brief The modern instrument (ModernInstrument, its warp row playing) with kParts notes of the float_pool_warp
+/// list's PLAIN sound, one block at a time.
 /// @details **Timed state:** the instrument activated at the block size, its params set as the pool cases' controls set
 /// theirs (slot depths 0.6 and 0.3, levels 0.6 and 0.4), kParts notes (keys 60 …) rendered into sustain; while timed it
 /// processes one block with no events: its pool, its controls, its mixdown, and with kViaClap the CLAP boundary

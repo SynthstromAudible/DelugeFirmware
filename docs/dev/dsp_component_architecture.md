@@ -1392,7 +1392,7 @@ These rules bind every kernel that runs across lanes, and every component rewrit
    A case that cannot meet this is a finding, not a tolerance. One exception: a chain on look-ahead (below, "Lanes as
    samples") holds its Mono bank to a bound, 2^-17 of the exact render at the pool (against double at the lowest
    cutoffs, where the exact render drifts further), not bit for bit, and says so where
-   the chain switches it on (`synth::fp::kChainLooksAhead`). No chain does today.
+   the chain switches it on (`audio::pool::kChainLooksAhead`). No chain does today.
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
 
@@ -1487,23 +1487,23 @@ layout per bank without moving a sample.
   width uses is `kShaperSampleLaned`, by kind and width, from the rig's breakover bench (the `sample_lanes` list,
   `tools/sample_lanes_breakover.py`), cold runs deciding; `Shared::layout` forces either for benches and specs.
   `tone_costs` books the chosen layout's cost.
-- **Look-ahead: the recurrences, within a bound.** The SVF and the envelope cannot be sample-laned exactly, but with
+-  **Look-ahead: the recurrences, within a bound.** The SVF and the envelope cannot be sample-laned exactly, but with
   their coefficients held for a run, four of their steps fold into a closed form over `Pack<f32, 4>`
   (`look_ahead_kernel`: a `LookAhead` struct, `look_ahead`, `step4` and `kLookAheadBound`). `Svf::step4` renders four
   outputs from the state and the four inputs through a Toeplitz matrix of the impulse response (`shift_up`) and moves
-  the state by A⁴ (held as A⁴ − I, for precision near the poles) and the input's taps; `Envelope::step4` writes
-  v_k = a^k·v + S_k·b + R_k·c for k = 1 … 4, its ramp b moved by four sequential adds. Both build their tables in
-  double, each value rounded once. The contract is not bit equality but a bound against a double-precision reference:
-  look-ahead is no further from the chain stepped in double than the exact render is, plus 2^-18 (the exact render's
-  own drift at high Q and slopes near one is larger than 2^-18; specs in `tests/unit/dsp/look_ahead_spec.cpp`), and a
+  the state by A⁴ (held as A⁴ − I, for precision near the poles) and the input's taps; `Envelope::step4` writes v_k =
+  a^k·v + S_k·b + R_k·c for k = 1 … 4, its ramp b moved by four sequential adds. Both build their tables in double, each
+  value rounded once. The contract is not bit equality but a bound against a double-precision reference: look-ahead is
+  no further from the chain stepped in double than the exact render is, plus 2^-18 (the exact render's own drift at high
+  Q and slopes near one is larger than 2^-18; specs in `tests/unit/instruments/modern/audio/look_ahead_spec.cpp`), and a
   pool on look-ahead is within 2^-17 of the exact pool wherever the exact pool is itself that close to double. At the
-  lowest cutoffs with high Q, rung by a low note (cutoff 1/48000, Q 40, an A0 square: the exact render ~6e-4 off
-  double, look-ahead ~4e-6), the two pools differ by ~3e-4 and the double-reference criterion governs, held at stage
-  level. **The policy is per chain**: `VoicePool`'s `LookAhead`
-  parameter (`ByChain`, `On`, `Off`) and `kChainLooksAhead<Chain>`; on, a Mono bank's fused tail steps the trailing
-  look-ahead steppers four samples at a time (the SvfAmp path; an LPG path has none). The `look_ahead` bench list
-  decides it from the rig: on 2026-12-11 look-ahead was 7.7 to 12.9 cycles per sample slower warm on every SvfAmp
-  voice and no faster cold (docs/dev/a9_dsp_performance.md, "Look-ahead on the SvfAmp tail"), so every chain is off.
+  lowest cutoffs with high Q, rung by a low note (cutoff 1/48000, Q 40, an A0 square: the exact render ~6e-4 off double,
+  look-ahead ~4e-6), the two pools differ by ~3e-4 and the double-reference criterion governs, held at stage level.
+  **The policy is per chain**: `VoicePool`'s `LookAhead` parameter (`ByChain`, `On`, `Off`) and
+  `kChainLooksAhead<Chain>`; on, a Mono bank's fused tail steps the trailing look-ahead steppers four samples at a time
+  (the SvfAmp path; an LPG path has none). The `look_ahead` bench list decides it from the rig: on 2026-12-11 look-ahead
+  was 7.7 to 12.9 cycles per sample slower warm on every SvfAmp voice and no faster cold
+  (docs/dev/a9_dsp_performance.md, "Look-ahead on the SvfAmp tail"), so every chain is off.
 
 ### Stereo-output kernels (`deluge.dsp.core:kernel`)
 
@@ -2400,10 +2400,10 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
   unification, analytic-wave options, band-limiting and sync improvements,
   full phase relocation into the engine, per-voice
   noise, the L1 `SourceEngine`/CLAP boundary.
-- **Not yet described here.** These are in the library but this document does not cover them yet:
-  `fp/warp/` (the phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.cppm`), `ModalResonator`
-  (`fp/physical/modal_resonator.cppm`), the pool's resonator stages (`src/synth/pool/`), `fp/wavetable/`,
-  `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
+- **Not yet described here.** These are in the library but this document does not cover them yet: `fp/warp/` (the
+  phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.cppm`), `ModalResonator`
+  (`fp/physical/modal_resonator.cppm`), the pool's resonator stages (`src/instruments/modern/audio/pool/`),
+  `fp/wavetable/`, `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
 
 ## Measuring
 

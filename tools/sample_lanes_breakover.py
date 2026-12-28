@@ -15,7 +15,7 @@ voice-sample: (cycles / k − sweep cycles / k) / (n · parts), and the same for
 
 `table` prints, per temperature and kind, one row per part count: each layout's cycles, the winner, each layout's
 l1d_refill and dc_stall, and the breakover (the smallest part count at which voice lanes are cheaper, or "none").
-`choice` prints `synth::fp::kShaperSampleLaned`'s initializer: a width (Mono 1 part, Poly2 2, Poly4 4) is sample-laned
+`choice` prints `instruments::modern::audio::pool::kShaperSampleLaned`'s initializer: a width (Mono 1 part, Poly2 2, Poly4 4) is sample-laned
 when sample lanes are cheaper cold; when warm says otherwise the row's comment names the width. `batches` prints the
 bench_image.py and dsp_bench.py commands for every batch, each with its own --out, as one run's output overwrites
 another's of the same sha.

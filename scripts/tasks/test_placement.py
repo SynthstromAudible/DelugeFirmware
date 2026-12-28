@@ -45,17 +45,15 @@ class NameTests(unittest.TestCase):
         )
 
     def test_an_entry_may_name_its_namespace(self):
-        # A path whose component is a C++ keyword (src/instruments/float) cannot be its namespace
+        # A path whose component is a C++ keyword (src/x/float) cannot be its namespace
         (p,) = load(
-            '[[placement]]\npath = "src/instruments/float/drawing"\nnamespace = "deluge::instruments::fp::drawing"\n'
+            '[[placement]]\npath = "src/x/float/drawing"\nnamespace = "deluge::x::fp::drawing"\n'
             'memory = "sdram"\nreason = "x"\n'
         )
-        self.assertEqual(placement.namespace_of(p), "deluge::instruments::fp::drawing")
+        self.assertEqual(placement.namespace_of(p), "deluge::x::fp::drawing")
         blocks = placement.blocks([p])
-        self.assertIn("*(.text.*6deluge11instruments2fp7drawing*)", blocks["text"])
-        self.assertIn(
-            "__placement_instruments_float_drawing_text_start = .;", blocks["text"]
-        )
+        self.assertIn("*(.text.*6deluge1x2fp7drawing*)", blocks["text"])
+        self.assertIn("__placement_x_float_drawing_text_start = .;", blocks["text"])
 
     def test_a_named_namespace_is_under_deluge(self):
         with self.assertRaises(placement.PlacementError):

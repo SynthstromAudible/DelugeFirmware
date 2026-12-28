@@ -19,12 +19,13 @@
 
 #include "plugin/events.h"
 #include "plugin/plugin.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/cull_kind.h"
 #include "plugin/types/engine_view.h"
-#include "plugin/types/mod_space.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
-#include "plugin/types/param_mapping.h"
 #include "plugin/types/placement.h"
+#include "plugin/types/resource.h"
 
 import std.compat;
 
@@ -32,27 +33,6 @@ import std.compat;
 /// @brief The instrument concept: CLAP's lifecycle, events and ports in C++, statically dispatched inside an
 /// instrument. plugin/clap/make_plugin.h turns any such instrument into a clap_plugin_t, the boundary the host calls.
 namespace deluge::plugin {
-
-/// @brief One published param; values are in [min, max] in the param's own units.
-struct FloatParam {
-	ParamId id;                ///< Stable across versions (CLAP's clap_id).
-	std::string_view name;     ///< Shown to users and written to files.
-	float min = 0.f;           ///< The lowest value.
-	float max = 1.f;           ///< The highest value.
-	float default_value = 0.f; ///< A new instance's value.
-	// The initializer lets a row leave the flags out
-	ParamFlags flags{};                // NOLINT(readability-redundant-member-init)
-	ModSpace space = ModSpace::Linear; ///< Where modulation adds.
-	ModScope scope = ModScope::Part;   ///< Per part or per layer.
-	/// An ENUM param's step names, step k at the value min + k (shown and typed by them); empty: a number.
-	std::span<const std::string_view> choices{}; // NOLINT(readability-redundant-member-init): a row leaves it out
-};
-
-/// @brief What activation fixes until deactivation.
-struct Activate {
-	float sample_rate = 44100.f; ///< Hz.
-	uint32_t max_block = 128;    ///< The longest block process() is given, in samples.
-};
 
 /// @brief One block in.
 struct ProcessIn {
@@ -80,15 +60,6 @@ enum class Status : uint8_t {
 	Tail,     ///< Only tails sound: call again until Sleep.
 	Sleep,    ///< Silent until the next event: the host may skip it.
 };
-
-/// @brief What a resource is, and so what a view of it points at.
-enum class ResourceKind : uint8_t {
-	FloatWavetable,   ///< A flat-read table (Kind::PLAIN); a view is a `const dsp::fp::wavetable::View*`.
-	FloatWavetable2D, ///< A rotating table (Kind::ROTATING); a view is a `const dsp::fp::wavetable::View*`.
-};
-/// @brief A lease on one resource.
-using ResourceHandle = uint32_t;
-inline constexpr ResourceHandle kNoResource = 0; ///< No lease: its view is null.
 
 /// @brief What a host gives an instrument: the budget, the voice clock, memory and resources. allocate, free,
 /// request and release are called on the interaction tier only; view on either tier.

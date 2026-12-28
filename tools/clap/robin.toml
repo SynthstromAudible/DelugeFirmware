@@ -1,10 +1,11 @@
-[plugin.deluge-float]
-file = "deluge-float.clap"
+[plugin.deluge-modern]
+file = "deluge-modern.clap"
 use = ["app_warnings"]
 only = ["clap"]
-sources = ["float_instrument_entry.cpp"]
+sources = ["modern_instrument_entry.cpp"]
 deps = [
-    "instruments_float",
+    "instruments_modern_matrix", "instruments_modern_audio", "instruments_modern_state", "instruments_modern",
+    "text",
     "resources",
     "argon",
     "contract",
@@ -22,5 +23,5 @@ file = "deluge-fx.clap"
 use = ["app_warnings"]
 only = ["clap"]
 sources = ["fx_entry.cpp"]
-deps = ["effects", "numeric"]
+deps = ["effects", "numeric", "text"]
 private_deps = ["neon"]

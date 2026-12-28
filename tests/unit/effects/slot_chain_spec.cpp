@@ -12,6 +12,7 @@
 #include "plugin/effect.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/types/activate.h"
 #include "serialization/value.h"
 
 #include <algorithm>
