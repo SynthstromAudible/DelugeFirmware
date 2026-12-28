@@ -1,5 +1,4 @@
 # Include-layer baseline: file<TAB>rule<TAB>count. A count may only fall.
-src/arp	library-readme	0
 src/base	library-readme	0
 src/base/concurrency	library-readme	0
 src/base/containers	library-readme	0
@@ -42,6 +41,7 @@ src/music/core	library-readme	0
 src/music/key_change	library-readme	0
 src/music/note_length	library-readme	0
 src/music/western	library-readme	0
+src/note_devices/arp	library-readme	0
 src/plugin	library-readme	0
 src/plugin/resources	library-readme	0
 src/plugin/types	library-readme	0

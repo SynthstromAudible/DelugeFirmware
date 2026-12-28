@@ -1,7 +1,7 @@
 /// @file
 /// @brief MidiBindings: the resolver's answers over today's command slots and follow tables, through the stage-2
 ///        adapter, equal to what the slots and tables answer themselves.
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
@@ -239,7 +239,7 @@ describe midi_bindings("MidiBindings over the MIDI settings store", $ {
 
 	it("follows a CC for a sound and for the song apart", _ {
 		Saved saved;
-		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = deluge::arp::param::kRate};
+		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = deluge::note_devices::arp::params::kRate};
 		deluge::midi::settings::store().follow.mappings.clear();
 		deluge::test::midi_settings::follow_cc(30, rate, project::ParamScope::Sound);
 		deluge::test::midi_settings::follow_cc(30, rate, project::ParamScope::Global);

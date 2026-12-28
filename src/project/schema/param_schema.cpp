@@ -1,6 +1,5 @@
 #include "project/schema/param_schema.h"
-#include "arp/element_names.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/param_naming.h"
@@ -543,10 +542,10 @@ template <typename Named>
 		    key, set.extras, cursor);
 	}
 	if (key == kArpKey) {
-		set.arp = unheld_set(plugin::ParamId{0}, arp::kParamCount);
+		set.arp = unheld_set(plugin::ParamId{0}, note_devices::arp::params::kParamCount);
 		return read_named(
-		    value, [](std::string_view name) { return element_named(arp::kElementNames, name); }, *set.arp, key,
-		    set.extras, cursor);
+		    value, [](std::string_view name) { return element_named(note_devices::arp::params::kElementNames, name); },
+		    *set.arp, key, set.extras, cursor);
 	}
 	if (key == kMidiKey) {
 		return read_midi(value, set, cursor);
@@ -905,7 +904,8 @@ Value encode_param_set(const DocParamManager& set, const CodecPlugins& plugins) 
 		out.set(std::string{kExpressionKey}, std::move(expression));
 	}
 	if (set.arp) {
-		Value arp = encode_named(*set.arp, [](plugin::ParamId id) { return element_name(arp::kElementNames, id); });
+		Value arp = encode_named(
+		    *set.arp, [](plugin::ParamId id) { return element_name(note_devices::arp::params::kElementNames, id); });
 		merge_kept(arp, set.extras, kArpKey);
 		out.set(std::string{kArpKey}, std::move(arp));
 	}

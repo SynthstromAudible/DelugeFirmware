@@ -96,7 +96,7 @@
 ///       Every `Kind::Custom` node counts as **one node** against `kMaxCustomNodes` (the cap counts nodes, not
 ///       distinct `CustomItem` instances).
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "host/chains/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
@@ -602,11 +602,11 @@ inline constexpr const Node* kKitFxActionsChildren[] = {&edit_name, &kResetParam
                                                         &kit_fx_stem_export};
 inline constexpr Node kit_fx_actions = submenu(sid(TextId::Actions), kKitFxActionsChildren);
 
-// `arpeggiator::KitRate` (main's kit `UNPATCHED_ARP_RATE`, here the kit arp's `arp::param::kRate`), shown only on the
-// kit's global-FX page (`KitRate::isRelevant` in `origin/main:src/deluge/gui/menu_item/arpeggiator/rate.h`);
-// `arpGateMenu` is shared with the sound arpeggiator.
-inline constexpr Node arp_kit_rate = param(sid(TextId::Rate), arp_param(deluge::arp::param::kRate), Hint::Knob,
-                                           param_shows::kKitEffects, sid(TextId::ArpRateMenuTitle));
+// `arpeggiator::KitRate` (main's kit `UNPATCHED_ARP_RATE`, here the kit arp's `note_devices::arp::params::kRate`),
+// shown only on the kit's global-FX page (`KitRate::isRelevant` in
+// `origin/main:src/deluge/gui/menu_item/arpeggiator/rate.h`); `arpGateMenu` is shared with the sound arpeggiator.
+inline constexpr Node arp_kit_rate = param(sid(TextId::Rate), arp_param(deluge::note_devices::arp::params::kRate),
+                                           Hint::Knob, param_shows::kKitEffects, sid(TextId::ArpRateMenuTitle));
 inline constexpr const Node* kArpBasicKitChildren[] = {&arp_preset, &arp_gate, &arp_sync, &arp_kit_rate};
 inline constexpr Node arp_basic_kit =
     submenu(sid(TextId::Basic), kArpBasicKitChildren, Layout::Horizontal, nullptr, sid(TextId::ArpBasicMenuTitle));

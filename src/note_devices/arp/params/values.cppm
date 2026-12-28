@@ -1,14 +1,16 @@
-#pragma once
+
+module;
+
+#include "plugin/types/param.h"
 
 /// @file
 /// @brief What an arp plays by in one block: its params' words, as its owner's param set resolved them.
-
-#include "arp/params.h"
-#include "plugin/types/param.h"
+export module deluge.note_devices.arp.params:values;
 
 import std.compat;
+import :table;
 
-namespace deluge::arp {
+export namespace deluge::note_devices::arp::params {
 
 /// @brief An arp's param words for one block.
 struct Values {
@@ -35,4 +37,4 @@ struct Values {
 	}
 };
 
-} // namespace deluge::arp
+} // namespace deluge::note_devices::arp::params

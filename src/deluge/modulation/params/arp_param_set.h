@@ -1,10 +1,10 @@
 #pragma once
 
 /// @file
-/// @brief An arp's param set: its sixteen params (`arp::kParams`), in its owner's ParamManager, for any owner.
+/// @brief An arp's param set: its sixteen params (`note_devices::arp::params::kParams`), in its owner's ParamManager,
+/// for any owner.
 
-#include "arp/params.h"
-#include "arp/values.h"
+import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
@@ -22,7 +22,7 @@ class ArpParamSet final : public ParamSet {
 public:
 	/// @param summary Its slot's summary.
 	/// @param owner   Who holds the arp; it decides the starting values (set_to_defaults).
-	ArpParamSet(ParamCollectionSummary* summary, deluge::arp::Owner owner);
+	ArpParamSet(ParamCollectionSummary* summary, deluge::note_devices::arp::params::Owner owner);
 	ArpParamSet(ArpParamSet const& other);
 	Error clone(ParamCollection*& result, bool copy_automation,
 	            int32_t reverse_direction_with_length = 0) const override;
@@ -33,11 +33,11 @@ public:
 	///        it while the sound plays the clip).
 	[[nodiscard]] deluge::players::SetKind kind() const override { return deluge::players::SetKind::ARP; }
 
-	/// @brief Give every param its owner's starting word (`arp::default_value`).
+	/// @brief Give every param its owner's starting word (`note_devices::arp::params::default_value`).
 	void set_to_defaults();
 
 	/// @brief The words the arp plays by now.
-	[[nodiscard]] deluge::arp::Values values() const;
+	[[nodiscard]] deluge::note_devices::arp::params::Values values() const;
 
 	/// @brief The word of @p id now.
 	[[nodiscard]] int32_t word(deluge::plugin::ParamId id) const;
@@ -46,12 +46,12 @@ public:
 	void set_word(deluge::plugin::ParamId id, int32_t word);
 
 	/// @brief Set every param's base word from @p values, as seeding an arp from its owner's loaded values does.
-	void set_words(const deluge::arp::Values& values);
+	void set_words(const deluge::note_devices::arp::params::Values& values);
 
 	/// @brief Who holds the arp.
-	[[nodiscard]] deluge::arp::Owner owner() const { return owner_; }
+	[[nodiscard]] deluge::note_devices::arp::params::Owner owner() const { return owner_; }
 
 private:
-	deluge::arp::Owner owner_;
-	std::array<AutoParam, deluge::arp::kParamCount> params_{};
+	deluge::note_devices::arp::params::Owner owner_;
+	std::array<AutoParam, deluge::note_devices::arp::params::kParamCount> params_{};
 };

@@ -16,7 +16,7 @@
  */
 
 #include "processing/sound/sound.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "base/function_ref.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -478,8 +478,10 @@ deluge::synth::matrix::MatrixBlock Sound::matrixBlock(const deluge::players::Par
 			return reads.patched_knob(p);
 		}
 		// A manager with no arp plays the arp's starting rate, zero
-		static_assert(deluge::arp::default_value(deluge::arp::Owner::SOUND, deluge::arp::param::kRate) == 0);
-		return reads.arp_knob(deluge::arp::param::kRate);
+		static_assert(deluge::note_devices::arp::params::default_value(deluge::note_devices::arp::params::Owner::Sound,
+		                                                               deluge::note_devices::arp::params::kRate)
+		              == 0);
+		return reads.arp_knob(deluge::note_devices::arp::params::kRate);
 	};
 	if (gather == PresetGather::ALL) {
 		for (int32_t p = 0; p < deluge::modulation::params::kNumParams; p++) {
@@ -600,7 +602,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				while (*(tagName = reader.readNextTagOrAttributeName())) {
 					if (!strcmp(tagName, "controlsParam")) {
 						char const* name = reader.readTagOrAttributeValue();
-						arp = deluge::arp::find_by_file_name(name);
+						arp = deluge::note_devices::arp::params::find_by_file_name(name);
 						p = params::fileStringToParam(params::Kind::UnpatchedSound, name, true);
 					}
 					else if (!strcmp(tagName, "patchAmountFromSource")) {
@@ -1673,7 +1675,7 @@ void Sound::reactToValueChange(deluge::players::SetKind kind, int32_t key, int32
 		}
 		break;
 	case SetKind::ARP:
-		if (key == static_cast<int32_t>(deluge::arp::param::kRate.value) && old_value != new_value) {
+		if (key == static_cast<int32_t>(deluge::note_devices::arp::params::kRate.value) && old_value != new_value) {
 			recalculatePatchingToParam(params::GLOBAL_ARP_RATE, &manager);
 		}
 		break;
@@ -1849,7 +1851,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// Only the arp reads these here. With it off, noteOn() refreshes them before it uses them, so don't touch
 		// them (cold memory) every render
 		getArp()->play_by(paramView.arp_values());
-		uint32_t gateThreshold = getArp()->values().unsigned_word(deluge::arp::param::kGate);
+		uint32_t gateThreshold = getArp()->values().unsigned_word(deluge::note_devices::arp::params::kGate);
 		uint32_t phaseIncrement = arpSettings->getPhaseIncrement(
 		    deluge::synth::matrix::global_param_value<params::GLOBAL_ARP_RATE>(params.param_final_values));
 
@@ -2882,7 +2884,8 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			const deluge::modulation::KnobTarget& target = modKnobs[k][w].target;
 			writer.writeOpeningTagBeginning("modKnob", true);
 			if (target && target->space == deluge::project::ParamSpace::ARP) {
-				writer.writeAttribute("controlsParam", deluge::arp::row(target->id).info.file_name.data(), false);
+				writer.writeAttribute("controlsParam",
+				                      deluge::note_devices::arp::params::row(target->id).info.file_name.data(), false);
 				writer.closeTag(true);
 				continue;
 			}

@@ -231,6 +231,7 @@ add_subdirectory(${REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/dsp) # deluge_dsp
 add_subdirectory(${REPO_ROOT}/src/serialization ${CMAKE_BINARY_DIR}/serialization) # deluge_serialization
 add_subdirectory(${REPO_ROOT}/src/plugin ${CMAKE_BINARY_DIR}/plugin) # deluge_plugin
 add_subdirectory(${REPO_ROOT}/src/effects ${CMAKE_BINARY_DIR}/effects) # deluge_effects
+add_subdirectory(${REPO_ROOT}/src/note_devices/arp ${CMAKE_BINARY_DIR}/note_devices_arp) # deluge_note_devices_arp
 add_subdirectory(${REPO_ROOT}/src/instruments/classic ${CMAKE_BINARY_DIR}/instruments-classic) # deluge_instruments_classic
 add_subdirectory(${REPO_ROOT}/src/host/chains ${CMAKE_BINARY_DIR}/host-chains) # deluge_host_chains
 add_subdirectory(${REPO_ROOT}/src/host/memory ${CMAKE_BINARY_DIR}/host-memory) # deluge_host_memory

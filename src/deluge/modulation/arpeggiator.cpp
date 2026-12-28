@@ -16,7 +16,7 @@
  */
 
 #include "modulation/arpeggiator.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "model/model_log.h"
 #include "model/model_stack.h"
@@ -610,13 +610,13 @@ void ArpeggiatorBase::switchAnyNoteOff(ArpReturnInstruction* instruction) {
 // Sets up the ratchet state if the probability is met
 void ArpeggiatorBase::maybeSetupNewRatchet(ArpeggiatorSettings* settings) {
 	isRatcheting = isPlayRatchetForCurrentStep
-	               && values_.unsigned_word(deluge::arp::param::kRatchetAmount) > 0
+	               && values_.unsigned_word(deluge::note_devices::arp::params::kRatchetAmount) > 0
 	               // For the highest sync we can't divide the time any more, so not possible to ratchet
 	               && !(settings->syncType == SYNC_TYPE_EVEN && settings->syncLevel == SYNC_LEVEL_256TH);
 	if (isRatcheting) {
-		ratchetNotesMultiplier =
-		    ratchet_doublings(settings->syncLevel,
-			                  getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kRatchetAmount)));
+		ratchetNotesMultiplier = ratchet_doublings(
+		    settings->syncLevel,
+		    getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::note_devices::arp::params::kRatchetAmount)));
 		ratchetNotesCount = 1 << ratchetNotesMultiplier;
 		if (ratchetNotesMultiplier == 0) {
 			// Ratchet probability evaluated to "no ratchet", so we update the status as if ratchet didn't happen
@@ -814,9 +814,10 @@ void ArpeggiatorBase::increaseSequenceIndexes(uint32_t maxSequenceLength, uint32
 void ArpeggiatorForDrum::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction,
                                       bool isRatchet) {
 	// Get params
-	uint32_t maxSequenceLength =
-	    computeCurrentValueForUnsignedMenuItem(values_.unsigned_word(deluge::arp::param::kSequenceLength));
-	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(values_.unsigned_word(deluge::arp::param::kRhythm));
+	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(
+	    values_.unsigned_word(deluge::note_devices::arp::params::kSequenceLength));
+	uint32_t rhythm =
+	    computeCurrentValueForUnsignedMenuItem(values_.unsigned_word(deluge::note_devices::arp::params::kRhythm));
 
 	// Probabilities
 	bool shouldCarryOnRhythmNote;
@@ -956,100 +957,103 @@ void ArpeggiatorBase::calculateRandomizerAmounts(ArpeggiatorSettings* settings) 
 		// Store generated randomized values in an array so we can repeat the sequence
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedNoteProbabilityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kNoteProbability)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kNoteProbability)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedNoteProbabilityValues[i] =
-				    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kNoteProbability));
+				settings->lockedNoteProbabilityValues[i] = getRandomProbabilityResult(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kNoteProbability));
 			}
 			settings->lastLockedNoteProbabilityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kNoteProbability);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kNoteProbability);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedBassProbabilityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kBassProbability)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kBassProbability)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedBassProbabilityValues[i] =
-				    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kBassProbability));
+				settings->lockedBassProbabilityValues[i] = getRandomProbabilityResult(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kBassProbability));
 			}
 			settings->lastLockedBassProbabilityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kBassProbability);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kBassProbability);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedSwapProbabilityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kSwapProbability)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kSwapProbability)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedSwapProbabilityValues[i] =
-				    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kSwapProbability));
+				settings->lockedSwapProbabilityValues[i] = getRandomProbabilityResult(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kSwapProbability));
 			}
 			settings->lastLockedSwapProbabilityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kSwapProbability);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kSwapProbability);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedGlideProbabilityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kGlideProbability)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kGlideProbability)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedGlideProbabilityValues[i] =
-				    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kGlideProbability));
+				settings->lockedGlideProbabilityValues[i] = getRandomProbabilityResult(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kGlideProbability));
 			}
 			settings->lastLockedGlideProbabilityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kGlideProbability);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kGlideProbability);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedReverseProbabilityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kReverseProbability)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kReverseProbability)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedReverseProbabilityValues[i] =
-				    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kReverseProbability));
+				settings->lockedReverseProbabilityValues[i] = getRandomProbabilityResult(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kReverseProbability));
 			}
 			settings->lastLockedReverseProbabilityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kReverseProbability);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kReverseProbability);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedChordProbabilityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kChordProbability)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kChordProbability)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedChordProbabilityValues[i] =
-				    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kChordProbability));
+				settings->lockedChordProbabilityValues[i] = getRandomProbabilityResult(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kChordProbability));
 			}
 			settings->lastLockedChordProbabilityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kChordProbability);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kChordProbability);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedRatchetProbabilityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kRatchetProbability)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kRatchetProbability)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedRatchetProbabilityValues[i] =
-				    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kRatchetProbability));
+				settings->lockedRatchetProbabilityValues[i] = getRandomProbabilityResult(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kRatchetProbability));
 			}
 			settings->lastLockedRatchetProbabilityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kRatchetProbability);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kRatchetProbability);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedSpreadVelocityParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kSpreadVelocity)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kSpreadVelocity)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
 				settings->lockedSpreadVelocityValues[i] = getRandomBipolarProbabilityAmount(
-				    values_.unsigned_word(deluge::arp::param::kSpreadVelocity)); // negative
+				    values_.unsigned_word(deluge::note_devices::arp::params::kSpreadVelocity)); // negative
 			}
 			settings->lastLockedSpreadVelocityParameterValue =
-			    values_.unsigned_word(deluge::arp::param::kSpreadVelocity);
+			    values_.unsigned_word(deluge::note_devices::arp::params::kSpreadVelocity);
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedSpreadGateParameterValue != values_.unsigned_word(deluge::arp::param::kSpreadGate)) {
+		    || settings->lastLockedSpreadGateParameterValue
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kSpreadGate)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedSpreadGateValues[i] =
-				    getRandomBipolarProbabilityAmount(values_.unsigned_word(deluge::arp::param::kSpreadGate));
+				settings->lockedSpreadGateValues[i] = getRandomBipolarProbabilityAmount(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kSpreadGate));
 			}
-			settings->lastLockedSpreadGateParameterValue = values_.unsigned_word(deluge::arp::param::kSpreadGate);
+			settings->lastLockedSpreadGateParameterValue =
+			    values_.unsigned_word(deluge::note_devices::arp::params::kSpreadGate);
 		}
 		if (resetLockedRandomizerValuesNextTime
 		    || settings->lastLockedSpreadOctaveParameterValue
-		           != values_.unsigned_word(deluge::arp::param::kSpreadOctave)) {
+		           != values_.unsigned_word(deluge::note_devices::arp::params::kSpreadOctave)) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedSpreadOctaveValues[i] =
-				    getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kSpreadOctave));
+				settings->lockedSpreadOctaveValues[i] = getRandomWeighted2BitsAmount(
+				    values_.unsigned_word(deluge::note_devices::arp::params::kSpreadOctave));
 			}
-			settings->lastLockedSpreadOctaveParameterValue = values_.unsigned_word(deluge::arp::param::kSpreadOctave);
+			settings->lastLockedSpreadOctaveParameterValue =
+			    values_.unsigned_word(deluge::note_devices::arp::params::kSpreadOctave);
 		}
 		resetLockedRandomizerValuesNextTime = false;
 
@@ -1084,25 +1088,25 @@ void ArpeggiatorBase::calculateRandomizerAmounts(ArpeggiatorSettings* settings) 
 	else {
 		// Lively create new randomized values on the fly each time a note is played
 		isPlayNoteForCurrentStep =
-		    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kNoteProbability));
+		    getRandomProbabilityResult(values_.unsigned_word(deluge::note_devices::arp::params::kNoteProbability));
 		isPlayBassForCurrentStep =
-		    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kBassProbability));
+		    getRandomProbabilityResult(values_.unsigned_word(deluge::note_devices::arp::params::kBassProbability));
 		isPlayRandomStepForCurrentStep =
-		    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kSwapProbability));
+		    getRandomProbabilityResult(values_.unsigned_word(deluge::note_devices::arp::params::kSwapProbability));
 		isPlayGlideForCurrentStep =
-		    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kGlideProbability));
+		    getRandomProbabilityResult(values_.unsigned_word(deluge::note_devices::arp::params::kGlideProbability));
 		isPlayReverseForCurrentStep =
-		    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kReverseProbability));
+		    getRandomProbabilityResult(values_.unsigned_word(deluge::note_devices::arp::params::kReverseProbability));
 		isPlayChordForCurrentStep =
-		    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kChordProbability));
+		    getRandomProbabilityResult(values_.unsigned_word(deluge::note_devices::arp::params::kChordProbability));
 		isPlayRatchetForCurrentStep =
-		    getRandomProbabilityResult(values_.unsigned_word(deluge::arp::param::kRatchetProbability));
-		spreadVelocityForCurrentStep =
-		    getRandomBipolarProbabilityAmount(values_.unsigned_word(deluge::arp::param::kSpreadVelocity));
+		    getRandomProbabilityResult(values_.unsigned_word(deluge::note_devices::arp::params::kRatchetProbability));
+		spreadVelocityForCurrentStep = getRandomBipolarProbabilityAmount(
+		    values_.unsigned_word(deluge::note_devices::arp::params::kSpreadVelocity));
 		spreadGateForCurrentStep =
-		    getRandomBipolarProbabilityAmount(values_.unsigned_word(deluge::arp::param::kSpreadGate));
+		    getRandomBipolarProbabilityAmount(values_.unsigned_word(deluge::note_devices::arp::params::kSpreadGate));
 		spreadOctaveForCurrentStep =
-		    getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kSpreadOctave));
+		    getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::note_devices::arp::params::kSpreadOctave));
 		// Rest locked values
 		resetLockedRandomizerValuesNextTime = true;
 	}
@@ -1354,9 +1358,10 @@ void Arpeggiator::rebuildNotesByPatternIfStale() {
 }
 void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, bool isRatchet) {
 	// Get params
-	uint32_t maxSequenceLength =
-	    computeCurrentValueForUnsignedMenuItem(values_.unsigned_word(deluge::arp::param::kSequenceLength));
-	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(values_.unsigned_word(deluge::arp::param::kRhythm));
+	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(
+	    values_.unsigned_word(deluge::note_devices::arp::params::kSequenceLength));
+	uint32_t rhythm =
+	    computeCurrentValueForUnsignedMenuItem(values_.unsigned_word(deluge::note_devices::arp::params::kRhythm));
 
 	// Probabilities
 	bool shouldCarryOnRhythmNote;
@@ -1486,8 +1491,9 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 			// Play chord!
 			// Limitation: we will only try to play chords for notes in the scale, and if scale has at least 5 notes
 			const int8_t base_offset = musical_key.mode.at(degree % musical_key.mode.count());
-			const uint8_t num_additional_notes_in_chord = std::min(
-			    3_i8, getRandomWeighted2BitsAmount(values_.unsigned_word(deluge::arp::param::kChordPolyphony)));
+			const uint8_t num_additional_notes_in_chord =
+			    std::min(3_i8, getRandomWeighted2BitsAmount(
+			                       values_.unsigned_word(deluge::note_devices::arp::params::kChordPolyphony)));
 			if (num_additional_notes_in_chord > 0) {
 				std::array<int8_t, 3> degree_offsets = {0, 0, 0};
 				switch (num_additional_notes_in_chord) {
@@ -1868,11 +1874,11 @@ bool ArpeggiatorSettings::readCommonTagsFromFile(Deserializer& reader, char cons
 
 bool ArpeggiatorSettings::readNonAudioTagsFromFile(Deserializer& reader, char const* tagName) {
 	// A MIDI or CV arp's attributes hold the engine's numbers: word + 2^31 for every value but the gate and the rate.
-	const std::optional<deluge::plugin::ParamId> id = deluge::arp::find_by_setting_name(tagName);
+	const std::optional<deluge::plugin::ParamId> id = deluge::note_devices::arp::params::find_by_setting_name(tagName);
 	if (!id) {
 		return false;
 	}
-	host_values.set(*id, deluge::arp::word_of_field(*id, reader.readTagOrAttributeValueInt()));
+	host_values.set(*id, deluge::note_devices::arp::params::word_of_field(*id, reader.readTagOrAttributeValueInt()));
 	reader.exitTag(tagName);
 	return true;
 }

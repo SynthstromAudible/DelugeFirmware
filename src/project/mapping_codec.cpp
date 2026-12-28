@@ -17,7 +17,7 @@
 
 #include "project/mapping_codec.h"
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 
 #include "plugin/types/param_naming.h"
 #include "project/controller_mapping.h"
@@ -148,9 +148,10 @@ void encode_knobs(const MappingTable& table, ControlsAddress owner, Value& eleme
 		}
 		knob.set("ccNumber", Value::make_integer(entry.source.note_or_cc));
 		knob.set("relative", Value::make_integer(entry.relative ? 1 : 0));
-		set_ref(knob, param.space == ParamSpace::ARP
-		                  ? deluge::plugin::ParamRef{.param = deluge::arp::row(param.id).info.file_name}
-						  : naming->ref_of(param.id));
+		set_ref(knob,
+		        param.space == ParamSpace::ARP
+		            ? deluge::plugin::ParamRef{.param = deluge::note_devices::arp::params::row(param.id).info.file_name}
+					: naming->ref_of(param.id));
 		if (entry.source.device) {
 			knob.set("device", encode_device(*entry.source.device));
 		}
@@ -213,7 +214,8 @@ std::vector<Mapping> decode_knobs(const Value& element, ControlsAddress owner,
 			target = engine_target(param->value);
 		}
 		// A name the owner's engine does not have may be its arp's.
-		else if (const std::optional<deluge::plugin::ParamId> arp = deluge::arp::find_by_file_name(ref.param)) {
+		else if (const std::optional<deluge::plugin::ParamId> arp =
+		             deluge::note_devices::arp::params::find_by_file_name(ref.param)) {
 			target = ParamTarget{.space = ParamSpace::ARP, .id = *arp};
 		}
 		if (!target) {

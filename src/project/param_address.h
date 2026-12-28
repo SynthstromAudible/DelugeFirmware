@@ -55,8 +55,8 @@ enum class ParamSpace : uint8_t { ENGINE, EXPRESSION, MIDI_CC, ARP };
 
 /// @brief A param without its owner: which space, which param in it. In ENGINE space the id is in the owner's plugin
 /// table (a patch cable's depth is the instrument's depth id); a MIDI_CC id is the CC number, an EXPRESSION id the MPE
-/// dimension, an ARP id a row of the arp's table (arp/params.h) on any owner. Engine ids are per plugin, so an ENGINE
-/// target names a param only together with its owner's plugin.
+/// dimension, an ARP id a row of the arp's table (deluge.note_devices.arp.params) on any owner. Engine ids are per
+/// plugin, so an ENGINE target names a param only together with its owner's plugin.
 struct ParamTarget {
 	ParamSpace space{ParamSpace::ENGINE};
 	deluge::plugin::ParamId id{};

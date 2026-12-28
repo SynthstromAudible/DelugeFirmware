@@ -562,7 +562,7 @@ deps = [
     "effects",
     "host_chains",
     "host_memory",
-    "arp",
+    "note_devices_arp",
     "serialization",
     "music",
     "storage_files",

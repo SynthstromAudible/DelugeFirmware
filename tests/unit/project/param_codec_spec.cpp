@@ -1,4 +1,4 @@
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "controls_test_plugins.h"
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
@@ -41,7 +41,8 @@ DocParamManager sound_store(const char* xml, const char* name, bool with_arp,
                             int32_t up_to = deluge::project::kMaxSequenceLength) {
 	static const CodecPlugins plugins = test::test_plugins();
 	const ParamRead read{.naming = &deluge::instruments::classic::kNaming,
-	                     .arp = with_arp ? std::optional{deluge::arp::Owner::SOUND} : std::nullopt,
+	                     .arp =
+	                         with_arp ? std::optional{deluge::note_devices::arp::params::Owner::Sound} : std::nullopt,
 	                     .up_to = up_to,
 	                     .plugins = &plugins};
 	DocParamManager store = new_store(read);
@@ -73,7 +74,7 @@ describe param_codec("a param element read into a store", ${
 
 	it("reads the arp's attributes into the arp where the owner has one, and drops them where not", _ {
 		DocParamManager with = sound_store(R"(<soundParams arpeggiatorGate="9"/>)", "soundParams", true);
-		expect(base_value(0, *with.arp->find(deluge::arp::param::kGate))).to_equal(9);
+		expect(base_value(0, *with.arp->find(deluge::note_devices::arp::params::kGate))).to_equal(9);
 		DocParamManager without = sound_store(R"(<soundParams arpeggiatorGate="9"/>)", "soundParams", false);
 		expect(without.arp.has_value()).to_be_false();
 	});
@@ -90,7 +91,7 @@ describe param_codec("a param element read into a store", ${
 	});
 
 	it("reads a host chain's groups with its own names, and a kit's arp rate", _ {
-		const ParamRead read{.naming = &deluge::host::chains::kNaming, .arp = deluge::arp::Owner::KIT,
+		const ParamRead read{.naming = &deluge::host::chains::kNaming, .arp = deluge::note_devices::arp::params::Owner::Kit,
 		                     .up_to = deluge::project::kMaxSequenceLength, .plugins = nullptr};
 		DocParamManager store = new_store(read);
 		(void)decode_params(element_of(R"(<kitParams arpeggiatorRate="3"><delay rate="11"/><lpf frequency="12"/></kitParams>)",
@@ -99,7 +100,7 @@ describe param_codec("a param element read into a store", ${
 		expect(store.plugin).to_equal(deluge::plugin::kGlobalEffectable);
 		expect(base_of(store, gp::kDelayRate)).to_equal(11);
 		expect(base_of(store, gp::kLpfFrequency)).to_equal(12);
-		expect(base_value(0, *store.arp->find(deluge::arp::param::kRate))).to_equal(3);
+		expect(base_value(0, *store.arp->find(deluge::note_devices::arp::params::kRate))).to_equal(3);
 	});
 
 	it("holds a host chain's tempo automation absolute, in a new store and after a read", _ {

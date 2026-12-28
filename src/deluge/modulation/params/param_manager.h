@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection_summary.h"
 #include "project/owner_key.h"
@@ -96,11 +96,11 @@ public:
 	/// @brief A sound's collections: unpatched, patched, cables, then the sound's arp.
 	Error setupWithPatching();
 	/// @brief An unpatched set, then the arp's set of @p arp where the owner holds an arp (a kit's own arp).
-	Error setupUnpatched(std::optional<deluge::arp::Owner> arp = std::nullopt);
+	Error setupUnpatched(std::optional<deluge::note_devices::arp::params::Owner> arp = std::nullopt);
 	/// @brief A MIDI clip's collections: its CC collection, then its arp's set.
 	Error setupMIDI();
 	/// @brief The arp's set alone (a MIDI or gate kit row's): it does not count as a main collection.
-	Error setupArpOnly(deluge::arp::Owner arp);
+	Error setupArpOnly(deluge::note_devices::arp::params::Owner arp);
 
 	/// @brief Take the collections of @p made, a manager made for this one (a default, a preset's), emptying it. This
 	/// manager keeps its own expression set if it has one, else takes @p made's.

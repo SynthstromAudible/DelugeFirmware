@@ -14,7 +14,7 @@ add_subdirectory(serialization) # deluge_serialization: the document tree and it
 add_subdirectory(plugin) # deluge_plugin: the host–plugin contract's interface
 add_subdirectory(plugin/resources) # deluge_resources: the shared resource provider and the desktop seams (not the device)
 add_subdirectory(effects) # deluge_effects: the effects' words, state and codec
-add_subdirectory(arp) # deluge_arp: the arpeggiator's param table and the values an arp plays by
+add_subdirectory(note_devices/arp) # deluge_note_devices_arp: the arpeggiator's params (deluge.note_devices.arp.params)
 add_subdirectory(instruments/classic) # deluge_instruments_classic: the Deluge instrument's state, words and codec
 add_subdirectory(host/chains) # deluge_host_chains: the host chain's param table and pages
 add_subdirectory(host/memory) # deluge_host_memory: the host's render-tier memory

@@ -1,5 +1,5 @@
 #include "model/project_bridge/setting_projection.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/arp_param_set.h"
@@ -553,7 +553,7 @@ std::optional<plugin::ParamId> hostParam(std::string_view path) {
 	if (!path.starts_with(kPrefix)) {
 		return std::nullopt;
 	}
-	return arp::find_by_setting_name(path.substr(kPrefix.size()));
+	return note_devices::arp::params::find_by_setting_name(path.substr(kPrefix.size()));
 }
 
 /// @brief Set @p id's word on every arp set that plays @p owner's arp: the clip's own, or the row of the drum in every
@@ -759,7 +759,7 @@ Error applyArpSetting(::ArpeggiatorSettings& arp, const ArpOwner& owner, ::Song&
 			return Error::UNSPECIFIED;
 		}
 		// A host value is the engine's number: word + 2^31 for every value but the gate and the rate.
-		const int32_t word = arp::word_of_field(*id, *v);
+		const int32_t word = note_devices::arp::params::word_of_field(*id, *v);
 		arp.host_values.set(*id, word);
 		setHostWord(owner, song, *id, word);
 		return Error::NONE;

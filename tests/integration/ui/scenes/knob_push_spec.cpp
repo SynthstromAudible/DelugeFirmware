@@ -4,7 +4,7 @@
 // settings, knob mappings, chain views, reverb, stutter and text after every push. And the mod button's popup, as the
 // engine showed it.
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
@@ -580,14 +580,14 @@ describe knob_push("what a gold knob's push and a mod button do, from the record
 			for (deluge::project::ControllerMapping& m : record->controls.write()) {
 				if (m.control.button == 0) {
 					m.target = ParamTarget{.space = ParamSpace::ARP,
-					                       .id = m.control.knob == 1 ? deluge::arp::param::kGate : deluge::arp::param::kRate};
+					                       .id = m.control.knob == 1 ? deluge::note_devices::arp::params::kGate : deluge::note_devices::arp::params::kRate};
 				}
 			}
 			deluge::ui::scenes::spec::PopupCapture popups{deluge::ui::scenes::spec::PopupCapture::Mode::QUIET};
 			(void)deluge::edits::modKnobModeFor(side.mode_owner, 0);
 			const std::string shown = services::mod_button_popup(side.song->project, side.focus, 0, inputs_of(side, true));
-			expect(shown).to_equal(std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::arp::param::kGate))} + "\n"
-			                       + std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::arp::param::kRate))});
+			expect(shown).to_equal(std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::note_devices::arp::params::kGate))} + "\n"
+			                       + std::string{deluge::ui::l10n::text(services::arp_param_name(deluge::note_devices::arp::params::kRate))});
 		}
 		deluge::test::make_current(before);
 	});

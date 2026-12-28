@@ -16,8 +16,7 @@
  */
 
 #include "model/clip/instrument_clip.h"
-#include "arp/params.h"
-#include "arp/values.h"
+import deluge.note_devices.arp.params;
 #include "base/function_ref.h"
 #include "base/notify/message.h"
 #include "base/notify/outcome.h"
@@ -1920,7 +1919,7 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 		}
 	}
 	else if (newInstrument->type == OutputType::CV && paramManager.getArpParamSet() == nullptr) {
-		Error error = paramManager.setupArpOnly(deluge::arp::Owner::CLIP);
+		Error error = paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Clip);
 		if (error != Error::NONE) {
 			return error;
 		}
@@ -2037,7 +2036,7 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 
 	// A MIDI and a CV clip play one arp: its values cross a change between the two.
 	const auto isNonAudio = [](OutputType type) { return type == OutputType::MIDI_OUT || type == OutputType::CV; };
-	std::optional<deluge::arp::Values> carriedArp;
+	std::optional<deluge::note_devices::arp::params::Values> carriedArp;
 	if (isNonAudio(oldInstrument->type) && isNonAudio(newInstrument->type)) {
 		if (paramManager.getArpParamSet() != nullptr) {
 			carriedArp =
@@ -2065,8 +2064,8 @@ Error InstrumentClip::changeInstrument(ModelStackWithTimelineCounter* modelStack
 	deluge::contract::check(error == Error::NONE, "E039"_f);
 	if (carriedArp) {
 		if (ArpParamSet* arp = paramManager.getArpParamSet()) {
-			for (std::size_t i = 0; i < deluge::arp::kParamCount; ++i) {
-				arp->set_word(deluge::arp::id_at(i), carriedArp->words[i]);
+			for (std::size_t i = 0; i < deluge::note_devices::arp::params::kParamCount; ++i) {
+				arp->set_word(deluge::note_devices::arp::params::id_at(i), carriedArp->words[i]);
 			}
 		}
 	}
@@ -3154,7 +3153,7 @@ loadInstrument:
 			outputTypeWhileLoading = OutputType::KIT;
 			deluge::model::keepParamSetKeys(reader, docClip_->extras, kClipParamsKey);
 			mainKeysRead();
-			error = paramManager.setupUnpatched(deluge::arp::Owner::KIT);
+			error = paramManager.setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
 			if (error != Error::NONE) {
 				goto someError;
 			}
@@ -3326,7 +3325,7 @@ doReadBendRange:
 					// in 1.0?). Just create one now.
 					if (!instrumentWasLoadedByReferenceFromClip && output->type == OutputType::KIT) {
 
-						error = paramManager.setupUnpatched(deluge::arp::Owner::KIT);
+						error = paramManager.setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
 						if (error != Error::NONE) {
 							goto someError;
 						}
@@ -4363,7 +4362,8 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 				thisNoteRow->giveMidiCommandsToDrum();
 				// A gate drum's row holds its own arp's set, starting at its drum's values.
 				if (thisNoteRow->paramManager.getArpParamSet() == nullptr) {
-					const Error error = thisNoteRow->paramManager.setupArpOnly(deluge::arp::Owner::ROW);
+					const Error error =
+					    thisNoteRow->paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
 					if (error != Error::NONE) {
 						return error;
 					}
@@ -4445,7 +4445,7 @@ haveNoDrum:
 				// A MIDI or gate drum's row holds its own arp's set, starting at its drum's values.
 				else if (thisNoteRow->drum->type != DrumType::SOUND
 				         && thisNoteRow->paramManager.getArpParamSet() == nullptr) {
-					error = thisNoteRow->paramManager.setupArpOnly(deluge::arp::Owner::ROW);
+					error = thisNoteRow->paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
 					if (error != Error::NONE) {
 						return error;
 					}
@@ -4490,7 +4490,7 @@ haveNoDrum:
 		}
 		// A CV clip holds its arp's set alone.
 		else if (output->type == OutputType::CV && paramManager.getArpParamSet() == nullptr) {
-			Error error = paramManager.setupArpOnly(deluge::arp::Owner::CLIP);
+			Error error = paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Clip);
 			if (error != Error::NONE) {
 				return error;
 			}

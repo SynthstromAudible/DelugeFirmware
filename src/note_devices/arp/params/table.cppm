@@ -1,44 +1,44 @@
-#pragma once
+
+module;
+
+#include "plugin/types/param.h"
 
 /// @file
 /// @brief The arpeggiator's params: the sixteen values every arp plays by, one table for every owner. A param is named
 ///        `project::ParamTarget{ParamSpace::ARP, id}` on any owner, with its id from this table.
-
-#include "plugin/types/param.h"
+export module deluge.note_devices.arp.params:table;
 
 import std.compat;
 
-namespace deluge::arp {
+export namespace deluge::note_devices::arp::params {
 
 /// @brief The arp's param ids, dense from 0 in its table's order.
-namespace param {
-inline constexpr plugin::ParamId kGate{0};
-inline constexpr plugin::ParamId kRate{1};
-inline constexpr plugin::ParamId kRhythm{2};
-inline constexpr plugin::ParamId kSequenceLength{3};
-inline constexpr plugin::ParamId kChordPolyphony{4};
-inline constexpr plugin::ParamId kRatchetAmount{5};
-inline constexpr plugin::ParamId kNoteProbability{6};
-inline constexpr plugin::ParamId kBassProbability{7};
-inline constexpr plugin::ParamId kSwapProbability{8};
-inline constexpr plugin::ParamId kGlideProbability{9};
-inline constexpr plugin::ParamId kReverseProbability{10};
-inline constexpr plugin::ParamId kChordProbability{11};
-inline constexpr plugin::ParamId kRatchetProbability{12};
-inline constexpr plugin::ParamId kSpreadVelocity{13};
-inline constexpr plugin::ParamId kSpreadGate{14};
-inline constexpr plugin::ParamId kSpreadOctave{15};
-} // namespace param
+constexpr plugin::ParamId kGate{0};
+constexpr plugin::ParamId kRate{1};
+constexpr plugin::ParamId kRhythm{2};
+constexpr plugin::ParamId kSequenceLength{3};
+constexpr plugin::ParamId kChordPolyphony{4};
+constexpr plugin::ParamId kRatchetAmount{5};
+constexpr plugin::ParamId kNoteProbability{6};
+constexpr plugin::ParamId kBassProbability{7};
+constexpr plugin::ParamId kSwapProbability{8};
+constexpr plugin::ParamId kGlideProbability{9};
+constexpr plugin::ParamId kReverseProbability{10};
+constexpr plugin::ParamId kChordProbability{11};
+constexpr plugin::ParamId kRatchetProbability{12};
+constexpr plugin::ParamId kSpreadVelocity{13};
+constexpr plugin::ParamId kSpreadGate{14};
+constexpr plugin::ParamId kSpreadOctave{15};
 
 /// How many params an arp has.
-inline constexpr std::size_t kParamCount = 16;
+constexpr std::size_t kParamCount = 16;
 
 /// @brief Who holds an arp. Only a kit's own arp starts somewhere else: its gate starts fully open.
 enum class Owner : uint8_t {
-	SOUND, ///< a synth track's arp, or a sound kit row's
-	KIT,   ///< a kit's own arp
-	ROW,   ///< a MIDI or gate kit row's
-	CLIP,  ///< a MIDI or CV clip's
+	Sound, ///< a synth track's arp, or a sound kit row's
+	Kit,   ///< a kit's own arp
+	Row,   ///< a MIDI or gate kit row's
+	Clip,  ///< a MIDI or CV clip's
 };
 
 /// @brief One row of the arp's table.
@@ -51,7 +51,9 @@ struct Param {
 	bool unsigned_field{true};
 };
 
-namespace detail {
+} // namespace deluge::note_devices::arp::params
+
+namespace deluge::note_devices::arp::params::detail {
 constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
 
@@ -68,30 +70,32 @@ constexpr Param unsigned_row(plugin::ParamId id, std::string_view file_name, std
 constexpr Param signed_row(plugin::ParamId id, std::string_view file_name, std::string_view setting_name) {
 	return {.info = {.id = id, .file_name = file_name}, .setting_name = setting_name, .unsigned_field = false};
 }
-} // namespace detail
+} // namespace deluge::note_devices::arp::params::detail
+
+export namespace deluge::note_devices::arp::params {
 
 /// @brief The arp's params, by id.
-inline constexpr std::array<Param, kParamCount> kParams{
-    detail::signed_row(param::kGate, "arpGate", "gate"),
-    detail::signed_row(param::kRate, "arpRate", "rate"),
-    detail::unsigned_row(param::kRhythm, "rhythm", "rhythm"),
-    detail::unsigned_row(param::kSequenceLength, "sequenceLength", "sequenceLength"),
-    detail::unsigned_row(param::kChordPolyphony, "chordPolyphony", "chordPolyphony"),
-    detail::unsigned_row(param::kRatchetAmount, "ratchetAmount", "ratchetAmount"),
-    detail::unsigned_row(param::kNoteProbability, "noteProbability", "noteProbability", detail::kMax),
-    detail::unsigned_row(param::kBassProbability, "bassProbability", "bassProbability"),
-    detail::unsigned_row(param::kSwapProbability, "swapProbability", "swapProbability"),
-    detail::unsigned_row(param::kGlideProbability, "glideProbability", "glideProbability"),
-    detail::unsigned_row(param::kReverseProbability, "reverseProbability", "reverseProbability"),
-    detail::unsigned_row(param::kChordProbability, "chordProbability", "chordProbability"),
-    detail::unsigned_row(param::kRatchetProbability, "ratchetProbability", "ratchetProbability"),
-    detail::unsigned_row(param::kSpreadVelocity, "spreadVelocity", "spreadVelocity"),
-    detail::unsigned_row(param::kSpreadGate, "spreadGate", "spreadGate"),
-    detail::unsigned_row(param::kSpreadOctave, "spreadOctave", "spreadOctave"),
+constexpr std::array<Param, kParamCount> kParams{
+    detail::signed_row(kGate, "arpGate", "gate"),
+    detail::signed_row(kRate, "arpRate", "rate"),
+    detail::unsigned_row(kRhythm, "rhythm", "rhythm"),
+    detail::unsigned_row(kSequenceLength, "sequenceLength", "sequenceLength"),
+    detail::unsigned_row(kChordPolyphony, "chordPolyphony", "chordPolyphony"),
+    detail::unsigned_row(kRatchetAmount, "ratchetAmount", "ratchetAmount"),
+    detail::unsigned_row(kNoteProbability, "noteProbability", "noteProbability", detail::kMax),
+    detail::unsigned_row(kBassProbability, "bassProbability", "bassProbability"),
+    detail::unsigned_row(kSwapProbability, "swapProbability", "swapProbability"),
+    detail::unsigned_row(kGlideProbability, "glideProbability", "glideProbability"),
+    detail::unsigned_row(kReverseProbability, "reverseProbability", "reverseProbability"),
+    detail::unsigned_row(kChordProbability, "chordProbability", "chordProbability"),
+    detail::unsigned_row(kRatchetProbability, "ratchetProbability", "ratchetProbability"),
+    detail::unsigned_row(kSpreadVelocity, "spreadVelocity", "spreadVelocity"),
+    detail::unsigned_row(kSpreadGate, "spreadGate", "spreadGate"),
+    detail::unsigned_row(kSpreadOctave, "spreadOctave", "spreadOctave"),
 };
 
 /// @brief The rows' descriptors alone, for a host that reads params by descriptor.
-inline constexpr std::array<plugin::ParamInfo, kParamCount> kParamInfos = [] {
+constexpr std::array<plugin::ParamInfo, kParamCount> kParamInfos = [] {
 	std::array<plugin::ParamInfo, kParamCount> infos{};
 	for (std::size_t i = 0; i < kParamCount; ++i) {
 		infos[i] = kParams[i].info;
@@ -115,7 +119,7 @@ inline constexpr std::array<plugin::ParamInfo, kParamCount> kParamInfos = [] {
 /// @param owner Who holds the arp.
 /// @param id    An arp param id, below kParamCount.
 [[nodiscard]] constexpr int32_t default_value(Owner owner, plugin::ParamId id) {
-	if (owner == Owner::KIT && id == param::kGate) {
+	if (owner == Owner::Kit && id == kGate) {
 		return detail::kMax;
 	}
 	return row(id).info.default_value;
@@ -145,7 +149,7 @@ inline constexpr std::array<plugin::ParamInfo, kParamCount> kParamInfos = [] {
 
 /// @brief Whether @p id is the rhythm, whose popup shows the rhythm's name rather than a number.
 [[nodiscard]] constexpr bool is_rhythm(plugin::ParamId id) {
-	return id == param::kRhythm;
+	return id == kRhythm;
 }
 
 /// @brief The word an arp element's attribute @p field holds for @p id: the unsigned rows hold word + 2^31.
@@ -158,4 +162,4 @@ inline constexpr std::array<plugin::ParamInfo, kParamCount> kParamInfos = [] {
 	return word_of_field(id, word);
 }
 
-} // namespace deluge::arp
+} // namespace deluge::note_devices::arp::params

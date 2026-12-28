@@ -16,8 +16,7 @@
  */
 
 #include "processing/players/sound_player.h"
-#include "arp/params.h"
-#include "arp/values.h"
+import deluge.note_devices.arp.params;
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/output.h"
@@ -125,9 +124,9 @@ bool reads(const S& sources, const ParamCollection& collection) {
 	return found;
 }
 
-arp::Values values_of(const PlayedSetCore& set) {
-	arp::Values values;
-	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+note_devices::arp::params::Values values_of(const PlayedSetCore& set) {
+	note_devices::arp::params::Values values;
+	for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; i++) {
 		values.words[i] = set.value(static_cast<int32_t>(i));
 	}
 	return values;
@@ -315,7 +314,7 @@ void SoundPlayer::follow(const Position& at) {
 	}
 }
 
-arp::Values SoundPlayer::arp_values() const {
+note_devices::arp::params::Values SoundPlayer::arp_values() const {
 	return values_of(arp_);
 }
 
@@ -504,7 +503,7 @@ const ExpressionParamSet* TrackPlayer::expression() const {
 	return static_cast<const ExpressionParamSet*>(sources_.playing().expression.collection());
 }
 
-arp::Values TrackPlayer::arp_values() const {
+note_devices::arp::params::Values TrackPlayer::arp_values() const {
 	return values_of(arp_);
 }
 

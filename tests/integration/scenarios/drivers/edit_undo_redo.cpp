@@ -12,7 +12,7 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT base_value(0, *doc()) (undo does not restore the store scalar).
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -7890,7 +7890,7 @@ void playerBindTarget(Song* song) {
 			mismatches += (player.depth(c) != expected(cables, key, at)) ? 1 : 0;
 		}
 		if (ArpParamSet* arp = manager.getArpParamSet()) {
-			for (int32_t k = 0; k < static_cast<int32_t>(deluge::arp::kParamCount); k++) {
+			for (int32_t k = 0; k < static_cast<int32_t>(deluge::note_devices::arp::params::kParamCount); k++) {
 				mismatches += (player.arp_values().words[k] != expected(*arp, k, at)) ? 1 : 0;
 			}
 		}

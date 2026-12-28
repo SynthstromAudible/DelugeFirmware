@@ -7,7 +7,7 @@
 ///
 /// @note The SPEC may include `ui/scenes/menu/`; the library may not (`scripts/check_layer_rules.py`).
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "plugin/types/param.h"
@@ -93,7 +93,7 @@ const ParamInfo* row_of(ParamRef ref) {
 	case deluge::ui::scenes::bind::ParamTable::CHAIN:
 		return deluge::plugin::find_param(deluge::host::chains::kParams, *ref.id);
 	case deluge::ui::scenes::bind::ParamTable::ARP:
-		return deluge::plugin::find_param(deluge::arp::kParamInfos, *ref.id);
+		return deluge::plugin::find_param(deluge::note_devices::arp::params::kParamInfos, *ref.id);
 	}
 	return nullptr;
 }

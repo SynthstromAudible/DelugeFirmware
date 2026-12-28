@@ -1,4 +1,4 @@
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
@@ -81,8 +81,8 @@ describe controls("a sound's mod knobs as model records", ${
 			<modKnob controlsParam="arpGate" /><modKnob controlsParam="arpRate" />
 			<modKnob controlsParam="arpRate" patchAmountFromSource="lfo1" /></modKnobs></sound>)", "sound");
 		const auto controls = decode_controls(sound, deluge::instruments::classic::kNaming);
-		expect(target_at(controls, 0, 0)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kGate}});
-		expect(target_at(controls, 0, 1)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::arp::param::kRate}});
+		expect(target_at(controls, 0, 0)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::note_devices::arp::params::kGate}});
+		expect(target_at(controls, 0, 1)).to_equal(std::optional{ParamTarget{.space = ParamSpace::ARP, .id = deluge::note_devices::arp::params::kRate}});
 		expect(target_at(controls, 1, 0))
 		    .to_equal(std::optional{engine(*deluge::instruments::classic::cable_depth_id(
 		        deluge::instruments::classic::PatchSource::LfoGlobal1, ip::kArpRate))});

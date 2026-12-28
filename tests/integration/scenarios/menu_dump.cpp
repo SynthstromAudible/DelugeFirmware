@@ -128,7 +128,7 @@
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
@@ -212,7 +212,7 @@ const deluge::plugin::ParamInfo* param_info(const deluge::ui::scenes::bind::Targ
 		table = deluge::host::chains::kParams;
 		break;
 	case ParamTable::ARP:
-		table = deluge::arp::kParamInfos;
+		table = deluge::note_devices::arp::params::kParamInfos;
 		break;
 	}
 	return deluge::plugin::find_param(table, target.param);

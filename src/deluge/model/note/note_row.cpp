@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/note_row.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -3236,7 +3236,8 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 	// drum's values.
 	else if (newDrum != nullptr && paramManager.getArpParamSet() == nullptr) {
 		// If there was no RAM, we're really in trouble.
-		deluge::contract::check(paramManager.setupArpOnly(deluge::arp::Owner::ROW) == Error::NONE, "E010"_f);
+		deluge::contract::check(paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row) == Error::NONE,
+		                        "E010"_f);
 		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.host_values);
 	}
 

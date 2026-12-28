@@ -25,7 +25,7 @@
 ///     `origin/main:src/deluge/gui/views/view.cpp`): no example compares its text with main's. The filter-aware naming
 ///     half of the context IS driven, below.
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
@@ -785,7 +785,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		// The lower knob of the current mode on the arp's gate
 		const deluge::project::ModKnobControl lower{.button = mode, .knob = 0};
 		const deluge::project::ParamTarget gate{.space = deluge::project::ParamSpace::ARP,
-		                                        .id = deluge::arp::param::kGate};
+		                                        .id = deluge::note_devices::arp::params::kGate};
 		bool placed = false;
 		for (deluge::project::ControllerMapping& mapping : record->controls.write()) {
 			if (mapping.control == lower) {
@@ -797,7 +797,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			record->controls.write().push_back({.control = lower, .target = gate});
 		}
 		ArpParamSet& arp = *f.clip->paramManager.getArpParamSet();
-		const int32_t before = arp.word(deluge::arp::param::kGate);
+		const int32_t before = arp.word(deluge::note_devices::arp::params::kGate);
 		const std::vector<int32_t> others = param_snapshot(f.clip->paramManager);
 
 		KnobRig rig;
@@ -806,7 +806,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		rig.knobs.set_mod_region();
 		DirectCtx c{1000};
 		expect(rig.knobs.handle(gold_turn(EncoderRole::GoldLower, 5), c.ctx).handled).to_be_true();
-		expect(arp.word(deluge::arp::param::kGate)).not_().to_equal(before);
+		expect(arp.word(deluge::note_devices::arp::params::kGate)).not_().to_equal(before);
 		expect(param_snapshot(f.clip->paramManager)).to_equal(others);
 	});
 

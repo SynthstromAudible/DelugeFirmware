@@ -57,7 +57,7 @@
 ///       Unlike the arpeggiator's, `randomizer` is a `Layout::Horizontal` page, so `randomizer_lock` sets
 ///       `Node::selection_is_toggle` -- see its own definition below and `node.h`'s doc.
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -99,71 +99,73 @@ inline constexpr Node randomizer_lock = with_affect_entire(with_column_art(
 // `RandomizerUnpatchedParam::isRelevant`
 // (`origin/main:src/deluge/gui/menu_item/randomizer/randomizer_unpatched_param.h`) -- the non-global ids need the
 // arpeggiator on, the three global ones do not.
-DELUGE_RANDOMIZER_PARAM(spread_gate, SpreadGate, ArpSpreadGateMenuTitle, deluge::arp::param::kSpreadGate,
+DELUGE_RANDOMIZER_PARAM(spread_gate, SpreadGate, ArpSpreadGateMenuTitle, deluge::note_devices::arp::params::kSpreadGate,
                         param_shows::kRandomizer, Hint::Bar);
 DELUGE_RANDOMIZER_MIDI(spread_gate_midi, SpreadGate, ArpSpreadGateMenuTitle, "arpeggiator/spreadGate", Hint::Bar);
 
 // `RandomizerSoundOnlyUnpatchedParam::isRelevant`
 // (`origin/main:src/deluge/gui/menu_item/randomizer/randomizer_unpatched_param.h`).
-DELUGE_RANDOMIZER_PARAM(spread_octave, SpreadOctave, ArpSpreadOctaveMenuTitle, deluge::arp::param::kSpreadOctave,
-                        param_shows::kRandomizerSoundOnly, Hint::Bar);
+DELUGE_RANDOMIZER_PARAM(spread_octave, SpreadOctave, ArpSpreadOctaveMenuTitle,
+                        deluge::note_devices::arp::params::kSpreadOctave, param_shows::kRandomizerSoundOnly, Hint::Bar);
 DELUGE_RANDOMIZER_MIDI(spread_octave_midi, SpreadOctave, ArpSpreadOctaveMenuTitle, "arpeggiator/spreadOctave",
                        Hint::Bar);
 
 /// A global id, so with the arp off too; not on a MIDI or gate drum row, which the kit's own effects keep selected.
-inline constexpr Node spread_velocity =
-    with_relevant(with_short_column_label(param(sid(deluge::ui::l10n::TextId::SpreadVelocity),
-	                                            arp_param(deluge::arp::param::kSpreadVelocity), Hint::Bar, ParamShows{},
-	                                            sid(deluge::ui::l10n::TextId::SpreadVelocityMenuTitle))),
-	              relevance::not_non_audio_drum_row);
+inline constexpr Node spread_velocity = with_relevant(
+    with_short_column_label(param(sid(deluge::ui::l10n::TextId::SpreadVelocity),
+	                              arp_param(deluge::note_devices::arp::params::kSpreadVelocity), Hint::Bar,
+	                              ParamShows{}, sid(deluge::ui::l10n::TextId::SpreadVelocityMenuTitle))),
+    relevance::not_non_audio_drum_row);
 DELUGE_RANDOMIZER_MIDI(spread_velocity_midi, SpreadVelocity, SpreadVelocityMenuTitle, "arpeggiator/spreadVelocity",
                        Hint::Bar);
 
-DELUGE_RANDOMIZER_PARAM(ratchet_amount, NumberOfRatchets, ArpRatchetsMenuTitle, deluge::arp::param::kRatchetAmount,
-                        param_shows::kRandomizer, Hint::Bar);
+DELUGE_RANDOMIZER_PARAM(ratchet_amount, NumberOfRatchets, ArpRatchetsMenuTitle,
+                        deluge::note_devices::arp::params::kRatchetAmount, param_shows::kRandomizer, Hint::Bar);
 DELUGE_RANDOMIZER_MIDI(ratchet_amount_midi, NumberOfRatchets, ArpRatchetsMenuTitle, "arpeggiator/ratchetAmount",
                        Hint::Bar);
 
 DELUGE_RANDOMIZER_PARAM(ratchet_probability, RatchetProbability, ArpRatchetProbabilityMenuTitle,
-                        deluge::arp::param::kRatchetProbability, param_shows::kRandomizer, Hint::Percent);
+                        deluge::note_devices::arp::params::kRatchetProbability, param_shows::kRandomizer,
+                        Hint::Percent);
 DELUGE_RANDOMIZER_MIDI(ratchet_probability_midi, RatchetProbability, ArpRatchetProbabilityMenuTitle,
                        "arpeggiator/ratchetProbability", Hint::Percent);
 
 // `RandomizerNonKitSoundUnpatchedParam::isRelevant`
 // (`origin/main:src/deluge/gui/menu_item/randomizer/randomizer_unpatched_param.h`).
 DELUGE_RANDOMIZER_PARAM(chord_polyphony, ChordPolyphony, ArpChordPolyphonyMenuTitle,
-                        deluge::arp::param::kChordPolyphony, param_shows::kRandomizerNonKit, Hint::Bar);
+                        deluge::note_devices::arp::params::kChordPolyphony, param_shows::kRandomizerNonKit, Hint::Bar);
 DELUGE_RANDOMIZER_MIDI(chord_polyphony_midi, ChordPolyphony, ArpChordPolyphonyMenuTitle, "arpeggiator/chordPolyphony",
                        Hint::Bar);
 
 DELUGE_RANDOMIZER_PARAM(chord_probability, ChordProbability, ArpChordProbabilityMenuTitle,
-                        deluge::arp::param::kChordProbability, param_shows::kRandomizerNonKit, Hint::Percent);
+                        deluge::note_devices::arp::params::kChordProbability, param_shows::kRandomizerNonKit,
+                        Hint::Percent);
 DELUGE_RANDOMIZER_MIDI(chord_probability_midi, ChordProbability, ArpChordProbabilityMenuTitle,
                        "arpeggiator/chordProbability", Hint::Percent);
 
 DELUGE_RANDOMIZER_PARAM(note_probability, NoteProbability, NoteProbabilityMenuTitle,
-                        deluge::arp::param::kNoteProbability, ParamShows{}, Hint::Percent);
+                        deluge::note_devices::arp::params::kNoteProbability, ParamShows{}, Hint::Percent);
 DELUGE_RANDOMIZER_MIDI(note_probability_midi, NoteProbability, NoteProbabilityMenuTitle, "arpeggiator/noteProbability",
                        Hint::Percent);
 
 DELUGE_RANDOMIZER_PARAM(swap_probability, SwapProbability, ArpSwapProbabilityMenuTitle,
-                        deluge::arp::param::kSwapProbability, param_shows::kRandomizer, Hint::Percent);
+                        deluge::note_devices::arp::params::kSwapProbability, param_shows::kRandomizer, Hint::Percent);
 DELUGE_RANDOMIZER_MIDI(swap_probability_midi, SwapProbability, ArpSwapProbabilityMenuTitle,
                        "arpeggiator/swapProbability", Hint::Percent);
 
 DELUGE_RANDOMIZER_PARAM(bass_probability, BassProbability, ArpBassProbabilityMenuTitle,
-                        deluge::arp::param::kBassProbability, param_shows::kRandomizer, Hint::Percent);
+                        deluge::note_devices::arp::params::kBassProbability, param_shows::kRandomizer, Hint::Percent);
 DELUGE_RANDOMIZER_MIDI(bass_probability_midi, BassProbability, ArpBassProbabilityMenuTitle,
                        "arpeggiator/bassProbability", Hint::Percent);
 
 DELUGE_RANDOMIZER_PARAM(glide_probability, GlideProbability, ArpGlideProbabilityMenuTitle,
-                        deluge::arp::param::kGlideProbability, param_shows::kRandomizer, Hint::Percent);
+                        deluge::note_devices::arp::params::kGlideProbability, param_shows::kRandomizer, Hint::Percent);
 DELUGE_RANDOMIZER_MIDI(glide_probability_midi, GlideProbability, ArpGlideProbabilityMenuTitle,
                        "arpeggiator/glideProbability", Hint::Percent);
 
 // The one setting with no MIDI/CV twin (`reverseProbabilityMenu` in `origin/main:src/deluge/gui/ui/menus.cpp`).
 DELUGE_RANDOMIZER_PARAM(reverse_probability, ReverseProbability, ReverseProbabilityMenuTitle,
-                        deluge::arp::param::kReverseProbability, ParamShows{}, Hint::Percent);
+                        deluge::note_devices::arp::params::kReverseProbability, ParamShows{}, Hint::Percent);
 
 #undef DELUGE_RANDOMIZER_MIDI
 #undef DELUGE_RANDOMIZER_PARAM

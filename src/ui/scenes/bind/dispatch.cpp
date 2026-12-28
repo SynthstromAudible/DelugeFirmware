@@ -1,6 +1,6 @@
 #include "ui/scenes/bind/dispatch.h"
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 
 #include "effects/settings.h"
 #include "host/chains/params.h"
@@ -163,7 +163,7 @@ std::span<const plugin::ParamInfo> params_of(ParamTable table) {
 	case ParamTable::CHAIN:
 		return host::chains::kParams;
 	case ParamTable::ARP:
-		return arp::kParamInfos;
+		return note_devices::arp::params::kParamInfos;
 	}
 	return {};
 }

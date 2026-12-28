@@ -16,7 +16,7 @@
  */
 
 #include "io/midi/midi_follow.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -172,7 +172,7 @@ namespace {
 
 namespace ip = deluge::instruments::classic::param;
 namespace gp = deluge::host::chains::param;
-namespace ap = deluge::arp::param;
+namespace ap = deluge::note_devices::arp::params;
 using deluge::project::ParamScope;
 
 /// One factory binding: a CC, the param it follows, and on which half.

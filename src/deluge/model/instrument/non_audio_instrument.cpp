@@ -16,8 +16,7 @@
  */
 
 #include "model/instrument/non_audio_instrument.h"
-#include "arp/params.h"
-#include "arp/values.h"
+import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
@@ -63,16 +62,16 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 	if (activeClip) {
 		InstrumentClip* activeInstrumentClip = (InstrumentClip*)activeClip;
 		// The clip's arp plays its own set's values: its instrument's clip player's, where it plays them
-		if (const std::optional<deluge::arp::Values> played = clip_player().arp_values()) {
+		if (const std::optional<deluge::note_devices::arp::params::Values> played = clip_player().arp_values()) {
 			arpeggiator.play_by(*played);
 		}
 
 		if (activeInstrumentClip->arpSettings.mode != ArpMode::OFF) {
-			uint32_t gateThreshold = arpeggiator.values().unsigned_word(deluge::arp::param::kGate);
+			uint32_t gateThreshold = arpeggiator.values().unsigned_word(deluge::note_devices::arp::params::kGate);
 			// The arp's stored rate word is the knob, Q31.
 			uint32_t phaseIncrement =
 			    activeInstrumentClip->arpSettings.getPhaseIncrement(ArpeggiatorSettings::rate_from_knob(
-			        deluge::dsp::Q<31>::from_raw(arpeggiator.values()[deluge::arp::param::kRate])));
+			        deluge::dsp::Q<31>::from_raw(arpeggiator.values()[deluge::note_devices::arp::params::kRate])));
 
 			ArpReturnInstruction instruction;
 

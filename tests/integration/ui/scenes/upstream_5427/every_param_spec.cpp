@@ -10,7 +10,7 @@
 /// is the whole save and load, not the pure codec: the values are the bridge's to write. What it leaves out, each where
 /// `main` or next saves no value: see sound_saves(), and a MIDI clip's arp (its settings).
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
@@ -219,7 +219,7 @@ std::vector<NamedLane> lanes_of(Song& song) {
 		for (uint32_t dimension = 0; dimension < 3; ++dimension) {
 			at(project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{dimension});
 		}
-		for (uint32_t row = 0; arp_params && row < deluge::arp::kParamCount; ++row) {
+		for (uint32_t row = 0; arp_params && row < deluge::note_devices::arp::params::kParamCount; ++row) {
 			at(project::ParamSpace::ARP, deluge::plugin::ParamId{row});
 		}
 		for (const uint32_t cc : {1U, 7U, 74U, 119U}) {

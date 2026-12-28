@@ -16,7 +16,7 @@
  */
 
 #include "storage/storage_manager.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
@@ -511,7 +511,7 @@ paramManagerSetupError:
 		// Kit
 		else {
 			if (paramManager) {
-				error = paramManager->setupUnpatched(deluge::arp::Owner::KIT);
+				error = paramManager->setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
 				if (error != Error::NONE) {
 					goto paramManagerSetupError;
 				}

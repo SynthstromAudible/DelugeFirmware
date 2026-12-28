@@ -1,8 +1,7 @@
-// arp/params.h: one table for every arp, holding the numbers the arp's rows had in the tables they left: the Deluge
-// instrument's (a sound's arp) and the host chain's (a kit's arp), captured here, and the arp's host rows (a MIDI or CV
-// clip's arp, a MIDI or gate kit row's).
-#include "arp/params.h"
-#include "arp/values.h"
+// deluge.note_devices.arp.params: one table for every arp, holding the numbers the arp's rows had in the tables they
+// left: the Deluge instrument's (a sound's arp) and the host chain's (a kit's arp), captured here, and the arp's host
+// rows (a MIDI or CV clip's arp, a MIDI or gate kit row's).
+import deluge.note_devices.arp.params;
 
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -21,7 +20,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-namespace arp = deluge::arp;
+namespace arp = deluge::note_devices::arp::params;
 namespace classic = deluge::instruments::classic;
 namespace chains = deluge::host::chains;
 using deluge::plugin::ParamId;
@@ -69,7 +68,7 @@ int32_t host_default_word(std::size_t i) {
 } // namespace
 
 // clang-format off
-describe arp_params("arp/params.h", ${
+describe arp_params("deluge.note_devices.arp.params", ${
 	it("has sixteen dense ids in the host rows' order", _ {
 		expect(arp::kParams.size()).to_equal(deluge::plugin::kArpHostRows.size());
 		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
@@ -91,10 +90,10 @@ describe arp_params("arp/params.h", ${
 	it("starts each owner's arp where that owner's table did", _ {
 		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
 			const auto id = arp::id_at(i);
-			expect(arp::default_value(arp::Owner::SOUND, id)).to_equal(kSoundDefaults[i]);
-			expect(arp::default_value(arp::Owner::KIT, id)).to_equal(kKitDefaults[i]);
-			expect(arp::default_value(arp::Owner::CLIP, id)).to_equal(host_default_word(i));
-			expect(arp::default_value(arp::Owner::ROW, id)).to_equal(host_default_word(i));
+			expect(arp::default_value(arp::Owner::Sound, id)).to_equal(kSoundDefaults[i]);
+			expect(arp::default_value(arp::Owner::Kit, id)).to_equal(kKitDefaults[i]);
+			expect(arp::default_value(arp::Owner::Clip, id)).to_equal(host_default_word(i));
+			expect(arp::default_value(arp::Owner::Row, id)).to_equal(host_default_word(i));
 		}
 	});
 
@@ -121,18 +120,18 @@ describe arp_params("arp/params.h", ${
 
 	it("calls only the rhythm the rhythm", _ {
 		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
-			expect(arp::is_rhythm(arp::id_at(i))).to_equal(arp::id_at(i) == arp::param::kRhythm);
+			expect(arp::is_rhythm(arp::id_at(i))).to_equal(arp::id_at(i) == arp::kRhythm);
 		}
 	});
 
 	it("gives the engine an unsigned field as word + 2^31", _ {
 		arp::Values values;
-		values.set(arp::param::kRhythm, std::numeric_limits<int32_t>::min());
-		values.set(arp::param::kNoteProbability, std::numeric_limits<int32_t>::max());
-		expect(values.unsigned_word(arp::param::kRhythm)).to_equal(0u);
-		expect(values.unsigned_word(arp::param::kNoteProbability)).to_equal(0xFFFFFFFFu);
-		values.set(arp::param::kGate, -5);
-		expect(values[arp::param::kGate]).to_equal(-5);
+		values.set(arp::kRhythm, std::numeric_limits<int32_t>::min());
+		values.set(arp::kNoteProbability, std::numeric_limits<int32_t>::max());
+		expect(values.unsigned_word(arp::kRhythm)).to_equal(0u);
+		expect(values.unsigned_word(arp::kNoteProbability)).to_equal(0xFFFFFFFFu);
+		values.set(arp::kGate, -5);
+		expect(values[arp::kGate]).to_equal(-5);
 	});
 });
 // clang-format on

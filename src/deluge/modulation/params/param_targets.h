@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
@@ -37,7 +37,7 @@ namespace deluge::modulation::params {
 namespace shortcuts_detail {
 namespace ip = deluge::instruments::classic::param;
 namespace gp = deluge::host::chains::param;
-namespace ap = deluge::arp::param;
+namespace ap = deluge::note_devices::arp::params;
 using deluge::project::ParamTarget;
 [[nodiscard]] constexpr ParamTarget sound(deluge::plugin::ParamId id) {
 	return deluge::project::engine_target(id.value);

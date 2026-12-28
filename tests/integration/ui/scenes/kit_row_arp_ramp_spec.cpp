@@ -19,8 +19,7 @@
 /// @brief A kit's gate drum row ramps its arp rate by ticks alone: the row steps by ticks (a drum that is not a sound
 /// does not interpolate by samples), so the kit's tick of its rows' samples leaves the ramp where the ticks put it.
 
-#include "arp/params.h"
-#include "arp/values.h"
+import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -74,8 +73,8 @@ constexpr int32_t kRampStart = 0x20000000;
 
 /// The arp rate @p kit's clip player plays for @p row.
 int32_t rate_of(Kit& kit, const NoteRow& row) {
-	const std::optional<deluge::arp::Values> values = kit.clip_player().row_arp_values(row);
-	return values ? (*values)[deluge::arp::param::kRate] : 0;
+	const std::optional<deluge::note_devices::arp::params::Values> values = kit.clip_player().row_arp_values(row);
+	return values ? (*values)[deluge::note_devices::arp::params::kRate] : 0;
 }
 
 } // namespace

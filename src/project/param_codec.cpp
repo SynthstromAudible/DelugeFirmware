@@ -1,6 +1,5 @@
 #include "project/param_codec.h"
-#include "arp/element_names.h"
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/param_naming.h"
@@ -131,8 +130,9 @@ DocAutoParam* layered_lane(DocParamManager& store, const ParamRead& read, std::s
 		return nullptr;
 	}
 	const auto row =
-	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
-	return row != arp::kParams.end() ? store.arp->find(row->info.id) : nullptr;
+	    std::ranges::find(note_devices::arp::params::kParams, name,
+		                  [](const note_devices::arp::params::Param& param) { return param.info.file_name; });
+	return row != note_devices::arp::params::kParams.end() ? store.arp->find(row->info.id) : nullptr;
 }
 
 } // namespace
@@ -155,9 +155,11 @@ DocParamManager new_store(const ParamRead& read) {
 		}
 	}
 	if (read.arp) {
-		DocParamSet arp{.first = plugin::ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
-		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
-			set_base(arp.params[i], kUnownedBaseline, arp::default_value(*read.arp, arp::id_at(i)));
+		DocParamSet arp{.first = plugin::ParamId{0},
+		                .params = std::vector<DocAutoParam>(note_devices::arp::params::kParamCount)};
+		for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; ++i) {
+			set_base(arp.params[i], kUnownedBaseline,
+			         note_devices::arp::params::default_value(*read.arp, note_devices::arp::params::id_at(i)));
 		}
 		store.arp = std::move(arp);
 	}
@@ -214,7 +216,8 @@ std::expected<void, AutomationError> decode_params(const Value& element, const P
 			lane = engine_lane(store, row->id);
 		}
 		else if (store.arp) {
-			if (const plugin::ParamElementName* arp_row = plugin::find_element_name(arp::kElementNames, {}, key)) {
+			if (const plugin::ParamElementName* arp_row =
+			        plugin::find_element_name(note_devices::arp::params::kElementNames, {}, key)) {
 				lane = store.arp->find(arp_row->id);
 			}
 		}

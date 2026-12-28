@@ -29,7 +29,7 @@
 /// short-lived and `quick_exit`s, and tearing a `Song` down drags in `AudioEngine::killAllVoices`
 /// and the UI globals this header exists to avoid.
 
-#include "arp/params.h"
+import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "memory/heaps.h"
@@ -172,7 +172,7 @@ inline SongFixture make_cv_song() {
 	f.clip = detail::make_session_clip(f.song);
 
 	ParamManagerForTimeline params;
-	params.setupArpOnly(deluge::arp::Owner::CLIP); // a CV clip holds its arp's set alone
+	params.setupArpOnly(deluge::note_devices::arp::params::Owner::Clip); // a CV clip holds its arp's set alone
 	// `createNewInstrument` has no CV arm at all -- it falls through to `Kit`
 	// (`storage/storage_manager.cpp`); `createNewNonAudioInstrument` is the CV/MIDI one
 	// and is what `Song`'s own CV path uses.

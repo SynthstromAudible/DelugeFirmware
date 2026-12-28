@@ -1,4 +1,4 @@
-#include "arp/element_names.h"
+import deluge.note_devices.arp.params;
 #include "host/chains/element_names.h"
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
@@ -67,10 +67,10 @@ describe element_names("the names a param element gives each plugin's params", $
 
 	it("name all sixteen of the arp's params, each once", _ {
 		std::set<uint32_t> ids;
-		for (const plugin::ParamElementName& row : deluge::arp::kElementNames) {
+		for (const plugin::ParamElementName& row : deluge::note_devices::arp::params::kElementNames) {
 			ids.insert(row.id.value);
 		}
-		expect(ids.size()).to_equal(deluge::arp::kElementNames.size());
+		expect(ids.size()).to_equal(deluge::note_devices::arp::params::kElementNames.size());
 		expect(ids.size()).to_equal(std::size_t{16});
 	});
 });
