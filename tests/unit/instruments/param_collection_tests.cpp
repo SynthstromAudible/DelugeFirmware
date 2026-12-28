@@ -8,6 +8,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_descriptor.h"
 #include "modulation/params/param_node.h"
+#include "modulation/params/param_set.h"
 #include "param_contents.h"
 #include "song_files.h"
 #include <algorithm>
@@ -72,6 +73,8 @@ std::string kindName(Kind kind) {
 		return "expression";
 	case Kind::MIDI:
 		return "MIDI CCs";
+	case Kind::SEQUENCER:
+		return "sequencer";
 	default:
 		return std::format("kind {}", static_cast<int32_t>(kind));
 	}
@@ -119,6 +122,9 @@ std::vector<Lane> lanesOf(Song& song, Subject const& subject, bool create) {
 	     summary != subject.manager->paramCollectionsEnd(); ++summary) {
 		ParamCollection* collection = summary->paramCollection;
 		Kind kind = collection->getParamKind();
+		if (kind == Kind::SEQUENCER && static_cast<ParamSet*>(collection)->getNumParams() == 0) {
+			continue; // Nothing in it yet to automate
+		}
 		std::optional<int32_t> id = laneIdFor(kind);
 		if (!id) {
 			FAIL(std::format("{}'s {} collection has no parameter these tests automate: give its kind one in "
@@ -132,6 +138,15 @@ std::vector<Lane> lanesOf(Song& song, Subject const& subject, bool create) {
 		found.push_back({std::format("{} {}", subject.name, kindName(kind)), kind, subject.isAudio(), memory, param});
 	}
 	return found;
+}
+
+// The kinds of a manager's collections, in their slots' order.
+std::string layoutOf(ParamManager& manager) {
+	std::string text;
+	for (ParamCollectionSummary* summary = manager.summaries; summary != manager.paramCollectionsEnd(); ++summary) {
+		text += (text.empty() ? "" : ", ") + kindName(summary->paramCollection->getParamKind());
+	}
+	return text;
 }
 
 using Nodes = std::vector<std::pair<int32_t, int32_t>>; // Each node's position and value
@@ -185,6 +200,37 @@ std::vector<Subject> subjectsOf(Song& song) {
 			break;
 		default:
 			break;
+		}
+	}
+	return found;
+}
+
+// Each subject's collections' kinds, and the song's.
+std::string layoutsOf(Song& song) {
+	std::string text;
+	for (Subject const& subject : subjectsOf(song)) {
+		text += subject.name + ": " + layoutOf(*subject.manager) + "\n";
+	}
+	return text + "song: " + layoutOf(song.paramManager) + "\n";
+}
+
+// Every instrument clip's and sound kit row's collections, the sequencer's last of its main ones, before expression.
+// Not yet a CV clip's, which has only expression, and not an audio clip's or the song's, which have no arpeggiator.
+constexpr char const* kLayouts = "synth: unpatched sound, patched, patch cables, sequencer, expression\n"
+                                 "kit: unpatched global, sequencer\n"
+                                 "kit row: unpatched sound, patched, patch cables, sequencer, expression\n"
+                                 "audio: unpatched global\n"
+                                 "MIDI: MIDI CCs, sequencer, expression\n"
+                                 "CV: expression\n"
+                                 "song: unpatched global\n";
+
+// The subject's sequencer collection, if it has one, failing if it has more than one.
+ParamSet* sequencerOf(ParamManager& manager) {
+	ParamSet* found = nullptr;
+	for (ParamCollectionSummary* summary = manager.summaries; summary != manager.paramCollectionsEnd(); ++summary) {
+		if (summary->paramCollection->getParamKind() == Kind::SEQUENCER) {
+			CHECK_TEXT(found == nullptr, "a second sequencer collection");
+			found = static_cast<ParamSet*>(summary->paramCollection);
 		}
 	}
 	return found;
@@ -610,6 +656,96 @@ TEST(ParamCollectionTests, ChangingAClipsTypeAndBackRestoresEveryCollection) {
 	             listing().c_str());
 	change(midi);
 	STRCMP_EQUAL(("MIDI MIDI CCs:" + automated + "\nMIDI expression:" + automated + "\n").c_str(), listing().c_str());
+}
+
+// Each instrument clip, and each kit row with a sound, has a sequencer collection, empty for now, after its other main
+// collections and before any expression. A sound with expression then uses every slot its manager has.
+TEST(ParamCollectionTests, EachInstrumentClipAndSoundKitRowHasAnEmptySequencerCollection) {
+	Collections world;
+	STRCMP_EQUAL(kLayouts, layoutsOf(world.song()).c_str());
+	for (Subject const& subject : world.subjects()) {
+		ParamSet* sequencer = sequencerOf(*subject.manager);
+		if (sequencer != nullptr) {
+			CHECK_EQUAL_TEXT(0, sequencer->getNumParams(), subject.name.c_str());
+		}
+	}
+	CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, world.world.synth_clip->paramManager.numParamCollections());
+	CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, world.world.row->paramManager.numParamCollections());
+}
+
+// A clone of each clip has its own sequencer collection, in the same place as the original's.
+TEST(ParamCollectionTests, ACloneHasItsOwnSequencerCollection) {
+	Collections world;
+	std::vector<Subject> originals = world.subjects();
+	std::string wrong;
+	for (Clip* clip : {static_cast<Clip*>(world.world.synth_clip), static_cast<Clip*>(world.world.kit_clip),
+	                   static_cast<Clip*>(world.midi_clip), static_cast<Clip*>(world.cv_clip),
+	                   static_cast<Clip*>(world.world.audio_clip)}) {
+		Memory memory{};
+		ModelStackWithTimelineCounter* stack = world.clipStack(memory, clip);
+		CHECK(clip->clone(stack) == Error::NONE);
+		auto* clone = static_cast<Clip*>(stack->getTimelineCounter());
+		for (Subject const& copy : subjectsOfClone(originals, clip, clone)) {
+			Subject const& original = *std::ranges::find(originals, copy.name, &Subject::name);
+			if (layoutOf(*copy.manager) != layoutOf(*original.manager)) {
+				wrong +=
+				    std::format("{}: {}, not {}\n", copy.name, layoutOf(*copy.manager), layoutOf(*original.manager));
+			}
+			ParamSet* sequencer = sequencerOf(*copy.manager);
+			if (sequencer != nullptr && sequencer == sequencerOf(*original.manager)) {
+				wrong += copy.name + ": shares the original's sequencer collection\n";
+			}
+		}
+		clone->~Clip();
+		delugeDealloc(clone);
+	}
+	STRCMP_EQUAL("", wrong.c_str());
+}
+
+// Changing a synth's clip to a MIDI one and back gives it each output's collections, with one sequencer collection.
+TEST(ParamCollectionTests, ChangingAClipsTypeAndBackKeepsOneSequencerCollection) {
+	Collections world;
+	// Another clip of the synth, so the synth stays in the song while its first clip is MIDI.
+	world.world.addSynthClip();
+	InstrumentClip* clip = world.world.synth_clip;
+	bool already_in_song = false;
+	auto* midi = static_cast<Instrument*>(world.song().getNonAudioInstrumentToSwitchTo(
+	    OutputType::MIDI_OUT, Availability::INSTRUMENT_UNUSED, 0, -1, &already_in_song));
+	CHECK(midi != nullptr);
+	if (!already_in_song) {
+		world.song().addOutput(midi);
+	}
+	auto change = [&](Instrument* to) {
+		Memory memory{};
+		CHECK(clip->changeInstrument(world.clipStack(memory, clip), to, nullptr, InstrumentRemoval::NONE)
+		      == Error::NONE);
+		return layoutOf(clip->paramManager);
+	};
+	STRCMP_EQUAL("MIDI CCs, sequencer, expression", change(midi).c_str());
+	STRCMP_EQUAL("unpatched sound, patched, patch cables, sequencer, expression", change(world.world.synth).c_str());
+	STRCMP_EQUAL("MIDI CCs, sequencer, expression", change(midi).c_str());
+}
+
+// A saved song loads back with each sequencer collection, from memory and from a card.
+TEST(ParamCollectionTests, ASavedSongLoadsBackWithItsSequencerCollections) {
+	Collections world;
+	std::string text = save(world.song());
+	Song* loaded = load(text);
+	CHECK(loaded != nullptr);
+	std::string from_memory = layoutsOf(*loaded);
+	loaded->~Song();
+	delugeDealloc(loaded);
+	STRCMP_EQUAL(kLayouts, from_memory.c_str());
+
+	firmware_host::CardIn card;
+	CHECK(card.mounted == Error::NONE);
+	saveToCard(world.song(), "SONGS/SONG001.XML");
+	loaded = loadFromCard("SONGS/SONG001.XML");
+	CHECK(loaded != nullptr);
+	std::string from_card = layoutsOf(*loaded);
+	loaded->~Song();
+	delugeDealloc(loaded);
+	STRCMP_EQUAL(kLayouts, from_card.c_str());
 }
 
 // A saved song loads back with every collection's automation.

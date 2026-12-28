@@ -350,11 +350,13 @@ channels and its echo filter with the instrument input tests.
 ## Parameter collections
 
 A clip's parameters, and a kit row's, are held in collections: a sound's unpatched and patched parameters, its patch
-cables and its expression, a kit's or an audio output's own parameters, and a MIDI clip's CCs. Many operations go
-through every collection a clip's parameters hold. `param_collection_tests.cpp` automates a parameter in every
+cables and its expression, a kit's or an audio output's own parameters, a MIDI clip's CCs, and the sequencer's
+collection, which every synth, kit and MIDI clip and every sound kit row has, empty for now, for the parameters which
+change what plays rather than how it sounds. Many operations go through every collection a clip's parameters hold. `param_collection_tests.cpp` automates a parameter in every
 collection of a synth's clip, a kit's clip and its row, a MIDI clip, a CV clip and an audio clip, then runs each
 operation and checks every collection. A collection of a kind the tests give no parameter fails them all
-(`laneIdFor()`), so a new collection is checked by every test once it's given one.
+(`laneIdFor()`), so a new collection is checked by every test once it's given one; only the sequencer's, while it has no
+parameters, is passed over.
 
 | Test | Shows |
 | --- | --- |
@@ -374,6 +376,10 @@ operation and checks every collection. A collection of a kind the tests give no 
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
 | `EveryCollectionsAutomationLoadsBackFromACard` | The same, saved to a card and loaded from it as the song save and load screens do |
+| `EachInstrumentClipAndSoundKitRowHasAnEmptySequencerCollection` | Each synth, kit and MIDI clip and each sound kit row has one sequencer collection, with no parameters, last of its main collections and before expression; a CV clip, an audio clip and the song have none. A sound with expression then uses all five of its manager's slots |
+| `ACloneHasItsOwnSequencerCollection` | A clone of each clip has its own sequencer collection, where the original has one |
+| `ChangingAClipsTypeAndBackKeepsOneSequencerCollection` | A synth clip changed to MIDI, back, and to MIDI again has each output's collections, with one sequencer collection each time |
+| `ASavedSongLoadsBackWithItsSequencerCollections` | A song saved to memory, and to a card, loads back with each sequencer collection |
 | `EveryParametersAutomationAndExpressionInEveryClipAndTheSongLoadsBackFromACard` | Every parameter of every collection automated, with three nodes and a ramp: a synth's, a kit's, its row's drum's, an audio clip's, a MIDI clip's CCs 0 to 119 (`kNumRealCCNumbers`), each sound's, row's, MIDI and CV clip's expression (all three dimensions), each route, and the song's own parameters, its tempo given tempos in hundredths of a BPM. Saved to a card and loaded back, each value and node loads as saved. Only what nothing sets is left unautomated: a sound's volumes which only routes reach, and a kit's and an audio output's own tempo. The song's parameters load at their own values, not where their automation starts: a song loads into session playback, and only arrangement playback plays its automation (`Song::readFromFile()`). Presets keep neither automation nor expression, so this is where both are checked. |
 
 ## The arp's parameters

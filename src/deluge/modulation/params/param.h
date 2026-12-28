@@ -56,6 +56,8 @@ enum class Kind : int32_t {
 	PATCH_CABLE,
 	/// Parameter connected to an MPE expression axis
 	EXPRESSION,
+	/// Parameters which change what plays rather than how it sounds: the sequencer's and the arpeggiator's
+	SEQUENCER,
 };
 
 /// Integer type used for all Param enumerations.
