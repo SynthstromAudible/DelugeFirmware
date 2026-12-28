@@ -178,11 +178,11 @@ deluge::util::ModelRetireQueue modelRetired{renderDomain_};
 
 /// What the render must let go of before a retired object may be destroyed.
 struct RetireRequest {
-	Output* output = nullptr;  ///< a retired output (a SoundInstrument is a Sound; a Kit owns SoundDrums)
-	SoundDrum* drum = nullptr; ///< a retired drum
-	Clip* clip = nullptr;      ///< a retired clip
-	Song* song = nullptr;      ///< a retired song, no longer currentSong
-	uint64_t sequence = 0;     ///< its place in the order requests reach the render (see retireSequenceLetGo)
+	Output* output = nullptr; ///< a retired output (a SoundInstrument is a Sound; a Kit owns SoundDrums)
+	Drum* drum = nullptr;     ///< a retired drum
+	Clip* clip = nullptr;     ///< a retired clip
+	Song* song = nullptr;     ///< a retired song, no longer currentSong
+	uint64_t sequence = 0;    ///< its place in the order requests reach the render (see retireSequenceLetGo)
 };
 deluge::base::concurrency::SpscRing<RetireRequest, 64> retireRing;
 std::vector<RetireRequest> retireOverflow; ///< [interaction] requests the ring had no room for, re-pushed at reclaim
@@ -306,8 +306,8 @@ void letGo(const RetireRequest& r) {
 	if (r.clip != nullptr) {
 		letGoOfClip(r.clip);
 	}
-	if (r.drum != nullptr) {
-		letGoOfSound(*r.drum);
+	if (r.drum != nullptr && r.drum->type == DrumType::SOUND) {
+		letGoOfSound(*static_cast<SoundDrum*>(r.drum)); // a gate or MIDI drum has no sound to let go of
 	}
 	if (r.output != nullptr) {
 		if (r.output->type == OutputType::SYNTH) {
@@ -329,6 +329,7 @@ void letGo(const RetireRequest& r) {
 /// [interaction] Retired objects destroyed while the render could still reach them: a Sound still in the registry
 /// when its destroy ran, i.e. before the render let go of it. Must stay 0; see AudioEngine::retireViolations().
 std::size_t retireViolations_ = 0;
+std::size_t retireHandovers_ = 0;
 
 /// [interaction] Whether the render can still reach @p sound through the Sound registry.
 bool stillRegistered(Sound* sound) {
@@ -373,6 +374,7 @@ void pushOrOverflow(const RetireRequest& r) {
 /// left to the Song/Clip deletion work, and until then it freezes rather than corrupt the list.
 void handOver(RetireRequest r, void* object, void (*destroy)(void*)) {
 	deluge::contract::check(deluge_tier_current() == DELUGE_TIER_INTERACTION, "E473"_f);
+	++retireHandovers_;
 	const bool renderHasRun = renderDomain_.audio_epoch() != 0;
 	if (!renderHasRun) {
 		letGo(r);
@@ -2413,16 +2415,18 @@ void republish_without(const void* object, bool republish_tracks = true) {
 }
 } // namespace
 
-void retire(SoundDrum* drum) {
+void retire(Drum* drum) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// A drum is named only by its kit's rows in the table: one the table does not name leaves it as it is
 	republish_without(drum, deluge::model::published_tracks_name(drum));
 	handOver(RetireRequest{.drum = drum}, drum, [](void* p) {
-		auto* d = static_cast<SoundDrum*>(p);
-		checkLetGoBeforeDestroy(nullptr, d);
+		auto* d = static_cast<Drum*>(p);
+		if (d->type == DrumType::SOUND) {
+			checkLetGoBeforeDestroy(nullptr, static_cast<SoundDrum*>(d));
+		}
 		void* memory = dynamic_cast<void*>(d);
-		d->~SoundDrum();
+		d->~Drum();
 		delugeDealloc(memory);
 	});
 }
@@ -2569,6 +2573,10 @@ void reclaimRetired() {
 
 std::size_t retireViolations() {
 	return retireViolations_;
+}
+
+std::size_t retireHandovers() {
+	return retireHandovers_;
 }
 
 #ifdef DELUGE_HOST

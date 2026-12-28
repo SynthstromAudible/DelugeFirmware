@@ -14,6 +14,7 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/drum_pool.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -21,6 +22,7 @@
 #include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/doc_drum.h"
 #include "project/drum_type.h"
@@ -268,6 +270,25 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		expect(entry).not_().to_be_null();
 		expect(entry != nullptr ? entry->drum_of(deluge::project::KitRowId{999}) : nullptr)
 		    .to_equal(static_cast<Drum*>(nullptr));
+	});
+
+	it("hands a gate drum a removed row let go of to the retire list", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		(void)spec::add_drum<GateDrum>(f);
+		const deluge::project::KitRowId row = row_of(a);
+		expect(published_entry(f, *kit)).not_().to_be_null();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		{
+			deluge::model::RecordOperation operation{f.song}; // the drum is hibernated at its end
+			const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Fresh};
+			deluge::edits::writes::remove_kit_row(ctx, *kit, row);
+		}
+		expect(f.song->live.drum_hibernation.holds(row)).to_be_true();
+		const std::size_t before = AudioEngine::retireHandovers();
+		f.song->live.drum_hibernation.let_go(*f.song, row);
+		expect(AudioEngine::retireHandovers()).to_equal(before + 1);
 	});
 
 	it("marks the MIDI mapping index stale when the rows are reordered", _ {
