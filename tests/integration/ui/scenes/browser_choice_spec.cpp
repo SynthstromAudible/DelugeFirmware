@@ -44,12 +44,12 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
+#include "playback/playback_handler.h"
 #include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
@@ -487,58 +487,43 @@ struct ShellRig {
 	bool browser_on_stack() { return scene_on_stack(shell, browser::kBrowserSceneKind); }
 };
 
-/// @brief A real `ShellHostUI` over the real registry -- the rig for the example that reaches the browser host
-///        through the guest's own input path and tick.
-///
-/// `menu_actions_spec.cpp`'s `GuestRig`, with the browser opened over the menu. **A local guest, not
-/// the `shellHostUI` global**: `boot_wiring_spec.cpp` reads that global at 11+ sites and the driver
-/// supports an all-in-one-process mode, so a scene left on its stack is a real contamination path.
-///
-/// @note `opened()` calls the real `wireShellGuestServices()`, which installs into the **global**
-///       guest's shell rather than into this one (`wireShellGuestServices` in `gui/ui/shell_guest_services.cpp`).
-///       That is documented as idempotent, so re-running it is a re-seed and not a second set.
+/// @brief The app's own shell with the browser opened over the menu over the clip view -- the rig for the example
+///        that reaches the browser host through the board's input path and the shell's tick.
 struct GuestRig {
+	spec::UiStackGuard ui_guard;
+	spec::GlobalGuestGuard guest_guard;
 	SongRig model;
-	deluge::ui::shell::SceneRegistry reg = scene_registry();
-	deluge::gui::ui::ShellRuntime runtime{reg, deluge::ui::shell::kDelugeBoard, deluge_profile()};
-	deluge::gui::ui::ShellHostUI ui{runtime};
-	uint32_t clock = 0;
 
 	GuestRig(const GuestRig&) = delete;
 	GuestRig& operator=(const GuestRig&) = delete;
 	GuestRig() = default;
 
-	~GuestRig() {
-		while (ui.shell().stack().depth() > 0) {
-			ui.shell().stack().pop(SceneKind::Null);
-		}
-		menu_scene().reset_process_state(); // each example starts with the rows a boot has
-	}
+	~GuestRig() { menu_scene().reset_process_state(); } // each example starts with the rows a boot has
 
-	/// `ShellRig::open_browser`'s two halves through the guest's own door.
+	/// `ShellRig::open_browser`'s two halves, over the clip view as the device always has a root beneath a menu.
 	bool open() {
 		select_language();
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::file0_selector, model.ctx());
-		ui.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
-		return ui.opened();
+		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
+		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::ui::scenes::spec::stage({});
+		return openUI(&shellHostUI);
 	}
 
-	/// One tick of the GUEST: the shell's tick, then the guest's polls.
-	void guest_step() { (void)ui.timerCallback(); }
+	/// One tick of the shell, with the polls after it.
+	void guest_step() { deluge::ui::test::root_input::tick(); }
 
-	/// @brief Press and release the enter pad through the guest's own hook -- which is the point:
-	///        `ShellHostUI::padAction` only queues, and a tick is what routes.
-	void press_enter(void (GuestRig::*tick)()) {
+	/// @brief Press and release the enter pad on the board -- which is the point: the ui pass only queues it, and a
+	///        tick is what routes.
+	void press_enter() {
 		const Pad p = pad_for(deluge::ui::widgets::grid::kTextKeyboardEnter);
-		(void)ui.padAction(p.x, p.y, 64);
-		(this->*tick)();
-		(void)ui.padAction(p.x, p.y, 0);
-		(this->*tick)();
-		(this->*tick)();
+		deluge::ui::test::root_input::pad(p.x, p.y, 64);
+		deluge::ui::test::root_input::pad(p.x, p.y, 0);
+		guest_step();
 	}
 
-	bool browser_on_stack() { return scene_on_stack(ui.shell(), browser::kBrowserSceneKind); }
+	bool browser_on_stack() { return scene_on_stack(shellHostUI.shell(), browser::kBrowserSceneKind); }
 };
 
 /// @brief A `Shell` over a MIDI song, on the MIDI device definition browser.
@@ -952,7 +937,7 @@ describe browser_choice_host("gui::ui's browser host, performing on the press", 
 		expect(spy.dispatches).to_equal(1);
 	});
 
-	it("claims once, on the press, through the guest's own input path and tick", _ {
+	it("claims once, on the press, through the board's input path and the shell's tick", _ {
 		CleanBrowser clean;
 		ClaimSpy spy;
 		ScratchCard card;
@@ -963,7 +948,7 @@ describe browser_choice_host("gui::ui's browser host, performing on the press", 
 		}
 		expect(r.browser_on_stack()).to_be_true();
 		expect(spy.dispatches).to_equal(0);
-		r.press_enter(&GuestRig::guest_step);
+		r.press_enter();
 		expect(r.browser_on_stack()).to_be_true();
 		expect(spy.dispatches).to_equal(1);
 		expect(ClaimSpy::last_is_guest_claim_of("SAMPLES/OSC_A/A1.WAV", "A1")).to_be_true();
@@ -1579,7 +1564,8 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 	});
 
 	it("claims RECORD from the global RECORD while the sample browser is frontmost", _ {
-		// `SampleBrowser::buttonAction` answers `DEALT_WITH`, so `Buttons`' RECORD tail never arms recording.
+		// `SampleBrowser::buttonAction` takes RECORD to open the recorder, so `Buttons`' RECORD tail never arms
+		// recording; with the browser and its recorder gone, RECORD is the global one again.
 		CleanBrowser clean;
 		ClaimSpy spy;
 		ScratchCard card;
@@ -1596,11 +1582,24 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, false)).to_equal(ActionResult::DEALT_WITH);
-		// The browser goes, and any notice over it: a popup stays above the scene that raised it.
-		shellHostUI.shell().stack().pop(shellHostUI.shell().stack().input_top().kind());
-		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, false))
-		    .to_equal(ActionResult::NOT_DEALT_WITH); // the menu beneath leaves it to the global RECORD
+		using deluge::ui::shell::ButtonId;
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
+		deluge::ui::test::root_input::button(ButtonId::Record, true);
+		deluge::ui::test::root_input::button(ButtonId::Record, false);
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
+		// The browser's RECORD opened the recorder over it.
+		auto& stack = shellHostUI.shell().stack();
+		expect(stack.input_top().kind()).to_equal(deluge::ui::scenes::recorder::kRecorderSceneKind);
+		// The recorder and the browser go, and the recorder's take is ended.
+		stack.remove(deluge::ui::scenes::recorder::kRecorderSceneKind);
+		stack.remove(browser::kBrowserSceneKind);
+		spec::settle_torn_down_take();
+		deluge::ui::test::root_input::button(ButtonId::Record, true);
+		deluge::ui::test::root_input::button(ButtonId::Record, false);
+		expect(playbackHandler.recording).not_().to_equal(RecordingMode::OFF); // the global RECORD armed it
+		deluge::ui::test::root_input::button(ButtonId::Record, true); // and a second tap ends it
+		deluge::ui::test::root_input::button(ButtonId::Record, false);
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 	});
 
 	it("claims RECORD's press, and only its press, from the global RECORD while the recorder is frontmost", _ {
@@ -1624,8 +1623,11 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 			deluge::ui::test::root_input::tick();
 		}
 		expect(deluge::ui::scenes::recorder::recorder_scene().recording()).to_be_true();
-		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, true)).to_equal(ActionResult::DEALT_WITH);
-		expect(shellHostUI.buttonAction(deluge::hid::button::RECORD, false)).to_equal(ActionResult::NOT_DEALT_WITH);
+		using deluge::ui::shell::ButtonId;
+		deluge::ui::test::root_input::button(ButtonId::Record, true);
+		expect(deluge::ui::scenes::recorder::recorder_scene().stopping()).to_be_true(); // the press is ending the take
+		deluge::ui::test::root_input::button(ButtonId::Record, false);
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF); // and its release armed nothing
 		// The press ended the take; tear the stack down so the recorder is ended rather than left armed, and settle it.
 		while (shellHostUI.shell().stack().depth() > 0) {
 			shellHostUI.shell().stack().pop(SceneKind::Null);

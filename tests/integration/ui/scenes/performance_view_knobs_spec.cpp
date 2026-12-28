@@ -11,8 +11,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
@@ -261,17 +259,15 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 
 	it("ends SAVE's hold on SAVE + KEYBOARD, so SAVE's release opens no song saver", _ {
 		PerformanceRig rig;
-		// SAVE as the device's button path takes it: the global controls hold it.
-		(void)Buttons::buttonAction(deluge::hid::button::SAVE, true);
-		PerformanceRig::tick();
+		// SAVE from the board: the global controls hold it.
+		using deluge::ui::shell::ButtonId;
+		deluge::ui::test::root_input::button(ButtonId::Save, true);
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)).to_be_true("SAVE holds");
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, true);
-		PerformanceRig::tick();
+		deluge::ui::test::root_input::button(ButtonId::Keyboard, true);
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::SaveHeld)).to_be_false();
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
-		(void)Buttons::buttonAction(deluge::hid::button::KEYBOARD, false);
-		(void)Buttons::buttonAction(deluge::hid::button::SAVE, false);
-		PerformanceRig::tick();
+		deluge::ui::test::root_input::button(ButtonId::Keyboard, false);
+		deluge::ui::test::root_input::button(ButtonId::Save, false);
 	});
 
 	it("saves on SAVE + KEYBOARD through the device's own button dispatch, and stays", _ {
@@ -325,11 +321,10 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 	it("shows the held column's param again when a gold knob moves it, and only then", _ {
 		PerformanceRig rig;
 		PerformanceRig::pad(0, 4, 127); // the song's low-pass frequency
-		// Through the root view: a turn that moves it shows it (the knob's popup is over it).
+		// From the board: a turn that moves it shows it (the knob's popup is over it).
 		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // the press's FX display taken down
 		(void)deluge::ports::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
-		deluge::gui::ui::shellRootView.modEncoderAction(1, 1);
-		PerformanceRig::tick();
+		deluge::ui::test::root_input::gold(1, 1);
 		expect(scene().state().fx_display.has_value()).to_be_true();
 		// The scene's half: a turn that leaves the held param where it was draws nothing (`getParameterValue`'s
 		// compare against the press's last reading).

@@ -58,6 +58,14 @@ inline void let_go() {
 	drive.step();
 }
 
+/// @brief A turn of gold knob @p which (0 the lower, 1 the upper) by @p offset.
+inline void gold(int32_t which, int32_t offset) {
+	deluge::test::ShellDrive drive;
+	drive.turn(which == 0 ? deluge::ui::widgets::core::EncoderRole::GoldLower
+	                      : deluge::ui::widgets::core::EncoderRole::GoldUpper,
+	           offset);
+}
+
 /// @brief A select turn of @p offset detents.
 inline void select(int32_t offset) {
 	deluge::test::ShellDrive drive;

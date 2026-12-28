@@ -248,7 +248,7 @@ struct LegacyViewGuard {
 	~LegacyViewGuard() {
 		for (const Square& sq : pressed) {
 			if (deluge::ports::note_edit::count() > 0) {
-				(void)root_input::pad(sq.x, sq.y, 0);
+				root_input::pad(sq.x, sq.y, 0);
 			}
 		}
 		// clears the note editor's remembered selection
@@ -303,7 +303,7 @@ struct LegacyViewGuard {
 		if (!deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			root_input::open();
 		}
-		(void)root_input::pad(x, y, 64);
+		root_input::pad(x, y, 64);
 		pressed.push_back({x, y});
 	}
 
@@ -342,35 +342,26 @@ void editor_pad(int32_t x, int32_t y, int32_t velocity) {
 	root_input::tick();
 }
 
-/// @brief A pad through the guest's own hook, which the note-row editor hands the clip, then the root's tick that
-///        takes it. @return Whether the guest dealt with it.
-bool row_editor_pad(int32_t x, int32_t y, int32_t velocity) {
-	const ActionResult result = shellHostUI.padAction(x, y, velocity);
-	root_input::tick();
-	return result == ActionResult::DEALT_WITH;
+/// @brief A pad on the board, which the note-row editor hands the clip, and the ticks that take it.
+void row_editor_pad(int32_t x, int32_t y, int32_t velocity) {
+	root_input::pad(x, y, velocity);
 }
 
-/// @brief The guest's vertical turn, which the menu hands the clip scene in a note mode, then the root's tick that
-///        takes it.
-ActionResult forward_vertical(int32_t offset) {
-	const ActionResult result = shellHostUI.verticalEncoderAction(offset);
-	root_input::tick();
-	return result;
+/// @brief A vertical turn on the board, which the menu hands the clip scene in a note mode, and the ticks that take
+///        it.
+void forward_vertical(int32_t offset) {
+	root_input::vertical(offset);
 }
 
-/// @brief The guest's horizontal turn, which the menu hands the clip scene in a note mode, then the root's tick
-///        that takes it.
-ActionResult forward_horizontal(int32_t offset) {
-	const ActionResult result = shellHostUI.horizontalEncoderAction(offset);
-	root_input::tick();
-	return result;
+/// @brief A horizontal turn on the board, which the menu hands the clip scene in a note mode, and the ticks that take
+///        it.
+void forward_horizontal(int32_t offset) {
+	root_input::horizontal(offset);
 }
 
-/// @brief A grid pad through the guest's own hook, which the menu hands the root, then the root's tick that takes it.
-ActionResult forward_grid_pad(int32_t x, int32_t y, int32_t velocity) {
-	const ActionResult result = shellHostUI.padAction(x, y, velocity);
-	root_input::tick();
-	return result;
+/// @brief A grid pad on the board, which the menu hands the root, and the ticks that take it.
+void forward_grid_pad(int32_t x, int32_t y, int32_t velocity) {
+	root_input::pad(x, y, velocity);
 }
 
 /// @brief The note mode @p root opened over the clip view, the clip view's scene opened first so it holds the clip.
@@ -471,7 +462,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		menu_scene().enter_submenu(nodes::note_editor_probability);
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 
-		(void)forward_vertical(0);
+		forward_vertical(1);
 
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
@@ -488,7 +479,7 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		legacy.press(0, 0);
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 
-		(void)forward_vertical(0);
+		forward_vertical(1);
 
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
@@ -636,14 +627,14 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 
-		expect(row_editor_pad(0, 0, 1)).to_be_true();
+		row_editor_pad(0, 0, 1);
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
 		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 		expect(menu_scene().menu_context().root).to_equal(Root::NoteRowEditor);
 
-		expect(row_editor_pad(0, 0, 0)).to_be_true();
+		row_editor_pad(0, 0, 0);
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_editor_root);
 		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
@@ -660,13 +651,13 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
 
-		expect(row_editor_pad(0, 0, 1)).to_be_true();
+		row_editor_pad(0, 0, 1);
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{2});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
 
-		expect(row_editor_pad(0, 0, 0)).to_be_true();
+		row_editor_pad(0, 0, 0);
 		expect(menu_scene().state().depth).to_equal(uint8_t{1});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_probability);
 		expect(note_mode()).to_equal(MenuNoteMode::NoteRowEditor);
@@ -683,7 +674,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		expect(row_editor_pad(0, 0, 1)).to_be_true();
+		row_editor_pad(0, 0, 1);
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_editor_root);
@@ -699,14 +690,14 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
-		expect(row_editor_pad(0, 0, 1)).to_be_true();
+		row_editor_pad(0, 0, 1);
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 
 		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::Auditioning);
 		deluge::gui::ui::shared_note_edit_session().end_auditions();
 		deluge::ui::scenes::spec::PopupCapture popups;
-		expect(row_editor_pad(0, 0, 0)).to_be_true();
+		row_editor_pad(0, 0, 0);
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(popups.last_popup()).to_equal(std::string{"Select Row"});
 	});
@@ -747,14 +738,14 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 		menu_scene().enter_submenu(nodes::note_row_probability);
 
-		expect(row_editor_pad(0, 0, 1)).to_be_true(); // the toggle: into the note item
+		row_editor_pad(0, 0, 1); // the toggle: into the note item
 		legacy.pressed.push_back({0, 0});
-		expect(row_editor_pad(1, 0, 1)).to_be_true(); // still holding: a re-read
+		row_editor_pad(1, 0, 1); // still holding: a re-read
 		legacy.pressed.push_back({1, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{deluge::project::kProbabilityValueCount});
 
-		expect(row_editor_pad(0, 0, 0)).to_be_true(); // one released, one held
+		row_editor_pad(0, 0, 0); // one released, one held
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{10});
 	});
@@ -772,7 +763,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		menu_scene().enter_submenu(nodes::note_row_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{5});
 
-		expect(row_editor_pad(kDisplayWidth + 1, 1, 1)).to_be_true();
+		row_editor_pad(kDisplayWidth + 1, 1, 1);
 
 		expect(deluge::ports::note_edit::selected_y().value_or(0)).to_equal(uint8_t{1});
 		expect(menu_scene().state().edit_int).to_equal(int32_t{legacy.row_at(1)->probabilityValue});
@@ -815,8 +806,11 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		menu_scene().enter_submenu(nodes::note_row_probability);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{5});
 
-		row->probabilityValue = 7; // behind the menu's back
-		(void)forward_vertical(0);
+		// The turn moves the editor to the row above, whose value is set behind the menu's back: the item shows it only
+		// if the turn re-reads.
+		NoteRow* above = legacy.row_at(1);
+		above->probabilityValue = 7;
+		forward_vertical(1);
 		expect(menu_scene().state().edit_int).to_equal(int32_t{7});
 	});
 
@@ -834,7 +828,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		kit->select_drum(other);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		expect(row_editor_pad(kDisplayWidth, 1, 1)).to_be_true();
+		row_editor_pad(kDisplayWidth, 1, 1);
 		expect(kit->selected_drum()).to_equal(other);
 	});
 
@@ -855,7 +849,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		expect(row_editor_pad(0, 1, 1)).to_be_true();
+		row_editor_pad(0, 1, 1);
 		legacy.pressed.push_back({0, 1});
 
 		expect(std::ssize(fx.clip->noteRows)).to_equal(rows);
@@ -877,7 +871,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		LegacyViewGuard::audition_row(1);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
 
-		(void)forward_vertical(1);
+		forward_vertical(1);
 		expect(fx.clip->yScroll).to_equal(int32_t{0});
 	});
 
@@ -893,7 +887,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		const auto colour = fx.clip->colourOffset();
 		HeldShift shift;
 
-		(void)forward_vertical(1);
+		forward_vertical(1);
 		expect(fx.clip->colourOffset()).to_equal(colour);
 	});
 
@@ -923,7 +917,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		deluge::ports::focus_knobs_on(fx.clip, false);
 		expect(knobs_move(deluge::model::owner_of(*row0))).to_be_true();
 
-		expect(row_editor_pad(kDisplayWidth + 1, 1, 1)).to_be_true();
+		row_editor_pad(kDisplayWidth + 1, 1, 1);
 
 		expect(kit->selected_drum()).to_equal(row1);
 		expect(knobs_move(deluge::model::owner_of(*row1))).to_be_true();
@@ -938,7 +932,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		legacy.add_note(0, /*pos=*/0, /*length=*/1, deluge::project::kProbabilityValueCount);
 		LegacyViewGuard::audition_row(0);
 		expect(open_note_mode(fx, Root::NoteRowEditor)).to_be_true();
-		expect(row_editor_pad(0, 0, 1)).to_be_true(); // the toggle: into the note root
+		row_editor_pad(0, 0, 1); // the toggle: into the note root
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
 
@@ -947,7 +941,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		root_input::tick();
 		// Nudged left from tick 0, the note wraps to the row's end (`nudgeNotes`' `newPos +=
 		// noteRowEffectiveLength`), which leaves square 0 empty.
-		(void)forward_horizontal(-1);
+		forward_horizontal(-1);
 
 		expect(menu_scene().state().depth).to_equal(uint8_t{0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_row_editor_root);
@@ -1031,8 +1025,8 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		kit->select_drum(other);
 		expect(menu_on_guest_stack()).to_be_false();
 
-		(void)root_input::pad(kDisplayWidth, 1, 64);
-		(void)root_input::pad(kDisplayWidth, 1, 0);
+		root_input::pad(kDisplayWidth, 1, 64);
+		root_input::pad(kDisplayWidth, 1, 0);
 		expect(kit->selected_drum()).to_equal(row_drum);
 	});
 
@@ -1082,11 +1076,11 @@ describe note_mode_reads_legacy_leg("each edited file's legacy arm with the menu
 		LegacyViewGuard::audition_row(0);
 		currentSong->changeFillMode(false);
 
-		(void)root_input::button(deluge::ui::shell::ButtonId::SyncScaling, true);
+		root_input::button(deluge::ui::shell::ButtonId::SyncScaling, true);
 		expect(currentSong->isFillModeActive()).to_be_false();
 		expect(deluge::gui::ui::shared_note_edit_session().readout().kind())
 		    .to_equal(std::optional{deluge::ui::scenes::services::ReadoutKind::Fill});
-		(void)root_input::button(deluge::ui::shell::ButtonId::SyncScaling, false);
+		root_input::button(deluge::ui::shell::ButtonId::SyncScaling, false);
 	});
 
 	it("the same press with the note-row editor open -- the note-editor arm: fill mode on, no popup", _ {
@@ -1189,14 +1183,14 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		set_row_direction(legacy, 5, SequenceDirection::FORWARD);
 		deluge::ports::select_shown_row(0);
 		expect(open_note_mode(fx, Root::Sound)).to_be_true();
-		(void)forward_grid_pad(kDisplayWidth + 1, 4, 64);
+		forward_grid_pad(kDisplayWidth + 1, 4, 64);
 		menu_scene().enter_submenu(nodes::sequence_direction);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::PINGPONG));
 
-		(void)forward_grid_pad(kDisplayWidth + 1, 4, 0);
-		(void)forward_grid_pad(kDisplayWidth + 1, 5, 64);
+		forward_grid_pad(kDisplayWidth + 1, 4, 0);
+		forward_grid_pad(kDisplayWidth + 1, 5, 64);
 		expect(menu_scene().state().enum_index).to_equal(static_cast<int32_t>(SequenceDirection::FORWARD));
-		(void)forward_grid_pad(kDisplayWidth + 1, 5, 0);
+		forward_grid_pad(kDisplayWidth + 1, 5, 0);
 	});
 
 	it("entered with no audition, a later audition does not move it off the clip", _ {

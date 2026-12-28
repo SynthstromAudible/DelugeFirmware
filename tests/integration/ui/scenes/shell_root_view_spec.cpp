@@ -26,11 +26,11 @@
 #include "gui/views/arranger_root.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
+#include "gui/views/clip_transition_running.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/keyboard_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
 #include "hid/display/oled.h"
 #include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
@@ -77,11 +77,13 @@
 #include "support/held_gestures.h"
 #include "support/keyboard_rig.h"
 #include "support/menu_context.h"
+#include "support/popup_capture.h"
 #include "support/root_input.h"
 #include "support/root_view_is.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
+#include "support/shell_drive.h"
 #include "support/shell_reach.h"
 #include "support/slicer_host_open.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -110,6 +112,7 @@
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/grid/mode_column.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -286,21 +289,6 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(shellRuntime().surfaces().owned_regions() == deluge::ui::scenes::menu_scene().pad_regions()).to_equal(true);
 		shellHostUI.closeNow();
 		expect(shellRuntime().surfaces().owned_regions() == root_only).to_equal(true);
-	});
-
-	it("hands input the menu passes down to the root scene alone, and stays under the menu", _ {
-		Guard guard;
-		Rig r;
-		expect(open_root(r)).to_be_true();
-		expect(open_menu_over(r)).to_be_true();
-		// A button the guest hands on to the root view (`rootViewButtonAction`), which is not the current UI: X held
-		// reaches the scene, whose mode word shows it, and the menu stays on top.
-		(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::X_ENC, true);
-		expect(audio_clip_scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeHoldingHorizontalEncoder);
-		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
-		expect(getCurrentUI() == &shellHostUI).to_equal(true);
-		(void)deluge::gui::ui::shellRootView.buttonAction(deluge::hid::button::X_ENC, false);
-		expect(audio_clip_scene().ui_mode()).to_equal(deluge::ui::scenes::audio_clip::kUiModeNone);
 	});
 
 	it("answers the legacy view's own traits: a clip screen with the clip's knobs, no triplets", _ {
@@ -618,12 +606,9 @@ bool open_keyboard_root(deluge::ui::test::keyboard::Rig& r) {
 	return opened;
 }
 
-/// @brief A button on the keyboard root as the board sends it: the hardware state first, then the view's handler.
+/// @brief A button on the keyboard root from the board.
 void keyboard_button(deluge::ui::shell::ButtonId b, bool on) {
-	namespace kb = deluge::ui::test::keyboard;
-	kb::legacy_hold(b, on);
-	(void)deluge::gui::ui::shellRootView.buttonAction(kb::legacy_button(b), on);
-	deluge::ui::test::root_input::tick();
+	deluge::ui::test::root_input::button(b, on);
 }
 
 /// @brief Ten pads on the keyboard root, along rows 2 and 3, pressed (@p on) or let go.
@@ -1365,21 +1350,20 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		currentSong->persistentView.songViewYScroll = 0;
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		expect(deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::tick();
 		// A second with no tick, then a section pad of the rows (row 7's clip): the tick that takes the press covers that
 		// second, and the session beneath must not count it on top of the press's own time.
 		AudioEngine::audioSampleTimer += 1000 * (kSampleRate / 1000);
-		(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth + 1, 7, 64);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
-		// The hold's timer, in milliseconds from now: `ClipLaunch::kSectionHoldMs` from the press, which the tick took
-		// at its own time; with the second before the press counted again it would already have run out.
+		deluge::ui::test::root_input::pad(kDisplayWidth + 1, 7, 64);
+		// The hold's timer, in milliseconds from now: `ClipLaunch::kSectionHoldMs` from the press, less the settle's
+		// few milliseconds since the tick took it; with the second before the press counted again it would already have
+		// run out.
 		const std::optional<uint32_t> due = session_scene().next_timer();
 		expect(due.has_value()).to_be_true();
 		if (due) {
-			expect(*due).to_equal(uint32_t{300});
+			expect(*due).to_be_between(uint32_t{300 - deluge::test::ShellDrive::kSettleMs}, uint32_t{300});
 		}
-		(void)deluge::gui::ui::shellRootView.padAction(kDisplayWidth + 1, 7, 0);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(kDisplayWidth + 1, 7, 0);
 	});
 
 	it("leaves no open asked for and no MIDI learn to the next song once the UIs are taken down for it", _ {
@@ -2203,14 +2187,13 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		// The value the editor shows: the param's at the knobs' region, which a turn with no pad held sets.
 		const auto shown = [&] { return deluge::ports::automation_facts().shown_knob(address).value_or(-1); };
 		const int32_t before = shown();
-		root().modEncoderAction(0, 3);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::gold(0, 3);
 		const int32_t turned = shown();
 		expect(turned).to_be_greater_than(before, "the knob as the current UI edits the param");
 		// The menu over the editor hands the gold knobs to the view (`forwardAutomationGoldTurn`).
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
 		expect(deluge::gui::ui::automationEditorTakesKnobs()).to_be_true();
-		shellHostUI.modEncoderAction(0, -5);
+		deluge::ui::test::root_input::gold(0, -5);
 		expect(shown()).to_be_less_than(turned, "the knob under the menu edits the param");
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
 		shellHostUI.closeNow();
@@ -2219,6 +2202,9 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 	// `main` re-arms its one screensaver on every button and encoder (`Screensaver::noteActivity`), the mod buttons,
 	// gold knobs and tempo encoder too, which legacy's `Buttons` and encoders hand the root before any `buttonAction`.
 	it("re-arms the shell's screensaver on a mod button, as main's input does", _ {
+		Guard guard;
+		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
+		expect(open_session_root()).to_equal(true);
 		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
 		const uint32_t saved_idle = shellHostUI.shell().screensaver_idle_ms();
 		constexpr uint32_t kSamplesPerMs = 44;
@@ -2226,21 +2212,22 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		const auto saver_showing = [&] { return stack().top().kind() == deluge::ui::shell::SceneKind::Screensaver; };
 
 		shellHostUI.shell().set_screensaver_idle_ms(1000);
+		const auto mod_tap = [] {
+			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Mod0, true);
+			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Mod0, false);
+		};
 		at_ms(0);
-		root().modButtonAction(0, true);
-		root().modButtonAction(0, false);
+		mod_tap();
 		at_ms(900);
-		root().modButtonAction(0, true);
-		root().modButtonAction(0, false);
+		mod_tap();
 		at_ms(1500);
-		(void)root().timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(saver_showing()).to_equal(false, "1000 ms idle from the press has not passed");
 		at_ms(2000);
-		(void)root().timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(saver_showing()).to_equal(true, "1000 ms idle from the press has passed");
 
-		root().modButtonAction(0, true);
-		root().modButtonAction(0, false);
+		mod_tap();
 		shellHostUI.shell().set_screensaver_idle_ms(saved_idle);
 		AudioEngine::audioSampleTimer = saved_timer;
 	});
@@ -2268,12 +2255,10 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		actionLogger.deleteAllLogs();
 		const int32_t before = shown();
 		expect(before).to_equal(int32_t{64}, "the param at its knob's top");
-		root().modEncoderAction(0, 3);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::gold(0, 3);
 		expect(shown()).to_equal(before, "a turn up moves nothing");
 		expect(actionLogger.firstAction[BEFORE] == nullptr).to_equal(true, "and files no step");
-		root().modEncoderAction(0, -3);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::gold(0, -3);
 		expect(shown()).to_be_less_than(before, "the turn down edits the arrangement's param");
 		expect(actionLogger.firstAction[BEFORE] != nullptr).to_equal(true, "the turn an undo step");
 		actionLogger.undo();
@@ -2763,8 +2748,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		open_arranger(side);
-		(void)deluge::gui::ui::shellRootView.padAction(1, 0, 64);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(1, 0, 64);
 		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(0);
@@ -2773,7 +2757,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		const Shown k = key();
 		expect(k.redraws).to_equal(1);
 		expect(k.popups.size()).to_equal(size_t{0});
-		(void)deluge::gui::ui::shellRootView.padAction(1, 0, 0);
+		deluge::ui::test::root_input::pad(1, 0, 0);
 	});
 
 	it("puts the tempo back on the arranger's screen while the knobs' stutter runs under a held instance", _ {
@@ -2782,8 +2766,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		open_arranger(side);
-		(void)deluge::gui::ui::shellRootView.padAction(1, 0, 64);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(1, 0, 64);
 		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::Stuttering);
 		const Shown t = tempo();
 		expect(t.redraws).to_equal(1);
@@ -2792,7 +2775,7 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		const Shown after = tempo();
 		expect(after.redraws).to_equal(0);
 		expect(after.popups.size()).to_equal(size_t{1});
-		(void)deluge::gui::ui::shellRootView.padAction(1, 0, 0);
+		deluge::ui::test::root_input::pad(1, 0, 0);
 	});
 
 	it("pops both up over an instrument clip's screen", _ {
@@ -2892,13 +2875,25 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 		expect(open_session_root()).to_equal(true);
 		(void)popup_texts();
 		const uint32_t before = timer_tick();
-		deluge::ui::test::session::legacy_hold(deluge::ui::shell::ButtonId::TapTempo, true);
-		(void)getCurrentUI()->buttonAction(deluge::ui::test::session::legacy_button(deluge::ui::shell::ButtonId::TapTempo), true);
-		turn();
-		deluge::ui::test::session::legacy_hold(deluge::ui::shell::ButtonId::TapTempo, false);
-		const std::vector<std::string> texts = popup_texts();
-		expect(texts.size()).to_equal(size_t{1});
-		expect(head(texts)).to_equal(std::string{"Swing: "});
+		// The session's own transition in runs out first: under it the session takes every turn, as legacy's
+		// transition modes did.
+		for (int32_t i = 0; i < 200 && deluge::gui::clip_transition_running(); i++) {
+			deluge::ui::test::root_input::tick();
+		}
+		expect(deluge::gui::clip_transition_running()).to_be_false();
+		// The popups as they are raised: the shell's tick takes a notice up as it runs.
+		deluge::ui::scenes::spec::PopupCapture shown;
+		{
+			// The press and the turn in one pass, the press first.
+			deluge::test::ShellDrive drive;
+			deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::TapTempo, true);
+			deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1);
+			deluge::test::ShellDrive::step();
+		}
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::TapTempo, false);
+		using Kind = deluge::ui::scenes::spec::PopupEvent::Kind;
+		expect(shown.count(Kind::POPUP)).to_equal(size_t{1});
+		expect(shown.last(Kind::POPUP).value_or(std::string{}).substr(0, 7)).to_equal(std::string{"Swing: "});
 		expect(timer_tick()).to_equal(before);
 	});
 

@@ -12,10 +12,9 @@
 ///   * **The model is poisoned with a value the transition cannot produce** where an example expects a write:
 ///     `RecordingMode::ARRANGEMENT` for the transport, `false` for the metronome the service turns on, `0x5EED`
 ///     for the BACK arm's cluster counter. If the service wrote nothing, the assertion sees the poison.
-///   * **The transport tail's examples also drive the firmware's own `Buttons::buttonAction`** (`hid/buttons.cpp`)
-///     from its own reset, capture what it produced, and compare the service against that capture. The arms that
-///     sit above the tail (SAVE, LOAD, SYNC_SCALING, BACK, SELECT_ENC, the metronome toggle) assert literal
-///     outcomes on the model and on the declared LEDs.
+///   * **Every example asserts literal outcomes** on the model and on the declared LEDs: the transport tail's
+///     (`PlaybackHandler`'s recording mode, the transport, the recording source) as much as the arms above it
+///     (SAVE, LOAD, SYNC_SCALING, BACK, SELECT_ENC, the metronome toggle).
 ///
 /// @par What this spec counts as uncovered
 ///
@@ -41,7 +40,7 @@
 ///
 /// `ActionLogger::allowedToDoReversion` asks `getCurrentUI() == getRootUI()`, which an empty stack answers false, so
 /// each example seats the session view with `seat_root`, the door that runs no view's `opened()`. The view
-/// claims none of the buttons the examples press, so `Buttons::buttonAction` hands each on to its transport tail.
+/// claims none of the buttons the examples press, so each reaches the transport tail.
 
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
@@ -50,7 +49,6 @@
 #include "deluge/deluge.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "hid/button.h"
 #include "io/midi/midi_device_manager.h"
 #include "libdeluge/control_surface.h"
 #include "ports/host_ports.h"
@@ -87,7 +85,6 @@
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
@@ -194,17 +191,6 @@ std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 		}
 	}
 	return {255, 255};
-}
-
-/// @brief The legacy `deluge::hid::Button` for @p b, via the same matrix cell.
-///
-/// `deluge::hid::button::fromXY` is legacy's own constructor (`hid/button.h`), so this is the one
-/// mapping and not a table.
-/// @param b The port's button id.
-/// @return Legacy's.
-deluge::hid::Button legacy_button(ButtonId b) {
-	const auto [x, y] = matrix_xy(b);
-	return deluge::hid::button::fromXY(x, y);
 }
 
 /// @brief A root scene that claims nothing, so `GlobalControls`'s root gate
@@ -324,33 +310,18 @@ struct GcRig {
 	playbackHandler.recording = RecordingMode::OFF;
 	playbackHandler.playbackState = 0;
 	playbackHandler.metronomeOn = false;
-	Buttons::recordButtonPressUsedUp = false;
 	// A tap an earlier example made would blink TAP_TEMPO until the run ends 1100 ms later.
 	AudioEngine::audioSampleTimer += 2000 * 44;
 	playbackHandler.endTapTempoRunWhenDue();
 	AudioEngine::audioSampleTimer = sample_timer;
 	preLoadedSong = nullptr;
-	// Legacy's own record combo really does start an output recording -- `buttonAction` (`hid/buttons.cpp`),
-	// reached when PLAY goes down with RECORD held and playback running -- and nothing in a spec
-	// process ever reaps it (`deluge::recording::slowRoutine` is not driven here). Left standing, it
-	// makes `AudioEngine::foregroundRecordingSource()` report `OUTPUT` for every later example,
-	// which suppresses the RECORD LED (`PlaybackHandler::setLedStates`) and flips the PLAY arm's
-	// first test (`buttonAction`). Cleared through the published seam, which is the same storage
-	// (`processing/engines/audio_engine.h`).
+	// The record combo really does start an output recording -- PLAY going down with RECORD held and playback
+	// running -- and nothing in a spec process ever reaps it (`deluge::recording::slowRoutine` is not driven here).
+	// Left standing, it makes `AudioEngine::foregroundRecordingSource()` report `OUTPUT` for every later example,
+	// which suppresses the RECORD LED and flips the PLAY arm's first test. Cleared through the published seam.
 	AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::NONE);
 	return playbackHandler.recording == RecordingMode::OFF && playbackHandler.playbackState == 0
-	       && !Buttons::recordButtonPressUsedUp && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE;
-}
-
-/// @brief Release every button legacy thinks is held, so one example's combo cannot leak into the
-///        next through `Buttons::buttonStates`.
-void release_all_legacy_buttons() {
-	for (ButtonId b : {ButtonId::Play, ButtonId::Record, ButtonId::Shift, ButtonId::TapTempo, ButtonId::Save,
-	                   ButtonId::Load, ButtonId::SyncScaling, ButtonId::SelectEnc, ButtonId::TempoEnc}) {
-		if (Buttons::isButtonPressed(legacy_button(b))) {
-			(void)Buttons::buttonAction(legacy_button(b), false);
-		}
-	}
+	       && AudioEngine::foregroundRecordingSource() == AudioInputChannel::NONE;
 }
 
 /// @brief The (id, on) pairs a `LedFrame` holds, resolved through `shell::led_is_on` at @p now_ms.
@@ -407,34 +378,20 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		(void)quiet_audio();
 	});
 
-	it("transport tail: toggles PlaybackHandler::recording exactly as legacy's own RECORD tap does", _ {
+	it("transport tail: a RECORD tap arms PlaybackHandler::recording, as PlaybackHandler::recordButtonPressed does", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		expect(fixture.song).not_().to_be_null();
 
-		// --- Legacy, from its own reset ---------------------------------------------------
-		release_all_legacy_buttons();
-		expect(reset_transport(100'000)).to_be_true();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
-		const RecordingMode legacy_result = playbackHandler.recording;
-		// Legacy moved: `PlaybackHandler::recordButtonPressed`.
-		expect(legacy_result).not_().to_equal(RecordingMode::OFF);
-
-		// --- Poison, so a port that writes nothing cannot inherit the answer ---------------
+		// Poison, so a port that writes nothing cannot keep the answer.
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
-		expect(playbackHandler.recording).to_equal(RecordingMode::ARRANGEMENT);
 
-		// --- The port, from its own reset --------------------------------------------------
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
 		rig.press(ButtonId::Record, true, 1'000);
 		rig.press(ButtonId::Record, false, 1'010);
-		const RecordingMode port_result = playbackHandler.recording;
-
-		expect(port_result).not_().to_equal(RecordingMode::OFF);
-		expect(port_result).to_equal(legacy_result);
+		// From OFF, `recordButtonPressed` arms a normal recording.
+		expect(playbackHandler.recording).to_equal(RecordingMode::NORMAL);
 	});
 
 	it("shows the threshold readout on a select turn with RECORD held, steps the mode while it is up, and RECORD's "
@@ -442,7 +399,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// `hid/encoder_input.cpp`'s RECORD-held arm ahead of the current UI's, and `Buttons::buttonAction`'s release:
 		// the readout up, the release cancels it and does nothing else.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -484,7 +440,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	   "and LEARN held", _ {
 		// `origin/main:src/deluge/hid/encoder_input.cpp` takes both ahead of the current UI: CLIP before RECORD.
 		using DeviceKind = bind::test::RecordingDeviceActions::Kind;
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::RecordingDeviceActions device;
 		rig.ports.device_actions = &device;
@@ -523,7 +478,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("arms nothing on RECORD's release in a UI mode RECORD refuses, as a MIDI RECORD does not", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_equal(true);
@@ -539,7 +493,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// The firmware's `Buttons::buttonAction` runs the tail after the current UI declines a button; with this service
 		// running it as well, PLAY would start the transport and stop it again.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		rig.gc.set_host_runs_tail(true);
@@ -561,27 +514,14 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(reset_transport(100'000)).to_be_true();
 	});
 
-	it("transport tail: suppresses the RECORD release after a PLAY press -- the record combo, both sides", _ {
+	it("transport tail: suppresses the RECORD release after a PLAY press -- the record combo", _ {
 		// `hid/buttons.cpp`'s `recordButtonPressUsedUp = true` on a PLAY press, read by
 		// the RECORD release arm. A single-press example cannot see it: it is only
 		// observable across two buttons.
 		static spec::SongFixture fixture = spec::make_synth_song();
 
-		// --- Legacy -----------------------------------------------------------------------
-		release_all_legacy_buttons();
-		expect(reset_transport(100'000)).to_be_true();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Play), true);
-		expect(Buttons::recordButtonPressUsedUp).to_be_true(); // set by the PLAY press (`Buttons::buttonAction`)
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
-		const RecordingMode legacy_result = playbackHandler.recording;
-		// The whole point: the release did NOT toggle recording on.
-		expect(legacy_result).to_equal(RecordingMode::OFF);
+		playbackHandler.recording = RecordingMode::ARRANGEMENT; // poison: the reset below must write OFF
 
-		playbackHandler.recording = RecordingMode::ARRANGEMENT;
-
-		// --- The port ---------------------------------------------------------------------
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -592,35 +532,22 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// PLAY (`hid/buttons.cpp`'s bit suppresses the RECORD release).
 		expect(rig.lowering.press_used_up(ButtonId::Record)).to_be_true();
 		rig.press(ButtonId::Record, false, 2'010);
-		const RecordingMode port_result = playbackHandler.recording;
-
-		expect(port_result).to_equal(RecordingMode::OFF);
-		expect(port_result).to_equal(legacy_result);
+		// The whole point: the release did NOT toggle recording on.
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 		expect(rig.gc.song_opens_total()).to_equal(uint32_t(0));
 	});
 
-	it("transport tail: shift+RECORD begins an output recording, both sides", _ {
+	it("transport tail: shift+RECORD begins an output recording", _ {
 		// `Buttons::buttonAction`'s RECORD press with no recording running and shift held
 		// (`origin/main:src/deluge/hid/buttons.cpp`, `audioRecorder.beginOutputRecording()`).
 		static spec::SongFixture fixture = spec::make_synth_song();
 
-		release_all_legacy_buttons();
-		expect(reset_transport(100'000)).to_be_true();
-		Buttons::commandToggleShift(true);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true);
-		const AudioInputChannel legacy_source = AudioEngine::foregroundRecordingSource();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
-		Buttons::commandToggleShift(false);
-		Buttons::clearShiftSticky();
-		expect(legacy_source).to_equal(AudioInputChannel::OUTPUT);
-
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
 		rig.press(ButtonId::Shift, true, 3'000);
 		rig.press(ButtonId::Record, true, 3'005);
-		expect(AudioEngine::foregroundRecordingSource()).to_equal(legacy_source);
+		expect(AudioEngine::foregroundRecordingSource()).to_equal(AudioInputChannel::OUTPUT);
 		rig.press(ButtonId::Record, false, 3'010);
 		rig.press(ButtonId::Shift, false, 3'015);
 		// The press was used up, so its release did not also arm recording.
@@ -628,32 +555,18 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(reset_transport(100'000)).to_be_true();
 	});
 
-	it("transport tail: PLAY with RECORD held starts playback and an output recording, both sides", _ {
+	it("transport tail: PLAY with RECORD held starts playback and an output recording", _ {
 		// `Buttons::buttonAction`'s PLAY arm: no recording running, so `playButtonPressed`, then
 		// `audioRecorder.beginOutputRecording()` once playback is running.
 		static spec::SongFixture fixture = spec::make_synth_song();
-
-		release_all_legacy_buttons();
-		expect(reset_transport(100'000)).to_be_true();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Play), true);
-		const bool legacy_playing = playbackHandler.playbackState != 0;
-		const AudioInputChannel legacy_source = AudioEngine::foregroundRecordingSource();
-		release_all_legacy_buttons();
-		if (playbackHandler.playbackState != 0) {
-			playbackHandler.endPlayback();
-		}
-		expect(legacy_playing).to_be_true();
-		expect(legacy_source).to_equal(AudioInputChannel::OUTPUT);
 
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
 		rig.press(ButtonId::Record, true, 4'000);
 		rig.press(ButtonId::Play, true, 4'005);
-		const bool port_playing = playbackHandler.playbackState != 0;
-		expect(port_playing).to_equal(legacy_playing);
-		expect(AudioEngine::foregroundRecordingSource()).to_equal(legacy_source);
+		expect(playbackHandler.playbackState).not_().to_equal(0u);
+		expect(AudioEngine::foregroundRecordingSource()).to_equal(AudioInputChannel::OUTPUT);
 		rig.press(ButtonId::Play, false, 4'010);
 		rig.press(ButtonId::Record, false, 4'015);
 		if (playbackHandler.playbackState != 0) {
@@ -662,23 +575,11 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(reset_transport(100'000)).to_be_true();
 	});
 
-	it("transport tail: a RECORD tap while resampling ends the recording instead of arming, both sides", _ {
+	it("transport tail: a RECORD tap while resampling ends the recording instead of arming", _ {
 		// `Buttons::buttonAction`'s RECORD release: `audioRecorder.isCurrentlyResampling()` ->
 		// `audioRecorder.endRecordingSoon(kInternalButtonPressLatency)`, else `recordButtonPressed()`.
 		static spec::SongFixture fixture = spec::make_synth_song();
 
-		release_all_legacy_buttons();
-		expect(reset_transport(100'000)).to_be_true();
-		expect(deluge::recording::beginOutputRecording()).to_be_true();
-		expect(deluge::recording::isCurrentlyResampling()).to_be_true();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true);
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
-		const bool legacy_still_capturing = deluge::recording::isCurrentlyResampling();
-		const RecordingMode legacy_mode = playbackHandler.recording;
-		expect(legacy_still_capturing).to_be_false();
-		expect(legacy_mode).to_equal(RecordingMode::OFF);
-
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -686,37 +587,23 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(deluge::recording::isCurrentlyResampling()).to_be_true();
 		rig.press(ButtonId::Record, true, 5'000);
 		rig.press(ButtonId::Record, false, 5'010);
-		expect(deluge::recording::isCurrentlyResampling()).to_equal(legacy_still_capturing);
-		expect(playbackHandler.recording).to_equal(legacy_mode);
+		expect(deluge::recording::isCurrentlyResampling()).to_be_false();
+		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 		expect(reset_transport(100'000)).to_be_true();
 	});
 
-	it("transport tail: does not toggle recording on a LONG press, both sides", _ {
-		// `hid/buttons.cpp`'s `< kShortPressTime`. Legacy measures
-		// `AudioEngine::audioSampleTimer` (`kSampleRate / 2` samples,
-		// `definitions_cxx.hpp`); the port measures milliseconds through
-		// `InputLowering::was_short_press` (500 ms, `InputLowering`'s short-press threshold). The two
-		// constants are the same duration, which is the mapping under test.
+	it("transport tail: does not toggle recording on a LONG press", _ {
+		// A tap is shorter than `InputLowering::was_short_press`'s 500 ms; a press held past it arms nothing.
 		static spec::SongFixture fixture = spec::make_synth_song();
 
-		release_all_legacy_buttons();
-		expect(reset_transport(100'000)).to_be_true();
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), true);
-		AudioEngine::audioSampleTimer += kSampleRate; // two short-press windows
-		(void)Buttons::buttonAction(legacy_button(ButtonId::Record), false);
-		const RecordingMode legacy_result = playbackHandler.recording;
-		expect(legacy_result).to_equal(RecordingMode::OFF);
+		playbackHandler.recording = RecordingMode::ARRANGEMENT; // poison: the reset below must write OFF
 
-		playbackHandler.recording = RecordingMode::ARRANGEMENT;
-
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
 		rig.press(ButtonId::Record, true, 3'000);
 		rig.press(ButtonId::Record, false, 3'000 + 2 * GlobalControls::kShortPressMs);
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
-		expect(playbackHandler.recording).to_equal(legacy_result);
 	});
 
 	it("transport tail: does not toggle recording on the release of a RECORD press a UI took", _ {
@@ -725,7 +612,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// stamped, long past).
 		static spec::SongFixture fixture = spec::make_synth_song();
 
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -739,7 +625,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// 500 ms a second press a UI takes. `main` judges the second release by the first press's stamp and toggles
 		// again; the port toggles only on the release of a press it took.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -760,7 +645,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// the transport tail entirely. `MidiLearn` owns those arms; this service declines rather than swallowing them,
 		// so a future routed `MidiLearn` still gets them.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -806,7 +690,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// returned `NOT_DEALT_WITH` (`Buttons::buttonAction` in `hid/buttons.cpp`), root or not.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -855,7 +738,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// the TAP_TEMPO LED with it, which the service declares rather than writes.
 		static spec::SongFixture fixture = spec::make_synth_song();
 
-		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		// Poison: a service that does nothing leaves the metronome off.
 		playbackHandler.metronomeOn = false;
@@ -886,7 +768,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// `if (on)`, which is inside the mode test -- so during a count-in the
 		// metronome toggle still runs and the tap does not. The count-in is playback's.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -932,7 +813,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// `hid/buttons.cpp`. The reads are the root's facts and the card's; what is asserted is the decision, since
 		// `commandDisplayTempo` itself only draws.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -960,7 +840,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("says the tempo automation was cleared when SHIFT and the tempo encoder's button are pressed", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_equal(true);
@@ -975,7 +854,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// Main's `SAVE` arm (`origin/main:src/deluge/gui/views/view.cpp`). The open itself is the host's; what is
 		// asserted is every decision above it.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -995,7 +873,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("SAVE/LOAD decision: KEYBOARD held refuses the hold over the performance view alone, as the root says it is", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1014,7 +891,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("SAVE/LOAD decision: does not open on a long press, and does not hold with shift or a type button", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1046,7 +922,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("SAVE/LOAD decision: refuses to save while overdubs are pending, with the popup string", _ {
 		// The `SAVE` arm's `hasAnyPendingNextOverdubs()` popup.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1062,7 +937,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("SAVE/LOAD decision: takes the clear-song branch on shift+LOAD and the hold branch otherwise", _ {
 		// The `LOAD` arm's press: `isShiftButtonPressed()` picks the clear-song branch, otherwise the hold branch.
 		static spec::SongFixture fixture = spec::make_synth_song();
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1088,7 +962,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// screen the arm takes its alert branch and writes nothing.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
@@ -1122,7 +995,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// The arm's `cant:` label.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1150,7 +1022,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// is the arm's "otherwise", which is.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::Fill);
@@ -1184,7 +1055,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// `allowedToDoReversion()` guard held.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		expect(reset_transport(100'000)).to_be_true();
 		actionLogger.deleteAllLogs();
 		// `ActionLogger::allowedToDoReversion` is
@@ -1224,7 +1094,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// own condition, so main always lands on `settingsRootMenu` (`SoundEditor::setup`'s `else` arm).
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1253,7 +1122,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// audition column lit.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1270,7 +1138,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// The arm's `RecordingMode::ARRANGEMENT` popup.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1289,7 +1156,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("LEDs: declares exactly Play, Record, the battery, TapTempo, SyncScaling, Save and Load, by identity", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1316,7 +1182,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	it("LEDs: tracks the model: playback, recording, metronome, sync scaling, and the two holds", _ {
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -1738,7 +1603,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
-		release_all_legacy_buttons();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
@@ -2006,7 +1870,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	// The service on a fake host: what each press asks the installed ports, in order, with no legacy state read.
 	it("on fakes: PLAY plays, starts an output recording with RECORD held, and ends one at the loop end", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2044,7 +1907,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: a short RECORD press arms recording, or ends the recording while resampling", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2066,7 +1928,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: the tempo encoder clears tempo automation with shift, shows the swing with TAP TEMPO, else the tempo", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2096,7 +1957,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: at the root, SHIFT+TAP TEMPO toggles the metronome, and TAP TEMPO taps as the feature row says", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2127,7 +1987,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: BACK undoes, or redoes with shift, only when the transport allows it", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2153,7 +2012,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: SYNC_SCALING holds fill while pressed when the feature row says FILL", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2172,7 +2030,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: SYNC_SCALING sets and clears the clip through the installed writes and keeps the history; a refused clip writes nothing", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2226,7 +2083,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: SAVE refuses while overdubs are pending, with the popup string, and opens nothing", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2254,7 +2110,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: the LEDs follow the transport's playback, recording and metronome", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		bind::test::FakeHost host;
 		const bind::Ports p = host.ports();
@@ -2290,7 +2145,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("on fakes: with no set installed, every press is handled as before and nothing is asked", _ {
-		release_all_legacy_buttons();
 		GcRig rig;
 		expect(reset_transport(100'000)).to_be_true();
 		rig.gc.set_ports(nullptr);

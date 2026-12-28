@@ -22,6 +22,7 @@
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
 
+#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_host_ui.h"
@@ -294,10 +295,30 @@ void latchMenuKitGlobalFxOnReentry() {
 	                         deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning));
 }
 
+namespace {
+
+/// @brief How `SoundEditor::buttonAction`'s UI-mode gates answer the held gestures now: LEARN's press acts only with
+///        nothing held, SELECT and BACK only with exactly one of five. The menu asks at each decision
+///        (`MenuScene::set_host_mode_gates`).
+menu::MenuScene::HostModeGates menuModeGates() {
+	// A record count-in or a stem export held a mode of its own in `main`, which neither gate names.
+	const bool engine = engine_mode_active();
+	using deluge::ports::view::held_only;
+	using deluge::ui::shell::Gesture;
+	const bool none = deluge::ports::view::none_held();
+	const bool selectAndBack = !engine
+	                           && (none || held_only(Gesture::Auditioning) || held_only(Gesture::NotesHeld)
+	                               || held_only(Gesture::AffectEntireHeld) || held_only(Gesture::Stuttering));
+	return {.learn = !engine && none, .select_and_back = selectAndBack};
+}
+
+} // namespace
+
 void wireShellKitGlobalShortcuts() {
 	deluge::ui::scenes::menu_scene().set_kit_global_shortcut_source(&kitGlobalShortcutContext);
 	deluge::ui::scenes::menu_scene().set_context_adopted_hook(&deluge::ports::publishMenuTarget);
 	deluge::ui::scenes::menu_scene().set_reentry_hook(&latchMenuKitGlobalFxOnReentry);
+	deluge::ui::scenes::menu_scene().set_host_mode_gates(&menuModeGates);
 }
 
 bool openMenu(Clip* clip, int32_t sourceIndex, bool performanceView, bool sessionOrArrangerRoot, bool sessionViewRoot,

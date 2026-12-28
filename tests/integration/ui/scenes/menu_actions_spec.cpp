@@ -34,6 +34,7 @@
 #include "support/held_gestures.h"
 #include "support/root_input.h"
 #include "support/root_view_is.h"
+#include "support/shell_drive.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/song_actions.h"
@@ -79,7 +80,6 @@
 #include "gui/views/automation_root.h"
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
 #include "hid/buttons.h" // commandToggleShift / clearShiftSticky, for the shift+KEYBOARD gestures
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h" // the legacy screensaver, half of what the screensaver setters move
@@ -117,6 +117,7 @@
 #include "fakes.h"
 #include "ports/song_actions.h"
 #include "support/menu_context.h"
+#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/style.h"
 
@@ -268,30 +269,17 @@ menu::MenuScene& scene() {
 	return menu_scene();
 }
 
-/// @brief The real guest, over the real scene table -- what the firmware actually ticks.
+/// @brief The app's own shell, over the real scene table -- what the firmware actually ticks -- with input from the
+///        board.
 ///
-/// `Rig` above is a bare `Shell` over `FakeSurfaceSet`, which is right for every example about
-/// `MenuScene`. It is wrong for the one example about the *composition*, because the thing under
-/// test there is `ShellHostUI::timerCallback` -- a function `Rig` does not contain. This holds the
-/// real `ShellHostUI` instead, constructed the way `shell_host_ui.cpp`'s own global is: over
-/// `scene_registry()`, `kDelugeBoard` and `deluge_profile()`.
-///
-/// **Not the `shellHostUI` global**, deliberately. `boot_wiring_spec.cpp` reads that object's shell
-/// and its services, and an example that opened it, pushed a scene onto it and ticked it would be
-/// handing every later spec in this binary a guest with a menu on its stack. A local one has its own
-/// `Shell`, its own `GuestSurfaceSet` and its own input queue, and the only global it touches is the
-/// `MenuScene` singleton -- which the destructor puts back, exactly as `Rig`'s does.
-///
-/// @note `opened()` calls the real `wireShellGuestServices()`, which installs the three services
-///       into the **global** `shellHostUI`'s shell rather than into this one
-///       (`wireShellGuestServices` in `gui/ui/shell_guest_services.cpp`). That is documented as idempotent, so
-///       re-running it is a re-seed and not a second set; and it leaves this guest running on
-///       `Services{}`, which is what `Rig` above runs on too. Nothing here reads a service.
+/// `Rig` above is a bare `Shell` over `FakeSurfaceSet`, which is right for every example about `MenuScene`. It is
+/// wrong for the examples about the *composition*: the board's press through the ui pass, the shell's tick and what
+/// the services do with the result. The guards empty the stack again whichever way an example ends, and the
+/// destructor puts the `MenuScene` singleton back, as `Rig`'s does.
 struct GuestRig {
+	spec::UiStackGuard ui_guard;
+	spec::GlobalGuestGuard guest_guard;
 	spec::SongFixture song = spec::make_synth_song();
-	deluge::ui::shell::SceneRegistry reg = scene_registry();
-	deluge::gui::ui::ShellRuntime runtime{reg, deluge::ui::shell::kDelugeBoard, deluge_profile()};
-	deluge::gui::ui::ShellHostUI ui{runtime};
 	/// The song actions a press reaches, recorded.
 	deluge::ui::scenes::bind::test::RecordingSongActions songs;
 
@@ -299,17 +287,10 @@ struct GuestRig {
 	GuestRig& operator=(const GuestRig&) = delete;
 	GuestRig() = default;
 
-	/// Tear the stack down, so every scene's `on_exit` runs and the next example gets a fresh
-	/// `MenuScene` -- `Rig::~Rig`'s reason, verbatim, and the same singleton.
-	~GuestRig() {
-		while (ui.shell().stack().depth() > 0) {
-			ui.shell().stack().pop(SceneKind::Null);
-		}
-		menu_scene().reset_process_state(); // each example starts with the rows a boot has
-	}
+	~GuestRig() { menu_scene().reset_process_state(); } // each example starts with the rows a boot has
 
-	/// `Rig::open`'s two halves, through the guest's own door: point the scene at @p root with a
-	/// session-view context, then let `opened()` do the `Shell::init` push.
+	/// `Rig::open`'s two halves over the session view: point the scene at @p root with a session-view context, then
+	/// open the guest, whose open pushes it.
 	bool open(const Node& root) {
 		const bool song_root = &root == &nodes::root_song;
 		MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
@@ -319,23 +300,31 @@ struct GuestRig {
 		ctx.root_view = menu::RootView::Session;
 		(void)menu::assign_node_ids(kRoots);
 		menu_scene().open(root, ctx);
-		ui.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
-		return ui.opened();
+		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
+		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::ui::scenes::spec::stage({});
+		return openUI(&shellHostUI);
 	}
 
-	/// The select-encoder press, through the guest's own hook rather than the shell's -- which is
-	/// the point: `buttonAction` only queues, and `Shell::pump_input` inside a tick is what routes
-	/// (`Shell::pump_input`).
-	void press_enter() {
-		(void)ui.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)ui.buttonAction(deluge::hid::button::SELECT_ENC, false);
+	/// The shell's tick, with the polls after it.
+	static void step() { deluge::ui::test::root_input::tick(); }
+
+	/// The select-encoder press and release on the board, lowered by one ui pass -- which is the point: the pass only
+	/// queues, and `Shell::pump_input` inside a tick is what routes.
+	static void press_enter() {
+		deluge::test::ShellDrive drive;
+		deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::SelectEnc, false);
+		deluge::test::ShellDrive::pass();
 	}
 
-	/// One detent of the select encoder, through the guest's own hook. `ShellHostUI::selectEncoderAction`
-	/// is the override legacy's `interpretEncoders` calls
-	/// (`hid/encoder_input.cpp`'s `interpretEncoders`), and it queues into the same lowering `press_enter`
-	/// does -- so, as there, nothing moves until the guest is ticked.
-	void turn_select(int32_t detents) { ui.selectEncoderAction(static_cast<int8_t>(detents)); }
+	/// @p detents of the select encoder on the board, lowered by one ui pass; as with `press_enter`, nothing moves
+	/// until the shell is ticked.
+	static void turn_select(int32_t detents) {
+		deluge::test::ShellDrive drive;
+		deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::Select, detents);
+		deluge::test::ShellDrive::pass();
+	}
 };
 
 /// @brief @p parent's visible children in the order the scene lists them.
@@ -710,11 +699,9 @@ void enter_perform_view(PerformanceEditingMode mode) {
 	set_view_mode_keeping_root(mode);
 }
 
-/// @brief A button through the root view's own hook, and the guest's tick that takes it (and applies a transition
-///        it asked for).
-void perform_button(deluge::hid::Button b, bool on) {
-	(void)deluge::gui::ui::shellRootView.buttonAction(b, on);
-	deluge::ui::test::root_input::tick();
+/// @brief A button on the board, and the shell's tick that takes it (and applies a transition it asked for).
+void perform_button(deluge::ui::shell::ButtonId b, bool on) {
+	deluge::ui::test::root_input::button(b, on);
 }
 
 /// @brief The host's `UiFacts::performance_editing_mode()` and `readCurrentValue`'s answer for the view as it
@@ -1127,16 +1114,16 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 		expect(menu_scene().state().walk.pending_action.engaged()).to_be_false();
 	});
 
-	it("performs a press through the guest's own tick", _ {
-		// The composition, end to end: a real `ShellHostUI` over the real `scene_registry()`, a real select press
-		// through the guest's own `buttonAction`, and the guest's own `timerCallback()`.
+	it("performs a press from the board through the shell's tick", _ {
+		// The composition, end to end: the app's shell over the real `scene_registry()`, a real select press from the
+		// board through the ui pass, and the shell's tick.
 		select_language();
 		GuestRig r;
 		expect(r.open(nodes::stem_export)).to_be_true();
-		(void)r.ui.timerCallback(); // settle the first frame
+		GuestRig::step(); // settle the first frame
 		expect(r.songs.clip_stem_exports).to_equal(0);
-		r.press_enter();
-		(void)r.ui.timerCallback();
+		GuestRig::press_enter();
+		GuestRig::step();
 		expect(r.songs.clip_stem_exports).to_equal(1);
 	});
 });
@@ -1254,11 +1241,9 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		expect(legacy_armed_ms()).to_equal(armed);
 	});
 
-	it("reaches both screensavers through the guest's own input hook and tick", _ {
-		// The composition end to end: a real `ShellHostUI` over the real `scene_registry()`, a real select-encoder turn
-		// through the guest's own hook, and the guest's own `timerCallback()`. The rig's guest is a local `ShellHostUI`
-		// (see `GuestRig`) and the object `settingsChanged()` pushes into is the global `shellHostUI`: in the firmware
-		// they are one object, so here the local one routes the input and the global one records the result.
+	it("reaches both screensavers from the board through the shell's tick", _ {
+		// The composition end to end: the app's shell over the real `scene_registry()`, a real select-encoder turn from
+		// the board through the ui pass, and the shell's tick; the shell that routes the input records the result.
 		//
 		// The mode item, `OFF -> BLANK`: the change both screensavers show without touching the timeout, which stays at
 		// 5 throughout.
@@ -1268,10 +1253,10 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		GuestRig r;
 		seed_screensaver(ScreensaverMode::OFF, 5);
 		expect(r.open(nodes::screensaver_mode)).to_be_true();
-		(void)r.ui.timerCallback(); // settle the first frame
+		GuestRig::step(); // settle the first frame
 		expect(legacy_armed_ms()).to_equal(int32_t(-1));
-		r.turn_select(1);
-		(void)r.ui.timerCallback();
+		GuestRig::turn_select(1);
+		GuestRig::step();
 
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::BLANK);
 		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
@@ -1315,24 +1300,23 @@ describe menu_action_open_perform("scenes::menu OpenPerformanceView", $ {
 		expect(deluge::ui::scenes::performance::performance_scene().state().layout[0].param.has_value()).to_be_true();
 	});
 
-	it("leaves the guest's stack through the guest's own tick, and the view has the mode", _ {
-		// The composition: a real guest, a real select press through its own `buttonAction`, and its own
-		// `timerCallback()`.
+	it("leaves the menu through the shell's tick, and the view has the mode", _ {
+		// The composition: the app's shell, a real select press from the board, and the shell's tick.
 		select_language();
 		PerformViewGuard guard;
 		UiStackGuard ui_guard;
 		GuestRig r;
 		set_view_mode(PerformanceEditingMode::VALUE);
 		expect(r.open(nodes::perform_editor)).to_be_true();
-		(void)r.ui.timerCallback(); // settle the first frame
+		GuestRig::step(); // settle the first frame
 		set_view_mode(PerformanceEditingMode::DISABLED);
-		r.press_enter();
-		(void)r.ui.timerCallback();
+		GuestRig::press_enter();
+		GuestRig::step();
 
 		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
 		bool menu_stacked = false;
-		for (size_t i = 0; i < r.ui.shell().stack().depth(); i++) {
-			menu_stacked = menu_stacked || r.ui.shell().stack().id_at(i).kind == SceneKind::FirstApp;
+		for (size_t i = 0; i < shellHostUI.shell().stack().depth(); i++) {
+			menu_stacked = menu_stacked || shellHostUI.shell().stack().id_at(i).kind == SceneKind::FirstApp;
 		}
 		expect(menu_stacked).to_be_false();
 	});
@@ -1565,58 +1549,6 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		expect(song_window_up(r.shell.stack(), deluge::ui::scenes::context_menu::DescriptorId::SongMacros))
 		    .to_be_true();
 	});
-
-	it("the performance view's mode arm closes the guest, so its timer is armed for nothing beneath", _ {
-		// `OpenPerformanceView` leaves the menu and gives the mode to the view beneath. The guest's own tick then finds
-		// its stack at the root and closes, so `rearmTimer` hands no tick to the UI below.
-		select_language();
-		PerformViewGuard perform_guard;
-		UiStackGuard ui_guard;
-		UiSpecificTimerGuard timer_guard;
-
-		{
-			// **The control, and it is the half that makes the subject mean anything.** Identical
-			// rig, identical guest, identical settle tick -- with no press, so nothing is performed, nothing is
-			// opened, and the guest is still current when `rearmTimer` runs. The
-			// timer IS armed here. Without this leg the subject's `to_be_false()` would also pass on
-			// a `rearmTimer` that never arms in this rig at all -- e.g. if `Shell::next_wake()`
-			// answered `nullopt` and took the early return.
-			GlobalGuestGuard control_guard;
-			spec::SongFixture control_song = spec::make_synth_song();
-			seat_root(deluge::ui::scenes::root_kind::kSession);
-			expect(open_global_guest_on_ui_stack(nodes::perform_editor, control_song)).to_be_true();
-			expect(getCurrentUI()).to_equal(&shellHostUI);
-
-			// Cancelled right before the tick, so the only thing that can ask for it is `rearmTimer`: `opened()` and every
-			// input hook ask too, through `armTickSoon`.
-			deluge::gui::ui::ShellRuntime::cancelWake();
-			(void)shellHostUI.timerCallback();
-
-			expect(getCurrentUI()).to_equal(&shellHostUI); // nothing was opened over it
-			expect(deluge::gui::ui::ShellRuntime::wakeIn().has_value()).to_be_true("the guest asked for its next tick");
-		}
-
-		GlobalGuestGuard guest_guard;
-		spec::SongFixture song = spec::make_synth_song();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
-		// VALUE rather than DISABLED: `PerformEditorItem::on_focus` seeds the cursor from the view's mode
-		// (`ui/scenes/menu/nodes/actions.cpp`), and DISABLED is the arm that performs nothing.
-		set_view_mode(PerformanceEditingMode::VALUE);
-		expect(open_global_guest_on_ui_stack(nodes::perform_editor, song)).to_be_true();
-		(void)shellHostUI.timerCallback(); // settle the first frame
-		set_view_mode(PerformanceEditingMode::DISABLED);
-
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SELECT_ENC, false);
-		deluge::gui::ui::ShellRuntime::cancelWake(); // `buttonAction` armed it via `armTickSoon`
-		(void)shellHostUI.timerCallback();
-
-		// The arm really ran -- the view has the mode -- and the guest is gone.
-		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
-		expect(isUIOpen(&shellHostUI)).to_be_false();
-		expect(deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)).to_be_true();
-	});
-
 });
 
 describe menu_action_perform_fact("UiFacts::performance_editing_mode over the performance view", $ {
@@ -1649,8 +1581,8 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		enter_perform_view(PerformanceEditingMode::PARAM);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		perform_button(deluge::hid::button::BACK, true);
-		perform_button(deluge::hid::button::BACK, false);
+		perform_button(deluge::ui::shell::ButtonId::Back, true);
+		perform_button(deluge::ui::shell::ButtonId::Back, false);
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
@@ -1665,10 +1597,10 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		enter_perform_view(PerformanceEditingMode::PARAM);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		perform_button(deluge::hid::button::SHIFT, true);
-		perform_button(deluge::hid::button::KEYBOARD, true);
-		perform_button(deluge::hid::button::KEYBOARD, false);
-		perform_button(deluge::hid::button::SHIFT, false);
+		perform_button(deluge::ui::shell::ButtonId::Shift, true);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, true);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, false);
+		perform_button(deluge::ui::shell::ButtonId::Shift, false);
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
@@ -1683,10 +1615,10 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		enter_perform_view(PerformanceEditingMode::DISABLED);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 
-		perform_button(deluge::hid::button::SHIFT, true);
-		perform_button(deluge::hid::button::KEYBOARD, true);
-		perform_button(deluge::hid::button::KEYBOARD, false);
-		perform_button(deluge::hid::button::SHIFT, false);
+		perform_button(deluge::ui::shell::ButtonId::Shift, true);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, true);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, false);
+		perform_button(deluge::ui::shell::ButtonId::Shift, false);
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::VALUE));
 	});
@@ -1700,10 +1632,10 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		enter_perform_view(PerformanceEditingMode::VALUE);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::VALUE));
 
-		perform_button(deluge::hid::button::SHIFT, true);
-		perform_button(deluge::hid::button::KEYBOARD, true);
-		perform_button(deluge::hid::button::KEYBOARD, false);
-		perform_button(deluge::hid::button::SHIFT, false);
+		perform_button(deluge::ui::shell::ButtonId::Shift, true);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, true);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, false);
+		perform_button(deluge::ui::shell::ButtonId::Shift, false);
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 	});
@@ -1719,7 +1651,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		perform_button(deluge::hid::button::CLIP_VIEW, true);
+		perform_button(deluge::ui::shell::ButtonId::Clip, true);
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 	});
@@ -1734,7 +1666,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::PARAM));
 
-		perform_button(deluge::hid::button::KEYBOARD, true);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, true);
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});
@@ -1753,7 +1685,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 		AudioEngine::audioSampleTimer += 2u * static_cast<uint32_t>(FlashStorage::holdTime);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::VALUE));
 
-		perform_button(deluge::hid::button::KEYBOARD, false);
+		perform_button(deluge::ui::shell::ButtonId::Keyboard, false);
 
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::DISABLED));
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kSession});

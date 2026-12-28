@@ -482,8 +482,8 @@ describe velocity_edits("velocity editor ports", ${
 			playbackHandler.recording = RecordingMode::NORMAL;
 			const bool recording = playbackHandler.shouldRecordNotesNow();
 			deluge::ui::test::root_input::open();
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 90);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 0);
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 90);
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, y, 0);
 			playbackHandler.recording = RecordingMode::OFF;
 			playbackHandler.playbackState = 0;
 			expect(recording).to_be_true("the song records notes");

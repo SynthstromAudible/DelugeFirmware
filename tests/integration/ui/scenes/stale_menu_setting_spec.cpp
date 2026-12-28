@@ -94,8 +94,8 @@ describe stale_menu_setting("a card that still says legacyMenu=1", $ {
 		parse(R"(<setting name="legacyMenu" value="1" />)" "\n");
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		deluge::ui::test::root_input::open();
-		(void)deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
-		(void)deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		expect(getCurrentUI()).to_equal(&shellHostUI);
 		nullifyUIs();
 	});

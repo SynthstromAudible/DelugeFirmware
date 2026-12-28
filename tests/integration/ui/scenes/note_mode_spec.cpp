@@ -254,7 +254,7 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		}
 	});
 
-	it("the clip scene swallows AFFECT_ENTIRE on a kit: DEALT_WITH, affectEntire untouched", _ {
+	it("the clip scene swallows AFFECT_ENTIRE on a kit: affectEntire untouched", _ {
 		// `handleNoteEditorButtonAction` names no AFFECT_ENTIRE arm and falls to
 		// its final swallow.
 		GlobalGuestGuard guest_guard;
@@ -264,10 +264,9 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
 
-		const ActionResult result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
-		root_input::tick();
-		expect(result).to_equal(ActionResult::DEALT_WITH);
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, true);
 		expect(fx.clip->affectEntire).to_be_false();
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, false);
 	});
 
 	it("the clip scene, under the note-row editor, toggles a kit clip's affectEntire on the press, not the release", _ {
@@ -280,20 +279,15 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
-		ActionResult result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
-		root_input::tick();
-		expect(result).to_equal(ActionResult::DEALT_WITH);
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, true);
 		expect(fx.clip->affectEntire).to_be_true();
 
-		result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, false);
-		root_input::tick();
-		expect(result).to_equal(ActionResult::DEALT_WITH);
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, false);
 		expect(fx.clip->affectEntire).to_be_true();
 
-		result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
-		root_input::tick();
-		expect(result).to_equal(ActionResult::DEALT_WITH);
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, true);
 		expect(fx.clip->affectEntire).to_be_false();
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, false);
 	});
 
 	it("the clip scene, under the note-row editor, leaves a synth clip's affectEntire alone", _ {
@@ -304,34 +298,13 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
-		const ActionResult result = shellHostUI.buttonAction(button::AFFECT_ENTIRE, true);
-		root_input::tick();
-		expect(result).to_equal(ActionResult::DEALT_WITH);
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, true);
 		expect(fx.clip->affectEntire).to_be_false();
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, false);
 	});
 
-	it("the clip scene takes any other handed button in both modes: DEALT_WITH", _ {
-		// Each handler's final swallow. None of these reaches a navigation-record read: the only arms above either
-		// return are SYNTH/KIT/MIDI/CV, X_ENC/SYNC_SCALING, PLAY/SHIFT/MOD and the kit toggle.
-		GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
-			GlobalGuestGuard::empty_guest_stack();
-			root_input::open(); // the scene holds the clip the handlers act on
-			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : {button::CROSS_SCREEN_EDIT, button::SCALE_MODE, button::CLIP_VIEW,
-			                              button::LOAD, button::TAP_TEMPO, button::TRIPLETS, button::RECORD,
-			                              button::Y_ENC, button::TEMPO_ENC}) {
-				const ActionResult result = shellHostUI.buttonAction(b, true);
-				root_input::tick();
-				root_input::tick();
-				expect(result).to_equal(ActionResult::DEALT_WITH);
-			}
-		}
-	});
-
-	it("through the guest's own hook: AFFECT_ENTIRE in the note-row editor on a kit is the clip scene's", _ {
-		// End to end in the one binary where every half is real: `ShellHostUI::buttonAction` -> `Shell::route_handed`
+	it("from the board: AFFECT_ENTIRE in the note-row editor on a kit is the clip scene's", _ {
+		// End to end in the one binary where every half is real: the board's press -> the ui pass -> `Shell`'s routing
 		// -> `MenuScene::hand_on` -> the clip scene.
 		GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_kit_song();
@@ -340,9 +313,9 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		root_input::open(); // the scene holds the clip the handlers act on
 		expect(open_menu_on_global_guest_at(fx, Root::NoteRowEditor)).to_be_true();
 
-		expect(shellHostUI.buttonAction(button::AFFECT_ENTIRE, true)).to_equal(ActionResult::DEALT_WITH);
-		root_input::tick();
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, true);
 		expect(fx.clip->affectEntire).to_be_true();
+		root_input::button(deluge::ui::shell::ButtonId::AffectEntire, false);
 	});
 });
 
@@ -366,19 +339,6 @@ describe note_mode_encoders("MenuScene::hand_on -- the scroll turns the note edi
 			expect(turn_handed_to(EncoderRole::Vertical, 2)).to_equal(clip_scene());
 			expect(turn_handed_to(EncoderRole::Select, 1)).to_be_null();
 			expect(turn_handed_to(EncoderRole::GoldUpper, 1)).to_be_null();
-		}
-	});
-
-	it("through the guest's own hooks: a handed turn is dealt with", _ {
-		GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		root_input::open(); // the scene holds the clip it scrolls
-		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
-			GlobalGuestGuard::empty_guest_stack();
-			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			expect(shellHostUI.horizontalEncoderAction(-1)).to_equal(ActionResult::DEALT_WITH);
-			expect(shellHostUI.verticalEncoderAction(1)).to_equal(ActionResult::DEALT_WITH);
-			root_input::tick();
 		}
 	});
 });

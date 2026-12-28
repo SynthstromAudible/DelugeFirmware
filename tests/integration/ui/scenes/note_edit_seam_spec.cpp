@@ -314,7 +314,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		expect(address.has_value()).to_be_true();
 
 		deluge::ui::scenes::spec::BoardHeld y_encoder{deluge::ui::shell::ButtonId::YEnc}; // a silent audition: no synth voice
-		(void)root_input::pad(kAuditionX, 0, 64);
+		root_input::pad(kAuditionX, 0, 64);
 		expect(note_edit::row_auditioned(0)).to_be_true();
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{0});
@@ -322,17 +322,17 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		expect(note_edit::silent()).to_be_true();
 
 		note_edit::set_row_velocity(0, uint8_t{90}); // as a sounding audition leaves it
-		(void)root_input::pad(kAuditionX, 0, 0);
+		root_input::pad(kAuditionX, 0, 0);
 		expect(note_edit::row_auditioned(0)).to_be_false();
 		expect(note_edit::row_velocity(0).has_value()).to_be_false();
 		expect(note_edit::silent()).to_be_false();
 
-		(void)root_input::pad(kAuditionX, 2, 64);
+		root_input::pad(kAuditionX, 2, 64);
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2});
 		const deluge::project::PitchRow pitch{.clip = deluge::project::ClipId{clip->id()},
 		                                      .pitch = static_cast<int16_t>(clip->getYNoteFromYDisplay(2, currentSong))};
 		expect(selected_target()).to_equal(std::optional<deluge::project::RowAddress>{pitch});
-		(void)root_input::pad(kAuditionX, 2, 0);
+		root_input::pad(kAuditionX, 2, 0);
 		expect(note_edit::auditioned_count()).to_equal(uint8_t{0});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{2}); // the selection outlives the audition
 	});
@@ -352,7 +352,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 		deluge::ports::select_shown_row(1);
 		expect(selected_target()).to_equal(address_at(1));
 
-		(void)root_input::vertical(1);
+		root_input::vertical(1);
 		expect(f.clip->yScroll).to_equal(int32_t{1});
 		expect(note_edit::selected_y()).to_equal(std::optional<uint8_t>{1});
 		expect(selected_target()).to_equal(address_at(2));

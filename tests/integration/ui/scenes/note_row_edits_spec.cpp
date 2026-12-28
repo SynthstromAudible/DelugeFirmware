@@ -484,8 +484,8 @@ describe note_row_edits_group("scenes::bind NoteRowEdits, the host's port over t
 		expect(row).not_().to_be_null();
 		expect(row->muted()).to_be_false();
 
-		(void)deluge::ui::test::root_input::pad(kDisplayWidth, 1, 64);
-		(void)deluge::ui::test::root_input::pad(kDisplayWidth, 1, 0);
+		deluge::ui::test::root_input::pad(kDisplayWidth, 1, 64);
+		deluge::ui::test::root_input::pad(kDisplayWidth, 1, 0);
 		expect(row->muted()).to_be_true();
 		expect(ne::ui_digest()).not_().to_contain(std::string{"drum=-"});
 

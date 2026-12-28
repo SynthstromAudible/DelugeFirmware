@@ -14,7 +14,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
-#include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "model/lane_owner.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -117,12 +116,10 @@ bool open_follow_list(spec::SongFixture& fx) {
 	return open_settings_node(fx, nodes::midi_follow_channel);
 }
 
-/// @brief A press and release of @p b through the guest, and the ticks that act on them.
-void tap(deluge::hid::Button b) {
-	(void)shellHostUI.buttonAction(b, true);
-	(void)shellHostUI.buttonAction(b, false);
-	deluge::ui::test::root_input::tick();
-	deluge::ui::test::root_input::tick();
+/// @brief A press and release of @p b on the board, and the ticks that act on them.
+void tap(deluge::ui::shell::ButtonId b) {
+	deluge::ui::test::root_input::button(b, true);
+	deluge::ui::test::root_input::button(b, false);
 }
 
 uint8_t depth() {
@@ -502,10 +499,10 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{0});
 		deluge::ui::scenes::spec::stage({});
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{1});
 	});
 
@@ -515,13 +512,13 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{1});
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{1});
 		deluge::ui::scenes::spec::stage({});
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{0});
 	});
 
@@ -532,10 +529,10 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::XEncoderHeld});
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(menu_on_guest()).to_be_true();
 		deluge::ui::scenes::spec::stage({});
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(menu_on_guest()).to_be_false();
 	});
 
@@ -546,9 +543,9 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{1});
 	});
 
@@ -558,12 +555,12 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC); // CHANNEL A's own screen, which allows learn
+		tap(deluge::ui::shell::ButtonId::SelectEnc); // CHANNEL A's own screen, which allows learn
 		expect(depth()).to_equal(uint8_t{1});
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, true);
 		deluge::ui::test::root_input::tick();
 		expect(menu_scene().learn_mode()).to_be_true();
-		tap(deluge::hid::button::BACK);
+		tap(deluge::ui::shell::ButtonId::Back);
 		expect(depth()).to_equal(uint8_t{1});
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Learn, false);
 		deluge::ui::test::root_input::tick();
@@ -577,16 +574,14 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::UiModeGuard mode_guard;
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{1});
 		const auto back = deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button,
 		                                             .on = true,
 		                                             .button = deluge::ui::shell::ButtonId::Back};
 		deluge::ui::scenes::spec::stage({});
-		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_be_true();
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
-		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_be_false();
 	});
 
@@ -601,13 +596,12 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		                                             .button = deluge::ui::shell::ButtonId::Back};
 		deluge::ui::scenes::spec::stage({});
 		const CountIn count_in;
-		deluge::gui::ui::refreshMenuModeGates();
 		expect(menu_scene().owns(back)).to_equal(false, "BACK");
 		const int32_t before = menu_scene().state().list[depth()].cursor;
 		deluge::ui::test::root_input::select(1);
 		deluge::ui::test::root_input::tick();
 		expect(menu_scene().state().list[depth()].cursor).to_equal(before, "the select turn");
-		tap(deluge::hid::button::SELECT_ENC);
+		tap(deluge::ui::shell::ButtonId::SelectEnc);
 		expect(depth()).to_equal(uint8_t{0}, "SELECT's press");
 	});
 
@@ -619,7 +613,7 @@ describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEdi
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_follow_list(fx)).to_be_true();
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Auditioning, deluge::ui::shell::Gesture::NotesHeld});
-		tap(deluge::hid::button::BACK); // refused; sets the menu's gates for this mode
+		tap(deluge::ui::shell::ButtonId::Back); // refused; sets the menu's gates for this mode
 		const int32_t before = menu_scene().state().list[depth()].cursor;
 		deluge::ui::test::root_input::select(1);
 		deluge::ui::test::root_input::tick();

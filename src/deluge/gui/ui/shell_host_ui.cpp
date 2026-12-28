@@ -829,9 +829,6 @@ ActionResult ShellHostUI::buttonAction(deluge::hid::Button b, bool on) {
 	// exists and a guard against one would be untestable. So a guard here would be a second copy of a check that
 	// already holds. A mutation removing one is unkillable, which is the evidence.
 	//
-	// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on the UI mode, which the menu does not see: it is
-	// given this button's answer, from the held gestures, before it is fed.
-	refreshMenuModeGates();
 	const Cartesian xy = deluge::hid::button::toXY(b);
 	feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(xy.x), static_cast<uint8_t>(xy.y),
 	                      static_cast<int16_t>(on ? 255 : 0)});
@@ -1084,7 +1081,9 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 			return Taken::Yes;
 		}
 		switch (event.kind) {
-		case UiEvent::Kind::Button: {
+		// The encoders' pushes (X and Y, SELECT, the tempo encoder's) are buttons to the forwards, as to legacy.
+		case UiEvent::Kind::Button:
+		case UiEvent::Kind::EncoderButton: {
 			const std::optional<deluge::hid::Button> b = hidButtonOf(event.button);
 			if (!b) {
 				return Taken::No;
@@ -1095,9 +1094,6 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 					return answered(*result);
 				}
 			}
-			// `SoundEditor::buttonAction` gates LEARN, SELECT and BACK on the UI mode, which the menu does not see:
-			// it is given this button's answer, from the held gestures, before it takes it.
-			refreshMenuModeGates();
 			// Fed to the scene, and the transport's tail kept off it: RECORD a browser or the recorder takes, PLAY the
 			// pattern browser takes.
 			if ((*b == deluge::hid::button::RECORD && (browserTakesRecord() || recorderTakesRecord(event.on)))

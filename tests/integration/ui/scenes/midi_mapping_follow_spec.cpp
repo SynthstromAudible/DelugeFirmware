@@ -36,8 +36,10 @@
 
 #include <cstdint>
 
+#include "gui/views/clip_transition_running.h"
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
+#include "support/root_input.h"
 #include "support/session_rig.h"
 
 #include "support/session_song.h"
@@ -172,10 +174,14 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		expect(deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession)).to_equal(true);
 		auto& view = deluge::control::ui_receivers()->follow_view();
 		const Clip* const none = view.selected_clip();
-		(void)deluge::gui::ui::shellRootView.padAction(3, 5, 64);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(3, 5, 64);
 		const Clip* const held = view.selected_clip();
-		(void)deluge::gui::ui::shellRootView.padAction(3, 5, 0);
+		deluge::ui::test::root_input::pad(3, 5, 0);
+		// The release enters the clip: its transition runs out before the next example.
+		for (int32_t i = 0; i < 200 && deluge::gui::clip_transition_running(); i++) {
+			deluge::ui::test::root_input::tick();
+		}
+		expect(deluge::gui::clip_transition_running()).to_be_false();
 		expect(none).to_be_null();
 		expect(held).not_().to_be_null();
 	});
@@ -217,10 +223,9 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		scene.reset();
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
-		(void)deluge::gui::ui::shellRootView.padAction(0, 4, 64);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::ui::test::root_input::pad(0, 4, 64);
 		const Held performance = held_of(view.shows_written_param(f.clip, songLpf, 5));
-		(void)deluge::gui::ui::shellRootView.padAction(0, 4, 0);
+		deluge::ui::test::root_input::pad(0, 4, 0);
 		nullifyUIs();
 		automation_context_from(savedArranger ? deluge::ui::scenes::bind::AutomationEntry::From::ARRANGEMENT
 		                                      : deluge::ui::scenes::bind::AutomationEntry::From::CLIP);

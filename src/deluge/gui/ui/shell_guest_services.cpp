@@ -377,18 +377,6 @@ int32_t lastRangeTop = -1;
 const deluge::ui::scenes::menu::Node* lastScreen = nullptr;
 } // namespace
 
-void refreshMenuModeGates() {
-	// A record count-in or a stem export held a mode of its own in `main`, which neither gate names.
-	const bool engine = engine_mode_active();
-	using deluge::ports::view::held_only;
-	using deluge::ui::shell::Gesture;
-	const bool none = deluge::ports::view::none_held();
-	const bool selectAndBack = !engine
-	                           && (none || held_only(Gesture::Auditioning) || held_only(Gesture::NotesHeld)
-	                               || held_only(Gesture::AffectEntireHeld) || held_only(Gesture::Stuttering));
-	deluge::ui::scenes::menu_scene().set_host_mode_gates({.learn = !engine && none, .select_and_back = selectAndBack});
-}
-
 bool menuLearnMode() {
 	return deluge::ui::scenes::menu_scene().learn_mode();
 }

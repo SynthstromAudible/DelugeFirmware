@@ -2159,17 +2159,20 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(15);
 		expect(static_cast<int>(menu_scene().state().edit_edge)).to_equal(static_cast<int>(deluge::ui::widgets::oled::RangeEdge::Left));
 
-		menu_scene().set_host_mode_gates({.learn = true, .select_and_back = false});
+		using Gates = menu::MenuScene::HostModeGates;
+		const menu::MenuScene::HostModeGateSource saved_gates = menu_scene().host_mode_gates();
+		menu_scene().set_host_mode_gates([] { return Gates{.learn = true, .select_and_back = false}; });
 		r.button(7, 1, true, 20); // BACK, refused
 		r.button(7, 1, false, 20);
 		r.shell.tick(25);
 		expect(static_cast<int>(menu_scene().state().edit_edge)).to_equal(static_cast<int>(deluge::ui::widgets::oled::RangeEdge::Left));
 
-		menu_scene().set_host_mode_gates({.learn = true, .select_and_back = true});
+		menu_scene().set_host_mode_gates([] { return Gates{.learn = true, .select_and_back = true}; });
 		r.button(7, 1, true, 30);
 		r.button(7, 1, false, 30);
 		r.shell.tick(35);
 		expect(static_cast<int>(menu_scene().state().edit_edge)).to_equal(static_cast<int>(deluge::ui::widgets::oled::RangeEdge::Off));
+		menu_scene().set_host_mode_gates(saved_gates);
 	});
 
 	it("inserts a range on a Shift turn and deletes one on Shift+SAVE, the cursor following each", _ {

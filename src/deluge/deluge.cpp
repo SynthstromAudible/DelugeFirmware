@@ -672,6 +672,10 @@ static void deluge_boot(const DelugeBoard* board) {
 
 	// The guest's panels take the card's menu highlighting; its writers push it again on every change.
 	deluge::gui::ui::pushShellHighlighting();
+	// And the card's sticky-shift setting, which the board's SHIFT follows from its first press; the settings item sets
+	// it again on every change.
+	deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(
+	    runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShiftIsSticky));
 
 	{
 		using namespace deluge::log::literals;

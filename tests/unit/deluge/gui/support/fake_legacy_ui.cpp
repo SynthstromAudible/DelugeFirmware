@@ -429,10 +429,8 @@ void wireShellGuestServices() {
 	fakelegacyui::service_wirings++;
 }
 
-// The menu's UI-mode gates and learn mode, which `ShellHostUI` asks for around a button and a select turn. This suite
-// has no menu: no gate to refresh, and never in learn mode.
-void refreshMenuModeGates() {
-}
+// The menu's learn mode, which `ShellHostUI` asks for around a select turn. This suite has no menu: never in learn
+// mode.
 
 bool menuLearnMode() {
 	return false;

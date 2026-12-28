@@ -201,7 +201,7 @@ void MenuScene::retarget(const Node& node) {
 
 void MenuScene::reset_process_state() {
 	refused_recorder_landing_ = nullptr;
-	host_gates_.reset();
+	host_gates_ = nullptr; // a host's gate source comes back with its next wiring (a guest's open)
 	walk_.forget_rows();
 	st_.dx = DxState{};
 	pending_retarget_ = 0;
@@ -1865,7 +1865,7 @@ Result MenuScene::handle_event(const UiEvent& event, const UiContext& ctx) {
 	// `SoundEditor::buttonAction`'s LEARN arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`), observed only: the
 	// event goes on as before.
 	if (visit_.learn.observe(ctx_, st_, event, ctx,
-	                         host_gates_ ? std::optional<bool>{host_gates_->learn} : std::nullopt)) {
+	                         host_gates_ != nullptr ? std::optional<bool>{host_gates_().learn} : std::nullopt)) {
 		visit_.blink_restart = true; // the release's `blinkLed(LEARN)` (`SoundEditor::buttonAction` in
 		                             // `origin/main:src/deluge/gui/ui/sound_editor.cpp`, the learn-button release)
 	}

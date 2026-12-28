@@ -269,9 +269,13 @@ public:
 		bool learn = true;           ///< `!currentUIMode`: a LEARN press may refuse, unlearn or start learn mode.
 		bool select_and_back = true; ///< `currentUIMode` is exactly one of the five modes SELECT and BACK act in.
 	};
-	/// @brief Set by a host that keeps a UI mode the shell does not see, before it feeds each button. Unset, the
-	///        menu's own learn mode alone gates SELECT and BACK, and held pads stand in for the mode at LEARN.
-	void set_host_mode_gates(const HostModeGates& gates) { host_gates_ = gates; }
+	/// @brief Where the gates come from: a host that keeps a UI mode the shell does not see answers them now, each
+	///        time the menu asks -- whether it owns a BACK, whether a press acts -- so every decision about one button
+	///        reads the same answer. Unset, the menu's own learn mode alone gates SELECT and BACK, and held pads stand
+	///        in for the mode at LEARN.
+	using HostModeGateSource = HostModeGates (*)();
+	void set_host_mode_gates(HostModeGateSource source) { host_gates_ = source; }
+	[[nodiscard]] HostModeGateSource host_mode_gates() const { return host_gates_; }
 	/// @brief The clip's affect-entire changed under the open menu (the clip minder's toggle):
 	/// `MenuContext::affect_entire`.
 	void set_clip_affect_entire(bool on) { ctx_.affect_entire = on; }
@@ -552,7 +556,9 @@ public:
 
 	/// @brief Do SELECT and BACK act now? Legacy's five-mode test, of which learn mode (`UI_MODE_MIDI_LEARN`) is not
 	///        one.
-	bool select_and_back_act() const { return !learn_mode() && (!host_gates_ || host_gates_->select_and_back); }
+	[[nodiscard]] bool select_and_back_act() const {
+		return !learn_mode() && (host_gates_ == nullptr || host_gates_().select_and_back);
+	}
 	/// @brief The inputs `render_oled` claims for the page focused now: the claim sites of `render_oled` and the
 	///        `render_*` functions it dispatches to, answered before they run.
 	/// @return The claim set.
@@ -698,7 +704,7 @@ private:
 	/// @brief The host's write after a jump from a scene over the menu (`set_reentry_hook`).
 	void (*reentry_hook_)() = nullptr;
 	/// @brief The host's UI-mode gates (`set_host_mode_gates`); unset, the menu's own learn mode alone gates.
-	std::optional<HostModeGates> host_gates_;
+	HostModeGateSource host_gates_ = nullptr;
 	/// @brief The cause an event of this tick noted, and the value node it found (`take_transition`).
 	std::optional<TransitionCause> pending_transition_;
 	const Node* transition_from_ = nullptr;

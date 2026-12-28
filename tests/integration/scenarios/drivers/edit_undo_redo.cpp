@@ -19,11 +19,8 @@
 #include "effects/reverb.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "hid/display/display.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
@@ -177,6 +174,7 @@
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "scenarios/drivers/tree_load.h"
+#include "scenarios/guest_drive.h"
 #include "serialization/tree.h"
 #include "storage/audio/audio_file.h"
 #include "storage/document_format.h"
@@ -198,6 +196,7 @@
 #include "ui/scenes/services/note_turns.h"
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "util/notify.h"
 #include "util/output_trace.h"
 #include "util/render_model_writes.h"
@@ -2928,17 +2927,9 @@ void padEntryTarget(Song* song) {
 		return;
 	}
 	std::fprintf(io.out, "# target pad-entry\n");
-	// The clip root's scene takes what is fed to it on its tick, which the device's UI routine runs and this driver
-	// does
-	const auto tick = [] { (void)deluge::gui::ui::shellRootView.timerCallback(); };
-	const auto press = [&](int32_t at, bool on) {
-		(void)deluge::gui::ui::shellRootView.padAction(at, y, on ? 64 : 0);
-		tick();
-	};
-	const auto x_button = [&](bool on) {
-		(void)Buttons::buttonAction(deluge::hid::button::X_ENC, on);
-		tick();
-	};
+	// The board's input, through the ui pass, and the tick the clip root's scene takes it on.
+	const auto press = [&](int32_t at, bool on) { deluge::harness::guestPad(at, y, on ? 64 : 0); };
+	const auto x_button = [&](bool on) { deluge::harness::guestButton(deluge::ui::shell::ButtonId::XEnc, on); };
 	const auto later = [] { AudioEngine::audioSampleTimer += 44100; }; // a second passes: a held press is held
 	const auto check_step = [&](const char* what, const std::map<int32_t, std::vector<int32_t>>& before) {
 		const auto after = notes_by_y(clip);

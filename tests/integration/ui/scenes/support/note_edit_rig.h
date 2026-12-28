@@ -194,13 +194,17 @@ struct RealNoteSelectionGuard {
 			    std::to_underlying(deluge::project::FillMode::OFF), row);
 		}
 		// Square 0, where the note above was placed
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, velocity);
+		deluge::test::ShellDrive drive;
+		deluge::test::ShellDrive::queue_pad(0, 0, static_cast<uint8_t>(velocity));
+		deluge::test::ShellDrive::pass();
 		pressed = true;
 	}
 
 	/// @brief The pressed note's pad let go.
 	void release() {
-		(void)deluge::gui::ui::shellRootView.padAction(0, 0, 0);
+		deluge::test::ShellDrive drive;
+		deluge::test::ShellDrive::queue_pad(0, 0, 0);
+		deluge::test::ShellDrive::pass();
 		pressed = false;
 	}
 

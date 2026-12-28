@@ -297,6 +297,7 @@ struct RootUIGuard {
 	std::optional<deluge::ports::view::RootKind> saved = deluge::ui::scenes::spec::app_root_kind();
 	RootUIGuard() = default;
 	~RootUIGuard() {
+		deluge::ui::test::root_input::let_go(); // a press an example left held does not reach the next
 		if (saved) {
 			seat_root(*saved);
 		}
@@ -359,8 +360,8 @@ struct LatchedKit {
 		f.clip->affectEntire = true;
 		root_input::open();
 		deluge::gui::ui::clearMenuKitGlobalFx();
-		(void)root_input::pad(0, 0, 64);
-		(void)root_input::pad(0, 0, 0);
+		root_input::pad(0, 0, 64);
+		root_input::pad(0, 0, 0);
 		// An audition selects the drum's row again; the audition column never reaches the shortcut entry.
 		static_cast<Kit*>(f.instrument)->select_drum(drum);
 	}
@@ -1289,7 +1290,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		expect(entry::forwardMenuAffectEntire(deluge::hid::button::AFFECT_ENTIRE, true).has_value()).to_be_true();
 
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
 		expect(isUIOpen(&shellHostUI)).to_be_false();
 		expect(deluge::ports::view::gestures().bits()).to_equal(0u, "nothing held");
 	});
@@ -1511,14 +1512,14 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		root_input::open();
 		entry::clearMenuKitGlobalFx();
 		// A clip-view edit pad with the menu closed and no SHIFT: not a shortcut, but legacy's write runs first.
-		(void)root_input::pad(0, 0, 64);
-		(void)root_input::pad(0, 0, 0);
+		root_input::pad(0, 0, 64);
+		root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		f.clip->affectEntire = false; // AFFECT ENTIRE turned off, which writes nothing
 		// An audition selects the drum's row again; the audition column never reaches the shortcut entry.
 		static_cast<Kit*>(f.instrument)->select_drum(drum);
-		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
-		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
+		root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		expect(isUIOpen(&shellHostUI)).to_be_true();
 		// `SoundEditor::setup`: the root from the clip's affect-entire, what it edits from `setupKitGlobalFXMenu`.
 		const menu::MenuContext& ctx = deluge::ui::scenes::menu_scene().menu_context();
@@ -1541,8 +1542,8 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		LatchedKit k;
 		expect(entry::menuKitGlobalFx()).to_be_true();
 		k.f.clip->affectEntire = false; // SELECT then opens the drum's root on the kit's own effects
-		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
-		(void)root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
+		root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
+		root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Drum);
 		HeldShift shift;
 		guest_shortcut(8, 7);
@@ -1612,17 +1613,15 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		const menu::MenuContext drum_ctx = deluge::ui::scenes::menu_scene().menu_context();
 		deluge::ui::scenes::menu_scene().reroot_at(*menu::MenuScene::roots()[static_cast<size_t>(drum_ctx.root)],
 		                                       drum_ctx, menu::node_id(nodes::filters_group), nullptr);
-		(void)shellHostUI.timerCallback();
+		deluge::ui::test::root_input::tick();
 		expect(deluge::ui::scenes::menu_scene().state().path[0]).to_equal(&nodes::filters_group);
-		// Past the page buttons' 140 ms debounce, which runs on the guest's clock.
+		// Past the page buttons' 140 ms debounce, which runs on the shell's clock.
 		AudioEngine::audioSampleTimer += 44'100;
-		HeldShift shift;
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, true);
-		(void)shellHostUI.buttonAction(deluge::hid::button::CROSS_SCREEN_EDIT, true);
-		(void)shellHostUI.timerCallback();
-		(void)shellHostUI.buttonAction(deluge::hid::button::CROSS_SCREEN_EDIT, false);
-		(void)shellHostUI.buttonAction(deluge::hid::button::SHIFT, false);
-		(void)shellHostUI.timerCallback();
+		using deluge::ui::shell::ButtonId;
+		deluge::ui::test::root_input::button(ButtonId::Shift, true);
+		deluge::ui::test::root_input::button(ButtonId::CrossScreen, true);
+		deluge::ui::test::root_input::button(ButtonId::CrossScreen, false);
+		deluge::ui::test::root_input::button(ButtonId::Shift, false);
 		const menu::Node* const page = deluge::ui::scenes::menu_scene().state().path[0];
 		const std::span<const menu::Node* const> kit_chain = menu::chain_for(menu::MenuContext::Root::KitGlobalFx);
 		const std::span<const menu::Node* const> sound_chain = menu::chain_for(menu::MenuContext::Root::Drum);

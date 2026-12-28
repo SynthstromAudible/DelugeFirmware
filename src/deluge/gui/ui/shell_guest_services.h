@@ -150,12 +150,6 @@ bool drumSelectionFrozenBy(uint8_t kind, uint16_t which);
 /// @param kind The scene's `SceneKind`, as its underlying integer (this header names no port type).
 [[nodiscard]] bool clearsTickSquaresOver(uint8_t kind);
 
-/// @brief Tell the menu how `SoundEditor::buttonAction`'s UI-mode gates answer the held gestures now: LEARN's
-///        press acts only with nothing held, SELECT and BACK only with exactly one of five. Called before each button
-///        is fed. The events run at the tick, so a gesture change between two buttons inside one tick is read by the
-///        later button's own refresh; no input path can put two buttons around a gesture change in one tick.
-void refreshMenuModeGates();
-
 /// @brief Whether the menu is in its learn mode (`MenuScene::learn_mode`).
 bool menuLearnMode();
 

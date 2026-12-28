@@ -27,7 +27,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/pages.h"
@@ -387,10 +386,8 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	const std::vector<int32_t> row_before = param_snapshot(row_params);
 
 	for (int32_t knob = 0; knob < 2; knob++) {
-		deluge::gui::ui::shellRootView.modEncoderAction(knob, 5);
-		deluge::ui::test::root_input::tick();
-		deluge::gui::ui::shellRootView.modEncoderAction(knob, -3);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::gold(knob, 5);
+		deluge::ui::test::root_input::gold(knob, -3);
 	}
 	deluge::gui::ui::root_knobs::mod_button(2, true);
 	deluge::gui::ui::root_knobs::mod_button(2, false);
@@ -434,8 +431,7 @@ T* kit_with_drum(spec::SongFixture& f) {
 /// @brief Turn knob @p knob of the clip view one value's worth up (`NonAudioDrum::modChange` steps once per four).
 void turn_one_step(int32_t knob) {
 	for (int32_t i = 0; i < 4; i++) {
-		deluge::gui::ui::shellRootView.modEncoderAction(knob, 1);
-		deluge::ui::test::root_input::tick();
+		deluge::ui::test::root_input::gold(knob, 1);
 	}
 }
 
@@ -678,10 +674,10 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			const uint8_t channel = drum->channel();
 			const uint8_t note = drum->note();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
 			turn_one_step(0);
 			turn_one_step(1);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % 16);
 			expect(static_cast<int32_t>(drum->note())).to_equal((note + 1) % 128);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
@@ -702,10 +698,10 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			deluge::ports::focus_knobs_on(f.clip, false);
 			const uint8_t channel = drum->channel();
 			const std::vector<int32_t> clip_before = param_snapshot(&f.clip->paramManager);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 64); // the drum's row auditions
 			turn_one_step(0);
 			turn_one_step(1);
-			(void)deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
+			deluge::ui::test::root_input::pad(kDisplayWidth + 1, 0, 0);
 			expect(static_cast<int32_t>(drum->channel())).to_equal((channel + 1) % NUM_GATE_CHANNELS);
 			expect(param_snapshot(&f.clip->paramManager)).to_equal(clip_before, "the clip's params");
 			nullifyUIs();

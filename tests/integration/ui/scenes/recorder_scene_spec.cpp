@@ -80,7 +80,6 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include "base/notify/dirty_set.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "integration/scenarios/slot_coherence.h"
@@ -771,8 +770,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		// The press is not the recorder's to pass on: fill stays on.
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, true);
 		expect(currentSong->isFillModeActive()).to_be_true();
-		expect(shellHostUI.buttonAction(deluge::hid::button::SYNC_SCALING, false)).to_equal(ActionResult::DEALT_WITH);
-		deluge::ui::test::root_input::tick(); // the root queued the release: its scene takes it on the next tick
+		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, false);
 		expect(currentSong->isFillModeActive()).to_be_false();
 		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction, saved_action);
