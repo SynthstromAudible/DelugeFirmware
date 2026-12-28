@@ -76,8 +76,8 @@ set(DELUGE_LOG_FLOOR trace CACHE STRING "" FORCE)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/base ${CMAKE_BINARY_DIR}/libs/base EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/dsp ${CMAKE_BINARY_DIR}/libs/dsp EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/synth ${CMAKE_BINARY_DIR}/libs/synth EXCLUDE_FROM_ALL)
-# The float instrument, over the synth library's float voice pool.
-add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/float ${CMAKE_BINARY_DIR}/libs/instruments-float EXCLUDE_FROM_ALL)
+# The modern instrument: its render tier, its state and its glue.
+add_subdirectory(${DELUGE_REPO_ROOT}/src/instruments/modern ${CMAKE_BINARY_DIR}/libs/instruments-modern EXCLUDE_FROM_ALL)
 add_subdirectory(${DELUGE_REPO_ROOT}/src/plugin/resources ${CMAKE_BINARY_DIR}/libs/plugin-resources EXCLUDE_FROM_ALL)
 # What the browser, the loaders and the savers share about the card's files (the browser's name order).
 add_subdirectory(${DELUGE_REPO_ROOT}/src/storage/files ${CMAKE_BINARY_DIR}/libs/storage-files EXCLUDE_FROM_ALL)
@@ -116,12 +116,12 @@ target_link_libraries(deluge_test_dsp_closure PRIVATE deluge_dsp_fixed)
 # reaches the effects' saturation.
 target_link_libraries(deluge_dsp_fp PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_synth PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
-target_link_libraries(deluge_instruments_float PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
+target_link_libraries(deluge_instruments_modern PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 
 # The dsp, synth and effects libraries and their closures each get argon's backend (deluge_test_neon): the effects'
 # sidechain reaches argon through the vector module and the drivers, which a host without NEON reaches through SIMDe.
 foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_synth
-                deluge_instruments_float deluge_effects deluge_test_dsp_closure)
+                deluge_instruments_modern deluge_effects deluge_test_dsp_closure)
   deluge_test_neon(${library})
 endforeach()
 

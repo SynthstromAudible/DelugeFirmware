@@ -8,3 +8,8 @@ deluge_specs_driver(effects_specs TREES host arm NEON
   # deluge_ui_gfx_oled: the DSP references include definitions_cxx.hpp, which imports deluge.ui.gfx.oled.font.
   LIBRARIES deluge_effects deluge_dsp_fixed deluge_test_dsp_closure deluge_ui_gfx_oled deluge_host_memory
   INCLUDES ${DELUGE_REPO_ROOT}/tests/support/mocks ${DELUGE_REPO_ROOT}/tests/unit/dsp ${DELUGE_REPO_ROOT}/src/deluge)
+# The firmware's warning set, as Robin's `use = ["app_warnings"]`: the effects library keeps its own private, so a
+# library that links it (the modern instrument's render tier) takes none of it.
+if(TARGET effects_specs)
+  target_compile_options(effects_specs PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
+endif()

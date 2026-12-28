@@ -1,0 +1,7 @@
+# Like CMake, only for Linux.
+[specs.instruments_modern_audio_specs]
+only = ["native", "arm"]
+sources = ["**/*_spec.cpp"]
+include_dirs = ["../../../../../tests/unit/dsp"]
+deps = ["instruments_modern_audio", "instruments_modern_matrix", "argon", "neon", "dsp_core", "dsp_vector",
+    "dsp_drivers", "dsp_fp"]

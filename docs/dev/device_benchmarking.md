@@ -491,7 +491,7 @@ cold. The list also times `fp::Ladder` in both flavours as a processor over the 
 which every lane's `fp::Drift` reconfigures its whole chain at the start of each block, inside the timed region. The
 figures are in `docs/dev/a9_dsp_performance.md`.
 
-The `wfm` list times the Wavetable FM stage (`synth::fp::WfmStage::render_block`) for six recipes: `additive` (six
+The `wfm` list times the Wavetable FM stage (`audio::pool::WfmStage::render_block`) for six recipes: `additive` (six
 operators heard, no cells, 1×), `stack` (a chain into operator 6), `fb2` (a two-operator loop and a chain of four),
 `fb_all` (all six in a loop), `posfb` (position feedback on two wavetable operators) and `posmod` (four sines moving
 two wavetable carriers' positions); each under the split schedule at 1, 2 and 4 parts (`_split_N`) and under the
@@ -514,27 +514,28 @@ the `float_warp` list's `fp_warp_wt_*` (`Shape::WAVETABLE`) and `fp_warp_wt2d_*`
 from the list's synthetic source. T0's layout probe that the list first held is retired; its figures stay in
 `docs/dev/a9_dsp_performance.md`, "Float wavetable".
 
-The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
-parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
+The `float_pool` list times the float voice slice's BLEP voice through `audio::pool::VoicePool`: held at 1, 2, 3, 4, 5
+and 8 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
 between Poly2 and Poly4 (a part started, faded and retired every three blocks, two lanes moved at two of the three
 edges), against the slice's held voice in Mono and Poly4. The pool writes every part's block values inside the timed
 region. Steady cases are per voice-sample, the churn case per pool-sample.
 
 The `float_pool_warp` list times the warp voice (a saw with FM phase from a triangle and a fold, through the same SVF
-and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure), and two SUPER sounds
-(seven copies alone at 1x, and beside FM phase at 2x) at 1, 2 and 4 parts; per voice-sample. Its `fp_pool_warp_wt*`
-cases put osc 1 on a wavetable shape (each class at its costliest recipe: the flat and 2D shapes with a dry blend
-and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), each at 1, 2 and 4 parts; the list no longer fits one image whole, and runs as
-`DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt` and `DELUGE_DSP_BENCH_SKIP=fp_pool_warp_wt`. It is its own list so its image does not also carry the BLEP pool. The image prints the two band builds'
-`BENCH-INFO` lines first, as `float_warp` does. The figures, and the cost tables they give
-(`synth::fp::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables), are in
-`docs/dev/a9_dsp_performance.md`.
+and amplifier) through the pool at 1, 2 and 4 parts, and at 4 parts at 1x with its warps kept (CPU pressure), and two
+SUPER sounds (seven copies alone at 1x, and beside FM phase at 2x) at 1, 2 and 4 parts; per voice-sample. Its
+`fp_pool_warp_wt*` cases put osc 1 on a wavetable shape (each class at its costliest recipe: the flat and 2D shapes with
+a dry blend and SCAN, the 2D shape with SUPER alone and with SUPER beside a blended warp), each at 1, 2 and 4 parts; the
+list no longer fits one image whole, and runs as `DELUGE_DSP_BENCH_ONLY=fp_pool_warp_wt` and
+`DELUGE_DSP_BENCH_SKIP=fp_pool_warp_wt`. It is its own list so its image does not also carry the BLEP pool. The image
+prints the two band builds' `BENCH-INFO` lines first, as `float_warp` does. The figures, and the cost tables they give
+(`audio::pool::kWarpVoiceCosts`, `kWarpSuperVoiceCosts`, `kWarpSuperWarpedVoiceCosts`, and the four wavetable tables),
+are in `docs/dev/a9_dsp_performance.md`.
 
 The `float_pool_stages` list times the warp row's voice through the pool with the tone stages (`WarpToneChain`: the
 warp source, `ShaperStage`, `FilterAmpStage`): the PLAIN sound at 1, 2 and 4 parts on today's chain (`fp_pool_warp_N`,
 `WarpVoiceChain`) and on the tone chain at None and SvfAmp (`fp_tone_plain_N`), the LPG followed and struck
 (`fp_tone_follow_N`, `fp_tone_strike_N`) and each shaper kind on SvfAmp (`fp_tone_<kind>_N`), per voice-sample. The first
-two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `synth::fp::tone_costs`
+two show what the tone chain costs when unused; the rest less `fp_tone_plain_N` are the deltas `audio::pool::tone_costs`
 books. Each shaper case runs its kind in the layout `kShaperSampleLaned` chose for its width (today sample lanes at 1 and
 2 parts, voice lanes at 4), so `fp_tone_<kind>_N` less `fp_tone_plain_N`, times N, is that width's entry in the chosen
 layout's table: `kToneShaperSampleCosts` at 1 and 2 parts, `kToneShaperCosts` (voice lanes) at 4. The other layout's
@@ -554,7 +555,7 @@ did. The 155 cases run whole in one capture, or in batches of one kind and tempe
 `DELUGE_DSP_BENCH_ONLY=sl_cold_` with the other kinds' `sl_cold_<kind>_` in `DELUGE_DSP_BENCH_SKIP`, so
 `sl_cold_sweep` comes along). `tools/sample_lanes_breakover.py batches` prints each batch's build and run commands (one --out per
 batch); `table` and `choice` read the runs and print the table and the cheaper layout per kind and width, which
-`synth::fp::kShaperSampleLaned` records.
+`audio::pool::kShaperSampleLaned` records.
 
 The `look_ahead` list measures look-ahead's breakover: whether a part alone in a Mono bank renders faster with its
 fused tail stepped four samples at a time in closed form (the SvfAmp path's SVF and envelope) than stepped exactly. It
@@ -566,7 +567,7 @@ the Poly2 and Poly4 banks' `fp_pool_blep_N` and `fp_tone_plain_N`. It runs in th
 `la_warm_`, `la_cold_` and `la_split_`); `tools/sample_lanes_breakover.py look-ahead-batches` prints their commands, and
 `look-ahead` reads every round's runs and prints the table (each case the mean over the rounds ± half their spread), the
 decision per voice (on where the cold ahead mean is cheaper) and the
-comment line that goes beside a chain's `synth::fp::kChainLooksAhead` switch.
+comment line that goes beside a chain's `audio::pool::kChainLooksAhead` switch.
 
 **The float wavetable load check.** `tools/bench_image.py --out X.elf --no-bench --define DELUGE_WAVETABLE_LOAD_BENCH=ON`
 builds an image that, once the card is ready, writes `DELUGE/WTCACHE/BENCH.WAV`, loads it as each float wavetable kind

@@ -52,7 +52,7 @@ class Placement:
     min_bss: int = 0
     match: str = "name"
     namespace: str = (
-        ""  # when the path cannot be one (a C++ keyword in it: src/instruments/float)
+        ""  # when the path cannot be one (a C++ keyword in it, as in src/x/float)
     )
 
 

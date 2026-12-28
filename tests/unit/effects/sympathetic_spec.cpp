@@ -38,10 +38,12 @@
 #include "plugin/effect.h"
 #include "plugin/events.h"
 #include "plugin/instrument.h"
+#include "plugin/types/activate.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 
+#include "plugin/types/placement.h"
 #include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 

@@ -167,18 +167,19 @@ when every part's sources ended. It derives each engine's controls from its para
 
 ## The float instrument plugin
 
-The float instrument (`src/instruments/float`, `FloatInstrument<H, Rows...>`) is built from float engine rows, each a
-**whole voice chain**: a pool chain type (a tuple of stages), its `Sound` (the choices that pick code, which become the
-pool's `Shared`), the values a part takes at its start (its settings: the envelope's program, from the envelope's
-params), its own params numbered from 0, the per-part block controls it writes each block, and the bank costs
-it books (`engine_row.h`, concept `float_engine_row`). The warp engine is the first row (`rows/warp_row.h`); Wavetable
-FM is the second (`rows/wfm_row.h`: six wavetable or sine operators, each heard at its output level and sending at its
-mod amount through a phase-and-position grid, `synth/pool/wfm_voice.h`); the resonator engine is the third
-(`rows/resonator_row.h`: an exciter into a per-voice resonator, below; its kernels' spike measurements are in
-[resonator_spikes.md](resonator_spikes.md)). A layer's table paths are up to six, one per
-operator that reads a table, and the row params a host addresses are layer 1's row's. A Deluge-style voice is a generator stage before the shared SVF and amplifier; a drum or modal engine owns its whole
-chain. A delay-line kernel may be a pool stage when its line belongs to the part's **slot**, not its lane (below,
-"Per-voice lines"); a layer-wide resonator is still a slot after the voices are summed.
+The float instrument (`src/instruments/modern`, `modern::instrument::Instrument<H, Rows...>`) is built from float engine
+rows, each a **whole voice chain**: a pool chain type (a tuple of stages), its `Sound` (the choices that pick code,
+which become the pool's `Shared`), the values a part takes at its start (its settings: the envelope's program, from the
+envelope's params), its own params numbered from 0, the per-part block controls it writes each block, and the bank costs
+it books (`audio/rows/contract.cppm`, concept `engine_row`). The warp engine is the first row (`audio/rows/warp.cppm`);
+Wavetable FM is the second (`audio/rows/wfm.cppm`: six wavetable or sine operators, each heard at its output level and
+sending at its mod amount through a phase-and-position grid, `src/instruments/modern/audio/pool/wfm_voice.cppm`); the
+resonator engine is the third (`audio/rows/resonator.cppm`: an exciter into a per-voice resonator, below; its kernels'
+spike measurements are in [resonator_spikes.md](resonator_spikes.md)). A layer's table paths are up to six, one per
+operator that reads a table, and the row params a host addresses are layer 1's row's. A Deluge-style voice is a
+generator stage before the shared SVF and amplifier; a drum or modal engine owns its whole chain. A delay-line kernel
+may be a pool stage when its line belongs to the part's **slot**, not its lane (below, "Per-voice lines"); a layer-wide
+resonator is still a slot after the voices are summed.
 
 **Layers and pools.** The instrument's state is structure: up to four layers, each a row's sound, key and velocity
 ranges, polyphony and table paths. Continuous values are params (a layer's row params are the row's ids plus
@@ -214,7 +215,7 @@ cull rating, cull, voice count) and `deluge.budget-host` (admit, CPU pressure, t
 one, each hosted instrument as another (`processing/engines/cull_participants.h`). The same instrument builds as a
 desktop `.clap` (`tools/clap`), which clap-validator checks.
 
-**The mod matrix** (`src/synth/matrix_float`, wired in `instruments/float/matrix.h` and `generation.h`): each layer
+**The mod matrix** (`instruments/modern/audio/matrix`, wired in the render tier's layers and the codec): each layer
 routes sources onto any of its params by up to 16 cables, held in its state; their depths are params (16 depth slots,
 −1 to 1, a fraction of the destination's span). One rule: a param declares its mod space (`LINEAR` plain units, `LOG`
 octaves, `LEVEL` a level's square root, `SCALE` a factor) and scope (per part, or one for the layer); a cable adds
@@ -285,79 +286,80 @@ drum engine and note groups (F4); the
 float instrument in a song, which needs P5-4's param state and P5-5's device kinds (F5); and the legacy instrument
 behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 
-**The voice pool** (`fp::VoicePool`, `src/synth/pool/`) holds a float sound's voice parts, one mono lane each (a voice
-× unison part), in banks shaped from the live part count: a Poly4 bank for every four parts and one bank for the rest
-(1 → Mono, 2 → Poly2, 3 → Poly4 with a lane parked). A chain is a tuple of stages, each declaring the contract in
-`stage.h`: a sound-level `Shared` holding code-path choices only (modes, shapes, the rate, table views), compared with
-`==`; optional `SettingsT`, the sound's values a part takes at its start (`set_settings`: an edit reaches the next
-notes only); per-lane `CoefficientsT` (built at note on), `BlockT` (written by the pool every block, the only per-block
-configure) and `StateT`, all declaring `fields`; a whole-block `render_block`; and the optional release and finished
-hooks. Its owner may keep a state of its own per part (`PartStateT<V>`, with `fields`), which the pool packs in each
-bank and moves with the part; controls and gains may be asked a bank at a time. A stage may also step one sample at a
-time (`steppable_stage`: begin,
-run_length, prepare_run and a stepper whose mode is fixed per block), as `dsp::Chain` steps its parts. A bank is the
-pool's own struct of every stage's parts over one V: its leading block-only stages render a whole block each, then its
-steppable stages run fused, each sample through every stage, each stage keeping its own runs, so the result is the
-stage-by-stage render's bit for bit. `render_into` adds each bank's lanes, times their gains, into a stereo mix inside
-that loop (lanes in order, banks in order), so a fused bank never stores its block; the float instrument mixes this
-way. **Note events land on their sample.** A part noted on at sample k of a block is live but unplaced: after the
-banks render it runs ahead alone in a scratch Mono bank over samples k..n, and layout places its lane at the next edge,
-so lanes still move only at edges and nothing renders twice. A release takes the sample through the stage hook
-(`release(…, at)`): the envelope's scheduled gate (`gate_off_at`) ends a run there, so the step pays nothing and the
-fused render stays exact. **Fades are the pool's.** A steal, cull or choke ramps the part's lane linearly to 0 over the
-pool's fade length (the host's block) from its sample: each lane carries a gain ramp, applied as a bank's block leaves
-it, only in a bank with a lane ramping, so a chain with no amplifier fades too; the part retires at the edge after its
-ramp ends. A pool holds its polyphony and four parts more (`kFadeSlots`): a note steals while the parts that will
-sound exceed the polyphony, and the stolen part fades in a slot of its own, so the stealing note starts on its sample.
-**An edit to `Shared` crosses held notes over in one block.** `set_shared` takes effect at the next edge; an edit that
-changes it marks each part that sounded and is not leaving, and each bank holding one renders twice: a copy, with last
-block's controls, under the old `Shared`, its crossing lanes falling 1 → 0 over the block, then the bank itself with
-those lanes' changed stages started afresh for their notes, rising 0 → 1 (stages whose `Shared` is equal carry on).
-Parts admitted at that edge start under the new `Shared`; a part still to run ahead has its changed stages started
-afresh under it; leaving parts switch in place. `Change::InPlace` switches every part in place, for a change the
-budget would make (none is wired yet: the warp row's dire rate is not set by the instrument). A new state that changes
-only a layer's sound keeps its pool and crosses its notes over; one whose new table is not ready yet crosses to silence
-and back when it is. A pool refuses a note (`note_on` returns 0) only when the voices it has dropped before they
-started, with those that still may be, would outnumber what it can name at the next edge. The float instrument passes each event's offset. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block edges and
-only when the shapes change, so a part's output never depends on where it sits: `voice_pool_spec` holds every pooled
-part to its solo Mono render bit for bit, across growth, unison spread, release, steals, culls, fades and crossfades.
-A steal or cull takes whole voices (released voices first, then the oldest). The pool's
-cost is per bank, from the chain's measured cycles per bank width (`CostTable`), with the marginal cost and saving of a
-change in parts for the host's voice budget.
+**The voice pool** (`audio::pool::VoicePool`, `src/instruments/modern/audio/pool/`) holds a float sound's voice parts,
+one mono lane each (a voice × unison part), in banks shaped from the live part count: a Poly4 bank for every four parts
+and one bank for the rest (1 → Mono, 2 → Poly2, 3 → Poly4 with a lane parked). A chain is a tuple of stages, each
+declaring the contract in `audio/pool/stage.cppm`: a sound-level `Shared` holding code-path choices only (modes, shapes,
+the rate, table views), compared with `==`; optional `SettingsT`, the sound's values a part takes at its start
+(`set_settings`: an edit reaches the next notes only); per-lane `CoefficientsT` (built at note on), `BlockT` (written by
+the pool every block, the only per-block configure) and `StateT`, all declaring `fields`; a whole-block `render_block`;
+and the optional release and finished hooks. Its owner may keep a state of its own per part (`PartStateT<V>`, with
+`fields`), which the pool packs in each bank and moves with the part; controls and gains may be asked a bank at a time.
+A stage may also step one sample at a time (`steppable_stage`: begin, run_length, prepare_run and a stepper whose mode
+is fixed per block), as `dsp::Chain` steps its parts. A bank is the pool's own struct of every stage's parts over one V:
+its leading block-only stages render a whole block each, then its steppable stages run fused, each sample through every
+stage, each stage keeping its own runs, so the result is the stage-by-stage render's bit for bit. `render_into` adds
+each bank's lanes, times their gains, into a stereo mix inside that loop (lanes in order, banks in order), so a fused
+bank never stores its block; the float instrument mixes this way. **Note events land on their sample.** A part noted on
+at sample k of a block is live but unplaced: after the banks render it runs ahead alone in a scratch Mono bank over
+samples k..n, and layout places its lane at the next edge, so lanes still move only at edges and nothing renders twice.
+A release takes the sample through the stage hook (`release(…, at)`): the envelope's scheduled gate (`gate_off_at`) ends
+a run there, so the step pays nothing and the fused render stays exact. **Fades are the pool's.** A steal, cull or choke
+ramps the part's lane linearly to 0 over the pool's fade length (the host's block) from its sample: each lane carries a
+gain ramp, applied as a bank's block leaves it, only in a bank with a lane ramping, so a chain with no amplifier fades
+too; the part retires at the edge after its ramp ends. A pool holds its polyphony and four parts more (`kFadeSlots`): a
+note steals while the parts that will sound exceed the polyphony, and the stolen part fades in a slot of its own, so the
+stealing note starts on its sample. **An edit to `Shared` crosses held notes over in one block.** `set_shared` takes
+effect at the next edge; an edit that changes it marks each part that sounded and is not leaving, and each bank holding
+one renders twice: a copy, with last block's controls, under the old `Shared`, its crossing lanes falling 1 → 0 over the
+block, then the bank itself with those lanes' changed stages started afresh for their notes, rising 0 → 1 (stages whose
+`Shared` is equal carry on). Parts admitted at that edge start under the new `Shared`; a part still to run ahead has its
+changed stages started afresh under it; leaving parts switch in place. `Change::InPlace` switches every part in place,
+for a change the budget would make (none is wired yet: the warp row's dire rate is not set by the instrument). A new
+state that changes only a layer's sound keeps its pool and crosses its notes over; one whose new table is not ready yet
+crosses to silence and back when it is. A pool refuses a note (`note_on` returns 0) only when the voices it has dropped
+before they started, with those that still may be, would outnumber what it can name at the next edge. The float
+instrument passes each event's offset. Lanes move between banks (`get_lane` → `set_lane`, exact copies) only at block
+edges and only when the shapes change, so a part's output never depends on where it sits: `voice_pool_spec` holds every
+pooled part to its solo Mono render bit for bit, across growth, unison spread, release, steals, culls, fades and
+crossfades. A steal or cull takes whole voices (released voices first, then the oldest). The pool's cost is per bank,
+from the chain's measured cycles per bank width (`CostTable`), with the marginal cost and saving of a change in parts
+for the host's voice budget.
 
-**The BLEP voice** (`src/synth/pool/blep_voice.h`) is the float voice slice's voice as three pool stages: the
-oscillator's and the SVF's own coefficients are their per-block `BlockT`, the envelope's program is the sound's settings
-and each part keeps the one it started with, and the amplifier is `(x · e) · gain`, as `fp::Vca` computes it. A part
-alone equals the slice's `Mono` chain bit for bit. In a bank its envelope runs at the bank's split (the least run of
-its lanes), so a pooled part stays within 2^-18 of its solo render (`voice_pool_chain_spec`); without the envelope it
-is exact in any packing. Its bank costs on the A9 are `kBlepVoiceCosts`; the figures are in
+**The BLEP voice** (`src/instruments/modern/audio/pool/blep_voice.cppm`) is the float voice slice's voice as three pool
+stages: the oscillator's and the SVF's own coefficients are their per-block `BlockT`, the envelope's program is the
+sound's settings and each part keeps the one it started with, and the amplifier is `(x · e) · gain`, as `fp::Vca`
+computes it. A part alone equals the slice's `Mono` chain bit for bit. In a bank its envelope runs at the bank's split
+(the least run of its lanes), so a pooled part stays within 2^-18 of its solo render (`voice_pool_chain_spec`); without
+the envelope it is exact in any packing. Its bank costs on the A9 are `kBlepVoiceCosts`; the figures are in
 `docs/dev/a9_dsp_performance.md` ("Float voice pool").
 
-**Per-voice lines.** A pool stage may keep a line per part (`has_lines`, `synth/pool/stage.h`): its `render_block`
-takes the pool's `Lines`, one region per slot (`polyphony + kFadeSlots` of them), each a cache line past the line's
-bytes, rounded, so consecutive slots sit in different cache sets. A part keeps its slot for its life, so its line
-survives every lane move with no copy; the pool sets `NoteOn::slot` when the part takes its slot, and a line stage keeps
-the slot plus one in its state, so a parked lane (value-initialised) touches no line. A line stage renders whole blocks,
-before any fused tail, and keeps nothing in `Shared`: the crossfade's copy and the bank then step it alike over the same
-line (asserted). An engine declares its bytes per slot (`line_bytes(sound)`); the generation allocates the pool's lines
-with `plugin::Placement::Render`, on-chip SRAM only (memory class R in the memory layout design), and when there is no
-room takes the whole pool's lines from SDRAM and counts the spill (`FloatInstrument::lines_spilled`), never moving them
-while the pool lives. The host's block pools (`MemoryService::pool`) are the shared form of the same rule, on-chip
-chunks first and SDRAM counted after; the lines stay the generation's own because one pool's lines are one allocation. A
-pool is kept across states only while its engine, polyphony and bytes per slot are unchanged. A line nobody cleared is
-never heard: the kernel reads anything older than what it has written since its start as silence. The FIR string
-prefetches its lines into L1, so a spilled pool costs about 6 % more at 16 voices (11.8 % without; the L2's settings
-don't help): `docs/dev/a9_dsp_performance.md`, "Per-voice lines".
+**Per-voice lines.** A pool stage may keep a line per part (`has_lines`,
+`src/instruments/modern/audio/pool/stage.cppm`): its `render_block` takes the pool's `Lines`, one region per slot
+(`polyphony + kFadeSlots` of them), each a cache line past the line's bytes, rounded, so consecutive slots sit in
+different cache sets. A part keeps its slot for its life, so its line survives every lane move with no copy; the pool
+sets `NoteOn::slot` when the part takes its slot, and a line stage keeps the slot plus one in its state, so a parked
+lane (value-initialised) touches no line. A line stage renders whole blocks, before any fused tail, and keeps nothing in
+`Shared`: the crossfade's copy and the bank then step it alike over the same line (asserted). An engine declares its
+bytes per slot (`line_bytes(sound)`); the generation allocates the pool's lines with `plugin::Placement::Render`,
+on-chip SRAM only (memory class R in the memory layout design), and when there is no room takes the whole pool's lines
+from SDRAM and counts the spill (`Instrument::lines_spilled`), never moving them while the pool lives. The host's block
+pools (`MemoryService::pool`) are the shared form of the same rule, on-chip chunks first and SDRAM counted after; the
+lines stay the generation's own because one pool's lines are one allocation. A pool is kept across states only while its
+engine, polyphony and bytes per slot are unchanged. A line nobody cleared is never heard: the kernel reads anything
+older than what it has written since its start as silence. The FIR string prefetches its lines into L1, so a spilled
+pool costs about 6 % more at 16 voices (11.8 % without; the L2's settings don't help): `docs/dev/a9_dsp_performance.md`,
+"Per-voice lines".
 
-**The resonator voice** (`src/synth/pool/resonator_stage.h`, `resonator_voice.h`) is the resonator engine's source:
-an exciter (Noise, Mallet or Grains, `dsp/fp/physical/exciters.cppm`) into a resonator (String, the FIR string,
-`dsp/fp/physical/fir_string.cppm`; more kinds to come), each live lane's part rendered alone, lanes as time, over its
-slot's line, a Poly bank's columns reaching its vectors through a transpose; then the shaper and the filter/amp. The
-exciter and resonator kinds are the sound's settings, taken at a part's start (`settings_for` takes the sound), so an
-edit reaches the next note and a ringing one carries on; a kind needing a different line size builds a new pool, whose
-swap fades the held notes. The string glides to each block's pitch; once released its loop gain falls by the release
-damping, and the part finishes when its output has stayed under −100 dBFS for four blocks after its release. The noise
-seeds from the note, not the slot, so a pooled part is its solo render bit for bit.
+**The resonator voice** (`src/instruments/modern/audio/pool/resonator_stage.cppm`, `resonator_voice.cppm`) is the
+resonator engine's source: an exciter (Noise, Mallet or Grains, `dsp/fp/physical/exciters.cppm`) into a resonator
+(String, the FIR string, `dsp/fp/physical/fir_string.cppm`; more kinds to come), each live lane's part rendered alone,
+lanes as time, over its slot's line, a Poly bank's columns reaching its vectors through a transpose; then the shaper and
+the filter/amp. The exciter and resonator kinds are the sound's settings, taken at a part's start (`settings_for` takes
+the sound), so an edit reaches the next note and a ringing one carries on; a kind needing a different line size builds a
+new pool, whose swap fades the held notes. The string glides to each block's pitch; once released its loop gain falls by
+the release damping, and the part finishes when its output has stayed under −100 dBFS for four blocks after its release.
+The noise seeds from the note, not the slot, so a pooled part is its solo render bit for bit.
 
 **The Modal resonator** (`dsp/fp/physical/modal_voice.cppm`, `mode_tables.cppm`; design in
 `docs/superpowers/specs/2026-12-07-modal-resonator-design.md`) is the second resonator kind: 16 modes a voice, each a
@@ -401,14 +403,14 @@ never automates them; a value for one doesn't land in the layer's values but goe
 (`request_main`), where the instrument writes it into the newest state through the row's `set_setting` and
 `set_state`. So a kind edit reaches the next notes, and one that changes the line size gets its new pool there.
 
-**The warp voice** (`src/synth/pool/warp_voice.h`) is the warp engine's voice source as a stage before the same SVF and
-amplifier. Per chunk of 32 output samples it renders the dry oscillators the routing reads first (the other oscillator
-is always read dry, its dry phasor a hard sync's master), then the noise and each slot's ratio sine, then each
-oscillator with its slots (self is FM phase feedback), mixes them at 2× and decimates once per part; with no slot on,
-or under CPU pressure, it renders at 1× (the warps kept). Each slot's dry/wet blends in its domain: a read warp's phase
-displacement, an output warp's samples, the phasor warps against a dry phasor's read. Its scratch is one static buffer
-shared by the lane types. Without the envelope a pooled part is its solo bit for bit; its bank costs are
-`kWarpVoiceCosts` ("Float warp voice through the pool").
+**The warp voice** (`src/instruments/modern/audio/pool/warp_voice.cppm`) is the warp engine's voice source as a stage
+before the same SVF and amplifier. Per chunk of 32 output samples it renders the dry oscillators the routing reads first
+(the other oscillator is always read dry, its dry phasor a hard sync's master), then the noise and each slot's ratio
+sine, then each oscillator with its slots (self is FM phase feedback), mixes them at 2× and decimates once per part;
+with no slot on, or under CPU pressure, it renders at 1× (the warps kept). Each slot's dry/wet blends in its domain: a
+read warp's phase displacement, an output warp's samples, the phasor warps against a dry phasor's read. Its scratch is
+one static buffer shared by the lane types. Without the envelope a pooled part is its solo bit for bit; its bank costs
+are `kWarpVoiceCosts` ("Float warp voice through the pool").
 
 ## Tests
 

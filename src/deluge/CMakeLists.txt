@@ -146,7 +146,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_plugin_types # the host–plugin contract's data-only types
     deluge_plugin # the host–plugin contract's interface
     deluge_instruments_classic # the Deluge instrument's state, words and codec
-    deluge_instruments_float # the float instrument behind the CLAP boundary
+    deluge_instruments_modern # the modern instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec
     deluge_host_chains # the host chain's param table and pages
     deluge_host_memory # the host's memory service: render-tier reservations and block pools
@@ -212,7 +212,8 @@ if(_dsp_bench_on)
     # The app's include roots and the libraries the cases render, as the bench spec builds them
     # (tests/unit/deluge/bench); linking deluge_app itself would make a cycle with an OBJECT library.
     target_include_directories(deluge_bench_dsp_fixed_cases PRIVATE ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/..)
-    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon)
+    target_link_libraries(deluge_bench_dsp_fixed_cases PRIVATE deluge_dsp deluge_synth deluge_base argon
+                          deluge_instruments_modern_audio)
     target_link_libraries(deluge_app PUBLIC deluge_bench_dsp_fixed_cases)
     if(DELUGE_DSP_BENCH_CASES STREQUAL "lanes")
         target_compile_definitions(deluge_app PRIVATE DELUGE_DSP_BENCH_LANES=1)

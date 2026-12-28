@@ -93,7 +93,7 @@ same for the device's processor, with sanitizers or with coverage. Cargo links i
 ```sh
 robin build host-app:host_app
 DELUGE_HOSTAPP_LINK_LIST=$PWD/.robin/out/host-app/host_app.link.json cargo build -p golden_vt_render --profile harness
-robin build clap:deluge-float clap:deluge-fx               # .robin/out/clap/deluge-float.clap and deluge-fx.clap
+robin build clap:deluge-modern clap:deluge-fx              # .robin/out/clap/deluge-modern.clap and deluge-fx.clap
 ```
 
 The other builds take more, with Cargo's link list from their own folder in `.robin/out`. `scripts/tasks/test_builds.py`

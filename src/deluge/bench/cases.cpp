@@ -1239,30 +1239,42 @@ std::span<const Case> wfm_list() {
 	static const auto wfm = [] {
 		CaseArray<30> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
-		DELUGE_BENCH_CASE(list, wfm_additive_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_additive_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::ADDITIVE, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_stack_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_stack_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::STACK, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_fb2_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_fb2_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::FB2, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_fb_all_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_fb_all_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::FB_ALL, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_posfb_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_posfb_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::POSFB, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_posmod_split_1,
-		                  WfmCase<1>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::Split}});
-		DELUGE_BENCH_CASE(list, wfm_posmod_split_4,
-		                  WfmCase<4>{{.recipe = WfmRecipe::POSMOD, .schedule = synth::fp::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_additive_split_1,
+		    WfmCase<1>{{.recipe = WfmRecipe::ADDITIVE, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_additive_split_4,
+		    WfmCase<4>{{.recipe = WfmRecipe::ADDITIVE, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_stack_split_1,
+		    WfmCase<1>{{.recipe = WfmRecipe::STACK, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_stack_split_4,
+		    WfmCase<4>{{.recipe = WfmRecipe::STACK, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_fb2_split_1,
+		    WfmCase<1>{{.recipe = WfmRecipe::FB2, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_fb2_split_4,
+		    WfmCase<4>{{.recipe = WfmRecipe::FB2, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_fb_all_split_1,
+		    WfmCase<1>{{.recipe = WfmRecipe::FB_ALL, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_fb_all_split_4,
+		    WfmCase<4>{{.recipe = WfmRecipe::FB_ALL, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_posfb_split_1,
+		    WfmCase<1>{{.recipe = WfmRecipe::POSFB, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_posfb_split_4,
+		    WfmCase<4>{{.recipe = WfmRecipe::POSFB, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_posmod_split_1,
+		    WfmCase<1>{{.recipe = WfmRecipe::POSMOD, .schedule = instruments::modern::audio::pool::Schedule::Split}});
+		DELUGE_BENCH_CASE(
+		    list, wfm_posmod_split_4,
+		    WfmCase<4>{{.recipe = WfmRecipe::POSMOD, .schedule = instruments::modern::audio::pool::Schedule::Split}});
 		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_1, WfmPoolCase<1, WfmPoolRecipe::BASE>{});
 		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_2, WfmPoolCase<2, WfmPoolRecipe::BASE>{});
 		DELUGE_BENCH_CASE(list, fp_pool_wfm_base_4, WfmPoolCase<4, WfmPoolRecipe::BASE>{});
@@ -1443,53 +1455,53 @@ std::span<const Case> resonator_list() {
 		CaseArray<25> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_1,
-		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::String>{});
+		                  FloatResonatorPoolCase<1, false, instruments::modern::audio::pool::ResonatorKind::String>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_2,
-		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::String>{});
+		                  FloatResonatorPoolCase<2, false, instruments::modern::audio::pool::ResonatorKind::String>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_4,
-		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::String>{});
+		                  FloatResonatorPoolCase<4, false, instruments::modern::audio::pool::ResonatorKind::String>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_1,
-		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::String>{});
+		                  FloatResonatorPoolCase<1, true, instruments::modern::audio::pool::ResonatorKind::String>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_2,
-		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::String>{});
+		                  FloatResonatorPoolCase<2, true, instruments::modern::audio::pool::ResonatorKind::String>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_glide_4,
-		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::String>{});
+		                  FloatResonatorPoolCase<4, true, instruments::modern::audio::pool::ResonatorKind::String>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_1,
-		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Modal>{});
+		                  FloatResonatorPoolCase<1, false, instruments::modern::audio::pool::ResonatorKind::Modal>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_2,
-		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Modal>{});
+		                  FloatResonatorPoolCase<2, false, instruments::modern::audio::pool::ResonatorKind::Modal>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_4,
-		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Modal>{});
+		                  FloatResonatorPoolCase<4, false, instruments::modern::audio::pool::ResonatorKind::Modal>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_1,
-		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Modal>{});
+		                  FloatResonatorPoolCase<1, true, instruments::modern::audio::pool::ResonatorKind::Modal>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_2,
-		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Modal>{});
+		                  FloatResonatorPoolCase<2, true, instruments::modern::audio::pool::ResonatorKind::Modal>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_modal_glide_4,
-		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Modal>{});
+		                  FloatResonatorPoolCase<4, true, instruments::modern::audio::pool::ResonatorKind::Modal>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_1,
-		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Bowed>{});
+		                  FloatResonatorPoolCase<1, false, instruments::modern::audio::pool::ResonatorKind::Bowed>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_2,
-		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Bowed>{});
+		                  FloatResonatorPoolCase<2, false, instruments::modern::audio::pool::ResonatorKind::Bowed>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_4,
-		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Bowed>{});
+		                  FloatResonatorPoolCase<4, false, instruments::modern::audio::pool::ResonatorKind::Bowed>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_glide_1,
-		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Bowed>{});
+		                  FloatResonatorPoolCase<1, true, instruments::modern::audio::pool::ResonatorKind::Bowed>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_glide_2,
-		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Bowed>{});
+		                  FloatResonatorPoolCase<2, true, instruments::modern::audio::pool::ResonatorKind::Bowed>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_bowed_glide_4,
-		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Bowed>{});
+		                  FloatResonatorPoolCase<4, true, instruments::modern::audio::pool::ResonatorKind::Bowed>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_1,
-		                  FloatResonatorPoolCase<1, false, synth::fp::ResonatorKind::Body>{});
+		                  FloatResonatorPoolCase<1, false, instruments::modern::audio::pool::ResonatorKind::Body>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_2,
-		                  FloatResonatorPoolCase<2, false, synth::fp::ResonatorKind::Body>{});
+		                  FloatResonatorPoolCase<2, false, instruments::modern::audio::pool::ResonatorKind::Body>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_4,
-		                  FloatResonatorPoolCase<4, false, synth::fp::ResonatorKind::Body>{});
+		                  FloatResonatorPoolCase<4, false, instruments::modern::audio::pool::ResonatorKind::Body>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_glide_1,
-		                  FloatResonatorPoolCase<1, true, synth::fp::ResonatorKind::Body>{});
+		                  FloatResonatorPoolCase<1, true, instruments::modern::audio::pool::ResonatorKind::Body>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_glide_2,
-		                  FloatResonatorPoolCase<2, true, synth::fp::ResonatorKind::Body>{});
+		                  FloatResonatorPoolCase<2, true, instruments::modern::audio::pool::ResonatorKind::Body>{});
 		DELUGE_BENCH_CASE(list, fp_pool_resonator_body_glide_4,
-		                  FloatResonatorPoolCase<4, true, synth::fp::ResonatorKind::Body>{});
+		                  FloatResonatorPoolCase<4, true, instruments::modern::audio::pool::ResonatorKind::Body>{});
 		return list;
 	}();
 	return resonator.cases();
@@ -1610,8 +1622,8 @@ std::span<const Case> macro_list() {
 
 /// @brief The pool stages list: the warp voice on today's chain and on the tone chain per tone.
 std::span<const Case> float_pool_stages_list() {
-	using Kind = synth::fp::ShaperKind;
-	using Path = synth::fp::FilterAmpPath;
+	using Kind = instruments::modern::audio::pool::ShaperKind;
+	using Path = instruments::modern::audio::pool::FilterAmpPath;
 	static const auto stages = [] {
 		CaseArray<33> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
@@ -1655,7 +1667,7 @@ std::span<const Case> float_pool_stages_list() {
 /// @brief The look_ahead list: each SvfAmp voice's Mono bank exact and ahead, warm then cold, and the splits.
 std::span<const Case> look_ahead_list() {
 	using Voice = LookAheadVoice;
-	using synth::fp::LookAhead;
+	using instruments::modern::audio::pool::LookAhead;
 	static const auto look_ahead = [] {
 		CaseArray<24> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
@@ -1689,8 +1701,8 @@ std::span<const Case> look_ahead_list() {
 
 /// @brief The sample_lanes list: the shaper's layout breakover, warm and cold, the sweep's control and the placement.
 std::span<const Case> sample_lanes_list() {
-	using Kind = synth::fp::ShaperKind;
-	using Layout = synth::fp::LaneLayout;
+	using Kind = instruments::modern::audio::pool::ShaperKind;
+	using Layout = instruments::modern::audio::pool::LaneLayout;
 	static const auto sample_lanes = [] {
 		CaseArray<155> list;
 		DELUGE_BENCH_CASE(list, calibration_loop, CalibrationLoop{});
