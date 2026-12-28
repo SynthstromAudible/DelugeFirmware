@@ -113,3 +113,7 @@ bool& firmware_host::usbMultitrackSession() {
 	static bool multitrack = false;
 	return multitrack;
 }
+bool& firmware_host::voicesStart() {
+	static bool start = false;
+	return start;
+}

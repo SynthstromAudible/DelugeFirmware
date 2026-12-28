@@ -1,0 +1,7 @@
+# Recorded by TEST(ArpOutputTests, ArpParametersWhichApplyWithTheArpOffChangeTheNotesAsRecorded). After a deliberate change, re-record with DELUGE_RECORD=1.
+synth staggered spread velocity 25: 60 v54 0.00-288.00, 64 v104 96.00-288.00, 67 v106 192.00-240.00
+synth staggered note probability 30: nothing
+drum repeated notes spread velocity 25: row0 60 v54 0.00-12.00, row0 60 v104 96.00-126.00, row0 60 v106 192.00-252.00, row0 60 v106 288.00--1.00
+drum repeated notes note probability 30: nothing
+kit staggered spread velocity 25: row0 60 v54 0.00-288.00, row1 60 v104 96.00-288.00, row2 60 v106 192.00-240.00
+kit staggered note probability 30: nothing

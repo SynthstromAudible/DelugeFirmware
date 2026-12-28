@@ -48,6 +48,10 @@ std::string saveWhile(Song& song, std::function<void()> routine) {
 	return writtenToMemory([&] { song.writeToFile(); }, std::move(routine));
 }
 
+std::string writeToMemory(std::function<void(Serializer&)> const& write) {
+	return writtenToMemory([&] { write(smSerializer); }, nullptr);
+}
+
 // Loads a song as loading one does (LoadSongUI::performLoad()): a new song with its own parameters, then what the
 // file has.
 Song* load(std::string& text) {

@@ -23,6 +23,8 @@ instrument tests, by file:
 | `mod_fx_level_tests.cpp` | How loud each wet mod FX plays, the version a warble or dimension saves with, and the volume of an old one made up for on load: in the sound, its clips and presets, kits, audio tracks and the song; and of a song, a synth and a kit c1.3.0 saved itself (`old_files/`) |
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
+| `arp_param_tests.cpp` | The arp's parameters reached each way the firmware reaches them: MIDI Follow's CCs and its feedback, its mapping file, the arp's menus, knobs learned from them, automation and the song file; and the notes the arp plays with them |
+| `heard_notes.h` | Notes heard as they play: a clip played and rendered as the audio routine plays and renders it, each note a sound plays heard as a voice starting and releasing |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 | `midi_follow_tests.cpp` | MIDI Follow's default mappings |
 | `param_collection_tests.cpp` | Every parameter collection of each kind of clip reached by each operation which goes through them all |
@@ -367,6 +369,44 @@ operation and checks every collection. A collection of a kind the tests give no 
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
 | `EveryParametersAutomationAndExpressionInEveryClipAndTheSongLoadsBack` | Every parameter of every collection automated, with three nodes and a ramp: a synth's, a kit's, its row's drum's, an audio clip's, a MIDI clip's CCs 0 to 119 (`kNumRealCCNumbers`), each sound's, row's, MIDI and CV clip's expression (all three dimensions), each route, and the song's own parameters, its tempo given tempos in hundredths of a BPM. Saved and loaded back, each value and node loads as saved. Only what nothing sets is left unautomated: a sound's volumes which only routes reach, and a kit's and an audio output's own tempo. The song's parameters load at their own values, not where their automation starts: a song loads into session playback, and only arrangement playback plays its automation (`Song::readFromFile()`). Presets keep neither automation nor expression, so this is where both are checked. |
+
+## The arp's parameters
+
+`arp_param_tests.cpp` reaches the arp's parameters each way the firmware does, on a synth, a kit's drum and a kit with
+affect-entire, with the arp on, so a change to where they're kept is checked through each: the 15 a sound, a kit and
+an audio output share (`UNPATCHED_FIRST_ARP_PARAM` to `UNPATCHED_LAST_ARP_PARAM`) and the kit's arp rate. A synth's
+arp rate is patched, and its routes and knobs are checked with the other patched parameters'. Each test's values are
+recorded (`recorded/`, see [Recorded values](#recorded-values)), keyed by the parameter's name in a song file, not by
+its number or the kind of collection holding it, so they stay as recorded when parameters move. MIDI Follow's feedback
+is read where the firmware sends it, the MIDI DIN port's buffer (`midi_out.h`).
+
+| Test | Shows |
+| --- | --- |
+| `EachMidiFollowCCRendersAsRecorded` | Each CC MIDI Follow maps by default, sent on its channel to a synth, a kit's drum, a kit with affect-entire and an audio output, reaches its parameter there and renders as recorded at CC 0, 1, 64, 126 and 127. The kit and audio output reach their own arp parameters on the same CCs as a sound's, and their arp rate on its own |
+| `MidiFollowFeedbackSendsEachParameterOnItsCC` | Each parameter MIDI Follow maps, set by its CC, is sent back on it at its value as recorded, all of them when feedback resends everything, then only an automated one's, the arp gate's or, globally, the arp rate's, as automation's feedback sends |
+| `EachArpMenuEditsItsParameterAndUndoes` | Each arp menu shown for each owner edits its parameter, renders as recorded, sends MIDI Follow's feedback on its CC, and undoes to what it was |
+| `EachArpParametersAutomationPlaysIntoTheArpeggiator` | Each arp parameter automated from the loop's start and half way renders as recorded at each, where playback is put (`ParamManager::setPlayPos()`) |
+| `KnobsLearnedFromTheArpsMenusLoadBackWithTheSong` | A CC learned from each arp menu, as holding learn and turning a controller's knob learns one, reaches its parameter, and for a sound a gold knob learned from each too; the song saved and loaded back, each knob reaches the same parameter. The song names each by the parameter's name, which a load looks up |
+| `ASongWritesItsArpParametersAsRecorded` | Each line a song writes naming an arp parameter, as recorded, keyed by its owner (the song, each output and kit drum, each clip after its output, and each kit row after its drum) and its place among that owner's lines: each owner's set apart, the gate automated, and the knobs above learned. A move of where they're kept writes the same file, which firmware from before the move reads |
+| `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's CC mappings, written as its mapping file has them and read back (`MidiFollow::writeDefaultMappingsToFile()`, `readDefaultMappingsFromFile()`, which are private), map each CC to the sound parameter they did, and the kit's arp rate's CC to it |
+
+### What the arp plays
+
+The `ArpOutputTests` group, in the same file, plays sequenced notes and hears what comes out (`heard_notes.h`): the
+song ticks, voices start and the clip's output renders in the audio routine's order, each render cut short at the
+next tick, once before play too as the routine renders while stopped. A host test lets voices start at once
+(`firmware_host::voicesStart()`), where otherwise no render runs to start them in. Each note heard is recorded with
+its sound, note, velocity, and when its voice started and released, in ticks. The random numbers start afresh before
+each tick and each render, from where in the song it is, so what the arp draws doesn't depend on the tests run before,
+nor on how many the voices drew before it, as their noise does while it's on. The kit's drums are
+made synths (a saw), so they sound without a sample. The parameters are set from their menus, as turning the select
+encoder sets them.
+
+| Test | Shows |
+| --- | --- |
+| `EachPatternPlaysAsRecordedWithTheArpOnAndOff` | A short note, a long one, a note repeated at different lengths, a chord, overlapping notes and short notes one after another, with the arp off and on, on a synth, a kit's drum (its own arp, the first note's patterns) and a kit (its arp across three rows), play as recorded |
+| `ArpParametersWhichApplyWithTheArpOffChangeTheNotesAsRecorded` | With the arp off, spread velocity and note probability still change the notes, as recorded. Reverse probability does too, but only a sample's direction, which a synth hasn't got |
+| `ASynthsNoteProbabilityAutomatedOnANotesStepApplies` | A synth's note probability automated to 0% on a note's step keeps that note from playing, as the synth reads its arp's parameters as it takes a note |
 
 ## Preset files
 

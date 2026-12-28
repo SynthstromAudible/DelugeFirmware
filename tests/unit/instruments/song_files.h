@@ -18,6 +18,8 @@ std::string save(Song& song);
 // Saves a song as save() does, running routine where the writer runs the card routine (routineForSD()), every 256
 // bytes it writes, as the firmware's services MIDI input arriving during a save.
 std::string saveWhile(Song& song, std::function<void()> routine);
+// What write writes through the firmware's writer, to memory as save() writes a song, returning the text.
+std::string writeToMemory(std::function<void(Serializer&)> const& write);
 // Loads a song from a file's text as loading one does (LoadSongUI::performLoad()), without making it the current one.
 Song* load(std::string& text);
 // Saves an instrument's preset as the preset save screen writes one (SaveInstrumentPresetUI::performSave()), with the
