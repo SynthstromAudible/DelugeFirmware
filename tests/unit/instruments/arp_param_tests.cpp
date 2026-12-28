@@ -284,12 +284,11 @@ uint8_t followValueFor(uint8_t cc) {
 
 TEST_GROUP(ArpParamTests){};
 
-// Firmware bug: the sound editor asks a menu item whether it's shown (MenuItem::checkPermissionToBeginSession()) before
-// it sets its arp settings to the sound it's opened for (SoundEditor::setup()). The randomizer's items, shown only with
-// the arp on (unless they also apply with it off), answer from the arp of the sound edited before, or from none
-// (nullptr) if none was. Here a kit's drum, its arp off, edited before keeps the spread gate menu from opening for the
-// synth, its arp on.
-IGNORE_TEST(ArpParamTests, ARandomizerMenuIsShownByTheArpOfTheSoundItsOpenedFor) {
+// The sound editor sets its arp settings to the sound it opens a menu item for before it asks the item whether it's
+// shown (SoundEditor::setup()). The randomizer's items, shown only with the arp on (unless they also apply with it
+// off), answer for that sound's arp: a kit's drum, its arp off, edited before doesn't keep the spread gate menu from
+// opening for the synth, its arp on.
+TEST(ArpParamTests, ARandomizerMenuIsShownByTheArpOfTheSoundItsOpenedFor) {
 	ArpWorld arp;
 	arp.world.drum->arpSettings.mode = ArpMode::OFF;
 	CHECK(arp.open(Where::DRUM, &deluge::gui::arpGateMenu));
@@ -936,7 +935,7 @@ public:
 	std::string heard(Where where, ArpMode mode, Pattern const& pattern, Variation const* variation) {
 		if (variation != nullptr) {
 			for (Setting const& setting : variation->settings) {
-				CHECK_TEXT(openAfterGate(where, setting.menu), variation->name);
+				CHECK_TEXT(open(where, setting.menu), variation->name);
 				// Turned to the value, as the select encoder turns it
 				setting.menu->readCurrentValue();
 				setting.menu->selectEncoderAction(setting.value - setting.menu->getValue());
@@ -969,7 +968,7 @@ public:
 	// Plays a note at the start and another half way, with note probability automated from 100% at the start to 0%
 	// half way, the arp off, returning what's heard.
 	std::string heardWithNoteProbabilityAutomated(Where where) {
-		CHECK(openAfterGate(where, &deluge::gui::randomizerNoteProbabilityMenu));
+		CHECK(open(where, &deluge::gui::randomizerNoteProbabilityMenu));
 		Memory memory{};
 		ModelStackWithAutoParam* stack = deluge::gui::randomizerNoteProbabilityMenu.getModelStack(memory.data());
 		const int32_t old_value = stack->autoParam->getCurrentValue();
@@ -982,13 +981,7 @@ public:
 
 	// The arp's parameters which a variation sets are all shown where.
 	bool shows(Where where, Variation const& variation) const {
-		return std::ranges::all_of(variation.settings, [&](Setting const& s) { return openAfterGate(where, s.menu); });
-	}
-	// Opens a menu item for where after the arp's gate, which sets the sound editor's arp settings to where's: the
-	// randomizer's items ask for them before the sound editor sets them (see
-	// ARandomizerMenuIsShownByTheArpOfTheSoundItsOpenedFor).
-	bool openAfterGate(Where where, IntegerContinuous* menu) const {
-		return open(where, &deluge::gui::arpGateMenu) && open(where, menu);
+		return std::ranges::all_of(variation.settings, [&](Setting const& s) { return open(where, s.menu); });
 	}
 
 private:

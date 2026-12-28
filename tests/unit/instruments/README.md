@@ -338,7 +338,7 @@ is read where the firmware sends it, the MIDI DIN port's buffer (`midi_out.h`).
 | `ASongWritesItsArpParametersAsRecorded` | Each line a song writes naming an arp parameter, as recorded, keyed by its owner (the song, each output and kit drum, each clip after its output, and each kit row after its drum) and its place among that owner's lines: each owner's set apart, the gate automated, and the knobs above learned. A move of where they're kept writes the same file, which firmware from before the move reads |
 | `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the sound parameter it did, and the kit's arp rate's CC to it |
 | `MidiFollowsMappingFileLoadsBackEachGlobalMapping` (ignored) | Firmware bug: read back, the file also maps each global parameter sharing a sound parameter's name to that one's CC (`MidiFollow::readDefaultMappingsFromFile()`) |
-| `ARandomizerMenuIsShownByTheArpOfTheSoundItsOpenedFor` (ignored) | Firmware bug: the sound editor asks a randomizer menu whether it's shown before it sets its arp settings to the sound it opens it for (`SoundEditor::setup()`), so it answers from the sound edited before |
+| `ARandomizerMenuIsShownByTheArpOfTheSoundItsOpenedFor` | A randomizer menu is shown by the arp of the sound it's opened for, not the one edited before: the sound editor sets its sound and arp settings before it asks the menu (`SoundEditor::setup()`) |
 
 ### What the arp plays
 
