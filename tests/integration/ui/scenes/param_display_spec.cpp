@@ -9,7 +9,6 @@
 
 #include "arp/params.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 
 #include "modulation/params/param.h"
@@ -30,6 +29,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;
 using deluge::plugin::MappingKind;
@@ -43,13 +44,13 @@ Scaling effective_scaling(const Node& node) {
 	if (node.bind.scaling != Scaling::Standard) {
 		return node.bind.scaling;
 	}
-	const ParamInfo* info =
-	    !node.bind.param.valid()
-	        ? nullptr
-	        : deluge::plugin::find_param(node.bind.param.table == deluge::ui::scenes::bind::ParamTable::CHAIN
-	                                         ? std::span<const ParamInfo>{deluge::host::chains::kParams}
-	                                         : std::span<const ParamInfo>{deluge::instruments::classic::kParams},
-	                                     param_id_of(node.bind.param));
+	const ParamInfo* info = !node.bind.param.valid()
+	                            ? nullptr
+	                            : deluge::plugin::find_param(
+	                                  node.bind.param.table == deluge::ui::scenes::bind::ParamTable::CHAIN
+	                                      ? std::span<const ParamInfo>{deluge::host::chains::kParams}
+	                                      : std::span<const ParamInfo>{deluge::instruments::classic::params::kParams},
+	                                  param_id_of(node.bind.param));
 	if (node.hint == Hint::Pan || (info != nullptr && info->mapping == MappingKind::Pan)) {
 		return Scaling::Pan;
 	}
@@ -89,7 +90,7 @@ const ParamInfo* row_of(ParamRef ref) {
 	}
 	switch (ref.table) {
 	case deluge::ui::scenes::bind::ParamTable::SOUND:
-		return deluge::plugin::find_param(deluge::instruments::classic::kParams, *ref.id);
+		return deluge::plugin::find_param(deluge::instruments::classic::params::kParams, *ref.id);
 	case deluge::ui::scenes::bind::ParamTable::CHAIN:
 		return deluge::plugin::find_param(deluge::host::chains::kParams, *ref.id);
 	case deluge::ui::scenes::bind::ParamTable::ARP:
@@ -169,7 +170,7 @@ describe param_display_spec_body("The param tables' display against the menu nod
 	});
 	it("has the standard display on every param but the ones the tables name", _ {
 		// A display a row lacks is the standard one, so a row that changes it must be named here.
-		expect(non_standard(deluge::instruments::classic::kParams))
+		expect(non_standard(deluge::instruments::classic::params::kParams))
 		    .to_equal(std::vector<std::string>{"oscAPhaseWidth", "oscBPhaseWidth", "pan", "dx7AmpMod", "compressorThreshold"});
 		expect(non_standard(deluge::host::chains::kParams))
 		    .to_equal(std::vector<std::string>{"compressorThreshold", "pan"});

@@ -32,7 +32,6 @@
 ///       `MasterTranspose::getColumnLabel` (`origin/main:src/deluge/gui/menu_item/master_transpose.h`) is
 ///       `master_transpose`'s `with_column_name`.
 
-#include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -42,6 +41,7 @@
 
 import std;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -61,11 +61,11 @@ inline constexpr Node synth_mode = with_select_chain(
     &mode_chain, kModeChain);
 
 inline constexpr Node master_volume = with_patch_chain(
-    param(sid(deluge::ui::l10n::TextId::VolumeLevel), sound_param(deluge::instruments::classic::param::kVolumePostFX),
+    param(sid(deluge::ui::l10n::TextId::VolumeLevel), sound_param(deluge::instruments::classic::params::kVolumePostFX),
 	      Hint::Bar, nullptr, sid(deluge::ui::l10n::TextId::MasterLevel)));
 
 inline constexpr Node master_pan =
-    with_patch_chain(param(sid(deluge::ui::l10n::TextId::Pan), sound_param(deluge::instruments::classic::param::kPan),
+    with_patch_chain(param(sid(deluge::ui::l10n::TextId::Pan), sound_param(deluge::instruments::classic::params::kPan),
 	                       Hint::Pan, nullptr, 0, Scaling::Pan));
 
 // `Transpose::getMinValue`/`getMaxValue`/`getNumDecimalPlaces` (`origin/main:src/deluge/gui/menu_item/transpose.h`):
@@ -78,7 +78,7 @@ inline constexpr Node master_transpose = with_column_name(
 					                {.kind = deluge::ui::scenes::bind::Target::Kind::SOUND, .path = "transpose"}),
                        2),
 		           sid(deluge::ui::l10n::TextId::MasterTranMenuTitle)),
-        sound_param(deluge::instruments::classic::param::kPitch))),
+        sound_param(deluge::instruments::classic::params::kPitch))),
     sid(deluge::ui::l10n::TextId::Transpose));
 
 // `vibratoMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`): a `patch_cable_strength::Fixed` on LOCAL_PITCH_ADJUST from

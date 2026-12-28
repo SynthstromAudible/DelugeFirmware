@@ -1,5 +1,4 @@
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 
@@ -12,6 +11,8 @@
 #include <string_view>
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::host::chains;
 using deluge::plugin::ParamId;
@@ -131,7 +132,7 @@ describe params("the host chain's param table", ${
 	it("shares the instrument's ids for the params both have", _ {
 		for (uint32_t id = 90; id <= 100; ++id) {
 			expect(deluge::plugin::find_param(kParams, ParamId{id})->file_name)
-			    .to_equal(deluge::plugin::find_param(deluge::instruments::classic::kParams, ParamId{id})->file_name);
+			    .to_equal(deluge::plugin::find_param(deluge::instruments::classic::params::kParams, ParamId{id})->file_name);
 		}
 	});
 

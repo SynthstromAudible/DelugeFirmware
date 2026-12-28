@@ -4,7 +4,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/element_names.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 
@@ -18,6 +17,8 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.params;
 
 namespace plugin = deluge::plugin;
 namespace classic = deluge::instruments::classic;
@@ -40,7 +41,7 @@ bool well_formed(std::span<const plugin::ParamElementName> names, std::span<cons
 // clang-format off
 describe element_names("the names a param element gives each plugin's params", ${
 	it("name only params the plugin stores, each name once", _ {
-		expect(well_formed(classic::kElementNames, classic::kParamBlocks)).to_be_true();
+		expect(well_formed(classic::kElementNames, classic::params::kParamBlocks)).to_be_true();
 		expect(well_formed(chains::kElementNames, std::span{&chains::kParamBlock, 1})).to_be_true();
 	});
 
@@ -52,14 +53,14 @@ describe element_names("the names a param element gives each plugin's params", $
 	it("are what each plugin's naming publishes", _ {
 		expect(classic::kNaming.elements.data()).to_equal(classic::kElementNames.data());
 		expect(chains::kNaming.elements.data()).to_equal(chains::kElementNames.data());
-		expect(classic::kNaming.blocks.size()).to_equal(classic::kParamBlocks.size());
+		expect(classic::kNaming.blocks.size()).to_equal(classic::params::kParamBlocks.size());
 		expect(chains::kNaming.params.size()).to_equal(chains::kParams.size());
 	});
 
 	it("find a group's member and a flat attribute, and tell a group from a name", _ {
 		expect(plugin::find_element_name(classic::kElementNames, "envelope2", "decay")->id)
-		    .to_equal(classic::param::kEnv2Decay);
-		expect(plugin::find_element_name(classic::kElementNames, {}, "volume")->id).to_equal(classic::param::kVolumePostFX);
+		    .to_equal(classic::params::kEnv2Decay);
+		expect(plugin::find_element_name(classic::kElementNames, {}, "volume")->id).to_equal(classic::params::kVolumePostFX);
 		expect(plugin::find_element_name(classic::kElementNames, {}, "attack")).to_be_null();
 		expect(plugin::is_element_group(chains::kElementNames, "delay")).to_be_true();
 		expect(plugin::is_element_group(chains::kElementNames, "volume")).to_be_false();

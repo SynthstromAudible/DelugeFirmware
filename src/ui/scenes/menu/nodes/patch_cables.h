@@ -77,7 +77,6 @@
 /// `Fixed::patchingSourceShortcutPress` and friends -- patching-source *pad* presses, which arrive as grid input -- are
 /// `source_press` below.
 
-#include "instruments/classic/params.h"
 #include "project/param_address.h"
 #include "synth/modulation/cable.h"
 #include "ui/scenes/menu/node.h"
@@ -96,6 +95,7 @@
 #include "ui/widgets/oled/values.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -326,7 +326,7 @@ inline const PatchCableStrengthItem kPatchCableStrengthRangeItem{PatchCableStren
 /// `vibratoMenu` (`origin/main:src/deluge/gui/ui/menus.cpp`): LOCAL_PITCH_ADJUST from LFO_GLOBAL_1.
 inline const PatchCableStrengthItem kVibratoItem{
     PatchCableStrengthItem::Which::Fixed,
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kPitch).param_index(),
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kPitch).param_index(),
     PatchSource::LfoGlobal1};
 /// @brief `PatchCableStrength`'s value text on a fixed cable's column: the notification (`getNotificationValue`,
 ///        `origin/main:src/deluge/gui/menu_item/patch_cable_strength.h`) and the column
@@ -343,7 +343,7 @@ ValueText ducking_strength_text(const MenuContext& ctx, int32_t value, ValueText
 /// SIDECHAIN. The reverb copies this cable, so its Edit raises the reverb's recompute.
 inline const PatchCableStrengthItem kSidechainVolumeItem{
     PatchCableStrengthItem::Which::Fixed,
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostReverbSend)
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolumePostReverbSend)
         .param_index(),
     PatchSource::Sidechain};
 /// @}
@@ -465,7 +465,7 @@ constexpr Node with_patch_chain(Node n) {
 /// @param destination The patched param a cable from a source pad reaches.
 /// @return @p n with the patch-cable select chain attached.
 constexpr Node with_patch_chain(Node n, deluge::plugin::ParamId destination) {
-	n.bind.patch_destination = static_cast<uint8_t>(deluge::instruments::classic::flat_index(destination));
+	n.bind.patch_destination = static_cast<uint8_t>(deluge::instruments::classic::params::flat_index(destination));
 	return with_select_chain(n, &patched_param_chain, kPatchedParamChain);
 }
 

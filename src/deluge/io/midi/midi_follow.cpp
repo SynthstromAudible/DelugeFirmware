@@ -21,7 +21,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/follow_host.h"
 #include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device_manager.h"
@@ -64,6 +63,7 @@
 #include "ui/controls/takeover.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.instruments.classic.params;
 
 using namespace deluge;
 using deluge::bridge::RuntimeParam;
@@ -72,7 +72,7 @@ using deluge::project::ParamTarget;
 
 namespace {
 
-static_assert(deluge::ui::controls::kFollowRefusedOnKitRow == deluge::instruments::classic::param::kPortamento.value);
+static_assert(deluge::ui::controls::kFollowRefusedOnKitRow == deluge::instruments::classic::params::kPortamento.value);
 
 /// The tables of which param each CC follows, as the controls library reads them.
 deluge::ui::controls::FollowTables followTablesOf(const MidiFollow& follow) {
@@ -170,7 +170,7 @@ void MidiFollow::mapGlobal(int32_t cc, ParamTarget target) {
 
 namespace {
 
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace gp = deluge::host::chains::param;
 namespace ap = deluge::arp::param;
 using deluge::project::ParamScope;

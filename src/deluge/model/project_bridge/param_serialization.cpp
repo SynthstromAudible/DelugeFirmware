@@ -36,7 +36,6 @@
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "model/project_bridge/baseline_codec.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/param_ids.h"
@@ -56,11 +55,12 @@
 #include "util/functions.h" // sourceToString
 import std.compat;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.params;
 
 namespace deluge::bridge {
 
 using deluge::plugin::ParamId;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace gp = deluge::host::chains::param;
 namespace classic = deluge::instruments::classic;
 
@@ -436,7 +436,7 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 	std::vector<deluge::synth::CableRecord> liveCables;
 	liveCables.reserve(cables.size());
 	for (const deluge::synth::CableRecord& cable : cables) {
-		if (live(deluge::instruments::classic::flat_param_id(cable.target.param_index()))) {
+		if (live(deluge::instruments::classic::params::flat_param_id(cable.target.param_index()))) {
 			liveCables.push_back(cable);
 		}
 	}
@@ -502,7 +502,7 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 		out.writeAttribute("source", sourceToString(cable.route.source));
 		// The route names its destination by id; an id no row has (an unknown destination) is written "none"
 		const deluge::plugin::ParamInfo* destination =
-		    deluge::plugin::find_param(deluge::instruments::classic::kParams, cable.route.destination);
+		    deluge::plugin::find_param(deluge::instruments::classic::params::kParams, cable.route.destination);
 		out.writeAttribute("destination", destination != nullptr ? destination->file_name.data() : "none");
 		// A route with no strength, or none, loads as nothing, and so do the routes controlling its depth: a preset
 		// records them at 0
@@ -674,7 +674,7 @@ bool readNamedParams(Deserializer& in, char const* tagName, std::span<const plug
 
 /// Whether a sound's param @p id is in its patched block (else its unpatched).
 bool isPatched(ParamId id) {
-	return classic::kParamBlocks[0].contains(id);
+	return classic::params::kParamBlocks[0].contains(id);
 }
 } // namespace
 

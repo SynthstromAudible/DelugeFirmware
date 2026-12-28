@@ -22,8 +22,8 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "effects/state.h"
+#include "host/params/rows.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
@@ -78,6 +78,7 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::services {
 
@@ -938,7 +939,7 @@ void ModKnobs::send_midi_follow_feedback(const std::optional<TurnedParam>& param
 		                                               ? deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE
 		                                               : deluge::project::OwnerPlugin::INSTRUMENT;
 		const std::optional<deluge::project::ParamTarget> target =
-		    deluge::ui::controls::follow_target(owner, param->param, deluge::instruments::classic::has_engine_param);
+		    deluge::ui::controls::follow_target(owner, param->param, deluge::host::params::has_engine_param);
 		if (const std::optional<uint8_t> cc_number = target ? feedback->cc_of(owner, *target) : std::nullopt) {
 			feedback->send(*cc_number, param->knob_pos);
 		}

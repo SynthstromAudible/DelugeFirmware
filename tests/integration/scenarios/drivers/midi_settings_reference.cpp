@@ -32,7 +32,6 @@
 // Exit: 0 = written; 255 = usage or IO.
 
 #include "arp/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
 #include "model/project_bridge/param_ids.h"
@@ -70,6 +69,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.instruments.classic.params;
 
 namespace {
 
@@ -134,7 +135,7 @@ TagParams tag_params(const std::string& tag) {
 	TagParams found;
 	for (uint8_t id = 0; id < params::GLOBAL_NONE && !found.sound; id++) {
 		const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(
-		    deluge::instruments::classic::kParams, deluge::instruments::classic::flat_param_id(id));
+		    deluge::instruments::classic::params::kParams, deluge::instruments::classic::params::flat_param_id(id));
 		if ((row == nullptr || !row->flags.has(deluge::plugin::ParamFlag::DestinationOnly))
 		    && tag == params::paramNameForFile(params::Kind::Patched, id, true)) {
 			found.sound = deluge::bridge::targetOf(OwnerPlugin::INSTRUMENT, params::Kind::Patched, id);

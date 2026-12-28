@@ -4,7 +4,6 @@
 
 #include "effects/settings.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
@@ -27,6 +26,7 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::bind {
 
@@ -159,7 +159,7 @@ struct ResolvedParam {
 std::span<const plugin::ParamInfo> params_of(ParamTable table) {
 	switch (table) {
 	case ParamTable::SOUND:
-		return instruments::classic::kParams;
+		return instruments::classic::params::kParams;
 	case ParamTable::CHAIN:
 		return host::chains::kParams;
 	case ParamTable::ARP:

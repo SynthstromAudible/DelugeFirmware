@@ -562,6 +562,7 @@ deps = [
     "instruments_modern",
     "effects",
     "host_chains",
+    "host_params",
     "host_memory",
     "arp",
     "serialization",

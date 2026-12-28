@@ -39,7 +39,6 @@
 #include "hid/display/display.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -224,7 +223,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
-#include "instruments/classic/params.h"
 #include "model/action/step_owner.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/render_instances.h"
@@ -267,6 +265,7 @@
 #include <variant>
 
 import deluge.music.core;
+import deluge.instruments.classic.params;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {
@@ -1160,7 +1159,7 @@ void rowMoveKeepsAddressTarget(Song* song) {
 	}
 	int32_t last = static_cast<int32_t>(std::ssize(clip->noteRows)) - 1;
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
-	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	while (last > 0 && drumLane(*song, *clip, last, p, memory) == nullptr) {
 		last--;
 	}
@@ -1350,7 +1349,7 @@ void expressionSetJoinsPlayerTarget(Song* song) {
 		if (!sound->player().plays(clip->paramManager)) {
 			continue;
 		}
-		const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+		const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 		const int32_t before = sound->player().patched(p);
 		ExpressionParamSet* expression = nullptr;
 		{
@@ -1383,7 +1382,7 @@ void hibernatedDrumComesBackTarget(Song* song) {
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
-	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	int32_t index = 0;
 	while (index < std::ssize(clip->noteRows) && drumLane(*song, *clip, index, p, memory) == nullptr) {
 		index++;
@@ -8027,7 +8026,7 @@ void playerSwitchTarget(Song* song) {
 		// A cable added while playing lays the cables out again: a cable already there plays on
 		PatchCableSet& cables = *manager.getPatchCableSet();
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kArpRate);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::params::kArpRate);
 		if (cables.numPatchCables > 0 && depth && output->id()) {
 			const int32_t held =
 			    PatchCableSet::getParamId(cables.patchCables[0].destination, cables.patchCables[0].from);
@@ -9318,8 +9317,8 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 		return;
 	}
 	PatchedParamSet& params = *AudioEngine::paramManagerForSamplePreview->getPatchedParamSet();
-	const int32_t postFx = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX);
-	const int32_t local = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t postFx = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolumePostFX);
+	const int32_t local = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	AudioEngine::PreviewVolume volume = AudioEngine::PreviewVolume::neutral();
 	volume.volumePostFX = 0x1A000000;
 	volume.localVolume = -0x05000000;
@@ -10979,7 +10978,7 @@ void instrumentChangeIndexesTarget(Song* song) {
 	auto& clip = static_cast<InstrumentClip&>(*found);
 	int32_t heldChecks = 0;
 	auto* first = static_cast<Instrument*>(clip.output);
-	const int32_t volume = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t volume = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	const auto at = [&](const Output& owner) {
 		return deluge::project::ParamAddress{deluge::project::OwnerId::instrument(*owner.id()),
 		                                     deluge::project::ParamSpace::ENGINE,
@@ -11463,7 +11462,7 @@ void resolverFollowsOwnerMovesTarget(Song* song) {
 	std::fprintf(io.out, "# target resolver-follows-owner-moves\n");
 	int32_t moves = 0;
 	const deluge::plugin::ParamId volume{
-	    static_cast<uint32_t>(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume))};
+	    static_cast<uint32_t>(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume))};
 	// A kit row moved to the front
 	for (Clip* clip : song->live.clips.session_clips) {
 		auto* kitClip = static_cast<InstrumentClip*>(clip);
@@ -11596,7 +11595,7 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 	namespace bridge = deluge::bridge;
 	namespace classic = deluge::instruments::classic;
 	const std::optional<deluge::plugin::ParamId> depth =
-	    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
+	    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::params::kArpRate);
 	for (Output* output = song->live.media.first_output; output != nullptr && depth; output = output->next) {
 		if (output->type != OutputType::SYNTH || !output->id() || output->getActiveClip() == nullptr) {
 			continue;
@@ -11679,7 +11678,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		const deluge::project::ParamAddress volume{
 		    deluge::project::OwnerId::instrument(*output->id()), deluge::project::ParamSpace::ENGINE,
 		    deluge::plugin::ParamId{
-		        static_cast<uint32_t>(bridge::patchedIndex(deluge::instruments::classic::param::kVolume))},
+		        static_cast<uint32_t>(bridge::patchedIndex(deluge::instruments::classic::params::kVolume))},
 		    clip->id()};
 		const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*song, volume);
 		if (!lane || lane->auto_param == nullptr) {

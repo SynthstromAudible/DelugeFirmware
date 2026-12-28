@@ -1,6 +1,5 @@
 // A route's key in a song's baseline tables: its destination's file name, then its sources from the param outward.
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/route_key.h"
 
 #include "plugin/types/param.h"
@@ -14,10 +13,12 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+
 namespace classic = deluge::instruments::classic;
 using classic::kUnknownDestination;
 using classic::PatchSource;
-namespace param = classic::param;
+namespace param = classic::params;
 using deluge::plugin::ParamId;
 
 namespace {

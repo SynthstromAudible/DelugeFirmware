@@ -3,7 +3,6 @@
 ///        can keeps the first 32 and says so with too many patch cables, and the load goes on (main #5403).
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "modulation/patch/patch_cable_set.h"
 
@@ -19,6 +18,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.params;
+
 namespace spec = deluge::ui::scenes::spec;
 
 namespace {
@@ -31,7 +32,8 @@ Value lfo_cables(size_t count) {
 	for (size_t i = 0; i < count; ++i) {
 		Value cable = Value::make_map();
 		cable.set("source", Value::make_text("lfo1"));
-		cable.set("destination", Value::make_text(std::string(deluge::instruments::classic::kParams[i].file_name)));
+		cable.set("destination",
+		          Value::make_text(std::string(deluge::instruments::classic::params::kParams[i].file_name)));
 		cable.set("amount", Value::make_text("0x10000000"));
 		Value box = Value::make_map();
 		box.set("patchCable", std::move(cable));

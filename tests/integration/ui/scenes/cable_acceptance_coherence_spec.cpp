@@ -17,7 +17,6 @@
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
-#include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
 #include "io/midi/follow_host.h"
@@ -49,6 +48,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.params;
+
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;
 
@@ -75,7 +76,7 @@ int32_t disagreements(Sound& sound, ParamManager& manager, deluge::project::Slot
 			    != PatchCableAcceptance::DISALLOWED;
 			const bool port = deluge::instruments::classic::cable_allowed(
 			    static_cast<deluge::instruments::classic::PatchSource>(s),
-			    deluge::instruments::classic::flat_param_id(static_cast<uint32_t>(p)), *state, is_drum);
+			    deluge::instruments::classic::params::flat_param_id(static_cast<uint32_t>(p)), *state, is_drum);
 			if (legacy != port) {
 				if (found++ == 0) {
 					char line[96];
@@ -278,7 +279,7 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		f.song->setCurrentClip(f.clip);
 		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 		const deluge::project::SlotAddress slot{deluge::project::SlotAddress::Kind::OUTPUT, *f.instrument->id()};
-		namespace ip = deluge::instruments::classic::param;
+		namespace ip = deluge::instruments::classic::params;
 		const auto at = [&](deluge::plugin::ParamId id) {
 			return deluge::project::ParamAddress::of(deluge::project::OwnerId::instrument(*f.instrument->id()),
 			                                         deluge::project::engine_target(id.value));

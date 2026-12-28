@@ -26,7 +26,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action.h"
@@ -64,6 +63,8 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes;
 using bind::Addresses;
 using bind::ChainOwner;
@@ -72,7 +73,7 @@ using deluge::project::ParamAddress;
 
 namespace {
 
-constexpr Target kSoundLpf{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kLpfFrequency};
+constexpr Target kSoundLpf{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kLpfFrequency};
 constexpr Target kChainLpf{.kind = Target::Kind::PARAM,
                            .param = deluge::host::chains::param::kLpfFrequency,
                            .param_table = bind::ParamTable::CHAIN};

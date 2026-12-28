@@ -5,7 +5,6 @@
 #include "arp/values.h"
 
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/arp.h"
 
 #include <array>
@@ -17,9 +16,12 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
+#include "support/printers/param_id_printer.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 namespace arp = deluge::arp;
 namespace classic = deluge::instruments::classic;
@@ -103,9 +105,9 @@ describe arp_params("arp/params.h", ${
 			for (const ParamInfo& row : chains::kParams) {
 				expect(row.file_name == p.info.file_name).to_equal(false);
 			}
-			for (const ParamInfo& row : classic::kParams) {
+			for (const ParamInfo& row : classic::params::kParams) {
 				if (row.file_name == p.info.file_name) {
-					expect(row.id == classic::param::kArpRate).to_equal(true);
+					expect(row.id).to_equal(classic::params::kArpRate);
 				}
 			}
 		}

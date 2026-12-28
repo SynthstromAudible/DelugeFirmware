@@ -58,7 +58,6 @@
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/param_mapping.h"
 #include "project/device_settings.h"
@@ -67,6 +66,7 @@
 import std.compat;
 import deluge.base.text.number_format;
 import deluge.ui.l10n;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -75,17 +75,18 @@ using deluge::ui::l10n::TextId;
 namespace {
 /// @brief The per-voice volume, one of the three volume params a patch cable reaches as one destination.
 constexpr uint8_t kLocalVolume =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume).param_index();
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolume).param_index();
 /// @brief The post-FX volume, the destination that stands for the three volumes.
 constexpr uint8_t kPostFxVolume =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostFX).param_index();
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolumePostFX).param_index();
 /// @brief The post-FX volume's reverb send, the third of the three volume params.
 constexpr uint8_t kPostReverbSendVolume =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostReverbSend)
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolumePostReverbSend)
         .param_index();
 /// @brief The first of the sound's global patched params; the per-voice ones come before it.
 constexpr uint8_t kFirstGlobal =
-    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::kFirstGlobalParam).param_index();
+    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kFirstGlobalParam)
+        .param_index();
 
 /// @brief The polarity a cable made without one takes where its source fixes none: the device's setting.
 /// @param ctx The menu's context, whose device port holds the setting.
@@ -227,7 +228,7 @@ std::optional<int32_t> cable_value(const MenuContext& ctx, PatchSource from, del
 /// @param p   The destination's index in the patched set: the low byte of a cable's destination.
 /// @return The name; empty for an index no patched param has.
 std::string_view destination_short_name(const MenuContext& ctx, uint8_t p) {
-	const deluge::plugin::ParamId id = deluge::instruments::classic::flat_param_id(p);
+	const deluge::plugin::ParamId id = deluge::instruments::classic::params::flat_param_id(p);
 	const deluge::instruments::classic::SoundState* state = sound_state_of(ctx);
 	if (state != nullptr) {
 		services::EnvelopeModes modes{};
@@ -1014,7 +1015,7 @@ bool source_may_patch(const MenuContext& ctx, PatchSource source, int32_t param)
 	const bool is_drum = ctx.addresses.slot->kind == deluge::project::SlotAddress::Kind::DRUM;
 	return deluge::instruments::classic::cable_allowed(
 	    static_cast<deluge::instruments::classic::PatchSource>(source),
-	    deluge::instruments::classic::flat_param_id(static_cast<uint32_t>(param)), *state, is_drum);
+	    deluge::instruments::classic::params::flat_param_id(static_cast<uint32_t>(param)), *state, is_drum);
 }
 
 bool source_is_allowed(const MenuContext& ctx, PatchSource source, deluge::synth::CableTarget destination) {
@@ -1027,7 +1028,7 @@ bool source_is_allowed(const MenuContext& ctx, PatchSource source, deluge::synth
 		if (state != nullptr
 		    && !deluge::instruments::classic::param_is_live(
 		        deluge::instruments::classic::synth_mode(*state),
-		        deluge::instruments::classic::flat_param_id(destination.param_index()))) {
+		        deluge::instruments::classic::params::flat_param_id(destination.param_index()))) {
 			return false;
 		}
 		if (source < PatchSource::Envelope0) {

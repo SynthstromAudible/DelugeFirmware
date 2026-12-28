@@ -5,7 +5,6 @@
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_param_value.h"
@@ -36,6 +35,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 namespace {
 
@@ -139,7 +140,7 @@ describe arp_rate_matrix("a sound's arp rate, from its arp's set", ${
 		deluge::test::make_current(f.song);
 		auto* synth = static_cast<SoundInstrument*>(f.instrument);
 		const std::optional<deluge::plugin::ParamId> depth =
-		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
+		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::params::kArpRate);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = OwnerId::instrument(*f.instrument->id()),

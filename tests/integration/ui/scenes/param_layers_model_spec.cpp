@@ -24,7 +24,6 @@
 
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "model/baselines.h"
@@ -78,9 +77,11 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace params = deluge::modulation::params;
 
 namespace {

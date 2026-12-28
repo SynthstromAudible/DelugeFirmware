@@ -7,7 +7,6 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
@@ -53,11 +52,13 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
 using deluge::project::OwnerKey;
 using deluge::project::ParamAddress;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace params = deluge::modulation::params;
 
 namespace {

@@ -14,7 +14,6 @@
 #include "board_controls.hpp"
 #include "effects/state.h"
 #include "instruments/classic/deluge_synth.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "project/instrument_slot.h"
@@ -28,6 +27,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 using deluge::ui::scenes::bind::KnobFocus;
 using deluge::ui::scenes::bind::Ports;
@@ -71,9 +72,9 @@ struct Rig {
 		// A new sound's delay knobs: the rate on the upper knob, the feedback on the lower.
 		output.controls.write() = {
 		    {.control = {.button = kDelayButton, .knob = kUpperKnob},
-			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayRate.value)},
+			 .target = deluge::project::engine_target(deluge::instruments::classic::params::kDelayRate.value)},
 		    {.control = {.button = kDelayButton, .knob = 0},
-			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kDelayFeedback.value)}};
+			 .target = deluge::project::engine_target(deluge::instruments::classic::params::kDelayFeedback.value)}};
 	}
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;

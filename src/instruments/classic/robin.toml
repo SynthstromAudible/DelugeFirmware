@@ -1,8 +1,8 @@
 # The Deluge instrument's public modules: its words, persistent state, params and saved names, and patch vocabulary.
 [library.instruments_classic_public]
 use = ["app_warnings", "library_warnings"]
-sources = ["types.cppm", "types/*.cppm", "state.cppm", "state/*.cppm"]
-deps = ["plugin_types", "dsp_core", "dsp_fixed"]
+sources = ["types.cppm", "types/*.cppm", "state.cppm", "state/*.cppm", "params.cppm"]
+deps = ["plugin_types", "dsp_core", "dsp_fixed", "effects", "numeric"]
 
 [library.instruments_classic]
 use = ["app_warnings", "library_warnings"]

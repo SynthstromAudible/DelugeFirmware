@@ -3,11 +3,13 @@
 #include "arp/params.h"
 
 #include "host/chains/params.h"
+#include "host/params/rows.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::bind {
 
@@ -31,7 +33,7 @@ const plugin::ParamInfo* info_of(const project::PluginParam& p) {
 		return nullptr;
 	}
 	return is_chain(p) ? plugin::find_param(host::chains::kParams, p.target.id)
-	                   : plugin::find_param(instruments::classic::kParams, p.target.id);
+	                   : plugin::find_param(instruments::classic::params::kParams, p.target.id);
 }
 
 bool is_cable(const project::PluginParam& p) {
@@ -39,7 +41,7 @@ bool is_cable(const project::PluginParam& p) {
 }
 
 bool is_patched(const project::PluginParam& p) {
-	return is_engine(p) && !is_chain(p) && instruments::classic::is_patched(p.target.id);
+	return is_engine(p) && !is_chain(p) && instruments::classic::params::is_patched(p.target.id);
 }
 
 bool is_bipolar(const project::PluginParam& p) {
@@ -48,14 +50,14 @@ bool is_bipolar(const project::PluginParam& p) {
 	case project::ParamSpace::ARP:
 		return false;
 	case project::ParamSpace::EXPRESSION:
-		return p.target.id == instruments::classic::kExpressionPitchBend;
+		return p.target.id == deluge::host::params::kExpressionPitchBend;
 	case project::ParamSpace::ENGINE:
 		break;
 	}
 	if (is_cable(p)) {
 		return true;
 	}
-	return is_chain(p) ? host::chains::is_bipolar(p.target.id) : instruments::classic::is_bipolar(p.target.id);
+	return is_chain(p) ? host::chains::is_bipolar(p.target.id) : instruments::classic::params::is_bipolar(p.target.id);
 }
 
 bool is_stutter_rate(const project::PluginParam& p) {
@@ -63,7 +65,7 @@ bool is_stutter_rate(const project::PluginParam& p) {
 		return false;
 	}
 	return is_chain(p) ? host::chains::is_stutter_rate(p.target.id)
-	                   : instruments::classic::is_stutter_rate(p.target.id);
+	                   : instruments::classic::params::is_stutter_rate(p.target.id);
 }
 
 bool is_arp_rhythm(const project::PluginParam& p) {

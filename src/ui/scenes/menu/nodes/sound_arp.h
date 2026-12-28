@@ -57,7 +57,6 @@
 ///       honest answer for art the toolkit has no meter for.
 
 #include "arp/params.h"
-#include "instruments/classic/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -75,6 +74,7 @@ import std.compat;
 import deluge.ui.l10n;
 
 import deluge.ui.gfx.oled.icons;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -228,7 +228,7 @@ inline constexpr Node arp_sync = with_affect_entire(
 inline constexpr Node arp_rate =
     with_relevant(with_patch_chain(param(sid(deluge::ui::l10n::TextId::Rate), arp_param(deluge::arp::param::kRate),
 	                                     Hint::Knob, ParamShows{}, sid(deluge::ui::l10n::TextId::ArpRateMenuTitle)),
-	                               deluge::instruments::classic::param::kArpRate),
+	                               deluge::instruments::classic::params::kArpRate),
 	              relevance::not_non_audio_drum_or_kit_fx);
 
 inline constexpr const Node* kArpBasicChildren[] = {&arp_preset, &arp_gate, &arp_sync, &arp_rate};

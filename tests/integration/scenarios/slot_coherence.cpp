@@ -18,7 +18,6 @@
 #include "scenarios/slot_coherence.h"
 
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
 #include "model/clip/clip_array.h"
@@ -77,6 +76,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.instruments.classic.params;
 
 namespace deluge::harness {
 
@@ -294,9 +295,9 @@ std::string parkedIn(ParamManager& manager, deluge::instruments::classic::SynthM
 		return {};
 	}
 	if (auto* patched = static_cast<PatchedParamSet*>(manager.summaries[1].paramCollection)) {
-		for (const deluge::plugin::ParamInfo& row : classic::kParams) {
-			const std::optional<classic::RuntimeSlot> slot = classic::runtime_slot(row.id);
-			if (!slot || slot->set != classic::RuntimeSet::Patched || classic::param_is_live(mode, row.id)) {
+		for (const deluge::plugin::ParamInfo& row : classic::params::kParams) {
+			const std::optional<classic::params::RuntimeSlot> slot = classic::params::runtime_slot(row.id);
+			if (!slot || slot->set != classic::params::RuntimeSet::Patched || classic::param_is_live(mode, row.id)) {
 				continue;
 			}
 			const deluge::project::DocAutoParam* lane = patched->findDocParamForKey(slot->index);
@@ -310,7 +311,7 @@ std::string parkedIn(ParamManager& manager, deluge::instruments::classic::SynthM
 	if (PatchCableSet* cables = manager.getPatchCableSetAllowJibberish()) {
 		for (int32_t c = 0; c < cables->numPatchCables; c++) {
 			const deluge::plugin::ParamId root =
-			    classic::flat_param_id(cables->patchCables[c].destination.param_index());
+			    classic::params::flat_param_id(cables->patchCables[c].destination.param_index());
 			if (!classic::param_is_live(mode, root)) {
 				return "parked cable to " + std::to_string(root.value);
 			}

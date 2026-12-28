@@ -5,7 +5,6 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/setting_step.h"
 
-#include "instruments/classic/params.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device.h"
@@ -40,6 +39,7 @@
 
 import std.compat;
 import deluge.midi.protocol;
+import deluge.instruments.classic.params;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -219,7 +219,7 @@ void inputLearned(Context& ctx, const project::MappingTarget& target, const std:
 
 void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const deluge::midi::Device& cable) {
 	const deluge::synth::CableTarget volume =
-	    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume);
+	    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolume);
 	SetPatchCable write{{.owner = owner,
 	                     .space = project::ParamSpace::ENGINE,
 	                     .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),

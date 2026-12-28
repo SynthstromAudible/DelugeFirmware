@@ -26,7 +26,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/control_write.h"
@@ -73,6 +72,7 @@
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.instruments.classic.params;
 #include <etl/string.h>
 
 #include "effects/state.h"
@@ -223,7 +223,7 @@ std::optional<ParamTarget> offered(const ::Sound& sound, ParamTarget target) {
 }
 
 /// A kit row's portamento, which its automation leaves out.
-constexpr ParamTarget kPortamento = project::engine_target(classic::param::kPortamento.value);
+constexpr ParamTarget kPortamento = project::engine_target(classic::params::kPortamento.value);
 
 /// The song's own params the arrangement leaves out of its overview: pitch adjust, the sidechain's shape and volume.
 constexpr bool song_overview_excludes(ParamTarget target) {
@@ -306,7 +306,7 @@ std::vector<ParamTarget> cables_of(const LaneOwner& owner, const ::Sound& sound)
 	for (int32_t i = 0; i < set->numPatchCables; ++i) {
 		const ::PatchCable& cable = set->patchCables[i];
 		const ParamTarget destination =
-		    project::engine_target(classic::flat_param_id(cable.destination.param_index()).value);
+		    project::engine_target(classic::params::flat_param_id(cable.destination.param_index()).value);
 		if (!offered(sound, destination)) {
 			continue;
 		}

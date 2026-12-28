@@ -6,7 +6,6 @@
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/learn_mapping.h"
 #include "model/fx/chain_params.h"
@@ -48,6 +47,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -251,7 +252,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		                                           .id = deluge::arp::param::kRate},
 		              "the plain knob's param");
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kArpRate);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::params::kArpRate);
 		expect(depth.has_value()).to_be_true("the cable's depth id");
 		if (depth) {
 			expect(paramOf(knobs[1])).to_equal(deluge::project::engine_target(depth->value), "the cable knob's param");
@@ -277,7 +278,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		const ParamTarget gate{.space = ParamSpace::ARP, .id = deluge::arp::param::kGate};
 		const ParamTarget rate{.space = ParamSpace::ARP, .id = deluge::arp::param::kRate};
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kArpRate);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::params::kArpRate);
 		expect(depth.has_value()).to_be_true("the cable's depth id");
 		if (!depth) {
 			return;

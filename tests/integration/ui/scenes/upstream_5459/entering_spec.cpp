@@ -8,7 +8,6 @@
 
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
@@ -31,6 +30,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::test::upstream_5459;
 

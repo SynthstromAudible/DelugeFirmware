@@ -18,7 +18,6 @@
 #include "processing/sound/fx_section_inputs.h"
 #include "effects/delay.h"
 #include "effects/fx_section.h"
-#include "instruments/classic/params.h"
 #include "processing/players/param_reads.h"
 #include "util/synth_noise.h"
 
@@ -32,6 +31,7 @@
 #include "synth/matrix/param_format.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.params;
 
 namespace params = deluge::modulation::params;
 
@@ -52,22 +52,22 @@ deluge::effects::FxSectionInputs fxSectionInputs(Sound& sound, const deluge::pla
 	            .mod_fx_depth =
 	                deluge::dsp::Q<31>::from_raw(finals[params::GLOBAL_MOD_FX_DEPTH - params::FIRST_GLOBAL]),
 	            .mod_fx_offset =
-	                reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::param::kModFXOffset)),
+	                reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::params::kModFXOffset)),
 	            .mod_fx_feedback =
-	                reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::param::kModFXFeedback)),
-	            .eq = deluge::model::eqKnobs(reads, deluge::instruments::classic::kEqIds),
+	                reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::params::kModFXFeedback)),
+	            .eq = deluge::model::eqKnobs(reads, deluge::instruments::classic::params::kEqIds),
 	            .delay = delay,
 	            .stereo = AudioEngine::renderInStereo,
 	            .grain_send = halve_floor(reverbSendAmount),
 	            .noise = &deluge::synth_noise,
 	        },
-	    .bitcrush = deluge::model::bitcrushKnobs(reads, deluge::instruments::classic::kBitcrushIds),
+	    .bitcrush = deluge::model::bitcrushKnobs(reads, deluge::instruments::classic::params::kBitcrushIds),
 	    .post_fx_volume = global_param_value<params::GLOBAL_VOLUME_POST_FX>(finals),
 	    .post_reverb_volume = global_param_value<params::GLOBAL_VOLUME_POST_REVERB_SEND>(finals),
 	    .reverb_send = reverbSendAmount,
 	    .sound = anyVoices,
 	    .compressor_threshold =
-	        reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::param::kCompressorThreshold)),
+	        reads.knob(deluge::model::unpatchedIndex(deluge::instruments::classic::params::kCompressorThreshold)),
 	    .stutter = stutter.stutter,
 	    .stutter_rate = stutter.rate,
 	};

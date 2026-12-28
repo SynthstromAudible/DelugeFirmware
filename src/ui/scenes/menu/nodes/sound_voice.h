@@ -38,7 +38,6 @@
 ///       declared style is KNOB while what it *draws* is neither. `Hint::None` is the honest answer, the convention for
 ///       a column whose legacy style does not match what it draws.
 
-#include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/node.h"
@@ -56,6 +55,7 @@ import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.oled.icons;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -117,7 +117,7 @@ inline constexpr Node polyphony = with_affect_entire(
 	                 sid(deluge::ui::l10n::TextId::PolyphonyShort)));
 inline constexpr Node portamento =
     with_column_draw(with_column_name(param(sid(deluge::ui::l10n::TextId::Portamento),
-	                                        sound_param(deluge::instruments::classic::param::kPortamento), Hint::None),
+	                                        sound_param(deluge::instruments::classic::params::kPortamento), Hint::None),
 	                                  sid(deluge::ui::l10n::TextId::PortamentoShort)),
 	                 glide_draw);
 

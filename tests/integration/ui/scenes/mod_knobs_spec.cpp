@@ -94,7 +94,6 @@
 #include "gui/views/session_root.h"
 #include "hid/encoders.h"
 #include "hid/led/indicator_leds.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
@@ -165,6 +164,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 using deluge::effects::LpfMode;
 
@@ -656,10 +656,10 @@ struct FakeKnobs {
 		output.mod_knob_mode = 1;
 		output.controls.write() = {
 		    {.control = {.button = 1, .knob = 1},
-			 .target = deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value)}};
+			 .target = deluge::project::engine_target(deluge::instruments::classic::params::kLpfFrequency.value)}};
 		fakes.host.midi_feedback.ccs.emplace_back(
 		    deluge::project::OwnerPlugin::INSTRUMENT,
-		    deluge::project::engine_target(deluge::instruments::classic::param::kLpfFrequency.value), kLpfFrequencyCc);
+		    deluge::project::engine_target(deluge::instruments::classic::params::kLpfFrequency.value), kLpfFrequencyCc);
 		rig.knobs.set_ports(&ports);
 		rig.knobs.set_model(&fakes.model);
 		rig.knobs.set_focus(bind::KnobFocus{.owner = bind::SoundFocus{.slot = spec::FakeHostRig::kSynthSlot,
@@ -2676,8 +2676,8 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 				lower_target = mapping.target.id;
 			}
 		}
-		expect(upper_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfFrequency});
-		expect(lower_target).to_equal(std::optional{deluge::instruments::classic::param::kHpfResonance});
+		expect(upper_target).to_equal(std::optional{deluge::instruments::classic::params::kHpfFrequency});
+		expect(lower_target).to_equal(std::optional{deluge::instruments::classic::params::kHpfResonance});
 
 		rig.set_target_without_timeline(&f.song->live.master_channel);
 		const uint8_t before = f.song->project.master_effects.get()->filter_type;

@@ -5,7 +5,7 @@ q31 instrument and any later instrument publish through the same model; only the
 
 ## Identity
 
-A param is a `plugin::ParamId` in its plugin's table: `instruments::classic::kParams` (`src/instruments/classic/params.h`) for a
+A param is a `plugin::ParamId` in its plugin's table: `instruments::classic::params::kParams` (`deluge.instruments.classic.params`) for a
 sound, `host::chains::kParams` (`src/host/chains/params.h`) for the song, a kit's affect-entire and
 an audio track. Ids are pinned forever by the tables' specs. The runtime's own numbering (the `params::` enums, a
 collection `Kind` and index) maps to ids through `model/project_bridge/param_ids.cpp`, and

@@ -1714,6 +1714,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/host/memory/platform.h" = { except = ["corpus-guard"] }
 "src/host/memory/render_arena.cpp" = { except = ["corpus-guard"] }
 "src/host/memory/render_arena.h" = { except = ["corpus-guard"] }
+"src/host/params/rows.h" = "all"
 "src/instruments/classic/block_facts.h" = "all"
 "src/instruments/classic/cable_acceptance.cpp" = ["ui-scenes-spec"]
 "src/instruments/classic/cable_acceptance.h" = ["audio-load-ab", "recorder-take", "sample-claim", "ui-menu-dump", "ui-scenes-spec", "ui-scripts"]
@@ -1738,7 +1739,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/instruments/classic/naming.h" = { except = ["corpus-guard"] }
 "src/instruments/classic/pages.cpp" = { except = ["corpus-guard"] }
 "src/instruments/classic/pages.h" = "all"
-"src/instruments/classic/params.h" = "all"
+"src/instruments/classic/params.cppm" = "all"
 "src/instruments/classic/record_edit.cpp" = { except = ["corpus-guard"] }
 "src/instruments/classic/record_edit.h" = { except = ["corpus-guard"] }
 "src/instruments/classic/route_key.cpp" = ["document-save-channel", "drum-rebuild", "edit-undo-redo", "host-effect-settings", "json-roundtrip", "model-decode-diff", "param-record-diff", "song-edit-roundtrip", "song-roundtrip", "song-settings", "ui-scenes-spec", "upgrade-differential", "upgrade-layered"]
@@ -1749,6 +1750,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/instruments/classic/settings.h" = "all"
 "src/instruments/classic/sound_state.h" = "all"
 "src/instruments/classic/source_constants.h" = "all"
+"src/instruments/classic/state.cppm" = "all"
 "src/instruments/classic/state/engine.cppm" = "all"
 "src/instruments/classic/state/envelope.cppm" = "all"
 "src/instruments/classic/state/lfo.cppm" = "all"

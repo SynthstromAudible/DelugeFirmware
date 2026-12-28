@@ -20,7 +20,6 @@
 /// hidden, as main's `envelope::Segment`, `Mode`, `Curve` and `Follow` (`gui/menu_item/envelope/` there).
 
 #include "gui/ui/menu_view_of.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/param_kind.h"
 #include "processing/sound/sound.h"
@@ -47,6 +46,7 @@
 #include "support/spec_main.h"
 import deluge.ui.l10n;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace menu = deluge::ui::scenes::menu;
@@ -162,9 +162,9 @@ describe envelope_param_names("an envelope param's name", ${
 			const auto got = deluge::ui::scenes::services::envelope_param_name_at(ParamKind::Patched, param, modes, brief);
 			return got ? std::string{deluge::ui::l10n::text(*got)} : std::string{"(usual)"};
 		};
-		const uint32_t decay = uint32_t{classic::runtime_index(classic::param::kEnv1Decay)} + 1;
-		const uint32_t sustain = uint32_t{classic::runtime_index(classic::param::kEnv1Sustain)} + 1;
-		const uint32_t release = uint32_t{classic::runtime_index(classic::param::kEnv1Release)} + 1;
+		const uint32_t decay = uint32_t{classic::params::runtime_index(classic::params::kEnv1Decay)} + 1;
+		const uint32_t sustain = uint32_t{classic::params::runtime_index(classic::params::kEnv1Sustain)} + 1;
+		const uint32_t release = uint32_t{classic::params::runtime_index(classic::params::kEnv1Release)} + 1;
 		expect(at(decay, EnvelopeMode::Adsr, false)).to_equal(std::string{"(usual)"});
 		expect(at(decay, EnvelopeMode::Ahd, false)).to_equal(std::string{"Env2 hold"});
 		expect(at(release, EnvelopeMode::Ahd, false))
@@ -176,7 +176,7 @@ describe envelope_param_names("an envelope param's name", ${
 			expect(at(decay, mode, false)).to_equal(std::string{"(usual)"});
 		}
 		// Envelope 1 is still ADSR
-		expect(at(classic::runtime_index(classic::param::kEnv1Decay), EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
+		expect(at(classic::params::runtime_index(classic::params::kEnv1Decay), EnvelopeMode::Ahd, false)).to_equal(std::string{"(usual)"});
 	});
 });
 // clang-format on

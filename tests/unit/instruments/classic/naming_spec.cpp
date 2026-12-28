@@ -1,6 +1,5 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 
 #include <cstdint>
 #include <string_view>
@@ -12,7 +11,10 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::instruments::classic;
+using namespace deluge::instruments::classic::params;
 using deluge::plugin::ParamId;
 using deluge::plugin::ParamRef;
 
@@ -25,12 +27,12 @@ uint32_t depth(PatchSource source, ParamId destination) {
 // clang-format off
 describe naming("the Deluge instrument's names for its params", ${
 	it("names a param by its file name", _ {
-		expect(kNaming.id_of({"lpfFrequency"})->value).to_equal(param::kLpfFrequency.value);
-		expect(kNaming.ref_of(param::kLpfFrequency).param).to_equal(std::string_view("lpfFrequency"));
+		expect(kNaming.id_of({"lpfFrequency"})->value).to_equal(params::kLpfFrequency.value);
+		expect(kNaming.ref_of(params::kLpfFrequency).param).to_equal(std::string_view("lpfFrequency"));
 	});
 
 	it("names a cable's depth by its param and sources, nearest the param first", _ {
-		const uint32_t pitchDepth = depth(PatchSource::LfoGlobal1, param::kPitch);
+		const uint32_t pitchDepth = depth(PatchSource::LfoGlobal1, params::kPitch);
 		expect(kNaming.id_of({"pitch", "lfo1"})->value).to_equal(pitchDepth);
 		const uint32_t nested = depth(PatchSource::Envelope1, ParamId{pitchDepth});
 		expect(kNaming.id_of({"pitch", "lfo1", "envelope2"})->value).to_equal(nested);
@@ -41,14 +43,14 @@ describe naming("the Deluge instrument's names for its params", ${
 	});
 
 	it("names the arp rate's row by a cable to it alone: the plain name is the arp's", _ {
-		const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(kParams, param::kArpRate);
+		const deluge::plugin::ParamInfo* row = deluge::plugin::find_param(kParams, params::kArpRate);
 		expect(row).not_().to_be_null();
 		if (row != nullptr) {
 			expect(row->flags.has(deluge::plugin::ParamFlag::DestinationOnly)).to_be_true();
 		}
 		expect(kNaming.id_of({"arpRate"})).not_().to_have_value();
-		expect(kNaming.id_of({"arpRate", "lfo1"})->value).to_equal(depth(PatchSource::LfoGlobal1, param::kArpRate));
-		expect(kNaming.ref_of(ParamId{depth(PatchSource::LfoGlobal1, param::kArpRate)}).param)
+		expect(kNaming.id_of({"arpRate", "lfo1"})->value).to_equal(depth(PatchSource::LfoGlobal1, params::kArpRate));
+		expect(kNaming.ref_of(ParamId{depth(PatchSource::LfoGlobal1, params::kArpRate)}).param)
 		    .to_equal(std::string_view("arpRate"));
 	});
 
@@ -58,13 +60,13 @@ describe naming("the Deluge instrument's names for its params", ${
 	});
 
 	it("points a mod knob at the volume the runtime uses", _ {
-		expect(kNaming.mod_knob_target(param::kVolume).value).to_equal(param::kVolumePostFX.value);
-		expect(kNaming.mod_knob_target(param::kVolumePostReverbSend).value).to_equal(param::kVolumePostFX.value);
-		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::Sidechain, param::kVolumePostFX)}).value)
-		    .to_equal(depth(PatchSource::Sidechain, param::kVolumePostReverbSend));
-		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::LfoGlobal1, param::kVolumePostFX)}).value)
-		    .to_equal(depth(PatchSource::LfoGlobal1, param::kVolume));
-		expect(kNaming.mod_knob_target(param::kPan).value).to_equal(param::kPan.value);
+		expect(kNaming.mod_knob_target(params::kVolume).value).to_equal(params::kVolumePostFX.value);
+		expect(kNaming.mod_knob_target(params::kVolumePostReverbSend).value).to_equal(params::kVolumePostFX.value);
+		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::Sidechain, params::kVolumePostFX)}).value)
+		    .to_equal(depth(PatchSource::Sidechain, params::kVolumePostReverbSend));
+		expect(kNaming.mod_knob_target(ParamId{depth(PatchSource::LfoGlobal1, params::kVolumePostFX)}).value)
+		    .to_equal(depth(PatchSource::LfoGlobal1, params::kVolume));
+		expect(kNaming.mod_knob_target(params::kPan).value).to_equal(params::kPan.value);
 	});
 });
 

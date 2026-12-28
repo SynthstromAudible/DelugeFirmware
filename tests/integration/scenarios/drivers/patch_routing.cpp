@@ -23,7 +23,6 @@
 #include "synth/modulation/patch_routing.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_records.h"
-#include "instruments/classic/params.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/patch/patch_cable.h"
@@ -41,6 +40,8 @@
 #include "scenarios/drivers/driver.h"
 #include "synth/modulation/cable.h"
 
+import deluge.instruments.classic.params;
+
 namespace {
 
 using deluge::scenarios::driver::Io;
@@ -54,15 +55,16 @@ constexpr uint32_t kDrawnParams = 55;
 
 /// @p word with its param byte the runtime's index of the id the topology drew (synth::CableTarget's layout).
 deluge::synth::CableTarget runtimeTarget(deluge::synth::CableTarget word) {
-	return word.with_param(
-	    static_cast<uint8_t>(deluge::instruments::classic::flat_index(deluge::plugin::ParamId{word.param_index()})));
+	return word.with_param(static_cast<uint8_t>(
+	    deluge::instruments::classic::params::flat_index(deluge::plugin::ParamId{word.param_index()})));
 }
 
 /// @p word with its param byte the id the runtime's index names: the inverse of runtimeTarget.
 uint32_t idWord(uint32_t word) {
 	const deluge::synth::CableTarget target{word};
 	return target
-	    .with_param(static_cast<uint8_t>(deluge::instruments::classic::flat_param_id(target.param_index()).value))
+	    .with_param(
+	        static_cast<uint8_t>(deluge::instruments::classic::params::flat_param_id(target.param_index()).value))
 	    .word;
 }
 /// The digest of kCases topologies routed by setupPatching.
@@ -156,7 +158,8 @@ bool usableIn(const Topology& t, PatchSource from, deluge::synth::CableTarget ta
 	if (s == PatchSource::NotAvailable) {
 		s = from;
 	}
-	return t.usable[std::to_underlying(s)][deluge::instruments::classic::flat_param_id(target.param_index()).value];
+	return t
+	    .usable[std::to_underlying(s)][deluge::instruments::classic::params::flat_param_id(target.param_index()).value];
 }
 
 uint32_t fold(uint32_t h, uint32_t v) {
@@ -222,7 +225,7 @@ bool agrees(const Topology& t, const PatchCableSet& set, int32_t seed) {
 	    deluge::synth::usability_of(records.records(), [&](PatchSource s, deluge::synth::CableTarget target) {
 		    return target != deluge::synth::CableTarget::param(params::PLACEHOLDER_RANGE)
 		           && t.usable[std::to_underlying(s)]
-		                      [deluge::instruments::classic::flat_param_id(target.param_index()).value];
+		                      [deluge::instruments::classic::params::flat_param_id(target.param_index()).value];
 	    });
 	static deluge::synth::RoutingBuild b;
 	deluge::synth::compile_routing(records.records(), usable, b);

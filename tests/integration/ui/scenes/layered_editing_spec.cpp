@@ -11,7 +11,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
@@ -103,10 +102,12 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace params = deluge::modulation::params;
 using deluge::synth::CablePolarity;
 using deluge::synth::CableTarget;

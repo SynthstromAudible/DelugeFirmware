@@ -29,13 +29,14 @@
 #include "modulation/patch/patch_cable.h"
 
 #include "host/chains/params.h"
+#include "host/params/rows.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "project/doc_drum.h"
 #include "project/doc_output.h"
 #include "project/song.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::bridge {
 
@@ -44,86 +45,99 @@ namespace instrument = deluge::instruments::classic;
 namespace host_chain = deluge::host::chains;
 
 // The runtime's numbering may move only with the engines' maps; these anchor each run's ends and sizes.
-static_assert(instrument::runtime_index(instrument::param::kVolumePostFX) == params::FIRST_GLOBAL);
-static_assert(instrument::kExpressionPitchBend.value == X_PITCH_BEND);
-static_assert(instrument::kExpressionSlide.value == Y_SLIDE_TIMBRE);
-static_assert(instrument::kExpressionPressure.value == Z_PRESSURE);
+static_assert(instrument::params::runtime_index(instrument::params::kVolumePostFX) == params::FIRST_GLOBAL);
+static_assert(deluge::host::params::kExpressionPitchBend.value == X_PITCH_BEND);
+static_assert(deluge::host::params::kExpressionSlide.value == Y_SLIDE_TIMBRE);
+static_assert(deluge::host::params::kExpressionPressure.value == Z_PRESSURE);
 // Each legacy enumerator is the runtime index of its param's id; a new enumerator adds its assert.
 // patched params
-static_assert(instrument::runtime_index(instrument::param::kOscAVolume) == params::LOCAL_OSC_A_VOLUME);
-static_assert(instrument::runtime_index(instrument::param::kOscBVolume) == params::LOCAL_OSC_B_VOLUME);
-static_assert(instrument::runtime_index(instrument::param::kVolume) == params::LOCAL_VOLUME);
-static_assert(instrument::runtime_index(instrument::param::kNoiseVolume) == params::LOCAL_NOISE_VOLUME);
-static_assert(instrument::runtime_index(instrument::param::kModulator1Volume) == params::LOCAL_MODULATOR_0_VOLUME);
-static_assert(instrument::runtime_index(instrument::param::kModulator2Volume) == params::LOCAL_MODULATOR_1_VOLUME);
-static_assert(instrument::runtime_index(instrument::param::kWaveFold) == params::LOCAL_FOLD);
-static_assert(instrument::runtime_index(instrument::param::kModulator1Feedback) == params::LOCAL_MODULATOR_0_FEEDBACK);
-static_assert(instrument::runtime_index(instrument::param::kModulator2Feedback) == params::LOCAL_MODULATOR_1_FEEDBACK);
-static_assert(instrument::runtime_index(instrument::param::kCarrier1Feedback) == params::LOCAL_CARRIER_0_FEEDBACK);
-static_assert(instrument::runtime_index(instrument::param::kCarrier2Feedback) == params::LOCAL_CARRIER_1_FEEDBACK);
-static_assert(instrument::runtime_index(instrument::param::kLpfResonance) == params::LOCAL_LPF_RESONANCE);
-static_assert(instrument::runtime_index(instrument::param::kHpfResonance) == params::LOCAL_HPF_RESONANCE);
-static_assert(instrument::runtime_index(instrument::param::kEnv1Sustain) == params::LOCAL_ENV_0_SUSTAIN);
-static_assert(instrument::runtime_index(instrument::param::kEnv2Sustain) == params::LOCAL_ENV_1_SUSTAIN);
-static_assert(instrument::runtime_index(instrument::param::kEnv3Sustain) == params::LOCAL_ENV_2_SUSTAIN);
-static_assert(instrument::runtime_index(instrument::param::kEnv4Sustain) == params::LOCAL_ENV_3_SUSTAIN);
-static_assert(instrument::runtime_index(instrument::param::kLpfMorph) == params::LOCAL_LPF_MORPH);
-static_assert(instrument::runtime_index(instrument::param::kHpfMorph) == params::LOCAL_HPF_MORPH);
-static_assert(instrument::runtime_index(instrument::param::kOscAPhaseWidth) == params::LOCAL_OSC_A_PHASE_WIDTH);
-static_assert(instrument::runtime_index(instrument::param::kOscBPhaseWidth) == params::LOCAL_OSC_B_PHASE_WIDTH);
-static_assert(instrument::runtime_index(instrument::param::kOscAWavetablePosition) == params::LOCAL_OSC_A_WAVE_INDEX);
-static_assert(instrument::runtime_index(instrument::param::kOscBWavetablePosition) == params::LOCAL_OSC_B_WAVE_INDEX);
-static_assert(instrument::runtime_index(instrument::param::kPan) == params::LOCAL_PAN);
-static_assert(instrument::runtime_index(instrument::param::kLpfFrequency) == params::LOCAL_LPF_FREQ);
-static_assert(instrument::runtime_index(instrument::param::kPitch) == params::LOCAL_PITCH_ADJUST);
-static_assert(instrument::runtime_index(instrument::param::kOscAPitch) == params::LOCAL_OSC_A_PITCH_ADJUST);
-static_assert(instrument::runtime_index(instrument::param::kOscBPitch) == params::LOCAL_OSC_B_PITCH_ADJUST);
-static_assert(instrument::runtime_index(instrument::param::kModulator1Pitch) == params::LOCAL_MODULATOR_0_PITCH_ADJUST);
-static_assert(instrument::runtime_index(instrument::param::kModulator2Pitch) == params::LOCAL_MODULATOR_1_PITCH_ADJUST);
-static_assert(instrument::runtime_index(instrument::param::kHpfFrequency) == params::LOCAL_HPF_FREQ);
-static_assert(instrument::runtime_index(instrument::param::kLfo2Rate) == params::LOCAL_LFO_LOCAL_FREQ_1);
-static_assert(instrument::runtime_index(instrument::param::kLfo4Rate) == params::LOCAL_LFO_LOCAL_FREQ_2);
-static_assert(instrument::runtime_index(instrument::param::kEnv1Attack) == params::LOCAL_ENV_0_ATTACK);
-static_assert(instrument::runtime_index(instrument::param::kEnv2Attack) == params::LOCAL_ENV_1_ATTACK);
-static_assert(instrument::runtime_index(instrument::param::kEnv3Attack) == params::LOCAL_ENV_2_ATTACK);
-static_assert(instrument::runtime_index(instrument::param::kEnv4Attack) == params::LOCAL_ENV_3_ATTACK);
-static_assert(instrument::runtime_index(instrument::param::kEnv1Decay) == params::LOCAL_ENV_0_DECAY);
-static_assert(instrument::runtime_index(instrument::param::kEnv2Decay) == params::LOCAL_ENV_1_DECAY);
-static_assert(instrument::runtime_index(instrument::param::kEnv3Decay) == params::LOCAL_ENV_2_DECAY);
-static_assert(instrument::runtime_index(instrument::param::kEnv4Decay) == params::LOCAL_ENV_3_DECAY);
-static_assert(instrument::runtime_index(instrument::param::kEnv1Release) == params::LOCAL_ENV_0_RELEASE);
-static_assert(instrument::runtime_index(instrument::param::kEnv2Release) == params::LOCAL_ENV_1_RELEASE);
-static_assert(instrument::runtime_index(instrument::param::kEnv3Release) == params::LOCAL_ENV_2_RELEASE);
-static_assert(instrument::runtime_index(instrument::param::kEnv4Release) == params::LOCAL_ENV_3_RELEASE);
-static_assert(instrument::runtime_index(instrument::param::kDx7Level) == params::LOCAL_DX7_LEVEL);
-static_assert(instrument::runtime_index(instrument::param::kDx7AmpMod) == params::LOCAL_DX7_AMP_MOD);
-static_assert(instrument::runtime_index(instrument::param::kDx7Pitch) == params::LOCAL_DX7_PITCH_ADJUST);
-static_assert(instrument::runtime_index(instrument::param::kVolumePostFX) == params::GLOBAL_VOLUME_POST_FX);
-static_assert(instrument::runtime_index(instrument::param::kVolumePostReverbSend)
+static_assert(instrument::params::runtime_index(instrument::params::kOscAVolume) == params::LOCAL_OSC_A_VOLUME);
+static_assert(instrument::params::runtime_index(instrument::params::kOscBVolume) == params::LOCAL_OSC_B_VOLUME);
+static_assert(instrument::params::runtime_index(instrument::params::kVolume) == params::LOCAL_VOLUME);
+static_assert(instrument::params::runtime_index(instrument::params::kNoiseVolume) == params::LOCAL_NOISE_VOLUME);
+static_assert(instrument::params::runtime_index(instrument::params::kModulator1Volume)
+              == params::LOCAL_MODULATOR_0_VOLUME);
+static_assert(instrument::params::runtime_index(instrument::params::kModulator2Volume)
+              == params::LOCAL_MODULATOR_1_VOLUME);
+static_assert(instrument::params::runtime_index(instrument::params::kWaveFold) == params::LOCAL_FOLD);
+static_assert(instrument::params::runtime_index(instrument::params::kModulator1Feedback)
+              == params::LOCAL_MODULATOR_0_FEEDBACK);
+static_assert(instrument::params::runtime_index(instrument::params::kModulator2Feedback)
+              == params::LOCAL_MODULATOR_1_FEEDBACK);
+static_assert(instrument::params::runtime_index(instrument::params::kCarrier1Feedback)
+              == params::LOCAL_CARRIER_0_FEEDBACK);
+static_assert(instrument::params::runtime_index(instrument::params::kCarrier2Feedback)
+              == params::LOCAL_CARRIER_1_FEEDBACK);
+static_assert(instrument::params::runtime_index(instrument::params::kLpfResonance) == params::LOCAL_LPF_RESONANCE);
+static_assert(instrument::params::runtime_index(instrument::params::kHpfResonance) == params::LOCAL_HPF_RESONANCE);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv1Sustain) == params::LOCAL_ENV_0_SUSTAIN);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv2Sustain) == params::LOCAL_ENV_1_SUSTAIN);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv3Sustain) == params::LOCAL_ENV_2_SUSTAIN);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv4Sustain) == params::LOCAL_ENV_3_SUSTAIN);
+static_assert(instrument::params::runtime_index(instrument::params::kLpfMorph) == params::LOCAL_LPF_MORPH);
+static_assert(instrument::params::runtime_index(instrument::params::kHpfMorph) == params::LOCAL_HPF_MORPH);
+static_assert(instrument::params::runtime_index(instrument::params::kOscAPhaseWidth)
+              == params::LOCAL_OSC_A_PHASE_WIDTH);
+static_assert(instrument::params::runtime_index(instrument::params::kOscBPhaseWidth)
+              == params::LOCAL_OSC_B_PHASE_WIDTH);
+static_assert(instrument::params::runtime_index(instrument::params::kOscAWavetablePosition)
+              == params::LOCAL_OSC_A_WAVE_INDEX);
+static_assert(instrument::params::runtime_index(instrument::params::kOscBWavetablePosition)
+              == params::LOCAL_OSC_B_WAVE_INDEX);
+static_assert(instrument::params::runtime_index(instrument::params::kPan) == params::LOCAL_PAN);
+static_assert(instrument::params::runtime_index(instrument::params::kLpfFrequency) == params::LOCAL_LPF_FREQ);
+static_assert(instrument::params::runtime_index(instrument::params::kPitch) == params::LOCAL_PITCH_ADJUST);
+static_assert(instrument::params::runtime_index(instrument::params::kOscAPitch) == params::LOCAL_OSC_A_PITCH_ADJUST);
+static_assert(instrument::params::runtime_index(instrument::params::kOscBPitch) == params::LOCAL_OSC_B_PITCH_ADJUST);
+static_assert(instrument::params::runtime_index(instrument::params::kModulator1Pitch)
+              == params::LOCAL_MODULATOR_0_PITCH_ADJUST);
+static_assert(instrument::params::runtime_index(instrument::params::kModulator2Pitch)
+              == params::LOCAL_MODULATOR_1_PITCH_ADJUST);
+static_assert(instrument::params::runtime_index(instrument::params::kHpfFrequency) == params::LOCAL_HPF_FREQ);
+static_assert(instrument::params::runtime_index(instrument::params::kLfo2Rate) == params::LOCAL_LFO_LOCAL_FREQ_1);
+static_assert(instrument::params::runtime_index(instrument::params::kLfo4Rate) == params::LOCAL_LFO_LOCAL_FREQ_2);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv1Attack) == params::LOCAL_ENV_0_ATTACK);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv2Attack) == params::LOCAL_ENV_1_ATTACK);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv3Attack) == params::LOCAL_ENV_2_ATTACK);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv4Attack) == params::LOCAL_ENV_3_ATTACK);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv1Decay) == params::LOCAL_ENV_0_DECAY);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv2Decay) == params::LOCAL_ENV_1_DECAY);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv3Decay) == params::LOCAL_ENV_2_DECAY);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv4Decay) == params::LOCAL_ENV_3_DECAY);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv1Release) == params::LOCAL_ENV_0_RELEASE);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv2Release) == params::LOCAL_ENV_1_RELEASE);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv3Release) == params::LOCAL_ENV_2_RELEASE);
+static_assert(instrument::params::runtime_index(instrument::params::kEnv4Release) == params::LOCAL_ENV_3_RELEASE);
+static_assert(instrument::params::runtime_index(instrument::params::kDx7Level) == params::LOCAL_DX7_LEVEL);
+static_assert(instrument::params::runtime_index(instrument::params::kDx7AmpMod) == params::LOCAL_DX7_AMP_MOD);
+static_assert(instrument::params::runtime_index(instrument::params::kDx7Pitch) == params::LOCAL_DX7_PITCH_ADJUST);
+static_assert(instrument::params::runtime_index(instrument::params::kVolumePostFX) == params::GLOBAL_VOLUME_POST_FX);
+static_assert(instrument::params::runtime_index(instrument::params::kVolumePostReverbSend)
               == params::GLOBAL_VOLUME_POST_REVERB_SEND);
-static_assert(instrument::runtime_index(instrument::param::kReverbAmount) == params::GLOBAL_REVERB_AMOUNT);
-static_assert(instrument::runtime_index(instrument::param::kModFXDepth) == params::GLOBAL_MOD_FX_DEPTH);
-static_assert(instrument::runtime_index(instrument::param::kDelayFeedback) == params::GLOBAL_DELAY_FEEDBACK);
-static_assert(instrument::runtime_index(instrument::param::kDelayRate) == params::GLOBAL_DELAY_RATE);
-static_assert(instrument::runtime_index(instrument::param::kModFXRate) == params::GLOBAL_MOD_FX_RATE);
-static_assert(instrument::runtime_index(instrument::param::kLfo1Rate) == params::GLOBAL_LFO_FREQ_1);
-static_assert(instrument::runtime_index(instrument::param::kLfo3Rate) == params::GLOBAL_LFO_FREQ_2);
-static_assert(instrument::runtime_index(instrument::param::kArpRate) == params::GLOBAL_ARP_RATE);
+static_assert(instrument::params::runtime_index(instrument::params::kReverbAmount) == params::GLOBAL_REVERB_AMOUNT);
+static_assert(instrument::params::runtime_index(instrument::params::kModFXDepth) == params::GLOBAL_MOD_FX_DEPTH);
+static_assert(instrument::params::runtime_index(instrument::params::kDelayFeedback) == params::GLOBAL_DELAY_FEEDBACK);
+static_assert(instrument::params::runtime_index(instrument::params::kDelayRate) == params::GLOBAL_DELAY_RATE);
+static_assert(instrument::params::runtime_index(instrument::params::kModFXRate) == params::GLOBAL_MOD_FX_RATE);
+static_assert(instrument::params::runtime_index(instrument::params::kLfo1Rate) == params::GLOBAL_LFO_FREQ_1);
+static_assert(instrument::params::runtime_index(instrument::params::kLfo3Rate) == params::GLOBAL_LFO_FREQ_2);
+static_assert(instrument::params::runtime_index(instrument::params::kArpRate) == params::GLOBAL_ARP_RATE);
 // a sound's unpatched params
-static_assert(instrument::param::kStutterRate.value == params::UNPATCHED_START + params::UNPATCHED_STUTTER_RATE);
-static_assert(instrument::param::kBass.value == params::UNPATCHED_START + params::UNPATCHED_BASS);
-static_assert(instrument::param::kTreble.value == params::UNPATCHED_START + params::UNPATCHED_TREBLE);
-static_assert(instrument::param::kBassFreq.value == params::UNPATCHED_START + params::UNPATCHED_BASS_FREQ);
-static_assert(instrument::param::kTrebleFreq.value == params::UNPATCHED_START + params::UNPATCHED_TREBLE_FREQ);
-static_assert(instrument::param::kSampleRateReduction.value
+static_assert(instrument::params::kStutterRate.value == params::UNPATCHED_START + params::UNPATCHED_STUTTER_RATE);
+static_assert(instrument::params::kBass.value == params::UNPATCHED_START + params::UNPATCHED_BASS);
+static_assert(instrument::params::kTreble.value == params::UNPATCHED_START + params::UNPATCHED_TREBLE);
+static_assert(instrument::params::kBassFreq.value == params::UNPATCHED_START + params::UNPATCHED_BASS_FREQ);
+static_assert(instrument::params::kTrebleFreq.value == params::UNPATCHED_START + params::UNPATCHED_TREBLE_FREQ);
+static_assert(instrument::params::kSampleRateReduction.value
               == params::UNPATCHED_START + params::UNPATCHED_SAMPLE_RATE_REDUCTION);
-static_assert(instrument::param::kBitcrushAmount.value == params::UNPATCHED_START + params::UNPATCHED_BITCRUSHING);
-static_assert(instrument::param::kModFXOffset.value == params::UNPATCHED_START + params::UNPATCHED_MOD_FX_OFFSET);
-static_assert(instrument::param::kModFXFeedback.value == params::UNPATCHED_START + params::UNPATCHED_MOD_FX_FEEDBACK);
-static_assert(instrument::param::kCompressorShape.value == params::UNPATCHED_START + params::UNPATCHED_SIDECHAIN_SHAPE);
-static_assert(instrument::param::kCompressorThreshold.value
+static_assert(instrument::params::kBitcrushAmount.value == params::UNPATCHED_START + params::UNPATCHED_BITCRUSHING);
+static_assert(instrument::params::kModFXOffset.value == params::UNPATCHED_START + params::UNPATCHED_MOD_FX_OFFSET);
+static_assert(instrument::params::kModFXFeedback.value == params::UNPATCHED_START + params::UNPATCHED_MOD_FX_FEEDBACK);
+static_assert(instrument::params::kCompressorShape.value
+              == params::UNPATCHED_START + params::UNPATCHED_SIDECHAIN_SHAPE);
+static_assert(instrument::params::kCompressorThreshold.value
               == params::UNPATCHED_START + params::UNPATCHED_COMPRESSOR_THRESHOLD);
-static_assert(instrument::param::kPortamento.value == params::UNPATCHED_START + params::UNPATCHED_PORTAMENTO);
+static_assert(instrument::params::kPortamento.value == params::UNPATCHED_START + params::UNPATCHED_PORTAMENTO);
 // a global effectable's unpatched params
 static_assert(host_chain::param::kStutterRate.value == params::UNPATCHED_START + params::UNPATCHED_STUTTER_RATE);
 static_assert(host_chain::param::kBass.value == params::UNPATCHED_START + params::UNPATCHED_BASS);
@@ -155,14 +169,14 @@ static_assert(host_chain::param::kSidechainCompressorVolume.value
               == params::UNPATCHED_START + params::UNPATCHED_SIDECHAIN_VOLUME);
 static_assert(host_chain::param::kPitchAdjust.value == params::UNPATCHED_START + params::UNPATCHED_PITCH_ADJUST);
 static_assert(host_chain::param::kTempo.value == params::UNPATCHED_START + params::UNPATCHED_TEMPO);
-static_assert(instrument::kParamBlocks[0].count == params::kNumParams);
-static_assert(instrument::kUnpatchedFirstId == params::UNPATCHED_START);
-static_assert(instrument::kParamBlocks[1].count == params::UNPATCHED_SOUND_MAX_NUM);
+static_assert(instrument::params::kParamBlocks[0].count == params::kNumParams);
+static_assert(instrument::params::kUnpatchedFirstId == params::UNPATCHED_START);
+static_assert(instrument::params::kParamBlocks[1].count == params::UNPATCHED_SOUND_MAX_NUM);
 static_assert(host_chain::kFirstId == params::UNPATCHED_START);
 static_assert(host_chain::kParamBlock.count == params::UNPATCHED_GLOBAL_MAX_NUM);
-static_assert(instrument::kParamBlocks.size() <= deluge::project::kEngineParamBlocks);
+static_assert(instrument::params::kParamBlocks.size() <= deluge::project::kEngineParamBlocks);
 // An unpatched set not yet named (kind NONE) is numbered and stored the same whichever kind it becomes.
-static_assert(instrument::kUnpatchedFirstId == host_chain::kFirstId);
+static_assert(instrument::params::kUnpatchedFirstId == host_chain::kFirstId);
 
 static_assert(static_cast<int>(instrument::Polarity::Unipolar) == static_cast<int>(::Polarity::Unipolar));
 static_assert(static_cast<int>(instrument::Polarity::Bipolar) == static_cast<int>(::Polarity::Bipolar));
@@ -194,7 +208,7 @@ bool ownerNamesParam(const deluge::project::Song& song, const deluge::project::O
 		const deluge::project::DocDrum* drum = song.drum_structure.find(owner.id);
 		sound = drum != nullptr && drum->identity->drum_type == DrumType::SOUND;
 	}
-	return !sound || instrument::runtime_slot(id).has_value();
+	return !sound || instrument::params::runtime_slot(id).has_value();
 }
 
 deluge::plugin::ParamId paramIdOf(params::Kind kind, int32_t index) {
@@ -203,16 +217,16 @@ deluge::plugin::ParamId paramIdOf(params::Kind kind, int32_t index) {
 		return cableDepthIdOf(at);
 	}
 	// An unpatched set reports NONE until its owner's init names it; runtime_param_id numbers it as unpatched.
-	return instrument::runtime_param_id(kind, at).value_or(deluge::plugin::ParamId{at});
+	return deluge::host::params::runtime_param_id(kind, at).value_or(deluge::plugin::ParamId{at});
 }
 
 std::optional<int32_t> runtimeIndexOf(params::Kind kind, deluge::plugin::ParamId id) {
 	switch (kind) {
 	case params::Kind::Patched:
 	case params::Kind::UnpatchedSound: {
-		std::optional<instrument::RuntimeSlot> slot = instrument::runtime_slot(id);
-		const auto set =
-		    kind == params::Kind::Patched ? instrument::RuntimeSet::Patched : instrument::RuntimeSet::Unpatched;
+		std::optional<instrument::params::RuntimeSlot> slot = instrument::params::runtime_slot(id);
+		const auto set = kind == params::Kind::Patched ? instrument::params::RuntimeSet::Patched
+		                                               : instrument::params::RuntimeSet::Unpatched;
 		if (!slot || slot->set != set) {
 			return std::nullopt;
 		}
@@ -260,12 +274,12 @@ std::optional<RuntimeParam> runtimeParamOf(project::OwnerPlugin owner, deluge::p
 	if (instrument::is_cable_depth(target.id)) {
 		return RuntimeParam{params::Kind::PatchCable, static_cast<int32_t>(cableWordOf(target.id))};
 	}
-	std::optional<instrument::RuntimeSlot> slot = instrument::runtime_slot(target.id);
+	std::optional<instrument::params::RuntimeSlot> slot = instrument::params::runtime_slot(target.id);
 	if (!slot) {
 		return std::nullopt;
 	}
-	return RuntimeParam{slot->set == instrument::RuntimeSet::Patched ? params::Kind::Patched
-	                                                                 : params::Kind::UnpatchedSound,
+	return RuntimeParam{slot->set == instrument::params::RuntimeSet::Patched ? params::Kind::Patched
+	                                                                         : params::Kind::UnpatchedSound,
 	                    slot->index};
 }
 
@@ -300,7 +314,7 @@ std::optional<deluge::project::ParamTarget> targetOf(project::OwnerPlugin owner,
 	default: // a kind with no follow, or a value that is no kind
 		return std::nullopt;
 	}
-	return deluge::ui::controls::follow_target(owner, turned, instrument::has_engine_param);
+	return deluge::ui::controls::follow_target(owner, turned, deluge::host::params::has_engine_param);
 }
 
 std::optional<size_t> laneIndexOf(const deluge::project::DocParamSet& store, params::Kind kind, int32_t index) {

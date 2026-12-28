@@ -2,7 +2,6 @@
 // relevance lets a user reach it, in each synth mode, finds no param of an engine the sound is not playing.
 
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "ui/scenes/bind/target.h"
@@ -20,6 +19,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::scenes::menu;
 
@@ -51,7 +52,7 @@ std::string parked_reached(descriptor_cases::Where where, deluge::instruments::c
 		reached(nodes::sound_root, ctx, seen, params);
 		for (const deluge::plugin::ParamId id : params) {
 			if (!deluge::instruments::classic::param_is_live(mode, id)) {
-				const auto* row = deluge::plugin::find_param(deluge::instruments::classic::kParams, id);
+				const auto* row = deluge::plugin::find_param(deluge::instruments::classic::params::kParams, id);
 				out += std::string{row != nullptr ? row->file_name : "?"} + " ";
 			}
 		}

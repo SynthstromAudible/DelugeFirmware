@@ -19,10 +19,14 @@ sound's record (`record_edit.h`), what its voices read each block (`block_facts.
 - `deluge.instruments.classic.state` (`state.cppm`, `state/`): its persistent state, what the codec writes and the
   model reads: each source's (`:source`), each engine's (`:engine`), the voicing's (`:voicing`), and the envelopes'
   (`:envelope`) and LFOs' (`:lfo`) settings.
+- `deluge.instruments.classic.params` (`params.cppm`): its params: the ids (pinned forever), the table and its rows'
+  saved names, the patched and unpatched blocks, and where the runtime keeps each param. The rows of the runtime's
+  collections by kind and index, which span the instrument's table and the host chain's, are the host's
+  (`src/host/params/rows.h`).
 
 Rules:
-- Include only `plugin/`, `effects/`, `host/chains/`, `serialization/`, `base/panic.h`, `base/numeric/`, the
-  `synth/` and `dsp/` headers its `scripts/layers.toml` row names one by one, and the standard library.
+- Include only `plugin/`, `effects/`, `serialization/`, `base/panic.h`, `base/numeric/`, the `synth/` and `dsp/`
+  headers its `scripts/layers.toml` row names one by one, and the standard library.
 - Only instruments include `synth/`, and no instrument includes another: a piece both instruments need moves down
   into `synth/` or `dsp/` (`docs/dev/code_layout_north_star.md`).
 - Param ids are pinned forever by `tests/unit/instruments/classic/params_spec.cpp`: an id never changes, is never

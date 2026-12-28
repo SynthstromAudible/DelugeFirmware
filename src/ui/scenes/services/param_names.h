@@ -82,7 +82,7 @@ using EnvelopeModes = std::array<instruments::classic::state::EnvelopeMode, 4>;
 
 /// @brief The id of the display name of a param.
 /// @param kind The param's collection.
-/// @param id   The param's id, as @c instruments::classic::runtime_param_id numbers it (an unpatched param's id starts
+/// @param id   The param's id, as @c host::params::runtime_param_id numbers it (an unpatched param's id starts
 ///             at 90).
 /// @return Its name's id; "None"'s for an id the kind does not hold and for a kind with no names.
 [[nodiscard]] l10n::TextId param_name(plugin::ParamKind kind, plugin::ParamId id);

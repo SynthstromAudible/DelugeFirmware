@@ -3,7 +3,6 @@
 #include "instruments/classic/pages.h"
 #include "effects/setting_params.h"
 #include "instruments/classic/deluge_synth.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
 #include "plugin/remote_controls_publisher.h"
@@ -25,9 +24,10 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.params;
 
 using namespace deluge;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 
 namespace {
 

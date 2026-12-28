@@ -35,7 +35,6 @@
 #include "effects/settings.h"
 #include "gui/ui/shell_host/edit_sink.h"
 #include "instruments/classic/deluge_synth.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/settings.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -87,6 +86,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;
@@ -363,7 +363,7 @@ describe scenes_edit_sink_writes("a target node's write through the app's sink",
 		const deluge::project::ModKnobControl upper{.button = 1, .knob = 1};
 		for (deluge::project::ControllerMapping& mapping : controls) {
 			if (mapping.control == upper) {
-				mapping.target = deluge::project::engine_target(deluge::instruments::classic::param::kHpfFrequency.value);
+				mapping.target = deluge::project::engine_target(deluge::instruments::classic::params::kHpfFrequency.value);
 			}
 		}
 		const deluge::project::ControlsAddress synth{.kind = deluge::project::ControlsAddress::Kind::OUTPUT, .id = id};

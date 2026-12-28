@@ -7,7 +7,6 @@
 #include "gui/ui/shell_host/drum_selection.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -49,12 +48,14 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
 using deluge::ui::scenes::menu::MenuContext;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace bindings = deluge::ui::scenes::menu::bindings;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace save = deluge::storage::save;
 
 namespace {

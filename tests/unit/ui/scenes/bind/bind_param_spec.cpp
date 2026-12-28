@@ -1,7 +1,6 @@
 #include "effects/words.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
@@ -24,6 +23,8 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes::bind;
 using deluge::plugin::MappingKind;
 using deluge::project::OwnerId;
@@ -40,20 +41,20 @@ constexpr std::array kOnFm{deluge::plugin::setting_is("mode", kFm)};
 constexpr std::array<int32_t, 1> kLpfOff{5}; // "Off" in the "lpfMode" row
 constexpr std::array kLpfOn{deluge::plugin::setting_is_not("lpfMode", kLpfOff)};
 
-constexpr Target kSoundLpf{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kLpfFrequency};
+constexpr Target kSoundLpf{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kLpfFrequency};
 constexpr Target kChainLpf{
     .kind = Target::Kind::PARAM, .param = deluge::host::chains::param::kLpfFrequency, .param_table = ParamTable::CHAIN};
-constexpr Target kSoundBass{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kBass};
-constexpr Target kPortamento{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kPortamento};
+constexpr Target kSoundBass{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kBass};
+constexpr Target kPortamento{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kPortamento};
 constexpr Target kChainTempo{
     .kind = Target::Kind::PARAM, .param = deluge::host::chains::param::kTempo, .param_table = ParamTable::CHAIN};
-constexpr Target kSoundPan{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kPan};
+constexpr Target kSoundPan{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kPan};
 constexpr Target kPulseWidth{.kind = Target::Kind::PARAM,
-                             .param = deluge::instruments::classic::param::kOscAPhaseWidth};
+                             .param = deluge::instruments::classic::params::kOscAPhaseWidth};
 constexpr Target kFmOnly{
-    .kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kLpfFrequency, .applies_when = kOnFm};
+    .kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kLpfFrequency, .applies_when = kOnFm};
 constexpr Target kWithFm{
-    .kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kPan, .shown_with = &kFmOnly};
+    .kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kPan, .shown_with = &kFmOnly};
 constexpr Target kChainLpfOn{.kind = Target::Kind::PARAM,
                              .param = deluge::host::chains::param::kLpfFrequency,
                              .param_table = ParamTable::CHAIN,
@@ -108,19 +109,19 @@ describe bind_param("a param target", ${
 		expect(owner_of(kChainLpf, kOnSong))
 		    .to_equal(std::optional{std::pair{OwnerId::song(), std::optional<uint32_t>{}}});
 		expect(param_address(kSoundLpf, Addresses{}).has_value()).to_be_false();
-		expect(param_address(kSoundLpf, kOnSynth)->id).to_equal(deluge::instruments::classic::param::kLpfFrequency);
+		expect(param_address(kSoundLpf, kOnSynth)->id).to_equal(deluge::instruments::classic::params::kLpfFrequency);
 	});
 
 	it("names a param on the other kind of owner only where that owner's table holds it by the same name", _ {
 		// A sound's and a chain's ids are their own tables': a sound's portamento has the id a chain's mod FX rate does.
-		expect(deluge::instruments::classic::param::kPortamento).to_equal(deluge::host::chains::param::kModFXRate);
+		expect(deluge::instruments::classic::params::kPortamento).to_equal(deluge::host::chains::param::kModFXRate);
 		expect(param_address(kPortamento, kOnKitFx).has_value()).to_be_false();
 		ModelFixture f;
 		expect(view(kPortamento, &f.song, kOnKitFx, f.ports()).has_value()).to_be_false();
 		expect(request_for(kPortamento, &f.song, kOnKitFx, f.ports(), 10).has_value()).to_be_false();
 		expect(param_address(kChainTempo, kOnSynth).has_value()).to_be_false();
 		expect(param_address(kSoundBass, kOnSong)->id).to_equal(deluge::host::chains::param::kBass);
-		expect(param_address(kChainLpf, kOnSynth)->id).to_equal(deluge::instruments::classic::param::kLpfFrequency);
+		expect(param_address(kChainLpf, kOnSynth)->id).to_equal(deluge::instruments::classic::params::kLpfFrequency);
 	});
 
 	it("addresses a cable on a sound's slot and nowhere on a chain", _ {
@@ -164,7 +165,7 @@ describe bind_param("a param target", ${
 		}
 		// A param the runtime does not hold shows the value a new owner starts with.
 		const auto unheld = view(kSoundLpf, &f.song, kOnSynth, f.ports());
-		const auto* lpf_row = deluge::plugin::find_param(deluge::instruments::classic::kParams, kSoundLpf.param);
+		const auto* lpf_row = deluge::plugin::find_param(deluge::instruments::classic::params::kParams, kSoundLpf.param);
 		expect(unheld.has_value()).to_be_true();
 		if (unheld.has_value()) {
 			expect(unheld->value).to_equal(menu_of(lpf_row->mapping, lpf_row->default_value));

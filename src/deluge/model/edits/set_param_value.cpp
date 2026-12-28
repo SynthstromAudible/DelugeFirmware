@@ -2,7 +2,6 @@
 #include "base/error.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "model/edits/edit.h"
 #include "model/edits/edit_cable.h"
 
@@ -37,6 +36,7 @@
 #include "project/param_edit.h"
 #include "project/song.h" // Song::read_param
 import std.compat;
+import deluge.instruments.classic.params;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -86,9 +86,9 @@ bool copiedByReverbSidechain(const bridge::LaneTarget& lane) {
 		return id == chains::param::kCompressorShape || id == chains::param::kSidechainCompressorVolume;
 	}
 	if (const std::optional<classic::CableRoute> route = classic::cable_route(id)) {
-		return route->source == PatchSource::Sidechain && route->destination == classic::param::kVolumePostReverbSend;
+		return route->source == PatchSource::Sidechain && route->destination == classic::params::kVolumePostReverbSend;
 	}
-	return id == classic::param::kCompressorShape;
+	return id == classic::params::kCompressorShape;
 }
 
 /// Mark the instrument that owns @p address edited: an INSTRUMENT owner, or the kit holding a DRUM owner.

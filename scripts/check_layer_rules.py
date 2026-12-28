@@ -278,6 +278,7 @@ PARAM_KIND_PATTERN = (
 PARAM_KIND_HOMES = (
     "src/instruments/classic/**",
     "src/host/chains/params.h",
+    "src/host/params/**",
     "src/deluge/modulation/**",
     "src/deluge/model/project_bridge/**",
     "src/deluge/model/model_stack.h",

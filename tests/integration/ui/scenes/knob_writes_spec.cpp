@@ -11,7 +11,6 @@
 
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/edit.h"
 #include "model/fx/song_stutter.h"
@@ -45,6 +44,8 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+
 namespace {
 
 using deluge::edits::SetParamValue;
@@ -75,7 +76,7 @@ describe knob_writes("a gold knob's write by address", ${
 		Song* const before = currentSong;
 		deluge::test::make_current(f.song);
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LfoGlobal2, deluge::instruments::classic::param::kLpfFrequency);
+		    deluge::instruments::classic::PatchSource::LfoGlobal2, deluge::instruments::classic::params::kLpfFrequency);
 		expect(depth.has_value()).to_be_true();
 		if (depth) {
 			const ParamAddress cable{.owner = OwnerId::instrument(*f.instrument->id()), .space = ParamSpace::ENGINE,
@@ -117,7 +118,7 @@ describe knob_writes("a gold knob's write by address", ${
 		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
 		expect(row->id().has_value()).to_be_true();
-		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
+		const deluge::plugin::ParamId lpf = deluge::instruments::classic::params::kLpfFrequency;
 		const ParamAddress address{.owner = OwnerId::instrument(*row->id()), .space = ParamSpace::ENGINE, .id = lpf};
 		expect(turn(*f.song, address, 1 << 27)).to_be_true();
 		ParamManager* backed = deluge::bridge::held_params(*row, nullptr);
@@ -146,7 +147,7 @@ describe knob_writes("a gold knob's write by address", ${
 		expect(synth->setActiveClip(setupModelStackWithSong(memory, f.song)->addTimelineCounter(take), PgmChangeSend::NEVER))
 		    .to_be_true();
 		f.clip->activeIfNoSolo = true;
-		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
+		const deluge::plugin::ParamId lpf = deluge::instruments::classic::params::kLpfFrequency;
 		const auto on = [&](const Clip& clip) {
 			return ParamAddress{.owner = OwnerId::instrument(*synth->id()), .space = ParamSpace::ENGINE, .id = lpf,
 			                    .clip_id = clip.id()};
@@ -180,7 +181,7 @@ describe knob_writes("a gold knob's write by address", ${
 		deluge::bridge::hold_params(*row, nullptr, &params, true);
 		f.song->addOutput(row);
 		const ParamAddress address{.owner = OwnerId::instrument(*row->id()), .space = ParamSpace::ENGINE,
-		                           .id = deluge::instruments::classic::param::kLpfFrequency};
+		                           .id = deluge::instruments::classic::params::kLpfFrequency};
 		expect(turn(*f.song, address, 1 << 27)).to_be_true();
 		expect(deluge::gui::shell_host::host_ports().controls->param_value(address))
 		    .to_equal(std::optional<int32_t>{1 << 27});
@@ -205,7 +206,7 @@ describe knob_writes("a gold knob's write by address", ${
 			return ParamAddress{.owner = OwnerId::instrument(*synth->id()), .space = ParamSpace::ENGINE, .id = id,
 			                    .clip_id = clip.id()};
 		};
-		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
+		const deluge::plugin::ParamId lpf = deluge::instruments::classic::params::kLpfFrequency;
 		// Each clip holds its own automation of the filter, and its own stutter rate.
 		const auto region = [&](const ParamAddress& address, int32_t value) {
 			deluge::edits::Context ctx{*f.song, f.song->project};
@@ -214,8 +215,8 @@ describe knob_writes("a gold knob's write by address", ${
 		};
 		expect(region(on(*f.clip, lpf), 1 << 24)).to_be_true();
 		expect(region(on(*take, lpf), 1 << 28)).to_be_true();
-		expect(turn(*f.song, on(*f.clip, deluge::instruments::classic::param::kStutterRate), -(1 << 29))).to_be_true();
-		expect(turn(*f.song, on(*take, deluge::instruments::classic::param::kStutterRate), 1 << 29)).to_be_true();
+		expect(turn(*f.song, on(*f.clip, deluge::instruments::classic::params::kStutterRate), -(1 << 29))).to_be_true();
+		expect(turn(*f.song, on(*take, deluge::instruments::classic::params::kStutterRate), 1 << 29)).to_be_true();
 		const auto automated = [&](const ParamAddress& address) {
 			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(address);
 			return param != nullptr && !param->nodes().empty();
@@ -254,7 +255,7 @@ describe knob_writes("a gold knob's write by address", ${
 		// The arrangement's instance of the session clip, where the recording is.
 		deluge::ui::scenes::spec::begin_take(*f.song, *synth, *f.clip);
 		const ParamAddress session{.owner = OwnerId::instrument(*synth->id()), .space = ParamSpace::ENGINE,
-		                           .id = deluge::instruments::classic::param::kLpfFrequency, .clip_id = f.clip->id()};
+		                           .id = deluge::instruments::classic::params::kLpfFrequency, .clip_id = f.clip->id()};
 		const std::optional<int32_t> session_before = value_at(*f.song, session);
 		const size_t arranged = f.song->live.clips.arrangement_only_clips.size();
 
@@ -296,7 +297,7 @@ describe knob_writes("a gold knob's write by address", ${
 		deluge::test::make_current(f.song);
 		f.instrument->editedByUser = false;
 		const ParamAddress address{.owner = OwnerId::instrument(*f.instrument->id()), .space = ParamSpace::ENGINE,
-		                           .id = deluge::instruments::classic::param::kLpfFrequency, .clip_id = f.clip->id()};
+		                           .id = deluge::instruments::classic::params::kLpfFrequency, .clip_id = f.clip->id()};
 		expect(turn(*f.song, address, 1 << 25)).to_be_true();
 		expect(f.instrument->editedByUser).to_be_true();
 		deluge::test::make_current(before);

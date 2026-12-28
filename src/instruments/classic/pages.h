@@ -23,17 +23,17 @@
 
 #include "effects/setting_params.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "plugin/remote_controls_publisher.h"
 #include "plugin/types/param.h"
 #include "plugin/types/remote_controls.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::instruments::classic {
 
-static_assert(std::ranges::all_of(kParams,
+static_assert(std::ranges::all_of(params::kParams,
                                   [](const plugin::ParamInfo& p) { return p.id.value < effects::kFirstSettingId; }),
               "the instrument's param ids stay below the setting ids");
 static_assert(kCableDepthFlag > effects::kLastSettingId, "a cable depth's id stays above the setting ids");
@@ -66,28 +66,29 @@ struct PressInputs {
 		slot.press = plugin::PressAction::StepSetting;
 		slot.press_param = setting_id;
 	};
-	if (target == param::kStutterRate) {
+	if (target == params::kStutterRate) {
 		slot.press = plugin::PressAction::HoldStutter;
 	}
-	else if (target == param::kDelayRate) {
+	else if (target == params::kDelayRate) {
 		step(in.alt_delay ? setting::kDelaySyncType : setting::kDelayPingPong);
 	}
-	else if (target == param::kDelayFeedback) {
+	else if (target == params::kDelayFeedback) {
 		step(in.alt_delay ? setting::kDelaySyncLevel : setting::kDelayType);
 	}
-	else if (target == param::kLpfResonance) {
+	else if (target == params::kLpfResonance) {
 		step(setting::kLpfMode);
 	}
-	else if (target == param::kHpfResonance) {
+	else if (target == params::kHpfResonance) {
 		step(setting::kHpfMode);
 	}
-	else if (target == param::kReverbAmount) {
+	else if (target == params::kReverbAmount) {
 		slot.press = plugin::PressAction::ReverbPreset;
 	}
 	else if (is_sidechain_cable(target)) {
 		step(setting::kSidechainSyncLevel);
 	}
-	else if ((target == param::kLpfFrequency || target == param::kHpfFrequency || target == param::kTreble) && !in.fm) {
+	else if ((target == params::kLpfFrequency || target == params::kHpfFrequency || target == params::kTreble)
+	         && !in.fm) {
 		slot.press = plugin::PressAction::NextPage;
 	}
 	return slot;
@@ -107,15 +108,15 @@ namespace detail {
 /// @brief The default knobs, one page per mod button (section = button; slot 0 the lower knob, slot 1 the upper).
 /// A sound's own knobs are its saved ones, not these.
 inline constexpr std::array<plugin::RemotePage, 8> kDevicePages{{
-    detail::knob_page(0, 0, param::kPan, param::kVolumePostFX),
-    detail::knob_page(1, 0, param::kLpfResonance, param::kLpfFrequency),
-    detail::knob_page(2, 0, param::kEnv1Release, param::kEnv1Attack),
-    detail::knob_page(3, 0, param::kDelayFeedback, param::kDelayRate),
-    detail::knob_page(4, 0, param::kReverbAmount,
-	                  *cable_depth_id(PatchSource::Sidechain, param::kVolumePostReverbSend)),
-    detail::knob_page(5, 0, *cable_depth_id(PatchSource::LfoGlobal1, param::kPitch), param::kLfo1Rate),
-    detail::knob_page(6, 0, param::kPortamento, param::kStutterRate),
-    detail::knob_page(7, 0, param::kBitcrushAmount, param::kSampleRateReduction),
+    detail::knob_page(0, 0, params::kPan, params::kVolumePostFX),
+    detail::knob_page(1, 0, params::kLpfResonance, params::kLpfFrequency),
+    detail::knob_page(2, 0, params::kEnv1Release, params::kEnv1Attack),
+    detail::knob_page(3, 0, params::kDelayFeedback, params::kDelayRate),
+    detail::knob_page(4, 0, params::kReverbAmount,
+	                  *cable_depth_id(PatchSource::Sidechain, params::kVolumePostReverbSend)),
+    detail::knob_page(5, 0, *cable_depth_id(PatchSource::LfoGlobal1, params::kPitch), params::kLfo1Rate),
+    detail::knob_page(6, 0, params::kPortamento, params::kStutterRate),
+    detail::knob_page(7, 0, params::kBitcrushAmount, params::kSampleRateReduction),
 }};
 
 namespace detail {
@@ -130,13 +131,13 @@ namespace detail {
 /// @brief A sample sound's device pages: the synth's, with mode 6's lower knob on pitch adjust (which also keeps its
 ///        value from being zeroed for having no knob).
 inline constexpr std::array<plugin::RemotePage, 8> kSamplePages =
-    detail::with_button6_lower(kDevicePages, param::kPitch);
+    detail::with_button6_lower(kDevicePages, params::kPitch);
 
 /// @brief The filter knob's cycle on mod button 1: low-pass, high-pass, EQ (page ids 0, 1, 2).
 inline constexpr std::array<plugin::RemotePage, 3> kFilterCycle{{
-    detail::knob_page(1, 0, param::kLpfResonance, param::kLpfFrequency),
-    detail::knob_page(1, 1, param::kHpfResonance, param::kHpfFrequency),
-    detail::knob_page(1, 2, param::kBass, param::kTreble),
+    detail::knob_page(1, 0, params::kLpfResonance, params::kLpfFrequency),
+    detail::knob_page(1, 1, params::kHpfResonance, params::kHpfFrequency),
+    detail::knob_page(1, 2, params::kBass, params::kTreble),
 }};
 
 /// @brief One mod button's two knobs, lower first. A cable's depth is its depth id (is_cable_depth), so no remap row,
@@ -161,13 +162,13 @@ struct KnobRemap {
 };
 
 namespace detail {
-inline constexpr std::array kLpfResonance{param::kLpfResonance};
-inline constexpr std::array kHpfResonance{param::kHpfResonance};
-inline constexpr std::array kBass{param::kBass};
+inline constexpr std::array kLpfResonance{params::kLpfResonance};
+inline constexpr std::array kHpfResonance{params::kHpfResonance};
+inline constexpr std::array kBass{params::kBass};
 /// Every filter knob's upper knob: a resonance or the bass pairs with any of them, a mixed pair included.
-inline constexpr std::array kFilterUppers{param::kLpfFrequency, param::kHpfFrequency, param::kTreble};
-inline constexpr std::array kModulator2Volume{param::kModulator2Volume};
-inline constexpr std::array kModulator1Volume{param::kModulator1Volume};
+inline constexpr std::array kFilterUppers{params::kLpfFrequency, params::kHpfFrequency, params::kTreble};
+inline constexpr std::array kModulator2Volume{params::kModulator2Volume};
+inline constexpr std::array kModulator1Volume{params::kModulator1Volume};
 } // namespace detail
 
 /// @brief The rows applied going into FM: the filters' knobs lend themselves to the modulators' volumes (the second
@@ -177,16 +178,16 @@ inline constexpr std::array kModulator1Volume{param::kModulator1Volume};
 inline constexpr std::array kIntoFm{
     KnobRemap{.lower_from = detail::kLpfResonance,
 	          .upper_from = detail::kFilterUppers,
-	          .lower_to = param::kModulator2Volume,
-	          .upper_to = param::kModulator1Volume},
+	          .lower_to = params::kModulator2Volume,
+	          .upper_to = params::kModulator1Volume},
     KnobRemap{.lower_from = detail::kHpfResonance,
 	          .upper_from = detail::kFilterUppers,
-	          .lower_to = param::kModulator2Volume,
-	          .upper_to = param::kModulator1Volume},
+	          .lower_to = params::kModulator2Volume,
+	          .upper_to = params::kModulator1Volume},
     KnobRemap{.lower_from = detail::kBass,
 	          .upper_from = detail::kFilterUppers,
-	          .lower_to = param::kModulator2Volume,
-	          .upper_to = param::kModulator1Volume},
+	          .lower_to = params::kModulator2Volume,
+	          .upper_to = params::kModulator1Volume},
 };
 
 /// @brief The rows applied leaving FM: the modulators' volumes, on any button, go back to the low-pass filter. A
@@ -194,8 +195,8 @@ inline constexpr std::array kIntoFm{
 inline constexpr std::array kOutOfFm{
     KnobRemap{.lower_from = detail::kModulator2Volume,
 	          .upper_from = detail::kModulator1Volume,
-	          .lower_to = param::kLpfResonance,
-	          .upper_to = param::kLpfFrequency},
+	          .lower_to = params::kLpfResonance,
+	          .upper_to = params::kLpfFrequency},
 };
 
 /// @brief @p knobs after a change from @p from to @p to: kIntoFm going into FM, kOutOfFm leaving it, and into or out of

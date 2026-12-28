@@ -1,5 +1,4 @@
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "support/printers/cable_route_printer.h"
 #include "synth/modulation/cable.h"
@@ -11,7 +10,10 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::instruments::classic;
+using namespace deluge::instruments::classic::params;
 using deluge::plugin::ParamId;
 
 // clang-format off
@@ -99,20 +101,20 @@ describe cables("the Deluge instrument's patch-cable words and depth ids", ${
 	it("names a sound-wide param in a cable word by its runtime index and in a depth id by its id, both ways", _ {
 		using deluge::synth::CableTarget;
 		// the post-FX volume (id 45) is the runtime's 48; LFO1 (0) onto its depth's sidechain-sourced range
-		const CableTarget post_fx = cable_target_of(param::kVolumePostFX);
+		const CableTarget post_fx = cable_target_of(params::kVolumePostFX);
 		expect(static_cast<uint32_t>(post_fx.param_index())).to_equal(48u);
 		const ParamId depth = cable_depth_of(PatchSource::LfoGlobal1, post_fx);
-		expect(depth.value).to_equal(cable_depth_id(PatchSource::LfoGlobal1, param::kVolumePostFX)->value);
+		expect(depth.value).to_equal(cable_depth_id(PatchSource::LfoGlobal1, params::kVolumePostFX)->value);
 		expect(cable_word_of(depth)).to_equal(post_fx.add_source(PatchSource::LfoGlobal1).word);
 		const uint32_t nested = CableTarget::depth_of_depth(48, PatchSource::Sidechain, PatchSource::Envelope1).word;
 		expect(cable_depth_of_word(nested).value)
-		    .to_equal(cable_depth_id(PatchSource::Envelope1, *cable_depth_id(PatchSource::Sidechain, param::kVolumePostFX))
+		    .to_equal(cable_depth_id(PatchSource::Envelope1, *cable_depth_id(PatchSource::Sidechain, params::kVolumePostFX))
 		                  ->value);
 		expect(cable_word_of(cable_depth_of_word(nested))).to_equal(nested);
 		// a DX7 param is the runtime's 45 to 47
-		expect(static_cast<uint32_t>(cable_target_of(param::kDx7Pitch).param_index())).to_equal(47u);
-		expect(knob_param_of(CableTarget::param(48)).value).to_equal(param::kVolumePostFX.value);
-		expect(cable_root(depth).value).to_equal(param::kVolumePostFX.value);
+		expect(static_cast<uint32_t>(cable_target_of(params::kDx7Pitch).param_index())).to_equal(47u);
+		expect(knob_param_of(CableTarget::param(48)).value).to_equal(params::kVolumePostFX.value);
+		expect(cable_root(depth).value).to_equal(params::kVolumePostFX.value);
 	});
 
 	it("names the param a mod knob's descriptor word points at, by the instrument's id", _ {

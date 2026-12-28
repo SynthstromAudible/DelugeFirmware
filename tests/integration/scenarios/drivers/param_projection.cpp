@@ -54,7 +54,6 @@
 #include <vector>
 
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/project_bridge/cable_bridge.h"
 #include "model/project_bridge/param_projection.h"
 #include "model/project_bridge/param_serialization.h"
@@ -62,6 +61,8 @@
 #include "scenarios/drivers/param_stores.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"
+
+import deluge.instruments.classic.params;
 
 namespace {
 
@@ -680,7 +681,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	// store and the model by its id. The runtime keeps the sound-wide params after the DX7's, so the two numberings
 	// differ.
 	{
-		namespace ip = deluge::instruments::classic::param;
+		namespace ip = deluge::instruments::classic::params;
 		ParamManagerForTimeline pm;
 		check(pm.setupWithPatching() == Error::NONE, "store setupWithPatching");
 		PatchedParamSet* set = pm.getPatchedParamSet();
@@ -1299,7 +1300,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 	// The DX7's own params are read from a sound's params by name, by the live reader and the store reader alike; the
 	// writer writes each engine's params only for a sound playing that engine.
 	{
-		namespace ip = deluge::instruments::classic::param;
+		namespace ip = deluge::instruments::classic::params;
 		static char dx7Buf[256];
 		static char dx7BufDoc[256];
 		const char* kDx7Params = "<soundParams dx7Level=\"0x40000000\" dx7AmpMod=\"0x20000000\" "

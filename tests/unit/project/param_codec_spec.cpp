@@ -4,7 +4,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "project/automation_codec.h"
@@ -25,9 +24,11 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::project;
 using deluge::serialization::Value;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace gp = deluge::host::chains::param;
 
 namespace {
@@ -67,7 +68,7 @@ describe param_codec("a param element read into a store", ${
 		expect(base_of(store, ip::kEnv1Attack)).to_equal(7);
 		expect(base_of(store, ip::kPortamento)).to_equal(9);
 		const deluge::plugin::ParamInfo* pan =
-		    deluge::plugin::find_param(deluge::instruments::classic::kParams, ip::kPan);
+		    deluge::plugin::find_param(deluge::instruments::classic::params::kParams, ip::kPan);
 		expect(base_of(store, ip::kPan)).to_equal(pan->default_value);
 	});
 
@@ -139,7 +140,7 @@ describe param_codec("a param element read into a store", ${
 		    R"(<soundParams><layeredPatchedParams lpfFrequency="2:00000005" volume="1:00000007"/></soundParams>)",
 		    "soundParams", false);
 		const deluge::plugin::ParamInfo* lpf =
-		    deluge::plugin::find_param(deluge::instruments::classic::kParams, ip::kLpfFrequency);
+		    deluge::plugin::find_param(deluge::instruments::classic::params::kParams, ip::kLpfFrequency);
 		expect(base_of(store, ip::kLpfFrequency)).to_equal(lpf->default_value);
 		expect(base_of(store, ip::kVolume)).to_equal(7); // a layered group names params by file name: the patched volume
 	});

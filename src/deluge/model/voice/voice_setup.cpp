@@ -17,7 +17,6 @@
 
 #include "model/voice/voice_setup.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/params.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/sample/sample_holder_for_voice.h"
@@ -33,6 +32,7 @@
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.fixed.sample_format;
+import deluge.instruments.classic.params;
 
 using deluge::dsp::fixed::kMaxSampleValue;
 
@@ -102,13 +102,13 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 
 		setup.porta =
 		    sound.config().voicing.polyphony != PolyphonyMode::Legato
-		    && reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::param::kPortamento))
+		    && reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::params::kPortamento))
 		           != -2147483648
 		    && sound.lastNoteCode != deluge::synth::kNoLastNote;
 		for (int32_t e = 0; e < kNumEnvelopes; e++) {
 			setup.attack_is_zero[e] =
 			    static_cast<uint32_t>(
-			        reads->patched(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kEnv1Attack) + e))
+			        reads->patched(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kEnv1Attack) + e))
 			    == -2147483648u;
 		}
 		std::copy_n(sound.params.source_values.begin(), setup.global_source_values.size(),
@@ -116,8 +116,9 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		setup.initial_patching = sound.matrixBlock(*reads, Sound::PresetGather::ALL);
 	}
 	else if (reads != nullptr) {
-		setup.porta = reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::param::kPortamento))
-		              != -2147483648;
+		setup.porta =
+		    reads->unpatched(deluge::bridge::unpatchedIndex(deluge::instruments::classic::params::kPortamento))
+		    != -2147483648;
 	}
 
 	for (int32_t s = 0; s < kNumSources; s++) {
@@ -151,7 +152,7 @@ NoteSetup note_setup_for(SoundVoice& voice, Sound& sound, ParamManagerForTimelin
 		for (int32_t m = 0; m < kNumModulators; m++) {
 			setup.modulator_audible[m] =
 			    sound.getSmoothedPatchedParamValue(
-			        deluge::bridge::patchedIndex(deluge::instruments::classic::param::kModulator1Volume) + m, *reads)
+			        deluge::bridge::patchedIndex(deluge::instruments::classic::params::kModulator1Volume) + m, *reads)
 			    != -2147483648;
 		}
 	}

@@ -19,7 +19,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "project/controller_mapping.h"
@@ -43,6 +42,8 @@
 #include <utility>
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::project;
 
@@ -403,7 +404,7 @@ describe mapping_table("the song's mapping table", ${
 		    {ControlsAddress::Kind::DRUM, 3},
 		    deluge::project::engine_target(
 		        deluge::instruments::classic::cable_depth_id(deluge::instruments::classic::PatchSource::LfoGlobal1,
-		                                           deluge::instruments::classic::param::kPitch)
+		                                           deluge::instruments::classic::params::kPitch)
 		            ->value)}});
 	});
 

@@ -62,7 +62,6 @@
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
@@ -142,6 +141,7 @@ import deluge.base.contract;
 import deluge.base.profile;
 import deluge.synth.voice;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -717,7 +717,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 	// Only the playing engine's params, and the sound's own, take a cable
 	if (p != 255
 	    && !deluge::instruments::classic::param_is_live(getSynthMode(),
-	                                                    deluge::instruments::classic::flat_param_id(p))) {
+	                                                    deluge::instruments::classic::params::flat_param_id(p))) {
 		return PatchCableAcceptance::DISALLOWED;
 	}
 
@@ -2433,8 +2433,9 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
 		}
 		else if (deluge::bridge::readSoundParamTagToDoc(reader, tagName, *pStore, *uStore, readAutomationUpToPos,
 		                                                aStore)) {}
-		else if (deluge::bridge::readLayeredParamTagToDoc(reader, tagName, deluge::instruments::classic::kParams,
-		                                                  pStore, *uStore, aStore, readAutomationUpToPos)) {}
+		else if (deluge::bridge::readLayeredParamTagToDoc(reader, tagName,
+		                                                  deluge::instruments::classic::params::kParams, pStore,
+		                                                  *uStore, aStore, readAutomationUpToPos)) {}
 		else {
 			reader.exitTag(tagName);
 		}

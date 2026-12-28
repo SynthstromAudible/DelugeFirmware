@@ -1,0 +1,4 @@
+# The rows of the runtime's param collections, by kind and index.
+[library.host_params]
+public.include_dirs = ["../.."]
+deps = ["instruments_classic_public", "host_chains", "plugin_types"]

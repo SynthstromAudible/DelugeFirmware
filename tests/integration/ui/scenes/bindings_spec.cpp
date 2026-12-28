@@ -2,7 +2,6 @@
 /// @brief Spec for `menu::bindings`: read/write/range/names/learn against a REAL model.
 
 #include "gui/ui/menu_view_of.h"
-#include "instruments/classic/params.h"
 #include "modulation/knob_target.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
@@ -36,6 +35,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -55,8 +55,8 @@ constexpr Node lpf_freq_node = menu::param(
 /// (`origin/main:src/deluge/gui/menu_item/unpatched_param.cpp`).
 constexpr Node bass_node = menu::param(
     std::to_underlying(deluge::ui::l10n::TextId::Bass),
-    deluge::ui::scenes::menu::sound_param(deluge::instruments::classic::param_id(
-        {deluge::instruments::classic::RuntimeSet::Unpatched, static_cast<uint8_t>(params::UNPATCHED_BASS)})));
+    deluge::ui::scenes::menu::sound_param(deluge::instruments::classic::params::param_id(
+        {deluge::instruments::classic::params::RuntimeSet::Unpatched, static_cast<uint8_t>(params::UNPATCHED_BASS)})));
 
 /// @brief The `Kind::Enum` names table -- two real l10n ids.
 constexpr uint16_t kEnumNames[] = {

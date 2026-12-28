@@ -22,7 +22,6 @@
 
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -51,6 +50,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::Target;
@@ -185,7 +186,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 	});
 
 	it("measures a param detent on a synth and on a full kit under affect-entire", _ {
-		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
+		const deluge::plugin::ParamId lpf = deluge::instruments::classic::params::kLpfFrequency;
 		changeRootUI(&sessionView); // each write logs its undo step, as on the device
 		{
 			spec::SongFixture f = spec::make_synth_song();
@@ -232,7 +233,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		const deluge::project::ParamAddress lpf{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,
-		    .id = deluge::instruments::classic::param::kLpfFrequency,
+		    .id = deluge::instruments::classic::params::kLpfFrequency,
 		    .clip_id = f.clip->id()};
 		report("synth-region", 0, "lpfFrequency", time_requests([&](int32_t i) {
 			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);

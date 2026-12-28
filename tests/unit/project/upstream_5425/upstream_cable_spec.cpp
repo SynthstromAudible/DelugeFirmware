@@ -22,7 +22,6 @@
 
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 #include "serialization/value.h"
@@ -34,6 +33,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;
@@ -87,7 +88,7 @@ describe upstream_cable("#5425's cables, as the cable decoder reads them", ${
 		const std::vector<CableState> cables = decoded(cable("lfo1", "pitch", R"(amountLayered="1:00000000")"), tests);
 		expect(cables.size()).to_equal(std::size_t{1});
 		if (cables.size() == 1) {
-			expect(cables[0].destination.value).to_equal(param::kPitch.value);
+			expect(cables[0].destination.value).to_equal(params::kPitch.value);
 			expect(cables[0].amount).not_().to_be_null();
 		}
 	});
@@ -110,7 +111,7 @@ describe upstream_cable("#5425's cables, as the cable decoder reads them", ${
 		if (cables.size() == 1) {
 			expect(cables[0].source).to_equal(PatchSource::Aftertouch);
 			expect(cables[0].destination.value)
-			    .to_equal(cable_depth_id(PatchSource::Envelope1, param::kLpfFrequency)->value);
+			    .to_equal(cable_depth_id(PatchSource::Envelope1, params::kLpfFrequency)->value);
 		}
 	});
 
@@ -133,7 +134,7 @@ describe upstream_cable("#5425's cables, as the cable decoder reads them", ${
 		expect(cables.size()).to_equal(kMaxCables);
 		expect(tests).to_equal(static_cast<int>(kMaxCables));
 		if (!cables.empty()) {
-			expect(cables.back().destination.value).to_equal(param::kHpfFrequency.value);
+			expect(cables.back().destination.value).to_equal(params::kHpfFrequency.value);
 		}
 	});
 });

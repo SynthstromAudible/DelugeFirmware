@@ -2,7 +2,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -33,6 +32,7 @@
 #include "support/spec_main.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
@@ -199,7 +199,7 @@ struct SynthRig : Rig<spec::SongFixture> {
 describe clip_structure_undo("a clip's length, shift and note moves undone by the step's pairs", ${
 	it("holds a shortening's rows, length and lanes as the step's pairs", _ {
 		SynthRig r;
-		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::param::kLpfFrequency}, r.f.clip->id());
+		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::params::kLpfFrequency}, r.f.clip->id());
 		expect(automate(*r.f.song, lpf, r.length * 3 / 4)).to_be_true();
 		expect(set_length(*r.f.song, *r.f.clip, r.length / 2)).to_equal(Error::NONE);
 		const Action* step = actionLogger.firstAction[BEFORE];
@@ -224,7 +224,7 @@ describe clip_structure_undo("a clip's length, shift and note moves undone by th
 
 	it("resumes a shortening run when the clip is lengthened, and undoes to before both", _ {
 		SynthRig r;
-		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::param::kLpfFrequency}, r.f.clip->id());
+		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::params::kLpfFrequency}, r.f.clip->id());
 		expect(automate(*r.f.song, lpf, r.length * 3 / 4)).to_be_true();
 		const std::vector<int32_t> nodes = node_positions(*r.f.song, lpf);
 		expect(set_length(*r.f.song, *r.f.clip, r.length / 2)).to_equal(Error::NONE);
@@ -304,7 +304,7 @@ describe clip_structure_undo("a clip's length, shift and note moves undone by th
 
 	it("undoes a run of shifts as one step past an older step of the same clip", _ {
 		SynthRig r;
-		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::param::kLpfFrequency}, r.f.clip->id());
+		const project::ParamAddress lpf = project::ParamAddress::of(project::OwnerId::instrument(*r.f.instrument->id()), {project::ParamSpace::ENGINE, deluge::instruments::classic::params::kLpfFrequency}, r.f.clip->id());
 		expect(automate(*r.f.song, lpf, r.length / 2)).to_be_true();
 		const int32_t node = node_pos(*r.f.song, lpf, 1);
 		const int16_t colour = r.f.clip->colourOffset();

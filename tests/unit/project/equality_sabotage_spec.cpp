@@ -3,7 +3,6 @@
 #include "effects/words.h"
 #include "equality/equality.h"
 #include "instruments/classic/deluge_synth.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "project/controller_mapping.h"
 #include "project/document.h"
@@ -25,6 +24,8 @@
 #include "support/test_paths.h"
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.params;
 
 using namespace deluge::project;
 
@@ -209,9 +210,9 @@ describe equality_sabotage("the model-equality gate", ${
 			for (auto& [id, output] : document.outputs) {
 				for (ControllerMapping& mapping : output.controls.write()) {
 					mapping.target = deluge::project::engine_target(
-					    (mapping.target.id == deluge::instruments::classic::param::kPan
-					         ? deluge::instruments::classic::param::kVolumePostFX
-					         : deluge::instruments::classic::param::kPan)
+					    (mapping.target.id == deluge::instruments::classic::params::kPan
+					         ? deluge::instruments::classic::params::kVolumePostFX
+					         : deluge::instruments::classic::params::kPan)
 					        .value);
 					return;
 				}
