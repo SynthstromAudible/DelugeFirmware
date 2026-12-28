@@ -317,6 +317,40 @@ const std::array<std::pair<params::Kind, ParamType>, kNumGlobalParamsForAutomati
     {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_SEQUENCE_LENGTH},
 }};
 
+namespace {
+// The arpeggiator's and randomizer's parameters - sorted in the order that Parameters are scrolled through on the
+// display. Used with MIDI and CV clips, which can't play notes in reverse.
+constexpr std::array<ParamType, 15> nonAudioParamsForAutomation{
+    params::UNPATCHED_ARP_RATE,
+    params::UNPATCHED_ARP_GATE,
+    params::UNPATCHED_ARP_SPREAD_GATE,
+    params::UNPATCHED_ARP_SPREAD_OCTAVE,
+    params::UNPATCHED_SPREAD_VELOCITY,
+    params::UNPATCHED_ARP_RATCHET_AMOUNT,
+    params::UNPATCHED_ARP_RATCHET_PROBABILITY,
+    params::UNPATCHED_ARP_CHORD_POLYPHONY,
+    params::UNPATCHED_ARP_CHORD_PROBABILITY,
+    params::UNPATCHED_NOTE_PROBABILITY,
+    params::UNPATCHED_ARP_BASS_PROBABILITY,
+    params::UNPATCHED_ARP_SWAP_PROBABILITY,
+    params::UNPATCHED_ARP_GLIDE_PROBABILITY,
+    params::UNPATCHED_ARP_RHYTHM,
+    params::UNPATCHED_ARP_SEQUENCE_LENGTH,
+};
+
+// The selected parameter's position among them, or -1 if it isn't one.
+int32_t selectedNonAudioParamPosition(Clip* clip) {
+	if (clip->lastSelectedParamKind != params::Kind::UNPATCHED_GLOBAL) {
+		return -1;
+	}
+	const auto* found =
+	    std::ranges::find(nonAudioParamsForAutomation, static_cast<ParamType>(clip->lastSelectedParamID));
+	return found != nonAudioParamsForAutomation.end()
+	           ? static_cast<int32_t>(found - nonAudioParamsForAutomation.begin())
+	           : -1;
+}
+} // namespace
+
 // shortcuts for toggling interpolation and pad selection mode
 constexpr uint8_t kInterpolationShortcutX = 0;
 constexpr uint8_t kInterpolationShortcutY = 6;
@@ -415,6 +449,21 @@ uint32_t AutomationView::getMIDICCForAutomation(int32_t x, int32_t y) const {
 	// Z occupies the last pad of the bottom row. X and Y are after the final CC.
 	uint32_t cc = y * kDisplayWidth + x - (y > 0 ? 1 : 0);
 	return cc < kNumRealCCNumbers ? cc : kNoParamID;
+}
+
+// The arpeggiator or randomizer parameter on a CV clip's pad, where a synth's is. A MIDI clip's pads are all for its
+// CCs.
+uint32_t AutomationView::getCVArpParamForAutomation(int32_t x, int32_t y) {
+	for (uint32_t param : {unpatchedGlobalParamShortcuts[x][y], unpatchedNonGlobalParamShortcuts[x][y]}) {
+		if (param != kNoParamID && params::isNonAudioParam(static_cast<int32_t>(param))) {
+			return param;
+		}
+	}
+	return kNoParamID;
+}
+
+bool AutomationView::selectsMIDICC(Clip* clip, OutputType outputType) {
+	return outputType == OutputType::MIDI_OUT && clip->lastSelectedParamKind != params::Kind::UNPATCHED_GLOBAL;
 }
 
 // called everytime you open up the automation view
@@ -909,10 +958,15 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 				}
 			}
 			else if (outputType == OutputType::CV) {
-				uint32_t paramID = params::expressionParamFromShortcut(xDisplay, yDisplay);
-				if (paramID != kNoParamID) {
-					modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip, paramID,
-					                                                    params::Kind::EXPRESSION, false);
+				params::Kind kind = params::Kind::UNPATCHED_GLOBAL;
+				uint32_t param_id = getCVArpParamForAutomation(xDisplay, yDisplay);
+				if (param_id == kNoParamID) {
+					kind = params::Kind::EXPRESSION;
+					param_id = params::expressionParamFromShortcut(xDisplay, yDisplay);
+				}
+				if (param_id != kNoParamID) {
+					modelStackWithParam = getModelStackWithParamForClip(modelStackWithTimelineCounter, clip,
+					                                                    static_cast<int32_t>(param_id), kind, false);
 				}
 			}
 
@@ -1037,8 +1091,8 @@ void AutomationView::renderDisplay(int32_t knobPosLeft, int32_t knobPosRight, bo
 	Output* output = getEditedOutput(clip);
 	OutputType outputType = getEditedOutputType(output);
 
-	// if you're not in a MIDI instrument clip, convert the knobPos to the same range as the menu (0-50)
-	if (inAutomationEditor() && (onArrangerView || outputType != OutputType::MIDI_OUT)) {
+	// if you're not editing a MIDI CC, convert the knobPos to the same range as the menu (0-50)
+	if (inAutomationEditor() && (onArrangerView || !selectsMIDICC(clip, outputType))) {
 		params::Kind lastSelectedParamKind = params::Kind::NONE;
 		int32_t lastSelectedParamID = params::kNoParamID;
 		if (onArrangerView) {
@@ -1843,7 +1897,7 @@ ActionResult AutomationView::padAction(int32_t x, int32_t y, int32_t velocity) {
 	// while holding shift, then enter the rename midi cc UI
 	if (outputType == OutputType::MIDI_OUT) {
 		if (velocity && Buttons::isShiftButtonPressed() && x == 11 && y == 5) {
-			if (!onAutomationOverview()) {
+			if (!onAutomationOverview() && selectsMIDICC(clip, outputType)) {
 				// Keep releases in Automation View until all held edits and other UI modes have ended.
 				if (isNoUIModeActive()) {
 					openUI(&renameMidiCCUI);
@@ -2139,10 +2193,17 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 		getLastSelectedGlobalParamArrayPosition(clip);
 	}
 
+	else if (uint32_t arp_param = getCVArpParamForAutomation(xDisplay, yDisplay);
+	         outputType == OutputType::CV && arp_param != kNoParamID) {
+		clip->lastSelectedParamID = static_cast<int32_t>(arp_param);
+		clip->lastSelectedParamKind = params::Kind::UNPATCHED_GLOBAL;
+	}
+
 	else if (outputType == OutputType::MIDI_OUT && getMIDICCForAutomation(xDisplay, yDisplay) != kNoParamID) {
 
 		// if you are in a midi clip and the shortcut is valid, set the current selected ParamID
 		clip->lastSelectedParamID = getMIDICCForAutomation(xDisplay, yDisplay);
+		clip->lastSelectedParamKind = params::Kind::MIDI;
 	}
 	// expression params, so sounds or midi/cv, or a single drum
 	else if ((util::one_of(outputType, {OutputType::MIDI_OUT, OutputType::CV, OutputType::SYNTH})
@@ -2883,9 +2944,9 @@ void AutomationView::selectEncoderAction(int8_t offset) {
 			getLastSelectedParamShortcut(clip);
 		}
 	}
-	// if you're in a CV clip, cycle through the expression params (pitch bend, Y, pressure)
+	// if you're in a CV clip, cycle through the expression params (pitch bend, Y, pressure), then the arpeggiator's
 	else if (outputType == OutputType::CV) {
-		selectExpressionParam(offset, clip);
+		selectCVParam(offset, clip);
 		getLastSelectedParamShortcut(clip);
 	}
 	// function is called for some other reason, do nothing
@@ -3109,30 +3170,64 @@ bool AutomationView::selectPatchCableAtIndex(Clip* clip, PatchCableSet* set, int
 	return false;
 }
 
-// used with SelectEncoderAction to get the next CV clip expression param
-void AutomationView::selectExpressionParam(int32_t offset, Clip* clip) {
+// used with SelectEncoderAction to get the next param of a CV clip: its expression params, then the arpeggiator's and
+// randomizer's
+void AutomationView::selectCVParam(int32_t offset, Clip* clip) {
+	constexpr auto count = static_cast<int32_t>(kNumExpressionDimensions + nonAudioParamsForAutomation.size());
 	// Start just outside the list so either direction enters at its respective end.
-	int32_t id = offset > 0 ? -1 : 0;
-	if (!onAutomationOverview() && clip->lastSelectedParamKind == params::Kind::EXPRESSION
+	int32_t position = offset > 0 ? -1 : 0;
+	if (clip->lastSelectedParamKind == params::Kind::EXPRESSION
 	    && clip->lastSelectedParamID < kNumExpressionDimensions) {
-		id = static_cast<int32_t>(clip->lastSelectedParamID);
+		position = clip->lastSelectedParamID;
 	}
-	id = (id + offset) % kNumExpressionDimensions;
-	if (id < 0) {
-		id += kNumExpressionDimensions;
+	else if (int32_t arp_position = selectedNonAudioParamPosition(clip); arp_position >= 0) {
+		position = kNumExpressionDimensions + arp_position;
 	}
-	clip->lastSelectedParamID = id;
-	clip->lastSelectedParamKind = params::Kind::EXPRESSION;
+	position = getNextSelectedParamArrayPosition(offset, position, count);
+	bool is_expression = position < kNumExpressionDimensions;
+	clip->lastSelectedParamID =
+	    is_expression ? position : nonAudioParamsForAutomation[position - kNumExpressionDimensions];
+	clip->lastSelectedParamKind = is_expression ? params::Kind::EXPRESSION : params::Kind::UNPATCHED_GLOBAL;
 	automationParamType = AutomationParamType::PER_SOUND;
 }
 
-// used with SelectEncoderAction to get the next midi CC
-void AutomationView::selectMIDICC(int32_t offset, Clip* clip) {
-	if (onAutomationOverview()) {
-		// NONE is outside the selectable range and would skip CC 0 when scrolling right.
-		clip->lastSelectedParamID = offset > 0 ? kNumCCExpression - 1 : 0;
+// used with SelectEncoderAction to get the next arpeggiator or randomizer param of a MIDI clip, or from the end
+// scrolled from if another param is selected. Returns false past the last one.
+bool AutomationView::selectNonAudioParam(int32_t offset, Clip* clip) {
+	constexpr auto count = static_cast<int32_t>(nonAudioParamsForAutomation.size());
+	int32_t position = onAutomationOverview() ? -1 : selectedNonAudioParamPosition(clip);
+	if (position < 0 && offset < 0) {
+		position = count;
 	}
-	clip->lastSelectedParamID = ((MIDIInstrument*)clip->output)->getNextSelectableCC(clip->lastSelectedParamID, offset);
+	position += offset;
+	if (position < 0 || position >= count) {
+		return false;
+	}
+	clip->lastSelectedParamID = nonAudioParamsForAutomation[position];
+	clip->lastSelectedParamKind = params::Kind::UNPATCHED_GLOBAL;
+	automationParamType = AutomationParamType::PER_SOUND;
+	return true;
+}
+
+// used with SelectEncoderAction to get the next midi CC, or past the last one, the arpeggiator's params
+void AutomationView::selectMIDICC(int32_t offset, Clip* clip) {
+	bool on_cc = !onAutomationOverview() && selectsMIDICC(clip, OutputType::MIDI_OUT);
+	// Scrolling right from the overview enters the CCs, and left the others.
+	if (!on_cc && (offset < 0 || !onAutomationOverview()) && selectNonAudioParam(offset, clip)) {
+		return;
+	}
+	// NONE is outside the selectable range and would skip CC 0 when scrolling right.
+	int32_t cc = offset > 0 ? kNumCCExpression - 1 : 0;
+	if (on_cc) {
+		cc = clip->lastSelectedParamID;
+	}
+	int32_t next = static_cast<MIDIInstrument*>(clip->output)->getNextSelectableCC(cc, offset);
+	bool wrapped = offset > 0 ? next <= cc : next >= cc;
+	if (on_cc && offset != 0 && wrapped && selectNonAudioParam(offset, clip)) {
+		return;
+	}
+	clip->lastSelectedParamID = next;
+	clip->lastSelectedParamKind = params::Kind::MIDI;
 	automationParamType = AutomationParamType::PER_SOUND;
 }
 
@@ -3165,7 +3260,8 @@ void AutomationView::getLastSelectedParamShortcut(Clip* clip) {
 				}
 			}
 			else if (clip->output->type == OutputType::MIDI_OUT) {
-				if (getMIDICCForAutomation(x, y) == clip->lastSelectedParamID) {
+				if (selectsMIDICC(clip, OutputType::MIDI_OUT)
+				    && getMIDICCForAutomation(x, y) == static_cast<uint32_t>(clip->lastSelectedParamID)) {
 					clip->lastSelectedParamShortcutX = x;
 					clip->lastSelectedParamShortcutY = y;
 					paramShortcutFound = true;
@@ -3178,7 +3274,9 @@ void AutomationView::getLastSelectedParamShortcut(Clip* clip) {
 				    || (clip->lastSelectedParamKind == params::Kind::UNPATCHED_SOUND
 				        && unpatchedNonGlobalParamShortcuts[x][y] == clip->lastSelectedParamID)
 				    || (clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL
-				        && unpatchedGlobalParamShortcuts[x][y] == clip->lastSelectedParamID)
+				        && (clip->output->type == OutputType::CV ? getCVArpParamForAutomation(x, y)
+				                                                 : unpatchedGlobalParamShortcuts[x][y])
+				               == static_cast<uint32_t>(clip->lastSelectedParamID))
 				    || (clip->lastSelectedParamKind == params::Kind::EXPRESSION
 				        && params::expressionParamFromShortcut(x, y) == clip->lastSelectedParamID)) {
 					clip->lastSelectedParamShortcutX = x;

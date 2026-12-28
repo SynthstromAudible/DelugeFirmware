@@ -42863,7 +42863,7 @@
                   ]
                 },
                 {
-                  "varName": "arpGateMenuMIDIOrCV",
+                  "varName": "arpGateMenu",
                   "token": "STRING_FOR_GATE",
                   "oled": "Gate",
                   "code": "Gate",
@@ -43092,7 +43092,7 @@
                   ]
                 },
                 {
-                  "varName": "arpRateMenuMIDIOrCV",
+                  "varName": "arpKitRateMenu",
                   "token": "STRING_FOR_RATE",
                   "oled": "Rate",
                   "code": "Rate",
@@ -43254,7 +43254,7 @@
                   "tag": "c1.1"
                 },
                 {
-                  "varName": "arpRhythmMenuMIDIOrCV",
+                  "varName": "arpRhythmMenu",
                   "token": "STRING_FOR_RHYTHM",
                   "oled": "Rhythm",
                   "code": "RHYT",
@@ -43343,7 +43343,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "spreadGateMenuMIDIOrCV",
+              "varName": "spreadGateMenu",
               "token": "STRING_FOR_SPREAD_GATE",
               "oled": "Gate Spread",
               "code": "Gate Spread",
@@ -43351,7 +43351,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "spreadOctaveMenuMIDIOrCV",
+              "varName": "spreadOctaveMenu",
               "token": "STRING_FOR_SPREAD_OCTAVE",
               "oled": "Octave Spread",
               "code": "Octave Spread",
@@ -43359,7 +43359,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "spreadVelocityMenuMIDIOrCV",
+              "varName": "spreadVelocityMenu",
               "token": "STRING_FOR_SPREAD_VELOCITY",
               "oled": "Velocity Spread",
               "code": "Velocity Spread",
@@ -43367,7 +43367,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "ratchetAmountMenuMIDIOrCV",
+              "varName": "ratchetAmountMenu",
               "token": "STRING_FOR_NUMBER_OF_RATCHETS",
               "oled": "Ratchet Amount",
               "code": "RATC",
@@ -43375,7 +43375,7 @@
               "tag": "c1.1"
             },
             {
-              "varName": "ratchetProbabilityMenuMIDIOrCV",
+              "varName": "ratchetProbabilityMenu",
               "token": "STRING_FOR_RATCHET_PROBABILITY",
               "oled": "Ratchet Probability",
               "code": "RPRO",
@@ -43383,7 +43383,7 @@
               "tag": "c1.1"
             },
             {
-              "varName": "chordPolyphonyMenuMIDIOrCV",
+              "varName": "chordPolyphonyMenu",
               "token": "STRING_FOR_CHORD_POLYPHONY",
               "oled": "Chord Polyphony",
               "code": "CHRD",
@@ -43391,7 +43391,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "chordProbabilityMenuMIDIOrCV",
+              "varName": "chordProbabilityMenu",
               "token": "STRING_FOR_CHORD_PROBABILITY",
               "oled": "Chord Probability",
               "code": "CPRO",
@@ -43399,7 +43399,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "randomizerNoteProbabilityMenuMIDIOrCV",
+              "varName": "randomizerNoteProbabilityMenu",
               "token": "STRING_FOR_NOTE_PROBABILITY",
               "oled": "Note Probability",
               "code": "NOTE",
@@ -43407,7 +43407,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "swapProbabilityMenuMIDIOrCV",
+              "varName": "swapProbabilityMenu",
               "token": "STRING_FOR_SWAP_PROBABILITY",
               "oled": "Swap Probability",
               "code": "SWAP",
@@ -43415,7 +43415,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "bassProbabilityMenuMIDIOrCV",
+              "varName": "bassProbabilityMenu",
               "token": "STRING_FOR_BASS_PROBABILITY",
               "oled": "Bass Probability",
               "code": "BASS",
@@ -43423,7 +43423,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "glideProbabilityMenuMIDIOrCV",
+              "varName": "glideProbabilityMenu",
               "token": "STRING_FOR_GLIDE_PROBABILITY",
               "oled": "Glide Probability",
               "code": "GLID",
@@ -45832,7 +45832,7 @@
                   ]
                 },
                 {
-                  "varName": "arpGateMenuMIDIOrCV",
+                  "varName": "arpGateMenu",
                   "token": "STRING_FOR_GATE",
                   "oled": "Gate",
                   "code": "Gate",
@@ -46061,7 +46061,7 @@
                   ]
                 },
                 {
-                  "varName": "arpRateMenuMIDIOrCV",
+                  "varName": "arpKitRateMenu",
                   "token": "STRING_FOR_RATE",
                   "oled": "Rate",
                   "code": "Rate",
@@ -46223,7 +46223,7 @@
                   "tag": "c1.1"
                 },
                 {
-                  "varName": "arpRhythmMenuMIDIOrCV",
+                  "varName": "arpRhythmMenu",
                   "token": "STRING_FOR_RHYTHM",
                   "oled": "Rhythm",
                   "code": "RHYT",
@@ -46312,7 +46312,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "spreadGateMenuMIDIOrCV",
+              "varName": "spreadGateMenu",
               "token": "STRING_FOR_SPREAD_GATE",
               "oled": "Gate Spread",
               "code": "Gate Spread",
@@ -46320,7 +46320,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "spreadOctaveMenuMIDIOrCV",
+              "varName": "spreadOctaveMenu",
               "token": "STRING_FOR_SPREAD_OCTAVE",
               "oled": "Octave Spread",
               "code": "Octave Spread",
@@ -46328,7 +46328,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "spreadVelocityMenuMIDIOrCV",
+              "varName": "spreadVelocityMenu",
               "token": "STRING_FOR_SPREAD_VELOCITY",
               "oled": "Velocity Spread",
               "code": "Velocity Spread",
@@ -46336,7 +46336,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "ratchetAmountMenuMIDIOrCV",
+              "varName": "ratchetAmountMenu",
               "token": "STRING_FOR_NUMBER_OF_RATCHETS",
               "oled": "Ratchet Amount",
               "code": "RATC",
@@ -46344,7 +46344,7 @@
               "tag": "c1.1"
             },
             {
-              "varName": "ratchetProbabilityMenuMIDIOrCV",
+              "varName": "ratchetProbabilityMenu",
               "token": "STRING_FOR_RATCHET_PROBABILITY",
               "oled": "Ratchet Probability",
               "code": "RPRO",
@@ -46352,7 +46352,7 @@
               "tag": "c1.1"
             },
             {
-              "varName": "chordPolyphonyMenuMIDIOrCV",
+              "varName": "chordPolyphonyMenu",
               "token": "STRING_FOR_CHORD_POLYPHONY",
               "oled": "Chord Polyphony",
               "code": "CHRD",
@@ -46360,7 +46360,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "chordProbabilityMenuMIDIOrCV",
+              "varName": "chordProbabilityMenu",
               "token": "STRING_FOR_CHORD_PROBABILITY",
               "oled": "Chord Probability",
               "code": "CPRO",
@@ -46368,7 +46368,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "randomizerNoteProbabilityMenuMIDIOrCV",
+              "varName": "randomizerNoteProbabilityMenu",
               "token": "STRING_FOR_NOTE_PROBABILITY",
               "oled": "Note Probability",
               "code": "NOTE",
@@ -46376,7 +46376,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "swapProbabilityMenuMIDIOrCV",
+              "varName": "swapProbabilityMenu",
               "token": "STRING_FOR_SWAP_PROBABILITY",
               "oled": "Swap Probability",
               "code": "SWAP",
@@ -46384,7 +46384,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "bassProbabilityMenuMIDIOrCV",
+              "varName": "bassProbabilityMenu",
               "token": "STRING_FOR_BASS_PROBABILITY",
               "oled": "Bass Probability",
               "code": "BASS",
@@ -46392,7 +46392,7 @@
               "tag": "c1.3"
             },
             {
-              "varName": "glideProbabilityMenuMIDIOrCV",
+              "varName": "glideProbabilityMenu",
               "token": "STRING_FOR_GLIDE_PROBABILITY",
               "oled": "Glide Probability",
               "code": "GLID",

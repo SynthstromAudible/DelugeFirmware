@@ -140,6 +140,8 @@ a MIDI clip's CC and the arrangement.
 | `ShiftAndTheHorizontalEncoderChangeTheClipsLength` | Shift and the horizontal encoder shorten and lengthen the clip a step at a time, the grid greying past its end |
 | `ShiftAndTheHorizontalEncodersPressDoubleTheClip` | Shift and the horizontal encoder's press double the clip, its automation repeated |
 | `SelectAndShortcutPadsChooseTheParameter` | Select and a parameter's shortcut pad choose the parameter shown, and Affect Entire goes back to the overview |
+| `SelectReachesAMidiClipsArpeggiatorAfterItsCCs` | Select goes past a MIDI clip's CCs to its arpeggiator parameters, whose automation isn't a CC's, and the overview's pads are all CCs |
+| `SelectAndTheOverviewReachACvClipsArpeggiator` | Select goes past a CV clip's expression to its arpeggiator parameters, and the overview has the gate where a synth's has |
 | `AnOverviewPadOpensItsParameter` | On the overview, a parameter's pad opens it in the editor |
 | `AGoldKnobTurnsAHeldRoutesStep` | A gold knob turns a route's held step, its indicators from the middle |
 | `AKitsEditorEditsItsRowOrTheKit` | A kit's editor edits its selected row's sound, or with Affect Entire the kit's own parameters |
@@ -220,7 +222,8 @@ recorded.
 | `AbsoluteCCsRenderAsRecorded` | A CC learned to every parameter of each instrument: each patched and unpatched parameter of a synth and of a drum, a route from LFO 1 to each of the synth's patched parameters, and each unpatched parameter of a kit and of an audio output, at CC 0, 1, 32, 63, 64, 65, 96, 126 and 127 |
 | `RelativeCCsRenderAsRecorded` | The same, from a relative controller's steps |
 | `OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput` | Portamento and the mod FX rate share a number: one CC learned to it on a synth, a kit and an audio output reaches each one's own parameter, renders there, and changes nothing else; each has its own name |
-| `EveryParameterLoadsBackAsSaved` | A song with a synth, a kit with a drum, an audio output and a MIDI clip, every parameter of each set apart, with routes, CCs, expression and automation, saved through `Song::writeToFile()` and loaded through `Song::readFromFile()`, loads back with each value, route and node as it was. A sound's volumes which only routes reach are fixed at 0 and aren't saved; the song's tempo is set as its knob sets it. |
+| `EveryParameterLoadsBackAsSaved` | A song with a synth, a kit with a drum, an audio output, a MIDI clip and a CV clip, every parameter of each set apart, with routes, CCs, expression and automation, saved through `Song::writeToFile()` and loaded through `Song::readFromFile()`, loads back with each value, route and node as it was. A sound's volumes which only routes reach are fixed at 0 and aren't saved; the song's tempo is set as its knob sets it. |
+| `OldSongsArpAmountsLoadIntoMidiAndCvClips` | A MIDI and a CV clip's arpeggiator amounts load from a song saved before they were parameters |
 
 ### Recorded values
 
@@ -274,6 +277,7 @@ clip is a bar of 16ths, its arp going up over 2 octaves (a kit's over 1, its key
 | `ANoteOutsideTheScaleBecomesAnAccidental` | A note outside the scale (an octave kept at 127) is frozen as an accidental, the scale unchanged |
 | `ChordNotesAbove127AreLeftOut` | Chord notes above 127, which rows can't hold, are left out, on a synth and a MIDI clip |
 | `MidiAndCvClipsAreFrozen` | A MIDI clip's and a CV clip's arps are frozen as a synth's |
+| `MidiAndCvClipsNoteProbabilityIsResetAndRefusedAutomated` | A MIDI clip's and a CV clip's note probability refuses the freeze if automated, and otherwise is reset by it and restored by undo |
 | `AsPlayedChordsKeepTheOrderPlaybackGivesThem` | "As played" chords keep the order playback gives their notes, also frozen again after an undo |
 | `GateAndGlideSetHowLongNotesLast` | A 95% gate's notes end 2 ticks early, a full gate's touch, and glides overlap by a tick |
 | `ArrangementInstancesKeepTheirLengths` | The clip's arrangement instances keep their lengths through the freeze, undo and redo |

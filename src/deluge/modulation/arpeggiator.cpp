@@ -26,7 +26,9 @@
 #include "playback/playback_handler.h"
 #include "storage/flash_storage.h"
 #include "util/functions.h"
+#include <array>
 #include <cstdint>
+#include <utility>
 
 #define MIN_MPE_MODULATED_VELOCITY 10
 #define ARP_DEBUG false
@@ -1996,22 +1998,66 @@ void ArpeggiatorSettings::updatePresetFromCurrentSettings() {
 	}
 }
 
+namespace {
+// The amounts which are unsigned here, and signed as parameters.
+PLACE_SDRAM_RODATA constexpr std::array<std::pair<int32_t, uint32_t ArpeggiatorSettings::*>, 14> kUnsignedParams{{
+    {params::UNPATCHED_ARP_RHYTHM, &ArpeggiatorSettings::rhythm},
+    {params::UNPATCHED_ARP_SEQUENCE_LENGTH, &ArpeggiatorSettings::sequenceLength},
+    {params::UNPATCHED_ARP_CHORD_POLYPHONY, &ArpeggiatorSettings::chordPolyphony},
+    {params::UNPATCHED_ARP_RATCHET_AMOUNT, &ArpeggiatorSettings::ratchetAmount},
+    {params::UNPATCHED_NOTE_PROBABILITY, &ArpeggiatorSettings::noteProbability},
+    {params::UNPATCHED_ARP_BASS_PROBABILITY, &ArpeggiatorSettings::bassProbability},
+    {params::UNPATCHED_ARP_SWAP_PROBABILITY, &ArpeggiatorSettings::swapProbability},
+    {params::UNPATCHED_ARP_GLIDE_PROBABILITY, &ArpeggiatorSettings::glideProbability},
+    {params::UNPATCHED_REVERSE_PROBABILITY, &ArpeggiatorSettings::reverseProbability},
+    {params::UNPATCHED_ARP_CHORD_PROBABILITY, &ArpeggiatorSettings::chordProbability},
+    {params::UNPATCHED_ARP_RATCHET_PROBABILITY, &ArpeggiatorSettings::ratchetProbability},
+    {params::UNPATCHED_SPREAD_VELOCITY, &ArpeggiatorSettings::spreadVelocity},
+    {params::UNPATCHED_ARP_SPREAD_GATE, &ArpeggiatorSettings::spreadGate},
+    {params::UNPATCHED_ARP_SPREAD_OCTAVE, &ArpeggiatorSettings::spreadOctave},
+}};
+// Every one of them, and the gate.
+static_assert(kUnsignedParams.size() + 1 == params::UNPATCHED_LAST_ARP_PARAM - params::UNPATCHED_FIRST_ARP_PARAM);
+} // namespace
+
 void ArpeggiatorSettings::updateParamsFromParamManager(ParamManager* param_manager) {
 	const ParamRenderValues values = param_manager->unpatchedRenderValues();
-	rhythm = (uint32_t)values.get(params::UNPATCHED_ARP_RHYTHM) + 2147483648;
-	sequenceLength = (uint32_t)values.get(params::UNPATCHED_ARP_SEQUENCE_LENGTH) + 2147483648;
-	chordPolyphony = (uint32_t)values.get(params::UNPATCHED_ARP_CHORD_POLYPHONY) + 2147483648;
-	ratchetAmount = (uint32_t)values.get(params::UNPATCHED_ARP_RATCHET_AMOUNT) + 2147483648;
-	noteProbability = (uint32_t)values.get(params::UNPATCHED_NOTE_PROBABILITY) + 2147483648;
-	bassProbability = (uint32_t)values.get(params::UNPATCHED_ARP_BASS_PROBABILITY) + 2147483648;
-	swapProbability = (uint32_t)values.get(params::UNPATCHED_ARP_SWAP_PROBABILITY) + 2147483648;
-	glideProbability = (uint32_t)values.get(params::UNPATCHED_ARP_GLIDE_PROBABILITY) + 2147483648;
-	reverseProbability = (uint32_t)values.get(params::UNPATCHED_REVERSE_PROBABILITY) + 2147483648;
-	chordProbability = (uint32_t)values.get(params::UNPATCHED_ARP_CHORD_PROBABILITY) + 2147483648;
-	ratchetProbability = (uint32_t)values.get(params::UNPATCHED_ARP_RATCHET_PROBABILITY) + 2147483648;
-	spreadVelocity = (uint32_t)values.get(params::UNPATCHED_SPREAD_VELOCITY) + 2147483648;
-	spreadGate = (uint32_t)values.get(params::UNPATCHED_ARP_SPREAD_GATE) + 2147483648;
-	spreadOctave = (uint32_t)values.get(params::UNPATCHED_ARP_SPREAD_OCTAVE) + 2147483648;
+	// Unrolled, as this runs every render: the table itself, in external RAM, isn't read.
+	[&]<size_t... i>(std::index_sequence<i...>) {
+		((this->*std::get<i>(kUnsignedParams).second =
+		      static_cast<uint32_t>(values.get(std::get<i>(kUnsignedParams).first)) + 2147483648),
+		 ...);
+	}(std::make_index_sequence<kUnsignedParams.size()>{});
+}
+
+void ArpeggiatorSettings::takeNonAudioParams(ParamManager* param_manager) {
+	updateParamsFromParamManager(param_manager);
+	const ParamRenderValues values = param_manager->unpatchedRenderValues();
+	gate = values.get(params::UNPATCHED_ARP_GATE);
+	rate = values.get(params::UNPATCHED_ARP_RATE);
+}
+
+PLACE_SDRAM_TEXT void ArpeggiatorSettings::takeNonAudioClipValues(ParamManager* param_manager) {
+	auto* set = param_manager->getUnpatchedParamSet();
+	for (auto [param, amount] : kUnsignedParams) {
+		this->*amount = static_cast<uint32_t>(set->getClipValue(param)) + 2147483648;
+	}
+	gate = set->getClipValue(params::UNPATCHED_ARP_GATE);
+	rate = set->getClipValue(params::UNPATCHED_ARP_RATE);
+}
+
+PLACE_SDRAM_TEXT void ArpeggiatorSettings::giveNonAudioParams(ParamManager* param_manager) const {
+	auto* set = param_manager->getUnpatchedParamSet();
+	auto give = [set](int32_t param, int32_t value) {
+		if (!set->params[param].isAutomated()) {
+			set->params[param].setCurrentValueBasicForSetup(value);
+		}
+	};
+	for (auto [param, amount] : kUnsignedParams) {
+		give(param, static_cast<int32_t>(this->*amount - 2147483648));
+	}
+	give(params::UNPATCHED_ARP_GATE, gate);
+	give(params::UNPATCHED_ARP_RATE, rate);
 }
 
 void ArpeggiatorSettings::updateSettingsFromCurrentPreset() {

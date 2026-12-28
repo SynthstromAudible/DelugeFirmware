@@ -27,7 +27,7 @@ public:
 	    : UnpatchedParam(newName, title, newP), style_(style) {}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return !soundEditor.editingCVOrMIDIClip() && !soundEditor.editingNonAudioDrumRow();
+		return !SoundEditor::editingNonAudioDrumRow();
 	}
 
 	void getColumnLabel(StringBuf& label) override {

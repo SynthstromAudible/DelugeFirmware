@@ -403,7 +403,7 @@ void AutomationEditorLayoutModControllable::renderAutomationEditorDisplay7SEG(Cl
 // get's the name of the Parameter being edited so it can be displayed on the screen
 void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* clip, OutputType outputType,
                                                                        StringBuf& parameterName) {
-	if (getOnArrangerView() || outputType != OutputType::MIDI_OUT) {
+	if (getOnArrangerView() || !AutomationView::selectsMIDICC(clip, outputType)) {
 		params::Kind lastSelectedParamKind = params::Kind::NONE;
 		int32_t lastSelectedParamID = params::kNoParamID;
 		PatchSource lastSelectedPatchSource = PatchSource::NONE;
@@ -416,10 +416,10 @@ void AutomationEditorLayoutModControllable::getAutomationParameterName(Clip* cli
 			lastSelectedParamID = clip->lastSelectedParamID;
 			lastSelectedPatchSource = clip->lastSelectedPatchSource;
 		}
-		// A CV clip's parameter is named without its mod controllable, which isn't audio. The song's, a synth's, a
-		// kit's and an audio clip's are.
+		// A MIDI or CV clip's parameter is named without its mod controllable, which isn't audio. The song's, a
+		// synth's, a kit's and an audio clip's are.
 		ModControllableAudio* mod_controllable =
-		    (!getOnArrangerView() && outputType == OutputType::CV)
+		    (!getOnArrangerView() && (outputType == OutputType::MIDI_OUT || outputType == OutputType::CV))
 		        ? nullptr
 		        : static_cast<ModControllableAudio*>(view.activeModControllableModelStack.modControllable);
 		if (lastSelectedParamKind == params::Kind::PATCH_CABLE) {
@@ -1164,8 +1164,8 @@ int32_t AutomationEditorLayoutModControllable::calculateAutomationKnobPosForPadP
 		newKnobPos = calculateAutomationKnobPosForSinglePadPress(kind, yDisplay);
 	}
 
-	// for Midi Clips, maxKnobPos = 127
-	if (outputType == OutputType::MIDI_OUT && newKnobPos == kMaxKnobPos) {
+	// for Midi CCs, maxKnobPos = 127
+	if (outputType == OutputType::MIDI_OUT && kind != params::Kind::UNPATCHED_GLOBAL && newKnobPos == kMaxKnobPos) {
 		newKnobPos -= 1; // 128 - 1 = 127
 	}
 

@@ -169,8 +169,6 @@
 #include "gui/menu_item/patched_param/pan.h"
 #include "gui/menu_item/performance_session_view/editing_mode.h"
 #include "gui/menu_item/randomizer/midi_cv/bass_probability.h"
-#include "gui/menu_item/randomizer/midi_cv/chord_polyphony.h"
-#include "gui/menu_item/randomizer/midi_cv/chord_probability.h"
 #include "gui/menu_item/randomizer/midi_cv/glide_probability.h"
 #include "gui/menu_item/randomizer/midi_cv/ratchet_amount.h"
 #include "gui/menu_item/randomizer/midi_cv/ratchet_probability.h"
@@ -414,13 +412,9 @@ randomizer::midi_cv::RatchetProbability ratchetProbabilityMenuMIDIOrCV{STRING_FO
                                                                        STRING_FOR_ARP_RATCHET_PROBABILITY_MENU_TITLE};
 randomizer::RandomizerNonKitSoundUnpatchedParam chordPolyphonyMenu{
     STRING_FOR_CHORD_POLYPHONY, STRING_FOR_ARP_CHORD_POLYPHONY_MENU_TITLE, params::UNPATCHED_ARP_CHORD_POLYPHONY, BAR};
-randomizer::midi_cv::ChordPolyphony chordPolyphonyMenuMIDIOrCV{STRING_FOR_CHORD_POLYPHONY,
-                                                               STRING_FOR_ARP_CHORD_POLYPHONY_MENU_TITLE};
 randomizer::RandomizerNonKitSoundUnpatchedParam chordProbabilityMenu{STRING_FOR_CHORD_PROBABILITY,
                                                                      STRING_FOR_ARP_CHORD_PROBABILITY_MENU_TITLE,
                                                                      params::UNPATCHED_ARP_CHORD_PROBABILITY, PERCENT};
-randomizer::midi_cv::ChordProbability chordProbabilityMenuMIDIOrCV{STRING_FOR_CHORD_PROBABILITY,
-                                                                   STRING_FOR_ARP_CHORD_PROBABILITY_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam randomizerNoteProbabilityMenu{
     STRING_FOR_NOTE_PROBABILITY, STRING_FOR_NOTE_PROBABILITY_MENU_TITLE, params::UNPATCHED_NOTE_PROBABILITY, PERCENT};
 randomizer::midi_cv::NoteProbability randomizerNoteProbabilityMenuMIDIOrCV{STRING_FOR_NOTE_PROBABILITY,
@@ -456,9 +450,9 @@ HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
                                // Ratchets: Probability
                                &ratchetProbabilityMenu, &ratchetProbabilityMenuMIDIOrCV,
                                // Chords: Polyphony
-                               &chordPolyphonyMenu, &chordPolyphonyMenuMIDIOrCV,
+                               &chordPolyphonyMenu,
                                // Chords: Probability
-                               &chordProbabilityMenu, &chordProbabilityMenuMIDIOrCV,
+                               &chordProbabilityMenu,
                                // Note
                                &randomizerNoteProbabilityMenu, &randomizerNoteProbabilityMenuMIDIOrCV,
                                // Swap
@@ -481,7 +475,10 @@ HorizontalMenu arpBasicMenuKit{STRING_FOR_BASIC,
                                {&arpPresetModeMenu, &arpGateMenu, &arpSyncMenu, &arpKitRateMenu}};
 HorizontalMenu arpBasicMenuMIDIOrCV{STRING_FOR_BASIC,
                                     STRING_FOR_ARP_BASIC_MENU_TITLE,
-                                    {&arpPresetModeMenu, &arpGateMenuMIDIOrCV, &arpSyncMenu, &arpRateMenuMIDIOrCV}};
+                                    {&arpPresetModeMenu,
+                                     // A clip's parameters, or a MIDI or gate kit row's settings
+                                     &arpGateMenu, &arpGateMenuMIDIOrCV, &arpSyncMenu, &arpKitRateMenu,
+                                     &arpRateMenuMIDIOrCV}};
 
 // Arp: Pattern
 HorizontalMenu arpPatternMenu{STRING_FOR_PATTERN,
@@ -1101,12 +1098,16 @@ HorizontalMenu audioClipSampleMenu{
 audio_clip::Attack audioClipAttackMenu{STRING_FOR_ATTACK};
 
 const MenuItem* midiOrCVParamShortcuts[kDisplayHeight] = {
+    &arpKitRateMenu, &arpSyncMenu, &arpGateMenu, &arpOctavesMenu, &arpPresetModeMenu, &editNameMenu, nullptr, nullptr,
+};
+
+const MenuItem* midiDrumParamShortcuts[kDisplayHeight] = {
     &arpRateMenuMIDIOrCV,
     &arpSyncMenu,
     &arpGateMenuMIDIOrCV,
     &arpOctavesMenu,
     &arpPresetModeMenu,
-    &editNameMenu,
+    &drumNameEditMenu,
     nullptr,
     nullptr,
 };

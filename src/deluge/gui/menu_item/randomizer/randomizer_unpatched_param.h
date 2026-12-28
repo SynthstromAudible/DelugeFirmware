@@ -29,12 +29,16 @@ public:
 	    : UnpatchedParam(newName, title, newP), style_(style) {}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		if (soundEditor.editingCVOrMIDIClip() || soundEditor.editingNonAudioDrumRow()) {
+		if (SoundEditor::editingNonAudioDrumRow()) {
 			return false;
 		}
 
 		using namespace modulation::params;
 		const auto p = static_cast<UnpatchedShared>(getP());
+		// Only a sound can play a note in reverse.
+		if (p == UNPATCHED_REVERSE_PROBABILITY && SoundEditor::editingCVOrMIDIClip()) {
+			return false;
+		}
 		const bool isGlobal =
 		    util::one_of(p, {UNPATCHED_SPREAD_VELOCITY, UNPATCHED_NOTE_PROBABILITY, UNPATCHED_REVERSE_PROBABILITY});
 
@@ -55,8 +59,8 @@ class RandomizerSoundOnlyUnpatchedParam final : public UnpatchedParam {
 public:
 	using UnpatchedParam::UnpatchedParam;
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return !soundEditor.editingCVOrMIDIClip() && !soundEditor.editingKitAffectEntire()
-		       && !soundEditor.editingNonAudioDrumRow() && soundEditor.currentArpSettings->mode != ArpMode::OFF;
+		return !soundEditor.editingKitAffectEntire() && !SoundEditor::editingNonAudioDrumRow()
+		       && soundEditor.currentArpSettings->mode != ArpMode::OFF;
 	}
 	void getColumnLabel(StringBuf& label) override {
 		label.append(deluge::l10n::getView(deluge::l10n::built_in::seven_segment, this->name).data());
@@ -71,8 +75,7 @@ public:
 	    : UnpatchedParam(newName, title, newP), style_(style) {}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return !soundEditor.editingCVOrMIDIClip() && !soundEditor.editingKit()
-		       && soundEditor.currentArpSettings->mode != ArpMode::OFF;
+		return !SoundEditor::editingKit() && soundEditor.currentArpSettings->mode != ArpMode::OFF;
 	}
 	void getColumnLabel(StringBuf& label) override {
 		label.append(deluge::l10n::get(deluge::l10n::built_in::seven_segment, this->name));

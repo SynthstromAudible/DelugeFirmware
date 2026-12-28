@@ -27,6 +27,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "modulation/midi/midi_param_collection.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
@@ -843,6 +844,79 @@ TEST(AutomationViewTests, SelectAndShortcutPadsChooseTheParameter) {
 	STRCMP_EQUAL("", overviewMisrendered({kLpfPad}).c_str());
 }
 
+// A MIDI clip's arpeggiator and randomizer parameters follow its CCs as select turns, and come before the first turning
+// back. The gate's ID is also a CC's, which is neither shown nor edited for it. The overview's pads are all CCs.
+TEST(AutomationViewTests, SelectReachesAMidiClipsArpeggiatorAfterItsCCs) {
+	Instruments world;
+	InstrumentClip* clip = world.addMidiClip();
+	ParamEditor editor(world, clip, params::Kind::MIDI, 0);
+	automationView.selectEncoderAction(-1);
+	CHECK(clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL);
+	LONGS_EQUAL(params::UNPATCHED_ARP_SEQUENCE_LENGTH, clip->lastSelectedParamID);
+	automationView.selectEncoderAction(1);
+	CHECK(clip->lastSelectedParamKind == params::Kind::MIDI);
+	LONGS_EQUAL(0, clip->lastSelectedParamID);
+
+	automationView.selectEncoderAction(-1);
+	int32_t arp_params = 1;
+	while (clip->lastSelectedParamID != params::UNPATCHED_ARP_GATE && arp_params < 20) {
+		automationView.selectEncoderAction(-1);
+		CHECK(clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL);
+		CHECK(clip->lastSelectedParamID != params::UNPATCHED_REVERSE_PROBABILITY);
+		++arp_params;
+	}
+	LONGS_EQUAL(14, arp_params);
+	// A fast turn passes as many as it turned.
+	automationView.selectEncoderAction(3);
+	LONGS_EQUAL(params::UNPATCHED_SPREAD_VELOCITY, clip->lastSelectedParamID);
+	automationView.selectEncoderAction(-3);
+	LONGS_EQUAL(params::UNPATCHED_ARP_GATE, clip->lastSelectedParamID);
+	tap(2, 7);
+	const std::string gate = misrendered({}, {});
+	CHECK(clip->paramManager.getUnpatchedParamSet()->params[params::UNPATCHED_ARP_GATE].isAutomated());
+	CHECK(clip->paramManager.getMIDIParamCollection()->params.getParamFromCC(params::UNPATCHED_ARP_GATE) == nullptr);
+	STRCMP_EQUAL("", gate.c_str());
+
+	press(button::AFFECT_ENTIRE);
+	release(button::AFFECT_ENTIRE);
+	CHECK(automationView.onAutomationOverview());
+	STRCMP_EQUAL("", overviewMisrendered({}).c_str());
+}
+
+// A CV clip's arpeggiator parameters follow its three expression parameters as select turns, and its overview has the
+// gate where a synth's has.
+TEST(AutomationViewTests, SelectAndTheOverviewReachACvClipsArpeggiator) {
+	constexpr std::array<int32_t, 2> kArpGatePad{11, 2};
+	Instruments world;
+	InstrumentClip* clip = world.addCvClip();
+	ParamEditor editor(world, clip, params::Kind::EXPRESSION, Expression::Z_PRESSURE);
+	automationView.selectEncoderAction(1);
+	CHECK(clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL);
+	LONGS_EQUAL(params::UNPATCHED_ARP_RATE, clip->lastSelectedParamID);
+	automationView.selectEncoderAction(-1);
+	CHECK(clip->lastSelectedParamKind == params::Kind::EXPRESSION);
+	LONGS_EQUAL(Expression::Z_PRESSURE, clip->lastSelectedParamID);
+	// A fast turn passes as many as it turned, from one kind to the other and past the end of the list.
+	automationView.selectEncoderAction(2);
+	CHECK(clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL);
+	LONGS_EQUAL(params::UNPATCHED_ARP_GATE, clip->lastSelectedParamID);
+	automationView.selectEncoderAction(-5);
+	CHECK(clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL);
+	LONGS_EQUAL(params::UNPATCHED_ARP_SEQUENCE_LENGTH, clip->lastSelectedParamID);
+
+	press(button::AFFECT_ENTIRE);
+	release(button::AFFECT_ENTIRE);
+	CHECK(automationView.onAutomationOverview());
+	tap(kArpGatePad[0], kArpGatePad[1]);
+	CHECK(clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL);
+	LONGS_EQUAL(params::UNPATCHED_ARP_GATE, clip->lastSelectedParamID);
+	tap(2, 7);
+	STRCMP_EQUAL("", misrendered({}, {}).c_str());
+	press(button::AFFECT_ENTIRE);
+	release(button::AFFECT_ENTIRE);
+	STRCMP_EQUAL("", overviewMisrendered({kArpGatePad}).c_str());
+}
+
 // On the overview, a parameter's pad opens it in the editor.
 TEST(AutomationViewTests, AnOverviewPadOpensItsParameter) {
 	Instruments world;
@@ -950,8 +1024,7 @@ TEST(AutomationViewTests, AffectEntirePressedOnADrumsRouteOpensTheKitsOverview) 
 // id: not another of its parameters, nor its collection without a parameter, which is how a route or CC the clip
 // hasn't yet is shown, its value read at the id. A selection left from another context reached such lookups (AFFECT
 // ENTIRE pressed with a drum's route shown, a clip changed to another output type); these are the lookups themselves.
-// A CV clip's expression parameters are looked up first, as its automation overview does, which creates them: with
-// none, a CV clip has no collections at all to look in.
+// A CV clip's expression parameters are looked up first, as its automation overview does, which creates them.
 TEST(AutomationViewTests, ALookupFindsNothingOutsideItsOutputsParameters) {
 	Instruments world;
 	InstrumentClip* cv = world.addCvClip();
@@ -2638,6 +2711,16 @@ TEST(AutomationViewTests, AMidiClipsCCEnteredDuringPlaybackWithInterpolation) {
 TEST(AutomationViewTests, AMidiClipsCCEnteredDuringPlaybackWithoutInterpolation) {
 	Instruments world;
 	enterClipAutomation(world, world.addMidiClip(), params::Kind::MIDI, 74, "CC 74", false);
+}
+TEST(AutomationViewTests, AMidiClipsArpGateEnteredDuringPlaybackWithInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addMidiClip(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_GATE,
+	                    "Arp gate", true);
+}
+TEST(AutomationViewTests, ACvClipsArpGateEnteredDuringPlaybackWithoutInterpolation) {
+	Instruments world;
+	enterClipAutomation(world, world.addCvClip(), params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_GATE,
+	                    "Arp gate", false);
 }
 TEST(AutomationViewTests, ASynthsPitchBendEnteredDuringPlaybackWithInterpolation) {
 	Instruments world;

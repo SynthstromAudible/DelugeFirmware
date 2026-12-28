@@ -231,8 +231,8 @@ void copyModelStack(void* newMemory, void const* oldMemory, int32_t size) {
 
 namespace {
 // Whether the parameter manager has a main collection (not its expression parameters) of the kind at the index. Not
-// every output has every kind: a CV clip's manager has only expression parameters, and an audio clip's or a kit's no
-// patched ones, where the manager's own accessors freeze (E410 to E412) or give another collection.
+// every output has every kind: a MIDI or CV clip's manager, an audio clip's or a kit's has no patched parameters, where
+// the manager's own accessors freeze (E410 to E412) or give another collection.
 bool hasMainCollection(ParamManager* paramManager, int32_t index, Kind kind, Kind otherKind = Kind::NONE) {
 	if (paramManager == nullptr || index >= paramManager->getExpressionParamSetOffset()) {
 		return false;

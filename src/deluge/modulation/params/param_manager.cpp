@@ -74,18 +74,43 @@ constexpr uint32_t alignCollection(uint32_t size) {
 }
 } // namespace
 
-Error ParamManager::setupMIDI() {
-	void* memory = GeneralMemoryAllocator::get().allocMaxSpeed(sizeof(MIDIParamCollection));
-	if (!memory) {
+PLACE_SDRAM_TEXT Error ParamManager::setupNonAudio(bool midi) {
+	namespace params = deluge::modulation::params;
+	constexpr uint32_t midi_offset = alignCollection(sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes);
+	auto* memory = static_cast<char*>(
+	    GeneralMemoryAllocator::get().allocMaxSpeed(midi_offset + (midi ? sizeof(MIDIParamCollection) : 0)));
+	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
-	summaries[1] = summaries[0];             // Shuffle the expression params over.
-	summaries[0].paramCollection = new (memory) MIDIParamCollection(&summaries[0]);
-	summaries[2] = {0};
-	expressionParamSetOffset = 1;
+	int32_t num_main = midi ? 2 : 1;
+	summaries[num_main] = summaries[0]; // Shuffle the expression params over.
+	summaries[num_main + 1] = {0};
+	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
+	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+	auto* set = new (memory) UnpatchedParamSet(&summaries[0], nullptr);
+	summaries[0].paramCollection = set;
+	set->kind = params::Kind::UNPATCHED_GLOBAL;
+	// Interpolating by ticks looks only at the first 32 parameters (tickTicks()'s callers).
+	static_assert(params::UNPATCHED_ARP_RATE < 32);
+	if (midi) {
+		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+		summaries[1].paramCollection = new (memory + midi_offset) MIDIParamCollection(&summaries[1]);
+	}
+	expressionParamSetOffset = num_main;
 	return Error::NONE;
+}
+
+bool ParamManager::hasNonAudioParams() const {
+	ParamCollection* first = summaries[0].paramCollection;
+	return expressionParamSetOffset != 0 && first->getParamKind() == deluge::modulation::params::Kind::UNPATCHED_GLOBAL
+	       && first->separateStorageSize() == 0;
+}
+
+bool ParamManager::hasMIDIParams() const {
+	ParamCollection* second = summaries[1].paramCollection;
+	return second != nullptr && second->getParamKind() == deluge::modulation::params::Kind::MIDI;
 }
 
 Error ParamManager::setupUnpatched() {

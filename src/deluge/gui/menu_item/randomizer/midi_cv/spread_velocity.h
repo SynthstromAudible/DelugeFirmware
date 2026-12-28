@@ -32,7 +32,7 @@ public:
 		soundEditor.currentArpSettings->spreadVelocity = value;
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return soundEditor.editingCVOrMIDIClip() || soundEditor.editingMidiDrumRow();
+		return SoundEditor::editingMidiDrumRow();
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
 };

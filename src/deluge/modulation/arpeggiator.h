@@ -52,6 +52,14 @@ public:
 
 	void updateParamsFromParamManager(ParamManager* param_manager);
 
+	// For a MIDI or CV clip, whose gate and rate are read from here too. The parameters hold the amounts: these are
+	// what they play now.
+	void takeNonAudioParams(ParamManager* param_manager);
+	// The same, but what they are under any automation.
+	void takeNonAudioClipValues(ParamManager* param_manager);
+	// Sets the parameters without automation to the amounts here.
+	void giveNonAudioParams(ParamManager* param_manager) const;
+
 	void cloneFrom(ArpeggiatorSettings const* other);
 
 	bool readCommonTagsFromFile(Deserializer& reader, char const* tagName, Song* songToConvertSyncLevel);

@@ -78,6 +78,10 @@ public:
 
 	// rendering
 	bool possiblyRefreshAutomationEditorGrid(Clip* clip, deluge::modulation::params::Kind paramKind, int32_t paramID);
+
+	// Whether the clip's selected parameter, if it has one, is a MIDI CC. A MIDI clip's others are its arpeggiator's
+	// and randomizer's, whose IDs are also those of CCs.
+	static bool selectsMIDICC(Clip* clip, OutputType outputType);
 	bool renderMainPads(uint32_t whichRows, RGB image[][kDisplayWidth + kSideBarWidth],
 	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea = true) override;
 	void renderUndefinedArea(int32_t xScroll, uint32_t xZoom, int32_t lengthToDisplay,
@@ -250,7 +254,8 @@ private:
 	bool selectPatchCable(int32_t offset, Clip* clip);
 	bool selectPatchCableAtIndex(Clip* clip, PatchCableSet* set, int32_t patchCableIndex, bool& foundCurrentPatchCable);
 	void selectMIDICC(int32_t offset, Clip* clip);
-	void selectExpressionParam(int32_t offset, Clip* clip);
+	void selectCVParam(int32_t offset, Clip* clip);
+	bool selectNonAudioParam(int32_t offset, Clip* clip);
 	int32_t getNextSelectedParamArrayPosition(int32_t offset, int32_t lastSelectedParamArrayPosition,
 	                                          int32_t numParams);
 	void getLastSelectedNonGlobalParamArrayPosition(Clip* clip);
@@ -270,6 +275,7 @@ private:
 	uint32_t midiCCShortcutsForAutomation[kDisplayWidth][kDisplayHeight];
 	bool midiCCShortcutsLoaded;
 	uint32_t getMIDICCForAutomation(int32_t x, int32_t y) const;
+	static uint32_t getCVArpParamForAutomation(int32_t x, int32_t y);
 
 	bool probabilityChanged;
 	uint32_t timeSelectKnobLastReleased;

@@ -414,24 +414,20 @@ void MIDIInstrument::sendMIDIPGM() {
 
 // Clip launches call this, so it stays in internal RAM.
 bool MIDIInstrument::isBoundToPresetValues(ParamManager* manager) {
-	if ((manager->summaries[0].paramCollection == nullptr)
-	    || manager->summaries[0].paramCollection->getParamKind() != deluge::modulation::params::Kind::MIDI) {
-		return true;
+	if (!NonAudioInstrument::isBoundToPresetValues(manager)) {
+		return false;
 	}
-	auto* collection = manager->getMIDIParamCollection();
+	auto* collection = manager->hasMIDIParams() ? manager->getMIDIParamCollection() : nullptr;
 	// Without baselines there's nothing to bind to; binding now would only allocate them.
 	return collection == nullptr || presetMidiValues_ == nullptr
 	       || (hasPresetMidiValues_ && collection->params.boundPresetValues() == presetMidiValues_);
 }
 
 PLACE_SDRAM_TEXT bool MIDIInstrument::bindPresetValues(ParamManager* manager) {
-	if ((manager->summaries[0].paramCollection == nullptr)
-	    || manager->summaries[0].paramCollection->getParamKind() != deluge::modulation::params::Kind::MIDI) {
-		return true;
-	}
-	auto* collection = manager->getMIDIParamCollection();
+	bool arp_bound = NonAudioInstrument::bindPresetValues(manager);
+	auto* collection = manager->hasMIDIParams() ? manager->getMIDIParamCollection() : nullptr;
 	if (collection == nullptr) {
-		return true;
+		return arp_bound;
 	}
 	if (!ensurePresetMidiValues()) {
 		// Without storage every baseline reads as zero, as an unbound collection does. Baselines captured later
@@ -453,7 +449,7 @@ PLACE_SDRAM_TEXT bool MIDIInstrument::bindPresetValues(ParamManager* manager) {
 		parameterBaselinesChanged();
 	}
 	collection->params.bindPresetValues(presetMidiValues_);
-	return true;
+	return arp_bound;
 }
 
 void MIDIInstrument::writePresetMidiValuesToFile(Serializer& writer, Clip* clipForSavingOutputOnly) const {
@@ -487,7 +483,7 @@ void MIDIInstrument::readPresetMidiValuesFromFile(Deserializer& reader) {
 	bool stored = ensurePresetMidiValues();
 	if (!stored) {
 		// Loading without the baselines would lose them, so the load fails.
-		presetMidiValuesReadError_ = Error::INSUFFICIENT_RAM;
+		presetValuesReadError_ = Error::INSUFFICIENT_RAM;
 	}
 	if (stored) {
 		std::fill_n(presetMidiValues_, kNumPresetMidiValues, 0);
@@ -541,7 +537,8 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 		writeDeviceDefinitionFile(writer, true);
 	}
 	else {
-		if ((clipForSavingOutputOnly == nullptr) && !midiInput.containsSomething() && !hasPresetMidiValues_) {
+		if ((clipForSavingOutputOnly == nullptr) && !midiInput.containsSomething() && !hasPresetMidiValues_
+		    && !hasPresetArpValues()) {
 			// If we don't need to write a "device" tag, opt not to end the opening tag, unless we're saving the output
 			// since then it's the whole tag
 			return false;
@@ -551,6 +548,9 @@ bool MIDIInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutp
 	}
 
 	writePresetMidiValuesToFile(writer, clipForSavingOutputOnly);
+	if (clipForSavingOutputOnly == nullptr) {
+		writePresetArpValuesToFile(writer);
+	}
 	MelodicInstrument::writeMelodicInstrumentTagsToFile(writer, clipForSavingOutputOnly, song);
 	return true;
 }
@@ -599,12 +599,6 @@ void MIDIInstrument::writeCCLabelsToFile(Serializer& writer) {
 		}
 	}
 	writer.closeTag();
-}
-
-Error MIDIInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
-	presetMidiValuesReadError_ = Error::NONE;
-	Error error = NonAudioInstrument::readFromFile(reader, song, clip, readAutomationUpToPos);
-	return error != Error::NONE ? error : presetMidiValuesReadError_;
 }
 
 bool MIDIInstrument::readTagFromFile(Deserializer& reader, char const* tagName) {
@@ -1495,7 +1489,10 @@ ModelStackWithAutoParam* MIDIInstrument::getModelStackWithParam(ModelStackWithTi
 
 		if (paramManager && paramManager->containsAnyParamCollectionsIncludingExpression()) {
 
-			modelStackWithParam = getParamForCC(paramID, modelStackWithThreeMainThings, allowCreation);
+			// A parameter of the clip's arpeggiator or randomizer. Any other ID is a CC, whatever its kind.
+			modelStackWithParam = paramKind == deluge::modulation::params::Kind::UNPATCHED_GLOBAL
+			                          ? modelStackWithThreeMainThings->getUnpatchedAutoParamFromId(paramID)
+			                          : getParamForCC(paramID, modelStackWithThreeMainThings, allowCreation);
 		}
 	}
 
@@ -1534,8 +1531,10 @@ void MIDIInstrument::setNameForCC(int32_t cc, std::string_view name) {
 }
 
 int32_t* MIDIInstrument::getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) {
-	if (kind != deluge::modulation::params::Kind::MIDI || id < 0 || id >= kNumPresetMidiValues
-	    || !ensurePresetMidiValues()) {
+	if (kind != deluge::modulation::params::Kind::MIDI) {
+		return NonAudioInstrument::getPresetValueStorage(kind, id);
+	}
+	if (id < 0 || id >= kNumPresetMidiValues || !ensurePresetMidiValues()) {
 		return nullptr;
 	}
 	return &presetMidiValues_[id];

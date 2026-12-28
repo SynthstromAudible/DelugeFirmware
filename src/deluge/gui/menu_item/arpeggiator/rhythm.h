@@ -64,7 +64,7 @@ public:
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return !soundEditor.editingCVOrMIDIClip() && !soundEditor.editingNonAudioDrumRow();
+		return !SoundEditor::editingNonAudioDrumRow();
 	}
 
 protected:

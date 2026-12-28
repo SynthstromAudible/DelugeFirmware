@@ -711,6 +711,7 @@ void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamM
 
 // A song holds a fixed collection's parameters in one tag, keyed by name. Each one's string holds its whole state.
 void ModControllableAudio::writeLayeredParamTags(Serializer& writer, ParamManager* paramManager) {
+	bool non_audio = paramManager->hasNonAudioParams();
 	for (auto* summary = paramManager->summaries; summary->paramCollection != nullptr; ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
 		bool patched = kind == params::Kind::PATCHED;
@@ -722,7 +723,7 @@ void ModControllableAudio::writeLayeredParamTags(Serializer& writer, ParamManage
 		writer.writeOpeningTagBeginning(patched ? "layeredPatchedParams" : "layeredUnpatchedParams");
 		for (int32_t p = 0; p < set->getNumParams(); ++p) {
 			char const* name = params::paramKeyForFile(kind, first + p);
-			if (strcmp(name, "none") == 0) {
+			if (strcmp(name, "none") == 0 || (non_audio && !params::isNonAudioParam(p))) {
 				continue;
 			}
 			// Copy each parameter just before writing it: writing can run playback and MIDI input, which may change

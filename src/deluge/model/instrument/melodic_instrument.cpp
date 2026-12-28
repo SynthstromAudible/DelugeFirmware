@@ -371,7 +371,7 @@ void MelodicInstrument::possiblyRefreshAutomationEditorGrid(int32_t ccNumber) {
 	// by a learned midi knob, then re-render the pads on the automation editor grid
 	if (type == OutputType::MIDI_OUT) {
 		if (getRootUI() == &automationView) {
-			if (activeClip->lastSelectedParamID == ccNumber) {
+			if (activeClip->lastSelectedParamID == ccNumber && AutomationView::selectsMIDICC(activeClip, type)) {
 				uiNeedsRendering(&automationView);
 			}
 		}
@@ -719,7 +719,9 @@ ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWit
 			modelStackWithParam = modelStackWithThreeMainThings->getPatchedAutoParamFromId(paramID);
 		}
 
-		else if (paramKind == deluge::modulation::params::Kind::UNPATCHED_SOUND) {
+		// The latter is a CV clip's arpeggiator and randomizer parameters.
+		else if (paramKind == deluge::modulation::params::Kind::UNPATCHED_SOUND
+		         || (paramKind == deluge::modulation::params::Kind::UNPATCHED_GLOBAL && type == OutputType::CV)) {
 			modelStackWithParam = modelStackWithThreeMainThings->getUnpatchedAutoParamFromId(paramID);
 		}
 

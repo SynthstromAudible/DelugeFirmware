@@ -416,14 +416,38 @@ TEST(ParamManagerTests, MIDISetupReplacesPatchedBlockAndPreservesExpression) {
 	CHECK(manager.ensureExpressionParamSetExists());
 	auto* expression = manager.getExpressionParamSet();
 	CHECK(manager.setupMIDI() == Error::NONE);
-	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
+	CHECK_EQUAL(2, manager.getExpressionParamSetOffset());
 	CHECK_EQUAL(2, held());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
+	CHECK(manager.hasNonAudioParams());
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
 	CHECK_EQUAL(4, held());
 	CHECK(clone.getMIDIParamCollection() != manager.getMIDIParamCollection());
 	CHECK(clone.getExpressionParamSet() != expression);
+	CHECK(clone.hasNonAudioParams());
+	CHECK(clone.getUnpatchedParamSet() != manager.getUnpatchedParamSet());
+}
+
+// A CV clip's manager holds its arpeggiator and randomizer amounts and its expression set, and a clone has its own of
+// each, with the automation. A kit's or an audio clip's manager, which has the same kind of set, isn't taken for one.
+TEST(ParamManagerTests, CVSetupHoldsTheArpeggiatorsParametersAndClones) {
+	ParamManager manager;
+	CHECK(manager.setupCV() == Error::NONE);
+	CHECK(manager.hasNonAudioParams());
+	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
+	CHECK_EQUAL(1, held());
+	addNode(manager.getUnpatchedParamSet()->params[deluge::modulation::params::UNPATCHED_ARP_GATE], 66);
+	ParamManager clone;
+	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
+	CHECK(clone.hasNonAudioParams());
+	CHECK(clone.getUnpatchedParamSet() != manager.getUnpatchedParamSet());
+	AutoParam& gate = clone.getUnpatchedParamSet()->params[deluge::modulation::params::UNPATCHED_ARP_GATE];
+	CHECK_EQUAL(66, firstNodeValue(gate));
+
+	ParamManager audio;
+	CHECK(audio.setupUnpatched() == Error::NONE);
+	CHECK_FALSE(audio.hasNonAudioParams());
 }
 
 // Cloning a manager with no collections succeeds without allocating, and cloning one with only an expression set gives

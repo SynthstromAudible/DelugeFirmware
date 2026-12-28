@@ -19,13 +19,14 @@
 #include "gui/ui/sound_editor.h"
 
 namespace deluge::gui::menu_item::arpeggiator::midi_cv {
+// For a kit's MIDI and gate rows, which have no parameters. A MIDI or CV clip's are its parameters.
 class ArpNonSoundInteger : public Integer {
 public:
 	using Integer::Integer;
 	[[nodiscard]] int32_t getMinValue() const override { return kMinMenuValue; }
 	[[nodiscard]] int32_t getMaxValue() const override { return kMaxMenuValue; }
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return soundEditor.editingCVOrMIDIClip() || soundEditor.editingNonAudioDrumRow();
+		return SoundEditor::editingNonAudioDrumRow();
 	}
 	void getColumnLabel(StringBuf& label) override {
 		label.append(deluge::l10n::get(l10n::built_in::seven_segment, this->name));

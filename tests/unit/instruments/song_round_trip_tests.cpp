@@ -4,6 +4,8 @@
 #include "CppUTest/TestHarness.h"
 #include "instruments.h"
 #include "model/clip/clip.h"
+#include "model/note/note.h"
+#include "model/note/note_row.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
@@ -25,6 +27,12 @@ int32_t distinct(uint32_t& next) {
 // The parameters a set's owner has: a sound's unpatched set has room for an output's.
 int32_t usedParams(ParamSet& set) {
 	return set.getParamKind() == params::Kind::UNPATCHED_SOUND ? params::UNPATCHED_SOUND_MAX_NUM : set.getNumParams();
+}
+
+// Whether a manager's set uses a parameter: a MIDI or CV clip's has only its arpeggiator's and randomizer's.
+bool isUsed(ParamManager& manager, ParamSet& set, int32_t p) {
+	return set.getParamKind() != params::Kind::UNPATCHED_GLOBAL || !manager.hasNonAudioParams()
+	       || params::isNonAudioParam(p);
 }
 
 // A parameter whose own value nothing sets, so a file doesn't hold it: a sound's volumes which only routes reach,
@@ -91,7 +99,7 @@ void setAll(ParamManager& manager, uint32_t& next) {
 		default: {
 			auto* set = static_cast<ParamSet*>(collection);
 			for (int32_t p = 0; p < usedParams(*set); ++p) {
-				if (!isFixed(*set, p)) {
+				if (!isFixed(*set, p) && isUsed(manager, *set, p)) {
 					set->params[p].setCurrentValueBasicForSetup(distinct(next));
 				}
 			}
@@ -130,6 +138,9 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 		default: {
 			auto* set = static_cast<ParamSet*>(collection);
 			for (int32_t p = 0; p < usedParams(*set); ++p) {
+				if (!isUsed(manager, *set, p)) {
+					continue;
+				}
 				lines.push_back(std::format("{} kind {} param {} {}{}", owner, kind, p, current(set->params[p], saved),
 				                            nodes(set->params[p])));
 			}
@@ -139,8 +150,8 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 	return lines;
 }
 
-// Everything the song's parameter managers hold: the song's, each clip's in the order the song has them, and each of a
-// kit clip's rows'.
+// Everything the song's parameter managers hold: the song's, each clip's in the order the song has them, and each of
+// its rows', with the row's notes.
 std::vector<std::string> contents(Song& song, bool saved) {
 	std::vector<std::string> lines = contents("song", song.paramManager, saved);
 	for (int32_t c = 0; c < song.sessionClips.getNumElements(); ++c) {
@@ -150,9 +161,14 @@ std::vector<std::string> contents(Song& song, bool saved) {
 		if (clip->type == ClipType::INSTRUMENT) {
 			auto* instrument_clip = static_cast<InstrumentClip*>(clip);
 			for (int32_t r = 0; r < instrument_clip->noteRows.getNumElements(); ++r) {
-				std::ranges::copy(contents(std::format("{} row {}", owner, r),
-				                           instrument_clip->noteRows.getElement(r)->paramManager, saved),
-				                  std::back_inserter(lines));
+				NoteRow* row = instrument_clip->noteRows.getElement(r);
+				std::string row_name = std::format("{} row {}", owner, r);
+				std::ranges::copy(contents(row_name, row->paramManager, saved), std::back_inserter(lines));
+				for (int32_t n = 0; n < row->notes.getNumElements(); ++n) {
+					Note* note = row->notes.getElement(n);
+					lines.push_back(std::format("{} y {} note {} length {}", row_name, row->y, note->pos,
+					                            static_cast<int32_t>(note->getLength())));
+				}
 			}
 		}
 	}
@@ -177,13 +193,14 @@ void automate(ModelStackWithAutoParam* stack, int32_t value, int32_t pos) {
 
 TEST_GROUP(SongRoundTripTests){};
 
-// A song with a synth, a kit with a sound drum, an audio output and a MIDI clip, every parameter of each set apart from
-// the others, routes on the synth and the drum, CCs on the MIDI clip and automation in each clip, saves and loads back
-// with each value, route and automation node as it was, but an automated parameter, which starts at what its curve
-// plays at the loop start.
+// A song with a synth, a kit with a sound drum, an audio output, a MIDI clip and a CV clip, every parameter of each set
+// apart from the others, routes on the synth and the drum, CCs on the MIDI clip and automation in each clip, saves and
+// loads back with each value, route and automation node as it was, but an automated parameter, which starts at what its
+// curve plays at the loop start. So do the MIDI and CV clips' notes, which the file has after their parameters.
 TEST(SongRoundTripTests, EveryParameterLoadsBackAsSaved) {
 	Instruments world;
 	InstrumentClip* midi_clip = world.addMidiClip();
+	InstrumentClip* cv_clip = world.addCvClip();
 	addRoute(world.synth_clip->paramManager, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
 	addRoute(world.synth_clip->paramManager, PatchSource::ENVELOPE_1, params::LOCAL_LPF_FREQ);
 	addRoute(world.synth_clip->paramManager, PatchSource::VELOCITY, params::GLOBAL_VOLUME_POST_FX);
@@ -193,14 +210,16 @@ TEST(SongRoundTripTests, EveryParameterLoadsBackAsSaved) {
 	CHECK(world.synth_clip->paramManager.getOrCreateExpressionParamSet() != nullptr);
 	CHECK(world.row->paramManager.getOrCreateExpressionParamSet(true) != nullptr);
 	CHECK(midi_clip->paramManager.getOrCreateExpressionParamSet() != nullptr);
+	CHECK(cv_clip->paramManager.getOrCreateExpressionParamSet() != nullptr);
 	MIDIParamCollection* ccs = midi_clip->paramManager.getMIDIParamCollection();
 	for (int32_t cc : {1, 7, 74, 119}) {
 		CHECK(ccs->params.getOrCreateParamFromCC(cc) != nullptr);
 	}
 	uint32_t next = 0;
-	const std::array<ParamManager*, 6> managers{&world.song->paramManager,       &world.synth_clip->paramManager,
+	const std::array<ParamManager*, 7> managers{&world.song->paramManager,       &world.synth_clip->paramManager,
 	                                            &world.kit_clip->paramManager,   &world.row->paramManager,
-	                                            &world.audio_clip->paramManager, &midi_clip->paramManager};
+	                                            &world.audio_clip->paramManager, &midi_clip->paramManager,
+	                                            &cv_clip->paramManager};
 	for (ParamManager* manager : managers) {
 		setAll(*manager, next);
 	}
@@ -230,6 +249,19 @@ TEST(SongRoundTripTests, EveryParameterLoadsBackAsSaved) {
 	automate(clip_stack(world.audio_clip, world.audio, world.audio_clip->paramManager)
 	             ->getUnpatchedAutoParamFromId(params::UNPATCHED_PAN),
 	         distinct(next), 60);
+	for (InstrumentClip* clip : {midi_clip, cv_clip}) {
+		automate(clip_stack(clip, clip->output->toModControllable(), clip->paramManager)
+		             ->getUnpatchedAutoParamFromId(params::UNPATCHED_ARP_GATE),
+		         distinct(next), 72);
+	}
+
+	for (InstrumentClip* clip : {midi_clip, cv_clip}) {
+		NoteRow* row = clip->noteRows.insertNoteRowAtY(60);
+		CHECK(row != nullptr);
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		auto* stack = world.stack(memory)->addTimelineCounter(clip)->addNoteRow(60, row);
+		CHECK(row->attemptNoteAdd(24, 12, 100, kNumProbabilityValues, Iterance{}, 0, stack, nullptr) != 0);
+	}
 
 	const std::vector<std::string> saved = contents(*world.song, true);
 	std::string text = save(*world.song);
@@ -349,6 +381,16 @@ std::pair<params::Kind, int32_t> selectionAfterLoad(Instruments& world, Edit edi
 	return selection;
 }
 
+// Removes each of the tags named @p name, which hold only attributes, from @p text.
+void removeTags(std::string& text, std::string const& name) {
+	size_t at = 0;
+	while ((at = text.find("<" + name)) != std::string::npos) {
+		const size_t end = text.find("/>", at);
+		CHECK_TRUE(end != std::string::npos);
+		text.erase(at, end + 2 - at);
+	}
+}
+
 // Replaces the one @p from in @p text with @p to
 void replaceOnce(std::string& text, std::string const& from, std::string const& to) {
 	const size_t at = text.find(from);
@@ -365,6 +407,30 @@ int32_t route(PatchSource source, int32_t p) {
 }
 
 } // namespace
+
+// A MIDI and a CV clip's arpeggiator amounts load from a song saved before they were parameters, which has them only as
+// the arpeggiator's own attributes, still written for that firmware.
+TEST(SongRoundTripTests, OldSongsArpAmountsLoadIntoMidiAndCvClips) {
+	constexpr int32_t kGate = 0x20000000;
+	constexpr int32_t kProbability = 0x10000000;
+	Instruments world;
+	for (InstrumentClip* clip : {world.addMidiClip(), world.addCvClip()}) {
+		auto& amounts = clip->paramManager.getUnpatchedParamSet()->params;
+		amounts[params::UNPATCHED_ARP_GATE].setCurrentValueBasicForSetup(kGate);
+		amounts[params::UNPATCHED_NOTE_PROBABILITY].setCurrentValueBasicForSetup(kProbability);
+	}
+	std::string text = save(*world.song);
+	removeTags(text, "layeredUnpatchedParams");
+	removeTags(text, "presetArpParams");
+	Song* loaded = load(text);
+	for (OutputType type : {OutputType::MIDI_OUT, OutputType::CV}) {
+		auto& amounts = clipFor(*loaded, type)->paramManager.getUnpatchedParamSet()->params;
+		LONGS_EQUAL(kGate, amounts[params::UNPATCHED_ARP_GATE].getCurrentValue());
+		LONGS_EQUAL(kProbability, amounts[params::UNPATCHED_NOTE_PROBABILITY].getCurrentValue());
+	}
+	loaded->~Song();
+	delugeDealloc(loaded);
+}
 
 // A clip's automation selection loads back as saved: a patched param and a route's strength
 TEST(SongRoundTripTests, AClipsAutomationSelectionLoadsBackAsSaved) {

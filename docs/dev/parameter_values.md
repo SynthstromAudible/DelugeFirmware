@@ -56,7 +56,7 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 
 | Layer | Owner | Access |
 | --- | --- | --- |
-| Preset baseline | `ModControllableAudio` for audio owners (including sound drums); `MIDIInstrument` for CCs | `getPresetValue(...)`, `getPresetMidiValue(...)`, or `getPresetPatchCableValues()` |
+| Preset baseline | `ModControllableAudio` for audio owners (including sound drums); `MIDIInstrument` for CCs; `NonAudioInstrument` for a MIDI or CV output's arpeggiator | `getPresetValue(...)`, `getPresetMidiValue(...)`, or `getPresetPatchCableValues()` |
 | Preset + clip offset | `ClipParamValue` owned by a `ParamSet`, `MIDIParam`, or `PatchCable` | `getClipValueStorage(id)->getValue()` |
 | Clip value + current automation offset | `AutoParamValue` in the lazily allocated `ParamNodeVector` | `AutoParam::getCurrentValue()` / `getAutomationOffset()` |
 
@@ -66,6 +66,7 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
 | --- | --- | --- |
 | Fixed parameters | The audio output or sound drum, allocated in SDRAM on first use, out of the object | Each `ParamSet` |
 | MIDI CCs | The `MIDIInstrument`'s CC array, allocated in SDRAM on first use | Each `MIDIParam` |
+| A MIDI or CV clip's arpeggiator and randomizer | The `NonAudioInstrument`, allocated in SDRAM on first use | The clip's `UnpatchedParamSet`, whose other parameters are unused |
 | Patch-cable routes | The audio output or sound drum's table keyed by route, allocated with its fixed baselines | Each `PatchCable` |
 | Expression parameters | None | Each expression set |
 
@@ -73,6 +74,9 @@ preset when the clip was made or loaded. Nothing recorded which values had come 
   value changes outside playback, and by a curve whose cached evaluation is stale, e.g. on its first tick after a
   preset save moved the baseline under it.
 - A kit captures separate baselines for its global effects and for each sound drum.
+- A MIDI or CV clip's `arpSettings` holds a copy of its arpeggiator and randomizer amounts, taken from the parameters
+  as the arpeggiator plays (`ArpeggiatorSettings::takeNonAudioParams()`). `ParamManager::hasNonAudioParams()` tells
+  such a clip's manager from a kit's or an audio clip's, whose set is of the same kind.
 - A route absent from the preset has a zero baseline.
 - A route a clip creates on its own starts at zero, as the clip played nothing without it. Drawing the automation
   overview reads a shortcut's route without creating it.
@@ -251,6 +255,7 @@ node   := 8 hex digits value           (position, with bit 31 set if interpolate
 | `presetPatchCables` | An output's route baselines, by route name, in decimal |
 | `presetPatchCablePolarities` | The polarity of each route baseline known to have one, by route name: `bipolar` or `unipolar` |
 | `presetMidiValues` | An output's CC baselines, by `p` followed by the CC number, in decimal |
+| `presetArpParams` | A MIDI or CV output's arpeggiator and randomizer baselines, by parameter key, in decimal. Songs only: a MIDI preset doesn't hold them |
 
 - `params::paramKeyForFile()` gives the name `paramNameForFile()` gives a parameter, and `tempo` for the song's
   tempo. A compile-time check ensures each parameter of a collection has a name of its own which maps back to it.

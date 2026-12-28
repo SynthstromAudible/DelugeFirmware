@@ -18,14 +18,126 @@
 #include "model/instrument/non_audio_instrument.h"
 #include "definitions_cxx.hpp"
 #include "dsp/stereo_sample.h"
+#include "memory/general_memory_allocator.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param.h"
+#include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
 #include "processing/engines/cv_engine.h"
+#include "storage/parameter_value_io.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
+#include <algorithm>
 #include <cstring>
+
+namespace params = deluge::modulation::params;
+
+namespace {
+// The clip's arpeggiator settings, with the amounts its parameters have now.
+ArpeggiatorSettings* currentArpSettings(Clip* clip) {
+	auto* instrument_clip = static_cast<InstrumentClip*>(clip);
+	if (instrument_clip->paramManager.hasNonAudioParams()) {
+		instrument_clip->arpSettings.takeNonAudioParams(&instrument_clip->paramManager);
+	}
+	return &instrument_clip->arpSettings;
+}
+} // namespace
+
+PLACE_SDRAM_TEXT NonAudioInstrument::~NonAudioInstrument() {
+	if (presetArpValues_ != nullptr) {
+		delugeDealloc(presetArpValues_);
+	}
+}
+
+PLACE_SDRAM_TEXT bool NonAudioInstrument::ensurePresetArpValues() {
+	if (presetArpValues_ == nullptr) {
+		void* memory = GeneralMemoryAllocator::get().allocLowSpeed(params::kMaxNumUnpatchedParams * sizeof(int32_t));
+		if (memory == nullptr) {
+			return false;
+		}
+		presetArpValues_ = static_cast<int32_t*>(memory);
+		std::fill_n(presetArpValues_, params::kMaxNumUnpatchedParams, 0);
+	}
+	return true;
+}
+
+// Clip launches call this, so it stays in internal RAM.
+bool NonAudioInstrument::isBoundToPresetValues(ParamManager* manager) {
+	// Without baselines there's nothing to bind to; binding now would only allocate them.
+	return presetArpValues_ == nullptr || !manager->hasNonAudioParams()
+	       || (hasPresetArpValues_
+	           && manager->getUnpatchedParamSet()->getClipValueStorage(0)->isBoundTo(presetArpValues_));
+}
+
+PLACE_SDRAM_TEXT bool NonAudioInstrument::bindPresetValues(ParamManager* manager) {
+	if (!manager->hasNonAudioParams()) {
+		return true;
+	}
+	auto* set = manager->getUnpatchedParamSet();
+	if (!ensurePresetArpValues()) {
+		// Without storage every baseline reads as zero. The set may still be bound to another output's.
+		set->bindPresetValues(nullptr);
+		presets_late_ = true;
+		return false;
+	}
+	if (!hasPresetArpValues_) {
+		for (int32_t p = 0; p < set->getNumParams(); ++p) {
+			presetArpValues_[p] = set->getClipValue(p);
+		}
+		hasPresetArpValues_ = true;
+		// Clips may already be bound to the baselines just filled.
+		parameterBaselinesChanged();
+	}
+	set->bindPresetValues(presetArpValues_);
+	return true;
+}
+
+int32_t* NonAudioInstrument::getPresetValueStorage(params::Kind kind, int32_t id) {
+	if (kind != params::Kind::UNPATCHED_GLOBAL || id < 0 || id >= params::kMaxNumUnpatchedParams
+	    || !ensurePresetArpValues()) {
+		return nullptr;
+	}
+	return &presetArpValues_[id];
+}
+
+PLACE_SDRAM_TEXT void NonAudioInstrument::writePresetArpValuesToFile(Serializer& writer) const {
+	if (!hasPresetArpValues_) {
+		return;
+	}
+	writer.writeOpeningTagBeginning("presetArpParams");
+	for (int32_t p = 0; p < params::kMaxNumUnpatchedParams; ++p) {
+		if (params::isNonAudioParam(p)) {
+			writer.writeAttribute(params::paramKeyForFile(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_START + p),
+			                      presetArpValues_[p]);
+		}
+	}
+	writer.closeTag();
+}
+
+PLACE_SDRAM_TEXT void NonAudioInstrument::readPresetArpValuesFromFile(Deserializer& reader) {
+	bool stored = ensurePresetArpValues();
+	if (!stored) {
+		// Loading without the baselines would lose them, so the load fails.
+		presetValuesReadError_ = Error::INSUFFICIENT_RAM;
+	}
+	readNamedParameterObject(reader, "presetArpParams", [&](char const* name, Deserializer& value) {
+		params::ParamType id = params::fileKeyToParam(params::Kind::UNPATCHED_GLOBAL, name);
+		int32_t p = id - params::UNPATCHED_START;
+		if (stored && p >= 0 && params::isNonAudioParam(p) && value.valueIsInteger()) {
+			presetArpValues_[p] = value.readTagOrAttributeValueInt();
+		}
+	});
+	hasPresetArpValues_ = stored;
+	parameterBaselinesChanged();
+}
+
+Error NonAudioInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) {
+	presetValuesReadError_ = Error::NONE;
+	Error error = MelodicInstrument::readFromFile(reader, song, clip, readAutomationUpToPos);
+	return error != Error::NONE ? error : presetValuesReadError_;
+}
 
 void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
                                       int32_t reverbAmountAdjust, int32_t sideChainHitPending,
@@ -35,6 +147,7 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 		InstrumentClip* activeInstrumentClip = (InstrumentClip*)activeClip;
 
 		if (activeInstrumentClip->arpSettings.mode != ArpMode::OFF) {
+			currentArpSettings(activeInstrumentClip);
 			uint32_t gateThreshold = (uint32_t)activeInstrumentClip->arpSettings.gate + 2147483648;
 			uint32_t phaseIncrement = activeInstrumentClip->arpSettings.getPhaseIncrement(
 			    getFinalParameterValueExp(paramNeutralValues[deluge::modulation::params::GLOBAL_ARP_RATE],
@@ -80,7 +193,7 @@ void NonAudioInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, boo
 
 	ArpeggiatorSettings* arpSettings = nullptr;
 	if (activeClip) {
-		arpSettings = &((InstrumentClip*)activeClip)->arpSettings;
+		arpSettings = currentArpSettings(activeClip);
 	}
 
 	ArpReturnInstruction instruction;
@@ -195,8 +308,12 @@ int32_t NonAudioInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t 
 
 	ArpReturnInstruction instruction;
 
-	int32_t ticksTilNextArpEvent = arpeggiator.doTickForward(&((InstrumentClip*)activeClip)->arpSettings, &instruction,
-	                                                         currentPos, activeClip->currentlyPlayingReversed);
+	ArpeggiatorSettings* settings = &static_cast<InstrumentClip*>(activeClip)->arpSettings;
+	if (settings->mode != ArpMode::OFF) {
+		currentArpSettings(activeClip);
+	}
+	int32_t ticksTilNextArpEvent =
+	    arpeggiator.doTickForward(settings, &instruction, currentPos, activeClip->currentlyPlayingReversed);
 
 	for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 		if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
@@ -245,6 +362,10 @@ bool NonAudioInstrument::readTagFromFile(Deserializer& reader, char const* tagNa
 
 	if (!strcmp(tagName, slotXMLTag)) {
 		setChannel(reader.readTagOrAttributeValueInt());
+	}
+	else if (!strcmp(tagName, "presetArpParams")) {
+		readPresetArpValuesFromFile(reader);
+		return true;
 	}
 
 	else {

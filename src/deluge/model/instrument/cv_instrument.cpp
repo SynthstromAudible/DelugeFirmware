@@ -102,11 +102,12 @@ bool CVInstrument::writeDataToFile(Serializer& writer, Clip* clipForSavingOutput
 	// call
 	writeMelodicInstrumentAttributesToFile(writer, clipForSavingOutputOnly, song);
 	writer.writeAttribute("cv2Source", static_cast<int32_t>(cvmode[1]));
-	if (clipForSavingOutputOnly || !midiInput.containsSomething()) {
+	if (clipForSavingOutputOnly != nullptr || (!midiInput.containsSomething() && !hasPresetArpValues())) {
 		return false; // If we don't need to write a "device" tag, opt not to end the opening tag
 	}
 
 	writer.writeOpeningTagEnd();
+	writePresetArpValuesToFile(writer);
 	MelodicInstrument::writeMelodicInstrumentTagsToFile(writer, clipForSavingOutputOnly, song);
 	return true;
 }

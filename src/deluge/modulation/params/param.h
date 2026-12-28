@@ -267,6 +267,12 @@ constexpr ParamType kUnpatchedAndPatchedMaximum = kMaxNumUnpatchedParams + UNPAT
 static_assert(kMaxNumUnpatchedParams < STATIC_START, "Error: Too many UNPATCHED parameters, (collision with STATIC)");
 
 bool isParamBipolar(Kind kind, int32_t paramID);
+
+/// Whether MIDI and CV clips have this parameter of Kind::UNPATCHED_GLOBAL: the arpeggiator's and randomizer's.
+constexpr bool isNonAudioParam(int32_t paramID) {
+	return (paramID >= UNPATCHED_FIRST_ARP_PARAM && paramID < UNPATCHED_LAST_ARP_PARAM)
+	       || paramID == UNPATCHED_ARP_RATE;
+}
 bool isParamPan(Kind kind, int32_t paramID);
 bool isParamPitch(Kind kind, int32_t paramID);
 bool isParamPitchBend(Kind kind, int32_t paramID);

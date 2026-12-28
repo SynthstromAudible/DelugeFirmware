@@ -55,7 +55,15 @@ public:
 
 	Error setupWithPatching();
 	Error setupUnpatched();
-	Error setupMIDI();
+	// A MIDI or CV clip's: its arpeggiator and randomizer amounts, and a MIDI clip's CCs. The amounts start at 0, not
+	// at the arpeggiator's defaults: ArpeggiatorSettings::giveNonAudioParams() sets them.
+	Error setupMIDI() { return setupNonAudio(true); }
+	Error setupCV() { return setupNonAudio(false); }
+	// Whether this is a MIDI or CV clip's manager. Its amounts are in the unpatched set, whose other parameters are
+	// unused. Only its set keeps the resolved values after it: a kit's, an audio clip's or the song's owns a block.
+	[[nodiscard]] bool hasNonAudioParams() const;
+	// Whether this is a MIDI clip's manager, which has CCs too.
+	[[nodiscard]] bool hasMIDIParams() const;
 	// Restore clip scalars to their baselines, keeping automation nodes, the current automation offset
 	// and interpolation state. Unautomated zero-strength routes absent from the preset are removed, and
 	// missing preset routes recreated where possible.
@@ -93,17 +101,17 @@ public:
 	}
 
 	inline MIDIParamCollection* getMIDIParamCollection() {
-		if (!summaries[0].paramCollection) {
+		if (!summaries[1].paramCollection) {
 			FREEZE_WITH_ERROR("E409");
 		}
-		return (MIDIParamCollection*)summaries[0].paramCollection;
+		return (MIDIParamCollection*)summaries[1].paramCollection;
 	}
 
 	inline ParamCollectionSummary* getMIDIParamCollectionSummary() {
-		if (!summaries[0].paramCollection) {
+		if (!summaries[1].paramCollection) {
 			FREEZE_WITH_ERROR("E409");
 		}
-		return &summaries[0];
+		return &summaries[1];
 	}
 
 	inline UnpatchedParamSet* getUnpatchedParamSet() {
@@ -177,6 +185,9 @@ public:
 	// This list should be terminated by an object whose values are all zero. Yes, all of them must be zero, because if
 	// we know this, we can check for stuff faster.
 	ParamCollectionSummary summaries[PARAM_COLLECTIONS_STORAGE_NUM];
+
+private:
+	Error setupNonAudio(bool midi);
 };
 
 class ParamManagerForTimeline final : public ParamManager { // I want to rename this one to "with automation"

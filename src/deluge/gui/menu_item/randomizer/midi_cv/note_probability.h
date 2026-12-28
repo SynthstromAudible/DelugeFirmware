@@ -32,7 +32,7 @@ public:
 		soundEditor.currentArpSettings->noteProbability = value;
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return soundEditor.editingCVOrMIDIClip() || soundEditor.editingNonAudioDrumRow();
+		return SoundEditor::editingNonAudioDrumRow();
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return PERCENT; }
 };

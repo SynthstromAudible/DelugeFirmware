@@ -56,10 +56,10 @@ The following parameters define the basic parameters of the arpeggiator:
 
 - **`Gate`**: This changes the length of the note, as a relative percentage of the time window set between this note and the next.
   A gate of 25 will make the notes last for 50% of the available time window. It can be **automated** and **learned** to
-  golden knobs and MIDI CC (not automatable in MIDI clips).
+  golden knobs and MIDI CC (not learnable in MIDI and CV clips).
 - **`Sync`**: allows you to set the synced rate between `Off`, `2-Bar`, ..., `128th` notes, etc.
 - **`Rate`**: manually sets a sync rate when `Sync` is set to `Off`. It can be **automated** and **learned** to
-  golden knobs and MIDI CC (not automatable in MIDI clips).
+  golden knobs and MIDI CC (not learnable in MIDI and CV clips).
 
 ### Pattern (PATT) <Badge text="c1.1 Feature" variant="tip" />
 
@@ -114,7 +114,7 @@ setting how many times they are repeated, and setting the direction in which the
   before moving on to the next one.
 - **`Rhythm (RHYT)`** <Badge text="c1.1 Feature" variant="tip" />: This parameter will play silences in some of the steps. This menu option shows zeroes and dashes,
   "0" means "play note", and "-" means "don't play note" (or play a silence). It can be **automated** and **learned** to
-  golden knobs and MIDI CC (not automatable in MIDI clips). The available options are:
+  golden knobs and MIDI CC (not learnable in MIDI and CV clips). The available options are:
   <details>
     <summary>Rhythm Options</summary>
     <ul>
@@ -176,13 +176,13 @@ setting how many times they are repeated, and setting the direction in which the
   - If set to a value higher than zero, the pattern will play up to the set number of steps, and then
     reset itself to start from the beginning. Tip: You can use this in combination with the Rhythm
     parameter to create longer and more complex rhythm patterns.
-  - It can be **automated** and **learned** to golden knobs and MIDI CC (not automatable in MIDI clips).
+  - It can be **automated** and **learned** to golden knobs and MIDI CC (not learnable in MIDI and CV clips).
 - **`Freeze (FREZ)`** <Badge text="c1.4 Feature" variant="tip" />: replaces the notes of the clip with the notes the
   arpeggiator plays, and switches it off. See [Freezing the Arpeggiator](#freezing-the-arpeggiator).
 
 ### Randomizer (RAND) <Badge text="c1.3 Feature" variant="tip" />
 
-The following parameters are all **automatable** and **learnable** to golden knobs and MIDI CC (not in MIDI clips), and they define how probable a value is to change on each step:
+The following parameters are all **automatable** and **learnable** to golden knobs and MIDI CC (not learnable in MIDI and CV clips), and they define how probable a value is to change on each step:
 
 - **`Lock Randomizer (LOCK)`**: This parameter allows you to freeze the current set of randomized values so the sequence has a
   repeatable pattern. Note: you can find this parameter also at the root level of the sound menu, under `Randomizer`, because

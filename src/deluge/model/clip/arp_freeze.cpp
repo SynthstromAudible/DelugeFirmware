@@ -583,6 +583,9 @@ Result render(InstrumentClip* clip, deluge::vector<bool> const& rowsWithArpInput
 		}
 	}
 	else {
+		if (clip->paramManager.hasNonAudioParams()) {
+			settings.takeNonAudioParams(&clip->paramManager);
+		}
 		gate_threshold = (uint32_t)settings.gate + 2147483648;
 		rate = getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_ARP_RATE],
 		                                 cableToExpParamShortcut(settings.rate));
@@ -790,7 +793,7 @@ void leaveOutNotesOutOfRange(InstrumentClip* clip, deluge::vector<FrozenNote>& f
 	}
 }
 
-/// The randomizer parameters of synths and kits which still apply with the arpeggiator off (in Arpeggiator::noteOn()),
+/// The randomizer parameters which still apply with the arpeggiator off (in Arpeggiator::noteOn()),
 /// with the values at which they have no effect
 struct NeutralValue {
 	int32_t param;
@@ -802,10 +805,6 @@ constexpr std::array<NeutralValue, 3> kRandomizerNeutralValues{{
     {.param = params::UNPATCHED_REVERSE_PROBABILITY, .value = std::numeric_limits<int32_t>::min()},
 }};
 
-bool hasRandomizerParams(InstrumentClip* clip) {
-	return clip->output->type == OutputType::SYNTH || clip->output->type == OutputType::KIT;
-}
-
 ModelStackWithThreeMainThings* setupRandomizerModelStack(void* memory, InstrumentClip* clip) {
 	return setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, clip->output->toModControllable(), clip,
 	                                                      &clip->paramManager);
@@ -814,9 +813,6 @@ ModelStackWithThreeMainThings* setupRandomizerModelStack(void* memory, Instrumen
 /// Whether one of the randomizer parameters which resetRandomizer() resets is automated: the automation would carry on
 /// randomizing the frozen notes
 bool isRandomizerAutomated(InstrumentClip* clip) {
-	if (!hasRandomizerParams(clip)) {
-		return false;
-	}
 	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
 	ModelStackWithThreeMainThings* model_stack = setupRandomizerModelStack(model_stack_memory.data(), clip);
 	return std::ranges::any_of(kRandomizerNeutralValues, [&](NeutralValue const& neutral) {
@@ -903,9 +899,6 @@ void addTo(Action* action, T*& consequence) {
 
 /// Prepare resetRandomizer(): record the randomizer parameters it changes. Returns false if it ran out of memory.
 bool prepareRandomizerReset(InstrumentClip* clip, PreparedChange& prepared) {
-	if (!hasRandomizerParams(clip)) {
-		return true;
-	}
 	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
 	ModelStackWithThreeMainThings* model_stack = setupRandomizerModelStack(model_stack_memory.data(), clip);
 	for (size_t i = 0; i < kRandomizerNeutralValues.size(); i++) {
@@ -924,17 +917,9 @@ bool prepareRandomizerReset(InstrumentClip* clip, PreparedChange& prepared) {
 }
 
 /// Make the randomizer settings which still apply with the arpeggiator off (in Arpeggiator::noteOn()) have no effect,
-/// so that the frozen notes play as they were frozen. For synths and kits they're parameters of the clip (not
-/// automated, see isRandomizerAutomated()), recorded by prepareRandomizerReset(); for MIDI and CV clips they're in its
-/// arp settings (recorded by ConsequenceArpSettingsChange).
+/// so that the frozen notes play as they were frozen. They're parameters of the clip (not automated, see
+/// isRandomizerAutomated()), recorded by prepareRandomizerReset(), which its arp settings follow.
 void resetRandomizer(InstrumentClip* clip, PreparedChange& prepared, Action* action) {
-	clip->arpSettings.noteProbability = std::numeric_limits<uint32_t>::max();
-	clip->arpSettings.spreadVelocity = 0;
-	clip->arpSettings.reverseProbability = 0;
-	if (!hasRandomizerParams(clip)) {
-		return;
-	}
-
 	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
 	ModelStackWithThreeMainThings* model_stack = setupRandomizerModelStack(model_stack_memory.data(), clip);
 	for (size_t i = 0; i < kRandomizerNeutralValues.size(); i++) {

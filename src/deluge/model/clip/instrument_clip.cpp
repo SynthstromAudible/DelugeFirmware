@@ -1558,27 +1558,38 @@ Error InstrumentClip::setNonAudioInstrument(Instrument* newInstrument, Song* son
 	}
 
 	if (newInstrument->type == OutputType::MIDI_OUT) {
+		// The parameters it kept from a CV output. detachFromOutput() left their amounts in arpSettings.
+		if (paramManager.hasNonAudioParams() && !paramManager.hasMIDIParams()) {
+			paramManager.destructAndForgetMainParamCollections();
+		}
 		char modelStackMemory[MODEL_STACK_MAX_SIZE];
 		ModelStackWithModControllable* modelStack =
 		    setupModelStackWithModControllable(modelStackMemory, song, this, newInstrument->toModControllable());
 		restoreBackedUpParamManagerMIDI(modelStack);
-		if (!paramManager.containsAnyMainParamCollections()) {
-			Error error = paramManager.setupMIDI();
-			if (error != Error::NONE) {
-				if (ALPHA_OR_BETA_VERSION) {
-					FREEZE_WITH_ERROR("E052");
-				}
-				return error;
-			}
+	}
+	Error error = setupNonAudioParams(newInstrument->type);
+	if (error != Error::NONE) {
+		if (ALPHA_OR_BETA_VERSION) {
+			FREEZE_WITH_ERROR("E052");
 		}
+		return error;
 	}
 	output = newInstrument;
-	if (newInstrument->type == OutputType::MIDI_OUT) {
-		newInstrument->toModControllable()->bindPresetValues(&paramManager);
-	}
+	newInstrument->toModControllable()->bindPresetValues(&paramManager);
 	affectEntire = true; // Moved here from changeInstrument, March 2021
 
 	return Error::NONE;
+}
+
+PLACE_SDRAM_TEXT Error InstrumentClip::setupNonAudioParams(OutputType type) {
+	if (paramManager.containsAnyMainParamCollections()) {
+		return Error::NONE;
+	}
+	Error error = type == OutputType::MIDI_OUT ? paramManager.setupMIDI() : paramManager.setupCV();
+	if (error == Error::NONE) {
+		arpSettings.giveNonAudioParams(&paramManager);
+	}
+	return error;
 }
 
 // Does not set up patching!
@@ -2149,6 +2160,7 @@ void InstrumentClip::setBackedUpParamManagerMIDI(ParamManagerForTimeline* newOne
 	}
 	// Materialize while the previous output still owns its baseline storage.
 	newOne->getMIDIParamCollection()->params.bindPresetValues(nullptr);
+	newOne->getUnpatchedParamSet()->bindPresetValues(nullptr);
 	backedUpParamManagerMIDI.stealParamCollectionsFrom(newOne);
 }
 
@@ -2158,6 +2170,8 @@ void InstrumentClip::restoreBackedUpParamManagerMIDI(ModelStackWithModControllab
 	}
 
 	paramManager.stealParamCollectionsFrom(&backedUpParamManagerMIDI);
+	// Another type of output may have changed the arpeggiator meanwhile.
+	arpSettings.giveNonAudioParams(&paramManager);
 	modelStack->modControllable->bindPresetValues(&paramManager);
 
 	char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -2179,6 +2193,11 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 		output->detachActiveClip(modelStack->song);
 	}
 
+	if (paramManager.hasNonAudioParams()) {
+		// For the next output, if it's of another type.
+		arpSettings.takeNonAudioClipValues(&paramManager);
+	}
+
 	if (output->type == OutputType::MIDI_OUT) {
 		if (paramManager.containsAnyMainParamCollections()) { // Wouldn't this always be? Or is there some case where we
 			                                                  // might be calling this just after it's been created, and
@@ -2186,7 +2205,13 @@ void InstrumentClip::detachFromOutput(ModelStackWithTimelineCounter* modelStack,
 			setBackedUpParamManagerMIDI(&paramManager);
 		}
 	}
-	else if (output->type != OutputType::CV) {
+	else if (output->type == OutputType::CV) {
+		// The clip keeps its parameters, but not the output's baselines, which may go with it.
+		if (paramManager.hasNonAudioParams()) {
+			paramManager.getUnpatchedParamSet()->bindPresetValues(nullptr);
+		}
+	}
+	else {
 
 		if (output->type == OutputType::KIT) {
 
@@ -2229,7 +2254,10 @@ Error InstrumentClip::undoDetachmentFromOutput(ModelStackWithTimelineCounter* mo
 			return Error::BUG;
 		}
 	}
-	else if (output->type != OutputType::CV) {
+	else if (output->type == OutputType::CV) {
+		output->toModControllable()->bindPresetValues(&paramManager);
+	}
+	else {
 
 		if (output->type == OutputType::KIT) {
 			Error error = undoUnassignmentOfAllNoteRowsFromDrums(modelStack);
@@ -2251,6 +2279,11 @@ Error InstrumentClip::setAudioInstrument(Instrument* newInstrument, Song* song, 
 
 	output = newInstrument;
 	affectEntire = (newInstrument->type != OutputType::KIT); // Moved here from changeInstrument, March 2021
+
+	// The parameters it kept from a CV output.
+	if (paramManager.hasNonAudioParams()) {
+		paramManager.destructAndForgetMainParamCollections();
+	}
 
 	Error error = solicitParamManager(song, newParamManager, favourClipForCloningParamManager);
 	if (error != Error::NONE) {
@@ -2359,10 +2392,19 @@ void InstrumentClip::writeDataToFile(Serializer& writer, Song* song) {
 	arpSettings.writeCommonParamsToFile(writer, nullptr);
 
 	if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
-		arpSettings.writeNonAudioParamsToFile(writer);
+		// Their amounts without the automation, for firmware without the parameters.
+		ArpeggiatorSettings unautomated = arpSettings;
+		if (paramManager.hasNonAudioParams()) {
+			unautomated.takeNonAudioClipValues(&paramManager);
+		}
+		unautomated.writeNonAudioParamsToFile(writer);
 	}
 
 	writer.closeTag();
+
+	if (paramManager.hasNonAudioParams()) {
+		ModControllableAudio::writeLayeredParamTags(writer, &paramManager);
+	}
 
 	if (output->type == OutputType::KIT) {
 		writer.writeOpeningTagBeginning("kitParams");
@@ -2637,6 +2679,7 @@ someError:
 			if (error != Error::NONE) {
 				return error;
 			}
+			arpSettings.giveNonAudioParams(&paramManager);
 
 			error = ((MIDIInstrument*)output)->readModKnobAssignmentsFromFile(readAutomationUpToPos, &paramManager);
 			if (error != Error::NONE) {
@@ -2662,6 +2705,20 @@ someError:
 				}
 			}
 			reader.match('}'); // End arpeggiator value object.
+
+			// A song saved since these were parameters has them after this.
+			if (outputTypeWhileLoading == OutputType::MIDI_OUT || outputTypeWhileLoading == OutputType::CV) {
+				error = setupNonAudioParams(outputTypeWhileLoading);
+				if (error != Error::NONE) {
+					goto someError;
+				}
+				arpSettings.giveNonAudioParams(&paramManager);
+			}
+		}
+
+		else if (paramManager.hasNonAudioParams()
+		         && ModControllableAudio::readLayeredParamTag(reader, tagName, &paramManager, readAutomationUpToPos)) {
+			continue; // It exits the tag itself.
 		}
 
 		// For song files from before V2.0, where Instruments were stored within the Clip.
@@ -2806,6 +2863,7 @@ createNewParamManager:
 			if (error != Error::NONE) {
 				goto someError;
 			}
+			arpSettings.giveNonAudioParams(&paramManager);
 
 			error = readMIDIParamsFromFile(reader, readAutomationUpToPos);
 			if (error != Error::NONE) {
@@ -4121,12 +4179,10 @@ haveNoDrum:
 		}
 
 		// And...
-		if (output->type == OutputType::MIDI_OUT) {
-			if (!paramManager.containsAnyMainParamCollections()) {
-				Error error = paramManager.setupMIDI();
-				if (error != Error::NONE) {
-					return error;
-				}
+		if (output->type == OutputType::MIDI_OUT || output->type == OutputType::CV) {
+			Error error = setupNonAudioParams(output->type);
+			if (error != Error::NONE) {
+				return error;
 			}
 		}
 		else if (output->type == OutputType::SYNTH) {

@@ -40,8 +40,6 @@ class MIDIInstrument final : public NonAudioInstrument {
 public:
 	bool bindPresetValues(ParamManager* manager) override;
 	bool isBoundToPresetValues(ParamManager* manager) override;
-	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
-	void presetValuesEstablished() override { presets_late_ = false; }
 	int32_t* getPresetValueStorage(deluge::modulation::params::Kind kind, int32_t id) override;
 	[[nodiscard]] int32_t getPresetMidiValue(uint8_t cc) const {
 		return presetMidiValues_ != nullptr && cc < kNumPresetMidiValues ? presetMidiValues_[cc] : 0;
@@ -59,8 +57,6 @@ public:
 	bool setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmChangeSend maySendMIDIPGMs) override;
 	bool writeDataToFile(Serializer& writer, Clip* clipForSavingOutputOnly, Song* song) override;
 	bool readTagFromFile(Deserializer& reader, char const* tagName) override;
-	// Fails if a tag couldn't be held, e.g. the preset baselines without memory for them.
-	Error readFromFile(Deserializer& reader, Song* song, Clip* clip, int32_t readAutomationUpToPos) override;
 	Error readModKnobAssignmentsFromFile(int32_t readAutomationUpToPos,
 	                                     ParamManagerForTimeline* paramManager = nullptr);
 
@@ -200,9 +196,6 @@ private:
 	// It is allocated in SDRAM on first use; until then every baseline reads as zero.
 	int32_t* presetMidiValues_ = nullptr;
 	bool hasPresetMidiValues_ = false;
-	// Binding failed for memory before the baselines were captured, so a later capture may take edited values.
-	bool presets_late_ = false;
-	Error presetMidiValuesReadError_ = Error::NONE;
 	bool ensurePresetMidiValues();
 	void writePresetMidiValuesToFile(Serializer& writer, Clip* clipForSavingOutputOnly) const;
 	void readPresetMidiValuesFromFile(Deserializer& reader);

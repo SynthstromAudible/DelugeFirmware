@@ -126,12 +126,7 @@ public:
 		arp.syncLevel = static_cast<SyncLevel>(8 - world.song->insideWorldTickMagnitude);
 		arp.syncType = SYNC_TYPE_EVEN;
 		LONGS_EQUAL(kStep, arp.getTicksPerPeriod());
-		if (clip->output->type == OutputType::SYNTH || clip->output->type == OutputType::KIT) {
-			unpatched(params::UNPATCHED_ARP_GATE).setCurrentValueBasicForSetup(kGate);
-		}
-		else {
-			arp.gate = kGate;
-		}
+		unpatched(params::UNPATCHED_ARP_GATE).setCurrentValueBasicForSetup(kGate);
 	}
 	~Freezing() {
 		for (int32_t i = 0; i < 8 && getCurrentUI() != getRootUI() && getCurrentUI() != nullptr; ++i) {
@@ -878,6 +873,36 @@ TEST(ArpFreezeTests, MidiAndCvClipsAreFrozen) {
 
 		CHECK((song.notes() == fullChord(kStep)));
 		CHECK(song.clip->arpSettings.mode == ArpMode::OFF);
+	}
+}
+
+// A MIDI clip's and a CV clip's note probability is a parameter: automated, it refuses the freeze, and set, it's reset
+// by the freeze, so the frozen notes all play, and comes back with an undo.
+TEST(ArpFreezeTests, MidiAndCvClipsNoteProbabilityIsResetAndRefusedAutomated) {
+	constexpr int32_t kAlways = 2147483647;
+	constexpr int32_t kSometimes = kAlways - 1000;
+	for (auto choose : {midiClip, +[](Instruments& world) { return world.addCvClip(); }}) {
+		{
+			Freezing song(choose);
+			song.chord();
+			song.automate(params::UNPATCHED_NOTE_PROBABILITY);
+			const Before before(song);
+
+			STRCMP_EQUAL("Can't freeze: automation in the way", song.freeze().c_str());
+
+			before.check(song);
+			CHECK(song.automated(params::UNPATCHED_NOTE_PROBABILITY));
+		}
+		Freezing song(choose);
+		song.chord();
+		AutoParam& probability = song.unpatched(params::UNPATCHED_NOTE_PROBABILITY);
+		probability.setCurrentValueBasicForSetup(kSometimes);
+
+		STRCMP_EQUAL(kFrozen, song.freeze().c_str());
+		LONGS_EQUAL(kAlways, probability.getCurrentValue());
+
+		actionLogger.undo();
+		LONGS_EQUAL(kSometimes, probability.getCurrentValue());
 	}
 }
 

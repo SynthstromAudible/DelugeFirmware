@@ -42,7 +42,7 @@ bool isParamPan(Kind kind, int32_t paramID) {
 }
 
 bool isParamArpRhythm(Kind kind, int32_t paramID) {
-	return (kind == Kind::UNPATCHED_SOUND && paramID == UNPATCHED_ARP_RHYTHM);
+	return (kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL) && paramID == UNPATCHED_ARP_RHYTHM;
 }
 
 bool isParamPitch(Kind kind, int32_t paramID) {

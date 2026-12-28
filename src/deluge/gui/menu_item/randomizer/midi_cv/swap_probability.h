@@ -32,8 +32,7 @@ public:
 		soundEditor.currentArpSettings->swapProbability = value;
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return (soundEditor.editingCVOrMIDIClip() || soundEditor.editingMidiDrumRow())
-		       && soundEditor.currentArpSettings->mode != ArpMode::OFF;
+		return SoundEditor::editingMidiDrumRow() && soundEditor.currentArpSettings->mode != ArpMode::OFF;
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return PERCENT; }
 };

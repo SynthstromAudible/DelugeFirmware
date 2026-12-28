@@ -220,7 +220,8 @@ std::string displayMisrendered(const Lane& lane, const std::array<int32_t, 2>& v
 	    l10n::get(lane.automated ? l10n::String::STRING_FOR_AUTOMATION_ON : l10n::String::STRING_FOR_AUTOMATION_OFF), y,
 	    kTextSpacingX, kTextSpacingY);
 	y += 12;
-	const bool midi = !automationView.onArrangerView && lane.clip->output->type == OutputType::MIDI_OUT;
+	const bool midi = !automationView.onArrangerView && lane.clip->output->type == OutputType::MIDI_OUT
+	                  && lane.kind == params::Kind::MIDI;
 	auto number = [&](int32_t knob) {
 		return std::to_string(midi ? values.at(knob)
 		                           : view.calculateKnobPosForDisplay(lane.kind, lane.id, values.at(knob)));

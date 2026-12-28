@@ -29,11 +29,12 @@ public:
 	}
 };
 
+// For a kit's own arpeggiator, or a MIDI or CV clip's.
 class KitRate final : public UnpatchedParam {
 public:
 	using UnpatchedParam::UnpatchedParam;
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
-		return soundEditor.editingKitAffectEntire();
+		return soundEditor.editingKitAffectEntire() || SoundEditor::editingCVOrMIDIClip();
 	}
 };
 

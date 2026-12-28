@@ -1196,11 +1196,9 @@ void SoundEditor::updatePadLightsFor(MenuItem* currentItem) {
 		}
 		// Or for MIDI or CV clips, or MIDI drums
 		else if (editingCVOrMIDIClip() || editingMidiDrumRow()) {
+			MenuItem** shortcuts = editingMidiDrumRow() ? midiDrumParamShortcuts : midiOrCVParamShortcuts;
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				const MenuItem* shortcutItem = (editingMidiDrumRow() && midiOrCVParamShortcuts[y] == &editNameMenu)
-				                                   ? &drumNameEditMenu
-				                                   : midiOrCVParamShortcuts[y];
-				if (shortcutItem == currentItem) {
+				if (shortcuts[y] == currentItem) {
 					setupShortcutBlink(11, y, 0);
 					break;
 				}
@@ -1511,21 +1509,25 @@ std::tuple<MenuItem*, bool> SoundEditor::get_basic_shortcut_action(int32_t x, in
 	}
 	else if (editingCVOrMIDIClip() || editingNonAudioDrumRow()) {
 		if (x == 11) {
-			item = editingGateDrumRow() ? gateDrumParamShortcuts[y] : midiOrCVParamShortcuts[y];
-			if (editingNonAudioDrumRow() && item == &editNameMenu) {
-				item = &drumNameEditMenu;
+			if (editingGateDrumRow()) {
+				item = gateDrumParamShortcuts[y];
+			}
+			else {
+				item = editingMidiDrumRow() ? midiDrumParamShortcuts[y] : midiOrCVParamShortcuts[y];
 			}
 		}
 		else if (x == 15) {
-			// Randomizer shortcuts for MIDI / CV clips
+			// Randomizer shortcuts for MIDI / CV clips, and MIDI / gate drums
+			bool clip = editingCVOrMIDIClip();
 			item = [&] {
 				switch (y) {
 				case 1:
-					return static_cast<MenuItem*>(&spreadVelocityMenuMIDIOrCV);
+					return clip ? static_cast<MenuItem*>(&spreadVelocityMenu) : &spreadVelocityMenuMIDIOrCV;
 				case 2:
 					return static_cast<MenuItem*>(&randomizerLockMenu);
 				case 3:
-					return static_cast<MenuItem*>(&randomizerNoteProbabilityMenuMIDIOrCV);
+					return clip ? static_cast<MenuItem*>(&randomizerNoteProbabilityMenu)
+					            : &randomizerNoteProbabilityMenuMIDIOrCV;
 				default:
 					return static_cast<MenuItem*>(nullptr);
 				}

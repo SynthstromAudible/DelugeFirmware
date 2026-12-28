@@ -21,9 +21,7 @@
 #include <utility>
 
 ConsequenceArpSettingsChange::ConsequenceArpSettingsChange(InstrumentClip* newClip)
-    : clip(newClip), preset(newClip->arpSettings.preset), mode(newClip->arpSettings.mode),
-      noteProbability(newClip->arpSettings.noteProbability), spreadVelocity(newClip->arpSettings.spreadVelocity),
-      reverseProbability(newClip->arpSettings.reverseProbability) {
+    : clip(newClip), preset(newClip->arpSettings.preset), mode(newClip->arpSettings.mode) {
 }
 
 Error ConsequenceArpSettingsChange::revert(TimeType time, ModelStack* /*modelStack*/) {
@@ -31,9 +29,6 @@ Error ConsequenceArpSettingsChange::revert(TimeType time, ModelStack* /*modelSta
 
 	std::swap(preset, clip->arpSettings.preset);
 	std::swap(mode, clip->arpSettings.mode);
-	std::swap(noteProbability, clip->arpSettings.noteProbability);
-	std::swap(spreadVelocity, clip->arpSettings.spreadVelocity);
-	std::swap(reverseProbability, clip->arpSettings.reverseProbability);
 	clip->arpSettings.flagForceArpRestart = true;
 
 	// This is reverted last when redoing, after the frozen notes are back. When undoing it's reverted first, and the

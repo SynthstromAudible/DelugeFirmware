@@ -214,6 +214,8 @@ public:
 	void compensateVolumeForResonance(ModelStackWithTimelineCounter* modelStack);
 	Error undoDetachmentFromOutput(ModelStackWithTimelineCounter* modelStack) override;
 	Error setNonAudioInstrument(Instrument* newInstrument, Song* song, ParamManager* newParamManager = nullptr);
+	// Gives a MIDI or CV clip the parameters it lacks, with the amounts of its arpSettings.
+	Error setupNonAudioParams(OutputType type);
 	Error setInstrument(Instrument* newInstrument, Song* song, ParamManager* newParamManager,
 	                    InstrumentClip* favourClipForCloningParamManager = nullptr);
 	void deleteOldDrumNames();

@@ -24,6 +24,7 @@
 #include "gui/menu_item/randomizer/midi_cv/note_probability.h"
 #include "gui/menu_item/randomizer/midi_cv/spread_velocity.h"
 #include "gui/menu_item/randomizer/randomizer_lock.h"
+#include "gui/menu_item/randomizer/randomizer_unpatched_param.h"
 #include "gui/menu_item/sample/end.h"
 #include "gui/menu_item/sample/start.h"
 #include "gui/menu_item/sequence/direction.h"
@@ -84,6 +85,8 @@ extern gui::menu_item::submenu::ModFxHorizontalMenu globalModFXMenu;
 extern gui::menu_item::submenu::ModFxHorizontalMenu modFXMenu;
 
 extern gui::menu_item::randomizer::RandomizerLock randomizerLockMenu;
+extern gui::menu_item::randomizer::RandomizerUnpatchedParam spreadVelocityMenu;
+extern gui::menu_item::randomizer::RandomizerUnpatchedParam randomizerNoteProbabilityMenu;
 extern gui::menu_item::randomizer::midi_cv::SpreadVelocity spreadVelocityMenuMIDIOrCV;
 extern gui::menu_item::randomizer::midi_cv::NoteProbability randomizerNoteProbabilityMenuMIDIOrCV;
 
@@ -126,6 +129,7 @@ extern gui::menu_item::source::patched_param::ModulatorLevel modulator0Volume;
 extern gui::menu_item::source::patched_param::ModulatorLevel modulator1Volume;
 
 extern MenuItem* midiOrCVParamShortcuts[kDisplayHeight];
+extern MenuItem* midiDrumParamShortcuts[kDisplayHeight];
 extern MenuItem* gateDrumParamShortcuts[kDisplayHeight];
 extern MenuItem* paramShortcutsForSounds[kDisplayWidth][kDisplayHeight];
 extern MenuItem* paramShortcutsForSoundsSecondLayer[kDisplayWidth][kDisplayHeight];
@@ -172,6 +176,7 @@ using deluge::gui::horizontalMenusChainForMidiOrCv;
 using deluge::gui::horizontalMenusChainForSong;
 using deluge::gui::horizontalMenusChainForSound;
 using deluge::gui::legacyShortcutFallback;
+using deluge::gui::midiDrumParamShortcuts;
 using deluge::gui::midiOrCVParamShortcuts;
 using deluge::gui::modFXMenu;
 using deluge::gui::modulator0Volume;
@@ -215,6 +220,7 @@ using deluge::gui::paramShortcutsForSounds;
 using deluge::gui::paramShortcutsForSoundsSecondLayer;
 using deluge::gui::patchCablesMenu;
 using deluge::gui::randomizerLockMenu;
+using deluge::gui::randomizerNoteProbabilityMenu;
 using deluge::gui::randomizerNoteProbabilityMenuMIDIOrCV;
 using deluge::gui::sample0EndMenu;
 using deluge::gui::sample0RecorderMenu;
@@ -236,6 +242,7 @@ using deluge::gui::soundEditorRootMenuSongView;
 using deluge::gui::source0WaveIndexMenu;
 using deluge::gui::source1WaveIndexMenu;
 using deluge::gui::sourceMenuGroup;
+using deluge::gui::spreadVelocityMenu;
 using deluge::gui::spreadVelocityMenuMIDIOrCV;
 using deluge::gui::startStemExportMenu;
 using deluge::gui::stemExportMenu;

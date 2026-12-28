@@ -143,9 +143,9 @@ private:
 	void checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p);
 };
 
-// Its resolved render values follow it in memory when it shares a block with patched parameters and cables. Alone, as
-// for an audio clip, a kit or the song, they're a block of their own, so the set fits the allocator's 1 KB class
-// rather than its 2 KB one.
+// Its resolved render values follow it in memory when it shares a block with patched parameters and cables, or is a
+// MIDI or CV clip's. For an audio clip, a kit or the song, they're a block of their own, so the set fits the
+// allocator's 1 KB class rather than its 2 KB one.
 class UnpatchedParamSet final : public ParamSet {
 public:
 	static constexpr uint32_t kResolvedBytes = sizeof(int32_t) * deluge::modulation::params::kMaxNumUnpatchedParams;

@@ -1757,6 +1757,50 @@ TEST(InstrumentInputTests, AClipMadeForAnInstrumentTakesTheParametersADeletedCli
 	}
 }
 
+// A CV clip's arpeggiator and randomizer amounts stay with it as its output changes to MIDI and back, and leave with a
+// synth's parameters in their place. A MIDI clip has CCs besides, and a CV clip none.
+TEST(InstrumentInputTests, AClipKeepsItsArpAmountsAsItsOutputChanges) {
+	constexpr int32_t kGate = 0x20000000;
+	constexpr int32_t kProbability = 0x10000000;
+	Instruments world;
+	InstrumentClip* clip = world.addCvClip();
+	auto amount = [&](int32_t p) -> AutoParam& { return clip->paramManager.getUnpatchedParamSet()->params[p]; };
+	auto change_to = [&](OutputType type) {
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		CHECK(clip->changeOutputType(world.stack(memory)->addTimelineCounter(clip), type) != nullptr);
+		CHECK(clip->output->type == type);
+		CHECK(clip->paramManager.hasNonAudioParams());
+		CHECK_EQUAL(type == OutputType::MIDI_OUT, clip->paramManager.hasMIDIParams());
+		CHECK(clip->output->toModControllable()->isBoundToPresetValues(&clip->paramManager));
+	};
+	amount(params::UNPATCHED_ARP_GATE).setCurrentValueBasicForSetup(kGate);
+
+	change_to(OutputType::MIDI_OUT);
+	LONGS_EQUAL(kGate, amount(params::UNPATCHED_ARP_GATE).getCurrentValue());
+	// Set on the MIDI output, it goes back to CV with the rest.
+	amount(params::UNPATCHED_NOTE_PROBABILITY).setCurrentValueBasicForSetup(kProbability);
+	change_to(OutputType::CV);
+	LONGS_EQUAL(kGate, amount(params::UNPATCHED_ARP_GATE).getCurrentValue());
+	LONGS_EQUAL(kProbability, amount(params::UNPATCHED_NOTE_PROBABILITY).getCurrentValue());
+	// The MIDI parameters the clip kept take what changed on the CV output.
+	amount(params::UNPATCHED_ARP_GATE).setCurrentValueBasicForSetup(-kGate);
+	change_to(OutputType::MIDI_OUT);
+	LONGS_EQUAL(-kGate, amount(params::UNPATCHED_ARP_GATE).getCurrentValue());
+	LONGS_EQUAL(kProbability, amount(params::UNPATCHED_NOTE_PROBABILITY).getCurrentValue());
+	change_to(OutputType::CV);
+
+	ParamManagerForTimeline synth_params;
+	auto* synth = static_cast<SoundInstrument*>(StorageManager::createNewInstrument(OutputType::SYNTH, &synth_params));
+	CHECK(synth != nullptr);
+	synth->setupAsBlankSynth(&synth_params);
+	world.song->backUpParamManager(synth, nullptr, &synth_params, true);
+	world.song->replaceInstrument(static_cast<Instrument*>(clip->output), synth, false);
+	CHECK(clip->output == synth);
+	CHECK_FALSE(clip->paramManager.hasNonAudioParams());
+	CHECK(clip->paramManager.getPatchedParamSet() != nullptr);
+	CHECK(synth->isBoundToPresetValues(&clip->paramManager));
+}
+
 // A new synth replaces a song's synth, as making a new instrument in a clip does
 // (InstrumentClipMinder::createNewInstrument(), Song::replaceInstrument()). The clip plays the new synth with the
 // new synth's parameters, and the track keeps its learned knob and its Track Link, which the firmware moves to the

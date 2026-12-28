@@ -20,9 +20,8 @@
 #include "model/consequence/consequence.h"
 #include "modulation/arpeggiator.h"
 
-/// Switching the arpeggiator of a clip on or off, with the randomizer settings which still apply when it's off (for
-/// MIDI and CV clips, which keep them in their arp settings). Construct it before the change: reverting swaps the
-/// stored state with the current one, so the same consequence does the undo and the redo.
+/// Switching the arpeggiator of a clip on or off. Construct it before the change: reverting swaps the stored state with
+/// the current one, so the same consequence does the undo and the redo.
 class ConsequenceArpSettingsChange final : public Consequence {
 public:
 	ConsequenceArpSettingsChange(InstrumentClip* newClip);
@@ -31,9 +30,6 @@ public:
 	InstrumentClip* clip;
 	ArpPreset preset;
 	ArpMode mode;
-	uint32_t noteProbability;
-	uint32_t spreadVelocity;
-	uint32_t reverseProbability;
 	/// Whether the freeze changed the clip's length, which affects how playback is resumed when redoing
 	bool lengthChanged = false;
 };

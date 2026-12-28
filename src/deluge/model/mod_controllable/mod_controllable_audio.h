@@ -98,11 +98,12 @@ private:
 	// Reads a song's route baselines into presets, or, without them, past them.
 	static void readPresetPatchCables(Deserializer& reader, PresetValues* presets);
 	void freePresets();
+
+public:
+	// A song's parameters. A MIDI or CV clip's are its arpeggiator's and randomizer's.
 	static void writeLayeredParamTags(Serializer& writer, ParamManager* paramManager);
 	static bool readLayeredParamTag(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                                int32_t readAutomationUpToPos);
-
-public:
 	void processStutter(std::span<StereoSample> buffer, ParamManager* paramManager);
 	void processReverbSendAndVolume(std::span<StereoSample> buffer, int32_t* reverbBuffer, int32_t postFXVolume,
 	                                int32_t postReverbVolume, int32_t reverbSendAmount, int32_t pan = 0,
