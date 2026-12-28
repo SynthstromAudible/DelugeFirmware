@@ -9,6 +9,7 @@
 #include "util/algorithm/quick_sorter.h"
 #include "util/db_shift.h"
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -22,7 +23,7 @@ uintptr_t addressValue(void const* pointer) {
 // Assertion macro expansion accounts for the reported branching.
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
 void checkPatchedLayout(ParamManager& manager) {
-	CHECK_EQUAL(3, manager.getExpressionParamSetOffset());
+	CHECK_EQUAL(4, manager.getExpressionParamSetOffset());
 	auto* unpatched = manager.getUnpatchedParamSet();
 	auto* patched = manager.getPatchedParamSet();
 	auto* cables = manager.getPatchCableSet();
@@ -37,6 +38,14 @@ void checkPatchedLayout(ParamManager& manager) {
 	CHECK_EQUAL(0, addressValue(cables) % alignof(PatchCableSet));
 	CHECK(addressValue(unpatched) + sizeof(*unpatched) <= addressValue(patched));
 	CHECK(addressValue(patched) + sizeof(*patched) <= addressValue(cables));
+	// The sequencer's collection, last of the main ones, in the same block
+	ParamCollection* sequencer = manager.summaries[3].paramCollection;
+	CHECK(sequencer != nullptr);
+	CHECK(sequencer->getParamKind() == deluge::modulation::params::Kind::SEQUENCER);
+	CHECK(!ownsBlock(sequencer));
+	CHECK(contains(sequencer, sequencer->objectSize));
+	CHECK_EQUAL(0, addressValue(sequencer) % alignof(std::max_align_t));
+	CHECK(addressValue(cables) + sizeof(*cables) <= addressValue(sequencer));
 }
 void addNode(AutoParam& param, int32_t value) {
 	CHECK(param.setNodeAtPos(0, value, false) >= 0);
@@ -416,14 +425,50 @@ TEST(ParamManagerTests, MIDISetupReplacesPatchedBlockAndPreservesExpression) {
 	CHECK(manager.ensureExpressionParamSetExists());
 	auto* expression = manager.getExpressionParamSet();
 	CHECK(manager.setupMIDI() == Error::NONE);
-	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
+	CHECK_EQUAL(2, manager.getExpressionParamSetOffset());
+	// The MIDI collection, and the sequencer's in the same block; and the expression set.
 	CHECK_EQUAL(2, held());
+	ParamCollection* sequencer = manager.summaries[1].paramCollection;
+	CHECK(sequencer != nullptr);
+	CHECK(sequencer->getParamKind() == deluge::modulation::params::Kind::SEQUENCER);
+	CHECK(!ownsBlock(sequencer));
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
 	CHECK_EQUAL(4, held());
 	CHECK(clone.getMIDIParamCollection() != manager.getMIDIParamCollection());
 	CHECK(clone.getExpressionParamSet() != expression);
+	CHECK_EQUAL(3, clone.numParamCollections());
+}
+
+// A sound's manager with expression uses every slot: the unpatched, patched and patch cable collections, the
+// sequencer's and expression. Cloning it, stealing it and destroying it go through all five, with no slot after them.
+TEST(ParamManagerTests, ASoundWithExpressionFillsEverySlot) {
+	{
+		ParamManager manager;
+		CHECK(manager.setupWithPatching() == Error::NONE);
+		populateCollections(manager);
+		CHECK(manager.ensureExpressionParamSetExists());
+		addNode(manager.getExpressionParamSet()->params[0], 44);
+		CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, manager.numParamCollections());
+
+		ParamManager clone;
+		CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
+		CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, clone.numParamCollections());
+		for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
+			CHECK(clone.summaries[i].paramCollection != manager.summaries[i].paramCollection);
+			CHECK(clone.summaries[i].paramCollection->getParamKind()
+			      == manager.summaries[i].paramCollection->getParamKind());
+		}
+		CHECK_EQUAL(44, firstNodeValue(clone.getExpressionParamSet()->params[0]));
+
+		ParamManager taker;
+		taker.stealParamCollectionsFrom(&clone, true);
+		CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, taker.numParamCollections());
+		CHECK_EQUAL(0, clone.numParamCollections());
+		CHECK_EQUAL(44, firstNodeValue(taker.getExpressionParamSet()->params[0]));
+	}
+	CHECK_EQUAL(0, held());
 }
 
 // Cloning a manager with no collections succeeds without allocating, and cloning one with only an expression set gives
