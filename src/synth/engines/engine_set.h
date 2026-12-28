@@ -24,8 +24,8 @@
 #include "synth/engines/subtractive_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
 #include "synth/sources/backend.h"
 #include "synth/table_rows.h"
-#include "synth/types/synth_mode.h"
 import std;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -47,7 +47,7 @@ struct EnginesOf<std::tuple<Rows...>> {
 class EngineSet {
 public:
 	/// @brief The engine of @p mode's row; the first row's for a mode no row names.
-	[[nodiscard]] Engine& for_mode(SynthMode mode) {
+	[[nodiscard]] Engine& for_mode(instruments::classic::types::SynthMode mode) {
 		Engine* chosen = &std::get<0>(engines_);
 		(void)find_row<EngineRows>([&]<class Row>(Row) {
 			if (Row::kMode != mode) {

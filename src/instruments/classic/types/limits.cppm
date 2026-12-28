@@ -14,39 +14,38 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
 /// @file
-/// @brief The synth's limits: how many of each part a sound has, and the indices of its LFO slots and bend ranges.
+/// @brief The instrument's limits: how many of each part a sound has, and the indices of its LFO slots and bend ranges.
 /// The app re-exports them under the same names and defines its LFO-slot and bend-range enumerators from the indices.
-
-#include "synth/types/osc_type.h" // kSourceCount
+export module deluge.instruments.classic.types:limits;
 
 import std.compat;
+import :osc_type;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::types {
 
-inline constexpr int32_t kNumEnvelopes = 4;            ///< A sound's envelopes; the first shapes its amplitude
-inline constexpr int32_t kNumModulators = 2;           ///< The FM modulators a sound has beside its two carriers
-inline constexpr int32_t kMaxNumVoicesUnison = 8;      ///< The most unison parts a voice plays
-inline constexpr int32_t kNumExpressionDimensions = 3; ///< MPE's three: pitch bend (X), slide (Y), pressure (Z)
-inline constexpr int32_t kNumSources = static_cast<int32_t>(kSourceCount); ///< The oscillator sources, as an int
+constexpr int32_t kNumEnvelopes = 4;            ///< A sound's envelopes; the first shapes its amplitude
+constexpr int32_t kNumModulators = 2;           ///< The FM modulators a sound has beside its two carriers
+constexpr int32_t kMaxNumVoicesUnison = 8;      ///< The most unison parts a voice plays
+constexpr int32_t kNumExpressionDimensions = 3; ///< MPE's three: pitch bend (X), slide (Y), pressure (Z)
+constexpr int32_t kNumSources = static_cast<int32_t>(kSourceCount); ///< The oscillator sources, as an int
 
 /// @name The LFO slots
 /// A sound's four LFOs by slot: 1 and 3 are global to the sound, 2 and 4 run per voice from its note-on.
 /// @{
-inline constexpr std::size_t kLfo1 = 0;
-inline constexpr std::size_t kLfo2 = 1;
-inline constexpr std::size_t kLfo3 = 2;
-inline constexpr std::size_t kLfo4 = 3;
-inline constexpr std::size_t kLfoSlots = 4;
+constexpr std::size_t kLfo1 = 0;
+constexpr std::size_t kLfo2 = 1;
+constexpr std::size_t kLfo3 = 2;
+constexpr std::size_t kLfo4 = 3;
+constexpr std::size_t kLfoSlots = 4;
 /// @}
 
 /// @name The bend ranges
 /// The two indices of a block's `bend_ranges`: the whole sound's, and a note's own (MPE's per-finger).
 /// @{
-inline constexpr std::size_t kBendRangeMain = 0;
-inline constexpr std::size_t kBendRangeFingerLevel = 1;
+constexpr std::size_t kBendRangeMain = 0;
+constexpr std::size_t kBendRangeFingerLevel = 1;
 /// @}
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::types

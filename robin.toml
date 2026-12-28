@@ -554,6 +554,7 @@ deps = [
     "controls",
     "plugin_types",
     "plugin",
+    "instruments_classic_public",
     "instruments_classic",
     "instruments_modern_matrix",
     "instruments_modern_audio",

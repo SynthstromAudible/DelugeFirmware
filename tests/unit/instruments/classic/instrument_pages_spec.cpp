@@ -16,7 +16,6 @@
 #include "support/printers/plugin_id_printer.h"
 #include "support/printers/remote_controls_printer.h"
 #include "instruments/classic/state_rules.h"
-#include "synth/types/synth_mode.h"
 
 #include <array>
 #include <cstddef>
@@ -24,6 +23,8 @@
 #include <utility>
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.types;
 
 using namespace deluge;
 namespace ip = deluge::instruments::classic::param;

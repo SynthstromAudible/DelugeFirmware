@@ -18,14 +18,14 @@
 #pragma once
 
 #include "synth/sources/source_slot.h"
-#include "synth/types/limits.h"
 import std;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
 /// One unison part's source slots, the same in every synth mode: FM's per-part modulator state lives in FMEngine.
 struct UnisonPart {
-	std::array<SourceSlot, kNumSources> slots;
+	std::array<SourceSlot, instruments::classic::types::kNumSources> slots;
 };
 
 } // namespace deluge::synth

@@ -44,11 +44,11 @@
 #include "synth/modulation/envelope_state.h"
 #include "synth/modulation/lfo_state.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/osc_type.h"
 #include "synth/voice/voicing_state.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
+import deluge.instruments.classic.types;
 
 namespace deluge::instruments::classic::schema::detail {
 
@@ -84,13 +84,13 @@ inline constexpr sch::ScalarCodec kLinearInterpolation = sch::scalar_codec_of<&w
 inline constexpr sch::ScalarCodec kSyncType = plugin::kSyncTypeCodec<plugin::SyncType>;
 
 // A virtual-analog shape and an input channel are written as the oscillator type words that name them.
-static_assert(std::to_underlying(synth::VaShape::Supersaw) == std::to_underlying(synth::OscType::Supersaw));
+static_assert(std::to_underlying(synth::VaShape::Supersaw) == std::to_underlying(types::OscType::Supersaw));
 inline constexpr std::span<const std::string_view> kVaShapeWords =
     std::span<const std::string_view>{setting_rows::kOscTypes}.first(std::to_underlying(synth::VaShape::Supersaw) + 1);
-static_assert(std::to_underlying(synth::OscType::InputR) == std::to_underlying(synth::OscType::InputL) + 1
-              && std::to_underlying(synth::OscType::InputStereo) == std::to_underlying(synth::OscType::InputL) + 2);
+static_assert(std::to_underlying(types::OscType::InputR) == std::to_underlying(types::OscType::InputL) + 1
+              && std::to_underlying(types::OscType::InputStereo) == std::to_underlying(types::OscType::InputL) + 2);
 inline constexpr std::span<const std::string_view> kInputChannelWords =
-    std::span<const std::string_view>{setting_rows::kOscTypes}.subspan(std::to_underlying(synth::OscType::InputL), 3);
+    std::span<const std::string_view>{setting_rows::kOscTypes}.subspan(std::to_underlying(types::OscType::InputL), 3);
 
 // A pitch: its tuning, and the phase a note retriggers at (none: it runs free) as its raw word. The phase row's
 // range is the menu's signed view of that word, so the field keeps the word's own.

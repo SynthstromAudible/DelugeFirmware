@@ -11,10 +11,6 @@
 
 #include "fake_voice_ports.h"
 #include "synth/matrix/matrix_block.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/voice.h"
@@ -31,10 +27,12 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.synth.voice;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth::test {
 
 namespace params = deluge::modulation::params;
+using namespace deluge::instruments::classic::types;
 
 constexpr int32_t kBlock = SSI_TX_BUFFER_NUM_SAMPLES;
 constexpr int32_t kMin = std::numeric_limits<int32_t>::min();

@@ -15,14 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.instruments.classic.types:osc_type;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::types {
 
 /// @brief The oscillator sources a sound has.
-inline constexpr size_t kSourceCount = 2;
+constexpr size_t kSourceCount = 2;
 
 /// @brief A source's oscillator.
 enum class OscType : uint8_t {
@@ -41,4 +41,4 @@ enum class OscType : uint8_t {
 	InputStereo,
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::types

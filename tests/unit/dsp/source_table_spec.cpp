@@ -37,8 +37,6 @@
 #include "synth/sources/va/virtual_analog_source.h"
 #include "synth/sources/wavetable/wavetable_source.h"
 #include "synth/table_rows.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
 
 #include "support/spec_main.h"
@@ -46,8 +44,11 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.osc;
+import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+
+using namespace deluge::instruments::classic::types;
 
 namespace {
 

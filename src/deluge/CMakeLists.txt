@@ -145,6 +145,7 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_controls # the gold knobs' focus
     deluge_plugin_types # the host–plugin contract's data-only types
     deluge_plugin # the host–plugin contract's interface
+    deluge_instruments_classic_public # the Deluge instrument's public modules (definitions_cxx.hpp imports its words)
     deluge_instruments_classic # the Deluge instrument's state, words and codec
     deluge_instruments_modern # the modern instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec

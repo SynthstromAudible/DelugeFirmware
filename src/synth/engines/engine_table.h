@@ -20,8 +20,8 @@
 #include "synth/engines/engine_state.h"
 #include "synth/sources/source_state.h"
 #include "synth/table_rows.h"
-#include "synth/types/synth_mode.h"
 import std;
+import deluge.instruments.classic.types;
 
 /// @file
 /// @brief The engines a sound renders with, one row each: the voice's engine set and its lookup by mode, the saved
@@ -39,7 +39,7 @@ class Dx7Engine;
 struct SubtractiveRow {
 	using Engine = SubtractiveEngine;
 	using State = SubtractiveState;
-	static constexpr SynthMode kMode = SynthMode::Subtractive;
+	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Subtractive;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
 };
 
@@ -47,7 +47,7 @@ struct SubtractiveRow {
 struct RingModRow {
 	using Engine = RingModEngine;
 	using State = RingModState;
-	static constexpr SynthMode kMode = SynthMode::Ringmod;
+	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Ringmod;
 	static constexpr bool kHoldsOscillators = true; ///< its state is the two oscillator slots
 };
 
@@ -55,7 +55,7 @@ struct RingModRow {
 struct FmRow {
 	using Engine = FMEngine;
 	using State = FmState;
-	static constexpr SynthMode kMode = SynthMode::Fm;
+	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Fm;
 	static constexpr bool kHoldsOscillators = false; ///< its carriers keep only the slots' pitch
 };
 
@@ -63,7 +63,7 @@ struct FmRow {
 struct Dx7Row {
 	using Engine = Dx7Engine;
 	using State = Dx7State;
-	static constexpr SynthMode kMode = SynthMode::Dx7;
+	static constexpr instruments::classic::types::SynthMode kMode = instruments::classic::types::SynthMode::Dx7;
 	static constexpr bool kHoldsOscillators = false; ///< it plays no oscillator slot's source
 };
 
@@ -108,14 +108,14 @@ using EngineState = detail::StatesOf<EngineRows>::type;
 /// @brief Whether @p mode's engine plays the two oscillator slots' sources: a held wave is built, and a ported source
 /// sounds, only then.
 /// @return True for subtractive and ring-mod.
-[[nodiscard]] constexpr bool holds_oscillators(SynthMode mode) noexcept {
+[[nodiscard]] constexpr bool holds_oscillators(instruments::classic::types::SynthMode mode) noexcept {
 	return find_row<EngineRows>([&]<class Row>(Row) { return Row::kMode == mode && Row::kHoldsOscillators; });
 }
 
 /// @brief The mode whose engine @p state is.
 /// @return The row's mode.
-[[nodiscard]] constexpr SynthMode mode_of(const EngineState& state) noexcept {
-	SynthMode mode = std::tuple_element_t<0, EngineRows>::kMode;
+[[nodiscard]] constexpr instruments::classic::types::SynthMode mode_of(const EngineState& state) noexcept {
+	instruments::classic::types::SynthMode mode = std::tuple_element_t<0, EngineRows>::kMode;
 	(void)find_row<EngineRows>([&]<class Row>(Row) {
 		if (!std::holds_alternative<typename Row::State>(state)) {
 			return false;
@@ -141,7 +141,7 @@ using EngineState = detail::StatesOf<EngineRows>::type;
 /// @param mode The synth mode.
 /// @param dual The two slots.
 /// @return The engine state.
-[[nodiscard]] inline EngineState dual_state_for(SynthMode mode, DualSourceState dual) {
+[[nodiscard]] inline EngineState dual_state_for(instruments::classic::types::SynthMode mode, DualSourceState dual) {
 	std::optional<EngineState> state;
 	(void)find_row<EngineRows>([&]<class Row>(Row) {
 		if constexpr (Row::kHoldsOscillators) {

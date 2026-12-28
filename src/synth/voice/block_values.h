@@ -17,10 +17,10 @@
 #pragma once
 
 #include "synth/modulation/patch_source.h"
-#include "synth/types/limits.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.filter;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -43,8 +43,9 @@ struct BlockValues {
 	bool has_filters{}; ///< The sound's filters can run at all
 
 	/// The MPE dimensions whose sound-level value changed this block
-	std::bitset<kNumExpressionDimensions> expression_sources_changed_at_synth_level;
-	std::array<int32_t, kNumExpressionDimensions> monophonic_expression_values{}; ///< The sound's own MPE values
+	std::bitset<instruments::classic::types::kNumExpressionDimensions> expression_sources_changed_at_synth_level;
+	std::array<int32_t, instruments::classic::types::kNumExpressionDimensions>
+	    monophonic_expression_values{}; ///< The sound's own MPE values
 
 	uint8_t clipping_amount{}; ///< The output stage's saturation amount, 0 for none
 
@@ -62,7 +63,7 @@ struct BlockValues {
 	bool note_tails_allowed{};
 
 	/// Each source can sound at all at the sound's settings.
-	std::array<bool, kNumSources> source_ever_active{};
+	std::array<bool, instruments::classic::types::kNumSources> source_ever_active{};
 
 	/// The noise source can sound, which keeps a voice whose oscillators have all ended alive.
 	bool noise_volume_contains_something{};
@@ -76,7 +77,7 @@ struct BlockValues {
 	int32_t portamento{};
 
 	/// Each source sounds at the sound's current levels: the subtractive engine renders only those.
-	std::array<bool, kNumSources> source_active_currently{};
+	std::array<bool, instruments::classic::types::kNumSources> source_active_currently{};
 };
 
 } // namespace deluge::synth

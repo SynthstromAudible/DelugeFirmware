@@ -27,14 +27,13 @@
 #include "synth/sources/supersaw/supersaw_source.h"
 #include "synth/sources/va/virtual_analog_source.h"
 #include "synth/sources/wavetable/wavetable_source.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
 import deluge.synth.engine;
+import deluge.instruments.classic.types;
 
 using namespace deluge;
 
@@ -53,8 +52,9 @@ EngineRenderResult RingModEngine::render(const EngineBlock& block) {
 	const DualSourceControls& c = block.dual();
 	const bool stereo_unison = c.stereo_unison;
 
-	const std::array<int32_t, kNumSources> wave_index_increments = DualSourceEngine::wave_index_increments(block);
-	std::array<dsp::UQ<32>, kMaxNumVoicesUnison> sync_pos{};
+	const std::array<int32_t, instruments::classic::types::kNumSources> wave_index_increments =
+	    DualSourceEngine::wave_index_increments(block);
+	std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison> sync_pos{};
 	if (cfg.doing_osc_sync) {
 		sync_pos = capture_sync(block);
 	}
@@ -68,8 +68,9 @@ EngineRenderResult RingModEngine::render(const EngineBlock& block) {
 	return EngineRenderResult{.did_stereo_buffer = stereo_unison};
 }
 
-void RingModEngine::render_parts(const EngineBlock& block, const std::array<dsp::UQ<32>, kMaxNumVoicesUnison>& sync_pos,
-                                 const std::array<int32_t, kNumSources>& wave_index_increments) {
+void RingModEngine::render_parts(
+    const EngineBlock& block, const std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>& sync_pos,
+    const std::array<int32_t, instruments::classic::types::kNumSources>& wave_index_increments) {
 	const BlockValues& cfg = *block.values;
 	const DualSourceControls& c = block.dual();
 	const bool stereo_unison = c.stereo_unison;
@@ -83,14 +84,14 @@ void RingModEngine::render_parts(const EngineBlock& block, const std::array<dsp:
 
 		// The two sources' phase increments. One too high abandons every remaining unison part: the parts ascend in
 		// frequency, so the rest are too high as well.
-		std::array<dsp::UQ<32>, kNumSources> phase_increments{};
-		for (int32_t s = 0; s < kNumSources; s++) {
+		std::array<dsp::UQ<32>, instruments::classic::types::kNumSources> phase_increments{};
+		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			phase_increments[s] = block.parts[u].slots[s].phase_increment_stored_value;
 		}
 
 		// If overall pitch adjusted...
 		if (c.overall_pitch_adjust != dsp::Q<24>::one()) {
-			for (int32_t s = 0; s < kNumSources; s++) {
+			for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 				if (!adjust_pitch(phase_increments[s], c.overall_pitch_adjust)) {
 					return;
 				}
@@ -98,14 +99,14 @@ void RingModEngine::render_parts(const EngineBlock& block, const std::array<dsp:
 		}
 
 		// If individual source pitch adjusted...
-		for (int32_t s = 0; s < kNumSources; s++) {
+		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			if (!adjust_pitch(phase_increments[s], c.pitch_adjust[s])) {
 				return;
 			}
 		}
 
-		std::array<RingSource, kNumSources> ring_mod_sources{};
-		for (int32_t s = 0; s < kNumSources; s++) {
+		std::array<RingSource, instruments::classic::types::kNumSources> ring_mod_sources{};
+		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			// The pulse width only matters to a square wave, but is cheap to work out for any
 			const auto pulse_width = static_cast<int32_t>(pulse_width_from(c.phase_width[s]));
 
@@ -136,7 +137,8 @@ namespace {
 }
 } // namespace
 
-dsp::Q<31> RingModEngine::level(bool has_filters, dsp::Q<28> filter_gain, OscType source0, OscType source1) {
+dsp::Q<31> RingModEngine::level(bool has_filters, dsp::Q<28> filter_gain, instruments::classic::types::OscType source0,
+                                instruments::classic::types::OscType source1) {
 	using dsp::Q;
 	// 2^27, times the gain rounded to Q27 and back at Q31. Each step saturates: two wavetables or supersaws reach full
 	// scale unfiltered, and the resonant ladders' compensation passes it.
@@ -145,11 +147,13 @@ dsp::Q<31> RingModEngine::level(bool has_filters, dsp::Q<28> filter_gain, OscTyp
 		amplitude = as_sat<Q<31>>(mul_r(amplitude, filter_gain));
 	}
 	// Sine and triangle waves come out bigger in fixed-amplitude rendering, so the others are compensated
-	for (const OscType type : {source0, source1}) {
-		if (type == OscType::Saw || type == OscType::AnalogSaw2) {
+	for (const instruments::classic::types::OscType type : {source0, source1}) {
+		if (type == instruments::classic::types::OscType::Saw
+		    || type == instruments::classic::types::OscType::AnalogSaw2) {
 			amplitude = scale_shl_sat<1>(amplitude);
 		}
-		else if (type == OscType::Wavetable || type == OscType::Supersaw) {
+		else if (type == instruments::classic::types::OscType::Wavetable
+		         || type == instruments::classic::types::OscType::Supersaw) {
 			amplitude = scale_shl_sat<2>(amplitude);
 		}
 	}
@@ -166,8 +170,8 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 	using dsp::Q;
 	const Q<31> amplitude_for_ring_mod = level(has_filters, filter_gain, src0.osc_type, src1.osc_type);
 
-	const std::array<const RingSource*, kNumSources> sources{&src0, &src1};
-	const std::array<dsp::Q<31>*, kNumSources> scratch{scratch0, scratch1};
+	const std::array<const RingSource*, instruments::classic::types::kNumSources> sources{&src0, &src1};
+	const std::array<dsp::Q<31>*, instruments::classic::types::kNumSources> scratch{scratch0, scratch1};
 
 	for (int32_t s = 0; s < 2; s++) {
 		// Source 0 can never be the synced (slave) oscillator — it is the master.

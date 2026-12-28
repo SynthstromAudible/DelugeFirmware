@@ -32,9 +32,9 @@
 #include "hid/button.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/types/synth_mode.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
 
 namespace deluge::gui::ui {
 
@@ -156,7 +156,8 @@ std::optional<SelectedIndicators> select_automation_param(const project::PluginP
 /// @param mode   The sound's synth mode; none for an owner that is no sound, whose targets all stand.
 /// @param target The shortcut's or entry's param.
 /// @return The param offered, or nullopt.
-[[nodiscard]] std::optional<project::ParamTarget> automation_offered(std::optional<deluge::synth::SynthMode> mode,
-                                                                     const project::ParamTarget& target);
+[[nodiscard]] std::optional<project::ParamTarget>
+automation_offered(std::optional<deluge::instruments::classic::types::SynthMode> mode,
+                   const project::ParamTarget& target);
 
 } // namespace deluge::gui::ui

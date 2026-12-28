@@ -12,7 +12,6 @@
 #include "project/instrument_slot.h"
 #include "project/kit_row_address.h"
 #include "project/param_address.h"
-#include "synth/types/synth_mode.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/page.h"
 #include "ui/controls/pages.h"
@@ -39,6 +38,8 @@
 #include "support/matchers/contract_matchers.h"
 
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.types;
 
 using deluge::test::matchers::calling;
 

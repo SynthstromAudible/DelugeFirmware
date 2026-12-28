@@ -58,7 +58,6 @@
 #include "support/current_song.h"
 #include "support/main_numbering.h"
 #include "synth/modulation/cable.h"
-#include "synth/types/synth_mode.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -75,6 +74,8 @@
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.instruments.classic.types;
 
 namespace {
 

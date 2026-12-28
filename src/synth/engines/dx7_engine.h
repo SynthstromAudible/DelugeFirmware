@@ -20,12 +20,12 @@
 #include "synth/sources/backend.h"
 #include "synth/sources/dx7/dx7_source.h"
 #include "synth/sources/dx7/dx_voice_port.h"
-#include "synth/types/limits.h"
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.synth.engine;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -64,7 +64,7 @@ private:
 		dsp::UQ<32> phase_increment{}; ///< The part's pitch
 		bool active{};                 ///< The part sounds
 	};
-	std::array<Part, kMaxNumVoicesUnison> parts_{};
+	std::array<Part, instruments::classic::types::kMaxNumVoicesUnison> parts_{};
 };
 
 } // namespace deluge::synth

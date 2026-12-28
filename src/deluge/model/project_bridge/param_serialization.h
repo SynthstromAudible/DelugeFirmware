@@ -20,9 +20,9 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "synth/modulation/cable.h"
-#include "synth/types/synth_mode.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
 
 #include "project/param_automation.h"
 
@@ -182,7 +182,7 @@ bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, b
 void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatched,
                           std::span<const deluge::synth::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation,
-                          const DocParamSet* arp, deluge::synth::SynthMode mode);
+                          const DocParamSet* arp, deluge::instruments::classic::types::SynthMode mode);
 
 /// @brief Write the `<patchCables>` block from the document's patch cables, byte-identical to
 /// `PatchCableSet::writePatchCablesToFile` (including the depth-controlling / range-cable nesting).

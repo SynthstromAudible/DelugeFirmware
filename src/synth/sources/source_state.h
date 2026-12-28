@@ -18,11 +18,11 @@
 #pragma once
 
 #include "plugin/types/interpolation_mode.h"
-#include "synth/types/sample_repeat_mode.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -86,7 +86,7 @@ struct WavetableState {
 
 /// @brief How a sample oscillator plays its ranges.
 struct SamplePlayback {
-	SampleRepeatMode repeat_mode{SampleRepeatMode::Cut};
+	instruments::classic::types::SampleRepeatMode repeat_mode{instruments::classic::types::SampleRepeatMode::Cut};
 	int8_t time_stretch_amount{0};
 	plugin::InterpolationMode interpolation{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{false};

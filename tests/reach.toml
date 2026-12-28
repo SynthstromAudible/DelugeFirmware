@@ -1753,6 +1753,14 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/instruments/classic/state_access.h" = "all"
 "src/instruments/classic/state_rules.cpp" = { except = ["corpus-guard"] }
 "src/instruments/classic/state_rules.h" = { except = ["corpus-guard"] }
+"src/instruments/classic/types.cppm" = "all"
+"src/instruments/classic/types/lfo_type.cppm" = "all"
+"src/instruments/classic/types/limits.cppm" = "all"
+"src/instruments/classic/types/midi_characteristic.cppm" = "all"
+"src/instruments/classic/types/osc_type.cppm" = "all"
+"src/instruments/classic/types/polyphony_mode.cppm" = "all"
+"src/instruments/classic/types/sample_repeat_mode.cppm" = "all"
+"src/instruments/classic/types/synth_mode.cppm" = "all"
 "src/instruments/classic/voice_pool.h" = "all"
 "src/instruments/classic/words.h" = "all"
 "src/instruments/modern/audio/pool.cppm" = { except = ["corpus-guard"] }
@@ -2177,13 +2185,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/synth/sources/wavetable/wavetable_source.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "clock-input", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "recorder-roundtrip", "sample-collect-channel", "settings-channel", "staging-release", "ui-menu-dump", "ui-timer-deadline", "xml-replay-diff"] }
 "src/synth/sources/wavetable/wavetable_source.h" = { except = ["corpus-guard"] }
 "src/synth/table_rows.h" = "all"
-"src/synth/types/lfo_type.h" = "all"
-"src/synth/types/limits.h" = "all"
-"src/synth/types/midi_characteristic.h" = "all"
-"src/synth/types/osc_type.h" = "all"
-"src/synth/types/polyphony_mode.h" = "all"
-"src/synth/types/sample_repeat_mode.h" = "all"
-"src/synth/types/synth_mode.h" = "all"
 "src/synth/voice.cppm" = "all"
 "src/synth/voice/block.cppm" = "all"
 "src/synth/voice/block_values.h" = "all"

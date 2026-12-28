@@ -22,15 +22,11 @@
 #include "synth/modulation/envelope_state.h"
 #include "synth/modulation/lfo_state.h"
 #include "synth/sources/source_state.h" // kFreeRunningPhase
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/polyphony_mode.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/unison.h"
 
 import std.compat;
 import deluge.dsp.fixed.pitch;
+import deluge.instruments.classic.types;
 
 /// @file
 /// @brief A sound's settings as its voices play them.
@@ -40,7 +36,7 @@ namespace deluge::synth {
 /// @brief How a sound's voices are allocated and tuned.
 struct Voicing {
 	plugin::VoicePriority priority{plugin::VoicePriority::Medium}; ///< ranks the sound's voices for stealing
-	PolyphonyMode polyphony{PolyphonyMode::Poly};
+	instruments::classic::types::PolyphonyMode polyphony{instruments::classic::types::PolyphonyMode::Poly};
 	uint8_t max_voices{8};
 	int16_t transpose{0};      ///< the master transpose, semitones
 	int8_t cents{0};           ///< the master fine tune, −50..50
@@ -62,11 +58,12 @@ struct ModulatorSettings {
 
 /// @brief What the engines read: the mode, oscillator sync, each oscillator's retrigger phase, and FM's modulators.
 struct EngineSettings {
-	SynthMode mode{SynthMode::Subtractive};
+	instruments::classic::types::SynthMode mode{instruments::classic::types::SynthMode::Subtractive};
 	bool osc_sync{false};
 	/// Each oscillator's retrigger phase, a fraction of 2^32; kFreeRunningPhase = free-running
-	std::array<uint32_t, kNumSources> osc_retrigger_phase{kFreeRunningPhase, kFreeRunningPhase};
-	std::array<ModulatorSettings, kNumModulators> modulators{
+	std::array<uint32_t, instruments::classic::types::kNumSources> osc_retrigger_phase{kFreeRunningPhase,
+	                                                                                   kFreeRunningPhase};
+	std::array<ModulatorSettings, instruments::classic::types::kNumModulators> modulators{
 	    ModulatorSettings{}, ModulatorSettings{.transpose = -12, .cents = 0, .tune = {}, .retrigger_phase = 0}};
 	bool modulator1_to_modulator0{false}; ///< FM: modulator 1 modulates modulator 0 rather than the carriers
 	bool operator==(const EngineSettings&) const = default;
@@ -74,11 +71,12 @@ struct EngineSettings {
 
 /// @brief One oscillator's playback settings, as its voices play them.
 struct SourceConfig {
-	OscType osc_type{OscType::Square}; ///< what the oscillator plays
-	int32_t transpose{0};              ///< semitones; a sample oscillator's ranges carry their own
-	int32_t cents{0};                  ///< a sample oscillator's ranges carry their own
-	dsp::fixed::FineTune tune;         ///< the cents as a phase-increment multiplier
-	SampleRepeatMode repeat_mode{SampleRepeatMode::Cut};
+	instruments::classic::types::OscType osc_type{
+	    instruments::classic::types::OscType::Square}; ///< what the oscillator plays
+	int32_t transpose{0};                              ///< semitones; a sample oscillator's ranges carry their own
+	int32_t cents{0};                                  ///< a sample oscillator's ranges carry their own
+	dsp::fixed::FineTune tune;                         ///< the cents as a phase-increment multiplier
+	instruments::classic::types::SampleRepeatMode repeat_mode{instruments::classic::types::SampleRepeatMode::Cut};
 	int32_t time_stretch_amount{0}; ///< a stretched sample's speed offset
 	plugin::InterpolationMode interpolation_mode{plugin::InterpolationMode::Linear};
 	bool pitch_and_speed_independent{false};
@@ -97,11 +95,13 @@ struct Dx7Config {
 struct SoundConfig {
 	Voicing voicing;
 	EngineSettings engine;
-	std::array<LfoState, kLfoSlots>
+	std::array<LfoState, instruments::classic::types::kLfoSlots>
 	    lfos{}; ///< each LFO's wave and sync; LFO1 and LFO3 run per sound, 2 and 4 per voice
-	std::array<SourceConfig, kNumSources> sources{};      ///< each oscillator's playback settings
-	Dx7Config dx7;                                        ///< the DX7 engine's pitch (DX7 mode)
-	std::array<EnvelopeState, kNumEnvelopes> envelopes{}; ///< each envelope's mode, curve and follow input
+	std::array<SourceConfig, instruments::classic::types::kNumSources>
+	    sources{}; ///< each oscillator's playback settings
+	Dx7Config dx7; ///< the DX7 engine's pitch (DX7 mode)
+	std::array<EnvelopeState, instruments::classic::types::kNumEnvelopes>
+	    envelopes{}; ///< each envelope's mode, curve and follow input
 	bool operator==(const SoundConfig&) const = default;
 };
 

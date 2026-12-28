@@ -19,8 +19,6 @@
 // voice-priority count, each with the value the app has always used.
 #include "plugin/types/voice_priority.h"
 #include "synth/modulation/patch_source.h"
-#include "synth/types/limits.h"
-#include "synth/types/midi_characteristic.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -30,9 +28,11 @@
 #include <cppspec.hpp>
 
 import deluge.dsp.fixed.sample_read;
+import deluge.instruments.classic.types;
 
 namespace {
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::types;
 using namespace deluge::dsp::fixed::sample_read;
 
 // clang-format off

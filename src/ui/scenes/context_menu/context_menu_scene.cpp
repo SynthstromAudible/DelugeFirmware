@@ -55,11 +55,11 @@
 #include "ui/widgets/oled/popup.h"
 
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/words.h"
 #include "project/audio_input.h"
 #include "project/setting_group.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
 import deluge.ui.l10n.id;
 
 import deluge.music.core;
@@ -874,7 +874,8 @@ size_t sample_browser_synth_options(const menu::MenuContext& ctx, bool is_folder
 	const deluge::instruments::classic::SoundState* state =
 	    ctx.ports.sound != nullptr && ctx.addresses.slot ? ctx.ports.sound->sound_state(*ctx.addresses.slot) : nullptr;
 	const bool ringmod =
-	    state != nullptr && deluge::instruments::classic::synth_mode(*state) == synth::SynthMode::Ringmod;
+	    state != nullptr
+	    && deluge::instruments::classic::synth_mode(*state) == instruments::classic::types::SynthMode::Ringmod;
 	const bool available[] = {!ringmod, !is_folder && !ringmod, !is_folder, !is_folder};
 	size_t n = 0;
 	for (uint8_t i = 0; i < std::size(available) && n < out.size(); i++) {

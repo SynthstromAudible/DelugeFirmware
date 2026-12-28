@@ -18,11 +18,11 @@
 #include "synth/engines/engine_controls.h"
 #include "synth/engines/source_levels.h"
 #include "synth/sources/backend.h"
-#include "synth/types/limits.h"
 #include "synth/voice/block_values.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.synth.engine;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -34,8 +34,8 @@ EngineRenderResult SubtractiveEngine::render(const EngineBlock& block) {
 
 	// Each source's amplitude, with the filters' gain folded in when there are filters; the voice's overall amplitude
 	// is applied after the filters.
-	std::array<dsp::Q<31>, kNumSources> source_amplitudes{};
-	for (int32_t s = 0; s < kNumSources; s++) {
+	std::array<dsp::Q<31>, instruments::classic::types::kNumSources> source_amplitudes{};
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		// The volume at Q27: times the filters' gain rounded, or a sixteenth unfiltered. The Q27 word is the source's
 		// level as the oscillators' VCAs take it
 		const dsp::Q<31> volume = c.volume[s];
@@ -53,7 +53,7 @@ EngineRenderResult SubtractiveEngine::render(const EngineBlock& block) {
 	// First the mono sources, noting the stereo ones. Source 0 renders, at least its phase, when it is the osc-sync
 	// master.
 	uint32_t sources_to_render_in_stereo = 0;
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		const bool renders = cfg.source_active_currently[s] || (s == 0 && cfg.doing_osc_sync);
 		if (!renders) {
 			continue;
@@ -79,7 +79,7 @@ EngineRenderResult SubtractiveEngine::render(const EngineBlock& block) {
 		}
 
 		// Osc sync still applies: with stereo unison spread, both sources come here (see VoiceBlock::source_in_stereo)
-		for (int32_t s = 0; s < kNumSources; s++) {
+		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			if ((sources_to_render_in_stereo & (1 << s)) != 0u) {
 				unison_part_became_inactive |= render_one(block, pass, s, true);
 			}
@@ -94,8 +94,9 @@ EngineRenderResult SubtractiveEngine::render(const EngineBlock& block) {
 	return result;
 }
 
-SubtractiveEngine::Pass SubtractiveEngine::begin(const EngineBlock& block,
-                                                 const std::array<dsp::Q<31>, kNumSources>& source_amplitudes) {
+SubtractiveEngine::Pass
+SubtractiveEngine::begin(const EngineBlock& block,
+                         const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>& source_amplitudes) {
 	const DualSourceControls& c = block.dual();
 	SourceLevels& levels = *block.levels;
 
@@ -104,7 +105,7 @@ SubtractiveEngine::Pass SubtractiveEngine::begin(const EngineBlock& block,
 		levels.amplitudes_last_time = source_amplitudes;
 	}
 	Pass pass{.amplitudes = levels.amplitudes_last_time};
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		pass.amplitude_increments[s] =
 		    dsp::ramp_step(levels.amplitudes_last_time[s], source_amplitudes[s], block.num_samples);
 	}

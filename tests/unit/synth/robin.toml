@@ -3,4 +3,4 @@
 only = ["native", "mac"]
 sources = ["**/*_spec.cpp"]
 include_dirs = ["../../../src/deluge"]
-deps = ["synth"]
+deps = ["synth", "instruments_classic_public"]

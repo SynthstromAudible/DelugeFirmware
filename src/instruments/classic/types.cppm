@@ -15,19 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief deluge.instruments.classic.types: The Deluge instrument's words: oscillator and synth modes, polyphony, LFO
+/// and sample repeat types, MIDI characteristics and the instrument's counts.
+export module deluge.instruments.classic.types;
 
-import std.compat;
-
-namespace deluge::synth {
-
-/// @brief How a sound shares voices among its notes.
-enum class PolyphonyMode : uint8_t {
-	Auto,
-	Poly,
-	Mono,
-	Legato,
-	Choke,
-};
-
-} // namespace deluge::synth
+export import :lfo_type;
+export import :limits;
+export import :midi_characteristic;
+export import :osc_type;
+export import :polyphony_mode;
+export import :sample_repeat_mode;
+export import :synth_mode;

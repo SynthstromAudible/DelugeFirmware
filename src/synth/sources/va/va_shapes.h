@@ -17,9 +17,9 @@
 #pragma once
 
 #include "synth/sources/source_blocks.h" // BlockControls
-#include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth::va_shape {
 
@@ -122,13 +122,13 @@ public:
 
 /// @brief Whether @p type is one of the six virtual-analog waves (the first OscType entries, up to AnalogSaw2);
 /// Wavetable, Sample, Dx7 and the inputs are not. Decides whether a source's phase lives in the VA engine.
-[[nodiscard]] bool is_virtual_analog(OscType type);
+[[nodiscard]] bool is_virtual_analog(instruments::classic::types::OscType type);
 
 /// @brief The VA wave for @p type. Only meaningful when @ref is_virtual_analog; anything else maps to Sine.
-[[nodiscard]] Wave wave_for(OscType type);
+[[nodiscard]] Wave wave_for(instruments::classic::types::OscType type);
 
 /// @brief The phase at which @p type's wave crosses zero rising, UQ0.32: a quarter turn for the triangle, 0 otherwise.
-[[nodiscard]] uint32_t initial_phase_for_zero(OscType type);
+[[nodiscard]] uint32_t initial_phase_for_zero(instruments::classic::types::OscType type);
 
 /// @brief A render phase and increment rewritten for pulse-width-as-sync.
 struct PulseRewrite {

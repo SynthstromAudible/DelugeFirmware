@@ -1,17 +1,17 @@
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/lfo_state.h"
-#include "synth/types/lfo_type.h"
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 
 namespace {
 using deluge::dsp::UQ;
 
-UQ<32> get_lfo_initial_phase_for_negative_extreme(deluge::synth::LFOType wave_type) {
+UQ<32> get_lfo_initial_phase_for_negative_extreme(deluge::instruments::classic::types::LFOType wave_type) {
 	switch (wave_type) {
-	case deluge::synth::LFOType::Saw:
+	case deluge::instruments::classic::types::LFOType::Saw:
 		return deluge::dsp::uq<32>(0.5); // half a cycle
 
-	case deluge::synth::LFOType::Sine:
+	case deluge::instruments::classic::types::LFOType::Sine:
 		return deluge::dsp::uq<32>(0.75); // three quarters of a cycle
 
 	default:
@@ -21,9 +21,9 @@ UQ<32> get_lfo_initial_phase_for_negative_extreme(deluge::synth::LFOType wave_ty
 	}
 }
 
-UQ<32> get_lfo_initial_phase_for_zero(deluge::synth::LFOType wave_type) {
+UQ<32> get_lfo_initial_phase_for_zero(deluge::instruments::classic::types::LFOType wave_type) {
 	switch (wave_type) {
-	case deluge::synth::LFOType::Triangle:
+	case deluge::instruments::classic::types::LFOType::Triangle:
 		return deluge::dsp::uq<32>(0.25); // a quarter of a cycle
 
 	default:
@@ -32,29 +32,29 @@ UQ<32> get_lfo_initial_phase_for_zero(deluge::synth::LFOType wave_type) {
 }
 } // namespace
 
-void LFO::emplace_wave(deluge::synth::LFOType type) {
+void LFO::emplace_wave(deluge::instruments::classic::types::LFOType type) {
 	// Force a fresh wave of the requested type — its accumulators (hold/target/speed) start zeroed.
 	// Order mirrors the LFOType enum so wave_.index() == static_cast<size_t>(type).
 	switch (type) {
-	case deluge::synth::LFOType::Sine:
+	case deluge::instruments::classic::types::LFOType::Sine:
 		wave_.emplace<lfo_wave::Sine>();
 		break;
-	case deluge::synth::LFOType::Triangle:
+	case deluge::instruments::classic::types::LFOType::Triangle:
 		wave_.emplace<lfo_wave::Triangle>();
 		break;
-	case deluge::synth::LFOType::Square:
+	case deluge::instruments::classic::types::LFOType::Square:
 		wave_.emplace<lfo_wave::Square>();
 		break;
-	case deluge::synth::LFOType::Saw:
+	case deluge::instruments::classic::types::LFOType::Saw:
 		wave_.emplace<lfo_wave::Saw>();
 		break;
-	case deluge::synth::LFOType::SampleAndHold:
+	case deluge::instruments::classic::types::LFOType::SampleAndHold:
 		wave_.emplace<lfo_wave::SampleHold>();
 		break;
-	case deluge::synth::LFOType::RandomWalk:
+	case deluge::instruments::classic::types::LFOType::RandomWalk:
 		wave_.emplace<lfo_wave::RandomWalk>();
 		break;
-	case deluge::synth::LFOType::Warbler:
+	case deluge::instruments::classic::types::LFOType::Warbler:
 		wave_.emplace<lfo_wave::Warbler>();
 		break;
 	}
@@ -77,7 +77,8 @@ void LFO::set_global_initial_phase(const deluge::synth::LfoState& config, bool r
 	else {
 		select_wave(config.shape);
 	}
-	if (config.shape == deluge::synth::LFOType::Sine || config.shape == deluge::synth::LFOType::Triangle) {
+	if (config.shape == deluge::instruments::classic::types::LFOType::Sine
+	    || config.shape == deluge::instruments::classic::types::LFOType::Triangle) {
 		phase_ = get_lfo_initial_phase_for_zero(config.shape);
 	}
 	else {

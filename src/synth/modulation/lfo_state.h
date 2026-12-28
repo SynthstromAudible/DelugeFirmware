@@ -18,13 +18,14 @@
 #pragma once
 
 #include "plugin/types/sync.h"
-#include "synth/types/lfo_type.h"
+
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
 /// @brief What an LFO saves: its shape, and how it follows the song's tempo (level NONE runs free).
 struct LfoState {
-	LFOType shape{LFOType::Triangle};
+	instruments::classic::types::LFOType shape{instruments::classic::types::LFOType::Triangle};
 	plugin::SyncType sync_type{plugin::SyncType::Even};
 	plugin::SyncLevel sync_level{plugin::SyncLevel::None};
 	bool operator==(const LfoState&) const = default;

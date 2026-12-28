@@ -15,16 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.instruments.classic.types:synth_mode;
 
-namespace deluge::synth {
+import std.compat;
 
-/// @brief How a sample source plays past its end.
-enum class SampleRepeatMode {
-	Cut,
-	Once,
-	Loop,
-	Stretch,
+export namespace deluge::instruments::classic::types {
+
+/// @brief How a sound makes its sound: its two sources subtractive, FM or ring-modulated, or a DX7.
+enum class SynthMode : uint8_t {
+	Subtractive,
+	Fm,
+	Ringmod,
+	Dx7, ///< One DX7 voice per unison part in place of the oscillators, through the same filters and amp envelope
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::types

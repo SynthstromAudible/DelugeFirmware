@@ -18,12 +18,12 @@
 #pragma once
 
 #include "synth/modulation/lfo_state.h"
-#include "synth/types/lfo_type.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.bandlimited;
 import deluge.dsp.fixed.osc;
+import deluge.instruments.classic.types;
 
 /// The individual LFO waveform generators.
 ///
@@ -198,7 +198,8 @@ public:
 	/// @param phase_increment per-sample phase step (freq·2^32/sampleRate). The phase accumulates
 	///        `phase_increment * num_samples` across the block.
 	/// @param noise The noise stream the random waves (sample-and-hold, random walk, warbler) draw from.
-	[[gnu::always_inline]] deluge::dsp::Q<31> render(int32_t num_samples, deluge::synth::LFOType wave_type,
+	[[gnu::always_inline]] deluge::dsp::Q<31> render(int32_t num_samples,
+	                                                 deluge::instruments::classic::types::LFOType wave_type,
 	                                                 deluge::dsp::UQ<32> phase_increment,
 	                                                 deluge::dsp::fixed::Cong& noise) {
 		select_wave(wave_type);
@@ -219,10 +220,10 @@ public:
 
 private:
 	// Force a fresh waveform of `type`, resetting its accumulators (note-on / re-sync).
-	void emplace_wave(deluge::synth::LFOType type);
+	void emplace_wave(deluge::instruments::classic::types::LFOType type);
 	// Reseat the waveform only on an actual type change, so SampleAndHold / RandomWalk / Warbler state
 	// persists across same-type render blocks.
-	void select_wave(deluge::synth::LFOType type) {
+	void select_wave(deluge::instruments::classic::types::LFOType type) {
 		if (wave_.index() != static_cast<std::size_t>(type)) {
 			emplace_wave(type);
 		}

@@ -17,11 +17,11 @@
 #include "synth/sources/input/live/live_inputs.h"
 #include "plugin/memory_service.h"
 #include "plugin/types/placement.h"
-#include "synth/types/osc_type.h"
 
 import std;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -49,12 +49,12 @@ void release(plugin::MemoryService& memory, LiveInput<Frame>* input) {
 }
 
 /// @brief The channel of the mono history @p type reads, if it reads one.
-[[nodiscard]] std::optional<InputChannel> mono_channel(OscType type) {
+[[nodiscard]] std::optional<InputChannel> mono_channel(instruments::classic::types::OscType type) {
 	switch (type) {
-	case OscType::InputL:
-	case OscType::InputStereo:
+	case instruments::classic::types::OscType::InputL:
+	case instruments::classic::types::OscType::InputStereo:
 		return InputChannel::Left;
-	case OscType::InputR:
+	case instruments::classic::types::OscType::InputR:
 		return InputChannel::Right;
 	default:
 		return std::nullopt;
@@ -70,13 +70,13 @@ LiveInputStore::~LiveInputStore() {
 	release(*memory_, inputs_.stereo);
 }
 
-LiveInputStore LiveInputStore::for_type(OscType type, plugin::MemoryService& memory) {
+LiveInputStore LiveInputStore::for_type(instruments::classic::types::OscType type, plugin::MemoryService& memory) {
 	LiveInputStore store;
 	store.memory_ = &memory;
 	if (const auto channel = mono_channel(type)) {
 		store.inputs_.mono = make<dsp::Q<31>>(memory, *channel);
 	}
-	if (type == OscType::InputStereo) {
+	if (type == instruments::classic::types::OscType::InputStereo) {
 		store.inputs_.stereo = make<dsp::StereoSample>(memory, InputChannel::Stereo);
 	}
 	if (mono_channel(type)) {
@@ -86,11 +86,11 @@ LiveInputStore LiveInputStore::for_type(OscType type, plugin::MemoryService& mem
 	return store;
 }
 
-bool LiveInputStore::holds_for(OscType type) const {
+bool LiveInputStore::holds_for(instruments::classic::types::OscType type) const {
 	const auto channel = mono_channel(type);
 	const bool mono_held =
 	    channel ? inputs_.mono != nullptr && inputs_.mono->channel() == *channel : inputs_.mono == nullptr;
-	const bool stereo_held = (type == OscType::InputStereo) == (inputs_.stereo != nullptr);
+	const bool stereo_held = (type == instruments::classic::types::OscType::InputStereo) == (inputs_.stereo != nullptr);
 	const bool pool_held = !channel || static_cast<bool>(inputs_.shifters);
 	return mono_held && stereo_held && pool_held;
 }

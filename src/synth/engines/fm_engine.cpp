@@ -25,8 +25,6 @@
 #include "synth/sources/source_slot.h"
 #include "synth/sources/source_state.h"
 #include "synth/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
 #include "synth/voice/sound_config.h"
 #include "util/lookuptables/lookuptables.h" // noteFrequencyTable
 import std.compat;
@@ -37,6 +35,7 @@ import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.osc;
 import deluge.synth.engine;
+import deluge.instruments.classic.types;
 
 using namespace deluge;
 
@@ -383,9 +382,9 @@ bool FMEngine::note_on(const EngineNote& note) {
 	}
 	const int32_t num_unison = note.config->voicing.unison.count;
 	const bool reset = note.reset;
-	const uint32_t initial_phase = va_shape::initial_phase_for_zero(OscType::Sine);
+	const uint32_t initial_phase = va_shape::initial_phase_for_zero(instruments::classic::types::OscType::Sine);
 	for (int32_t u = 0; u < num_unison; u++) {
-		for (int32_t m = 0; m < kNumModulators; m++) {
+		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 			const uint32_t retrigger_phase = note.config->engine.modulators[m].retrigger_phase;
 			if (retrigger_phase != kFreeRunningPhase) {
 				// The retrigger phase's word is the phase it adds
@@ -400,7 +399,7 @@ bool FMEngine::note_on(const EngineNote& note) {
 }
 
 void FMEngine::randomize_part(int32_t u, dsp::fixed::Cong& noise) {
-	for (int32_t m = 0; m < kNumModulators; m++) {
+	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 		modulator_phase_[u][m] = UQ<32>::from_raw(noise.next()); // a random word, a random phase
 	}
 }
@@ -410,8 +409,9 @@ void FMEngine::calculate_phase_increments(const EngineNote& note) {
 
 	const SoundConfig& config = *note.config;
 	const int32_t note_code_with_master_transpose = note.note_code + config.voicing.transpose;
-	const std::array<bool, kNumModulators>& modulator_audible = note.setup->modulator_audible;
-	for (int32_t m = 0; m < kNumModulators; m++) {
+	const std::array<bool, instruments::classic::types::kNumModulators>& modulator_audible =
+	    note.setup->modulator_audible;
+	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 		if (!modulator_audible[m]) {
 			continue;
 		}
@@ -449,7 +449,7 @@ void FMEngine::calculate_phase_increments(const EngineNote& note) {
 	}
 }
 
-void FMEngine::set_levels(std::span<const Q<31>, kNumModulators> modulator_volume) {
+void FMEngine::set_levels(std::span<const Q<31>, instruments::classic::types::kNumModulators> modulator_volume) {
 	std::ranges::copy(modulator_volume, modulator_amplitude_last_time_.begin());
 }
 
@@ -465,13 +465,14 @@ EngineRenderResult FMEngine::render(const EngineBlock& block) {
 	// The unison parts ascend in frequency, so a carrier too high in one is too high in the rest: its amplitude is
 	// knocked to 0 for them all
 	for (int32_t u = 0; u < block.config->voicing.unison.count; u++) {
-		const std::array<UQ<32>, kNumSources> phase_increments = carrier_increments(block, u, pass);
+		const std::array<UQ<32>, instruments::classic::types::kNumSources> phase_increments =
+		    carrier_increments(block, u, pass);
 		render_unison_part(block, u, phase_increments, pass);
 	}
 
 	// The source levels every engine keeps current: the carriers' (0 where too high) and the wavetable indexes
 	block.levels->amplitudes_last_time = pass.source_amplitudes;
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		block.levels->wave_indexes_last_time[s] = c.wave_index[s];
 	}
 	// osc_buffer is always a stereo buffer when the unison is spread
@@ -486,7 +487,7 @@ FMEngine::Pass FMEngine::begin(const EngineBlock& block) const {
 
 	// Each carrier's amplitude, with the voice's worked in: no multiplication per sample at the end. Clipped below
 	// "4" in the oscillators' terms.
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		// The product's word, Q30, is the carrier's level as the operators take it
 		pass.source_amplitudes[s] = dsp::reinterpret_bits<Q<31>>(
 		    clamp_high(mul(c.carrier_volume[s], c.overall_osc_amplitude), scale_shr_floor<4>(Q<30>::max())));
@@ -496,13 +497,13 @@ FMEngine::Pass FMEngine::begin(const EngineBlock& block) const {
 	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
 		levels.amplitudes_last_time = pass.source_amplitudes;
 	}
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		pass.source_amplitude_increments[s] =
 		    dsp::ramp_step(levels.amplitudes_last_time[s], pass.source_amplitudes[s], num_samples);
 	}
 
 	// Whether each modulator sounds this block
-	for (int32_t m = 0; m < kNumModulators; m++) {
+	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 		const Q<31> last = modulator_amplitude_last_time_[m];
 		pass.modulators_active[m] = (c.modulator_volume[m] != Q<31>{} || last != Q<31>{});
 		if (pass.modulators_active[m]) {
@@ -514,10 +515,11 @@ FMEngine::Pass FMEngine::begin(const EngineBlock& block) const {
 	return pass;
 }
 
-std::array<UQ<32>, kNumSources> FMEngine::carrier_increments(const EngineBlock& block, int32_t u, Pass& pass) {
+std::array<UQ<32>, instruments::classic::types::kNumSources> FMEngine::carrier_increments(const EngineBlock& block,
+                                                                                          int32_t u, Pass& pass) {
 	const FmControls& c = block.fm();
-	std::array<UQ<32>, kNumSources> phase_increments{};
-	for (int32_t s = 0; s < kNumSources; s++) {
+	std::array<UQ<32>, instruments::classic::types::kNumSources> phase_increments{};
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		phase_increments[s] = block.parts[u].slots[s].phase_increment_stored_value;
 		const bool too_high =
 		    (c.overall_pitch_adjust != Q<24>::one() && !adjust_pitch(phase_increments[s], c.overall_pitch_adjust));
@@ -525,7 +527,7 @@ std::array<UQ<32>, kNumSources> FMEngine::carrier_increments(const EngineBlock& 
 			pass.source_amplitudes[s] = Q<31>{};
 		}
 	}
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		if (!adjust_pitch(phase_increments[s], c.carrier_pitch_adjust[s])) {
 			pass.source_amplitudes[s] = Q<31>{};
 		}
@@ -533,24 +535,24 @@ std::array<UQ<32>, kNumSources> FMEngine::carrier_increments(const EngineBlock& 
 	return phase_increments;
 }
 
-std::array<UQ<32>, kNumModulators> FMEngine::modulator_increments(const EngineBlock& block, int32_t u,
-                                                                  Pass& pass) const {
+std::array<UQ<32>, instruments::classic::types::kNumModulators>
+FMEngine::modulator_increments(const EngineBlock& block, int32_t u, Pass& pass) const {
 	const FmControls& c = block.fm();
-	std::array<UQ<32>, kNumModulators> increments{};
-	for (int32_t m = 0; m < kNumModulators; m++) {
+	std::array<UQ<32>, instruments::classic::types::kNumModulators> increments{};
+	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 		increments[m] = modulator_phase_increment_[u][m];
 		if (increments[m] == kInactive) {
 			pass.modulators_active[m] = false;
 		}
 	}
 	if (c.overall_pitch_adjust != Q<24>::one()) {
-		for (int32_t m = 0; m < kNumModulators; m++) {
+		for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 			if (pass.modulators_active[m] && !adjust_pitch(increments[m], c.overall_pitch_adjust)) {
 				pass.modulators_active[m] = false;
 			}
 		}
 	}
-	for (int32_t m = 0; m < kNumModulators; m++) {
+	for (int32_t m = 0; m < instruments::classic::types::kNumModulators; m++) {
 		if (pass.modulators_active[m] && !adjust_pitch(increments[m], c.modulator_pitch_adjust[m])) {
 			pass.modulators_active[m] = false;
 		}
@@ -559,11 +561,12 @@ std::array<UQ<32>, kNumModulators> FMEngine::modulator_increments(const EngineBl
 }
 
 bool FMEngine::render_modulators(const EngineBlock& block, int32_t u,
-                                 std::span<const UQ<32>, kNumModulators> increments, const Pass& pass) {
+                                 std::span<const UQ<32>, instruments::classic::types::kNumModulators> increments,
+                                 const Pass& pass) {
 	const FmControls& c = block.fm();
 	const int32_t num_samples = block.num_samples;
 	Q<31>* const modulator_scratch = block.spare_buffers[2];
-	const std::array<bool, kNumModulators>& active = pass.modulators_active;
+	const std::array<bool, instruments::classic::types::kNumModulators>& active = pass.modulators_active;
 
 	// Modulator 1 into a silent modulator 0 sounds nothing
 	const bool into_silent_modulator = block.config->engine.modulator1_to_modulator0 && !active[0];
@@ -616,14 +619,16 @@ bool FMEngine::render_modulators(const EngineBlock& block, int32_t u,
 }
 
 void FMEngine::render_unison_part(const EngineBlock& block, int32_t u,
-                                  std::span<const UQ<32>, kNumSources> phase_increments, Pass& pass) {
+                                  std::span<const UQ<32>, instruments::classic::types::kNumSources> phase_increments,
+                                  Pass& pass) {
 	const FmControls& c = block.fm();
 	const int32_t num_samples = block.num_samples;
 	Q<31>* const osc_buffer = block.osc_buffer;
 
 	// The modulators' increments, with the overall and their own pitch adjust; one too high stops sounding, which
 	// holds for the higher parts after this one
-	const std::array<UQ<32>, kNumModulators> increments = modulator_increments(block, u, pass);
+	const std::array<UQ<32>, instruments::classic::types::kNumModulators> increments =
+	    modulator_increments(block, u, pass);
 
 	Q<31>* fm_osc_buffer = osc_buffer;
 	if (c.stereo_unison) {
@@ -639,7 +644,7 @@ void FMEngine::render_unison_part(const EngineBlock& block, int32_t u,
 	                          && c.carrier_feedback[0] != Q<31>{} && c.carrier_feedback[1] != Q<31>{};
 	if (carrier_pair) {
 		std::array<FeedbackOperator, 2> carriers{};
-		for (int32_t s = 0; s < kNumSources; s++) {
+		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			const SlotPhase& carrier = block.parts[u].slots[s];
 			carriers[s] = {.phase = carrier.osc_pos,
 			               .increment = phase_increments[s],
@@ -654,7 +659,7 @@ void FMEngine::render_unison_part(const EngineBlock& block, int32_t u,
 		else {
 			render_carrier_pair_with_feedback<false>(fm_osc_buffer, num_samples, nullptr, carriers);
 		}
-		for (int32_t s = 0; s < kNumSources; s++) {
+		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			SlotPhase& carrier = block.parts[u].slots[s];
 			carrier.osc_pos = carriers[s].phase;
 			carrier.carrier_feedback = carriers[s].feedback_value;
@@ -662,7 +667,7 @@ void FMEngine::render_unison_part(const EngineBlock& block, int32_t u,
 	}
 
 	// The carriers: frequency-modulated by the modulators, else plain sines
-	for (int32_t s = 0; s < kNumSources && !carrier_pair; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources && !carrier_pair; s++) {
 		if (pass.source_amplitudes[s] == Q<31>{}) {
 			continue;
 		}

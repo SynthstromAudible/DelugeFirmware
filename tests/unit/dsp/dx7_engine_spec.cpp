@@ -15,9 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "modulation/params/param.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
@@ -38,8 +35,11 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+
+using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;
 
 namespace {

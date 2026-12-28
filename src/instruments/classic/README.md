@@ -8,6 +8,15 @@ components' states (`composed_state.h`, `sound_state.h`, `flat_sound_state.h`), 
 sound's record (`record_edit.h`), what its voices read each block (`block_facts.h`) and its voice pool
 (`voice_pool.h`). `deluge_synth.h` is the plugin.
 
+## Public modules
+
+`deluge_instruments_classic_public` holds what the host, the UI and the save format may import of the instrument
+(nothing else of it is theirs to name):
+
+- `deluge.instruments.classic.types` (`types.cppm`, `types/`): its words: the oscillator types, the synth modes,
+  polyphony, the LFO and sample repeat types, the MIDI characteristics a voice keeps, and the sound's counts (sources,
+  envelopes, modulators, unison parts, LFO slots, bend ranges).
+
 Rules:
 - Include only `plugin/`, `effects/`, `host/chains/`, `serialization/`, `base/panic.h`, `base/numeric/`, the
   `synth/` and `dsp/` headers its `scripts/layers.toml` row names one by one, and the standard library.

@@ -213,7 +213,7 @@ void deluge::model::cutSound(const SoundTarget&) {
 }
 
 // The slicer's retype of a first drum that is not a sample oscillator: the audition specs never begin a slice.
-void deluge::model::setOscTypeFor(SoundTarget& /*target*/, deluge::synth::OscType /*type*/) {
+void deluge::model::setOscTypeFor(SoundTarget& /*target*/, deluge::instruments::classic::types::OscType /*type*/) {
 }
 
 MultiRange* SourceResources::getOrCreateFirstRange() {

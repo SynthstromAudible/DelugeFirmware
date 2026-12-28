@@ -26,9 +26,9 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/limits.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
 
 namespace deluge::instruments::classic {
 
@@ -112,7 +112,7 @@ struct FlatSoundState {
 	std::array<LFOType, 4> lfo_wave_type{LFOType::Triangle, LFOType::Triangle, LFOType::Triangle, LFOType::Triangle};
 	std::array<plugin::SyncType, 4> lfo_sync_type{};
 	std::array<plugin::SyncLevel, 4> lfo_sync_level{};
-	std::array<synth::EnvelopeState, synth::kNumEnvelopes>
+	std::array<synth::EnvelopeState, types::kNumEnvelopes>
 	    envelopes{};                       ///< each envelope's mode, curve and follow input
 	deluge::effects::EffectStates effects; ///< the sound's own effects' settings
 	std::array<SourceState, kSourceCount> sources;

@@ -19,12 +19,11 @@
 #include "synth/engines/dual_source_engine.h"
 #include "synth/sources/backend.h"
 #include "synth/sources/source_slot.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.wavetable;
 import deluge.synth.engine;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -41,8 +40,8 @@ public:
 		    wave_table;                 ///< the loaded table's bands (wavetable component only), else empty
 		int32_t wave_index_last{};      ///< the wavetable morph index at block start
 		int32_t wave_index_increment{}; ///< its per-sample slope
-		OscType osc_type{};             ///< selects the per-wave amplitude compensation
-		uint32_t retrigger_phase{};     ///< the source's retrigger phase, kFreeRunningPhase when it runs free
+		instruments::classic::types::OscType osc_type{}; ///< selects the per-wave amplitude compensation
+		uint32_t retrigger_phase{}; ///< the source's retrigger phase, kFreeRunningPhase when it runs free
 	};
 
 	/// Starts the note; a source that cannot sound fails it, as ring-mod needs both.
@@ -54,12 +53,16 @@ public:
 	/// @brief The level the two sources' product is scaled by: 2^27, times the filters' Q28 gain (2^28 unity) when
 	/// there are filters, then doubled for a saw source and quadrupled for a wavetable or supersaw one, as those waves
 	/// render smaller.
-	[[nodiscard]] static dsp::Q<31> level(bool has_filters, dsp::Q<28> filter_gain, OscType source0, OscType source1);
+	[[nodiscard]] static dsp::Q<31> level(bool has_filters, dsp::Q<28> filter_gain,
+	                                      instruments::classic::types::OscType source0,
+	                                      instruments::classic::types::OscType source1);
 
 private:
 	/// Renders each unison part; stops at the first too high to render.
-	static void render_parts(const EngineBlock& block, const std::array<dsp::UQ<32>, kMaxNumVoicesUnison>& sync_pos,
-	                         const std::array<int32_t, kNumSources>& wave_index_increments);
+	static void
+	render_parts(const EngineBlock& block,
+	             const std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>& sync_pos,
+	             const std::array<int32_t, instruments::classic::types::kNumSources>& wave_index_increments);
 	/// Render one unison part of the ring-mod, *adding* into @p osc_buffer. Source 0 is the hard-sync master (its
 	/// phase @p osc_sync_pos, its increment @p src0's); sync is applied to source 1 only when @p do_osc_sync.
 	/// @p scratch0, @p scratch1 and @p sync_scratch are the voice's (each ≥ @p num_samples).

@@ -348,7 +348,7 @@ bool MarkerScene::allow_extra_scroll_right() const {
 	const deluge::instruments::classic::SoundState* sound = sound_state();
 	return sound != nullptr
 	       && deluge::instruments::classic::sample_playback(*sound, source_id()).repeat_mode
-	              == synth::SampleRepeatMode::Stretch;
+	              == instruments::classic::types::SampleRepeatMode::Stretch;
 }
 
 void MarkerScene::set_loop_locked(bool locked, bool announce) {

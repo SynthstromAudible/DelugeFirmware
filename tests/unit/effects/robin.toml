@@ -2,4 +2,4 @@
 use = ["app_warnings"]
 sources = ["**/*_spec.cpp"]
 include_dirs = ["../../../tests/support/mocks", "../../../tests/unit/dsp", "../../../src/deluge"]
-deps = ["effects", "dsp_closure", "gfx_oled", "argon", "neon", "dsp_fp", "host_memory"]
+deps = ["effects", "dsp_closure", "gfx_oled", "instruments_classic_public", "argon", "neon", "dsp_fp", "host_memory"]

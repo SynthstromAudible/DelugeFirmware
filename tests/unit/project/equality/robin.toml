@@ -15,6 +15,7 @@ deps = [
     "dsp_fixed",
     "text",
     "synth_voice",
+    "instruments_classic_public",
 ]
 link_deps = ["abort_report"]
 

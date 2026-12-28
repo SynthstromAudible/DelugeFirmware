@@ -6,8 +6,9 @@
 # library is built, the shim compiles as the app's own code does and the app holds the code it calls; a test tree, which
 # has no app library, links the conversion kernels library its tests/support/cmake/libs.cmake defines.
 add_library(deluge_storage_sample_convert_cc STATIC EXCLUDE_FROM_ALL shim.cpp)
-# definitions_cxx.hpp, which convert.h includes, imports deluge.ui.gfx.oled.font.
-target_link_libraries(deluge_storage_sample_convert_cc PRIVATE argon_module deluge_ui_gfx_oled)
+# definitions_cxx.hpp, which convert.h includes, imports deluge.ui.gfx.oled.font and deluge.instruments.classic.types.
+target_link_libraries(deluge_storage_sample_convert_cc PRIVATE argon_module deluge_ui_gfx_oled
+                      deluge_instruments_classic_public)
 if(TARGET deluge_app)
   target_link_libraries(deluge_storage_sample_convert_cc PRIVATE $<COMPILE_ONLY:deluge_app>)
 else()

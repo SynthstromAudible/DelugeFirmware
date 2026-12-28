@@ -15,18 +15,21 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.instruments.classic.types:lfo_type;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::types {
 
-/// @brief How a sound makes its sound: its two sources subtractive, FM or ring-modulated, or a DX7.
-enum class SynthMode : uint8_t {
-	Subtractive,
-	Fm,
-	Ringmod,
-	Dx7, ///< One DX7 voice per unison part in place of the oscillators, through the same filters and amp envelope
+/// @brief An LFO's shape.
+enum class LFOType : uint8_t {
+	Sine,
+	Triangle,
+	Square,
+	Saw,
+	SampleAndHold,
+	RandomWalk,
+	Warbler,
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::types

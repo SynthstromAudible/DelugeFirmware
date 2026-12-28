@@ -2,7 +2,6 @@
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
 #include "synth/engines/drawing/classic_drawing.h"
-#include "synth/types/osc_type.h"
 
 #include <array>
 #include <cmath>
@@ -13,7 +12,11 @@
 #include "support/matchers/value_matchers.h"
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.types;
+
 using namespace deluge::synth;
+
+using namespace deluge::instruments::classic::types;
 namespace params = deluge::modulation::params;
 
 namespace {

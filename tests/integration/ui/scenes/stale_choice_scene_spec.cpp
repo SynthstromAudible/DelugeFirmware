@@ -6,7 +6,6 @@
 #include "instruments/classic/state_access.h"
 #include "libdeluge/control_surface.h"
 #include "serialization/value.h"
-#include "synth/types/polyphony_mode.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -37,6 +36,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.types;
 
 using namespace deluge::ui::scenes;
 using deluge::instruments::classic::PolyphonyMode;

@@ -19,9 +19,9 @@
 
 #include "plugin/types/voice_priority.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/polyphony_mode.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -35,7 +35,7 @@ struct UnisonState {
 
 /// @brief How a sound's voices are allocated and tuned as a whole.
 struct VoicingState {
-	PolyphonyMode polyphony{PolyphonyMode::Poly};
+	instruments::classic::types::PolyphonyMode polyphony{instruments::classic::types::PolyphonyMode::Poly};
 	uint8_t max_voices{8};
 	plugin::VoicePriority priority{plugin::VoicePriority::Medium};
 	Tuning master;

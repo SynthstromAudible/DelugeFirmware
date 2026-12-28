@@ -8,4 +8,4 @@ include_dirs = [
     "../../../../../src",
     "../../../../../tests/support/mocks",
 ]
-deps = ["serialization", "music", "midi", "gfx_oled"]
+deps = ["serialization", "music", "midi", "gfx_oled", "instruments_classic_public"]

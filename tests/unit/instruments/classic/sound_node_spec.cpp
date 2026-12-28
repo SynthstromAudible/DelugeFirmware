@@ -34,9 +34,6 @@
 #include "synth/engines/engine_state.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/sources/source_state.h"
-#include "synth/types/lfo_type.h"
-#include "synth/types/polyphony_mode.h"
-#include "synth/types/sample_repeat_mode.h"
 
 #include <array>
 #include <charconv>
@@ -51,11 +48,13 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
+import deluge.instruments.classic.types;
 
 namespace {
 
 namespace sch = deluge::serialization::schema;
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::types;
 using namespace deluge::dsp::fixed::pitch_shift;
 using deluge::instruments::classic::SlotMemory;
 using deluge::instruments::classic::SoundState;

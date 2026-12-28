@@ -22,7 +22,6 @@
 #include "plugin/types/sync.h"
 #include "synth/modulation/lfo.h"
 #include "synth/modulation/lfo_state.h"
-#include "synth/types/lfo_type.h"
 #include "util/synth_noise.h" // the noise stream the S&H, random-walk and warbler draw from
 #include <cstdint>
 
@@ -31,6 +30,7 @@
 import deluge.dsp.core;
 import deluge.dsp.fixed.bandlimited;
 import deluge.dsp.fixed.osc;
+import deluge.instruments.classic.types;
 
 namespace {
 using deluge::dsp::UQ;
@@ -61,7 +61,7 @@ describe lfo_spec_body("LFO", ${
 	// ---- Deterministic waveforms: exact q31 outputs ----
 	it("renders a global triangle from zero", _ {
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::Triangle};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::Triangle};
 		lfo.set_global_initial_phase(conf);
 		expect(render(lfo, 10, conf, 100)).to_equal(0);
 		expect(render(lfo, 0, conf, 0)).to_equal(10 * 100 * 2); // slope of 2 per phase step
@@ -69,7 +69,7 @@ describe lfo_spec_body("LFO", ${
 
 	it("renders a local triangle from the negative extreme", _ {
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::Triangle};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::Triangle};
 		lfo.set_local_initial_phase(conf);
 		expect(render(lfo, 10, conf, 100)).to_equal(INT32_MIN);
 		expect(render(lfo, 0, conf, 0)).to_equal(INT32_MIN + 2000);
@@ -77,7 +77,7 @@ describe lfo_spec_body("LFO", ${
 
 	it("renders a global sine from zero", _ {
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::Sine};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::Sine};
 		lfo.set_global_initial_phase(conf);
 		expect((int32_t)lfo.phase().raw()).to_equal(0); // sin(0) == 0
 		lfo.set_phase(UQ<32>::from_raw(1024));
@@ -87,7 +87,7 @@ describe lfo_spec_body("LFO", ${
 
 	it("renders a local sine from the negative extreme", _ {
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::Sine};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::Sine};
 		lfo.set_local_initial_phase(conf);
 		expect(lfo.phase().raw()).to_equal(3221225472u);
 		expect(render(lfo, 10, conf, 100)).to_equal(-2147418112);
@@ -96,7 +96,7 @@ describe lfo_spec_body("LFO", ${
 
 	it("renders a saw with the same initial phase for local and global", _ {
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::Saw};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::Saw};
 		lfo.set_local_initial_phase(conf);
 		uint32_t local_phase = lfo.phase().raw();
 		lfo.set_global_initial_phase(conf);
@@ -107,7 +107,7 @@ describe lfo_spec_body("LFO", ${
 
 	it("renders a square and crosses its phase-width threshold", _ {
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::Square};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::Square};
 		lfo.set_local_initial_phase(conf);
 		uint32_t local_phase = lfo.phase().raw();
 		lfo.set_global_initial_phase(conf);
@@ -121,7 +121,7 @@ describe lfo_spec_body("LFO", ${
 	it("samples and holds a random value per period", _ {
 		seedRng();
 		LFO lfo;
-		deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::SampleAndHold};
+		deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::SampleAndHold};
 		lfo.set_local_initial_phase(conf);
 		uint32_t local_phase = lfo.phase().raw();
 		conf.sync_level = deluge::plugin::SyncLevel::Eighth;
@@ -151,7 +151,7 @@ describe lfo_spec_body("LFO", ${
 	it("random-walks a biased value per period", _ {
 		seedRng();
 		LFO lfo;
-		deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::RandomWalk};
+		deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::RandomWalk};
 		lfo.set_local_initial_phase(conf);
 		conf.sync_level = deluge::plugin::SyncLevel::Eighth;
 		lfo.set_global_initial_phase(conf);
@@ -178,7 +178,7 @@ describe lfo_spec_body("LFO", ${
 	it("keeps a global sample-and-hold value across clock re-syncs", _ {
 		seedRng();
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::SampleAndHold};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::SampleAndHold};
 		lfo.set_global_initial_phase(conf);
 		const int32_t held = render(lfo, 1, conf, 100);
 		expect(held).not_().to_equal(0);
@@ -198,7 +198,7 @@ describe lfo_spec_body("LFO", ${
 	});
 
 	it("keeps random-waveform state across a global re-sync but not a local one", _ {
-		for (deluge::synth::LFOType type : {deluge::synth::LFOType::SampleAndHold, deluge::synth::LFOType::RandomWalk, deluge::synth::LFOType::Warbler}) {
+		for (deluge::instruments::classic::types::LFOType type : {deluge::instruments::classic::types::LFOType::SampleAndHold, deluge::instruments::classic::types::LFOType::RandomWalk, deluge::instruments::classic::types::LFOType::Warbler}) {
 			seedRng();
 			LFO lfo;
 			const deluge::synth::LfoState conf{.shape = type};
@@ -225,7 +225,7 @@ describe lfo_spec_body("LFO", ${
 	});
 
 	it("resets random-waveform state on playback start", _ {
-		for (deluge::synth::LFOType type : {deluge::synth::LFOType::SampleAndHold, deluge::synth::LFOType::RandomWalk, deluge::synth::LFOType::Warbler}) {
+		for (deluge::instruments::classic::types::LFOType type : {deluge::instruments::classic::types::LFOType::SampleAndHold, deluge::instruments::classic::types::LFOType::RandomWalk, deluge::instruments::classic::types::LFOType::Warbler}) {
 			seedRng();
 			LFO lfo;
 			const deluge::synth::LfoState conf{.shape = type};
@@ -245,7 +245,7 @@ describe lfo_spec_body("LFO", ${
 	it("samples and holds again after a playback restart", _ {
 		seedRng();
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::SampleAndHold};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::SampleAndHold};
 		for (int restart = 0; restart < 2; ++restart) {
 			lfo.set_global_initial_phase(conf, true);
 			const int32_t held = render(lfo, 1, conf, 100);
@@ -259,7 +259,7 @@ describe lfo_spec_body("LFO", ${
 	it("warbles at double phase rate", _ {
 		seedRng();
 		LFO lfo;
-		const deluge::synth::LfoState conf{.shape = deluge::synth::LFOType::Warbler};
+		const deluge::synth::LfoState conf{.shape = deluge::instruments::classic::types::LFOType::Warbler};
 		lfo.set_local_initial_phase(conf);
 		expect(lfo.phase().raw()).to_equal(0u);
 		render(lfo, 10, conf, 100);

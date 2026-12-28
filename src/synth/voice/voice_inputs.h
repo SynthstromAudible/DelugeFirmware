@@ -19,9 +19,6 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/modulation/patch_source.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
@@ -30,6 +27,7 @@ import deluge.dsp.fixed.pitch;
 import deluge.dsp.fixed.filter;
 import deluge.dsp.fixed.wavetable;
 import deluge.synth.voice;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -37,13 +35,13 @@ namespace deluge::synth {
 /// or changes from one voice's render to the next.
 struct VoiceBlock {
 	/// Each Wavetable source's band data (empty for any other source, or a source with no table loaded).
-	std::array<dsp::fixed::WaveTableData, kNumSources> wave_tables{};
+	std::array<dsp::fixed::WaveTableData, instruments::classic::types::kNumSources> wave_tables{};
 	/// Per source: a play-once sample may release itself before its end. False when no sample is playing, or while its
 	/// loop end is still obeyed (until the note-off).
-	std::array<bool, kNumSources> sample_can_auto_release{};
+	std::array<bool, instruments::classic::types::kNumSources> sample_can_auto_release{};
 	/// Per source: it renders in stereo (the engine renders in stereo, and the source spreads its unison or plays a
 	/// stereo sample or input).
-	std::array<bool, kNumSources> source_in_stereo{};
+	std::array<bool, instruments::classic::types::kNumSources> source_in_stereo{};
 	bool dx7_in_stereo{};       ///< DX7 mode: the DX7 renders in stereo (the engine does, and its unison spreads)
 	size_t num_active_voices{}; ///< The sound's voice count, which the cull order ranks by.
 	VoiceClock clock;
@@ -71,8 +69,9 @@ inline constexpr int32_t kNoLastNote = std::numeric_limits<int32_t>::min();
 
 /// @brief One source as a note starts or changes.
 struct SourceSetup {
-	OscType osc_type{OscType::Sine}; ///< The source's type as set; FM renders sines whatever it is
-	bool ever_active{};              ///< The source can sound at all at the sound's current settings
+	instruments::classic::types::OscType osc_type{
+	    instruments::classic::types::OscType::Sine}; ///< The source's type as set; FM renders sines whatever it is
+	bool ever_active{};                              ///< The source can sound at all at the sound's current settings
 	/// A Sample or Wavetable source found a range holding a loaded file for the note. Always true for other sources.
 	bool playable{true};
 	int32_t transpose{};             ///< Semitones: the playing sample's own, else the source's
@@ -91,15 +90,18 @@ struct Dx7Setup {
 
 /// @brief What a note-on or a note change needs from its sound, beyond the sound's config.
 struct NoteSetup {
-	std::array<SourceSetup, kNumSources> sources{};
+	std::array<SourceSetup, instruments::classic::types::kNumSources> sources{};
 	Dx7Setup dx7{};                      ///< The DX7 engine's note-on (DX7 mode)
 	int32_t last_note_code{kNoLastNote}; ///< The sound's previous note, which portamento glides from
 	bool porta{};                        ///< Glide from @ref last_note_code
-	std::array<int32_t, kNumExpressionDimensions> monophonic_expression{}; ///< The sound's own MPE values
+	std::array<int32_t, instruments::classic::types::kNumExpressionDimensions>
+	    monophonic_expression{}; ///< The sound's own MPE values
 	/// The sound's global source values, which the initial patching starts the voice's copies from.
 	std::array<int32_t, std::to_underlying(kFirstLocalSource)> global_source_values{};
-	std::array<bool, kNumEnvelopes> attack_is_zero{};     ///< Per envelope: its attack is at its minimum
-	std::array<bool, kNumModulators> modulator_audible{}; ///< Per FM modulator: its volume is not silent
+	std::array<bool, instruments::classic::types::kNumEnvelopes>
+	    attack_is_zero{}; ///< Per envelope: its attack is at its minimum
+	std::array<bool, instruments::classic::types::kNumModulators>
+	    modulator_audible{};                ///< Per FM modulator: its volume is not silent
 	matrix::MatrixBlock initial_patching{}; ///< The block the initial patching reads: every param's preset
 };
 
@@ -111,16 +113,17 @@ struct NoteOnEvent {
 	uint32_t samples_late{}; ///< How far into the note playback starts, for a note started late
 	bool reset_envelopes{};  ///< A new voice; false when a voice is re-triggered and continues from where it was
 	int32_t midi_channel{};
-	std::span<const int16_t, kNumExpressionDimensions> mpe; ///< The note's MPE values, Q15
+	std::span<const int16_t, instruments::classic::types::kNumExpressionDimensions> mpe; ///< The note's MPE values, Q15
 };
 
 /// @brief What a note-off needs from its sound.
 struct ReleaseInfo {
 	/// Per envelope: it has a sustain at the sound's current params, so it releases from its sustain.
-	std::array<bool, kNumEnvelopes> envelope_has_sustain{};
-	bool note_tails_allowed{};                    ///< When false, the note-off is only remembered
-	std::array<OscType, kNumSources> osc_types{}; ///< Each source's type as set
-	SynthMode synth_mode{SynthMode::Subtractive};
+	std::array<bool, instruments::classic::types::kNumEnvelopes> envelope_has_sustain{};
+	bool note_tails_allowed{}; ///< When false, the note-off is only remembered
+	std::array<instruments::classic::types::OscType, instruments::classic::types::kNumSources>
+	    osc_types{}; ///< Each source's type as set
+	instruments::classic::types::SynthMode synth_mode{instruments::classic::types::SynthMode::Subtractive};
 	uint8_t num_unison{1};
 	plugin::VoicePriority voice_priority{
 	    plugin::VoicePriority::Medium}; ///< With @ref num_active_voices, ranks the voice to cull

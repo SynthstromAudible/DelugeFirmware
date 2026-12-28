@@ -53,9 +53,9 @@
 #include "project/param_layers.h"
 #include "storage/storage_manager.h"
 #include "synth/modulation/cable.h"
-#include "synth/types/synth_mode.h"
 #include "util/functions.h" // sourceToString
 import std.compat;
+import deluge.instruments.classic.types;
 
 namespace deluge::bridge {
 
@@ -120,7 +120,8 @@ static_assert(deluge::project::kNoCc == CC_NUMBER_NONE, "a MIDI clip's `none` CC
 
 /// @brief Whether @p target is live in the synth mode @p mode points at.
 bool liveInMode(const void* mode, ParamId target) {
-	return deluge::instruments::classic::target_is_live(*static_cast<const deluge::synth::SynthMode*>(mode), target);
+	return deluge::instruments::classic::target_is_live(
+	    *static_cast<const deluge::instruments::classic::types::SynthMode*>(mode), target);
 }
 
 } // namespace
@@ -332,7 +333,7 @@ namespace {} // namespace
 void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatched,
                           std::span<const deluge::synth::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation,
-                          const DocParamSet* arp, deluge::synth::SynthMode mode) {
+                          const DocParamSet* arp, deluge::instruments::classic::types::SynthMode mode) {
 	if (out.writesLayers()) {
 		// The shared layered encoder, over a set of these lanes whose cable list names each cable by its word
 		DocParamManager set;

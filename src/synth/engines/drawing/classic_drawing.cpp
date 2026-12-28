@@ -24,13 +24,13 @@
 #include "synth/sources/source_blocks.h"
 #include "synth/sources/va/va_shapes.h"
 #include "synth/sources/va/virtual_analog_source.h"
-#include "synth/types/osc_type.h"
 
 import std.compat;
 import deluge.base.numeric.fixed_point;
 import deluge.dsp.core;
 import deluge.dsp.fixed.dx7;
 import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth::drawing {
 
@@ -51,15 +51,16 @@ int32_t word_of(std::span<const float> params, std::size_t id, int32_t otherwise
 }
 
 /// Whether @p type has a cycle the drawing renders.
-bool drawn(OscType type) {
-	return va_shape::is_virtual_analog(type) || type == OscType::Supersaw;
+bool drawn(instruments::classic::types::OscType type) {
+	return va_shape::is_virtual_analog(type) || type == instruments::classic::types::OscType::Supersaw;
 }
 
 /// @p type 's raw cycle at @p pulse_width, @p n samples long, handed to @p each a piece at a time as floats about
 /// ±1 (unscaled), with the piece's first sample's index.
 template <class F>
-void render(OscType type, uint32_t pulse_width, std::size_t n, const F& each) {
-	const OscType wave = type == OscType::Supersaw ? OscType::Saw : type;
+void render(instruments::classic::types::OscType type, uint32_t pulse_width, std::size_t n, const F& each) {
+	const instruments::classic::types::OscType wave =
+	    type == instruments::classic::types::OscType::Supersaw ? instruments::classic::types::OscType::Saw : type;
 	// Words in, as the sources take them: one cycle in n samples is 2^32 / n a sample, and the wave's zero-crossing
 	// phase is the slot's word (initial_phase_for_zero)
 	const auto increment = dsp::UQ<32>::from_raw(static_cast<uint32_t>(0x1p32 / static_cast<double>(n)));
@@ -119,7 +120,8 @@ std::size_t bus_of(uint8_t flags, dx7::Flag one, dx7::Flag two) {
 
 } // namespace
 
-void source_cycle(OscType type, std::span<const float> params, uint8_t source, std::span<float> out) {
+void source_cycle(instruments::classic::types::OscType type, std::span<const float> params, uint8_t source,
+                  std::span<float> out) {
 	if (!drawn(type)) {
 		std::ranges::fill(out, std::numeric_limits<float>::quiet_NaN());
 		return;
@@ -129,7 +131,8 @@ void source_cycle(OscType type, std::span<const float> params, uint8_t source, s
 	scale_to_one(out);
 }
 
-void ring_cycle(OscType a, OscType b, std::span<const float> params, std::span<float> out) {
+void ring_cycle(instruments::classic::types::OscType a, instruments::classic::types::OscType b,
+                std::span<const float> params, std::span<float> out) {
 	if (!drawn(a) || !drawn(b)) {
 		std::ranges::fill(out, std::numeric_limits<float>::quiet_NaN());
 		return;

@@ -15,21 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.instruments.classic.types:polyphony_mode;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::types {
 
-/// @brief An LFO's shape.
-enum class LFOType : uint8_t {
-	Sine,
-	Triangle,
-	Square,
-	Saw,
-	SampleAndHold,
-	RandomWalk,
-	Warbler,
+/// @brief How a sound shares voices among its notes.
+enum class PolyphonyMode : uint8_t {
+	Auto,
+	Poly,
+	Mono,
+	Legato,
+	Choke,
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::types

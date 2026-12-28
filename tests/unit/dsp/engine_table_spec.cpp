@@ -34,7 +34,10 @@
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.types;
+
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::types;
 using deluge::instruments::classic::parse_synth_mode;
 using deluge::instruments::classic::to_string;
 
