@@ -103,15 +103,11 @@ uint32_t NoteRow::nextSerial() {
 }
 
 NoteRow::NoteRow(int16_t newY) {
-	y_ = newY;
-	muted_ = false;
-	colourOffset_ = 0; // a new row takes its colour when it joins a clip (InstrumentClip::colour_new_row)
+	y_ = newY; // a new row takes its colour when it joins a clip (InstrumentClip::colour_new_row)
 	drum = nullptr;
 	firstOldDrumName = nullptr;
 	sequenced = false;
 	ignoreNoteOnsBefore_ = 0;
-	loopLengthIfIndependent_ = 0;
-	sequenceDirectionMode_ = SequenceDirection::OBEY_PARENT;
 	exportStem = false;
 }
 
@@ -125,15 +121,18 @@ NoteRow::NoteRow(int16_t newY) {
 //  - firstOldDrumName: NOT copied — a clone starts with no owned drum-name list
 //  - ignoreNoteOnsBefore_ / ignoreUntil / ignoredTicks: transient playback state, reset
 NoteRow::NoteRow(NoteRow const& other)
-    : y_(other.y()), muted_(other.muted()), mutedBeforeStemExport(other.mutedBeforeStemExport),
-      exportStem(other.exportStem), loopLengthIfIndependent_(other.loopLengthIfIndependent()),
+    : y_(other.y()), mutedBeforeStemExport(other.mutedBeforeStemExport), exportStem(other.exportStem),
       lastProcessedPosIfIndependent(other.lastProcessedPosIfIndependent),
       repeatCountIfIndependent(other.repeatCountIfIndependent),
-      currentlyPlayingReversedIfIndependent(other.currentlyPlayingReversedIfIndependent),
-      sequenceDirectionMode_(other.sequenceDirectionMode()), noteDefaults_(other.note_defaults()), drum(other.drum),
-      unbound_notes_(other.docNoteRow_ == nullptr ? other.unbound_notes_ : NoteVector{}),
-      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset()),
-      sequenced(other.sequenced), ignoreNoteOnsBefore_(0), loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
+      currentlyPlayingReversedIfIndependent(other.currentlyPlayingReversedIfIndependent), drum(other.drum),
+      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), sequenced(other.sequenced),
+      ignoreNoteOnsBefore_(0), own_{.loop_length_if_independent = other.loopLengthIfIndependent(),
+	                                .colour_offset = other.colourOffset(),
+	                                .sequence_direction = other.sequenceDirectionMode(),
+	                                .muted = other.muted(),
+	                                .note_defaults = other.note_defaults(),
+	                                .notes = other.docNoteRow_ == nullptr ? other.own_.notes : NoteVector{}},
+      loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
 	played_ = other.played_; // plays what its source played until its own clip's batch is taken
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
 	// Deep-clone the automation/param collections through the clone()-dispatched path.
@@ -204,19 +203,21 @@ void NoteRow::bindDocNoteRow(deluge::project::DocNoteRow* d, const deluge::proje
 	// One section for the whole handover: the render reads notes() and must never find them between holders
 	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
 	if (docNoteRow_ != nullptr) {
-		unbound_notes_.swap(docNoteRow_->notes); // the row held none while bound
-		// The record's scalars, which a restore may have written alone, held from here on
+		own_.notes.swap(docNoteRow_->notes); // the row held none while bound
+		// The record's fields, which a restore may have written alone, the row's own from here on
 		y_ = docNoteRow_->y;
-		muted_ = docNoteRow_->muted;
-		colourOffset_ = docNoteRow_->colour_offset;
-		loopLengthIfIndependent_ = docNoteRow_->loop_length_if_independent;
-		sequenceDirectionMode_ = docNoteRow_->sequence_direction;
-		noteDefaults_ = docNoteRow_->note_defaults;
+		own_.muted = docNoteRow_->muted;
+		own_.colour_offset = docNoteRow_->colour_offset;
+		own_.loop_length_if_independent = docNoteRow_->loop_length_if_independent;
+		own_.sequence_direction = docNoteRow_->sequence_direction;
+		own_.note_defaults = docNoteRow_->note_defaults;
 	}
 	docNoteRow_.set(d, model);
-	if (d != nullptr && !unbound_notes_.empty()) {
-		d->notes.swap(unbound_notes_);
-		unbound_notes_.clear();
+	if (d != nullptr) {
+		if (!own_.notes.empty()) {
+			d->notes.swap(own_.notes);
+		}
+		own_ = {.sequence_direction = SequenceDirection::OBEY_PARENT}; // the record holds the row's fields from here
 	}
 }
 
