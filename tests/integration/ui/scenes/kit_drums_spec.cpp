@@ -39,6 +39,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -57,6 +58,24 @@ std::vector<Drum*> walked(Kit& kit) {
 
 deluge::project::KitRowId row_of(const Drum* drum) {
 	return deluge::project::KitRowId{drum->id().value_or(0)};
+}
+
+/// @return @p kit's entry in the track table published now, or nullptr.
+const deluge::model::TrackEntry* published_entry(spec::SongFixture& f, Kit& kit) {
+	deluge::model::publish_tracks(*f.song);
+	const deluge::model::TrackTable* table = deluge::model::tracks_table_of(*f.song);
+	return table != nullptr ? table->find(kit) : nullptr;
+}
+
+/// @return @p entry's row ids as numbers, in order; none for a null entry.
+std::vector<uint32_t> row_ids_of(const deluge::model::TrackEntry* entry) {
+	std::vector<uint32_t> ids;
+	if (entry != nullptr) {
+		for (const deluge::project::KitRowId id : entry->row_ids) {
+			ids.push_back(std::to_underlying(id));
+		}
+	}
+	return ids;
 }
 
 } // namespace
@@ -209,6 +228,46 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		expect(held[0].file_path).to_equal(std::string{"SAMPLES/ROW.WAV"});
 		expect(deluge::instruments::classic::source_ranges(drum->state(), deluge::instruments::classic::SourceId::A))
 		    .to_equal(held);
+	});
+
+	it("keys a kit's published rows by their kit row ids", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		GateDrum* b = spec::add_drum<GateDrum>(f);
+		GateDrum* c = spec::add_drum<GateDrum>(f);
+		const deluge::model::TrackEntry* entry = published_entry(f, *kit);
+		expect(entry).not_().to_be_null();
+		expect(row_ids_of(entry)).to_equal(std::vector<uint32_t>{std::to_underlying(row_of(a)),
+		                                                         std::to_underlying(row_of(b)),
+		                                                         std::to_underlying(row_of(c))});
+	});
+
+	it("finds a kit row's drum by its id after the rows are reordered", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		(void)spec::add_drum<GateDrum>(f);
+		(void)spec::add_drum<GateDrum>(f);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::edits::writes::move_kit_row(ctx, *kit, row_of(a), 2);
+		}
+		const deluge::model::TrackEntry* entry = published_entry(f, *kit);
+		expect(entry).not_().to_be_null();
+		expect(entry != nullptr ? entry->drum_of(row_of(a)) : nullptr).to_equal(static_cast<Drum*>(a));
+		expect(entry != nullptr ? entry->rows.back() : nullptr).to_equal(static_cast<Drum*>(a));
+	});
+
+	it("finds no drum for a kit row the table does not hold", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		(void)spec::add_drum<GateDrum>(f);
+		const deluge::model::TrackEntry* entry = published_entry(f, *kit);
+		expect(entry).not_().to_be_null();
+		expect(entry != nullptr ? entry->drum_of(deluge::project::KitRowId{999}) : nullptr)
+		    .to_equal(static_cast<Drum*>(nullptr));
 	});
 
 	it("marks the MIDI mapping index stale when the rows are reordered", _ {

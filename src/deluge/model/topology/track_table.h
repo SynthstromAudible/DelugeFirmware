@@ -32,10 +32,16 @@ namespace deluge::model {
 
 /// @brief One track as both tiers read it: its arrangement instances, each with its clip resolved, and a kit's rows.
 struct TrackEntry {
-	project::TrackId id{};           ///< The track's id: its output's.
-	Output* runtime{nullptr};        ///< The output that plays them.
-	std::vector<InstanceView> views; ///< Its instances, by position.
-	std::vector<Drum*> rows;         ///< A kit's rows' drums, in the records' order; empty for any other device.
+	project::TrackId id{};                  ///< The track's id: its output's.
+	Output* runtime{nullptr};               ///< The output that plays them.
+	std::vector<InstanceView> views;        ///< Its instances, by position.
+	std::vector<Drum*> rows;                ///< A kit's rows' drums, in the records' order; empty for any other device.
+	std::vector<project::KitRowId> row_ids; ///< Each of rows' kit row, at the same index.
+
+	/// @brief The drum of @p row.
+	/// @param row A kit row's id.
+	/// @return Its drum, or nullptr when the table holds no such row.
+	[[nodiscard]] Drum* drum_of(project::KitRowId row) const noexcept;
 };
 
 /// @brief Every track's arrangement instances, published whole. Immutable once built.

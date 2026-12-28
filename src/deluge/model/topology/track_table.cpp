@@ -110,9 +110,11 @@ namespace {
 		if (record->device.kit && output->type == OutputType::KIT) {
 			const auto& kit = static_cast<const ::Kit&>(*output);
 			track.rows.reserve(record->device.kit->rows.size());
+			track.row_ids.reserve(record->device.kit->rows.size());
 			for (const project::KitRow& row : record->device.kit->rows) {
 				if (Drum* drum = kit.drumWithId(std::to_underlying(row.id))) {
 					track.rows.push_back(drum);
+					track.row_ids.push_back(row.id);
 				}
 			}
 		}
@@ -252,6 +254,11 @@ const TrackTable* published_tracks() noexcept {
 	return g_tracks.current();
 }
 
+Drum* TrackEntry::drum_of(project::KitRowId row) const noexcept {
+	const auto at = std::ranges::find(row_ids, row);
+	return at != row_ids.end() ? rows[static_cast<std::size_t>(at - row_ids.begin())] : nullptr;
+}
+
 const TrackTable* tracks_table_of(const ::Song& song) noexcept {
 	const TrackTable* table = published_tracks();
 	return table != nullptr && table->song == &song ? table : nullptr;
@@ -288,8 +295,9 @@ RecordOperation::~RecordOperation() {
 #ifdef DELUGE_HOST
 namespace {
 
-/// Whether @p track holds @p output's rows as its records name them, and each row of the kit's clips plays the drum its
-/// link names (none where the link is cleared; a row on a drum with no id holds no link). True for any other output.
+/// Whether @p track holds @p output's rows and their ids as its records name them, and each row of the kit's clips
+/// plays the drum its link names (none where the link is cleared; a row on a drum with no id holds no link). True for
+/// any other output.
 [[nodiscard]] bool kit_agrees(const ::Song& song, const Output& output, const project::Track* record,
                               const TrackEntry& track) {
 	if (output.type != OutputType::KIT) {
@@ -303,13 +311,13 @@ namespace {
 			if (drum == nullptr) {
 				continue; // a row whose drum is not built yet: the table holds none for it either
 			}
-			if (at >= track.rows.size() || track.rows[at] != drum) {
+			if (at >= track.rows.size() || track.rows[at] != drum || track.row_ids[at] != row.id) {
 				return false;
 			}
 			++at;
 		}
 	}
-	if (at != track.rows.size()) {
+	if (at != track.rows.size() || track.row_ids.size() != track.rows.size()) {
 		return false;
 	}
 	// Every drum the pool holds is a record row's (the reconciler takes a drum whose row is gone out of it)
