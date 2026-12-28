@@ -1412,7 +1412,7 @@ TEST(TrackLinkTests, APresetSaveAllowsResettingToBaselinesTakenLate) {
 
 	cutoff->setValue(111);
 	PresetSaveValues saved;
-	for (auto* summary = clip.paramManager.summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = clip.paramManager.summaries; summary != clip.paramManager.paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		if (collection->getParamKind() == Kind::PATCHED || collection->getParamKind() == Kind::UNPATCHED_SOUND) {
 			for (int32_t i = 0; i < static_cast<ParamSet*>(collection)->getNumParams(); ++i) {

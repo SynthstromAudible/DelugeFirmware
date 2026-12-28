@@ -32,7 +32,7 @@ template <typename Callback>
 PLACE_SDRAM_TEXT Error visitManagerParameter(ModelStackWithThreeMainThings* stack, ParamManager* manager, Clip* clip,
                                              deluge::modulation::params::Kind kind, int32_t id,
                                              const Callback& callback) {
-	for (auto* summary = manager->summaries; summary->paramCollection; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		if (collection->getParamKind() == kind) {
 			return callback(stack->addParamCollectionAndId(collection, summary, id), clip);

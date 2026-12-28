@@ -85,6 +85,7 @@ Error ParamManager::setupMIDI() {
 	summaries[0].paramCollection = new (memory) MIDIParamCollection(&summaries[0]);
 	summaries[2] = {0};
 	expressionParamSetOffset = 1;
+	countParamCollections();
 	return Error::NONE;
 }
 
@@ -108,6 +109,7 @@ Error ParamManager::setupUnpatched() {
 	    new (memory_unpatched) UnpatchedParamSet(&summaries[0], static_cast<int32_t*>(memory_resolved));
 	summaries[2] = {0};
 	expressionParamSetOffset = 1;
+	countParamCollections();
 	return Error::NONE;
 }
 
@@ -136,6 +138,7 @@ Error ParamManager::setupWithPatching() {
 	summaries[2].paramCollection = new (memory_patch_cables) PatchCableSet(&summaries[2]);
 	summaries[4] = {0};
 	expressionParamSetOffset = 3;
+	countParamCollections();
 	return Error::NONE;
 }
 
@@ -178,25 +181,31 @@ void ParamManager::stealParamCollectionsFrom(ParamManager* other, bool stealExpr
 
 	ParamCollectionSummary hereMpeParamsOrNull = summaries[mpeParamsOffsetHere];
 
-	int32_t i;
-	for (i = 0; i < stopAtOther; i++) {
+	int32_t i = 0;
+	for (; i < stopAtOther; i++) {
 		summaries[i] = other->summaries[i];
 		other->summaries[i] = {0};
 	}
-
-	summaries[stopAtOther] = hereMpeParamsOrNull; // Could the expression params, or NULL
 	if (hereMpeParamsOrNull.paramCollection) {
-		summaries[stopAtOther + 1] = {0}; // If that was expression params, write the actual terminating NULL here
+		summaries[i++] = hereMpeParamsOrNull;
 	}
-	// - but not otherwise, cos we could have overflowed past the array's size!
+	for (; i < PARAM_COLLECTIONS_STORAGE_NUM; i++) {
+		summaries[i] = {0};
+	}
 	expressionParamSetOffset = mpeParamsOffsetOther;
+	countParamCollections();
 
-	other->summaries[0] = other->summaries[stopAtOther];
-	other->summaries[1] = {0};
-	other->summaries[2] = {0};
-	other->summaries[3] = {0};
-	other->summaries[4] = {0};
+	// Other keeps its expression params, if it had them and we didn't take them
+	ParamCollectionSummary otherLeft{};
+	if (stopAtOther == mpeParamsOffsetOther) {
+		otherLeft = other->summaries[mpeParamsOffsetOther];
+	}
+	for (auto& summary : other->summaries) {
+		summary = {0};
+	}
+	other->summaries[0] = otherLeft;
 	other->expressionParamSetOffset = 0;
+	other->countParamCollections();
 }
 
 // Making an overdub clip at a loop point calls this (InstrumentClip::cloneAsNewOverdub()), so it and the
@@ -251,6 +260,7 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 						own = ParamCollectionSummary{};
 					}
 					expressionParamSetOffset = 0;
+					countParamCollections();
 				}
 				return Error::INSUFFICIENT_RAM;
 			}
@@ -295,6 +305,7 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 					summary = {0};
 				}
 				expressionParamSetOffset = 0;
+				countParamCollections();
 			}
 			// Otherwise leave our existing collections untouched, rather than forgetting (and leaking) them
 			return Error::INSUFFICIENT_RAM;
@@ -325,16 +336,10 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 
 	// Paul: If we move allocation position of the same clip mpe data was allocated above and doesn't require special
 	// treatment
-	if (this == other) {
-		*newSummary = {0}; // Mark end of list
+	if (this != other && mpeParamsOrNullHere.paramCollection) {
+		*newSummary++ = mpeParamsOrNullHere;
 	}
-	else {
-		*newSummary = mpeParamsOrNullHere;
-		if (mpeParamsOrNullHere.paramCollection) { // Check first, otherwise we'll overflow the array, I think...
-			newSummary++;
-			*newSummary = {0}; // Mark end of list
-		}
-	}
+	ParamCollectionSummary const* const newSummariesEnd = newSummary;
 
 	// Any main collections we already owned are about to be overwritten - free them (keeping our expression params,
 	// which were captured above). When cloning from self, the pointers aren't ours to free.
@@ -343,22 +348,17 @@ Error ParamManager::cloneParamCollectionsFrom(ParamManager const* other, bool co
 	}
 
 	// And finally, copy the pointers and flags from newSummaries to our permanent summaries array.
-	newSummary = newSummaries;
 	ParamCollectionSummary* destSummaries = summaries;
-	while (true) {
-		*destSummaries = *newSummary;
-		if (!newSummary->paramCollection) {
-			break;
-		}
-		destSummaries++;
-		newSummary++;
+	for (newSummary = newSummaries; newSummary != newSummariesEnd; newSummary++) {
+		*destSummaries++ = *newSummary;
 	}
-	// Clear anything left past the terminator from a previous, longer layout
-	for (destSummaries++; destSummaries != &summaries[PARAM_COLLECTIONS_STORAGE_NUM]; destSummaries++) {
+	// Clear the slots after them, including any left from a previous, longer layout
+	for (; destSummaries != &summaries[PARAM_COLLECTIONS_STORAGE_NUM]; destSummaries++) {
 		*destSummaries = {0};
 	}
 
 	expressionParamSetOffset = other->expressionParamSetOffset;
+	countParamCollections();
 
 	return Error::NONE;
 }
@@ -378,6 +378,7 @@ void ParamManager::forgetParamCollections() {
 	summaries[2] = {0};
 	summaries[3] = {0};
 	summaries[4] = {0};
+	countParamCollections();
 }
 
 // This one deletes MPE params too
@@ -389,8 +390,11 @@ void ParamManager::destructAndForgetParamCollections() {
 		delugeDealloc(expression);
 	}
 
-	summaries[0] = {0};
+	for (auto& summary : summaries) {
+		summary = {0};
+	}
 	expressionParamSetOffset = 0;
+	numParamCollections_ = 0;
 }
 
 // The main collections share the allocation that starts with the first of them.
@@ -421,7 +425,7 @@ bool ParamManager::ensureExpressionParamSetExists(bool forDrum) {
 		}
 
 		summaries[offset].paramCollection = new (memory) ExpressionParamSet(&summaries[offset], forDrum);
-		summaries[offset + 1] = {0};
+		countParamCollections();
 	}
 	return true;
 }
@@ -455,6 +459,7 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 
 #define FOR_EACH_AUTOMATED_PARAM_COLLECTION_DEFINITELY_SOME_START                                                      \
 	ParamCollectionSummary* summary = summaries;                                                                       \
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();                                                \
 	do {                                                                                                               \
 		if (summary->containsAutomation()) {                                                                           \
 			ModelStackWithParamCollection* modelStackWithParamCollection =                                             \
@@ -464,14 +469,15 @@ void ParamManagerForTimeline::ensureSomeParamCollections() {
 	}                                                                                                                  \
 	summary++;                                                                                                         \
 	}                                                                                                                  \
-	while (summary->paramCollection)                                                                                   \
+	while (summary != summariesEnd)                                                                                    \
 		;
 
 // ------------------------------------------------------------------------------------------------------------------------------------------------------
 
 #define FOR_EACH_AUTOMATED_PARAM_COLLECTION_IF_ANY_START                                                               \
 	ParamCollectionSummary* summary = summaries;                                                                       \
-	while (summary->paramCollection) {                                                                                 \
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();                                                \
+	while (summary != summariesEnd) {                                                                                  \
 		if (summary->containsAutomation()) {                                                                           \
 			ModelStackWithParamCollection* modelStackWithParamCollection =                                             \
 			    modelStack->addParamCollectionSummary(summary);
@@ -536,12 +542,10 @@ void ParamManagerForTimeline::expectEvent(ModelStackWithThreeMainThings const* m
 // populate the ModelStack.
 bool ParamManagerForTimeline::mightContainAutomation() {
 
-	ParamCollectionSummary* summary = summaries;
-	while (summary->paramCollection) {
+	for (ParamCollectionSummary* summary = summaries; summary != paramCollectionsEnd(); summary++) {
 		if (summary->containsAutomation()) {
 			return true;
 		}
-		summary++;
 	}
 
 	return false;
@@ -648,7 +652,7 @@ void ParamManagerForTimeline::appendParamManager(ModelStackWithThreeMainThings* 
 summary++;
 otherSummary++;
 }
-while (summary->paramCollection)
+while (summary != summariesEnd)
 	;
 
 ticksTilNextEvent = 0; // Should probably really call expectEvent(), but we're only called when a tick is just about to
@@ -663,12 +667,13 @@ void ParamManagerForTimeline::tickSamples(int32_t numSamples, ModelStackWithThre
 	// Beware - for efficiency, the caller of this sometimes pre-checks whether to even call this at all
 
 	ParamCollectionSummary* summary = summaries;
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();
 	do {
 		ModelStackWithParamCollection* modelStackWithParamCollection =
 		    modelStack->addParamCollection(summary->paramCollection, summary);
 		summary->paramCollection->tickSamples(numSamples, modelStackWithParamCollection);
 		summary++;
-	} while (summary->paramCollection);
+	} while (summary != summariesEnd);
 }
 
 void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop,
@@ -681,8 +686,9 @@ void ParamManagerForTimeline::nudgeAutomationHorizontallyAtPos(int32_t pos, int3
 	// MPE only gets nudged if nudgeMPE is true
 
 	ParamCollectionSummary* summary = summaries;
+	ParamCollectionSummary* const summariesEnd = paramCollectionsEnd();
 	int32_t i = 0;
-	while (summary->paramCollection) {
+	while (summary != summariesEnd) {
 		ModelStackWithParamCollection* modelStackWithParamCollection =
 		    modelStack->addParamCollection(summary->paramCollection, summary);
 
@@ -1102,7 +1108,7 @@ PLACE_SDRAM_TEXT Error ParamManager::resetValuesToPreset(ModelStackWithThreeMain
 	// Deleting or recreating a route rebuilds the clip's patching. Memory for that first, so a route the reset
 	// deletes can't stay, playing nothing, in a slot. A reset which neither needs none.
 	PatchingReservation reservation;
-	for (auto* summary = summaries; apply && summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = summaries; apply && summary != paramCollectionsEnd(); ++summary) {
 		if (summary->paramCollection->getParamKind() != Kind::PATCH_CABLE) {
 			continue;
 		}
@@ -1113,7 +1119,7 @@ PLACE_SDRAM_TEXT Error ParamManager::resetValuesToPreset(ModelStackWithThreeMain
 			return Error::INSUFFICIENT_RAM;
 		}
 	}
-	for (auto* summary = summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = summaries; summary != paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		auto kind = collection->getParamKind();
 		// Expression is not a preset parameter collection.
