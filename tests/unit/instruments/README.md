@@ -375,6 +375,13 @@ reading of a preset (`loadPreset()`: `StorageManager::loadInstrumentFromReader()
 | Test | Shows |
 | --- | --- |
 | `ASynthsPresetLoadsBackWithItsValues` | A synth's preset loads back with its unpatched and patched parameters and a route's strength as they were saved |
+| `EverySynthParameterLoadsBackFromItsPreset` | A synth with every parameter set apart and three routes, saved as the preset save screen saves it: its clip keeps each value as the saved values become its baselines (`Output::captureSavedPreset()`), and the preset loads back with each value and route |
+| `EveryKitParameterLoadsBackFromItsPreset` | The same for a kit: every parameter of its own and of its row's drum, with routes on the drum |
+| `EveryDrumParameterLoadsBackFromItsKitRowPreset` | The same for a kit row's drum saved as a preset of its own, as the kit row save screen saves it (`Kit::captureSavedDrumPreset()`), loaded back into a drum as loading a preset to a kit row does (`loadDrumPreset()`: `StorageManager::loadSynthToDrumFromReader()`) |
+| `EveryMidiCCsValueLoadsBackFromItsPreset` | The same for a MIDI clip's CCs 0 to 119, which load back as the preset's MIDI values |
+
+A preset keeps values, not automation or expression, so the preset tests compare each value of every other
+collection, listed by `param_contents.h`, which the song round trip tests list theirs with too.
 
 ## How it's built
 

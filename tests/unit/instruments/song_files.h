@@ -8,7 +8,10 @@
 
 class Clip;
 class Instrument;
+class InstrumentClip;
+class ParamManager;
 class Song;
+class SoundDrum;
 
 // Saves a song as saving one does (Song::writeToFile()), returning the file's text.
 std::string save(Song& song);
@@ -24,6 +27,13 @@ std::string savePreset(Song& song, Instrument& instrument, Clip* clip);
 // (StorageManager::loadInstrumentFromFile(), through loadInstrumentFromReader()), backing up its parameters in song.
 // It isn't named or put in the song, and loads no audio files.
 Instrument* loadPreset(Song& song, OutputType type, std::string& text);
+// Saves a kit row's drum as a preset of its own, as the kit row save screen writes one (SaveKitRowUI::performSave()),
+// with the values of manager, returning the file's text.
+std::string saveDrumPreset(SoundDrum& drum, ParamManager& manager);
+// Loads a synth preset from a file's text into a new sound drum, as loading a preset to a kit row loads one from a card
+// (StorageManager::loadSynthToDrum(), through loadSynthToDrumFromReader()), backing up its parameters in song. No kit
+// has the drum.
+SoundDrum* loadDrumPreset(Song& song, InstrumentClip* clip, std::string& text);
 
 // The firmware's XML reader, reading a file's text from memory, whole, rather than from a card a cluster at a time.
 class XmlInMemory final : public XMLDeserializer {
