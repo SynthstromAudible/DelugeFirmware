@@ -1,7 +1,7 @@
 #pragma once
 
 #include "serialization/schema/report.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 import std.compat;
 
 // Transitional, removed by C (on the device): the firmware's songs and presets load through the tree until C.

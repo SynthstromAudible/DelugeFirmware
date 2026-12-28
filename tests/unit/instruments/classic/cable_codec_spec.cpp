@@ -4,7 +4,7 @@
 #include "plugin/types/param.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/cable_route_printer.h"
 
 #include <cstddef>

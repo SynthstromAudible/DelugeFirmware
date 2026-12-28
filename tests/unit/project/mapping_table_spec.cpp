@@ -30,7 +30,7 @@
 #include "project/param_address.h"
 #include "project/song.h"
 #include "serialization/parse_json.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/mapping_printer.h"
 #include "support/printers/param_target_printer.h"
 #include "support/printers/value_printer.h"

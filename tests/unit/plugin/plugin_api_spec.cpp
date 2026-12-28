@@ -1,7 +1,7 @@
 #include "plugin/plugin.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/plugin_result_printer.h"
 
 #include <cstdint>

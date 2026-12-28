@@ -19,7 +19,7 @@
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
 #include "filter_amp_matchers.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <algorithm>
 #include <array>

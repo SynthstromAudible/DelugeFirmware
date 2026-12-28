@@ -26,7 +26,7 @@
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 #include "util/notify.h"
 import std.compat;

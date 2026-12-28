@@ -37,7 +37,7 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 #include "support/session_song.h"

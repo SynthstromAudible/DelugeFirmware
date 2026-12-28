@@ -45,7 +45,7 @@
 #include "project/note_address.h"
 #include "project/setting_group.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

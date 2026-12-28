@@ -1,7 +1,7 @@
 #include "project/main_keys.h"
 #include "serialization/parse_xml.h"
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <initializer_list>
 #include <set>

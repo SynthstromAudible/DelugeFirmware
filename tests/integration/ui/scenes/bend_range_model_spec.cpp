@@ -38,7 +38,7 @@
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/current_song.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include <cstddef>

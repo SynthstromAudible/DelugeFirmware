@@ -19,7 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h"

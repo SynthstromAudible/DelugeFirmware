@@ -17,14 +17,13 @@
 
 module;
 
-#include "serialization/value.h"
-
 /// @file
 /// @brief Each modern row's sound in the instrument's saved state.
 export module deluge.instruments.modern.codec:rows;
 
 import std.compat;
 import deluge.instruments.modern.audio.rows;
+import deluge.serialization.value;
 
 export namespace deluge::instruments::modern::codec {
 

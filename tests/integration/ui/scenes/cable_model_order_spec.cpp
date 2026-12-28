@@ -38,7 +38,7 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>

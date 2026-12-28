@@ -7,7 +7,7 @@
 #include "effects/state.h"
 #include "project/controller_mapping.h"
 #include "project/song.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/controls/board.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_assignment.h"

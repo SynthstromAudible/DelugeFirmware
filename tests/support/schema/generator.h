@@ -6,7 +6,7 @@
 
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/plugin_node.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <algorithm>
 #include <array>

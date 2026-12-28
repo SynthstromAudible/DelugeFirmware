@@ -21,7 +21,7 @@
 #include "serialization/schema/fields.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 

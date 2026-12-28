@@ -12,7 +12,7 @@
 #include "model/project_bridge/song_serialization.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"

@@ -35,7 +35,7 @@
 #include "modulation/automation/auto_param.h"
 #include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/directory_open.h"
 #include "storage/load/preset_acquirer.h"
 #include "storage/load/preset_load_session.h"

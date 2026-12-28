@@ -34,7 +34,7 @@
 
 #include "instruments/classic/sound_state.h"
 #include "plugin/types/setting.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
 

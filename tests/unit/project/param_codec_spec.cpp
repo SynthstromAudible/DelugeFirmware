@@ -16,7 +16,7 @@
 #include "project/timeline_limits.h"
 #include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstdint>
 #include <cstdlib>

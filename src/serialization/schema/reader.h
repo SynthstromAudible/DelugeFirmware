@@ -3,7 +3,7 @@
 /// @file
 /// @brief Where a decode reads a document from.
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

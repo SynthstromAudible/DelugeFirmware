@@ -14,7 +14,7 @@
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/schema/report.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/preset_document_printer.h"
 #include "support/printers/schema_report_printer.h"

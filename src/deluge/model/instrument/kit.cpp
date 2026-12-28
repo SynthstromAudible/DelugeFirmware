@@ -81,7 +81,7 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"

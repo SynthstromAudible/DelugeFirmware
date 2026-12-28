@@ -35,7 +35,7 @@
 #include "project/timeline_limits.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <algorithm>

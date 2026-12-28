@@ -1,5 +1,5 @@
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

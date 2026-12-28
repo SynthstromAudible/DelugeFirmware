@@ -24,7 +24,7 @@
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
 #include "project/drum_type.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

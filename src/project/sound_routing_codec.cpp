@@ -2,7 +2,7 @@
 
 #include "project/instrument_slot.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

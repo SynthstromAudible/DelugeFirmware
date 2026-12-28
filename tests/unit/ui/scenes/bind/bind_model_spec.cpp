@@ -1,7 +1,7 @@
 #include "plugin/types/setting.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/model_fixture.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/setting_context.h"

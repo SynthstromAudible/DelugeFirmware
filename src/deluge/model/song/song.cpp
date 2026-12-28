@@ -147,7 +147,7 @@
 #include "project/while_recording.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"

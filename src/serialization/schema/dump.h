@@ -4,7 +4,7 @@
 /// @brief The schema as data: what the schema lock records, so that any change to the format is a visible diff.
 
 #include "serialization/schema/descriptor.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

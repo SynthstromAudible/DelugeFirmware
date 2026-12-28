@@ -40,7 +40,7 @@
 #include "processing/sound/source_resources.h"
 #include "project/instrument_slot.h"
 #include "scenarios/drivers/driver.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"

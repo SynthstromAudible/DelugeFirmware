@@ -26,7 +26,7 @@
 #include "ui/scenes/bind/ports/song_save.h"
 
 #include "definitions_cxx.hpp"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include <expected>
 
 #include "cppspec.hpp"

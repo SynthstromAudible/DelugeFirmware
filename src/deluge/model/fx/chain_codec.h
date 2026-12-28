@@ -22,7 +22,7 @@
 #include "project/controller_mapping.h"
 #include "project/main_keys.h"
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

@@ -13,7 +13,7 @@
 #include "serialization/schema/fields.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/song_document_printer.h"

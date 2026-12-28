@@ -1,4 +1,4 @@
-#include "serialization/value.h"
+module deluge.serialization.value;
 
 import std.compat;
 

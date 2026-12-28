@@ -11,7 +11,7 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/sample_marker.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"

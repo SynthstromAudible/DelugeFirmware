@@ -1,7 +1,7 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/sound_matrix.h"
 
 #include <cstdint>

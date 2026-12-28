@@ -37,7 +37,7 @@
 #include "project/topology/ids.h"
 #include "project/transport.h"
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

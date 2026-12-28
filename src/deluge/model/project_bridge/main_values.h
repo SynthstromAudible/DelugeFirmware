@@ -19,7 +19,7 @@
 
 #include "instruments/classic/codec.h"
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 import std;
 
 /// @file

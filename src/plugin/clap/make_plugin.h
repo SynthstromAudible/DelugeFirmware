@@ -26,10 +26,11 @@
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
 #include "plugin/types/cull_kind.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/param_mapping.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <clap/events.h>

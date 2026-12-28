@@ -1,6 +1,5 @@
 #include "serialization/schema/json_writer.h"
-#include "serialization/sink.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

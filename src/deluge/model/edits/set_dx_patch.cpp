@@ -12,7 +12,7 @@
 #include "plugin/plugin.h"
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std;
 

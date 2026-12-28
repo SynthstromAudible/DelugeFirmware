@@ -190,7 +190,7 @@
 #include "processing/players/playing_value.h"
 #include "processing/players/reaction_counts.h"
 #include "scenarios/slot_coherence.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/load/song_loader.h"
 #include "support/lane_values.h"
 #include "ui/scenes/services/follow.h"

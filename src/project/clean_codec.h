@@ -10,7 +10,7 @@
 #include "serialization/schema/reader.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/writer.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

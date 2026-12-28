@@ -1,5 +1,4 @@
-#include "serialization/sink.h"
-#include "serialization/source.h"
+import deluge.serialization.value;
 
 #include <string>
 #include <string_view>

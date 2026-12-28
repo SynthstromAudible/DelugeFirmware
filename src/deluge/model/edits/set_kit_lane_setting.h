@@ -2,7 +2,7 @@
 
 #include "base/error.h"
 #include "model/edits/edit.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

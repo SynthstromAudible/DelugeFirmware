@@ -7,7 +7,7 @@
 #include "serialization/parse_xml.h"
 
 #include "instruments/classic/state_access.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/record_state.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/voice/sound_config.h"

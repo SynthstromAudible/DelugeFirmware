@@ -18,7 +18,7 @@
 #include "storage/value_serializer.h"
 
 #include "serialization/parse_json.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

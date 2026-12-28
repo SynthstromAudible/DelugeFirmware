@@ -1,4 +1,4 @@
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include "support/printers/value_printer.h"
 #include <cstddef>

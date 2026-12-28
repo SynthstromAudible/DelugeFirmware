@@ -27,7 +27,7 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/record_state.h"
 
 #include <cstdint>

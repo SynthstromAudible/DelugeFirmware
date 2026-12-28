@@ -11,7 +11,7 @@
 #include "plugin/instrument.h"
 #include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "test_host.h"
 
 #include <algorithm>

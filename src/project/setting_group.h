@@ -18,7 +18,7 @@
 #include "project/instrument_slot.h"
 #include "project/kit_row_address.h"
 #include "project/note_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

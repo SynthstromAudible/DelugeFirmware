@@ -6,7 +6,7 @@
 #include "model/output.h"
 #include "processing/audio_output.h"
 #include "project/audio_input.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "util/misc.h"
 
 import std.compat;

@@ -28,7 +28,7 @@
 #include "project/expression_names.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

@@ -5,7 +5,7 @@
 #include "plugin/plugin.h"
 #include "plugin/types/sync.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <string>
 #include <utility>

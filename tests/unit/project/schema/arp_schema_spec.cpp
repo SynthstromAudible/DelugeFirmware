@@ -4,7 +4,7 @@
 #include "serialization/schema/lookup.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/schema_report_printer.h"

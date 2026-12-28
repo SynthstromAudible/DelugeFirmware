@@ -36,7 +36,7 @@
 #include "project/midi_settings.h"
 #include "project/midi_settings_codec.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/controls/follow.h"
 
 #include <cstddef>

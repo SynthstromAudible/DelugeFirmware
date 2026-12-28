@@ -18,7 +18,7 @@
 #pragma once
 
 #include "project/document.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <expected>
 #include <functional>

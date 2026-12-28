@@ -17,7 +17,7 @@
 #include "libdeluge/control_surface.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include "gui/ui/menu_view_of.h"
 #include "project/device_settings.h"
@@ -74,7 +74,6 @@
 #include <utility>
 #include <vector>
 
-#include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 

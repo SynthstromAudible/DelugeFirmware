@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/storage_manager.h"
 
 import std.compat;

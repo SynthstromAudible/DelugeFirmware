@@ -5,7 +5,7 @@
 #include "project/instrument_slot.h"
 #include "project/sound_routing_codec.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/sound_routing_printer.h"
 #include "support/record_state.h"
 

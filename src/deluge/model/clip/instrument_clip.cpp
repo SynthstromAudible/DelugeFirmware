@@ -104,7 +104,7 @@
 #include "project/schema/values_schema.h"
 #include "project/topology/ids.h"
 #include "serialization/firmware_version.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"

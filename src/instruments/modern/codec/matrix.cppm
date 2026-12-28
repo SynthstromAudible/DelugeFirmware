@@ -23,7 +23,6 @@ module;
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 /// @file
 /// @brief A layer's cables, LFOs and envelopes as values in the state, by the names files hold, and whether its
@@ -35,6 +34,7 @@ import deluge.base.text.number_format;
 import deluge.instruments.modern.state;
 import deluge.instruments.modern.audio.matrix;
 import deluge.instruments.modern.audio.layers;
+import deluge.serialization.value;
 
 namespace deluge::instruments::modern::codec {
 

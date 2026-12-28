@@ -10,8 +10,7 @@
 #include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
 #include "serialization/schema/writer.h"
-#include "serialization/sink.h"
-#include "serialization/source.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/midi_settings_printer.h"
 #include "support/printers/schema_report_printer.h"

@@ -4,7 +4,7 @@
 
 #include "filter_amp_matchers.h"
 #include "plugin/types/mod_space.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <algorithm>
 #include <array>

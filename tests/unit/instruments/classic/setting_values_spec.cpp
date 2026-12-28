@@ -3,7 +3,7 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/record_state.h"
 #include "synth/sources/source_state.h"
 

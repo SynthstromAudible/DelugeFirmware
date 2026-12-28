@@ -5,7 +5,7 @@
 /// load clamped, and so does every output of it as a preset.
 
 #include "project/document.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstddef>
 #include <expected>

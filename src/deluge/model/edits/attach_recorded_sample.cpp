@@ -13,7 +13,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
 

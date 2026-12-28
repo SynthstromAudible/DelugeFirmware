@@ -24,5 +24,6 @@ deps = [
     "gfx_oled",
     "deluge_ui_l10n",
     "synth_voice",
+    "serialization",
 ]
 link_whole = ["scenes"]

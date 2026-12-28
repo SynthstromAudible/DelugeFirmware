@@ -7,7 +7,7 @@
 #include "serialization/schema/value_codec.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/walk_context.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"

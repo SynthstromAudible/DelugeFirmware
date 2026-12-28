@@ -28,7 +28,7 @@
 #include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "synth/modulation/cable.h"
 

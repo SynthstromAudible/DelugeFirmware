@@ -62,7 +62,7 @@
 #include "project/interpolation.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"

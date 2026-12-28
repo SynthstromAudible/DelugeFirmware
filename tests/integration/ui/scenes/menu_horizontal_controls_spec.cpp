@@ -20,7 +20,7 @@
 #include "plugin/types/param.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 #include "ui/scenes/menu/bindings.h"

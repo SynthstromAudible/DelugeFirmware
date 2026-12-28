@@ -81,7 +81,7 @@
 #include "ui/scenes/menu/node.h"
 #include "ui/shell/profile.h"
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/views/oled/menu_output_source.h"
 #include "ui/widgets/core/frame_context.h"
 #include "ui/widgets/core/response.h"

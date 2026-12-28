@@ -23,7 +23,7 @@
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 import deluge.dsp.core;

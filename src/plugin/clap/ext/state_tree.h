@@ -18,7 +18,7 @@
 #pragma once
 
 #include "plugin/plugin.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <clap/plugin.h>
 

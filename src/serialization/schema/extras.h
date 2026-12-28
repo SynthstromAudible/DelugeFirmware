@@ -3,7 +3,7 @@
 /// @file
 /// @brief The keys a document held that a record's schema does not know, kept to be written back.
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std;
 

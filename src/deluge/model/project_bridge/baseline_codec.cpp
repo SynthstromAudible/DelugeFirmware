@@ -38,7 +38,7 @@
 #include "project/param_address.h"
 #include "project/param_codec.h"
 #include "project/param_encode.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h" // sourceToString, stringToSource

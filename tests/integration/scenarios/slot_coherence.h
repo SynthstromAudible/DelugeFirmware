@@ -19,7 +19,7 @@
 
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include <cstdint>
 #include <functional>
 #include <optional>

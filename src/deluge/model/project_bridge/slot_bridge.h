@@ -23,7 +23,7 @@
 #include "plugin/plugin.h"
 #include "project/instrument_slot.h"
 #include "serialization/firmware_version.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

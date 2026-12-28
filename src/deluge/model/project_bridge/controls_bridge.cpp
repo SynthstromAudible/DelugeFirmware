@@ -58,7 +58,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "serialization/firmware_version.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 
 import std.compat;

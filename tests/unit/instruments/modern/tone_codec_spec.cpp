@@ -18,7 +18,7 @@
 // A row sound's tone in its saved state: nothing written for the defaults, every kind and path round trips, and a
 // missing key or an unknown word keeps the default. And each row's sound reads back every choice it saves.
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <string>
 

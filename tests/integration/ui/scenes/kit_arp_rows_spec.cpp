@@ -17,7 +17,7 @@
 #include "processing/sound/sound_drum.h"
 
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/song_fixture.h"
 
 #include "util/misc.h"

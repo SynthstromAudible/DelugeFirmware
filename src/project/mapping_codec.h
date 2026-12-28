@@ -20,7 +20,7 @@
 #include "plugin/types/param_naming.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

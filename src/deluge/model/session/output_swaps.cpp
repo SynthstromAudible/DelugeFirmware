@@ -33,7 +33,7 @@
 #include "project/next_free_channel.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/load/preset_acquirer.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"

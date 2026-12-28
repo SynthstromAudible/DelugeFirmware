@@ -25,7 +25,7 @@
 #include "instruments/classic/params.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <array>
 #include <cstddef>

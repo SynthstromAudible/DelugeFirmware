@@ -20,7 +20,7 @@
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstdint>
 #include <string>

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <ostream>

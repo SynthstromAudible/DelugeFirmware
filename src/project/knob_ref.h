@@ -23,7 +23,7 @@
 
 #include "plugin/types/param_naming.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std;
 

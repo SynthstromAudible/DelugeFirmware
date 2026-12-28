@@ -44,7 +44,7 @@
 
 #include "base/error.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/ports/note_edits.h"
 import std.compat;
 

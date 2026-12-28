@@ -95,7 +95,7 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include <optional>
 #include <span>
 #include <variant>

@@ -21,7 +21,7 @@
 #include "libdeluge/control_surface.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"

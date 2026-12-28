@@ -19,7 +19,7 @@
 
 #include "base/error.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

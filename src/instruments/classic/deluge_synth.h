@@ -27,7 +27,7 @@
 #include "instruments/classic/voice_pool.h"
 #include "plugin/plugin.h"
 #include "plugin/types/plugin_id.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 

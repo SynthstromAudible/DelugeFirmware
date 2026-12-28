@@ -13,7 +13,7 @@
 #include "project/instrument_slot.h"
 #include "project/midi_command.h"
 #include "project/song.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/fake_host_rig.h"
 #include "support/fake_menu_shell.h"
 #include "support/mocks/fake_surfaces.h"

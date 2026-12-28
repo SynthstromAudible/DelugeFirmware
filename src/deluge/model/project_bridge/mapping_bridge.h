@@ -27,7 +27,7 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

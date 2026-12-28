@@ -32,7 +32,7 @@
 #include "project/topology/ids.h"
 #include "serialization/schema/lookup.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 import deluge.music.core;

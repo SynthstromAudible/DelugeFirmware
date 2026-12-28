@@ -22,5 +22,6 @@ deps = [
     "gfx_grid",
     "gfx_oled",
     "deluge_ui_l10n",
+    "serialization",
 ]
 private_deps = ["neon"]

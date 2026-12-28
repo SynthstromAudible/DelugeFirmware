@@ -1,4 +1,4 @@
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 #include "test_schemas.h"

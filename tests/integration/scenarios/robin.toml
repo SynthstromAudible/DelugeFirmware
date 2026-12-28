@@ -29,6 +29,7 @@ deps = [
     "synth_voice",
     "synth_engine",
     "synth_source",
+    "serialization",
 ]
 
 # What Cargo links the simulator with.

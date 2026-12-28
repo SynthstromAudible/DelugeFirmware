@@ -11,7 +11,7 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"

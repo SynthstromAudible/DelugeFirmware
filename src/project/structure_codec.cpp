@@ -44,7 +44,7 @@
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

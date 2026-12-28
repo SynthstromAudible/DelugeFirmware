@@ -19,7 +19,7 @@
 
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <optional>
 #include <string_view>

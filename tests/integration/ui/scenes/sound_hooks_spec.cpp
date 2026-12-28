@@ -9,7 +9,7 @@
 #include "instruments/classic/state_access.h"
 #include "model/drum/midi_drum.h"
 #include "plugin/types/interpolation_mode.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/sources/source_state.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"

@@ -3,7 +3,7 @@
 #include "project/features.h"
 #include "project/setting_group.h"
 #include "project/song.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/scale_presets.h"
 
 #include <cstddef>

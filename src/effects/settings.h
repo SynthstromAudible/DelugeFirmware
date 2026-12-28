@@ -23,7 +23,7 @@
 #include "plugin/types/setting.h"
 #include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

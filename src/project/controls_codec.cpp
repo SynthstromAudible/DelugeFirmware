@@ -24,7 +24,7 @@
 #include "project/knob_ref.h"
 #include "project/param_address.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

@@ -5,7 +5,7 @@
 #include "serialization/firmware_version.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/note_printer.h"
 
 #include <cstdint>

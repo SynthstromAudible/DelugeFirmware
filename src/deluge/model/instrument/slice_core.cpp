@@ -50,7 +50,7 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/latest_sample_load.h"

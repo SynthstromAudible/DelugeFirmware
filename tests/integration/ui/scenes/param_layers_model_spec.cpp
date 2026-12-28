@@ -59,7 +59,7 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 

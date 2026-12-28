@@ -54,7 +54,7 @@
 #include "project/next_free_channel.h"
 #include "project/play_request.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "util/outcome.h"

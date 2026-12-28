@@ -30,7 +30,7 @@
 #include "project/doc_audio_clip.h"
 #include "project/setting_group.h"
 #include "project/song.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"

@@ -29,7 +29,7 @@
 #include "project/baselines.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

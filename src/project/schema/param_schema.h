@@ -26,7 +26,7 @@
 #include "serialization/schema/typed_ops.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

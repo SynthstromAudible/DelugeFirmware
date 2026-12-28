@@ -2,7 +2,7 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/timeline_limits.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstdint>
 #include <cstdlib>

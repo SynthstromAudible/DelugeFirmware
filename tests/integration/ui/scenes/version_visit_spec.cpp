@@ -22,7 +22,7 @@
 #include "processing/sound/sound_drum.h"
 #include "project/instrument_slot.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstddef>
 #include <cstdint>

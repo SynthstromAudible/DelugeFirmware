@@ -47,7 +47,7 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/voice_pins_records.h"
 #include "scenarios/support/render_block.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "support/current_song.h"

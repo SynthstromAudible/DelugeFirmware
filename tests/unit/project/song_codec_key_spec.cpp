@@ -2,7 +2,7 @@
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/pitch_class_set_printer.h"
 #include "support/printers/project_result_printer.h"

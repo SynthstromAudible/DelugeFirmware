@@ -50,7 +50,7 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/midi_settings_snapshot.h"
 #include "serialization/parse_json.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <algorithm>

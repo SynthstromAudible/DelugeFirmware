@@ -2,7 +2,7 @@
 #include "serialization/schema/json_codec.h"
 #include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/parse_error_printer.h"

@@ -20,7 +20,7 @@
 
 #include "ui/scenes/menu/nodes/output_items.h"
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"

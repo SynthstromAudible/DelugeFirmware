@@ -13,7 +13,7 @@
 #include "project/song.h"
 #include "project/structure_codec.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/song_settings_printer.h"

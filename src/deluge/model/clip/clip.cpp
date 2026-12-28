@@ -61,7 +61,7 @@
 #include "project/mapping_table.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"

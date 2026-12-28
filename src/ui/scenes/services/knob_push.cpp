@@ -22,7 +22,7 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"

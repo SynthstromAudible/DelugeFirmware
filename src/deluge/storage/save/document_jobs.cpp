@@ -11,7 +11,7 @@
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/load/pattern_io.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"

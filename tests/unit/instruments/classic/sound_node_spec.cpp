@@ -27,7 +27,7 @@
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
 #include "serialization/schema/walk_context.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/printers/value_printer.h"

@@ -32,7 +32,7 @@
 #include "processing/sound/sound.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "util/functions.h"
 
 import std;

@@ -49,7 +49,7 @@
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "synth/modulation/cable.h"

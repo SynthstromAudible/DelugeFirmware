@@ -9,7 +9,7 @@
 
 #include "project/arp_record.h"
 #include "project/boxed.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

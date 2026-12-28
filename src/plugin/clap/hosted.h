@@ -23,7 +23,7 @@
 #include "plugin/events.h"
 #include "plugin/plugin.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 #include <clap/audio-buffer.h>

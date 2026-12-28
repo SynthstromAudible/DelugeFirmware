@@ -29,7 +29,7 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/track_kind.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"

@@ -27,7 +27,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 import deluge.dsp.core;

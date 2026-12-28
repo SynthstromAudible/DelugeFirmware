@@ -1,7 +1,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/deserializer.h" // Deserializer, Error
 #include "storage/document_format.h"
 #include "storage/value_tree_deserializer.h"

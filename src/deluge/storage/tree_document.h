@@ -18,7 +18,7 @@
 #pragma once
 
 #include "base/error.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;

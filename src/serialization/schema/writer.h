@@ -3,7 +3,7 @@
 /// @file
 /// @brief Where an encode puts a document.
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

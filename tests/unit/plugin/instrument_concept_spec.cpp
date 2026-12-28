@@ -11,7 +11,7 @@
 #include "plugin/types/placement.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/resource.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstddef>
 #include <cstdint>

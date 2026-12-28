@@ -10,7 +10,7 @@
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
 #include "support/sound_matrix.h"

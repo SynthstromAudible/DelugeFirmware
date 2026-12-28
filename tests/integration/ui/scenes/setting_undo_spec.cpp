@@ -38,7 +38,7 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/sources/source_state.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"

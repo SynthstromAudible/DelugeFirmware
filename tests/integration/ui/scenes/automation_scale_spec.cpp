@@ -21,7 +21,7 @@
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/automation_rig.h"
 #include "support/scene_steps.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -38,7 +38,6 @@
 #include <vector>
 
 #include "project/clip_address.h"
-#include "serialization/value.h"
 #include "ui/scenes/registry.h"
 
 import deluge.music.core;

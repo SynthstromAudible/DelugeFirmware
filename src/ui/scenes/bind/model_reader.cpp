@@ -5,7 +5,7 @@
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
 #include "project/song.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/ports/ports.h"
 
 import std.compat;

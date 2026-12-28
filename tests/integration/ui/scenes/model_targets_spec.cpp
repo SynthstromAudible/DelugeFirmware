@@ -7,7 +7,7 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "modulation/params/param.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"

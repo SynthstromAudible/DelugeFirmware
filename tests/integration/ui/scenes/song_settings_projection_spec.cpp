@@ -25,7 +25,7 @@
 #include "project/while_recording.h"
 
 #include "project/song_settings.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/card_access.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"

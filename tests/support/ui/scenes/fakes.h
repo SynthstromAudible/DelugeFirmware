@@ -23,7 +23,7 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/sources/source_state.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"

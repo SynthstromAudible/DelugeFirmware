@@ -13,7 +13,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "test_clap_host.h"
 
 #include <array>

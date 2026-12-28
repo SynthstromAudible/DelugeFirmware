@@ -1,6 +1,6 @@
 [specs.plugin_specs]
 sources = ["**/*_spec.cpp"]
-deps = ["plugin"]
+deps = ["plugin", "serialization"]
 
 [executable.param_mapping_sweep]
 only = ["native", "mac"]

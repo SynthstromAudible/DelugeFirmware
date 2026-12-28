@@ -250,7 +250,7 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/current_song.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"

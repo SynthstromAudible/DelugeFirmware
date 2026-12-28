@@ -20,7 +20,7 @@
 #include "effects/words.h"
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

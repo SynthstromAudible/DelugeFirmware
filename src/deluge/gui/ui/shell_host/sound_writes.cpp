@@ -29,7 +29,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/DX7Cartridge.h"
 #include "ui/scenes/bind/target.h"
 #include "util/notify.h"

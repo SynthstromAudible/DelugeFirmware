@@ -21,7 +21,7 @@
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/sources/source_state.h"
 
 import std.compat;

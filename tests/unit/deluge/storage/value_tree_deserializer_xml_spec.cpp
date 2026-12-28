@@ -1,4 +1,4 @@
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/value_tree_deserializer.h"
 #include <cstdint>
 #include <string>

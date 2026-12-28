@@ -33,7 +33,7 @@
 #include "playback/mode/playback_mode.h"
 #include "project/clip_address.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/flash_storage.h"
 #include "support/peak_seed.h"
 #include "support/popup_capture.h"

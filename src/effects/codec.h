@@ -19,7 +19,7 @@
 
 #include "effects/state.h"
 #include "plugin/plugin.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

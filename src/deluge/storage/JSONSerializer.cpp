@@ -17,7 +17,7 @@
 
 #include "definitions_cxx.hpp"
 #include "serialization/json_escape.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/storage_manager.h"
 import std.compat;
 import deluge.base.text.hex;

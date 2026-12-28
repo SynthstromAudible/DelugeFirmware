@@ -28,7 +28,7 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/controls/knob_focus.h"
 
 import std.compat;

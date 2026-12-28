@@ -19,7 +19,7 @@
 
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

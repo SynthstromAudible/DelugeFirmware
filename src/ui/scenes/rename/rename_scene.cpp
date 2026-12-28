@@ -20,7 +20,7 @@
 
 #include "ui/scenes/rename/rename_scene.h"
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"

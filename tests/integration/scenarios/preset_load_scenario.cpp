@@ -110,7 +110,7 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/load/song_actions.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/lister.h"

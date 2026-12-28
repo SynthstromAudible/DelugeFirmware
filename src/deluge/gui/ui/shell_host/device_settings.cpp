@@ -25,14 +25,13 @@
 #include "processing/metronome/metronome.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/features.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "util/value_scaling.h"
 
 #include "board_config.h"
 #include "gui/ui_log.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 import std.compat;
 

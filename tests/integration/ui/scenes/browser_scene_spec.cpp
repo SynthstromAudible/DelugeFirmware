@@ -90,7 +90,7 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"

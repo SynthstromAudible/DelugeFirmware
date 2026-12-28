@@ -28,7 +28,7 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/DX7Cartridge.h"
 #include "util/functions.h"
 #include "util/outcome.h"

@@ -29,7 +29,7 @@
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/resource.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <algorithm>
 #include <array>

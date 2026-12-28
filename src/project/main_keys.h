@@ -25,7 +25,7 @@
 /// the guard spec (main_keys_guard_spec) fails while next reads or writes a key still listed.
 
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

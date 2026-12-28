@@ -10,7 +10,7 @@
 #include "project/schema/song_schema.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/dump.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <array>

@@ -31,7 +31,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/setting_names.h"
 

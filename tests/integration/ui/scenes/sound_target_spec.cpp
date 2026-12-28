@@ -8,7 +8,7 @@
 #include "model/instrument/sound_target.h"
 #include "model/lane_owner.h"
 #include "processing/ranges_retype.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/sound_fixtures.h"
 
 #include "definitions_cxx.hpp"

@@ -9,7 +9,7 @@
 #include "model/drum/midi_drum.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"

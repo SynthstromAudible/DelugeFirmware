@@ -143,7 +143,7 @@
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 #include "util/misc.h"
 #include <cstdint>

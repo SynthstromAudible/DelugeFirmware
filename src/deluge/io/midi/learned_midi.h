@@ -22,14 +22,12 @@
 #include "storage/storage_manager.h"
 import std.compat;
 import deluge.midi.device;
+import deluge.serialization.value;
 
 #define MIDI_MESSAGE_NONE 0
 #define MIDI_MESSAGE_NOTE 1
 #define MIDI_MESSAGE_CC 2
 
-namespace deluge::serialization {
-class Value;
-}
 enum class MIDIMatchType { NO_MATCH, CHANNEL, MPE_MEMBER, MPE_MASTER };
 class LearnedMIDI {
 public:

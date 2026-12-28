@@ -19,7 +19,7 @@
 
 #include "instruments/classic/sound_state.h"
 #include "plugin/types/setting.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

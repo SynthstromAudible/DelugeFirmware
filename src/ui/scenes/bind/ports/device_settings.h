@@ -4,7 +4,7 @@
 /// @brief The device's own settings, by DEVICE row: what a scene reads and writes of them.
 
 #include "plugin/types/setting.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

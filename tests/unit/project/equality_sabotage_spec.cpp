@@ -11,7 +11,7 @@
 #include "project/param_automation.h"
 #include "project/song_codec.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/record_state.h"
 

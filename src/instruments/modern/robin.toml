@@ -3,7 +3,7 @@
 [library.instruments_modern_state]
 use = ["app_warnings", "library_warnings"]
 sources = ["state.cppm"]
-deps = ["instruments_modern_matrix", "plugin_types", "effects", "text"]
+deps = ["instruments_modern_matrix", "plugin_types", "effects", "text", "serialization"]
 
 # The plugin glue over the render tier: the instrument, its codec and its drawings.
 [library.instruments_modern]

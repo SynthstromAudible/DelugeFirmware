@@ -23,7 +23,7 @@
 #include "model/lane_owner.h"
 #include "project/fx_chain.h"
 #include "project/song.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

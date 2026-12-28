@@ -22,7 +22,7 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"

@@ -18,6 +18,7 @@
 #pragma once
 
 import std.compat;
+import deluge.serialization.value;
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -61,10 +62,6 @@ class Sound;
 namespace deluge::project {
 class Song;
 } // namespace deluge::project
-
-namespace deluge::serialization {
-class Value;
-}
 
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;

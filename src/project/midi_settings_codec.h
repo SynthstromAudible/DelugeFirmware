@@ -22,7 +22,7 @@
 
 #include "project/midi_settings.h"
 #include "serialization/schema/report.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std;
 

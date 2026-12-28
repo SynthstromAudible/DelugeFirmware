@@ -1,5 +1,5 @@
 #include "storage/build_value.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/deserializer.h"
 
 import std;

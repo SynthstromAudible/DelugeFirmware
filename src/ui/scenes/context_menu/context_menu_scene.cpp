@@ -23,7 +23,7 @@
 #include "instruments/classic/sound_state.h"
 #include "project/launch_style.h"
 #include "project/owner_key.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/context_menu/present_window.h"
 
 #include "project/song.h"

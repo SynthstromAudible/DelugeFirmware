@@ -28,7 +28,7 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"

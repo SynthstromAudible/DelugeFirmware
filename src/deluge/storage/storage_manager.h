@@ -26,12 +26,9 @@
 
 #include <cstddef>
 import std.compat;
+import deluge.serialization.value;
 
 extern void deleteOldSongBeforeLoadingNew();
-
-namespace deluge::serialization {
-class Value;
-}
 
 class Instrument;
 class PlaybackMode;

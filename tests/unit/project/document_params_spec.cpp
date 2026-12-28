@@ -14,7 +14,7 @@
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/param_state_printer.h"

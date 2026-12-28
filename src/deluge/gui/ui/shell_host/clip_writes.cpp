@@ -27,7 +27,7 @@
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/flash_storage.h"
 
 #include "base/error.h"

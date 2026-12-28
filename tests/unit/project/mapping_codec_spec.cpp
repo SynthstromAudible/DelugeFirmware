@@ -30,7 +30,7 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/mapping_printer.h"
 
 #include <cstddef>

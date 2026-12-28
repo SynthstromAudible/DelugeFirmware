@@ -61,7 +61,7 @@
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"

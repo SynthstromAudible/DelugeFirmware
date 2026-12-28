@@ -15,7 +15,7 @@
 #include "serialization/schema/report.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 import std.compat;
 import deluge.base.contract;
 using namespace deluge::site::literals;

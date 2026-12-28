@@ -144,7 +144,7 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/current_song.h"
 #include "support/menu_context.h"
 #include "ui/widgets/core/led_frame.h"

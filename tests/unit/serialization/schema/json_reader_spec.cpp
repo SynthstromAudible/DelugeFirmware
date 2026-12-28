@@ -2,9 +2,9 @@
 #include "serialization/parse_json.h"
 #include "serialization/schema/json_reader.h"
 #include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
-#include "serialization/source.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/parse_error_printer.h"

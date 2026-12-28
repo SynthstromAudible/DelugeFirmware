@@ -60,7 +60,7 @@
 #include "processing/sound/source_resources.h"
 #include "project/param_address.h"
 #include "runtime/app_loop.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/latest_sample_load.h"
 #include "storage/audio/sample_load_walk.h"

@@ -7,7 +7,7 @@
 #include "project/device_settings.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/model_fixture.h"
 #include "support/record_state.h"
 #include "ui/scenes/bind/dispatch.h"

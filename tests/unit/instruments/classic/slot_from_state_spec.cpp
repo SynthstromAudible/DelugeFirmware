@@ -6,7 +6,7 @@
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/record_state.h"
 #include <string>
 #include <vector>

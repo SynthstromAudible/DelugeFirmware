@@ -13,7 +13,7 @@
 #include <string_view>
 #include <vector>
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "support/printers/param_target_printer.h"
 
 #include <cppspec.hpp>

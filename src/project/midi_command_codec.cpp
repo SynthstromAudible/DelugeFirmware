@@ -19,7 +19,7 @@
 
 #include "project/midi_device_ref.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 import deluge.base.text.hex;

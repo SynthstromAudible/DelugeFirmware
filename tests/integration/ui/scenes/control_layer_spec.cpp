@@ -15,7 +15,7 @@
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"

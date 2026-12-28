@@ -27,7 +27,7 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstdio>
 #include <cstdlib>

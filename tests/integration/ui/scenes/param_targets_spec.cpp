@@ -4,7 +4,7 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "processing/sound/sound.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"

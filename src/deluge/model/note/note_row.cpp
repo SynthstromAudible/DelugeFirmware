@@ -74,7 +74,7 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/container/ordered_pos_vector.h"

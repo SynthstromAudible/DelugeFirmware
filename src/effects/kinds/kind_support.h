@@ -21,9 +21,10 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

@@ -14,7 +14,7 @@
 #include "instruments/classic/sound_state.h"
 #include "project/device_settings.h"
 #include "project/features.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include "support/fake_host_rig.h"
 #include "support/fake_menu_shell.h"

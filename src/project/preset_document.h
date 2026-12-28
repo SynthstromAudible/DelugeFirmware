@@ -12,7 +12,7 @@
 #include "project/document.h"
 #include "project/mapping_table.h"
 #include "serialization/schema/extras.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

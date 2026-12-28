@@ -17,7 +17,7 @@
 #include "model/song/clip_iterators.h"
 #include "modulation/arpeggiator.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

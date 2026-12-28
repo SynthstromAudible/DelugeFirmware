@@ -1,6 +1,6 @@
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/reader.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

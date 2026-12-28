@@ -20,7 +20,7 @@
 #include "instruments/classic/words.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 #include <cstdint>
 #include <string>

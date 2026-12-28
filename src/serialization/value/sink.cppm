@@ -1,11 +1,10 @@
-#pragma once
-
 /// @file
 /// @brief Where a streaming writer puts its text.
+export module deluge.serialization.value:sink;
 
 import std;
 
-namespace deluge::serialization {
+export namespace deluge::serialization {
 
 /// @brief Takes a document's text as it is written.
 class Sink {
@@ -21,16 +20,16 @@ public:
 	virtual void write(std::string_view bytes) = 0;
 
 	/// @brief Whether a write could not be taken; what follows it is dropped.
-	[[nodiscard]] virtual bool failed() const { return false; }
+	[[nodiscard]] constexpr virtual bool failed() const { return false; }
 };
 
 /// @brief A sink that keeps the text in memory.
 class StringSink final : public Sink {
 public:
-	void write(std::string_view bytes) override { text_.append(bytes); }
+	constexpr void write(std::string_view bytes) override { text_.append(bytes); }
 
 	/// @brief The text written.
-	[[nodiscard]] std::string take() && { return std::move(text_); }
+	[[nodiscard]] constexpr std::string take() && { return std::move(text_); }
 
 private:
 	std::string text_;

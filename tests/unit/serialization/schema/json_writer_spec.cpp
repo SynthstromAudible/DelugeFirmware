@@ -4,8 +4,7 @@
 #include "serialization/schema/value_writer.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
-#include "serialization/sink.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/schema/generator.h"
 #include "test_schemas.h"

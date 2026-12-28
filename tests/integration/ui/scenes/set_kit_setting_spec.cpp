@@ -12,7 +12,7 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
-#include "serialization/value.h"
+import deluge.serialization.value;
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 
 #include "support/song_fixture.h"
