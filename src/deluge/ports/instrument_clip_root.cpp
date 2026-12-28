@@ -35,12 +35,10 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
-#include "ports/board.h"
 #include "ports/drum_selection.h"
 #include "ports/engine_host.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
-#include "ports/note_clipboard.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
@@ -49,7 +47,6 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
@@ -148,19 +145,6 @@ public:
 		if (bridge::turn_drum_knob(*currentSong, kit, *static_cast<NonAudioDrum*>(selected), which, offset)) {
 			show_drum_name(selected);
 		}
-	}
-
-	bool learn_knob_pushed(uint8_t which, bool on) override {
-		if (!on || !deluge::ports::board::held(deluge::ui::shell::ButtonId::Learn)) {
-			return false;
-		}
-		if (deluge::ports::board::shift()) {
-			(void)paste_knob_automation(which);
-		}
-		else {
-			(void)copy_knob_automation(which);
-		}
-		return true;
 	}
 };
 

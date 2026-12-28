@@ -76,6 +76,10 @@ public:
 	///        mod 6's upper) lets a stutter go first; while a held stutter column stutters, the push is the view's.
 	/// @return Whether the push is the view's (the knobs then do nothing with it).
 	bool mod_knob_pushed(bool on, bool stutter_knob);
+	/// @brief Gold knob @p which pushed (@p on) or let go, through `mod_knob_pushed` with whether it is the stutter
+	///        knob; a stutter's release redraws the view's pads and display.
+	/// @return Whether the push is the view's.
+	bool gold_knob_pushed(uint8_t which, bool on);
 	/// @brief The next whole-screen render is the one an outside write's FX display asked for (legacy's
 	///        `renderFXDisplay` drew it directly), not one that draws the view's own display.
 	void expect_own_render() { own_render_pending_ = true; }
@@ -101,7 +105,6 @@ public:
 	void root_focus_regained() override;
 	void root_frame() override;
 	void root_knob_turned() override;
-	bool root_knob_push_claimed(uint8_t which, bool on) override;
 	/// @brief The session's or arranger's timers beneath (a section pad's hold opening the repeats editor, the arming
 	///        view's blink).
 	[[nodiscard]] std::optional<uint32_t> next_timer() const override;

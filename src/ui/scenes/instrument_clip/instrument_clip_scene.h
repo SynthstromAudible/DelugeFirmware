@@ -138,7 +138,6 @@ public:
 	bool root_button_claimed(shell::ButtonId b, bool on) override;
 	bool root_knob_turn_claimed(int32_t which, int32_t offset) override;
 	void root_knob_turned() override { gold_knob_turned(); }
-	bool root_knob_push_claimed(uint8_t which, bool on) override;
 	[[nodiscard]] bool root_takes_tempo_turn() const override { return takes_tempo_turn(); }
 	/// @brief The main pads (a note placed while recording lands at the press) and the audition column (a note
 	///        sounds and records at the press).
@@ -401,6 +400,9 @@ private:
 	void shift_x_press(project::ClipAddress clip, const shell::UiContext& ctx);
 	/// @brief The event taken by the scene's arms, before its mode is published.
 	shell::Result handle_input(const shell::UiEvent& event, const shell::UiContext& ctx);
+	/// @brief LEARN and a gold knob's press: the knob's automation over the shown window copied, or with SHIFT pasted.
+	/// @return The press taken, or none: a release or a push without LEARN, which the knobs take.
+	std::optional<shell::Result> learn_knob_push(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief A button or encoder button, by the scene's arms.
 	shell::Result button_input(const shell::UiEvent& event, const shell::UiContext& ctx);
 	/// @brief A pad, by the scene's arms.

@@ -37,18 +37,6 @@ struct PatternRead {
 
 /// @brief The host's clipboard port.
 [[nodiscard]] deluge::ui::scenes::bind::NoteClipboard& note_clipboard();
-/// @brief Send the clip view's gestures below to @p clipboard instead of the host's, for specs, which record what
-///        the gestures ask. Nothing outside a spec calls this.
-/// @param clipboard The clipboard, or null to put the host's back.
-void route_note_clipboard(deluge::ui::scenes::bind::NoteClipboard* clipboard);
-
-/// @brief LEARN + a gold knob's push: that knob's automation over the shown window copied
-///        (`NoteClipboard::copy_automation`), and a popup saying so.
-bool copy_knob_automation(uint8_t mod_encoder);
-/// @brief SHIFT + LEARN + a gold knob's push: the knob clipboard pasted onto that knob's param over the shown window
-///        (`NoteClipboard::paste_automation`), and a popup saying so.
-bool paste_knob_automation(uint8_t mod_encoder);
-
 /// @return The current clip's window as the instrument clip view shows it: its first and past-the-last columns' ticks.
 [[nodiscard]] deluge::ui::scenes::bind::ClipWindow shown_clip_window();
 

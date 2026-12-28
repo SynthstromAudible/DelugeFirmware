@@ -37,10 +37,6 @@ public:
 	/// @brief Gold knob @p which turned by @p offset while a kit's MIDI or gate drum auditions: the drum's own channel
 	///        or note turns, and its name shows.
 	virtual void drum_knob_turned(int32_t which, int32_t offset) = 0;
-	/// @brief Gold knob @p which pushed (@p on) or let go: LEARN's press copies the knob's automation (with SHIFT,
-	///        pastes it).
-	/// @return Whether LEARN took it.
-	virtual bool learn_knob_pushed(uint8_t which, bool on) = 0;
 };
 
 } // namespace deluge::ui::scenes::bind

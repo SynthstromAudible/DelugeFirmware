@@ -18,6 +18,7 @@
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/auditions.h"
 #include "ui/scenes/services/clip_transition.h"
+#include "ui/scenes/services/clipboard_notices.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/services/note_edit_session.h"
@@ -247,11 +248,6 @@ bool InstrumentClipScene::root_knob_turn_claimed(int32_t which, int32_t offset) 
 	return false;
 }
 
-bool InstrumentClipScene::root_knob_push_claimed(uint8_t which, bool on) {
-	bind::InstrumentClipRoot* const h = host();
-	return h != nullptr && h->learn_knob_pushed(which, on);
-}
-
 RootFacts InstrumentClipScene::root_facts() const {
 	return {.mode = mode_,
 	        .view = RootContext::InstrumentClip,
@@ -264,8 +260,12 @@ RootFacts InstrumentClipScene::root_facts() const {
 
 shell::Result InstrumentClipScene::handle_input(const shell::UiEvent& event, const shell::UiContext& ctx) {
 	switch (event.kind) {
-	case shell::UiEvent::Kind::Button:
 	case shell::UiEvent::Kind::EncoderButton:
+		if (std::optional<shell::Result> taken = learn_knob_push(event, ctx)) {
+			return *taken;
+		}
+		return button_input(event, ctx);
+	case shell::UiEvent::Kind::Button:
 		return button_input(event, ctx);
 	case shell::UiEvent::Kind::Pad:
 		return pad_input(event, ctx);
@@ -274,6 +274,26 @@ shell::Result InstrumentClipScene::handle_input(const shell::UiEvent& event, con
 	default:
 		return {};
 	}
+}
+
+std::optional<shell::Result> InstrumentClipScene::learn_knob_push(const shell::UiEvent& event,
+                                                                  const shell::UiContext& ctx) {
+	// LEARN and a gold knob's press: that knob's automation over the shown window copied, or with SHIFT pasted. Its
+	// release, and every push without LEARN, is the knobs' (a release ends a stutter the press began).
+	if ((event.button != shell::ButtonId::ModEnc0 && event.button != shell::ButtonId::ModEnc1) || !event.on
+	    || !ctx.held.has(shell::ButtonId::Learn) || ports_ == nullptr || ports_->note_clipboard == nullptr) {
+		return std::nullopt;
+	}
+	const uint8_t which = event.button == shell::ButtonId::ModEnc0 ? 0 : 1;
+	if (ctx.shift) {
+		services::show_paste(ports_->note_clipboard->paste_automation(shown_window(), which),
+		                     services::ClipboardWhat::Automation);
+	}
+	else {
+		services::show_copy(ports_->note_clipboard->copy_automation(shown_window(), which),
+		                    services::ClipboardWhat::Automation);
+	}
+	return shell::Result{.handled = true};
 }
 
 shell::Result InstrumentClipScene::button_input(const shell::UiEvent& event, const shell::UiContext& ctx) {

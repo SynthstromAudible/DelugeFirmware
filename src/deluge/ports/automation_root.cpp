@@ -40,9 +40,7 @@
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "ports/arrangement_rows.h"
-#include "ports/board.h"
 #include "ports/knob_focus.h"
-#include "ports/note_clipboard.h"
 #include "ports/view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -53,7 +51,6 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/bind/ports/automation_root.h"
 #include "ui/scenes/root_kinds.h"
-#include "ui/shell/profile.h"
 import std.compat;
 
 namespace deluge::ports {
@@ -200,25 +197,6 @@ public:
 
 	bool param_knob_turned(int32_t which, int32_t offset) override {
 		return gui::ui::routeGoldTurnToRoot(which, offset);
-	}
-
-	bool knob_pushed(uint8_t which, bool on) override {
-		if (on && !automation_in_automation_editor()
-		    && deluge::ports::board::held(deluge::ui::shell::ButtonId::Learn)) {
-			if (deluge::ports::board::shift()) {
-				(void)paste_knob_automation(which);
-			}
-			else {
-				(void)copy_knob_automation(which);
-			}
-			return true;
-		}
-		// As the current UI, the root view's button already took the push to the scene; handed on from a UI over the
-		// view, it reaches the root here.
-		if (!view::current_is(deluge::ui::scenes::root_kind::kAutomation)) {
-			(void)gui::ui::routeGoldPushToRoot(which, on);
-		}
-		return false;
 	}
 
 	bool audition_pad(int32_t y, int32_t velocity, bool overview_idle) override {

@@ -186,13 +186,9 @@ struct Routed {
 	deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
 	explicit Routed(RecordingNoteClipboard& fake) {
 		ports.note_clipboard = &fake;
-		host::route_note_clipboard(&fake); // the gold knobs' pushes reach the clipboard through the host's routing
 		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&ports);
 	}
-	~Routed() {
-		host::route_note_clipboard(nullptr);
-		deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports());
-	}
+	~Routed() { deluge::ui::scenes::instrument_clip::instrument_clip_scene().set_ports(&deluge::ports::host_ports()); }
 	Routed(const Routed&) = delete;
 	Routed& operator=(const Routed&) = delete;
 };

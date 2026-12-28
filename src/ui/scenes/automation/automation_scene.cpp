@@ -751,14 +751,6 @@ bool AutomationScene::root_knob_turn_claimed(int32_t which, int32_t offset) {
 	return mode() == Mode::Param && h != nullptr && h->param_knob_turned(which, offset);
 }
 
-bool AutomationScene::root_knob_push_claimed(uint8_t which, bool on) {
-	// The param editor's press (copy, paste, delete) is the scene's, its release and every push elsewhere the knobs'.
-	if (bind::AutomationRoot* const h = host(); h != nullptr && h->knob_pushed(which, on)) {
-		return true;
-	}
-	return on && mode() == Mode::Param;
-}
-
 bool AutomationScene::root_pad_claimed(int32_t x, int32_t y, int32_t velocity) {
 	// The arrangement overview's audition column: a row with no track is the arranger's.
 	bind::AutomationRoot* const h = host();
@@ -1081,8 +1073,10 @@ Result AutomationScene::button(const UiEvent& event, const UiContext& ctx) {
 		return x_holding_ ? clear_button(on) : Result::unhandled();
 	case ButtonId::ModEnc0:
 	case ButtonId::ModEnc1:
-		// The gold knobs' pushes are the param editor's; the overview leaves them to the knobs.
-		return mode() == Mode::Param ? knob_push(on, ctx) : Result::unhandled();
+		// The gold knobs' pushes are the param editor's; elsewhere LEARN's press copies or pastes the knob's
+		// automation, and every other push is the knobs'.
+		return mode() == Mode::Param ? knob_push(on, ctx)
+		                             : learn_knob_push(event.button == ButtonId::ModEnc0 ? 0 : 1, on, ctx);
 	case ButtonId::AffectEntire:
 		if (!on) {
 			return Result::unhandled();

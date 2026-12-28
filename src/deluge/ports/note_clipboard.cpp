@@ -9,7 +9,6 @@
 #include "ports/note_clipboard.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_knobs.h"
@@ -53,7 +52,6 @@
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
 #include "ui/scenes/bind/ports/note_clipboard.h"
-#include "ui/scenes/services/clipboard_notices.h"
 #include "util/audio_format_helpers.h"
 #include "util/exceptions.h"
 
@@ -620,22 +618,10 @@ private:
 	return clipboard;
 }
 
-/// @brief Where the clip view's gestures below send their calls: the host's, or a spec's recording fake. Only the UI
-///        tier reads it, so it sits in SDRAM.
-PLACE_SDRAM_BSS constinit bind::NoteClipboard* routed = nullptr;
-
-[[nodiscard]] bind::NoteClipboard& gestures() {
-	return routed != nullptr ? *routed : host();
-}
-
 } // namespace
 
 bind::NoteClipboard& note_clipboard() {
 	return host();
-}
-
-void route_note_clipboard(bind::NoteClipboard* clipboard) {
-	routed = clipboard;
 }
 
 bind::ClipWindow shown_clip_window() {
@@ -643,18 +629,6 @@ bind::ClipWindow shown_clip_window() {
 	return {.clip = {.clip_id = clip != nullptr ? clip->id() : 0},
 	        .start = song_clip_timeline().pos_from_square(0),
 	        .end = song_clip_timeline().pos_from_square(kDisplayWidth)};
-}
-
-bool copy_knob_automation(uint8_t mod_encoder) {
-	const bind::CopyResult result = gestures().copy_automation(shown_clip_window(), mod_encoder);
-	deluge::ui::scenes::services::show_copy(result, deluge::ui::scenes::services::ClipboardWhat::Automation);
-	return result == bind::CopyResult::Copied;
-}
-
-bool paste_knob_automation(uint8_t mod_encoder) {
-	const bind::PasteResult result = gestures().paste_automation(shown_clip_window(), mod_encoder);
-	deluge::ui::scenes::services::show_paste(result, deluge::ui::scenes::services::ClipboardWhat::Automation);
-	return result == bind::PasteResult::Pasted;
 }
 
 bind::CopyResult write_pattern(Serializer& writer, bind::ClipWindow window, bool selected_drum_only) {

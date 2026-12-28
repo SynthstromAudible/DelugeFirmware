@@ -141,13 +141,18 @@ void rootKnobTurn(int32_t which, int32_t offset) {
 	root_knobs::turn(which, offset);
 }
 
-/// @brief A gold knob's push: the root scene's if it claims it (woken for what that raised), else the knobs'.
+/// @brief A gold knob's push: the root scene's if it takes it (woken for what that raised), else the knobs'.
 void rootKnobPush(uint8_t which, bool on) {
 	ShellRuntime& rt = shellRuntime();
 	rt.shell().note_activity(rt.nowMs());
 	using deluge::base::notify::DirtyConsumer;
 	const uint32_t before = deluge::base::notify::dirty().pending_bits(DirtyConsumer::Shell);
-	const bool claimed = rootScene().root_knob_push_claimed(which, on);
+	const bool claimed = rt.shell().route_to_root(
+	    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::EncoderButton,
+		                           .on = on,
+		                           .button = which == 0 ? deluge::ui::shell::ButtonId::ModEnc0
+		                                                : deluge::ui::shell::ButtonId::ModEnc1},
+	    rt.nowMs());
 	if ((deluge::base::notify::dirty().pending_bits(DirtyConsumer::Shell) & ~before) != 0) {
 		ShellRuntime::armTickSoon();
 	}

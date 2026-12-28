@@ -261,8 +261,16 @@ deluge::ui::shell::Result PerformanceScene::handle(const deluge::ui::shell::UiEv
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
 		return pad(event.x, event.y, event.on, ctx);
+	case UiEvent::Kind::EncoderButton:
+		// A gold knob's push the view takes from the knobs: a held stutter's.
+		if (event.button == deluge::ui::shell::ButtonId::ModEnc0
+		    || event.button == deluge::ui::shell::ButtonId::ModEnc1) {
+			Result r;
+			r.handled = gold_knob_pushed(event.button == deluge::ui::shell::ButtonId::ModEnc0 ? 0 : 1, event.on);
+			return r;
+		}
+		return button(event, ctx); // SELECT, X_ENC and Y_ENC pressed: the lowering's encoder pushes
 	case UiEvent::Kind::Button:
-	case UiEvent::Kind::EncoderButton: // SELECT, X_ENC and Y_ENC pressed: the lowering's encoder pushes
 		return button(event, ctx);
 	case UiEvent::Kind::Encoder: {
 		using deluge::ui::widgets::core::EncoderRole;
@@ -402,7 +410,7 @@ void PerformanceScene::root_knob_turned() {
 	}
 }
 
-bool PerformanceScene::root_knob_push_claimed(uint8_t which, bool on) {
+bool PerformanceScene::gold_knob_pushed(uint8_t which, bool on) {
 	// `PerformanceView::modEncoderButtonAction`: the stutter knob is mod 6's upper knob
 	const bool stutter_knob =
 	    ports_ != nullptr && ports_->performance_root != nullptr && ports_->performance_root->stutter_knob(which);

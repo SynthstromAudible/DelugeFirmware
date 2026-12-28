@@ -29,10 +29,6 @@ public:
 	/// lane.
 	/// @return Whether the root took it.
 	virtual bool param_knob_turned(int32_t which, int32_t offset) = 0;
-	/// @brief Gold knob @p which pushed (@p on) or let go: off the param editor, LEARN's press copies the knob's
-	///        automation (with SHIFT, pastes it); handed on from a UI over the view, the push goes to the root.
-	/// @return Whether LEARN took the press.
-	virtual bool knob_pushed(uint8_t which, bool on) = 0;
 	/// @brief The arrangement overview's audition pad on row @p y pressed (@p velocity) or let go: on a row with no
 	///        track, the arranger's, which makes a track there and holds it while the pad is down; its release follows
 	///        the press. A press counts only while the overview takes it (@p overview_idle: not arming a learn).

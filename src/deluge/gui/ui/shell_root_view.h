@@ -496,16 +496,4 @@ inline bool routeGoldTurnToRoot(int32_t which, int32_t offset) {
 	    rt.nowMs());
 }
 
-/// @brief Gold knob @p which's push (@p on) or release handed to the root scene, whichever UI is current.
-/// @return Whether the root scene took it.
-inline bool routeGoldPushToRoot(int32_t which, bool on) {
-	auto& rt = shellRuntime();
-	return rt.shell().route_to_root(deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::EncoderButton,
-	                                                           .on = on,
-	                                                           .button = which == 0
-	                                                                         ? deluge::ui::shell::ButtonId::ModEnc0
-	                                                                         : deluge::ui::shell::ButtonId::ModEnc1},
-	                                rt.nowMs());
-}
-
 } // namespace deluge::gui::ui

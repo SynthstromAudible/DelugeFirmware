@@ -7,6 +7,7 @@
 /// Positions are ticks; a knob position is the display position less 64 (`ValueScale`'s units, not fixed point). The
 /// lane's stored word stays in the hosts. Nothing here divides on the integer unit: a column's middle is a shift.
 
+#include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -26,6 +27,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/clip_writes.h"
+#include "ui/scenes/bind/ports/note_clipboard.h"
 #include "ui/scenes/bind/ports/note_row_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
 #include "ui/scenes/services/clip_controls.h"
@@ -37,6 +39,7 @@
 #include "ui/scenes/timeline/timeline.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/views/grid/automation.h"
 #include "ui/widgets/core/input.h"
 
 import std.compat;
@@ -620,6 +623,25 @@ Result AutomationScene::knob_push(bool on, const UiContext& ctx) {
 		services::show_lane_cleared(edits->clear(editor->address));
 	}
 	return repainted();
+}
+
+Result AutomationScene::learn_knob_push(uint8_t which, bool on, const UiContext& ctx) {
+	if (!on || !ctx.held.has(ButtonId::Learn) || ports_ == nullptr || ports_->note_clipboard == nullptr) {
+		return Result::unhandled();
+	}
+	// The window the grid shows, on the clip's timeline or the arrangement's.
+	const bind::ClipWindow shown{.clip = context_.clip.value_or(project::ClipAddress{}),
+	                             .start = timeline_.pos_from_square(0),
+	                             .end =
+	                                 timeline_.pos_from_square(static_cast<int32_t>(views::grid::kAutomationColumns))};
+	if (ctx.shift) {
+		services::show_paste(ports_->note_clipboard->paste_automation(shown, which),
+		                     services::ClipboardWhat::Automation);
+	}
+	else {
+		services::show_copy(ports_->note_clipboard->copy_automation(shown, which), services::ClipboardWhat::Automation);
+	}
+	return handled();
 }
 
 // ---- the horizontal encoder ----

@@ -249,7 +249,6 @@ public:
 	void root_focus_regained() override;
 	void root_frame() override;
 	bool root_knob_turn_claimed(int32_t which, int32_t offset) override;
-	bool root_knob_push_claimed(uint8_t which, bool on) override;
 	bool root_pad_claimed(int32_t x, int32_t y, int32_t velocity) override;
 	[[nodiscard]] bool root_takes_tempo_turn() const override { return takes_tempo_turn(); }
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
@@ -393,6 +392,9 @@ private:
 	shell::Result editor_knob(widgets::core::EncoderRole encoder, int8_t offset, const shell::UiContext& ctx);
 	/// @brief A gold knob's push in the param editor: copy with LEARN, paste with LEARN and SHIFT, delete with SHIFT.
 	shell::Result knob_push(bool on, const shell::UiContext& ctx);
+	/// @brief Gold knob @p which's push off the param editor: LEARN's press copies the knob's automation over the shown
+	///        window, with SHIFT pastes it; a release or a push without LEARN is the knobs'.
+	shell::Result learn_knob_push(uint8_t which, bool on, const shell::UiContext& ctx);
 	/// @brief The horizontal encoder's button: copy and paste, the audio clip's length to its sample's, the clip
 	///        doubled, else the zoom held.
 	shell::Result x_enc_button(bool on, const shell::UiContext& ctx);
