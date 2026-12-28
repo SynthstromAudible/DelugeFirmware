@@ -26,6 +26,7 @@
 
 #include <cstdint>
 #include <string_view>
+#include <tuple>
 
 #include "cppspec.hpp"
 
@@ -100,6 +101,16 @@ describe model_edit_span("the app's model edit hooks", ${
 		expect(span_count("edit:nodes")).to_equal(nodes + 1);
 	});
 
+	it("edits a row's notes with the render running, and counts it as no unguarded edit", _ {
+		const uint32_t held = deluge::heldStructuralEdits(StructuralContainer::ROW_RECORD);
+		const uint32_t unguarded = deluge::unguardedStructuralEdits(StructuralContainer::ROW_RECORD);
+		NoteVector notes;
+		(void)notes.insert_sorted(5);
+		expect(std::tuple{deluge::heldStructuralEdits(StructuralContainer::ROW_RECORD),
+		                  deluge::unguardedStructuralEdits(StructuralContainer::ROW_RECORD)})
+		    .to_equal(std::tuple{held, unguarded});
+	});
+
 	it("never counts an unheld lane or param-store edit as unguarded", _ {
 		const uint32_t lanes = deluge::unguardedStructuralEdits(StructuralContainer::LANE_NODES);
 		const uint32_t stores = deluge::unguardedStructuralEdits(StructuralContainer::PARAM_STORE);
@@ -114,15 +125,15 @@ describe model_edit_span("the app's model edit hooks", ${
 	});
 
 	it("reports a note insert and a lane node insert as different containers", _ {
-		const uint32_t vectors = noted(StructuralContainer::ORDERED_POS_VECTOR);
+		const uint32_t rows = noted(StructuralContainer::ROW_RECORD);
 		const uint32_t laneNodes = noted(StructuralContainer::LANE_NODES);
 		NoteVector notes;
 		(void)notes.insert_sorted(5);
-		expect(noted(StructuralContainer::ORDERED_POS_VECTOR)).to_equal(vectors + 1);
+		expect(noted(StructuralContainer::ROW_RECORD)).to_equal(rows + 1);
 		expect(noted(StructuralContainer::LANE_NODES)).to_equal(laneNodes);
 		deluge::project::ParamNodeVector nodes;
 		(void)nodes.insertSorted(5);
-		expect(noted(StructuralContainer::ORDERED_POS_VECTOR)).to_equal(vectors + 1);
+		expect(noted(StructuralContainer::ROW_RECORD)).to_equal(rows + 1);
 		expect(noted(StructuralContainer::LANE_NODES)).to_equal(laneNodes + 1);
 	});
 

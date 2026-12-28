@@ -1,6 +1,7 @@
 // An instrument clip's rows as the render plays them: each clip's records published as one table, an operation's
 // tables handed over as one batch the render takes whole at the start of a window.
 
+#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/channel/instance_copy.h"
@@ -10,18 +11,26 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
+#include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_note_row.h"
+#include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/note.h"
+#include "project/topology/ids.h"
 #include "support/card_access.h"
 #include "support/current_song.h"
+#include "support/instrument_clip_behaviour.h"
+#include "support/instrument_clip_rig.h"
 #include "support/midi_out_tap.h"
 #include "support/song_fixture.h"
+#include "ui/shell/profile.h"
+#include "ui/widgets/core/input.h"
 #include "util/render_model_writes.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <sstream>
@@ -100,6 +109,61 @@ int32_t note_ons_sent(int32_t pitch) {
 		}
 	}
 	return count;
+}
+
+namespace ib = deluge::ui::test::ic_behaviour;
+namespace ic = deluge::ui::test::instrument_clip;
+namespace cn = deluge::ui::test::clip_note;
+
+/// How many notes a long row holds: as many as a dense take's row.
+constexpr int32_t kLongRowNotes = 2000;
+
+/// @brief Fills the clip scene's pad row @p y with kLongRowNotes one-tick notes past the pads shown, the clip made long
+///        enough to hold them, and publishes the clip and the scene's topology.
+NoteRow& long_row(uint8_t y) {
+	InstrumentClip& clip = ib::Run::clip();
+	const int32_t pitch = clip.getYNoteFromYDisplay(y, currentSong);
+	NoteRow* row = clip.getNoteRowForYNote(pitch);
+	const int32_t from = kDisplayWidth * ib::Run::zoom();
+	clip.setLoopLength(std::max(clip.loopLength(), from + 2 * kLongRowNotes));
+	{
+		const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+		for (int32_t i = 0; i < kLongRowNotes; ++i) {
+			const int32_t pos = from + 2 * i;
+			if (const auto at = row->write_notes().insert_sorted(pos)) {
+				row->write_notes()[static_cast<std::size_t>(*at)] =
+				    deluge::project::new_note(pos, 1, static_cast<uint8_t>(90));
+			}
+		}
+	}
+	currentSong->live.rows.mark(deluge::project::ClipId{clip.id()}, std::nullopt);
+	currentSong->live.rows.settle(*currentSong);
+	deluge::bridge::refresh_topology_if_dirty(); // the scene's set-up, all published before the edit
+	return *row;
+}
+
+/// @return The first pad column of @p row with no note on it shown, or -1.
+int32_t empty_column(const NoteRow& row) {
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		const int32_t pos = currentSong->persistentView.xScroll[NAVIGATION_CLIP] + x * ib::Run::zoom();
+		const int32_t i = row.notes().first_at_or_after(pos);
+		if (i >= std::ssize(row.notes()) || row.notes()[i].pos >= pos + ib::Run::zoom()) {
+			return x;
+		}
+	}
+	return -1;
+}
+
+/// @return The first pad column of @p row a note starts on, or -1.
+int32_t note_column(const NoteRow& row) {
+	for (int32_t x = 0; x < kDisplayWidth; ++x) {
+		const int32_t pos = currentSong->persistentView.xScroll[NAVIGATION_CLIP] + x * ib::Run::zoom();
+		const int32_t i = row.notes().first_at_or_after(pos);
+		if (i < std::ssize(row.notes()) && row.notes()[i].pos == pos) {
+			return x;
+		}
+	}
+	return -1;
 }
 
 /// The end of a service pass: the changed rows handed over.
@@ -280,6 +344,34 @@ describe row_publication("an instrument clip's rows, published to the render one
 		static_cast<void>(end_pass(f));
 		play_until(ahead + 24);
 		expect(note_ons_sent(60)).to_equal(1);
+	});
+
+	it("adds a note on a long row without holding the render", _ {
+		ib::Run r{ic::SongKind::SYNTH};
+		NoteRow& row = long_row(r.rows.r1);
+		const int32_t x = empty_column(row);
+		expect(x).not_().to_equal(-1);
+		const auto notes = std::ssize(row.notes());
+		const uint32_t held = deluge_model_edits_held();
+		r.play(cn::Steps{}.down(static_cast<uint8_t>(x), r.rows.r1).wait(30).up(static_cast<uint8_t>(x), r.rows.r1));
+		expect(std::tuple{deluge_model_edits_held() - held, std::ssize(row.notes()) - notes})
+		    .to_equal(std::tuple{uint32_t{0}, std::ptrdiff_t{1}});
+	});
+
+	it("moves a row's notes without holding the render", _ {
+		ib::Run r{ic::SongKind::SYNTH};
+		NoteRow& row = long_row(r.rows.r1);
+		const int32_t x = note_column(row);
+		expect(x).not_().to_equal(-1);
+		const int32_t pos = currentSong->persistentView.xScroll[NAVIGATION_CLIP] + x * ib::Run::zoom();
+		const uint32_t held = deluge_model_edits_held();
+		r.play(cn::Steps{}
+		           .down(static_cast<uint8_t>(x), r.rows.r1)
+		           .wait(120)
+		           .turn_holding(deluge::ui::shell::ButtonId::XEnc, deluge::ui::widgets::core::EncoderRole::Horizontal, 1)
+		           .up(static_cast<uint8_t>(x), r.rows.r1));
+		expect(std::tuple{deluge_model_edits_held() - held, row.notes()[row.notes().first_at_or_after(pos)].pos})
+		    .to_equal(std::tuple{uint32_t{0}, pos + 1});
 	});
 
 	it("plays nothing from a row a row-list edit added until its batch is taken", _ {

@@ -288,8 +288,9 @@ bool swapRepeats(TakeRepeats& repeats, int32_t offset, ManagerWalk walk) {
 void keepRowRepeatAhead(NoteRow& row, ModelStackWithNoteRow* thisModelStack, ModelStackWithNoteRow* otherModelStack) {
 	NoteRow& other = *otherModelStack->getNoteRow();
 	const SequenceDirection direction = other.getEffectiveSequenceDirectionMode(otherModelStack);
-	// The lengths read with the render held off: it grows them at a loop end
-	const project::EditGuard guard{project::ModelEdit::Nodes};
+	// One edit of the row's notes, the render live: a loop end it reaches meanwhile grows the row past offset, which
+	// the next pass finds as one it played into
+	const project::EditGuard guard{project::ModelEdit::RowRecord};
 	const int32_t offset = thisModelStack->getLoopLength();
 	const int32_t otherLength = otherModelStack->getLoopLength();
 	if (otherLength <= 0) {

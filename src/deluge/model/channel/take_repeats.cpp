@@ -75,7 +75,7 @@ void top_up_take_repeats(Song& song) {
 			}
 			modulation::keepNoteRepeatsAhead(song, take, *source);
 			// A row the keep no longer reaches (its source row gone) holds no repeat on
-			const project::EditGuard guard{project::ModelEdit::Nodes};
+			const project::EditGuard guard{project::ModelEdit::RowRecord};
 			for (NoteRow& row : take.noteRows) {
 				if (!row.ahead.kept) {
 					row.take_back_repeat(length_of(take, row));
@@ -101,7 +101,7 @@ void note_repeat_held() {
 }
 
 void take_back_repeats(InstrumentClip& take) {
-	const project::EditGuard guard{project::ModelEdit::Nodes}; // the lengths current: the render grows them
+	const project::EditGuard guard{project::ModelEdit::RowRecord}; // one edit of the take's rows
 	for (NoteRow& row : take.noteRows) {
 		row.take_back_repeat(length_of(take, row));
 	}

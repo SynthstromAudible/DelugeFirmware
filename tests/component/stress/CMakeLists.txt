@@ -18,6 +18,17 @@ target_include_directories(container_exclusion_stress PRIVATE
 target_link_libraries(container_exclusion_stress PRIVATE etl::etl Threads::Threads deluge_base_numeric
   deluge_base_containers deluge_base_concurrency)
 list(APPEND _stress container_exclusion_stress)
+# The real ChunkedPosVector, a row's notes, edited with the render live under the app's real model hooks: their
+# RowRecord edits exclude nothing, and a walker reads a share of the sequence through a Publication.
+add_executable(row_record_stress row_record_stress.cpp
+  ${DELUGE_REPO_ROOT}/src/deluge/model/project_bridge/model_hooks.cpp
+  ${DELUGE_REPO_ROOT}/src/project/lane_write_scope.cpp)
+target_include_directories(row_record_stress BEFORE PRIVATE ${CMAKE_CURRENT_LIST_DIR}/stubs)
+target_include_directories(row_record_stress PRIVATE
+  ${DELUGE_REPO_ROOT}/src ${DELUGE_REPO_ROOT}/src/deluge ${DELUGE_REPO_ROOT}/include)
+target_link_libraries(row_record_stress PRIVATE etl::etl Threads::Threads deluge_base_numeric
+  deluge_base_containers deluge_base_concurrency)
+list(APPEND _stress row_record_stress)
 foreach(name IN LISTS _stress)
   add_test(NAME ${name} COMMAND ${name})
   set_tests_properties(${name} PROPERTIES ENVIRONMENT TSAN_OPTIONS=halt_on_error=1)

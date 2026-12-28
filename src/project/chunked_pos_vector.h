@@ -64,6 +64,9 @@ class ChunkedPosVector {
 		else if constexpr (requires { T::kLaneNode; }) {
 			return ModelEdit::LaneNodes;
 		}
+		else if constexpr (requires { T::kRowRecordElement; }) {
+			return ModelEdit::RowRecord;
+		}
 		else {
 			return ModelEdit::Nodes;
 		}

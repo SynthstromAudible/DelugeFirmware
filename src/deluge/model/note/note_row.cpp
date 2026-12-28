@@ -181,7 +181,7 @@ void NoteRow::take_back_repeat(int32_t length) {
 		ahead.clear(); // the render has played into it: the take holds it now
 		return;
 	}
-	const deluge::project::EditGuard guard{deluge::project::ModelEdit::Nodes};
+	const deluge::project::EditGuard guard{deluge::project::ModelEdit::RowRecord};
 	const int32_t from = notes().first_at_or_after(at);
 	if (from < std::ssize(notes())) {
 		NoteVector& written = write_notes();
