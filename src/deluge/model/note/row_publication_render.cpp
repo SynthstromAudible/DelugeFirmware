@@ -14,8 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The render tier's half of row publication: the take of a staged batch and what it reaches. It stays in SRAM; the
-// interaction tier's half (row_publication.cpp) runs from SDRAM (sdram_sources.txt).
+// Row publication's take of a staged batch and what it reaches: the render runs it, so it stays in SRAM (the
+// interaction tier also runs it with the render held off). Publishing (row_publication.cpp) runs from SDRAM
+// (sdram_sources.txt).
 
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
