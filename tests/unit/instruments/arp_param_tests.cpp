@@ -845,6 +845,29 @@ struct Variation {
 	std::vector<Setting> settings;
 	bool unsynced = false; // The arp's rate off the tempo, as its sync menu sets it, for the rate to apply
 };
+// Each arp parameter turned from where it starts, on the notes the arp's most audible on: a chord, or a drum's long
+// note. Each parameter of the arp's own (the arp rate the synth's patched one, the kit's its own).
+std::vector<Variation> arpVariations(Where where) {
+	namespace gui = deluge::gui;
+	IntegerContinuous* rate = where == Where::KIT ? static_cast<IntegerContinuous*>(&gui::arpKitRateMenu)
+	                                              : static_cast<IntegerContinuous*>(&gui::arpRateMenu);
+	return {
+	    {.name = "gate 10", .settings = {{&gui::arpGateMenu, 10}}},
+	    {.name = "gate 45", .settings = {{&gui::arpGateMenu, 45}}},
+	    {.name = "rate 35 unsynced", .settings = {{rate, 35}}, .unsynced = true},
+	    {.name = "rhythm 4", .settings = {{&gui::arpRhythmMenu, 4}}},
+	    {.name = "sequence length 1", .settings = {{&gui::arpSequenceLengthMenu, 1}}},
+	    {.name = "spread gate 25", .settings = {{&gui::spreadGateMenu, 25}}},
+	    {.name = "spread octave 25", .settings = {{&gui::spreadOctaveMenu, 25}}},
+	    {.name = "spread velocity 25", .settings = {{&gui::spreadVelocityMenu, 25}}},
+	    {.name = "ratchets 25", .settings = {{&gui::ratchetAmountMenu, 25}, {&gui::ratchetProbabilityMenu, 25}}},
+	    {.name = "chords 25", .settings = {{&gui::chordPolyphonyMenu, 25}, {&gui::chordProbabilityMenu, 50}}},
+	    {.name = "note probability 25", .settings = {{&gui::randomizerNoteProbabilityMenu, 25}}},
+	    {.name = "swap probability 25", .settings = {{&gui::swapProbabilityMenu, 25}}},
+	    {.name = "bass probability 25", .settings = {{&gui::bassProbabilityMenu, 25}}},
+	    {.name = "glide probability 25", .settings = {{&gui::glideProbabilityMenu, 25}}},
+	};
+}
 // The arp parameters which change notes with the arp off (Arpeggiator::noteOn()). Reverse probability does too, but
 // only a sample's playback direction, which a synth hasn't got.
 std::vector<Variation> offVariations() {
@@ -929,6 +952,10 @@ public:
 		return heard(where, ArpMode::OFF, kTwoNotes, nullptr);
 	}
 
+	// The arp's parameters which a variation sets are all shown where.
+	bool shows(Where where, Variation const& variation) const {
+		return std::ranges::all_of(variation.settings, [&](Setting const& s) { return openAfterGate(where, s.menu); });
+	}
 	// Opens a menu item for where after the arp's gate, which sets the sound editor's arp settings to where's: the
 	// randomizer's items ask for them before the sound editor sets them (SoundEditor::setup()), so they answer from the
 	// sound edited before.
@@ -990,6 +1017,31 @@ TEST(ArpOutputTests, EachPatternPlaysAsRecordedWithTheArpOnAndOff) {
 					                output.heard(where, mode, pattern, nullptr));
 				}
 			}
+		}
+	}
+	recording.finish();
+}
+
+// Each arp parameter turned, the arp playing a chord (a drum's long note), played as recorded. Each parameter's
+// recording differs from the arp's as it starts, so each reaches what's played.
+TEST(ArpOutputTests, EachArpParameterChangesWhatTheArpPlaysAsRecorded) {
+	Recording recording("arp_output_parameters.txt");
+	for (Where where : kArpOwners) {
+		Pattern const& pattern = patterns().at(where == Where::DRUM ? 1 : 3);
+		std::string plain;
+		{
+			OutputWorld output;
+			plain = output.heard(where, ArpMode::ARP, pattern, nullptr);
+		}
+		for (Variation const& variation : arpVariations(where)) {
+			OutputWorld output;
+			if (!output.shows(where, variation)) {
+				continue;
+			}
+			const std::string key = std::format("{} {} {}", nameOf(where), pattern.name, variation.name);
+			const std::string heard = output.heard(where, ArpMode::ARP, pattern, &variation);
+			CHECK_TEXT(heard != plain, key.c_str());
+			recording.check(key, heard);
 		}
 	}
 	recording.finish();
