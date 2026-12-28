@@ -53,6 +53,24 @@ public:
 	~SavingSong() { showNoUI(); }
 };
 
+// A card put in, held in memory: a blank FAT16 volume (unbuilt_card.cpp), mounted as the firmware mounts a card it
+// finds initialised (StorageManager::initSD()), whose error it returns. Without one, no card is in.
+Error insertCard();
+void removeCard();
+// The card in memory in for as long as this lives. Taking it out leaves no card in, and forgets what was on it.
+class CardIn {
+public:
+	// The mount's error, which a test checks is none.
+	Error const mounted = insertCard();
+
+	CardIn() = default;
+	CardIn(const CardIn&) = delete;
+	CardIn& operator=(const CardIn&) = delete;
+	CardIn(CardIn&&) = delete;
+	CardIn& operator=(CardIn&&) = delete;
+	~CardIn() { removeCard(); }
+};
+
 // The error the firmware last showed (Display::displayError()), which a test may clear.
 Error& shownError();
 // How many notifications the firmware has shown, e.g. a horizontal menu's of the value an edit set.
