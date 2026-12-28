@@ -25,7 +25,6 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
-#include "playback/playback_handler.h"
 #include "project/row_access.h"
 #include "project/shared.h"
 #include "project/topology/ids.h"
@@ -36,17 +35,6 @@ namespace {
 
 [[nodiscard]] project::ClipId clip_id_of(const InstrumentClip& clip) {
 	return static_cast<project::ClipId>(clip.id());
-}
-
-/// @brief Points each of @p clip's rows at its entry in @p rows (none: at nothing).
-void bind(InstrumentClip& clip, const ClipRows* rows) noexcept {
-	const int32_t count = static_cast<int32_t>(clip.noteRows.size());
-	for (int32_t i = 0; i < count; ++i) {
-		NoteRow* row = &clip.noteRows[static_cast<std::size_t>(i)];
-		const std::optional<project::NoteRowId> id = row->heard_row_id();
-		row->bind_played(rows != nullptr && id ? rows->find(row->record_address(), *id, static_cast<std::size_t>(i))
-		                                       : nullptr);
-	}
 }
 
 /// @brief @p clip's rows as a new table: the rows @p changed names (or every row, when @p all) as new versions, the
@@ -138,34 +126,10 @@ uint32_t tables_still_played(::Song& song, const RowBatch& batch) {
 
 } // namespace
 
-const project::DocNoteRow* ClipRows::find(const project::DocNoteRow* source, project::NoteRowId id,
-                                          std::size_t hint) const noexcept {
-	const auto matches = [&](std::size_t at) {
-		return at < rows.size() && rows[at].source == source && rows[at].id == id;
-	};
-	// A row made or dropped above this one moves it by one
-	for (const std::size_t at : {hint, hint - 1, hint + 1}) {
-		if (matches(at)) {
-			return rows[at].record.get();
-		}
-	}
-	for (const Entry& entry : rows) {
-		if (entry.source == source && entry.id == id) {
-			return entry.record.get();
-		}
-	}
-	return nullptr;
-}
-
 RowBatch::~RowBatch() {
 	for (std::size_t i = 0; i < entries.size(); ++i) {
 		delete owned(i);
 	}
-}
-
-void RowBatch::took(std::size_t i, ClipRows* displaced) const noexcept {
-	displaced_[i] = displaced;
-	taken_ = true;
 }
 
 const ClipRows* played_rows(const InstrumentClip& clip) noexcept {
@@ -275,23 +239,6 @@ bool RowPublishing::publish(::Song& song) {
 	static_cast<void>(staged);
 #endif
 	return true;
-}
-
-void RowPublishing::take(::Song& song) noexcept {
-	if (!batch_.take_staged([&](const RowBatch& in) noexcept { return in.song == &song; })) {
-		return;
-	}
-	const RowBatch* batch = batch_.current();
-	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
-		const RowBatch::Entry& entry = batch->entries[i];
-		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));
-		bind(*entry.clip, entry.rows);
-		if (entry.expect) {
-			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
-			entry.clip->ticksTilNextNoteRowEvent = 0;
-			playbackHandler.expectEventRendered();
-		}
-	}
 }
 
 void RowPublishing::gone(InstrumentClip& clip) {
