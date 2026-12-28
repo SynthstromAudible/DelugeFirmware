@@ -312,6 +312,7 @@ operation and checks every collection. A collection of a kind the tests give no 
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
 | `EveryCollectionsAutomationLoadsBackFromACard` | The same, saved to a card and loaded from it as the song save and load screens do |
+| `EveryParametersAutomationAndExpressionInEveryClipAndTheSongLoadsBackFromACard` | Every parameter of every collection automated, with three nodes and a ramp: a synth's, a kit's, its row's drum's, an audio clip's, a MIDI clip's CCs 0 to 119 (`kNumRealCCNumbers`), each sound's, row's, MIDI and CV clip's expression (all three dimensions), each route, and the song's own parameters, its tempo given tempos in hundredths of a BPM. Saved to a card and loaded back, each value and node loads as saved. Only what nothing sets is left unautomated: a sound's volumes which only routes reach, and a kit's and an audio output's own tempo. The song's parameters load at their own values, not where their automation starts: a song loads into session playback, and only arrangement playback plays its automation (`Song::readFromFile()`). Presets keep neither automation nor expression, so this is where both are checked. |
 
 ## Preset files
 
