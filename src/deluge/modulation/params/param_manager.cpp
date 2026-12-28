@@ -74,7 +74,9 @@ constexpr uint32_t alignCollection(uint32_t size) {
 }
 } // namespace
 
-Error ParamManager::setupMIDI() {
+// The setups run only when something is loaded or made (from the card, a UI action or start-up), never while rendering,
+// so they live in SDRAM.
+PLACE_SDRAM_TEXT Error ParamManager::setupMIDI() {
 	// The MIDI and sequencer collections share one allocation, as a sound's main collections do.
 	constexpr uint32_t sequencer_offset = alignCollection(sizeof(MIDIParamCollection));
 	auto* memory =
@@ -93,15 +95,15 @@ Error ParamManager::setupMIDI() {
 	return Error::NONE;
 }
 
-Error ParamManager::setupUnpatched() {
+PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched() {
 	return setupUnpatched(false);
 }
 
-Error ParamManager::setupUnpatchedWithSequencer() {
+PLACE_SDRAM_TEXT Error ParamManager::setupUnpatchedWithSequencer() {
 	return setupUnpatched(true);
 }
 
-Error ParamManager::setupUnpatched(bool withSequencer) {
+PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched(bool withSequencer) {
 	// The set's resolved values take a block of their own, keeping the set, with any sequencer collection after it, in
 	// the 1 KB size class.
 	constexpr uint32_t sequencer_offset = alignCollection(sizeof(UnpatchedParamSet));
@@ -132,7 +134,7 @@ Error ParamManager::setupUnpatched(bool withSequencer) {
 	return Error::NONE;
 }
 
-Error ParamManager::setupWithPatching() {
+PLACE_SDRAM_TEXT Error ParamManager::setupWithPatching() {
 	// The main collections are always allocated, moved and freed together, so they share one
 	// allocation: one block in the allocator's size classes rather than three.
 	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes);
