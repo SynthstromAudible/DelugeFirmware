@@ -43,12 +43,14 @@ inline constexpr std::size_t kEarlyNotesPerBlock = 32;
 /// The takes one render block may reach the end of at once: a scene launch's.
 inline constexpr std::size_t kTakesPerBlock = 16;
 /// The changes noted between two drains: one render block's worst case. Each take holds one extend (a clip's newer
-/// extend replaces its older) and reports one finish (TAKE_FINISHED, AUDIO_TAKE_FINISHED or TAKE_ABORTED); the takes
-/// begun report their early notes. A drain runs before every job, so a block's reports rarely meet another's.
-inline constexpr std::size_t kRecordingChanges = (2 * kTakesPerBlock) + kEarlyNotesPerBlock;
-/// Of those, the room only a take's finish may use (TAKE_FINISHED, AUDIO_TAKE_FINISHED, TAKE_ABORTED): early notes
-/// and extends that fill the rest cannot cost a take its finish.
-inline constexpr std::size_t kKeptRoom = kTakesPerBlock;
+/// extend replaces its older) and reports one finish (TAKE_FINISHED, AUDIO_TAKE_FINISHED or TAKE_ABORTED), and an
+/// arrangement take its end as well (ARRANGEMENT_TAKE_ENDED); the takes begun report their early notes. A drain runs
+/// before every job, so a block's reports rarely meet another's.
+inline constexpr std::size_t kRecordingChanges = (3 * kTakesPerBlock) + kEarlyNotesPerBlock;
+/// Of those, the room only a take's finish and an arrangement take's end may use (TAKE_FINISHED, AUDIO_TAKE_FINISHED,
+/// TAKE_ABORTED, ARRANGEMENT_TAKE_ENDED): two for each take, so early notes and extends that fill the rest cannot cost
+/// a take its finish or its end.
+inline constexpr std::size_t kKeptRoom = 2 * kTakesPerBlock;
 
 /// @brief One change the render made to a recording take.
 struct RecordingChange {
@@ -62,13 +64,15 @@ struct RecordingChange {
 		NOTE_DEFERRED,       ///< The note @ref after waits for the drain to make the clip's row at @ref y and add it.
 		AUDIO_TAKE_FINISHED, ///< An audio take took its sample, which its clip's holder has: its record to land.
 		TAKE_ABORTED,        ///< An audio take was aborted: a step holding only its start goes.
+		ARRANGEMENT_TAKE_ENDED, ///< An arrangement take ended at @ref end_pos: its length to quantize, its instance to
+		                        ///< end there (Output::land_arrangement_end()).
 	};
 	Kind kind = Kind::NONE;
 	const ::Song* song = nullptr; ///< The song it was noted in (set when noted): clip ids are each song's own.
 	project::ClipId clip{};       ///< The take's clip.
 	project::NoteRowId row{};     ///< NOTE_ADDED: the row.
 	std::optional<project::ClipId> next_clip; ///< TAKE_FINISHED: the overdub the take finished into.
-	int16_t y = 0;                            ///< NOTE_DEFERRED: the pitch of the row to make.
+	int16_t y = 0;                  ///< NOTE_DEFERRED: the pitch of the row (made if missing), or a kit row's index.
 	bool record = true;             ///< NOTE_DEFERRED: whether its add is undone with the take (not a moved note's);
 	                                ///< AUDIO_TAKE_FINISHED: whether its sample is (not an unfinished auto-overdub's).
 	bool row_defaults = false;      ///< NOTE_ADDED, NOTE_DEFERRED: whether it takes the row's probability, iterance and
@@ -80,6 +84,8 @@ struct RecordingChange {
 	bool pre_margin = false;        ///< AUDIO_TAKE_FINISHED: whether the take kept a margin before its start, which
 	                                ///< its attack softens.
 	uint32_t new_length = 0;        ///< CLIP_EXTENDED: the length the render reached.
+	int32_t end_pos = 0;            ///< ARRANGEMENT_TAKE_ENDED: where the take ended, in the arrangement.
+	uint32_t time_remainder = 0;    ///< ARRANGEMENT_TAKE_ENDED: the time past @ref end_pos's tick it ended at.
 	Note after;                     ///< NOTE_ADDED, NOTE_DEFERRED: the note to add.
 };
 

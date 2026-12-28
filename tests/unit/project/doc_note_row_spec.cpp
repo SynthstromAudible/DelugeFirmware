@@ -79,8 +79,6 @@ describe doc_note_row("a note row as a record of parts", ${
 		const DocNoteRow row = row_with({0, 48, 96});
 		const DocNoteRow version = row.version();
 		expect(version.notes.shares_chunk_with(row.notes, 0)).to_equal(true);
-		const DocNoteRow own_ends = row.version_with_own_ends();
-		expect(own_ends.notes.shares_chunk_with(row.notes, 0)).to_equal(false);
 	});
 });
 

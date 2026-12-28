@@ -21,6 +21,7 @@
 #include "libdeluge/system.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/model_log.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/lane_target.h"
@@ -207,6 +208,8 @@ void commitRecording(::Song& song) {
 void commitBeforeJob(::Song& song) {
 	const project::VersionCapture frame{song.project, project::VersionCapture::Keeps::Nothing}; // the take is its undo
 	const project::LaneWriteScope scope{project::LaneWrite::RecordingCommit};
+	// What the render reported, first: an arrangement take's end closes its instance before its copy ends below
+	channel::record_take(song);
 	// A take's instances: copies armed while recording, ended once it stops (the commit below releases them)
 	channel::arm_or_end_instance_copies(song);
 	const bool recording = playbackHandler.recording != RecordingMode::OFF;
@@ -222,6 +225,8 @@ void commitBeforeJob(::Song& song) {
 	takeOpen = recording;
 	channel::remove_dropped_clips(song); // no gesture holds a clip or a place here
 	commit_take(song);
+	// Each arrangement take's next repeat, ahead of the render, from its source as the take now stands
+	channel::top_up_take_repeats(song);
 }
 
 void commit_take(::Song& song) {

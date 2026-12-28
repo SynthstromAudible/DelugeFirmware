@@ -265,6 +265,8 @@ unsafe extern "C" {
     fn deluge_topology_mismatch_sites() -> *const c_char;
     fn deluge_topology_missing() -> u32;
     fn deluge_render_model_reads() -> u32;
+    fn deluge_render_note_row_faults() -> u32;
+    fn deluge_render_row_read_faults() -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -885,6 +887,26 @@ fn hard_exit(mut code: i32) -> ! {
     let render_model_reads = unsafe { deluge_render_model_reads() };
     if render_model_reads != 0 {
         println!("RENDER-MODEL-READ n={render_model_reads}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Writes the render made of a bound note row's notes, which are the drain's (`model/channel/recording_changes.h`):
+    // any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let render_note_writes = unsafe { deluge_render_note_row_faults() };
+    if render_note_writes != 0 {
+        println!("RENDER-NOTE-WRITE n={render_note_writes}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Reads the render made of a note row's record, which it reads only as its clip published it
+    // (`model/note/row_publication.h`): any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let render_row_reads = unsafe { deluge_render_row_read_faults() };
+    if render_row_reads != 0 {
+        println!("RENDER-ROW-READ n={render_row_reads}");
         if code == 0 {
             code = 3;
         }

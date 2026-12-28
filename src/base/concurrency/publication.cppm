@@ -79,6 +79,10 @@ public:
 		return displaced_.load(std::memory_order_acquire) != nullptr;
 	}
 
+	/// @brief [interaction] The value a take displaced, waiting to be retired, or none: to read before
+	///        `retire_displaced` lets it go.
+	[[nodiscard]] constexpr const T* displaced() const noexcept { return displaced_.load(std::memory_order_acquire); }
+
 	/// @brief [interaction] Room for `publish(next)`: the current value, and the successor a take may make current
 	///        first.
 	/// @throws What the policy's reserve throws; nothing changes then.

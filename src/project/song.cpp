@@ -188,8 +188,7 @@ Shared<DocNoteRow> Song::note_row_version(const NoteRowAddress& address) const {
 	if (row == nullptr) {
 		return {};
 	}
-	// The live row keeps its end chunks its own: a take, which may begin on the render at any time, writes them
-	return Shared<DocNoteRow>::make(row->version_with_own_ends());
+	return Shared<DocNoteRow>::make(row->version());
 }
 
 Shared<DocClipFields> Song::clip_fields_version(ClipId clip) const {
@@ -229,15 +228,24 @@ DocNoteRow* Song::make_note_row(const NoteRowAddress& address, const DocNoteRow&
 		return nullptr;
 	}
 	if (DocNoteRow* row = clip->find_row(address.row)) {
+		rows_changed(address.clip, address.row); // the restore writes it
 		return row;
 	}
 	const RowAccess& access = row_access_.hook;
-	return access.make != nullptr ? access.make(*this, address, version, access.context) : nullptr;
+	DocNoteRow* made = access.make != nullptr ? access.make(*this, address, version, access.context) : nullptr;
+	if (made != nullptr) {
+		rows_changed(address.clip, std::nullopt);
+	}
+	return made;
 }
 
 bool Song::drop_note_row(const NoteRowAddress& address) {
 	const RowAccess& access = row_access_.hook;
-	return access.drop != nullptr && access.drop(*this, address, access.context);
+	const bool dropped = access.drop != nullptr && access.drop(*this, address, access.context);
+	if (dropped) {
+		rows_changed(address.clip, std::nullopt);
+	}
+	return dropped;
 }
 
 bool Song::holds_row_presence(ClipId clip) const {
@@ -245,7 +253,15 @@ bool Song::holds_row_presence(ClipId clip) const {
 	return access.holds_presence == nullptr || access.holds_presence(*this, clip, access.context);
 }
 
+void Song::rows_changed(ClipId clip, std::optional<NoteRowId> row) const {
+	const RowsChanged& changed = rows_changed_.hook;
+	if (changed.changed != nullptr) {
+		changed.changed(clip, row, changed.context);
+	}
+}
+
 void Song::note_row(const DocNoteRow& row) const {
+	rows_changed(row.clip, row.row_id);
 	if (!row.row_id) {
 		return; // a record no row is bound to: no step reaches it by an address
 	}
@@ -270,6 +286,7 @@ void Song::note_row_as_is(const NoteRowAddress& address) const {
 		note_row(*row);
 		return;
 	}
+	rows_changed(address.clip, std::nullopt); // a structure write makes or drops it
 	const RowNoted& noted = row_noted_.hook;
 	if (noted.note == nullptr) {
 		return; // nothing to strand: the row it makes holds nothing a step left

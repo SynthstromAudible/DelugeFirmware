@@ -404,7 +404,12 @@ The interaction tier drains the channel where no gesture holds a step (`modulati
 before every job, an undo or redo, a live note's or pad's entry before its row is found, and an interaction-tier start.
 It drains after the take's values, pass by pass, earliest first: each pass's changes, then its recordings begun. Each
 change's write is a frame of the take's whose pairs its pass's RECORD step holds (`ActionLogger::step_for`,
-`edits::record_take_writes`); an arrangement take's writes record no undo. The undo itself drains first, so the take it
+`edits::record_take_writes`); an arrangement take's writes record no undo. An arrangement take's end is reported too,
+and the drain lands it (`Output::land_arrangement_end`): its last repeat taken back, its length quantized, its notes
+trimmed. While the arrangement records a take, the drain keeps the take's next repeat of its source appended past each
+row's length (`channel::top_up_take_repeats`, `model::AheadRepeat`), appended again when the source changes before the
+render reaches it; at the loop end the render only grows the length into it, and a loop end with no repeat ahead
+counts a late repeat (`channel::take_repeats_late()`). The undo itself drains first, so the take it
 undoes holds everything the render reported.
 A change drained after the next pass began, or after the next take recorded on the interaction tier, still lands in
 its own pass's step, behind the later pass's. The drain then closes the steps of every pass before the current one:
@@ -416,10 +421,11 @@ strike. A moved note's add is not recorded: the next overdub's own start undoes 
 
 The engine's legacy note and length records (`ConsequenceNoteArrayChange`, `ConsequenceNoteExistence`,
 `ConsequenceClipLength`) are gone. A probe counts model-record writes on the render
-(`util/render_model_writes.h`); `render_record_writes()` counts the note rows and clip fields among them, which a
-session take's legs hold at zero. Two render writes remain, neither a record a step holds: a launch copies the
-finishing take's basics into its pending overdub (`Clip::copyBasicsFrom`), and an arrangement take's finish and
-length quantize write on the render, with no undo.
+(`util/render_model_writes.h`). The render writes no note row: each such write is a fault
+(`render_note_row_faults()`), which fails a scene run and a render_song run (`RENDER-NOTE-WRITE`). One render write
+of a record remains, which no step holds: a launch copies the finishing take's basics into its pending overdub
+(`Clip::copyBasicsFrom`). An arrangement take row's own length grows at its loop end (`ROW_LENGTH`), counted, not a
+record's notes.
 
 An audio clip moves to another audio track by `SetClipTrack`: its records name the new track, and the clips stage moves
 the runtime clip (`AudioClip::changeOutput`, which takes its params with it; the output it left picks another active
@@ -513,6 +519,32 @@ sound's cable snapshot holds its records and its compiled routing (shared with t
 publish walk takes in the tracks' and sound drums' clipless sets and the sample preview's manager
 (`docs/dev/params.md`, "How the render reaches a lane"). The players play from them (below), and the interaction
 tier's played-value writes stop with the per-clip managers (P5-4a2c).
+
+## Published rows (P5-5 plan B-iii-b-ii-a)
+
+The render plays a clip's note rows only as the clip last published them, as it plays lanes and sets. A write to a
+row's record or its notes marks the row (`song.live.rows.mark`, `model::RowPublishing`); a clip whose row list changes,
+a clone and every clip handed in are marked whole. At the end of each pass, after the lanes, the marked clips' rows
+are published as one batch: per clip, a table of its rows' records, each a version that shares its notes' chunks with
+the model. The render takes the waiting batch at the start of its next window, before it applies the window's record
+events, and binds each row to its entry (`NoteRow::played_`); the table the batch displaced is retired on the
+interaction tier. An incoming song publishes and takes its rows before it is swapped in (`RowPublishing::settle`).
+
+Code both tiers run reads a row as its tier hears it (`NoteRow::heard_*`): the published record on the render, the
+model's on the interaction tier. A read of a row's model record on the render is a counted fault
+(`render_row_read_faults()`), reported per scene with its site and failing an `ALPHA_OR_BETA_VERSION` image (E485).
+A row a clip has published nothing for yet plays nothing. A bound row keeps no copy of its record's fields; an unbound
+one (being made, read from a file or let go of) holds them in a record of its own until it binds.
+
+An edit reaches the render with its pass's batch. Where an edit asked for the clip's next events
+(`InstrumentClip::expectEvent`) and changed its rows, the take finds them again from the new rows; a pass's take
+repeats leave the clock's schedule alone. A take row that reaches its loop end grows on the render alone
+(`NoteRow::extend_playback`): the drain lands the grown length in the record before it keeps the row's repeat ahead
+(`land_take_length`), and the render plays the record's length again once it takes the batch carrying it.
+
+Since the render reads none of them in place, a row's record and notes are edited with the render running
+(`ModelEdit::RowRecord`, probe container `ROW_RECORD`); an edit of a clip's row list still holds it off
+(`ModelEdit::Nodes`).
 
 ## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
 

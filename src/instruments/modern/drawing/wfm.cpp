@@ -120,6 +120,7 @@ void op_cycle(const modern::audio::rows::WfmRow::Sound& sound, std::span<const f
 
 void wfm_grid(std::span<const float> values, std::array<float, 36>& depth, std::array<float, 6>& output,
               uint8_t& carriers) {
+#pragma clang loop vectorize(disable) interleave(disable) // 36 values, once a redraw: nothing to gain
 	for (std::size_t i = 0; i < depth.size(); ++i) {
 		depth[i] = std::clamp(value_at(values, modern::audio::rows::kWfmPhaseDepthBase + i, 0.f), 0.f, 1.f);
 	}

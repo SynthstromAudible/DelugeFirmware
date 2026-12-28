@@ -1093,6 +1093,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cpp_demangle"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0667304c32ea56cb4cd6d2d7c0cfe9a2f8041229db8c033af7f8d69492429def"
+dependencies = [
+ "cfg-if",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1247,7 +1256,7 @@ dependencies = [
 [[package]]
 name = "deluge-audio-format"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 
 [[package]]
 name = "deluge-block-device-adapters"
@@ -1263,7 +1272,7 @@ dependencies = [
 [[package]]
 name = "deluge-bsp"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "cortex-ar",
  "critical-section",
@@ -1298,7 +1307,7 @@ dependencies = [
 [[package]]
 name = "deluge-events"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 
 [[package]]
 name = "deluge-events-cli"
@@ -1310,7 +1319,7 @@ dependencies = [
 [[package]]
 name = "deluge-events-decode"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "deluge-events",
 ]
@@ -1318,7 +1327,7 @@ dependencies = [
 [[package]]
 name = "deluge-events-emit"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "critical-section",
  "deluge-events",
@@ -1330,32 +1339,35 @@ dependencies = [
 [[package]]
 name = "deluge-events-tool"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "clap",
+ "cpp_demangle",
  "deluge-events",
  "deluge-events-decode",
+ "rustc-demangle",
+ "serde",
 ]
 
 [[package]]
 name = "deluge-flash-protect"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 
 [[package]]
 name = "deluge-midi"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 
 [[package]]
 name = "deluge-panel-protocol"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 
 [[package]]
 name = "deluge-simulator"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "clap",
  "cpal",
@@ -1377,7 +1389,7 @@ dependencies = [
 [[package]]
 name = "deluge-usb-classes"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "critical-section",
  "embassy-futures",
@@ -1557,7 +1569,7 @@ dependencies = [
 [[package]]
 name = "dlog"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "deluge-events",
  "dlog-macros",
@@ -1566,7 +1578,7 @@ dependencies = [
 [[package]]
 name = "dlog-macros"
 version = "0.1.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "deluge-events",
  "deluge-events-decode",
@@ -3310,7 +3322,7 @@ dependencies = [
 [[package]]
 name = "max5136"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "embedded-hal 1.0.0",
 ]
@@ -4806,6 +4818,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustc-demangle"
+version = "0.1.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb"
+
+[[package]]
 name = "rustc-hash"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4891,7 +4909,7 @@ dependencies = [
 [[package]]
 name = "rza1-hal"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "cortex-ar",
  "critical-section",
@@ -4914,12 +4932,12 @@ dependencies = [
 [[package]]
 name = "rza1-pac"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 
 [[package]]
 name = "rza1-rt"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "rza1-rt-macros",
 ]
@@ -4927,7 +4945,7 @@ dependencies = [
 [[package]]
 name = "rza1-rt-macros"
 version = "0.2.0"
-source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=79ebf579619a21bc8677ed11f42eb69fc1981bcb#79ebf579619a21bc8677ed11f42eb69fc1981bcb"
+source = "git+https://github.com/FirestormAudio/deluge-sdk.git?rev=27cb138e7100db668370ceeca575f1ea389e6504#27cb138e7100db668370ceeca575f1ea389e6504"
 dependencies = [
  "proc-macro2",
  "quote",

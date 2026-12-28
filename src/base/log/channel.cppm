@@ -75,6 +75,7 @@ public:
 		static_cast<void>(kRegistered);
 #if DELUGE_SITE_DEVICE_RECORDS
 		static_cast<void>(&kChannelRecord);
+		static_cast<void>(&kNameRecord);
 #endif
 		return std::to_underlying(l) >= runtime_level.load(std::memory_order_relaxed);
 	}
@@ -94,6 +95,24 @@ private:
 	static constexpr std::uint32_t kHash = site::channel_hash(Name.view());
 	[[gnu::used, gnu::section(".deluge.channels")]] static inline constinit const ::DelugeEventsChannel kChannelRecord{
 	    .hash = kHash, .level = &runtime_level};
+
+	/// @brief The channel's name record in `.deluge.channel_names`, never loaded: its length, then its name, which a
+	///        host lists the channel by.
+	struct NameRecord {
+		std::uint8_t length;
+		std::array<char, Name.kLength> text;
+	};
+	/// @brief The name's text without its NUL: the record's bytes.
+	static consteval std::array<char, Name.kLength> name_bytes() noexcept {
+		std::array<char, Name.kLength> out{};
+		std::copy_n(Name.text.begin(), Name.kLength, out.begin());
+		return out;
+	}
+	static_assert(Name.kLength > 0 && Name.kLength <= 255, "a channel's name is 1 to 255 bytes");
+	static_assert(alignof(NameRecord) == 1 && sizeof(NameRecord) == 1 + Name.kLength);
+	[[gnu::used,
+	  gnu::section(DELUGE_EVENTS_CHANNEL_NAMES_SECTION)]] static inline constinit const NameRecord kNameRecord{
+	    .length = static_cast<std::uint8_t>(Name.kLength), .text = name_bytes()};
 #endif
 
 	template <Level L, site::fixed_string F, class... A>

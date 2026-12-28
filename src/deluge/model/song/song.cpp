@@ -34,6 +34,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -65,6 +66,7 @@
 #include "model/lane_owner.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
@@ -285,6 +287,7 @@ Song::Song() {
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	deluge::bridge::install_lane_access(*this);
 	deluge::bridge::install_row_access(*this);
+	deluge::model::install_row_publishing(*this);
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;
@@ -4889,6 +4892,10 @@ void Song::resumeClipsClonedForArrangementRecording() {
 
 		Clip* clonedClip = originalClip->output->getActiveClip();
 		if (clonedClip && clonedClip->beingRecordedFromClip == originalClip) {
+			if (clonedClip->type == ClipType::INSTRUMENT && !deluge::memory::onRenderTier()) {
+				// Its rows end at their length now: an undo's revert unlists the take before a drain could
+				deluge::channel::take_back_repeats(*static_cast<InstrumentClip*>(clonedClip));
+			}
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounterClone =
 			    modelStackClone->addTimelineCounter(clonedClip);
 			ModelStackWithTimelineCounter* modelStackWithTimelineCounterOriginal =

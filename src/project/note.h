@@ -31,6 +31,8 @@ namespace deluge::project {
 /// A value-initialised note is all zeros, as an inserted note starts before its writer fills it in; a document's note
 /// starts from kNewNote.
 struct Note {
+	/// A note row's notes are its record's, which the render reads only as published (ModelEdit::RowRecord).
+	static constexpr bool kRowRecordElement = true;
 	int32_t pos{0};
 	int32_t length{0};
 	uint8_t velocity{0};

@@ -16,6 +16,7 @@
  */
 
 #include "model/output.h"
+#include "model/channel/arrangement_take_length.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/edit.h"
 #include "model/project_bridge/param_held.h"
@@ -29,9 +30,12 @@
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
+#include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/instance_edits.h"
+#include "model/edits/take_writes.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -42,6 +46,7 @@
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
+#include "project/topology/ids.h"
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/storage_manager.h"
@@ -498,8 +503,8 @@ bool Output::readTagFromFile(Deserializer& reader, char const* tagName) {
 					// Allocate space for the right number of notes, and remember how long it'll be before we need to do
 					// this check again
 					numElementsToAllocateFor = (uint32_t)(charsRemaining - 1) / 24 + 1;
-					loaded_instances.reserveExtra(numElementsToAllocateFor)
-					    .has_value(); // If it returns false... oh well. We'll fail later
+					// A reservation that fails makes the read fail later
+					static_cast<void>(loaded_instances.reserveExtra(numElementsToAllocateFor));
 				}
 			}
 
@@ -614,110 +619,70 @@ Error Output::possiblyBeginArrangementRecording(Song* song, int32_t newPos) {
 }
 
 void Output::endAnyArrangementRecording(Song* song, int32_t actualEndPosInternalTicks, uint32_t timeRemainder) {
-
-	if (recordingInArrangement) {
-
-		// The take's instance is its working copy's open one
-		const std::optional<deluge::channel::OpenTakeInstance> take = deluge::channel::open_take_instance(*this);
-		if (!take || take->clip != activeClip) {
-			if (!take) {
-				deluge::contract::fail("E261"_f);
-			}
-			else {
-				// Michael B got, in 3.2.0-alpha10. Possibly a general memory corruption thing?
-				deluge::contract::fail("E262"_f);
-			}
-
-			// If resumed, don't touch (or dereference) the instance - that would corrupt the arrangement. Just stop
-			// the recording.
-			if (activeClip) {
-				alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-				ModelStackWithTimelineCounter* modelStack =
-				    setupModelStackWithTimelineCounter(modelStackMemory, song, activeClip);
-				activeClip->finishLinearRecording(modelStack);
-				activeClip->expectNoFurtherTicks(song);
-				activeClip->activeIfNoSolo = false;
-			}
-			recordingInArrangement = false;
-			return;
-		}
-
-		const int32_t takePos = take->pos;
-		int32_t lengthSoFarInternalTicks = actualEndPosInternalTicks - takePos;
-
-		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
-		ModelStackWithTimelineCounter* modelStack =
-		    setupModelStackWithTimelineCounter(modelStackMemory, song, activeClip);
-		activeClip->finishLinearRecording(modelStack);
-
-		activeClip->expectNoFurtherTicks(song);
-		activeClip->activeIfNoSolo = false;
-
-		uint32_t xZoom = song->persistentView.xZoom[NAVIGATION_ARRANGEMENT];
-
-		int32_t alternativeLongerLength = 0;
-
-		bool hadToShuffleOver = false;
-
-		// Round to nearest square at current zoom level
-		int32_t quantizedEndPos = (actualEndPosInternalTicks + (xZoom >> 1)) / xZoom * xZoom;
-
-		// But if that's taken us back to or before the clipInstance start, go forward a square
-		if (quantizedEndPos <= takePos) {
-			quantizedEndPos += xZoom;
-			hadToShuffleOver = true;
-		}
-
-		// But if we're not overlapping the next instance...
-		const deluge::model::InstanceList instances = deluge::model::instances_of(*song, *this);
-		const int32_t next = instances.first_at_or_after(takePos + 1);
-		const std::optional<deluge::model::InstanceView> nextClipInstance =
-		    next < instances.size() ? std::optional{instances[next]} : std::nullopt;
-		if (nextClipInstance) {
-			if (nextClipInstance->pos < quantizedEndPos) {
-
-				hadToShuffleOver = true;
-
-				// If can go back a whole square, do that
-				int32_t backOneSquare = quantizedEndPos - xZoom;
-				if (backOneSquare > takePos) {
-					quantizedEndPos = backOneSquare;
-				}
-
-				// Otherwise, go back just to the start of this next instance
-				else {
-					quantizedEndPos = nextClipInstance->pos;
-				}
-			}
-		}
-
-		// If we didn't have to do any extra adjusting above, and we rounded backwards, possibly give another later
-		// option
-		if (!hadToShuffleOver && actualEndPosInternalTicks > quantizedEndPos) {
-			int32_t alternativeLaterEndPos = quantizedEndPos + xZoom;
-
-			// But, if that'll interfere with the next clip, adjust
-			if (nextClipInstance && nextClipInstance->pos < alternativeLaterEndPos) {
-				alternativeLaterEndPos = nextClipInstance->pos;
-
-				// And if that's ended up just being the same as our main option, ditch it
-				if (alternativeLaterEndPos == quantizedEndPos) {
-					goto skipThat;
-				}
-			}
-
-			alternativeLongerLength = alternativeLaterEndPos - takePos;
-		}
-skipThat:
-		{}
-		activeClip->quantizeLengthForArrangementRecording(modelStack, lengthSoFarInternalTicks, timeRemainder,
-		                                                  quantizedEndPos - takePos, alternativeLongerLength);
-
-		// The take's instance ends at the Clip's new length; the commit records the change in the RECORD step
-		deluge::channel::set_open_take_instance(*this, *activeClip, activeClip->loopLength(), true);
-
-		recordingInArrangement = false;
+	if (!recordingInArrangement) {
+		return;
 	}
+	recordingInArrangement = false;
+	// The take's instance is its working copy's open one
+	const std::optional<deluge::channel::OpenTakeInstance> take = deluge::channel::open_take_instance(*this);
+	const bool found = take && take->clip == activeClip;
+	if (!found) {
+		if (!take) {
+			deluge::contract::fail("E261"_f);
+		}
+		else {
+			// Michael B got, in 3.2.0-alpha10. Possibly a general memory corruption thing?
+			deluge::contract::fail("E262"_f);
+		}
+		// If resumed, don't touch (or dereference) the instance - that would corrupt the arrangement. Just stop the
+		// recording.
+	}
+	if (activeClip == nullptr) {
+		return;
+	}
+	Clip& clip = *activeClip;
+	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, song, &clip);
+	clip.finishLinearRecording(modelStack);
+	clip.expectNoFurtherTicks(song);
+	clip.activeIfNoSolo = false;
+	if (!found) {
+		return;
+	}
+	if (deluge::memory::onRenderTier()) {
+		// The drain quantizes it, after the finish noted above, so a held note it lengthens may choose the longer
+		// length
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::ARRANGEMENT_TAKE_ENDED,
+		                                        .clip = deluge::project::ClipId{clip.id()},
+		                                        .end_pos = actualEndPosInternalTicks,
+		                                        .time_remainder = timeRemainder});
+		return;
+	}
+	land_arrangement_end(*song, clip, actualEndPosInternalTicks, timeRemainder);
+}
+
+void Output::land_arrangement_end(Song& song, Clip& take, int32_t end_pos, uint32_t time_remainder) {
+	const std::optional<deluge::channel::OpenTakeInstance> open = deluge::channel::open_take_instance(*this);
+	if (!open || open->clip != &take) {
+		return; // its instance went, or another took its place: nothing of the take's is left to end
+	}
+	const deluge::model::InstanceList instances = deluge::model::instances_of(song, *this);
+	const int32_t next = instances.first_at_or_after(open->pos + 1);
+	const deluge::channel::ArrangementTakeLength length = deluge::channel::arrangement_take_length(
+	    open->pos, end_pos, song.persistentView.xZoom[NAVIGATION_ARRANGEMENT],
+	    next < instances.size() ? std::optional{instances[next].pos} : std::nullopt);
+	deluge::edits::record_take_writes(song, nullptr, [&] {
+		// The repeat held ahead goes first: a length quantized past where the take played holds no notes there
+		if (take.type == ClipType::INSTRUMENT) {
+			deluge::channel::take_back_repeats(static_cast<InstrumentClip&>(take));
+		}
+		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* modelStack = setupModelStackWithTimelineCounter(modelStackMemory, &song, &take);
+		take.quantizeLengthForArrangementRecording(modelStack, end_pos - open->pos, time_remainder, length.suggested,
+		                                           length.longer);
+	});
+	// The take's instance ends at the clip's new length; the commit records the change in the take's step
+	deluge::channel::set_open_take_instance(*this, take, take.loopLength(), true);
 }
 
 void Output::endArrangementPlayback(Song* song, int32_t actualEndPos, uint32_t timeRemainder) {

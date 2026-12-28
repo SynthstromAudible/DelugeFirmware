@@ -32,6 +32,7 @@ enum class StructuralContainer : uint8_t {
 	NODE_KERNEL,        ///< a compound automation-node edit: a param_edit.h kernel, or the live-record block, whose
 	                    ///< node ops and the index arithmetic between them must all run in one section
 	LANE_NODES,         ///< an automation lane's node vector, or the version it holds swapped
+	ROW_RECORD,         ///< a note row's record or its notes, which the render reads only as published
 	COUNT_,
 };
 
@@ -62,11 +63,12 @@ uint32_t renderStructuralEdits(StructuralContainer kind);
 /// @return The number of noteStructuralEdit() calls for @p kind made inside an AudioExcludedSection.
 uint32_t heldStructuralEdits(StructuralContainer kind);
 
-/// @brief Whether an edit of @p kind must hold the render off. The render reads lanes and param stores only through
-/// what is published to it, so their edits are noted and never unguarded; it walks the rest in the model.
+/// @brief Whether an edit of @p kind must hold the render off. The render reads lanes, param stores and note rows'
+/// records only through what is published to it, so their edits are noted and never unguarded; it walks the rest in
+/// the model.
 constexpr bool holdsRender(StructuralContainer kind) {
 	return kind != StructuralContainer::LANE_NODES && kind != StructuralContainer::PARAM_STORE
-	       && kind != StructuralContainer::NODE_KERNEL;
+	       && kind != StructuralContainer::NODE_KERNEL && kind != StructuralContainer::ROW_RECORD;
 }
 
 /// @brief [task] [audio] Record an insert or erase at an index on an automation node vector (its LANE_NODES edit is

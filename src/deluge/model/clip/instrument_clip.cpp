@@ -31,6 +31,7 @@
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/channel/recording_changes.h"
+#include "model/channel/take_repeats.h"
 #include "model/clip/keyboard_columns_file.h"
 #include "model/clip/note_regrouper.h"
 #include "model/drum/drum_name.h"
@@ -52,6 +53,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/lane_target.h"
@@ -144,24 +146,29 @@ namespace params = deluge::modulation::params;
 namespace {
 
 /// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
-///        take's step (the render writes no record). A row no record holds takes it here, unrecorded.
-void note_early_note(const InstrumentClip& clip, NoteRow& row, ModelStackWithNoteRow* stack, uint8_t velocity,
-                     bool still_active) {
+///        take's step (the render writes no record). A row no record holds yet (between its insert and its bind) is
+///        named by @p y, its pitch or, in a kit, its index, and the drain adds the note unrecorded.
+void note_early_note(const InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velocity, bool still_active) {
 	if (!still_active) {
 		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
 		// again
 		row.ignoreNoteOnsBefore_ = 1;
 	}
-	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
-	if (!row_id) {
-		(void)row.attemptNoteAdd(0, 1, velocity, row.getDefaultProbability(), row.getDefaultIterance(),
-		                         row.getDefaultFill(stack), stack);
-		return;
-	}
 	Note early;
 	early.pos = 0;
 	early.length = 1;
 	early.velocity = velocity;
+	const std::optional<deluge::project::NoteRowId> row_id = row.heard_row_id();
+	if (!row_id) {
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_DEFERRED,
+		                                        .clip = deluge::project::ClipId{clip.id()},
+		                                        .y = y,
+		                                        .record = false,
+		                                        .row_defaults = true,
+		                                        .still_active = still_active,
+		                                        .after = early});
+		return;
+	}
 	deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_ADDED,
 	                                        .clip = deluge::project::ClipId{clip.id()},
 	                                        .row = *row_id,
@@ -224,6 +231,7 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 // You must call prepareForDestruction() before this, preferably by calling Song::deleteClipObject()
 // Will call audio routine!!! Necessary to avoid voice cuts, especially when switching song
 InstrumentClip::~InstrumentClip() {
+	delete played_rows.load(std::memory_order_acquire); // a clip being destroyed is out of the render's reach
 
 	// Note: it's possible that we might be currentlyRecordingLinearly if we're being destructed because of a song-swap.
 	// That's ok. Whereas, for AudioClips, it's made sure that all linear recording is stopped first
@@ -330,7 +338,7 @@ deleteClipAndGetOut:
 	}
 
 	try {
-		newClip->noteRows = noteRows; // deep copy-assign (each NoteRow's param manager + notes copied)
+		newClip->noteRows = noteRows; // each NoteRow's param manager copied, its notes sharing their chunks
 	} catch (deluge::exception&) {
 		error = Error::INSUFFICIENT_RAM;
 		goto deleteClipAndGetOut;
@@ -415,6 +423,8 @@ deleteClipAndGetOut:
 	// happened. And we may be about to flatten it with a increaseLengthWithRepeats(), so need to keep this designation
 	// for now.
 
+	// Its rows are records the song was not told of: published whole (a clone the render makes, once handed in)
+	modelStack->song->live.rows.mark(deluge::project::ClipId{newClip->id()}, std::nullopt);
 	return Error::NONE;
 }
 
@@ -663,8 +673,8 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 				NoteRow* noteRow = getNoteRowForDrum(
 				    thisDrum, &noteRowIndex); // Remember, I'm planning to introduce a faster search/index for this
 				if (noteRow) {
-					note_early_note(*this, *noteRow, modelStack->addNoteRow(noteRowIndex, noteRow),
-					                static_cast<uint8_t>(velocity), thisDrum->earlyNoteStillActive);
+					note_early_note(*this, *noteRow, static_cast<int16_t>(noteRowIndex), static_cast<uint8_t>(velocity),
+					                thisDrum->earlyNoteStillActive);
 				}
 			}
 		}
@@ -695,7 +705,7 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 						 .after = early});
 				}
 				else {
-					note_early_note(*this, *noteRow, modelStackWithNoteRow, static_cast<uint8_t>(velocity),
+					note_early_note(*this, *noteRow, static_cast<int16_t>(note), static_cast<uint8_t>(velocity),
 					                still_active);
 				}
 			}
@@ -802,7 +812,7 @@ Error forEachRepeatedRow(InstrumentClip& clip, ModelStackWithTimelineCounter* th
 		}
 		for (int32_t i = 0; i < std::ssize(clip.noteRows); i++) {
 			NoteRow* otherNoteRow = &otherInstrumentClip->noteRows[i];
-			if ((otherNoteRow->loopLengthIfIndependent() != 0) != ownLength) {
+			if ((otherNoteRow->heard_loop_length() != 0) != ownLength) {
 				continue;
 			}
 			NoteRow* thisNoteRow = &clip.noteRows[i];
@@ -816,10 +826,10 @@ Error forEachRepeatedRow(InstrumentClip& clip, ModelStackWithTimelineCounter* th
 	}
 	for (int32_t i = 0; i < std::ssize(otherInstrumentClip->noteRows); i++) {
 		NoteRow* otherNoteRow = &otherInstrumentClip->noteRows[i];
-		if ((otherNoteRow->loopLengthIfIndependent() != 0) != ownLength) {
+		if ((otherNoteRow->heard_loop_length() != 0) != ownLength) {
 			continue;
 		}
-		int32_t noteRowId = otherNoteRow->y();
+		int32_t noteRowId = otherNoteRow->heard_y();
 		ModelStackWithNoteRow* thisModelStackWithNoteRow = clip.getNoteRowForYNote(noteRowId, thisModelStack);
 		NoteRow* thisNoteRow = thisModelStackWithNoteRow->getNoteRowAllowNull();
 		if (thisNoteRow) {
@@ -862,8 +872,20 @@ void InstrumentClip::posReachedEnd(ModelStackWithTimelineCounter* thisModelStack
 		    setupModelStackWithSong(otherModelStackMemory, thisModelStack->song)
 		        ->addTimelineCounter(beingRecordedFromClip);
 
-		// The notes and the length; the interaction tier appends the repeat's automation before its next job
-		if (appendClip(thisModelStack, otherModelStack) == Error::NONE) {
+		// The notes are already past the length, written ahead by the drain (keepNoteRepeatsAhead()): the render grows
+		// the length into them. A kit whose rows no longer match its source's repeats nothing. The interaction tier
+		// appends the repeat's automation before its next job
+		bool late = false;
+		const Error rows = forEachRepeatedRow(*this, thisModelStack, otherModelStack,
+		                                      [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow*) {
+			                                      late = late || !row.repeat_ready(loopLength());
+			                                      return Error::NONE;
+		                                      });
+		if (rows == Error::NONE) {
+			if (late) {
+				deluge::channel::note_take_repeat_late();
+			}
+			(void)Clip::appendClip(thisModelStack, otherModelStack);
 			deluge::modulation::appendRepeatIntoTakeCopies(*this, thisModelStack, otherModelStack);
 			// The repeat plays from its staged snapshots, published here
 			(void)deluge::modulation::swapStagedRepeat(*this, thisModelStack, otherModelStack);
@@ -875,14 +897,14 @@ void InstrumentClip::posReachedEnd(ModelStackWithTimelineCounter* thisModelStack
 
 void InstrumentClip::forEachRowWithOwnLength(
     ModelStackWithTimelineCounter* thisModelStack, ModelStackWithTimelineCounter* otherModelStack,
-    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit) {
+    deluge::base::function_ref<void(NoteRow&, ModelStackWithNoteRow*, ModelStackWithNoteRow*)> visit, bool ownLength) {
 	(void)forEachRepeatedRow(
 	    *this, thisModelStack, otherModelStack,
 	    [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
 		    visit(row, thisRow, otherRow);
 		    return Error::NONE;
 	    },
-	    true);
+	    ownLength);
 }
 
 void InstrumentClip::forEachRepeatedManager(
@@ -1244,7 +1266,7 @@ NoteRow* InstrumentClip::getNoteRowForYNote(int32_t yNote, int32_t* getIndex) {
 	int32_t i = noteRows.firstAtOrAfter(yNote);
 	if (i < std::ssize(noteRows)) {
 		NoteRow* noteRow = &noteRows[i];
-		if (noteRow->y() == yNote) {
+		if (noteRow->heard_y() == yNote) {
 			if (getIndex) {
 				*getIndex = i;
 			}
@@ -3844,7 +3866,7 @@ int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
 		return noteRowIndex;
 	}
 	else {
-		return noteRow->y();
+		return noteRow->heard_y();
 	}
 }
 
@@ -4502,15 +4524,14 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 
 	// The render writes no record of the finish: it notes which rows are still auditioned, and the drain trims the
 	// take, moves a note quantized to its end into the next overdub and lengthens a held note to the end, in the take's
-	// step (finish_take_notes()). The arrangement's takes record no undo: the render finishes those at once; a finish
-	// off the render lands at once too.
+	// step (finish_take_notes()); the arrangement's takes, with no undo. A finish off the render lands at once.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
 		row.ignoreNoteOnsBefore_ = 0; // all notes should be recorded
 		const bool held = static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
 		row.mark_lengthen_at_finish(held);
-		if (held && std::ssize(row.notes()) == 1 && row.notes()[0].pos < length) {
-			Note lengthened = row.notes()[0];
+		if (held && std::ssize(row.heard_notes()) == 1 && row.heard_notes()[0].pos < length) {
+			Note lengthened = row.heard_notes()[0];
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
@@ -4518,13 +4539,17 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			}
 		}
 	}
-	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
-		finish_take_notes([](const NoteRow&, const Note&) {});
+	const bool arrangement = playbackHandler.recording == RecordingMode::ARRANGEMENT;
+	if (!deluge::memory::onRenderTier()) {
+		// A finish off the render (a tempoless take's, an arrangement take's ended by a stop) lands at once: a length
+		// written next must meet it done. The arrangement's takes record no undo.
+		deluge::channel::land_take_finish(
+		    *modelStack->song, *this, newInstrumentClip,
+		    arrangement ? nullptr : actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()));
 	}
-	else if (!deluge::memory::onRenderTier()) {
-		// A finish off the render (a tempoless take's) lands at once: a length written next must meet it done
-		deluge::channel::land_take_finish(*modelStack->song, *this, newInstrumentClip,
-		                                  actionLogger.step_for(ActionType::RECORD, deluge::playback::current_pass()));
+	else if (arrangement) {
+		deluge::channel::note_recording_change(
+		    {.kind = deluge::channel::RecordingChange::Kind::TAKE_FINISHED, .clip = deluge::project::ClipId{id()}});
 	}
 	else {
 		deluge::channel::note_recording_change(
@@ -4686,6 +4711,9 @@ ActiveModOwner InstrumentClip::getActiveModOwner(bool song_or_arranger_root) {
 
 void InstrumentClip::expectEvent() {
 	ticksTilNextNoteRowEvent = 0;
+	if (!deluge::memory::onRenderTier() && currentSong != nullptr) {
+		currentSong->live.rows.expect(deluge::project::ClipId{id()}); // an edit's rows reach the render with its batch
+	}
 	Clip::expectEvent();
 }
 
