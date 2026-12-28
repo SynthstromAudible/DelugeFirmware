@@ -1,7 +1,7 @@
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
 #include "serialization/schema/json_codec.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"

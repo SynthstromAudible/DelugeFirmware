@@ -4,8 +4,8 @@
 /// @brief A Reader that reads JSON text from a Source as it goes, holding the open containers, their keys and the
 /// token in hand, never the document.
 
-#include "serialization/parse_json.h"
 #include "serialization/schema/reader.h"
+#include "serialization/schema/report.h"
 #include "serialization/source.h"
 #include "serialization/value.h"
 

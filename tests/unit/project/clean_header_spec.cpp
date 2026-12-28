@@ -8,6 +8,7 @@
 #include "serialization/schema/json_reader.h"
 #include "serialization/schema/json_writer.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/schema/writer.h"
 #include "serialization/sink.h"
 #include "serialization/source.h"

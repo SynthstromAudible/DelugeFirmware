@@ -22,10 +22,10 @@
 #include "serialization/schema/scalars.h"
 #include "serialization/schema/typed_ops.h"
 
-#include "serialization/schema/codec.h"
 #include "serialization/schema/extras.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/plugin_node.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
 #include "serialization/value.h"

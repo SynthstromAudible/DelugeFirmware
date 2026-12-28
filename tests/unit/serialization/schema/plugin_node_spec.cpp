@@ -195,6 +195,16 @@ describe plugin_node("a plugin node in stream", ${
 		        std::unexpected(LoadError{LoadError::Kind::BadPluginState, "node"})});
 	});
 
+	it("reads a tree's version and tick magnitude as decimal text, text that does not parse as 0", _ {
+		const Value node = json(R"({"version": "2", "tickMagnitude": "three", "entries": {"x": 4}})");
+		const std::optional<PluginNode> read = read_plugin_node(node);
+		expect(read.transform(&PluginNode::version)).to_equal(std::optional<uint32_t>{2});
+		expect(read.transform(&PluginNode::tick_magnitude)).to_equal(std::optional<int32_t>{0});
+		expect(read_plugin_node(json(R"({"version": 2, "tickMagnitude": [3], "entries": {"x": 4}})")))
+		    .not_().to_have_value();
+		expect(read_plugin_node(json(R"({"tickMagnitude": 3, "entries": {"x": 4}})"))).not_().to_have_value();
+	});
+
 	it("passes on an error in its entries, at its path", _ {
 		const Read read = read_node(json(R"({"version": 2, "tickMagnitude": 0, "entries": {"x": "four"}})"), "node");
 		expect(read.outcome).to_equal(std::expected<PluginOutcome, LoadError>{

@@ -1,6 +1,6 @@
-#include "serialization/schema/codec.h"
 #include "serialization/schema/json_writer.h"
 #include "serialization/schema/traversal.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/schema/value_writer.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"

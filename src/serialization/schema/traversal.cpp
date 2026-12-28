@@ -7,13 +7,17 @@
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 
 import std.compat;
 
 namespace deluge::serialization::schema {
 namespace {
+
+/// @brief The text of @p node when it is a scalar, else null.
+[[nodiscard]] const std::string* scalar_text_of(const Value* node) {
+	return (node != nullptr && node->is_scalar()) ? &node->str() : nullptr;
+}
 
 template <typename... Fs>
 struct Overloaded : Fs... {
@@ -228,7 +232,7 @@ bool names_unknown_kind(const FieldDesc& field, const Value& node) {
 		               });
 	        },
 	        [&](const VariantShape& shape) -> bool {
-		        const std::string* word = node.is_map() ? text_of(node.find(kKindKey)) : nullptr;
+		        const std::string* word = node.is_map() ? scalar_text_of(node.find(kKindKey)) : nullptr;
 		        if (word == nullptr) {
 			        return false;
 		        }

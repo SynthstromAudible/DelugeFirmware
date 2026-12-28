@@ -3,9 +3,19 @@
 /// @file
 /// @brief What a decode did that the document did not say, and why a document could not be read.
 
-#include "serialization/parse_json.h"
-
 import std.compat;
+
+namespace deluge::serialization {
+
+/// @brief Where a text stops being JSON.
+struct ParseError {
+	uint32_t line{1}; ///< 1-based
+	uint32_t column{
+	    1}; ///< 1-based, in bytes: the first byte that cannot be read, or one past the end of a text cut short
+	bool operator==(const ParseError&) const = default;
+};
+
+} // namespace deluge::serialization
 
 namespace deluge::serialization::schema {
 

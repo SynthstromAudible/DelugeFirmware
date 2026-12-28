@@ -18,9 +18,9 @@
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/hex_bytes.h"
 
-#include "serialization/schema/codec.h"
 #include "serialization/schema/fields.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/value.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"

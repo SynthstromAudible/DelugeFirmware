@@ -8,6 +8,7 @@
 #include "serialization/schema/codec.h"
 #include "serialization/schema/descriptor.h"
 #include "serialization/schema/report.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/value.h"
 #include "serialization/write_json.h"
 

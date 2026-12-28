@@ -7,7 +7,6 @@
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/walk_context.h"
 #include "serialization/schema/writer.h"
-#include "serialization/tree.h"
 #include "serialization/value.h"
 import std.compat;
 
@@ -36,6 +35,18 @@ void write_plugin_node(Writer& out, uint32_t version, int32_t tick_magnitude, Fu
 }
 
 namespace {
+
+/// @brief A scalar as a decimal int32, text that does not parse reading as 0; nullopt when @p node is missing or not a
+///        scalar.
+[[nodiscard]] std::optional<int32_t> decimal_of(const Value* node) {
+	if (node == nullptr || !node->is_scalar()) {
+		return std::nullopt;
+	}
+	const std::string& text = node->str();
+	int32_t value = 0;
+	std::from_chars(text.data(), text.data() + text.size(), value, 10);
+	return value;
+}
 
 /// A whole number of type @p T that @p in is on, consumed; nullopt (and the value consumed) for any other value.
 template <typename T>
@@ -183,8 +194,8 @@ std::optional<PluginNode> read_plugin_node(const Value& node) {
 	if (!node.is_map()) {
 		return std::nullopt;
 	}
-	const std::optional<int32_t> version = int_of(node.find(kVersionKey));
-	const std::optional<int32_t> magnitude = int_of(node.find(kTickMagnitudeKey));
+	const std::optional<int32_t> version = decimal_of(node.find(kVersionKey));
+	const std::optional<int32_t> magnitude = decimal_of(node.find(kTickMagnitudeKey));
 	const Value* entries = node.find(kEntriesKey);
 	if (!version || *version < 0 || !magnitude || entries == nullptr || !entries->is_map()) {
 		return std::nullopt;
