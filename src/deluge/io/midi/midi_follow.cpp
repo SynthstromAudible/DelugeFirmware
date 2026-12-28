@@ -379,13 +379,13 @@ void MidiFollow::initDefaultMappings() {
 	ccToGlobalParam[83] = params::UNPATCHED_HPF_MORPH;
 	globalParamToCC[params::UNPATCHED_HPF_MORPH] = 83;
 	ccToGlobalParam[84] = params::UNPATCHED_BASS_FREQ;
-	globalParamToCC[params::UNPATCHED_BASS_FREQ] = 74;
+	globalParamToCC[params::UNPATCHED_BASS_FREQ] = 84;
 	ccToGlobalParam[85] = params::UNPATCHED_TREBLE_FREQ;
-	globalParamToCC[params::UNPATCHED_TREBLE_FREQ] = 81;
+	globalParamToCC[params::UNPATCHED_TREBLE_FREQ] = 85;
 	ccToGlobalParam[86] = params::UNPATCHED_BASS;
-	globalParamToCC[params::UNPATCHED_BASS] = 71;
+	globalParamToCC[params::UNPATCHED_BASS] = 86;
 	ccToGlobalParam[87] = params::UNPATCHED_TREBLE;
-	globalParamToCC[params::UNPATCHED_TREBLE] = 82;
+	globalParamToCC[params::UNPATCHED_TREBLE] = 87;
 	ccToGlobalParam[91] = params::UNPATCHED_REVERB_SEND_AMOUNT;
 	globalParamToCC[params::UNPATCHED_REVERB_SEND_AMOUNT] = 91;
 	ccToGlobalParam[93] = params::UNPATCHED_MOD_FX_DEPTH;
