@@ -128,6 +128,9 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			    modelStackWithNoteRow,
 			    mpeValues); // Hmm, should we really be going in here even when it's not MPE input?
 
+			// Struck again while a sustain pedal holds its note, which is being recorded, the key ends that note here
+			recordHeldBackNoteOff(modelStack, note, shouldRecordNotes);
+
 			// A note played on a row playing one of its notes replaces it, as an audition pad's does: the row stops its
 			// note, so this one sounds, and is recorded if recording
 			if (noteRow) {
@@ -204,20 +207,11 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			// NoteRow must already be auditioning
 			if (notesAuditioned.contains(note)) {
 				if (noteRow) {
-					// If we get here, we know there is a Clip
-					if (shouldRecordNotes
-					    && ((playbackHandler.recording == RecordingMode::ARRANGEMENT
-					         && instrumentClip->isArrangementOnlyClip())
-					        || currentSong->isClipActive(instrumentClip))) {
-
-						if (playbackHandler.recording == RecordingMode::ARRANGEMENT
-						    && !instrumentClip->isArrangementOnlyClip()) {}
-						else {
-							instrumentClip->recordNoteOff(modelStackWithNoteRow, velocity);
-							if (getRootUI()) {
-								getRootUI()->noteRowChanged(instrumentClip, noteRow);
-							}
-						}
+					// If we get here, we know there is a Clip. With a sustain pedal down, the note being recorded lasts
+					// until the pedal's release, so its note-off waits
+					if (recordsNotesInto(instrumentClip, shouldRecordNotes)
+					    && !holdBackRecordedNoteOff(note, velocity)) {
+						recordNoteOff(modelStackWithNoteRow, velocity);
 					}
 
 					instrumentClipView.reportNoteOffForMPEEditing(modelStackWithNoteRow);
@@ -244,6 +238,37 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	if (highlightNoteValue != -1) {
 		keyboardScreen.highlightedNotes[note] = highlightNoteValue;
 		keyboardScreen.requestRendering();
+	}
+}
+
+bool MelodicInstrument::recordsNotesInto(InstrumentClip* clip, bool shouldRecordNotes) {
+	if (!shouldRecordNotes) {
+		return false;
+	}
+	// Recording the arrangement, notes go into an arrangement-only clip, made for it, whether or not it plays
+	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+		return clip->isArrangementOnlyClip();
+	}
+	return currentSong->isClipActive(clip);
+}
+
+void MelodicInstrument::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t velocity) {
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	clip->recordNoteOff(modelStack, velocity);
+	if (getRootUI()) {
+		getRootUI()->noteRowChanged(clip, modelStack->getNoteRow());
+	}
+}
+
+void MelodicInstrument::recordNoteOffIntoActiveClip(ModelStackWithTimelineCounter* modelStack, int32_t note,
+                                                    int32_t velocity, bool shouldRecordNotes) {
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip == nullptr || modelStack->getTimelineCounter() != clip || !recordsNotesInto(clip, shouldRecordNotes)) {
+		return;
+	}
+	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowForYNote(note, modelStack);
+	if (modelStackWithNoteRow->getNoteRowAllowNull() != nullptr) {
+		recordNoteOff(modelStackWithNoteRow, velocity);
 	}
 }
 
