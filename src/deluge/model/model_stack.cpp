@@ -52,7 +52,7 @@ ModelStackWithThreeMainThings* ModelStackWithTimelineCounter::addNoteRowAndExtra
 	InstrumentClip* clip = (InstrumentClip*)getTimelineCounter();
 	Output* output = clip->output;
 	bool isKit = (output->type == OutputType::KIT);
-	toReturn->noteRowId = isKit ? noteRowIndex : newNoteRow->y();
+	toReturn->noteRowId = isKit ? noteRowIndex : newNoteRow->heard_y();
 	toReturn->setNoteRow(newNoteRow);
 	const deluge::model::LaneOwner owner =
 	    (isKit && newNoteRow->drum) ? deluge::model::owner_of(*newNoteRow->drum) : deluge::model::owner_of(*output);
