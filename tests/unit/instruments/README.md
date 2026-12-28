@@ -371,6 +371,7 @@ the instrument input tests.
 | --- | --- |
 | `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the sound parameter it did, and the kit's arp rate's CC to it |
 | `MidiFollowsMappingFileLoadsBackEachGlobalMapping` (ignored) | Firmware bug: read back, the file also maps each global parameter sharing a sound parameter's name to that one's CC (`MidiFollow::readDefaultMappingsFromFile()`) |
+| `MidiFollowsDefaultMappingsAgreeEachWay` | MIDI Follow's default mappings agree each way: each CC's parameter has that CC, and each parameter's CC maps to it (`MidiFollow::initDefaultMappings()`), for the sound's and the global parameters |
 
 ## The sound editor's setup
 
