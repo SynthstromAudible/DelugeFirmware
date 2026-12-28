@@ -45,11 +45,10 @@ TEST(VoiceNoteOffTests, ReleasesEveryEnvelope) {
 	}
 }
 
-// With its release at maximum, an envelope other than the volume's holds its level while the note fades
-TEST(VoiceNoteOffTests, MaximumReleaseHoldsAllButTheVolumeEnvelope) {
+// The slowest release is still a release
+TEST(VoiceNoteOffTests, ReleasesEveryEnvelopeAtMaximumRelease) {
 	Voice& voice = playAndRelease(50);
-	CHECK(voice.envelopes[0].state == EnvelopeStage::RELEASE);
-	for (int32_t e = 1; e < kNumEnvelopes; e++) {
-		CHECK(voice.envelopes[e].state < EnvelopeStage::RELEASE);
+	for (int32_t e = 0; e < kNumEnvelopes; e++) {
+		CHECK(voice.envelopes[e].state == EnvelopeStage::RELEASE);
 	}
 }
