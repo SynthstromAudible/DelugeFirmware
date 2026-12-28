@@ -236,14 +236,14 @@ TEST(PresetFileTests, EveryMidiCCsValueLoadsBackFromItsPreset) {
 	InstrumentClip* clip = world.addMidiClip();
 	MIDIParamCollection* ccs = clip->paramManager.getMIDIParamCollection();
 	uint32_t next = 0;
-	for (int32_t cc = 0; cc < 120; ++cc) {
+	for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
 		MIDIParam* param = ccs->params.getOrCreateParamFromCC(cc);
 		CHECK(param != nullptr);
 		param->param.setCurrentValueBasicForSetup(param_contents::distinct(next));
 	}
 	auto clipValues = [&] {
 		std::vector<std::string> lines;
-		for (int32_t cc = 0; cc < 120; ++cc) {
+		for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
 			MIDIParam* param = ccs->params.getParamFromCC(cc);
 			lines.push_back("CC " + std::to_string(cc) + " "
 			                + (param != nullptr ? std::to_string(param->param.getCurrentValue()) : "none"));
@@ -259,7 +259,7 @@ TEST(PresetFileTests, EveryMidiCCsValueLoadsBackFromItsPreset) {
 
 	auto* loaded = static_cast<MIDIInstrument*>(loadIntoSong(world.song, OutputType::MIDI_OUT, text));
 	std::vector<std::string> read;
-	for (int32_t cc = 0; cc < 120; ++cc) {
+	for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
 		read.push_back("CC " + std::to_string(cc) + " " + std::to_string(loaded->getPresetMidiValue(cc)));
 	}
 	std::ranges::sort(read);

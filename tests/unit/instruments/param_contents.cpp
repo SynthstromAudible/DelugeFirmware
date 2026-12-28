@@ -14,6 +14,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/sound/sound.h"
 #include <algorithm>
+#include <array>
 #include <format>
 #include <iterator>
 
@@ -108,7 +109,17 @@ void setAll(ParamManager& manager, uint32_t& next) {
 
 // Everything a parameter manager holds, a line for each parameter: its value and its automation's nodes. Saved, an
 // automated parameter's value is the one a load gives it.
-std::vector<std::string> contents(std::string const& owner, ParamManager& manager, bool saved, params::Kind skip) {
+namespace {
+// The value a parameter is listed at: as it plays, or, for the song's, its own value. A song loads into session
+// playback, which plays the song's own values, so a load leaves its automation to arrangement playback
+// (Song::readFromFile()).
+enum class Value { PLAYED, OWN };
+int32_t listed(AutoParam& param, bool saved, Value value) {
+	return value == Value::OWN ? param.getClipValue() : current(param, saved);
+}
+
+std::vector<std::string> contentsOf(std::string const& owner, ParamManager& manager, bool saved, params::Kind skip,
+                                    Value value) {
 	std::vector<std::string> lines;
 	for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM && manager.summaries[i].paramCollection != nullptr; ++i) {
 		ParamCollection* collection = manager.summaries[i].paramCollection;
@@ -123,8 +134,8 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 				PatchCable& cable = cables->patchCables[c];
 				lines.push_back(std::format("{} route {}->{:x} {} {}{}", owner, static_cast<int32_t>(cable.from),
 				                            cable.destinationParamDescriptor.data,
-				                            static_cast<int32_t>(Polarity{cable.polarity}), current(cable.param, saved),
-				                            nodes(cable.param)));
+				                            static_cast<int32_t>(Polarity{cable.polarity}),
+				                            listed(cable.param, saved, value), nodes(cable.param)));
 			}
 			break;
 		}
@@ -140,8 +151,8 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 		default: {
 			auto* set = static_cast<ParamSet*>(collection);
 			for (int32_t p = 0; p < usedParams(*set); ++p) {
-				lines.push_back(std::format("{} kind {} param {} {}{}", owner, kind, p, current(set->params[p], saved),
-				                            nodes(set->params[p])));
+				lines.push_back(std::format("{} kind {} param {} {}{}", owner, kind, p,
+				                            listed(set->params[p], saved, value), nodes(set->params[p])));
 			}
 		}
 		}
@@ -151,8 +162,14 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 
 // Everything the song's parameter managers hold: the song's, each clip's in the order the song has them, and each of a
 // kit clip's rows'.
+} // namespace
+
+std::vector<std::string> contents(std::string const& owner, ParamManager& manager, bool saved, params::Kind skip) {
+	return contentsOf(owner, manager, saved, skip, Value::PLAYED);
+}
+
 std::vector<std::string> contents(Song& song, bool saved) {
-	std::vector<std::string> lines = contents("song", song.paramManager, saved);
+	std::vector<std::string> lines = contentsOf("song", song.paramManager, saved, params::Kind::NONE, Value::OWN);
 	for (int32_t c = 0; c < song.sessionClips.getNumElements(); ++c) {
 		Clip* clip = song.sessionClips.getClipAtIndex(c);
 		std::string owner = std::format("clip {}", c);
@@ -182,6 +199,63 @@ void addRoute(ParamManager& manager, PatchSource source, int32_t param) {
 void automate(ModelStackWithAutoParam* stack, int32_t value, int32_t pos) {
 	CHECK(stack->autoParam != nullptr);
 	stack->autoParam->setLiveValuePossiblyForRegion(value, stack, pos, 12);
+}
+
+void automateAll(ModelStackWithThreeMainThings* stack, uint32_t& next, int32_t length) {
+	int32_t step = 0;
+	// Automates one parameter: from the start, then a ramp to a node a third of the way, then a step two thirds of the
+	// way, each node's place moved along a little for each parameter.
+	auto automateOne = [&](ParamCollection* collection, ParamCollectionSummary* summary, int32_t id,
+	                       std::array<int32_t, 3> values) {
+		ModelStackWithAutoParam* param =
+		    collection->getAutoParamFromId(stack->addParamCollectionAndId(collection, summary, id), true);
+		CHECK(param->autoParam != nullptr);
+		int32_t old_value = param->autoParam->getCurrentValue();
+		int32_t shift = step++ % (length / 6);
+		CHECK(param->autoParam->setNodeAtPos(0, values[0], false) >= 0);
+		CHECK(param->autoParam->setNodeAtPos(length / 3 + shift, values[1], true) >= 0);
+		CHECK(param->autoParam->setNodeAtPos(2 * length / 3 + shift, values[2], false) >= 0);
+		collection->notifyParamModifiedInSomeWay(param, old_value, true, false, true);
+	};
+	ParamManager* manager = stack->paramManager;
+	for (int32_t i = 0; i < PARAM_COLLECTIONS_STORAGE_NUM && manager->summaries[i].paramCollection != nullptr; ++i) {
+		ParamCollectionSummary* summary = &manager->summaries[i];
+		ParamCollection* collection = summary->paramCollection;
+		switch (collection->getParamKind()) {
+		case params::Kind::PATCH_CABLE: {
+			auto* cables = static_cast<PatchCableSet*>(collection);
+			for (int32_t c = 0; c < cables->numPatchCables; ++c) {
+				PatchCable& cable = cables->patchCables[c];
+				CHECK(cable.destinationParamDescriptor.isJustAParam());
+				ParamDescriptor route;
+				route.setToHaveParamAndSource(cable.destinationParamDescriptor.getJustTheParam(), cable.from);
+				// A route's strength is within +-2^30.
+				automateOne(collection, summary, static_cast<int32_t>(route.data),
+				            {distinct(next) >> 2, distinct(next) >> 2, distinct(next) >> 2});
+			}
+			break;
+		}
+		case params::Kind::MIDI:
+			for (int32_t cc = 0; cc < kNumRealCCNumbers; ++cc) {
+				automateOne(collection, summary, cc, {distinct(next), distinct(next), distinct(next)});
+			}
+			break;
+		default: {
+			auto* set = static_cast<ParamSet*>(collection);
+			for (int32_t p = 0; p < usedParams(*set); ++p) {
+				// The song's tempo is automated in hundredths of a BPM (playback/tempo.h).
+				if (set->getParamKind() == params::Kind::UNPATCHED_GLOBAL && p == params::UNPATCHED_TEMPO) {
+					if (stack->modControllable == &stack->song->globalEffectable) {
+						automateOne(collection, summary, p, {12000, 13725, 9050});
+					}
+				}
+				else if (!isFixed(*set, p)) {
+					automateOne(collection, summary, p, {distinct(next), distinct(next), distinct(next)});
+				}
+			}
+		}
+		}
+	}
 }
 
 std::string differences(std::vector<std::string> const& saved, std::vector<std::string> const& read) {
