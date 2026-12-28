@@ -73,6 +73,9 @@ std::string& popupTextShown();
 // Whether a USB host has started a multitrack session (usb_audio::multitrackActive()). None has, as no host is
 // connected, unless a test says so.
 bool& usbMultitrackSession();
+// Whether a note may start its voice at once, as in a render with time to spare. Not until a test says so: no codec
+// is connected, so no render runs, and a note waits for one (DeferredNoteOns).
+bool& voicesStart();
 
 // Playback running on the internal clock in session, as pressing play starts it, for as long as this lives. The audio
 // routine which would move it on isn't built (unbuilt_audio.cpp): a test says how many swung ticks the clock is past
