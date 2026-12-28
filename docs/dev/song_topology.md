@@ -520,6 +520,32 @@ publish walk takes in the tracks' and sound drums' clipless sets and the sample 
 (`docs/dev/params.md`, "How the render reaches a lane"). The players play from them (below), and the interaction
 tier's played-value writes stop with the per-clip managers (P5-4a2c).
 
+## Published rows (P5-5 plan B-iii-b-ii-a)
+
+The render plays a clip's note rows only as the clip last published them, as it plays lanes and sets. A write to a
+row's record or its notes marks the row (`song.live.rows.mark`, `model::RowPublishing`); a clip whose row list changes,
+a clone and every clip handed in are marked whole. At the end of each pass, after the lanes, the marked clips' rows
+are published as one batch: per clip, a table of its rows' records, each a version that shares its notes' chunks with
+the model. The render takes the waiting batch at the start of its next window, before it applies the window's record
+events, and binds each row to its entry (`NoteRow::played_`); the table the batch displaced is retired on the
+interaction tier. An incoming song publishes and takes its rows before it is swapped in (`RowPublishing::settle`).
+
+Code both tiers run reads a row as its tier hears it (`NoteRow::heard_*`): the published record on the render, the
+model's on the interaction tier. A read of a row's model record on the render is a counted fault
+(`render_row_read_faults()`), reported per scene with its site and failing an `ALPHA_OR_BETA_VERSION` image (E485).
+A row a clip has published nothing for yet plays nothing. A bound row keeps no copy of its record's fields; an unbound
+one (being made, read from a file or let go of) holds them in a record of its own until it binds.
+
+An edit reaches the render with its pass's batch. Where an edit asked for the clip's next events
+(`InstrumentClip::expectEvent`) and changed its rows, the take finds them again from the new rows; a pass's take
+repeats leave the clock's schedule alone. A take row that reaches its loop end grows on the render alone
+(`NoteRow::extend_playback`): the drain lands the grown length in the record before it keeps the row's repeat ahead
+(`land_take_length`), and the render plays the record's length again once it takes the batch carrying it.
+
+Since the render reads none of them in place, a row's record and notes are edited with the render running
+(`ModelEdit::RowRecord`, probe container `ROW_RECORD`); an edit of a clip's row list still holds it off
+(`ModelEdit::Nodes`).
+
 ## The players (P5-4a2b1b, P5-4a2b2a, P5-4a2b2b1, P5-4a2b2b2, P5-4a2c1, P5-4a2c2a)
 
 The render plays each sound-family instance — a synth, each sound drum, a kit's own chain, an audio track, the song's
