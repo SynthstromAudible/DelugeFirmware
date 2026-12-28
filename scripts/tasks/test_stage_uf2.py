@@ -1,58 +1,48 @@
 """Tests for stage_uf2.py: `python3 -m unittest test_stage_uf2` (from scripts/tasks/).
 
-The build finds cargo-deluge in the deluge-sdk checkout its own crates come from and runs its uf2 packer for the
-host without the serial feature.
+The staging packs with the SDK's cargo-deluge, without its serial feature (finding the SDK is test_sdk_tools').
 """
 
-import json
+import subprocess
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import stage_uf2
 
 
 class StageUf2Tests(unittest.TestCase):
-    def test_the_sdk_root_is_the_checkout_holding_deluge_bsp(self):
-        meta = json.dumps(
-            {
-                "packages": [
-                    {"name": "log", "manifest_path": "/reg/log-0.4/Cargo.toml"},
-                    {
-                        "name": "deluge-bsp",
-                        "manifest_path": "/sdk/crates/deluge-bsp/Cargo.toml",
-                    },
-                ]
-            }
-        )
-        self.assertEqual(stage_uf2.sdk_root_from_metadata(meta), Path("/sdk"))
+    def staged(self, find_sdk):
+        ran = []
 
-    def test_no_deluge_bsp_is_an_error(self):
-        with self.assertRaises(LookupError):
-            stage_uf2.sdk_root_from_metadata(json.dumps({"packages": []}))
+        def run(cmd, **kw):
+            ran.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0)
 
-    def test_the_host_triple_comes_from_rustc(self):
-        out = "rustc 1.93.0-nightly\nbinary: rustc\nhost: x86_64-unknown-linux-gnu\nrelease: 1.93.0\n"
-        self.assertEqual(stage_uf2.host_triple(out), "x86_64-unknown-linux-gnu")
+        with (
+            mock.patch.object(stage_uf2.sdk_tools, "find_sdk", find_sdk),
+            mock.patch.object(stage_uf2.subprocess, "run", run),
+        ):
+            result = stage_uf2.stage(Path("/w"), [], Path("/w/a.elf"), Path("/w/a.uf2"))
+        return result, ran
 
-    def test_the_packer_runs_from_the_sdk_without_its_serial_port(self):
-        cmd = stage_uf2.uf2_command(
-            Path("/sdk"),
-            Path("/w/target/cargo-deluge"),
-            "x86_64-unknown-linux-gnu",
-            Path("/w/build/deluge.elf"),
-            Path("/w/build/deluge.uf2"),
-        )
-        self.assertEqual(cmd[:2], ["cargo", "run"])
-        for flag in ("--release", "--locked", "--no-default-features"):
-            self.assertIn(flag, cmd)
+    def test_the_packer_runs_without_its_serial_port(self):
+        result, ran = self.staged(lambda root, cfg: (Path("/sdk"), "h"))
+        self.assertEqual(result, 0)
+        (cmd,) = ran
+        self.assertIn("--no-default-features", cmd)
+        self.assertNotIn("--features", cmd)
+        self.assertEqual(cmd[cmd.index("--target-dir") + 1], "/w/target/cargo-deluge")
         self.assertEqual(
-            cmd[cmd.index("--manifest-path") + 1], "/sdk/tools/cargo-deluge/Cargo.toml"
+            cmd[cmd.index("--") + 1 :], ["deluge", "uf2", "/w/a.elf", "-o", "/w/a.uf2"]
         )
-        self.assertEqual(cmd[cmd.index("--target") + 1], "x86_64-unknown-linux-gnu")
-        self.assertEqual(
-            cmd[cmd.index("--") + 1 :],
-            ["deluge", "uf2", "/w/build/deluge.elf", "-o", "/w/build/deluge.uf2"],
-        )
+
+    def test_no_sdk_stages_nothing(self):
+        def missing(root, cfg):
+            raise stage_uf2.sdk_tools.SdkToolError("no deluge-bsp")
+
+        result, ran = self.staged(missing)
+        self.assertEqual((result, ran), (1, []))
 
 
 if __name__ == "__main__":
