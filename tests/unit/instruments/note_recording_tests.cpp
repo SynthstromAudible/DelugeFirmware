@@ -11,6 +11,7 @@
 #include "hid/led/pad_leds.h"
 #include "instruments.h"
 #include "model/note/note.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include <algorithm>
@@ -1209,7 +1210,8 @@ TEST(NoteRecordingTests, APressOverANotePlayingPingpongSoundsInsteadOfIt) {
 
 namespace {
 // What happens next to the synth's note from MIDI input, or to its sustain pedal (CC 64), on the synth's channel.
-enum class Input64 : uint8_t { PRESS, RELEASE, PEDAL_DOWN, PEDAL_UP };
+// LATCH presses the triplets button, which latches the synth's sustain as Latch + Triplets has it.
+enum class Input64 : uint8_t { PRESS, RELEASE, PEDAL_DOWN, PEDAL_UP, LATCH };
 
 // Notes recorded into the synth from the input, MIDI unless said, playing its clip forward from the step at 12: each
 // event comes so many ticks after the one before. The synth's row's notes, once they're all done.
@@ -1232,6 +1234,11 @@ Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<i
 			Recording::play(ticks);
 			if (input == Input64::PRESS || input == Input64::RELEASE) {
 				pressInput(world, from, false, input == Input64::PRESS);
+				continue;
+			}
+			if (input == Input64::LATCH) {
+				Buttons::buttonAction(deluge::hid::button::TRIPLETS, true, false);
+				Buttons::buttonAction(deluge::hid::button::TRIPLETS, false, false);
 				continue;
 			}
 			bool thru = false;
@@ -1307,4 +1314,20 @@ TEST(NoteRecordingTests, ANoteRecordedFromThePadsWhileTheSustainPedalIsDownLasts
 			    == Notes{{12, 24}, {36, 24}}));
 		}
 	}
+}
+
+// The triplets button latching the synth's sustain (Latch + Triplets) holds a recorded note until it lets go, as the
+// pedal does, whether it's played from MIDI input, the audition pads or the keyboard view.
+TEST(NoteRecordingTests, ANoteRecordedWhileTheTripletsButtonLatchesSustainLastsUntilItLetsGo) {
+	using enum Input64;
+	const uint32_t action = runtimeFeatureSettings.get(RuntimeFeatureSettingType::TripletsButtonAction);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction,
+	                           static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::LatchThenTriplets));
+	for (Input from : {Input::MIDI, Input::CLIP_VIEW, Input::KEYBOARD}) {
+		Instruments world;
+		const Notes notes = recordedWithThePedal(world, {{0, LATCH}, {0, PRESS}, {10, RELEASE}, {20, LATCH}}, from);
+		CHECK((notes == Notes{{12, 30}}));
+		CHECK_FALSE(world.synth->sustainPedalDown);
+	}
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
 }
