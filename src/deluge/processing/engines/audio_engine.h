@@ -53,6 +53,7 @@ enum class Polarity : uint8_t;
 }
 struct CriticalSectionGuard;
 class ModelStackWithSoundFlags;
+class Drum;
 class SoundDrum;
 class Clip;
 
@@ -462,12 +463,13 @@ void terminateOneVoice(size_t num_samples);
 /// @param num_samples The block's length, for the log.
 void forceReleaseOneVoice(size_t num_samples);
 
-/// @brief [interaction] Hand a drum the caller has already taken out of its kit over to the render, which ends its
-///        voices and deregisters it at the top of a following block. It is destroyed and freed at the first
+/// @brief [interaction] Hand a drum the caller has already taken out of its kit over to the render, which ends a sound
+///        drum's voices and deregisters it at the top of a following block. It is destroyed and freed at the first
 ///        retire() or reclaim-task tick after the render has let go of it and two blocks have begun since the
 ///        handover -- so no earlier than two blocks later, and as late as the interaction tier's next such call.
-///        Replaces `drum->~SoundDrum(); delugeDealloc(...)`: the caller must not touch @p drum afterwards.
-void retire(SoundDrum* drum);
+///        Every drum the published track table may name leaves this way: the caller must not touch @p drum
+///        afterwards.
+void retire(Drum* drum);
 /// @brief [interaction] As above, for an output the caller has already unlinked from the song's lists. A synth's Sound
 ///        and every SoundDrum of a kit are let go by the render; every output kind is destroyed as above.
 void retire(Output* output);
@@ -516,6 +518,8 @@ std::size_t retiredPending();
 /// @brief [interaction] How many retired objects were destroyed while a Sound of theirs was still in the Sound
 ///        registry -- before the render let go of it. Always 0 unless the retirement's ordering is broken.
 std::size_t retireViolations();
+/// @brief [interaction] How many retire requests were handed over to the render. Test/diagnostic hook.
+std::size_t retireHandovers();
 #ifdef DELUGE_HOST
 /// @brief [interaction] Host-only measurement: the longest block-top let-go of retired objects since the last reset, in
 ///        host wall-clock microseconds. @p reset zeroes it and returns the value it replaced.
