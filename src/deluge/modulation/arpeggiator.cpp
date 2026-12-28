@@ -160,8 +160,9 @@ void ArpeggiatorBase::resetBase() {
 	active_note = ArpNote();
 }
 
-void ArpeggiatorForDrum::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_t originalVelocity,
-                                ArpReturnInstruction* instruction, int32_t fromMIDIChannel, int16_t const* mpeValues) {
+void ArpeggiatorForDrum::noteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams, int32_t noteCode,
+                                int32_t originalVelocity, ArpReturnInstruction* instruction, int32_t fromMIDIChannel,
+                                int16_t const* mpeValues) {
 	lastVelocity = originalVelocity;
 	noteForDrum = noteCode;
 
@@ -192,7 +193,7 @@ void ArpeggiatorForDrum::noteOn(ArpeggiatorSettings* settings, int32_t noteCode,
 			gateCurrentlyActive = false;
 
 			if (!isClockActive() || settings->syncLevel == SYNC_LEVEL_NONE) {
-				switchNoteOn(settings, instruction, false);
+				switchNoteOn(settings, arpParams, instruction, false);
 			}
 		}
 
@@ -202,7 +203,7 @@ void ArpeggiatorForDrum::noteOn(ArpeggiatorSettings* settings, int32_t noteCode,
 	// Or otherwise, just switch the note on.
 	else {
 		// Apply randomizer
-		calculateRandomizerAmounts(settings);
+		calculateRandomizerAmounts(settings, arpParams);
 		notesPlayedFromLockedRandomizer = (notesPlayedFromLockedRandomizer + 1) % RANDOMIZER_LOCK_MAX_SAVED_VALUES;
 
 		if (isPlayNoteForCurrentStep) {
@@ -269,8 +270,9 @@ void ArpeggiatorForDrum::noteOff(ArpeggiatorSettings* settings, int32_t noteCode
 
 // May return the instruction for a note-on, or no instruction. The noteCode instructed might be some octaves up from
 // that provided here.
-void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_t originalVelocity,
-                         ArpReturnInstruction* instruction, int32_t fromMIDIChannel, int16_t const* mpeValues) {
+void Arpeggiator::noteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams, int32_t noteCode,
+                         int32_t originalVelocity, ArpReturnInstruction* instruction, int32_t fromMIDIChannel,
+                         int16_t const* mpeValues) {
 	lastVelocity = originalVelocity;
 
 	bool note_exists = false;
@@ -354,7 +356,7 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 			gateCurrentlyActive = false;
 
 			if (!isClockActive() || settings->syncLevel == SYNC_LEVEL_NONE) {
-				switchNoteOn(settings, instruction, false);
+				switchNoteOn(settings, arpParams, instruction, false);
 			}
 		}
 
@@ -368,7 +370,7 @@ void Arpeggiator::noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_
 	}
 	else {
 		// Apply randomizer
-		calculateRandomizerAmounts(settings);
+		calculateRandomizerAmounts(settings, arpParams);
 		notesPlayedFromLockedRandomizer = (notesPlayedFromLockedRandomizer + 1) % RANDOMIZER_LOCK_MAX_SAVED_VALUES;
 
 		if (isPlayNoteForCurrentStep) {
@@ -581,13 +583,13 @@ void ArpeggiatorBase::switchAnyNoteOff(ArpReturnInstruction* instruction) {
 }
 
 // Sets up the ratchet state if the probability is met
-void ArpeggiatorBase::maybeSetupNewRatchet(ArpeggiatorSettings* settings) {
+void ArpeggiatorBase::maybeSetupNewRatchet(ArpeggiatorSettings* settings, ArpParams const& arpParams) {
 	isRatcheting = isPlayRatchetForCurrentStep
-	               && settings->ratchetAmount > 0
+	               && arpParams.ratchetAmount() > 0
 	               // For the highest sync we can't divide the time any more, so not possible to ratchet
 	               && !(settings->syncType == SYNC_TYPE_EVEN && settings->syncLevel == SyncLevel::SYNC_LEVEL_256TH);
 	if (isRatcheting) {
-		ratchetNotesMultiplier = getRandomWeighted2BitsAmount(settings->ratchetAmount);
+		ratchetNotesMultiplier = getRandomWeighted2BitsAmount(arpParams.ratchetAmount());
 		ratchetNotesCount = 1 << ratchetNotesMultiplier;
 		if (settings->syncLevel == SyncLevel::SYNC_LEVEL_128TH) {
 			// If the sync level is 128th, we can't have a ratchet of more than 2 notes, so we set it to the minimum
@@ -678,10 +680,11 @@ bool ArpeggiatorBase::evaluateChordProbability(bool isRatchet) {
 }
 
 // Returns if note should be played
-void ArpeggiatorBase::executeArpStep(ArpeggiatorSettings* settings, uint8_t numActiveNotes, bool isRatchet,
-                                     uint32_t maxSequenceLength, uint32_t rhythm, bool* shouldCarryOnRhythmNote,
-                                     bool* shouldPlayNote, bool* shouldPlayBassNote, bool* shouldPlayRandomStep,
-                                     bool* shouldPlayReverseNote, bool* shouldPlayChordNote) {
+void ArpeggiatorBase::executeArpStep(ArpeggiatorSettings* settings, ArpParams const& arpParams, uint8_t numActiveNotes,
+                                     bool isRatchet, uint32_t maxSequenceLength, uint32_t rhythm,
+                                     bool* shouldCarryOnRhythmNote, bool* shouldPlayNote, bool* shouldPlayBassNote,
+                                     bool* shouldPlayRandomStep, bool* shouldPlayReverseNote,
+                                     bool* shouldPlayChordNote) {
 
 	// Here we reset the arpeggiator sequence based on several possible conditions
 	if (settings->flagForceArpRestart) {
@@ -709,7 +712,7 @@ void ArpeggiatorBase::executeArpStep(ArpeggiatorSettings* settings, uint8_t numA
 	*shouldCarryOnRhythmNote = evaluateRhythm(rhythm, isRatchet);
 	if (*shouldCarryOnRhythmNote && !isRatchet) {
 		// Calculate randomizer amounts only for non-silent and non-ratchet notes
-		calculateRandomizerAmounts(settings);
+		calculateRandomizerAmounts(settings, arpParams);
 	}
 	*shouldPlayNote = evaluateNoteProbability(isRatchet);
 	*shouldPlayBassNote = evaluateBassProbability(isRatchet);
@@ -727,7 +730,7 @@ void ArpeggiatorBase::executeArpStep(ArpeggiatorSettings* settings, uint8_t numA
 
 		if (*shouldCarryOnRhythmNote) {
 			// Setup ratchet
-			maybeSetupNewRatchet(settings);
+			maybeSetupNewRatchet(settings, arpParams);
 
 			// If which-note not actually set up yet...
 			if (!playedFirstArpeggiatedNoteYet) {
@@ -794,11 +797,11 @@ void ArpeggiatorBase::increaseSequenceIndexes(uint32_t maxSequenceLength, uint32
 	notesPlayedFromRhythm = (notesPlayedFromRhythm + 1) % arpRhythmPatterns[rhythm].length;
 }
 
-void ArpeggiatorForDrum::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction,
-                                      bool isRatchet) {
+void ArpeggiatorForDrum::switchNoteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams,
+                                      ArpReturnInstruction* instruction, bool isRatchet) {
 	// Get params
-	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(settings->sequenceLength);
-	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(settings->rhythm);
+	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(arpParams.sequenceLength());
+	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(arpParams.rhythm());
 
 	// Probabilities
 	bool shouldCarryOnRhythmNote;
@@ -810,7 +813,7 @@ void ArpeggiatorForDrum::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnIn
 
 	// Execute all the step calculations
 	uint8_t numActiveNotes = chordTypeNoteCount[settings->chordTypeIndex];
-	executeArpStep(settings, numActiveNotes, isRatchet, maxSequenceLength, rhythm, &shouldCarryOnRhythmNote,
+	executeArpStep(settings, arpParams, numActiveNotes, isRatchet, maxSequenceLength, rhythm, &shouldCarryOnRhythmNote,
 	               &shouldPlayNote, &shouldPlayBassNote, &shouldPlayRandomStep, &shouldPlayReverseNote,
 	               &shouldPlayChordNote);
 
@@ -935,79 +938,81 @@ int8_t ArpeggiatorBase::getRandomWeighted2BitsAmount(uint32_t value) {
 	return std::abs(multiply_32x32_rshift32(q31_mult(sampleTriangleDistribution(), value >> 1), 5));
 }
 
-void ArpeggiatorBase::calculateRandomizerAmounts(ArpeggiatorSettings* settings) {
+void ArpeggiatorBase::calculateRandomizerAmounts(ArpeggiatorSettings* settings, ArpParams const& arpParams) {
 	if (settings->randomizerLock) {
 		// Store generated randomized values in an array so we can repeat the sequence
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedNoteProbabilityParameterValue != settings->noteProbability) {
+		    || settings->lastLockedNoteProbabilityParameterValue != arpParams.noteProbability()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedNoteProbabilityValues[i] = getRandomProbabilityResult(settings->noteProbability);
+				settings->lockedNoteProbabilityValues[i] = getRandomProbabilityResult(arpParams.noteProbability());
 			}
-			settings->lastLockedNoteProbabilityParameterValue = settings->noteProbability;
+			settings->lastLockedNoteProbabilityParameterValue = arpParams.noteProbability();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedBassProbabilityParameterValue != settings->bassProbability) {
+		    || settings->lastLockedBassProbabilityParameterValue != arpParams.bassProbability()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedBassProbabilityValues[i] = getRandomProbabilityResult(settings->bassProbability);
+				settings->lockedBassProbabilityValues[i] = getRandomProbabilityResult(arpParams.bassProbability());
 			}
-			settings->lastLockedBassProbabilityParameterValue = settings->bassProbability;
+			settings->lastLockedBassProbabilityParameterValue = arpParams.bassProbability();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedSwapProbabilityParameterValue != settings->swapProbability) {
+		    || settings->lastLockedSwapProbabilityParameterValue != arpParams.swapProbability()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedSwapProbabilityValues[i] = getRandomProbabilityResult(settings->swapProbability);
+				settings->lockedSwapProbabilityValues[i] = getRandomProbabilityResult(arpParams.swapProbability());
 			}
-			settings->lastLockedSwapProbabilityParameterValue = settings->swapProbability;
+			settings->lastLockedSwapProbabilityParameterValue = arpParams.swapProbability();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedGlideProbabilityParameterValue != settings->glideProbability) {
+		    || settings->lastLockedGlideProbabilityParameterValue != arpParams.glideProbability()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedGlideProbabilityValues[i] = getRandomProbabilityResult(settings->glideProbability);
+				settings->lockedGlideProbabilityValues[i] = getRandomProbabilityResult(arpParams.glideProbability());
 			}
-			settings->lastLockedGlideProbabilityParameterValue = settings->glideProbability;
+			settings->lastLockedGlideProbabilityParameterValue = arpParams.glideProbability();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedReverseProbabilityParameterValue != settings->reverseProbability) {
+		    || settings->lastLockedReverseProbabilityParameterValue != arpParams.reverseProbability()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedReverseProbabilityValues[i] = getRandomProbabilityResult(settings->reverseProbability);
+				settings->lockedReverseProbabilityValues[i] =
+				    getRandomProbabilityResult(arpParams.reverseProbability());
 			}
-			settings->lastLockedReverseProbabilityParameterValue = settings->reverseProbability;
+			settings->lastLockedReverseProbabilityParameterValue = arpParams.reverseProbability();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedChordProbabilityParameterValue != settings->chordProbability) {
+		    || settings->lastLockedChordProbabilityParameterValue != arpParams.chordProbability()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedChordProbabilityValues[i] = getRandomProbabilityResult(settings->chordProbability);
+				settings->lockedChordProbabilityValues[i] = getRandomProbabilityResult(arpParams.chordProbability());
 			}
-			settings->lastLockedChordProbabilityParameterValue = settings->chordProbability;
+			settings->lastLockedChordProbabilityParameterValue = arpParams.chordProbability();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedRatchetProbabilityParameterValue != settings->ratchetProbability) {
+		    || settings->lastLockedRatchetProbabilityParameterValue != arpParams.ratchetProbability()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedRatchetProbabilityValues[i] = getRandomProbabilityResult(settings->ratchetProbability);
+				settings->lockedRatchetProbabilityValues[i] =
+				    getRandomProbabilityResult(arpParams.ratchetProbability());
 			}
-			settings->lastLockedRatchetProbabilityParameterValue = settings->ratchetProbability;
+			settings->lastLockedRatchetProbabilityParameterValue = arpParams.ratchetProbability();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedSpreadVelocityParameterValue != settings->spreadVelocity) {
+		    || settings->lastLockedSpreadVelocityParameterValue != arpParams.spreadVelocity()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
 				settings->lockedSpreadVelocityValues[i] =
-				    getRandomBipolarProbabilityAmount(settings->spreadVelocity); // negative
+				    getRandomBipolarProbabilityAmount(arpParams.spreadVelocity()); // negative
 			}
-			settings->lastLockedSpreadVelocityParameterValue = settings->spreadVelocity;
+			settings->lastLockedSpreadVelocityParameterValue = arpParams.spreadVelocity();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedSpreadGateParameterValue != settings->spreadGate) {
+		    || settings->lastLockedSpreadGateParameterValue != arpParams.spreadGate()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedSpreadGateValues[i] = getRandomBipolarProbabilityAmount(settings->spreadGate);
+				settings->lockedSpreadGateValues[i] = getRandomBipolarProbabilityAmount(arpParams.spreadGate());
 			}
-			settings->lastLockedSpreadGateParameterValue = settings->spreadGate;
+			settings->lastLockedSpreadGateParameterValue = arpParams.spreadGate();
 		}
 		if (resetLockedRandomizerValuesNextTime
-		    || settings->lastLockedSpreadOctaveParameterValue != settings->spreadOctave) {
+		    || settings->lastLockedSpreadOctaveParameterValue != arpParams.spreadOctave()) {
 			for (int i = 0; i < RANDOMIZER_LOCK_MAX_SAVED_VALUES; i++) {
-				settings->lockedSpreadOctaveValues[i] = getRandomWeighted2BitsAmount(settings->spreadOctave);
+				settings->lockedSpreadOctaveValues[i] = getRandomWeighted2BitsAmount(arpParams.spreadOctave());
 			}
-			settings->lastLockedSpreadOctaveParameterValue = settings->spreadOctave;
+			settings->lastLockedSpreadOctaveParameterValue = arpParams.spreadOctave();
 		}
 		resetLockedRandomizerValuesNextTime = false;
 
@@ -1041,16 +1046,16 @@ void ArpeggiatorBase::calculateRandomizerAmounts(ArpeggiatorSettings* settings) 
 	}
 	else {
 		// Lively create new randomized values on the fly each time a note is played
-		isPlayNoteForCurrentStep = getRandomProbabilityResult(settings->noteProbability);
-		isPlayBassForCurrentStep = getRandomProbabilityResult(settings->bassProbability);
-		isPlayRandomStepForCurrentStep = getRandomProbabilityResult(settings->swapProbability);
-		isPlayGlideForCurrentStep = getRandomProbabilityResult(settings->glideProbability);
-		isPlayReverseForCurrentStep = getRandomProbabilityResult(settings->reverseProbability);
-		isPlayChordForCurrentStep = getRandomProbabilityResult(settings->chordProbability);
-		isPlayRatchetForCurrentStep = getRandomProbabilityResult(settings->ratchetProbability);
-		spreadVelocityForCurrentStep = getRandomBipolarProbabilityAmount(settings->spreadVelocity);
-		spreadGateForCurrentStep = getRandomBipolarProbabilityAmount(settings->spreadGate);
-		spreadOctaveForCurrentStep = getRandomWeighted2BitsAmount(settings->spreadOctave);
+		isPlayNoteForCurrentStep = getRandomProbabilityResult(arpParams.noteProbability());
+		isPlayBassForCurrentStep = getRandomProbabilityResult(arpParams.bassProbability());
+		isPlayRandomStepForCurrentStep = getRandomProbabilityResult(arpParams.swapProbability());
+		isPlayGlideForCurrentStep = getRandomProbabilityResult(arpParams.glideProbability());
+		isPlayReverseForCurrentStep = getRandomProbabilityResult(arpParams.reverseProbability());
+		isPlayChordForCurrentStep = getRandomProbabilityResult(arpParams.chordProbability());
+		isPlayRatchetForCurrentStep = getRandomProbabilityResult(arpParams.ratchetProbability());
+		spreadVelocityForCurrentStep = getRandomBipolarProbabilityAmount(arpParams.spreadVelocity());
+		spreadGateForCurrentStep = getRandomBipolarProbabilityAmount(arpParams.spreadGate());
+		spreadOctaveForCurrentStep = getRandomWeighted2BitsAmount(arpParams.spreadOctave());
 		// Rest locked values
 		resetLockedRandomizerValuesNextTime = true;
 	}
@@ -1303,10 +1308,11 @@ void Arpeggiator::rebuildNotesByPatternIfStale() {
 		arpByPatternNote->noteCode = arpNote->inputCharacteristics[util::to_underlying(MIDICharacteristic::NOTE)];
 	}
 }
-void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, bool isRatchet) {
+void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams,
+                               ArpReturnInstruction* instruction, bool isRatchet) {
 	// Get params
-	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(settings->sequenceLength);
-	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(settings->rhythm);
+	uint32_t maxSequenceLength = computeCurrentValueForUnsignedMenuItem(arpParams.sequenceLength());
+	uint32_t rhythm = computeCurrentValueForUnsignedMenuItem(arpParams.rhythm());
 
 	// Probabilities
 	bool shouldCarryOnRhythmNote;
@@ -1318,7 +1324,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 
 	// Execute all the step calculations
 	uint8_t numActiveNotes = (uint8_t)notes.getNumElements();
-	executeArpStep(settings, numActiveNotes, isRatchet, maxSequenceLength, rhythm, &shouldCarryOnRhythmNote,
+	executeArpStep(settings, arpParams, numActiveNotes, isRatchet, maxSequenceLength, rhythm, &shouldCarryOnRhythmNote,
 	               &shouldPlayNote, &shouldPlayBassNote, &shouldPlayRandomStep, &shouldPlayReverseNote,
 	               &shouldPlayChordNote);
 
@@ -1437,7 +1443,7 @@ void Arpeggiator::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstructi
 			// Limitation: we will only try to play chords for notes in the scale, and if scale has at least 5 notes
 			const int8_t base_offset = musical_key.modeNotes[degree % musical_key.modeNotes.count()];
 			const uint8_t num_additional_notes_in_chord =
-			    std::min(3_i8, getRandomWeighted2BitsAmount(settings->chordPolyphony));
+			    std::min(3_i8, getRandomWeighted2BitsAmount(arpParams.chordPolyphony()));
 			if (num_additional_notes_in_chord > 0) {
 				std::array<int8_t, 3> degree_offsets = {0, 0, 0};
 				switch (num_additional_notes_in_chord) {
@@ -1502,8 +1508,9 @@ bool ArpeggiatorForDrum::hasAnyInputNotesActive() {
 
 // Check arpeggiator is on before you call this.
 // May switch notes on and/or off.
-void ArpeggiatorBase::render(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, int32_t numSamples,
-                             uint32_t gateThreshold, uint32_t phaseIncrement) {
+void ArpeggiatorBase::render(ArpeggiatorSettings* settings, ArpParams const& arpParams,
+                             ArpReturnInstruction* instruction, int32_t numSamples, uint32_t gateThreshold,
+                             uint32_t phaseIncrement) {
 	if (settings->mode == ArpMode::OFF) {
 		return;
 	}
@@ -1558,12 +1565,12 @@ void ArpeggiatorBase::render(ArpeggiatorSettings* settings, ArpReturnInstruction
 		if (isRatcheting && ratchetNotesIndex < ratchetNotesCount - 1
 		    && gatePos >= (ratchetNotesIndex + 1) * maxGateForRatchet) {
 			// Switch on next note in the ratchet
-			switchNoteOn(settings, instruction, true);
+			switchNoteOn(settings, arpParams, instruction, true);
 		}
 		// And maybe (if not syncing) the gatePos is also far enough along that we also want to switch a normal
 		// note on?
 		else if (!syncedNow && gatePos >= maxGate) {
-			switchNoteOn(settings, instruction, false);
+			switchNoteOn(settings, arpParams, instruction, false);
 		}
 	}
 	if (!syncedNow) {
@@ -1575,8 +1582,9 @@ void ArpeggiatorBase::render(ArpeggiatorSettings* settings, ArpReturnInstruction
 
 // Returns num ticks til we next want to come back here.
 // May switch notes on and/or off.
-int32_t ArpeggiatorBase::doTickForward(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction,
-                                       uint32_t clipCurrentPos, bool currentlyPlayingReversed) {
+int32_t ArpeggiatorBase::doTickForward(ArpeggiatorSettings* settings, ArpParams const& arpParams,
+                                       ArpReturnInstruction* instruction, uint32_t clipCurrentPos,
+                                       bool currentlyPlayingReversed) {
 	if (clipCurrentPos == 0) {
 		notesPlayedFromLockedRandomizer = 0;
 	}
@@ -1598,7 +1606,7 @@ int32_t ArpeggiatorBase::doTickForward(ArpeggiatorSettings* settings, ArpReturnI
 		if (hasAnyInputNotesActive()) {
 			switchAnyNoteOff(instruction);
 			instruction->sampleSyncLengthOn = ticksPerPeriod; // Overwrite this
-			switchNoteOn(settings, instruction, false);
+			switchNoteOn(settings, arpParams, instruction, false);
 		}
 		howFarIntoPeriod = ticksPerPeriod;
 	}
@@ -1661,21 +1669,7 @@ void ArpeggiatorSettings::cloneFrom(ArpeggiatorSettings const* other) {
 	mpeVelocity = other->mpeVelocity;
 	// Automatable params
 	rate = other->rate;
-	gate = other->gate;
-	rhythm = other->rhythm;
-	sequenceLength = other->sequenceLength;
-	chordPolyphony = other->chordPolyphony;
-	ratchetAmount = other->ratchetAmount;
-	noteProbability = other->noteProbability;
-	bassProbability = other->bassProbability;
-	swapProbability = other->swapProbability;
-	glideProbability = other->glideProbability;
-	reverseProbability = other->reverseProbability;
-	chordProbability = other->chordProbability;
-	ratchetProbability = other->ratchetProbability;
-	spreadVelocity = other->spreadVelocity;
-	spreadGate = other->spreadGate;
-	spreadOctave = other->spreadOctave;
+	nonAudioParams = other->nonAudioParams;
 }
 
 bool ArpeggiatorSettings::readCommonTagsFromFile(Deserializer& reader, char const* tagName,
@@ -1825,49 +1819,63 @@ bool ArpeggiatorSettings::readNonAudioTagsFromFile(Deserializer& reader, char co
 		rate = reader.readTagOrAttributeValueInt();
 	}
 	else if (!strcmp(tagName, "gate")) {
-		gate = reader.readTagOrAttributeValueInt();
+		nonAudioParam(params::UNPATCHED_ARP_GATE) = reader.readTagOrAttributeValueInt();
 	}
 	else if (!strcmp(tagName, "noteProbability")) {
-		noteProbability = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_NOTE_PROBABILITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "bassProbability")) {
-		bassProbability = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_BASS_PROBABILITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "swapProbability")) {
-		swapProbability = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SWAP_PROBABILITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "glideProbability")) {
-		glideProbability = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_GLIDE_PROBABILITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "reverseProbability")) {
-		reverseProbability = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_REVERSE_PROBABILITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "chordProbability")) {
-		chordProbability = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_PROBABILITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "ratchetProbability")) {
-		ratchetProbability = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_PROBABILITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "ratchetAmount")) {
-		ratchetAmount = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_AMOUNT,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "sequenceLength")) {
-		sequenceLength = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SEQUENCE_LENGTH,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "chordPolyphony")) {
-		chordPolyphony = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_POLYPHONY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "rhythm")) {
-		rhythm = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_RHYTHM,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "spreadVelocity")) {
-		spreadVelocity = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_SPREAD_VELOCITY,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "spreadGate")) {
-		spreadGate = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_GATE,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "spreadOctave")) {
-		spreadOctave = reader.readTagOrAttributeValueInt();
+		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_OCTAVE,
+		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else {
 		return false;
@@ -1948,24 +1956,36 @@ void ArpeggiatorSettings::writeCommonParamsToFile(Serializer& writer, Song* song
 }
 
 void ArpeggiatorSettings::writeNonAudioParamsToFile(Serializer& writer) {
-	writer.writeAttribute("gate", gate);
+	writer.writeAttribute("gate", nonAudioParam(params::UNPATCHED_ARP_GATE));
 	writer.writeAttribute("rate", rate);
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent
 	// tag)
-	writer.writeAttribute("noteProbability", noteProbability);
-	writer.writeAttribute("bassProbability", bassProbability);
-	writer.writeAttribute("swapProbability", swapProbability);
-	writer.writeAttribute("glideProbability", glideProbability);
-	writer.writeAttribute("reverseProbability", reverseProbability);
-	writer.writeAttribute("chordProbability", chordProbability);
-	writer.writeAttribute("ratchetProbability", ratchetProbability);
-	writer.writeAttribute("ratchetAmount", ratchetAmount);
-	writer.writeAttribute("sequenceLength", sequenceLength);
-	writer.writeAttribute("chordPolyphony", chordPolyphony);
-	writer.writeAttribute("rhythm", rhythm);
-	writer.writeAttribute("spreadVelocity", spreadVelocity);
-	writer.writeAttribute("spreadGate", spreadGate);
-	writer.writeAttribute("spreadOctave", spreadOctave);
+	writer.writeAttribute("noteProbability",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_NOTE_PROBABILITY)));
+	writer.writeAttribute("bassProbability",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_BASS_PROBABILITY)));
+	writer.writeAttribute("swapProbability",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SWAP_PROBABILITY)));
+	writer.writeAttribute("glideProbability",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_GLIDE_PROBABILITY)));
+	writer.writeAttribute("reverseProbability",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_REVERSE_PROBABILITY)));
+	writer.writeAttribute("chordProbability",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_PROBABILITY)));
+	writer.writeAttribute("ratchetProbability",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_PROBABILITY)));
+	writer.writeAttribute("ratchetAmount",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_AMOUNT)));
+	writer.writeAttribute("sequenceLength",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SEQUENCE_LENGTH)));
+	writer.writeAttribute("chordPolyphony",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_POLYPHONY)));
+	writer.writeAttribute("rhythm", static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_RHYTHM)));
+	writer.writeAttribute("spreadVelocity",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_SPREAD_VELOCITY)));
+	writer.writeAttribute("spreadGate", static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_GATE)));
+	writer.writeAttribute("spreadOctave",
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_OCTAVE)));
 }
 
 void ArpeggiatorSettings::generateNewNotePattern() {
@@ -1998,22 +2018,19 @@ void ArpeggiatorSettings::updatePresetFromCurrentSettings() {
 	}
 }
 
-void ArpeggiatorSettings::updateParamsFromParamManager(ParamManager* param_manager) {
-	const ParamRenderValues values = param_manager->unpatchedRenderValues();
-	rhythm = (uint32_t)values.get(params::UNPATCHED_ARP_RHYTHM) + 2147483648;
-	sequenceLength = (uint32_t)values.get(params::UNPATCHED_ARP_SEQUENCE_LENGTH) + 2147483648;
-	chordPolyphony = (uint32_t)values.get(params::UNPATCHED_ARP_CHORD_POLYPHONY) + 2147483648;
-	ratchetAmount = (uint32_t)values.get(params::UNPATCHED_ARP_RATCHET_AMOUNT) + 2147483648;
-	noteProbability = (uint32_t)values.get(params::UNPATCHED_NOTE_PROBABILITY) + 2147483648;
-	bassProbability = (uint32_t)values.get(params::UNPATCHED_ARP_BASS_PROBABILITY) + 2147483648;
-	swapProbability = (uint32_t)values.get(params::UNPATCHED_ARP_SWAP_PROBABILITY) + 2147483648;
-	glideProbability = (uint32_t)values.get(params::UNPATCHED_ARP_GLIDE_PROBABILITY) + 2147483648;
-	reverseProbability = (uint32_t)values.get(params::UNPATCHED_REVERSE_PROBABILITY) + 2147483648;
-	chordProbability = (uint32_t)values.get(params::UNPATCHED_ARP_CHORD_PROBABILITY) + 2147483648;
-	ratchetProbability = (uint32_t)values.get(params::UNPATCHED_ARP_RATCHET_PROBABILITY) + 2147483648;
-	spreadVelocity = (uint32_t)values.get(params::UNPATCHED_SPREAD_VELOCITY) + 2147483648;
-	spreadGate = (uint32_t)values.get(params::UNPATCHED_ARP_SPREAD_GATE) + 2147483648;
-	spreadOctave = (uint32_t)values.get(params::UNPATCHED_ARP_SPREAD_OCTAVE) + 2147483648;
+ArpParams ArpeggiatorSettings::ownParamsOf(ArpeggiatorSettings const* settings) {
+	static constexpr std::array<int32_t, kNumArpParams> kDefaults = defaultNonAudioParams();
+	return settings != nullptr ? settings->ownParams() : ArpParams(kDefaults.data());
+}
+
+ArpParams ArpParams::of(ParamManager& paramManager, bool forKit) {
+	ParamRenderValues values = paramManager.unpatchedRenderValues();
+#ifdef PARAMETER_RESOLVED_VERIFY
+	for (int32_t p = params::UNPATCHED_FIRST_ARP_PARAM; p < params::UNPATCHED_LAST_ARP_PARAM; ++p) {
+		(void)values.get(p);
+	}
+#endif
+	return ArpParams(values.from(params::UNPATCHED_FIRST_ARP_PARAM), forKit);
 }
 
 void ArpeggiatorSettings::updateSettingsFromCurrentPreset() {

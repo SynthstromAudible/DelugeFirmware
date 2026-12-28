@@ -25,11 +25,13 @@ class SpreadVelocity final : public RandomizerNonSoundInteger {
 public:
 	using RandomizerNonSoundInteger::RandomizerNonSoundInteger;
 	void readCurrentValue() override {
-		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->spreadVelocity));
+		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->nonAudioParamUnsigned(
+		    deluge::modulation::params::UNPATCHED_SPREAD_VELOCITY)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->spreadVelocity = value;
+		soundEditor.currentArpSettings->setNonAudioParamUnsigned(deluge::modulation::params::UNPATCHED_SPREAD_VELOCITY,
+		                                                         static_cast<uint32_t>(value));
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return soundEditor.editingCVOrMIDIClip() || soundEditor.editingMidiDrumRow();

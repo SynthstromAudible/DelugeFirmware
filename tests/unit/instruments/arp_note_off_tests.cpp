@@ -53,7 +53,7 @@ public:
 	void on(ArpeggiatorBase& arp, int32_t note) {
 		arp.setSimulateClock(true); // So the notes wait for the steps
 		ArpReturnInstruction instruction;
-		arp.noteOn(&settings, note, 100, &instruction, MIDI_CHANNEL_NONE, kNoMPE.data());
+		arp.noteOn(&settings, settings.ownParams(), note, 100, &instruction, MIDI_CHANNEL_NONE, kNoMPE.data());
 		sounding.handle(instruction);
 	}
 	ArpReturnInstruction off(ArpeggiatorBase& arp, int32_t note) {
@@ -66,14 +66,14 @@ public:
 	void steps(ArpeggiatorBase& arp, int32_t count) {
 		for (int32_t s = 0; s < count; s++) {
 			ArpReturnInstruction instruction;
-			arp.doTickForward(&settings, &instruction, s * settings.getTicksPerPeriod(), false);
+			arp.doTickForward(&settings, settings.ownParams(), &instruction, s * settings.getTicksPerPeriod(), false);
 			sounding.handle(instruction);
 		}
 	}
 	// A render after the notes are released, as the sound keeps rendering while a voice sounds
 	void render(ArpeggiatorBase& arp) {
 		ArpReturnInstruction instruction;
-		arp.render(&settings, &instruction, 128, 0x80000000, 0);
+		arp.render(&settings, settings.ownParams(), &instruction, 128, 0x80000000, 0);
 		sounding.handle(instruction);
 	}
 };
@@ -83,7 +83,8 @@ public:
 // the same tick (as a sequenced chord ends): the bass note is switched off, not left on.
 TEST(ArpNoteOffTests, ABassStepsNoteReleasedBeforeTheLastIsSwitchedOff) {
 	Played played;
-	played.settings.bassProbability = std::numeric_limits<uint32_t>::max();
+	played.settings.setNonAudioParamUnsigned(deluge::modulation::params::UNPATCHED_ARP_BASS_PROBABILITY,
+	                                         std::numeric_limits<uint32_t>::max());
 	Arpeggiator arp;
 	played.on(arp, kC);
 	played.on(arp, kE);

@@ -130,7 +130,7 @@ public:
 			unpatched(params::UNPATCHED_ARP_GATE).setCurrentValueBasicForSetup(kGate);
 		}
 		else {
-			arp.gate = kGate;
+			arp.nonAudioParam(params::UNPATCHED_ARP_GATE) = kGate;
 		}
 	}
 	~Freezing() {
@@ -858,8 +858,8 @@ TEST(ArpFreezeTests, ChordNotesAbove127AreLeftOut) {
 	}
 	Freezing song(midiClip);
 	song.clip->arpSettings.numOctaves = 1;
-	song.clip->arpSettings.chordProbability = UINT32_MAX;
-	song.clip->arpSettings.chordPolyphony = UINT32_MAX;
+	song.clip->arpSettings.setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_PROBABILITY, UINT32_MAX);
+	song.clip->arpSettings.setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_POLYPHONY, UINT32_MAX);
 	song.row(127, {{0, kBar}});
 
 	STRCMP_EQUAL(kFrozen, song.freeze().c_str());

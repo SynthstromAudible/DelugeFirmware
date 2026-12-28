@@ -716,22 +716,15 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 	if (arpSettings == nullptr) {
 		return;
 	}
-	arpSettings->updateParamsFromParamManager(paramManager);
-	// Nullify parameters not supported by Kit Arpeggiator (to avoid Midi Follow to modify them)
-	arpSettings->chordPolyphony = 0;
-	arpSettings->chordProbability = 0;
-	arpSettings->spreadOctave = 0;
-
 	if (arpSettings->mode != ArpMode::OFF) {
-		uint32_t gate_threshold =
-		    (uint32_t)paramManager->getUnpatchedValueForRender(params::UNPATCHED_ARP_GATE) + 2147483648;
+		ArpParams const arpParams = ArpParams::of(*paramManager, true);
 		uint32_t phase_increment = arpSettings->getPhaseIncrement(getFinalParameterValueExp(
 		    paramNeutralValues[deluge::modulation::params::GLOBAL_ARP_RATE],
 		    cableToExpParamShortcut(paramManager->getUnpatchedValueForRender(params::UNPATCHED_ARP_RATE))));
 
 		ArpReturnInstruction kitInstruction;
-		arpeggiator.render(arpSettings, &kitInstruction, static_cast<int32_t>(output.size()), gate_threshold,
-		                   phase_increment);
+		arpeggiator.render(arpSettings, arpParams, &kitInstruction, static_cast<int32_t>(output.size()),
+		                   arpParams.gateThreshold(), phase_increment);
 
 		// Glide note off, then normal note off
 		kitArpRowNoteOff(modelStackWithTimelineCounter, kitInstruction.glideNoteCodeOffPostArp[0]);
@@ -792,14 +785,14 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 		NonAudioDrum* nonAudioDrum = (NonAudioDrum*)thisNoteRow->drum;
 
 		if (nonAudioDrum->arpSettings.mode != ArpMode::OFF) {
-			uint32_t gateThreshold = (uint32_t)nonAudioDrum->arpSettings.gate + 2147483648;
+			ArpParams const arpParams = nonAudioDrum->arpSettings.ownParams();
 			uint32_t phaseIncrement = nonAudioDrum->arpSettings.getPhaseIncrement(
 			    getFinalParameterValueExp(paramNeutralValues[deluge::modulation::params::GLOBAL_ARP_RATE],
 			                              cableToExpParamShortcut(nonAudioDrum->arpSettings.rate)));
 
 			ArpReturnInstruction instruction;
-			nonAudioDrum->arpeggiator.render(&nonAudioDrum->arpSettings, &instruction, output.size(), gateThreshold,
-			                                 phaseIncrement);
+			nonAudioDrum->arpeggiator.render(&nonAudioDrum->arpSettings, arpParams, &instruction, output.size(),
+			                                 arpParams.gateThreshold(), phaseIncrement);
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
 					break;
@@ -1126,19 +1119,12 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 	// kit arp
 
-	ParamManager* paramManager = getParamManager(modelStack->song);
-
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-
-	arpSettings->updateParamsFromParamManager(paramManager);
-	// Nullify parameters not supported by Kit Arpeggiator (to avoid Midi Follow to modify them)
-	arpSettings->chordPolyphony = 0;
-	arpSettings->chordProbability = 0;
-	arpSettings->spreadOctave = 0;
 
 	ArpReturnInstruction kitInstruction;
 	int32_t ticksTilNextKitArpEvent =
-	    arpeggiator.doTickForward(arpSettings, &kitInstruction, currentPos, activeClip->currentlyPlayingReversed);
+	    arpeggiator.doTickForward(arpSettings, ArpParams::of(activeClip->paramManager, true), &kitInstruction,
+	                              currentPos, activeClip->currentlyPlayingReversed);
 
 	if (kitInstruction.glideNoteCodeOffPostArp[0] != ARP_NOTE_NONE) {
 		// Glide note off
@@ -1211,8 +1197,13 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 			bool reversed = (clipIsActive && modelStackWithNoteRow->isCurrentlyPlayingReversed());
 
-			int32_t ticksTilNextArpEventThisDrum =
-			    drum->arpeggiator.doTickForward(&drum->arpSettings, &instruction, currentPosThisRow, reversed);
+			// A sound drum's arp reads its row's parameters. With the arp off a drum's tick doesn't read them, so don't
+			// touch every row's (cold memory) each tick
+			ArpParams const arpParams = (drum->type == DrumType::SOUND && drum->arpSettings.mode != ArpMode::OFF)
+			                                ? ArpParams::of(thisNoteRow->paramManager)
+			                                : drum->arpSettings.ownParams();
+			int32_t ticksTilNextArpEventThisDrum = drum->arpeggiator.doTickForward(
+			    &drum->arpSettings, arpParams, &instruction, currentPosThisRow, reversed);
 
 			if (thisNoteRow->drum->type == DrumType::SOUND) {
 				SoundDrum* soundDrum = (SoundDrum*)thisNoteRow->drum;
@@ -1316,7 +1307,8 @@ void Kit::noteOnPreKitArp(ModelStackWithThreeMainThings* modelStack, Drum* drum,
 
 		// If kit arp not bypassed, execute instruction
 		kitInstruction.sampleSyncLengthOn = sampleSyncLength;
-		arpeggiator.noteOn(arpSettings, drumIndex, velocity, &kitInstruction, fromMIDIChannel, mpeValues);
+		arpeggiator.noteOn(arpSettings, ArpParams::of(activeClip->paramManager, true), drumIndex, velocity,
+		                   &kitInstruction, fromMIDIChannel, mpeValues);
 		if (kitInstruction.arpNoteOn != nullptr && kitInstruction.arpNoteOn->noteCodeOnPostArp[0] != ARP_NOTE_NONE) {
 			// Set the invertReverse flag for the drum arpeggiator
 			thisNoteRow->drum->arpeggiator.invertReversedFromKitArp = kitInstruction.invertReversed;
