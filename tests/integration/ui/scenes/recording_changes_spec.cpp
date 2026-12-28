@@ -290,6 +290,18 @@ InstrumentClip* take_of(spec::SongFixture& f) {
 	return take;
 }
 
+/// @brief Plays @p take's row at y 60 on the render from @p pos, its loop end: the row grows there.
+void grow_at_loop_end(spec::SongFixture& f, InstrumentClip& take, int32_t pos) {
+	NoteRow& row = *take.getNoteRowForYNote(60);
+	row.lastProcessedPosIfIndependent = pos;
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &take);
+	ModelStackWithNoteRow* rowStack = take.getNoteRowForYNote(60, stack);
+	deluge::memory::noteRenderBlock(true);
+	(void)row.processCurrentPos(rowStack, 0, nullptr);
+	deluge::memory::noteRenderBlock(false);
+}
+
 /// @return A clone of @p f's clip as take_of() makes one, but recorded from nothing: the drain leaves it alone, so it
 ///         grows only as append_as_before() grows it. Null if a step failed.
 InstrumentClip* reference_of(spec::SongFixture& f) {
@@ -1342,17 +1354,58 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 			const uint32_t lengths = deluge::render_model_writes(deluge::ModelWriteSite::ROW_LENGTH);
 			const uint32_t late = deluge::channel::take_repeats_late();
 			row.setMuted(true); // the loop end only: no note sounds
-			row.lastProcessedPosIfIndependent = 96;
-			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, take);
-			ModelStackWithNoteRow* rowStack = take->getNoteRowForYNote(60, stack);
-			deluge::memory::noteRenderBlock(true);
-			(void)row.processCurrentPos(rowStack, 0, nullptr);
-			deluge::memory::noteRenderBlock(false);
-			expect(std::tuple{row.loopLengthIfIndependent(), deluge::render_note_row_faults(),
+			f.song->live.rows.settle(*f.song); // the mute as the render plays it
+			grow_at_loop_end(f, *take, 96);
+			expect(std::tuple{row.loopLengthIfIndependent(), row.playback_length(), deluge::render_note_row_faults(),
 			                  deluge::render_model_writes(deluge::ModelWriteSite::ROW_LENGTH),
 			                  deluge::channel::take_repeats_late()})
-			    .to_equal(std::tuple{int32_t{192}, faults, lengths + 1, late});
+			    .to_equal(std::tuple{int32_t{96}, int32_t{192}, faults, lengths, late});
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("lands a take row's grown length at the next drain, the render playing it until it takes the record", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		f.clip->getNoteRowForYNote(60)->setLoopLengthIfIndependent(96);
+		InstrumentClip* take = take_of(f);
+		expect(take).not_().to_be_null();
+		if (take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			NoteRow& row = *take->getNoteRowForYNote(60);
+			row.setMuted(true); // the loop end only: no note sounds
+			f.song->live.rows.settle(*f.song);
+			grow_at_loop_end(f, *take, 96);
+			deluge::channel::top_up_take_repeats(*f.song); // the drain
+			const std::pair landed{row.loopLengthIfIndependent(), row.playback_length()};
+			f.song->live.rows.settle(*f.song); // the pass's batch, taken
+			expect(std::tuple{landed, row.playback_length(), row.played_loop_length()})
+			    .to_equal(std::tuple{std::pair{int32_t{192}, int32_t{192}}, int32_t{0}, int32_t{192}});
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("grows a take row by its source's published length", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		NoteRow* source = f.clip->getNoteRowForYNote(60);
+		source->setLoopLengthIfIndependent(96);
+		InstrumentClip* take = take_of(f);
+		expect(take).not_().to_be_null();
+		if (take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			NoteRow& row = *take->getNoteRowForYNote(60);
+			row.setMuted(true); // the loop end only: no note sounds
+			source->setLoopLengthIfIndependent(48); // the source's edit, published at the pass's end
+			f.song->live.rows.settle(*f.song);
+			grow_at_loop_end(f, *take, 96);
+			expect(row.playback_length()).to_equal(int32_t{144});
 			stop_recording(*take);
 		}
 		fresh(*f.song);

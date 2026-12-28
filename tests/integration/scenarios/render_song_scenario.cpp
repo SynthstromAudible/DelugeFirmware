@@ -1157,12 +1157,12 @@ void forEachPairedManager(InstrumentClip& take, InstrumentClip& source, Visit vi
 	const bool kit = take.output->type == OutputType::KIT;
 	for (int32_t r = 0; r < std::ssize(source.noteRows); r++) {
 		NoteRow& sourceRow = source.noteRows[r];
-		if (sourceRow.loopLengthIfIndependent() != 0) {
+		if (sourceRow.heard_loop_length() != 0) {
 			continue;
 		}
 		for (int32_t t = 0; t < std::ssize(take.noteRows); t++) {
 			NoteRow& takeRow = take.noteRows[t];
-			if (kit ? t == r : takeRow.y() == sourceRow.y()) {
+			if (kit ? t == r : takeRow.heard_y() == sourceRow.heard_y()) {
 				visit(takeRow.paramManager, sourceRow.paramManager, r);
 				break;
 			}
@@ -1231,8 +1231,8 @@ void checkTakePlayed(InstrumentClip& take, NoteRow* row) {
 	}
 	const int32_t r = static_cast<int32_t>(row - &take.noteRows[0]);
 	NoteRow& sourceRow = source->noteRows[r]; // a kit's: the take's rows are its source's, by index
-	const int32_t newLength = row->loopLengthIfIndependent();
-	const int32_t sourceLength = sourceRow.loopLengthIfIndependent();
+	const int32_t newLength = row->heard_loop_length();
+	const int32_t sourceLength = sourceRow.heard_loop_length();
 	checkRepeatPlayed(row->paramManager, sourceRow.paramManager, newLength - sourceLength, newLength, t,
 	                  newLength / sourceLength - 1, r);
 }

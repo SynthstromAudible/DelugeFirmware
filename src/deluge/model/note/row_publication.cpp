@@ -36,15 +36,13 @@ namespace {
 	return static_cast<project::ClipId>(clip.id());
 }
 
-/// @brief Points each of @p clip's rows at its entry in @p rows (none: at nothing), and has the clip's next events
-///        found again from them.
+/// @brief Points each of @p clip's rows at its entry in @p rows (none: at nothing).
 void bind(InstrumentClip& clip, const ClipRows* rows) noexcept {
 	const int32_t count = static_cast<int32_t>(clip.noteRows.size());
 	for (int32_t i = 0; i < count; ++i) {
 		NoteRow* row = &clip.noteRows[static_cast<std::size_t>(i)];
 		row->bind_played(rows != nullptr ? rows->find(row->record_address(), static_cast<std::size_t>(i)) : nullptr);
 	}
-	clip.expectEvent();
 }
 
 /// @brief @p clip's rows as a new table: the rows @p changed names (or every row, when @p all) as new versions, the
@@ -168,11 +166,13 @@ bool RowPublishing::publish(::Song& song) {
 			}
 			// Shares the newest table's rows, which a take running now may not have made the played one yet
 			std::unique_ptr<ClipRows> table = build(*clip, clip->newest_rows, all, rows);
-			batch->entries.push_back({.clip = clip, .rows = table.get()});
+			batch->entries.push_back(
+			    {.clip = clip, .rows = table.get(), .expect = std::ranges::contains(expects_, id)});
 			clip->newest_rows = table.release(); // the batch's now
 		}
 		if (batch->entries.empty()) {
 			changed_.clear();
+			expects_.clear();
 			return false;
 		}
 		batch_.reserve_stage();
@@ -184,6 +184,7 @@ bool RowPublishing::publish(::Song& song) {
 		throw;
 	}
 	changed_.clear();
+	expects_.clear();
 	const RowBatch* staged = batch.get();
 	batch_.stage(decltype(batch_)::Owned{batch.release()});
 #ifdef DELUGE_HOST
@@ -203,12 +204,18 @@ void RowPublishing::take(::Song& song) noexcept {
 	for (const RowBatch::Entry& entry : batch->entries) {
 		entry.displaced = entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel);
 		bind(*entry.clip, entry.rows);
+		if (entry.expect) {
+			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
+			entry.clip->ticksTilNextNoteRowEvent = 0;
+			entry.clip->Clip::expectEvent();
+		}
 	}
 }
 
 void RowPublishing::gone(InstrumentClip& clip) {
 	const project::ClipId id = clip_id_of(clip);
 	std::erase_if(changed_, [&](const Changed& c) { return c.clip == id; });
+	std::erase(expects_, id);
 	const RowBatch* staged = batch_.staged();
 	if (staged == nullptr
 	    || std::ranges::none_of(staged->entries, [&](const RowBatch::Entry& e) { return e.clip == &clip; })) {
@@ -218,10 +225,20 @@ void RowPublishing::gone(InstrumentClip& clip) {
 		entry.clip->newest_rows = nullptr; // withdrawn with the batch: rebuilt whole at the next pass
 		if (entry.clip != &clip) {
 			changed_.push_back({.clip = clip_id_of(*entry.clip), .row = std::nullopt});
+			if (entry.expect && !std::ranges::contains(expects_, clip_id_of(*entry.clip))) {
+				expects_.push_back(clip_id_of(*entry.clip));
+			}
 		}
 	}
 	batch_.reserve_stage();
 	batch_.discard_staged(); // a take that won the race left nothing staged: the clip is still alive for it
+}
+
+void RowPublishing::expect(project::ClipId clip) {
+	if (std::ranges::any_of(changed_, [&](const Changed& c) { return c.clip == clip; })
+	    && !std::ranges::contains(expects_, clip)) {
+		expects_.push_back(clip);
+	}
 }
 
 void RowPublishing::settle(::Song& song) {

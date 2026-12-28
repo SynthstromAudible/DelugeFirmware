@@ -39,9 +39,11 @@ bool recording(const InstrumentClip& take) {
 	       && take.repeats.source.load(std::memory_order_relaxed) != nullptr;
 }
 
-/// @return The length @p row of @p take repeats at: its own, else the clip's.
+/// @return The length @p row of @p take repeats at: its own (the larger of its record's and the one the render grew
+///         it to), else the clip's.
 int32_t length_of(const InstrumentClip& take, const NoteRow& row) {
-	return row.loopLengthIfIndependent() != 0 ? row.loopLengthIfIndependent() : take.loopLength();
+	const int32_t own = row.heard_loop_length();
+	return own != 0 ? own : take.loopLength();
 }
 
 /// @return Whether a row of @p take holds a repeat ahead.
@@ -69,6 +71,7 @@ void top_up_take_repeats(Song& song) {
 		if (source != nullptr && recording(take)) {
 			for (NoteRow& row : take.noteRows) {
 				row.ahead.kept = false;
+				row.land_take_length(); // the length the render grew the row to, before the repeats ahead of it
 			}
 			modulation::keepNoteRepeatsAhead(song, take, *source);
 			// A row the keep no longer reaches (its source row gone) holds no repeat on

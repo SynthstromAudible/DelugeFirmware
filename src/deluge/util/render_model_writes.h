@@ -19,7 +19,7 @@ enum class ModelWriteSite : uint8_t {
 	TOPOLOGY_MINT, ///< a clip id minted with its record (the Clip constructor)
 	NOTE_ROW,      ///< a bound note row's notes (NoteRow::write_notes)
 	CLIP_FIELDS,   ///< a clip's own fields (Clip::write_fields)
-	ROW_LENGTH,    ///< an arrangement take row's own length grown at its loop end (NoteRow::grow_take_length)
+	ROW_LENGTH, ///< a note row's own length (a fault: a take row grows its playback length, NoteRow::extend_playback)
 	COUNT_,
 };
 
@@ -38,8 +38,9 @@ uint32_t render_model_writes(ModelWriteSite site);
 /// @return The count.
 uint32_t render_record_writes();
 
-/// @brief [task] The render's writes of a bound note row's notes since boot outside any RenderWriteProbe: each is a
-///        fault, since a take's notes are the drain's (model/channel/recording_changes.h).
+/// @brief [task] The render's writes of a bound note row's notes or length since boot outside any RenderWriteProbe:
+///        each is a fault, since a take's notes are the drain's (model/channel/recording_changes.h) and its rows' grown
+///        lengths the render's own until the drain lands them.
 /// @return The count.
 uint32_t render_note_row_faults();
 
@@ -56,6 +57,36 @@ private:
 	uint32_t note_rows_at_;
 };
 
+/// @brief [task] [audio] Notes a read of a note row's model record, faulted when the caller is on the render tier: the
+///        render reads a row only as its clip published it (model/note/row_publication.h). Outside a RenderReadProbe
+///        the fault runs the row-read hook, and an ALPHA_OR_BETA_VERSION device image fails on it (E485).
+/// @return Whether the read is a fault, so the caller reads the published row instead where it has one; a probed
+///         read reads the model.
+[[nodiscard]] bool note_row_record_read();
+
+/// @brief [task] The render's reads of a note row's model record since boot outside any RenderReadProbe: each is a
+///        fault.
+/// @return The count.
+uint32_t render_row_read_faults();
+
+/// @brief [task] Has @p hook run at each render read of a note row's record outside a RenderReadProbe (the scene audit
+///        notes its site); null for none.
+void set_row_read_hook(void (*hook)()) noexcept;
+
+/// @brief [task] Marks the render's row-record reads made in its lifetime as deliberate: a spec probing the fault reads
+///        on the render on purpose. They count in render_row_reads(), not in render_row_read_faults().
+class RenderReadProbe {
+public:
+	RenderReadProbe();
+	~RenderReadProbe();
+	RenderReadProbe(const RenderReadProbe&) = delete;
+	RenderReadProbe& operator=(const RenderReadProbe&) = delete;
+};
+
+/// @brief [task] The render's reads of a note row's record since boot, probed ones included.
+/// @return The count.
+uint32_t render_row_reads();
+
 /// @brief [task] [audio] Counts a model allocation (deluge_model_alloc) when the caller is on the render tier: a write
 ///        the render makes to a record a step shares takes a copy, which it must never need.
 void note_model_allocation();
@@ -70,6 +101,10 @@ uint32_t render_model_allocations();
 ///        ModelWriteSite::NOTE_ROW).
 /// @return The count.
 extern "C" uint32_t deluge_render_note_row_writes(void);
+
+/// @brief [task] render_row_read_faults(), for the harness and the scene audit: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_render_row_read_faults(void);
 
 /// @brief [task] render_note_row_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.

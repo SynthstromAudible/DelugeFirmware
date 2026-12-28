@@ -101,6 +101,7 @@
 #include "util/exceptions.h"
 #include "util/functions.h"
 #include "util/notify.h"
+#include "util/render_model_writes.h"
 #include "util/sample_preview_open.h"
 #include "util/synth_noise.h"
 
@@ -1107,6 +1108,7 @@ static void renderAppBlock(const DelugeStereoSample* in, DelugeStereoSample* out
 	// The published topology snapshot, held to the lists this block walks
 	if (currentSong != nullptr) {
 		deluge::model::check_topology_shadow(*currentSong);
+		const deluge::RenderReadProbe on_purpose; // the check holds the tables to the model, so it reads the model
 		deluge::model::check_track_shadow(*currentSong);
 	}
 #endif

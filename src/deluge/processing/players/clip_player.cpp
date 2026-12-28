@@ -648,7 +648,7 @@ std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const No
 	const uint32_t clipId = clip.id();
 	if (row != nullptr) {
 		if (row->drum == nullptr) {
-			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->y())};
+			return project::OwnerKey{.owner = project::OwnerId::note_row(clipId, row->heard_y())};
 		}
 		const std::optional<uint32_t> drum = row->drum->id();
 		return drum ? std::optional{project::OwnerKey{.owner = project::OwnerId::drum(*drum), .clip_id = clipId}}

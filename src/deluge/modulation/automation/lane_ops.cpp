@@ -129,8 +129,8 @@ void freeze_on_rejected_region([[maybe_unused]] const deluge::project::DocAutoPa
 }
 
 int32_t loop_length_of(const bridge::LaneTarget& lane) {
-	if (lane.note_row != nullptr && lane.note_row->loopLengthIfIndependent() != 0) {
-		return lane.note_row->loopLengthIfIndependent();
+	if (lane.note_row != nullptr && lane.note_row->heard_loop_length() != 0) {
+		return lane.note_row->heard_loop_length();
 	}
 	return lane.timeline != nullptr ? lane.timeline->getLoopLength() : 0;
 }

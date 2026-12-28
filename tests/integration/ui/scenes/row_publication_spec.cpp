@@ -1,19 +1,31 @@
 // An instrument clip's rows as the render plays them: each clip's records published as one table, an operation's
 // tables handed over as one batch the render takes whole at the start of a window.
 
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip_array.h"
+#include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/song/song.h"
+#include "playback/playback_handler.h"
+#include "processing/engines/audio_engine.h"
 #include "project/doc_note_row.h"
 #include "project/lane_write_scope.h"
+#include "project/note.h"
+#include "support/card_access.h"
+#include "support/current_song.h"
+#include "support/midi_out_tap.h"
 #include "support/song_fixture.h"
+#include "util/render_model_writes.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <sstream>
+#include <string>
 #include <tuple>
 
 #include "cppspec.hpp"
@@ -32,10 +44,62 @@ NoteRow* row_of(spec::SongFixture& f, InstrumentClip& clip, int32_t y) {
 	return clip.getOrCreateNoteRowForYNote(y, stack)->getNoteRow();
 }
 
-/// Adds a note at @p pos to @p row, as a user's edit no step holds.
+/// Adds a note at @p pos to @p row, six ticks long, as a user's edit no step holds.
 void add_note(NoteRow& row, int32_t pos) {
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
-	static_cast<void>(row.write_notes().insert_sorted(pos));
+	if (const auto at = row.write_notes().insert_sorted(pos)) {
+		row.write_notes()[static_cast<std::size_t>(*at)] = deluge::project::new_note(pos, 6, static_cast<uint8_t>(90));
+	}
+}
+
+/// The block a render window runs.
+constexpr size_t kWindowFrames = 128;
+
+/// @brief @p f's song playing on the internal clock from its start for the scope, stopped on exit.
+struct Playing {
+	spec::QuietAudio quiet;
+	explicit Playing(spec::SongFixture& f) {
+		deluge::test::make_current(f.song);
+		playbackHandler.playbackState = 0;
+		playbackHandler.recording = RecordingMode::OFF;
+		AudioEngine::audioSampleTimer = 10 * 44100;
+		playbackHandler.timeNextTimerTickBig = 0;
+		playbackHandler.timeLastTimerTickBig = 0;
+		playbackHandler.lastTimerTickActioned = 0;
+		playbackHandler.nextTimerTickScheduled = 0;
+		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
+		spec::midi_out::clear();
+	}
+	Playing(const Playing&) = delete;
+	Playing& operator=(const Playing&) = delete;
+	~Playing() { playbackHandler.endPlayback(); }
+};
+
+/// @brief Renders windows, each taking the waiting batch first as the render does, until the clock has actioned
+///        @p tick.
+void play_until(int64_t tick) {
+	for (int32_t i = 0; i < 1 << 20 && playbackHandler.getActualSwungTickCount() < tick; ++i) {
+		AudioEngine::audioSampleTimer += kWindowFrames;
+		deluge::memory::noteRenderBlock(true);
+		currentSong->live.rows.take(*currentSong);
+		size_t frames = kWindowFrames;
+		AudioEngine::tickSongFinalizeWindows(frames);
+		deluge::memory::noteRenderBlock(false);
+	}
+}
+
+/// @return How many note-ons the MIDI out sent since the last call, @p pitch's alone.
+int32_t note_ons_sent(int32_t pitch) {
+	std::istringstream bytes{spec::midi_out::take()};
+	int32_t count = 0;
+	std::string status;
+	std::string key;
+	while (bytes >> status) {
+		if (status.size() == 2 && status[0] == '9' && bytes >> key && std::stoi(key, nullptr, 16) == pitch) {
+			count++;
+		}
+	}
+	return count;
 }
 
 /// The end of a service pass: the changed rows handed over.
@@ -170,6 +234,96 @@ describe row_publication("an instrument clip's rows, published to the render one
 		static_cast<void>(end_pass(f));
 		start_window(f);
 		expect(std::tuple{played_rows(other) != nullptr, played_notes_of(*row)}).to_equal(std::tuple{true, std::size_t{1}});
+	});
+
+	it("counts a render read of a row's record as a fault", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		settled(f);
+		const uint32_t before = deluge::render_row_reads();
+		{
+			const deluge::RenderReadProbe probe;
+			deluge::memory::noteRenderBlock(true);
+			static_cast<void>(row->notes().size());
+			deluge::memory::noteRenderBlock(false);
+		}
+		expect(deluge::render_row_reads() - before).to_equal(uint32_t{1});
+	});
+
+	it("plays a row's note added this pass only after the take", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		settled(f);
+		const int32_t length = f.clip->loopLength();
+		const uint32_t faults = deluge::render_row_read_faults();
+		const Playing playing{f};
+		add_note(*row, 24);
+		play_until(30);
+		const int32_t unpublished = note_ons_sent(60);
+		static_cast<void>(end_pass(f));
+		play_until(length + 30);
+		expect(std::tuple{unpublished, note_ons_sent(60), deluge::render_row_read_faults() - faults})
+		    .to_equal(std::tuple{0, 1, uint32_t{0}});
+	});
+
+	it("plays a note an edit adds just ahead of the play position in the loop it was added in", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		settled(f);
+		const Playing playing{f};
+		play_until(48);
+		static_cast<void>(note_ons_sent(60));
+		const auto ahead = static_cast<int32_t>(playbackHandler.getActualSwungTickCount() + 48);
+		add_note(*row, ahead);
+		f.clip->expectEvent(); // as an edit does
+		play_until(playbackHandler.getActualSwungTickCount() + 6); // the render runs before the pass ends
+		static_cast<void>(end_pass(f));
+		play_until(ahead + 24);
+		expect(note_ons_sent(60)).to_equal(1);
+	});
+
+	it("plays nothing from a row a row-list edit added until its batch is taken", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		settled(f);
+		const int32_t length = f.clip->loopLength();
+		const uint32_t faults = deluge::render_row_read_faults();
+		const Playing playing{f};
+		add_note(*row_of(f, *f.clip, 64), 24);
+		play_until(30);
+		const int32_t unpublished = note_ons_sent(64);
+		static_cast<void>(end_pass(f));
+		play_until(length + 30);
+		expect(std::tuple{unpublished, note_ons_sent(64), deluge::render_row_read_faults() - faults})
+		    .to_equal(std::tuple{0, 1, uint32_t{0}});
+	});
+
+	it("binds a clone's rows to the clone's own records", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		add_note(*row_of(f, *f.clip, 60), 12);
+		add_note(*row_of(f, *f.clip, 64), 24);
+		settled(f);
+		alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+		{
+			const deluge::project::LaneWriteScope fresh{deluge::project::LaneWrite::Fresh};
+			expect(f.clip->clone(stack, false)).to_equal(Error::NONE);
+		}
+		auto* clone = static_cast<InstrumentClip*>(stack->getTimelineCounter());
+		expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+		                                       deluge::channel::MadeKind::TAKE))
+		    .to_equal(true);
+		deluge::channel::hand_in_made_clips(*f.song);
+		settled(f);
+		const ClipRows* own = played_rows(*clone);
+		std::size_t own_rows = 0;
+		for (std::size_t i = 0; own != nullptr && i < clone->noteRows.size(); ++i) {
+			const NoteRow& row = clone->noteRows[i];
+			const deluge::project::DocNoteRow* published = own->find(row.record_address(), i);
+			if (published != nullptr && row.played_record() == published) {
+				own_rows++;
+			}
+		}
+		expect(std::tuple{own_rows, clone->noteRows.size()}).to_equal(std::tuple{std::size_t{2}, std::size_t{2}});
 	});
 
 	it("finds every published row equal to its record once the song is settled", _ {

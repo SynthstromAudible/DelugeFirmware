@@ -162,18 +162,14 @@ void NoteRow::note_write() const {
 }
 
 void NoteRow::grow_take_length(int32_t by) {
-	const int32_t length = loopLengthIfIndependent() + by;
-	loopLengthIfIndependent_ = length;
-	if (docNoteRow_ == nullptr) {
-		return;
+	extend_playback(heard_loop_length() + by);
+}
+
+void NoteRow::land_take_length() {
+	const int32_t grown = playback_length();
+	if (grown > loopLengthIfIndependent()) {
+		write_loop_length(grown);
 	}
-	if (deluge::memory::onRenderTier()) {
-		deluge::note_model_write(deluge::ModelWriteSite::ROW_LENGTH);
-	}
-	else {
-		note_write();
-	}
-	docNoteRow_->loop_length_if_independent = length;
 }
 
 void NoteRow::take_back_repeat(int32_t length) {
@@ -1006,14 +1002,14 @@ std::optional<RecordedNoteEnd> NoteRow::recorded_note_end(uint32_t note_off_pos,
 	}
 	const bool reversed = modelStack->isCurrentlyPlayingReversed();
 	const auto off = static_cast<int32_t>(note_off_pos);
-	int32_t i = notes().first_at_or_after(off + !reversed) - !reversed;
+	int32_t i = heard_notes().first_at_or_after(off + !reversed) - !reversed;
 	bool wrapping = (i == -1 || i == played);
 	int32_t length = 0;
 	int32_t left = 0;
 	if (wrapping && getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
 		// Pingponging: the end note of the direction the take plays, ended where the bounce reaches
 		i = (played - 1) * reversed; // 0 playing forwards
-		const Note& note = notes()[i];
+		const Note& note = heard_notes()[i];
 		left = note.pos * reversed; // 0 playing forwards
 		length = reversed ? (effective_length - note.pos) : (note.pos + note.length);
 		wrapping = false;
@@ -1022,7 +1018,7 @@ std::optional<RecordedNoteEnd> NoteRow::recorded_note_end(uint32_t note_off_pos,
 		if (wrapping) {
 			i = (played - 1) * !reversed;
 		}
-		const Note& note = notes()[i];
+		const Note& note = heard_notes()[i];
 		int32_t note_pos = note.pos;
 		if (wrapping) {
 			note_pos += reversed ? effective_length : -effective_length;
@@ -1678,11 +1674,11 @@ void NoteRow::stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool a
 }
 
 SequenceDirection NoteRow::getEffectiveSequenceDirectionMode(ModelStackWithNoteRow const* modelStack) {
-	if (sequenceDirectionMode() == SequenceDirection::OBEY_PARENT) {
+	if (heard_direction() == SequenceDirection::OBEY_PARENT) {
 		return ((Clip*)modelStack->getTimelineCounter())->sequenceDirectionMode;
 	}
 	else {
-		return sequenceDirectionMode();
+		return heard_direction();
 	}
 }
 
@@ -1702,8 +1698,8 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 		// Remember, lastProcessedPosIfIndependent has already been incremented during call to Clip::incrementPos().
 
 		// Deal with recording from session to arrangement.
-		if (loopLengthIfIndependent() // Only if independent *length* - which isn't always the case when we have
-		                              // independent play pos.
+		if (heard_loop_length() // Only if independent *length* - which isn't always the case when we have
+		                        // independent play pos.
 		    && playbackHandler.recording == RecordingMode::ARRANGEMENT
 		    && lastProcessedPosIfIndependent
 		           == (playingReversedNow ? 0 : effectiveLength) // If reached end (or start) of row length.
@@ -1723,8 +1719,8 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 				if (!repeat_ready(effectiveLength)) {
 					deluge::channel::note_take_repeat_late();
 				}
-				grow_take_length(otherNoteRow->loopLengthIfIndependent());
-				effectiveLength = loopLengthIfIndependent(); // Re-get, since we changed it.
+				grow_take_length(otherNoteRow->heard_loop_length());
+				effectiveLength = heard_loop_length(); // Re-get, since we changed it.
 
 				deluge::modulation::appendRepeatIntoRowCopies(*this, modelStack, otherModelStackWithNoteRow);
 				// The repeat plays from its staged snapshots, published here
@@ -1827,18 +1823,18 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 		ignoreNoteOnsBefore_ = 0;
 	}
 
-	if (muted()) {
+	if (heard_muted()) {
 noFurtherNotes:
 		// If this NoteRow has independent length set, make sure we come back at its end. Otherwise, the Clip
 		// handles this.
-		if (loopLengthIfIndependent()) {
+		if (heard_loop_length()) {
 			ticksTilNextNoteEvent = effectiveCurrentPos;
 			if (!playingReversedNow) {
-				ticksTilNextNoteEvent = loopLengthIfIndependent() - ticksTilNextNoteEvent;
+				ticksTilNextNoteEvent = heard_loop_length() - ticksTilNextNoteEvent;
 			}
 			else if (!ticksTilNextNoteEvent) {
 				ticksTilNextNoteEvent =
-				    loopLengthIfIndependent(); // Wrap from 0 up to length. Need to do this when playing reversed.
+				    heard_loop_length(); // Wrap from 0 up to length. Need to do this when playing reversed.
 			}
 		}
 	}
@@ -1882,12 +1878,12 @@ stopNote:
 				//&& (effectiveCurrentPos || getEffectiveSequenceDirectionMode(modelStack) !=
 				// SequenceDirection::PINGPONG));
 
-				int32_t i = played_notes().first_at_or_after(searchLessThan) - 1;
+				int32_t i = heard_notes().first_at_or_after(searchLessThan) - 1;
 				bool wrapping = (i == -1);
 				if (wrapping) {
 					i = played - 1;
 				}
-				thisNote = &played_notes()[i];
+				thisNote = &heard_notes()[i];
 
 				// If playing reversed, we have to check that we've even reached this note yet. Maybe we
 				// haven't, and there's actually no note that should be currently playing (e.g. after an undo).
@@ -1986,7 +1982,7 @@ currentlyOff:
 					// Special case for currentPos 0...
 					if (searchPos == 0) {
 						if (!allowingNoteTailsNow) {
-							if (!alreadySearchedBackwards && played != 0 && !played_notes()[0].pos) {
+							if (!alreadySearchedBackwards && played != 0 && !heard_notes()[0].pos) {
 								nextNoteI = 0;
 								goto gotValidNoteIndex;
 							}
@@ -2008,7 +2004,7 @@ currentlyOff:
 				}
 
 				// When playing reversed this wants one left of the lower bound (the old LESS), else the bound itself
-				nextNoteI = played_notes().first_at_or_after(searchPos) - (int32_t)playingReversedNow;
+				nextNoteI = heard_notes().first_at_or_after(searchPos) - (int32_t)playingReversedNow;
 
 				// Or if no further Notes until end of this NoteRow...
 				if (nextNoteI < 0 || nextNoteI >= played) {
@@ -2026,7 +2022,7 @@ currentlyOff:
 
 				// Or if still here, we've decided on a valid note index
 gotValidNoteIndex:
-				const Note* nextNote = &played_notes()[nextNoteI];
+				const Note* nextNote = &heard_notes()[nextNoteI];
 				int32_t newTicksTil = nextNote->pos - effectiveCurrentPos; // Assumes we're playing forwards - it'll get
 				                                                           // modified just below otherwise
 
@@ -2083,7 +2079,7 @@ bool NoteRow::isAuditioning(ModelStackWithNoteRow* modelStack) {
 		return drum && drum->auditioned;
 	}
 	else {
-		return ((MelodicInstrument*)output)->notesAuditioned.contains(y());
+		return ((MelodicInstrument*)output)->notesAuditioned.contains(heard_y());
 	}
 }
 
@@ -2756,12 +2752,12 @@ void NoteRow::maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effe
 	if (played == 0) {
 		return;
 	}
-	int32_t i = played_notes().first_at_or_after(effectiveActualCurrentPos) - 1;
+	int32_t i = heard_notes().first_at_or_after(effectiveActualCurrentPos) - 1;
 	bool wrapping = (i == -1);
 	if (wrapping) {
 		i = played - 1;
 	}
-	const Note* note = &played_notes()[i];
+	const Note* note = &heard_notes()[i];
 	int32_t noteEnd = note->pos + note->length;
 	if (wrapping) {
 		noteEnd -= modelStack->getLoopLength();
@@ -2776,7 +2772,7 @@ void NoteRow::maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effe
 void NoteRow::resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMakeSound) {
 	if (noteRowMayMakeSound(clipMayMakeSound) && !sequenced && !isAuditioning(modelStack)) {
 
-		if (notes().empty()) {
+		if (heard_notes().empty()) {
 			return;
 		}
 
@@ -2801,12 +2797,12 @@ void NoteRow::silentlyResumePlayback(ModelStackWithNoteRow* modelStack) {
 	int32_t effectiveCurrentPos = modelStack->getLastProcessedPos(); // Why did we not opt for the "actual" one?
 
 	// See if our play-pos is inside of a note
-	int32_t i = played_notes().first_at_or_after(effectiveCurrentPos) - 1;
+	int32_t i = heard_notes().first_at_or_after(effectiveCurrentPos) - 1;
 	bool wrapping = (i == -1);
 	if (wrapping) {
 		i = played - 1;
 	}
-	const Note* note = &played_notes()[i];
+	const Note* note = &heard_notes()[i];
 	int32_t noteEnd = note->pos + note->length;
 	if (wrapping) {
 		noteEnd -= modelStack->getLoopLength();
@@ -2822,7 +2818,7 @@ bool NoteRow::hasNoNotes() const {
 }
 
 bool NoteRow::noteRowMayMakeSound(bool clipMayMakeSound) {
-	return clipMayMakeSound && !muted();
+	return clipMayMakeSound && !heard_muted();
 }
 
 uint32_t NoteRow::getNumNotes() {
@@ -3328,7 +3324,7 @@ int32_t NoteRow::getDistanceToNextNote(int32_t pos, ModelStackWithNoteRow const*
 		return effectiveLength;
 	}
 
-	int32_t i = notes().first_at_or_after(pos + !reversed) - reversed;
+	int32_t i = heard_notes().first_at_or_after(pos + !reversed) - reversed;
 
 	if (i == played) {
 		i = 0;
@@ -3340,7 +3336,7 @@ goAgain:
 		}
 	}
 
-	const Note* note = &notes()[i];
+	const Note* note = &heard_notes()[i];
 
 	int32_t distance = note->pos - pos;
 	if (reversed) {
@@ -3748,7 +3744,7 @@ uint32_t NoteRow::getLivePos(ModelStackWithNoteRow const* modelStack) {
 }
 
 bool NoteRow::hasIndependentPlayPos() {
-	return (loopLengthIfIndependent() || sequenceDirectionMode() != SequenceDirection::OBEY_PARENT);
+	return (heard_loop_length() || heard_direction() != SequenceDirection::OBEY_PARENT);
 }
 
 void NoteRow::getMPEValues(ModelStackWithNoteRow* modelStack, int16_t* mpeValues) {
@@ -3901,7 +3897,7 @@ void NoteRow::setSequenceDirectionMode(ModelStackWithNoteRow* modelStack, Sequen
 /// check to see if this note row has only one note and that note is a drone note
 /// drone note = note at position 0 with length equal to the note row's length
 bool NoteRow::isDroning(int32_t effectiveLength) {
-	int32_t numNotes = std::ssize(notes());
+	int32_t numNotes = std::ssize(heard_notes());
 	if (numNotes == 1) {
 		Note* note = &write_notes()[0];
 		if (deluge::project::is_drone(*note, effectiveLength)) {

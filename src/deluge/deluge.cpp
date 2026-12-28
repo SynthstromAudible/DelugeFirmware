@@ -377,7 +377,8 @@ void setupBlankSong() {
 	setRootUILowLevel(&instrumentClipView); // Prevents crash. (Wait, I'd like to know more about what crash...)
 	preLoadedSong->ensureAtLeastOneSessionClip();
 
-	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
+	deluge::bridge::discardPendingMappingOps();      // the table writes the render held were for the song going
+	preLoadedSong->live.rows.settle(*preLoadedSong); // its rows, as the render plays them from the swap on
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong);
 	(void)deluge::bridge::publish_incoming(*preLoadedSong); // the render reads its outputs from the swap on
 	{

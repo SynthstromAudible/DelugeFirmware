@@ -98,6 +98,15 @@ void note_unheld_record_edit() {
 	note_site(unheld_record_edit_sites());
 }
 
+UnscopedWrites& row_read_sites() {
+	static UnscopedWrites reads;
+	return reads;
+}
+
+void note_row_read() {
+	note_site(row_read_sites());
+}
+
 /// Prints each of @p writes' sites, one line each, under @p tag.
 void print_sites(const UnscopedWrites& writes, const char* tag) {
 	for (const auto& site : writes.sites) {
@@ -154,6 +163,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	std::optional<AudioEngine::AudioTickHold> audio_hold;
 	audio_hold.emplace();
 	const uint32_t render_note_row_faults = deluge_render_note_row_faults();
+	// The render reads a row only as its clip published it (model/note/row_publication.h)
+	const uint32_t render_row_reads = deluge::render_row_read_faults();
+	row_read_sites().sites.clear();
+	deluge::set_row_read_hook(note_row_read);
 	std::printf("SCENES-SPEC %s start\n", id);
 	std::fflush(stdout);
 	char program[] = "scenes_spec";
@@ -229,6 +242,13 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	const uint32_t note_rows = deluge_render_note_row_faults() - render_note_row_faults;
 	std::printf("RENDER-WRITE-AUDIT %s note_rows=%u\n", id, static_cast<unsigned>(note_rows));
 	if (note_rows != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	deluge::set_row_read_hook(nullptr);
+	const uint32_t row_reads = deluge::render_row_read_faults() - render_row_reads;
+	std::printf("RENDER-ROW-READ %s n=%u\n", id, static_cast<unsigned>(row_reads));
+	print_sites(row_read_sites(), "RENDER-ROW-READ-SITE");
+	if (row_reads != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
 	// The render plays each clip's rows as published: settled, every clip's table matches its records

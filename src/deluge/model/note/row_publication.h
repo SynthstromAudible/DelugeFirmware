@@ -56,6 +56,9 @@ struct RowBatch {
 		InstrumentClip* clip;
 		/// The clip's new table: the batch's until the render takes it, then the clip's.
 		ClipRows* rows;
+		/// Whether an edit of the clip's rows asked for its next events (RowPublishing::expect()): the take finds them
+		/// again.
+		bool expect{false};
 		/// [render] The table the take replaced: the batch's from then on.
 		mutable ClipRows* displaced{nullptr};
 	};
@@ -95,6 +98,10 @@ public:
 	void settle(::Song& song);
 	/// @return [interaction] The clips whose played table differs from their records (count them after settle()).
 	[[nodiscard]] int32_t check(::Song& song) const;
+	/// @brief [interaction] An edit asks for @p clip's next events (InstrumentClip::expectEvent()): where it changed
+	/// the
+	///        clip's rows, which reach the render later, the take finds them again from the new rows.
+	void expect(project::ClipId clip);
 	/// @return How many passes handed nothing over because a batch was still untaken.
 	[[nodiscard]] uint32_t passes_held_back() const noexcept { return held_back_; }
 	/// @return Host builds: how many clips a handed-over batch left stale (a record write that marked nothing).
@@ -110,6 +117,8 @@ private:
 		std::optional<project::NoteRowId> row; ///< none: every row of the clip
 	};
 	std::vector<Changed> changed_;
+	/// The marked clips whose next events an edit asked for.
+	std::vector<project::ClipId> expects_;
 	base::concurrency::Publication<RowBatch, AudioEngine::RenderRetire<RowBatch>> batch_;
 	uint32_t held_back_{0};
 	uint32_t stale_seen_{0};
