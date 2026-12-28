@@ -6,14 +6,18 @@
 #include "instruments.h"
 #include "loaded_song.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_instance.h"
 #include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_node.h"
 #include "modulation/patch/patch_cable.h"
 #include "param_contents.h"
+#include "playback/mode/arrangement.h"
+#include "playback/playback_handler.h"
 #include "song_files.h"
 #include <array>
+#include <cmath>
 #include <format>
 #include <functional>
 #include <string>
@@ -113,6 +117,84 @@ TEST(SongRoundTripTests, EveryParameterLoadsBackFromACard) {
 		saveToCard(song, "SONGS/SONG001.XML");
 		return loadFromCard("SONGS/SONG001.XML");
 	});
+}
+
+// A song's tempo automation, saved to a card and loaded back, plays in the arrangement: arrangement playback
+// (Arrangement::setupPlayback(), resetPlayPos(), doTickForward()) gives the song each node's tempo, holding it until
+// the next, and started part way up a ramp, the tempo part way up it. A song loads into session playback, which plays
+// the song's own tempo, and leaving the arrangement plays it again.
+TEST(SongRoundTripTests, ASongsTempoAutomationFromACardPlaysInTheArrangement) {
+	firmware_host::CardIn card;
+	CHECK(card.mounted == Error::NONE);
+	Instruments world;
+	// The song's own tempo, as its tempo knob sets it.
+	world.song->setBPM(97.5F, false);
+	// Tempo automation, in hundredths of a BPM (playback/tempo.h): 120 from the start, ramping to 137.25 by tick 192,
+	// then 90.5 from tick 384.
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	ModelStackWithAutoParam* tempo = world.song->getModelStackWithParam(
+	    world.song->addToModelStack(setupModelStackWithSong(memory.data(), world.song)), params::UNPATCHED_TEMPO);
+	CHECK(tempo->autoParam != nullptr);
+	int32_t old_value = tempo->autoParam->getCurrentValue();
+	CHECK(tempo->autoParam->setNodeAtPos(0, 12000, false) >= 0);
+	CHECK(tempo->autoParam->setNodeAtPos(192, 13725, true) >= 0);
+	CHECK(tempo->autoParam->setNodeAtPos(384, 9050, false) >= 0);
+	tempo->paramCollection->notifyParamModifiedInSomeWay(tempo, old_value, true, false, true);
+	// The synth's clip in the arrangement, past the automation's last node: with nothing left to play, arrangement
+	// playback stops (Arrangement::doTickForward()).
+	const int32_t i = world.synth->clipInstances.insertAtKey(0);
+	ClipInstance* instance = world.synth->clipInstances.getElement(i);
+	CHECK(instance != nullptr);
+	instance->length = 960;
+	instance->clip = world.synth_clip;
+
+	saveToCard(*world.song, "SONGS/TEMPO.XML");
+	Song* loaded = loadFromCard("SONGS/TEMPO.XML");
+	CHECK(loaded != nullptr);
+	DOUBLES_EQUAL(97.5, loaded->calculateBPM(), 0.01);
+
+	// The arrangement plays the current song on the internal clock, made the playback mode as the playback handler
+	// makes it to play the arrangement (PlaybackHandler::switchToArrangement()): the song plays its automation only
+	// then (Song::isPlayingAutomationNow()).
+	Song* const session_song = currentSong;
+	PlaybackMode* const session_mode = currentPlaybackMode;
+	const int32_t ticks_til_next_event = playbackHandler.swungTicksTilNextEvent;
+	currentSong = loaded;
+	currentPlaybackMode = &arrangement;
+	playbackHandler.playbackState = PLAYBACK_CLOCK_INTERNAL_ACTIVE;
+	arrangement.setupPlayback();
+	// The tempo the song's clock runs at, in hundredths of a BPM, once played to pos as the playback handler plays a
+	// swung tick (PlaybackHandler::actionSwungTick()).
+	auto playTo = [&](int32_t pos) {
+		playbackHandler.swungTicksTilNextEvent = 2147483647;
+		arrangement.doTickForward(pos - arrangement.lastProcessedPos);
+		CHECK(playbackHandler.isEitherClockActive());
+		return static_cast<int32_t>(std::lround(loaded->calculateBPM() * 100));
+	};
+	auto startAt = [&](int32_t pos) {
+		arrangement.resetPlayPos(pos);
+		return playTo(pos);
+	};
+	// Rendering moves a ramp along between ticks (Song::renderAudio()), which these tests don't run, so the ramp is
+	// checked where playback starts: half way up it, the song plays the tempo half way between its nodes', and after
+	// it, its end node's.
+	LONGS_EQUAL(12000, startAt(0));
+	LONGS_EQUAL((12000 + 13725) / 2, startAt(96));
+	LONGS_EQUAL(13725, startAt(288));
+	// Played on to the step, the song plays the step's tempo, and holds it.
+	LONGS_EQUAL(9050, playTo(384));
+	LONGS_EQUAL(9050, playTo(480));
+
+	// Leaving the arrangement, the song plays its own tempo again.
+	playbackHandler.playbackState = 0;
+	currentPlaybackMode = session_mode;
+	loaded->setParamsInAutomationMode(false);
+	DOUBLES_EQUAL(97.5, loaded->calculateBPM(), 0.01);
+
+	currentSong = session_song;
+	playbackHandler.swungTicksTilNextEvent = ticks_til_next_event;
+	loaded->~Song();
+	delugeDealloc(loaded);
 }
 
 namespace {

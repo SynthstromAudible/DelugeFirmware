@@ -270,6 +270,7 @@ recorded.
 | `ASongFromBeforeTrackLinkLoadsWithItOn` | A song saved before Track Link, which writes no `trackLink`, loads with every track's Track Link on |
 | `EachTracksTrackLinkLoadsBackAsSaved` | Each track's Track Link, on or off, loads back as saved |
 | `EveryParameterLoadsBackFromACard` | The same song saved to a card as the song save screen saves it and loaded from it as the song load screen loads it. The writer and reader go a cluster at a time, and the song is longer than one, so its values and nodes cross clusters' ends; in memory, the writer is given room for the whole song. |
+| `ASongsTempoAutomationFromACardPlaysInTheArrangement` | A song with its own tempo of 97.50 BPM, tempo automation (120 from the start, ramping to 137.25 by tick 192, 90.50 from tick 384) and its synth's clip in the arrangement, saved to a card and loaded back: it plays its own tempo in session, and in arrangement playback (`Arrangement::setupPlayback()`, `resetPlayPos()`, `doTickForward()`, on the internal clock with the arrangement the playback mode) each node's tempo, 128.62 started half way up the ramp, 137.25 after it, and 90.50 played on to the step; leaving the arrangement, its own tempo again. Rendering moves a ramp along between ticks (`Song::renderAudio()`), which the tests don't run, so the ramp is checked where playback starts. |
 
 ### Recorded values
 
