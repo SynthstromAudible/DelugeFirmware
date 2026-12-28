@@ -27,26 +27,15 @@ uint32_t deluge_app_ui_pass(uint32_t now_ms);
 
 namespace deluge::test {
 
-/// @brief The board's input to the firmware's app for the life of the object: on construction the ui pass takes the
-///        board's input as the firmware's does, and on destruction it goes back to the legacy handlers the other specs
-///        drive.
+/// @brief The board's input to the firmware's app, which takes it through the ui pass from boot as the firmware's does.
 ///
 /// The clock is the audio sample counter: `run` moves it a millisecond at a time and runs the ui tick's work at
 /// each, so what the shell asked to be woken for falls due as on the device. Each input step runs a pass and then
 /// `kSettleMs`, the tick the pass asks for a millisecond on included.
-///
-/// The steps are static: an app that already takes the board's input (a scenario's, whose app loop runs as the
-/// firmware's does) is driven through them without an object, which would hand its input to the legacy handlers on
-/// the way out.
 class ShellDrive {
 public:
 	/// @brief How long each input step runs after its pass: the tick a millisecond on, and the tick after.
 	static constexpr uint32_t kSettleMs = 2;
-
-	ShellDrive() { deluge::app::take_input_from_board(); }
-	~ShellDrive() { deluge::app::hand_input_to_legacy(); }
-	ShellDrive(const ShellDrive&) = delete;
-	ShellDrive& operator=(const ShellDrive&) = delete;
 
 	/// @brief Queue a press (@p on) or release of @p b on the board, for the next pass.
 	static void queue_button(deluge::ui::shell::ButtonId b, bool on) {

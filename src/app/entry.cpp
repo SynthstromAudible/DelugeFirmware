@@ -184,21 +184,15 @@ namespace deluge::app {
 void register_ui_job() {
 	ui_job() = deluge::runtime::appLoop.add("ui", &run_ui_pass, deluge::runtime::kNever,
 	                                        DELUGE_WAKE_INPUT | DELUGE_WAKE_ENCODERS);
-	take_input_from_board();
-}
-
-void take_input_from_board() {
+	// The board's input goes to the shell through the pass, as the firmware runs.
 	legacy_app().set_tick(&host_tick);
 	legacy_app().set_board_observer(&observe_board);
 	legacy_app().set_board_host(&take_load_window);
 	legacy_app().set_exporting([] { return stemExport.processStarted; });
-	deluge::gui::ui::ShellRuntime::setPassDrivesInput(true);
 	// The root views' claims and knob presentation, which their legacy hosts ran around the shell.
 	legacy_app().shell().set_reads_board(true);
 	legacy_app().knobs().set_root_presentation(&deluge::gui::ui::root_knobs::presentation());
 	legacy_app().shell().set_host_forwards(&deluge::gui::ui::guestForwards());
-	// No legacy input handler runs `Buttons::buttonAction`'s tail now: the global controls do.
-	legacy_app().controls().set_host_runs_tail(false);
 }
 
 std::optional<uint32_t> tick_ui() {
@@ -234,18 +228,6 @@ void start_graphics_routine(uint32_t in_ms) {
 	next_graphics_sample() = AudioEngine::audioSampleTimer + samples;
 	deluge::runtime::appLoop.requestAt(ui_tick_job(),
 	                                   deluge::runtime::nowUs() + tick_delay_us(static_cast<int32_t>(samples)));
-}
-
-void hand_input_to_legacy() {
-	deluge::gui::ui::ShellRuntime::setPassDrivesInput(false);
-	deluge::gui::ui::ShellRuntime::setWakeRequest(nullptr);
-	legacy_app().shell().set_reads_board(false);
-	legacy_app().knobs().set_root_presentation(nullptr);
-	legacy_app().shell().set_host_forwards(nullptr);
-	legacy_app().set_board_host(nullptr);
-	legacy_app().set_exporting(nullptr);
-	legacy_app().set_board_observer(nullptr);
-	legacy_app().controls().set_host_runs_tail(true);
 }
 
 } // namespace deluge::app

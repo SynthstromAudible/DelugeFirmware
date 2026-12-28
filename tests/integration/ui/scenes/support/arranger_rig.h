@@ -827,8 +827,6 @@ private:
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
 	uint32_t base_samples_ = 0;
 	uint32_t last_ms_ = 0;
-	/// The board's input to the app for the side's life.
-	deluge::test::ShellDrive drive_;
 };
 
 } // namespace deluge::ui::test::arranger

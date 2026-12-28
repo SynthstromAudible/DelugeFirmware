@@ -489,31 +489,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 	});
 
-	it("leaves the tail to a host that runs it: PLAY, RECORD and the tempo encoder do nothing here", _ {
-		// The firmware's `Buttons::buttonAction` runs the tail after the current UI declines a button; with this service
-		// running it as well, PLAY would start the transport and stop it again.
-		static spec::SongFixture fixture = spec::make_synth_song();
-		GcRig rig;
-		rig.gc.set_model(&fixture.song->project);
-		rig.gc.set_host_runs_tail(true);
-		expect(reset_transport(100'000)).to_be_true();
-		const uint32_t before = playbackHandler.playbackState;
-		expect(rig.press(ButtonId::Play, true, 1'000).handled).to_be_false();
-		(void)rig.press(ButtonId::Play, false, 1'010);
-		expect(playbackHandler.playbackState).to_equal(before);
-		expect(rig.press(ButtonId::Record, true, 1'100).handled).to_be_false();
-		(void)rig.press(ButtonId::Record, false, 1'110);
-		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
-		expect(rig.press(ButtonId::TempoEnc, true, 1'200).handled).to_be_false();
-		(void)rig.press(ButtonId::TempoEnc, false, 1'210);
-		// Without the switch the tail is this service's again.
-		rig.gc.set_host_runs_tail(false);
-		expect(rig.press(ButtonId::Play, true, 2'000).handled).to_be_true();
-		(void)rig.press(ButtonId::Play, false, 2'010);
-		expect(playbackHandler.playbackState).not_().to_equal(before);
-		expect(reset_transport(100'000)).to_be_true();
-	});
-
 	it("transport tail: suppresses the RECORD release after a PLAY press -- the record combo", _ {
 		// `hid/buttons.cpp`'s `recordButtonPressUsedUp = true` on a PLAY press, read by
 		// the RECORD release arm. A single-press example cannot see it: it is only

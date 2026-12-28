@@ -59,8 +59,6 @@ using deluge::ui::gfx::Color;
 namespace deluge::gui::ui {
 
 namespace {
-/// Whether the application's ui pass lowers the board's input into the shell.
-PLACE_SDRAM_BSS bool g_pass_drives_input = false;
 
 /// @brief The current host's next tick, on the audio sample clock `nowMs()` counts, from the moment it was asked for.
 struct Wake {
@@ -275,14 +273,6 @@ void ShellRuntime::cancelWake() {
 
 void ShellRuntime::setWakeRequest(void (*request)(uint32_t in_ms)) {
 	g_wake_request = request;
-}
-
-bool ShellRuntime::passDrivesInput() {
-	return g_pass_drives_input;
-}
-
-void ShellRuntime::setPassDrivesInput(bool drives) {
-	g_pass_drives_input = drives;
 }
 
 namespace {

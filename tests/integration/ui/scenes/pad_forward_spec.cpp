@@ -1024,7 +1024,6 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		// The clip view's own audition pad, as the menu hands it on.
 		(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Shell);
 		{
-			deluge::test::ShellDrive drive;
 			deluge::test::ShellDrive::queue_pad(kDisplayWidth + 1, 5, 64); // an audition note in range 2
 			deluge::test::ShellDrive::pass();
 		}

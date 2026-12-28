@@ -149,11 +149,6 @@ public:
 	/// @param now_ms The clock the tick just ran on. @param owner The host that ran it.
 	void rearm(uint32_t now_ms, const ::UI* owner);
 
-	/// @brief Whether the application's ui pass lowers the board's input into the shell, rather than legacy's input
-	///        handlers feeding it through the current UI.
-	[[nodiscard]] static bool passDrivesInput();
-	/// @brief Set whether the ui pass lowers the board's input (`passDrivesInput`).
-	static void setPassDrivesInput(bool drives);
 	/// @brief Ask for a tick a millisecond from now (`kMinRearmMs`).
 	///
 	/// For every path that changes the shell's state from *outside* a tick: `Shell::next_wake()` is stale there, so

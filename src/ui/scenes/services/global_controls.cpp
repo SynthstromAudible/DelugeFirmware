@@ -786,9 +786,6 @@ Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	case ViewArm::NotAnArm:
 		break;
 	}
-	if (host_runs_tail_) {
-		return Result::unhandled();
-	}
 	return tail_button_action(event.button, event.on, ctx);
 }
 

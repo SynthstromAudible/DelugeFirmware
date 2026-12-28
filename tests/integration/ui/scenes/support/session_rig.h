@@ -769,8 +769,6 @@ private:
 	deluge::ui::scenes::spec::PopupCapture& popups_;
 	uint32_t idle_ms_;
 	uint32_t saved_samples_ = AudioEngine::audioSampleTimer;
-	/// The board's input to the app for the side's life.
-	deluge::test::ShellDrive drive_;
 	uint32_t base_samples_ = 0;
 };
 

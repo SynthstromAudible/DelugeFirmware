@@ -42,5 +42,3 @@ What the host still supplies around the pass, each set by `register_ui_job`:
 * **The load window.** While a song load has taken every legacy UI down, the board is the load's, as main's dispatch
   had it: the host takes the pass's input to legacy's global handling and lowers none of it.
 * **The export fact.** `stemExport.processStarted`.
-
-`hand_input_to_legacy` undoes all of it, for a test that drives legacy's input handlers itself.

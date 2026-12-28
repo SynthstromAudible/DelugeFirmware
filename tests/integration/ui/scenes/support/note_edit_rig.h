@@ -194,7 +194,6 @@ struct RealNoteSelectionGuard {
 			    std::to_underlying(deluge::project::FillMode::OFF), row);
 		}
 		// Square 0, where the note above was placed
-		deluge::test::ShellDrive drive;
 		deluge::test::ShellDrive::queue_pad(0, 0, static_cast<uint8_t>(velocity));
 		deluge::test::ShellDrive::pass();
 		pressed = true;
@@ -202,7 +201,6 @@ struct RealNoteSelectionGuard {
 
 	/// @brief The pressed note's pad let go.
 	void release() {
-		deluge::test::ShellDrive drive;
 		deluge::test::ShellDrive::queue_pad(0, 0, 0);
 		deluge::test::ShellDrive::pass();
 		pressed = false;
@@ -944,8 +942,6 @@ private:
 	}
 
 	Rig& rig_;
-	/// The board's input to the app for the side's life.
-	deluge::test::ShellDrive drive_;
 	spec::PopupCapture popups_;
 	RootNoticePopupsHidden root_popups_hidden_;
 	/// The velocity a pad press strikes at.

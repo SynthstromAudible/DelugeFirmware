@@ -336,8 +336,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		// The BACK at the root closes the menu when it is routed; the long press then has nothing left to close.
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
 		{
-			deluge::test::ShellDrive held_back;
-			held_back.run(500); // past the shell's long-BACK hold
+			deluge::test::ShellDrive::run(500); // past the shell's long-BACK hold
 		}
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
 		deluge::gui::ui::ShellHostUI::setCloseHook(saved);

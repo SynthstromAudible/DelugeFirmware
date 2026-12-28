@@ -312,7 +312,6 @@ struct GuestRig {
 	/// The select-encoder press and release on the board, lowered by one ui pass -- which is the point: the pass only
 	/// queues, and `Shell::pump_input` inside a tick is what routes.
 	static void press_enter() {
-		deluge::test::ShellDrive drive;
 		deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		deluge::test::ShellDrive::pass();
@@ -321,7 +320,6 @@ struct GuestRig {
 	/// @p detents of the select encoder on the board, lowered by one ui pass; as with `press_enter`, nothing moves
 	/// until the shell is ticked.
 	static void turn_select(int32_t detents) {
-		deluge::test::ShellDrive drive;
 		deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::Select, detents);
 		deluge::test::ShellDrive::pass();
 	}

@@ -457,8 +457,6 @@ private:
 	AbsentLayouts layouts_;
 	deluge::ui::scenes::bind::Ports ports_{};
 	uint32_t base_samples_ = 0;
-	/// The board's input to the app for the side's life.
-	deluge::test::ShellDrive drive_;
 };
 
 /// @brief `PerformanceScene`, the root of a shell over fake surfaces, fed through a real input lowering, its popups

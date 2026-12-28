@@ -2885,7 +2885,6 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 		deluge::ui::scenes::spec::PopupCapture shown;
 		{
 			// The press and the turn in one pass, the press first.
-			deluge::test::ShellDrive drive;
 			deluge::test::ShellDrive::queue_button(deluge::ui::shell::ButtonId::TapTempo, true);
 			deluge::test::ShellDrive::queue_turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1);
 			deluge::test::ShellDrive::step();

@@ -266,12 +266,6 @@ public:
 	/// @return What was last passed to `set_model`.
 	[[nodiscard]] const deluge::project::Song* model() const { return model_; }
 
-	/// @brief Leave `Buttons::buttonAction`'s tail (PLAY, RECORD, the tempo encoder) to the host, which runs it after
-	///        every current UI that declines a button, as the firmware's legacy dispatch does for its guest and its
-	///        root views alike. With both running it, each press would act twice: PLAY would start and stop at once.
-	/// @param host True when the host runs the tail.
-	void set_host_runs_tail(bool host) { host_runs_tail_ = host; }
-
 	/// @brief The single `currentUIMode` value, assembled from its three owners.
 	///
 	/// `MidiLearn` outranks everything (it is the mode legacy's own arms test first, in
@@ -560,8 +554,6 @@ private:
 
 	const deluge::ui::scenes::bind::Ports* ports_ = nullptr; ///< the installed ports, or null for none
 	const deluge::project::Song* model_ = nullptr;           ///< the song's record, or null for none
-	/// The host runs `Buttons::buttonAction`'s tail (`set_host_runs_tail`).
-	bool host_runs_tail_ = false;
 
 	/// `UI_MODE_HOLDING_SAVE_BUTTON` / `UI_MODE_HOLDING_LOAD_BUTTON` (`View::buttonAction` in
 	/// `origin/main:src/deluge/gui/views/view.cpp`).
