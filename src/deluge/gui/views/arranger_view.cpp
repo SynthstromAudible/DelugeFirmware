@@ -3388,11 +3388,21 @@ void ArrangerView::graphicsRoutine() {
 		sessionView.displayPotentialTempoChange(this);
 	}
 
-	if (loopMarkerSelected != LoopMarker::NONE) {
-		bool newBlinkOn = !((AudioEngine::audioSampleTimer >> 13) & 1); // Changes about every 190ms
-		int32_t loopLaneY = getLoopLaneY();
-		if (newBlinkOn != loopMarkerBlinkOn && loopLaneY >= 0 && loopLaneY < kDisplayHeight) {
-			loopMarkerBlinkOn = newBlinkOn;
+	int32_t loopLaneY = getLoopLaneY();
+	if (loopLaneY >= 0 && loopLaneY < kDisplayHeight) {
+		if (loopMarkerSelected != LoopMarker::NONE) {
+			bool newBlinkOn = !((AudioEngine::audioSampleTimer >> 13) & 1); // Changes about every 190ms
+			if (newBlinkOn != loopMarkerBlinkOn) {
+				loopMarkerBlinkOn = newBlinkOn;
+				uiNeedsRendering(this, 1 << loopLaneY, 0);
+			}
+		}
+
+		// Until it's placed, the loop's end follows the arrangement's, which any edit, undo or recording may change
+		int32_t loopEnd = currentSong->arrangerLoop.getRegion(static_cast<int32_t>(getMaxLength())).end;
+		int32_t newEndSquare = getSquareFromPos(loopEnd - 1);
+		if (newEndSquare != loopLaneEndSquare) {
+			loopLaneEndSquare = newEndSquare;
 			uiNeedsRendering(this, 1 << loopLaneY, 0);
 		}
 	}

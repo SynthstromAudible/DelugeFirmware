@@ -200,7 +200,8 @@ private:
 
 	LoopMarker loopMarkerSelected{LoopMarker::NONE}; // Blinks, waiting to be placed
 	bool loopMarkerBlinkOn{};
-	int8_t loopLaneHeldX{-1}; // The last pad pressed in the loop lane, if that began holding the loop
+	int8_t loopLaneHeldX{-1};      // The last pad pressed in the loop lane, if that began holding the loop
+	int32_t loopLaneEndSquare{-1}; // Where the lane was last drawn to end
 };
 
 extern ArrangerView arrangerView;

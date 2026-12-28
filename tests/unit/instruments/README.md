@@ -196,7 +196,8 @@ play-head is on and whose instance plays there:
 | Test | Shows |
 | --- | --- |
 | `WithTheSettingOffTheresNoLoop` | With the community setting off there's no lane and no looping, and a loop saved with the song stays as it was |
-| `AnUntouchedLoopIsAsLongAsTheArrangement` | An untouched loop ends with the arrangement, also once that's longer |
+| `AnUntouchedLoopIsAsLongAsTheArrangement` | An untouched loop ends with the arrangement, and the lane shows it as instances are added, lengthened, dragged or deleted, and after an undo |
+| `AnUntouchedLoopFollowsEditsWhilePlaying` | An instance added or deleted while playing counts the same round |
 | `ATappedMarkerBlinksUntilItsPlaced` | A tapped marker blinks, the next tap places it, and a tap on it leaves it where it is |
 | `AMarkerPutPastTheOtherTakesItAlong` | A past B, or B before A, moves both, the loop keeping its length where there's room |
 | `MarkersSharingAPadTakeTurns` | Zoomed out until A and B share a pad, taps on it choose A, then B, then neither |

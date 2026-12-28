@@ -276,6 +276,7 @@ public:
 	// them
 	// (-), other colours (?), or nothing (.). In lower case, and the loop as ~, while it's switched off.
 	[[nodiscard]] static std::string shownOn(int32_t y) {
+		arrangerView.graphicsRoutine();
 		doAnyPendingUIRendering();
 		std::string s;
 		for (int32_t x = 0; x < kDisplayWidth; ++x) {
@@ -298,7 +299,6 @@ public:
 		const uint32_t now = AudioEngine::audioSampleTimer;
 		for (const uint32_t time : {0U, 1U << 13}) {
 			AudioEngine::audioSampleTimer = time;
-			arrangerView.graphicsRoutine();
 			s += (s.empty() ? "" : " ") + shown();
 		}
 		AudioEngine::audioSampleTimer = now;
@@ -400,19 +400,54 @@ TEST(ArrangerLoopTests, WithTheSettingOffTheresNoLoop) {
 	STRCMP_EQUAL("0s 1s 2s 3s 4s 5s 6k 7k stop", arranger.playPads(10).c_str());
 }
 
-// An untouched loop is as long as the arrangement, and its end goes along as an instance is added after it.
+// An untouched loop is as long as the arrangement, and its end goes along as instances are added, lengthened, dragged
+// and deleted, and as that's undone. The lane shows it at once.
 TEST(ArrangerLoopTests, AnUntouchedLoopIsAsLongAsTheArrangement) {
 	Instruments world;
 	LoopedArranger arranger(world);
+	const int32_t row = Arranger::rowOf(world.synth);
 	STRCMP_EQUAL("A------B........", arranger.shown().c_str());
 
-	LoopedArranger::tap(10, Arranger::rowOf(world.synth));
+	LoopedArranger::tap(10, row);
 	STRCMP_EQUAL("0+288 480+96", Arranger::instances(world.synth).c_str());
-	uiNeedsRendering(&arrangerView);
 	STRCMP_EQUAL("A----------B....", arranger.shown().c_str());
-
 	LoopedArranger::playButton();
 	STRCMP_EQUAL("0s 1s 2s 3s 4s 5s 6k 7k 8. 9. 10s 11s 0s 1s", arranger.playPads(14).c_str());
+	playbackHandler.endPlayback();
+
+	LoopedArranger::press(10, row);
+	LoopedArranger::tap(13, row);
+	LoopedArranger::release(10, row);
+	STRCMP_EQUAL("0+288 480+192", Arranger::instances(world.synth).c_str());
+	STRCMP_EQUAL("A------------B..", arranger.shown().c_str());
+
+	LoopedArranger::press(10, row);
+	arrangerView.horizontalEncoderAction(1);
+	LoopedArranger::release(10, row);
+	STRCMP_EQUAL("0+288 528+192", Arranger::instances(world.synth).c_str());
+	// Dragging scrolls the arranger, not the instance under the pad
+	LONGS_EQUAL(kPad, world.song->xScroll[NAVIGATION_ARRANGEMENT]);
+	STRCMP_EQUAL("-------------B..", arranger.shown().c_str());
+
+	LoopedArranger::tap(10, row);
+	STRCMP_EQUAL("0+288", Arranger::instances(world.synth).c_str());
+	STRCMP_EQUAL("------B.........", arranger.shown().c_str());
+	undo();
+	STRCMP_EQUAL("0+288 528+192", Arranger::instances(world.synth).c_str());
+	STRCMP_EQUAL("-------------B..", arranger.shown().c_str());
+}
+
+// An instance added or deleted while playing counts the same round.
+TEST(ArrangerLoopTests, AnUntouchedLoopFollowsEditsWhilePlaying) {
+	Instruments world;
+	LoopedArranger arranger(world);
+	const int32_t row = Arranger::rowOf(world.synth);
+	LoopedArranger::playButton();
+	STRCMP_EQUAL("0s 1s 2s 3s 4s 5s", arranger.playPads(6).c_str());
+	LoopedArranger::tap(9, row);
+	STRCMP_EQUAL("6k 7k 8. 9s 10s 0s", arranger.playPads(6).c_str());
+	LoopedArranger::tap(9, row);
+	STRCMP_EQUAL("1s 2s 3s 4s 5s 6k 7k 0s", arranger.playPads(8).c_str());
 }
 
 // A tap on a marker makes it blink, and the next tap puts it there. A tap on the blinking marker leaves it where it is,
@@ -593,7 +628,6 @@ TEST(ArrangerLoopTests, ATapInAnEmptyArrangementPlacesB) {
 	LoopedArranger arranger(world);
 	world.synth->clipInstances.empty();
 	world.kit->clipInstances.empty();
-	uiNeedsRendering(&arrangerView);
 	STRCMP_EQUAL("A...............", arranger.shown().c_str());
 	arranger.tapLane(3);
 	STRCMP_EQUAL("A--B............", arranger.shown().c_str());
@@ -793,6 +827,11 @@ TEST(ArrangerLoopTests, TheLoopGoesTogetherWithLoopSong) {
 	LoopedArranger arranger(world);
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::EnableLoopSong, 1);
 	world.song->loopSong = true;
+	// Untouched, the loop goes round the same whole arrangement
+	LoopedArranger::playButton();
+	STRCMP_EQUAL("0s 1s 2s 3s 4s 5s 6k 7k 0s 1s", arranger.playPads(10).c_str());
+	playbackHandler.endPlayback();
+
 	arranger.move(0, 2);
 	arranger.move(7, 4);
 	LoopedArranger::playButton();
