@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import debug_view
-import rig_lock
+import rig_lock  # in tools/, which debug_view puts on the path
 import sdk_tools
 import util
 
