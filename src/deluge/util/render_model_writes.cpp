@@ -16,17 +16,21 @@ std::atomic<uint32_t> probed_note_rows_{0};
 std::atomic<uint32_t> row_reads_{0};
 std::atomic<uint32_t> row_read_faults_{0};
 std::atomic<int32_t> read_probes_{0};
+std::atomic<int32_t> published_probes_{0};
 std::atomic<void (*)()> row_read_hook_{nullptr};
 } // namespace
 
 bool note_row_record_read() {
-#if ALPHA_OR_BETA_VERSION
 	if (!memory::onRenderTier()) {
 		return false;
 	}
+#if ALPHA_OR_BETA_VERSION
 	row_reads_.fetch_add(1, std::memory_order_relaxed);
 	if (read_probes_.load(std::memory_order_relaxed) != 0) {
 		return false; // a read made on purpose: of the model
+	}
+	if (published_probes_.load(std::memory_order_relaxed) != 0) {
+		return true; // a read made on purpose: of what a fault reads
 	}
 	row_read_faults_.fetch_add(1, std::memory_order_relaxed);
 #if defined(DELUGE_HOST)
@@ -36,10 +40,8 @@ bool note_row_record_read() {
 #else
 	contract::fail("E485"_f);
 #endif
-	return true;
-#else
-	return false;
 #endif
+	return true;
 }
 
 uint32_t render_row_read_faults() {
@@ -54,12 +56,12 @@ void set_row_read_hook(void (*hook)()) noexcept {
 	row_read_hook_.store(hook, std::memory_order_relaxed);
 }
 
-RenderReadProbe::RenderReadProbe() {
-	read_probes_.fetch_add(1, std::memory_order_relaxed);
+RenderReadProbe::RenderReadProbe(Reads reads) : reads_{reads} {
+	(reads_ == Reads::Model ? read_probes_ : published_probes_).fetch_add(1, std::memory_order_relaxed);
 }
 
 RenderReadProbe::~RenderReadProbe() {
-	read_probes_.fetch_sub(1, std::memory_order_relaxed);
+	(reads_ == Reads::Model ? read_probes_ : published_probes_).fetch_sub(1, std::memory_order_relaxed);
 }
 
 void note_model_write([[maybe_unused]] ModelWriteSite site) {

@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
+#include "model/channel/instance_copy.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -41,7 +42,9 @@ void bind(InstrumentClip& clip, const ClipRows* rows) noexcept {
 	const int32_t count = static_cast<int32_t>(clip.noteRows.size());
 	for (int32_t i = 0; i < count; ++i) {
 		NoteRow* row = &clip.noteRows[static_cast<std::size_t>(i)];
-		row->bind_played(rows != nullptr ? rows->find(row->record_address(), static_cast<std::size_t>(i)) : nullptr);
+		const std::optional<project::NoteRowId> id = row->heard_row_id();
+		row->bind_played(rows != nullptr && id ? rows->find(row->record_address(), *id, static_cast<std::size_t>(i))
+		                                       : nullptr);
 	}
 }
 
@@ -88,14 +91,65 @@ void for_each_instrument_clip(::Song& song, Visit visit) {
 	}
 }
 
+/// @return @p song's instrument clip @p id: listed, or made since the last commit and not yet handed in.
+InstrumentClip* clip_to_publish(::Song& song, project::ClipId id) {
+	if (InstrumentClip* clip = bridge::instrument_clip_at(song, id)) {
+		return clip;
+	}
+	for (Clip* clip : channel::pending_made_clips(song)) {
+		if (clip->type == ClipType::INSTRUMENT && clip->id() == std::to_underlying(id)) {
+			return static_cast<InstrumentClip*>(clip);
+		}
+	}
+	return nullptr;
+}
+
+#ifdef DELUGE_HOST
+/// @return How many of @p batch's tables, freed with it, hold a record only they hold that a row of @p song (listed,
+///         or made since the last commit) still plays.
+uint32_t tables_still_played(::Song& song, const RowBatch& batch) {
+	uint32_t played = 0;
+	for (std::size_t i = 0; i < batch.entries.size(); ++i) {
+		const ClipRows* freed = batch.owned(i);
+		if (freed == nullptr) {
+			continue;
+		}
+		bool found = false;
+		const auto visit = [&](const InstrumentClip& clip) {
+			for (std::size_t r = 0; r < clip.noteRows.size() && !found; ++r) {
+				const project::DocNoteRow* record = clip.noteRows[r].played_record();
+				found = record != nullptr && std::ranges::any_of(freed->rows, [&](const ClipRows::Entry& e) {
+					        return e.record.get() == record && e.record.unique();
+				        });
+			}
+		};
+		for_each_instrument_clip(song, visit);
+		for (Clip* clip : channel::pending_made_clips(song)) {
+			if (!found && clip->type == ClipType::INSTRUMENT) {
+				visit(*static_cast<InstrumentClip*>(clip));
+			}
+		}
+		played += found ? 1 : 0;
+	}
+	return played;
+}
+#endif
+
 } // namespace
 
-const project::DocNoteRow* ClipRows::find(const project::DocNoteRow* source, std::size_t hint) const noexcept {
-	if (hint < rows.size() && rows[hint].source == source) {
-		return rows[hint].record.get();
+const project::DocNoteRow* ClipRows::find(const project::DocNoteRow* source, project::NoteRowId id,
+                                          std::size_t hint) const noexcept {
+	const auto matches = [&](std::size_t at) {
+		return at < rows.size() && rows[at].source == source && rows[at].id == id;
+	};
+	// A row made or dropped above this one moves it by one
+	for (const std::size_t at : {hint, hint - 1, hint + 1}) {
+		if (matches(at)) {
+			return rows[at].record.get();
+		}
 	}
 	for (const Entry& entry : rows) {
-		if (entry.source == source) {
+		if (entry.source == source && entry.id == id) {
 			return entry.record.get();
 		}
 	}
@@ -103,9 +157,14 @@ const project::DocNoteRow* ClipRows::find(const project::DocNoteRow* source, std
 }
 
 RowBatch::~RowBatch() {
-	for (const Entry& entry : entries) {
-		delete (taken ? entry.displaced : entry.rows);
+	for (std::size_t i = 0; i < entries.size(); ++i) {
+		delete owned(i);
 	}
+}
+
+void RowBatch::took(std::size_t i, ClipRows* displaced) const noexcept {
+	displaced_[i] = displaced;
+	taken_ = true;
 }
 
 const ClipRows* played_rows(const InstrumentClip& clip) noexcept {
@@ -119,18 +178,27 @@ RowPublishing::~RowPublishing() {
 	delete released.displaced;
 }
 
-void RowPublishing::mark(project::ClipId clip, std::optional<project::NoteRowId> row) {
+void RowPublishing::mark(project::ClipId clip, std::optional<project::NoteRowId> row) noexcept {
 	if (memory::onRenderTier()) {
 		return; // the render writes no row: its write is counted where it is made
 	}
-	if (!changed_.empty() && changed_.back().clip == clip && changed_.back().row == row) {
-		return;
+	if (all_marked_ || std::ranges::any_of(changed_, [&](const Changed& c) {
+		    return c.clip == clip && (c.row == row || !c.row);
+	    })) {
+		return; // marked already, or its clip whole
 	}
-	changed_.push_back({.clip = clip, .row = row});
+	try {
+		changed_.push_back({.clip = clip, .row = row});
+	} catch (...) {
+		all_marked_ = true;
+	}
 }
 
 bool RowPublishing::publish(::Song& song) {
 	if (batch_.displaced_held()) {
+#ifdef DELUGE_HOST
+		retired_while_played_ += tables_still_played(song, *batch_.displaced());
+#endif
 		batch_.reserve_displaced();
 		batch_.retire_displaced();
 	}
@@ -138,7 +206,18 @@ bool RowPublishing::publish(::Song& song) {
 		++held_back_; // the render has yet to take the last batch: these changes wait for the next pass
 		return false;
 	}
+	if (all_marked_) {
+		changed_.clear();
+		for_each_instrument_clip(song, [&](InstrumentClip& clip) { changed_.push_back({.clip = clip_id_of(clip)}); });
+		for (Clip* clip : channel::pending_made_clips(song)) {
+			if (clip->type == ClipType::INSTRUMENT) {
+				changed_.push_back({.clip = project::ClipId{clip->id()}});
+			}
+		}
+		all_marked_ = false;
+	}
 	if (changed_.empty()) {
+		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
 	}
 	std::ranges::stable_sort(changed_, {}, &Changed::clip);
@@ -160,7 +239,7 @@ bool RowPublishing::publish(::Song& song) {
 				}
 			}
 			first = last;
-			InstrumentClip* clip = bridge::instrument_clip_at(song, id);
+			InstrumentClip* clip = clip_to_publish(song, id);
 			if (clip == nullptr) {
 				continue; // gone, or not an instrument clip
 			}
@@ -168,22 +247,24 @@ bool RowPublishing::publish(::Song& song) {
 			std::unique_ptr<ClipRows> table = build(*clip, clip->newest_rows, all, rows);
 			batch->entries.push_back(
 			    {.clip = clip, .rows = table.get(), .expect = std::ranges::contains(expects_, id)});
-			clip->newest_rows = table.release(); // the batch's now
+			clip->newest_rows = table.release(); // the staged batch's
 		}
-		if (batch->entries.empty()) {
-			changed_.clear();
-			expects_.clear();
-			return false;
+		batch->seal();
+		if (!batch->entries.empty()) {
+			batch_.reserve_stage();
 		}
-		batch_.reserve_stage();
 	} catch (...) {
 		// Nothing handed over: the tables go with the batch, and every change waits for the next pass
 		for (const RowBatch::Entry& entry : batch->entries) {
 			entry.clip->newest_rows = nullptr;
 		}
-		throw;
+		return false;
 	}
 	changed_.clear();
+	if (batch->entries.empty()) {
+		expects_.clear();
+		return false;
+	}
 	expects_.clear();
 	const RowBatch* staged = batch.get();
 	batch_.stage(decltype(batch_)::Owned{batch.release()});
@@ -200,9 +281,9 @@ void RowPublishing::take(::Song& song) noexcept {
 		return;
 	}
 	const RowBatch* batch = batch_.current();
-	batch->taken = true;
-	for (const RowBatch::Entry& entry : batch->entries) {
-		entry.displaced = entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel);
+	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
+		const RowBatch::Entry& entry = batch->entries[i];
+		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));
 		bind(*entry.clip, entry.rows);
 		if (entry.expect) {
 			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
@@ -235,9 +316,8 @@ void RowPublishing::gone(InstrumentClip& clip) {
 }
 
 void RowPublishing::expect(project::ClipId clip) {
-	if (std::ranges::any_of(changed_, [&](const Changed& c) { return c.clip == clip; })
-	    && !std::ranges::contains(expects_, clip)) {
-		expects_.push_back(clip);
+	if (!std::ranges::contains(expects_, clip)) {
+		expects_.push_back(clip); // kept for the batch of this pass's row changes, dropped where the pass made none
 	}
 }
 
@@ -282,8 +362,9 @@ int32_t RowPublishing::stale_clips(::Song& song, const RowBatch* staged) const {
 			}
 			++bound;
 			const project::DocNoteRow* published =
-			    rows != nullptr ? rows->find(record, static_cast<std::size_t>(i)) : nullptr;
-			ok = published != nullptr && *published == *record && (newest_staged || row->played_record() == published);
+			    rows != nullptr ? rows->find(record, *record->row_id, static_cast<std::size_t>(i)) : nullptr;
+			ok = published != nullptr && published->same_as(*record)
+			     && (newest_staged || row->played_record() == published);
 		}
 		if (ok && bound != (rows != nullptr ? rows->rows.size() : 0)) {
 			ok = false;

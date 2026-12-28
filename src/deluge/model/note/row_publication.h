@@ -45,13 +45,16 @@ struct ClipRows {
 	std::vector<Entry> rows;
 
 	[[nodiscard]] std::span<const Entry> entries() const noexcept { return rows; }
-	/// @return The published record made from @p source, or nullptr. Tries the entry at @p hint first.
-	[[nodiscard]] const project::DocNoteRow* find(const project::DocNoteRow* source, std::size_t hint) const noexcept;
+	/// @return The published record made from @p source for the row @p id, or nullptr: a record a new row's took the
+	///         place of in memory is another row's. Tries the entry at @p hint and its neighbours first.
+	[[nodiscard]] const project::DocNoteRow* find(const project::DocNoteRow* source, project::NoteRowId id,
+	                                              std::size_t hint) const noexcept;
 };
 
 /// @brief One operation's tables, for the clips it changed. The render takes it whole: each clip's table becomes the
 ///        one it plays, and the one it replaces stays with the batch, freed with it.
-struct RowBatch {
+class RowBatch {
+public:
 	struct Entry {
 		InstrumentClip* clip;
 		/// The clip's new table: the batch's until the render takes it, then the clip's.
@@ -59,18 +62,30 @@ struct RowBatch {
 		/// Whether an edit of the clip's rows asked for its next events (RowPublishing::expect()): the take finds them
 		/// again.
 		bool expect{false};
-		/// [render] The table the take replaced: the batch's from then on.
-		mutable ClipRows* displaced{nullptr};
 	};
 	const ::Song* song{nullptr};
 	std::vector<Entry> entries;
-	/// [render] Set as the render takes the batch.
-	mutable bool taken{false};
 
 	RowBatch() = default;
 	RowBatch(const RowBatch&) = delete;
 	RowBatch& operator=(const RowBatch&) = delete;
 	~RowBatch();
+
+	/// @brief [render] Notes that the take made entry @p i's table its clip's in place of @p displaced, which the batch
+	///        owns from then on. The take reaches the batch only as published, so this is the render's one write.
+	void took(std::size_t i, ClipRows* displaced) const noexcept;
+	/// @return Whether the render took the batch.
+	[[nodiscard]] bool taken() const noexcept { return taken_; }
+	/// @return The tables the batch frees with it: the ones its take displaced, or its own when never taken.
+	[[nodiscard]] const ClipRows* owned(std::size_t i) const noexcept {
+		return taken_ ? displaced_[i] : entries[i].rows;
+	}
+	/// @brief [interaction] Sizes the displaced tables for every entry, before the batch is staged.
+	void seal() { displaced_.assign(entries.size(), nullptr); }
+
+private:
+	mutable std::vector<ClipRows*> displaced_;
+	mutable bool taken_{false};
 };
 
 /// @brief A song's row publishing: the clips whose rows changed since the last batch, and the batch slot. Lives in
@@ -82,10 +97,13 @@ public:
 	RowPublishing& operator=(const RowPublishing&) = delete;
 	~RowPublishing();
 
-	/// @brief [interaction] @p row of @p clip changed; none: its row list did.
-	void mark(project::ClipId clip, std::optional<project::NoteRowId> row);
-	/// @brief [interaction] Builds a table for every changed clip and hands them over as one batch. While the last
-	///        batch is still untaken it hands over nothing: its clips stay marked for the next pass.
+	/// @brief [interaction] @p row of @p clip changed; none: its row list did. Out of memory, every clip is marked
+	/// whole
+	///        at the next publish().
+	void mark(project::ClipId clip, std::optional<project::NoteRowId> row) noexcept;
+	/// @brief [interaction] Builds a table for every changed clip, listed or made since the last commit
+	///        (channel::pending_made_clips()), and hands them over as one batch. While the last batch is still untaken,
+	///        or out of memory, it hands over nothing: its clips stay marked for the next pass.
 	/// @return Whether a batch was handed over.
 	bool publish(::Song& song);
 	/// @brief [render], or [interaction] with the render held off: takes the waiting batch whole.
@@ -98,14 +116,19 @@ public:
 	void settle(::Song& song);
 	/// @return [interaction] The clips whose played table differs from their records (count them after settle()).
 	[[nodiscard]] int32_t check(::Song& song) const;
-	/// @brief [interaction] An edit asks for @p clip's next events (InstrumentClip::expectEvent()): where it changed
-	/// the
-	///        clip's rows, which reach the render later, the take finds them again from the new rows.
+	/// @brief [interaction] An edit asks for @p clip's next events (InstrumentClip::expectEvent()), before or after its
+	///        write: where the pass changed the clip's rows, which reach the render later, the take finds them again
+	///        from the new rows.
 	void expect(project::ClipId clip);
 	/// @return How many passes handed nothing over because a batch was still untaken.
 	[[nodiscard]] uint32_t passes_held_back() const noexcept { return held_back_; }
 	/// @return Host builds: how many clips a handed-over batch left stale (a record write that marked nothing).
 	[[nodiscard]] uint32_t stale_seen() const noexcept { return stale_seen_; }
+	/// @return The marks waiting for the next pass: one per changed row, or per clip changed whole.
+	[[nodiscard]] std::size_t marks() const noexcept { return changed_.size(); }
+	/// @return Host builds: how many tables were retired while a row still played a record only they held (a copy of a
+	///         row whose own clip's table was not taken first).
+	[[nodiscard]] uint32_t retired_while_played() const noexcept { return retired_while_played_; }
 
 private:
 	/// @return The clips whose newest table (@p staged's, else the played one) differs from their records; clips
@@ -122,6 +145,9 @@ private:
 	base::concurrency::Publication<RowBatch, AudioEngine::RenderRetire<RowBatch>> batch_;
 	uint32_t held_back_{0};
 	uint32_t stale_seen_{0};
+	uint32_t retired_while_played_{0};
+	/// A mark found no room: the next publish() marks every clip whole.
+	bool all_marked_{false};
 };
 
 /// @return [either tier] The table the render plays for @p clip, or nullptr before its first batch.

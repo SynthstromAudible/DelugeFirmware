@@ -46,10 +46,10 @@ int32_t length_of(const InstrumentClip& take, const NoteRow& row) {
 	return own != 0 ? own : take.loopLength();
 }
 
-/// @return Whether a row of @p take holds a repeat ahead.
+/// @return Whether a row of @p take holds a repeat ahead, or a length the render grew it to that its record lacks.
 bool holds_repeat(const InstrumentClip& take) {
 	for (const NoteRow& row : take.noteRows) {
-		if (row.ahead.at.load(std::memory_order_relaxed) != model::AheadRepeat::kNone) {
+		if (row.ahead.at.load(std::memory_order_relaxed) != model::AheadRepeat::kNone || row.playback_length() != 0) {
 			return true;
 		}
 	}
@@ -84,7 +84,7 @@ void top_up_take_repeats(Song& song) {
 			held = true;
 		}
 		else if (holds_repeat(take)) {
-			take_back_repeats(take); // a take that stopped: its rows end at their length
+			take_back_repeats(take); // a take that stopped: its rows end at the length they played to
 		}
 	};
 	for (Clip* clip : song.live.clips.arrangement_only_clips) {
@@ -103,6 +103,7 @@ void note_repeat_held() {
 void take_back_repeats(InstrumentClip& take) {
 	const project::EditGuard guard{project::ModelEdit::RowRecord}; // one edit of the take's rows
 	for (NoteRow& row : take.noteRows) {
+		row.land_take_length(); // the length the render grew the row to, which its repeats end at
 		row.take_back_repeat(length_of(take, row));
 	}
 }

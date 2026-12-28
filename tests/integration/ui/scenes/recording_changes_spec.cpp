@@ -1411,6 +1411,73 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 		fresh(*f.song);
 	});
 
+	it("lands a take row's grown length when its take stops recording before a drain", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		f.clip->getNoteRowForYNote(60)->setLoopLengthIfIndependent(96);
+		InstrumentClip* take = take_of(f);
+		expect(take).not_().to_be_null();
+		if (take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			NoteRow& row = *take->getNoteRowForYNote(60);
+			row.setMuted(true); // the loop end only: no note sounds
+			f.song->live.rows.settle(*f.song);
+			grow_at_loop_end(f, *take, 96);
+			take->beingRecordedFromClip = nullptr; // its source stopped; the arrangement still records
+			deluge::channel::top_up_take_repeats(*f.song);
+			expect(row.loopLengthIfIndependent()).to_equal(int32_t{192});
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("plays a take row's grown length until the render takes an edit of its length", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		f.clip->getNoteRowForYNote(60)->setLoopLengthIfIndependent(96);
+		InstrumentClip* take = take_of(f);
+		expect(take).not_().to_be_null();
+		if (take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			NoteRow& row = *take->getNoteRowForYNote(60);
+			row.setMuted(true); // the loop end only: no note sounds
+			f.song->live.rows.settle(*f.song);
+			grow_at_loop_end(f, *take, 96);
+			row.setLoopLengthIfIndependent(48); // shorter than it grew to
+			const int32_t before_take = row.played_loop_length();
+			f.song->live.rows.settle(*f.song);
+			expect(std::tuple{before_take, row.played_loop_length(), row.playback_length()})
+			    .to_equal(std::tuple{int32_t{192}, int32_t{48}, int32_t{0}});
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("lands a take row's grown length as its take's repeats are taken back at its end", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		spec::add_note(f.clip, 60, 0, 12);
+		f.clip->getNoteRowForYNote(60)->setLoopLengthIfIndependent(96);
+		InstrumentClip* take = take_of(f);
+		expect(take).not_().to_be_null();
+		if (take != nullptr) {
+			deluge::channel::top_up_take_repeats(*f.song);
+			NoteRow& row = *take->getNoteRowForYNote(60);
+			row.setMuted(true); // the loop end only: no note sounds
+			f.song->live.rows.settle(*f.song);
+			grow_at_loop_end(f, *take, 96);
+			deluge::channel::take_back_repeats(*take);
+			expect(row.loopLengthIfIndependent()).to_equal(int32_t{192});
+			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
 	it("cuts a pingpong repeat's wrapped note, and takes the cut back", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		fresh(*f.song);

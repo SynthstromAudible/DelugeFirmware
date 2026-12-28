@@ -4,6 +4,7 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
+#include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/clip_writes.h"
@@ -19,6 +20,7 @@
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/note.h"
+#include "project/shared.h"
 #include "project/topology/ids.h"
 #include "support/card_access.h"
 #include "support/current_song.h"
@@ -195,6 +197,17 @@ InstrumentClip& second_clip(spec::SongFixture& f) {
 	return *f.clip;
 }
 
+/// @return A clone of @p f's clip, made as a take's is and held by the caller: in no list and noted nowhere.
+InstrumentClip* clone_of(spec::SongFixture& f) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+	const deluge::project::LaneWriteScope fresh{deluge::project::LaneWrite::Fresh};
+	if (f.clip->clone(stack, false) != Error::NONE) {
+		return nullptr;
+	}
+	return static_cast<InstrumentClip*>(stack->getTimelineCounter());
+}
+
 /// Starts from a song whose rows are all published and taken.
 void settled(spec::SongFixture& f) {
 	f.song->live.rows.settle(*f.song);
@@ -279,13 +292,15 @@ describe row_publication("an instrument clip's rows, published to the render one
 		settled(f);
 		add_note(*mine, 12);
 		add_note(*theirs, 24);
+		const ClipRows* theirs_before = played_rows(other);
 		static_cast<void>(end_pass(f));
 		f.song->live.rows.gone(other);
 		start_window(f);
 		const std::size_t withdrawn = played_notes_of(*mine);
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{withdrawn, played_notes_of(*mine)}).to_equal(std::tuple{std::size_t{0}, std::size_t{1}});
+		expect(std::tuple{withdrawn, played_notes_of(*mine), played_rows(other) == theirs_before, played_notes_of(*theirs)})
+		    .to_equal(std::tuple{std::size_t{0}, std::size_t{1}, true, std::size_t{0}});
 	});
 
 	it("publishes a new clip's rows in the pass that made them", _ {
@@ -300,18 +315,35 @@ describe row_publication("an instrument clip's rows, published to the render one
 		expect(std::tuple{played_rows(other) != nullptr, played_notes_of(*row)}).to_equal(std::tuple{true, std::size_t{1}});
 	});
 
-	it("counts a render read of a row's record as a fault", _ {
+	it("counts a render read of a row's record, and reads the published row instead", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		NoteRow* row = row_of(f, *f.clip, 60);
 		settled(f);
+		add_note(*row, 12); // the model's, not yet published
 		const uint32_t before = deluge::render_row_reads();
+		std::size_t read = 0;
 		{
-			const deluge::RenderReadProbe probe;
+			const deluge::RenderReadProbe probe{deluge::RenderReadProbe::Reads::Published};
 			deluge::memory::noteRenderBlock(true);
-			static_cast<void>(row->notes().size());
+			read = row->notes().size();
 			deluge::memory::noteRenderBlock(false);
 		}
-		expect(deluge::render_row_reads() - before).to_equal(uint32_t{1});
+		expect(std::tuple{deluge::render_row_reads() - before, read}).to_equal(std::tuple{uint32_t{1}, std::size_t{0}});
+	});
+
+	it("reads a bound row its clip has published nothing of as empty on the render", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		settled(f);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 12);
+		std::size_t read = 0;
+		{
+			const deluge::RenderReadProbe probe{deluge::RenderReadProbe::Reads::Published};
+			deluge::memory::noteRenderBlock(true);
+			read = row->notes().size();
+			deluge::memory::noteRenderBlock(false);
+		}
+		expect(std::tuple{row->played_record() == nullptr, read}).to_equal(std::tuple{true, std::size_t{0}});
 	});
 
 	it("plays a row's note added this pass only after the take", _ {
@@ -410,12 +442,140 @@ describe row_publication("an instrument clip's rows, published to the render one
 		std::size_t own_rows = 0;
 		for (std::size_t i = 0; own != nullptr && i < clone->noteRows.size(); ++i) {
 			const NoteRow& row = clone->noteRows[i];
-			const deluge::project::DocNoteRow* published = own->find(row.record_address(), i);
+			const deluge::project::DocNoteRow* published = own->find(row.record_address(), *row.heard_row_id(), i);
 			if (published != nullptr && row.played_record() == published) {
 				own_rows++;
 			}
 		}
 		expect(std::tuple{own_rows, clone->noteRows.size()}).to_equal(std::tuple{std::size_t{2}, std::size_t{2}});
+	});
+
+	it("finds a published row stale when its record's notes change with no mark", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 12);
+		settled(f);
+		auto* record = const_cast<deluge::project::DocNoteRow*>(row->record_address()); // a write path no mark reaches
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			if (const auto at = record->notes.insert_sorted(36)) {
+				record->notes[static_cast<std::size_t>(*at)] = deluge::project::new_note(36, 6, static_cast<uint8_t>(90));
+			}
+		}
+		expect(f.song->live.rows.check(*f.song)).to_equal(1);
+	});
+
+	it("finds every published row equal to its record after a note's add, its undo and its redo", _ {
+		ib::Run r{ic::SongKind::SYNTH};
+		const std::size_t notes = ib::Run::notes().size();
+		r.play(cn::Steps{}.down(0, r.rows.r1).wait(30).up(0, r.rows.r1));
+		currentSong->live.rows.settle(*currentSong);
+		const std::tuple added{currentSong->live.rows.check(*currentSong), ib::Run::notes().size() - notes};
+		actionLogger.undo();
+		currentSong->live.rows.settle(*currentSong);
+		const std::tuple undone{currentSong->live.rows.check(*currentSong), ib::Run::notes().size() - notes};
+		actionLogger.redo();
+		currentSong->live.rows.settle(*currentSong);
+		const std::tuple redone{currentSong->live.rows.check(*currentSong), ib::Run::notes().size() - notes};
+		expect(std::tuple{added, undone, redone})
+		    .to_equal(std::tuple{std::tuple{0, std::size_t{1}}, std::tuple{0, std::size_t{0}}, std::tuple{0, std::size_t{1}}});
+	});
+
+	it("plays a clip made and launched in the same pass from its first window", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 0);
+		const uint32_t faults = deluge::render_row_read_faults();
+		const Playing playing{f};
+		static_cast<void>(end_pass(f));
+		play_until(12);
+		expect(std::tuple{note_ons_sent(60), deluge::render_row_read_faults() - faults})
+		    .to_equal(std::tuple{1, uint32_t{0}});
+	});
+
+	it("publishes a marked clip made since the last commit before the commit hands it in", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		add_note(*row_of(f, *f.clip, 60), 12);
+		settled(f);
+		InstrumentClip* clone = clone_of(f);
+		expect(clone).not_().to_be_null();
+		if (clone != nullptr) {
+			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			                                       deluge::channel::MadeKind::TAKE))
+			    .to_equal(true);
+			settled(f);
+			const ClipRows* own = played_rows(*clone);
+			const NoteRow& row = clone->noteRows[0];
+			expect(std::tuple{own != nullptr, own != nullptr && row.played_record() == own->find(row.record_address(), *row.heard_row_id(), 0)})
+			    .to_equal(std::tuple{true, true});
+			deluge::channel::hand_in_made_clips(*f.song);
+			settled(f);
+		}
+	});
+
+	it("counts a table retired while a row still plays from it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 12);
+		settled(f);
+		InstrumentClip* clone = clone_of(f); // plays its source's table until its own is taken
+		expect(clone).not_().to_be_null();
+		const uint32_t before = f.song->live.rows.retired_while_played();
+		if (clone != nullptr) {
+			expect(deluge::channel::note_made_clip(*clone, deluge::model::ClipList::ARRANGEMENT_ONLY, 0,
+			                                       deluge::channel::MadeKind::TAKE))
+			    .to_equal(true);
+			f.song->live.rows.gone(*clone); // its mark withdrawn: nothing publishes it
+			for (const int32_t pos : {24, 36, 48}) { // the third pass retires the batch that held the clone's table
+				add_note(*row, pos);
+				settled(f);
+			}
+		}
+		const uint32_t retired = f.song->live.rows.retired_while_played() - before;
+		if (clone != nullptr) {
+			deluge::channel::hand_in_made_clips(*f.song);
+			settled(f);
+		}
+		expect(retired).to_equal(uint32_t{1});
+	});
+
+	it("finds a row's published record by its id as well as its record", _ {
+		deluge::project::DocNoteRow record{};
+		ClipRows rows;
+		rows.rows.push_back({.id = deluge::project::NoteRowId{1},
+		                     .source = &record,
+		                     .record = deluge::project::Shared<deluge::project::DocNoteRow>::make(record)});
+		expect(std::tuple{rows.find(&record, deluge::project::NoteRowId{1}, 0) != nullptr,
+		                  rows.find(&record, deluge::project::NoteRowId{2}, 0) != nullptr})
+		    .to_equal(std::tuple{true, false});
+	});
+
+	it("keeps one mark per row however a pass interleaves its writes", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		NoteRow* low = row_of(f, *f.clip, 60);
+		NoteRow* high = row_of(f, *f.clip, 64);
+		low = f.clip->getNoteRowForYNote(60); // the second make moved it
+		settled(f);
+		for (const int32_t pos : {12, 24, 36}) {
+			add_note(*low, pos);
+			add_note(*high, pos);
+		}
+		expect(f.song->live.rows.marks()).to_equal(std::size_t{2});
+	});
+
+	it("plays a note an edit adds just ahead of the play position, the edit asking for its events before its write", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		settled(f);
+		const Playing playing{f};
+		play_until(48);
+		static_cast<void>(note_ons_sent(60));
+		const auto ahead = static_cast<int32_t>(playbackHandler.getActualSwungTickCount() + 48);
+		f.clip->expectEvent(); // as an edit may, before it writes
+		add_note(*row, ahead);
+		play_until(playbackHandler.getActualSwungTickCount() + 6); // the render runs before the pass ends
+		static_cast<void>(end_pass(f));
+		play_until(ahead + 24);
+		expect(note_ons_sent(60)).to_equal(1);
 	});
 
 	it("finds every published row equal to its record once the song is settled", _ {

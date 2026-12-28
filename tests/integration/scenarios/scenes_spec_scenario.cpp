@@ -257,9 +257,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 		currentSong->live.rows.settle(*currentSong);
 		const int32_t stale = currentSong->live.rows.check(*currentSong);
 		const uint32_t passes = currentSong->live.rows.stale_seen();
-		std::printf("ROW-PUBLISH-AUDIT %s stale=%d passes_stale=%u\n", id, static_cast<int>(stale),
-		            static_cast<unsigned>(passes));
-		if ((stale != 0 || passes != 0) && g_exit == 0) {
+		const uint32_t retired = currentSong->live.rows.retired_while_played();
+		std::printf("ROW-PUBLISH-AUDIT %s stale=%d passes_stale=%u retired_played=%u\n", id, static_cast<int>(stale),
+		            static_cast<unsigned>(passes), static_cast<unsigned>(retired));
+		if ((stale != 0 || passes != 0 || retired != 0) && g_exit == 0) {
 			g_exit = 1;
 		}
 	}

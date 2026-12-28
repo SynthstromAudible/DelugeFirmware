@@ -59,9 +59,10 @@ private:
 
 /// @brief [task] [audio] Notes a read of a note row's model record, faulted when the caller is on the render tier: the
 ///        render reads a row only as its clip published it (model/note/row_publication.h). Outside a RenderReadProbe
-///        the fault runs the row-read hook, and an ALPHA_OR_BETA_VERSION device image fails on it (E485).
-/// @return Whether the read is a fault, so the caller reads the published row instead where it has one; a probed
-///         read reads the model.
+///        the fault runs the row-read hook, and an ALPHA_OR_BETA_VERSION device image fails on it (E485); every image
+///        reads the published row instead.
+/// @return Whether the read is a fault, so the caller reads the published row instead (none where its clip has
+///         published none); a read probed for the model reads the model.
 [[nodiscard]] bool note_row_record_read();
 
 /// @brief [task] The render's reads of a note row's model record since boot outside any RenderReadProbe: each is a
@@ -73,14 +74,23 @@ uint32_t render_row_read_faults();
 ///        notes its site); null for none.
 void set_row_read_hook(void (*hook)()) noexcept;
 
-/// @brief [task] Marks the render's row-record reads made in its lifetime as deliberate: a spec probing the fault reads
-///        on the render on purpose. They count in render_row_reads(), not in render_row_read_faults().
+/// @brief [task] Marks the render's row-record reads made in its lifetime as deliberate: a check holding the render's
+///        tables to the model, or a spec probing the fault. They count in render_row_reads(), not in
+///        render_row_read_faults(), and run no hook.
 class RenderReadProbe {
 public:
-	RenderReadProbe();
+	/// What a probed read reads.
+	enum class Reads : uint8_t {
+		Model,     ///< the model's record, as a check holding the render to the model needs
+		Published, ///< what a faulted read reads: the published row
+	};
+	explicit RenderReadProbe(Reads reads = Reads::Model);
 	~RenderReadProbe();
 	RenderReadProbe(const RenderReadProbe&) = delete;
 	RenderReadProbe& operator=(const RenderReadProbe&) = delete;
+
+private:
+	Reads reads_;
 };
 
 /// @brief [task] The render's reads of a note row's record since boot, probed ones included.
