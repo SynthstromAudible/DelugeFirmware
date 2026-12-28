@@ -8,7 +8,7 @@ target_sources(deluge_instruments_modern_state PUBLIC FILE_SET CXX_MODULES BASE_
                FILES ${CMAKE_CURRENT_LIST_DIR}/state.cppm)
 target_compile_features(deluge_instruments_modern_state PUBLIC cxx_std_23)
 target_link_libraries(deluge_instruments_modern_state PUBLIC deluge_plugin_types deluge_effects
-                      deluge_instruments_modern_matrix)
+                      deluge_instruments_modern_matrix deluge_base_text)
 target_compile_options(deluge_instruments_modern_state PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 deluge_library_warnings(deluge_instruments_modern_state)
 
@@ -24,6 +24,7 @@ target_sources(deluge_instruments_modern PUBLIC FILE_SET CXX_MODULES BASE_DIRS $
                FILES ${_modules})
 target_compile_features(deluge_instruments_modern PUBLIC cxx_std_23)
 target_link_libraries(deluge_instruments_modern PUBLIC deluge_instruments_modern_audio deluge_instruments_modern_state
-                      deluge_instruments_modern_matrix deluge_plugin deluge_serialization deluge_effects)
+                      deluge_instruments_modern_matrix deluge_plugin deluge_serialization deluge_effects
+                      deluge_base_text deluge_base_numeric deluge_dsp_core deluge_dsp_vector deluge_dsp_fp)
 target_compile_options(deluge_instruments_modern PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 deluge_library_warnings(deluge_instruments_modern)

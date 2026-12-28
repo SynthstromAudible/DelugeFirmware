@@ -41,6 +41,7 @@ concept saved_row = requires(const R::Sound& sound, R::Sound& out, const seriali
 	{ RowCodec<R>::decode(value, out) } -> std::same_as<bool>;
 };
 
+/// @brief The warp row's sound in the instrument's state.
 template <>
 struct RowCodec<audio::rows::WarpRow> {
 	/// @return @p sound as the state's value: each oscillator's shape, slots and SUPER count, the noise and the tone.
@@ -49,6 +50,7 @@ struct RowCodec<audio::rows::WarpRow> {
 	static bool decode(const serialization::Value& value, audio::rows::WarpRow::Sound& sound);
 };
 
+/// @brief The Wavetable FM row's sound in the instrument's state.
 template <>
 struct RowCodec<audio::rows::WfmRow> {
 	/// @return @p sound as the state's value: each operator's on, shape and fixed pitch, the phase and position cells
@@ -58,6 +60,7 @@ struct RowCodec<audio::rows::WfmRow> {
 	static bool decode(const serialization::Value& value, audio::rows::WfmRow::Sound& sound);
 };
 
+/// @brief The resonator row's sound in the instrument's state.
 template <>
 struct RowCodec<audio::rows::ResonatorRow> {
 	/// @return @p sound as the state's value: its exciter and resonator kinds and the tone.

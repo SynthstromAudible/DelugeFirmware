@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The float instrument with the Wavetable FM row beside warp: a wfm layer plays, leases a table per wavetable
+// The modern instrument with the Wavetable FM row beside warp: a wfm layer plays, leases a table per wavetable
 // operator, publishes its params, saves and reads, takes a cable onto a grid depth, and gives a warp layer back as it
 // was.
 
@@ -44,9 +44,9 @@ import deluge.instruments.modern.state;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
-namespace mf = deluge::instruments::modern::audio::matrix;
+namespace matrix = deluge::instruments::modern::audio::matrix;
 
 [[nodiscard]] plugin::Event note_on(plugin::NoteId id, int16_t key) {
 	return {.offset = 0, .body = plugin::NoteOn{.note_id = id, .key = key}};
@@ -57,7 +57,7 @@ namespace mf = deluge::instruments::modern::audio::matrix;
 }
 
 /// A wfm layer of @p sound.
-[[nodiscard]] WarpWfm::State wfm_state(const sfp::WfmSound& sound = {}) {
+[[nodiscard]] WarpWfm::State wfm_state(const pool::WfmSound& sound = {}) {
 	WarpWfm::State s;
 	s.layers[0].engine = sound;
 	return s;
@@ -66,7 +66,7 @@ namespace mf = deluge::instruments::modern::audio::matrix;
 /// A warp layer, osc 1 a wavetable on "WT/W.wav".
 [[nodiscard]] WarpWfm::State warp_state() {
 	WarpWfm::State s;
-	sfp::WarpSound sound;
+	pool::WarpSound sound;
 	sound.osc[0].shape = warp::Shape::WAVETABLE;
 	s.layers[0].engine = sound;
 	s.layers[0].wavetables[0].set("WT/W.wav");
@@ -75,13 +75,13 @@ namespace mf = deluge::instruments::modern::audio::matrix;
 
 /// Every operator a wavetable on "WT/T<k>.wav".
 [[nodiscard]] WarpWfm::State six_tables() {
-	sfp::WfmSound sound;
-	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+	pool::WfmSound sound;
+	for (std::size_t k = 0; k < pool::kWfmOps; ++k) {
 		sound.ops[k].on = true;
-		sound.ops[k].shape = sfp::WfmShape::Wavetable;
+		sound.ops[k].shape = pool::WfmShape::Wavetable;
 	}
 	WarpWfm::State s = wfm_state(sound);
-	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+	for (std::size_t k = 0; k < pool::kWfmOps; ++k) {
 		s.layers[0].wavetables[k].set("WT/T" + std::to_string(k) + ".wav");
 	}
 	return s;
@@ -141,14 +141,14 @@ describe wfm("the modern instrument's Wavetable FM layers", ${
 
 	it("saves and reads a wfm layer", _ {
 		WarpWfm::State st = six_tables();
-		std::get<sfp::WfmSound>(st.layers[0].engine).position_cells[2][3] = true;
+		std::get<pool::WfmSound>(st.layers[0].engine).position_cells[2][3] = true;
 		const auto value = WarpWfm::encode(st, {});
 		expect(*deluge::serialization::text_of(value.find("layers")->items()[0].find("engine")))
 		    .to_equal(std::string{"wfm"});
 		WarpWfm::State back;
 		expect(WarpWfm::decode(value, back, {}).has_value()).to_equal(true);
 		expect(deluge::serialization::first_difference(WarpWfm::encode(back, {}), value)).to_equal(std::string{});
-		expect(std::get<sfp::WfmSound>(back.layers[0].engine).position_cells[2][3]).to_equal(true);
+		expect(std::get<pool::WfmSound>(back.layers[0].engine).position_cells[2][3]).to_equal(true);
 		expect(std::string{back.layers[0].wavetables[5].view()}).to_equal(std::string{"WT/T5.wav"});
 	});
 

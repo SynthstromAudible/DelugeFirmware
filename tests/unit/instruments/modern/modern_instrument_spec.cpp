@@ -1,4 +1,4 @@
-// The float instrument shell, played directly and through CLAP's ABI (the two the same bit for bit): notes sound and
+// The modern instrument shell, played directly and through CLAP's ABI (the two the same bit for bit): notes sound and
 // end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
@@ -38,21 +38,21 @@ import deluge.instruments.modern.state;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 
-[[nodiscard]] sfp::WarpSound routed_sound() {
-	sfp::WarpSound s;
+[[nodiscard]] pool::WarpSound routed_sound() {
+	pool::WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
-	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OtherOsc},
-	                      sfp::WarpSlotSound{.mode = warp::Mode::FOLD}}};
+	            .slots = {pool::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = pool::Modulator::OtherOsc},
+	                      pool::WarpSlotSound{.mode = warp::Mode::FOLD}}};
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE,
-	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::RING, .modulator = sfp::Modulator::Noise},
-	                      sfp::WarpSlotSound{}}};
+	            .slots = {pool::WarpSlotSound{.mode = warp::Mode::RING, .modulator = pool::Modulator::Noise},
+	                      pool::WarpSlotSound{}}};
 	return s;
 }
 
-[[nodiscard]] Direct::State state_of(const sfp::WarpSound& sound, uint8_t polyphony = 8) {
+[[nodiscard]] Direct::State state_of(const pool::WarpSound& sound, uint8_t polyphony = 8) {
 	Direct::State s;
 	s.layers[0].engine = sound;
 	s.layers[0].polyphony = polyphony;
@@ -98,7 +98,7 @@ template <class Edit>
 std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, std::size_t blocks) {
 	const auto values = defaults();
 	const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
-	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+	pool::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 	pool.set_shared(shared);
 	pool.set_settings(WarpRow::settings_for(routed_sound(), default_amp(), rc));
@@ -115,7 +115,7 @@ std::vector<float> pool_mix(uint32_t offset, std::size_t at, const Edit& edit, s
 			    const PartInput input{.on = part.on};
 			    WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc, blocks_of);
 		    },
-		    [](const auto&) { return sfp::StereoGain{.left = 1.f, .right = 1.f}; },
+		    [](const auto&) { return pool::StereoGain{.left = 1.f, .right = 1.f}; },
 		    std::span{left}.subspan(b * kBlock, kBlock), std::span{right}.subspan(b * kBlock, kBlock));
 	}
 	return left;
@@ -140,7 +140,7 @@ with_cables(std::initializer_list<deluge::instruments::modern::audio::matrix::Ca
 /// The bare warp pool playing note 60 at @p velocity with row @p values, mixed at @p gain on both sides.
 std::vector<float> bare(const std::vector<float>& values, float velocity, float gain, std::size_t blocks) {
 	const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
-	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+	pool::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 	const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 	pool.set_shared(shared);
 	pool.set_settings(WarpRow::settings_for(routed_sound(), default_amp(), rc));
@@ -155,7 +155,7 @@ std::vector<float> bare(const std::vector<float>& values, float velocity, float 
 			    const PartInput input{.on = part.on};
 			    WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc, blocks_of);
 		    },
-		    [&](const auto&) { return sfp::StereoGain{.left = gain, .right = gain}; },
+		    [&](const auto&) { return pool::StereoGain{.left = gain, .right = gain}; },
 		    std::span{left}.subspan(b * kBlock, kBlock), std::span{right}.subspan(b * kBlock, kBlock));
 	}
 	return left;
@@ -239,7 +239,7 @@ describe modern_instrument("the modern instrument", ${
 		expect(r.paths_differ).to_equal(std::size_t{0});
 
 		const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
-		sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
+		pool::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(routed_sound())};
 		const WarpRow::Shared shared = WarpRow::shared_for(routed_sound(), values, rc);
 		pool.set_shared(shared);
 		pool.set_settings(WarpRow::settings_for(routed_sound(), default_amp(), rc));
@@ -289,7 +289,7 @@ describe modern_instrument("the modern instrument", ${
 		Script s;
 		s[0] = {note_on(0, 1, 60)};
 		const Run before = run(rig, s, 4);
-		sfp::WarpSound other = routed_sound();
+		pool::WarpSound other = routed_sound();
 		other.osc[0].shape = warp::Shape::TRIANGLE;
 		const std::size_t allocated = rig.host.allocations.size();
 		expect(rig.inst.set_state(state_of(other))).to_equal(true);
@@ -297,13 +297,13 @@ describe modern_instrument("the modern instrument", ${
 		const Run after = run(rig, {}, 2);
 		Run got = before;
 		got.left.insert(got.left.end(), after.left.begin(), after.left.end());
-		const auto edit = [&](sfp::Change change) {
+		const auto edit = [&](pool::Change change) {
 			return [&, change](auto& pool, uint32_t /*voice*/) {
 				pool.set_shared(WarpRow::shared_for(other, defaults(), {.sample_rate = 44100.f, .max_block = kBlock}), change);
 			};
 		};
-		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::Crossfade), 6))).to_equal(std::size_t{0});
-		expect(differing(got, pool_mix(0, 4, edit(sfp::Change::InPlace), 6))).to_be_greater_than(kBlock / 2);
+		expect(differing(got, pool_mix(0, 4, edit(pool::Change::Crossfade), 6))).to_equal(std::size_t{0});
+		expect(differing(got, pool_mix(0, 4, edit(pool::Change::InPlace), 6))).to_be_greater_than(kBlock / 2);
 	});
 
 	it("applies an attack edit to a new note's attack, a held note in its sustain playing on", _ {
@@ -365,7 +365,7 @@ describe modern_instrument("the modern instrument", ${
 		s[0] = {note_on(0, 1, 60)};
 		std::ignore = run(rig, s, 2);
 		const std::size_t allocated = rig.host.allocations.size();
-		sfp::WarpSound triangle = routed_sound();
+		pool::WarpSound triangle = routed_sound();
 		triangle.osc[0].shape = warp::Shape::TRIANGLE;
 		expect(rig.inst.set_state(state_of(triangle, 8))).to_equal(true);
 		expect(rig.host.allocations.size()).to_equal(allocated); // no new pool
@@ -415,7 +415,7 @@ describe modern_instrument("the modern instrument", ${
 		Script s;
 		s[0] = {note_on(0, 1, 60)};
 		std::ignore = run(rig, s, 1);
-		sfp::WarpSound triangle = routed_sound();
+		pool::WarpSound triangle = routed_sound();
 		triangle.osc[0].shape = warp::Shape::TRIANGLE;
 		expect(rig.inst.set_state(state_of(triangle, 8))).to_equal(true); // keeps the playing pool
 		expect(rig.inst.set_state(state_of(routed_sound(), 4))).to_equal(true); // undoes that, a new pool
@@ -546,14 +546,14 @@ describe modern_instrument("the modern instrument", ${
 
 	it("books a kept pool at its new sound's cost", _ {
 		DirectRig rig{state_of(routed_sound())};
-		sfp::WarpSound super = routed_sound();
-		super.osc[0].slots[0] = sfp::WarpSlotSound{.mode = warp::Mode::SUPER};
+		pool::WarpSound super = routed_sound();
+		super.osc[0].slots[0] = pool::WarpSlotSound{.mode = warp::Mode::SUPER};
 		expect(rig.inst.set_state(state_of(super))).to_equal(true);
 		std::ignore = run(rig, {}, 1);
 		Script s;
 		s[0] = {note_on(0, 1, 60)};
 		std::ignore = run(rig, s, 1);
-		const sfp::CostTable c = WarpRow::costs_for(super);
+		const pool::CostTable c = WarpRow::costs_for(super);
 		expect(rig.host.admitted.back())
 		    .to_equal(static_cast<uint32_t>((c.mono * static_cast<float>(kBlock)) + 3200.f));
 	});
@@ -563,7 +563,7 @@ describe modern_instrument("the modern instrument", ${
 		st.layers[0].keys = {.low = 12, .high = 96};
 		st.layers[0].velocities = {.low = 0.25f, .high = 0.75f};
 		st.layers[0].wavetables[1].set("WT/BASIC.wav");
-		std::get<sfp::WarpSound>(st.layers[0].engine).osc[0].super_count = 5;
+		std::get<pool::WarpSound>(st.layers[0].engine).osc[0].super_count = 5;
 		const auto value = Direct::encode(st, {});
 		Direct::State back;
 		expect(Direct::decode(value, back, {}).has_value()).to_equal(true);
@@ -651,7 +651,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("lets a layer-wide LFO on level shape it, the knob its peak", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st =
 		    with_cables({{.source = matrix::Source::Lfo1,
 		                  .target = static_cast<uint16_t>(kLevelParam),
@@ -676,7 +676,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("opens the cutoff by velocity in octaves, exactly as the param set there", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		Script s;
 		s[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
@@ -692,7 +692,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("moves a macro's destination from the block its value arrives", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st = with_cables({{.source = matrix::Source::Macro1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script still;
 		still[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), note_on(0, 1, 60)};
@@ -710,7 +710,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("runs a layer LFO at its rate, which a macro can raise an octave", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		const matrix::Cable lfo{.source = matrix::Source::Lfo1, .target = cutoff, .slot = 1};
 		const float octave = 1.f / (matrix::log2(50.f) - matrix::log2(0.01f));
@@ -732,7 +732,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("syncs an LFO to the host's tempo and beat", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		auto synced_lfos = kDefaultLfos;
 		synced_lfos[0].sync = matrix::LfoSync::D4;
@@ -761,7 +761,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("restarts a part LFO with each note", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const matrix::Cable lfo{.source = matrix::Source::Lfo2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		Script first;
 		first[0] = {param(WarpParam::Cutoff, 800.f), own(kEnvParam + 4, 0.005f), own(kDepthParam + 1, 0.3f),
@@ -780,7 +780,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("restarts a layer LFO triggered by notes at each new note", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		auto lfos = kDefaultLfos;
 		lfos[0].trigger = matrix::LfoTrigger::Note;
 		const matrix::Cable lfo{.source = matrix::Source::Lfo1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
@@ -801,7 +801,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("opens and closes a note's loudness by an envelope on its gain", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st =
 		    with_cables({{.source = matrix::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
 		Script s;
@@ -819,7 +819,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("reaches a fast attack's peak within its first block", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st =
 		    with_cables({{.source = matrix::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
 		Script s;
@@ -832,7 +832,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("opens a layer-wide envelope on the first note and releases it on the last, legato or not", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		for (const bool legato : {false, true}) {
 			auto st = with_cables({{.source = matrix::Source::Env2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
 			st.layers[0].envelopes[1] = {.scope = deluge::plugin::ModScope::Layer, .legato = legato};
@@ -862,7 +862,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("keeps an envelope running through a new state that keeps its pool", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st =
 		    with_cables({{.source = matrix::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 1}});
 		Script s;
@@ -896,7 +896,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("lets velocity lengthen a note's attack from its start", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st = with_cables({{.source = matrix::Source::Velocity, .target = static_cast<uint16_t>(kEnvParam), .slot = 1}});
 		const auto peak_block = [&](float velocity) {
 			Script s;
@@ -917,7 +917,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("falls back to the block for a shaped ENV 1 cable, its note ending as the envelope rests", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		Direct::State shaped = state_of(routed_sound());
 		shaped.layers[0].cables[1].curve = 0.001f; // all but straight: no longer the pool's to apply
 		Script s;
@@ -938,7 +938,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("ends a note when the block-rate envelope on its gain rests, or at note-off with none", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		Direct::State env2 = state_of(routed_sound());
 		env2.layers[0].cables[1] = {.source = matrix::Source::Env2, .target = static_cast<uint16_t>(kGainParam), .slot = 15};
 		Direct::State none = state_of(routed_sound());
@@ -959,7 +959,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("keeps a layer-wide envelope running, at its params, through a new state that keeps its pool", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		auto st = with_cables({{.source = matrix::Source::Env2, .target = static_cast<uint16_t>(kLevelParam), .slot = 1}});
 		st.layers[0].envelopes[1].scope = deluge::plugin::ModScope::Layer;
 		Script s;
@@ -1025,7 +1025,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("runs four notes in one bank as each note alone, lane by lane", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		// Per-note modulation that differs by lane: velocity and a part LFO onto the cutoff, ENV 2 onto the gain
 		const auto st = with_cables({{.source = matrix::Source::Velocity, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
 		                             {.source = matrix::Source::Lfo2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 2},
@@ -1060,7 +1060,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("moves a part LFO through a held note, and restarts it when a new state changes its kind", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const matrix::Cable lfo{.source = matrix::Source::Lfo2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1};
 		const auto st = with_cables({lfo});
 		const auto at_rate = [&](float hz) {
@@ -1092,7 +1092,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("keeps a layer LFO running through a new state that keeps its pool", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st = with_cables({{.source = matrix::Source::Lfo1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script s;
 		s[0] = {param(WarpParam::Cutoff, 800.f), own(kDepthParam + 1, 0.3f), own(kLfoRateParam, 0.7f), note_on(0, 1, 60)};
@@ -1107,7 +1107,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("lets the host modulate a macro and a depth as it modulates any param", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const auto st = with_cables({{.source = matrix::Source::Macro1, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1}});
 		Script set;
 		set[0] = {param(WarpParam::Cutoff, 200.f), own(kDepthParam + 1, 0.5f), own(kMacroParam, 0.75f), note_on(0, 1, 60)};
@@ -1123,7 +1123,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("refuses a state with bad cables whether active or not, the state it had kept", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		Direct::State bad = state_of(routed_sound());
 		bad.layers[0].cables[0] = {.source = matrix::Source::Velocity, .target = static_cast<uint16_t>(kLfoRateParam), .slot = 0};
 		Direct idle;
@@ -1151,7 +1151,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("scales a cable by a depth cable, and spreads unison parts", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		const uint16_t transpose = static_cast<uint16_t>(WarpParam::Osc2Transpose);
 		Direct::State::Layer layer;
 		layer.engine = routed_sound();
@@ -1211,7 +1211,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("round-trips a layer's cables and LFOs by name", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		Direct::State st = state_of(routed_sound());
 		const uint16_t cutoff = static_cast<uint16_t>(WarpParam::Cutoff);
 		st.layers[0].cables[1] = {.source = matrix::Source::Lfo1, .target = cutoff, .slot = 2,
@@ -1233,7 +1233,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("round-trips a layer's envelopes by name, and refuses a kind it does not know", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		Direct::State st = state_of(routed_sound());
 		const matrix::EnvSettings want{.kind = matrix::EnvKind::Ahd,
 		                           .scope = deluge::plugin::ModScope::Layer,
@@ -1283,7 +1283,7 @@ describe modern_instrument("the modern instrument", ${
 	});
 
 	it("refuses cables it cannot name or the matrix refuses", _ {
-		namespace mf = deluge::instruments::modern::audio::matrix;
+		namespace matrix = deluge::instruments::modern::audio::matrix;
 		using deluge::serialization::Value;
 		const auto cable = [](std::string_view source, std::string_view target, std::string_view slot) {
 			auto v = Value::make_map();

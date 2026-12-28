@@ -33,7 +33,6 @@
 
 #include <cstring>
 
-import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.instrument;
 
 namespace {

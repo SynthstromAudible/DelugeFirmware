@@ -43,15 +43,15 @@ import deluge.instruments.modern.state;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 namespace effects = deluge::effects;
 namespace serialization = deluge::serialization;
 using SvfFx = effects::kinds::SvfFx<TestHost>;
 using StringFx = effects::kinds::StringFx<TestHost>;
 
-[[nodiscard]] sfp::WarpSound saw() {
-	sfp::WarpSound s;
+[[nodiscard]] pool::WarpSound saw() {
+	pool::WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW, .slots = {}};
 	return s;
 }
@@ -90,7 +90,7 @@ using StringFx = effects::kinds::StringFx<TestHost>;
 [[nodiscard]] Direct::State sine_with_slots(std::initializer_list<effects::SlotState> slots) {
 	Direct::State s = with_slots(slots);
 	s.layers[0].engine = [] {
-		sfp::WarpSound w;
+		pool::WarpSound w;
 		w.osc[0] = {.shape = warp::Shape::SINE, .slots = {}};
 		return w;
 	}();
@@ -227,7 +227,7 @@ describe slots("a modern layer's post-sum slot chain", ${
 		// crossfade the output drops to nothing at the block edge
 		Direct::State before = with_slots({slot(1, "deluge.fx.svf")});
 		before.layers[0].engine = [] {
-			sfp::WarpSound s;
+			pool::WarpSound s;
 			s.osc[0] = {.shape = warp::Shape::SINE, .slots = {}};
 			return s;
 		}();

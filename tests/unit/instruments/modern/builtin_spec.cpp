@@ -1,4 +1,4 @@
-// The float instrument on the built-in wavetables through the CLAP adapter, as a desktop DAW hosts it: no
+// The modern instrument on the built-in wavetables through the CLAP adapter, as a desktop DAW hosts it: no
 // deluge.resources, so its leases go to the shared provider the plugin registers. Silent until a table's build has
 // run, then the table, for warp (flat and rotating) and for a Wavetable FM operator.
 
@@ -39,7 +39,7 @@ import deluge.instruments.modern.state;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 namespace res = deluge::plugin::resources;
 
@@ -85,7 +85,7 @@ struct Recording final : plugin::ResourceService {
 	std::vector<std::string> paths;
 };
 
-/// A desktop DAW's plugin: the float instrument over warp and Wavetable FM behind CLAP, its host without
+/// A desktop DAW's plugin: the modern instrument over warp and Wavetable FM behind CLAP, its host without
 /// deluge.resources, the provider registered as the fallback before the plugin is made.
 struct DawRig {
 	explicit DawRig(const BothState& state) {
@@ -141,7 +141,7 @@ struct DawRig {
 /// A warp layer, osc 1 @p shape on @p path (osc 2's level stays 0).
 [[nodiscard]] BothState warp_on(std::string_view path, warp::Shape shape = warp::Shape::WAVETABLE) {
 	BothState s;
-	sfp::WarpSound sound;
+	pool::WarpSound sound;
 	sound.osc[0].shape = shape;
 	s.layers[0].engine = sound;
 	s.layers[0].wavetables[0].set(path);
@@ -204,8 +204,8 @@ describe builtin("the modern instrument on the built-in wavetables, through a DA
 
 	it("plays a Wavetable FM operator on builtin:vowels at its read rate", _ {
 		BothState s;
-		sfp::WfmSound sound;
-		sound.ops[0].shape = sfp::WfmShape::Wavetable; // op 1 the only one heard (the others' outputs are 0)
+		pool::WfmSound sound;
+		sound.ops[0].shape = pool::WfmShape::Wavetable; // op 1 the only one heard (the others' outputs are 0)
 		s.layers[0].engine = sound;
 		s.layers[0].wavetables[0].set("builtin:vowels");
 		DawRig rig{s};
@@ -220,7 +220,7 @@ describe builtin("the modern instrument on the built-in wavetables, through a DA
 
 	it("gives a new layer's built-ins without any paths set", _ {
 		BothState s;
-		sfp::WarpSound sound;
+		pool::WarpSound sound;
 		sound.osc[0].shape = warp::Shape::WAVETABLE; // the new layer's builtin:sine-saw
 		s.layers[0].engine = sound;
 		DawRig rig{s};

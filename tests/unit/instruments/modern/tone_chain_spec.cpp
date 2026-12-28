@@ -36,7 +36,7 @@ import deluge.instruments.modern.state;
 namespace {
 using namespace deluge::instruments::modern::audio::rows;
 using namespace deluge::instruments::modern::state;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 
 constexpr std::size_t kBlock = 64;
 constexpr std::size_t kBlocks = 24;
@@ -74,14 +74,14 @@ template <class Row, class OldChain>
 	const auto values = defaults<Row>();
 	const typename Row::Shared shared = Row::shared_for(sound, values, rc);
 	const auto program = deluge::dsp::fp::adsr(300.f, 2000.f, 0.6f, 1500.f, {});
-	sfp::OwnedPool<typename Row::Chain, 8, kBlock> tone{Row::costs_for(sound)};
-	sfp::OwnedPool<OldChain, 8, kBlock> old{Row::costs_for(sound)};
+	pool::OwnedPool<typename Row::Chain, 8, kBlock> tone{Row::costs_for(sound)};
+	pool::OwnedPool<OldChain, 8, kBlock> old{Row::costs_for(sound)};
 	tone.set_shared(shared);
 	tone.set_settings(Row::settings_for(sound, program, rc));
-	old.set_shared({std::get<0>(shared), sfp::SvfStage::Shared{}, sfp::AmpStage::Shared{}});
+	old.set_shared({std::get<0>(shared), pool::SvfStage::Shared{}, pool::AmpStage::Shared{}});
 	old.set_settings(
-	    {sfp::NoSettings{}, sfp::NoSettings{},
-		 sfp::AmpStage::SettingsT{.program = deluge::dsp::fp::Envelope::coefficients({.program = program})}});
+	    {pool::NoSettings{}, pool::NoSettings{},
+		 pool::AmpStage::SettingsT{.program = deluge::dsp::fp::Envelope::coefficients({.program = program})}});
 	std::vector<uint32_t> voices;
 	std::vector<float> left(kBlocks * kBlock, 0.f);
 	std::vector<float> right(kBlocks * kBlock, 0.f);
@@ -95,7 +95,7 @@ template <class Row, class OldChain>
 				continue;
 			}
 			if (e.note > 0.f) {
-				const sfp::NoteOn on{.note = e.note, .velocity = 1.f, .offset = e.at};
+				const pool::NoteOn on{.note = e.note, .velocity = 1.f, .offset = e.at};
 				voices.push_back(old_chain ? old.note_on(on, static_cast<uint32_t>(voices.size() + 1))
 				                           : tone.note_on(on, static_cast<uint32_t>(voices.size() + 1)));
 			}
@@ -108,7 +108,7 @@ template <class Row, class OldChain>
 		}
 		const auto l = std::span{left}.subspan(b * kBlock, kBlock);
 		const auto r = std::span{right}.subspan(b * kBlock, kBlock);
-		const auto gain = [](const auto&) { return sfp::StereoGain{.left = 1.f, .right = 1.f}; };
+		const auto gain = [](const auto&) { return pool::StereoGain{.left = 1.f, .right = 1.f}; };
 		if (old_chain) {
 			old.render_into(
 			    kBlock,
@@ -133,10 +133,10 @@ template <class Row, class OldChain>
 describe tone_chain("the rows' tone chains at NONE and SVF_AMP", ${
 	it("render the warp voice as WarpVoiceChain did, bit for bit, through the pool", _ {
 		WarpRow::prepare();
-		sfp::WarpSound s;
-		s.osc[0].slots[0] = sfp::WarpSlotSound{.mode = deluge::dsp::fp::warp::Mode::FM_PHASE};
-		const std::vector<float> tone = render<WarpRow, sfp::WarpVoiceChain>(s, false);
-		const std::vector<float> old = render<WarpRow, sfp::WarpVoiceChain>(s, true);
+		pool::WarpSound s;
+		s.osc[0].slots[0] = pool::WarpSlotSound{.mode = deluge::dsp::fp::warp::Mode::FM_PHASE};
+		const std::vector<float> tone = render<WarpRow, pool::WarpVoiceChain>(s, false);
+		const std::vector<float> old = render<WarpRow, pool::WarpVoiceChain>(s, true);
 		expect(tone).to_equal(old);
 		float peak = 0.f;
 		for (const float y : tone) {
@@ -147,9 +147,9 @@ describe tone_chain("the rows' tone chains at NONE and SVF_AMP", ${
 
 	it("render the WFM voice as WfmVoiceChain did, bit for bit, through the pool", _ {
 		WfmRow::prepare();
-		const sfp::WfmSound s{};
-		const std::vector<float> tone = render<WfmRow, sfp::WfmVoiceChain>(s, false);
-		const std::vector<float> old = render<WfmRow, sfp::WfmVoiceChain>(s, true);
+		const pool::WfmSound s{};
+		const std::vector<float> tone = render<WfmRow, pool::WfmVoiceChain>(s, false);
+		const std::vector<float> old = render<WfmRow, pool::WfmVoiceChain>(s, true);
 		expect(tone).to_equal(old);
 		float peak = 0.f;
 		for (const float y : tone) {

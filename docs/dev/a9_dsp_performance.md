@@ -1133,9 +1133,9 @@ voice-sample at n = 128, mean ± sd:
 ## Float voice pool
 
 `float_pool` list (`docs/dev/device_benchmarking.md`): the float voice slice's BLEP voice (BLEP saw → LP SVF → envelope
-amplifier) as pool stages through `fp::VoicePool`, every part held in sustain on one program, the pool writing every
-part's block values (an increment's reciprocal, the SVF's tan) inside the timed region. Cycles per voice-sample (the
-churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
+amplifier) as pool stages through `audio::pool::VoicePool`, every part held in sustain on one program, the pool writing
+every part's block values (an increment's reciprocal, the SVF's tan) inside the timed region. Cycles per voice-sample
+(the churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
 
 | case | n = 32 | n = 64 | n = 128 |
 |---|---|---|---|
@@ -2361,10 +2361,10 @@ The `wfm` list was then cut to the probe's recipes at 1 and 4 parts (the figures
 
 ### The pool's costs (T10)
 
-The Wavetable FM voice (operators, SVF, amplifier) through `fp::VoicePool` held at 1, 2 and 4 parts (`WfmPoolCase`):
-each recipe adds one thing over the one before, so the bank cost tables are differences. `wfm` list, one image (chunk
-16), three rounds, 2026-12-04, cycles per voice-sample at n = 128 (medians, spreads under 0.2 %; captures
-`.superpowers/estate/bench/wfm-pool/`):
+The Wavetable FM voice (operators, SVF, amplifier) through `audio::pool::VoicePool` held at 1, 2 and 4 parts
+(`WfmPoolCase`): each recipe adds one thing over the one before, so the bank cost tables are differences. `wfm` list,
+one image (chunk 16), three rounds, 2026-12-04, cycles per voice-sample at n = 128 (medians, spreads under 0.2 %;
+captures `.superpowers/estate/bench/wfm-pool/`):
 
 | case | 1 part | 2 parts | 4 parts |
 |---|---:|---:|---:|
@@ -2589,7 +2589,7 @@ medians of three runs of one image, n = 128, cycles per voice-sample; the runs a
 
 Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay_feedback_chain_digital` 12.39.
 
--  - **The tone chain costs a little with nothing chosen:** 2.22, 1.91 and 1.20 cycles per voice-sample over today's
+- **The tone chain costs a little with nothing chosen:** 2.22, 1.91 and 1.20 cycles per voice-sample over today's
   chain at 1, 2 and 4 parts, apart from the runs' spread but within what code placement moves between images (today's
   chain itself read 608 to 615 for one part across this list's images). The shaper is block-only, so on NONE it returns
   at once; what is left is the filter/amp's larger stage state in the fused tail and its per-block dispatch.
@@ -2608,7 +2608,7 @@ Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay
   PARABOLIC (arithmetic only) the least, the folds (a Hermite read of four points a sample) the most; at four parts the
   folds and TABLE are the dearest per voice (58 to 61). One part and two now run sample lanes (below), which costs
   less.
--  - `audio::pool::tone_costs` books each row's tone from these: the chain's own, then the kind's at each width's chosen
+- `audio::pool::tone_costs` books each row's tone from these: the chain's own, then the kind's at each width's chosen
   layout (`shaper_costs`: `kToneShaperSampleCosts` or `kToneShaperCosts`, as `kShaperSampleLaned` says) and the path's
   (`kToneFilterAmpCosts`), each case less `fp_tone_plain_N` times its parts
   (`src/instruments/modern/audio/pool/tone.cppm`), added by `WarpRow::costs_for` and `WfmRow::costs_for`. A

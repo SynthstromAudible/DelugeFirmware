@@ -34,7 +34,7 @@ import deluge.instruments.modern.audio.pool;
 
 namespace wfm_test {
 
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace wt = deluge::dsp::fp::wavetable;
 using deluge::dsp::f32;
 
@@ -53,18 +53,18 @@ struct RefOp {
 
 /// The reference voice: its operators and grid.
 struct RefVoice {
-	std::array<RefOp, sfp::kWfmOps> ops{};
-	sfp::CellMask phase_cells{};
-	sfp::CellMask position_cells{};
-	std::array<std::array<f32, sfp::kWfmOps>, sfp::kWfmOps> phase_depth{};    ///< [from][to], 0 to 1.
-	std::array<std::array<f32, sfp::kWfmOps>, sfp::kWfmOps> position_depth{}; ///< [from][to], −1 to 1.
+	std::array<RefOp, pool::kWfmOps> ops{};
+	pool::CellMask phase_cells{};
+	pool::CellMask position_cells{};
+	std::array<std::array<f32, pool::kWfmOps>, pool::kWfmOps> phase_depth{};    ///< [from][to], 0 to 1.
+	std::array<std::array<f32, pool::kWfmOps>, pool::kWfmOps> position_depth{}; ///< [from][to], −1 to 1.
 };
 
 /// Operator @p op 's read at @p phase and frame position @p y.
 [[nodiscard]] inline f32 read_op(const RefOp& op, uint32_t phase, f32 y) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 	if (op.sine) {
-		return sfp::wfm::sine_read<f32>(phase);
+		return pool::wfm::sine_read<f32>(phase);
 	}
 	if (op.table == nullptr) {
 		return 0.f;
@@ -80,18 +80,18 @@ struct RefVoice {
 /// @p v 's mix at the render rate for @p samples samples: Σ s·output over the active operators, in index order.
 [[nodiscard]] inline std::vector<f32> render_reference(const RefVoice& v, std::size_t samples) {
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
-	std::array<bool, sfp::kWfmOps> on{};
-	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+	std::array<bool, pool::kWfmOps> on{};
+	for (std::size_t k = 0; k < pool::kWfmOps; ++k) {
 		on[k] = v.ops[k].on;
 	}
-	const sfp::WfmTopology t = sfp::compile_topology(on, v.phase_cells, v.position_cells);
-	std::array<uint32_t, sfp::kWfmOps> phase{};
-	std::array<f32, sfp::kWfmOps> level{};  // s, latest
-	std::array<f32, sfp::kWfmOps> before{}; // s, one older
+	const pool::WfmTopology t = pool::compile_topology(on, v.phase_cells, v.position_cells);
+	std::array<uint32_t, pool::kWfmOps> phase{};
+	std::array<f32, pool::kWfmOps> level{};  // s, latest
+	std::array<f32, pool::kWfmOps> before{}; // s, one older
 	std::vector<f32> mix(samples, 0.f);
 	for (std::size_t n = 0; n < samples; ++n) {
 		f32 sum = 0.f;
-		for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+		for (std::size_t k = 0; k < pool::kWfmOps; ++k) {
 			if (!t.active[k]) {
 				continue;
 			}
@@ -99,19 +99,19 @@ struct RefVoice {
 			f32 pm = 0.f;
 			f32 pp = 0.f;
 			for (std::size_t q = 0; q < t.input_count[k]; ++q) {
-				const sfp::WfmInput& in = t.inputs[k][q];
+				const pool::WfmInput& in = t.inputs[k][q];
 				// level[from] is this sample's when from < k (already rendered), the last sample's otherwise
-				const f32 s = in.self ? sfp::wfm::self_level(level[in.from], before[in.from]) : level[in.from];
+				const f32 s = in.self ? pool::wfm::self_level(level[in.from], before[in.from]) : level[in.from];
 				const f32 send = s * v.ops[in.from].mod;
 				if (in.phase) {
-					pm = pm + (sfp::wfm::phase_depth(v.phase_depth[in.from][k]) * send);
+					pm = pm + (pool::wfm::phase_depth(v.phase_depth[in.from][k]) * send);
 				}
 				if (in.position) {
 					pp = pp + (v.position_depth[in.from][k] * send);
 				}
 			}
-			const f32 y = sfp::wfm::clamp_position(op.position + pp);
-			const f32 raw = read_op(op, phase[k] + sfp::wfm::phase_offset(pm), y);
+			const f32 y = pool::wfm::clamp_position(op.position + pp);
+			const f32 raw = read_op(op, phase[k] + pool::wfm::phase_offset(pm), y);
 			const f32 e = op.env.empty() ? 1.f : op.env[n];
 			before[k] = level[k];
 			level[k] = raw * e;

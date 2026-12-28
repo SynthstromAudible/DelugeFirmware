@@ -23,7 +23,7 @@ module;
 #include "plugin/types/resource.h"
 
 /// @file
-/// @brief The float instrument's resonator engine row: an exciter into a resonator per voice (the FIR string first),
+/// @brief The modern instrument's resonator engine row: an exciter into a resonator per voice (the FIR string first),
 /// its lines in the pool's slots, then the shaper and the filter/amp.
 export module deluge.instruments.modern.audio.rows:resonator;
 

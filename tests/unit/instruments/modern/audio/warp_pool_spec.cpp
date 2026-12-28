@@ -15,8 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The warp voice through fp::VoicePool against each part alone: the warp source and SVF (no runs) bit for bit in any
-// packing; with the envelope amplifier within a share of the part's peak, its packing gain error.
+// The warp voice through audio::pool::VoicePool against each part alone: the warp source and SVF (no runs) bit for bit
+// in any packing; with the envelope amplifier within a share of the part's peak, its packing gain error.
 
 #include "pool_harness.h"
 

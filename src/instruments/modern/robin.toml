@@ -1,4 +1,5 @@
 # The modern instrument. Its public state, which its render tier (audio/) and its glue both import.
+# text: the plugin types' headers it includes import number_format.
 [library.instruments_modern_state]
 use = ["app_warnings", "library_warnings"]
 sources = ["state.cppm"]

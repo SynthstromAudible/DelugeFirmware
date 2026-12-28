@@ -51,7 +51,7 @@ namespace {
 using namespace deluge::instruments::modern::audio::rows;
 using namespace deluge::instruments::modern::codec;
 using namespace deluge::instruments::modern::state;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace dfp = deluge::dsp::fp;
 using deluge::dsp::f32;
 
@@ -70,11 +70,11 @@ void set(std::vector<float>& values, std::size_t op, WfmOpParam p, float v) {
 }
 
 /// A sound with every operator on, the odd ones wavetables (no table), a few cells.
-[[nodiscard]] sfp::WfmSound busy_sound() {
-	sfp::WfmSound s;
-	for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+[[nodiscard]] pool::WfmSound busy_sound() {
+	pool::WfmSound s;
+	for (std::size_t k = 0; k < pool::kWfmOps; ++k) {
 		s.ops[k].on = true;
-		s.ops[k].shape = k % 2 == 1 ? sfp::WfmShape::Wavetable : sfp::WfmShape::Sine;
+		s.ops[k].shape = k % 2 == 1 ? pool::WfmShape::Wavetable : pool::WfmShape::Sine;
 	}
 	s.ops[4].fixed = true;
 	s.phase_cells[1][0] = true;
@@ -100,7 +100,7 @@ template <class Bank>
 template <std::size_t N>
 [[nodiscard]] std::size_t bank_differs() {
 	using PN = deluge::dsp::Pack<float, N>;
-	const sfp::WfmSound s = busy_sound();
+	const pool::WfmSound s = busy_sound();
 	const WfmRow::Shared shared = WfmRow::shared_for(s, defaults(), kContext);
 	const std::array<PartInput, 4> all{PartInput{.on = {.note = 36.f}}, PartInput{.on = {.note = 61.f}, .tuning = 0.3f},
 	                                   PartInput{.on = {.note = 79.f}},
@@ -111,7 +111,7 @@ template <std::size_t N>
 		parts[l] = all[l * (4 / N)];
 		lanes[l] = defaults();
 		const auto t = static_cast<float>(l * (4 / N)) / 3.f;
-		for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+		for (std::size_t k = 0; k < pool::kWfmOps; ++k) {
 			set(lanes[l], k, WfmOpParam::Coarse, 1.f + (3.f * t) + static_cast<float>(k));
 			set(lanes[l], k, WfmOpParam::Fine, -0.5f + t);
 			set(lanes[l], k, WfmOpParam::Detune, 20.f * t);
@@ -146,15 +146,15 @@ template <std::size_t N>
 }
 
 /// The stage's block for one part at @p values.
-[[nodiscard]] sfp::WfmStage::BlockT<f32> stage_block(const sfp::WfmSound& s, std::span<const float> values,
-                                                     const PartInput& part) {
+[[nodiscard]] pool::WfmStage::BlockT<f32> stage_block(const pool::WfmSound& s, std::span<const float> values,
+                                                      const PartInput& part) {
 	const WfmRow::Shared shared = WfmRow::shared_for(s, values, kContext);
 	WfmRow::Blocks b{};
 	WfmRow::controls<float>(shared, values, std::span<const PartInput, 1>{&part, 1}, kContext, b);
 	return std::get<0>(b);
 }
 
-[[nodiscard]] bool finite_block(const sfp::WfmStage::BlockT<f32>& b) {
+[[nodiscard]] bool finite_block(const pool::WfmStage::BlockT<f32>& b) {
 	bool ok = true;
 	for (const auto& o : b.op) {
 		for (const f32 x : {o.row_bytes, o.gain, o.position, o.out, o.mod, o.attack, o.decay, o.sustain, o.release}) {
@@ -163,8 +163,8 @@ template <std::size_t N>
 		ok = ok && o.position >= 0.f && o.position <= 1.f && o.out >= 0.f && o.out <= 1.f && o.sustain >= 0.f
 		     && o.sustain <= 1.f;
 	}
-	for (std::size_t j = 0; j < sfp::kWfmOps; ++j) {
-		for (std::size_t i = 0; i < sfp::kWfmOps; ++i) {
+	for (std::size_t j = 0; j < pool::kWfmOps; ++j) {
+		for (std::size_t i = 0; i < pool::kWfmOps; ++i) {
 			ok = ok && std::isfinite(b.phase_depth[j][i]) && std::isfinite(b.position_depth[j][i]);
 		}
 	}
@@ -214,18 +214,18 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		values[kWfmLpgDecay] = 0.6f;
 		values[kWfmCutoff] = 1200.f;
 		values[kWfmResonance] = 3.f;
-		sfp::WfmSound lpg = busy_sound();
-		lpg.tone.filter_amp = sfp::FilterAmpPath::LpgStrike;
+		pool::WfmSound lpg = busy_sound();
+		lpg.tone.filter_amp = pool::FilterAmpPath::LpgStrike;
 		const WfmRow::Shared shared = WfmRow::shared_for(lpg, values, kContext);
 		const PartInput part{.on = {.note = 60.f}, .tuning = 0.5f};
 		WfmRow::Blocks blocks{};
 		WfmRow::controls<float>(shared, values, std::span<const PartInput, 1>{&part, 1}, kContext, blocks);
-		sfp::ShaperStage::BlockT<float> shaper{};
-		sfp::FilterAmpStage::BlockT<float> filter_amp{};
+		pool::ShaperStage::BlockT<float> shaper{};
+		pool::FilterAmpStage::BlockT<float> filter_amp{};
 		const float pitch = 440.f * std::exp2((60.5f - 69.f) / 12.f) / kContext.sample_rate;
-		sfp::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
+		pool::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
 		                         .decay = 0.6f, .pitch = pitch},
-		                        kContext.sample_rate, sfp::FilterAmpPath::LpgStrike, shaper, filter_amp);
+		                        kContext.sample_rate, pool::FilterAmpPath::LpgStrike, shaper, filter_amp);
 		expect(std::get<1>(blocks).amount).to_equal(shaper.amount);
 		const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
 		expect(deluge::test::filter_amp_is(std::get<2>(blocks), filter_amp, bits)).to_equal(true);
@@ -236,19 +236,19 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		const deluge::serialization::Value* none = nullptr;
 		expect(old.find("shaper")).to_equal(none);
 		expect(old.find("filterAmp")).to_equal(none);
-		sfp::WfmSound plain{};
+		pool::WfmSound plain{};
 		expect(RowCodec<WfmRow>::decode(old, plain)).to_equal(true);
-		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
-		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SvfAmp));
-		sfp::WfmSound toned = busy_sound();
-		toned.tone = {.shaper = sfp::ShaperKind::Table, .filter_amp = sfp::FilterAmpPath::LpgStrike};
-		sfp::WfmSound back{};
+		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(pool::ShaperKind::None));
+		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(pool::FilterAmpPath::SvfAmp));
+		pool::WfmSound toned = busy_sound();
+		toned.tone = {.shaper = pool::ShaperKind::Table, .filter_amp = pool::FilterAmpPath::LpgStrike};
+		pool::WfmSound back{};
 		expect(RowCodec<WfmRow>::decode(RowCodec<WfmRow>::encode(toned), back)).to_equal(true);
-		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Table));
-		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
+		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(pool::ShaperKind::Table));
+		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(pool::FilterAmpPath::LpgStrike));
 		const WfmRow::Shared shared = WfmRow::shared_for(toned, defaults(), kContext);
-		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(sfp::ShaperKind::Table));
-		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
+		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(pool::ShaperKind::Table));
+		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(pool::FilterAmpPath::LpgStrike));
 	});
 
 	it("builds a bank's controls as each part's, lane by lane", _ {
@@ -281,17 +281,17 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 		set(v, 1, WfmOpParam::Coarse, 32.f);
 		set(v, 1, WfmOpParam::Fine, 1.f);
 		const PartInput part{.on = {.note = 127.f}};
-		sfp::WfmSound s = busy_sound();
+		pool::WfmSound s = busy_sound();
 		static const std::vector<int16_t> samples(dfp::wavetable::table_samples(2), 0);
 		static const dfp::wavetable::View view{.samples = samples.data(), .frames = 2, .gain = {}};
 		s.ops[1].table = &view;
-		const sfp::WfmStage::BlockT<f32> b = stage_block(s, v, part);
+		const pool::WfmStage::BlockT<f32> b = stage_block(s, v, part);
 		expect(static_cast<double>(b.op[1].inc)).to_be_less_than((0.45 * 4294967296.0) + 1.0);
-		expect(b.op[1].band_index).to_equal(static_cast<uint32_t>(sfp::WfmStage::band_for(0.45f / 2.f)));
+		expect(b.op[1].band_index).to_equal(static_cast<uint32_t>(pool::WfmStage::band_for(0.45f / 2.f)));
 		const WfmRow::Shared shared = WfmRow::shared_for(s, v, kContext);
-		sfp::WfmStage::StateT<f32> state{};
+		pool::WfmStage::StateT<f32> state{};
 		std::vector<f32> io(128);
-		sfp::WfmStage::render_block<f32>(std::get<0>(shared), {}, b, state, std::span<f32>{io});
+		pool::WfmStage::render_block<f32>(std::get<0>(shared), {}, b, state, std::span<f32>{io});
 		bool finite = true;
 		for (const f32 x : io) {
 			finite = finite && std::isfinite(x);
@@ -300,22 +300,22 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 	});
 
 	it("saves and reads its sound", _ {
-		const sfp::WfmSound s = busy_sound();
-		sfp::WfmSound back;
+		const pool::WfmSound s = busy_sound();
+		pool::WfmSound back;
 		expect(RowCodec<WfmRow>::decode(RowCodec<WfmRow>::encode(s), back)).to_equal(true);
 		expect(back.ops[4].fixed).to_equal(true);
-		expect(static_cast<int>(back.ops[3].shape)).to_equal(static_cast<int>(sfp::WfmShape::Wavetable));
+		expect(static_cast<int>(back.ops[3].shape)).to_equal(static_cast<int>(pool::WfmShape::Wavetable));
 		expect(back.phase_cells[2][2]).to_equal(true);
 		expect(back.position_cells[3][1]).to_equal(true);
 		expect(back.phase_cells[0][1]).to_equal(false);
 		auto bad = deluge::serialization::Value::make_map();
 		bad.set("ops", deluge::serialization::Value::make_text(std::string{"no"}));
-		sfp::WfmSound kept;
+		pool::WfmSound kept;
 		expect(RowCodec<WfmRow>::decode(bad, kept)).to_equal(false);
 	});
 
 	it("reads a table only for an operator that is on and a wavetable", _ {
-		sfp::WfmSound s = busy_sound();
+		pool::WfmSound s = busy_sound();
 		s.ops[5].on = false;
 		expect(WfmRow::reads_table(s, 1)).to_equal(true);
 		expect(WfmRow::reads_table(s, 0)).to_equal(false);
@@ -324,28 +324,28 @@ describe wfm_row_spec_body("the Wavetable FM engine row", ${
 	});
 
 	it("books a tone's measured cost over the sound's", _ {
-		const sfp::WfmSound plain = busy_sound();
-		sfp::WfmSound toned = plain;
-		toned.tone = {.shaper = sfp::ShaperKind::Fold, .filter_amp = sfp::FilterAmpPath::LpgStrike};
-		const sfp::CostTable a = WfmRow::costs_for(plain);
-		const sfp::CostTable b = WfmRow::costs_for(toned);
-		const sfp::CostTable chain = sfp::tone_costs(sfp::ToneSound{});
-		const sfp::CostTable extra = sfp::tone_costs(toned.tone);
+		const pool::WfmSound plain = busy_sound();
+		pool::WfmSound toned = plain;
+		toned.tone = {.shaper = pool::ShaperKind::Fold, .filter_amp = pool::FilterAmpPath::LpgStrike};
+		const pool::CostTable a = WfmRow::costs_for(plain);
+		const pool::CostTable b = WfmRow::costs_for(toned);
+		const pool::CostTable chain = pool::tone_costs(pool::ToneSound{});
+		const pool::CostTable extra = pool::tone_costs(toned.tone);
 		expect(extra.poly4).to_be_greater_than(chain.poly4);
 		expect(b.poly4).to_be_within(1e-3f).of(a.poly4 + (extra.poly4 - chain.poly4));
 		expect(b.mono).to_be_within(1e-3f).of(a.mono + (extra.mono - chain.mono));
 	});
 
 	it("books more for a moving operator than a held one, and 2× for any cell", _ {
-		sfp::WfmSound additive;
+		pool::WfmSound additive;
 		additive.phase_cells = {};
-		sfp::WfmSound fm;
-		sfp::WfmSound moving = fm;
-		moving.ops[0].shape = sfp::WfmShape::Wavetable;
+		pool::WfmSound fm;
+		pool::WfmSound moving = fm;
+		moving.ops[0].shape = pool::WfmShape::Wavetable;
 		moving.position_cells[1][0] = true;
-		const sfp::CostTable a = WfmRow::costs_for(additive);
-		const sfp::CostTable f = WfmRow::costs_for(fm);
-		const sfp::CostTable m = WfmRow::costs_for(moving);
+		const pool::CostTable a = WfmRow::costs_for(additive);
+		const pool::CostTable f = WfmRow::costs_for(fm);
+		const pool::CostTable m = WfmRow::costs_for(moving);
 		expect(f.poly4).to_be_greater_than(a.poly4);
 		expect(m.poly4).to_be_greater_than(f.poly4);
 		expect(f.mono).to_be_greater_than(a.mono);

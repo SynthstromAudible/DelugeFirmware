@@ -15,9 +15,9 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The BLEP voice through fp::VoicePool against each part rendered alone. Without the envelope (no runs) every part is
-// its solo bit for bit in any packing; a part alone in a Mono bank is, with it; in any packing with it, a part is
-// within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
+// The BLEP voice through audio::pool::VoicePool against each part rendered alone. Without the envelope (no runs) every
+// part is its solo bit for bit in any packing; a part alone in a Mono bank is, with it; in any packing with it, a part
+// is within kBound of its solo, since a bank splits its envelopes at the least run of its lanes.
 
 #include "pool_fake_chain.h"
 #include "pool_harness.h"

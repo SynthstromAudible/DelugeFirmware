@@ -1,4 +1,4 @@
-// A host for the float instrument's specs, driven directly or through CLAP's ABI: a scripted budget, counted
+// A host for the modern instrument's specs, driven directly or through CLAP's ABI: a scripted budget, counted
 // allocations, an in-memory resource map, a voice clock; and a runner that plays a list of blocks through either.
 
 #pragma once
@@ -196,7 +196,7 @@ struct DirectRig {
 	uint8_t view_layer = 0;             ///< The layer it watches.
 };
 
-/// @brief The float instrument over the warp and Wavetable FM rows.
+/// @brief The modern instrument over the warp and Wavetable FM rows.
 using WarpWfm = Instrument<TestHost, WarpRow, WfmRow>;
 
 /// @brief The direct path over the warp and Wavetable FM rows.

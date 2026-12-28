@@ -1,4 +1,4 @@
-// The float instrument's wavetables: leased by path, silent until the host's view is ready, held as long as the
+// The modern instrument's wavetables: leased by path, silent until the host's view is ready, held as long as the
 // generation that leased them, and released when it is freed.
 
 #include "plugin/events.h"
@@ -33,7 +33,7 @@ import deluge.instruments.modern.state;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 
 [[nodiscard]] const deluge::dsp::fp::wavetable::View* table64() {
@@ -44,7 +44,7 @@ namespace warp = deluge::dsp::fp::warp;
 /// Osc 1 the flat wavetable shape on @p path; osc 2 silent (its level param stays 0).
 [[nodiscard]] Direct::State table_state(std::string_view path) {
 	Direct::State s;
-	sfp::WarpSound sound;
+	pool::WarpSound sound;
 	sound.osc[0].shape = warp::Shape::WAVETABLE;
 	s.layers[0].engine = sound;
 	s.layers[0].wavetables[0].set(path);
@@ -68,9 +68,9 @@ namespace warp = deluge::dsp::fp::warp;
 	WarpRow::prepare();
 	const RowContext rc{.sample_rate = 44100.f, .max_block = kBlock};
 	const auto values = defaults();
-	sfp::WarpSound sound;
+	pool::WarpSound sound;
 	sound.osc[0].shape = warp::Shape::WAVETABLE;
-	sfp::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(sound)};
+	pool::OwnedPool<WarpRow::Chain, 8, kBlock> pool{WarpRow::costs_for(sound)};
 	WarpRow::Shared shared = WarpRow::shared_for(sound, values, rc);
 	pool.set_shared(shared);
 	pool.set_settings(WarpRow::settings_for(sound, default_amp(), rc));
@@ -134,8 +134,8 @@ describe resources("the modern instrument's wavetables", ${
 
 	it("asks for a built-in at its read rate", _ {
 		Direct::State s = table_state("builtin:vowels");
-		auto& sound = std::get<sfp::WarpSound>(s.layers[0].engine);
-		sound.osc[0].slots[0] = sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OtherOsc};
+		auto& sound = std::get<pool::WarpSound>(s.layers[0].engine);
+		sound.osc[0].slots[0] = pool::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = pool::Modulator::OtherOsc};
 		DirectRig rig{s};
 		expect(rig.host.leases.size()).to_equal(std::size_t{1});
 		expect(rig.host.leases.begin()->second).to_equal(std::string{"builtin:vowels@88200"});
@@ -156,7 +156,7 @@ describe resources("the modern instrument's wavetables", ${
 
 	it("asks for a rotating table for WAVETABLE_2D, and a file without a rate", _ {
 		Direct::State s = table_state("WT/A.wav");
-		std::get<sfp::WarpSound>(s.layers[0].engine).osc[0].shape = warp::Shape::WAVETABLE_2D;
+		std::get<pool::WarpSound>(s.layers[0].engine).osc[0].shape = warp::Shape::WAVETABLE_2D;
 		DirectRig rig{s};
 		expect(rig.host.leases.begin()->second).to_equal(std::string{"WT/A.wav"});
 		expect(static_cast<int>(rig.host.kinds.begin()->second))
@@ -166,7 +166,7 @@ describe resources("the modern instrument's wavetables", ${
 	it("re-leases with the new kind when a shape moves between flat and rotating", _ {
 		DirectRig rig{table_state("WT/A.wav")};
 		Direct::State rotating = table_state("WT/A.wav");
-		std::get<sfp::WarpSound>(rotating.layers[0].engine).osc[0].shape = warp::Shape::WAVETABLE_2D;
+		std::get<pool::WarpSound>(rotating.layers[0].engine).osc[0].shape = warp::Shape::WAVETABLE_2D;
 		expect(rig.inst.set_state(rotating)).to_equal(true);
 		std::ignore = run(rig, {}, 1);
 		expect(rig.inst.set_state(rotating)).to_equal(true); // frees the flat generation
@@ -195,7 +195,7 @@ describe resources("the modern instrument's wavetables", ${
 		for (std::size_t k = 0; k < want.size(); ++k) {
 			expect(std::string{layer.wavetables[k].view()}).to_equal(std::string{want[k]});
 		}
-		expect(std::holds_alternative<sfp::WfmSound>(layer.engine)).to_equal(true);
+		expect(std::holds_alternative<pool::WfmSound>(layer.engine)).to_equal(true);
 	});
 
 	it("gives a layer that changes row the new row's built-ins, unless the value names its tables", _ {

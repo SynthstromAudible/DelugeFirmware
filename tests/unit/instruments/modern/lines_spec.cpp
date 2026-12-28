@@ -1,4 +1,4 @@
-// The float instrument shell, played directly and through CLAP's ABI (the two the same bit for bit): notes sound and
+// The modern instrument shell, played directly and through CLAP's ABI (the two the same bit for bit): notes sound and
 // end, a centred note is the bare pool's output, params land on the next block, a state lands at a block edge (the
 // pool it replaces fading for one block), layers split notes by key, memory comes and goes through the host.
 
@@ -30,7 +30,7 @@ import deluge.instruments.modern.instrument;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 
 /// The bytes per slot LineWarpRow declares: set by each case before a state.
 std::size_t g_line_bytes = 0;
@@ -47,7 +47,7 @@ using LineInstrument = Instrument<TestHost, LineWarpRow>;
 
 [[nodiscard]] LineInstrument::State line_state(uint8_t polyphony = 8) {
 	LineInstrument::State s;
-	s.layers[0].engine = sfp::WarpSound{};
+	s.layers[0].engine = pool::WarpSound{};
 	s.layers[0].polyphony = polyphony;
 	return s;
 }
@@ -64,7 +64,7 @@ struct LineRig {
 
 /// A pool's lines allocation for @p slots slots of @p stride: the slots' regions, then the line scratch.
 [[nodiscard]] constexpr std::size_t lines_of(std::size_t slots, std::size_t stride) {
-	return (slots * stride) + (sfp::kLineScratchFloats * sizeof(float));
+	return (slots * stride) + (pool::kLineScratchFloats * sizeof(float));
 }
 
 /// The host's allocations at @p where of @p bytes.

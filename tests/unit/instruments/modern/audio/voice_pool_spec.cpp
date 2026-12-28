@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// fp::VoicePool against a fake two-stage chain: the stage contract, placement, the packing invariant, release,
+// audio::pool::VoicePool against a fake two-stage chain: the stage contract, placement, the packing invariant, release,
 // retire, steals, culls and cost.
 
 #include "pool_fake_chain.h"

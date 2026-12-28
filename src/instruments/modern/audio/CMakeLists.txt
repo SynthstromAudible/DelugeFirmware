@@ -23,7 +23,7 @@ target_sources(deluge_instruments_modern_audio PUBLIC FILE_SET CXX_MODULES BASE_
                FILES ${_modules})
 deluge_library_target(deluge_instruments_modern_audio ARM)
 target_link_libraries(deluge_instruments_modern_audio PUBLIC deluge_dsp_core deluge_dsp_vector deluge_dsp_drivers
-                      deluge_dsp_fp deluge_base_contract deluge_plugin_types
+                      deluge_dsp_fp deluge_base_contract deluge_base_text deluge_base_numeric deluge_plugin_types
                       deluge_effects deluge_instruments_modern_state
                       deluge_instruments_modern_matrix)
 deluge_library_warnings(deluge_instruments_modern_audio)

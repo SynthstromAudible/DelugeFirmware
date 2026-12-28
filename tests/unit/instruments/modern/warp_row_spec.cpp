@@ -37,7 +37,7 @@ using namespace deluge::instruments::modern::audio::rows;
 using namespace deluge::instruments::modern::codec;
 using namespace deluge::instruments::modern::state;
 constexpr std::size_t kToneBlock = 64;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 using deluge::test::filter_amp_is;
 
@@ -49,11 +49,11 @@ using deluge::test::filter_amp_is;
 	return v;
 }
 
-[[nodiscard]] sfp::WarpSound sound() {
-	sfp::WarpSound s;
+[[nodiscard]] pool::WarpSound sound() {
+	pool::WarpSound s;
 	s.osc[0] = {.shape = warp::Shape::SAW,
-	            .slots = {sfp::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = sfp::Modulator::OtherOsc},
-	                      sfp::WarpSlotSound{.mode = warp::Mode::FOLD}}};
+	            .slots = {pool::WarpSlotSound{.mode = warp::Mode::FM_PHASE, .modulator = pool::Modulator::OtherOsc},
+	                      pool::WarpSlotSound{.mode = warp::Mode::FOLD}}};
 	s.osc[1] = {.shape = warp::Shape::TRIANGLE};
 	return s;
 }
@@ -63,8 +63,8 @@ void set(std::vector<float>& values, WarpParam p, float v) {
 }
 
 /// One part's warp controls: the bank form over one lane.
-[[nodiscard]] sfp::WarpPartControls controls_for(std::span<const float> values, const PartInput& part,
-                                                 const RowContext& rc) {
+[[nodiscard]] pool::WarpPartControls controls_for(std::span<const float> values, const PartInput& part,
+                                                  const RowContext& rc) {
 	return deluge::instruments::modern::audio::rows::detail::warp_controls<float>(
 	    values, std::span<const PartInput, 1>{&part, 1}, rc);
 }
@@ -88,9 +88,9 @@ template <class Bank>
 template <std::size_t N>
 [[nodiscard]] std::size_t bank_differs() {
 	using PN = deluge::dsp::Pack<float, N>;
-	sfp::WarpSound s = sound();
-	s.osc[1].slots[0] = sfp::WarpSlotSound{.mode = warp::Mode::SUPER};
-	s.osc[1].slots[1] = sfp::WarpSlotSound{.mode = warp::Mode::PW_ASYM};
+	pool::WarpSound s = sound();
+	s.osc[1].slots[0] = pool::WarpSlotSound{.mode = warp::Mode::SUPER};
+	s.osc[1].slots[1] = pool::WarpSlotSound{.mode = warp::Mode::PW_ASYM};
 	const RowContext rc{.sample_rate = 48000.f};
 	const WarpRow::Shared shared = WarpRow::shared_for(s, defaults(), rc);
 	const std::array<PartInput, 4> all{PartInput{.on = {.note = 36.f}}, PartInput{.on = {.note = 61.f}, .tuning = 0.3f},
@@ -149,7 +149,7 @@ describe warp_row("the warp engine row", ${
 	it("builds the amp program it is given into the settings, as fp::Envelope's coefficients", _ {
 		const RowContext rc{};
 		const auto program = deluge::dsp::fp::adsr(4410.f, 300.f, 0.5f, 900.f, {});
-		const auto a = std::get<2>(WarpRow::settings_for(sfp::WarpSound{}, program, rc)).program;
+		const auto a = std::get<2>(WarpRow::settings_for(pool::WarpSound{}, program, rc)).program;
 		const auto b = deluge::dsp::fp::Envelope::coefficients({.program = program});
 		expect(std::memcmp(&a, &b, sizeof a)).to_equal(0);
 	});
@@ -162,10 +162,10 @@ describe warp_row("the warp engine row", ${
 		const PartInput part{.on = {.note = 60.f, .velocity = 0.5f}};
 		WarpRow::Blocks blocks{};
 		WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&part, 1}, rc, blocks);
-		const sfp::WarpPartControls controls = controls_for(values, part, rc);
+		const pool::WarpPartControls controls = controls_for(values, part, rc);
 		expect(controls.level1).to_equal(0.25f);
 		expect(controls.slots[0][0].depth).to_equal(0.5f);
-		const auto want = sfp::WarpStage::block(std::get<0>(shared), controls);
+		const auto want = pool::WarpStage::block(std::get<0>(shared), controls);
 		expect(std::memcmp(&std::get<0>(blocks), &want, sizeof want)).to_equal(0);
 		expect(std::get<2>(blocks).gain).to_equal(1.f);
 	});
@@ -216,18 +216,18 @@ describe warp_row("the warp engine row", ${
 		set(values, WarpParam::Cutoff, 1200.f);
 		set(values, WarpParam::Resonance, 3.f);
 		const RowContext rc{.sample_rate = 48000.f};
-		sfp::WarpSound lpg = sound();
-		lpg.tone.filter_amp = sfp::FilterAmpPath::LpgFollow;
+		pool::WarpSound lpg = sound();
+		lpg.tone.filter_amp = pool::FilterAmpPath::LpgFollow;
 		const WarpRow::Shared shared = WarpRow::shared_for(lpg, values, rc);
 		const PartInput part{.on = {.note = 60.f}, .tuning = 0.5f};
 		WarpRow::Blocks blocks{};
 		WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&part, 1}, rc, blocks);
-		sfp::ShaperStage::BlockT<float> shaper{};
-		sfp::FilterAmpStage::BlockT<float> filter_amp{};
+		pool::ShaperStage::BlockT<float> shaper{};
+		pool::FilterAmpStage::BlockT<float> filter_amp{};
 		const float pitch = 440.f * std::exp2((60.5f - 69.f) / 12.f) / 48000.f;
-		sfp::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
+		pool::tone_blocks<float>({.cutoff_hz = 1200.f, .q = 3.f, .shaper_amount = 0.3f, .level = 0.8f, .colour = 0.25f,
 		                         .decay = 0.6f, .pitch = pitch},
-		                        48000.f, sfp::FilterAmpPath::LpgFollow, shaper, filter_amp);
+		                        48000.f, pool::FilterAmpPath::LpgFollow, shaper, filter_amp);
 		expect(std::get<1>(blocks).amount).to_equal(shaper.amount);
 		const auto bits = [](float x) { return std::bit_cast<uint32_t>(x); };
 		expect(filter_amp_is(std::get<2>(blocks), filter_amp, bits)).to_equal(true);
@@ -249,11 +249,11 @@ describe warp_row("the warp engine row", ${
 	});
 
 	it("builds Shared from the sound's tone", _ {
-		sfp::WarpSound s = sound();
-		s.tone = {.shaper = sfp::ShaperKind::Fold, .filter_amp = sfp::FilterAmpPath::LpgStrike};
+		pool::WarpSound s = sound();
+		s.tone = {.shaper = pool::ShaperKind::Fold, .filter_amp = pool::FilterAmpPath::LpgStrike};
 		const WarpRow::Shared shared = WarpRow::shared_for(s, defaults(), RowContext{});
-		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(sfp::ShaperKind::Fold));
-		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgStrike));
+		expect(static_cast<int>(std::get<1>(shared).kind)).to_equal(static_cast<int>(pool::ShaperKind::Fold));
+		expect(static_cast<int>(std::get<2>(shared).path)).to_equal(static_cast<int>(pool::FilterAmpPath::LpgStrike));
 	});
 
 	it("saves the tone with the sound and reads an old sound as NONE and SVF_AMP", _ {
@@ -261,16 +261,16 @@ describe warp_row("the warp engine row", ${
 		const deluge::serialization::Value* none = nullptr;
 		expect(old.find("shaper")).to_equal(none);
 		expect(old.find("filterAmp")).to_equal(none);
-		sfp::WarpSound plain{};
+		pool::WarpSound plain{};
 		expect(RowCodec<WarpRow>::decode(old, plain)).to_equal(true);
-		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::None));
-		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::SvfAmp));
-		sfp::WarpSound toned = sound();
-		toned.tone = {.shaper = sfp::ShaperKind::Crush, .filter_amp = sfp::FilterAmpPath::LpgFollow};
-		sfp::WarpSound back{};
+		expect(static_cast<int>(plain.tone.shaper)).to_equal(static_cast<int>(pool::ShaperKind::None));
+		expect(static_cast<int>(plain.tone.filter_amp)).to_equal(static_cast<int>(pool::FilterAmpPath::SvfAmp));
+		pool::WarpSound toned = sound();
+		toned.tone = {.shaper = pool::ShaperKind::Crush, .filter_amp = pool::FilterAmpPath::LpgFollow};
+		pool::WarpSound back{};
 		expect(RowCodec<WarpRow>::decode(RowCodec<WarpRow>::encode(toned), back)).to_equal(true);
-		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(sfp::ShaperKind::Crush));
-		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(sfp::FilterAmpPath::LpgFollow));
+		expect(static_cast<int>(back.tone.shaper)).to_equal(static_cast<int>(pool::ShaperKind::Crush));
+		expect(static_cast<int>(back.tone.filter_amp)).to_equal(static_cast<int>(pool::FilterAmpPath::LpgFollow));
 	});
 
 	it("keeps a re-attacked part sounding when its filter/amp path changes, held and released", _ {
@@ -281,15 +281,15 @@ describe warp_row("the warp engine row", ${
 		// switched to FOLLOW restarts its release from 0, cut over the crossfade, and ends.
 		struct Switch {
 			bool released;
-			sfp::FilterAmpPath to;
+			pool::FilterAmpPath to;
 		};
-		for (const Switch sw : {Switch{.released = false, .to = sfp::FilterAmpPath::LpgFollow},
-		                        Switch{.released = true, .to = sfp::FilterAmpPath::LpgStrike},
-		                        Switch{.released = true, .to = sfp::FilterAmpPath::LpgFollow}}) {
+		for (const Switch sw : {Switch{.released = false, .to = pool::FilterAmpPath::LpgFollow},
+		                        Switch{.released = true, .to = pool::FilterAmpPath::LpgStrike},
+		                        Switch{.released = true, .to = pool::FilterAmpPath::LpgFollow}}) {
 			const bool released = sw.released;
-			const bool to_follow = released && sw.to == sfp::FilterAmpPath::LpgFollow;
-			sfp::WarpSound s = sound();
-			sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock> pool{WarpRow::costs_for(s)};
+			const bool to_follow = released && sw.to == pool::FilterAmpPath::LpgFollow;
+			pool::WarpSound s = sound();
+			pool::OwnedPool<WarpRow::Chain, 8, kToneBlock> pool{WarpRow::costs_for(s)};
 			WarpRow::Shared shared = WarpRow::shared_for(s, values, rc);
 			pool.set_shared(shared);
 			pool.set_settings(WarpRow::settings_for(s, deluge::dsp::fp::adsr(400.f, 3000.f, 0.6f, 4000.f, {}), rc));
@@ -316,7 +316,7 @@ describe warp_row("the warp engine row", ${
 					    WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc,
 					                             blocks_of);
 				    },
-				    [](const auto&) { return sfp::StereoGain{.left = 1.f, .right = 1.f}; }, std::span{left},
+				    [](const auto&) { return pool::StereoGain{.left = 1.f, .right = 1.f}; }, std::span{left},
 				    std::span{right});
 				for (const float y : left) {
 					finite = finite && std::isfinite(y);
@@ -339,17 +339,17 @@ describe warp_row("the warp engine row", ${
 		WarpRow::prepare();
 		const auto values = defaults();
 		const RowContext rc{.sample_rate = 44100.f, .max_block = kToneBlock};
-		using Exact = sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock, sfp::NoPartState, sfp::LookAhead::Off>;
-		using Ahead = sfp::OwnedPool<WarpRow::Chain, 8, kToneBlock, sfp::NoPartState, sfp::LookAhead::On>;
+		using Exact = pool::OwnedPool<WarpRow::Chain, 8, kToneBlock, pool::NoPartState, pool::LookAhead::Off>;
+		using Ahead = pool::OwnedPool<WarpRow::Chain, 8, kToneBlock, pool::NoPartState, pool::LookAhead::On>;
 		struct Case {
-			sfp::FilterAmpPath from;
-			sfp::FilterAmpPath to;
+			pool::FilterAmpPath from;
+			pool::FilterAmpPath to;
 		};
-		for (const Case c : {Case{.from = sfp::FilterAmpPath::LpgFollow, .to = sfp::FilterAmpPath::LpgFollow},
-		                     Case{.from = sfp::FilterAmpPath::LpgStrike, .to = sfp::FilterAmpPath::LpgStrike},
-		                     Case{.from = sfp::FilterAmpPath::SvfAmp, .to = sfp::FilterAmpPath::LpgStrike},
-		                     Case{.from = sfp::FilterAmpPath::SvfAmp, .to = sfp::FilterAmpPath::LpgFollow}}) {
-			sfp::WarpSound s = sound();
+		for (const Case c : {Case{.from = pool::FilterAmpPath::LpgFollow, .to = pool::FilterAmpPath::LpgFollow},
+		                     Case{.from = pool::FilterAmpPath::LpgStrike, .to = pool::FilterAmpPath::LpgStrike},
+		                     Case{.from = pool::FilterAmpPath::SvfAmp, .to = pool::FilterAmpPath::LpgStrike},
+		                     Case{.from = pool::FilterAmpPath::SvfAmp, .to = pool::FilterAmpPath::LpgFollow}}) {
+			pool::WarpSound s = sound();
 			s.tone.filter_amp = c.from;
 			auto exact = std::make_unique<Exact>(WarpRow::costs_for(s));
 			auto ahead = std::make_unique<Ahead>(WarpRow::costs_for(s));
@@ -375,7 +375,7 @@ describe warp_row("the warp engine row", ${
 					    WarpRow::controls<float>(shared, values, std::span<const PartInput, 1>{&input, 1}, rc,
 					                             blocks_of);
 				    },
-				    [](const auto&) { return sfp::StereoGain{.left = 1.f, .right = 1.f}; }, std::span{left},
+				    [](const auto&) { return pool::StereoGain{.left = 1.f, .right = 1.f}; }, std::span{left},
 				    std::span{right});
 			};
 			std::vector<float> el(kToneBlock), er(kToneBlock), al(kToneBlock), ar(kToneBlock);
@@ -400,7 +400,7 @@ describe warp_row("the warp engine row", ${
 			if (c.from == c.to) {
 				expect(differing).to_equal(std::size_t{0});
 			}
-			if (c.from == sfp::FilterAmpPath::SvfAmp) {
+			if (c.from == pool::FilterAmpPath::SvfAmp) {
 				expect(differing_before).to_be_greater_than(std::size_t{0}); // it looked ahead before crossing
 			}
 			expect(worst).to_be_less_than(0x1p-17f);
@@ -429,27 +429,27 @@ describe warp_row("the warp engine row", ${
 	});
 
 	it("books its tone chain's measured cost: the chain's own for the default, more for every choice", _ {
-		const sfp::CostTable sum = sfp::CostTable{.mono = 1.f, .poly2 = 2.f, .poly4 = 3.f} + sfp::CostTable{.mono = 4.f, .poly2 = 5.f, .poly4 = 6.f};
+		const pool::CostTable sum = pool::CostTable{.mono = 1.f, .poly2 = 2.f, .poly4 = 3.f} + pool::CostTable{.mono = 4.f, .poly2 = 5.f, .poly4 = 6.f};
 		expect(sum.mono).to_equal(5.f);
 		expect(sum.poly2).to_equal(7.f);
 		expect(sum.poly4).to_equal(9.f);
-		const sfp::CostTable chain = sfp::tone_costs(sfp::ToneSound{});
-		expect(chain.mono).to_equal(sfp::kToneChainCosts.mono);
-		expect(chain.poly4).to_equal(sfp::kToneChainCosts.poly4);
+		const pool::CostTable chain = pool::tone_costs(pool::ToneSound{});
+		expect(chain.mono).to_equal(pool::kToneChainCosts.mono);
+		expect(chain.poly4).to_equal(pool::kToneChainCosts.poly4);
 		to_be_at_least(expect(chain.mono), 0.f);
-		const sfp::CostTable plain = sfp::kWarpVoiceCosts;
-		for (const auto tone : {sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LpgFollow},
-		                        sfp::ToneSound{.filter_amp = sfp::FilterAmpPath::LpgStrike},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Fold},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Fold2},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Parabolic},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Table},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Crush},
-		                        sfp::ToneSound{.shaper = sfp::ShaperKind::Drive}}) {
-			sfp::WarpSound toned = sound();
+		const pool::CostTable plain = pool::kWarpVoiceCosts;
+		for (const auto tone : {pool::ToneSound{.filter_amp = pool::FilterAmpPath::LpgFollow},
+		                        pool::ToneSound{.filter_amp = pool::FilterAmpPath::LpgStrike},
+		                        pool::ToneSound{.shaper = pool::ShaperKind::Fold},
+		                        pool::ToneSound{.shaper = pool::ShaperKind::Fold2},
+		                        pool::ToneSound{.shaper = pool::ShaperKind::Parabolic},
+		                        pool::ToneSound{.shaper = pool::ShaperKind::Table},
+		                        pool::ToneSound{.shaper = pool::ShaperKind::Crush},
+		                        pool::ToneSound{.shaper = pool::ShaperKind::Drive}}) {
+			pool::WarpSound toned = sound();
 			toned.tone = tone;
-			const sfp::CostTable got = WarpRow::costs_for(toned);
-			const sfp::CostTable extra = sfp::tone_costs(tone);
+			const pool::CostTable got = WarpRow::costs_for(toned);
+			const pool::CostTable extra = pool::tone_costs(tone);
 			expect(extra.mono).to_be_greater_than(chain.mono);
 			expect(extra.poly4).to_be_greater_than(chain.poly4);
 			expect(got.mono).to_equal(plain.mono + extra.mono);
@@ -459,30 +459,30 @@ describe warp_row("the warp engine row", ${
 	});
 
 	it("books each width's shaper at the layout kShaperSampleLaned chose, the cheaper of the two", _ {
-		for (const auto kind : {sfp::ShaperKind::Fold, sfp::ShaperKind::Fold2, sfp::ShaperKind::Parabolic,
-		                        sfp::ShaperKind::Table, sfp::ShaperKind::Crush, sfp::ShaperKind::Drive}) {
+		for (const auto kind : {pool::ShaperKind::Fold, pool::ShaperKind::Fold2, pool::ShaperKind::Parabolic,
+		                        pool::ShaperKind::Table, pool::ShaperKind::Crush, pool::ShaperKind::Drive}) {
 			const auto k = static_cast<std::size_t>(kind);
-			const sfp::CostTable voice = sfp::kToneShaperCosts[k];
-			const sfp::CostTable sample = sfp::kToneShaperSampleCosts[k];
-			const auto& laned = sfp::kShaperSampleLaned[k];
-			const sfp::CostTable want = sfp::kToneChainCosts + sfp::CostTable{.mono = laned[0] ? sample.mono : voice.mono,
+			const pool::CostTable voice = pool::kToneShaperCosts[k];
+			const pool::CostTable sample = pool::kToneShaperSampleCosts[k];
+			const auto& laned = pool::kShaperSampleLaned[k];
+			const pool::CostTable want = pool::kToneChainCosts + pool::CostTable{.mono = laned[0] ? sample.mono : voice.mono,
 			                                                                .poly2 = laned[1] ? sample.poly2 : voice.poly2,
 			                                                                .poly4 = laned[2] ? sample.poly4 : voice.poly4};
-			const sfp::CostTable got = sfp::tone_costs(sfp::ToneSound{.shaper = kind});
+			const pool::CostTable got = pool::tone_costs(pool::ToneSound{.shaper = kind});
 			expect(got.mono).to_equal(want.mono);
 			expect(got.poly2).to_equal(want.poly2);
 			expect(got.poly4).to_equal(want.poly4);
 			// The rig's breakover: sample lanes at Mono and Poly2, voice lanes at Poly4, for every kind.
 			expect(laned).to_equal(std::array<bool, 3>{true, true, false});
-			to_be_at_most(expect(got.mono), (sfp::kToneChainCosts + voice).mono);
-			to_be_at_most(expect(got.poly2), (sfp::kToneChainCosts + voice).poly2);
+			to_be_at_most(expect(got.mono), (pool::kToneChainCosts + voice).mono);
+			to_be_at_most(expect(got.poly2), (pool::kToneChainCosts + voice).poly2);
 		}
 	});
 
 	it("books the warp sound's costs", _ {
-		const sfp::CostTable got = WarpRow::costs_for(sound());
-		const sfp::CostTable voice = sfp::warp_costs_for(sound());
-		const sfp::CostTable tone = sfp::tone_costs(sound().tone);
+		const pool::CostTable got = WarpRow::costs_for(sound());
+		const pool::CostTable voice = pool::warp_costs_for(sound());
+		const pool::CostTable tone = pool::tone_costs(sound().tone);
 		expect(got.mono).to_equal(voice.mono + tone.mono);
 		expect(got.poly4).to_equal(voice.poly4 + tone.poly4);
 	});

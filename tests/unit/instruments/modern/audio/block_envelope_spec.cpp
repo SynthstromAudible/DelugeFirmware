@@ -38,7 +38,7 @@ import deluge.dsp.vector;
 import deluge.instruments.modern.audio.matrix;
 
 using namespace deluge::dsp;
-namespace mf = deluge::instruments::modern::audio::matrix;
+namespace matrix = deluge::instruments::modern::audio::matrix;
 
 #pragma clang fp contract(off) reassociate(off) reciprocal(off)
 
@@ -50,11 +50,11 @@ using Bank1 = fp::EnvBank<f32>;
 constexpr std::array<int32_t, 4> kNoRelease{-1, -1, -1, -1};
 constexpr std::array<int32_t, 1> kNoRelease1{-1};
 
-const mf::EnvParams kParams{.attack = 0.01f, .hold = 0.02f, .decay = 0.05f, .sustain = 0.4f, .release = 0.03f};
+const matrix::EnvParams kParams{.attack = 0.01f, .hold = 0.02f, .decay = 0.05f, .sustain = 0.4f, .release = 0.03f};
 
-[[nodiscard]] fp::Program program_of(mf::EnvKind kind, const mf::EnvParams& p = kParams,
-                                     mf::EnvRetrigger retrigger = mf::EnvRetrigger::FromLevel) {
-	return mf::env_program({.kind = kind, .retrigger = retrigger}, p, kRate);
+[[nodiscard]] fp::Program program_of(matrix::EnvKind kind, const matrix::EnvParams& p = kParams,
+                                     matrix::EnvRetrigger retrigger = matrix::EnvRetrigger::FromLevel) {
+	return matrix::env_program({.kind = kind, .retrigger = retrigger}, p, kRate);
 }
 
 /// The last of @p n samples of @p env.
@@ -70,10 +70,10 @@ f32 last_of(Mono<fp::Envelope>& env, std::size_t n) {
 
 /// Four lanes of varied programs over 300 blocks, a release in each.
 [[nodiscard]] uint32_t digest() {
-	std::array<fp::Program, 4> programs{program_of(mf::EnvKind::Adsr),
-	                                    program_of(mf::EnvKind::Ad, {.attack = 0.003f, .decay = 0.4f}),
-	                                    program_of(mf::EnvKind::Ahd, {.attack = 0.02f, .hold = 0.01f, .decay = 0.2f}),
-	                                    program_of(mf::EnvKind::Asr, {.attack = 0.1f, .release = 0.25f})};
+	std::array<fp::Program, 4> programs{
+	    program_of(matrix::EnvKind::Adsr), program_of(matrix::EnvKind::Ad, {.attack = 0.003f, .decay = 0.4f}),
+	    program_of(matrix::EnvKind::Ahd, {.attack = 0.02f, .hold = 0.01f, .decay = 0.2f}),
+	    program_of(matrix::EnvKind::Asr, {.attack = 0.1f, .release = 0.25f})};
 	Bank4 bank;
 	for (std::size_t l = 0; l < 4; ++l) {
 		fp::env_start(programs[l], bank, l);
@@ -99,7 +99,7 @@ f32 last_of(Mono<fp::Envelope>& env, std::size_t n) {
 // clang-format off
 describe block_envelope_spec_body("the block envelope", ${
 	it("matches fp::Envelope at block edges, each kind, four lanes at once", _ {
-		const std::array<mf::EnvKind, 4> kinds{mf::EnvKind::Adsr, mf::EnvKind::Ad, mf::EnvKind::Ahd, mf::EnvKind::Asr};
+		const std::array<matrix::EnvKind, 4> kinds{matrix::EnvKind::Adsr, matrix::EnvKind::Ad, matrix::EnvKind::Ahd, matrix::EnvKind::Asr};
 		std::array<fp::Program, 4> programs{};
 		std::array<Mono<fp::Envelope>, 4> refs{};
 		Bank4 bank;
@@ -138,12 +138,12 @@ describe block_envelope_spec_body("the block envelope", ${
 	it("matches fp::Envelope with curves either way, a retrigger, a stage ending mid-block and a live change", _ {
 		// Lane by lane against its own fp::Envelope: steep, gentle and inverted curves; a 30-sample decay (ending inside a
 		// block); a retrigger from 0 at block 50; at block 80 a new program (a longer decay, a lower sustain)
-		const auto with = [](mf::EnvSettings s, mf::EnvParams p) { return mf::env_program(s, p, kRate); };
+		const auto with = [](matrix::EnvSettings s, matrix::EnvParams p) { return matrix::env_program(s, p, kRate); };
 		const std::array<fp::Program, 4> first{
 		    with({.attack_curve = 8.f, .decay_curve = -3.f, .release_curve = 2.f}, kParams),
 		    with({.attack_curve = -6.f, .decay_curve = 0.f}, {.attack = 0.003f, .decay = 30.f / kRate, .sustain = 0.6f}),
-		    with({.retrigger = mf::EnvRetrigger::FromZero}, kParams),
-		    with({.kind = mf::EnvKind::Ahd, .decay_curve = 12.f}, {.attack = 0.004f, .hold = 0.01f, .decay = 0.08f})};
+		    with({.retrigger = matrix::EnvRetrigger::FromZero}, kParams),
+		    with({.kind = matrix::EnvKind::Ahd, .decay_curve = 12.f}, {.attack = 0.004f, .hold = 0.01f, .decay = 0.08f})};
 		std::array<fp::Program, 4> second = first;
 		second[0] = with({.attack_curve = 8.f, .decay_curve = -3.f, .release_curve = 2.f},
 		                 {.attack = 0.01f, .decay = 0.2f, .sustain = 0.2f, .release = 0.03f});
@@ -180,7 +180,7 @@ describe block_envelope_spec_body("the block envelope", ${
 	});
 
 	it("gives the scalar and the four-lane stepper the same bits", _ {
-		const std::array<mf::EnvKind, 4> kinds{mf::EnvKind::Adsr, mf::EnvKind::Ad, mf::EnvKind::Ahd, mf::EnvKind::Asr};
+		const std::array<matrix::EnvKind, 4> kinds{matrix::EnvKind::Adsr, matrix::EnvKind::Ad, matrix::EnvKind::Ahd, matrix::EnvKind::Asr};
 		std::array<fp::Program, 4> programs{};
 		Bank4 four;
 		std::array<Bank1, 4> ones{};
@@ -203,7 +203,7 @@ describe block_envelope_spec_body("the block envelope", ${
 	});
 
 	it("hands a stage that ends inside a block the rest of it", _ {
-		const fp::Program p = program_of(mf::EnvKind::Adsr, {.attack = 0.0005f, .decay = 0.05f, .sustain = 0.4f});
+		const fp::Program p = program_of(matrix::EnvKind::Adsr, {.attack = 0.0005f, .decay = 0.05f, .sustain = 0.4f});
 		Bank1 bank;
 		fp::env_start(p, bank, 0);
 		fp::env_advance<f32>(std::span<const fp::Program, 1>{&p, 1}, bank, 64, kNoRelease1);
@@ -213,8 +213,8 @@ describe block_envelope_spec_body("the block envelope", ${
 	});
 
 	it("restarts from its level, or from 0", _ {
-		for (const auto retrigger : {mf::EnvRetrigger::FromLevel, mf::EnvRetrigger::FromZero}) {
-			const fp::Program p = program_of(mf::EnvKind::Adsr, kParams, retrigger);
+		for (const auto retrigger : {matrix::EnvRetrigger::FromLevel, matrix::EnvRetrigger::FromZero}) {
+			const fp::Program p = program_of(matrix::EnvKind::Adsr, kParams, retrigger);
 			Bank1 bank;
 			fp::env_start(p, bank, 0);
 			for (int b = 0; b < 30; ++b) {
@@ -224,22 +224,22 @@ describe block_envelope_spec_body("the block envelope", ${
 			expect(there).to_be_greater_than(0.4f);
 			fp::env_start(p, bank, 0);
 			expect(fp::env_stage(bank.stage, 0)).to_equal(0);
-			expect(bank.level).to_equal(retrigger == mf::EnvRetrigger::FromZero ? 0.f : there);
+			expect(bank.level).to_equal(retrigger == matrix::EnvRetrigger::FromZero ? 0.f : there);
 			// From the level, the attack resumes where its curve from 0 reaches it: it is that far along already
-			if (retrigger == mf::EnvRetrigger::FromLevel) {
+			if (retrigger == matrix::EnvRetrigger::FromLevel) {
 				expect(bank.hi).to_be_greater_than(0.1f);
 			}
 			else {
 				expect(bank.hi).to_equal(0.f);
 			}
 			fp::env_advance<f32>(std::span<const fp::Program, 1>{&p, 1}, bank, 64, kNoRelease1);
-			expect(bank.level).to_be_greater_than(retrigger == mf::EnvRetrigger::FromZero ? 0.f : there);
+			expect(bank.level).to_be_greater_than(retrigger == matrix::EnvRetrigger::FromZero ? 0.f : there);
 		}
 	});
 
 	it("takes a live change from its phase", _ {
-		const fp::Program slow = program_of(mf::EnvKind::Ad, {.attack = 0.0005f, .decay = 0.1f});
-		const fp::Program slower = program_of(mf::EnvKind::Ad, {.attack = 0.0005f, .decay = 0.2f});
+		const fp::Program slow = program_of(matrix::EnvKind::Ad, {.attack = 0.0005f, .decay = 0.1f});
+		const fp::Program slower = program_of(matrix::EnvKind::Ad, {.attack = 0.0005f, .decay = 0.2f});
 		Bank1 bank;
 		fp::env_start(slow, bank, 0);
 		for (int b = 0; b < 35; ++b) { // half through the decay
@@ -258,7 +258,7 @@ describe block_envelope_spec_body("the block envelope", ${
 	});
 
 	it("rests after its release", _ {
-		const fp::Program p = program_of(mf::EnvKind::Adsr);
+		const fp::Program p = program_of(matrix::EnvKind::Adsr);
 		Bank1 bank;
 		fp::env_start(p, bank, 0);
 		for (int b = 0; b < 40; ++b) {
@@ -275,7 +275,7 @@ describe block_envelope_spec_body("the block envelope", ${
 	});
 
 	it("packs a lane into a bank of four and back, every field", _ {
-		const fp::Program p = program_of(mf::EnvKind::Adsr);
+		const fp::Program p = program_of(matrix::EnvKind::Adsr);
 		Bank1 one;
 		fp::env_start(p, one, 0);
 		for (int b = 0; b < 3; ++b) {

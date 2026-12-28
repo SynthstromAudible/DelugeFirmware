@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// The float instrument's resonator engine: an exciter into a per-voice FIR string, its lines in the pool's slots.
+// The modern instrument's resonator engine: an exciter into a per-voice FIR string, its lines in the pool's slots.
 // A layer plays and its notes end, it saves and reads its kinds, refuses an unknown one, takes a cable onto its
 // feedback, and an exciter edit reaches the next note while a ringing one carries on.
 
@@ -54,8 +54,8 @@ namespace {
 using deluge::instruments::modern::codec::RowCodec;
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
-namespace mf = deluge::instruments::modern::audio::matrix;
+namespace pool = deluge::instruments::modern::audio::pool;
+namespace matrix = deluge::instruments::modern::audio::matrix;
 
 using Resonant = Instrument<TestHost, WarpRow, ResonatorRow>;
 
@@ -88,7 +88,7 @@ struct ResRig {
 [[nodiscard]] plugin::Event setting(uint32_t id, float value) {
 	return {.offset = 0, .body = plugin::ParamValue{.id = plugin::ParamId{id}, .value = value}};
 }
-[[nodiscard]] Resonant::State resonator_state(const sfp::ResonatorSound& sound = {}) {
+[[nodiscard]] Resonant::State resonator_state(const pool::ResonatorSound& sound = {}) {
 	Resonant::State s;
 	s.layers[0].engine = sound;
 	return s;
@@ -132,19 +132,19 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("saves and reads its kinds", _ {
-		Resonant::State st = resonator_state({.exciter = sfp::ExciterKind::Mallet});
+		Resonant::State st = resonator_state({.exciter = pool::ExciterKind::Mallet});
 		const auto value = Resonant::encode(st, {});
 		expect(*deluge::serialization::text_of(value.find("layers")->items()[0].find("engine")))
 		    .to_equal(std::string{"resonator"});
 		Resonant::State back;
 		expect(Resonant::decode(value, back, {}).has_value()).to_equal(true);
 		expect(deluge::serialization::first_difference(Resonant::encode(back, {}), value)).to_equal(std::string{});
-		expect(static_cast<int>(std::get<sfp::ResonatorSound>(back.layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::Mallet));
+		expect(static_cast<int>(std::get<pool::ResonatorSound>(back.layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(pool::ExciterKind::Mallet));
 	});
 
 	it("refuses an exciter it doesn't know", _ {
-		sfp::ResonatorSound sound;
+		pool::ResonatorSound sound;
 		auto v = deluge::serialization::Value::make_map();
 		v.set("exciter", deluge::serialization::Value::make_text(std::string{"bellows"}));
 		expect(RowCodec<ResonatorRow>::decode(v, sound)).to_equal(false);
@@ -171,24 +171,24 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("saves the kinds as their new words", _ {
-		const auto value = RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Mallet, .resonator = sfp::ResonatorKind::String});
+		const auto value = RowCodec<ResonatorRow>::encode({.exciter = pool::ExciterKind::Mallet, .resonator = pool::ResonatorKind::String});
 		expect(*deluge::serialization::text_of(value.find("exciter"))).to_equal(std::string{"mallet"});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"string"});
-		for (const sfp::ExciterKind kind : {sfp::ExciterKind::Noise, sfp::ExciterKind::Grains}) {
-			sfp::ResonatorSound back{.exciter = sfp::ExciterKind::Mallet};
+		for (const pool::ExciterKind kind : {pool::ExciterKind::Noise, pool::ExciterKind::Grains}) {
+			pool::ResonatorSound back{.exciter = pool::ExciterKind::Mallet};
 			expect(RowCodec<ResonatorRow>::decode(RowCodec<ResonatorRow>::encode({.exciter = kind}), back)).to_equal(true);
 			expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(kind));
 		}
-		expect(*deluge::serialization::text_of(RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Noise}).find("exciter")))
+		expect(*deluge::serialization::text_of(RowCodec<ResonatorRow>::encode({.exciter = pool::ExciterKind::Noise}).find("exciter")))
 		    .to_equal(std::string{"noise"});
-		expect(*deluge::serialization::text_of(RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Grains}).find("exciter")))
+		expect(*deluge::serialization::text_of(RowCodec<ResonatorRow>::encode({.exciter = pool::ExciterKind::Grains}).find("exciter")))
 		    .to_equal(std::string{"grains"});
 	});
 
 	it("refuses the old words", _ {
 		for (const auto& [key, word] : {std::pair{"exciter", "burst"}, std::pair{"exciter", "particles"},
 		                                std::pair{"resonator", "firString"}}) {
-			sfp::ResonatorSound sound;
+			pool::ResonatorSound sound;
 			auto v = deluge::serialization::Value::make_map();
 			v.set(key, deluge::serialization::Value::make_text(std::string{word}));
 			expect(RowCodec<ResonatorRow>::decode(v, sound)).to_equal(false);
@@ -234,10 +234,10 @@ describe resonator("the modern instrument's resonator layers", ${
 
 	it("plays the next note with the new exciter after an edit", _ {
 		const auto played = [](bool edited) {
-			ResRig rig{resonator_state(edited ? sfp::ResonatorSound{} : sfp::ResonatorSound{.exciter = sfp::ExciterKind::Mallet})};
+			ResRig rig{resonator_state(edited ? pool::ResonatorSound{} : pool::ResonatorSound{.exciter = pool::ExciterKind::Mallet})};
 			std::ignore = run(rig, {}, 2);
 			if (edited) {
-				std::ignore = rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::Mallet}));
+				std::ignore = rig.inst.set_state(resonator_state({.exciter = pool::ExciterKind::Mallet}));
 			}
 			Script s;
 			s[0] = {note_on(1, 57)};
@@ -260,9 +260,9 @@ describe resonator("the modern instrument's resonator layers", ${
 		expect(edited.host.main_requests).to_be_greater_than(0U);
 		edited.inst.on_main_thread();
 		expect(edited.inst.value(plugin::ParamId{kResonatorExciter})).to_equal(1.f);
-		expect(static_cast<int>(std::get<sfp::ResonatorSound>(edited.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::Mallet));
-		ResRig fresh{resonator_state({.exciter = sfp::ExciterKind::Mallet})};
+		expect(static_cast<int>(std::get<pool::ResonatorSound>(edited.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(pool::ExciterKind::Mallet));
+		ResRig fresh{resonator_state({.exciter = pool::ExciterKind::Mallet})};
 		std::ignore = run(fresh, {}, 2);
 		Script s;
 		s[0] = {note_on(1, 57)};
@@ -307,7 +307,7 @@ describe resonator("the modern instrument's resonator layers", ${
 			std::ignore = run(rig, s, 1);
 			rig.inst.on_main_thread();
 			expect(rig.inst.value(plugin::ParamId{kResonatorExciter})).to_equal(kept);
-			expect(static_cast<float>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+			expect(static_cast<float>(std::get<pool::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
 			    .to_equal(kept);
 		}
 	});
@@ -323,8 +323,8 @@ describe resonator("the modern instrument's resonator layers", ${
 		std::ignore = rig.inst.process({.frames = 0, .events = events}, out);
 		rig.inst.on_main_thread();
 		expect(static_cast<int>(rig.inst.state().layers[0].polyphony)).to_equal(5);
-		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::Grains));
+		expect(static_cast<int>(std::get<pool::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(pool::ExciterKind::Grains));
 	});
 
 	it("applies a setting edit made while inactive to the sound the host loaded", _ {
@@ -333,8 +333,8 @@ describe resonator("the modern instrument's resonator layers", ${
 		const std::array<plugin::Event, 1> events{setting(kResonatorExciter, 1.f)};
 		plugin::ProcessOut out{};
 		std::ignore = inst->process({.frames = 0, .events = events}, out);
-		expect(static_cast<int>(std::get<sfp::ResonatorSound>(inst->state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::Mallet));
+		expect(static_cast<int>(std::get<pool::ResonatorSound>(inst->state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(pool::ExciterKind::Mallet));
 	});
 
 	it("applies a setting edit to a resonator state not yet taken over a warp one", _ {
@@ -345,8 +345,8 @@ describe resonator("the modern instrument's resonator layers", ${
 		plugin::ProcessOut out{};
 		std::ignore = rig.inst.process({.frames = 0, .events = events}, out);
 		rig.inst.on_main_thread();
-		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::Grains));
+		expect(static_cast<int>(std::get<pool::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(pool::ExciterKind::Grains));
 	});
 
 	it("lets a state the host loads win over a setting edit taken before it", _ {
@@ -354,10 +354,10 @@ describe resonator("the modern instrument's resonator layers", ${
 		Script s;
 		s[0] = {setting(kResonatorExciter, 1.f)};
 		std::ignore = run(rig, s, 1);
-		expect(rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::Grains}))).to_equal(true);
+		expect(rig.inst.set_state(resonator_state({.exciter = pool::ExciterKind::Grains}))).to_equal(true);
 		rig.inst.on_main_thread();
-		expect(static_cast<int>(std::get<sfp::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
-		    .to_equal(static_cast<int>(sfp::ExciterKind::Grains));
+		expect(static_cast<int>(std::get<pool::ResonatorSound>(rig.inst.state().layers[0].engine).exciter))
+		    .to_equal(static_cast<int>(pool::ExciterKind::Grains));
 	});
 
 	it("refuses a cable onto a setting", _ {
@@ -391,11 +391,11 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("saves Modal as its word", _ {
-		const auto value = RowCodec<ResonatorRow>::encode({.resonator = sfp::ResonatorKind::Modal});
+		const auto value = RowCodec<ResonatorRow>::encode({.resonator = pool::ResonatorKind::Modal});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"modal"});
-		sfp::ResonatorSound back;
+		pool::ResonatorSound back;
 		expect(RowCodec<ResonatorRow>::decode(value, back)).to_equal(true);
-		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Modal));
+		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(pool::ResonatorKind::Modal));
 	});
 
 	it("plays the next note as Modal after the setting", _ {
@@ -404,7 +404,7 @@ describe resonator("the modern instrument's resonator layers", ${
 		set[0] = {setting(kResonatorResonator, 1.f)};
 		std::ignore = run(edited, set, 2);
 		edited.inst.on_main_thread();
-		ResRig fresh{resonator_state({.resonator = sfp::ResonatorKind::Modal})};
+		ResRig fresh{resonator_state({.resonator = pool::ResonatorKind::Modal})};
 		std::ignore = run(fresh, {}, 2);
 		Script s;
 		s[0] = {note_on(1, 57)};
@@ -433,8 +433,8 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("books the Modal costs for a Modal sound", _ {
-		const sfp::ResonatorSound modal{.resonator = sfp::ResonatorKind::Modal};
-		const sfp::CostTable want = sfp::kResonatorModalCosts + sfp::tone_costs(modal.tone);
+		const pool::ResonatorSound modal{.resonator = pool::ResonatorKind::Modal};
+		const pool::CostTable want = pool::kResonatorModalCosts + pool::tone_costs(modal.tone);
 		expect(ResonatorRow::costs_for(modal).mono).to_equal(want.mono);
 		expect(ResonatorRow::costs_for(modal).poly4).to_equal(want.poly4);
 	});
@@ -450,13 +450,13 @@ describe resonator("the modern instrument's resonator layers", ${
 
 	it("saves Bow and Bowed as their words", _ {
 		const auto value =
-		    RowCodec<ResonatorRow>::encode({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed});
+		    RowCodec<ResonatorRow>::encode({.exciter = pool::ExciterKind::Bow, .resonator = pool::ResonatorKind::Bowed});
 		expect(*deluge::serialization::text_of(value.find("exciter"))).to_equal(std::string{"bow"});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"bowed"});
-		sfp::ResonatorSound back;
+		pool::ResonatorSound back;
 		expect(RowCodec<ResonatorRow>::decode(value, back)).to_equal(true);
-		expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(sfp::ExciterKind::Bow));
-		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Bowed));
+		expect(static_cast<int>(back.exciter)).to_equal(static_cast<int>(pool::ExciterKind::Bow));
+		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(pool::ResonatorKind::Bowed));
 	});
 
 	it("keeps a ringing String note through a switch to Bowed", _ {
@@ -484,7 +484,7 @@ describe resonator("the modern instrument's resonator layers", ${
 
 	it("keeps a ringing Bowed note through a switch to String", _ {
 		const auto played = [](bool edit) {
-			ResRig rig{resonator_state({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed})};
+			ResRig rig{resonator_state({.exciter = pool::ExciterKind::Bow, .resonator = pool::ResonatorKind::Bowed})};
 			Script s;
 			s[0] = {note_on(1, 57)};
 			if (edit) {
@@ -506,7 +506,7 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("plays Bowed near String's level at the defaults", _ {
-		const auto loudest = [](const sfp::ResonatorSound& sound) {
+		const auto loudest = [](const pool::ResonatorSound& sound) {
 			ResRig rig{resonator_state(sound)};
 			Script s;
 			s[0] = {note_on(1, 57)};
@@ -514,13 +514,13 @@ describe resonator("the modern instrument's resonator layers", ${
 			return peak(y, 0, y.size());
 		};
 		const float string = loudest({});
-		const float bowed = loudest({.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed});
+		const float bowed = loudest({.exciter = pool::ExciterKind::Bow, .resonator = pool::ResonatorKind::Bowed});
 		to_be_at_most(expect(std::fabs(20.0 * std::log10(bowed / string))), 6.0);
 	});
 
 	it("plays the next note as Bowed after the setting, sustaining while held", _ {
-		const sfp::ResonatorSound bowed{.exciter = sfp::ExciterKind::Bow, .resonator = sfp::ResonatorKind::Bowed};
-		ResRig edited{resonator_state({.exciter = sfp::ExciterKind::Bow})};
+		const pool::ResonatorSound bowed{.exciter = pool::ExciterKind::Bow, .resonator = pool::ResonatorKind::Bowed};
+		ResRig edited{resonator_state({.exciter = pool::ExciterKind::Bow})};
 		Script set;
 		set[0] = {setting(kResonatorResonator, 2.f)};
 		std::ignore = run(edited, set, 2);
@@ -543,8 +543,8 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("books the Bowed costs for a Bowed sound", _ {
-		const sfp::ResonatorSound bowed{.resonator = sfp::ResonatorKind::Bowed};
-		const sfp::CostTable want = sfp::kResonatorBowedCosts + sfp::tone_costs(bowed.tone);
+		const pool::ResonatorSound bowed{.resonator = pool::ResonatorKind::Bowed};
+		const pool::CostTable want = pool::kResonatorBowedCosts + pool::tone_costs(bowed.tone);
 		expect(ResonatorRow::costs_for(bowed).mono).to_equal(want.mono);
 		expect(ResonatorRow::costs_for(bowed).poly4).to_equal(want.poly4);
 	});
@@ -556,11 +556,11 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("saves Body as its word", _ {
-		const auto value = RowCodec<ResonatorRow>::encode({.resonator = sfp::ResonatorKind::Body});
+		const auto value = RowCodec<ResonatorRow>::encode({.resonator = pool::ResonatorKind::Body});
 		expect(*deluge::serialization::text_of(value.find("resonator"))).to_equal(std::string{"body"});
-		sfp::ResonatorSound back;
+		pool::ResonatorSound back;
 		expect(RowCodec<ResonatorRow>::decode(value, back)).to_equal(true);
-		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(sfp::ResonatorKind::Body));
+		expect(static_cast<int>(back.resonator)).to_equal(static_cast<int>(pool::ResonatorKind::Body));
 	});
 
 	it("plays the next note as Body after the setting", _ {
@@ -569,7 +569,7 @@ describe resonator("the modern instrument's resonator layers", ${
 		set[0] = {setting(kResonatorResonator, 3.f)};
 		std::ignore = run(edited, set, 2);
 		edited.inst.on_main_thread();
-		ResRig fresh{resonator_state({.resonator = sfp::ResonatorKind::Body})};
+		ResRig fresh{resonator_state({.resonator = pool::ResonatorKind::Body})};
 		std::ignore = run(fresh, {}, 2);
 		Script s;
 		s[0] = {note_on(1, 57)};
@@ -598,7 +598,7 @@ describe resonator("the modern instrument's resonator layers", ${
 	});
 
 	it("plays Body near String's level at the defaults", _ {
-		const auto loudest = [](const sfp::ResonatorSound& sound) {
+		const auto loudest = [](const pool::ResonatorSound& sound) {
 			ResRig rig{resonator_state(sound)};
 			Script s;
 			s[0] = {note_on(1, 57)};
@@ -606,12 +606,12 @@ describe resonator("the modern instrument's resonator layers", ${
 			return peak(y, 0, y.size());
 		};
 		const float string = loudest({});
-		const float body = loudest({.resonator = sfp::ResonatorKind::Body});
+		const float body = loudest({.resonator = pool::ResonatorKind::Body});
 		to_be_at_most(expect(std::fabs(20.0 * std::log10(body / string))), 6.0);
 	});
 
 	it("plays Body near String's level with every line the period and unmixed", _ {
-		const auto loudest = [](const sfp::ResonatorSound& sound, bool corner) {
+		const auto loudest = [](const pool::ResonatorSound& sound, bool corner) {
 			ResRig rig{resonator_state(sound)};
 			Script s;
 			s[0] = {note_on(1, 57)};
@@ -622,13 +622,13 @@ describe resonator("the modern instrument's resonator layers", ${
 			return peak(y, 0, y.size());
 		};
 		const float string = loudest({}, false);
-		const float body = loudest({.resonator = sfp::ResonatorKind::Body}, true);
+		const float body = loudest({.resonator = pool::ResonatorKind::Body}, true);
 		to_be_at_most(expect(std::fabs(20.0 * std::log10(body / string))), 6.0);
 	});
 
 	it("books the Body costs for a Body sound", _ {
-		const sfp::ResonatorSound body{.resonator = sfp::ResonatorKind::Body};
-		const sfp::CostTable want = sfp::kResonatorBodyCosts + sfp::tone_costs(body.tone);
+		const pool::ResonatorSound body{.resonator = pool::ResonatorKind::Body};
+		const pool::CostTable want = pool::kResonatorBodyCosts + pool::tone_costs(body.tone);
 		expect(ResonatorRow::costs_for(body).mono).to_equal(want.mono);
 		expect(ResonatorRow::costs_for(body).poly4).to_equal(want.poly4);
 	});
@@ -641,7 +641,7 @@ describe resonator("the modern instrument's resonator layers", ${
 			std::vector<float> out;
 			for (std::size_t b = 0; b < 12; ++b) {
 				if (edited && b == 4) {
-					expect(rig.inst.set_state(resonator_state({.exciter = sfp::ExciterKind::Mallet}))).to_equal(true);
+					expect(rig.inst.set_state(resonator_state({.exciter = pool::ExciterKind::Mallet}))).to_equal(true);
 				}
 				Script one;
 				if (s.contains(b)) {

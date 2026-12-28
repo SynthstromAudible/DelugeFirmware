@@ -29,7 +29,7 @@ module;
 #include <clap/host.h>
 
 /// @file
-/// @brief A generation of the float instrument: a state with what it holds (its layers' pools and leases), built on
+/// @brief A generation of the modern instrument: a state with what it holds (its layers' pools and leases), built on
 /// the interaction tier, played on the audio tier, retired after the block that replaced it, freed on the
 /// interaction tier.
 export module deluge.instruments.modern.audio.layers:generation;

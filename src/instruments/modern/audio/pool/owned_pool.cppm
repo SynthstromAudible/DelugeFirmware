@@ -16,8 +16,8 @@
  */
 
 /// @file
-/// @brief fp::OwnedPool: a voice pool with its storage inside it, for specs and bench cases that hold a pool of a
-/// fixed polyphony. An instrument allocates its pools' storage instead, sized by its polyphony.
+/// @brief audio::pool::OwnedPool: a voice pool with its storage inside it, for specs and bench cases that hold a pool
+/// of a fixed polyphony. An instrument allocates its pools' storage instead, sized by its polyphony.
 export module deluge.instruments.modern.audio.pool:owned_pool;
 
 import std.compat;

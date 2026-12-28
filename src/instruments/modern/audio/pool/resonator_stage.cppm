@@ -16,8 +16,8 @@
  */
 
 /// @file
-/// @brief fp::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part lanes-as-time
-/// over the line its pool slot owns.
+/// @brief audio::pool::ResonatorStage: a resonator engine's voice source, an exciter into a resonator, each part
+/// lanes-as-time over the line its pool slot owns.
 export module deluge.instruments.modern.audio.pool:resonator_stage;
 
 import std.compat;

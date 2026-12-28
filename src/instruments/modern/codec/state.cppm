@@ -27,7 +27,7 @@ module;
 /// @brief The modern instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,
 /// "keys": [lo, hi], "velocities": [lo, hi], "polyphony": n, "wavetables": [path, path, ...] (at least two, up to the
 /// last in use), "cables": [...], "lfos": [...], "slots": [{"id": n, "kind": <CLAP id>, "state": <the effect's>}],
-/// "nextSlotId": n}], "priority": n}` (cables and LFOs as matrix.h writes them; a slot cable's target
+/// "nextSlotId": n}], "priority": n}` (cables and LFOs as :matrix writes them; a slot cable's target
 /// `slot<id>:<param>`).
 export module deluge.instruments.modern.codec:state;
 

@@ -16,8 +16,8 @@
  */
 
 /// @file
-/// @brief The float_pool list's cases: the BLEP voice through fp::VoicePool, held at one shape or churning between
-/// two. One pool, a static, serves every case.
+/// @brief The float_pool list's cases: the BLEP voice through audio::pool::VoicePool, held at one shape or churning
+/// between two. One pool, a static, serves every case.
 
 #include "bench/cases.h"
 

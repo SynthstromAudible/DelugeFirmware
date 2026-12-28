@@ -289,26 +289,26 @@ behind the same boundary, after P5-4 and ModelStack stage 2 (F6). See `TODO.md`.
 **The voice pool** (`audio::pool::VoicePool`, `src/instruments/modern/audio/pool/`) holds a float sound's voice parts,
 one mono lane each (a voice × unison part), in banks shaped from the live part count: a Poly4 bank for every four parts
 and one bank for the rest (1 → Mono, 2 → Poly2, 3 → Poly4 with a lane parked). A chain is a tuple of stages, each
-declaring the contract in `stage.h`: a sound-level `Shared` holding code-path choices only (modes, shapes, the rate,
-table views), compared with `==`; optional `SettingsT`, the sound's values a part takes at its start (`set_settings`: an
-edit reaches the next notes only); per-lane `CoefficientsT` (built at note on), `BlockT` (written by the pool every
-block, the only per-block configure) and `StateT`, all declaring `fields`; a whole-block `render_block`; and the
-optional release and finished hooks. Its owner may keep a state of its own per part (`PartStateT<V>`, with `fields`),
-which the pool packs in each bank and moves with the part; controls and gains may be asked a bank at a time. A stage may
-also step one sample at a time (`steppable_stage`: begin, run_length, prepare_run and a stepper whose mode is fixed per
-block), as `dsp::Chain` steps its parts. A bank is the pool's own struct of every stage's parts over one V: its leading
-block-only stages render a whole block each, then its steppable stages run fused, each sample through every stage, each
-stage keeping its own runs, so the result is the stage-by-stage render's bit for bit. `render_into` adds each bank's
-lanes, times their gains, into a stereo mix inside that loop (lanes in order, banks in order), so a fused bank never
-stores its block; the float instrument mixes this way. **Note events land on their sample.** A part noted on at sample k
-of a block is live but unplaced: after the banks render it runs ahead alone in a scratch Mono bank over samples k..n,
-and layout places its lane at the next edge, so lanes still move only at edges and nothing renders twice. A release
-takes the sample through the stage hook (`release(…, at)`): the envelope's scheduled gate (`gate_off_at`) ends a run
-there, so the step pays nothing and the fused render stays exact. **Fades are the pool's.** A steal, cull or choke ramps
-the part's lane linearly to 0 over the pool's fade length (the host's block) from its sample: each lane carries a gain
-ramp, applied as a bank's block leaves it, only in a bank with a lane ramping, so a chain with no amplifier fades too;
-the part retires at the edge after its ramp ends. A pool holds its polyphony and four parts more (`kFadeSlots`): a note
-steals while the parts that will sound exceed the polyphony, and the stolen part fades in a slot of its own, so the
+declaring the contract in `audio/pool/stage.cppm`: a sound-level `Shared` holding code-path choices only (modes, shapes,
+the rate, table views), compared with `==`; optional `SettingsT`, the sound's values a part takes at its start
+(`set_settings`: an edit reaches the next notes only); per-lane `CoefficientsT` (built at note on), `BlockT` (written by
+the pool every block, the only per-block configure) and `StateT`, all declaring `fields`; a whole-block `render_block`;
+and the optional release and finished hooks. Its owner may keep a state of its own per part (`PartStateT<V>`, with
+`fields`), which the pool packs in each bank and moves with the part; controls and gains may be asked a bank at a time.
+A stage may also step one sample at a time (`steppable_stage`: begin, run_length, prepare_run and a stepper whose mode
+is fixed per block), as `dsp::Chain` steps its parts. A bank is the pool's own struct of every stage's parts over one V:
+its leading block-only stages render a whole block each, then its steppable stages run fused, each sample through every
+stage, each stage keeping its own runs, so the result is the stage-by-stage render's bit for bit. `render_into` adds
+each bank's lanes, times their gains, into a stereo mix inside that loop (lanes in order, banks in order), so a fused
+bank never stores its block; the float instrument mixes this way. **Note events land on their sample.** A part noted on
+at sample k of a block is live but unplaced: after the banks render it runs ahead alone in a scratch Mono bank over
+samples k..n, and layout places its lane at the next edge, so lanes still move only at edges and nothing renders twice.
+A release takes the sample through the stage hook (`release(…, at)`): the envelope's scheduled gate (`gate_off_at`) ends
+a run there, so the step pays nothing and the fused render stays exact. **Fades are the pool's.** A steal, cull or choke
+ramps the part's lane linearly to 0 over the pool's fade length (the host's block) from its sample: each lane carries a
+gain ramp, applied as a bank's block leaves it, only in a bank with a lane ramping, so a chain with no amplifier fades
+too; the part retires at the edge after its ramp ends. A pool holds its polyphony and four parts more (`kFadeSlots`): a
+note steals while the parts that will sound exceed the polyphony, and the stolen part fades in a slot of its own, so the
 stealing note starts on its sample. **An edit to `Shared` crosses held notes over in one block.** `set_shared` takes
 effect at the next edge; an edit that changes it marks each part that sounded and is not leaving, and each bank holding
 one renders twice: a copy, with last block's controls, under the old `Shared`, its crossing lanes falling 1 → 0 over the

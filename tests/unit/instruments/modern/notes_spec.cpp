@@ -25,6 +25,7 @@ import deluge.instruments.modern.audio.rows;
 namespace {
 
 using namespace spec_modern;
+namespace layers = deluge::instruments::modern::audio::layers;
 
 /// Starts @p key in layer 0 (and layer 1 when @p both) of @p notes.
 Note& play(NoteMap& notes, int16_t key, plugin::NoteId id, bool both = false) {
@@ -113,10 +114,10 @@ describe notes("a layer's note sources and slot program", ${
 
 	it("gives the note exactly through a depth-1 cable from LAST_NOTE onto a 0–127 param", _ {
 		Direct::State::Layer layer;
-		layer.cables[layer.cable_count++] = {.source = matrix::Source::LastNote, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(3, 0)), .slot = 1};
-		const std::array<deluge::instruments::modern::audio::layers::SlotParams, 1> chain{deluge::instruments::modern::audio::layers::SlotParams{.slot = 3, .params = kPitchKind}};
+		layer.cables[layer.cable_count++] = {.source = matrix::Source::LastNote, .target = static_cast<uint16_t>(layers::slot_param_id(3, 0)), .slot = 1};
+		const std::array<layers::SlotParams, 1> chain{layers::SlotParams{.slot = 3, .params = kPitchKind}};
 		matrix::Program program;
-		expect(deluge::instruments::modern::audio::layers::compile_slots(layer, chain, program)).to_equal(matrix::CompileError::None);
+		expect(layers::compile_slots(layer, chain, program)).to_equal(matrix::CompileError::None);
 		expect(program.pass[std::to_underlying(matrix::ModScope::Layer)].num_param).to_equal(uint8_t{1});
 		std::array<float, matrix::kDepthSlots> depths{};
 		depths[1] = 1.f;
@@ -133,23 +134,23 @@ describe notes("a layer's note sources and slot program", ${
 	it("compiles a cable to a slot param into the slot program, the part program unchanged", _ {
 		Direct::State::Layer plain;
 		Direct::State::Layer cabled = plain;
-		cabled.cables[cabled.cable_count++] = {.source = matrix::Source::Macro1, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(3, 31)), .slot = 2};
+		cabled.cables[cabled.cable_count++] = {.source = matrix::Source::Macro1, .target = static_cast<uint16_t>(layers::slot_param_id(3, 31)), .slot = 2};
 		cabled.cables[cabled.cable_count++] = {.source = matrix::Source::Lfo1, .to_depth = true, .target = 2, .slot = 3};
 		matrix::Program a;
 		matrix::Program b;
-		expect(deluge::instruments::modern::audio::layers::compile_layer<WarpRow>(plain, a)).to_equal(matrix::CompileError::None);
-		expect(deluge::instruments::modern::audio::layers::compile_layer<WarpRow>(cabled, b)).to_equal(matrix::CompileError::None);
+		expect(layers::compile_layer<WarpRow>(plain, a)).to_equal(matrix::CompileError::None);
+		expect(layers::compile_layer<WarpRow>(cabled, b)).to_equal(matrix::CompileError::None);
 		expect(same_program(a, b)).to_be_true();
-		const std::array<deluge::instruments::modern::audio::layers::SlotParams, 1> chain{deluge::instruments::modern::audio::layers::SlotParams{.slot = 3, .params = kPitchKind}};
+		const std::array<layers::SlotParams, 1> chain{layers::SlotParams{.slot = 3, .params = kPitchKind}};
 		matrix::Program slots;
-		expect(deluge::instruments::modern::audio::layers::compile_slots(cabled, chain, slots)).to_equal(matrix::CompileError::None);
+		expect(layers::compile_slots(cabled, chain, slots)).to_equal(matrix::CompileError::None);
 		const auto& pass = slots.pass[std::to_underlying(matrix::ModScope::Layer)];
 		expect(pass.num_param).to_equal(uint8_t{1});
 		expect(pass.num_depth).to_equal(uint8_t{1});
-		expect(slots.dests[pass.cabled[0]].id).to_equal(static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(3, 31)));
+		expect(slots.dests[pass.cabled[0]].id).to_equal(static_cast<uint16_t>(layers::slot_param_id(3, 31)));
 		Direct::State::Layer per_note = plain;
-		per_note.cables[per_note.cable_count++] = {.source = matrix::Source::Velocity, .target = static_cast<uint16_t>(deluge::instruments::modern::audio::layers::slot_param_id(3, 0)), .slot = 2};
-		expect(deluge::instruments::modern::audio::layers::compile_slots(per_note, chain, slots)).to_equal(matrix::CompileError::PartSourceOnLayer);
+		per_note.cables[per_note.cable_count++] = {.source = matrix::Source::Velocity, .target = static_cast<uint16_t>(layers::slot_param_id(3, 0)), .slot = 2};
+		expect(layers::compile_slots(per_note, chain, slots)).to_equal(matrix::CompileError::PartSourceOnLayer);
 	});
 });
 // clang-format on

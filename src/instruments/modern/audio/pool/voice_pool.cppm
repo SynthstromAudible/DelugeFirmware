@@ -28,7 +28,7 @@ import :stage;
 using namespace deluge::site::literals;
 
 /// @file
-/// @brief fp::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.
+/// @brief audio::pool::VoicePool: a float sound's voice parts in packed lane banks, shaped from the live part count.
 export namespace deluge::instruments::modern::audio::pool {
 
 /// @brief A part's gains into a stereo mix (VoicePool::render_into).

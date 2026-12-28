@@ -20,7 +20,7 @@ module;
 #include "plugin/events.h"
 
 /// @file
-/// @brief The float instrument's notes: the host's note ids, the voices each layer started for them, and their
+/// @brief The modern instrument's notes: the host's note ids, the voices each layer started for them, and their
 /// expressions.
 export module deluge.instruments.modern.audio.layers:notes;
 

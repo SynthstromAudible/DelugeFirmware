@@ -31,9 +31,11 @@
 import std.compat;
 #include <libdeluge/system.h>
 import deluge.instruments.modern.audio.layers;
+import deluge.instruments.modern.audio.matrix;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.instrument;
+import deluge.instruments.modern.state;
 import deluge.base.contract;
 using namespace deluge::site::literals;
 
@@ -119,36 +121,38 @@ using Direct = ModernInstrument<BenchHost>;
 /// The plain state with 16 cables (its two, ENV 1 and velocity onto the gain, and 14): every kind of source, a depth
 /// cable, an LFO on level.
 [[nodiscard]] Direct::State matrix_state() {
-	namespace mf = instruments::modern::audio::matrix;
+	namespace matrix = instruments::modern::audio::matrix;
 	using instruments::modern::audio::rows::WarpParam;
 	const auto param = [](WarpParam p) { return static_cast<uint16_t>(p); };
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
-	const std::array<mf::Cable, 14> cables{{
-	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Cutoff), .slot = 1},
-	    {.source = mf::Source::Lfo2,
+	const std::array<matrix::Cable, 14> cables{{
+	    {.source = matrix::Source::Lfo1, .target = param(WarpParam::Cutoff), .slot = 1},
+	    {.source = matrix::Source::Lfo2,
 		 .target = static_cast<uint16_t>(instruments::modern::state::kLevelParam),
 		 .slot = 2},
-	    {.source = mf::Source::Lfo3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
-	    {.source = mf::Source::Lfo4, .target = static_cast<uint16_t>(instruments::modern::state::kPanParam), .slot = 4},
-	    {.source = mf::Source::Macro1, .to_depth = true, .target = 1, .slot = 5},
-	    {.source = mf::Source::Note, .target = param(WarpParam::Cutoff), .slot = 6},
-	    {.source = mf::Source::MpeX, .target = param(WarpParam::Osc2Transpose), .slot = 7},
-	    {.source = mf::Source::Random, .target = param(WarpParam::Slot1bDepth), .slot = 8},
-	    {.source = mf::Source::Macro2,
+	    {.source = matrix::Source::Lfo3, .target = param(WarpParam::Slot1aDepth), .slot = 3},
+	    {.source = matrix::Source::Lfo4,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kPanParam),
+		 .slot = 4},
+	    {.source = matrix::Source::Macro1, .to_depth = true, .target = 1, .slot = 5},
+	    {.source = matrix::Source::Note, .target = param(WarpParam::Cutoff), .slot = 6},
+	    {.source = matrix::Source::MpeX, .target = param(WarpParam::Osc2Transpose), .slot = 7},
+	    {.source = matrix::Source::Random, .target = param(WarpParam::Slot1bDepth), .slot = 8},
+	    {.source = matrix::Source::Macro2,
 		 .target = static_cast<uint16_t>(instruments::modern::state::kLfoRateParam),
 		 .slot = 9},
-	    {.source = mf::Source::Velocity, .target = param(WarpParam::Resonance), .slot = 10},
-	    {.source = mf::Source::MpeZ,
+	    {.source = matrix::Source::Velocity, .target = param(WarpParam::Resonance), .slot = 10},
+	    {.source = matrix::Source::MpeZ,
 		 .target = static_cast<uint16_t>(instruments::modern::state::kLevelParam),
 		 .slot = 11},
-	    {.source = mf::Source::Unison,
+	    {.source = matrix::Source::Unison,
 		 .target = static_cast<uint16_t>(instruments::modern::state::kPanParam),
 		 .slot = 12},
-	    {.source = mf::Source::Macro3, .target = param(WarpParam::NoiseLevel), .slot = 13},
-	    {.source = mf::Source::Lfo1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
+	    {.source = matrix::Source::Macro3, .target = param(WarpParam::NoiseLevel), .slot = 13},
+	    {.source = matrix::Source::Lfo1, .target = param(WarpParam::Osc1Level), .slot = 14, .curve = 0.5f},
 	}};
-	for (const mf::Cable& c : cables) {
+	for (const matrix::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
 	}
 	return state;
@@ -157,19 +161,21 @@ using Direct = ModernInstrument<BenchHost>;
 /// The plain state with ENV 2 to 4 (per note) on the cutoff, a slot's depth and the pan, and velocity onto ENV 1's
 /// attack.
 [[nodiscard]] Direct::State envelope_state() {
-	namespace mf = instruments::modern::audio::matrix;
+	namespace matrix = instruments::modern::audio::matrix;
 	using instruments::modern::audio::rows::WarpParam;
 	Direct::State state = plain_state();
 	auto& layer = state.layers[0];
-	const std::array<mf::Cable, 4> cables{{
-	    {.source = mf::Source::Env2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
-	    {.source = mf::Source::Env3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
-	    {.source = mf::Source::Env4, .target = static_cast<uint16_t>(instruments::modern::state::kPanParam), .slot = 3},
-	    {.source = mf::Source::Velocity,
+	const std::array<matrix::Cable, 4> cables{{
+	    {.source = matrix::Source::Env2, .target = static_cast<uint16_t>(WarpParam::Cutoff), .slot = 1},
+	    {.source = matrix::Source::Env3, .target = static_cast<uint16_t>(WarpParam::Slot1aDepth), .slot = 2},
+	    {.source = matrix::Source::Env4,
+		 .target = static_cast<uint16_t>(instruments::modern::state::kPanParam),
+		 .slot = 3},
+	    {.source = matrix::Source::Velocity,
 		 .target = static_cast<uint16_t>(instruments::modern::state::kEnvParam),
 		 .slot = 4},
 	}};
-	for (const mf::Cable& c : cables) {
+	for (const matrix::Cable& c : cables) {
 		layer.cables[layer.cable_count++] = c;
 	}
 	return state;

@@ -32,7 +32,6 @@ module;
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/value.h"
-#include <climits>
 
 /// @file
 /// @brief The modern instrument: layers of engine rows, each playing its voices in a pool the instrument

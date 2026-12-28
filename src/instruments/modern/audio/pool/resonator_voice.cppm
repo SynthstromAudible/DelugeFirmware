@@ -16,7 +16,8 @@
  */
 
 /// @file
-/// @brief The resonator engine's voice: an exciter into a resonator (fp::ResonatorStage), then the tone stages.
+/// @brief The resonator engine's voice: an exciter into a resonator (audio::pool::ResonatorStage), then the tone
+/// stages.
 export module deluge.instruments.modern.audio.pool:resonator_voice;
 
 import std;

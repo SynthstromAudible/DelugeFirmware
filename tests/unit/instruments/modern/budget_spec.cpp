@@ -1,4 +1,4 @@
-// The float instrument in the host's budget: it books each note at its marginal cost, rates its voices as the
+// The modern instrument in the host's budget: it books each note at its marginal cost, rates its voices as the
 // legacy voice rates itself, fades the voice a cull takes, and is culled by another instrument's admission.
 
 #include "plugin/events.h"
@@ -22,12 +22,12 @@ import deluge.instruments.modern.instrument;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
+namespace pool = deluge::instruments::modern::audio::pool;
 namespace warp = deluge::dsp::fp::warp;
 
 [[nodiscard]] Direct::State saw_state() {
 	Direct::State s;
-	sfp::WarpSound sound;
+	pool::WarpSound sound;
 	sound.osc[0].shape = warp::Shape::SAW;
 	s.layers[0].engine = sound;
 	return s;
@@ -44,8 +44,8 @@ namespace warp = deluge::dsp::fp::warp;
 }
 
 /// The saw sound's bank costs: the warp voice's with its tone chain's (NONE, SVF_AMP).
-[[nodiscard]] sfp::CostTable costs() {
-	return WarpRow::costs_for(sfp::WarpSound{});
+[[nodiscard]] pool::CostTable costs() {
+	return WarpRow::costs_for(pool::WarpSound{});
 }
 
 } // namespace
@@ -148,24 +148,24 @@ describe budget("the modern instrument in the host's budget", ${
 
 	it("books a wfm layer by its active operators' classes and rate", _ {
 		// Six moving operators at 2× book more than two held ones at 1×; each note at its marginal cost
-		sfp::WfmSound six;
-		for (std::size_t k = 0; k < sfp::kWfmOps; ++k) {
+		pool::WfmSound six;
+		for (std::size_t k = 0; k < pool::kWfmOps; ++k) {
 			six.ops[k].on = true;
-			six.ops[k].shape = sfp::WfmShape::Wavetable;
-			six.position_cells[(k + 1) % sfp::kWfmOps][k] = true;
+			six.ops[k].shape = pool::WfmShape::Wavetable;
+			six.position_cells[(k + 1) % pool::kWfmOps][k] = true;
 		}
-		sfp::WfmSound two;
+		pool::WfmSound two;
 		two.phase_cells = {};
 		expect(WfmRow::costs_for(six).poly4).to_be_greater_than(WfmRow::costs_for(two).poly4);
-		expect(sfp::kWfmBaseCosts.mono).to_be_greater_than(0.f);
-		expect(sfp::kWfmBase2xCosts.mono).to_be_greater_than(sfp::kWfmBaseCosts.mono);
+		expect(pool::kWfmBaseCosts.mono).to_be_greater_than(0.f);
+		expect(pool::kWfmBase2xCosts.mono).to_be_greater_than(pool::kWfmBaseCosts.mono);
 		WarpWfm::State st;
 		st.layers[0].engine = six;
 		WfmRig rig{st};
 		Script s;
 		s[0] = {note_on(1, 60)};
 		std::ignore = run(rig, s, 1);
-		const sfp::CostTable c = WfmRow::costs_for(six);
+		const pool::CostTable c = WfmRow::costs_for(six);
 		expect(rig.host.admitted.back()).to_equal(static_cast<uint32_t>((c.mono * static_cast<float>(kBlock)) + 3200.f));
 	});
 

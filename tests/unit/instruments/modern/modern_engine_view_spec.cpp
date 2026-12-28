@@ -1,4 +1,4 @@
-// The float instrument's engine view: the watched layer's newest voice, its row's values as modulated, reported into
+// The modern instrument's engine view: the watched layer's newest voice, its row's values as modulated, reported into
 // the host's record each block; nothing changes when the host takes none.
 
 #include "plugin/events.h"
@@ -27,8 +27,8 @@ import deluge.instruments.modern.state;
 namespace {
 
 using namespace spec_modern;
-namespace sfp = deluge::instruments::modern::audio::pool;
-namespace mf = deluge::instruments::modern::audio::matrix;
+namespace pool = deluge::instruments::modern::audio::pool;
+namespace matrix = deluge::instruments::modern::audio::matrix;
 using deluge::plugin::EngineKind;
 using deluge::plugin::EngineView;
 
@@ -36,7 +36,7 @@ constexpr std::size_t kSlot1aDepth = static_cast<std::size_t>(WarpParam::Slot1aD
 
 [[nodiscard]] Direct::State warp_state() {
 	Direct::State s;
-	sfp::WarpSound sound;
+	pool::WarpSound sound;
 	sound.osc[0].slots[0].mode = deluge::dsp::fp::warp::Mode::FM_PHASE;
 	s.layers[0].engine = sound;
 	s.layers[0].polyphony = 8;
@@ -183,7 +183,7 @@ describe modern_engine_view("the modern instrument's engine view", ${
 
 	it("times a resonator from its strike", _ {
 		Resonant::State st;
-		st.layers[0].engine = sfp::ResonatorSound{};
+		st.layers[0].engine = pool::ResonatorSound{};
 		ResRig rig{st};
 		EngineView v;
 		rig.view = &v;

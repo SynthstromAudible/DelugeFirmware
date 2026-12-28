@@ -19,7 +19,7 @@
 /// @brief The Wavetable FM engine's voice source as a pool stage: six wavetable (or sine) operators, each heard at its
 /// output level and sending at its mod amount into any operator's phase and frame position through the grid. The
 /// topology's schedule renders an operator outside a feedback loop op-major over a chunk and a loop's members sample
-/// by sample; either way each send reads what the grid's timing rule says (wfm_kernels.h), so the stage is the scalar
+/// by sample; either way each send reads what the grid's timing rule says (:wfm_kernels), so the stage is the scalar
 /// reference's arithmetic in every lane. Lanes are parts.
 export module deluge.instruments.modern.audio.pool:wfm_voice;
 

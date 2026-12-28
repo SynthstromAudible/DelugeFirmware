@@ -499,8 +499,8 @@ the `float_warp` list's `fp_warp_wt_*` (`Shape::WAVETABLE`) and `fp_warp_wt2d_*`
 from the list's synthetic source. T0's layout probe that the list first held is retired; its figures stay in
 `docs/dev/a9_dsp_performance.md`, "Float wavetable".
 
-The `float_pool` list times the float voice slice's BLEP voice through `fp::VoicePool`: held at 1, 2, 3, 4, 5 and 8
-parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
+The `float_pool` list times the float voice slice's BLEP voice through `audio::pool::VoicePool`: held at 1, 2, 3, 4, 5
+and 8 parts (one bank shape each; 3 parks a lane, 5 and 8 check that a sound costs the sum of its banks), and churning
 between Poly2 and Poly4 (a part started, faded and retired every three blocks, two lanes moved at two of the three
 edges), against the slice's held voice in Mono and Poly4. The pool writes every part's block values inside the timed
 region. Steady cases are per voice-sample, the churn case per pool-sample.
