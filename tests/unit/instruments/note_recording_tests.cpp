@@ -1211,14 +1211,16 @@ namespace {
 // What happens next to the synth's note from MIDI input, or to its sustain pedal (CC 64), on the synth's channel.
 enum class Input64 : uint8_t { PRESS, RELEASE, PEDAL_DOWN, PEDAL_UP };
 
-// Notes recorded into the synth from MIDI input, playing its clip forward from the step at 12: each event comes so many
-// ticks after the one before. The synth's row's notes, once they're all done.
-Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<int32_t, Input64>> events) {
+// Notes recorded into the synth from the input, MIDI unless said, playing its clip forward from the step at 12: each
+// event comes so many ticks after the one before. The synth's row's notes, once they're all done.
+Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<int32_t, Input64>> events,
+                           Input from = Input::MIDI) {
 	InstrumentClip* clip = world.synth_clip;
 	world.song->setCurrentClip(clip);
 	world.song->xZoom[NAVIGATION_CLIP] = 6;
 	world.song->xScroll[NAVIGATION_CLIP] = 0;
-	deluge::gui::changeRootUI(&instrumentClipView);
+	deluge::gui::changeRootUI(from == Input::KEYBOARD ? static_cast<RootUI*>(&keyboardScreen)
+	                                                  : static_cast<RootUI*>(&instrumentClipView));
 	Notes notes;
 	{
 		Recording recording(world, clip);
@@ -1229,7 +1231,7 @@ Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<i
 		for (auto [ticks, input] : events) {
 			Recording::play(ticks);
 			if (input == Input64::PRESS || input == Input64::RELEASE) {
-				pressInput(world, Input::MIDI, false, input == Input64::PRESS);
+				pressInput(world, from, false, input == Input64::PRESS);
 				continue;
 			}
 			bool thru = false;
@@ -1279,4 +1281,30 @@ TEST(NoteRecordingTests, ANoteStruckAgainWhileTheSustainPedalHoldsItEndsThere) {
 	CHECK((recordedWithThePedal(world,
 	                            {{0, PEDAL_DOWN}, {0, PRESS}, {6, RELEASE}, {18, PRESS}, {6, RELEASE}, {18, PEDAL_UP}})
 	       == Notes{{12, 24}, {36, 24}}));
+}
+
+// The same for notes played on the clip view's audition pads and in the keyboard view: the pedal holds their notes on
+// past their pads' release, and the recording takes the note-off from the pedal's release, or from the pad struck
+// again.
+TEST(NoteRecordingTests, ANoteRecordedFromThePadsWhileTheSustainPedalIsDownLastsUntilThePedalsRelease) {
+	using enum Input64;
+	for (Input from : {Input::CLIP_VIEW, Input::KEYBOARD}) {
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}}, from)
+			       == Notes{{12, 30}}));
+		}
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, PRESS}, {10, RELEASE}, {20, PEDAL_DOWN}, {10, PEDAL_UP}}, from)
+			       == Notes{{12, 10}}));
+		}
+		{
+			Instruments world;
+			CHECK((
+			    recordedWithThePedal(
+			        world, {{0, PEDAL_DOWN}, {0, PRESS}, {6, RELEASE}, {18, PRESS}, {6, RELEASE}, {18, PEDAL_UP}}, from)
+			    == Notes{{12, 24}, {36, 24}}));
+		}
+	}
 }
