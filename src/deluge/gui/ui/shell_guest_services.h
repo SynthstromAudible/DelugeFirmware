@@ -65,7 +65,8 @@ namespace deluge::gui::ui {
 /// uncovered.
 void wireShellGuestServices();
 
-/// @brief Install the UI's receivers of received MIDI (`control::UiReceivers`): learn offers go to the current UI, and
+/// @brief Install the UI's receivers of received MIDI (`host::midi::control::UiReceivers`): learn offers go to the
+/// current UI, and
 ///        global commands to the shell's `GlobalControls`, which meets them with the gates the panel's buttons meet.
 ///        Idempotent; `wireShellGuestServices()` calls it.
 void installUiReceivers();

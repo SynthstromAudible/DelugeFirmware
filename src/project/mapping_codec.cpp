@@ -17,8 +17,6 @@
 
 #include "project/mapping_codec.h"
 
-import deluge.note_devices.arp.params;
-
 #include "plugin/types/param_naming.h"
 #include "project/controller_mapping.h"
 #include "project/knob_ref.h"
@@ -30,6 +28,7 @@ import deluge.note_devices.arp.params;
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 

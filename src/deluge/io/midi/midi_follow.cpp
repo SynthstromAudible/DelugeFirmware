@@ -16,7 +16,6 @@
  */
 
 #include "io/midi/midi_follow.h"
-import deluge.note_devices.arp.params;
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
@@ -64,6 +63,7 @@ import deluge.note_devices.arp.params;
 #include "ui/controls/takeover.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 using namespace deluge;
 using deluge::bridge::RuntimeParam;
@@ -345,7 +345,7 @@ void MidiFollow::initDefaultMappings() {
 namespace {
 
 /// What follow reads of the screen when no UI is installed: the current clip, nothing held, nothing shown.
-class NoScreen final : public deluge::control::FollowView {
+class NoScreen final : public deluge::host::midi::control::FollowView {
 public:
 	Clip* selected_clip() override { return getCurrentClip(); }
 	bool holding_row() override { return false; }
@@ -354,9 +354,9 @@ public:
 	void cant_control(const deluge::bridge::RuntimeParam&) override {}
 };
 
-deluge::control::FollowView& followView() {
+deluge::host::midi::control::FollowView& followView() {
 	static NoScreen none;
-	deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+	deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
 	return ui != nullptr ? ui->follow_view() : none;
 }
 

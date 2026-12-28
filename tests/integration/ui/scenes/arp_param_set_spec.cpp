@@ -2,7 +2,6 @@
 // before the expression set, starting at that owner's values; the arp-only manager of a MIDI or gate kit row counts no
 // main collection; cloning and stealing carry the set; the bridge names it by ParamSpace::ARP on any owner.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/arp_param_set.h"
@@ -18,6 +17,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace arp = deluge::note_devices::arp::params;
 namespace params = deluge::modulation::params;

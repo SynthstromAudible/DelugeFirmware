@@ -1,7 +1,6 @@
 // deluge.note_devices.arp.params: one table for every arp, holding the numbers the arp's rows had in the tables they
 // left: the Deluge instrument's (a sound's arp) and the host chain's (a kit's arp), captured here, and the arp's host
 // rows (a MIDI or CV clip's arp, a MIDI or gate kit row's).
-import deluge.note_devices.arp.params;
 
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -19,6 +18,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace arp = deluge::note_devices::arp::params;
 namespace classic = deluge::instruments::classic;

@@ -15,7 +15,6 @@
 //     MIDI-CC collections, param backup, backed params) is run against the real AutoParam/ParamSet as its oracle and
 //     must produce the same nodes, values and serialized bytes (self-checking)
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_codec.h"
@@ -62,6 +61,8 @@ import deluge.note_devices.arp.params;
 #include "scenarios/drivers/param_stores.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"
+
+import deluge.note_devices.arp.params;
 
 namespace {
 

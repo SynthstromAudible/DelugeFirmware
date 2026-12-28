@@ -4,7 +4,6 @@
 /// @brief An arp's param set: its sixteen params (`note_devices::arp::params::kParams`), in its owner's ParamManager,
 /// for any owner.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
@@ -14,6 +13,7 @@ import deluge.note_devices.arp.params;
 #include "processing/players/set_kind.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 /// @brief The runtime store of one arp's params: a sound's, a kit's, a kit row's, or a MIDI or CV clip's. It sits in
 ///        its owner's ParamManager as the last main collection, so playback, undo, cloning and stealing carry it as

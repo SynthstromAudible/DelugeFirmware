@@ -6,7 +6,6 @@
 ///
 /// @warning Include this BEFORE `<cppspec.hpp>` (see `card_access.h`); it does so itself, in that order.
 
-import deluge.note_devices.arp.params;
 #include "effects/settings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
@@ -60,6 +59,7 @@ import deluge.note_devices.arp.params;
 #include "cppspec.hpp"
 
 import deluge.ui.l10n;
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 

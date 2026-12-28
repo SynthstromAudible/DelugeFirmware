@@ -1,6 +1,5 @@
 #include "model/lane_changes.h"
 
-import deluge.note_devices.arp.params;
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/lane_change.h"
@@ -25,6 +24,7 @@ import deluge.note_devices.arp.params;
 #include "project/owner_key.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 

@@ -23,8 +23,6 @@
 #include "project/param_automation.h"
 #include "ui/controls/follow.h"
 
-import deluge.note_devices.arp.params;
-
 #include "definitions_cxx.hpp"
 #include "modulation/patch/patch_cable.h"
 
@@ -36,6 +34,7 @@ import deluge.note_devices.arp.params;
 #include "project/song.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 

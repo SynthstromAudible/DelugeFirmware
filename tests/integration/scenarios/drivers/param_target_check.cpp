@@ -25,7 +25,6 @@
 //     target and back through the bridge, ids resolve only in their owner's plugin, and every table that names params
 //     by target gives cell by cell the runtime param its recorded characterisation holds
 
-import deluge.note_devices.arp.params;
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -75,6 +74,8 @@ import deluge.note_devices.arp.params;
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.note_devices.arp.params;
 
 namespace {
 

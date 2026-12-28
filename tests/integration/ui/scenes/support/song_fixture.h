@@ -29,7 +29,6 @@
 /// short-lived and `quick_exit`s, and tearing a `Song` down drags in `AudioEngine::killAllVoices`
 /// and the UI globals this header exists to avoid.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index_stale.h"
 #include "memory/heaps.h"
@@ -58,6 +57,8 @@ import deluge.note_devices.arp.params;
 #include <cstdint>
 #include <string>
 #include <string_view>
+
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::spec {
 

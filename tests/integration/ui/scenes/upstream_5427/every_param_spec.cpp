@@ -10,7 +10,6 @@
 /// is the whole save and load, not the pure codec: the values are the bridge's to write. What it leaves out, each where
 /// `main` or next saves no value: see sound_saves(), and a MIDI clip's arp (its settings).
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
@@ -40,6 +39,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace project = deluge::project;
 namespace spec = deluge::ui::scenes::spec;

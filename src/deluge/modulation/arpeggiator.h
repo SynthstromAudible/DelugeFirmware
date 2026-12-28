@@ -18,7 +18,6 @@
 #pragma once
 
 import std.compat;
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "modulation/sync.h"
 #include "project/topology/ids.h"
@@ -27,6 +26,7 @@ import deluge.note_devices.arp.params;
 #include "util/containers.h"
 #include "util/misc.h"
 import deluge.dsp.core;
+import deluge.note_devices.arp.params;
 
 class PostArpTriggerable;
 class ParamManagerForTimeline;

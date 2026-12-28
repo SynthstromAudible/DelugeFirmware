@@ -237,7 +237,7 @@ add_subdirectory(${REPO_ROOT}/src/host/chains ${CMAKE_BINARY_DIR}/host-chains) #
 add_subdirectory(${REPO_ROOT}/src/host/memory ${CMAKE_BINARY_DIR}/host-memory) # deluge_host_memory
 add_subdirectory(${REPO_ROOT}/src/music ${CMAKE_BINARY_DIR}/music) # deluge_music
 add_subdirectory(${REPO_ROOT}/src/project ${CMAKE_BINARY_DIR}/project) # deluge_project (model)
-add_subdirectory(${REPO_ROOT}/src/control ${CMAKE_BINARY_DIR}/control) # deluge_control (the MIDI dispatcher)
+add_subdirectory(${REPO_ROOT}/src/host/midi ${CMAKE_BINARY_DIR}/host_midi) # deluge_host_midi (the MIDI dispatcher)
 add_subdirectory(${REPO_ROOT}/src/midi       ${CMAKE_BINARY_DIR}/midi)       # deluge_midi
 add_subdirectory(${REPO_ROOT}/src/ui         ${CMAKE_BINARY_DIR}/ui)         # deluge_ui_*: see src/ui/CMakeLists.txt
 add_subdirectory(${REPO_ROOT}/third_party/printf ${CMAKE_BINARY_DIR}/printf)     # eyalroz_printf

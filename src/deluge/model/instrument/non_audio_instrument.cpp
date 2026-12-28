@@ -16,7 +16,6 @@
  */
 
 #include "model/instrument/non_audio_instrument.h"
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/melodic_instrument.h"
@@ -29,6 +28,7 @@ import deluge.note_devices.arp.params;
 #include "util/misc.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.note_devices.arp.params;
 
 // Called (via virtual dispatch) from adoptOutput's load-bridge seed and the clone/replace blocks in
 // song.cpp/view.cpp.

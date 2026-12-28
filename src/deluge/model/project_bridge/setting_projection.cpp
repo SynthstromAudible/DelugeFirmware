@@ -1,5 +1,4 @@
 #include "model/project_bridge/setting_projection.h"
-import deluge.note_devices.arp.params;
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "modulation/params/arp_param_set.h"
@@ -54,6 +53,7 @@ import deluge.note_devices.arp.params;
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 

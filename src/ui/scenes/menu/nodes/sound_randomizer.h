@@ -57,7 +57,6 @@
 ///       Unlike the arpeggiator's, `randomizer` is a `Layout::Horizontal` page, so `randomizer_lock` sets
 ///       `Node::selection_is_toggle` -- see its own definition below and `node.h`'s doc.
 
-import deluge.note_devices.arp.params;
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
 #include "ui/scenes/menu/nodes/detail.h"
@@ -67,6 +66,7 @@ import deluge.note_devices.arp.params;
 
 import std;
 import deluge.ui.l10n.id;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

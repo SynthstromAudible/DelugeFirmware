@@ -8,7 +8,6 @@
 ///        matrix's arp-rate destination alone, and every unpatched param past them sits 15 lower (16 past a chain's arp
 ///        rate).
 
-import deluge.note_devices.arp.params;
 #include "effects/words.h"
 #include "instruments/classic/params.h"
 #include "project/param_address.h"
@@ -18,6 +17,8 @@ import deluge.note_devices.arp.params;
 #include <cstdint>
 #include <optional>
 #include <utility>
+
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::spec::main_numbering {
 

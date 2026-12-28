@@ -56,7 +56,6 @@
 ///       `SequenceLength` draws "OFF" at zero (its `renderInHorizontalMenu`). All four take `Hint::None`, which is the
 ///       honest answer for art the toolkit has no meter for.
 
-import deluge.note_devices.arp.params;
 #include "instruments/classic/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
@@ -75,6 +74,7 @@ import std.compat;
 import deluge.ui.l10n;
 
 import deluge.ui.gfx.oled.icons;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

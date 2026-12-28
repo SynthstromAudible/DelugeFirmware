@@ -16,7 +16,6 @@
  */
 
 #include "processing/players/param_reads.h"
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "modulation/params/arp_param_set.h"
@@ -31,6 +30,7 @@ import deluge.note_devices.arp.params;
 #include "synth/voice/param_view.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::players {
 

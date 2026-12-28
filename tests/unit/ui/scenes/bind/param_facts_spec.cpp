@@ -1,7 +1,6 @@
 // The facts the UI reads about a param it names by plugin and target, held against the runtime numbering's
 // kind-keyed answers for every row of both tables.
 
-import deluge.note_devices.arp.params;
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
@@ -16,6 +15,8 @@ import deluge.note_devices.arp.params;
 #include <optional>
 
 #include <cppspec.hpp>
+
+import deluge.note_devices.arp.params;
 
 using namespace deluge;
 using plugin::ParamId;

@@ -1,5 +1,4 @@
 #include "project/schema/param_schema.h"
-import deluge.note_devices.arp.params;
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/param_naming.h"
@@ -33,6 +32,7 @@ import deluge.note_devices.arp.params;
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project::schema {
 

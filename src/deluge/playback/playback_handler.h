@@ -269,17 +269,18 @@ public:
 	void toggleMetronomeStatus();
 	void commandDisplayTempo();
 	void setMidiOutClockMode(bool newValue);
-	/// @brief Hand a received channel-voice message to the control layer's dispatcher (deluge::control::dispatch),
-	/// which decides what hears it: MIDI learn, MPE expression, the global commands and the song's section and clip
-	/// mappings (as MidiBindings and the mapping index match them), MIDI follow, the song's learned knobs and the
-	/// outputs.
+	/// @brief Hand a received channel-voice message to the control layer's dispatcher
+	/// (deluge::host::midi::control::dispatch), which decides what hears it: MIDI learn, MPE expression, the global
+	/// commands and the song's section and clip mappings (as MidiBindings and the mapping index match them), MIDI
+	/// follow, the song's learned knobs and the outputs.
 	/// @param from          The group the message arrived on.
 	/// @param message       The message; a CC 123 at 0 is all notes off, other channel-mode CCs reach nothing.
 	/// @param doingMidiThru Cleared by a receiver that wants the message not passed through (all notes off passes
 	///                      none).
 	void dispatchReceivedMidi(deluge::midi::GroupRef from, const deluge::midi::Message& message, bool* doingMidiThru);
 	/// @name The engine's half of the global MIDI commands
-	/// The UI's receivers (`control::UiReceivers`) decide whether a command acts, and call these when it does.
+	/// The UI's receivers (`host::midi::control::UiReceivers`) decide whether a command acts, and call these when it
+	/// does.
 	/// @{
 	/// @brief PLAY by MIDI: start or stop playback with the MIDI key latency.
 	/// @param request What the UI's held controls ask of the press, as for the PLAY button.

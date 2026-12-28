@@ -16,7 +16,6 @@
  */
 
 #include "model/clip/instrument_clip.h"
-import deluge.note_devices.arp.params;
 #include "base/function_ref.h"
 #include "base/notify/message.h"
 #include "base/notify/outcome.h"
@@ -131,6 +130,7 @@ import deluge.music.key_change;
 import deluge.ui.gfx.color;
 import deluge.base.contract;
 import deluge.base.numeric.divide;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 

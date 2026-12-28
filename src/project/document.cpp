@@ -16,7 +16,6 @@
  */
 
 #include "project/document.h"
-import deluge.note_devices.arp.params;
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
@@ -69,6 +68,7 @@ import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.contract;
 import deluge.base.text.number_format;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 

@@ -12,7 +12,6 @@
 // no audio-engine pump). recording=OFF so the pre-log opens the Action. Assertions compare currentValue + nodes,
 // NOT base_value(0, *doc()) (undo does not restore the store scalar).
 
-import deluge.note_devices.arp.params;
 #include "board_layout.hpp"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -267,6 +266,7 @@ import deluge.note_devices.arp.params;
 #include <variant>
 
 import deluge.music.core;
+import deluge.note_devices.arp.params;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {

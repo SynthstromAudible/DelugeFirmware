@@ -17,7 +17,6 @@
 
 #pragma once
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "synth/modulation/cable.h"
@@ -25,6 +24,7 @@ import deluge.note_devices.arp.params;
 #include "util/misc.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.note_devices.arp.params;
 
 class ParamManager;
 class ExpressionParamSet;

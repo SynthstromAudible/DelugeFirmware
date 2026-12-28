@@ -1,5 +1,4 @@
 #include "project/param_codec.h"
-import deluge.note_devices.arp.params;
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/param_naming.h"
@@ -18,6 +17,7 @@ import deluge.note_devices.arp.params;
 
 import std.compat;
 import deluge.base.text.ascii;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 namespace {

@@ -16,7 +16,6 @@
  */
 
 #include "model/instrument/kit.h"
-import deluge.note_devices.arp.params;
 #include "base/notify/dirty_set.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
@@ -92,6 +91,7 @@ import std.compat;
 import deluge.base.text.ascii;
 import deluge.midi.protocol;
 import deluge.base.contract;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 #include "model/model_log.h"

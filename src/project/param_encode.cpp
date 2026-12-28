@@ -17,7 +17,6 @@
 
 #include "project/param_encode.h"
 
-import deluge.note_devices.arp.params;
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "plugin/types/set_layout.h"
@@ -30,6 +29,7 @@ import deluge.note_devices.arp.params;
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 

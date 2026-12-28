@@ -19,7 +19,6 @@
 #include "project/param_automation.h"
 #include "support/automation_rig.h"
 
-import deluge.note_devices.arp.params;
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
@@ -82,6 +81,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace am = deluge::ui::test::automation;
 namespace diff = deluge::ui::test::differential;

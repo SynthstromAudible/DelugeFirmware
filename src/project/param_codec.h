@@ -4,7 +4,6 @@
 /// @brief A param element (`soundParams`, `defaultParams`, `kitParams`, `songParams`, an audio clip's `params`, a MIDI
 /// clip's `midiParams`, `expressionData`) read into a store, with the names its owner's plugin publishes.
 
-import deluge.note_devices.arp.params;
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "project/automation_codec.h"
@@ -16,6 +15,7 @@ import deluge.note_devices.arp.params;
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 

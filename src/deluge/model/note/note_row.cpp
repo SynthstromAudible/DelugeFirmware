@@ -15,7 +15,6 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/note_row.h"
-import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -87,6 +86,7 @@ import std.compat;
 import deluge.base.text.hex;
 import deluge.base.text.ascii;
 import deluge.base.contract;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 #include "model/model_log.h"

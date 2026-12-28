@@ -5,7 +5,6 @@
 ///        MIDI or gate drum selected; and every column of the kit's own arp and randomizer pages by the selected drum's
 ///        kind and the arp's mode.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "project/device_settings.h"
@@ -44,6 +43,7 @@ import deluge.note_devices.arp.params;
 #include "support/spec_main.h"
 
 import deluge.ui.gfx.color;
+import deluge.note_devices.arp.params;
 
 using deluge::ui::gfx::Color;
 

@@ -25,7 +25,6 @@
 ///     `origin/main:src/deluge/gui/views/view.cpp`): no example compares its text with main's. The filter-aware naming
 ///     half of the context IS driven, below.
 
-import deluge.note_devices.arp.params;
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "board_controls.hpp"
@@ -165,6 +164,7 @@ import deluge.note_devices.arp.params;
 #include "support/spec_main.h"
 
 import deluge.ui.l10n.id;
+import deluge.note_devices.arp.params;
 
 using deluge::effects::LpfMode;
 

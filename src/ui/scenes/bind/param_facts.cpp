@@ -1,13 +1,13 @@
 #include "ui/scenes/bind/param_facts.h"
 
-import deluge.note_devices.arp.params;
-
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
+
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::bind {
 

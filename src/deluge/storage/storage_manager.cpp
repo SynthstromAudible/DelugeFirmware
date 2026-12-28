@@ -16,7 +16,6 @@
  */
 
 #include "storage/storage_manager.h"
-import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
@@ -56,6 +55,8 @@ import deluge.note_devices.arp.params;
 import std.compat;
 #include "storage/storage_log.h"
 #include <string.h>
+
+import deluge.note_devices.arp.params;
 
 using namespace deluge::log::literals;
 using deluge::storage::storage_log;

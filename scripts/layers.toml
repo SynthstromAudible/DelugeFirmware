@@ -77,10 +77,6 @@ path = "midi"
 clean = true
 
 [[directory]]
-path = "control"
-clean = true
-
-[[directory]]
 path = "music"
 clean = true
 
@@ -434,11 +430,12 @@ may_include = [
     "base/text/",
 ]
 
-# What a control does: the MIDI dispatcher, over the MIDI library's message and the project's target types.
+# The host's MIDI runtime: what a received control does, over the MIDI library's message and the project's target
+# types.
 [[library]]
-name = "control"
-root = "src/control"
-prefix = "control/"
+name = "host-midi"
+root = "src/host/midi"
+prefix = "host/midi/"
 clean = true
 may_include = [
     "midi/",

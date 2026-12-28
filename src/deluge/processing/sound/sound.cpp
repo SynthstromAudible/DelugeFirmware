@@ -16,7 +16,6 @@
  */
 
 #include "processing/sound/sound.h"
-import deluge.note_devices.arp.params;
 #include "base/function_ref.h"
 #include "board_layout.hpp"
 #include "definitions.h"
@@ -143,6 +142,7 @@ import std.compat;
 import deluge.base.contract;
 import deluge.base.profile;
 import deluge.synth.voice;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 #include <cstddef>

@@ -18,7 +18,6 @@
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_store_handle.h"
 
-import deluge.note_devices.arp.params;
 #include "base/error.h"
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
@@ -54,6 +53,7 @@ import deluge.note_devices.arp.params;
 #include "project/topology/ids.h"
 #include "synth/modulation/cable.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 

@@ -16,7 +16,6 @@
  */
 
 #include "processing/players/sound_player.h"
-import deluge.note_devices.arp.params;
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "model/output.h"
@@ -46,6 +45,7 @@ import deluge.note_devices.arp.params;
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::players {
 

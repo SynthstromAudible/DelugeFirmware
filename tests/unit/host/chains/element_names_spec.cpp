@@ -1,4 +1,3 @@
-import deluge.note_devices.arp.params;
 #include "host/chains/element_names.h"
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
@@ -18,6 +17,8 @@ import deluge.note_devices.arp.params;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.note_devices.arp.params;
 
 namespace plugin = deluge::plugin;
 namespace classic = deluge::instruments::classic;

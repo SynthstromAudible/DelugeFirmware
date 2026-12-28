@@ -2,7 +2,6 @@
 // its patched set, and an edit of the arp's rate repatches the destination, at once with no cable or through the
 // cable's sources with one.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
@@ -36,6 +35,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace {
 

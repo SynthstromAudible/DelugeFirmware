@@ -1,5 +1,4 @@
 #include "modulation/params/arp_param_set.h"
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_set.h"
 #include "plugin/types/param.h"
@@ -12,6 +11,7 @@ import deluge.note_devices.arp.params;
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 ArpParamSet::ArpParamSet(ParamCollectionSummary* summary, deluge::note_devices::arp::params::Owner owner)
     : ParamSet(sizeof(ArpParamSet), summary), owner_(owner) {

@@ -21,7 +21,6 @@
 /// a legacy clipless set rebased over them, a kit's rows over their own; a string that is not version 1 leaves its
 /// param as it was, and a curve memory cannot hold fails the load.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
@@ -82,6 +81,8 @@ import deluge.note_devices.arp.params;
 #include "support/test_paths.h"
 
 #include "cppspec.hpp"
+
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

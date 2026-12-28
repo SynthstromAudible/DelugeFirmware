@@ -2,7 +2,6 @@
 // with a row in the clip takes the value, a sound drum with no row and the MIDI and gate drums are left alone, and one
 // undo step restores every drum it wrote.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
@@ -35,6 +34,8 @@ import deluge.note_devices.arp.params;
 #include <optional>
 
 #include "cppspec.hpp"
+
+import deluge.note_devices.arp.params;
 
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;

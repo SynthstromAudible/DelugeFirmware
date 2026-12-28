@@ -1,7 +1,5 @@
 #include "ui/scenes/bind/dispatch.h"
 
-import deluge.note_devices.arp.params;
-
 #include "effects/settings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -27,6 +25,7 @@ import deluge.note_devices.arp.params;
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::bind {
 

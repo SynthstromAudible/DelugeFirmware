@@ -23,7 +23,6 @@
 #include "model/fx/effects_owner.h"
 #include "model/project_bridge/main_values.h"
 
-import deluge.note_devices.arp.params;
 #include "effects/codec.h"
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
@@ -56,6 +55,7 @@ import deluge.note_devices.arp.params;
 #include "util/functions.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::model {
 

@@ -7,7 +7,6 @@
 ///
 /// @note The SPEC may include `ui/scenes/menu/`; the library may not (`scripts/check_layer_rules.py`).
 
-import deluge.note_devices.arp.params;
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "plugin/types/param.h"
@@ -29,6 +28,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 using namespace deluge::ui::scenes::menu;
 namespace params = deluge::modulation::params;

@@ -3,7 +3,6 @@
 ///        the pitch-adjust zeroing reads them: a pitch adjust a learned knob turns keeps its preset value, whether the
 ///        knob is in the table, still on its owner before the table takes it, or handed over by a preset change.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
@@ -48,6 +47,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

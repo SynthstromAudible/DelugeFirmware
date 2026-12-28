@@ -96,7 +96,6 @@
 ///       Every `Kind::Custom` node counts as **one node** against `kMaxCustomNodes` (the cap counts nodes, not
 ///       distinct `CustomItem` instances).
 
-import deluge.note_devices.arp.params;
 #include "host/chains/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
@@ -131,6 +130,7 @@ import deluge.note_devices.arp.params;
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;

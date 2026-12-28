@@ -17,8 +17,6 @@
 
 #include "model/project_bridge/arp_bridge.h"
 
-import deluge.note_devices.arp.params;
-
 #include "definitions_cxx.hpp"
 #include "modulation/arpeggiator.h"
 #include "modulation/sync.h"
@@ -31,6 +29,7 @@ import deluge.note_devices.arp.params;
 #include "util/misc.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 

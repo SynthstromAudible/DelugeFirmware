@@ -17,7 +17,6 @@
 
 #pragma once
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "modulation/params/param.h"
 #include "project/midi_settings.h"
@@ -25,6 +24,7 @@ import deluge.note_devices.arp.params;
 #include "project/param_address.h"
 import std.compat;
 import deluge.midi.device;
+import deluge.note_devices.arp.params;
 
 class AudioClip;
 class InstrumentClip;

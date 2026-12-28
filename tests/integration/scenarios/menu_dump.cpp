@@ -128,7 +128,6 @@
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
 
-import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
@@ -180,6 +179,7 @@ import deluge.note_devices.arp.params;
 #include <vector>
 
 import deluge.ui.l10n.id;
+import deluge.note_devices.arp.params;
 
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;

@@ -19,13 +19,14 @@
 
 import std.compat;
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
 #include "processing/players/set_kind.h"
 #include "project/lane_play.h"
+
+import deluge.note_devices.arp.params;
 
 class Instrument;
 class InstrumentClip;

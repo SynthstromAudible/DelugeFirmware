@@ -15,17 +15,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "control/midi_dispatch.h"
+module;
+
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
+
+module deluge.host.midi.control;
 
 import std.compat;
 import deluge.midi.wire;
 
-namespace deluge::control {
+namespace deluge::host::midi::control {
 namespace {
 
-using midi::Kind;
+using deluge::midi::Kind;
 using project::GlobalCommand;
 
 /// The first channel-mode CC: from here up a CC is not a control.
@@ -126,7 +129,7 @@ void control_change(const Arrival& arrival, const Lookup& lookup, Receivers& rec
 } // namespace
 
 void dispatch(const Arrival& arrival, const Lookup& lookup, Receivers& receivers) {
-	const midi::Message& message = arrival.message;
+	const deluge::midi::Message& message = arrival.message;
 	const bool member = arrival.role == ChannelRole::ZoneMember;
 	switch (message.kind) {
 	case Kind::NoteOn:
@@ -181,4 +184,4 @@ void dispatch(const Arrival& arrival, const Lookup& lookup, Receivers& receivers
 	}
 }
 
-} // namespace deluge::control
+} // namespace deluge::host::midi::control

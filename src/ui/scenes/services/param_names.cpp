@@ -17,7 +17,6 @@
 
 #include "ui/scenes/services/param_names.h"
 
-import deluge.note_devices.arp.params;
 #include "effects/words.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -28,6 +27,7 @@ import deluge.note_devices.arp.params;
 
 import deluge.ui.l10n.id;
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::services {
 

@@ -17,7 +17,6 @@
 
 #include "model/project_bridge/param_serialization.h"
 
-import deluge.note_devices.arp.params;
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_codec.h"
@@ -55,6 +54,7 @@ import deluge.note_devices.arp.params;
 #include "synth/types/synth_mode.h"
 #include "util/functions.h" // sourceToString
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 

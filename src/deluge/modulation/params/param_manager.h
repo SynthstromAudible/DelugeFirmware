@@ -17,12 +17,12 @@
 
 #pragma once
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection_summary.h"
 #include "project/owner_key.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 

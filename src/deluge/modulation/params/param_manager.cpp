@@ -16,7 +16,6 @@
  */
 
 #include "modulation/params/param_manager.h"
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -37,6 +36,7 @@ import deluge.note_devices.arp.params;
 #include "util/played_automation.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 

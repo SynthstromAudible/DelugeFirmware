@@ -27,7 +27,6 @@
 //     runtime param has a row; each chain's init leaves every cursor at its lane's base, its set's kind and store as
 //     recorded
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "effects/delay.h"
 #include "effects/filter.h"
@@ -68,6 +67,8 @@ import deluge.note_devices.arp.params;
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.note_devices.arp.params;
 
 namespace {
 

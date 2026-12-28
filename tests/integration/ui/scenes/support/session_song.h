@@ -3,7 +3,6 @@
 /// @brief The songs the session's rigs play on: the boot song, and eight clips of every type over three
 ///        sections, built the same for the session view's rig and the performance view's.
 
-import deluge.note_devices.arp.params;
 #include "base/error.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -30,6 +29,8 @@ import deluge.note_devices.arp.params;
 #include <cstdint>
 #include <format>
 #include <string>
+
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::test::session {
 

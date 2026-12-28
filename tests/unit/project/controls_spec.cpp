@@ -1,4 +1,3 @@
-import deluge.note_devices.arp.params;
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
 #include "instruments/classic/params.h"
@@ -17,6 +16,8 @@ import deluge.note_devices.arp.params;
 #include "support/printers/param_target_printer.h"
 
 #include <cppspec.hpp>
+
+import deluge.note_devices.arp.params;
 
 using namespace deluge::project;
 using deluge::plugin::ParamId;

@@ -31,7 +31,6 @@
 //
 // Exit: 0 = written; 255 = usage or IO.
 
-import deluge.note_devices.arp.params;
 #include "instruments/classic/params.h"
 #include "io/midi/midi_follow.h"
 #include "io/midi/midi_settings_app.h"
@@ -70,6 +69,8 @@ import deluge.note_devices.arp.params;
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.note_devices.arp.params;
 
 namespace {
 

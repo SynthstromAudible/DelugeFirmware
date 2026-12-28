@@ -16,13 +16,13 @@
  */
 
 #include "modulation/params/param.h"
-import deluge.note_devices.arp.params;
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::modulation::params {
 

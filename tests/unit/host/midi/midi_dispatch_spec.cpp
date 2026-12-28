@@ -15,11 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "control/midi_dispatch.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_settings.h"
-#include "unit/control/recording_receivers.h"
+#include "unit/host/midi/recording_receivers.h"
 
 #include <cstdint>
 #include <optional>
@@ -30,10 +29,11 @@
 #include <cppspec.hpp>
 
 import deluge.midi.wire;
+import deluge.host.midi.control;
 
-using namespace deluge::control;
-using deluge::control::test::RecordingReceivers;
-using deluge::control::test::TableLookup;
+using namespace deluge::host::midi::control;
+using deluge::host::midi::control::test::RecordingReceivers;
+using deluge::host::midi::control::test::TableLookup;
 using deluge::midi::Message;
 using deluge::project::GlobalCommand;
 

@@ -2,7 +2,6 @@
 /// @brief `SetSetting` over a booted song: each setting group's Edit writes its record, then projects it onto the
 ///        engine object, and the `*SettingFor` helpers reach an owner outside the song through its setter alone.
 
-import deluge.note_devices.arp.params;
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "extern.h"
@@ -68,6 +67,8 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 

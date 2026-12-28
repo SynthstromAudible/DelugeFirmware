@@ -4,7 +4,6 @@
 // settings, knob mappings, chain views, reverb, stutter and text after every push. And the mod button's popup, as the
 // engine showed it.
 
-import deluge.note_devices.arp.params;
 #include "board_config.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
@@ -70,6 +69,7 @@ import deluge.note_devices.arp.params;
 
 #include "cppspec.hpp"
 import deluge.ui.l10n;
+import deluge.note_devices.arp.params;
 
 namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];

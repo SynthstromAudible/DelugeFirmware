@@ -18,7 +18,7 @@
 #include "io/midi/ui_receivers.h"
 #include "project/while_recording.h"
 
-namespace deluge::control {
+namespace deluge::host::midi::control {
 namespace {
 UiReceivers* installed_ui_receivers = nullptr;
 } // namespace
@@ -36,4 +36,4 @@ project::WhileRecording midi_while_recording() {
 	                                         : project::WhileRecording::Record;
 }
 
-} // namespace deluge::control
+} // namespace deluge::host::midi::control

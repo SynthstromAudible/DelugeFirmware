@@ -1,4 +1,3 @@
-import deluge.note_devices.arp.params;
 #include "controls_test_plugins.h"
 #include "host/chains/naming.h"
 #include "host/chains/params.h"
@@ -24,6 +23,8 @@ import deluge.note_devices.arp.params;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.note_devices.arp.params;
 
 using namespace deluge::project;
 using deluge::serialization::Value;

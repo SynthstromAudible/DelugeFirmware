@@ -16,7 +16,6 @@
  */
 
 #include "project/controls_codec.h"
-import deluge.note_devices.arp.params;
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "plugin/types/remote_controls.h"
@@ -27,6 +26,7 @@ import deluge.note_devices.arp.params;
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 

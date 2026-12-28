@@ -16,7 +16,6 @@
  */
 
 #include "processing/players/clip_player.h"
-import deluge.note_devices.arp.params;
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -46,6 +45,7 @@ import deluge.note_devices.arp.params;
 #include "project/lane_play.h"
 #include "project/param_address.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::players {
 

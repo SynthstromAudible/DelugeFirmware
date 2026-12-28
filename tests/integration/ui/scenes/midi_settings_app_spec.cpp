@@ -19,7 +19,6 @@
 /// @brief The app on the MIDI settings store, on an empty card: a learn lands in a map and fires, survives a save and a
 ///        reload, the flash import runs once, a re-read replaces the store, a reset stays reset across a reboot.
 
-#include "control/midi_dispatch.h"
 #include "libdeluge/file_io.h"
 #include "project/device_settings.h"
 #include "project/midi_settings.h"
@@ -64,6 +63,7 @@
 #include "support/spec_main.h"
 
 import deluge.midi.protocol;
+import deluge.host.midi.control;
 
 namespace settings = deluge::midi::settings;
 using deluge::ui::scenes::bind::LearnedBinding;
@@ -113,8 +113,8 @@ bool fires(GlobalCommand command, const deluge::midi::Device& from, uint8_t chan
 	midiBindings().refresh();
 	return midiBindings().commandAnswers(
 	    command, from,
-	    deluge::control::Control{
-	        .kind = deluge::control::ControlKind::Note, .channel = channel, .zone = {}, .number = note});
+	    deluge::host::midi::control::Control{
+	        .kind = deluge::host::midi::control::ControlKind::Note, .channel = channel, .zone = {}, .number = note});
 }
 
 MidiBinding note_command(GlobalCommand c, uint8_t channel, uint8_t number) {
