@@ -237,3 +237,11 @@ private:
 	std::array<ClipParamValue, kNumExpressionDimensions> clipValues_;
 	std::array<int32_t, kNumExpressionDimensions> resolvedValues_{};
 };
+
+/// Parameters which change what plays rather than how it sounds: the sequencer's and the arpeggiator's. An instrument
+/// clip's manager and a sound kit row's have one, last of their main collections. It has no parameters yet.
+class SequencerParamSet final : public ParamSet {
+public:
+	explicit SequencerParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(SequencerParamSet), summary) {}
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::SEQUENCER; }
+};

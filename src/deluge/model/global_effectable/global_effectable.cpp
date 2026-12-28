@@ -1087,7 +1087,9 @@ Error GlobalEffectable::readTagFromFile(Deserializer& reader, char const* tagNam
 	if (paramManager && !strcmp(tagName, "defaultParams")) {
 
 		if (!paramManager->containsAnyMainParamCollections()) {
-			Error error = paramManager->setupUnpatched();
+			// Only a kit, not an audio output, has an arpeggiator, and so the sequencer's collection
+			Error error =
+			    arpSettings != nullptr ? paramManager->setupUnpatchedWithSequencer() : paramManager->setupUnpatched();
 			if (error != Error::NONE) {
 				return error;
 			}

@@ -2787,7 +2787,7 @@ createNewParamManager:
 
 		else if (!strcmp(tagName, "kitParams")) {
 			outputTypeWhileLoading = OutputType::KIT;
-			error = paramManager.setupUnpatched();
+			error = paramManager.setupUnpatchedWithSequencer();
 			if (error != Error::NONE) {
 				goto someError;
 			}
@@ -2945,7 +2945,7 @@ doReadBendRange:
 					// in 1.0?). Just create one now.
 					if (!instrumentWasLoadedByReferenceFromClip && output->type == OutputType::KIT) {
 
-						error = paramManager.setupUnpatched();
+						error = paramManager.setupUnpatchedWithSequencer();
 						if (error != Error::NONE) {
 							goto someError;
 						}

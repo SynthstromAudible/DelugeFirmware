@@ -34,6 +34,7 @@ class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;
 class ModelStackWithParamCollection;
 class ExpressionParamSet;
+class SequencerParamSet;
 class PatchCableSet;
 class MIDIParamCollection;
 class PatchedParamSet;
@@ -53,8 +54,13 @@ public:
 
 	inline bool containsAnyParamCollectionsIncludingExpression() { return summaries[0].paramCollection; }
 
+	// A sound's collections: unpatched, patched, patch cables and the sequencer's
 	Error setupWithPatching();
+	// Just an unpatched collection: an audio clip's or the song's
 	Error setupUnpatched();
+	// An unpatched collection and the sequencer's: a kit's
+	Error setupUnpatchedWithSequencer();
+	// MIDI CCs and the sequencer's collection
 	Error setupMIDI();
 	// Restore clip scalars to their baselines, keeping automation nodes, the current automation offset
 	// and interpolation state. Unautomated zero-strength routes absent from the preset are removed, and
@@ -97,6 +103,10 @@ public:
 	inline ExpressionParamSet* getExpressionParamSet() { // Will return NULL if didn't exist
 		return (ExpressionParamSet*)getExpressionParamSetSummary()->paramCollection;
 	}
+
+	// The sequencer's collection, last of the main ones, or null if there's none
+	ParamCollectionSummary* getSequencerParamSetSummary();
+	SequencerParamSet* getSequencerParamSet();
 
 	inline MIDIParamCollection* getMIDIParamCollection() {
 		if (!summaries[0].paramCollection) {
@@ -181,6 +191,7 @@ public:
 	uint8_t expressionParamSetOffset;
 
 private:
+	Error setupUnpatched(bool withSequencer);
 	// Counts the collections again, after a change to them: the main ones, then expression if it exists
 	void countParamCollections() {
 		numParamCollections_ =

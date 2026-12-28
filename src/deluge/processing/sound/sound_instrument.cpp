@@ -193,7 +193,7 @@ yesTickParamManagerForClip:
 
 			// No time to call the proper function and do error checking, sorry.
 			ParamCollectionSummary* expressionParamsSummary =
-			    &modelStackWithThreeMainThings->paramManager->summaries[3];
+			    modelStackWithThreeMainThings->paramManager->getExpressionParamSetSummary();
 			if constexpr (kNumExpressionDimensions > 32) {
 				if (expressionParamsSummary->whichParamsAreInterpolating[0]
 				    || expressionParamsSummary->whichParamsAreInterpolating[1]) {
