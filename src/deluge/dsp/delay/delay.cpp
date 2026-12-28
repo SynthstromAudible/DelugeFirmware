@@ -93,9 +93,7 @@ void Delay::prepareToBeginWriting() {
 void Delay::setupWorkingState(Delay::State& workingState, uint32_t timePerInternalTickInverse, bool anySoundComingIn) {
 
 	// Set some stuff up that we need before we make some decisions
-	// BUG: we want to be able to reduce the 256 to 1, but for some reason, the
-	// patching engine spits out 112 even when this should be 0...
-	bool mightDoDelay = (workingState.delayFeedbackAmount >= 256 && (anySoundComingIn || repeatsUntilAbandon));
+	bool mightDoDelay = (isOnAtFeedback(workingState.delayFeedbackAmount) && (anySoundComingIn || repeatsUntilAbandon));
 
 	if (mightDoDelay) {
 

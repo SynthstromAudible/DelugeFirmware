@@ -3,6 +3,7 @@
 // function has the firmware's signature and fails the test which calls it (unbuilt.h); each variable has its type
 // and the value audio_engine.cpp gives it.
 #include "dsp/reverb/reverb.hpp"
+#include "model/voice/voice_sample.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/metronome/metronome.h"
@@ -84,8 +85,9 @@ SampleLowLevelReader* solicitLoopCrossfadeReader() {
 TimeStretcher* solicitTimeStretcher() {
 	unbuiltFirmware();
 }
+// The firmware's pool of these is for its audio routine
 VoiceSample* solicitVoiceSample() {
-	unbuiltFirmware();
+	return new VoiceSample;
 }
 void songSwapAboutToHappen() {
 	unbuiltFirmware();
@@ -96,8 +98,8 @@ void stopAnyPreviewing() {
 void timeStretcherUnassigned(TimeStretcher* /*timeStretcher*/) {
 	unbuiltFirmware();
 }
-void voiceSampleUnassigned(VoiceSample* /*voiceSample*/) {
-	unbuiltFirmware();
+void voiceSampleUnassigned(VoiceSample* voiceSample) {
+	delete voiceSample;
 }
 void voiceStarted(uint32_t /*ticksTaken*/) {
 	unbuiltFirmware();

@@ -48,6 +48,11 @@ public:
 
 	[[nodiscard]] constexpr bool isActive() const { return (primaryBuffer.isActive() || secondaryBuffer.isActive()); }
 
+	/// Whether the delay is on at this feedback (State::delayFeedbackAmount), given something to repeat
+	// BUG: we want to be able to reduce the 256 to 1, but for some reason, the
+	// patching engine spits out 112 even when this should be 0...
+	[[nodiscard]] static constexpr bool isOnAtFeedback(int32_t feedbackAmount) { return feedbackAmount >= 256; }
+
 	void informWhetherActive(bool newActive, int32_t userDelayRate = 0);
 	void copySecondaryToPrimary();
 	void copyPrimaryToSecondary();

@@ -16,6 +16,7 @@
  */
 #include "dsp/filter/lpladder.h"
 #include "processing/engines/audio_engine.h"
+#include <argon.hpp>
 
 namespace deluge::dsp::filter {
 const int16_t resonanceThresholdsForOversampling[] = {
@@ -223,6 +224,47 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 	else {
 		doFilterStereoT<false, false>(startSample, endSample);
 	}
+}
+
+float LpLadderFilter::passbandGain() const {
+	// The ladder with every stage settled at the same x: x = (input - resonance * feedback * x) * divide
+	constexpr float kOne = 1 << 30;
+	const float divide = static_cast<float>(divideByTotalMoveabilityAndProcessedResonance) / kOne;
+	const float feedback = (static_cast<float>(lpf1Feedback) + static_cast<float>(lpf2Feedback)
+	                        + (lpfMode == FilterMode::TRANSISTOR_24DB ? static_cast<float>(lpf3Feedback) : 0.f)
+	                        + static_cast<float>(divideBy1PlusTannedFrequency))
+	                       / kOne;
+	const float resonance = static_cast<float>(processedResonance) / (1 << 29);
+	return 2 * divide / (1 + divide * resonance * feedback);
+}
+
+/// Half a passbandGain(), as that's what fits
+static q31_t halfGain(float gain) {
+	return gain >= 2 ? ONE_Q31 : static_cast<q31_t>(gain * (1 << 30));
+}
+
+void LpLadderFilter::leaveOpen(const q31_t* endSample, bool stereo, float gain) {
+	const q31_t half = halfGain(gain);
+	l.settle(multiply_32x32_rshift32(endSample[stereo ? -2 : -1], half) << 1);
+	r.settle(multiply_32x32_rshift32(endSample[-1], half) << 1);
+	dryFade = 0;
+}
+
+[[gnu::hot]] void LpLadderFilter::passOpen(q31_t* startSample, q31_t* endSample, bool stereo, float gain) {
+	constexpr size_t kLanes = Argon<int32_t>::lanes;
+	const q31_t half = halfGain(gain);
+	const Argon<int32_t> halves{half};
+	q31_t* sample = startSample;
+	for (; sample + kLanes <= endSample; sample += kLanes) {
+		Argon<int32_t>::Load(sample).MultiplyFixedQMax(halves).ShiftLeft<1>().StoreTo(sample);
+	}
+	for (; sample < endSample; sample++) {
+		*sample = multiply_32x32_rshift32(*sample, half) << 2;
+	}
+	// The ladder doubles its last stage
+	l.settle(endSample[stereo ? -2 : -1] >> 1);
+	r.settle(endSample[-1] >> 1);
+	dryFade = 0;
 }
 
 template <bool kSaturate, bool kFeedback>

@@ -35,6 +35,15 @@ public:
 		r.reset();
 	}
 
+	/// For the cold ladders (12dB and 24dB) without saturation: how much louder what's well below its cutoff comes out,
+	/// at most 2. setConfig()'s filterGain makes up for it
+	[[nodiscard]] float passbandGain() const;
+	/// Stands in for the ladder while it's wide open: applies just that gain, and leaves the ladder settled at the last
+	/// sample, so that doFilter() can take over with no fade
+	void passOpen(q31_t* startSample, q31_t* endSample, bool stereo, float gain);
+	/// The same for a caller that applies the gain itself later on: leaves the ladder settled, and the samples alone
+	void leaveOpen(const q31_t* endSample, bool stereo, float gain);
+
 private:
 	struct LpLadderState {
 		q31_t noiseLastValue;
@@ -48,6 +57,7 @@ private:
 			lpfLPF3.reset();
 			lpfLPF4.reset();
 		}
+		void settle(q31_t value) { lpfLPF1.memory = lpfLPF2.memory = lpfLPF3.memory = lpfLPF4.memory = value; }
 	};
 	// Per-render copy of the configuration. doFilter() works on local copies of the coefficients, the filter state and
 	// the noise seed, so the compiler can keep them in registers: stores to the sample buffer (q31_t*) may otherwise

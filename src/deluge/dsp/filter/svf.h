@@ -18,6 +18,7 @@
 #pragma once
 
 #include "dsp/filter/filter.h"
+#include "dsp/stereo_sample.h"
 #include "util/fixedpoint.h"
 
 namespace deluge::dsp::filter {
@@ -32,6 +33,18 @@ public:
 	void resetFilter() {
 		l = (SVFState){0, 0};
 		r = (SVFState){0, 0};
+	}
+
+	/// How much louder what's well above the cutoff comes out as a highpass (see doSVF())
+	[[nodiscard]] float highpassGain() const {
+		return 6 * (static_cast<float>(in) * 0x1p-32f) * (static_cast<float>(c_high) * 0x1p-32f);
+	}
+	/// Leaves the filter about as it would be, had it been running with its cutoff at the bottom: `offset` is what the
+	/// input is off centre by
+	void settle(::StereoSample offset) {
+		l = SVFState{.low = multiply_32x32_rshift32(in, offset.l), .band = 0};
+		r = SVFState{.low = multiply_32x32_rshift32(in, offset.r), .band = 0};
+		dryFade = 0;
 	}
 
 private:

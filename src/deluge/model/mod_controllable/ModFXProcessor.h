@@ -76,6 +76,13 @@ public:
 	LFO modFXLFOStereo;
 	void processModFX(std::span<StereoSample> buffer, const ModFXType& modFXType, int32_t modFXRate, int32_t modFXDepth,
 	                  int32_t* postFXVolume, ParamManager* param_manager, bool anySoundComingIn);
+	/// Counts how long it is since sound last came in. The effects do it themselves: this is for while none is on
+	void noteInput(bool anySoundComingIn, size_t numSamples);
+	/// The phaser on one channel, which gives what processModFX() gives two equal ones. Only while the phaser's memory
+	/// has nothing in it that differs between the channels
+	void processPhaserInMono(std::span<q31_t> buffer, int32_t modFXRate, int32_t modFXDepth, int32_t* postFXVolume,
+	                         ParamManager* param_manager, bool anySoundComingIn);
+	[[nodiscard]] bool phaserMemoryIsMono() const;
 	void resetMemory();
 	void setupBuffer();
 	void disableBuffer();

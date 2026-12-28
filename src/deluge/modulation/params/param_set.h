@@ -104,6 +104,7 @@ public:
 	void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) override;
 	void clipValueChanged(ModelStackWithAutoParam const* modelStack) override;
 	int32_t* resolvedValueSlot(int32_t paramId) override {
+		noteValues(0); // It's wanted for writing to
 		return renderValues() != nullptr ? resolvedSlot(paramId) : nullptr;
 	}
 	void cloneFrom(ParamCollection* otherParamSet, bool copyAutomation);

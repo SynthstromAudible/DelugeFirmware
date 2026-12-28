@@ -166,9 +166,18 @@ PLACE_SDRAM_TEXT void ModControllableAudio::initParams(ParamManager* paramManage
 void ModControllableAudio::processFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate,
                                      int32_t modFXDepth, const Delay::State& delayWorkingState, int32_t* postFXVolume,
                                      ParamManager* paramManager, bool anySoundComingIn, q31_t reverbSendAmount) {
-	const auto values = paramManager->unpatchedRenderValues();
+	processModFX(buffer, modFXType, modFXRate, modFXDepth, postFXVolume, paramManager, anySoundComingIn,
+	             reverbSendAmount);
 
-	// Mod FX -----------------------------------------------------------------------------------
+	const auto values = paramManager->unpatchedRenderValues();
+	processEQ(buffer, paramManager, values.get(params::UNPATCHED_BASS), values.get(params::UNPATCHED_TREBLE));
+
+	delay.process(buffer, delayWorkingState);
+}
+
+void ModControllableAudio::processModFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate,
+                                        int32_t modFXDepth, int32_t* postFXVolume, ParamManager* paramManager,
+                                        bool anySoundComingIn, q31_t reverbSendAmount) {
 	if (modFXType == ModFXType::GRAIN) {
 		processGrainFX(buffer, modFXRate, modFXDepth, postFXVolume, paramManager, anySoundComingIn, reverbSendAmount);
 	}
@@ -186,39 +195,103 @@ void ModControllableAudio::processFX(std::span<StereoSample> buffer, ModFXType m
 	else {
 		modfx.processModFX(buffer, modFXType, modFXRate, modFXDepth, postFXVolume, paramManager, anySoundComingIn);
 	}
+}
 
-	// EQ -------------------------------------------------------------------------------------
-	const int32_t bass = values.get(params::UNPATCHED_BASS);
-	const int32_t treble = values.get(params::UNPATCHED_TREBLE);
-	bool this_do_bass = bass != 0;
-	bool this_do_treble = treble != 0;
+namespace {
+
+/// The EQ on one channel, `stride` apart in its buffer. The state is worked on in locals, which the compiler would
+/// otherwise have to reload after every store to the buffer
+template <bool kBass, bool kTreble>
+[[gnu::noinline]] void eqChannel(q31_t* sample, size_t count, size_t stride, int32_t bassFreq, int32_t bassAmount,
+                                 int32_t trebleFreq, int32_t trebleAmount, int32_t& bassState, int32_t& trebleState) {
+	int32_t bassOnly = bassState;
+	int32_t withoutTreble = trebleState;
+	for (; count != 0; count--, sample += stride) {
+		q31_t value = *sample;
+		q31_t trebleOnly = 0;
+		if constexpr (kTreble) {
+			withoutTreble += multiply_32x32_rshift32(value - withoutTreble, trebleFreq) << 1;
+			trebleOnly = value - withoutTreble;
+			value = withoutTreble; // Now has had the treble removed. Or is this bad?
+		}
+		if constexpr (kBass) {
+			bassOnly += multiply_32x32_rshift32(value - bassOnly, bassFreq); // 33554432
+		}
+		if constexpr (kTreble) {
+			value += multiply_32x32_rshift32(trebleOnly, trebleAmount) << 3;
+		}
+		if constexpr (kBass) {
+			value += multiply_32x32_rshift32(bassOnly, bassAmount) << 3;
+		}
+		*sample = value;
+	}
+	bassState = bassOnly;
+	trebleState = withoutTreble;
+}
+
+} // namespace
+
+template <bool kStereo>
+void ModControllableAudio::processEQ(q31_t* samples, size_t frames, ParamManager* paramManager, int32_t bass,
+                                     int32_t treble) {
+	const bool doBass = bass != 0;
+	const bool doTreble = treble != 0;
+	if (!doBass && !doTreble) {
+		return;
+	}
+	const auto values = paramManager->unpatchedRenderValues();
 
 	// Bass. No-change represented by 0. Off completely represented by -536870912
 	int32_t positive = (bass >> 1) + 1073741824;
-	int32_t bassAmount = (multiply_32x32_rshift32_rounded(positive, positive) << 1) - 536870912;
+	const int32_t bassAmount = (multiply_32x32_rshift32_rounded(positive, positive) << 1) - 536870912;
 
 	// Treble. No-change represented by 536870912
 	positive = (treble >> 1) + 1073741824;
-	int32_t trebleAmount = multiply_32x32_rshift32_rounded(positive, positive) << 1;
+	const int32_t trebleAmount = multiply_32x32_rshift32_rounded(positive, positive) << 1;
 
-	if (this_do_bass || this_do_treble) {
-
-		if (this_do_bass) {
-			bassFreq = getExp(120000000, (values.get(params::UNPATCHED_BASS_FREQ) >> 5) * 6);
-		}
-
-		if (this_do_treble) {
-			trebleFreq = getExp(700000000, (values.get(params::UNPATCHED_TREBLE_FREQ) >> 5) * 6);
-		}
-
-		for (StereoSample& sample : buffer) {
-			doEQ(this_do_bass, this_do_treble, &sample.l, &sample.r, bassAmount, trebleAmount);
-		}
+	if (doBass) {
+		bassFreq = getExp(120000000, (values.get(params::UNPATCHED_BASS_FREQ) >> 5) * 6);
+	}
+	if (doTreble) {
+		trebleFreq = getExp(700000000, (values.get(params::UNPATCHED_TREBLE_FREQ) >> 5) * 6);
 	}
 
-	// Delay ----------------------------------------------------------------------------------
-	delay.process(buffer, delayWorkingState);
+	const auto channel = doBass ? (doTreble ? eqChannel<true, true> : eqChannel<true, false>) : eqChannel<false, true>;
+	if constexpr (kStereo) {
+		channel(samples, frames, 2, bassFreq, bassAmount, trebleFreq, trebleAmount, bassOnlyL, withoutTrebleL);
+		channel(samples + 1, frames, 2, bassFreq, bassAmount, trebleFreq, trebleAmount, bassOnlyR, withoutTrebleR);
+	}
+	else {
+		channel(samples, frames, 1, bassFreq, bassAmount, trebleFreq, trebleAmount, bassOnlyL, withoutTrebleL);
+		if (doBass) {
+			bassOnlyR = bassOnlyL;
+		}
+		if (doTreble) {
+			withoutTrebleR = withoutTrebleL;
+		}
+	}
 }
+
+void ModControllableAudio::processEQ(std::span<StereoSample> buffer, ParamManager* paramManager, int32_t bass,
+                                     int32_t treble) {
+	processEQ<true>(reinterpret_cast<q31_t*>(buffer.data()), buffer.size(), paramManager, bass, treble);
+}
+
+void ModControllableAudio::processEQ(std::span<q31_t> buffer, ParamManager* paramManager, int32_t bass,
+                                     int32_t treble) {
+	processEQ<false>(buffer.data(), buffer.size(), paramManager, bass, treble);
+}
+
+bool ModControllableAudio::eqIsMono(int32_t bass, int32_t treble) const {
+	// After stereo, two filters on the same input draw together until the gap is less than their coefficient can move
+	// them by, and may stay that far apart
+	auto alike = [](int32_t l, int32_t r, int32_t freq) {
+		return l == r || multiply_32x32_rshift32(std::abs(l - r), freq) == 0;
+	};
+	return (bass == 0 || alike(bassOnlyL, bassOnlyR, bassFreq))
+	       && (treble == 0 || alike(withoutTrebleL, withoutTrebleR, trebleFreq));
+}
+
 void ModControllableAudio::processGrainFX(std::span<StereoSample> buffer, int32_t modFXRate, int32_t modFXDepth,
                                           int32_t* postFXVolume, ParamManager* param_manager, bool anySoundComingIn,
                                           q31_t verbAmount) {
@@ -383,17 +456,17 @@ bool ModControllableAudio::usesLegacyDistortion(ParamManager* paramManager) {
 	});
 }
 
-void ModControllableAudio::processSmoothBitcrushingAndDecimation(std::span<StereoSample> buffer,
-                                                                 ParamManager* paramManager, float unit) {
+template <bool kStereo>
+void ModControllableAudio::processSmoothDistortion(q31_t* samples, size_t frames, ParamManager* paramManager,
+                                                   float unit) {
 	namespace smooth = deluge::dsp::smooth;
 	const auto values = paramManager->unpatchedRenderValues();
-	auto* samples = reinterpret_cast<int32_t*>(buffer.data());
 
 	// Bitcrush first: it works on each sample alone, so it's the same before the hold as after it
 	const int32_t bitcrushing_value = values.get(params::UNPATCHED_BITCRUSHING);
 	if (isBitcrushingEnabled(bitcrushing_value)) {
 		const float amount = smooth::knob(bitcrushing_value);
-		smooth::bitcrush::process(samples, buffer.size() * 2, smooth::bitcrush::settings(amount, unit));
+		smooth::bitcrush::process(samples, frames * (kStereo ? 2 : 1), smooth::bitcrush::settings(amount, unit));
 	}
 
 	const int32_t srr_value = values.get(params::UNPATCHED_SAMPLE_RATE_REDUCTION);
@@ -410,18 +483,35 @@ void ModControllableAudio::processSmoothBitcrushingAndDecimation(std::span<Stere
 	}
 	const float amount = smooth::knob(srr_value);
 	smooth::decimation::State state{lowSampleRatePos, grabbedSample.l, grabbedSample.r};
-	smooth::decimation::process(samples, buffer.size(), smooth::decimation::increment(amount), state);
+	smooth::decimation::process<kStereo>(samples, frames, smooth::decimation::increment(amount), state);
 	lowSampleRatePos = state.phase;
 	grabbedSample.l = state.heldL;
 	grabbedSample.r = state.heldR;
 }
 
-void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume,
-                                                    ParamManager* paramManager, float unit) {
+bool ModControllableAudio::decimationIsMono(int32_t sampleRateReduction) const {
+	if (!isSRREnabled(sampleRateReduction)) {
+		return true; // The bitcrush keeps no state
+	}
+	auto same = [](const StereoSample& sample) { return sample.l == sample.r; };
+	// Starting up clears all of it but the legacy one's lastGrabbedSample
+	const bool starting = !sampleRateReductionOnLastTime;
 	if (smoothDistortion()) {
-		processSmoothBitcrushingAndDecimation(buffer, paramManager, unit);
+		return starting || same(grabbedSample);
+	}
+	return same(lastGrabbedSample) && (starting || (same(grabbedSample) && same(lastSample)));
+}
+
+template <bool kStereo>
+void ModControllableAudio::processDistortion(q31_t* samples, size_t frames, int32_t* postFXVolume,
+                                             ParamManager* paramManager, float unit) {
+	if (smoothDistortion()) {
+		processSmoothDistortion<kStereo>(samples, frames, paramManager, unit);
 		return;
 	}
+
+	constexpr size_t kChannels = kStereo ? 2 : 1;
+	q31_t* const end = samples + frames * kChannels;
 
 	const auto values = paramManager->unpatchedRenderValues();
 
@@ -441,9 +531,8 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 		// If not also doing SRR
 		if (!srr_enabled) {
 			uint32_t mask = 0xFFFFFFFF << (19 + (positive_preset));
-			for (StereoSample& sample : buffer) {
-				sample.l &= mask;
-				sample.r &= mask;
+			for (q31_t* sample = samples; sample != end; sample++) {
+				*sample &= mask;
 			}
 		}
 
@@ -480,20 +569,29 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 		StereoSample grabbed = grabbedSample;
 		StereoSample lastGrabbed = lastGrabbedSample;
 
-		for (StereoSample& sample : buffer) {
+		// One channel at a time does for both, a sample at a time
+		auto grab = [&](q31_t StereoSample::* channel, q31_t sample, int32_t strength1, int32_t strength2) {
+			lastGrabbed.*channel = grabbed.*channel; // What was current is now last
+			grabbed.*channel = (multiply_32x32_rshift32_rounded(last.*channel, strength1 << 9)
+			                    + multiply_32x32_rshift32_rounded(sample, strength2 << 9))
+			                   & bitCrushMaskForSRR;
+		};
+		auto upsample = [&](q31_t StereoSample::* channel, int32_t strength1, int32_t strength2) {
+			return (multiply_32x32_rshift32_rounded(lastGrabbed.*channel, strength1 << 9)
+			        + multiply_32x32_rshift32_rounded(grabbed.*channel, strength2 << 9))
+			       << 2;
+		};
+
+		for (q31_t* sample = samples; sample != end; sample += kChannels) {
 			// Convert down.
 			// If time to "grab" another sample for down-conversion...
 			if (lowPos < 4194304) {
 				int32_t strength2 = lowPos;
 				int32_t strength1 = 4194303 - strength2;
-
-				lastGrabbed = grabbed; // What was current is now last
-				grabbed.l = multiply_32x32_rshift32_rounded(last.l, strength1 << 9)
-				            + multiply_32x32_rshift32_rounded(sample.l, strength2 << 9);
-				grabbed.r = multiply_32x32_rshift32_rounded(last.r, strength1 << 9)
-				            + multiply_32x32_rshift32_rounded(sample.r, strength2 << 9);
-				grabbed.l &= bitCrushMaskForSRR;
-				grabbed.r &= bitCrushMaskForSRR;
+				grab(&StereoSample::l, sample[0], strength1, strength2);
+				if constexpr (kStereo) {
+					grab(&StereoSample::r, sample[1], strength1, strength2);
+				}
 
 				// Set the "time" at which we want to "grab" our next sample for down-conversion.
 				lowPos += low_sample_rate_increment;
@@ -506,22 +604,28 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 				          << 2;
 			}
 			lowPos -= 4194304; // We're one step closer to grabbing our next sample for down-conversion
-			last = sample;
+			last.l = sample[0];
+			if constexpr (kStereo) {
+				last.r = sample[1];
+			}
 
 			// Convert up
 			// Would only overshoot if we raised the sample rate during playback
 			int32_t strength2 = std::min(highPos, (uint32_t)4194303);
 			int32_t strength1 = 4194303 - strength2;
-			sample.l = (multiply_32x32_rshift32_rounded(lastGrabbed.l, strength1 << 9)
-			            + multiply_32x32_rshift32_rounded(grabbed.l, strength2 << 9))
-			           << 2;
-			sample.r = (multiply_32x32_rshift32_rounded(lastGrabbed.r, strength1 << 9)
-			            + multiply_32x32_rshift32_rounded(grabbed.r, strength2 << 9))
-			           << 2;
+			sample[0] = upsample(&StereoSample::l, strength1, strength2);
+			if constexpr (kStereo) {
+				sample[1] = upsample(&StereoSample::r, strength1, strength2);
+			}
 
 			highPos += high_sample_rate_increment;
 		}
 
+		if constexpr (!kStereo) {
+			last.r = last.l;
+			grabbed.r = grabbed.l;
+			lastGrabbed.r = lastGrabbed.l;
+		}
 		lowSampleRatePos = lowPos;
 		highSampleRatePos = highPos;
 		lastSample = last;
@@ -533,37 +637,14 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buff
 	}
 }
 
-inline void ModControllableAudio::doEQ(bool doBass, bool doTreble, int32_t* inputL, int32_t* inputR, int32_t bassAmount,
-                                       int32_t trebleAmount) {
-	int32_t trebleOnlyL;
-	int32_t trebleOnlyR;
+void ModControllableAudio::processSRRAndBitcrushing(std::span<StereoSample> buffer, int32_t* postFXVolume,
+                                                    ParamManager* paramManager, float unit) {
+	processDistortion<true>(reinterpret_cast<q31_t*>(buffer.data()), buffer.size(), postFXVolume, paramManager, unit);
+}
 
-	if (doTreble) {
-		int32_t distanceToGoL = *inputL - withoutTrebleL;
-		int32_t distanceToGoR = *inputR - withoutTrebleR;
-		withoutTrebleL += multiply_32x32_rshift32(distanceToGoL, trebleFreq) << 1;
-		withoutTrebleR += multiply_32x32_rshift32(distanceToGoR, trebleFreq) << 1;
-		trebleOnlyL = *inputL - withoutTrebleL;
-		trebleOnlyR = *inputR - withoutTrebleR;
-		*inputL = withoutTrebleL; // Input now has had the treble removed. Or is this bad?
-		*inputR = withoutTrebleR; // Input now has had the treble removed. Or is this bad?
-	}
-
-	if (doBass) {
-		int32_t distanceToGoL = *inputL - bassOnlyL;
-		int32_t distanceToGoR = *inputR - bassOnlyR;
-		bassOnlyL += multiply_32x32_rshift32(distanceToGoL, bassFreq); // 33554432
-		bassOnlyR += multiply_32x32_rshift32(distanceToGoR, bassFreq); // 33554432
-	}
-
-	if (doTreble) {
-		*inputL += (multiply_32x32_rshift32(trebleOnlyL, trebleAmount) << 3);
-		*inputR += (multiply_32x32_rshift32(trebleOnlyR, trebleAmount) << 3);
-	}
-	if (doBass) {
-		*inputL += (multiply_32x32_rshift32(bassOnlyL, bassAmount) << 3);
-		*inputR += (multiply_32x32_rshift32(bassOnlyR, bassAmount) << 3);
-	}
+void ModControllableAudio::processSRRAndBitcrushing(std::span<q31_t> buffer, int32_t* postFXVolume,
+                                                    ParamManager* paramManager, float unit) {
+	processDistortion<false>(buffer.data(), buffer.size(), postFXVolume, paramManager, unit);
 }
 
 void ModControllableAudio::writeAttributesToFile(Serializer& writer) {

@@ -71,7 +71,10 @@ void unflagCable(uint32_t* flags, int32_t c) {
 	flags[idx] &= ~((uint32_t)1 << (c & 31));
 }
 
+static_assert(params::kNumParams <= 64, "patchedParams_ has a bit for each");
+
 inline void PatchCableSet::freeDestinationMemory(bool destructing) {
+	patchedParams_ = 0;
 	for (int32_t g = 0; g < 2; g++) {
 		if (destinations[g]) {
 			delugeDealloc(destinations[g]);
@@ -108,10 +111,6 @@ bool PatchCableSet::isSourcePatchedToSomethingManuallyCheckCables(PatchSource s)
 	}
 
 	return false;
-}
-
-bool PatchCableSet::doesParamHaveSomethingPatchedToIt(int32_t p) {
-	return getDestinationForParam(p);
 }
 
 void PatchCableSet::storeHeldRamps() {
@@ -416,6 +415,7 @@ goAgainWithoutIncrement:
 	numDestinations[GLOBALITY_GLOBAL] = 0;
 	sourcesPatchedToAnything[GLOBALITY_LOCAL] = 0;
 	sourcesPatchedToAnything[GLOBALITY_GLOBAL] = 0;
+	patchedParams_ = 0;
 
 	// Group cables by destination and create Destination objects
 	for (int32_t c = 0; c < numUsablePatchCables;) {
@@ -451,6 +451,9 @@ goAgainWithoutIncrement:
 		destinations[globality][numDestinations[globality]].endCable = c;
 		destinations[globality][numDestinations[globality]].sources = sources;
 		sourcesPatchedToAnything[globality] |= sources; // Collect this info
+		if (destinationParamDescriptor.isJustAParam()) {
+			patchedParams_ |= uint64_t{1} << p;
+		}
 		numDestinations[globality]++;
 	}
 
@@ -1258,6 +1261,12 @@ void PatchCableSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWith
 done:
 	destinations[GLOBALITY_LOCAL] = newDestinations[GLOBALITY_LOCAL];
 	destinations[GLOBALITY_GLOBAL] = newDestinations[GLOBALITY_GLOBAL];
+	if (destinations[GLOBALITY_LOCAL] == nullptr) {
+		patchedParams_ &= ~uint64_t{0} << params::FIRST_GLOBAL;
+	}
+	if (destinations[GLOBALITY_GLOBAL] == nullptr) {
+		patchedParams_ &= (uint64_t{1} << params::FIRST_GLOBAL) - 1;
+	}
 
 	// After the destination tables, which the clone can't patch without.
 	for (c = 0; std::cmp_less(c, numPatchCables); c++) {
