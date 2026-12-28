@@ -35,15 +35,15 @@ void NonAudioInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSa
 		InstrumentClip* activeInstrumentClip = (InstrumentClip*)activeClip;
 
 		if (activeInstrumentClip->arpSettings.mode != ArpMode::OFF) {
-			uint32_t gateThreshold = (uint32_t)activeInstrumentClip->arpSettings.gate + 2147483648;
+			ArpParams const arpParams = activeInstrumentClip->arpSettings.ownParams();
 			uint32_t phaseIncrement = activeInstrumentClip->arpSettings.getPhaseIncrement(
 			    getFinalParameterValueExp(paramNeutralValues[deluge::modulation::params::GLOBAL_ARP_RATE],
 			                              cableToExpParamShortcut(activeInstrumentClip->arpSettings.rate)));
 
 			ArpReturnInstruction instruction;
 
-			arpeggiator.render(&activeInstrumentClip->arpSettings, &instruction, output.size(), gateThreshold,
-			                   phaseIncrement);
+			arpeggiator.render(&activeInstrumentClip->arpSettings, arpParams, &instruction, output.size(),
+			                   arpParams.gateThreshold(), phaseIncrement);
 
 			for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
 				if (instruction.glideNoteCodeOffPostArp[n] == ARP_NOTE_NONE) {
@@ -89,7 +89,8 @@ void NonAudioInstrument::sendNote(ModelStackWithThreeMainThings* modelStack, boo
 	if (isOn) {
 
 		// Run everything by the Arp...
-		arpeggiator.noteOn(arpSettings, noteCodePreArp, velocity, &instruction, fromMIDIChannel, mpeValues);
+		arpeggiator.noteOn(arpSettings, ArpeggiatorSettings::ownParamsOf(arpSettings), noteCodePreArp, velocity,
+		                   &instruction, fromMIDIChannel, mpeValues);
 
 		// If the note was already sounding, the Arp switches it off first so note-ons and note-offs stay paired
 		for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
@@ -195,7 +196,8 @@ int32_t NonAudioInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t 
 
 	ArpReturnInstruction instruction;
 
-	int32_t ticksTilNextArpEvent = arpeggiator.doTickForward(&((InstrumentClip*)activeClip)->arpSettings, &instruction,
+	ArpeggiatorSettings* arpSettings = &((InstrumentClip*)activeClip)->arpSettings;
+	int32_t ticksTilNextArpEvent = arpeggiator.doTickForward(arpSettings, arpSettings->ownParams(), &instruction,
 	                                                         currentPos, activeClip->currentlyPlayingReversed);
 
 	for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {

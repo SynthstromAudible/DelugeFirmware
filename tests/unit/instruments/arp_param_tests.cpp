@@ -1097,11 +1097,9 @@ TEST(ArpOutputTests, ASynthsNoteProbabilityAutomatedOnANotesStepApplies) {
 	STRCMP_EQUAL("60 v100 0.00-12.00", output.heardWithNoteProbabilityAutomated(Where::SYNTH).c_str());
 }
 
-// Firmware bug: with a kit's arp off, its arp's parameters automated on a note's step apply only from the next note: a
-// kit reads them as it renders (Kit::setupAndRenderArpPreOutput()), not as it takes a note (Kit::noteOnPreKitArp()),
-// and a step's notes are taken before the render after it. Here note probability automated to 0% half way doesn't
-// keep the note half way from playing; spread velocity is late the same way.
-IGNORE_TEST(ArpOutputTests, AKitsNoteProbabilityAutomatedOnANotesStepApplies) {
+// With a kit's arp off, its note probability automated to 0% on a note's step keeps that note from playing: the kit's
+// arp reads its parameters as it takes the note (Kit::noteOnPreKitArp()), which is before the step's render.
+TEST(ArpOutputTests, AKitsNoteProbabilityAutomatedOnANotesStepApplies) {
 	OutputWorld output;
 	STRCMP_EQUAL("row0 60 v100 0.00-12.00", output.heardWithNoteProbabilityAutomated(Where::KIT).c_str());
 }

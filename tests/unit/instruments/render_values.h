@@ -49,41 +49,39 @@ struct ClipRender : GlobalEffectableForClip {
 	using GlobalEffectableForClip::RenderAdjustments;
 };
 
-// An unpatched arp parameter as the arpeggiator reads it (ArpeggiatorSettings::updateParamsFromParamManager()),
-// for each the arpeggiator converts there.
+// An unpatched arp parameter as the arpeggiator reads it (ArpParams::of()), for each it reads there.
 inline std::optional<int64_t> arp(ParamManager& params, int32_t p) {
 	namespace params_ = deluge::modulation::params;
-	ArpeggiatorSettings settings;
-	settings.updateParamsFromParamManager(&params);
+	ArpParams const values = ArpParams::of(params);
 	switch (p) {
 	case params_::UNPATCHED_ARP_RHYTHM:
-		return settings.rhythm;
+		return values.rhythm();
 	case params_::UNPATCHED_ARP_SEQUENCE_LENGTH:
-		return settings.sequenceLength;
+		return values.sequenceLength();
 	case params_::UNPATCHED_ARP_CHORD_POLYPHONY:
-		return settings.chordPolyphony;
+		return values.chordPolyphony();
 	case params_::UNPATCHED_ARP_RATCHET_AMOUNT:
-		return settings.ratchetAmount;
+		return values.ratchetAmount();
 	case params_::UNPATCHED_NOTE_PROBABILITY:
-		return settings.noteProbability;
+		return values.noteProbability();
 	case params_::UNPATCHED_ARP_BASS_PROBABILITY:
-		return settings.bassProbability;
+		return values.bassProbability();
 	case params_::UNPATCHED_ARP_SWAP_PROBABILITY:
-		return settings.swapProbability;
+		return values.swapProbability();
 	case params_::UNPATCHED_ARP_GLIDE_PROBABILITY:
-		return settings.glideProbability;
+		return values.glideProbability();
 	case params_::UNPATCHED_REVERSE_PROBABILITY:
-		return settings.reverseProbability;
+		return values.reverseProbability();
 	case params_::UNPATCHED_ARP_CHORD_PROBABILITY:
-		return settings.chordProbability;
+		return values.chordProbability();
 	case params_::UNPATCHED_ARP_RATCHET_PROBABILITY:
-		return settings.ratchetProbability;
+		return values.ratchetProbability();
 	case params_::UNPATCHED_SPREAD_VELOCITY:
-		return settings.spreadVelocity;
+		return values.spreadVelocity();
 	case params_::UNPATCHED_ARP_SPREAD_GATE:
-		return settings.spreadGate;
+		return values.spreadGate();
 	case params_::UNPATCHED_ARP_SPREAD_OCTAVE:
-		return settings.spreadOctave;
+		return values.spreadOctave();
 	default:
 		return std::nullopt;
 	}

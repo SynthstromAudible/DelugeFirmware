@@ -1732,9 +1732,6 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 	}
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-	if (arpSettings != nullptr) {
-		arpSettings->updateParamsFromParamManager(paramManager);
-	}
 
 	getArpBackInTimeAfterSkippingRendering(arpSettings); // Have to do this before telling the arp to noteOn()
 
@@ -1745,7 +1742,8 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 	// need to keep track of all sounding notes, even one-shot ones, and the "arpeggiator" is where this is stored.
 	// These will get left here even after the note has long gone (for sequenced notes anyway), but I can't actually
 	// find any negative consequence of this, or need to ever remove them en masse.
-	arpeggiator->noteOn(arpSettings, noteCodePreArp, velocity, &instruction, fromMIDIChannel, mpeValues);
+	arpeggiator->noteOn(arpSettings, ArpParams::of(*paramManager), noteCodePreArp, velocity, &instruction,
+	                    fromMIDIChannel, mpeValues);
 
 	bool atLeastOneNoteOn = false;
 	if (instruction.arpNoteOn != nullptr) {
@@ -2787,16 +2785,12 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	if (arpSettings != nullptr && arpSettings->mode != ArpMode::OFF) {
 		ArpReturnInstruction instruction;
-		// Only the arp reads these here. With it off, noteOn() refreshes them before it uses them, so don't touch
-		// them (cold memory) every render
-		arpSettings->updateParamsFromParamManager(paramManager);
-		uint32_t gate_threshold =
-		    static_cast<uint32_t>(paramManager->getUnpatchedValueForRender(params::UNPATCHED_ARP_GATE)) + 2147483648;
+		ArpParams const arpParams = ArpParams::of(*paramManager);
 		uint32_t phaseIncrement =
 		    arpSettings->getPhaseIncrement(paramFinalValues[params::GLOBAL_ARP_RATE - params::FIRST_GLOBAL]);
 
-		getArp()->render(arpSettings, &instruction, static_cast<int32_t>(output.size()), gate_threshold,
-		                 phaseIncrement);
+		getArp()->render(arpSettings, arpParams, &instruction, static_cast<int32_t>(output.size()),
+		                 arpParams.gateThreshold(), phaseIncrement);
 
 		bool atLeastOneOff = false;
 		for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {

@@ -204,7 +204,7 @@ value; a MIDI clip's CC as its output sends it; and an unpatched parameter throu
 with, where it has one:
 
 - a sound's or a kit's arp parameters, as the arpeggiator reads them
-  (`ArpeggiatorSettings::updateParamsFromParamManager()`);
+  (`ArpParams::of()`);
 - a kit's or an audio output's volume and pitch, as its render does (`GlobalEffectableForClip::RenderAdjustments`);
 - the delay's amount and rate of a kit, an audio output or the song, as the delay's working state has them
   (`GlobalEffectable::createDelayWorkingState()`);
@@ -358,7 +358,7 @@ encoder sets them.
 | `EachArpParameterChangesWhatTheArpPlaysAsRecorded` | Each arp parameter shown for each owner, turned from where it starts, changes what the arp plays on a chord (a drum's long note), as recorded. The arp rate is turned with the arp off the tempo, as a synced arp's rate doesn't apply |
 | `ArpParametersWhichApplyWithTheArpOffChangeTheNotesAsRecorded` | With the arp off, spread velocity and note probability still change the notes, as recorded. Reverse probability does too, but only a sample's direction, which a synth hasn't got |
 | `ASynthsNoteProbabilityAutomatedOnANotesStepApplies` | A synth's note probability automated to 0% on a note's step keeps that note from playing, as the synth reads its arp's parameters as it takes a note |
-| `AKitsNoteProbabilityAutomatedOnANotesStepApplies` (ignored) | Firmware bug: a kit reads its arp's parameters as it renders, not as it takes a note (`Kit::noteOnPreKitArp()`), so with its arp off, a parameter automated on a note's step applies only from the next note |
+| `AKitsNoteProbabilityAutomatedOnANotesStepApplies` | With a kit's arp off, its note probability automated to 0% on a note's step keeps that note from playing: the kit's arp reads its parameters as it takes the note (`Kit::noteOnPreKitArp()`) |
 
 ## The sound editor's setup
 
