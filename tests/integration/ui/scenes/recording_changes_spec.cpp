@@ -63,6 +63,7 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -250,6 +251,17 @@ void end_arrangement_take(spec::SongFixture& f) {
 
 /// A row's notes as (position, length, velocity), for comparing rows by value.
 using RowNotes = std::vector<std::tuple<int32_t, int32_t, int32_t>>;
+
+/// @return The positions of @p clip's row at @p y's notes, in row order; none if it has no such row.
+std::vector<int32_t> row_positions(InstrumentClip& clip, int32_t y) {
+	std::vector<int32_t> positions;
+	if (const NoteRow* row = clip.getNoteRowForYNote(y); row != nullptr) {
+		for (const Note& note : row->notes()) {
+			positions.push_back(note.pos);
+		}
+	}
+	return positions;
+}
 
 /// @return @p clip's row at @p y's notes, or none if it has no such row.
 RowNotes row_notes(InstrumentClip& clip, int32_t y) {
@@ -1497,6 +1509,41 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 			deluge::channel::take_back_repeats(*take);
 			expect(row_notes(*take, 60)).to_equal(before);
 			stop_recording(*take);
+		}
+		fresh(*f.song);
+	});
+
+	it("appends a pingpong repeat whose last note wraps in position order", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		f.clip->sequenceDirectionMode = SequenceDirection::PINGPONG;
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, 180, 30);
+		InstrumentClip* reference = reference_of(f);
+		expect(reference).not_().to_be_null();
+		if (reference != nullptr) {
+			append_as_before(f, *reference);
+			expect(row_positions(*reference, 60)).to_equal(std::vector<int32_t>{0, 180, 366, 372});
+		}
+		fresh(*f.song);
+	});
+
+	it("appends a reversed repeat whose last note wraps in position order", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		fresh(*f.song);
+		f.clip->setLoopLength(192);
+		f.clip->sequenceDirectionMode = SequenceDirection::REVERSE;
+		spec::add_note(f.clip, 60, 0, 12);
+		spec::add_note(f.clip, 60, 180, 30);
+		InstrumentClip* reference = reference_of(f);
+		expect(reference).not_().to_be_null();
+		if (reference != nullptr) {
+			append_as_before(f, *reference);
+			std::vector<int32_t> positions = row_positions(*reference, 60);
+			std::vector<int32_t> sorted = positions;
+			std::ranges::sort(sorted);
+			expect(positions).to_equal(sorted);
 		}
 		fresh(*f.song);
 	});
