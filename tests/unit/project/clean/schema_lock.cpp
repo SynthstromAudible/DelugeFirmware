@@ -8,8 +8,7 @@
 #include "project/schema/midi_settings_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/dump.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 #include "serialization/write_json.h"
 

@@ -2049,32 +2049,33 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/serialization/parse_json.h" = "all"
 "src/serialization/parse_xml.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clip-lifetime", "clock-input", "container-guard", "corpus-guard", "document-save-channel", "edit-undo-redo", "effect-owners", "embassy-layout-invariance", "favourites-channel", "host-effect-settings", "idle-job-rates", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "recorder-roundtrip", "recorder-write", "render-song-corpus", "render-song-corpus-rebuilt", "sample-collect-channel", "save-roundtrip", "settings-channel", "song-edit-roundtrip", "song-load-channel", "song-save-channel", "song-settings", "sound-lifetime", "staging-release", "startup-failsafe", "stem-export", "ui-menu-dump", "ui-scripts", "ui-timer-deadline"] }
 "src/serialization/parse_xml.h" = "all"
-"src/serialization/schema/codec.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
-"src/serialization/schema/containers.h" = { except = ["corpus-guard"] }
-"src/serialization/schema/descriptor.h" = { except = ["corpus-guard"] }
-"src/serialization/schema/extras.h" = "all"
-"src/serialization/schema/fields.h" = { except = ["corpus-guard"] }
-"src/serialization/schema/function_ref.h" = { except = ["corpus-guard"] }
-"src/serialization/schema/hex_bytes.h" = { except = ["corpus-guard"] }
+"src/serialization/schema.cppm" = "all"
+"src/serialization/schema/codec.cppm" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
+"src/serialization/schema/containers.cppm" = { except = ["corpus-guard"] }
+"src/serialization/schema/descriptor.cppm" = { except = ["corpus-guard"] }
+"src/serialization/schema/extras.cppm" = "all"
+"src/serialization/schema/fields.cppm" = { except = ["corpus-guard"] }
+"src/serialization/schema/function_ref.cppm" = { except = ["corpus-guard"] }
+"src/serialization/schema/hex_bytes.cppm" = { except = ["corpus-guard"] }
 "src/serialization/schema/json_codec.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/schema/json_reader.cpp" = ["audio-clip-edit-diff", "audio-load-ab", "cable-decode", "card-reinsert", "clip-clone-roundtrip", "clip-lifetime", "drum-rebuild", "edit-substrate", "edit-undo-redo", "embassy-layout-invariance", "engine-settings", "golden-synth", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "main-keys", "midi-settings-roundtrip", "model-decode-diff", "param-record-diff", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "recorder-write", "render-song-corpus", "render-song-corpus-rebuilt", "sample-load-tree", "save-roundtrip", "serializer-check", "settings-channel", "song-edit-roundtrip", "song-load-channel", "song-preview-ab", "song-roundtrip", "song-save-channel", "song-settings", "startup-failsafe", "stem-export", "ui-scenes-spec", "ui-scripts", "upgrade-differential", "upgrade-layered", "voice-pins"]
 "src/serialization/schema/json_reader.h" = { except = ["corpus-guard"] }
 "src/serialization/schema/json_writer.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export", "ui-scripts"] }
 "src/serialization/schema/json_writer.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
-"src/serialization/schema/lookup.h" = { except = ["corpus-guard"] }
-"src/serialization/schema/reader.h" = "all"
-"src/serialization/schema/report.h" = "all"
-"src/serialization/schema/scalars.h" = { except = ["corpus-guard"] }
+"src/serialization/schema/lookup.cppm" = { except = ["corpus-guard"] }
+"src/serialization/schema/reader.cppm" = "all"
+"src/serialization/schema/report.cppm" = "all"
+"src/serialization/schema/scalars.cppm" = { except = ["corpus-guard"] }
 "src/serialization/schema/traversal.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
-"src/serialization/schema/traversal.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
-"src/serialization/schema/typed_ops.h" = { except = ["corpus-guard"] }
+"src/serialization/schema/traversal.cppm" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
+"src/serialization/schema/typed_ops.cppm" = { except = ["corpus-guard"] }
 "src/serialization/schema/value_reader.cpp" = ["midi-settings-roundtrip", "settings-channel", "ui-scenes-spec"]
 "src/serialization/schema/value_reader.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/schema/value_writer.cpp" = ["midi-converter-reference", "midi-settings-roundtrip", "ui-scenes-spec"]
 "src/serialization/schema/value_writer.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/schema/walk_context.cpp" = ["ui-scenes-spec", "ui-scripts"]
-"src/serialization/schema/walk_context.h" = "all"
-"src/serialization/schema/writer.h" = "all"
+"src/serialization/schema/walk_context.cppm" = "all"
+"src/serialization/schema/writer.cppm" = "all"
 "src/serialization/semver.cpp" = "all"
 "src/serialization/semver.h" = "all"
 "src/serialization/tree.h" = "all"

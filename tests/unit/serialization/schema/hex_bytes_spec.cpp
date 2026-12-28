@@ -15,11 +15,8 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/hex_bytes.h"
+import deluge.serialization.schema;
 
-#include "serialization/schema/fields.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
 import deluge.serialization.value;
 #include "support/printers/schema_report_printer.h"

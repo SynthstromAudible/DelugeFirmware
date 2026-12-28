@@ -23,7 +23,7 @@
 #include "project/param_address.h"
 #include "project/record_store.h"
 #include "project/shared.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

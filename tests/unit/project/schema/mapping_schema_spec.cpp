@@ -6,10 +6,7 @@
 #include "project/param_address.h"
 #include "project/schema/mapping_schema.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"

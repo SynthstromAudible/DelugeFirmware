@@ -4,13 +4,9 @@
 /// @brief The walk's entry points over JSON text, on the streaming backend: a JsonWriter into a string, a JsonReader
 /// over a text in chunks.
 
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
+import deluge.serialization.schema;
 #include "serialization/schema/json_reader.h"
 #include "serialization/schema/json_writer.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/writer.h"
 import deluge.serialization.value;
 
 import std;

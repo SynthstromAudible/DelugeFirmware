@@ -7,6 +7,7 @@ sources = [
     "value/*.cpp",
     "*.cppm",
     "value/*.cppm",
+    "schema/*.cppm",
 ]
 public.include_dirs = ["..", "{release_version}"]
 deps = ["contract", "text"]

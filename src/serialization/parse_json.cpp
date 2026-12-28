@@ -1,6 +1,6 @@
 #include "serialization/parse_json.h"
 #include "serialization/schema/json_reader.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std.compat;

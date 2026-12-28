@@ -1,6 +1,5 @@
 #include "serialization/parse_json.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/dump.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 #include "support/printers/value_printer.h"
 #include "test_schemas.h"

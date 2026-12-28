@@ -1,13 +1,11 @@
-#pragma once
-
 /// @file
 /// @brief What a walk carries: where it is, what a decode did, and the caller's own data.
-
-#include "serialization/schema/report.h"
+export module deluge.serialization.schema:walk_context;
 
 import std.compat;
+import :report;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief A tag per type, so that a type-erased pointer can be handed back only as the type it was made from (a
 /// scalar field's member type, a walk's caller context).
@@ -59,7 +57,7 @@ public:
 		CallerScope& operator=(const CallerScope&) = delete;
 		CallerScope(CallerScope&&) = delete;
 		CallerScope& operator=(CallerScope&&) = delete;
-		~CallerScope() {
+		constexpr ~CallerScope() {
 			walk_.caller_ = caller_;
 			walk_.caller_type_ = caller_type_;
 		}
@@ -72,28 +70,28 @@ public:
 
 	/// @brief Step into the value at @p key.
 	/// @param key The key; it outlives the step.
-	void enter(std::string_view key) { push(key); }
+	constexpr void enter(std::string_view key) { push(key); }
 	/// @brief Step into the value at @p key, keeping a copy of it.
 	/// @param key The key; it may end before the step does, as a key a plugin read built for its own path does.
-	void enter_copy(std::string_view key) { push(std::string{key}); }
+	constexpr void enter_copy(std::string_view key) { push(std::string{key}); }
 	/// @brief Step into a list's item @p index.
 	/// @param index The item's index.
-	void enter(std::size_t index) { push(index); }
+	constexpr void enter(std::size_t index) { push(index); }
 	/// @brief Step back out of the value entered last.
-	void leave() { path_.pop_back(); }
+	constexpr void leave() { path_.pop_back(); }
 	/// @brief Where the walk is.
 	/// @return The keys and indices entered, joined by `/`; empty at the root.
 	[[nodiscard]] std::string path() const;
 	/// @brief Note that the decode did something the document did not say, here.
 	/// @param kind What it did.
-	void note(LoadNote::Kind kind) { report_.notes.push_back({.kind = kind, .path = path()}); }
+	constexpr void note(LoadNote::Kind kind) { report_.notes.push_back({.kind = kind, .path = path()}); }
 	/// @brief An error here.
 	/// @param kind What is wrong.
 	/// @return The error, with this path.
-	[[nodiscard]] LoadError error(LoadError::Kind kind) const { return {.kind = kind, .path = path()}; }
+	[[nodiscard]] constexpr LoadError error(LoadError::Kind kind) const { return {.kind = kind, .path = path()}; }
 	/// @brief The report built so far.
 	/// @return The report.
-	[[nodiscard]] LoadReport take_report() && { return std::move(report_); }
+	[[nodiscard]] constexpr LoadReport take_report() && { return std::move(report_); }
 
 private:
 	const void* caller_{nullptr};      ///< erased; read only through caller<C>()
@@ -105,7 +103,7 @@ private:
 	/// below it and an encode, which takes none, nothing at all.
 	static constexpr std::size_t kDepth = 16;
 
-	void push(Step step) {
+	constexpr void push(const Step& step) {
 		if (path_.capacity() == 0) {
 			path_.reserve(kDepth);
 		}

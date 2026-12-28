@@ -19,11 +19,7 @@
 
 #include "effects/chain.h"
 #include "plugin/plugin.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/traversal.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

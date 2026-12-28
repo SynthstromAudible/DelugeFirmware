@@ -22,15 +22,11 @@
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/values_schema.h"
 #include "project/structure_codec.h"
-#include "serialization/schema/containers.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/function_ref.h"
-#include "serialization/schema/typed_ops.h"
+import deluge.serialization.schema;
 
 import std.compat;
 
-namespace deluge::serialization::schema::detail {
+namespace deluge::serialization::schema {
 
 /// A record's array of shared entries (project/parts.h): read in order, an item appended as a fresh entry.
 template <typename V>
@@ -50,7 +46,7 @@ struct ListTraits<project::PartArray<V>> {
 	static constexpr ListOps kOps = list_ops_of<&for_each, &clear, &append>();
 };
 
-} // namespace deluge::serialization::schema::detail
+} // namespace deluge::serialization::schema
 
 namespace deluge::project::schema {
 

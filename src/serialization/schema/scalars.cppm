@@ -1,22 +1,18 @@
-#pragma once
-
 /// @file
 /// @brief The scalar codecs for built-in member types: whole numbers and enums (as numbers, or as words), bools, text
 /// and reals.
-
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+export module deluge.serialization.schema:scalars;
 
 import std.compat;
-
 import deluge.base.text.number_format;
+import :descriptor;
+import :reader;
+import :report;
+import :typed_ops;
+import :walk_context;
+import :writer;
 
-namespace deluge::serialization::schema {
-namespace detail {
+namespace deluge::serialization::schema::detail {
 
 template <typename T>
 using Stored = std::conditional_t<std::is_enum_v<T>, std::underlying_type<T>, std::type_identity<T>>::type;
@@ -143,7 +139,9 @@ consteval ScalarCodec scalar_codec() {
 	}
 }
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief The codec for a member of type @p T.
 /// @tparam T A bool, std::string, floating-point, integral or enum type.

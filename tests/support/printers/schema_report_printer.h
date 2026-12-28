@@ -17,8 +17,7 @@
 
 #pragma once
 
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 
 #include <ostream>
 #include <string_view>

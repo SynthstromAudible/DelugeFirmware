@@ -1,17 +1,15 @@
-#pragma once
-
 /// @file
 /// @brief The generic walk: a record written and read through its descriptor.
-
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+export module deluge.serialization.schema:traversal;
 
 import std;
+import :descriptor;
+import :reader;
+import :report;
+import :walk_context;
+import :writer;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief Write @p record as a record: its fields in table order (a field whose key its extras hold is written from
 /// them instead), then its kept unknown keys.

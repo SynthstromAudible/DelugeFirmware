@@ -1,11 +1,6 @@
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/raw_word.h"
+import deluge.serialization.schema;
 
-#include "serialization/schema/codec.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
-#include "serialization/schema/walk_context.h"
 import deluge.serialization.value;
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"

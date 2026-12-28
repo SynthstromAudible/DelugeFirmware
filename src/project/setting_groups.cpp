@@ -30,7 +30,7 @@
 #include "project/song.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
-#include "serialization/schema/lookup.h"
+import deluge.serialization.schema;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

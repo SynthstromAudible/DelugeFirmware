@@ -1,13 +1,11 @@
-#pragma once
-
 /// @file
 /// @brief Where a decode reads a document from.
-
-import deluge.serialization.value;
+export module deluge.serialization.schema:reader;
 
 import std.compat;
+import deluge.serialization.value;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief What the next value of a document is.
 enum class Token : uint8_t {

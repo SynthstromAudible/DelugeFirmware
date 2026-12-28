@@ -3,7 +3,7 @@
 /// @file
 /// @brief A Writer that writes JSON text to a Sink as it goes, holding nothing but the open containers.
 
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std.compat;

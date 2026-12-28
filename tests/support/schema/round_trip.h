@@ -5,9 +5,7 @@
 /// to the same record, and a second encode writes the same text.
 
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 import deluge.serialization.value;
 #include "serialization/write_json.h"

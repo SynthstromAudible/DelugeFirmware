@@ -7,7 +7,11 @@ add_library(deluge_serialization STATIC value/tree.cpp parse_xml.cpp parse_json.
             schema/traversal.cpp schema/dump.cpp)
 # Module interfaces.
 target_sources(deluge_serialization PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CURRENT_LIST_DIR} FILES
-               value.cppm value/tree.cppm value/source.cppm value/sink.cppm display_version.cppm)
+               value.cppm value/tree.cppm value/source.cppm value/sink.cppm
+               schema.cppm schema/function_ref.cppm schema/reader.cppm schema/writer.cppm schema/report.cppm schema/walk_context.cppm schema/extras.cppm
+               schema/descriptor.cppm schema/typed_ops.cppm schema/scalars.cppm schema/containers.cppm schema/fields.cppm schema/lookup.cppm schema/hex_bytes.cppm
+               schema/raw_word.cppm schema/traversal.cppm schema/plugin_node.cppm schema/codec.cppm schema/dump.cppm
+               display_version.cppm)
 # Parsing and writing documents is load/save work, off the audio path.
 include(${CMAKE_CURRENT_LIST_DIR}/../../cmake/optimise_for_size.cmake)
 deluge_optimise_target_for_size(deluge_serialization)

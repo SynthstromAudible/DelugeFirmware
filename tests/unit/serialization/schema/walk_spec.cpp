@@ -1,12 +1,8 @@
 #include "allocation_count.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/lookup.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 #include "serialization/schema/value_reader.h"
-#include "serialization/schema/walk_context.h"
 import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"

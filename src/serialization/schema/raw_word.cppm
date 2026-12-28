@@ -1,19 +1,17 @@
-#pragma once
-
 /// @file
 /// @brief A field codec for a fixed-point member: written and read as its raw storage word, an integer.
-
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/scalars.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+export module deluge.serialization.schema:raw_word;
 
 import std;
+import :descriptor;
+import :reader;
+import :report;
+import :scalars;
+import :typed_ops;
+import :walk_context;
+import :writer;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief A type that is one raw integer word in and out: a fixed-point number (dsp::Fixed), whose only way in is
 /// `from_raw` and only way out is `raw()`.
@@ -23,7 +21,9 @@ concept raw_word = std::is_integral_v<typename T::storage_type> && requires(T va
 	{ value.raw() } -> std::same_as<typename T::storage_type>;
 };
 
-namespace detail {
+} // namespace deluge::serialization::schema
+
+namespace deluge::serialization::schema::detail {
 
 template <raw_word T>
 void write_raw_word(const T& value, const ScalarRule& rule, Writer& out) {
@@ -41,7 +41,9 @@ std::expected<void, LoadError::Kind> read_raw_word(T& value, const ScalarRule& r
 	return {};
 }
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief The codec of a fixed-point member: its raw word, an integer clamped to the word's range (and noted, as an
 /// integer field is) on reading. Its form is `integer`, so a field moving onto it leaves the schema lock as it was.

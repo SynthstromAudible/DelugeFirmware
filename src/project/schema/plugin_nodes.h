@@ -2,17 +2,12 @@
 
 /// @file
 /// @brief The plugin nodes of the model's records: an instrument slot's state and a chain, each written by its
-/// plugin's codec as it writes a legacy element today, inside a versioned node (serialization/schema/plugin_node.h).
+/// plugin's codec as it writes a legacy element today, inside a versioned node (serialization/schema/plugin_node.cppm).
 
 #include "project/controller_mapping.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

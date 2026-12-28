@@ -23,7 +23,7 @@
 #include "project/device_settings.h"
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

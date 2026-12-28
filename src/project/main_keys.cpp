@@ -16,7 +16,7 @@
  */
 
 #include "project/main_keys.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

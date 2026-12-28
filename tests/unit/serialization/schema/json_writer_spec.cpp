@@ -1,9 +1,7 @@
 #include "serialization/schema/json_writer.h"
-#include "serialization/schema/traversal.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 #include "serialization/schema/value_writer.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/schema/generator.h"

@@ -10,10 +10,7 @@
 #include "plugin/state_handle.h"
 #include "plugin/types/sync.h"
 #include "project/fx_chain.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 #include <cstdint>
 #include <string>

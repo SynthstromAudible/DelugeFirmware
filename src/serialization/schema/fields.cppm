@@ -1,21 +1,18 @@
-#pragma once
-
 /// @file
 /// @brief The typed builders that make descriptors: a field from a member pointer or a projection, a record from its
 /// fields.
 ///
 /// A projection is a captureless lambda taking the described object by reference (const or not, so write it with
 /// `auto&`) and returning its member by reference: `[](auto& view) -> auto& { return view.entry->id; }`.
-
-#include "serialization/schema/containers.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/extras.h"
-#include "serialization/schema/scalars.h"
+export module deluge.serialization.schema:fields;
 
 import std.compat;
+import :containers;
+import :descriptor;
+import :extras;
+import :scalars;
 
-namespace deluge::serialization::schema {
-namespace detail {
+namespace deluge::serialization::schema::detail {
 
 template <auto Member>
 struct MemberOf;
@@ -41,7 +38,9 @@ template <typename T>
 	return {.codec = &codec, .rule = rule, .type = &kTypeTag<T>};
 }
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// The type of the member @p Member points to.
 template <auto Member>
@@ -199,10 +198,14 @@ template <auto Member>
 	return {.key = key, .access = access, .shape = ListShape{.ops = &ops, .element = &element, .id_key = id_key}};
 }
 
-namespace detail {
+} // namespace deluge::serialization::schema
+
+namespace deluge::serialization::schema::detail {
 /// Never defined: calling it while compiling a descriptor is the error.
 void skipping_unknown_kinds_takes_a_list_or_an_optional();
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief @p field, a list or an optional, made to drop an item (or read a value as none) that names a kind no
 ///        alternative has anywhere in it, with a note, where the document would otherwise be refused: what an older
@@ -293,7 +296,9 @@ template <typename T>
 	return {.key = {}, .access = kSelf, .shape = PluginShape{.ops = &ops}};
 }
 
-namespace detail {
+} // namespace deluge::serialization::schema
+
+namespace deluge::serialization::schema::detail {
 
 /// Never defined: calling it while compiling a descriptor is the error.
 void a_record_holds_one_field_per_key();
@@ -317,7 +322,9 @@ template <const auto& Fields>
 template <const auto& Fields>
 inline constexpr auto kKeyIndex = key_index<Fields>();
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief A record that keeps unknown keys in its member @p ExtrasMember.
 /// @tparam ExtrasMember A pointer to the record's Extras member.

@@ -18,7 +18,7 @@
 #pragma once
 
 #include "plugin/types/sync.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

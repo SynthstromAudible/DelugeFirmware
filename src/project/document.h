@@ -36,7 +36,7 @@
 #include "project/song_codec.h"
 #include "project/topology/ids.h"
 #include "project/transport.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std.compat;

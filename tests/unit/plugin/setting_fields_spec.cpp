@@ -21,8 +21,7 @@
 #include "plugin/sync_codec.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 import deluge.serialization.value;
 #include "support/printers/value_printer.h"

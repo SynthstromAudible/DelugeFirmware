@@ -1,13 +1,11 @@
-#pragma once
-
 /// @file
 /// @brief Where an encode puts a document.
-
-import deluge.serialization.value;
+export module deluge.serialization.schema:writer;
 
 import std.compat;
+import deluge.serialization.value;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief Where an encode puts a document: records of keyed values, lists of values, and scalars.
 ///

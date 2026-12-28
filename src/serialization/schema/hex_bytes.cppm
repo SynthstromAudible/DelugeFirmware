@@ -15,22 +15,20 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
 /// @file
 /// @brief Byte arrays as hex text, two upper-case digits a byte: the song file's hex-bytes attributes, and a field
 /// codec that writes and reads a byte array member so.
-
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+export module deluge.serialization.schema:hex_bytes;
 
 import std.compat;
+import :descriptor;
+import :reader;
+import :report;
+import :typed_ops;
+import :walk_context;
+import :writer;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief A byte type hex text holds.
 template <typename B>
@@ -84,7 +82,9 @@ template <hex_byte B>
 	return true;
 }
 
-namespace detail {
+} // namespace deluge::serialization::schema
+
+namespace deluge::serialization::schema::detail {
 
 template <hex_byte B, std::size_t N>
 void write_hex_bytes(const std::array<B, N>& bytes, const ScalarRule& /*rule*/, Writer& out) {
@@ -109,7 +109,9 @@ struct HexCodec<std::array<B, N>> {
 	static constexpr ScalarCodec kCodec = scalar_codec_of<&write_hex_bytes<B, N>, &read_hex_bytes<B, N>>("hex");
 };
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief The codec of a byte array member (`std::array<B, N>`): hex text of exactly 2N digits. Its form is `hex`.
 template <typename Bytes>

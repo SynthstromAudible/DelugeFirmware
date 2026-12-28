@@ -15,9 +15,7 @@
 #include "serialization/schema/json_codec.h"
 #include "serialization/schema/json_reader.h"
 #include "serialization/schema/json_writer.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 #include "serialization/write_json.h"
 

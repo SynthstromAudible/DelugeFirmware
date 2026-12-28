@@ -1,8 +1,7 @@
 #include "project/arp_record.h"
 #include "project/schema/arp_schema.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/lookup.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 import deluge.serialization.value;
 #include "serialization/write_json.h"

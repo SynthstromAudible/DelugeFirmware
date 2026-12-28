@@ -4,8 +4,7 @@
 #include "project/note_probability.h"
 #include "project/schema/clip_schema.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 import deluge.serialization.value;
 #include "serialization/write_json.h"

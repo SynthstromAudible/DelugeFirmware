@@ -1,23 +1,21 @@
-#pragma once
-
 /// @file
 /// @brief The schema's descriptors: how a record's fields are found, written and read.
 ///
 /// A descriptor names its members through small accessor functions over `void*`, so that one copy of the walk serves
 /// every record type; the typed builders in fields.h make them, and Schema<R> keeps a record's type beside its
 /// descriptor.
-
-#include "serialization/schema/extras.h"
-#include "serialization/schema/function_ref.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-import deluge.serialization.value;
+export module deluge.serialization.schema:descriptor;
 
 import std.compat;
+import deluge.serialization.value;
+import :extras;
+import :function_ref;
+import :reader;
+import :report;
+import :walk_context;
+import :writer;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 struct FieldDesc;
 struct RecordDesc;
@@ -202,7 +200,9 @@ struct RecordDesc {
 	return at != desc.by_key.end() && at->key == key ? &desc.fields[at->field] : nullptr;
 }
 
-namespace detail {
+} // namespace deluge::serialization::schema
+
+namespace deluge::serialization::schema::detail {
 
 /// The deepest nesting needs_caller() looks through: a record type that holds itself is cut off there.
 inline constexpr std::size_t kCallerSearchDepth = 32;
@@ -238,7 +238,9 @@ constexpr bool needs_caller(const RecordDesc& desc, std::size_t depth) {
 	return std::ranges::any_of(desc.fields, [&](const FieldDesc& field) { return needs_caller(field, depth); });
 }
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief Whether walking a record of @p desc writes or reads through a caller context: it holds, at any depth, a
 /// plugin node or a scalar whose ops take one.

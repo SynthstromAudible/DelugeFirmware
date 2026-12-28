@@ -4,8 +4,7 @@
 /// @brief The arrangement's schema: every section's repeats and every session macro.
 
 #include "project/arrangement.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

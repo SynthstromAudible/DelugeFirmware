@@ -5,13 +5,9 @@
 /// @note Transitional, removed by C: the device reads and writes in stream; the tree form serves the tree path until
 ///       then.
 
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 import deluge.serialization.value;
 import std;
 import deluge.base.contract;
@@ -51,7 +47,7 @@ requires(!std::derived_from<C, Writer>)
 template <typename R>
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, const Value& document, R onto = R{}) {
 	ValueReader in{document};
-	return detail::decode_in(schema, in, WalkContext{}, std::move(onto));
+	return decode_in(schema, in, WalkContext{}, std::move(onto));
 }
 
 /// @brief Read a record of @p schema from the tree @p document onto @p onto, its codecs and plugins reading @p caller.
@@ -60,7 +56,7 @@ requires(!std::same_as<C, R>)
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, const Value& document, const C& caller,
                                                          R onto = R{}) {
 	ValueReader in{document};
-	return detail::decode_in(schema, in, WalkContext{caller}, std::move(onto));
+	return decode_in(schema, in, WalkContext{caller}, std::move(onto));
 }
 
 } // namespace deluge::serialization::schema

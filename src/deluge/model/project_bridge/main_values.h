@@ -18,7 +18,7 @@
 #pragma once
 
 #include "instruments/classic/codec.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 import std;
 

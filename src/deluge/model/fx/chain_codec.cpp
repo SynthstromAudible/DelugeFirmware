@@ -48,7 +48,7 @@
 #include "project/main_keys.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"

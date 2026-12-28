@@ -1,6 +1,6 @@
 #pragma once
 
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 import std.compat;
 

@@ -60,7 +60,7 @@
 #include "project/topology/ids.h"
 #include "project/transport.h"
 #include "serialization/firmware_version.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

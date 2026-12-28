@@ -1,15 +1,12 @@
-#pragma once
-
 /// @file
 /// @brief The optional, list and variant ops for standard containers.
-
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/function_ref.h"
+export module deluge.serialization.schema:containers;
 
 import std.compat;
+import :descriptor;
+import :function_ref;
 
-namespace deluge::serialization::schema {
-namespace detail {
+namespace deluge::serialization::schema::detail {
 
 /// @brief The OptionalOps of an optional member type.
 template <typename T>
@@ -42,15 +39,44 @@ struct SequenceTraits {
 	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append};
 };
 
-/// @brief The ListOps of a list member type: a vector, a list, a fixed-size array or a map.
+/// @brief The index, alternative and emplace functions of a std::variant member type.
+template <typename T>
+struct VariantTraits;
+
+template <typename... Ts>
+struct VariantTraits<std::variant<Ts...>> {
+	using V = std::variant<Ts...>;
+	static std::size_t index(const void* member) { return static_cast<const V*>(member)->index(); }
+	static const void* get(const void* member) {
+		return std::visit([](const auto& held) -> const void* { return &held; }, *static_cast<const V*>(member));
+	}
+	static void* emplace(void* member, std::size_t index) {
+		return emplace_at(*static_cast<V*>(member), index, std::index_sequence_for<Ts...>{});
+	}
+
+private:
+	template <std::size_t... I>
+	static void* emplace_at(V& variant, std::size_t index, std::index_sequence<I...> /*indices*/) {
+		void* made = nullptr;
+		(void)((index == I && (made = &variant.template emplace<I>(), true)) || ...);
+		return made;
+	}
+};
+
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
+
+/// @brief The ListOps of a list member type: a vector, a list, a fixed-size array or a map. Another list type
+/// specializes it.
 template <typename T>
 struct ListTraits;
 
 template <typename V, typename A>
-struct ListTraits<std::vector<V, A>> : SequenceTraits<std::vector<V, A>> {};
+struct ListTraits<std::vector<V, A>> : detail::SequenceTraits<std::vector<V, A>> {};
 
 template <typename V, typename A>
-struct ListTraits<std::list<V, A>> : SequenceTraits<std::list<V, A>> {};
+struct ListTraits<std::list<V, A>> : detail::SequenceTraits<std::list<V, A>> {};
 
 /// A fixed-size array: a document's items fill it from the front; those past its end are dropped.
 template <typename V, std::size_t N>
@@ -97,39 +123,13 @@ struct ListTraits<std::map<K, V, Compare, A>> {
 	static constexpr ListOps kOps{.for_each = &for_each, .clear = &clear, .append = &append};
 };
 
-/// @brief The index, alternative and emplace functions of a std::variant member type.
-template <typename T>
-struct VariantTraits;
-
-template <typename... Ts>
-struct VariantTraits<std::variant<Ts...>> {
-	using V = std::variant<Ts...>;
-	static std::size_t index(const void* member) { return static_cast<const V*>(member)->index(); }
-	static const void* get(const void* member) {
-		return std::visit([](const auto& held) -> const void* { return &held; }, *static_cast<const V*>(member));
-	}
-	static void* emplace(void* member, std::size_t index) {
-		return emplace_at(*static_cast<V*>(member), index, std::index_sequence_for<Ts...>{});
-	}
-
-private:
-	template <std::size_t... I>
-	static void* emplace_at(V& variant, std::size_t index, std::index_sequence<I...> /*indices*/) {
-		void* made = nullptr;
-		(void)((index == I && (made = &variant.template emplace<I>(), true)) || ...);
-		return made;
-	}
-};
-
-} // namespace detail
-
 /// @brief The ops of an optional member of type @p T (a std::optional).
 template <typename T>
 inline constexpr const OptionalOps* kOptional = &detail::OptionalTraits<T>::kOps;
 
 /// @brief The ops of a list member of type @p T (a std::vector, std::list, std::array or std::map).
 template <typename T>
-inline constexpr const ListOps* kList = &detail::ListTraits<T>::kOps;
+inline constexpr const ListOps* kList = &ListTraits<T>::kOps;
 
 /// @brief The variant descriptor of a std::variant member.
 /// @tparam V The std::variant type.

@@ -4,9 +4,7 @@
 #include "project/schema/song_settings_schema.h"
 #include "project/transport.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 #include "support/printers/groove_printer.h"

@@ -23,10 +23,9 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
-#include "serialization/schema/walk_context.h"
 import deluge.serialization.value;
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/sound_record_printer.h"

@@ -20,7 +20,7 @@
 #include "project/doc_clip_fields.h"
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import std.compat;
 
 namespace deluge::project {

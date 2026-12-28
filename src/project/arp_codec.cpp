@@ -5,7 +5,7 @@
 #include "project/boxed.h"
 
 #include "plugin/types/sync.h"
-#include "serialization/schema/hex_bytes.h"
+import deluge.serialization.schema;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

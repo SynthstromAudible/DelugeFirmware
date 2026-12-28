@@ -1,8 +1,7 @@
-#include "serialization/schema/dump.h"
-#include "serialization/schema/descriptor.h"
-import deluge.serialization.value;
+module deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::serialization::schema {
 namespace {

@@ -24,7 +24,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/shared.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import std.compat;
 
 namespace deluge::project {

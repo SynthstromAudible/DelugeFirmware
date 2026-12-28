@@ -1,27 +1,28 @@
-#pragma once
-
 /// @file
 /// @brief The typed entry points: a record written through a Writer and read from a Reader through its schema.
+export module deluge.serialization.schema:codec;
 
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/traversal.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 import std;
 import deluge.base.contract;
+import :descriptor;
+import :reader;
+import :report;
+import :traversal;
+import :walk_context;
+import :writer;
+
 using namespace deluge::site::literals;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
-namespace detail {
-
+/// @brief Write @p record through @p out on the walk @p context: what every entry point that writes does.
 template <typename R>
 void encode_in(Schema<R> schema, const R& record, Writer& out, const WalkContext& context) {
 	encode_record(*schema.desc, &record, out, context);
 }
 
+/// @brief Read a record of @p schema from @p in onto @p onto on the walk @p context: what every entry point that reads
+/// does.
 template <typename R>
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode_in(Schema<R> schema, Reader& in, WalkContext context, R onto) {
 	if (auto done = decode_record(*schema.desc, &onto, in, context); !done) {
@@ -29,8 +30,6 @@ template <typename R>
 	}
 	return Loaded<R>{std::move(onto), std::move(context).take_report()};
 }
-
-} // namespace detail
 
 /// @brief Write @p record through @p out, a schema that needs no caller context.
 /// @param schema The record's schema.
@@ -42,14 +41,14 @@ void encode(Schema<R> schema, const R& record, Writer& out) {
 		deluge::contract::audit(!needs_caller(*schema.desc),
 		                        "a schema that needs a caller context is encoded through one"_f);
 	}
-	detail::encode_in(schema, record, out, WalkContext{});
+	encode_in(schema, record, out, WalkContext{});
 }
 
 /// @brief Write @p record through @p out, its codecs and plugins reading @p caller.
 template <typename R, typename C>
 requires(!std::derived_from<C, Writer>)
 void encode(Schema<R> schema, const R& record, Writer& out, const C& caller) {
-	detail::encode_in(schema, record, out, WalkContext{caller});
+	encode_in(schema, record, out, WalkContext{caller});
 }
 
 /// @brief Read a record of @p schema from @p in onto @p onto.
@@ -59,14 +58,14 @@ void encode(Schema<R> schema, const R& record, Writer& out, const C& caller) {
 /// @return The record and what its decode did, or the error that stopped it.
 template <typename R>
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, Reader& in, R onto = R{}) {
-	return detail::decode_in(schema, in, WalkContext{}, std::move(onto));
+	return decode_in(schema, in, WalkContext{}, std::move(onto));
 }
 
 /// @brief Read a record of @p schema from @p in onto @p onto, its codecs and plugins reading @p caller.
 template <typename R, typename C>
 requires(!std::same_as<C, R>)
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, Reader& in, const C& caller, R onto = R{}) {
-	return detail::decode_in(schema, in, WalkContext{caller}, std::move(onto));
+	return decode_in(schema, in, WalkContext{caller}, std::move(onto));
 }
 
 } // namespace deluge::serialization::schema

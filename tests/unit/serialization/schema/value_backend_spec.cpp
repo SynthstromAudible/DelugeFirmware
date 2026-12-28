@@ -1,5 +1,5 @@
 #include "serialization/parse_json.h"
-#include "serialization/schema/reader.h"
+import deluge.serialization.schema;
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
 import deluge.serialization.value;

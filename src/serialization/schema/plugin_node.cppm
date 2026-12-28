@@ -1,20 +1,18 @@
-#pragma once
-
 /// @file
 /// @brief A plugin node: a plugin's state as its plugin's codec writes it, with the version of that form and the tick
 /// magnitude its sync values are relative to: `{"version": n, "tickMagnitude": m, "entries": {…}}`.
-
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/function_ref.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-import deluge.serialization.value;
+export module deluge.serialization.schema:plugin_node;
 
 import std.compat;
+import deluge.serialization.value;
+import :descriptor;
+import :function_ref;
+import :reader;
+import :report;
+import :walk_context;
+import :writer;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 inline constexpr std::string_view kVersionKey = "version";
 inline constexpr std::string_view kTickMagnitudeKey = "tickMagnitude";

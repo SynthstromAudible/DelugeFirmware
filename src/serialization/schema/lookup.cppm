@@ -1,15 +1,12 @@
-#pragma once
-
 /// @file
 /// @brief A record's member found by its key: the one table that names a record's fields also answers a setting path.
-
-#include "serialization/schema/containers.h"
-#include "serialization/schema/descriptor.h"
+export module deluge.serialization.schema:lookup;
 
 import std;
+import :containers;
+import :descriptor;
 
-namespace deluge::serialization::schema {
-namespace detail {
+namespace deluge::serialization::schema::detail {
 
 template <typename T>
 inline constexpr bool kIsOptional = false;
@@ -28,7 +25,9 @@ template <typename T>
 	}
 }
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief The member of @p record at @p key, if it is a @p T.
 /// @tparam T A scalar member type, or a std::optional of one.

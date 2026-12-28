@@ -249,7 +249,7 @@
 #include "project/while_recording.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 #include "support/current_song.h"
 #include "support/lane_values.h"

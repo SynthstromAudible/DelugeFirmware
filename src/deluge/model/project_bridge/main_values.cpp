@@ -21,7 +21,7 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/words.h"
 #include "project/main_keys.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std;

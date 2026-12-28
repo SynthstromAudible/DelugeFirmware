@@ -1,11 +1,10 @@
-#pragma once
-
 /// @file
 /// @brief What a decode did that the document did not say, and why a document could not be read.
+export module deluge.serialization.schema:report;
 
 import std.compat;
 
-namespace deluge::serialization {
+export namespace deluge::serialization {
 
 /// @brief Where a text stops being JSON.
 struct ParseError {
@@ -17,7 +16,7 @@ struct ParseError {
 
 } // namespace deluge::serialization
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief One thing a decode did that the document did not say, at a path such as `outputs/3/arp/numOctaves`.
 struct LoadNote {
@@ -43,7 +42,7 @@ struct LoadReport {
 	std::vector<LoadNote> notes;
 	/// @brief Whether the document said everything the decode did.
 	/// @return True when there are no notes.
-	[[nodiscard]] bool empty() const { return notes.empty(); }
+	[[nodiscard]] constexpr bool empty() const { return notes.empty(); }
 	bool operator==(const LoadReport&) const = default;
 };
 

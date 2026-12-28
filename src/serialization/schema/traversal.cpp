@@ -1,15 +1,11 @@
-#include "serialization/schema/traversal.h"
+module;
 
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/extras.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-import deluge.serialization.value;
+
+module deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::serialization::schema {
 namespace {

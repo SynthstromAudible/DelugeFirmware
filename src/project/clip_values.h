@@ -7,7 +7,7 @@
 /// holds none of these, so a caller passes the setting's default as the track's value.
 
 #include "project/arp_record.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

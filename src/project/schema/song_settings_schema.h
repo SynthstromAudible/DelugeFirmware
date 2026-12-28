@@ -10,13 +10,7 @@
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std.compat;

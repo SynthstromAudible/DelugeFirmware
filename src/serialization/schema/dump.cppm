@@ -1,14 +1,12 @@
-#pragma once
-
 /// @file
 /// @brief The schema as data: what the schema lock records, so that any change to the format is a visible diff.
-
-#include "serialization/schema/descriptor.h"
-import deluge.serialization.value;
+export module deluge.serialization.schema:dump;
 
 import std.compat;
+import deluge.serialization.value;
+import :descriptor;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief The schema of @p roots and of every record they reach.
 /// @param roots    The top-level records (a song's, a preset's).

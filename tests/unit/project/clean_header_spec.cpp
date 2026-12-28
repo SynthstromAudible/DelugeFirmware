@@ -4,12 +4,10 @@
 #include "project/midi_settings_codec.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/codec.h"
+import deluge.serialization.schema;
 #include "serialization/schema/json_reader.h"
 #include "serialization/schema/json_writer.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_codec.h"
-#include "serialization/schema/writer.h"
 import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/midi_settings_printer.h"

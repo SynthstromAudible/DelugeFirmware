@@ -21,7 +21,7 @@
 #include "project/parts.h"
 #include "project/reverb_settings.h"
 #include "project/transport.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 
 import std.compat;
 import deluge.music.core;

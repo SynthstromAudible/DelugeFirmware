@@ -7,9 +7,7 @@
 #include "project/controller_mapping.h"
 #include "project/document.h"
 #include "project/preset_document.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std.compat;

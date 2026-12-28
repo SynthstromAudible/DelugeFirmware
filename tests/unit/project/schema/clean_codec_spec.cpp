@@ -13,7 +13,7 @@
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/preset_document_printer.h"

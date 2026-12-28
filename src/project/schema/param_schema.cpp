@@ -23,12 +23,7 @@
 #include "project/schema/output_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/topology/ids.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/extras.h"
-#include "serialization/schema/plugin_node.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std.compat;

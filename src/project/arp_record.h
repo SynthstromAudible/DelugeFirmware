@@ -10,7 +10,7 @@
 
 #include "plugin/types/arp.h"
 #include "project/boxed.h"
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

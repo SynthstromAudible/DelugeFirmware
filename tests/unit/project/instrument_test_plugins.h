@@ -15,10 +15,7 @@
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
 #include "serialization/firmware_version.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

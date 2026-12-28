@@ -4,8 +4,7 @@
 /// @brief A param target's schema: its space as a word and its id as the number its owner's plugin pins it to.
 
 #include "project/param_address.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
+import deluge.serialization.schema;
 
 import std;
 

@@ -24,7 +24,7 @@
 /// the element it reads into the owning record's Extras; the writer puts them back. A feature's port deletes its rows:
 /// the guard spec (main_keys_guard_spec) fails while next reads or writes a key still listed.
 
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std.compat;

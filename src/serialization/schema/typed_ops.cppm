@@ -1,5 +1,3 @@
-#pragma once
-
 /// @file
 /// @brief The walk's edges made from typed functions: a scalar codec, an optional's, a list's, a variant's and a
 /// plugin's ops, each from functions over the member's own type.
@@ -8,20 +6,21 @@
 /// helpers here make those functions from typed ones: each instantiates small functions that cast the walk's pointer
 /// to the type the typed function takes, once, and call it. The types are read from the typed functions' own
 /// parameters, so a schema names no `void*` and casts nothing.
+export module deluge.serialization.schema:typed_ops;
 
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/function_ref.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-import deluge.serialization.value;
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.value;
+import :descriptor;
+import :function_ref;
+import :reader;
+import :report;
+import :walk_context;
+import :writer;
+
 using namespace deluge::site::literals;
 
-namespace deluge::serialization::schema {
-namespace detail {
+namespace deluge::serialization::schema::detail {
 
 /// @brief The parameter types of the function @p F points to.
 template <auto F>
@@ -65,7 +64,9 @@ inline constexpr auto kCodecWithoutContext = "a codec that takes a caller contex
 /// @brief A plugin node written without its caller context.
 inline constexpr auto kNodeWithoutContext = "a plugin node is written through its caller context"_f;
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief The object itself: the getter of an optional or a variant whose held value, or whose kinds' fields, describe
 /// the member itself.
@@ -201,7 +202,9 @@ template <auto Index, auto Get, auto Emplace>
 	        }};
 }
 
-namespace detail {
+} // namespace deluge::serialization::schema
+
+namespace deluge::serialization::schema::detail {
 
 /// Whether @p Read is plugin_ops_of's in-stream form, over member @p Member and caller context @p Context.
 template <auto Read, typename Member, typename Context>
@@ -224,7 +227,9 @@ std::expected<PluginOutcome, LoadError> read_through_value(Member& member, Reade
 	return std::unexpected(context.error(LoadError::Kind::BadPluginState));
 }
 
-} // namespace detail
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
 
 /// @brief A plugin's ops from typed functions over its state member and the caller context it writes and reads
 /// through. A walk without that context refuses the node it reads (NoCallerContext); a debug build stops on writing

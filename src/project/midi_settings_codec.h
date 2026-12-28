@@ -21,7 +21,7 @@
 ///        (`midiMappings`) and MIDI follow's settings (`midiFollow`), each under the shared `deluge` header.
 
 #include "project/midi_settings.h"
-#include "serialization/schema/report.h"
+import deluge.serialization.schema;
 import deluge.serialization.value;
 
 import std;

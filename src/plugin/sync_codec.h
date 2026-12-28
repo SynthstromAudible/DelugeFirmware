@@ -23,12 +23,7 @@
 
 #include "plugin/plugin.h"
 #include "plugin/types/sync.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 
 import std.compat;
 

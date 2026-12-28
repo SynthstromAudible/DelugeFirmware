@@ -23,14 +23,7 @@
 #include "project/midi_settings.h"
 #include "project/schema/mapping_schema.h"
 #include "project/schema/param_target_schema.h"
-#include "serialization/schema/containers.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
+import deluge.serialization.schema;
 
 import std.compat;
 
