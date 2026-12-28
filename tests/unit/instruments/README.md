@@ -405,6 +405,7 @@ encoder sets them.
 | Test | Shows |
 | --- | --- |
 | `EachPatternPlaysAsRecordedWithTheArpOnAndOff` | A short note, a long one, a note repeated at different lengths, a chord, overlapping notes and short notes one after another, with the arp off and on, on a synth, a kit's drum (its own arp, the first note's patterns) and a kit (its arp across three rows), play as recorded |
+| `EachArpParameterChangesWhatTheArpPlaysAsRecorded` | Each arp parameter shown for each owner, turned from where it starts, changes what the arp plays on a chord (a drum's long note), as recorded. The arp rate is turned with the arp off the tempo, as a synced arp's rate doesn't apply |
 | `ArpParametersWhichApplyWithTheArpOffChangeTheNotesAsRecorded` | With the arp off, spread velocity and note probability still change the notes, as recorded. Reverse probability does too, but only a sample's direction, which a synth hasn't got |
 | `ASynthsNoteProbabilityAutomatedOnANotesStepApplies` | A synth's note probability automated to 0% on a note's step keeps that note from playing, as the synth reads its arp's parameters as it takes a note |
 
