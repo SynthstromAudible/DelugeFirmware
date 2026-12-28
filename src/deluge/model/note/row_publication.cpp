@@ -209,12 +209,13 @@ bool RowPublishing::publish(::Song& song) {
 		batch_.reserve_displaced();
 		batch_.retire_displaced();
 	}
-	if (batch_.staged() != nullptr || !topology_slot_free_for(song) || !tracks_slot_free_for(song)) {
-		// The render has yet to take the last batch, or another song's incoming snapshot waits for its swap: these
-		// changes wait for the next pass
-		++held_back_;
+	if (batch_.staged() != nullptr) {
+		++held_back_; // the render has yet to take the last batch: these changes wait for the next pass
 		return false;
 	}
+	// Parts held for a song no longer current are never staged with this one's batch
+	drop_held_topology_not_of(song);
+	drop_held_tracks_not_of(song);
 	if (all_marked_) {
 		changed_.clear();
 		for_each_instrument_clip(song, [&](InstrumentClip& clip) { changed_.push_back({.clip = clip_id_of(clip)}); });
@@ -225,7 +226,11 @@ bool RowPublishing::publish(::Song& song) {
 		}
 		all_marked_ = false;
 	}
-	const bool parts = held_topology_for(song) || held_tracks_for(song);
+	// While another song's incoming snapshot or table waits for its swap in the slots, the rows go alone and the parts
+	// stay held for a pass after it
+	const bool topology = held_topology_for(song) && topology_slot_free_for(song);
+	const bool tracks = held_tracks_for(song) && tracks_slot_free_for(song);
+	const bool parts = topology || tracks;
 	if (changed_.empty() && !parts) {
 		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
@@ -265,8 +270,12 @@ bool RowPublishing::publish(::Song& song) {
 			// holds, so on their own they would not add up
 			AudioEngine::reserveRetirements(kBatchRetireRoom);
 			batch_.reserve_stage();
-			reserve_held_topology();
-			reserve_held_tracks();
+			if (topology) {
+				reserve_held_topology();
+			}
+			if (tracks) {
+				reserve_held_tracks();
+			}
 		}
 	} catch (...) {
 		// Nothing handed over: the tables go with the batch, and every change waits for the next pass
@@ -282,8 +291,12 @@ bool RowPublishing::publish(::Song& song) {
 	}
 	expects_.clear();
 	// The parts first: the render takes them only with the batch that names them
-	batch->topology_generation = stage_held_topology();
-	batch->tracks = stage_held_tracks();
+	if (topology) {
+		batch->topology_generation = stage_held_topology();
+	}
+	if (tracks) {
+		batch->tracks = stage_held_tracks();
+	}
 	const RowBatch* staged = batch.get();
 	batch_.stage(decltype(batch_)::Owned{batch.release()});
 #ifdef DELUGE_HOST

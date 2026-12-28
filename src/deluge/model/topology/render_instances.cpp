@@ -85,17 +85,23 @@ std::atomic<uint32_t> g_mismatches{0};
 } // namespace
 
 void note_instance_read(const Output& output, const InstanceList& list) noexcept {
-	const ::Song* song = list.from_snapshot() ? published_tracks()->song : nullptr;
 	if (!list.from_snapshot()) {
 		g_list_reads.fetch_add(1, std::memory_order_relaxed);
 		return;
 	}
 	g_snapshot_reads.fetch_add(1, std::memory_order_relaxed);
-	if (memory::onRenderTier()) {
+	const bool render = memory::onRenderTier();
+	if (render) {
 		g_render_snapshot_reads.fetch_add(1, std::memory_order_relaxed);
 	}
-	// Every write republishes the table before the render resumes, so a table read holds the records' instances
-	const InstanceList lists = records_of(*song, output);
+	// The table read off the render is the newest, which holds the records' instances; the render's is the one its
+	// last batch carried, compared only when no newer one waits
+	const TrackTable* table =
+	    render ? published_tracks() : (currentSong != nullptr ? newest_tracks(*currentSong) : nullptr);
+	if (table == nullptr || table->song == nullptr || (render && tracks_behind_newest())) {
+		return;
+	}
+	const InstanceList lists = records_of(*table->song, output);
 	bool same = lists.size() == list.size();
 	for (int32_t i = 0; same && i < list.size(); i++) {
 		const InstanceView read = list[i];

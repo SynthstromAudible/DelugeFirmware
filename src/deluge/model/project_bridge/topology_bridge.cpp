@@ -210,7 +210,7 @@ void refresh_topology_if_dirty(::Song& song) {
 	else if (model::newest_tracks(song) == nullptr) {
 		model::stage_tracks(song); // a song with no table yet (a load, a new song)
 	}
-	if (model::newest_topology(song) == nullptr || model::newest_generation() != *refreshed_generation) {
+	if (model::newest_topology(song) == nullptr || model::newest_generation(song) != *refreshed_generation) {
 		if (!model::stage_topology(song, *refreshed_generation)) {
 			refreshed_generation.reset(); // the records name an object that is gone: read the runtime again
 		}
@@ -220,7 +220,7 @@ void refresh_topology_if_dirty(::Song& song) {
 void stage_topology_at_operation_end(::Song& song) {
 	const uint32_t generation = model::topology_generation();
 	if (refreshed_generation == generation && model::newest_topology(song) != nullptr
-	    && model::newest_generation() == generation) {
+	    && model::newest_generation(song) == generation) {
 		return;
 	}
 	if (refreshed_generation != generation) {

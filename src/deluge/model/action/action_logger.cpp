@@ -541,7 +541,7 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 	// with the pass's batch
 	deluge::model::revert_probe::note_reversion_done(
 	    currentSong != nullptr && deluge::model::newest_topology(*currentSong) != nullptr
-	    && deluge::model::newest_generation() == deluge::model::topology_generation());
+	    && deluge::model::newest_generation(*currentSong) == deluge::model::topology_generation());
 #endif
 	if (playbackHandler.isEitherClockActive()) {
 		currentPlaybackMode->reversionDone(); // Re-gets automation and stuff

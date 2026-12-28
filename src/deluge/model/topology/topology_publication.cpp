@@ -128,29 +128,6 @@ void reserve_spare(const TopologySnapshot& like) noexcept {
 
 } // namespace
 
-bool publish_topology(::Song& song, uint32_t generation) {
-#ifdef DELUGE_HOST
-	revert_probe::note_publish();
-#endif
-	std::optional<TopologySnapshot> built = build_topology_snapshot(song.project.topology, song);
-	if (!built) {
-		return false;
-	}
-	if (!built->complete) {
-		// The records name an object twice or miss one: the render keeps the snapshot it has
-#ifdef DELUGE_HOST
-		g_incomplete_publishes.fetch_add(1, std::memory_order_relaxed);
-#endif
-		return false;
-	}
-	retire_swapped_out();
-	swap_in(std::make_unique<TopologySnapshot>(std::move(*built)));
-	// After the swap: a reader that sees this generation sees this snapshot or a newer one
-	published_gen.store(generation, std::memory_order_release);
-	reserve_spare(*g_topology.current());
-	return true;
-}
-
 void clear_published_topology() {
 	swap_in(nullptr);
 	// A held snapshot is the going song's too: none is left for a reader off the render to find
@@ -194,6 +171,7 @@ bool topology_slot_free_for(const ::Song& song) noexcept {
 void reserve_held_topology() {
 	if (held != nullptr) {
 		g_topology.reserve_stage();
+		reserve_spare(*held); // a retire's republish, once the render has taken it, builds into this
 	}
 }
 
@@ -258,14 +236,20 @@ const TopologySnapshot* newest_topology(const ::Song& song) noexcept {
 	return current != nullptr && current->song == &song ? current : nullptr;
 }
 
-uint32_t newest_generation() noexcept {
-	if (held != nullptr) {
+uint32_t newest_generation(const ::Song& song) noexcept {
+	if (held_topology_for(song)) {
 		return held_gen;
 	}
-	if (g_topology.staged() != nullptr) {
+	if (const TopologySnapshot* staged = g_topology.staged(); staged != nullptr && staged->song == &song) {
 		return staged_with_batch ? staged_gen : incoming_gen.load(std::memory_order_relaxed);
 	}
 	return published_gen.load(std::memory_order_acquire);
+}
+
+void drop_held_topology_not_of(const ::Song& song) noexcept {
+	if (held != nullptr && held->song != &song) {
+		drop_held_topology();
+	}
 }
 
 bool publish_incoming_topology(::Song& song, uint32_t generation) {
@@ -522,7 +506,8 @@ namespace {
 
 void check_retired_unnamed(const void* object) noexcept {
 	const TopologySnapshot* snapshot = published_topology();
-	if ((snapshot != nullptr && names(*snapshot, object)) || instances_name(object)) {
+	if ((snapshot != nullptr && names(*snapshot, object)) || instances_name(object)
+	    || published_tracks_name(static_cast<const Drum*>(object))) {
 		retired_while_named.fetch_add(1, std::memory_order_relaxed);
 	}
 }

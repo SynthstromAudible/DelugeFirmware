@@ -230,6 +230,12 @@ void drop_held_tracks() noexcept {
 	}
 }
 
+void drop_held_tracks_not_of(const ::Song& song) noexcept {
+	if (held_table != nullptr && held_table->song != &song) {
+		drop_held_tracks();
+	}
+}
+
 void drop_held_tracks_naming(const void* object) noexcept {
 	if (held_table == nullptr) {
 		return;

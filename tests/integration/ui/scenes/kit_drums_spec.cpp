@@ -19,6 +19,7 @@
 #include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
@@ -30,6 +31,7 @@
 #include "project/topology/ids.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 
 #include "support/song_fixture.h"
 
@@ -290,6 +292,31 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		const std::size_t before = AudioEngine::retireHandovers();
 		f.song->live.drum_hibernation.let_go(*f.song, row);
 		expect(AudioEngine::retireHandovers()).to_equal(before + 1);
+	});
+
+	it("retires a drum the staged table names only once no table the render can take names it", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		(void)spec::add_drum<GateDrum>(f);
+		deluge::test::make_current(f.song);
+		f.song->live.rows.settle(*f.song);
+		GateDrum* added = spec::add_drum<GateDrum>(f); // its table held at the operation's end
+		deluge::bridge::refresh_topology_if_dirty(*f.song);
+		(void)f.song->live.rows.publish(*f.song); // the pass end stages it; no block takes it
+		expect(deluge::model::tracks_behind_newest()).to_be_true();
+		const uint32_t named = deluge::model::topology_retired_while_named();
+		const deluge::project::KitRowId row = row_of(added);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		{
+			deluge::model::RecordOperation operation{f.song};
+			const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Fresh};
+			deluge::edits::writes::remove_kit_row(ctx, *kit, row);
+		}
+		f.song->live.drum_hibernation.let_go(*f.song, row);
+		expect(deluge::model::topology_retired_while_named() - named).to_equal(0u);
+		expect(deluge::model::published_tracks_name(added)).to_be_false();
+		f.song->live.rows.settle(*f.song);
+		deluge::test::make_current(nullptr);
 	});
 
 	it("marks the MIDI mapping index stale when the rows are reordered", _ {

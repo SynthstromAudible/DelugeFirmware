@@ -2404,16 +2404,27 @@ deluge::base::concurrency::SnapshotDomain& renderDomain() {
 /// The published snapshot and table may name what is being retired: they are published again without it first, so
 /// the render never reads it after its handover.
 namespace {
-void republish_without(const void* object, bool republish_tracks = true) {
+/// How a retire's republish treats the track table.
+enum class TableRepublish : uint8_t {
+	Always,  ///< rebuilt from the records: the object may be any instance or output
+	IfNamed, ///< rebuilt only if the published table names the object (a drum): one it does not name stands
+};
+
+void republish_without(const void* object, TableRepublish table = TableRepublish::Always) {
 	// A waiting batch first: what it carries was built before @p object left its list, and may name it
 	if (currentSong != nullptr) {
 		currentSong->live.rows.settle_staged(*currentSong, object);
 	}
+	// Asked after the settle: the table the batch carried is the one the render reads now
+	const bool republish_tracks =
+	    table == TableRepublish::Always || deluge::model::published_tracks_name(static_cast<const Drum*>(object));
 	deluge::model::republish_topology_without(object);
 	// The track table is never stale: rebuilt now, from records and lists that no longer hold what is going
 	if (currentSong != nullptr && object != currentSong) {
 		if (republish_tracks) {
-			deluge::model::drop_held_tracks(); // the table built now, from the records, is the newest
+			// The table built now, from the records, is the newest. It may be newer than the published snapshot,
+			// which waits for the next take with the held one: every output either names is alive
+			deluge::model::drop_held_tracks();
 			deluge::model::publish_tracks(*currentSong);
 		}
 	}
@@ -2430,7 +2441,7 @@ void retire(Drum* drum) {
 	// First, so a stream of retires frees what earlier ones handed over.
 	reclaimRetired();
 	// A drum is named only by its kit's rows in the table: one the table does not name leaves it as it is
-	republish_without(drum, deluge::model::published_tracks_name(drum));
+	republish_without(drum, TableRepublish::IfNamed);
 	handOver(RetireRequest{.drum = drum}, drum, [](void* p) {
 		auto* d = static_cast<Drum*>(p);
 		if (d->type == DrumType::SOUND) {

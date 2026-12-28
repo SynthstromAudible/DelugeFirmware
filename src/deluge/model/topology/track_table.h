@@ -109,10 +109,16 @@ void drop_held_tracks() noexcept;
 ///        leaving: one that does not stays the newest.
 void drop_held_tracks_naming(const void* object) noexcept;
 
+/// @brief [interaction] Lets a held table of a song other than @p song go: it was built for a song no longer current,
+///        and is never staged with @p song's batch.
+void drop_held_tracks_not_of(const ::Song& song) noexcept;
+
 /// @return [either tier] Whether a table newer than the published one waits, held or staged.
 [[nodiscard]] bool tracks_behind_newest() noexcept;
 
-/// @brief [interaction] The newest table of @p song: the held one, else the staged one, else the published one.
+/// @brief [interaction] The newest table of @p song: the held one, else the staged one, else the published one. A held
+///        table is freed at once when a newer build replaces it (the render never reads it), so a reader must not keep
+///        a span or list from it across a RecordOperation's end or a pass's refresh.
 [[nodiscard]] const TrackTable* newest_tracks(const ::Song& song) noexcept;
 
 /// @brief [interaction] Withdraws the published table, retiring it: its song is going.

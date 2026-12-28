@@ -28,14 +28,6 @@ class Song;
 
 namespace deluge::model {
 
-/// @brief [interaction] Builds @p song's snapshot from its records and publishes it for the render as reflecting
-///        @p generation; the snapshot it replaces is retired through the engine's retire list. Records that name a
-///        missing runtime object, or name one twice, publish nothing: the render keeps the snapshot it has.
-/// @param song       The current song.
-/// @param generation The generation of noted changes the records were refreshed from.
-/// @return Whether a snapshot was published.
-[[nodiscard]] bool publish_topology(::Song& song, uint32_t generation);
-
 /// @brief [interaction] Withdraws the published snapshot, retiring it, and lets a held one go: an object it names, or
 ///        its whole song, is going. The next publish point publishes again.
 void clear_published_topology();
@@ -124,13 +116,19 @@ void drop_held_topology_naming(const void* object) noexcept;
 /// @return [either tier] Whether a snapshot newer than the published one waits, held or staged.
 [[nodiscard]] bool topology_behind_newest() noexcept;
 
-/// @brief [interaction] The newest snapshot of @p song: the held one, else the staged one, else the published one.
+/// @brief [interaction] The newest snapshot of @p song: the held one, else the staged one, else the published one. A
+///        held snapshot is freed at once when a newer build replaces it (the render never reads it), so a walk must
+///        not keep it across a RecordOperation's end or a pass's refresh.
 /// @param song The song the caller walks.
 /// @return The snapshot, or nullptr when there is none of @p song.
 [[nodiscard]] const TopologySnapshot* newest_topology(const ::Song& song) noexcept;
 
-/// @brief [interaction] The generation newest_topology()'s snapshot reflects.
-[[nodiscard]] uint32_t newest_generation() noexcept;
+/// @brief [interaction] The generation newest_topology(@p song)'s snapshot reflects.
+[[nodiscard]] uint32_t newest_generation(const ::Song& song) noexcept;
+
+/// @brief [interaction] Lets a held snapshot of a song other than @p song go: it was built for a song no longer
+///        current, and is never staged with @p song's batch.
+void drop_held_topology_not_of(const ::Song& song) noexcept;
 
 /// @brief [audio] [interaction] The snapshot published last.
 /// @return The snapshot, or nullptr when none is published.
@@ -172,8 +170,8 @@ void check_topology_shadow(const ::Song& song) noexcept;
 /// @brief The sites of the newest noted change at each mismatch seen, each once ("file:line ..."), or empty.
 [[nodiscard]] std::string topology_mismatch_sites();
 
-/// @brief [interaction] Counts a retire of @p object while the published snapshot still names it: an object must not
-///        be freed before every snapshot that names it.
+/// @brief [interaction] Counts a retire of @p object while the published snapshot, instances or track table rows still
+///        name it: an object must not be freed before every snapshot or table that names it.
 /// @param object The output, drum or clip being retired.
 void check_retired_unnamed(const void* object) noexcept;
 

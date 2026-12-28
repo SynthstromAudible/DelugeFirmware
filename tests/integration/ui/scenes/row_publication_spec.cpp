@@ -3,6 +3,7 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
 #include "model/channel/instance_copy.h"
@@ -729,6 +730,43 @@ describe row_publication("an instrument clip's rows, published to the render one
 		deluge::test::make_current(b.song); // publishes b incoming and promotes it, as a load's swap does
 		expect(deluge::model::published_topology()->song).to_equal(static_cast<const Song*>(b.song));
 		expect(deluge::model::swaps_unpublished() - unpublished).to_equal(0u);
+		deluge::test::make_current(nullptr);
+	});
+	it("publishes a song's rows while another song's incoming parts wait for its swap", _ {
+		spec::SongFixture a = spec::make_synth_song();
+		spec::SongFixture b = spec::make_synth_song();
+		current_and_settled(a);
+		expect(deluge::bridge::publish_incoming(*b.song)).to_equal(true);
+		const uint32_t held = a.song->live.rows.passes_held_back();
+		add_note(*row_of(a, *a.clip, 60), 12);
+		end_topology_pass(a);
+		start_window(a);
+		expect(a.song->live.rows.passes_held_back() - held).to_equal(0u);
+		expect(a.song->live.rows.check(*a.song)).to_equal(0);
+		deluge::model::discard_incoming();
+		deluge::test::make_current(nullptr);
+	});
+
+	it("keeps publishing a swapped-in song after the outgoing song's operation held its parts", _ {
+		spec::SongFixture a = spec::make_synth_song();
+		spec::SongFixture b = spec::make_synth_song();
+		current_and_settled(a);
+		expect(deluge::bridge::publish_incoming(*b.song)).to_equal(true);
+		(void)add_midi_track(a); // an operation on the outgoing song while the swap is armed: its parts are held
+		{
+			const AudioExcludedSection section; // the swap, as doSongSwap makes it
+			currentSong = b.song;
+			deluge::model::promote_incoming(*b.song);
+		}
+		const uint32_t declined = deluge::model::batch_parts_declined();
+		add_note(*row_of(b, *b.clip, 60), 12);
+		end_topology_pass(b);
+		start_window(b);
+		add_note(*row_of(b, *b.clip, 67), 36);
+		end_topology_pass(b);
+		start_window(b);
+		expect(deluge::model::batch_parts_declined() - declined).to_equal(0u);
+		expect(b.song->live.rows.check(*b.song)).to_equal(0);
 		deluge::test::make_current(nullptr);
 	});
 });
