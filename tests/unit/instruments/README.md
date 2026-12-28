@@ -26,6 +26,7 @@ instrument tests, by file:
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 | `midi_follow_tests.cpp` | MIDI Follow's default mappings |
 | `param_collection_tests.cpp` | Every parameter collection of each kind of clip reached by each operation which goes through them all |
+| `preset_file_tests.cpp` | Presets saved to a card and loaded back from it, and a clip changed to a synth taking a preset from the card |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
 value tests are for.
@@ -364,6 +365,19 @@ operation and checks every collection. A collection of a kind the tests give no 
 | `AFlattenedCloneOfAReversedClipReversesEveryCollection` | A reversed clip's flattened clone has every collection's automation reversed |
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
+
+## Preset files
+
+`preset_file_tests.cpp` puts in a card held in memory (`firmware_host::CardIn`, see `../firmware/README.md`) and saves
+a synth's preset to it as the preset save screen does, through the firmware's own file system and writer.
+
+| Test | Shows |
+| --- | --- |
+| `ASynthsPresetLoadsBackWithItsValues` | A synth's preset saved to the card loads back as the load screen loads one, with its unpatched and patched parameters and a route's strength as they were saved |
+| `AMidiClipChangedToASynthLoadsAPresetAndChangedBackKeepsItsCCs` | A MIDI clip changed to a synth (`InstrumentClip::changeOutputType()`) loads the synths' folder's first preset no instrument uses from the card, with its values; changed back to MIDI, it gets back its CC's automation |
+
+Before a clip's type is changed, the test looks for a synth preset as start-up does when it sets up a blank song,
+which sets up the browser's file types the load screen's preset lookups read, as start-up does on the device.
 
 ## How it's built
 
