@@ -1,14 +1,12 @@
-#pragma once
-
 /// @file
 /// @brief A Writer that writes JSON text to a Sink as it goes, holding nothing but the open containers.
+export module deluge.serialization.json:writer;
 
+import std.compat;
 import deluge.serialization.schema;
 import deluge.serialization.value;
 
-import std.compat;
-
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief A Writer that writes JSON text to a Sink, laid out as write_json() lays out a tree: one entry per line,
 /// tab-indented, `": "` after a key, `{}` and `[]` for an empty container, and a newline once the root value is

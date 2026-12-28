@@ -21,9 +21,7 @@
 ///        presets and the MIDI settings.
 
 import deluge.serialization.schema;
-#include "serialization/schema/json_codec.h"
-#include "serialization/schema/json_reader.h"
-#include "serialization/schema/json_writer.h"
+import deluge.serialization.json;
 #include "serialization/schema/value_reader.h"
 import deluge.serialization.value;
 

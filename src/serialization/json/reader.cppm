@@ -1,15 +1,13 @@
-#pragma once
-
 /// @file
 /// @brief A Reader that reads JSON text from a Source as it goes, holding the open containers, their keys and the
 /// token in hand, never the document.
+export module deluge.serialization.json:reader;
 
+import std.compat;
 import deluge.serialization.schema;
 import deluge.serialization.value;
 
-import std.compat;
-
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// @brief A Reader over JSON text, read from a Source one chunk at a time.
 ///
@@ -35,7 +33,7 @@ public:
 
 	/// @brief Where the text stopped being JSON, once it has (or where reading stopped, when the source failed).
 	/// Once set, peek() is End, every scalar nothing, next_key() nothing and next_item() false.
-	[[nodiscard]] std::optional<ParseError> error() const { return error_; }
+	[[nodiscard]] constexpr std::optional<ParseError> error() const { return error_; }
 
 	/// @brief Whether the document was read whole and is JSON: no error, the root value consumed, and nothing after it
 	/// but whitespace. It reads to the end of the source to see; text after the root sets the error at its first byte.
@@ -47,7 +45,7 @@ public:
 
 	/// @brief The most the reader has held at once, in bytes: its frames, its key store and the heap its buffers own.
 	/// The source's chunk is the source's, and a value() tree the caller's.
-	[[nodiscard]] std::size_t peak_bytes() const { return peak_; }
+	[[nodiscard]] constexpr std::size_t peak_bytes() const { return peak_; }
 
 private:
 	/// A record or list entered.

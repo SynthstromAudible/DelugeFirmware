@@ -1,9 +1,8 @@
-#include "serialization/schema/json_writer.h"
-import deluge.serialization.value;
+module deluge.serialization.json;
 
 import std.compat;
-
 import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 namespace deluge::serialization::schema {
 namespace {

@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "serialization/json_escape.h"
+module deluge.serialization.json;
 
 import std.compat;
 

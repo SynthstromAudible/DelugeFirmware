@@ -1,4 +1,4 @@
-#include "serialization/schema/json_writer.h"
+import deluge.serialization.json;
 import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 #include "serialization/schema/value_writer.h"

@@ -1,5 +1,5 @@
 #include "serialization/write_json.h"
-#include "serialization/schema/json_writer.h"
+import deluge.serialization.json;
 import deluge.serialization.value;
 
 import std;

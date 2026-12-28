@@ -5,8 +5,7 @@
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/parse_json.h"
 import deluge.serialization.schema;
-#include "serialization/schema/json_reader.h"
-#include "serialization/schema/json_writer.h"
+import deluge.serialization.json;
 #include "serialization/schema/value_codec.h"
 import deluge.serialization.value;
 #include "serialization/write_json.h"

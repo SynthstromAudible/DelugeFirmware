@@ -1,6 +1,6 @@
 #include "allocation_count.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/json_reader.h"
+import deluge.serialization.json;
 import deluge.serialization.schema;
 #include "serialization/schema/value_reader.h"
 import deluge.serialization.value;

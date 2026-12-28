@@ -1,17 +1,15 @@
-#pragma once
-
 /// @file
 /// @brief The walk's entry points over JSON text, on the streaming backend: a JsonWriter into a string, a JsonReader
 /// over a text in chunks.
-
-import deluge.serialization.schema;
-#include "serialization/schema/json_reader.h"
-#include "serialization/schema/json_writer.h"
-import deluge.serialization.value;
+export module deluge.serialization.json:codec;
 
 import std;
+import deluge.serialization.schema;
+import deluge.serialization.value;
+import :reader;
+import :writer;
 
-namespace deluge::serialization::schema {
+export namespace deluge::serialization::schema {
 
 /// The chunk a text is read in when the caller names none: the whole text at once.
 inline constexpr std::size_t kWholeText = std::numeric_limits<std::size_t>::max();

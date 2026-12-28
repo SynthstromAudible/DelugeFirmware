@@ -5,9 +5,11 @@ sources = [
     "*.cpp",
     "schema/*.cpp",
     "value/*.cpp",
+    "json/*.cpp",
     "*.cppm",
     "value/*.cppm",
     "schema/*.cppm",
+    "json/*.cppm",
 ]
 public.include_dirs = ["..", "{release_version}"]
 deps = ["contract", "text"]

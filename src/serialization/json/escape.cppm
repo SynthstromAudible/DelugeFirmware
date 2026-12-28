@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.serialization.json:escape;
 
 import std;
 
-namespace deluge::serialization {
+export namespace deluge::serialization {
 
 /// @brief @p text as the body of a JSON string (no quotes), every byte 7-bit.
 ///

@@ -12,9 +12,7 @@
 #include "project/preset_document.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
-#include "serialization/schema/json_codec.h"
-#include "serialization/schema/json_reader.h"
-#include "serialization/schema/json_writer.h"
+import deluge.serialization.json;
 import deluge.serialization.schema;
 import deluge.serialization.value;
 #include "serialization/write_json.h"
