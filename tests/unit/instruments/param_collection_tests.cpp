@@ -8,6 +8,7 @@
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_descriptor.h"
 #include "modulation/params/param_node.h"
+#include "param_contents.h"
 #include "song_files.h"
 #include <algorithm>
 #include <format>
@@ -653,5 +654,64 @@ TEST(ParamCollectionTests, EveryCollectionsAutomationLoadsBackFromACard) {
 		saveToCard(song, "SONGS/SONG001.XML");
 		return loadFromCard("SONGS/SONG001.XML");
 	});
+}
+// A song with every parameter of every collection of each kind of clip automated, its expression too, and the song's
+// own parameters, tempo among them, saved to a card and loaded back, loads with each value and node as it was saved:
+// the synth's, the kit's, its row's drum's, the audio clip's, the MIDI clip's CCs and expression, the CV clip's
+// expression, and the song's. Presets keep neither automation nor expression, so this is where both are kept.
+TEST(ParamCollectionTests, EveryParametersAutomationAndExpressionInEveryClipAndTheSongLoadsBackFromACard) {
+	firmware_host::CardIn card;
+	CHECK(card.mounted == Error::NONE);
+	Collections world;
+	for (ParamManager* sound : {static_cast<ParamManager*>(&world.world.synth_clip->paramManager),
+	                            static_cast<ParamManager*>(&world.world.row->paramManager)}) {
+		param_contents::addRoute(*sound, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
+		param_contents::addRoute(*sound, PatchSource::ENVELOPE_1, params::LOCAL_LPF_FREQ);
+		param_contents::addRoute(*sound, PatchSource::VELOCITY, params::GLOBAL_VOLUME_POST_FX);
+	}
+	uint32_t next = 0;
+	for (Subject const& subject : world.subjects()) {
+		Memory memory{};
+		param_contents::automateAll(stackFor(memory, world.song(), subject), next, subject.clip->loopLength);
+	}
+	// The song's own parameters, automated along the arrangement.
+	Memory memory{};
+	param_contents::automateAll(world.song().addToModelStack(setupModelStackWithSong(memory.data(), &world.song())),
+	                            next, 960);
+	const std::vector<std::string> saved = param_contents::contents(world.song(), true);
+
+	// Every parameter is automated, the song's tempo and each expression's three among them, but those nothing sets: a
+	// sound's volumes which only routes reach (the synth's, clip 0, and the kit row's), and the kit's and the audio
+	// output's own tempo (clips 1 and 2), which only the song's plays.
+	std::string unautomated;
+	for (std::string const& line : saved) {
+		if (line.find(" 0:") == std::string::npos) {
+			unautomated += line + "\n";
+		}
+	}
+	const auto patched = static_cast<int32_t>(Kind::PATCHED);
+	const auto global = static_cast<int32_t>(Kind::UNPATCHED_GLOBAL);
+	STRCMP_EQUAL(std::format("clip 0 kind {0} param {2} 0\n"
+	                         "clip 0 kind {0} param {3} 0\n"
+	                         "clip 1 kind {1} param {4} 0\n"
+	                         "clip 1 row 0 kind {0} param {2} 0\n"
+	                         "clip 1 row 0 kind {0} param {3} 0\n"
+	                         "clip 2 kind {1} param {4} 0\n",
+	                         patched, global, static_cast<int32_t>(params::LOCAL_VOLUME),
+	                         static_cast<int32_t>(params::GLOBAL_VOLUME_POST_REVERB_SEND),
+	                         static_cast<int32_t>(params::UNPATCHED_TEMPO))
+	                 .c_str(),
+	             unautomated.c_str());
+
+	saveToCard(world.song(), "SONGS/EVERY.XML");
+	Song* loaded = loadFromCard("SONGS/EVERY.XML");
+	CHECK(loaded != nullptr);
+	const std::vector<std::string> read = param_contents::contents(*loaded, false);
+	loaded->~Song();
+	delugeDealloc(loaded);
+	std::string differences = param_contents::differences(saved, read);
+	if (!differences.empty()) {
+		FAIL(("loaded otherwise than saved:\n" + differences).c_str());
+	}
 }
 // NOLINTEND(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)
