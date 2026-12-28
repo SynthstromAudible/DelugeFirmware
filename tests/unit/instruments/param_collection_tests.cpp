@@ -1,4 +1,5 @@
 #include "CppUTest/TestHarness.h"
+#include "firmware_host.h"
 #include "instruments.h"
 #include "model/action/action.h"
 #include "model/clip/clip.h"
@@ -610,11 +611,11 @@ TEST(ParamCollectionTests, ChangingAClipsTypeAndBackRestoresEveryCollection) {
 }
 
 // A saved song loads back with every collection's automation.
-TEST(ParamCollectionTests, EveryCollectionsAutomationLoadsBack) {
-	Collections world;
+namespace {
+// Every collection's automation saved and loaded back through saveAndLoad loads back as saved.
+void everyCollectionsAutomationLoadsBack(Collections& world, std::function<Song*(Song&)> const& saveAndLoad) {
 	world.automateEverything();
-	std::string text = save(world.song());
-	Song* loaded = load(text);
+	Song* loaded = saveAndLoad(world.song());
 	CHECK(loaded != nullptr);
 
 	auto listing = [](Song& song) {
@@ -631,5 +632,26 @@ TEST(ParamCollectionTests, EveryCollectionsAutomationLoadsBack) {
 	loaded->~Song();
 	delugeDealloc(loaded);
 	STRCMP_EQUAL(saved.c_str(), read.c_str());
+}
+} // namespace
+
+// Saved to memory and loaded from it.
+TEST(ParamCollectionTests, EveryCollectionsAutomationLoadsBack) {
+	Collections world;
+	everyCollectionsAutomationLoadsBack(world, [](Song& song) {
+		std::string text = save(song);
+		return load(text);
+	});
+}
+
+// Saved to a card and loaded from it, as the song save and load screens do.
+TEST(ParamCollectionTests, EveryCollectionsAutomationLoadsBackFromACard) {
+	firmware_host::CardIn card;
+	CHECK(card.mounted == Error::NONE);
+	Collections world;
+	everyCollectionsAutomationLoadsBack(world, [](Song& song) {
+		saveToCard(song, "SONGS/SONG001.XML");
+		return loadFromCard("SONGS/SONG001.XML");
+	});
 }
 // NOLINTEND(cppcoreguidelines-owning-memory,bugprone-throwing-static-initialization,readability-function-cognitive-complexity)

@@ -224,6 +224,7 @@ recorded.
 | `RelativeCCsRenderAsRecorded` | The same, from a relative controller's steps |
 | `OneNumberIsPortamentoToASoundAndTheModFXRateToAKitOrAudioOutput` | Portamento and the mod FX rate share a number: one CC learned to it on a synth, a kit and an audio output reaches each one's own parameter, renders there, and changes nothing else; each has its own name |
 | `EveryParameterLoadsBackAsSaved` | A song with a synth, a kit with a drum, an audio output and a MIDI clip, every parameter of each set apart, with routes, CCs, expression and automation, saved through `Song::writeToFile()` and loaded through `Song::readFromFile()`, loads back with each value, route and node as it was. A sound's volumes which only routes reach are fixed at 0 and aren't saved; the song's tempo is set as its knob sets it. |
+| `EveryParameterLoadsBackFromACard` | The same song saved to a card as the song save screen saves it and loaded from it as the song load screen loads it. The writer and reader go a cluster at a time, and the song is longer than one, so its values and nodes cross clusters' ends; in memory, the writer is given room for the whole song. |
 
 ### Recorded values
 
@@ -310,6 +311,7 @@ operation and checks every collection. A collection of a kind the tests give no 
 | `AFlattenedCloneOfAReversedClipReversesEveryCollection` | A reversed clip's flattened clone has every collection's automation reversed |
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
+| `EveryCollectionsAutomationLoadsBackFromACard` | The same, saved to a card and loaded from it as the song save and load screens do |
 
 ## Preset files
 
@@ -320,6 +322,13 @@ a synth's preset to it as the preset save screen does, through the firmware's ow
 | --- | --- |
 | `ASynthsPresetLoadsBackWithItsValues` | A synth's preset saved to the card loads back as the load screen loads one, with its unpatched and patched parameters and a route's strength as they were saved |
 | `AMidiClipChangedToASynthLoadsAPresetAndChangedBackKeepsItsCCs` | A MIDI clip changed to a synth (`InstrumentClip::changeOutputType()`) loads the synths' folder's first preset no instrument uses from the card, with its values; changed back to MIDI, it gets back its CC's automation |
+| `EverySynthParameterLoadsBackFromItsPreset` | A synth with every parameter set apart and three routes, saved as the preset save screen saves it: its clip keeps each value as the saved values become its baselines (`Output::captureSavedPreset()`), and the preset loads back with each value and route |
+| `EveryKitParameterLoadsBackFromItsPreset` | The same for a kit: every parameter of its own and of its row's drum, with routes on the drum |
+| `EveryDrumParameterLoadsBackFromItsKitRowPreset` | The same for a kit row's drum saved as a preset of its own, as the kit row save screen saves it (`Kit::captureSavedDrumPreset()`), loaded back into a drum as loading a preset to a kit row does (`StorageManager::loadSynthToDrum()`) |
+| `EveryMidiCCsValueLoadsBackFromItsPreset` | The same for a MIDI clip's CCs 0 to 119, which load back as the preset's MIDI values |
+
+A preset keeps values, not automation or expression, so the preset tests compare each value of every other
+collection, listed by `param_contents.h`, which the song round trip tests list theirs with too.
 
 Before a clip's type is changed, the test looks for a synth preset as start-up does when it sets up a blank song,
 which sets up the browser's file types the load screen's preset lookups read, as start-up does on the device.

@@ -15,6 +15,7 @@ add_executable(InstrumentTests
   note_recording_tests.cpp
   patcher_tests.cpp
   oled_popup_tests.cpp
+  param_contents.cpp
   song_files.cpp
   song_round_trip_tests.cpp
   sound_render_tests.cpp
