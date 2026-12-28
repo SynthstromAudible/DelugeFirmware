@@ -4,8 +4,8 @@
 ///
 /// The switch is pinned as a property: the scene `hand_on` names over each root scene, with the menu opened on a bare
 /// node (`open_menu_node`) or on the global guest's own stack where the note modes need it there. What a decision
-/// does is driven through the guest's own pad hook (`ShellHostUI::padAction`) with the root's scene at the bottom of
-/// the shared stack: the menu closing, the firmware version page's diagnostics, the root's own pads.
+/// does is driven through the board's pads with the root's scene at the bottom of the shared stack: the menu closing,
+/// the firmware version page's diagnostics, the root's own pads.
 
 #include "board_layout.hpp"
 #include "gui/l10n/strings.h"

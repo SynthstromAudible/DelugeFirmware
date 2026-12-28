@@ -31,10 +31,8 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/views/clip_transition_running.h"
-#include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "hid/encoder_input.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
@@ -203,157 +201,6 @@ public:
 		ShellRuntime::armTickSoon();
 	}
 
-	ActionResult buttonAction(deluge::hid::Button b, bool on) override {
-		const Cartesian xy = deluge::hid::button::toXY(b);
-		const DelugeInputEvent ev{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(xy.x), static_cast<uint8_t>(xy.y),
-		                          static_cast<int16_t>(on ? 255 : 0)};
-		if (!current()) {
-			// Passed down from a menu open over this view: the root scene's alone.
-			(void)runtime_().shell().route_to_root(
-			    deluge::ui::shell::UiEvent{
-			        .kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = buttonAt(xy.x, xy.y)},
-			    runtime_().nowMs());
-			return ActionResult::DEALT_WITH;
-		}
-		if (b == deluge::hid::button::MOD_ENCODER_0 || b == deluge::hid::button::MOD_ENCODER_1) {
-			// The gold knobs are `root_knobs`', as under every legacy root view: `Buttons::buttonAction`'s tail hands
-			// the push to `modEncoderButtonAction`. The scene sees it as the press it is.
-			(void)runtime_().shell().route_to_root(
-			    deluge::ui::shell::UiEvent{
-			        .kind = deluge::ui::shell::UiEvent::Kind::EncoderButton, .on = on, .button = buttonAt(xy.x, xy.y)},
-			    runtime_().nowMs());
-			ShellRuntime::armTickSoon();
-			return ActionResult::NOT_DEALT_WITH;
-		}
-		runtime_().feed(ev);
-		ShellRuntime::armTickSoon();
-		if (rootScene().root_button_claimed(buttonAt(xy.x, xy.y), on)) {
-			return ActionResult::DEALT_WITH;
-		}
-		// As the guest: the transport and SHIFT arms after the current UI's are legacy's tail, which the shell does
-		// not take.
-		return ActionResult::NOT_DEALT_WITH;
-	}
-
-	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override {
-		noteTouched();
-		if (rootScene().root_takes_tempo_turn()) {
-			runtime_().feedDetents(deluge::ui::widgets::core::EncoderRole::Tempo, offset);
-			ShellRuntime::armTickSoon();
-			return ActionResult::DEALT_WITH;
-		}
-		// Not the view's: the global controls turn the tempo, swing or clock.
-		if (!routeTempoTurn(offset)) {
-			return ActionResult::NOT_DEALT_WITH;
-		}
-		ShellRuntime::armTickSoon();
-		return ActionResult::DEALT_WITH;
-	}
-
-	/// @brief A mod button, which `Buttons::buttonAction` takes before the current UI's `buttonAction`: legacy's own
-	///        handling of it (`root_knobs`), with the touch noted as every other control's is.
-	void modButtonAction(uint8_t whichButton, bool on) override {
-		noteTouched();
-		RootUI::modButtonAction(whichButton, on);
-	}
-
-	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override {
-		return padActionAs(rootScene(), x, y, velocity);
-	}
-
-	/// @brief A pad named for the root view of @p kind whichever root is up (`main`'s preset browser drives the
-	///        instrument clip view's pads over the keyboard): that view's claim first, then the pad as the root view
-	///        takes it, as the current UI only while that view is the root.
-	ActionResult padActionOf(deluge::ui::shell::SceneKind kind, int32_t x, int32_t y, int32_t velocity) {
-		deluge::ui::scenes::RootScene* const scene =
-		    deluge::ui::scenes::root_scene_of(runtime_().shell().stack(), kind);
-		if (scene == nullptr || runtime_().rootKind() == std::nullopt) {
-			return ActionResult::DEALT_WITH;
-		}
-		return padActionAs(*scene, x, y, velocity);
-	}
-
-private:
-	/// @return The facts pending for the shell now.
-	[[nodiscard]] static uint32_t shellDirt() {
-		return deluge::base::notify::dirty().pending_bits(deluge::base::notify::DirtyConsumer::Shell);
-	}
-
-	/// @brief Run a step of the scene's, and wake the shell if the step raised dirt for it: the next tick draws it.
-	///        Dirt raised before the step is its raiser's to wake for, as it was.
-	/// @return What the step returns.
-	template <typename Step>
-	static auto wakingForDirt(Step&& step) {
-		const uint32_t before = shellDirt();
-		const auto wake = [before] {
-			if ((shellDirt() & ~before) != 0) {
-				ShellRuntime::armTickSoon();
-			}
-		};
-		if constexpr (std::is_void_v<std::invoke_result_t<Step>>) {
-			std::forward<Step>(step)();
-			wake();
-		}
-		else {
-			auto result = std::forward<Step>(step)();
-			wake();
-			return result;
-		}
-	}
-
-	ActionResult padActionAs(deluge::ui::scenes::RootScene& claimer, int32_t x, int32_t y, int32_t velocity) {
-		if (claimer.root_pad_claimed(x, y, velocity)) {
-			return ActionResult::DEALT_WITH;
-		}
-		if (!current() || &claimer != &rootScene()) {
-			// A pad the UI over the view hands on: the release of a press that went live goes back the same way, so
-			// the note ends and the live mark with it.
-			if (velocity == 0
-			    && runtime_().shell().release_live_pad(static_cast<uint8_t>(x), static_cast<uint8_t>(y),
-			                                           runtime_().nowMs())) {
-				ShellRuntime::armTickSoon();
-				return ActionResult::DEALT_WITH;
-			}
-			(void)runtime_().shell().route_to_root(padEvent(x, y, velocity), runtime_().nowMs());
-			return ActionResult::DEALT_WITH;
-		}
-		if (settingsMenuOverRoot()) {
-			// The settings menu over the view takes no pad: each goes where the menu hands it (`MenuScene::hand_on`),
-			// the view's own arm back to this view's scene, or a press closing the menu.
-			(void)runtime_().shell().route_handed(padEvent(x, y, velocity), runtime_().nowMs());
-			ShellRuntime::armTickSoon();
-			return ActionResult::DEALT_WITH;
-		}
-		// A pad the scene plays a note on reaches it now, as legacy's `padAction` sounded it (`Shell::live_pad_open`).
-		const auto px = static_cast<uint8_t>(x);
-		const auto py = static_cast<uint8_t>(y);
-		if (runtime_().shell().live_pad_open(px, py, velocity != 0)) {
-			(void)runtime_().shell().route_live_pad(px, py, padVelocity(velocity), runtime_().nowMs());
-			ShellRuntime::armTickSoon();
-			return ActionResult::DEALT_WITH;
-		}
-		runtime_().feedPad(px, py, velocity, false);
-		ShellRuntime::armTickSoon();
-		return ActionResult::DEALT_WITH;
-	}
-
-public:
-	ActionResult horizontalEncoderAction(int32_t offset) override {
-		feedTurn(deluge::ui::widgets::core::EncoderRole::Horizontal, offset);
-		return ActionResult::DEALT_WITH;
-	}
-
-	ActionResult verticalEncoderAction(int32_t offset) override {
-		feedTurn(deluge::ui::widgets::core::EncoderRole::Vertical, offset);
-		return ActionResult::DEALT_WITH;
-	}
-
-	void selectEncoderAction(int8_t offset) override {
-		runtime_().feedDetents(deluge::ui::widgets::core::EncoderRole::Select, offset,
-		                       deluge::hid::encoders::selectTurnTimeUs());
-		ShellRuntime::armTickSoon();
-	}
-
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
 	///        views beneath it runs that half (its `graphics_routine` hook). `UI::graphicsRoutine` would
 	///        forward to the root view, which is this one.
@@ -443,26 +290,6 @@ public:
 		*cols = mask.cols;
 		*rows = mask.rows;
 		return true;
-	}
-
-	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override {
-		noteTouched();
-		if (rootScene().root_knob_turn_claimed(whichModEncoder, offset)) {
-			ShellRuntime::armTickSoon();
-			return;
-		}
-		RootUI::modEncoderAction(whichModEncoder, offset);
-		if (current()) {
-			wakingForDirt([this] { rootScene().root_knob_turned(); });
-		}
-	}
-
-	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override {
-		noteTouched();
-		if (wakingForDirt([&] { return rootScene().root_knob_push_claimed(whichModEncoder, on); })) {
-			return;
-		}
-		RootUI::modEncoderButtonAction(whichModEncoder, on);
 	}
 
 	ClipMinder* toClipMinder() override { return rootScene().root_facts().clip_minder ? &minder_ : nullptr; }
@@ -565,14 +392,6 @@ private:
 		return handled;
 	}
 
-	/// @return The profile's button at matrix cell (@p x, @p y), or `None`.
-	[[nodiscard]] deluge::ui::shell::ButtonId buttonAt(int32_t x, int32_t y) const {
-		const deluge::ui::shell::BoardProfile& p = runtime_().shell().lowering().profile();
-		const auto i = static_cast<size_t>(y) * p.button_cols + static_cast<size_t>(x);
-		return x >= 0 && y >= 0 && i < p.button_by_matrix.size() ? p.button_by_matrix[i]
-		                                                         : deluge::ui::shell::ButtonId::None;
-	}
-
 	/// @return Whether legacy's pads are animating away from or into a view (a clip collapsing into the song, an
 	///         explode or implode): not one the shell plays, which its tick draws.
 	/// @brief The song's current clip, where the view opens.
@@ -622,25 +441,6 @@ private:
 		greyout_ = now;
 		const deluge::ui::shell::Scene* root = runtime_().shell().stack().root();
 		PadLEDs::reassessGreyout(root != nullptr && root->greyout_changes_instantly());
-	}
-
-	/// @brief A control the shell is not fed through was touched: the screensaver wakes and re-arms as for the ones it
-	///        is (`Shell::note_activity`), where main's `readButtonsAndPadsMeasuring` and `interpretEncoders` note
-	///        every one.
-	void noteTouched() { runtime_().shell().note_activity(runtime_().nowMs()); }
-
-	/// @brief An encoder turn: fed while current, otherwise the root scene's alone.
-	void feedTurn(deluge::ui::widgets::core::EncoderRole role, int32_t offset) {
-		if (!current()) {
-			(void)runtime_().shell().route_to_root(
-			    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Encoder,
-				                           .encoder = role,
-				                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
-			    runtime_().nowMs());
-			return;
-		}
-		runtime_().feedDetents(role, offset);
-		ShellRuntime::armTickSoon();
 	}
 
 	/// @brief @p event, which a UI names this view for, to the view's scene: through the shell's root while this view

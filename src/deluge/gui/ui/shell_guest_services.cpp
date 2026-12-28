@@ -253,13 +253,6 @@ bool menuCurrent() {
 	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();
 }
 
-bool settingsMenuOverRoot() {
-	deluge::ui::shell::SceneStack& stack = deluge::gui::ui::shellRuntime().shell().stack();
-	return stack.has_input_scene_above_root() && &stack.input_top() == &deluge::ui::scenes::menu_scene()
-	       && deluge::ui::scenes::menu_scene().menu_context().root
-	              == deluge::ui::scenes::menu::MenuContext::Root::Settings;
-}
-
 bool soundMenuOpen() {
 	return menuCurrent()
 	       && deluge::ui::scenes::menu_scene().menu_context().root

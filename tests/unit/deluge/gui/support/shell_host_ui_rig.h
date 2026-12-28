@@ -12,10 +12,12 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
+#include "hid/button.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/board.h"
+#include "libdeluge/control_surface.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/marker/marker_scene.h"
 #include "ui/shell/profile.h"
@@ -207,7 +209,7 @@ public:
 	bool occludes = false;
 	bool passive = false;
 	/// What `grid_pad_claim()` answers. `GridPadClaim::All` -- `Scene`'s own default -- unless an
-	/// example wants `ShellHostUI::claimsGridPad` to see something else.
+	/// example wants the shell's pad claim (`Shell::claims_pad`) to see something else.
 	GridPadClaim claim = GridPadClaim::All;
 	/// What `shortcut_press` answers for a press under `GridPadClaim::ShortcutsOnly` (a release passes): SHIFT's
 	/// shortcut, by default.
@@ -322,6 +324,17 @@ struct Rig {
 		return guest.opened();
 	}
 
+	/// @brief Press (@p on) or release @p b on the board: the shell takes it at its next tick, as the ui pass feeds it.
+	void button(deluge::hid::Button b, bool on) {
+		const Cartesian xy = deluge::hid::button::toXY(b);
+		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(xy.x), static_cast<uint8_t>(xy.y),
+		                              static_cast<int16_t>(on ? 1 : 0)});
+	}
+	/// @brief Strike the pad at (@p x, @p y) at @p velocity on the board, 0 letting it go.
+	void pad(uint8_t x, uint8_t y, int32_t velocity) {
+		runtime.shell().on_host_pad(x, y, static_cast<uint8_t>(velocity), false, runtime.nowMs());
+	}
+
 	/// @brief Stack `over` above the root with @p claim, handing every pad it leaves to `marker`, and reset the
 	///        legacy fakes: `over` is then the input top, and `marker` records what is handed on.
 	void stack_handing_over(GridPadClaim claim) {
@@ -353,31 +366,6 @@ inline DelugeBoard board_tall_narrow_grid() {
 	b.pad_grid_width = 8;
 	b.pad_grid_height = 12;
 	return b;
-}
-
-/// @brief A profile whose encoder table is in a **different order** from the Deluge's.
-///
-/// `ShellHostUI::feedDetents` resolves a role to a board index through
-/// `BoardProfile::encoder_by_index` rather than hard-coding one; this is what makes that
-/// resolution assertable instead of accidentally right. The Deluge's order is
-/// Vertical, Horizontal, Tempo, Select, GoldUpper, GoldLower (`deluge_profile`);
-/// this reverses the first four, so an implementation that hard-coded index 1 for Horizontal would
-/// feed Select instead.
-inline const BoardProfile& profile_permuted_encoders() {
-	static const BoardProfile p = [] {
-		static constexpr deluge::ui::widgets::core::EncoderRole kOrder[] = {
-		    deluge::ui::widgets::core::EncoderRole::Select,     // 0
-		    deluge::ui::widgets::core::EncoderRole::Tempo,      // 1
-		    deluge::ui::widgets::core::EncoderRole::Horizontal, // 2
-		    deluge::ui::widgets::core::EncoderRole::Vertical,   // 3
-		    deluge::ui::widgets::core::EncoderRole::GoldUpper,  // 4
-		    deluge::ui::widgets::core::EncoderRole::GoldLower,  // 5
-		};
-		BoardProfile q = deluge_profile();
-		q.encoder_by_index = kOrder;
-		return q;
-	}();
-	return p;
 }
 
 /// @brief A profile with **no** horizontal encoder, so the "role nothing carries" arm is drivable.

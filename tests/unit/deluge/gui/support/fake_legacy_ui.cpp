@@ -56,9 +56,6 @@ int knob_indicator_clears = 0;
 bool knob_clear_saw_close = false;
 int service_wirings = 0;
 int root_fact_refreshes = 0;
-bool root_takes_audition = false;
-int clip_audition_forwards = 0;
-PadCall last_clip_audition{};
 int transition_dispatches = 0;
 std::function<void()> on_transition_dispatch{};
 int browser_host_polls = 0;
@@ -109,9 +106,6 @@ void reset() {
 	knob_clear_saw_close = false;
 	service_wirings = 0;
 	root_fact_refreshes = 0;
-	root_takes_audition = false;
-	clip_audition_forwards = 0;
-	last_clip_audition = {};
 	transition_dispatches = 0;
 	on_transition_dispatch = nullptr;
 	browser_host_polls = 0;
@@ -555,16 +549,6 @@ void forgetShellDrumCreator() {
 void releaseShellSlicerBeforeClose() {
 	fakelegacyui::slicer_releases++;
 	fakelegacyui::slicer_release_saw_close = !fakelegacyui::closed.empty();
-}
-
-// The clip-type half of the marker's audition arm is the real file's; here only that the pad was handed over.
-void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
-	fakelegacyui::clip_audition_forwards++;
-	fakelegacyui::last_clip_audition = fakelegacyui::PadCall{x, y, velocity};
-}
-
-bool rootTakesAuditionPad() {
-	return fakelegacyui::root_takes_audition;
 }
 
 // The same file's root-UI question for the marker's sidebar: the real one reads `getRootUI()` and

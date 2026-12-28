@@ -23,12 +23,10 @@
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "libdeluge/control_surface.h"
 #include "ui/shell/host_forwards.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/grid/effects.h"
 
 import std.compat;
@@ -254,20 +252,6 @@ public:
 
 	// ---- the legacy hooks, in `gui/ui/ui.h` order --------------------------------------------
 
-	ActionResult padAction(int32_t x, int32_t y, int32_t velocity) override;
-	ActionResult buttonAction(deluge::hid::Button b, bool on) override;
-	ActionResult horizontalEncoderAction(int32_t offset) override;
-	ActionResult verticalEncoderAction(int32_t offset) override;
-	void selectEncoderAction(int8_t offset) override;
-	/// @brief Route legacy's lowered gold turn to the knobs' service; @see `@par The gold knobs`.
-	void modEncoderAction(int32_t whichModEncoder, int32_t offset) override;
-	/// The tempo turn goes to the root scene first when no scene is over it (the instrument clip scene's quantize);
-	/// one it does not take is the tempo's, as `tempoTurned` falls back to `PlaybackHandler::tempoEncoderAction`.
-	ActionResult tempoEncoderAction(int8_t offset, bool encoderButtonPressed, bool shiftButtonPressed) override;
-	/// @brief Nothing: `buttonAction` already fed the press (`Buttons` delivers it twice).
-	void modEncoderButtonAction(uint8_t whichModEncoder, bool on) override;
-	/// @brief Feed mod button @p whichButton as its matrix button.
-	void modButtonAction(uint8_t whichButton, bool on) override;
 	/// @brief Legacy's horizontal scroll, which the sample browser starts through the host, has ended: take the main
 	///        columns back (`SampleBrowser::scrollFinished`).
 	void scrollFinished() override;
@@ -355,49 +339,6 @@ private:
 	bool serveGrid(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth], int32_t x0,
 	               int32_t x1, deluge::ui::shell::PadRegions region);
 
-	/// @brief Feed one already-detented encoder turn to the shell as A-pin edges.
-	///
-	/// Legacy's four function encoders reach a `UI` in **detents** -- `interpretEncoders` calls
-	/// `DetentedEncoder::take()` and hands the result over (`hid/encoder_input.cpp`'s
-	/// `interpretEncoders`, `DetentedEncoder::applyEdges`) -- while the shell's entry point takes **edges** and divides
-	/// by `LoweringConfig::edges_per_detent` itself. So this multiplies back up. Feeding the detent count straight
-	/// through would halve every turn.
-	///
-	/// @warning **The `int8_t` ceiling, and why this saturates instead of wrapping.**
-	///          `Shell::on_encoder_edges` takes an `int8_t`, so the product
-	///          must fit in -128..127; the warning on `InputLowering::apply_encoder_edges` records what
-	///          happens when it does not. **The guest can exceed it.** Legacy's
-	///          `detentDelta` is an `int32_t` accumulated in `DetentedEncoder::pos` across however
-	///          many `applyEdges` calls happen before a `take()`, and `interpretEncoders` returns before
-	///          any `take()` while a stem export is running, after its `applyEdges` calls. Each skipped
-	///          pass can add about 32 detents (`deluge_encoder_take_quadrature_edges` reports an `int8_t`
-	///          of edges, and `DetentedEncoder::applyEdges` counts 4 edges a detent after the first), so a
-	///          knob turned through a stem export delivers the whole accumulation in one call. So the clamp
-	///          is `+-(127 / edges_per_detent)`, i.e. +-63 detents at two edges per detent, applied
-	///          **before** the multiply. That is legacy's own choice for two of its four encoders -- tempo and
-	///          select get `clamp(detentDelta, -128, 127)` (`interpretEncoders`) -- and a
-	///          divergence from it for the other two, which legacy hands the full `int32_t` "for
-	///          natural acceleration" (the horizontal and vertical actions). Saturating loses the excess of an
-	///          impossible turn; wrapping would reverse an ordinary one.
-	/// @param role    Which encoder the turn belongs to. Resolved to a board index through
-	///                `BoardProfile::encoder_by_index` rather than hard-coded, because that table
-	///                is what the lowering resolves back through
-	///                (`InputLowering::apply_encoder_edges`) and a profile may order it differently.
-	///                A role no index carries is dropped.
-	/// @param detents The signed detent count legacy handed over.
-	/// @param time_us When the board decoded the turn, on `getSystemTime()`'s clock in microseconds, which the
-	///                lowering hands the turn's consumer with it; 0 for none, which times it on the tick's clock.
-	void feedDetents(deluge::ui::widgets::core::EncoderRole role, int32_t detents, uint64_t time_us = 0);
-
-	/// @brief Feed one decoded board event, stamped with `nowMs()`.
-	/// @param ev The event.
-	void feed(const DelugeInputEvent& ev);
-	/// @brief Feed a pad the guest claimed, with why the menu may take it as a shortcut without SHIFT
-	///        (`Shell::on_host_pad`).
-	/// @param shortcutWithoutShift An audition held over the instrument clip view made the press a shortcut
-	///        (`ShortcutPadGate::Audition`); false for every other press and every release.
-	void feedPad(uint8_t x, uint8_t y, int32_t velocity, bool shortcutWithoutShift);
-
 	/// @brief The runtime's re-arm for this guest (`ShellRuntime::rearm`), from `timerCallback` and nowhere else.
 	/// @param nowMs The clock the tick just ran on.
 	void rearmTimer(uint32_t nowMs);
@@ -433,35 +374,13 @@ private:
 	/// @brief Set `oledShowsUIUnderneath` from `oledFootprint`: legacy draws the view beneath first while the guest
 	///        paints only part of the panel.
 	void refreshOledUnderneath();
-	/// @brief Hand a horizontal (@p horizontal) or vertical turn to the legacy root view, when the input top passes the
+	/// @brief Hand a horizontal (@p horizontal) or vertical turn to the root scene, when the input top passes the
 	///        scroll to the root.
-	/// @return The view's answer, or nothing when the turn stays with the guest.
+	/// @return `DEALT_WITH` once handed, or nothing when the turn stays with the guest.
 	std::optional<ActionResult> forwardRootScroll(bool horizontal, int32_t offset);
 	/// @brief The legacy button at @p id's place in the profile's matrix, if it has one.
 	[[nodiscard]] std::optional<deluge::hid::Button> hidButtonOf(deluge::ui::shell::ButtonId id) const;
-	/// @brief Route @p event to the scene a stacked scene hands it on to (`Shell::route_handed`): the clip under the
-	///        menu's note editors.
-	/// @return Whether that scene took it, as the button's answer; nothing when no stacked scene hands it on.
-	std::optional<ActionResult> routeHanded(const deluge::ui::shell::UiEvent& event);
-	/// @brief `routeHanded` for the button @p b, as the board's profile names the matrix cell.
-	std::optional<ActionResult> routeHandedButton(deluge::hid::Button b, bool on);
-	/// @brief `routeHanded` for a scroll turn of @p offset detents, which a scene that takes it always deals with.
-	std::optional<ActionResult> routeHandedScroll(deluge::ui::widgets::core::EncoderRole role, int32_t offset);
 
-	/// @brief Does the scene that would receive this pad claim it? The grid-claim predicate.
-	///
-	/// `input_top()`, not `top()`: a passive overlay (popup, console, working animation) is
-	/// `Scene::input_transparent()` and is not the scene whose grid this is. Asking
-	/// `top()` would let such an overlay's default `All` swallow a pad the menu beneath it would
-	/// have forwarded.
-	/// @param x        The pad's column.
-	/// @param y        The pad's row.
-	/// @param velocity The press velocity; 0 is a release.
-	/// @return Whether the guest's scenes claim the pad.
-	bool claimsGridPad(int32_t x, int32_t y, int32_t velocity);
-	/// @brief The pads whose press the shell was fed and whose release it has not yet been: their releases are fed
-	///        too, claimed or not.
-	deluge::ui::widgets::core::PadMask fedPads_{};
 	/// @brief Whether the visit now open is one legacy runs with no editor (`markVisitWithoutEditor`).
 	bool visitWithoutEditor_ = false;
 	/// Whether the guest is open over the root (`isOpen`); the audio tier reads it for the sample preview.

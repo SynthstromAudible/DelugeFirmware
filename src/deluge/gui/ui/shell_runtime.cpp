@@ -47,7 +47,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/surfaces.h"
-#include "ui/widgets/core/input.h"
 
 import std.compat;
 
@@ -287,34 +286,6 @@ void syncHoldTime(deluge::ui::shell::Shell& shell) {
 void ShellRuntime::feed(const DelugeInputEvent& ev) {
 	syncHoldTime(shell_);
 	shell_.on_board_event(ev, nowMs());
-}
-
-void ShellRuntime::feedPad(uint8_t x, uint8_t y, int32_t velocity, bool shortcutWithoutShift) {
-	syncHoldTime(shell_);
-	shell_.on_host_pad(x, y, static_cast<uint8_t>(velocity), shortcutWithoutShift, nowMs());
-}
-
-void ShellRuntime::feedDetents(deluge::ui::widgets::core::EncoderRole role, int32_t detents, uint64_t time_us) {
-	if (detents == 0) {
-		return;
-	}
-	const std::span<const deluge::ui::widgets::core::EncoderRole> byIndex =
-	    shell_.lowering().profile().encoder_by_index;
-	// Whole cycles, so each is one detent whichever way the encoder last clicked; a turn wider than one call carries
-	// goes over in several.
-	const int32_t per = config_.lowering.edges_per_detent > 0 ? config_.lowering.edges_per_detent : 1;
-	const int32_t limit = 127 / per;
-	for (size_t i = 0; i < byIndex.size(); i++) {
-		if (byIndex[i] != role) {
-			continue;
-		}
-		while (detents != 0) {
-			const int32_t step = std::clamp(detents, -limit, limit);
-			shell_.on_encoder_edges(static_cast<uint8_t>(i), static_cast<int8_t>(step * per), nowMs(), time_us);
-			detents -= step;
-		}
-		return;
-	}
 }
 
 void ShellRuntime::copyGrid(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1) {

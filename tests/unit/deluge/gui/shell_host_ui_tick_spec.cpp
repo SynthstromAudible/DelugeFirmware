@@ -168,9 +168,11 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(r.guest.shell().next_wake().has_value()).to_be_false();
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 
-		// And the guest is not wedged: a press re-arms it, which is the only reason a press ever
-        // reaches a scene -- routing happens in `Shell::pump_input`, which only `tick()` calls.
-		expect(r.guest.padAction(3, 4, 200)).to_equal(ActionResult::DEALT_WITH);
+		// And the guest is not wedged: a press the ui pass feeds re-arms it (the pass's tick asks for one,
+		// `ShellRuntime::armTickSoon`), which is the only reason a press ever reaches a scene -- routing happens in
+		// `Shell::pump_input`, which only `tick()` calls.
+		r.pad(3, 4, 200);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 		expect(r.base.seen.empty()).to_be_true(); // nothing routed yet: the tick has not run
 		const std::vector<uint32_t> after = run_quiet(r.guest, now, 2);

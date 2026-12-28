@@ -403,7 +403,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 	});
 });
 
-describe menu_mode_gates_buttons("gui::ui::ShellHostUI::buttonAction -- SoundEditor::buttonAction's UI-mode gates", $ {
+describe menu_mode_gates_buttons("the board's buttons under the menu -- SoundEditor::buttonAction's UI-mode gates", $ {
 	it("LEARN with a note auditioning enters no learn mode", _ {
 		spec::GlobalGuestGuard guest_guard;
 		spec::UiStackGuard ui_guard;

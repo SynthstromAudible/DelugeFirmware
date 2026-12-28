@@ -1197,7 +1197,7 @@ root views are scenes and the shell is the root (the root-view program, `docs/de
 `openMenu` (`util/menu_entry.h`) is the menu's door: every entry site routes through it,
 and `gui/ui/menu_entry.cpp`'s table names all fourteen.
 
-* **Pads.** `ShellHostUI::claimsGridPad` asks the input top's `grid_pad_claim()`: `All` (the shell
+* **Pads.** The shell asks the input top's `grid_pad_claim()` as a pad arrives (`Shell::claims_pad`): `All` (the shell
   takes every pad), `ShortcutsOnly` (the scene decides each press as it arrives, `Scene::shortcut_press`:
   the menu's SHIFT or held-audition shortcuts), or `None` (the settings and
   note-editor roots, as legacy's `padAction` gate). A pad the input top leaves goes where a scene

@@ -201,7 +201,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 		// The button is fed, not actioned: routing happens in `Shell::tick`, which only
 		// `timerCallback` calls. So nothing has closed yet at this point...
-		(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
+		r.button(deluge::hid::button::BACK, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(fakelegacyui::closed.empty()).to_be_true();
 
@@ -393,7 +393,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			Rig r;
 			expect(r.open()).to_be_true();
 			r.base.remove_self_on_event = true;
-			(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
+			r.button(deluge::hid::button::BACK, true);
 			fakelegacyui::reset();
 			expect(fakelegacyui::settings_saves).to_equal(0);
 

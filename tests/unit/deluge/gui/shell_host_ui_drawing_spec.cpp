@@ -466,7 +466,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		r.guest.shell().tick(0);
 		fakelegacyui::reset();
 
-		(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
+		r.button(deluge::hid::button::BACK, true);
 		(void)r.guest.timerCallback();
 
 		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
@@ -523,7 +523,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		r.guest.shell().tick(0);
 		fakelegacyui::reset();
 
-		(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
+		r.button(deluge::hid::button::BACK, true);
 		(void)r.guest.timerCallback();
 
 		const fakelegacyui::RenderRequest none{nullptr, 0xDEAD, 0xDEAD};

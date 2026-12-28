@@ -10,6 +10,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
+#include "libdeluge/control_surface.h"
 #include "support/fake_legacy_hid.h"
 #include "support/fake_legacy_ui.h"
 
@@ -112,6 +113,12 @@ struct Rig {
 	}
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
+	/// @brief Press (@p on) or release @p b on the board: the shell takes it at its next tick, as the ui pass feeds it.
+	void button(deluge::hid::Button b, bool on) {
+		const Cartesian xy = deluge::hid::button::toXY(b);
+		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(xy.x), static_cast<uint8_t>(xy.y),
+		                              static_cast<int16_t>(on ? 1 : 0)});
+	}
 	~Rig() {
 		// The callback below captures this rig by reference and the fake that holds it outlives
 		// every example. Clearing it here rather than at the end of the one example that sets it
@@ -191,7 +198,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		// Fed, not actioned: the guest's input hooks only queue, and `Shell::pump_input` -- which
 		// only `Shell::tick` calls -- is what routes. So at this point the
 		// scene has seen nothing.
-		(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
+		r.button(deluge::hid::button::BACK, true);
 		expect(r.base.events).to_equal(0);
 		expect(r.base.after_renders).to_equal(0);
 
@@ -214,7 +221,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		expect(r.open()).to_be_true();
 		r.base.remove_self_on_event = true;
 
-		(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
+		r.button(deluge::hid::button::BACK, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 
 		// Reset AFTER the press and before the tick, so both counts below are about the tick alone:
@@ -230,30 +237,6 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 
-		expect(fakelegacyui::transition_dispatches).to_equal(1);
-	});
-
-	it("polls from the tick and from nowhere else -- no input hook polls", _ {
-		// The complement of the ordering example. Routing happens in `Shell::tick` and nowhere else, so a poll from an input hook would run *before* the press it
-		// arrived with had been routed -- the same one-tick-late error as polling above the tick,
-		// wearing a different hat. Five hooks, which is all of them
-		// (`gui/ui/shell_host_ui.h`'s input section).
-		Rig r;
-		expect(r.open()).to_be_true();
-		fakelegacyui::transition_dispatches = 0;
-
-		(void)r.guest.buttonAction(deluge::hid::button::BACK, true);
-		(void)r.guest.padAction(0, 0, 64);
-		(void)r.guest.horizontalEncoderAction(1);
-		(void)r.guest.verticalEncoderAction(1);
-		r.guest.selectEncoderAction(1);
-
-		expect(fakelegacyui::transition_dispatches).to_equal(0);
-
-		// And the very next tick polls once, so the zero above is about *where* the poll is rather
-		// than about a guest that had stopped polling.
-		set_clock_ms(10);
-		(void)r.guest.timerCallback();
 		expect(fakelegacyui::transition_dispatches).to_equal(1);
 	});
 });

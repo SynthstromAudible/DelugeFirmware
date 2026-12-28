@@ -63,9 +63,6 @@ void showPadRefreshTime(int32_t ms);
 /// @param percent The brightness, as a percentage.
 void showPadBrightness(int32_t percent);
 
-/// @brief Whether the settings menu SHIFT + SELECT opened is over a root view on the shared shell, the input's top.
-[[nodiscard]] bool settingsMenuOverRoot();
-
 /// @brief Re-read the facts about the root UI that the open menu and the knobs hold: the menu's greyout arm and
 ///        which view the root is (`MenuScene::set_root_facts`), and the song
 ///        the learn, the global controls and the knobs read (a root view ticks the shell with no guest open); with no

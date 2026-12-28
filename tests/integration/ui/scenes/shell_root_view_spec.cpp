@@ -2850,20 +2850,7 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 	namespace ar = deluge::ui::test::arranger;
 	namespace diff = deluge::ui::test::differential;
 
-	/// The popups the notices carry since the last call, first text each.
-	const auto popup_texts = [] {
-		std::vector<std::string> texts;
-		deluge::base::notify::Notice drop;
-		while (deluge::base::notify::notices().pop(drop)) {
-			texts.emplace_back(drop.text);
-		}
-		return texts;
-	};
-	/// The first seven characters of the first popup, empty with none.
-	const auto head = [](const std::vector<std::string>& texts) {
-		return texts.empty() ? std::string{} : texts.front().substr(0, 7);
-	};
-	const auto turn = [] { deluge::hid::encoders::tempoTurned(*getCurrentUI(), 1, false, false); };
+	const auto turn = [] { deluge::test::ShellDrive::turn(deluge::ui::widgets::core::EncoderRole::Tempo, 1); };
 	const auto timer_tick = [] { return currentSong->getTimePerTimerTickRounded(); };
 
 	// `origin/main:src/deluge/deluge.cpp` reads the buttons and pads first, then runs `interpretEncoders`, so a press
@@ -2873,7 +2860,6 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_equal(true);
-		(void)popup_texts();
 		const uint32_t before = timer_tick();
 		// The session's own transition in runs out first: under it the session takes every turn, as legacy's
 		// transition modes did.
@@ -2901,12 +2887,13 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_equal(true);
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_equal(true);
-		(void)popup_texts();
+		// The popups as they are raised: the shell's tick takes a notice up as it runs.
+		deluge::ui::scenes::spec::PopupCapture shown;
+		using Kind = deluge::ui::scenes::spec::PopupEvent::Kind;
 		const uint32_t before = timer_tick();
 		turn();
-		const std::vector<std::string> texts = popup_texts();
-		expect(texts.size()).to_equal(size_t{1});
-		expect(head(texts)).to_equal(std::string{"Tempo: "});
+		expect(shown.count(Kind::POPUP)).to_equal(size_t{1});
+		expect(shown.last(Kind::POPUP).value_or(std::string{}).substr(0, 7)).to_equal(std::string{"Tempo: "});
 		expect(timer_tick()).to_equal(before);
 		turn();
 		expect(timer_tick()).not_().to_equal(before);
@@ -2927,20 +2914,19 @@ describe shell_root_view_tempo_turn("the tempo encoder's turn, through the UIs t
 		expect(static_cast<int32_t>(deluge::ui::scenes::arranger::arranger_scene().holding_instance_alone())).to_equal(1);
 		// The tempo as a plain show of it reads, to tell a turn that edits it from one that only shows it: an edit
 		// at a held instance lands on the arrangement's tempo there, not on the song's tick.
+		deluge::ui::scenes::spec::PopupCapture popups;
+		using Kind = deluge::ui::scenes::spec::PopupEvent::Kind;
 		deluge::base::notify::popup_slot_taken();
-		(void)popup_texts();
 		playbackHandler.commandDisplayTempo();
-		const std::vector<std::string> shown = popup_texts();
-		expect(shown.size()).to_equal(size_t{1});
+		expect(popups.count(Kind::POPUP)).to_equal(size_t{1});
+		const std::string shown = popups.last(Kind::POPUP).value_or(std::string{});
 		deluge::base::notify::popup_slot_taken();
 		turn();
-		const std::vector<std::string> first = popup_texts();
-		expect(first.size()).to_equal(size_t{1});
-		expect(first.front()).to_equal(shown.front());
+		expect(popups.count(Kind::POPUP)).to_equal(size_t{2});
+		expect(popups.last(Kind::POPUP).value_or(std::string{})).to_equal(shown);
 		turn();
-		const std::vector<std::string> second = popup_texts();
-		expect(second.size()).to_equal(size_t{1});
-		expect(second.front()).not_().to_equal(shown.front());
+		expect(popups.count(Kind::POPUP)).to_equal(size_t{3});
+		expect(popups.last(Kind::POPUP).value_or(std::string{})).not_().to_equal(shown);
 		deluge::ui::test::root_input::pad(1, 0, 0);
 	});
 });

@@ -19,18 +19,12 @@
 /// @brief What a pad the menu claims no part of asks of the legacy root views. See `shell_pad_forward.h`.
 
 #include "gui/ui/shell_pad_forward.h"
-#include "gui/ui/shell_root_view.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "board_layout.hpp"
-#include "definitions_cxx.hpp" // kDisplayWidth, the same include sound_editor.cpp itself uses
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"
-#include "model/clip/clip.h"
-#include "model/song/song.h" // currentSong, getCurrentClip()
 #include "ports/view.h"
-#include "processing/engines/audio_engine.h"
 
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
@@ -50,17 +44,6 @@ bool menuShowsAutomationViewParam() {
 
 bool rootKeepsShortcutPad(int32_t x, int32_t y) {
 	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) && x == 0 && (y == 6 || y == 7);
-}
-
-void forwardClipAuditionPad(int32_t x, int32_t y, int32_t velocity) {
-	const Clip* clip = getCurrentClip();
-	if (clip != nullptr && clip->type == ClipType::INSTRUMENT) {
-		(void)shellRootView.padActionOf(deluge::ui::scenes::root_kind::kInstrumentClip, x, y, velocity);
-	}
-}
-
-bool rootTakesAuditionPad() {
-	return deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip);
 }
 
 ShortcutPadGate shortcutPadGate(bool shift) {

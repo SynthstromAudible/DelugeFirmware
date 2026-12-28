@@ -180,13 +180,6 @@ public:
 	/// @brief Feed one decoded board event, stamped with `nowMs()`, after taking up the device's hold time.
 	/// @param ev The event.
 	void feed(const DelugeInputEvent& ev);
-	/// @brief Feed one pad a host claimed, with the reason it claimed it (`Shell::on_host_pad`).
-	/// @param x The column. @param y The row. @param velocity 0 is a release.
-	/// @param shortcutWithoutShift An audition held over the instrument clip view made the press a shortcut.
-	void feedPad(uint8_t x, uint8_t y, int32_t velocity, bool shortcutWithoutShift);
-	/// @brief Feed @p detents of @p role's encoder as the board's edges, clamped to what one edge count holds.
-	/// @param role The encoder. @param detents Signed detents. @param time_us When the board decoded the turn.
-	void feedDetents(deluge::ui::widgets::core::EncoderRole role, int32_t detents, uint64_t time_us = 0);
 	/// @}
 
 	/// @brief Run @p visit on each button of the board's matrix: its id and its matrix cell (@p x, @p y), walked row by

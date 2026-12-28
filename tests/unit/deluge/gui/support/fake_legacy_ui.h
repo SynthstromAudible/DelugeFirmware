@@ -143,8 +143,6 @@ extern int service_wirings;
 /// @brief How many times `deluge::gui::ui::refreshShellRootFacts()` was called. The real one asks the root UI and
 ///        writes the menu and the knobs, none of which this suite builds.
 extern int root_fact_refreshes;
-/// @brief What the fake `rootTakesAuditionPad` answers: whether the root is the instrument clip view.
-extern bool root_takes_audition;
 /// @brief How many times `deluge::gui::ui::dispatchMenuTransitions()` was called: the poll of the menu's transition
 ///        record. The real one reads the menu scene and drives the automation view, neither of which this suite builds;
 ///        what is left to assert here is that `ShellHostUI::timerCallback` polls, once per tick, on every path through
@@ -177,15 +175,6 @@ extern int browser_answer_deliveries;
 /// @brief Called by the fake `deliverShellBrowserAnswers()` after it bumps `browser_answer_deliveries`, so an example
 ///        can record what had happened when the delivery ran. Empty by default; cleared by `reset()`.
 extern std::function<void()> on_browser_answer_delivery;
-
-/// @brief A pad handed over: its coordinates and velocity.
-struct PadCall {
-	int32_t x, y, velocity;
-	bool operator==(const PadCall&) const = default;
-};
-/// @brief How many pads `forwardClipAuditionPad` was handed, and the last one.
-extern int clip_audition_forwards;
-extern PadCall last_clip_audition;
 
 /// How many times `deluge::gui::ui::renderClipViewSidebarUnderMarker()` was called. The real one
 /// reads `getRootUI()` and draws `instrumentClipView`'s sidebar, neither of which this suite builds.
