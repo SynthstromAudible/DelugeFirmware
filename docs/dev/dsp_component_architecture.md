@@ -1392,7 +1392,7 @@ These rules bind every kernel that runs across lanes, and every component rewrit
    A case that cannot meet this is a finding, not a tolerance. One exception: a chain on look-ahead (below, "Lanes as
    samples") holds its Mono bank to a bound, 2^-17 of the exact render at the pool (against double at the lowest
    cutoffs, where the exact render drifts further), not bit for bit, and says so where
-   the chain switches it on (`synth::fp::kChainLooksAhead`). No chain does today.
+   the chain switches it on (`audio::pool::kChainLooksAhead`). No chain does today.
 
 Two rules on the arithmetic itself, because a float kernel's result depends on how the compiler rounds it:
 
@@ -2400,10 +2400,10 @@ its data-cache stalls 12,290 and 24,883), so those ratios measure where the data
   unification, analytic-wave options, band-limiting and sync improvements,
   full phase relocation into the engine, per-voice
   noise, the L1 `SourceEngine`/CLAP boundary.
-- **Not yet described here.** These are in the library but this document does not cover them yet:
-  `fp/warp/` (the phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.cppm`), `ModalResonator`
-  (`fp/physical/modal_resonator.cppm`), the pool's resonator stages (`src/synth/pool/`), `fp/wavetable/`,
-  `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
+-  - **Not yet described here.** These are in the library but this document does not cover them yet: `fp/warp/` (the
+  phase-warp oscillator), `EnvBank` (`fp/envelope/block_envelope.cppm`), `ModalResonator`
+  (`fp/physical/modal_resonator.cppm`), the pool's resonator stages (`src/instruments/modern/audio/pool/`),
+  `fp/wavetable/`, `fp/fft/` and `U32Pack` (`vector/u32_pack.cppm`).
 
 ## Measuring
 

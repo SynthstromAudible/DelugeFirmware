@@ -1155,7 +1155,7 @@ churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
   Poly4 bank. Stage-major over packed buffers skips the transposes `Poly` does per frame; over one f32 lane it loses
   the fused chain's registers (each stage stores and reloads the block). The slice's cases give each lane its own
   program; the pool's share one.
-- **The bank table** (`synth::fp::kBlepVoiceCosts`, n = 128): Mono 115.58, Poly2 2 × 79.95 = 159.90, Poly4
+- **The bank table** (`audio::pool::kBlepVoiceCosts`, n = 128): Mono 115.58, Poly2 2 × 79.95 = 159.90, Poly4
   4 × 49.00 = 196.00 cycles per sample. A Poly4 bank holding three parts costs 3 × 62.62 = 187.86: the parked lane
   saves only its configure (≈ 970 / 128).
 - **Additivity.** 5 parts: 5 × 61.89 = 309.45 against Poly4 + Mono = 311.58 (−0.7 %); 8 parts: 8 × 48.66 = 389.28
@@ -1174,7 +1174,7 @@ churn case per pool-sample), mean ± sd over three runs, 2026-11-29.
 ### The fused bank render
 
 A bank renders its leading block-only stages a whole block each, then its steppable stages fused, one sample at a
-time through every stage (`synth::fp::steppable_stage`; each stage keeps its own runs). The BLEP voice is all
+time through every stage (`audio::pool::steppable_stage`; each stage keeps its own runs). The BLEP voice is all
 steppable; the warp voice's `WarpStage` is block-only, its SVF and amplifier fused after it. `render_into` adds each
 bank's lanes into the stereo mix inside that loop. Cycles per voice-sample at n = 128, medians of three rounds on the
 rig alternating the image before (`3d09e67a0`) and after, each round's spread within ±0.6 (2026-12-02):
@@ -1360,7 +1360,7 @@ outgrows the on-chip SRAM (F1c-1's image had about 10 KB to spare; the trimmed F
 
 ## Float warp voice through the pool
 
-`float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`synth::fp::WarpStage`: osc 1 a saw with
+`float_pool_warp` list (`docs/dev/device_benchmarking.md`): the warp voice (`audio::pool::WarpStage`: osc 1 a saw with
 FM phase from osc 2 and a fold, osc 2 a triangle, both mixed at 2× and decimated once per part; then the pool's SVF
 and envelope amplifier), every part held in sustain, the pool writing every part's block values inside the timed
 region. Cycles per voice-sample, mean ± sd over three runs, 2026-11-29, with the mipmapped band tables ("Band table
@@ -1374,7 +1374,7 @@ sizes" below) and the 2× path decimated through the 4-coefficient allpass half-
 | fp_pool_warp_4 | 339.72 ± 0.11 (393.56) | 288.34 ± 0.33 (340.97) | 262.13 ± 0.05 (313.81) |
 | fp_pool_warp_dire_4 (1× with the warps) | 231.18 ± 0.11 (232.06) | 179.50 ± 0.22 (180.78) | 153.38 ± 0.02 (154.48) |
 
-- **The bank table** (`synth::fp::kWarpVoiceCosts`, n = 128): Mono 686.13, Poly2 2 × 410.15 = 820.30, Poly4
+- **The bank table** (`audio::pool::kWarpVoiceCosts`, n = 128): Mono 686.13, Poly2 2 × 410.15 = 820.30, Poly4
   4 × 262.13 = 1,048.52 cycles per sample. A full Poly4 bank costs 1.5 Mono banks' worth for four parts.
 - **Where a Poly4 voice-sample goes** (a throwaway probe list, before the band change): the stage alone about 361 of
   then 417, its per-block configure 19, the SVF and amplifier 23, the pool around them about 14. Of the stage's 361,
@@ -1414,7 +1414,7 @@ beside a read warp ("SUPER on one voice" below); the first build's figures in br
 | fp_pool_warp_super_pm_2 | 1,330.63 ± 0.14 (1,469.38) | 1,274.92 ± 0.11 (1,415.23) | 1,247.02 ± 0.11 (1,353.29) |
 | fp_pool_warp_super_pm_4 | 862.56 ± 0.18 (892.51) | 808.62 ± 0.28 (838.91) | 784.64 ± 0.27 (814.90) |
 
-- **The bank tables** (`synth::fp::kWarpSuperVoiceCosts` and `kWarpSuperWarpedVoiceCosts`, n = 128):
+- **The bank tables** (`audio::pool::kWarpSuperVoiceCosts` and `kWarpSuperWarpedVoiceCosts`, n = 128):
   - SUPER alone: Mono 526.42, Poly2 920.82, Poly4 1,264.68;
   - beside a warp: Mono 1,463.03, Poly2 2,494.04, Poly4 3,138.56.
 
@@ -1717,7 +1717,7 @@ output rate, n = 128 (medians):
 | `fp_pool_warp_wt_super_*`: WAVETABLE_2D with SUPER (seven copies) alone, 1x | 1,629.83 | 1,180.81 | 895.97 |
 | `fp_pool_warp_wt_super_warped_*`: as wt_super with FM linear at wet 0.5, 2x | 6,264.12 | 4,225.79 | 3,055.19 |
 
-The bank tables (`synth::fp::kWarpWavetableVoiceCosts`, `kWarpWavetable2dVoiceCosts`, `kWarpSuperWavetableVoiceCosts`,
+The bank tables (`audio::pool::kWarpWavetableVoiceCosts`, `kWarpWavetable2dVoiceCosts`, `kWarpSuperWavetableVoiceCosts`,
 `kWarpSuperWarpedWavetableVoiceCosts`) are these as 1 ×, 2 × and 4 × the voice-sample figure. `warp_costs_for` books
 each class a sound holds (SUPER on a VA shape; each oscillator on a wavetable shape, SUPER's table by the sound's
 rate, else its shape's) and sums them: two oscillators each of a class cost about both.
@@ -2374,7 +2374,7 @@ each recipe adds one thing over the one before, so the bank cost tables are diff
 | `fp_pool_wfm_fm3` (and a third, 3 into 2, 2×) | 1,273.89 | 790.28 | 517.50 |
 | `fp_pool_wfm_moving3` (fm3, operator 1 a wavetable whose position 3 moves) | 1,524.93 | 1,016.62 | 640.53 |
 
-The tables (`synth::fp::kWfm*Costs`, cycles per sample of one bank): base 1× (base − (held2 − base)) 72.80 / 93.90 /
+The tables (`audio::pool::kWfm*Costs`, cycles per sample of one bank): base 1× (base − (held2 − base)) 72.80 / 93.90 /
 257.48; base 2× (fm2 − 2 · op) 128.22 / 115.96 / 257.48 (Poly4's difference, 250.44, came under the 1× base: taken as
 the 1× base); a held operator at 1× (held2 − base) 212.41 / 276.48 / 315.92; an operator at 2× (fm3 − fm2) 381.89 /
 488.20 / 606.52; a moving operator at 2× (moving3 − fm3 + op) 632.93 / 940.88 / 1,098.64. They give fm3 at 4 parts
@@ -2453,9 +2453,9 @@ structure does not give.
 
 ## Per-voice lines
 
-The float pool's per-voice delay lines (`synth/pool/stage.h`, `has_lines`; `docs/dev/synth_l1_engine_architecture.md`,
-"Per-voice lines"), measured on the rig on 2026-12-07 (the `physical` list, three rounds agreeing within 0.4 %, sanity
-passed, n = 128).
+The float pool's per-voice delay lines (`src/instruments/modern/audio/pool/stage.cppm`, `has_lines`;
+`docs/dev/synth_l1_engine_architecture.md`, "Per-voice lines"), measured on the rig on 2026-12-07 (the `physical` list,
+three rounds agreeing within 0.4 %, sanity passed, n = 128).
 
 **Where the lines live.** `fp_fir_lines_{sram,sdram}_{1,4,16}`: N held FIR strings, each over its own line, the same
 arrays in on-chip SRAM and in SDRAM. Cycles a sample of all N:
@@ -2589,12 +2589,12 @@ medians of three runs of one image, n = 128, cycles per voice-sample; the runs a
 
 Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay_feedback_chain_digital` 12.39.
 
-- **The tone chain costs a little with nothing chosen:** 2.22, 1.91 and 1.20 cycles per voice-sample over today's chain
-  at 1, 2 and 4 parts, apart from the runs' spread but within what code placement moves between images (today's chain
-  itself read 608 to 615 for one part across this list's images). The shaper is block-only, so on NONE it returns at
-  once; what is left is the filter/amp's larger stage state in the fused tail and its per-block dispatch.
-  `synth::fp::kToneChainCosts` books it. An earlier build with a steppable shaper compiled the fused tail for every kind
-  times every filter/amp variant, and the `float_instrument` image overflowed SRAM by 422 KB.
+-  - **The tone chain costs a little with nothing chosen:** 2.22, 1.91 and 1.20 cycles per voice-sample over today's
+  chain at 1, 2 and 4 parts, apart from the runs' spread but within what code placement moves between images (today's
+  chain itself read 608 to 615 for one part across this list's images). The shaper is block-only, so on NONE it returns
+  at once; what is left is the filter/amp's larger stage state in the fused tail and its per-block dispatch.
+  `audio::pool::kToneChainCosts` books it. An earlier build with a steppable shaper compiled the fused tail for every
+  kind times every filter/amp variant, and the `float_instrument` image overflowed SRAM by 422 KB.
 - **The LPG at its control rate** adds 108 (followed) and 111 (struck) cycles a sample over the SVF and amplifier for
   one part, 46 and 39 a voice at four. Run per sample (the vactrol and the gate's tangent and refined reciprocal
   every sample) it added 207 and 261 for one part, 81 and 76 a voice at four. The control rate is the spike's ramped
@@ -2608,12 +2608,13 @@ Controls: `calibration_loop` 32.03, `delay_feedback_chain_analog` 165.91, `delay
   PARABOLIC (arithmetic only) the least, the folds (a Hermite read of four points a sample) the most; at four parts the
   folds and TABLE are the dearest per voice (58 to 61). One part and two now run sample lanes (below), which costs
   less.
-- `synth::fp::tone_costs` books each row's tone from these: the chain's own, then the kind's at each width's chosen
+-  - `audio::pool::tone_costs` books each row's tone from these: the chain's own, then the kind's at each width's chosen
   layout (`shaper_costs`: `kToneShaperSampleCosts` or `kToneShaperCosts`, as `kShaperSampleLaned` says) and the path's
-  (`kToneFilterAmpCosts`), each case less `fp_tone_plain_N` times its parts (`src/synth/pool/tone.h`), added
-  by `WarpRow::costs_for` and `WfmRow::costs_for`. A `fp_tone_<kind>_N` case runs the chosen layout, so it re-measures
-  that layout's entry only (docs/dev/device_benchmarking.md, section 5). WFM books the same tables: the stages are the same, measured on the
-  warp voice.
+  (`kToneFilterAmpCosts`), each case less `fp_tone_plain_N` times its parts
+  (`src/instruments/modern/audio/pool/tone.cppm`), added by `WarpRow::costs_for` and `WfmRow::costs_for`. A
+  `fp_tone_<kind>_N` case runs the chosen layout, so it re-measures that layout's entry only
+  (docs/dev/device_benchmarking.md, section 5). WFM books the same tables: the stages are the same, measured on the warp
+  voice.
 - **The `float_instrument` list's image does not link with the tone stages:** its base has about 8 KB of SRAM left
   (`.init_array` ends at 0x202e9020, the RTT reserve starts at 0x202eb000), so the instrument-level comparison waits on
   room in that image.
@@ -2699,7 +2700,7 @@ lanes at 3 and 8 for every kind, a near tie at 5 (a Poly4 bank plus a Mono one).
 
 ### Look-ahead on the SvfAmp tail
 
-A Mono bank's fused tail can step its SVF and envelope four samples at a time in closed form (`synth::fp::LookAhead`,
+A Mono bank's fused tail can step its SVF and envelope four samples at a time in closed form (`audio::pool::LookAhead`,
 `kChainLooksAhead`; docs/dev/dsp_component_architecture.md). The `look_ahead` list
 (`DELUGE_DSP_BENCH_CASES=look_ahead`, docs/dev/device_benchmarking.md section 5) times each SvfAmp voice alone in a
 one-part pool forced exact or looking ahead, warm and cold (cold less `la_cold_sweep`). Measured 2026-12-11 at

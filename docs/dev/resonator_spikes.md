@@ -1,12 +1,12 @@
 # Resonator spikes on the A9
 
-What the resonator and exciter spikes of December 2026 measured on a Deluge, what each kernel is good for, what it leaves
-out, and what a per-voice resonator row could afford. It was the input to the float instrument's resonator row
-(`ResonatorRow`, over `synth/pool/resonator_stage.h`). Every figure comes from the DSP bench on the rig
-(`tools/dsp_bench.py`, three rounds of each image, agreeing to within 0.4 cycles, sanity passed), in cycles per sample
-for one voice at n = 128 unless it says otherwise; see [a9_dsp_performance.md](a9_dsp_performance.md) for the bench, the
-trace and the costs of the kernels as they shipped. At 44.1 kHz the A9 has about 9,000 cycles a sample; a float warp
-voice costs about 600.
+What the resonator and exciter spikes of December 2026 measured on a Deluge, what each kernel is good for, what it
+leaves out, and what a per-voice resonator row could afford. It was the input to the float instrument's resonator row
+(`ResonatorRow`, over `src/instruments/modern/audio/pool/resonator_stage.cppm`). Every figure comes from the DSP bench
+on the rig (`tools/dsp_bench.py`, three rounds of each image, agreeing to within 0.4 cycles, sanity passed), in cycles
+per sample for one voice at n = 128 unless it says otherwise; see [a9_dsp_performance.md](a9_dsp_performance.md) for the
+bench, the trace and the costs of the kernels as they shipped. At 44.1 kHz the A9 has about 9,000 cycles a sample; a
+float warp voice costs about 600.
 
 The figures below are the spikes' own: standalone classes, each with a host spec and bench cases. All but one were
 rewritten into the tree, over state and memory their owner holds:

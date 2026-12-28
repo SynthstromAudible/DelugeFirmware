@@ -8,7 +8,9 @@ its voices in a pool the instrument allocates by the layer's polyphony, behind t
   matrix cables, LFO and envelope kinds and post-sum slot chain; the voice priority; and the param ids its layers
   publish beside their rows'. It picks code and memory; continuous values are params. A library of its own because
   the render tier and the glue both import it.
-- `audio/` — the render tier: its matrix, voice pool, engine rows and layers (`audio/README.md`).
+- `audio/` — the render tier (ARM, the library flags): its matrix, voice pool, engine rows and layers
+  (`audio/README.md`). The engine set's layer run and generation (`EngineRun`, `EngineGeneration`: warp, Wavetable FM,
+  resonator) are instantiated once, in its ARM unit (`audio/layers/engines.cpp`).
 - The glue (library `deluge_instruments_modern`):
   - `instrument.cppm`, `instrument/` — `deluge.instruments.modern.instrument`: the instrument (`Instrument<H,
     Rows…>`; `ModernInstrument<H>` is the engine set the device and the CLAP plugin build) and its slot-chain edits.
@@ -21,6 +23,8 @@ its voices in a pool the instrument allocates by the layer's polyphony, behind t
 Rules:
 - The state includes only the plugin types and `effects/slot_state.h`, and imports only the render tier's matrix and
   the standard library. It learns how many tables a row reads from its rows, so it never imports them.
+- The render tier never includes or imports `serialization`: it reads the state, and a row's save and load are the
+  codec's (`scripts/layers.toml`, rule `instruments-modern-audio-no-serialization`).
 - The glue may include `serialization`, `plugin/plugin.h` and the DSP library besides (`scripts/layers.toml`,
   library `instruments-modern`).
 - Tiers: activate, deactivate and set_state run on the interaction tier and allocate through the host; set_state
