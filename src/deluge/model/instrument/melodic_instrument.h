@@ -101,14 +101,6 @@ public:
 	                                                bool allowCreation = false) override;
 
 protected:
-	/// For a key released while notes are recorded into the active clip: whether its recorded note-off is to wait, the
-	/// note lasting on until then, as a sustain pedal holds it (SoundInstrument). The instrument records it later, with
-	/// recordNoteOffIntoActiveClip().
-	virtual bool holdBackRecordedNoteOff(int32_t note, int32_t velocity) { return false; }
-	/// For a key pressed: records the note-off waiting for its note, if there is one, as striking the key again ends
-	/// the note it was holding.
-	virtual void recordHeldBackNoteOff(ModelStackWithTimelineCounter* modelStack, int32_t note,
-	                                   bool shouldRecordNotes) {}
 	/// Ends the note being recorded on note's row of the active clip, as its key's release does, if notes are being
 	/// recorded into it now. modelStack's TimelineCounter is the active clip.
 	void recordNoteOffIntoActiveClip(ModelStackWithTimelineCounter* modelStack, int32_t note, int32_t velocity,

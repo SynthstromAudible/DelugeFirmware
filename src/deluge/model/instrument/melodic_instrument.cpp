@@ -128,9 +128,6 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			    modelStackWithNoteRow,
 			    mpeValues); // Hmm, should we really be going in here even when it's not MPE input?
 
-			// Struck again while a sustain pedal holds its note, which is being recorded, the key ends that note here
-			recordHeldBackNoteOff(modelStack, note, shouldRecordNotes);
-
 			// A note played on a row playing one of its notes replaces it, as an audition pad's does: the row stops its
 			// note, so this one sounds, and is recorded if recording
 			if (noteRow) {
@@ -207,10 +204,8 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			// NoteRow must already be auditioning
 			if (notesAuditioned.contains(note)) {
 				if (noteRow) {
-					// If we get here, we know there is a Clip. With a sustain pedal down, the note being recorded lasts
-					// until the pedal's release, so its note-off waits
-					if (recordsNotesInto(instrumentClip, shouldRecordNotes)
-					    && !holdBackRecordedNoteOff(note, velocity)) {
+					// If we get here, we know there is a Clip
+					if (recordsNotesInto(instrumentClip, shouldRecordNotes)) {
 						recordNoteOff(modelStackWithNoteRow, velocity);
 					}
 

@@ -144,15 +144,15 @@ bool SoundInstrument::holdBackRecordedNoteOff(int32_t note, int32_t velocity) {
 	return true;
 }
 
-void SoundInstrument::recordHeldBackNoteOff(ModelStackWithTimelineCounter* modelStack, int32_t note,
-                                            bool shouldRecordNotes) {
-	auto held = heldBackNoteOffs_.find(static_cast<int16_t>(note));
+void SoundInstrument::recordHeldBackNoteOff(ModelStackWithNoteRow* modelStack) {
+	auto held = heldBackNoteOffs_.find(static_cast<int16_t>(modelStack->getNoteRow()->y));
 	if (held == heldBackNoteOffs_.end()) {
 		return;
 	}
 	const int32_t velocity = held->second.velocity;
 	heldBackNoteOffs_.erase(held);
-	recordNoteOffIntoActiveClip(modelStack, note, velocity, shouldRecordNotes);
+	// The pedal is still down, so not through recordNoteOff(), which would hold it back again
+	static_cast<InstrumentClip*>(modelStack->getTimelineCounter())->recordNoteOffNow(modelStack, velocity);
 }
 
 void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
