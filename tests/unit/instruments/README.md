@@ -22,6 +22,7 @@ instrument tests, by file:
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
 | `arp_freeze_tests.cpp` | The arp freeze: freezing a clip's arpeggiator into its notes from the arp pattern menu's FREEZE, what it writes, what it refuses, and undo and redo |
 | `arp_param_tests.cpp` | The arp's parameters reached each way the firmware reaches them: MIDI Follow's CCs and its feedback, its mapping file, the arp's menus, knobs learned from them, automation and the song file; and the notes the arp plays with them |
+| `sound_editor_setup_tests.cpp` | The sound editor opened on a menu item for a sound, as a shortcut opens it: the item shown or refused by the sound it's opened for |
 | `heard_notes.h` | Notes heard as they play: a clip played and rendered as the audio routine plays and renders it, each note a sound plays heard as a voice starting and releasing |
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 | `midi_follow_tests.cpp` | MIDI Follow's default mappings |
@@ -411,6 +412,15 @@ encoder sets them.
 | `ArpParametersWhichApplyWithTheArpOffChangeTheNotesAsRecorded` | With the arp off, spread velocity and note probability still change the notes, as recorded. Reverse probability does too, but only a sample's direction, which a synth hasn't got |
 | `ASynthsNoteProbabilityAutomatedOnANotesStepApplies` | A synth's note probability automated to 0% on a note's step keeps that note from playing, as the synth reads its arp's parameters as it takes a note |
 | `AKitsNoteProbabilityAutomatedOnANotesStepApplies` (ignored) | Firmware bug: a kit reads its arp's parameters as it renders, not as it takes a note (`Kit::noteOnPreKitArp()`), so with its arp off, a parameter automated on a note's step applies only from the next note |
+
+## The sound editor's setup
+
+`sound_editor_setup_tests.cpp` opens the sound editor straight on a menu item (`SoundEditor::setup()`), as a shortcut or
+a menu opens it, after another sound was edited.
+
+| Test | Shows |
+| --- | --- |
+| `AnEnvelopesFollowMenuIsShownByTheEnvelopeOfTheSoundItsOpenedFor` | An envelope's follow menu, shown only for an envelope in MPE mode, is shown for a synth whose envelope is, and refused for a drum whose envelope isn't, after the synth was edited |
 
 ## Preset files
 

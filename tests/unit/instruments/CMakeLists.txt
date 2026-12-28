@@ -5,6 +5,7 @@ add_executable(InstrumentTests
   RunAllTests.cpp
   arp_freeze_tests.cpp
   arp_param_tests.cpp
+  sound_editor_setup_tests.cpp
   arp_note_off_tests.cpp
   arranger_view_tests.cpp
   automation_editor.cpp
