@@ -32,6 +32,10 @@ extern "C" void deluge_model_edit_exit(bool entered) noexcept;
 /// the render; supplied by the host at link time.
 extern "C" int32_t deluge_model_edit_depth() noexcept;
 
+/// @brief How many edits begun by deluge_model_edit_enter excluded the render, since boot: a count kept where
+/// ALPHA_OR_BETA_VERSION or the host build is, 0 elsewhere; supplied by the host at link time.
+extern "C" uint32_t deluge_model_edits_held() noexcept;
+
 /// @brief Report one structural edit to the host's probe, which counts any made while the render could read the
 /// container mid-edit; supplied by the host at link time.
 /// @param kind What was edited: a deluge::project::ModelEdit.
@@ -52,6 +56,8 @@ enum class ModelEdit : uint8_t {
 	LaneNodes,    ///< one op on an automation lane's node vector
 	Records,      ///< a record store's map (the owners' records, the baselines tables), a baselines table written in
 	              ///< place, or the topology's track list
+	RowRecord,    ///< a note row's record or its notes, which the render reads only as its clip published them
+	              ///< (model::RowPublishing)
 };
 
 /// @brief Brackets one structural edit (insert, erase, reorder, reallocate, hand-over) of a model container. The host

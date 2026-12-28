@@ -54,4 +54,12 @@ struct RowNoted {
 	bool (*wants)(const NoteRowAddress& key, void* context){nullptr};
 };
 
+/// @brief What runs once a note row's record may have changed: written, made or dropped. The app publishes the
+///        clip's rows to the render from it.
+struct RowsChanged {
+	/// @p row is the row written; none where the clip's row list changes (a row made or dropped).
+	void (*changed)(ClipId clip, std::optional<NoteRowId> row, void* context){nullptr};
+	void* context{nullptr};
+};
+
 } // namespace deluge::project

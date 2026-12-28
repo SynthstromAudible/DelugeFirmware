@@ -427,6 +427,8 @@ const char* kindName(StructuralContainer kind) {
 		return "nodekernel";
 	case StructuralContainer::LANE_NODES:
 		return "lanenodes";
+	case StructuralContainer::ROW_RECORD:
+		return "rowrecord";
 	case StructuralContainer::COUNT_:
 		break;
 	}

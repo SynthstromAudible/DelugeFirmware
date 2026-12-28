@@ -34,6 +34,16 @@ sources = [
 include_dirs = ["stubs", "../../../src", "../../../src/deluge", "../../../include"]
 deps = ["etl", "contract", "numeric", "containers", "concurrency"]
 
+[executable.row_record_stress]
+only = ["stress"]
+sources = [
+    "row_record_stress.cpp",
+    "../../../src/deluge/model/project_bridge/model_hooks.cpp",
+    "../../../src/project/lane_write_scope.cpp",
+]
+include_dirs = ["stubs", "../../../src", "../../../src/deluge", "../../../include"]
+deps = ["etl", "contract", "numeric", "containers", "concurrency"]
+
 [test.snapshot_primitive_stress]
 run = "snapshot_primitive_stress"
 env = { TSAN_OPTIONS = "halt_on_error=1" }
@@ -83,3 +93,13 @@ timeout = 1500
 only = ["stress"]
 run = "python"
 args = ["robin/tsan_linked.py", "{llvm-nm}", "{container_exclusion_stress}"]
+
+[test.row_record_stress]
+run = "row_record_stress"
+env = { TSAN_OPTIONS = "halt_on_error=1" }
+timeout = 1500
+
+[test.row_record_stress_tsan_linked]
+only = ["stress"]
+run = "python"
+args = ["robin/tsan_linked.py", "{llvm-nm}", "{row_record_stress}"]

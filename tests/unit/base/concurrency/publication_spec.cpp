@@ -135,6 +135,17 @@ describe publication("deluge.base.concurrency.Publication<T>", ${
 		expect(rig.retired).to_equal(Pairs{{1, 2}});
 	});
 
+	it("shows what a take displaced until it is retired", _ {
+		Rig rig;
+		rig.slot.publish(value(1));
+		rig.slot.stage(value(2));
+		(void)rig.slot.take_staged(any);
+		const int displaced = rig.slot.displaced() != nullptr ? rig.slot.displaced()->id : 0;
+		rig.slot.reserve_displaced();
+		rig.slot.retire_displaced();
+		expect(std::pair{displaced, rig.slot.displaced() == nullptr}).to_equal(std::pair{1, true});
+	});
+
 	it("retires the displaced value, then an older successor, when it stages", _ {
 		Rig rig;
 		rig.slot.publish(value(1));

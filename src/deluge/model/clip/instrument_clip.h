@@ -46,6 +46,9 @@ class Instrument;
 namespace deluge::project {
 struct ClipModes;
 } // namespace deluge::project
+namespace deluge::model {
+struct ClipRows;
+} // namespace deluge::model
 namespace deluge::storage {
 struct AcquireResult;
 struct AcquireWalkSpec;
@@ -193,6 +196,12 @@ public:
 	                              // capture and store this
 
 	NoteRowVector noteRows;
+	/// The table the render plays this clip's rows from (deluge::model::RowPublishing), owned by the clip; swapped by
+	/// the render as it takes a batch.
+	std::atomic<deluge::model::ClipRows*> played_rows{nullptr};
+	/// [interaction] The newest table handed over for this clip, taken or not: what the next one shares rows with.
+	/// Never read on the render.
+	deluge::model::ClipRows* newest_rows{nullptr};
 
 	/// An arrangement take's repeats while it records (deluge::modulation::catchUpArrangementTakes()).
 	deluge::modulation::TakeRepeats repeats;

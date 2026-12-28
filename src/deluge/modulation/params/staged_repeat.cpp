@@ -106,7 +106,7 @@ auto rowWalk(NoteRow& row, ModelStackWithNoteRow* rowStack, ModelStackWithNoteRo
 	return [&row, rowStack, otherRowStack](int32_t offset, ManagerVisit visit) {
 		(void)rowStack;
 		NoteRow* otherRow = otherRowStack->getNoteRow();
-		const int32_t otherLength = otherRow->loopLengthIfIndependent();
+		const int32_t otherLength = otherRow->heard_loop_length();
 		if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
 		    && otherRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
 			visit(row.paramManager, otherRow->paramManager,
@@ -169,7 +169,7 @@ void catchUp(Song& song, InstrumentClip& take) {
 		take.forEachRowWithOwnLength(
 		    stacks.take, stacks.source,
 		    [&](NoteRow& row, ModelStackWithNoteRow* thisRow, ModelStackWithNoteRow* otherRow) {
-			    const int32_t otherLength = otherRow->getNoteRow()->loopLengthIfIndependent();
+			    const int32_t otherLength = otherRow->getNoteRow()->heard_loop_length();
 			    TakeRepeats& r = row.repeats;
 			    drain(r, [&] {
 				    appendRepeat(r.inModel, r.paramLength, rowWalk(row, thisRow, otherRow));
@@ -288,8 +288,9 @@ bool swapRepeats(TakeRepeats& repeats, int32_t offset, ManagerWalk walk) {
 void keepRowRepeatAhead(NoteRow& row, ModelStackWithNoteRow* thisModelStack, ModelStackWithNoteRow* otherModelStack) {
 	NoteRow& other = *otherModelStack->getNoteRow();
 	const SequenceDirection direction = other.getEffectiveSequenceDirectionMode(otherModelStack);
-	// The lengths read with the render held off: it grows them at a loop end
-	const project::EditGuard guard{project::ModelEdit::Nodes};
+	// One edit of the row's notes, the render live: a loop end it reaches meanwhile grows the row past offset, which
+	// the next pass finds as one it played into
+	const project::EditGuard guard{project::ModelEdit::RowRecord};
 	const int32_t offset = thisModelStack->getLoopLength();
 	const int32_t otherLength = otherModelStack->getLoopLength();
 	if (otherLength <= 0) {
@@ -531,7 +532,7 @@ void appendRepeatIntoTakeCopies(InstrumentClip& take, ModelStackWithTimelineCoun
 
 void appendRepeatIntoRowCopies(NoteRow& row, ModelStackWithNoteRow* rowModelStack,
                                ModelStackWithNoteRow* otherRowModelStack) {
-	const int32_t offset = row.loopLengthIfIndependent() - otherRowModelStack->getNoteRow()->loopLengthIfIndependent();
+	const int32_t offset = row.heard_loop_length() - otherRowModelStack->getNoteRow()->heard_loop_length();
 	appendRepeatIntoCopiesOf(row.repeats.appended.load(std::memory_order_relaxed), offset,
 	                         rowWalk(row, rowModelStack, otherRowModelStack));
 }
@@ -550,7 +551,7 @@ const TakeRepeats* takeRepeatsOf(const deluge::bridge::LaneTarget& lane) {
 		return nullptr;
 	}
 	NoteRow* row = lane.note_row;
-	return row != nullptr && row->loopLengthIfIndependent() != 0 ? &row->repeats : &take.repeats;
+	return row != nullptr && row->heard_loop_length() != 0 ? &row->repeats : &take.repeats;
 }
 
 bool swapStagedRepeat(InstrumentClip& take, ModelStackWithTimelineCounter* thisModelStack,
@@ -563,7 +564,7 @@ bool swapStagedRepeat(InstrumentClip& take, ModelStackWithTimelineCounter* thisM
 
 bool swapStagedRowRepeat(NoteRow& row, ModelStackWithNoteRow* rowModelStack,
                          ModelStackWithNoteRow* otherRowModelStack) {
-	const int32_t offset = row.loopLengthIfIndependent() - otherRowModelStack->getNoteRow()->loopLengthIfIndependent();
+	const int32_t offset = row.heard_loop_length() - otherRowModelStack->getNoteRow()->heard_loop_length();
 	return swapRepeats(row.repeats, offset, rowWalk(row, rowModelStack, otherRowModelStack));
 }
 

@@ -157,7 +157,7 @@ Position positionOf(Clip* clip, NoteRow* row) {
 		return {};
 	}
 	if (row != nullptr && row->hasIndependentPlayPos()) {
-		const int32_t length = row->loopLengthIfIndependent();
+		const int32_t length = row->heard_loop_length();
 		return {.pos = row->lastProcessedPosIfIndependent,
 		        .length = length != 0 ? length : clip->loopLength(),
 		        .reversed = row->currentlyPlayingReversedIfIndependent};

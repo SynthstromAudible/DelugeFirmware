@@ -189,7 +189,7 @@ void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& v
 	DocNoteRow back = version->version();
 	{
 		// One swap the render sees whole: the row's fields and its notes change together
-		const EditGuard guard{ModelEdit::Nodes};
+		const EditGuard guard{ModelEdit::RowRecord};
 		std::swap(*row, back);
 	}
 	// back, the row as it was, is let go of outside the guard

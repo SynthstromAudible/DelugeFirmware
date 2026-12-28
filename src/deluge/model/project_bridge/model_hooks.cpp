@@ -75,6 +75,8 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 	case ModelEdit::NodesAtIndex:
 	case ModelEdit::LaneNodes:
 		return StructuralContainer::LANE_NODES;
+	case ModelEdit::RowRecord:
+		return StructuralContainer::ROW_RECORD;
 	case ModelEdit::Nodes:
 	case ModelEdit::Topology:
 	case ModelEdit::Records:
@@ -84,8 +86,8 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 }
 
 /// @brief Whether an edit of @p kind holds the render off: as the probe's rule for its container says. The render reads
-/// lanes and param stores only through what is published to it, so their edits run with it live; it still walks note
-/// vectors and rows, records and the topology in the model.
+/// lanes, param stores and note rows' records only through what is published to it, so their edits run with it live;
+/// it still walks the clips' row lists, records and the topology in the model.
 constexpr bool holdsRender(project::ModelEdit kind) {
 	return deluge::holdsRender(containerOf(kind));
 }
@@ -93,7 +95,8 @@ constexpr bool holdsRender(project::ModelEdit kind) {
 static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Topology)
               && holdsRender(project::ModelEdit::Records));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
-              && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore));
+              && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
+              && !holdsRender(project::ModelEdit::RowRecord));
 
 } // namespace deluge::bridge
 
@@ -114,6 +117,8 @@ struct HeldEdit {
 	uint64_t startUs{0};
 };
 HeldEdit g_heldEdit{};
+/// Edits that excluded the render, since boot (deluge_model_edits_held()).
+std::atomic<uint32_t> g_editsHeld{0};
 
 /// The span site an outermost held edit of @p kind (one deluge::bridge::holdsRender() holds) is timed under.
 const char* span_site(deluge::project::ModelEdit kind) {
@@ -137,6 +142,9 @@ extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
 	}
 	const bool entered = deluge_audio_exclude_enter();
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	if (entered) {
+		g_editsHeld.fetch_add(1, std::memory_order_relaxed);
+	}
 	if (entered && deluge_audio_excluded_depth() == 1 && deluge_tier_current() == DELUGE_TIER_INTERACTION) {
 		g_heldEdit = {.site = span_site(static_cast<deluge::project::ModelEdit>(kind)),
 		              .startUs = deluge::playback::MaskedSpan::nowUs()};
@@ -164,6 +172,14 @@ extern "C" int32_t deluge_model_edit_depth() noexcept {
 	return g_editDepth;
 }
 
+extern "C" uint32_t deluge_model_edits_held() noexcept {
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	return g_editsHeld.load(std::memory_order_relaxed);
+#else
+	return 0;
+#endif
+}
+
 extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	using deluge::project::ModelEdit;
 	const auto edit = static_cast<ModelEdit>(kind);
@@ -184,6 +200,7 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	case ModelEdit::NodeKernel:
 	case ModelEdit::LaneNodes:
 	case ModelEdit::Records:
+	case ModelEdit::RowRecord:
 		break;
 	}
 	deluge::noteStructuralEdit(deluge::bridge::containerOf(edit));

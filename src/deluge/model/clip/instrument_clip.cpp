@@ -53,6 +53,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/lane_target.h"
@@ -157,7 +158,7 @@ void note_early_note(const InstrumentClip& clip, NoteRow& row, int16_t y, uint8_
 	early.pos = 0;
 	early.length = 1;
 	early.velocity = velocity;
-	const std::optional<deluge::project::NoteRowId> row_id = row.row_id();
+	const std::optional<deluge::project::NoteRowId> row_id = row.heard_row_id();
 	if (!row_id) {
 		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_DEFERRED,
 		                                        .clip = deluge::project::ClipId{clip.id()},
@@ -230,6 +231,7 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 // You must call prepareForDestruction() before this, preferably by calling Song::deleteClipObject()
 // Will call audio routine!!! Necessary to avoid voice cuts, especially when switching song
 InstrumentClip::~InstrumentClip() {
+	delete played_rows.load(std::memory_order_acquire); // a clip being destroyed is out of the render's reach
 
 	// Note: it's possible that we might be currentlyRecordingLinearly if we're being destructed because of a song-swap.
 	// That's ok. Whereas, for AudioClips, it's made sure that all linear recording is stopped first
@@ -421,6 +423,8 @@ deleteClipAndGetOut:
 	// happened. And we may be about to flatten it with a increaseLengthWithRepeats(), so need to keep this designation
 	// for now.
 
+	// Its rows are records the song was not told of: published whole (a clone the render makes, once handed in)
+	modelStack->song->live.rows.mark(deluge::project::ClipId{newClip->id()}, std::nullopt);
 	return Error::NONE;
 }
 
@@ -808,7 +812,7 @@ Error forEachRepeatedRow(InstrumentClip& clip, ModelStackWithTimelineCounter* th
 		}
 		for (int32_t i = 0; i < std::ssize(clip.noteRows); i++) {
 			NoteRow* otherNoteRow = &otherInstrumentClip->noteRows[i];
-			if ((otherNoteRow->loopLengthIfIndependent() != 0) != ownLength) {
+			if ((otherNoteRow->heard_loop_length() != 0) != ownLength) {
 				continue;
 			}
 			NoteRow* thisNoteRow = &clip.noteRows[i];
@@ -822,10 +826,10 @@ Error forEachRepeatedRow(InstrumentClip& clip, ModelStackWithTimelineCounter* th
 	}
 	for (int32_t i = 0; i < std::ssize(otherInstrumentClip->noteRows); i++) {
 		NoteRow* otherNoteRow = &otherInstrumentClip->noteRows[i];
-		if ((otherNoteRow->loopLengthIfIndependent() != 0) != ownLength) {
+		if ((otherNoteRow->heard_loop_length() != 0) != ownLength) {
 			continue;
 		}
-		int32_t noteRowId = otherNoteRow->y();
+		int32_t noteRowId = otherNoteRow->heard_y();
 		ModelStackWithNoteRow* thisModelStackWithNoteRow = clip.getNoteRowForYNote(noteRowId, thisModelStack);
 		NoteRow* thisNoteRow = thisModelStackWithNoteRow->getNoteRowAllowNull();
 		if (thisNoteRow) {
@@ -1262,7 +1266,7 @@ NoteRow* InstrumentClip::getNoteRowForYNote(int32_t yNote, int32_t* getIndex) {
 	int32_t i = noteRows.firstAtOrAfter(yNote);
 	if (i < std::ssize(noteRows)) {
 		NoteRow* noteRow = &noteRows[i];
-		if (noteRow->y() == yNote) {
+		if (noteRow->heard_y() == yNote) {
 			if (getIndex) {
 				*getIndex = i;
 			}
@@ -3862,7 +3866,7 @@ int32_t InstrumentClip::getNoteRowId(NoteRow* noteRow, int32_t noteRowIndex) {
 		return noteRowIndex;
 	}
 	else {
-		return noteRow->y();
+		return noteRow->heard_y();
 	}
 }
 
@@ -4526,8 +4530,8 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 		row.ignoreNoteOnsBefore_ = 0; // all notes should be recorded
 		const bool held = static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
 		row.mark_lengthen_at_finish(held);
-		if (held && std::ssize(row.notes()) == 1 && row.notes()[0].pos < length) {
-			Note lengthened = row.notes()[0];
+		if (held && std::ssize(row.heard_notes()) == 1 && row.heard_notes()[0].pos < length) {
+			Note lengthened = row.heard_notes()[0];
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
@@ -4707,6 +4711,9 @@ ActiveModOwner InstrumentClip::getActiveModOwner(bool song_or_arranger_root) {
 
 void InstrumentClip::expectEvent() {
 	ticksTilNextNoteRowEvent = 0;
+	if (!deluge::memory::onRenderTier() && currentSong != nullptr) {
+		currentSong->live.rows.expect(deluge::project::ClipId{id()}); // an edit's rows reach the render with its batch
+	}
 	Clip::expectEvent();
 }
 

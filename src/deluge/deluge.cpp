@@ -377,7 +377,8 @@ void setupBlankSong() {
 	setRootUILowLevel(&instrumentClipView); // Prevents crash. (Wait, I'd like to know more about what crash...)
 	preLoadedSong->ensureAtLeastOneSessionClip();
 
-	deluge::bridge::discardPendingMappingOps(); // the table writes the render held were for the song going
+	deluge::bridge::discardPendingMappingOps();      // the table writes the render held were for the song going
+	preLoadedSong->live.rows.settle(*preLoadedSong); // its rows, as the render plays them from the swap on
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong);
 	(void)deluge::bridge::publish_incoming(*preLoadedSong); // the render reads its outputs from the swap on
 	{
@@ -793,6 +794,10 @@ extern "C" uint64_t deluge_app_service(uint64_t now_us, DelugeWake reasons) noex
 		const uint64_t next = appLoop.service(now_us, reasons);
 		// The lanes the jobs changed, published for the render now the jobs are done with them
 		deluge::modulation::publishDirtyLanes(true);
+		// The rows the jobs (and the drain) changed, as one batch, before the topology: a clip's rows never lag it
+		if (currentSong != nullptr) {
+			static_cast<void>(currentSong->live.rows.publish(*currentSong));
+		}
 		if (currentSong != nullptr) {
 			deluge::players::reserveExpressionRoom(*currentSong); // room for the rows a launch may bind on the render
 		}

@@ -30,7 +30,9 @@ namespace deluge::channel {
 ///        appended once, appended again when its source changed, and the next one once the render played into it.
 void top_up_take_repeats(Song& song);
 
-/// @brief [interaction] Take back the repeats @p take holds ahead: before its end is quantized, and when it stops.
+/// @brief [interaction] Take back the repeats @p take holds ahead, each row's length the render grew it to landed in
+/// its
+///        record first: before its end is quantized, and when it stops.
 void take_back_repeats(InstrumentClip& take);
 
 /// @brief [interaction] or [render] A take's row now holds a repeat ahead: the next walk looks at it.

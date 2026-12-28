@@ -174,6 +174,29 @@ describe note_row_store("the note rows an undo step holds versions of", ${
 		row->bindDocNoteRow(record, &f.song->project); // the fixture's teardown finds it bound
 	});
 
+	it("reads a bound row's fields from its record alone", _ {
+		spec::SongFixture f = three_notes();
+		const project::NoteRowAddress address = address_at(*f.clip);
+		auto* record = const_cast<project::DocNoteRow*>(f.song->project.read_note_row(address));
+		NoteRow* row = f.clip->getNoteRowForYNote(kPitch);
+		expect(record).not_().to_be_null();
+		expect(row).not_().to_be_null();
+		if (record == nullptr || row == nullptr) {
+			return;
+		}
+		project::NoteDefaults defaults = record->note_defaults;
+		defaults.probability = 7;
+		// Written into the record alone, as an undo's restore writes it
+		record->muted = true;
+		record->colour_offset = 9;
+		record->loop_length_if_independent = 48;
+		record->sequence_direction = SequenceDirection::PINGPONG;
+		record->note_defaults = defaults;
+		expect(std::tuple{row->muted(), row->colourOffset(), row->loopLengthIfIndependent(), row->sequenceDirectionMode(),
+		                  row->note_defaults() == defaults})
+		    .to_equal(std::tuple{true, int8_t{9}, int32_t{48}, SequenceDirection::PINGPONG, true});
+	});
+
 	it("makes an absent melodic row under its record's id", _ {
 		spec::SongFixture f = three_notes();
 		const project::NoteRowAddress address = address_at(*f.clip);

@@ -98,6 +98,7 @@ void clearSong() {
 
 	Song* const old = currentSong;
 	preLoadedSong->ensureAtLeastOneSessionClip();               // the built-in default synth; reads no card
+	preLoadedSong->live.rows.settle(*preLoadedSong);            // its rows, as the render plays them from the swap on
 	(void)deluge::modulation::publishSongLanes(*preLoadedSong); // the swap below hands it to the render
 	(void)deluge::bridge::publish_incoming(*preLoadedSong);     // and its outputs, read from the swap's first block
 	// Complete: until now a launch event on the render must not have swapped it in. The swap below clears this again.

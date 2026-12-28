@@ -788,6 +788,7 @@ void hand_in_made_clips(::Song& song, const Clip* only) {
 		}
 #endif
 		song.live.unlisted_clips.keep_made(id, &clip);
+		song.live.rows.mark(id, std::nullopt); // its rows, made where the song was not told of them
 		edits::AddClip add{project::TrackId{clip.output != nullptr ? clip.output->id().value_or(0) : 0}, made[i].list,
 		                   made[i].index, std::nullopt, id};
 		std::expected<edits::Inverse, Error> inverse = add.apply(ctx);
