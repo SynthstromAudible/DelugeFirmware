@@ -1851,6 +1851,17 @@ void Sound::noteOnPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t 
 
 	auto* paramManager = static_cast<ParamManagerForTimeline*>(modelStack->paramManager);
 
+	// A note the sustain pedal is holding past its note-off ends as it's played again, as it would have ended without
+	// the pedal, so a row's notes sequenced apart, or its audition pad pressed over them, don't stack voices of one
+	// note
+	if (sustainPedalDown) [[unlikely]] {
+		for (const ActiveVoice& voice : voices_) {
+			if (voice->sustainDeferredNoteOff && voice->noteCodeAfterArpeggiation == noteCodePostArp) {
+				voice->noteOff(modelStack); // Its release, as the pedal's release would give it
+			}
+		}
+	}
+
 	// If not polyphonic, stop any notes which are releasing, now
 	if (!voices_.empty() && polyphonic != PolyphonyMode::POLY) [[unlikely]] {
 		for (auto it = voices_.begin(); it != voices_.end();) {
