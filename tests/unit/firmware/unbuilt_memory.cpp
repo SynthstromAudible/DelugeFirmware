@@ -12,8 +12,8 @@ void* allocLowSpeed(uint32_t /*requiredSize*/, void* /*thingNotToStealFrom*/) {
 void* allocMaxSpeed(uint32_t /*requiredSize*/, void* /*thingNotToStealFrom*/) {
 	unbuiltFirmware();
 }
+// Rendering calls it, and the host's stack isn't the firmware's to check.
 void GeneralMemoryAllocator::checkStack(char const* /*caller*/) {
-	unbuiltFirmware();
 }
 void GeneralMemoryAllocator::putStealableInQueue(Stealable* /*stealable*/, StealableQueue /*q*/) {
 	unbuiltFirmware();
