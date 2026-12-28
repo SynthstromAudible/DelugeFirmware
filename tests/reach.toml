@@ -779,6 +779,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/note/note_row_vector.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clock-input", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "golden-synth", "idle-job-rates", "load-cancel", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-dump", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "peak-sidecars", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "recorder-take", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "sample-collect-channel", "save-roundtrip", "settings-channel", "song-load-channel", "song-preview-ab", "staging-release", "stale-ui", "startup-failsafe", "ui-menu-dump", "ui-timer-deadline", "voice-pins", "xml-replay-diff"] }
 "src/deluge/model/note/note_row_vector.h" = "all"
 "src/deluge/model/note/note_vector.h" = "all"
+"src/deluge/model/note/row_publication.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/note/row_publication.h" = "all"
 "src/deluge/model/output.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/output.h" = "all"
 "src/deluge/model/packed_owner.h" = { except = ["corpus-guard"] }
@@ -3238,6 +3240,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/reset_all_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/reset_param_values_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/row_colour_drain_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/row_publication_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/row_stack_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/sample_items_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/sample_preview_spec.cpp" = ["ui-scenes-spec"]

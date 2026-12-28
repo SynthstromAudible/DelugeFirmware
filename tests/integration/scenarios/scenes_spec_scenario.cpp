@@ -27,6 +27,7 @@
 
 #include "gui/ui/ui.h"
 #include "model/project_bridge/slot_bridge.h"
+#include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/shell/shell.h"
@@ -229,6 +230,18 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	std::printf("RENDER-WRITE-AUDIT %s note_rows=%u\n", id, static_cast<unsigned>(note_rows));
 	if (note_rows != 0 && g_exit == 0) {
 		g_exit = 1;
+	}
+	// The render plays each clip's rows as published: settled, every clip's table matches its records
+	// (model/note/row_publication.h)
+	if (currentSong != nullptr) {
+		currentSong->live.rows.settle(*currentSong);
+		const int32_t stale = currentSong->live.rows.check(*currentSong);
+		const uint32_t passes = currentSong->live.rows.stale_seen();
+		std::printf("ROW-PUBLISH-AUDIT %s stale=%d passes_stale=%u\n", id, static_cast<int>(stale),
+		            static_cast<unsigned>(passes));
+		if ((stale != 0 || passes != 0) && g_exit == 0) {
+			g_exit = 1;
+		}
 	}
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);

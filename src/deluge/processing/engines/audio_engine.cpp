@@ -1373,6 +1373,8 @@ WindowSinks stemExportSinks() {
 /// end at the next sequencer event), then the render.
 void stepWindow(size_t& numSamples, const WindowSinks& sinks) {
 	if (currentSong != nullptr) {
+		// The rows the last pass changed, for every clip at once, before anything plays them
+		currentSong->live.rows.take(*currentSong);
 		deluge::modulation::applyRecordEvents(*currentSong);
 		const uint32_t playersStart = deluge::render_stats::cycles();
 		{
@@ -2468,6 +2470,9 @@ void retire(Clip* clip) {
 	// MIDI follow remembers the clip each held note went to, so the note-off reaches the same clip: a key released
 	// after this would otherwise send its note-off through the retired clip.
 	midiFollow.removeClip(clip);
+	if (currentSong != nullptr && clip->type == ClipType::INSTRUMENT) {
+		currentSong->live.rows.gone(*static_cast<InstrumentClip*>(clip)); // no batch names it once it is handed over
+	}
 	republish_without(clip);
 	handOver(RetireRequest{.clip = clip}, clip, [](void* p) {
 		auto* c = static_cast<Clip*>(p);

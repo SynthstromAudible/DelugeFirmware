@@ -134,6 +134,7 @@ NoteRow::NoteRow(NoteRow const& other)
       unbound_notes_(other.docNoteRow_ == nullptr ? other.unbound_notes_ : NoteVector{}),
       muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), colourOffset_(other.colourOffset()),
       sequenced(other.sequenced), ignoreNoteOnsBefore_(0), loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
+	played_ = other.played_; // plays what its source played until its own clip's batch is taken
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
 	// Deep-clone the automation/param collections through the clone()-dispatched path.
 	Error error = paramManager.cloneParamCollectionsFrom(&other.paramManager, true, true);

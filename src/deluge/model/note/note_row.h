@@ -165,6 +165,8 @@ public:
 	operator deluge::project::DocNoteRow*() const noexcept { return record_; } // NOLINT(google-explicit-constructor)
 	deluge::project::DocNoteRow* operator->() const noexcept { return record_; }
 	[[nodiscard]] deluge::project::DocNoteRow* get() const noexcept { return record_; }
+	/// @return The record's address, to compare with: never read through on the render.
+	[[nodiscard]] const deluge::project::DocNoteRow* address() const noexcept { return record_; }
 	/// @return The model holding the record, or null.
 	[[nodiscard]] const deluge::project::Song* model() const noexcept { return model_; }
 
@@ -324,6 +326,13 @@ public:
 	Drum* drum;
 	OldDrumNameHead firstOldDrumName;
 
+	/// @return The record this row is bound to, as an address only (row publishing matches it with its entry).
+	[[nodiscard]] const deluge::project::DocNoteRow* record_address() const noexcept { return docNoteRow_.address(); }
+	/// @return The published record the render plays this row from, or nullptr (none taken yet).
+	[[nodiscard]] const deluge::project::DocNoteRow* played_record() const noexcept { return played_; }
+	/// @brief [render], or [interaction] with the render held off: the row plays @p record from now on.
+	void bind_played(const deluge::project::DocNoteRow* record) noexcept { played_ = record; }
+
 	/// @return The row's notes, to read: its record's when it is bound, else its own.
 	[[nodiscard]] const NoteVector& notes() const noexcept {
 		return docNoteRow_ != nullptr ? docNoteRow_->notes : unbound_notes_;
@@ -344,6 +353,9 @@ public:
 	/// notes and the scalars above). Bound at create/clone/load by InstrumentClip; null until bound, when the scalar
 	/// accessors fall back to the engine caches and the notes are the row's own.
 	NoteRowRecordLink docNoteRow_;
+	/// The published record the render plays this row from (deluge::model::RowPublishing): written by the render as it
+	/// takes a batch. A copy plays what its source played until its own clip's batch is taken.
+	const deluge::project::DocNoteRow* played_{nullptr};
 	uint32_t serial_{nextSerial()}; ///< See serial().
 	static uint32_t nextSerial();
 	/// @brief Bind the row to @p d, or (null) let go of its record. The notes move with the binding, in one section:

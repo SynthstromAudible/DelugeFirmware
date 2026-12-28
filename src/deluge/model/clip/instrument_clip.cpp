@@ -53,6 +53,7 @@
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/lane_target.h"
@@ -230,6 +231,7 @@ InstrumentClip::InstrumentClip(Song& song, bool initViewFromSong, uint32_t loade
 // You must call prepareForDestruction() before this, preferably by calling Song::deleteClipObject()
 // Will call audio routine!!! Necessary to avoid voice cuts, especially when switching song
 InstrumentClip::~InstrumentClip() {
+	delete played_rows.load(std::memory_order_acquire); // the render no longer reaches the clip
 
 	// Note: it's possible that we might be currentlyRecordingLinearly if we're being destructed because of a song-swap.
 	// That's ok. Whereas, for AudioClips, it's made sure that all linear recording is stopped first

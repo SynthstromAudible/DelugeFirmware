@@ -66,6 +66,7 @@
 #include "model/lane_owner.h"
 #include "model/mod_controllable/delay_type.h"
 #include "model/model_stack.h"
+#include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/project_bridge/arp_bridge.h"
 #include "model/project_bridge/chain_bridge.h"
@@ -286,6 +287,7 @@ Song::Song() {
 	project.drum_structure.by_id.on_written(&drumRecordWritten, this);
 	deluge::bridge::install_lane_access(*this);
 	deluge::bridge::install_row_access(*this);
+	deluge::model::install_row_publishing(*this);
 	g_retiredPendingAtLastConstruction.store(static_cast<int32_t>(AudioEngine::retiredPending()),
 	                                         std::memory_order_relaxed);
 	arrangementClipsMayLackInstances = false;

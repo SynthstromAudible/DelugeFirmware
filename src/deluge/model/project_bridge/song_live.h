@@ -5,6 +5,7 @@
 #include "model/fx/master_channel.h"
 #include "model/fx/song_stutter.h"
 #include "model/instrument/kit_reconciler.h"
+#include "model/note/row_publication.h"
 #include "model/project_bridge/clips.h"
 #include "model/project_bridge/media_pool.h"
 #include "model/song/output_pool.h"
@@ -39,4 +40,6 @@ struct SongLive {
 	deluge::model::UnlistedClips unlisted_clips;
 	/// What the clips stage has still to do after an Edit wrote the clip lists.
 	deluge::model::ClipStagePending clip_stage;
+	/// The instrument clips' rows as published to the render, and the clips whose rows changed since.
+	deluge::model::RowPublishing rows;
 };

@@ -125,6 +125,9 @@ public:
 	/// @brief @p noted runs before each row write a seam reaches. A copy of the song carries none.
 	/// @return The hook it replaces.
 	RowNoted on_row_noted(RowNoted noted) noexcept { return std::exchange(row_noted_.hook, noted); }
+	/// @brief @p changed runs whenever a row's record may have changed (RowsChanged). A copy of the song carries none.
+	/// @return The hook it replaces.
+	RowsChanged on_rows_changed(RowsChanged changed) noexcept { return std::exchange(rows_changed_.hook, changed); }
 
 	/// @brief A copy of @p clip's fields, none where the clip is gone: what an undo step holds, never the live record,
 	///        which the render writes in place (a take lengthening its clip).
@@ -253,12 +256,15 @@ public:
 private:
 	/// @brief The next identity: counts up for the whole run.
 	static uint64_t nextIdentity();
+	/// @brief Runs the rows-changed hook for @p row of @p clip (none: its row list).
+	void rows_changed(ClipId clip, std::optional<NoteRowId> row) const;
 
 	uint64_t identity_{nextIdentity()};
 	OwnHook<LaneAccess> lane_access_;
 	OwnHook<LaneNoted> lane_noted_;
 	OwnHook<RowAccess> row_access_;
 	OwnHook<RowNoted> row_noted_;
+	OwnHook<RowsChanged> rows_changed_;
 	OwnHook<ClipFieldsNoted> clip_fields_noted_;
 };
 
