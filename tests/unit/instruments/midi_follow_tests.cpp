@@ -110,12 +110,11 @@ TEST(MidiFollowTests, MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsA
 	STRCMP_EQUAL("", differences.c_str());
 }
 
-// Firmware bug: reading the mapping file gives every global parameter that shares a name with a sound parameter the
-// sound parameter's CC, as MidiFollow::readDefaultMappingsFromFile() goes on to the global parameters after it has
-// found a sound one. So once MIDIFollow.XML is on the card, the arp's CCs (and CC27, CC71, CC74, CC81 and CC82) move a
-// kit's and an audio clip's own parameters too, which they don't before the file is first written, and the global EQ's
-// CCs change.
-IGNORE_TEST(MidiFollowTests, MidiFollowsMappingFileLoadsBackEachGlobalMapping) {
+// Read back, the mapping file maps each CC to the global parameter it did, and each global parameter to its CC. A
+// parameter that's both a sound's and a kit's or an audio clip's own is listed once, and read back its CC maps both
+// (MidiFollow::readDefaultMappingsFromFile()), so the defaults map both too (MidiFollow::initDefaultMappings()): the
+// arp's CCs and CC27 reach a kit's and an audio clip's own parameters whether or not MIDIFollow.XML is on the card.
+TEST(MidiFollowTests, MidiFollowsMappingFileLoadsBackEachGlobalMapping) {
 	std::string differences;
 	{
 		MappingFileRoundTrip trip;

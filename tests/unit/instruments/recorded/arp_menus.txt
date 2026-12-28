@@ -27,16 +27,16 @@ drum swapProbability: 0 to 3: 0 to 257698035, CC112 8
 drum bassProbability: 0 to 3: 0 to 257698035, CC47 8
 drum glideProbability: 0 to 3: 0 to 257698035, CC113 8
 drum reverseProbability: 0 to 3: 0 to 257698035, CC36 8
-kit arpGate: 50 to 47: 2147483647 to 1889785567, none
+kit arpGate: 50 to 47: 2147483647 to 1889785567, CC50 120
 kit arpRate: 25 to 28: 0 to 257698012, CC51 72
-kit rhythm: 0 to 3: 0 to 257698035, none
-kit sequenceLength: 0 to 3: 0 to 257698035, none
-kit spreadGate: 0 to 3: 0 to 257698035, none
-kit spreadVelocity: 0 to 3: 0 to 257698035, none
-kit ratchetAmount: 0 to 3: 0 to 257698035, none
-kit ratchetProbability: 0 to 3: 0 to 257698035, none
-kit noteProbability: 50 to 47: 4294967295 to 4037269215, none
-kit swapProbability: 0 to 3: 0 to 257698035, none
-kit bassProbability: 0 to 3: 0 to 257698035, none
-kit glideProbability: 0 to 3: 0 to 257698035, none
-kit reverseProbability: 0 to 3: 0 to 257698035, none
+kit rhythm: 0 to 3: 0 to 257698035, CC42 8
+kit sequenceLength: 0 to 3: 0 to 257698035, CC43 8
+kit spreadGate: 0 to 3: 0 to 257698035, CC40 8
+kit spreadVelocity: 0 to 3: 0 to 257698035, CC37 8
+kit ratchetAmount: 0 to 3: 0 to 257698035, CC45 8
+kit ratchetProbability: 0 to 3: 0 to 257698035, CC49 8
+kit noteProbability: 50 to 47: 4294967295 to 4037269215, CC46 120
+kit swapProbability: 0 to 3: 0 to 257698035, CC112 8
+kit bassProbability: 0 to 3: 0 to 257698035, CC47 8
+kit glideProbability: 0 to 3: 0 to 257698035, CC113 8
+kit reverseProbability: 0 to 3: 0 to 257698035, CC36 8

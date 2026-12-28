@@ -352,6 +352,34 @@ void MidiFollow::initDefaultMappings() {
 	globalParamToCC[params::UNPATCHED_MOD_FX_OFFSET] = 18;
 	ccToGlobalParam[20] = params::UNPATCHED_STUTTER_RATE;
 	globalParamToCC[params::UNPATCHED_STUTTER_RATE] = 20;
+	ccToGlobalParam[27] = params::UNPATCHED_COMPRESSOR_THRESHOLD;
+	globalParamToCC[params::UNPATCHED_COMPRESSOR_THRESHOLD] = 27;
+	ccToGlobalParam[36] = params::UNPATCHED_REVERSE_PROBABILITY;
+	globalParamToCC[params::UNPATCHED_REVERSE_PROBABILITY] = 36;
+	ccToGlobalParam[37] = params::UNPATCHED_SPREAD_VELOCITY;
+	globalParamToCC[params::UNPATCHED_SPREAD_VELOCITY] = 37;
+	ccToGlobalParam[39] = params::UNPATCHED_ARP_SPREAD_OCTAVE;
+	globalParamToCC[params::UNPATCHED_ARP_SPREAD_OCTAVE] = 39;
+	ccToGlobalParam[40] = params::UNPATCHED_ARP_SPREAD_GATE;
+	globalParamToCC[params::UNPATCHED_ARP_SPREAD_GATE] = 40;
+	ccToGlobalParam[42] = params::UNPATCHED_ARP_RHYTHM;
+	globalParamToCC[params::UNPATCHED_ARP_RHYTHM] = 42;
+	ccToGlobalParam[43] = params::UNPATCHED_ARP_SEQUENCE_LENGTH;
+	globalParamToCC[params::UNPATCHED_ARP_SEQUENCE_LENGTH] = 43;
+	ccToGlobalParam[44] = params::UNPATCHED_ARP_CHORD_POLYPHONY;
+	globalParamToCC[params::UNPATCHED_ARP_CHORD_POLYPHONY] = 44;
+	ccToGlobalParam[45] = params::UNPATCHED_ARP_RATCHET_AMOUNT;
+	globalParamToCC[params::UNPATCHED_ARP_RATCHET_AMOUNT] = 45;
+	ccToGlobalParam[46] = params::UNPATCHED_NOTE_PROBABILITY;
+	globalParamToCC[params::UNPATCHED_NOTE_PROBABILITY] = 46;
+	ccToGlobalParam[47] = params::UNPATCHED_ARP_BASS_PROBABILITY;
+	globalParamToCC[params::UNPATCHED_ARP_BASS_PROBABILITY] = 47;
+	ccToGlobalParam[48] = params::UNPATCHED_ARP_CHORD_PROBABILITY;
+	globalParamToCC[params::UNPATCHED_ARP_CHORD_PROBABILITY] = 48;
+	ccToGlobalParam[49] = params::UNPATCHED_ARP_RATCHET_PROBABILITY;
+	globalParamToCC[params::UNPATCHED_ARP_RATCHET_PROBABILITY] = 49;
+	ccToGlobalParam[50] = params::UNPATCHED_ARP_GATE;
+	globalParamToCC[params::UNPATCHED_ARP_GATE] = 50;
 	ccToGlobalParam[51] = params::UNPATCHED_ARP_RATE;
 	globalParamToCC[params::UNPATCHED_ARP_RATE] = 51;
 	ccToGlobalParam[52] = params::UNPATCHED_DELAY_AMOUNT;
@@ -390,6 +418,10 @@ void MidiFollow::initDefaultMappings() {
 	globalParamToCC[params::UNPATCHED_REVERB_SEND_AMOUNT] = 91;
 	ccToGlobalParam[93] = params::UNPATCHED_MOD_FX_DEPTH;
 	globalParamToCC[params::UNPATCHED_MOD_FX_DEPTH] = 93;
+	ccToGlobalParam[112] = params::UNPATCHED_ARP_SWAP_PROBABILITY;
+	globalParamToCC[params::UNPATCHED_ARP_SWAP_PROBABILITY] = 112;
+	ccToGlobalParam[113] = params::UNPATCHED_ARP_GLIDE_PROBABILITY;
+	globalParamToCC[params::UNPATCHED_ARP_GLIDE_PROBABILITY] = 113;
 }
 
 /// checks to see if there is an active clip for the current context

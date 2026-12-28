@@ -331,7 +331,7 @@ is read where the firmware sends it, the MIDI DIN port's buffer (`midi_out.h`).
 
 | Test | Shows |
 | --- | --- |
-| `EachMidiFollowCCRendersAsRecorded` | Each CC MIDI Follow maps by default, sent on its channel to a synth, a kit's drum, a kit with affect-entire and an audio output, reaches its parameter there and renders as recorded at CC 0, 1, 64, 126 and 127. The kit and audio output reach only the arp's rate of the arp's, as only it is mapped globally |
+| `EachMidiFollowCCRendersAsRecorded` | Each CC MIDI Follow maps by default, sent on its channel to a synth, a kit's drum, a kit with affect-entire and an audio output, reaches its parameter there and renders as recorded at CC 0, 1, 64, 126 and 127. The kit and audio output reach their own arp parameters on the same CCs as a sound's, and their arp rate on its own |
 | `MidiFollowFeedbackSendsEachParameterOnItsCC` | Each parameter MIDI Follow maps, set by its CC, is sent back on it at its value as recorded, all of them when feedback resends everything, then only an automated one's, the arp gate's or, globally, the arp rate's, as automation's feedback sends |
 | `EachArpMenuEditsItsParameterAndUndoes` | Each arp menu shown for each owner edits its parameter, renders as recorded, sends MIDI Follow's feedback on its CC, and undoes to what it was |
 | `EachArpParametersAutomationPlaysIntoTheArpeggiator` | Each arp parameter automated from the loop's start and half way renders as recorded at each, where playback is put (`ParamManager::setPlayPos()`) |
@@ -370,7 +370,7 @@ the instrument input tests.
 | Test | Shows |
 | --- | --- |
 | `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the sound parameter it did, and the kit's arp rate's CC to it |
-| `MidiFollowsMappingFileLoadsBackEachGlobalMapping` (ignored) | Firmware bug: read back, the file also maps each global parameter sharing a sound parameter's name to that one's CC (`MidiFollow::readDefaultMappingsFromFile()`) |
+| `MidiFollowsMappingFileLoadsBackEachGlobalMapping` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the global parameter it did, and each to its CC: the defaults map a parameter both collections have to both on its one CC, as the file does |
 | `MidiFollowsDefaultMappingsAgreeEachWay` | MIDI Follow's default mappings agree each way: each CC's parameter has that CC, and each parameter's CC maps to it (`MidiFollow::initDefaultMappings()`), for the sound's and the global parameters |
 
 ## The sound editor's setup

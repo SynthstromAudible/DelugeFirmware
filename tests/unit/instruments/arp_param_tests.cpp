@@ -295,8 +295,8 @@ TEST(ArpParamTests, ARandomizerMenuIsShownByTheArpOfTheSoundItsOpenedFor) {
 
 // Each CC MIDI Follow maps by default, sent to a synth, a kit's drum, a kit with affect-entire and an audio output on
 // MIDI Follow's channel, reaches the parameter it's mapped to there (MidiFollow::handleReceivedCC()), which renders as
-// recorded at each value: the arp's parameters among them, the kit's and the audio output's arp rate the only ones of
-// the arp a global context reaches.
+// recorded at each value: the arp's parameters among them. A kit and an audio output reach their own arp parameters
+// on the same CCs as a sound's, and their arp rate on its own.
 TEST(ArpParamTests, EachMidiFollowCCRendersAsRecorded) {
 	Recording recording("midi_follow_ccs.txt");
 	for (Where where : kFollowed) {
