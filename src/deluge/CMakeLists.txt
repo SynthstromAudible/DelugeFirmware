@@ -10,8 +10,8 @@ file(GLOB_RECURSE deluge_SOURCES CONFIGURE_DEPENDS
 # their spec only (tests/unit/deluge/bench); the PMU counters program CP15, which only the device has.
 list(FILTER deluge_SOURCES EXCLUDE REGEX .*/bench/.*)
 list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/app_bench.cpp)
-# The streaming benchmark (bench/stream_bench.h) runs only on a device build with DELUGE_STREAM_BENCH. Every device build
-# compiles its driver, one of the SDRAM sources, as Robin's does: it is code only with DELUGE_STREAM_BENCH.
+# The streaming benchmark (bench/stream_bench.h) runs only on a device build with DELUGE_STREAM_BENCH. Every device
+# build compiles its driver, an SDRAM source, as the Robin build does; it is code only with DELUGE_STREAM_BENCH.
 set(_stream_bench_on FALSE)
 if(NOT DELUGE_HOST)
   list(APPEND deluge_SOURCES ${CMAKE_CURRENT_LIST_DIR}/bench/stream_bench.cpp)

@@ -9,8 +9,8 @@ deps = ["serialization"]
 link_deps = ["scenes", "views_grid"]
 
 [library.deluge_app.when.device]
-# The stream bench's driver is code only in a stream-bench image (bench/stream_bench.cpp), and is one of the SDRAM
-# sources the exclude hands to deluge_app_gui.
+# The stream bench's driver, listed so the SDRAM exclude below has it to take away: deluge_app_gui compiles it from
+# sdram_sources.txt, and it is code only in a stream-bench image.
 sources = ["bench/stream_bench.cpp"]
 exclude = ["@sdram_sources.txt"]
 link_deps = ["deluge_app_gui"]
