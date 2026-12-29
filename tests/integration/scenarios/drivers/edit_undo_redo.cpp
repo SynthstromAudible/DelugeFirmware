@@ -245,8 +245,6 @@
 #include "project/while_recording.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
-#include "serialization/schema/extras.h"
-#include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/lane_values.h"
 #include "ui/controls/facts.h"
@@ -264,6 +262,8 @@
 import deluge.music.core;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.

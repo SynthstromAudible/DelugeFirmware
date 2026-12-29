@@ -95,13 +95,13 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/target.h"
 #include <etl/string.h>
 import std.compat;
+import deluge.serialization.value;
 
 using namespace deluge::log::literals;
 using deluge::gui::ui_log;

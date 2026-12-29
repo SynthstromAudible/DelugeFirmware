@@ -21,4 +21,4 @@ include_dirs = [
     "../../../../../tests/support/mocks",
     "../../../../../src/storage/stream/include",
 ]
-deps = ["dsp_fp", "gfx_oled", "instruments_classic_public"]
+deps = ["dsp_fp", "gfx_oled", "instruments_classic_public", "serialization"]

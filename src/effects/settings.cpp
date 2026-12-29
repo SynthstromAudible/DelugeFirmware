@@ -23,10 +23,10 @@
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.serialization.value;
 
 namespace deluge::effects {
 

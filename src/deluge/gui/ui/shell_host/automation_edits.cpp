@@ -62,7 +62,6 @@
 #include "project/interpolation.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -79,6 +78,7 @@ import std.compat;
 
 import deluge.base.text.number_format;
 import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 namespace deluge::gui::shell_host::automation {
 

@@ -19,9 +19,9 @@
 
 #include "effects/state.h"
 #include "plugin/plugin.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::effects {
 

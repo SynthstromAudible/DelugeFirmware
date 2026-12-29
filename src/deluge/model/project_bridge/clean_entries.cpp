@@ -29,13 +29,10 @@
 #include "model/fx/effects_binding.h"
 #include "model/project_bridge/chain_bridge.h"
 #include "project/fx_chain.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.schema;
 
 using namespace deluge::site::literals;
 

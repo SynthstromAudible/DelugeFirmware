@@ -12,4 +12,4 @@ include_dirs = [
     "../../../../../../tests/support/mocks",
 ]
 defines = ["IN_UNIT_TESTS=1"]
-deps = ["gfx_oled", "instruments_classic_public"]
+deps = ["gfx_oled", "instruments_classic_public", "serialization"]

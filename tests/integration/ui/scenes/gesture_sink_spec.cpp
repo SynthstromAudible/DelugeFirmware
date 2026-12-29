@@ -11,7 +11,6 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/sample_marker.h"
-#include "serialization/value.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -48,6 +47,8 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::instruments::classic::state::SourceRange;

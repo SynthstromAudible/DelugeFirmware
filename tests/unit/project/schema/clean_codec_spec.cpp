@@ -13,8 +13,6 @@
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/schema/report.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/preset_document_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -33,6 +31,9 @@
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::serialization::parse_json;

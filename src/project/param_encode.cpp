@@ -26,9 +26,9 @@
 #include "project/expression_names.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 namespace deluge::project {

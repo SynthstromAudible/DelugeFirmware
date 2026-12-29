@@ -29,9 +29,9 @@
 #include "project/baselines.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

@@ -9,7 +9,6 @@
 #include "instruments/classic/state_access.h"
 #include "model/drum/midi_drum.h"
 #include "plugin/types/interpolation_mode.h"
-#include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -43,6 +42,7 @@
 
 import deluge.instruments.classic.state;
 
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
 namespace nodes = deluge::ui::scenes::menu::nodes;

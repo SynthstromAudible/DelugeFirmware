@@ -11,7 +11,6 @@
 #include "plugin/types/param.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
-#include "serialization/value.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -53,6 +52,7 @@
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
 
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::Target;
 using deluge::ui::scenes::menu::MenuContext;

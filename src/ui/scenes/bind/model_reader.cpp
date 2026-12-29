@@ -5,10 +5,10 @@
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
 #include "project/song.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/ports.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind {
 

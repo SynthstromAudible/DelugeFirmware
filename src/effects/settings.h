@@ -23,9 +23,9 @@
 #include "plugin/types/setting.h"
 #include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::effects {
 

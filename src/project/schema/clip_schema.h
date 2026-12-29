@@ -21,12 +21,9 @@
 #include "project/schema/values_schema.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/function_ref.h"
-#include "serialization/schema/typed_ops.h"
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

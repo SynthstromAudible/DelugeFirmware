@@ -5,6 +5,7 @@
 only = ["app", "app-asan", "app-cov", "app-tsan", "firmware", "firmware-dev", "firmware-debug"]
 use = ["app_code"]
 sources = ["**/*.cpp", "**/*.c", "bench/app_bench.cpp"]
+deps = ["serialization"]
 link_deps = ["scenes", "views_grid"]
 
 [library.deluge_app.when.device]

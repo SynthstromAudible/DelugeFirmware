@@ -9,7 +9,6 @@
 #include "project/setting_group.h"
 #include "project/song.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
@@ -43,6 +42,7 @@ import deluge.ui.l10n.id;
 import deluge.ui.gfx.grid.tween;
 import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::marker {
 

@@ -3,7 +3,6 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
-#include "serialization/value.h"
 #include "support/record_state.h"
 
 #include <optional>
@@ -14,6 +13,7 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.state;
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::SettingKind;

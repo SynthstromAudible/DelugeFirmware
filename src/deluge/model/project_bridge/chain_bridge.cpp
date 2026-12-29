@@ -41,10 +41,10 @@
 #include "project/chain_writer.h"
 #include "project/fx_chain.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

@@ -50,7 +50,6 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
-#include "serialization/value.h"
 #include "storage/audio/async_sample_load.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/latest_sample_load.h"
@@ -66,6 +65,7 @@ import std.compat;
 import deluge.base.text.number_format;
 import deluge.base.contract;
 import deluge.instruments.classic.state;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

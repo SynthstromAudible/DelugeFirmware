@@ -6,7 +6,6 @@
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
 #include "ui/controls/board.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/page.h"
@@ -33,6 +32,8 @@
 #include <variant>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge;
 using ui::controls::Board;

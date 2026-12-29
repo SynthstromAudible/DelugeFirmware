@@ -28,7 +28,6 @@
 #include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
-#include "serialization/value.h"
 #include "storage/document_format.h"
 
 #include <cstdint>
@@ -39,6 +38,7 @@
 #include <vector>
 
 import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 namespace {
 

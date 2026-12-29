@@ -21,4 +21,5 @@ deps = [
     "deluge_ui_l10n",
     "text",
     "instruments_classic_public",
+    "serialization",
 ]

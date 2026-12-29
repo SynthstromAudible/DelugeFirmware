@@ -23,8 +23,8 @@
 #include "project/parts.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-#include "serialization/schema/extras.h"
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project {
 

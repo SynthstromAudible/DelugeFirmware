@@ -24,8 +24,8 @@
 #include "effects/state.h"
 #include "plugin/plugin.h"
 #include "plugin/types/plugin_id.h"
-#include "serialization/value.h"
 import std;
+import deluge.serialization.value;
 
 namespace deluge::effects {
 

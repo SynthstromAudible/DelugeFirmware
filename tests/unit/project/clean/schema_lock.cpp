@@ -8,9 +8,6 @@
 #include "project/schema/midi_settings_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_schema.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/dump.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <array>
@@ -19,6 +16,9 @@
 #include <span>
 #include <string>
 #include <string_view>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace {
 

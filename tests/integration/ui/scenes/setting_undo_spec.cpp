@@ -38,7 +38,6 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
-#include "serialization/value.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
@@ -63,6 +62,7 @@
 
 import deluge.instruments.classic.state;
 
+import deluge.serialization.value;
 namespace spec = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
 using deluge::effects::DelayType;

@@ -17,13 +17,12 @@
 
 module;
 
-#include "serialization/value.h"
-
 /// @file
 /// @brief A modern row sound's tone (its shaper kind and filter/amp path) in its saved state.
 export module deluge.instruments.modern.codec:tone;
 
 import deluge.instruments.modern.audio.pool;
+import deluge.serialization.value;
 
 export namespace deluge::instruments::modern::codec {
 

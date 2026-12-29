@@ -10,7 +10,6 @@
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
 #include "support/sound_matrix.h"
@@ -26,6 +25,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::instruments::classic::state::SourceRange;

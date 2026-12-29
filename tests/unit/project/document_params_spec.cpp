@@ -13,7 +13,6 @@
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/optional_printer.h"
 #include "support/printers/param_state_printer.h"
@@ -37,6 +36,7 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.params;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 namespace classic = deluge::instruments::classic;

@@ -29,7 +29,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
-#include "serialization/value.h"
 #include "storage/DX7Cartridge.h"
 #include "ui/scenes/bind/target.h"
 #include "util/notify.h"
@@ -45,6 +44,7 @@ import std.compat;
 import deluge.midi.device_id;
 import deluge.base.text.number_format;
 import deluge.instruments.classic.state;
+import deluge.serialization.value;
 
 using deluge::storage::browse::dxCartridgeBank;
 using deluge::storage::browse::loadDxProgram;

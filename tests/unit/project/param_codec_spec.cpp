@@ -12,9 +12,7 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/timeline_limits.h"
-#include "serialization/firmware_version.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -24,6 +22,8 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.params;
+import deluge.serialization.version;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::project;

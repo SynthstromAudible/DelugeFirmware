@@ -25,7 +25,7 @@
 #include "project/midi_settings.h"
 #include "project/midi_settings_projection.h"
 #include "project/schema/midi_settings_schema.h"
-#include "serialization/schema/codec.h"
+#include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 #include "support/printers/param_target_printer.h"
 

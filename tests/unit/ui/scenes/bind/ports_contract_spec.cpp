@@ -13,7 +13,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/track_kind.h"
-#include "serialization/value.h"
 #include "support/printers/bind_addresses_printer.h"
 #include "support/printers/controls_printer.h"
 #include "support/printers/learn_input_printer.h"
@@ -57,6 +56,7 @@
 #include <cppspec.hpp>
 
 import deluge.midi.device_id;
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes::bind;
 using device_path = deluge::project::device_path;

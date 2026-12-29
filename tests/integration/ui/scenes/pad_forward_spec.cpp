@@ -56,7 +56,6 @@
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound_instrument.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/browser/browser_kind.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -119,6 +118,7 @@
 import deluge.ui.gfx.color;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 using deluge::ui::gfx::Color;
 

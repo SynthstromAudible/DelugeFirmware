@@ -47,14 +47,14 @@
 #include "project/main_keys.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
-#include "serialization/schema/extras.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h"
 
 import std.compat;
 import deluge.instruments.classic.patch;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 namespace deluge::model {

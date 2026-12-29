@@ -21,10 +21,10 @@
 #include "plugin/plugin.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
-#include "serialization/firmware_version.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 namespace deluge::instruments::classic {
 

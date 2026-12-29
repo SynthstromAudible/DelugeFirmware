@@ -21,11 +21,12 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/plugin.h"
+#include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 /// @file
 /// @brief What every slot kind shares: its param values (the host keeps them, so a kind's state holds only its code

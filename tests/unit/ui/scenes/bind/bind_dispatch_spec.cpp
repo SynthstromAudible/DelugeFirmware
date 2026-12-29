@@ -7,7 +7,6 @@
 #include "project/device_settings.h"
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "support/model_fixture.h"
 #include "support/record_state.h"
 #include "ui/scenes/bind/dispatch.h"
@@ -28,6 +27,7 @@
 #include <cppspec.hpp>
 
 import deluge.ui.l10n.id;
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes::bind;
 using deluge::instruments::classic::OscType;

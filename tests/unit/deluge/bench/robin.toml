@@ -25,4 +25,4 @@ support = [
     "*_host.cpp",
 ]
 include_dirs = ["../../../../src/deluge", "../../../../src"]
-deps = ["dsp_fp", "dsp_closure", "argon", "neon", "instruments_modern_audio"]
+deps = ["dsp_fp", "dsp_closure", "argon", "neon", "instruments_modern_audio", "serialization"]

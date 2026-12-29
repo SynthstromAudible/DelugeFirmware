@@ -1,9 +1,8 @@
 #include "serialization/write_json.h"
-#include "serialization/schema/json_writer.h"
-#include "serialization/sink.h"
-#include "serialization/value.h"
 
 import std;
+import deluge.serialization.json;
+import deluge.serialization.value;
 
 namespace deluge::serialization {
 

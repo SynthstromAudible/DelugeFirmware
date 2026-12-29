@@ -20,7 +20,6 @@
 #include "plugin/types/param.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
@@ -120,6 +119,7 @@ import deluge.ui.gfx.oled.icons;
 import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n;
 import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

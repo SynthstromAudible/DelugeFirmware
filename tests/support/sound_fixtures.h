@@ -20,10 +20,11 @@
 #include "instruments/classic/words.h"
 #include "model/edits/setting_edit.h"
 #include "processing/sound/sound.h"
-#include "serialization/value.h"
 
 #include <cstdint>
 #include <string>
+
+import deluge.serialization.value;
 
 namespace deluge::test {
 

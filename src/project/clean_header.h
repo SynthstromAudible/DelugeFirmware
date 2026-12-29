@@ -20,20 +20,12 @@
 /// @brief The clean documents' header: `{"deluge": {"kind", "schema", "firmware"}, "<kind>": body}`, shared by songs,
 ///        presets and the MIDI settings.
 
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/json_codec.h"
-#include "serialization/schema/json_reader.h"
-#include "serialization/schema/json_writer.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-#include "serialization/sink.h"
-#include "serialization/source.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.json;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

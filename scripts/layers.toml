@@ -648,6 +648,29 @@ pattern = '^serialization/'
 transitive = false
 reason = "the render tier reads the state, it never saves or loads it: a row's save and load are the instrument's codec"
 
+# serialization's modules are the stable core. The legacy readers (the XML parser, the tree helpers, the whole-document
+# JSON parse and write, the Value reader, writer and codec) are headers save-format steps B and C delete, so no unit of
+# the core names them, directly or through another header. The bridge files are the legacy tree form itself, and the
+# walk's Value-form plugin read (removed by C), in the two units that hold it.
+[[rule]]
+name = "serialization-modules-no-legacy"
+files = ["src/serialization/*.cppm", "src/serialization/{value,schema,json,version}/**"]
+exclude = [
+    "src/serialization/schema/value_{reader,writer}.{h,cpp}",
+    "src/serialization/schema/value_codec.h",
+    "src/serialization/schema/{traversal,plugin_node}.cpp",
+]
+pattern = '^serialization/(parse_xml|tree|parse_json|write_json|schema/value_(reader|writer|codec))\.h$'
+transitive = true
+reason = "the stable core never names what the save format's B and C delete"
+
+[[rule]]
+name = "serialization-walk-tree-form-only"
+files = ["src/serialization/schema/{traversal,plugin_node}.cpp"]
+pattern = '^serialization/(parse_xml|tree|parse_json|write_json|schema/value_(writer|codec))\.h$'
+transitive = true
+reason = "the walk keeps only the Value reader, for the tree-form plugin read that C removes"
+
 [[rule]]
 name = "notify-is-leaf"
 files = ["src/base/notify/**"]

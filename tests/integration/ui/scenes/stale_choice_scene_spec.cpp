@@ -5,7 +5,6 @@
 #include "gui/ui/menu_view_of.h"
 #include "instruments/classic/state_access.h"
 #include "libdeluge/control_surface.h"
-#include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -39,6 +38,7 @@
 
 import deluge.instruments.classic.types;
 
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 using deluge::instruments::classic::PolyphonyMode;
 using deluge::ui::scenes::menu::MenuContext;

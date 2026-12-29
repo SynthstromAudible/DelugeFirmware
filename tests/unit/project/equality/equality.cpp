@@ -35,7 +35,6 @@
 #include "project/timeline_limits.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <algorithm>
@@ -51,6 +50,7 @@
 #include <utility>
 #include <vector>
 import deluge.base.contract;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

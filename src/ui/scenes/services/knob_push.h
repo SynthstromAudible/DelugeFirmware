@@ -7,7 +7,6 @@
 #include "effects/state.h"
 #include "project/controller_mapping.h"
 #include "project/song.h"
-#include "serialization/value.h"
 #include "ui/controls/board.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_assignment.h"
@@ -19,6 +18,7 @@
 #include "ui/scenes/services/param_names.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::services {
 

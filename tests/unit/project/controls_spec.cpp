@@ -11,12 +11,12 @@
 #include <string_view>
 #include <vector>
 
-#include "serialization/value.h"
 #include "support/printers/param_target_printer.h"
 
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.params;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::project;

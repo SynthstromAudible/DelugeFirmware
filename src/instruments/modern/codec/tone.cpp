@@ -18,12 +18,12 @@
 module;
 
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 module deluge.instruments.modern.codec;
 
 import std.compat;
 import deluge.instruments.modern.audio.pool;
+import deluge.serialization.value;
 
 namespace deluge::instruments::modern::codec {
 

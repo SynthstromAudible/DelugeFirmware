@@ -11,7 +11,6 @@
 #include "plugin/types/placement.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/resource.h"
-#include "serialization/value.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +20,8 @@
 #include <string_view>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 namespace {
 

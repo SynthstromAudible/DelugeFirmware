@@ -17,12 +17,13 @@
 
 #pragma once
 
-#include "serialization/semver.h"
 #include "support/printers/expected_printer.h"
 
 #include <expected>
 #include <format>
 #include <ostream>
+
+import deluge.serialization.version;
 
 /// @file
 /// @brief Prints a semantic version and a parse's result in a failed CppSpec comparison.

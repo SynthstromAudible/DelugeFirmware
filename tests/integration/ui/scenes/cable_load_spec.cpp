@@ -6,7 +6,6 @@
 #include "model/project_bridge/cable_bridge.h"
 #include "modulation/patch/patch_cable_set.h"
 
-#include "serialization/value.h"
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
@@ -19,6 +18,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.serialization.value;
 
 namespace spec = deluge::ui::scenes::spec;
 

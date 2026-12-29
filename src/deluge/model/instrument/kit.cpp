@@ -79,7 +79,6 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "serialization/value.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
@@ -91,6 +90,7 @@ import std.compat;
 import deluge.base.text.ascii;
 import deluge.midi.protocol;
 import deluge.base.contract;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;

@@ -8,7 +8,7 @@
 /// engine's arp with the follow-ups its menu runs. An owner outside the song (a clip being built) takes the value
 /// through the projection alone.
 
-#include "serialization/value.h"
+import deluge.serialization.value;
 
 import std.compat;
 

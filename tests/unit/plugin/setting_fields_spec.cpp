@@ -21,10 +21,7 @@
 #include "plugin/sync_codec.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-#include "serialization/schema/codec.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/value.h"
+#include "serialization/schema/value_codec.h"
 #include "support/printers/value_printer.h"
 
 #include <array>
@@ -32,6 +29,9 @@
 #include <string_view>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace {
 

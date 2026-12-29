@@ -21,7 +21,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/page.h"
@@ -46,6 +45,7 @@ import deluge.base.text.number_format;
 import deluge.ui.l10n;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::services {
 

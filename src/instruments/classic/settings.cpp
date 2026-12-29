@@ -33,10 +33,10 @@
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.instruments.classic.state;
+import deluge.serialization.value;
 
 namespace deluge::instruments::classic {
 

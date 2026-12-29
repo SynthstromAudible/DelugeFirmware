@@ -26,10 +26,10 @@
 #include "project/lane_write_scope.h"
 #include "project/param_automation.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "util/notify.h"
 import std.compat;
 import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 namespace deluge::bridge {
 

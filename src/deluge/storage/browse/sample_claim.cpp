@@ -60,11 +60,11 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include "serialization/value.h"
 #include <string.h>
 
 import std.compat;
 import deluge.instruments.classic.state;
+import deluge.serialization.value;
 
 using deluge::model::SoundTarget;
 

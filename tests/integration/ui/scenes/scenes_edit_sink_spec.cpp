@@ -18,7 +18,6 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -74,7 +73,6 @@
 #include "project/param_address.h"
 #include "project/record_store.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -88,6 +86,7 @@
 import deluge.instruments.classic.state;
 import deluge.instruments.classic.params;
 
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;
 using deluge::ui::scenes::bind::Target;

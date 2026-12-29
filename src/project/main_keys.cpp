@@ -16,11 +16,11 @@
  */
 
 #include "project/main_keys.h"
-#include "serialization/schema/extras.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

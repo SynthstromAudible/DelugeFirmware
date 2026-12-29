@@ -17,7 +17,6 @@
 #include "libdeluge/control_surface.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
 
 #include "gui/ui/menu_view_of.h"
 #include "project/device_settings.h"
@@ -74,7 +73,6 @@
 #include <utility>
 #include <vector>
 
-#include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
@@ -90,6 +88,7 @@
 #include "unit/ui/gfx/support/golden.h"
 import deluge.base.containers.fixed_vector;
 import deluge.ui.l10n;
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;

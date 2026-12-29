@@ -2,9 +2,9 @@
 
 #include "project/instrument_slot.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

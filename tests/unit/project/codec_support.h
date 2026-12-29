@@ -5,9 +5,10 @@
 
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 
 #include <string_view>
+
+import deluge.serialization.value;
 
 namespace deluge::project::test {
 

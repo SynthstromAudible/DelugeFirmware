@@ -3,7 +3,6 @@
 #include "plugin/types/param.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "support/printers/cable_route_printer.h"
 
 #include <cstddef>
@@ -19,6 +18,7 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.params;
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using namespace deluge::instruments::classic::params;

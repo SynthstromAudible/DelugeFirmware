@@ -10,7 +10,7 @@ support = [
     "../../../src/deluge/processing/metronome/metronome.cpp",
 ]
 include_dirs = ["../../../src/deluge", "../../../src", "../../../include"]
-deps = ["synth", "dsp_fp", "dsp_closure", "gfx_oled", "instruments_classic_public", "argon", "neon", "synth_engine", "synth_source", "synth_voice", "host_memory"]
+deps = ["synth", "dsp_fp", "dsp_closure", "gfx_oled", "instruments_classic_public", "argon", "neon", "synth_engine", "synth_source", "synth_voice", "host_memory", "serialization"]
 host_sources = [
     "triangle_distribution_spec.cpp",
     "reference_mi_drums_spec.cpp",

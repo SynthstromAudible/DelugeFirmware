@@ -445,7 +445,7 @@ DELUGE_STUB_RET(stub_laneAddressOf, "_ZN6deluge6bridge13laneAddressOfER4DrumR4So
                 std::optional<deluge::project::LaneAddress>, std::nullopt)
 DELUGE_STUB_RET(stub_applyLaneSetting,
                 "_ZN6deluge6bridge16applyLaneSettingER4DrumSt17basic_string_viewIcSt11char_traitsIcEERKNS_"
-                "13serialization5ValueE",
+                "13serializationW6delugeW13serializationW5value5ValueE",
                 Error, Error::NONE)
 DELUGE_STUB_DATA(stub_setSettingVtable, "_ZTVN6deluge5edits10SetSettingE", 64)
 // No setting group's table: a lane name the slicer gives its drums is refused before the drum, as the drum's own

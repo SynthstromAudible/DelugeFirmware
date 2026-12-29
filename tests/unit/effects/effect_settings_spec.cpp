@@ -5,7 +5,6 @@
 #include "plugin/types/setting.h"
 #include "plugin/types/setting_units.h"
 #include "plugin/types/sync.h"
-#include "serialization/value.h"
 #include "support/printers/value_printer.h"
 
 #include <cstdint>
@@ -15,6 +14,7 @@
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.serialization.value;
 
 using namespace deluge::effects;
 using deluge::serialization::Value;

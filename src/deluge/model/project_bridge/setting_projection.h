@@ -15,9 +15,9 @@
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 
 import std;
+import deluge.serialization.value;
 
 class ArpeggiatorSettings;
 class AudioClip;

@@ -7,12 +7,10 @@
 #include "project/controller_mapping.h"
 #include "project/document.h"
 #include "project/preset_document.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/writer.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

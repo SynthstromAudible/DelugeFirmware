@@ -1,7 +1,6 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
-#include "serialization/value.h"
 #include "support/sound_matrix.h"
 
 #include <cstdint>
@@ -11,6 +10,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

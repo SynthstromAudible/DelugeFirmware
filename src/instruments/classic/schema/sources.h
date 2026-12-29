@@ -29,22 +29,13 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-#include "serialization/schema/containers.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/hex_bytes.h"
-#include "serialization/schema/raw_word.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 #include "synth/engines/engine_table.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
+import deluge.serialization.schema;
 
 namespace deluge::instruments::classic::schema::detail {
 

@@ -11,12 +11,12 @@
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 class Edit;

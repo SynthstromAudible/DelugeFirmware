@@ -21,10 +21,10 @@
 #include "model/fx/effects_owner.h"
 #include "project/controller_mapping.h"
 #include "project/main_keys.h"
-#include "serialization/schema/extras.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 class ArpeggiatorSettings;
 class Deserializer;

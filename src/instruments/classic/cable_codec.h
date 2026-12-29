@@ -19,9 +19,9 @@
 
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 // Transitional, removed by B: the cables' hand codec on Value, for the legacy load and save of main's files.
 

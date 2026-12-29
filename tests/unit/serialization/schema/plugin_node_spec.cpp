@@ -16,17 +16,10 @@
  */
 
 #include "allocation_count.h"
-#include "serialization/schema/plugin_node.h"
 
 #include "serialization/parse_json.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-#include "serialization/value.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 
@@ -39,7 +32,11 @@
 #include <utility>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using deluge::serialization::test::allocations;
 
@@ -203,4 +200,18 @@ describe plugin_node("a plugin node in stream", ${
 });
 // clang-format on
 
-CPPSPEC_SPEC(plugin_node);
+// clang-format off
+describe plugin_node_tree("a plugin node read from a tree", ${
+	it("reads a tree's version and tick magnitude as decimal text, text that does not parse as 0", _ {
+		const Value node = json(R"({"version": "2", "tickMagnitude": "three", "entries": {"x": 4}})");
+		const std::optional<PluginNode> read = read_plugin_node(node);
+		expect(read.transform(&PluginNode::version)).to_equal(std::optional<uint32_t>{2});
+		expect(read.transform(&PluginNode::tick_magnitude)).to_equal(std::optional<int32_t>{0});
+		expect(read_plugin_node(json(R"({"version": 2, "tickMagnitude": [3], "entries": {"x": 4}})")))
+		    .not_().to_have_value();
+		expect(read_plugin_node(json(R"({"tickMagnitude": 3, "entries": {"x": 4}})"))).not_().to_have_value();
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(plugin_node_spec, plugin_node, plugin_node_tree)

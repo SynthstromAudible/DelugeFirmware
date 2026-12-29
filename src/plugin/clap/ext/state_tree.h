@@ -18,9 +18,10 @@
 #pragma once
 
 #include "plugin/plugin.h"
-#include "serialization/value.h"
 
 #include <clap/plugin.h>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief deluge.state-tree: an instrument's state as the song file's tree. It passes C++ objects, so only an

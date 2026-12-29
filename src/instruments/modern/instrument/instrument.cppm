@@ -31,7 +31,6 @@ module;
 #include "plugin/types/param.h"
 #include "plugin/types/param_mapping.h"
 #include "plugin/types/plugin_id.h"
-#include "serialization/value.h"
 
 /// @file
 /// @brief The modern instrument: layers of engine rows, each playing its voices in a pool the instrument
@@ -46,6 +45,7 @@ import deluge.instruments.modern.audio.pool;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
+import deluge.serialization.value;
 
 namespace deluge::instruments::modern::instrument {
 

@@ -11,12 +11,12 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
-#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.base.text.ascii;
+import deluge.serialization.version;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 namespace deluge::project {

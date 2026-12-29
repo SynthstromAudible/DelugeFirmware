@@ -24,7 +24,6 @@
 #include "instruments/classic/cables.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 #include <array>
 #include <cstddef>
@@ -35,6 +34,7 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.params;
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

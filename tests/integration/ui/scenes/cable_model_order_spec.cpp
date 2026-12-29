@@ -36,7 +36,6 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <bitset>
@@ -53,6 +52,7 @@
 
 import deluge.instruments.classic.patch;
 
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 namespace params = deluge::modulation::params;
 using deluge::instruments::classic::patch::CablePolarity;

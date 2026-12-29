@@ -22,13 +22,10 @@
 #include "project/param_automation.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/topology/ids.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 struct DocBaselines;

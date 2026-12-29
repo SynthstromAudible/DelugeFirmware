@@ -11,4 +11,6 @@ sources = ["pool.cppm", "pool/*.cppm", "rows.cppm", "rows/*.cppm", "rows/*.cpp",
     "layers/*.cpp"]
 # numeric: the plugin types' param mapping header, which the rows include, imports fixed_point.
 deps = ["dsp_core", "dsp_vector", "dsp_drivers", "dsp_fp", "contract", "plugin_types", "text", "numeric", "effects",
-    "instruments_modern_state", "instruments_modern_matrix"]
+    "instruments_modern_state", "instruments_modern_matrix",
+    "serialization",
+]

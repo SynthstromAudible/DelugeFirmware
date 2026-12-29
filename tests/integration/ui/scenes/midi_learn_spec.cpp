@@ -143,7 +143,6 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
 #include "support/current_song.h"
 #include "support/menu_context.h"
 #include "ui/widgets/core/led_frame.h"
@@ -166,6 +165,7 @@ import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.protocol;
 import deluge.instruments.classic.patch;
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::services::GlobalControls;

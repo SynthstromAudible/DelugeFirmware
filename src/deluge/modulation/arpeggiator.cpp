@@ -29,7 +29,6 @@
 #include "plugin/types/sync.h"
 #include "project/arp_record.h"
 #include "project/topology/ids.h"
-#include "serialization/firmware_version.h"
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "synth/matrix/param_format.h"
@@ -46,6 +45,7 @@ import deluge.music.core;
 #define MIN_MPE_MODULATED_VELOCITY 10
 import deluge.dsp.core;
 import deluge.dsp.fixed.curves;
+import deluge.serialization.version;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::log::literals;
