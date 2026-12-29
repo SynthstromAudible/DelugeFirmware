@@ -22,11 +22,11 @@ namespace keos {
 /// ranges. The Deluge glue maps resolved param values into these; the host tests fill them directly.
 struct KeosParams {
 	// Oscillator 1: a wavetable morph position, an octave, a level, a phase start and a pan
-	uint8_t o1_shape; // 0..255: the ladder's position (32 tables, 8 morph steps each)
-	int8_t o1_octave; // -2 .. +2
-	uint8_t o1_level; // 0..127
-	uint8_t o1_phase; // 0..255: the note starts 0..360 degrees in
-	uint8_t o1_pan;   // 0..127, 64 the centre
+	uint16_t o1_shape; // 0..511: the ladder's position (64 tables, 8 morph steps each)
+	int8_t o1_octave;  // -2 .. +2
+	uint8_t o1_level;  // 0..127
+	uint8_t o1_phase;  // 0..255: the note starts 0..360 degrees in
+	uint8_t o1_pan;    // 0..127, 64 the centre
 	// Oscillator 1's character, before the sum: folded, driven, ring-modulated
 	uint8_t o1_fold;    // 0..127 (0 off)
 	uint8_t o1_drive;   // 0..127 (0 off)
@@ -102,6 +102,6 @@ void render(KeosVoice* v, const KeosParams& p, int numSamples, float* outL, floa
 void renderMono(KeosVoice* v, const KeosParams& p, int numSamples, float* out);
 
 /// One cycle of a wavetable shape, phase 0..1: the UI's wave strip. Returns about +-1.
-float wtRead(uint8_t shape, float phase);
+float wtRead(uint16_t shape, float phase);
 
 } // namespace keos

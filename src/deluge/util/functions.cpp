@@ -212,7 +212,8 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 	case params::LOCAL_KEOS_UNISON_MIX:
 	case params::LOCAL_KEOS_UNISON_DETUNE:
 	case params::LOCAL_KEOS_UNISON_HAAS:
-	case params::GLOBAL_KEOS_LIMITER: // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
+	case params::LOCAL_KEOS_START_PHASE: // where in the cycle the note starts: 0 = the classic phase-0 start
+	case params::GLOBAL_KEOS_LIMITER:    // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
 		return std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824);
 
 	case params::LOCAL_KEOS_SUB_OCTAVE: {

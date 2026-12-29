@@ -127,7 +127,7 @@ enum Local : ParamType {
 	// SynthMode::KEOS's own params (src/dsp/keos). Exp class, like the rest of this section; their final-value
 	// mappings are the custom branches in getFinalParameterValueExpWithDumbEnvelopeHack() (functions.cpp), written
 	// against the +-2^29 patched range an unpatched LOCAL param arrives as (AGENTS.md §3.1)
-	LOCAL_KEOS_SHAPE_A,     ///< The oscillator's wavetable morph position, 0..255
+	LOCAL_KEOS_SHAPE_A,     ///< The oscillator's wavetable morph position, 0..511 (the 64-table ladder)
 	LOCAL_KEOS_LEVEL_A,     ///< The oscillator's level, 0..127
 	LOCAL_KEOS_SUB_LEVEL,   ///< The sub oscillator's level, 0..127 (0 off)
 	LOCAL_KEOS_SUB_OCTAVE,  ///< The sub's octave below the note, -2 .. 0
@@ -144,6 +144,8 @@ enum Local : ParamType {
 	                        ///< before the filter. Its level, 0..127 (0 off — the module is skipped entirely, zero CPU)
 	LOCAL_KEOS_UNISON_DETUNE, ///< The copy's static detune, 0..127 mapping to 0..50 cents
 	LOCAL_KEOS_UNISON_HAAS,   ///< The copy's Haas delay, 0..127 mapping to 0..1 ms
+	LOCAL_KEOS_START_PHASE,   ///< Where in the cycle the note starts reading the table, 0..255 mapping to 0..360
+	                          ///< degrees (0 = the classic start; changes the attack's transient character)
 
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,

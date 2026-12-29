@@ -111,14 +111,58 @@ TEST(KeosEngine, sineLadderHitsTheQuarterPoints) {
 
 TEST(KeosEngine, everyShapeStaysWithinFullScale) {
 	keos::init(kRate);
-	// every shape, every phase stays within +-1 (the tables clamp before storing)
-	for (int s = 0; s < 32; s++)
+	// every shape, every phase stays within +-1 (the tables clamp before storing) — the whole 512-position ladder,
+	// old bank (0..255) and modern bank (256..511) alike
+	for (int s = 0; s < 512; s++)
 		for (int i = 0; i < 256; i += 7) {
-			float x = keos::wtRead((uint8_t)s, i / 256.0f);
+			float x = keos::wtRead((uint16_t)s, i / 256.0f);
 			CHECK(x <= 1.0001f && x >= -1.0001f);
 		}
 	// periodicity: phase 0 and phase ~1 agree (the tables wrap)
 	DOUBLES_EQUAL(keos::wtRead(5, 0.0f), keos::wtRead(5, 255.0f / 256.0f), 0.05);
+}
+
+TEST(KeosEngine, theModernBankIsBuiltAndTheWarpsArePeriodic) {
+	keos::init(kRate);
+	// all 32 modern tables carry content — if buildWtModern never ran they would all be zero. wtRead takes the
+	// ladder's position (a table is 8 steps), so the modern bank is ladder 256..511 = tables 32..63
+	for (int s = 256; s < 512; s++) {
+		float peak = 0.0f;
+		for (int i = 0; i < 256; i += 3)
+			peak = std::fmax(peak, std::fabs(keos::wtRead((uint16_t)s, i / 256.0f)));
+		CHECK(peak > 0.3f);
+	}
+	// the four warp recipes are the waveforms they claim to be, exactly at the sample points:
+	// table 40 (ladder 320) PD saw — frac(0.25 + 0.5) * 2 - 1 = 0.5; table 42 (336) PD square starts high;
+	// table 44 (352) sync starts high; table 46 (368) warp trapezoid starts at the bottom
+	DOUBLES_EQUAL(0.5, keos::wtRead(320, 0.25f), 0.01);
+	DOUBLES_EQUAL(1.0, keos::wtRead(336, 0.0f), 0.01);
+	DOUBLES_EQUAL(1.0, keos::wtRead(352, 0.0f), 0.01);
+	DOUBLES_EQUAL(-1.0, keos::wtRead(368, 0.0f), 0.01);
+	// the trapezoid is continuous across the wrap; the saw/square/sync edges at the wrap are the waveforms
+	// themselves (a saw's reset is not a click, it is the saw)
+	DOUBLES_EQUAL(keos::wtRead(368, 0.0f), keos::wtRead(368, 255.0f / 256.0f), 0.05);
+}
+
+TEST(KeosEngine, theStartPhaseSetsWhereTheNoteBegins) {
+	keos::init(kRate);
+	keos::KeosParams p = neutral();
+	p.o1_level = 127;
+	p.volume = 127;
+	keos::KeosVoice v{};
+	p.o1_phase = 64; // a quarter of a turn in
+	keos::noteOn(&v, p, 60, 100);
+	DOUBLES_EQUAL(0.25, v.ph1, 1e-6);
+	DOUBLES_EQUAL(0.25, v.phU, 1e-6); // the unison copy starts in step with it
+	p.o1_phase = 0;
+	keos::noteOn(&v, p, 60, 100);
+	DOUBLES_EQUAL(0.0, v.ph1, 1e-6);
+	// and it is audible: a sine started a quarter turn in differs from one started at 0
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(p, 60, 100, 4, &l0, &r0);
+	p.o1_phase = 64;
+	renderNote(p, 60, 100, 4, &l1, &r1);
+	CHECK(meanAbsDiff(l0, l1) > 0.05f);
 }
 
 TEST(KeosEngine, aNoteIsAudibleAndBounded) {

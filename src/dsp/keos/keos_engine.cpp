@@ -17,9 +17,11 @@ uint32_t g_fs = 44100;
 float g_a4 = 440.0f;
 float g_freq[128]; // MIDI note -> Hz
 float g_gtab[257]; // semitones 0..SEMHI -> g = tan(pi f/fs), linear between
-// The wavetable ladder, int16-quantized at +-30000 but stored as float (32 KB): the read is the engine's hottest
+// The wavetable ladder, int16-quantized at +-30000 but stored as float (64 KB): the read is the engine's hottest
 // op (2-3 per sample), and holding it as float skips four int->float conversions per read. Same values as int16.
-float g_wt[32][256];
+// Tables 0..31 are the original bank (byte-identical, so every existing patch's shape keeps its timbre); 32..63
+// are the modern bank — 16 recipes interleaved with 16 crossfade bridges (buildWtModern).
+float g_wt[64][256];
 
 void buildFreq() {
 	for (int n = 0; n < 128; n++)
@@ -165,6 +167,204 @@ void buildWt() {
 	}
 }
 
+/* ---- the modern bank (tables 32..63) ----
+ *
+ * Sixteen main recipes interleaved with sixteen midpoint timbres, in the same even/odd ladder slots as the old
+ * bank: table 32+2r is main recipe r, 33+2m is midpoint m. The old bank's bridges are additive blends; the modern
+ * midpoints are their own timbres too — a crossfade bridge would click at the phase wrap (its two ends are
+ * different waveforms) and would just duplicate what the ladder's own table-to-table lerp already does.
+ *
+ * Twelve mains are additive (harmModern); four are warp recipes synthesised in the time domain (their character
+ * lives in the waveform — an additive approximation of phase distortion sounds like nothing). The warp functions
+ * must satisfy f(0) == f(1); residual aliasing folds to lower *integer* harmonics — still periodic, and part of
+ * the vintage PD character. */
+
+/* a Lorentzian formant blob: a peak of height 1 at harmonic c, width ~sqrt(w) — cheap, no exp needed */
+inline float blob(float x, float c, float w) {
+	float d = x - c;
+	return 1.0f / (1.0f + (d * d) / w);
+}
+
+/* a deterministic pseudo-random in 0..1 for the metal spectra (build-time only, so speed is irrelevant) */
+inline float prank(int n) {
+	return (float)(((((unsigned)n * 1103515245u) + 12345u) >> 16) & 0xFF) * (1.0f / 255.0f);
+}
+
+inline float frac1(float x) {
+	return x - fm_floorf(x);
+}
+
+/* the twelve additive modern mains (r4..r7 are the time-domain warps, built in buildWtModern) */
+float harmModern(int r, int n) {
+	float x = (float)n;
+	switch (r) {
+	case 0: /* vowel AH: formants around h6 and h11 */
+		return 0.9f * blob(x, 6.0f, 6.0f) + 0.6f * blob(x, 11.0f, 8.0f) + 0.12f / x;
+	case 1: /* vowel OH: around h4 and h8 */
+		return 0.9f * blob(x, 4.0f, 5.0f) + 0.6f * blob(x, 8.0f, 7.0f) + 0.12f / x;
+	case 2: /* vowel EE: around h3 and h13 */
+		return 0.9f * blob(x, 3.0f, 4.0f) + 0.7f * blob(x, 13.0f, 8.0f) + 0.1f / x;
+	case 3: { /* FM sidebands: a dense Bessel-like cluster with ripple */
+		float env = fm_exp2f(-0.45f * x);
+		return env * (1.0f + 0.4f * fm_sinf(x * 1.9f)) + 0.3f * blob(x, 8.0f, 10.0f);
+	}
+	case 8: /* bell: sparse primes, ~n^-0.5 */
+		switch (n) {
+		case 1:
+			return 1.0f;
+		case 2:
+			return 0.71f;
+		case 3:
+			return 0.58f;
+		case 5:
+			return 0.45f;
+		case 7:
+			return 0.38f;
+		case 11:
+			return 0.3f;
+		case 13:
+			return 0.28f;
+		default:
+			return 0.0f;
+		}
+	case 9: /* glockenspiel: the fundamental plus bright odd sparkle */
+		return n == 1 ? 0.5f : ((n & 1) && n >= 5 && n <= 15) ? 0.8f * fm_powf(x, -1.2f) : 0.0f;
+	case 10: /* metal: dense pseudo-random, mild tilt */
+		return (0.3f + 0.7f * prank(n)) * fm_powf(x, -0.3f);
+	case 11: { /* gong: dense, with a few peaks */
+		float a = fm_powf(x, -0.8f);
+		bool pk = n == 1 || n == 3 || n == 6 || n == 10 || n == 15;
+		return a * (pk ? 1.8f : 1.0f);
+	}
+	case 12:
+		return 1.2732f * fm_sinf(FM_PI * x * 0.1f) / x; /* pulse 10% */
+	case 13:
+		return 1.2732f * fm_sinf(FM_PI * x * 0.4f) / x; /* pulse 40% */
+	case 14: { /* octave stack: a saw body with drawbar boosts at the octaves */
+		float a = (n & 1) ? 0.45f * 0.6366f / x : -0.45f * 0.6366f / x;
+		bool oc = n == 1 || n == 2 || n == 4 || n == 8;
+		return a + (oc ? 0.5f : 0.0f);
+	}
+	case 15: /* bass stack: h1..h4 full, then a steep decay */
+		return x <= 4.0f ? 0.85f : 0.85f * fm_powf(4.0f / x, 1.3f);
+	default:
+		return 0.0f;
+	}
+}
+
+/* the four warp recipes, in the time domain. ph is 0..1; each satisfies f(0) == f(1). */
+float warpPDsaw(float ph) { /* phase-distorted saw, beta 0.5 — the classic PD warp */
+	float x = ph + 0.5f * fm_sinf(FM_TWO_PI * ph);
+	return 2.0f * frac1(x) - 1.0f;
+}
+float warpPDSquare(float ph) { /* phase-distorted square */
+	float x = ph + 0.4f * fm_sinf(FM_TWO_PI * ph);
+	return frac1(x) < 0.5f ? 1.0f : -1.0f;
+}
+float warpSync(float ph) { /* hard-sync-ish: two pulses per cycle, one fat one thin */
+	int half = ((int)(2.0f * ph)) & 1;
+	float w = half ? 0.15f : 0.35f;
+	return frac1(2.0f * ph) < w ? 1.0f : -1.0f;
+}
+float warpTrap(float ph) { /* warp trapezoid: fast rise, slow fall */
+	if (ph < 0.10f)
+		return -1.0f + 20.0f * ph;
+	if (ph < 0.50f)
+		return 1.0f;
+	if (ph < 0.75f)
+		return 1.0f - 8.0f * (ph - 0.5f);
+	return -1.0f;
+}
+
+/* the sixteen midpoints: their own additive timbres, standing between the mains in timbral space like harmNew */
+float harmMid(int m, int n) {
+	float x = (float)n;
+	switch (m) {
+	case 0: /* AH <-> OH: the formants in between */
+		return 0.9f * blob(x, 5.0f, 5.5f) + 0.6f * blob(x, 9.5f, 7.5f) + 0.12f / x;
+	case 1: /* OH <-> EE */
+		return 0.9f * blob(x, 3.5f, 4.5f) + 0.7f * blob(x, 10.5f, 8.0f);
+	case 2: /* EE <-> FM: a formant plus the sideband cluster */
+		return 0.8f * blob(x, 3.0f, 4.0f) + fm_exp2f(-0.4f * x) * (1.0f + 0.35f * fm_sinf(x * 2.3f)) + 0.1f / x;
+	case 3: { /* FM <-> PD saw: a saw with a spectral bump */
+		float saw = (n & 1) ? 0.6366f / x : -0.6366f / x;
+		return saw * (1.0f + 0.5f * blob(x, 6.0f, 9.0f));
+	}
+	case 4: /* warp swell: a moving spectral peak */
+		return blob(x, 4.0f, 12.0f) + 0.5f * blob(x, 9.0f, 16.0f) + 0.2f / x;
+	case 5: /* fat pulse: pulse 25 over pulse 12.5 */
+		return (0.6f * 1.2732f * fm_sinf(FM_PI * x * 0.25f) + 0.4f * 1.2732f * fm_sinf(FM_PI * x * 0.125f)) / x
+		       + 0.15f / x;
+	case 6: /* trapezoid, softened: the odd body plus a touch of even */
+		return (n & 1) ? (1.2732f / x) / (1.0f + x * x / 64.0f) + 0.15f / x : 0.2f / x;
+	case 7: /* bell <-> glock: sparse, with a ghost */
+		return n == 1 ? 0.9f : n == 2 ? 0.3f : (n & 1) && n >= 3 && n <= 13 ? 0.5f * fm_powf(x, -0.7f) : 0.0f;
+	case 8: /* glock <-> metal: odd sparkle, pseudo-random */
+		return (n & 1) && n >= 3 ? (0.4f + 0.6f * prank(n)) * fm_powf(x, -0.5f) : 0.15f / x;
+	case 9: /* metal <-> gong: dense, a peak at twelve */
+		return fm_powf(x, -0.5f) * (n == 12 ? 1.7f : 1.0f) * (0.5f + 0.5f * prank(n + 7));
+	case 10: /* gong -> pulse 10: the low harmonics strong, the rest gone */
+		return x <= 6.0f ? 0.9f * fm_powf(x, -0.4f) : 0.0f;
+	case 11:
+		return 1.2732f * fm_sinf(FM_PI * x * 0.15f) / x; /* pulse 15% */
+	case 12:
+		return 1.2732f * fm_sinf(FM_PI * x * 0.3f) / x; /* pulse 30% */
+	case 13:
+		return 1.2732f * fm_sinf(FM_PI * x * 0.45f) / x; /* pulse 45% */
+	case 14:                                             /* octave <-> bass: fat lows plus an octave shimmer */
+		return (x <= 4.0f ? 0.8f : 0.8f * fm_powf(4.0f / x, 1.2f)) + ((n == 6 || n == 12) ? 0.35f : 0.0f);
+	case 15: /* bass -> AH (the wrap): a vocal-ish low end */
+		return 0.5f * blob(x, 2.0f, 3.0f) + 0.5f * blob(x, 5.0f, 4.0f) + 0.35f / x;
+	default:
+		return 0.0f;
+	}
+}
+
+void buildWtModern() {
+	/* the mains: even tables 32+2r — the four warps in the time domain, the rest additive */
+	for (int r = 0; r < 16; r++) {
+		float* t = g_wt[32 + 2 * r];
+		for (int i = 0; i < 256; i++) {
+			float ph = (float)i * (1.0f / 256.0f);
+			float th = ph * FM_TWO_PI;
+			float v;
+			if (r == 4)
+				v = warpPDsaw(ph);
+			else if (r == 5)
+				v = warpPDSquare(ph);
+			else if (r == 6)
+				v = warpSync(ph);
+			else if (r == 7)
+				v = warpTrap(ph);
+			else {
+				v = 0.0f;
+				for (int n = 1; n <= NHARM; n++)
+					v += harmModern(r, n) * fm_sinf((float)n * th);
+			}
+			if (v > 1.0f)
+				v = 1.0f;
+			if (v < -1.0f)
+				v = -1.0f;
+			t[i] = (float)(int16_t)(v * 30000.0f);
+		}
+	}
+	/* the midpoints: odd tables 33+2m, additive like the old bank's bridges */
+	for (int m = 0; m < 16; m++) {
+		float* t = g_wt[33 + 2 * m];
+		for (int i = 0; i < 256; i++) {
+			float th = (float)i * (FM_TWO_PI / 256.0f);
+			float v = 0.0f;
+			for (int n = 1; n <= NHARM; n++)
+				v += harmMid(m, n) * fm_sinf((float)n * th);
+			if (v > 1.0f)
+				v = 1.0f;
+			if (v < -1.0f)
+				v = -1.0f;
+			t[i] = (float)(int16_t)(v * 30000.0f);
+		}
+	}
+}
+
 /* The shape split, hoisted per block: the shape (sh) is fixed within a block — only the phase moves per sample —
  * so wtSetup computes the two tables and the lerp weight once, and wtReadW does just the per-sample read. The
  * ladder is int16-quantized but held as float, so the read carries no int->float conversions. */
@@ -175,8 +375,8 @@ struct WtSetup {
 };
 
 inline WtSetup wtSetup(float sh) {
-	int b = (int)sh >> 3; // sh is the ladder's float position 0..255; a table is 8 steps
-	return {g_wt[b], g_wt[(b + 1) & 31], (sh - (float)(b << 3)) * (1.0f / 8.0f)};
+	int b = (int)sh >> 3; // sh is the ladder's float position 0..511; a table is 8 steps
+	return {g_wt[b], g_wt[(b + 1) & 63], (sh - (float)(b << 3)) * (1.0f / 8.0f)};
 }
 
 /* one wavetable read with a hoisted shape split: ph is 0..1, the result is +-1 (the tables are +-30000) */
@@ -192,7 +392,7 @@ inline float wtReadW(const WtSetup& s, float ph) {
 	return (a0 + (a1 - a0) * s.fr) * (1.0f / 30000.0f);
 }
 
-/* one wavetable read from scratch (the public wtRead and any one-off caller): sh is the ladder position 0..255 */
+/* one wavetable read from scratch (the public wtRead and any one-off caller): sh is the ladder position 0..511 */
 float wtSample(float sh, float ph) {
 	return wtReadW(wtSetup(sh), ph);
 }
@@ -288,9 +488,10 @@ void init(uint32_t sampleRate) {
 	buildFreq();
 	buildGtab();
 	buildWt();
+	buildWtModern();
 }
 
-float wtRead(uint8_t shape, float phase) {
+float wtRead(uint16_t shape, float phase) {
 	if (phase >= 1.0f)
 		phase -= 1.0f;
 	else if (phase < 0.0f)
@@ -354,7 +555,7 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 	// ---- per-block setup: everything the sample loop reads, computed once ----
 	const float f0 = g_freq[clampNote(v->note)];
 	const float inc1 = f0 * fm_exp2f((float)p.o1_octave) / fsf;
-	const float sh1 = fm_clampf((float)p.o1_shape, 0.0f, 255.0f);
+	const float sh1 = fm_clampf((float)p.o1_shape, 0.0f, 511.0f);
 	const WtSetup ws1 = wtSetup(sh1); // the shape is fixed for the block: hoist the table pair + lerp weight
 
 	// the character

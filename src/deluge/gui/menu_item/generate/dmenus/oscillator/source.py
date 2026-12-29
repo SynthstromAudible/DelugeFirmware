@@ -274,8 +274,16 @@ for i in range(2):
                 name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS",
                 available_when="Synth mode is KEOS",
             ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosStartPhaseMenu",
+                ["{name}", "params::LOCAL_KEOS_START_PHASE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_START_PHASE",
+                available_when="Synth mode is KEOS",
+            ),
             # The fast peak limiter's ceiling — a GLOBAL param (the limiter runs after the voices sum), but it's a
-            # KEOS-mode control, so it lives here with the rest: 0 bypasses, -0.5..-12 dBFS above that
+            # KEOS-mode control, so it lives here with the rest: 0 bypasses, -1..-25 dBFS above that
             Menu(
                 "patched_param::IntegerKeos",
                 "keosLimiterMenu",

@@ -67,10 +67,12 @@ keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOC
 	keos::KeosParams p{};
 	auto to127 = [](int32_t v) { return (uint8_t)std::clamp<int32_t>(v >> 23, 0, 127); };
 	auto to255 = [](int32_t v) { return (uint8_t)std::clamp<int32_t>(v >> 22, 0, 255); };
+	auto to511 = [](int32_t v) { return (uint16_t)std::clamp<int32_t>(v >> 21, 0, 511); };
 
-	p.o1_shape = to255(pfv[params::LOCAL_KEOS_SHAPE_A]);
+	p.o1_shape = to511(pfv[params::LOCAL_KEOS_SHAPE_A]);
 	p.o1_level = to127(pfv[params::LOCAL_KEOS_LEVEL_A]);
 	p.o1_pan = 64;
+	p.o1_phase = to255(pfv[params::LOCAL_KEOS_START_PHASE]); // where in the cycle the note starts (0 = classic)
 
 	p.o1_fold = to127(pfv[params::LOCAL_KEOS_FOLD_A]);
 	p.o1_drive = to127(pfv[params::LOCAL_KEOS_DRIVE_A]);
