@@ -28,7 +28,6 @@
 #include "io/midi/mapping_index_stale.h"
 #include "model/project_bridge/topology_bridge.h"
 
-#include "memory/general_memory_allocator.h"
 #include "model/action/action_logger.h"
 #include "model/action/rebuilt_sample_loads.h"
 #include "model/clip/instrument_clip.h"
@@ -58,17 +57,11 @@ namespace deluge::model {
 
 namespace {
 
-/// Destroys a drum no list, render or record holds any more: a sound through the retire list (a render block may
-/// still be past it), any other at once.
+/// Destroys a drum no list, render or record holds any more, through the retire list: a render block, or the published
+/// track table, may still name it.
 void destroy_drum(Drum* drum) {
 	drum->kit = nullptr;
-	if (drum->type == DrumType::SOUND) {
-		AudioEngine::retire(static_cast<SoundDrum*>(drum));
-		return;
-	}
-	void* memory = dynamic_cast<void*>(drum);
-	drum->~Drum();
-	delugeDealloc(memory);
+	AudioEngine::retire(drum);
 }
 
 /// Silences @p drum and takes it off @p kit's render list, as a row's removal does before it lets the drum go.

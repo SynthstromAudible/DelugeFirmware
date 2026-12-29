@@ -14,13 +14,16 @@
 #include "model/edits/setting_edit.h"
 #include "model/instrument/drum_pool.h"
 #include "model/instrument/kit.h"
+#include "model/instrument/kit_reconciler.h"
 #include "model/project_bridge/param_held.h"
 #include "model/project_bridge/source_bridge.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
+#include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param_manager.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/doc_drum.h"
 #include "project/drum_type.h"
@@ -28,6 +31,7 @@
 #include "project/topology/ids.h"
 #include "storage/multi_range/multisample_range.h"
 #include "storage/storage_manager.h"
+#include "support/current_song.h"
 
 #include "support/song_fixture.h"
 
@@ -39,6 +43,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -57,6 +62,24 @@ std::vector<Drum*> walked(Kit& kit) {
 
 deluge::project::KitRowId row_of(const Drum* drum) {
 	return deluge::project::KitRowId{drum->id().value_or(0)};
+}
+
+/// @return @p kit's entry in the track table published now, or nullptr.
+const deluge::model::TrackEntry* published_entry(spec::SongFixture& f, Kit& kit) {
+	deluge::model::publish_tracks(*f.song);
+	const deluge::model::TrackTable* table = deluge::model::tracks_table_of(*f.song);
+	return table != nullptr ? table->find(kit) : nullptr;
+}
+
+/// @return @p entry's row ids as numbers, in order; none for a null entry.
+std::vector<uint32_t> row_ids_of(const deluge::model::TrackEntry* entry) {
+	std::vector<uint32_t> ids;
+	if (entry != nullptr) {
+		for (const deluge::project::KitRowId id : entry->row_ids) {
+			ids.push_back(std::to_underlying(id));
+		}
+	}
+	return ids;
 }
 
 } // namespace
@@ -96,7 +119,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		expect(walked(*kit)).to_equal(std::vector<Drum*>{c, a});
 	});
 
-	it("the render reads a kit's drums from the published table, a row added while it plays at once", _ {
+	it("the render reads a kit's drums from the published table, a row added while it plays from the block after its pass", _ {
 		spec::SongFixture f = spec::make_kit_song();
 		auto* kit = static_cast<Kit*>(f.instrument);
 		GateDrum* a = spec::add_drum<GateDrum>(f);
@@ -115,6 +138,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		const std::vector<Drum*> published =
 		    track != nullptr ? std::vector<Drum*>(track->rows.begin(), track->rows.end()) : std::vector<Drum*>{};
 		const uint32_t reads_before = deluge::model::render_rows_view_reads();
+		f.song->live.rows.settle(*f.song); // the pass end hands the table over, and the next block's top takes it
 		std::vector<Drum*> rendered;
 		{
 			const deluge::memory::RenderBlock block;
@@ -209,6 +233,90 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		expect(held[0].file_path).to_equal(std::string{"SAMPLES/ROW.WAV"});
 		expect(deluge::instruments::classic::source_ranges(drum->state(), deluge::instruments::classic::SourceId::A))
 		    .to_equal(held);
+	});
+
+	it("keys a kit's published rows by their kit row ids", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		GateDrum* b = spec::add_drum<GateDrum>(f);
+		GateDrum* c = spec::add_drum<GateDrum>(f);
+		const deluge::model::TrackEntry* entry = published_entry(f, *kit);
+		expect(entry).not_().to_be_null();
+		expect(row_ids_of(entry)).to_equal(std::vector<uint32_t>{std::to_underlying(row_of(a)),
+		                                                         std::to_underlying(row_of(b)),
+		                                                         std::to_underlying(row_of(c))});
+	});
+
+	it("finds a kit row's drum by its id after the rows are reordered", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		(void)spec::add_drum<GateDrum>(f);
+		(void)spec::add_drum<GateDrum>(f);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
+			deluge::edits::writes::move_kit_row(ctx, *kit, row_of(a), 2);
+		}
+		const deluge::model::TrackEntry* entry = published_entry(f, *kit);
+		expect(entry).not_().to_be_null();
+		expect(entry != nullptr ? entry->drum_of(row_of(a)) : nullptr).to_equal(static_cast<Drum*>(a));
+		expect(entry != nullptr ? entry->rows.back() : nullptr).to_equal(static_cast<Drum*>(a));
+	});
+
+	it("finds no drum for a kit row the table does not hold", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		(void)spec::add_drum<GateDrum>(f);
+		const deluge::model::TrackEntry* entry = published_entry(f, *kit);
+		expect(entry).not_().to_be_null();
+		expect(entry != nullptr ? entry->drum_of(deluge::project::KitRowId{999}) : nullptr)
+		    .to_equal(static_cast<Drum*>(nullptr));
+	});
+
+	it("hands a gate drum a removed row let go of to the retire list", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		GateDrum* a = spec::add_drum<GateDrum>(f);
+		(void)spec::add_drum<GateDrum>(f);
+		const deluge::project::KitRowId row = row_of(a);
+		expect(published_entry(f, *kit)).not_().to_be_null();
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		{
+			deluge::model::RecordOperation operation{f.song}; // the drum is hibernated at its end
+			const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Fresh};
+			deluge::edits::writes::remove_kit_row(ctx, *kit, row);
+		}
+		expect(f.song->live.drum_hibernation.holds(row)).to_be_true();
+		const std::size_t before = AudioEngine::retireHandovers();
+		f.song->live.drum_hibernation.let_go(*f.song, row);
+		expect(AudioEngine::retireHandovers()).to_equal(before + 1);
+	});
+
+	it("retires a drum the staged table names only once no table the render can take names it", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		auto* kit = static_cast<Kit*>(f.instrument);
+		(void)spec::add_drum<GateDrum>(f);
+		deluge::test::make_current(f.song);
+		f.song->live.rows.settle(*f.song);
+		GateDrum* added = spec::add_drum<GateDrum>(f); // its table held at the operation's end
+		deluge::bridge::refresh_topology_if_dirty(*f.song);
+		(void)f.song->live.rows.publish(*f.song); // the pass end stages it; no block takes it
+		expect(deluge::model::tracks_behind_newest()).to_be_true();
+		const uint32_t named = deluge::model::topology_retired_while_named();
+		const deluge::project::KitRowId row = row_of(added);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		{
+			deluge::model::RecordOperation operation{f.song};
+			const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Fresh};
+			deluge::edits::writes::remove_kit_row(ctx, *kit, row);
+		}
+		f.song->live.drum_hibernation.let_go(*f.song, row);
+		expect(deluge::model::topology_retired_while_named() - named).to_equal(0u);
+		expect(deluge::model::published_tracks_name(added)).to_be_false();
+		f.song->live.rows.settle(*f.song);
+		deluge::test::make_current(nullptr);
 	});
 
 	it("marks the MIDI mapping index stale when the rows are reordered", _ {
