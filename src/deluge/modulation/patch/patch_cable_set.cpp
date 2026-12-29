@@ -927,6 +927,19 @@ PLACE_SDRAM_TEXT bool hasKnob(ParamDescriptor destination) {
 	return destination.isJustAParam() && p < params::kNumParams && p != params::LOCAL_VOLUME
 	       && (!hasSquaredCableStrength(p) || p == params::GLOBAL_DELAY_RATE);
 }
+
+/// Whether another cable controls this one's depth. One at 0 does nothing.
+PLACE_SDRAM_TEXT bool depthIsControlled(PatchCableSet& set, PatchCable const& cable) {
+	ParamDescriptor depth = cable.destinationParamDescriptor;
+	depth.addSource(cable.from);
+	for (int32_t c = 0; c < set.numPatchCables; c++) {
+		PatchCable& other = set.patchCables[c];
+		if (other.destinationParamDescriptor == depth && other.param.containsSomething(0)) {
+			return true;
+		}
+	}
+	return false;
+}
 } // namespace
 
 PLACE_SDRAM_TEXT warble::Rescaled PatchCableSet::rescaledWarbleDepth(ParamDescriptor destination, Polarity polarity,
@@ -946,7 +959,7 @@ PLACE_SDRAM_TEXT void PatchCableSet::scaleWarbleDepths(PatchSource source, doubl
 	}
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		PatchCable& cable = patchCables[c];
-		if (cable.from != source) {
+		if (cable.from != source || (cable.polarity == Polarity::UNIPOLAR && depthIsControlled(*this, cable))) {
 			continue;
 		}
 		ParamDescriptor destination = cable.destinationParamDescriptor;

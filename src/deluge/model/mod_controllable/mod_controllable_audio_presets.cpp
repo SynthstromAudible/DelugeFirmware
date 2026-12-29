@@ -302,6 +302,18 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::bindPresetValues(ParamManager* manag
 	return true;
 }
 
+namespace {
+// Whether another cable controls this one's depth. The baseline of a deleted cable stays, at 0.
+PLACE_SDRAM_TEXT bool depthIsControlled(PatchCablePresetValues const& cables, uint32_t id) {
+	for (const auto& entry : std::span(cables.entries).first(cables.count)) {
+		if (entry.value != 0 && ParamDescriptor(static_cast<int32_t>(entry.id)).getDestination().data == id) {
+			return true;
+		}
+	}
+	return false;
+}
+} // namespace
+
 PLACE_SDRAM_TEXT void ModControllableAudio::scalePresetWarbleDepths(PatchSource source, double scale) {
 	if (presets_ == nullptr) {
 		return;
@@ -312,12 +324,12 @@ PLACE_SDRAM_TEXT void ModControllableAudio::scalePresetWarbleDepths(PatchSource 
 		PatchSource from = PatchSource::NOT_AVAILABLE;
 		ParamDescriptor destination{};
 		PatchCableSet::dissectParamId(entry.id, &destination, &from);
-		if (from != source) {
+		// No clip has a route whose polarity isn't known, and a new cable starts bipolar
+		const Polarity polarity = cables.polarityAt(c).value_or(Polarity::BIPOLAR);
+		if (from != source || (polarity == Polarity::UNIPOLAR && depthIsControlled(cables, entry.id))) {
 			continue;
 		}
-		// No clip has a route whose polarity isn't known, and a new cable starts bipolar
-		auto rescaled = PatchCableSet::rescaledWarbleDepth(
-		    destination, cables.polarityAt(c).value_or(Polarity::BIPOLAR), entry.value, scale);
+		auto rescaled = PatchCableSet::rescaledWarbleDepth(destination, polarity, entry.value, scale);
 		entry.value = rescaled.amount;
 		if (rescaled.knobShift != 0) {
 			int32_t& knob = presets_->patched[destination.getJustTheParam()];

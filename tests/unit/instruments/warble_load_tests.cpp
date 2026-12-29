@@ -56,17 +56,25 @@ int32_t scaledDepth(uint32_t phaseIncrement) {
 	return static_cast<int32_t>(std::lround(kDepth * deluge::modulation::warble::depthScale(phaseIncrement)));
 }
 
-int32_t routeId(PatchSource from, int32_t to) {
+ParamDescriptor toParam(int32_t p) {
 	ParamDescriptor destination{};
-	destination.setToHaveParamOnly(to);
-	return PatchCableSet::getParamId(destination, from);
+	destination.setToHaveParamOnly(p);
+	return destination;
+}
+// Where a cable controlling another's depth goes.
+ParamDescriptor toDepthOf(PatchSource from, int32_t to) {
+	ParamDescriptor destination{};
+	destination.setToHaveParamAndSource(to, from);
+	return destination;
+}
+
+int32_t routeId(PatchSource from, int32_t to) {
+	return PatchCableSet::getParamId(toParam(to), from);
 }
 
 PatchCable& cable(ParamManager& manager, PatchSource from, int32_t to) {
 	PatchCableSet& set = *manager.getPatchCableSet();
-	ParamDescriptor destination{};
-	destination.setToHaveParamOnly(to);
-	const uint8_t c = set.getPatchCableIndex(from, destination);
+	const uint8_t c = set.getPatchCableIndex(from, toParam(to));
 	CHECK(c != 255);
 	return set.patchCables[c];
 }
@@ -93,15 +101,16 @@ void turnPreset(ModControllableAudio& sound, ParamManager& manager, int32_t p, i
 }
 
 // Adds a cable of kDepth to a sound's preset and to one of its ParamManagers, which follows it.
-void patchPreset(ModControllableAudio& sound, ParamManager& manager, PatchSource from, int32_t to,
+void patchPreset(ModControllableAudio& sound, ParamManager& manager, PatchSource from, ParamDescriptor to,
                  Polarity polarity = Polarity::BIPOLAR) {
-	const int32_t id = routeId(from, to);
+	const int32_t id = PatchCableSet::getParamId(to, from);
 	*sound.getPresetValueStorage(params::Kind::PATCH_CABLE, id) = kDepth;
 	sound.notePresetPatchCablePolarity(id, polarity);
 	parameterBaselinesChanged();
 	PatchCableSet& set = *manager.getPatchCableSet();
 	PatchCable& added = set.patchCables[set.numPatchCables++];
-	added.setup(from, to, kDepth);
+	added.setup(from, to.getJustTheParam(), kDepth);
+	added.destinationParamDescriptor = to;
 	added.polarity = polarity;
 	CHECK(sound.bindPresetValues(&manager));
 }
@@ -110,7 +119,7 @@ void patchPreset(ModControllableAudio& sound, ParamManager& manager, PatchSource
 void addWarble(Sound& sound, ParamManager& manager, Polarity polarity = Polarity::BIPOLAR) {
 	sound.lfoConfig[LFO1_ID].waveType = LFOType::WARBLER;
 	turnPreset(sound, manager, params::GLOBAL_LFO_FREQ_1, 30);
-	patchPreset(sound, manager, kLfo1, kLpf, polarity);
+	patchPreset(sound, manager, kLfo1, toParam(kLpf), polarity);
 }
 
 // A synth in the song with no clip, so its only ParamManager is a backed up one.
@@ -250,7 +259,7 @@ TEST(WarbleLoadTests, AWarbleSavesItsVersion) {
 	Instruments world;
 	for (int32_t lfo = 0; lfo < LFO_COUNT; ++lfo) {
 		turnPreset(*world.synth, world.synth_clip->paramManager, kRates[lfo], 30);
-		patchPreset(*world.synth, world.synth_clip->paramManager, kLfos[lfo], kLpf);
+		patchPreset(*world.synth, world.synth_clip->paramManager, kLfos[lfo], toParam(kLpf));
 	}
 	setLfoTypes(*world.synth, LFOType::SINE);
 	CHECK_EQUAL(0, occurrences(save(*world.song), "warbleVersion"));
@@ -414,6 +423,37 @@ TEST(WarbleLoadTests, UnipolarCablesWithoutAKnobAreLeftAlone) {
 	}
 }
 
+// It adds nothing while its control is at rest, so its knob can't make up for a smaller one.
+TEST(WarbleLoadTests, AUnipolarCableWithAControlledDepthIsLeftAlone) {
+	Cables cables;
+	PatchCable& unipolar = cables.add(kLfo1, kLpf, 1 << 28, Polarity::UNIPOLAR);
+	PatchCable& bipolar = cables.add(kLfo1, params::LOCAL_HPF_FREQ, 1 << 28);
+	PatchCable& pressure = cables.addToDepth(PatchSource::AFTERTOUCH, unipolar, 1 << 28);
+	PatchCable& warble = cables.addToDepth(kLfo1, unipolar, 1 << 28);
+	cables.addToDepth(PatchSource::AFTERTOUCH, bipolar, 1 << 28);
+	cables.quarterLfo1();
+	CHECK_EQUAL(1 << 28, unipolar.param.getCurrentValue());
+	CHECK_EQUAL(0, cables.knob(kLpf).getCurrentValue());
+	CHECK_EQUAL(1 << 26, bipolar.param.getCurrentValue());
+	CHECK_EQUAL(1 << 28, pressure.param.getCurrentValue());
+	CHECK_EQUAL(1 << 26, warble.param.getCurrentValue());
+}
+
+// Cables which don't go to its depth: one from the same source to another param, one to another cable's depth, and one
+// at 0.
+TEST(WarbleLoadTests, OtherCablesDontControlAUnipolarCablesDepth) {
+	Cables cables;
+	PatchCable& warble = cables.add(kLfo1, kLpf, 1 << 28, Polarity::UNIPOLAR);
+	PatchCable& lfo3 = cables.add(kLfo3, kLpf, 1 << 28);
+	PatchCable& hpf = cables.add(kLfo1, params::LOCAL_HPF_FREQ, 1 << 28);
+	cables.addToDepth(PatchSource::AFTERTOUCH, lfo3, 1 << 28);
+	cables.addToDepth(PatchSource::AFTERTOUCH, hpf, 1 << 28);
+	cables.addToDepth(PatchSource::VELOCITY, warble, 0);
+	cables.quarterLfo1();
+	CHECK_EQUAL(1 << 26, warble.param.getCurrentValue());
+	CHECK_EQUAL(3 << 27, cables.knob(kLpf).getCurrentValue());
+}
+
 TEST(WarbleLoadTests, ANewWarbleLoadsUnchanged) {
 	Instruments world;
 	addWarble(*world.synth, world.synth_clip->paramManager);
@@ -450,6 +490,45 @@ TEST(WarbleLoadTests, EachClipScalesByItsOwnRate) {
 	CHECK_EQUAL(0, first.clipValue.getOffset());
 	CHECK(first.clipValue.isBoundTo(loaded.synth()->getPresetPatchCableValues().find(routeId(kLfo1, kLpf))));
 	CHECK(loaded.synth()->isBoundToPresetValues(&loaded.synthParams(1)));
+}
+
+// The clip still follows the preset, with the cable and its knob as they were in both.
+TEST(WarbleLoadTests, AControlledDepthIsLeftAloneInThePresetToo) {
+	Instruments world;
+	Sound& sound = *world.synth;
+	ParamManager& manager = world.synth_clip->paramManager;
+	addWarble(sound, manager, Polarity::UNIPOLAR);
+	turnPreset(sound, manager, kLpf, 20);
+	patchPreset(sound, manager, PatchSource::AFTERTOUCH, toDepthOf(kLfo1, kLpf));
+	sound.legacyWarbles = 1 << LFO1_ID;
+
+	world.song->resolveLoadedWarbles();
+	CHECK_EQUAL(kDepth, presetDepth(sound));
+	CHECK_EQUAL(kDepth, depth(manager));
+	CHECK_EQUAL(0, cable(manager, kLfo1, kLpf).clipValue.getOffset());
+	const int32_t lpf = getParamFromUserValue(kLpf, 20);
+	CHECK_EQUAL(lpf, sound.getPresetValue(params::Kind::PATCHED, kLpf));
+	CHECK_EQUAL(lpf, knob(manager, kLpf));
+	CHECK_EQUAL(0, manager.getPatchedParamSet()->getClipValueStorage(kLpf)->getOffset());
+}
+
+// The baseline of a cable which was deleted stays, at 0. The clip has no such cable, so its warble is scaled, and the
+// preset's has to be too.
+TEST(WarbleLoadTests, ADeletedCablesBaselineDoesntControlADepth) {
+	Instruments world;
+	Sound& sound = *world.synth;
+	ParamManager& manager = world.synth_clip->paramManager;
+	addWarble(sound, manager, Polarity::UNIPOLAR);
+	turnPreset(sound, manager, kLpf, 20);
+	const int32_t deleted = PatchCableSet::getParamId(toDepthOf(kLfo1, kLpf), PatchSource::AFTERTOUCH);
+	CHECK_EQUAL(0, *sound.getPresetValueStorage(params::Kind::PATCH_CABLE, deleted));
+	sound.legacyWarbles = 1 << LFO1_ID;
+
+	world.song->resolveLoadedWarbles();
+	CHECK(depth(manager) < kDepth);
+	CHECK_EQUAL(depth(manager), presetDepth(sound));
+	CHECK_EQUAL(0, cable(manager, kLfo1, kLpf).clipValue.getOffset());
+	CHECK_EQUAL(0, manager.getPatchedParamSet()->getClipValueStorage(kLpf)->getOffset());
 }
 
 TEST(WarbleLoadTests, AKitRowIsScaled) {
@@ -533,8 +612,8 @@ TEST(WarbleLoadTests, ScalesAreWorkedOutBeforeAnyKnobMoves) {
 		sound.lfoConfig[lfo].waveType = LFOType::WARBLER;
 		turnPreset(sound, manager, kRates[lfo], 30);
 	}
-	patchPreset(sound, manager, kLfo1, params::GLOBAL_LFO_FREQ_2, Polarity::UNIPOLAR);
-	patchPreset(sound, manager, kLfo3, kLpf);
+	patchPreset(sound, manager, kLfo1, toParam(params::GLOBAL_LFO_FREQ_2), Polarity::UNIPOLAR);
+	patchPreset(sound, manager, kLfo3, toParam(kLpf));
 
 	const Loaded loaded(saveOld(*world.song));
 	CHECK(knob(loaded.synthParams(), params::GLOBAL_LFO_FREQ_2) > getParamFromUserValue(params::GLOBAL_LFO_FREQ_2, 30));

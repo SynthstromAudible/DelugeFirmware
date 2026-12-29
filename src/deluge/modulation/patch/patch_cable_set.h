@@ -234,7 +234,8 @@ public:
 	/// to make up for it. A unipolar cable to a destination without a knob is left as it was.
 	static deluge::modulation::warble::Rescaled rescaledWarbleDepth(ParamDescriptor destination, Polarity polarity,
 	                                                                int32_t amount, double scale);
-	/// Scales the depth of every cable from source, an old warble LFO, moving the knobs its unipolar cables go to.
+	/// Scales the depth of every cable from source, an old warble LFO, moving the knobs its unipolar cables go to. A
+	/// unipolar cable whose depth another controls is left as it was, as its centre moves with that depth.
 	/// Call once, after convertLegacyUnipolarCables().
 	/// @param effectiveLength the loop length the automation wraps at
 	void scaleWarbleDepths(PatchSource source, double scale, ParamManager& paramManager, int32_t effectiveLength);
