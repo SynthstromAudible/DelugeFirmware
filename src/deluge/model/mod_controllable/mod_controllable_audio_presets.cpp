@@ -99,20 +99,6 @@ const PatchCablePresetValues& ModControllableAudio::getPresetPatchCableValues() 
 }
 
 namespace {
-// Binds a manager's collections to no baseline, keeping each clip value.
-PLACE_SDRAM_TEXT void detachPresetValues(ParamManager* manager) {
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
-		auto kind = summary->paramCollection->getParamKind();
-		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
-		    || kind == params::Kind::UNPATCHED_GLOBAL) {
-			static_cast<ParamSet*>(summary->paramCollection)->bindPresetValues(nullptr);
-		}
-		else if (kind == params::Kind::PATCH_CABLE) {
-			static_cast<PatchCableSet*>(summary->paramCollection)->bindPresetValues(nullptr);
-		}
-	}
-}
-
 // The routes of the first manager bound become the baselines. A baseline whose polarity isn't known, as one read
 // from a song, which doesn't save it, takes that of the first manager bound with the route.
 PLACE_SDRAM_TEXT void bindPatchCablePresets(PatchCableSet* cables, PatchCablePresetValues& values, bool& known) {
@@ -277,6 +263,19 @@ bool ModControllableAudio::isBoundToPresetValues(ParamManager* manager) {
 	return false;
 }
 
+PLACE_SDRAM_TEXT void ModControllableAudio::detachPresetValues(ParamManager* manager) {
+	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+		auto kind = summary->paramCollection->getParamKind();
+		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
+		    || kind == params::Kind::UNPATCHED_GLOBAL) {
+			static_cast<ParamSet*>(summary->paramCollection)->bindPresetValues(nullptr);
+		}
+		else if (kind == params::Kind::PATCH_CABLE) {
+			static_cast<PatchCableSet*>(summary->paramCollection)->bindPresetValues(nullptr);
+		}
+	}
+}
+
 PLACE_SDRAM_TEXT bool ModControllableAudio::bindPresetValues(ParamManager* manager) {
 	PresetValues* presets = ensurePresets();
 	if (presets == nullptr) {
@@ -301,6 +300,31 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::bindPresetValues(ParamManager* manag
 		}
 	}
 	return true;
+}
+
+PLACE_SDRAM_TEXT void ModControllableAudio::scalePresetWarbleDepths(PatchSource source, double scale) {
+	if (presets_ == nullptr) {
+		return;
+	}
+	PatchCablePresetValues& cables = presets_->patchCables;
+	for (int32_t c = 0; c < cables.count; ++c) {
+		auto& entry = cables.entries[c];
+		PatchSource from = PatchSource::NOT_AVAILABLE;
+		ParamDescriptor destination{};
+		PatchCableSet::dissectParamId(entry.id, &destination, &from);
+		if (from != source) {
+			continue;
+		}
+		// No clip has a route whose polarity isn't known, and a new cable starts bipolar
+		auto rescaled = PatchCableSet::rescaledWarbleDepth(
+		    destination, cables.polarityAt(c).value_or(Polarity::BIPOLAR), entry.value, scale);
+		entry.value = rescaled.amount;
+		if (rescaled.knobShift != 0) {
+			int32_t& knob = presets_->patched[destination.getJustTheParam()];
+			knob = ClipParamValue::resolve(int64_t{knob} + rescaled.knobShift);
+		}
+	}
+	parameterBaselinesChanged();
 }
 
 int32_t ModControllableAudio::getPresetValue(params::Kind kind, int32_t id) const {

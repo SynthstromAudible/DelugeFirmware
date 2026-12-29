@@ -471,6 +471,69 @@ int32_t envelopeSettingsTagIndex(char const* tagName) {
 }
 } // namespace
 
+namespace {
+struct LFOParams {
+	PatchSource source;
+	params::ParamType rate;
+};
+// By LFO_ID
+constexpr std::array<LFOParams, LFO_COUNT> kLFOParams{{
+    {PatchSource::LFO_GLOBAL_1, params::GLOBAL_LFO_FREQ_1},
+    {PatchSource::LFO_LOCAL_1, params::LOCAL_LFO_LOCAL_FREQ_1},
+    {PatchSource::LFO_GLOBAL_2, params::GLOBAL_LFO_FREQ_2},
+    {PatchSource::LFO_LOCAL_2, params::LOCAL_LFO_LOCAL_FREQ_2},
+}};
+} // namespace
+
+PLACE_SDRAM_TEXT std::array<double, LFO_COUNT> Sound::legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
+                                                                         uint32_t tickInverse) {
+	std::array<double, LFO_COUNT> scales{};
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		if ((legacyWarbles & (1 << lfo)) == 0) {
+			scales[lfo] = 1.0;
+			continue;
+		}
+		const LFOConfig& config = lfoConfig[lfo];
+		const params::ParamType p = kLFOParams[lfo].rate;
+		const uint32_t phaseIncrement =
+		    config.syncLevel == SYNC_LEVEL_NONE
+		        ? getFinalParameterValueExp(paramNeutralValues[p],
+		                                    multiply_32x32_rshift32(rateKnobs[lfo], paramRanges[p]))
+		        : syncedLFOPhaseIncrement(config, tickInverse);
+		scales[lfo] = deluge::modulation::warble::depthScale(phaseIncrement);
+	}
+	return scales;
+}
+
+PLACE_SDRAM_TEXT void Sound::convertLegacyWarbles(ParamManager& paramManager, uint32_t tickInverse,
+                                                  int32_t effectiveLength) {
+	// All the scales before any scaling, which can move another LFO's rate knob
+	std::array<int32_t, LFO_COUNT> rateKnobs{};
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		rateKnobs[lfo] = paramManager.getPatchedParamSet()->params[kLFOParams[lfo].rate].getCurrentValue();
+	}
+	const std::array<double, LFO_COUNT> scales = legacyWarbleScales(rateKnobs, tickInverse);
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		if (scales[lfo] != 1.0) {
+			paramManager.getPatchCableSet()->scaleWarbleDepths(kLFOParams[lfo].source, scales[lfo], paramManager,
+			                                                   effectiveLength);
+		}
+	}
+}
+
+PLACE_SDRAM_TEXT void Sound::convertLegacyWarblePresets(uint32_t tickInverse) {
+	std::array<int32_t, LFO_COUNT> rateKnobs{};
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		rateKnobs[lfo] = getPresetValue(params::Kind::PATCHED, kLFOParams[lfo].rate);
+	}
+	const std::array<double, LFO_COUNT> scales = legacyWarbleScales(rateKnobs, tickInverse);
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		if (scales[lfo] != 1.0) {
+			scalePresetWarbleDepths(kLFOParams[lfo].source, scales[lfo]);
+		}
+	}
+}
+
 PLACE_SDRAM_TEXT void Sound::markLegacyWarble(LFO_ID lfoId, int32_t warbleVersion) {
 	const uint8_t bit = 1 << lfoId;
 	if (lfoConfig[lfoId].waveType == LFOType::WARBLER && warbleVersion < kWarbleVersion) {
@@ -3140,8 +3203,11 @@ uint32_t Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::par
 }
 
 uint32_t Sound::getSyncedLFOPhaseIncrement(const LFOConfig& config) {
-	uint32_t phaseIncrement =
-	    (playbackHandler.getTimePerInternalTickInverse()) >> (SYNC_LEVEL_256TH - config.syncLevel);
+	return syncedLFOPhaseIncrement(config, playbackHandler.getTimePerInternalTickInverse());
+}
+
+uint32_t Sound::syncedLFOPhaseIncrement(const LFOConfig& config, uint32_t tickInverse) {
+	uint32_t phaseIncrement = tickInverse >> (SYNC_LEVEL_256TH - config.syncLevel);
 	switch (config.syncType) {
 	case SYNC_TYPE_EVEN:
 		// Nothing to do

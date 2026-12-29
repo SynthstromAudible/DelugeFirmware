@@ -48,6 +48,7 @@ class ParamManager;
 class Serializer;
 class Serializer;
 class Deserializer;
+class Sound;
 
 /// Which saturation, bitcrush and decimation a sound, kit, audio clip or song runs
 enum class DistortionMode : uint8_t {
@@ -81,6 +82,11 @@ public:
 	void clonePresetsFrom(ModControllableAudio const& other);
 	bool bindPresetValues(ParamManager* manager) override;
 	bool isBoundToPresetValues(ParamManager* manager) override;
+	// Binds a manager's collections to no baseline, keeping each clip value.
+	static void detachPresetValues(ParamManager* manager);
+	// Scales the baselines of the cables from source, an old warble LFO, moving those of the knobs its unipolar cables
+	// go to, as PatchCableSet::scaleWarbleDepths() does a clip's. Clips bound to the baselines move with them.
+	void scalePresetWarbleDepths(PatchSource source, double scale);
 	[[nodiscard]] bool presetValuesMayBeLate() const override { return presets_late_; }
 	// Whether a baseline address is one of this owner's, which it frees as it's deleted.
 	[[nodiscard]] bool holdsPreset(const int32_t* preset) const;
@@ -166,6 +172,8 @@ public:
 	/// Whether the LPF slot offers the lowpass gate (FilterMode::LPG), which only a voice can run: its level is the
 	/// voice's VCA. So a Sound (a synth or a kit row) does, and the filters of kits, audio clips and the song don't
 	[[nodiscard]] virtual bool offersLowpassGate() const { return false; }
+	/// This as a Sound, or null if it isn't one
+	virtual Sound* asSound() { return nullptr; }
 	ModelStackWithAutoParam* getParamFromMIDIKnob(MIDIKnob& knob, ModelStackWithThreeMainThings* modelStack) override;
 
 	// EQ

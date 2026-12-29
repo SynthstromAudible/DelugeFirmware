@@ -38,9 +38,11 @@
 #include "processing/sound/sound_template.h"
 #include "processing/source.h"
 #include "util/misc.h"
+#include <array>
 #include <bitset>
 #include <memory>
 #include <optional>
+#include <span>
 
 struct CableGroup;
 class StereoSample;
@@ -195,6 +197,7 @@ public:
 	ModFXType getModFXType() override;
 	bool setModFXType(ModFXType newType) final;
 	[[nodiscard]] bool offersLowpassGate() const final { return true; } // its voices run it
+	Sound* asSound() final { return this; }
 
 	void patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* modelStack, int32_t oldValue,
 	                                    int32_t newValue);
@@ -391,6 +394,9 @@ public:
 		*data = getTanHAntialiased(*data, workingValue, 5 + clippingAmount) << (shiftAmount);
 	}
 	uint32_t getSyncedLFOPhaseIncrement(const LFOConfig& config);
+	/// getSyncedLFOPhaseIncrement() at another tempo than the one playing
+	/// @param tickInverse the tempo, as Song::divideByTimePerTimerTick
+	static uint32_t syncedLFOPhaseIncrement(const LFOConfig& config, uint32_t tickInverse);
 
 	/// @brief Does this sound have any active voices?
 	[[nodiscard]] bool hasActiveVoices() const override { return !voices_.empty(); }
@@ -422,6 +428,17 @@ public:
 	void startArpNoteOns(ModelStackWithSoundFlags* modelStack, ArpReturnInstruction const& instruction);
 
 	virtual const char* getName() { return nullptr; }
+
+	/// How much to scale the depths of each LFO's cables by: 1.0 for an LFO not in legacyWarbles
+	/// @param rateKnobs each LFO's rate param, by LFO_ID
+	std::array<double, LFO_COUNT> legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
+	                                                 uint32_t tickInverse);
+	/// Scales the depths of the legacyWarbles' cables in one ParamManager, which must not be bound to the preset
+	/// baselines, as those get scaled too. Leaves legacyWarbles set, for this sound's other ParamManagers
+	/// @param effectiveLength the loop length the automation wraps at
+	void convertLegacyWarbles(ParamManager& paramManager, uint32_t tickInverse, int32_t effectiveLength);
+	/// convertLegacyWarbles() for the preset baselines. Call once, with no ParamManager bound to them
+	void convertLegacyWarblePresets(uint32_t tickInverse);
 
 private:
 	/// A cable to modulator @p modulator's control @p control: only to what the modulator does, and waiting for its

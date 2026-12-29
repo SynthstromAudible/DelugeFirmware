@@ -145,6 +145,7 @@ add_executable(UnitTests
         time_signature_tests.cpp
         bar_page_layout_tests.cpp
         unipolar_cable_tests.cpp
+        warble_compat_tests.cpp
         arrangement_meter_tests.cpp
 )
 add_test(NAME UnitTests
