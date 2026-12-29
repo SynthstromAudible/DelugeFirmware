@@ -19,13 +19,13 @@
 
 #include "synth/engines/slot_engine.h"
 #include "synth/sources/backend.h"
-#include "synth/types/limits.h"
 #include "synth/voice/block_values.h" // IWYU pragma: keep — B::BlockValues, which the engine contract's blocks name
 #include "synth/voice/unison_part.h"
 #include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -41,11 +41,14 @@ protected:
 	/// @return whether noise was written.
 	static bool render_noise(const EngineBlock& block, int32_t channels);
 	/// Source 0's phase in each unison part at block start: the osc-sync master's.
-	[[nodiscard]] static std::array<dsp::UQ<32>, kMaxNumVoicesUnison> capture_sync(const EngineBlock& block);
+	[[nodiscard]] static std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>
+	capture_sync(const EngineBlock& block);
 	/// Each source's wavetable index slope for this block.
-	[[nodiscard]] static std::array<int32_t, kNumSources> wave_index_increments(const EngineBlock& block);
+	[[nodiscard]] static std::array<int32_t, instruments::classic::types::kNumSources>
+	wave_index_increments(const EngineBlock& block);
 	/// Stores the levels the next block starts from: @p amplitudes and this block's wavetable indexes.
-	static void store_levels(const EngineBlock& block, const std::array<dsp::Q<31>, kNumSources>* amplitudes);
+	static void store_levels(const EngineBlock& block,
+	                         const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>* amplitudes);
 
 	/// Renders source @p s in each unison part, adding into @c block.osc_buffer. @p increments_out, unless empty,
 	/// takes each part's increment (0 when too high to render) for the parts osc sync follows; with @p advance_only

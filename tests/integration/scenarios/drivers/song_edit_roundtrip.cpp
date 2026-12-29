@@ -430,7 +430,7 @@ int32_t checkSoundConfigs(Song& song, const char* label) {
 		                     == otherPhase,
 		          "osc2/retrigPhase");
 		setThrough(sound, "osc2/retrigPhase", phaseText(before.engine.osc_retrigger_phase[1]));
-		const deluge::synth::LfoState lfo = before.lfos[LFO2_ID];
+		const deluge::instruments::classic::state::LfoState lfo = before.lfos[LFO2_ID];
 		const LFOType otherWave = lfo.shape == LFOType::Square ? LFOType::Saw : LFOType::Square;
 		roundTrip(setThrough(sound, "lfo2/type", instruments::classic::to_string(otherWave))
 		              && sound.config().lfos[LFO2_ID].shape == otherWave

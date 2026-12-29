@@ -17,17 +17,17 @@
 
 // The source levels' de-zipper: when a block's levels jump instead of ramping, and the filter gain it remembers.
 #include "synth/engines/source_levels.h"
-#include "synth/modulation/envelope_state.h"
 
 #include <cstdint>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.instruments.classic.state;
 
 namespace {
 using deluge::dsp::Q;
-using deluge::synth::kInstantAttack;
+using deluge::instruments::classic::state::kInstantAttack;
 using deluge::synth::SourceLevels;
 
 // clang-format off

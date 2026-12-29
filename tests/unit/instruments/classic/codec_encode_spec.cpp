@@ -30,8 +30,8 @@ std::vector<std::string> keys(const Value& map) {
 	return out;
 }
 /// Adds @p range to slot @p id's ranges in @p s.
-void add_range(SoundState& s, SourceId id, deluge::synth::SourceRange range) {
-	std::vector<deluge::synth::SourceRange> ranges = source_ranges(s, id);
+void add_range(SoundState& s, SourceId id, deluge::instruments::classic::state::SourceRange range) {
+	std::vector<deluge::instruments::classic::state::SourceRange> ranges = source_ranges(s, id);
 	ranges.push_back(std::move(range));
 	s = with_ranges(std::move(s), id, std::move(ranges));
 }
@@ -114,11 +114,11 @@ describe codec_encode("the Deluge instrument writes its state", ${
 	it("writes wavetable ranges by file alone", _ {
 		SoundState s;
 		s = deluge::test::with_kind(s, SourceId::B, OscType::Wavetable);
-		s = with_ranges(std::move(s), SourceId::B, {deluge::synth::SourceRange{.file_path = "SAMPLES/W.WAV"}});
+		s = with_ranges(std::move(s), SourceId::B, {deluge::instruments::classic::state::SourceRange{.file_path = "SAMPLES/W.WAV"}});
 		const SoundPieces onePieces = encode_pieces(s, {});
 		const Value& one = *onePieces.body.find("osc2");
 		expect(keys(one)).to_equal(std::vector<std::string>{"type", "transpose", "cents", "retrigPhase", "fileName"});
-		std::vector<deluge::synth::SourceRange> ranges = source_ranges(s, SourceId::B);
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges = source_ranges(s, SourceId::B);
 		ranges.push_back({.top_note = 70, .file_path = "SAMPLES/X.WAV"});
 		ranges[0].top_note = 50;
 		s = with_ranges(std::move(s), SourceId::B, std::move(ranges));

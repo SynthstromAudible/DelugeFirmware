@@ -109,10 +109,7 @@ import std.compat;
 import deluge.ui.l10n.id;
 
 import deluge.ui.gfx.grid.tween;
-
-namespace deluge::synth {
-struct SourceRange;
-} // namespace deluge::synth
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 struct SoundState;
@@ -322,7 +319,7 @@ private:
 	/// @brief The edited source's slot; meaningful where sound_state() is not null.
 	deluge::instruments::classic::SourceId source_id() const;
 	/// @brief The edited range as the record holds it, or none.
-	std::optional<synth::SourceRange> edited_range() const;
+	[[nodiscard]] std::optional<instruments::classic::state::SourceRange> edited_range() const;
 	/// @brief An integer row of the audio clip's record, or 0 where it has none.
 	/// @param path The row's path.
 	int64_t audio_clip_row(std::string_view path) const;

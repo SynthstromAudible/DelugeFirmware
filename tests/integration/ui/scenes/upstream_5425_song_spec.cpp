@@ -25,7 +25,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "memory/general_memory_allocator.h"
@@ -82,6 +81,7 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
@@ -391,16 +391,16 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		}
 		Song& song = *loaded.song;
 		const std::size_t sound = find_element(xml, "sound");
-		expect(baseline_mismatches(song, loaded.owner, attributes_of(xml, "presetPatchedParams", sound), classic::kParams))
+		expect(baseline_mismatches(song, loaded.owner, attributes_of(xml, "presetPatchedParams", sound), classic::params::kParams))
 		    .to_equal(std::string{});
 		expect(baseline_mismatches(song, loaded.owner, attributes_of(xml, "presetUnpatchedParams", sound),
-		                           classic::kParams))
+		                           classic::params::kParams))
 		    .to_equal(std::string{});
 		Checked checked;
 		for (int c = 0; c < 2; c++) {
 			const std::size_t clip = nth_element(xml, "instrumentClip", c);
 			for (std::string_view tag : {"layeredPatchedParams", "layeredUnpatchedParams"}) {
-				check_map(song, loaded.owner, loaded.clips[c]->id(), attributes_of(xml, tag, clip), classic::kParams,
+				check_map(song, loaded.owner, loaded.clips[c]->id(), attributes_of(xml, tag, clip), classic::params::kParams,
 				          kLength, checked);
 			}
 		}
@@ -408,10 +408,10 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 		expect(checked.params).to_be_greater_than(150);
 		// The wide clip value is held as the file gives it, and plays at the top of the range
 		const project::DocAutoParam* resonance =
-		    lane_of(song, loaded.owner, loaded.clips[1]->id(), classic::param::kLpfResonance);
+		    lane_of(song, loaded.owner, loaded.clips[1]->id(), classic::params::kLpfResonance);
 		expect(resonance).not_().to_be_null();
 		if (resonance != nullptr) {
-			expect(resonance->clip_offset + song.project.baselines.param(loaded.owner, classic::param::kLpfResonance))
+			expect(resonance->clip_offset + song.project.baselines.param(loaded.owner, classic::params::kLpfResonance))
 			    .to_equal(int64_t{0x17FFFFFFF});
 		}
 		expect(played_at(loaded.clips[1], params::LOCAL_LPF_RESONANCE, 0))
@@ -436,9 +436,9 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			expect(loaded.clips.size()).to_equal(std::size_t{2});
 			return;
 		}
-		expect(loaded.song->project.baselines.param(loaded.owner, classic::param::kLpfFrequency)).to_equal(0x12345678);
+		expect(loaded.song->project.baselines.param(loaded.owner, classic::params::kLpfFrequency)).to_equal(0x12345678);
 		const project::DocAutoParam* first =
-		    lane_of(*loaded.song, loaded.owner, loaded.clips[0]->id(), classic::param::kLpfFrequency);
+		    lane_of(*loaded.song, loaded.owner, loaded.clips[0]->id(), classic::params::kLpfFrequency);
 		expect(first).not_().to_be_null();
 		if (first != nullptr) {
 			expect(first->clip_offset).to_equal(int64_t{0});
@@ -449,7 +449,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			if (name == "lpfFrequency") {
 				const auto decoded = project::decode_layered_string(text, kLength);
 				const project::DocAutoParam* lane =
-				    lane_of(*loaded.song, loaded.owner, loaded.clips[1]->id(), classic::param::kLpfFrequency);
+				    lane_of(*loaded.song, loaded.owner, loaded.clips[1]->id(), classic::params::kLpfFrequency);
 				expect(lane).not_().to_be_null();
 				if (decoded && lane != nullptr) {
 					expect(lane->clip_offset).to_equal(decoded->clip_value - 0x12345678);
@@ -467,9 +467,9 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			expect(loaded.song).not_().to_be_null();
 			return;
 		}
-		const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, classic::param::kLpfFrequency);
+		const int32_t baseline = loaded.song->project.baselines.param(loaded.owner, classic::params::kLpfFrequency);
 		const project::DocAutoParam* clipless =
-		    lane_of(*loaded.song, loaded.owner, std::nullopt, classic::param::kLpfFrequency);
+		    lane_of(*loaded.song, loaded.owner, std::nullopt, classic::params::kLpfFrequency);
 		expect(clipless).not_().to_be_null();
 		if (clipless != nullptr) {
 			expect(clipless->clip_offset).to_equal(int64_t{0x30000000} - baseline);
@@ -517,10 +517,10 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			const project::OwnerId drum_owner = project::OwnerId::drum(drums[r]->id().value_or(0));
 			const std::size_t drum_sound = nth_element(xml, "sound", static_cast<int>(2 + r));
 			expect(baseline_mismatches(*song, drum_owner, attributes_of(xml, "presetPatchedParams", drum_sound),
-			                           classic::kParams))
+			                           classic::params::kParams))
 			    .to_equal(std::string{});
 			for (std::string_view tag : {"layeredPatchedParams", "layeredUnpatchedParams"}) {
-				check_map(*song, drum_owner, clips[0]->id(), attributes_of(xml, tag, row), classic::kParams, kLength,
+				check_map(*song, drum_owner, clips[0]->id(), attributes_of(xml, tag, row), classic::params::kParams, kLength,
 				          checked);
 			}
 			row = find_element(xml, "noteRow", row + 1);
@@ -558,12 +558,12 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			const project::DocAutoParam* lane = lane_of(*from.song, from.owner, from.clips[0]->id(), id);
 			return lane != nullptr ? lane->clip_offset + from.song->project.baselines.param(from.owner, id) : -1;
 		};
-		expect(value_of(loaded, classic::param::kLpfFrequency)).to_equal(value_of(absent, classic::param::kLpfFrequency));
+		expect(value_of(loaded, classic::params::kLpfFrequency)).to_equal(value_of(absent, classic::params::kLpfFrequency));
 		// The params after it in the map are read: its next one plays the file's value
 		const Attributes params = attributes_of(xml, "layeredPatchedParams", first_clip);
 		for (std::size_t i = 0; i + 1 < params.size(); i++) {
 			if (params[i].first == "lpfFrequency") {
-				const plugin::ParamInfo* next = plugin::find_param(classic::kParams, params[i + 1].first);
+				const plugin::ParamInfo* next = plugin::find_param(classic::params::kParams, params[i + 1].first);
 				const auto decoded = project::decode_layered_string(params[i + 1].second, kLength);
 				expect(next).not_().to_be_null();
 				if (next != nullptr && decoded) {
@@ -660,7 +660,7 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 					mismatches.emplace_back(std::string{name} + ": not decoded");
 					continue;
 				}
-				for (const plugin::ParamInfo& info : classic::kParams) {
+				for (const plugin::ParamInfo& info : classic::params::kParams) {
 					const project::DocAutoParam* engine = lane_of(*loaded.song, loaded.owner, loaded.clips[c]->id(), info.id);
 					const project::DocAutoParam* codec = store.findEngineParam(info.id);
 					if (engine == nullptr || codec == nullptr) {
@@ -997,8 +997,8 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			return;
 		}
 		// In a #5425 song a value passed over leaves the param unnamed: its baseline is the first clip's
-		expect(loud.song->project.baselines.param(loud.owner, classic::param::kVolume))
-		    .to_equal(unnamed.song->project.baselines.param(unnamed.owner, classic::param::kVolume));
+		expect(loud.song->project.baselines.param(loud.owner, classic::params::kVolume))
+		    .to_equal(unnamed.song->project.baselines.param(unnamed.owner, classic::params::kVolume));
 		const std::string json =
 		    spec::with_member(spec::saved_json(*loud.song), "presetPatchedParams",
 		                      R"({"volume":"loud","pan":true,"lpfResonance":{"future":3},"oscBVolume":[1],"oscAVolume":123})");
@@ -1009,11 +1009,11 @@ describe upstream_5425_song("a song #5425's firmware saved", ${
 			return;
 		}
 		const project::OwnerId owner = owner_of(*spec::first_synth(*again));
-		const std::vector<int32_t> values{again->project.baselines.param(owner, classic::param::kOscAVolume),
-		                                  again->project.baselines.param(owner, classic::param::kVolume),
-		                                  again->project.baselines.param(owner, classic::param::kPan),
-		                                  again->project.baselines.param(owner, classic::param::kLpfResonance),
-		                                  again->project.baselines.param(owner, classic::param::kOscBVolume)};
+		const std::vector<int32_t> values{again->project.baselines.param(owner, classic::params::kOscAVolume),
+		                                  again->project.baselines.param(owner, classic::params::kVolume),
+		                                  again->project.baselines.param(owner, classic::params::kPan),
+		                                  again->project.baselines.param(owner, classic::params::kLpfResonance),
+		                                  again->project.baselines.param(owner, classic::params::kOscBVolume)};
 		expect(values).to_equal(std::vector<int32_t>{123, 0, 0, 0, 0});
 	});
 

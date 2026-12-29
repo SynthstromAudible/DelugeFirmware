@@ -49,10 +49,10 @@
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
-#include "synth/modulation/cable.h"
 #include "util/functions.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 import deluge.serialization.schema;
 import deluge.serialization.value;
 import deluge.note_devices.arp.params;
@@ -80,7 +80,7 @@ namespace {
 /// @param writeDevice   Writes the device element; called only when @p hasDevice.
 template <typename WriteDevice>
 void writeMidiKnob(Serializer& writer, LearnedMIDI attributes, bool relative, char const* paramName,
-                   const synth::CableTarget* cable, bool hasDevice, WriteDevice writeDevice) {
+                   const instruments::classic::patch::CableTarget* cable, bool hasDevice, WriteDevice writeDevice) {
 	writer.writeOpeningTagBeginning("midiKnob", true);
 	attributes.writeAttributesToFile(writer, MIDI_MESSAGE_CC);
 	writer.writeAttribute("relative", relative);
@@ -228,7 +228,8 @@ void writeMidiKnobs(Serializer& writer, EffectsOwner owner, ::Song* song,
 			              knob.source.device.has_value(), writeDevice);
 			continue;
 		}
-		const synth::CableTarget descriptor = modulation::knobWord(bridge::knobOfControl(param, kind));
+		const instruments::classic::patch::CableTarget descriptor =
+		    modulation::knobWord(bridge::knobOfControl(param, kind));
 		writeMidiKnob(writer, attributes, knob.relative, params::paramNameForFile(kind, descriptor.param_index()),
 		              descriptor.is_param() ? nullptr : &descriptor, knob.source.device.has_value(), writeDevice);
 	}

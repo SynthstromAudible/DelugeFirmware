@@ -64,9 +64,8 @@ constexpr uint16_t sid(TextId s) {
 	return std::to_underlying(s);
 }
 
-/// @brief The last frame a range's loop point can name: its record (`synth::SourceRange`'s zone) and the preset and
-/// song
-///        files store loop points as 32-bit unsigned.
+/// @brief The last frame a range's loop point can name: its record (`instruments::classic::state::SourceRange`'s
+///        zone) and the preset and song files store loop points as 32-bit unsigned.
 constexpr int64_t kLastLoopPoint = std::numeric_limits<uint32_t>::max();
 
 /// @brief The last frame an audio clip's start or end can name: the song file and the clip's rows store them as 32-bit
@@ -128,12 +127,13 @@ deluge::instruments::classic::SourceId MarkerScene::source_id() const {
 	return static_cast<deluge::instruments::classic::SourceId>(where_.source);
 }
 
-std::optional<synth::SourceRange> MarkerScene::edited_range() const {
+std::optional<instruments::classic::state::SourceRange> MarkerScene::edited_range() const {
 	const deluge::instruments::classic::SoundState* sound = sound_state();
 	if (sound == nullptr) {
 		return std::nullopt;
 	}
-	const std::vector<synth::SourceRange>& ranges = deluge::instruments::classic::source_ranges(*sound, source_id());
+	const std::vector<instruments::classic::state::SourceRange>& ranges =
+	    deluge::instruments::classic::source_ranges(*sound, source_id());
 	return where_.range < ranges.size() ? std::optional{ranges[where_.range]} : std::nullopt;
 }
 
@@ -152,7 +152,7 @@ MarkerScene::Zone MarkerScene::zone() const {
 		return {.start = static_cast<uint64_t>(audio_clip_row("startSamplePos")),
 		        .end = static_cast<uint64_t>(audio_clip_row("endSamplePos"))};
 	}
-	const std::optional<synth::SourceRange> range = edited_range();
+	const std::optional<instruments::classic::state::SourceRange> range = edited_range();
 	if (!range) {
 		return {};
 	}
@@ -348,7 +348,7 @@ bool MarkerScene::allow_extra_scroll_right() const {
 	const deluge::instruments::classic::SoundState* sound = sound_state();
 	return sound != nullptr
 	       && deluge::instruments::classic::sample_playback(*sound, source_id()).repeat_mode
-	              == synth::SampleRepeatMode::Stretch;
+	              == instruments::classic::types::SampleRepeatMode::Stretch;
 }
 
 void MarkerScene::set_loop_locked(bool locked, bool announce) {
@@ -394,12 +394,13 @@ void MarkerScene::write_value(int64_t value, std::optional<SampleMarker> marker)
 	if (sound == nullptr) {
 		return;
 	}
-	const std::vector<synth::SourceRange> held = deluge::instruments::classic::source_ranges(*sound, source_id());
+	const std::vector<instruments::classic::state::SourceRange> held =
+	    deluge::instruments::classic::source_ranges(*sound, source_id());
 	if (where_.range >= held.size()) {
 		return;
 	}
-	std::vector<synth::SourceRange> ranges{held.begin(), held.end()};
-	synth::SourceRange& range = ranges[where_.range];
+	std::vector<instruments::classic::state::SourceRange> ranges{held.begin(), held.end()};
+	instruments::classic::state::SourceRange& range = ranges[where_.range];
 	const bool locked = loop_locked();
 	const int64_t loop_length = int64_t{range.zone.loop_end} - range.zone.loop_start;
 	const auto loop_point = [](int64_t v) { return static_cast<uint32_t>(std::min(v, kLastLoopPoint)); };

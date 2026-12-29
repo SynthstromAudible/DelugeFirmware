@@ -16,13 +16,12 @@
 #include <variant>
 #include <vector>
 
-#include "synth/engines/engine_state.h"
-#include "synth/sources/source_state.h"
-
 #include "support/test_paths.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.instruments.classic.state;
 
 using namespace deluge::instruments::classic;
 
@@ -123,12 +122,12 @@ describe composed_state("a sound's flat record as the state it plays and what it
 	it("counts the heap a sound's sample ranges hold, playing and recalled, and none for a new synth", _ {
 		expect(SoundState{}.heap_bytes()).to_equal(std::size_t{0});
 		const std::string path = "SAMPLES/" + std::string(400, 'x') + ".WAV";
-		deluge::synth::SampleState sample;
+		deluge::instruments::classic::state::SampleState sample;
 		sample.ranges.push_back({.top_note = 127, .file_path = path});
 		SoundState sound;
-		sound.plays.engine = deluge::synth::SubtractiveState{.oscillators = {.slots = {sample, deluge::synth::VaState{}}}};
+		sound.plays.engine = deluge::instruments::classic::state::SubtractiveState{.oscillators = {.slots = {sample, deluge::instruments::classic::state::VaState{}}}};
 		const std::size_t playing = sound.heap_bytes();
-		expect(playing).to_be_greater_than(path.size() + sizeof(deluge::synth::SourceRange) - 1);
+		expect(playing).to_be_greater_than(path.size() + sizeof(deluge::instruments::classic::state::SourceRange) - 1);
 		sound.recall.slots[1].ranges = sample.ranges;
 		expect(sound.heap_bytes()).to_be_greater_than(playing + path.size());
 	});
@@ -158,11 +157,11 @@ describe composed_state("a sound's flat record as the state it plays and what it
 		const SoundState sound = deluge::test::plain_sound(SynthMode::Fm, OscType::Sample, OscType::Saw);
 		const ComposedState& state = sound.plays;
 		const Recall& recall = sound.recall;
-		const auto& fm = std::get<deluge::synth::FmState>(state.engine);
+		const auto& fm = std::get<deluge::instruments::classic::state::FmState>(state.engine);
 		expect(int{fm.carriers[0].tuning.transpose}).to_equal(5);
 		// The sample oscillator is parked whole, its ranges with it, until FM goes
 		expect(recall.slots[0].parked.has_value()).to_equal(true);
-		const auto* parked = std::get_if<deluge::synth::SampleState>(&*recall.slots[0].parked);
+		const auto* parked = std::get_if<deluge::instruments::classic::state::SampleState>(&*recall.slots[0].parked);
 		expect(parked).not_().to_be_null();
 		expect(parked != nullptr ? parked->ranges.size() : size_t{0}).to_equal(size_t{2});
 		expect(fm.sync).to_equal(true); // the file writes it in the second carrier's pitch
@@ -172,7 +171,7 @@ describe composed_state("a sound's flat record as the state it plays and what it
 		const SoundState sound = deluge::test::plain_sound(SynthMode::Subtractive, OscType::Sine, OscType::Sample);
 		const ComposedState& state = sound.plays;
 		const Recall& recall = sound.recall;
-		expect(std::get<deluge::synth::SubtractiveState>(state.engine).oscillators.sync).to_equal(false);
+		expect(std::get<deluge::instruments::classic::state::SubtractiveState>(state.engine).oscillators.sync).to_equal(false);
 		expect(recall.sync).to_equal(true);
 	});
 
@@ -180,8 +179,8 @@ describe composed_state("a sound's flat record as the state it plays and what it
 		const SoundState sound = deluge::test::plain_sound(SynthMode::Subtractive, OscType::Sample, OscType::Sine);
 		const ComposedState& state = sound.plays;
 		const Recall& recall = sound.recall;
-		const auto& slot = std::get<deluge::synth::SampleState>(
-		    std::get<deluge::synth::SubtractiveState>(state.engine).oscillators.slots[0]);
+		const auto& slot = std::get<deluge::instruments::classic::state::SampleState>(
+		    std::get<deluge::instruments::classic::state::SubtractiveState>(state.engine).oscillators.slots[0]);
 		expect(slot.ranges.size()).to_equal(size_t{2});
 		expect(int{slot.ranges[1].tuning.transpose}).to_equal(2);
 		expect(recall.slots[0].sample_pitch.retrigger.has_value()).to_equal(true); // the file does not write a sample's retrigger

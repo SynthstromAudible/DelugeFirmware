@@ -75,7 +75,6 @@
 
 #include "support/current_song.h"
 #include "support/lane_values.h"
-#include "synth/modulation/cable.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -87,6 +86,8 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::edits::SetParamValue;
@@ -177,8 +178,9 @@ constexpr std::string_view kPreV2SavedLane =
     "008000009F14000000800000A212000000800000A510000000800000A80E000000800000AB0C000000800000AE0A0000"
     "00800000B108000000800000B406000000800000B704000000800000BA02000000800000BD00000000800000C0";
 
-const deluge::synth::CableRecord kCutoff{PatchSource::Random, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
-                                         deluge::synth::CablePolarity::Bipolar};
+const deluge::instruments::classic::patch::CableRecord kCutoff{
+    PatchSource::Random, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ),
+    deluge::instruments::classic::patch::CablePolarity::Bipolar};
 
 using deluge::project::ModKnobCc;
 

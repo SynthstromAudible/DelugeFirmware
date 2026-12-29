@@ -15,30 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.dsp.core:channel_select;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::dsp {
 
-/// @brief The oscillator sources a sound has.
-inline constexpr size_t kSourceCount = 2;
-
-/// @brief A source's oscillator.
-enum class OscType : uint8_t {
-	Sine,
-	Triangle,
-	Square,
-	AnalogSquare,
-	Saw,
-	AnalogSaw2,
-	Supersaw,
-	Wavetable,
-	Sample,
-	Dx7,
-	InputL,
-	InputR,
-	InputStereo,
+/// @brief A selection from a stereo pair: one side, or both.
+enum class ChannelSelect : uint8_t {
+	Left,  ///< the left side
+	Right, ///< the right side
+	Both,  ///< both sides, as a pair
 };
 
-} // namespace deluge::synth
+} // namespace deluge::dsp

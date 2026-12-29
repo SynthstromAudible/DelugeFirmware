@@ -37,7 +37,7 @@ Error AttachRecordedSample::apply(Context& ctx) {
 	}
 	// The record names the take, its zone the whole take with no loop, as a file the user picks with none in it; the
 	// engine follows the record and binds the take
-	std::vector<deluge::synth::SourceRange> ranges = deluge::instruments::classic::source_ranges(
+	std::vector<deluge::instruments::classic::state::SourceRange> ranges = deluge::instruments::classic::source_ranges(
 	    sound->state(), static_cast<deluge::instruments::classic::SourceId>(source_));
 	if (range_ >= ranges.size()) {
 		return Error::UNSPECIFIED;

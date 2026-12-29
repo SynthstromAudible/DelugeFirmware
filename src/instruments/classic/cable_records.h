@@ -16,17 +16,15 @@
  */
 #pragma once
 
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
-
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::instruments::classic {
 
-using PatchSource = synth::PatchSource;
-using synth::CablePolarity;
-using synth::CableRecord;
-using synth::CableTarget;
+using patch::CablePolarity;
+using patch::CableRecord;
+using patch::CableTarget;
+using patch::PatchSource;
 
 /// @brief One clip's cables, in the order the routing compile leaves them (the order a save walks): the instrument's
 /// patching state.
@@ -49,7 +47,7 @@ public:
 	}
 
 	/// @brief Add @p record at the end.
-	/// @return False when the records are full (synth::kMaxCables).
+	/// @return False when the records are full (patch::kMaxCables).
 	bool append(const CableRecord& record) {
 		if (size_ >= records_.size()) {
 			return false;
@@ -71,7 +69,7 @@ public:
 	/// @brief Reorder: position c takes the record previously at @p order[c].
 	/// @param order A permutation of [0, size()).
 	void permute(std::span<const uint8_t> order) {
-		const std::array<CableRecord, synth::kMaxCables> previous = records_;
+		const std::array<CableRecord, patch::kMaxCables> previous = records_;
 		for (size_t c = 0; c < order.size(); ++c) {
 			records_[c] = previous[order[c]];
 		}
@@ -82,7 +80,7 @@ public:
 	}
 
 private:
-	std::array<CableRecord, synth::kMaxCables> records_{};
+	std::array<CableRecord, patch::kMaxCables> records_{};
 	size_t size_{};
 };
 

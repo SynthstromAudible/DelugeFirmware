@@ -23,7 +23,6 @@
 ///       `dx7_engine_spec`); `main` showed the column for a DX7 oscillator all the same, and so does this page. Each
 ///       column shows in DX7 mode alone, and appends to OSC1's children, so no column of `main`'s moves.
 
-#include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
@@ -35,6 +34,7 @@
 #include "ui/scenes/menu/relevance.h"
 
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -55,11 +55,11 @@ inline constexpr Node dx7_transpose = with_patch_chain(
 	                                                   .path = "dx7/transpose",
 	                                                   .whole_kit = false}),
 	                                     2),
-	                 sound_param(deluge::instruments::classic::param::kDx7Pitch)));
+	                 sound_param(deluge::instruments::classic::params::kDx7Pitch)));
 
 inline constexpr Node dx7_amp_mod =
     with_column_draw(with_patch_chain(param(sid(deluge::ui::l10n::TextId::PulseWidth),
-	                                        sound_param(deluge::instruments::classic::param::kDx7AmpMod), Hint::None,
+	                                        sound_param(deluge::instruments::classic::params::kDx7AmpMod), Hint::None,
 	                                        param_shows::kOnDx7, 0, Scaling::HalfPrecision)),
 	                 pulse_width_draw);
 
@@ -80,7 +80,7 @@ inline constexpr Node dx7_phase = with_default_edit_pos(
     1);
 
 inline constexpr Node dx7_level = with_patch_chain(param(sid(deluge::ui::l10n::TextId::VolumeLevel),
-                                                         sound_param(deluge::instruments::classic::param::kDx7Level),
+                                                         sound_param(deluge::instruments::classic::params::kDx7Level),
                                                          Hint::Bar, param_shows::kOnDx7));
 
 } // namespace deluge::ui::scenes::menu::nodes

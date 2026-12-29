@@ -17,23 +17,18 @@
 
 #pragma once
 
-#include "synth/types/lfo_type.h"       // IWYU pragma: export — the instrument's words are the synth's enums, by name
-#include "synth/types/osc_type.h"       // IWYU pragma: export — the instrument's words are the synth's enums, by name
-#include "synth/types/polyphony_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
-#include "synth/types/sample_repeat_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
-#include "synth/types/synth_mode.h" // IWYU pragma: export — the instrument's words are the synth's enums, by name
-
 import std;
+import deluge.instruments.classic.types;
 
 namespace deluge::instruments::classic {
 
-/// The synth's words, by which the instrument saves (the names below are their file forms).
-using synth::kSourceCount;
-using synth::LFOType;
-using synth::OscType;
-using synth::PolyphonyMode;
-using synth::SampleRepeatMode;
-using synth::SynthMode;
+/// The instrument's words (deluge.instruments.classic.types), by which it saves (the names below are their file forms).
+using types::kSourceCount;
+using types::LFOType;
+using types::OscType;
+using types::PolyphonyMode;
+using types::SampleRepeatMode;
+using types::SynthMode;
 
 /// @brief The file name of @p mode.
 /// @param mode The synth mode.

@@ -15,6 +15,7 @@ deps = [
     "dsp_fixed",
     "text",
     "synth_voice",
+    "instruments_classic_public",
     "note_devices_arp",
     "serialization",
 ]

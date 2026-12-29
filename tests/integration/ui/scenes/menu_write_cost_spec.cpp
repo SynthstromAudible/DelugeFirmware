@@ -11,7 +11,6 @@
 #include "plugin/types/param.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -21,7 +20,6 @@
 
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "model/edits/change_effect.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/kit.h"
@@ -37,8 +35,6 @@
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
-#include "instruments/classic/state_access.h"
-
 #include "support/menu_context.h"
 
 #include <algorithm>
@@ -53,8 +49,10 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-import deluge.serialization.value;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
+import deluge.serialization.value;
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::Target;
 using deluge::ui::scenes::menu::MenuContext;
@@ -188,7 +186,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 	});
 
 	it("measures a param detent on a synth and on a full kit under affect-entire", _ {
-		const deluge::plugin::ParamId lpf = deluge::instruments::classic::param::kLpfFrequency;
+		const deluge::plugin::ParamId lpf = deluge::instruments::classic::params::kLpfFrequency;
 		changeRootUI(&sessionView); // each write logs its undo step, as on the device
 		{
 			spec::SongFixture f = spec::make_synth_song();
@@ -223,7 +221,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		changeRootUI(&sessionView); // each write logs its undo step, as on the device
-		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+		deluge::instruments::classic::patch::CableTarget pitch = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const Target cable{.kind = Target::Kind::CABLE,
 		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};
 		report("synth", 0, "cable", time_requests([&](int32_t i) {
@@ -235,7 +233,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		const deluge::project::ParamAddress lpf{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,
-		    .id = deluge::instruments::classic::param::kLpfFrequency,
+		    .id = deluge::instruments::classic::params::kLpfFrequency,
 		    .clip_id = f.clip->id()};
 		report("synth-region", 0, "lpfFrequency", time_requests([&](int32_t i) {
 			       (void)deluge::gui::shell_host::host_ports().controls_sink->write_param(lpf, (i % 2) != 0 ? 0x40000000 : -0x40000000, 0, 24, deluge::ui::controls::Resolution::Knob);
@@ -252,7 +250,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		deluge::edits::settingFor(sound, "osc1/type", deluge::serialization::Value::make_text("sample"));
 		(void)sound.getOrCreateFirstRange(0);
 		deluge::edits::recordRanges(sound, 0);
-		std::vector<deluge::synth::SourceRange> ranges =
+		std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 		    deluge::ui::scenes::spec::first_ranges(slot);
 		ranges[0].zone.end = 100000;
 		const bind::RangesCause marker{.kind = bind::RangesCause::Kind::Marker,

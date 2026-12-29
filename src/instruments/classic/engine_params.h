@@ -18,13 +18,13 @@
 #pragma once
 
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 #include "synth/engines/engine_table.h"
 #include "synth/table_rows.h"
 
 import std;
+import deluge.instruments.classic.params;
 
 /// @file
 /// @brief Which of the Deluge instrument's params each engine owns. A param no engine row owns is the sound's (its
@@ -37,27 +37,27 @@ namespace deluge::instruments::classic {
 /// adjust, pulse width and wavetable position, the noise, and FM's carriers' feedback and its modulators. The DX7 reads
 /// none of them.
 inline constexpr std::array kOscillatorEngineParams{
-    param::kOscAVolume,
-    param::kOscBVolume,
-    param::kNoiseVolume,
-    param::kModulator1Volume,
-    param::kModulator2Volume,
-    param::kModulator1Feedback,
-    param::kModulator2Feedback,
-    param::kCarrier1Feedback,
-    param::kCarrier2Feedback,
-    param::kOscAPhaseWidth,
-    param::kOscBPhaseWidth,
-    param::kOscAWavetablePosition,
-    param::kOscBWavetablePosition,
-    param::kOscAPitch,
-    param::kOscBPitch,
-    param::kModulator1Pitch,
-    param::kModulator2Pitch,
+    params::kOscAVolume,
+    params::kOscBVolume,
+    params::kNoiseVolume,
+    params::kModulator1Volume,
+    params::kModulator2Volume,
+    params::kModulator1Feedback,
+    params::kModulator2Feedback,
+    params::kCarrier1Feedback,
+    params::kCarrier2Feedback,
+    params::kOscAPhaseWidth,
+    params::kOscBPhaseWidth,
+    params::kOscAWavetablePosition,
+    params::kOscBWavetablePosition,
+    params::kOscAPitch,
+    params::kOscBPitch,
+    params::kModulator1Pitch,
+    params::kModulator2Pitch,
 };
 
 /// @brief The params the DX7 engine reads of its own: its level, amplitude modulation and pitch adjust.
-inline constexpr std::array kDx7EngineParams{param::kDx7Level, param::kDx7AmpMod, param::kDx7Pitch};
+inline constexpr std::array kDx7EngineParams{params::kDx7Level, params::kDx7AmpMod, params::kDx7Pitch};
 
 /// @brief The params engine row @p Row owns.
 template <class Row>
@@ -104,9 +104,9 @@ struct EngineParams<synth::Dx7Row> {
 /// volume, its amplitude modulation the pulse width, its pitch adjust the pitch adjust): what stands in for which when
 /// a sound moves between DX7 mode and the oscillator engines.
 inline constexpr std::array<std::pair<plugin::ParamId, plugin::ParamId>, 3> kDx7Counterparts{{
-    {param::kOscAVolume, param::kDx7Level},
-    {param::kOscAPhaseWidth, param::kDx7AmpMod},
-    {param::kOscAPitch, param::kDx7Pitch},
+    {params::kOscAVolume, params::kDx7Level},
+    {params::kOscAPhaseWidth, params::kDx7AmpMod},
+    {params::kOscAPitch, params::kDx7Pitch},
 }};
 
 /// @brief The DX7 param oscillator A's param @p osc_a stands in for, or nullopt for a param with none.

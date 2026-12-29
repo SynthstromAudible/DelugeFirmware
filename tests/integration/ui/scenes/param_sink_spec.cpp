@@ -15,7 +15,6 @@
 #include "project/owner_plugin.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
@@ -26,7 +25,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "model/action/action.h"
@@ -64,6 +62,9 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
 using bind::Addresses;
 using bind::ChainOwner;
@@ -72,7 +73,7 @@ using deluge::project::ParamAddress;
 
 namespace {
 
-constexpr Target kSoundLpf{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::param::kLpfFrequency};
+constexpr Target kSoundLpf{.kind = Target::Kind::PARAM, .param = deluge::instruments::classic::params::kLpfFrequency};
 constexpr Target kChainLpf{.kind = Target::Kind::PARAM,
                            .param = deluge::host::chains::param::kLpfFrequency,
                            .param_table = bind::ParamTable::CHAIN};
@@ -142,14 +143,16 @@ std::optional<uint32_t> feedback_stamp(spec::SongFixture& synth, const std::func
 
 /// @p synth's cable from @p source to @p destination as a CABLE target.
 Target cable_target(PatchSource source, int32_t destination) {
-	deluge::synth::CableTarget descriptor = deluge::synth::CableTarget::param(destination);
+	deluge::instruments::classic::patch::CableTarget descriptor =
+	    deluge::instruments::classic::patch::CableTarget::param(destination);
 	return {.kind = Target::Kind::CABLE, .param = deluge::bridge::cable_depth(source, descriptor)};
 }
 
 /// The engine's cable from @p source to @p destination on @p synth, or null.
 PatchCable* engine_cable(const spec::SongFixture& synth, PatchSource source, int32_t destination) {
 	PatchCableSet& set = *synth.clip->paramManager.getPatchCableSet();
-	deluge::synth::CableTarget descriptor = deluge::synth::CableTarget::param(destination);
+	deluge::instruments::classic::patch::CableTarget descriptor =
+	    deluge::instruments::classic::patch::CableTarget::param(destination);
 	const uint8_t index = set.getPatchCableIndex(source, descriptor);
 	return index == 255 ? nullptr : &set.patchCables[index];
 }
@@ -324,7 +327,7 @@ describe param_sink("a param menu's writes and reads through the app", ${
 			held.push_back(cable.depth);
 		}
 		deluge::ui::scenes::spec::make_current(b.song);
-		deluge::synth::CableTarget other = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_HPF_RESONANCE);
+		deluge::instruments::classic::patch::CableTarget other = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_HPF_RESONANCE);
 		(void)deluge::gui::shell_host::host_ports().writes->write({.target = cable_target(PatchSource::Random,
 		                                                            deluge::modulation::params::LOCAL_HPF_RESONANCE),
 		                                     .where = on_synth(b),

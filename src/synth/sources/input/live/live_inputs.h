@@ -17,11 +17,11 @@
 #pragma once
 
 #include "plugin/memory_service.h"
-#include "synth/types/osc_type.h"
 
 import std;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
+import deluge.instruments.classic.types;
 
 /// @file
 /// @brief The live histories an input oscillator owns, and the view of them its voices read.
@@ -78,11 +78,12 @@ public:
 	/// @brief The histories an oscillator of @p type reads, made afresh from @p memory, and its shifters' pool: none
 	/// unless @p type is an input type. A history or pool @p memory refuses is left absent.
 	/// @param memory Where the histories come from; it must outlive this store and every store it swaps with.
-	[[nodiscard]] static LiveInputStore for_type(OscType type, plugin::MemoryService& memory);
+	[[nodiscard]] static LiveInputStore for_type(instruments::classic::types::OscType type,
+	                                             plugin::MemoryService& memory);
 
 	/// @brief Whether this holds exactly the histories @p type reads, every one present, and an input type's shifters'
 	/// pool.
-	[[nodiscard]] bool holds_for(OscType type) const;
+	[[nodiscard]] bool holds_for(instruments::classic::types::OscType type) const;
 
 	/// @brief Exchanges histories with @p other.
 	void swap(LiveInputStore& other) noexcept;

@@ -234,6 +234,7 @@ add_subdirectory(${REPO_ROOT}/src/effects ${CMAKE_BINARY_DIR}/effects) # deluge_
 add_subdirectory(${REPO_ROOT}/src/note_devices/arp ${CMAKE_BINARY_DIR}/note-devices-arp) # deluge_note_devices_arp
 add_subdirectory(${REPO_ROOT}/src/instruments/classic ${CMAKE_BINARY_DIR}/instruments-classic) # deluge_instruments_classic
 add_subdirectory(${REPO_ROOT}/src/host/chains ${CMAKE_BINARY_DIR}/host-chains) # deluge_host_chains
+add_subdirectory(${REPO_ROOT}/src/host/params ${CMAKE_BINARY_DIR}/host-params) # deluge_host_params
 add_subdirectory(${REPO_ROOT}/src/host/memory ${CMAKE_BINARY_DIR}/host-memory) # deluge_host_memory
 add_subdirectory(${REPO_ROOT}/src/music ${CMAKE_BINARY_DIR}/music) # deluge_music
 add_subdirectory(${REPO_ROOT}/src/project ${CMAKE_BINARY_DIR}/project) # deluge_project (model)

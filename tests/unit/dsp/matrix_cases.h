@@ -18,7 +18,6 @@
 #include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/program.h"
-#include "synth/modulation/patch_source.h"
 
 #include <algorithm>
 #include <array>
@@ -26,8 +25,11 @@
 #include <cstdint>
 #include <vector>
 import deluge.dsp.core;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth::test {
+
+using namespace deluge::instruments::classic::patch;
 
 using namespace deluge::synth::matrix;
 

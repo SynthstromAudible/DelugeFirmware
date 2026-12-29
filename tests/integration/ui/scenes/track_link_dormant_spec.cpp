@@ -7,7 +7,6 @@
 #include "gui/ui/shell_host/host_ports.h"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -41,7 +40,6 @@
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
 
-#include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 
 #include <algorithm>
@@ -54,13 +52,16 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
 namespace params = deluge::modulation::params;
-namespace ip = deluge::instruments::classic::param;
-using deluge::synth::CablePolarity;
-using deluge::synth::CableTarget;
+namespace ip = deluge::instruments::classic::params;
+using deluge::instruments::classic::patch::CablePolarity;
+using deluge::instruments::classic::patch::CableTarget;
 using deluge::ui::controls::Resolution;
 
 namespace {

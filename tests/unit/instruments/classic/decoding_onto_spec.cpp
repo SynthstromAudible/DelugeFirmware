@@ -29,8 +29,8 @@
 import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
+using deluge::instruments::classic::state::SourceRange;
 using deluge::serialization::Value;
-using deluge::synth::SourceRange;
 
 namespace {
 

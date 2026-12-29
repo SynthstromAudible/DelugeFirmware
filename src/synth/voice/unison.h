@@ -19,11 +19,11 @@
 
 #include "modulation/params/param.h"
 #include "synth/matrix/param_format.h"
-#include "synth/types/limits.h"
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch;
+import deluge.instruments.classic.types;
 
 /// @file
 /// @brief How a sound's unison parts sit in pitch and across the field.
@@ -36,8 +36,8 @@ namespace deluge::synth {
 /// and unpanned.
 struct UnisonLayout {
 	uint8_t count{1};
-	std::array<dsp::fixed::FineTune, kMaxNumVoicesUnison> detunes{};
-	std::array<dsp::Q<31>, kMaxNumVoicesUnison> pans{};
+	std::array<dsp::fixed::FineTune, instruments::classic::types::kMaxNumVoicesUnison> detunes{};
+	std::array<dsp::Q<31>, instruments::classic::types::kMaxNumVoicesUnison> pans{};
 	dsp::Q<31> level{}; ///< the volume param's neutral over √count, the level each part is scaled to
 	bool operator==(const UnisonLayout&) const = default;
 };

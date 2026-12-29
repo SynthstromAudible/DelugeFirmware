@@ -28,12 +28,6 @@
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/printers/value_printer.h"
-#include "synth/engines/engine_state.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/lfo_type.h"
-#include "synth/types/polyphony_mode.h"
-#include "synth/types/sample_repeat_mode.h"
 
 #include <array>
 #include <charconv>
@@ -47,6 +41,8 @@
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 import deluge.dsp.fixed.pitch_shift;
 import deluge.serialization.schema;
 import deluge.serialization.value;
@@ -55,7 +51,9 @@ namespace {
 
 namespace sch = deluge::serialization::schema;
 using namespace deluge::synth;
-using namespace deluge::dsp::fixed::pitch_shift;
+using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::state;
+using deluge::dsp::ChannelSelect;
 using deluge::instruments::classic::SlotMemory;
 using deluge::instruments::classic::SoundState;
 using deluge::plugin::CodecContext;
@@ -148,7 +146,7 @@ SoundState ring_mod() {
 	SoundState sound;
 	sound.plays.engine = RingModState{
 	    .oscillators = {.slots = {VaState{.pitch = {.tuning = {.transpose = 7}}, .shape = VaShape::Supersaw},
-		                          InputState{.pitch = {}, .channel = InputChannel::Stereo}}}};
+		                          InputState{.pitch = {}, .channels = ChannelSelect::Both}}}};
 	return sound;
 }
 

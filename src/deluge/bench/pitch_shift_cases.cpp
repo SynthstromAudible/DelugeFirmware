@@ -45,7 +45,7 @@ using deluge::dsp::fixed::kInterpolationMaxNumSamples;
 
 namespace deluge::bench {
 
-using dsp::fixed::pitch_shift::InputChannel;
+using dsp::ChannelSelect;
 using dsp::fixed::pitch_shift::MonoLiveInput;
 using dsp::fixed::pitch_shift::StereoLiveInput;
 
@@ -171,11 +171,11 @@ public:
 		// Placed in the storage above, destroyed by drop_input
 		if (stereo) {
 			stereo_input_storage.fill(0);
-			stereo_ = new (stereo_input_storage.data()) StereoLiveInput(InputChannel::Stereo); // NOLINT
+			stereo_ = new (stereo_input_storage.data()) StereoLiveInput(ChannelSelect::Both); // NOLINT
 		}
 		else {
 			mono_input_storage.fill(0);
-			mono_ = new (mono_input_storage.data()) MonoLiveInput(InputChannel::Left); // NOLINT
+			mono_ = new (mono_input_storage.data()) MonoLiveInput(ChannelSelect::Left); // NOLINT
 		}
 	}
 	void advance(std::size_t n) { time_ += static_cast<uint32_t>(n); }
@@ -267,7 +267,7 @@ void PitchShiftCase::setup(std::size_t /*n*/) {
 			     : static_cast<int32_t>(f * 0x0100'0000U);
 	}
 	rig.port.make_input(config_.stereo);
-	const auto channel = config_.stereo ? InputChannel::Stereo : InputChannel::Left;
+	const auto channel = config_.stereo ? ChannelSelect::Both : ChannelSelect::Left;
 	rig.shifter.destroy();
 	std::ignore = rig.shifter.create(channel, config_.phase_increment, rig.port.inputs());
 	rig.noise.seed(0x1234'5678);

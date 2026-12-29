@@ -4,7 +4,6 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
 #include "support/record_state.h"
-#include "synth/sources/source_state.h"
 
 #include <optional>
 #include <string>
@@ -13,6 +12,7 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
@@ -27,14 +27,16 @@ SoundState fmState() {
 
 SoundState sampleState() {
 	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::Sample);
-	return with_ranges(std::move(state), SourceId::A,
-	                   {deluge::synth::SourceRange{.top_note = 32767, .file_path = "SAMPLES/x.wav"}});
+	return with_ranges(
+	    std::move(state), SourceId::A,
+	    {deluge::instruments::classic::state::SourceRange{.top_note = 32767, .file_path = "SAMPLES/x.wav"}});
 }
 
 SoundState wavetableState() {
 	SoundState state = deluge::test::with_kind(SoundState{}, SourceId::A, OscType::Wavetable);
-	return with_ranges(std::move(state), SourceId::A,
-	                   {deluge::synth::SourceRange{.top_note = 32767, .file_path = "WAVETABLES/x.wav"}});
+	return with_ranges(
+	    std::move(state), SourceId::A,
+	    {deluge::instruments::classic::state::SourceRange{.top_note = 32767, .file_path = "WAVETABLES/x.wav"}});
 }
 
 /// The first non-structured row whose answer for @p state is one check_setting refuses, or empty.

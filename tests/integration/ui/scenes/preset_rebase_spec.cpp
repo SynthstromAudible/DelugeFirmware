@@ -25,7 +25,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
-#include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
 #include "model/clip/instrument_clip.h"
@@ -65,8 +64,6 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "synth/modulation/cable.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -77,9 +74,12 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace params = deluge::modulation::params;
 namespace save = deluge::storage::save;
 using namespace deluge::ui::scenes::spec::layered;
@@ -136,7 +136,7 @@ std::optional<int64_t> hex_after(std::string_view text, std::string_view attribu
 /// The depth id of the cable from LFO 1 to the filter frequency.
 deluge::plugin::ParamId lfo_depth_id() {
 	return deluge::bridge::cable_depth(PatchSource::LfoGlobal1,
-	                                   deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ));
+	                                   deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ));
 }
 
 } // namespace
@@ -251,7 +251,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		}
 		Song& song = *loaded.song;
 		// The saved clip patches a route no clip had at the load: the save would give it to every clip
-		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ), 0x10000000))
+		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal1, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ), 0x10000000))
 		    .to_equal(true);
 		project::DocParamManager* full = song.project.backed_params.writable(loaded.owner, loaded.clips[1]->id());
 		expect(full).not_().to_be_null();
@@ -285,10 +285,10 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		// LFO 1 to the filter at no strength, and envelope 2 (the file's name) to that route's depth
-		const deluge::synth::CableTarget filter = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		const deluge::instruments::classic::patch::CableTarget filter = deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ);
 		expect(patch(*loaded.song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal1, filter, 0)).to_equal(true);
 		expect(patch(*loaded.song, loaded.owner, loaded.clips[0], PatchSource::Envelope1,
-		             deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1), 0x10000000))
+		             deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1), 0x10000000))
 		    .to_equal(true);
 		save::DocumentJob job{.kind = save::DocumentKind::InstrumentPreset,
 		                      .output_type = OutputType::SYNTH,
@@ -297,7 +297,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		const std::string text = write(job);
 		expect(text).to_contain(std::string{R"(source="envelope2")"});
 		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(
-		    PatchSource::Envelope1, deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1));
+		    PatchSource::Envelope1, deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoGlobal1));
 		const auto& routes = job.written->values.owners[loaded.owner].routes;
 		const auto found = routes.find(depth);
 		expect(found != routes.end() ? found->second.amount : -1).to_equal(0);
@@ -309,7 +309,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		const deluge::synth::CableTarget filter = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		const deluge::instruments::classic::patch::CableTarget filter = deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ);
 		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal2, filter, 0x30000000)).to_equal(true);
 		// The route's baseline rises under the clip's strength: its layers reach 0x60000000, past the 2^30 it plays
 		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::LfoGlobal2, filter);
@@ -338,10 +338,10 @@ describe preset_rebase("a preset save moving the baselines", ${
 			return;
 		}
 		Song& song = *loaded.song;
-		const deluge::synth::CableTarget filter = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		const deluge::instruments::classic::patch::CableTarget filter = deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ);
 		// Clip A patches LFO 2 unipolar, against the bipolar default; clip B lacks the route
 		expect(patch(song, loaded.owner, loaded.clips[0], PatchSource::LfoGlobal2, filter, 0x10000000,
-		             deluge::synth::CablePolarity::Unipolar))
+		             deluge::instruments::classic::patch::CablePolarity::Unipolar))
 		    .to_equal(true);
 		(void)save_preset(*loaded.synth, *loaded.clips[0], OutputType::SYNTH);
 		deluge::edits::Context ctx{song, song.project};

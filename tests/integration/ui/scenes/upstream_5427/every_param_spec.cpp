@@ -13,7 +13,6 @@
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
@@ -40,6 +39,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
 
 namespace project = deluge::project;
@@ -145,7 +145,7 @@ bool is_sound(Song& song, const project::OwnerId& owner) {
 ///        subtractive engine, so the DX7's are not saved, nor reachable).
 bool sound_saves(const deluge::plugin::ParamInfo& info) {
 	namespace classic = deluge::instruments::classic;
-	return info.id != classic::param::kVolume && info.id != classic::param::kVolumePostReverbSend
+	return info.id != classic::params::kVolume && info.id != classic::params::kVolumePostReverbSend
 	       && !info.flags.has(deluge::plugin::ParamFlag::DestinationOnly)
 	       && classic::param_is_live(SynthMode::Subtractive, info.id);
 }
@@ -154,7 +154,7 @@ bool sound_saves(const deluge::plugin::ParamInfo& info) {
 std::vector<deluge::plugin::ParamId> engine_ids(Song& song, const project::OwnerId& owner) {
 	std::vector<deluge::plugin::ParamId> ids;
 	if (is_sound(song, owner)) {
-		for (const deluge::plugin::ParamInfo& info : deluge::instruments::classic::kParams) {
+		for (const deluge::plugin::ParamInfo& info : deluge::instruments::classic::params::kParams) {
 			if (sound_saves(info)) {
 				ids.push_back(info.id);
 			}

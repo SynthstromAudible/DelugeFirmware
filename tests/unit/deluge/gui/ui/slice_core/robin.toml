@@ -32,6 +32,7 @@ include_dirs = [
 defines = ["_GLIBCXX_USE_TBB_PAR_BACKEND=0"]
 deps = [
     "gfx_oled",
+    "instruments_classic_public",
     "gfx_grid",
     "serialization",
     "instruments_classic",

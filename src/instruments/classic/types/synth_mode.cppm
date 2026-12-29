@@ -15,19 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+export module deluge.instruments.classic.types:synth_mode;
 
-#include "plugin/types/sync.h"
-#include "synth/types/lfo_type.h"
+import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::types {
 
-/// @brief What an LFO saves: its shape, and how it follows the song's tempo (level NONE runs free).
-struct LfoState {
-	LFOType shape{LFOType::Triangle};
-	plugin::SyncType sync_type{plugin::SyncType::Even};
-	plugin::SyncLevel sync_level{plugin::SyncLevel::None};
-	bool operator==(const LfoState&) const = default;
+/// @brief How a sound makes its sound: its two sources subtractive, FM or ring-modulated, or a DX7.
+enum class SynthMode : uint8_t {
+	Subtractive,
+	Fm,
+	Ringmod,
+	Dx7, ///< One DX7 voice per unison part in place of the oscillators, through the same filters and amp envelope
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::types

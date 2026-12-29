@@ -5,22 +5,20 @@
  * Licensed under the GNU General Public License v3 or later; see LICENSE.
  */
 
-// synth::CableTarget's word operations against a verbatim copy of the runtime's ParamDescriptor, over every word a
-// param and one, two or three sources make, and no target.
+// instruments::classic::patch::CableTarget's word operations against a verbatim copy of the runtime's ParamDescriptor,
+// over every word a param and one, two or three sources make, and no target.
 
 #include "param_descriptor_reference.h"
 
-#include "synth/modulation/cable.h"
-
 #include <cstdint>
-
-#include "synth/modulation/patch_source.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
-using deluge::synth::CableTarget;
-using deluge::synth::PatchSource;
+import deluge.instruments.classic.patch;
+
+using deluge::instruments::classic::patch::CableTarget;
+using deluge::instruments::classic::patch::PatchSource;
 using Reference = param_descriptor_reference::ParamDescriptorReference;
 
 namespace {
@@ -77,7 +75,7 @@ int32_t read_mismatches(uint32_t word) {
 } // namespace
 
 // clang-format off
-describe cable_target_spec_body("synth::CableTarget", ${
+describe cable_target_spec_body("instruments::classic::patch::CableTarget", ${
 	it("builds the words the reference's setters build", _ {
 		int32_t bad = 0;
 		for (uint32_t p = 0; p < 256; ++p) {

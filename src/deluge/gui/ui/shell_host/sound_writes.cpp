@@ -39,11 +39,11 @@
 #include "instruments/classic/words.h"
 #include "project/instrument_slot.h"
 #include "storage/browse/dx_cartridge_bank.h"
-#include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 import std.compat;
 import deluge.midi.device_id;
 import deluge.base.text.number_format;
+import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
 using deluge::storage::browse::dxCartridgeBank;
@@ -55,7 +55,8 @@ namespace {
 /// The sound edits, applied to the current song.
 class HostSoundWrites final : public deluge::ui::scenes::bind::SoundWrites {
 public:
-	bool write_ranges(project::SlotAddress slot, uint8_t source, std::span<const synth::SourceRange> ranges,
+	bool write_ranges(project::SlotAddress slot, uint8_t source,
+	                  std::span<const instruments::classic::state::SourceRange> ranges,
 	                  deluge::ui::scenes::bind::RangesCause cause) override {
 		if (currentSong == nullptr) {
 			return false;
@@ -97,16 +98,17 @@ public:
 		// `MultiRange::selectEncoderAction`'s insert (`origin/main:src/deluge/gui/menu_item/multi_range.cpp`): a
 		// range with no file at @p at, the one below it narrowed
 		const auto id = static_cast<instruments::classic::SourceId>(source);
-		std::vector<synth::SourceRange> ranges = instruments::classic::source_ranges(sound->state(), id);
+		std::vector<instruments::classic::state::SourceRange> ranges =
+		    instruments::classic::source_ranges(sound->state(), id);
 		if (at > ranges.size()) {
 			return false;
 		}
 		// A new sample range's end is unset until a file gives it one, as a runtime range starts; a wavetable range
 		// has no zone
 		const bool sample = instruments::classic::source_type(sound->state(), id) == OscType::Sample;
-		ranges.insert(
-		    ranges.begin() + at,
-		    synth::SourceRange{.top_note = top_note, .zone = {.end = sample ? instruments::classic::kUnsetEndPos : 0}});
+		ranges.insert(ranges.begin() + at,
+		              instruments::classic::state::SourceRange{
+		                  .top_note = top_note, .zone = {.end = sample ? instruments::classic::kUnsetEndPos : 0}});
 		if (previous_top && at > 0) {
 			ranges[at - 1].top_note = *previous_top;
 		}
@@ -127,7 +129,7 @@ public:
 		}
 		// `MultiRange::deletePress` (`origin/main:src/deluge/gui/menu_item/multi_range.cpp`): the range goes, the one
 		// below it widened
-		std::vector<synth::SourceRange> ranges =
+		std::vector<instruments::classic::state::SourceRange> ranges =
 		    instruments::classic::source_ranges(sound->state(), static_cast<instruments::classic::SourceId>(source));
 		if (index >= ranges.size()) {
 			return false;
@@ -200,10 +202,11 @@ public:
 			}
 			const instruments::classic::SoundState& state = sound->state();
 			const auto id = static_cast<instruments::classic::SourceId>(source);
-			const std::vector<synth::SourceRange> held = instruments::classic::source_ranges(state, id);
+			const std::vector<instruments::classic::state::SourceRange> held =
+			    instruments::classic::source_ranges(state, id);
 			if (!held.empty() && instruments::classic::synth_mode(state) != instruments::classic::SynthMode::Fm
 			    && instruments::classic::source_type(state, id) == instruments::classic::OscType::Sample) {
-				std::vector<synth::SourceRange> ranges{held.begin(), held.end()};
+				std::vector<instruments::classic::state::SourceRange> ranges{held.begin(), held.end()};
 				const size_t r = in_range && *in_range < ranges.size() ? *in_range : 0;
 				ranges[r].tuning.transpose = static_cast<int16_t>(transpose);
 				ranges[r].tuning.cents = static_cast<int8_t>(cents);

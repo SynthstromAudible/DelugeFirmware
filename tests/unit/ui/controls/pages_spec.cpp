@@ -12,7 +12,6 @@
 #include "project/instrument_slot.h"
 #include "project/kit_row_address.h"
 #include "project/param_address.h"
-#include "synth/types/synth_mode.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/page.h"
 #include "ui/controls/pages.h"
@@ -22,7 +21,6 @@
 #include "host/chains/params.h"
 #include "effects/plugin.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/deluge_synth.h"
 #include "support/printers/controls_printer.h"
 #include "support/printers/knob_focus_printer.h"
@@ -40,10 +38,13 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.params;
+
 using deluge::test::matchers::calling;
 
 using namespace deluge;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace ge = deluge::host::chains::param;
 using deluge::instruments::classic::SynthMode;
 

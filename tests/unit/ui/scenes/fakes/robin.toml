@@ -24,6 +24,7 @@ deps = [
     "gfx_oled",
     "deluge_ui_l10n",
     "synth_voice",
+    "instruments_classic_public",
     "note_devices_arp",
     "serialization",
 ]

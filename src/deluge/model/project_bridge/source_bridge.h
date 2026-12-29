@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/error.h"
-#include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 
 import std.compat;
@@ -34,7 +33,7 @@ namespace deluge::bridge {
 ///
 /// @param source The runtime source.
 /// @return The source's ranges.
-[[nodiscard]] std::vector<synth::SourceRange> rangesOf(const ::SourceResources& source);
+[[nodiscard]] std::vector<instruments::classic::state::SourceRange> rangesOf(const ::SourceResources& source);
 
 /// @brief The take a recorder holds at @p path, or else the sample in memory there, or null: a lookup that never reads
 ///        the card. A recorder's own take wins over any other sample a file of that path left in memory.
@@ -53,7 +52,7 @@ namespace deluge::bridge {
 /// @return Error::UNSPECIFIED when the list has another length, another file in a range that is not a sample range or
 /// whose file is not in memory (a file read from the card is its gesture's own load), or a top note it moves does not
 /// rise between its neighbours; Error::INSUFFICIENT_RAM when a first range could not be made.
-Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRange>& ranges);
+Error applyRanges(::Sound& sound, int32_t s, const std::vector<instruments::classic::state::SourceRange>& ranges);
 
 /// @brief Give @p sound's DX7 the patch @p patch: its 156 voice bytes, its engine mode and its random detune. Its
 /// voices take the new bytes at the next block, as a menu edit does.

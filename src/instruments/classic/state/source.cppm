@@ -15,16 +15,17 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "plugin/types/interpolation_mode.h"
-#include "synth/types/sample_repeat_mode.h"
+
+export module deluge.instruments.classic.state:source;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.pitch_shift;
+import deluge.instruments.classic.types;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::state {
 
 /// @brief A pitch offset: semitones and cents.
 struct Tuning {
@@ -39,7 +40,7 @@ using Retrigger = std::optional<dsp::UQ<32>>;
 /// @brief A retrigger phase word that means free-running: the oscillator's phase carries on from note to note. The
 /// file writes it (as -1), and the render reads it as a phase too: the block controls add it where they add a
 /// retriggered oscillator's phase (its sync restart, the VA shapes' and the wavetable's offsets).
-inline constexpr uint32_t kFreeRunningPhase = 0xFFFFFFFF;
+constexpr uint32_t kFreeRunningPhase = 0xFFFFFFFF;
 
 /// @brief An oscillator's pitch: its tuning and where each note starts it.
 struct Pitch {
@@ -86,7 +87,7 @@ struct WavetableState {
 
 /// @brief How a sample oscillator plays its ranges.
 struct SamplePlayback {
-	SampleRepeatMode repeat_mode{SampleRepeatMode::Cut};
+	types::SampleRepeatMode repeat_mode{types::SampleRepeatMode::Cut};
 	int8_t time_stretch_amount{0};
 	plugin::InterpolationMode interpolation{plugin::InterpolationMode::Smooth};
 	bool pitch_and_speed_independent{false};
@@ -121,7 +122,7 @@ struct Dx7State {
 /// @brief What a live-input oscillator saves.
 struct InputState {
 	Pitch pitch;
-	dsp::fixed::pitch_shift::InputChannel channel{dsp::fixed::pitch_shift::InputChannel::Left};
+	dsp::ChannelSelect channels{dsp::ChannelSelect::Left};
 	bool operator==(const InputState&) const = default;
 };
 
@@ -156,4 +157,4 @@ using SlotState = std::variant<VaState, WavetableState, SampleState, InputState>
 	return 0;
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::state

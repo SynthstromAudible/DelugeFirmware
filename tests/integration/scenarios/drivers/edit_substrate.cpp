@@ -138,11 +138,11 @@
 #include "support/lane_stacks.h"
 #include "support/lane_values.h"
 #include "support/main_numbering.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "util/misc.h"
 import deluge.dsp.core;
 import deluge.dsp.fixed.dx7;
+import deluge.instruments.classic.patch;
 
 using deluge::effects::LpfMode;
 
@@ -761,7 +761,8 @@ void testSetSourceRanges(deluge::edits::Context& ctx) {
 	deluge::edits::SetEngineSetting sample{*slot, "osc1/type", Value::make_text("sample")};
 	check(deluge::edits::apply(ctx, sample) == Error::NONE, "ranges: osc1 plays samples");
 	sound.getOrCreateFirstRange(0);
-	std::vector<deluge::synth::SourceRange> ranges = deluge::bridge::rangesOf(sound.sourceResources[0]);
+	std::vector<deluge::instruments::classic::state::SourceRange> ranges =
+	    deluge::bridge::rangesOf(sound.sourceResources[0]);
 	check(ranges.size() == 1, "ranges: one range");
 	if (ranges.size() != 1) {
 		return;
@@ -794,14 +795,14 @@ void testSetSourceRanges(deluge::edits::Context& ctx) {
 	          != "SAMPLES/OTHER.WAV",
 	      "ranges: a refused list leaves the runtime's file");
 	auto longer = ranges;
-	longer.insert(longer.begin(),
-	              {deluge::synth::SourceRange{.top_note = 30}, deluge::synth::SourceRange{.top_note = 40}});
+	longer.insert(longer.begin(), {deluge::instruments::classic::state::SourceRange{.top_note = 30},
+	                               deluge::instruments::classic::state::SourceRange{.top_note = 40}});
 	deluge::edits::SetSourceRanges reshape{*slot, 0, longer};
 	check(deluge::edits::apply(ctx, reshape) != Error::NONE, "ranges: two ranges more at once is refused");
 	// A range added above the open top note, but below it in pitch: out of order, refused before the runtime takes it
 	auto unordered = ranges;
-	unordered.push_back(
-	    deluge::synth::SourceRange{.top_note = 40, .zone = {.end = deluge::instruments::classic::kUnsetEndPos}});
+	unordered.push_back(deluge::instruments::classic::state::SourceRange{
+	    .top_note = 40, .zone = {.end = deluge::instruments::classic::kUnsetEndPos}});
 	const auto heldBefore = std::ssize(sound.sourceResources[0].ranges);
 	deluge::edits::SetSourceRanges insertOutOfOrder{*slot, 0, unordered};
 	check(deluge::edits::apply(ctx, insertOutOfOrder) != Error::NONE
@@ -893,7 +894,7 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	deluge::instruments::classic::sound_effects(sound.writeRecord().state()).compressor.threshold =
 	    deluge::dsp::Q<31>::from_raw(12345); // the sound's effects come with it
 	// A square oscillator keeps its range for a switch back: the recall holds it
-	const deluge::synth::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
+	const deluge::instruments::classic::state::SourceRange* buffer = sound.state().recall.slots[0].ranges.data();
 	ctx.song.addOutput(synth);
 	const deluge::instruments::classic::SoundState* record =
 	    synth->doc()->instrument->state.as<deluge::instruments::classic::DelugeSynth>();
@@ -902,7 +903,7 @@ void testStateHandedOver(deluge::edits::Context& ctx) {
 	check(deluge::instruments::classic::sound_effects(*record).compressor.threshold
 	          == deluge::dsp::Q<31>::from_raw(12345),
 	      "handover: the record holds the sound's effects");
-	const deluge::synth::SourceRange* held = record->recall.slots[0].ranges.data();
+	const deluge::instruments::classic::state::SourceRange* held = record->recall.slots[0].ranges.data();
 	ctx.song.deleteOutputThatIsInMainList(synth, false); // a bare synth: nothing auditions it
 	check(&sound.state() != record && sound.state().recall.slots[0].ranges.data() == held,
 	      "handover: a record that goes moves the state back");
@@ -1139,7 +1140,7 @@ void testKnobTargets(deluge::edits::Context& /*ctx*/) {
 		}
 	}
 	const deluge::modulation::KnobTarget cable = deluge::modulation::knobTargetOf(
-	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
+	    deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
 	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UnpatchedSound),
 	                                    params::Kind::UnpatchedSound)
 	          == cable,

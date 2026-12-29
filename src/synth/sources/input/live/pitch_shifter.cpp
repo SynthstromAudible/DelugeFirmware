@@ -27,7 +27,7 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace deluge::synth {
 
-using dsp::fixed::pitch_shift::InputChannel;
+using dsp::ChannelSelect;
 using dsp::fixed::pitch_shift::InputRing;
 using dsp::fixed::pitch_shift::LivePitchShifter;
 
@@ -38,7 +38,7 @@ using StereoShifter = LivePitchShifter<dsp::StereoSample>;
 
 static_assert(sizeof(StereoShifter) <= kShifterBytes && sizeof(MonoShifter) <= kShifterBytes);
 
-bool PitchShifter::create(InputChannel channel, int32_t phase_increment, const LiveInputs& inputs) {
+bool PitchShifter::create(ChannelSelect channels, int32_t phase_increment, const LiveInputs& inputs) {
 	destroy();
 	if (inputs.memory == nullptr || !inputs.shifters) {
 		return false;
@@ -47,7 +47,7 @@ bool PitchShifter::create(InputChannel channel, int32_t phase_increment, const L
 	if (block == nullptr) {
 		return false;
 	}
-	stereo_ = channel == InputChannel::Stereo;
+	stereo_ = channels == ChannelSelect::Both;
 	// Placed in the pool's block, which destroy gives back
 	if (stereo_) {
 		std::construct_at(static_cast<StereoShifter*>(block), phase_increment);

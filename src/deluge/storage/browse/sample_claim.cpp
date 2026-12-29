@@ -60,10 +60,10 @@
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multisample_range.h"
 
-#include "synth/sources/source_state.h"
 #include <string.h>
 
 import std.compat;
+import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
 using deluge::model::SoundTarget;
@@ -498,7 +498,8 @@ bool SampleClaim::stepDecideSample() {
 		// Otherwise, reset pitch. Popular request, late 2022.
 		// https://forums.synthstrom.com/discussion/4814/v4-0-1-after-loading-a-non-c-sample-into-synth-reloading-the-sample-as-basic-doesnt-reset-pitch
 		(void)deluge::edits::editRange(*current_.target.sound, current_.target.sourceIndex,
-		                               static_cast<size_t>(current_.target.rangeIndex), [](synth::SourceRange& range) {
+		                               static_cast<size_t>(current_.target.rangeIndex),
+		                               [](instruments::classic::state::SourceRange& range) {
 			                               range.tuning.transpose = 0;
 			                               range.tuning.cents = 0;
 		                               });

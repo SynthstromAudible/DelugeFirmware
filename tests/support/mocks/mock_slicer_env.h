@@ -17,11 +17,12 @@
 
 #pragma once
 
-#include "instruments/classic/sound_state.h"
 #include "project/clip_address.h"
 #include <vector>
 
 #include <cstdint>
+
+import deluge.instruments.classic.state;
 
 /// @file
 /// The world `model/instrument/slice_core.cpp` is compiled against in the slicer spec's binary.
@@ -71,7 +72,7 @@ extern int32_t auditionNoteCount;
 extern int32_t lastAuditionOn;
 
 /// The ranges the most recent `bridge::applyRanges()` was handed: what the slicer's zone edits ask the drum to play.
-extern std::vector<synth::SourceRange> lastAppliedRanges;
+extern std::vector<instruments::classic::state::SourceRange> lastAppliedRanges;
 
 /// Rebuild the fake kit/drum/sample world and zero the counters. Call at the top of every spec.
 void resetSlicerEnv();

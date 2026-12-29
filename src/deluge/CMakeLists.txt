@@ -145,10 +145,12 @@ target_link_libraries(deluge_app PUBLIC
     deluge_ui_controls # the gold knobs' focus
     deluge_plugin_types # the host–plugin contract's data-only types
     deluge_plugin # the host–plugin contract's interface
+    deluge_instruments_classic_public # the Deluge instrument's public modules (definitions_cxx.hpp imports its words)
     deluge_instruments_classic # the Deluge instrument's state, words and codec
     deluge_instruments_modern # the modern instrument behind the CLAP boundary
     deluge_effects # the effects' words, state and codec
     deluge_host_chains # the host chain's param table and pages
+    deluge_host_params # the rows of the runtime's param collections, by kind and index
     deluge_host_memory # the host's memory service: render-tier reservations and block pools
     deluge_note_devices_arp # the arpeggiator's params (deluge.note_devices.arp.params)
     deluge_serialization # the document tree and its XML and JSON parsers

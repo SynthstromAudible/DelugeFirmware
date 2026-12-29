@@ -18,12 +18,11 @@
 #pragma once
 
 #include "modulation/params/param.h"
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 
 import std.compat;
 import deluge.dsp.fixed.sample_format;
 import deluge.dsp.fixed.curves;
+import deluge.instruments.classic.patch;
 
 /// @file
 /// @brief What the matrix compiler reads from a source and a destination: how a cable converts its source, how a
@@ -183,10 +182,11 @@ inline constexpr std::array<int32_t, modulation::params::kNumParams> kParamRange
 
 /// How a cable from @p from shapes its depth into param @p p (an add-chain destination; the other chains use the
 /// depth as it is).
-[[nodiscard]] constexpr DepthMode depth_mode_of(PatchSource from, int32_t p) {
+[[nodiscard]] constexpr DepthMode depth_mode_of(instruments::classic::patch::PatchSource from, int32_t p) {
 	switch (p) {
 	case modulation::params::LOCAL_PITCH_ADJUST:
-		return from == PatchSource::Velocity ? DepthMode::SquaredPitchVelocity : DepthMode::SquaredPitchOther;
+		return from == instruments::classic::patch::PatchSource::Velocity ? DepthMode::SquaredPitchVelocity
+		                                                                  : DepthMode::SquaredPitchOther;
 	case modulation::params::LOCAL_OSC_A_PITCH_ADJUST:
 	case modulation::params::LOCAL_OSC_B_PITCH_ADJUST:
 	case modulation::params::LOCAL_DX7_PITCH_ADJUST:
@@ -201,14 +201,18 @@ inline constexpr std::array<int32_t, modulation::params::kNumParams> kParamRange
 
 /// How a cable of @p polarity from @p from reads its source; @p depth_cable for a cable that controls another's
 /// depth.
-[[nodiscard]] constexpr Conversion conversion_of(PatchSource from, CablePolarity polarity, bool depth_cable) {
-	if (from == PatchSource::Aftertouch) {
+[[nodiscard]] constexpr Conversion conversion_of(instruments::classic::patch::PatchSource from,
+                                                 instruments::classic::patch::CablePolarity polarity,
+                                                 bool depth_cable) {
+	if (from == instruments::classic::patch::PatchSource::Aftertouch) {
 		if (depth_cable) {
 			return Conversion::AftertouchDepth;
 		}
-		return polarity == CablePolarity::Unipolar ? Conversion::AsIs : Conversion::AftertouchBipolar;
+		return polarity == instruments::classic::patch::CablePolarity::Unipolar ? Conversion::AsIs
+		                                                                        : Conversion::AftertouchBipolar;
 	}
-	if (from == PatchSource::Y || polarity == CablePolarity::Bipolar) {
+	if (from == instruments::classic::patch::PatchSource::Y
+	    || polarity == instruments::classic::patch::CablePolarity::Bipolar) {
 		return Conversion::AsIs;
 	}
 	return Conversion::Unipolar;

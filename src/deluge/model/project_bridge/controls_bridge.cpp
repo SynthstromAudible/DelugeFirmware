@@ -57,9 +57,9 @@
 #include "project/controller_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 import deluge.serialization.version;
 import deluge.serialization.value;
 
@@ -76,7 +76,7 @@ deluge::project::ParamTarget controlTargetOf(const deluge::modulation::KnobTarge
 	if (knob && knob->space == deluge::project::ParamSpace::ARP) {
 		return *knob;
 	}
-	const deluge::synth::CableTarget word = deluge::modulation::knobWord(knob);
+	const deluge::instruments::classic::patch::CableTarget word = deluge::modulation::knobWord(knob);
 	if (!word.is_param()) {
 		return deluge::project::engine_target(cableDepthIdOf(word.word).value);
 	}

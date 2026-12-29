@@ -48,13 +48,13 @@
 #include "support/lane_stacks.h"
 #include "support/song_fixture.h"
 
-#include "synth/modulation/cable.h"
-
 #include <cstdint>
 #include <optional>
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -117,7 +117,8 @@ ModelStackWithAutoParam* legacy_cable(Song& song, Clip* clip, deluge::model::Lan
 	ModelStackWithThreeMainThings* stack =
 	    setupModelStackWithThreeMainThingsIncludingNoteRow(memory, &song, clip, note_row_index, row, owner, manager);
 	ParamCollectionSummary* summary = manager->getPatchCableSetSummary();
-	deluge::synth::CableTarget descriptor = deluge::synth::CableTarget::param(destination);
+	deluge::instruments::classic::patch::CableTarget descriptor =
+	    deluge::instruments::classic::patch::CableTarget::param(destination);
 	ModelStackWithParamId* with_id =
 	    stack->addParamCollectionSummary(summary)->addParamId(PatchCableSet::getParamId(descriptor, source));
 	return summary->paramCollection->getAutoParamFromId(with_id, create);
@@ -125,7 +126,8 @@ ModelStackWithAutoParam* legacy_cable(Song& song, Clip* clip, deluge::model::Lan
 
 /// The address of @p owner's cable from @p source to @p destination in @p clip.
 ParamAddress cable_address(OwnerId owner, PatchSource source, int32_t destination, uint32_t clip) {
-	deluge::synth::CableTarget descriptor = deluge::synth::CableTarget::param(destination);
+	deluge::instruments::classic::patch::CableTarget descriptor =
+	    deluge::instruments::classic::patch::CableTarget::param(destination);
 	return {.owner = owner,
 	        .space = ParamSpace::ENGINE,
 	        .id = deluge::bridge::cable_depth(source, descriptor),
@@ -477,7 +479,7 @@ describe param_by_address("a param set by its address", ${
 			expect(made->autoParam).not_().to_be_null();
 		}
 		PatchCableSet* set = f.clip->paramManager.getPatchCableSet();
-		deluge::synth::CableTarget descriptor = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
+		deluge::instruments::classic::patch::CableTarget descriptor = deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE);
 		const uint8_t index = set->getPatchCableIndex(source, descriptor);
 		expect(index).not_().to_equal(255);
 		expect(set->patchCables[index].polarity).to_equal(asked);

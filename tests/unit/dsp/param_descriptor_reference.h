@@ -5,18 +5,18 @@
  * Licensed under the GNU General Public License v3 or later; see LICENSE.
  */
 
-// A verbatim copy of the descriptor class the runtime's cable set used for its words, renamed, with the synth's
-// PatchSource and a plain cast for util::to_underlying: the oracle synth::CableTarget's word operations are checked
-// against.
+// A verbatim copy of the descriptor class the runtime's cable set used for its words, renamed, with the instrument's
+// PatchSource and a plain cast for util::to_underlying: the oracle instruments::classic::patch::CableTarget's word
+// operations are checked against.
 #pragma once
-
-#include "synth/modulation/patch_source.h"
 
 #include <cstdint>
 
+import deluge.instruments.classic.patch;
+
 namespace param_descriptor_reference {
 
-using PatchSource = deluge::synth::PatchSource;
+using PatchSource = deluge::instruments::classic::patch::PatchSource;
 
 class ParamDescriptorReference {
 public:

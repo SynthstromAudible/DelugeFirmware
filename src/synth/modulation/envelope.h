@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "synth/modulation/envelope_state.h"
-
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.envelope;
+import deluge.instruments.classic.state;
 
 /// @brief The fast release a soft cull runs at, in position steps a sample.
 constexpr uint32_t kSoftCullIncrement = 65536;
@@ -63,7 +62,8 @@ public:
 	/// @param follow_input What MPE mode follows, as its patch source word; other modes ignore it.
 	deluge::dsp::Q<31> render(uint32_t num_samples, uint32_t attack_rate, uint32_t decay_rate,
 	                          deluge::dsp::Q<31> sustain_level, uint32_t release_rate,
-	                          const deluge::synth::EnvelopeState& state, deluge::dsp::Q<31> follow_input);
+	                          const deluge::instruments::classic::state::EnvelopeState& state,
+	                          deluge::dsp::Q<31> follow_input);
 	/// @brief An audio clip's envelope: classic ADSR with its shallower release (kAudioClipEighths).
 	deluge::dsp::Q<31> render_audio_clip(uint32_t num_samples, uint32_t attack_rate, uint32_t decay_rate,
 	                                     deluge::dsp::Q<31> sustain_level, uint32_t release_rate);
@@ -74,7 +74,7 @@ public:
 	deluge::dsp::Q<31> note_on(bool directly_to_decay, deluge::dsp::Q<31> initial_sustain);
 	/// @brief Starts a note under @p state's mode. AR and MPE always attack.
 	deluge::dsp::Q<31> note_on(bool directly_to_decay, deluge::dsp::Q<31> initial_sustain,
-	                           const deluge::synth::EnvelopeState& state);
+	                           const deluge::instruments::classic::state::EnvelopeState& state);
 	/// @brief Releases the note. AHD ignores it (a one-shot); AR and MPE always release; ADSR releases when
 	/// @p has_sustain, and otherwise lets the sustain stage resolve it. The mode is the last render's.
 	void note_off(bool has_sustain);
@@ -116,15 +116,16 @@ private:
 
 	/// One block of the stages, whatever the mode: inline where ADSR renders.
 	deluge::dsp::Q<31> run(uint32_t num_samples, const Rates& rates, deluge::dsp::Q<31> sustain_level,
-	                       deluge::synth::EnvelopeEighths eighths);
+	                       deluge::instruments::classic::state::EnvelopeEighths eighths);
 	/// @ref run for the modes, and for an audio clip.
 	deluge::dsp::Q<31> run_out_of_line(uint32_t num_samples, const Rates& rates, deluge::dsp::Q<31> sustain_level,
-	                                   deluge::synth::EnvelopeEighths eighths);
+	                                   deluge::instruments::classic::state::EnvelopeEighths eighths);
 	/// A block in which the running stage ends, or of a fast release.
 	deluge::dsp::Q<31> run_through(uint32_t num_samples, const Rates& rates, deluge::dsp::Q<31> sustain_level,
-	                               deluge::synth::EnvelopeEighths eighths);
+	                               deluge::instruments::classic::state::EnvelopeEighths eighths);
 	deluge::dsp::Q<31> run_mode(uint32_t num_samples, Rates rates, deluge::dsp::Q<31> sustain_level,
-	                            deluge::synth::EnvelopeEighths eighths, deluge::dsp::Q<31> follow_input);
+	                            deluge::instruments::classic::state::EnvelopeEighths eighths,
+	                            deluge::dsp::Q<31> follow_input);
 	deluge::dsp::Q<31> follow(uint32_t num_samples, const Rates& rates, deluge::dsp::Q<31> sustain_level,
 	                          int8_t eighths, deluge::dsp::Q<31> follow_input);
 	/// The running stage moved on by the block; false, and left, where it ends in it.
@@ -149,8 +150,9 @@ private:
 	    0}; ///< a slew's level below `level_`'s last bit, in 2^-62: a slow one moves less than a bit a block
 	uint32_t fast_release_rate_{1024};
 	Stage stage_{Stage::Off};
-	deluge::synth::EnvelopeMode mode_{deluge::synth::EnvelopeMode::Adsr};
-	int8_t curve_{static_cast<int8_t>(deluge::synth::kClassicCurve)}; ///< the note's curve control, for a resume
+	deluge::instruments::classic::state::EnvelopeMode mode_{deluge::instruments::classic::state::EnvelopeMode::Adsr};
+	int8_t curve_{static_cast<int8_t>(
+	    deluge::instruments::classic::state::kClassicCurve)}; ///< the note's curve control, for a resume
 	bool ignored_note_off_{false};
 	bool stage_changed_{false};
 };

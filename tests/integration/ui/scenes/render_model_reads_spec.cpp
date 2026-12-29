@@ -32,7 +32,6 @@
 #include "playback/move_section.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 #include "util/structural_edit_probe.h"
 
 #include <cstdint>
@@ -41,6 +40,8 @@
 #include "support/song_fixture.h"
 
 #include "cppspec.hpp"
+
+import deluge.instruments.classic.patch;
 
 namespace spec = deluge::ui::scenes::spec;
 
@@ -128,7 +129,7 @@ describe render_model_reads("the render's reads of a song's lanes", ${
 		if (cables != nullptr) {
 			const uint32_t held = deluge::heldStructuralEdits(deluge::StructuralContainer::PARAM_STORE);
 			const uint32_t noted = deluge::notedStructuralEdits(deluge::StructuralContainer::PARAM_STORE);
-			const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_RESONANCE);
+			const deluge::instruments::classic::patch::CableTarget resonance = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_LPF_RESONANCE);
 			// The cable made: its lane starts as the set's own, derived lane, then moves into the model's table
 			expect(cables->appendCable({.source = PatchSource::Random, .target = resonance})).not_().to_be_null();
 			const uint8_t index = cables->getPatchCableIndex(PatchSource::Random, resonance);

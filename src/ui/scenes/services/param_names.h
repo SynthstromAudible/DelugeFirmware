@@ -25,15 +25,15 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"
-#include "synth/modulation/envelope_state.h"
 
 import deluge.ui.l10n.id;
 import std.compat;
+import deluge.instruments.classic.state;
 
 namespace deluge::ui::scenes::services {
 
 /// @brief A sound's four envelopes' modes, which name some of their params.
-using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
+using EnvelopeModes = std::array<instruments::classic::state::EnvelopeMode, 4>;
 
 /// @brief The name of an envelope param its envelope's mode gives another job: an AHD's decay is its hold and its
 ///        release its decay; an AR's or MPE's sustain is its level.
@@ -82,7 +82,7 @@ using EnvelopeModes = std::array<synth::EnvelopeMode, 4>;
 
 /// @brief The id of the display name of a param.
 /// @param kind The param's collection.
-/// @param id   The param's id, as @c instruments::classic::runtime_param_id numbers it (an unpatched param's id starts
+/// @param id   The param's id, as @c host::params::runtime_param_id numbers it (an unpatched param's id starts
 ///             at 90).
 /// @return Its name's id; "None"'s for an id the kind does not hold and for a kind with no names.
 [[nodiscard]] l10n::TextId param_name(plugin::ParamKind kind, plugin::ParamId id);

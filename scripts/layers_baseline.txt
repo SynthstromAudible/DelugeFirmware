@@ -35,6 +35,7 @@ src/dsp	library-readme	0
 src/effects	library-readme	0
 src/host/chains	library-readme	0
 src/host/midi	library-readme	0
+src/host/params	library-readme	0
 src/instruments/classic	library-readme	0
 src/instruments/modern	library-readme	0
 src/music/core	library-readme	0

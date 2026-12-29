@@ -9,6 +9,7 @@ deps = [
     "controls",
     "instruments_classic",
     "host_chains",
+    "host_params",
     "note_devices_arp",
     "views_waveform",
     "midi",
@@ -19,5 +20,6 @@ deps = [
     "dsp_fixed",
     "deluge_ui_l10n",
     "text",
+    "instruments_classic_public",
     "serialization",
 ]

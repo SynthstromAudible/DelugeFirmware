@@ -11,7 +11,6 @@
 #include "gui/views/performance_root.h"
 #include "gui/views/session_root.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/baselines.h"
@@ -58,7 +57,6 @@
 #include "project/version_capture.h"
 #include "storage/document_format.h"
 #include "support/lane_stacks.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/learned.h"
 #include "ui/controls/sink.h"
@@ -86,7 +84,6 @@
 #include "project/record_store.h"
 #include "project/setting_group.h"
 #include "project/while_recording.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include <cstddef>
@@ -103,13 +100,16 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace params = deluge::modulation::params;
-using deluge::synth::CablePolarity;
-using deluge::synth::CableTarget;
+using deluge::instruments::classic::patch::CablePolarity;
+using deluge::instruments::classic::patch::CableTarget;
 using deluge::ui::controls::Resolution;
 
 namespace {

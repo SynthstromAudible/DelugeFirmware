@@ -114,7 +114,6 @@
 #include "project/setting_group.h"
 #include "storage/flash_storage.h"
 #include "support/spec_device.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/context.h"
 
 #include "fakes.h"
@@ -165,6 +164,7 @@
 import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.protocol;
+import deluge.instruments.classic.patch;
 import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
@@ -519,7 +519,8 @@ void give_active_clip(spec::SongFixture& fixture) {
 
 /// @brief The velocity-to-level cable of @p owner in clip @p clip, as its record holds it, or nullopt.
 std::optional<int32_t> recorded_velocity_cable(::Song& song, deluge::project::OwnerId owner, uint32_t clip) {
-	deluge::synth::CableTarget volume = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
+	deluge::instruments::classic::patch::CableTarget volume =
+	    deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
 	const deluge::project::ParamAddress cable{.owner = owner,
 	                                          .space = deluge::project::ParamSpace::ENGINE,
 	                                          .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),

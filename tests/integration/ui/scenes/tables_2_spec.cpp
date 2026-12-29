@@ -19,7 +19,6 @@
 #include "project/param_address.h"
 #include "support/param_values.h"
 #include "support/sound_fixtures.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -92,6 +91,8 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 #include "unit/ui/gfx/support/golden.h"
+
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -419,11 +420,11 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		install(f.ctx, f.song.song);
 
 		constexpr PatchSource kSource = PatchSource::Envelope3;
-		deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_HPF_RESONANCE, kSource);
+		deluge::instruments::classic::patch::CableTarget learn = deluge::instruments::classic::patch::CableTarget::depth_of(deluge::modulation::params::LOCAL_HPF_RESONANCE, kSource);
 		PatchCableSet* set = spec::menu_engine(f.ctx, *f.song.song).params->getPatchCableSetAllowJibberish();
 		expect(set).not_().to_be_null();
 		expect(set->getPatchCableIndex(kSource, [] {
-			deluge::synth::CableTarget d = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_HPF_RESONANCE);
+			deluge::instruments::classic::patch::CableTarget d = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_HPF_RESONANCE);
 			return d;
 		}())).to_equal(kNoSelection); // no such cable yet
 
@@ -439,7 +440,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		st.edit_int = 2000;
 		nodes::kPatchCableStrengthRegularItem.commit(f.ctx, st);
 
-		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_HPF_RESONANCE);
+		deluge::instruments::classic::patch::CableTarget destination = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_HPF_RESONANCE);
 		const uint8_t created = set->getPatchCableIndex(kSource, destination);
 		expect(created).not_().to_equal(kNoSelection); // the write created it
 		expect(static_cast<int>(set->patchCables[created].polarity)).to_equal(static_cast<int>(chosen));
@@ -465,7 +466,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		menu::MenuState st{};
 		st.walk.patching_param = deluge::modulation::params::LOCAL_LPF_FREQ;
 		st.walk.patch_source = PatchSource::Envelope1;
-		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
+		deluge::instruments::classic::patch::CableTarget destination = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
 		const auto address = nodes::kPatchCableStrengthRegularItem.automation_address(f.ctx, st);
 		expect(nodes::kPatchCableStrengthRegularItem.is_automation_item()).to_be_true();
 		expect(address.has_value()).to_be_true();
@@ -492,7 +493,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		st.edit_int = 1200;
 		nodes::kPatchCableStrengthRegularItem.commit(f.ctx, st);
 		PatchCableSet* set = spec::menu_engine(f.ctx, *f.song.song).params->getPatchCableSetAllowJibberish();
-		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_HPF_MORPH);
+		deluge::instruments::classic::patch::CableTarget destination = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_HPF_MORPH);
 		const uint8_t created = set->getPatchCableIndex(kSource, destination);
 		expect(created).not_().to_equal(kNoSelection);
 		expect(static_cast<int>(set->patchCables[created].polarity)).to_equal(static_cast<int>(fresh));
@@ -502,10 +503,10 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);
 		constexpr PatchSource kSource = PatchSource::LfoGlobal1;
-		deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST, kSource);
+		deluge::instruments::classic::patch::CableTarget learn = deluge::instruments::classic::patch::CableTarget::depth_of(deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST, kSource);
 		expect(seed_cable(f.ctx, learn, 1500)).to_be_true();
 		PatchCableSet* set = spec::menu_engine(f.ctx, *f.song.song).params->getPatchCableSetAllowJibberish();
-		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST);
+		deluge::instruments::classic::patch::CableTarget destination = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_OSC_A_PITCH_ADJUST);
 		const uint8_t index = set->getPatchCableIndex(kSource, destination);
 		expect(index).not_().to_equal(kNoSelection);
 		const Polarity flipped = set->patchCables[index].polarity == Polarity::Bipolar ? Polarity::Unipolar
@@ -532,7 +533,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		for (const PatchSource source : {PatchSource::Random, PatchSource::Velocity, PatchSource::Note}) {
 			for (int32_t p = 0; set->numPatchCables < kMaxNumPatchCables && p < deluge::modulation::params::kNumParams;
 			     ++p) {
-				deluge::synth::CableTarget learn = deluge::synth::CableTarget::depth_of(p, source);
+				deluge::instruments::classic::patch::CableTarget learn = deluge::instruments::classic::patch::CableTarget::depth_of(p, source);
 				(void)seed_cable(ctx, learn, 100);
 			}
 		}
@@ -551,7 +552,7 @@ describe tables_2_patch_cables("scenes::menu sound-editor tables: the patch-cabl
 		// the error's notice is the next render's otherwise
 		for (deluge::base::notify::Notice notice; deluge::base::notify::notices().pop(notice);) {
 		}
-		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
+		deluge::instruments::classic::patch::CableTarget destination = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
 		expect(set->getPatchCableIndex(PatchSource::Aftertouch, destination)).to_equal(kNoSelection);
 		expect(set->numPatchCables).to_equal(static_cast<uint8_t>(kMaxNumPatchCables));
 		install(fixture().ctx, fixture().song.song);
@@ -584,7 +585,7 @@ describe tables_2_pixels("scenes::menu sound-editor tables: pixels", $ {
 		// a 64-row bug once shipped for exactly this reason.
 		Rigged& f = fixture();
 		install(f.ctx, f.song.song);
-		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
+		deluge::instruments::classic::patch::CableTarget plain = deluge::instruments::classic::patch::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(f.ctx, plain, 1234)).to_be_true();
 
 		deluge::base::notify::dirty().drain();

@@ -23,14 +23,10 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/voice/voicing_state.h"
 
 import std.compat;
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 namespace {
@@ -47,9 +43,9 @@ namespace {
 
 /// Slot @p id's kind with its parts: the one it plays, or while FM plays the one it parks (a new synth's square when
 /// it parks none).
-[[nodiscard]] const synth::SlotState& kind_of(const SoundState& state, SourceId id) noexcept {
-	static const synth::SlotState new_synth_kind = synth::VaState{}; // a slot parks its kind whenever FM plays
-	const synth::SlotState* kind = slot_kind_of(state, slot_index(id));
+[[nodiscard]] const state::SlotState& kind_of(const SoundState& state, SourceId id) noexcept {
+	static const state::SlotState new_synth_kind = state::VaState{}; // a slot parks its kind whenever FM plays
+	const state::SlotState* kind = slot_kind_of(state, slot_index(id));
 	return kind != nullptr ? *kind : new_synth_kind;
 }
 
@@ -68,16 +64,16 @@ Tuning source_tuning(const SoundState& state, SourceId id) noexcept {
 }
 
 SamplePlayback sample_playback(const SoundState& state, SourceId id) noexcept {
-	const auto* sample = std::get_if<synth::SampleState>(&kind_of(state, id));
+	const auto* sample = std::get_if<state::SampleState>(&kind_of(state, id));
 	return sample != nullptr ? sample->playback : memory_of(state, id).playback;
 }
 
-const std::vector<synth::SourceRange>& source_ranges(const SoundState& state, SourceId id) noexcept {
-	const synth::SlotState& kind = kind_of(state, id);
-	if (const auto* wavetable = std::get_if<synth::WavetableState>(&kind)) {
+const std::vector<state::SourceRange>& source_ranges(const SoundState& state, SourceId id) noexcept {
+	const state::SlotState& kind = kind_of(state, id);
+	if (const auto* wavetable = std::get_if<state::WavetableState>(&kind)) {
 		return wavetable->ranges;
 	}
-	const auto* sample = std::get_if<synth::SampleState>(&kind);
+	const auto* sample = std::get_if<state::SampleState>(&kind);
 	return sample != nullptr ? sample->ranges : memory_of(state, id).ranges;
 }
 
@@ -85,8 +81,8 @@ bool same_ranges(const SoundState& a, const SoundState& b, SourceId id) noexcept
 	return source_ranges(a, id) == source_ranges(b, id);
 }
 
-const synth::Dx7State& dx7_state(const SoundState& state) noexcept {
-	const auto* dx7 = std::get_if<synth::Dx7State>(&state.plays.engine);
+const state::Dx7State& dx7_state(const SoundState& state) noexcept {
+	const auto* dx7 = std::get_if<state::Dx7State>(&state.plays.engine);
 	return dx7 != nullptr ? *dx7 : state.recall.dx7;
 }
 
@@ -95,7 +91,7 @@ const DxPatchState* dx7_patch(const SoundState& state) noexcept {
 	return patch ? &*patch : nullptr;
 }
 
-synth::Pitch dx7_pitch(const SoundState& state) noexcept {
+state::Pitch dx7_pitch(const SoundState& state) noexcept {
 	return dx7_state(state).pitch;
 }
 
@@ -107,57 +103,57 @@ effects::EffectStates& sound_effects(SoundState& state) noexcept {
 	return state.plays.fx;
 }
 
-synth::UnisonState unison(const SoundState& state) noexcept {
+state::UnisonState unison(const SoundState& state) noexcept {
 	return state.plays.voicing.unison;
 }
 
-synth::VoicingState voicing(const SoundState& state) noexcept {
+state::VoicingState voicing(const SoundState& state) noexcept {
 	return state.plays.voicing;
 }
 
 bool oscillator_sync(const SoundState& state) noexcept {
-	if (const auto* fm = std::get_if<synth::FmState>(&state.plays.engine)) {
+	if (const auto* fm = std::get_if<state::FmState>(&state.plays.engine)) {
 		return fm->sync;
 	}
-	const synth::DualSourceState* slots = dual_of(state.plays);
+	const state::DualSourceState* slots = dual_of(state.plays);
 	if (slots == nullptr) {
 		return state.recall.sync; // the DX7 plays: kept with the slots it parks
 	}
-	if (std::holds_alternative<synth::SampleState>(slots->slots[1])) {
+	if (std::holds_alternative<state::SampleState>(slots->slots[1])) {
 		return state.recall.sync; // the file writes it in the second oscillator's pitch, which a sample lacks
 	}
 	return slots->sync;
 }
 
-synth::Retrigger source_retrigger(const SoundState& state, SourceId id) noexcept {
+state::Retrigger source_retrigger(const SoundState& state, SourceId id) noexcept {
 	return source_pitch_of(state, slot_index(id)).retrigger;
 }
 
-std::array<synth::Pitch, 2> modulators(const SoundState& state) noexcept {
-	const auto* fm = std::get_if<synth::FmState>(&state.plays.engine);
+std::array<state::Pitch, 2> modulators(const SoundState& state) noexcept {
+	const auto* fm = std::get_if<state::FmState>(&state.plays.engine);
 	return fm != nullptr ? fm->modulators : state.recall.modulators;
 }
 
 bool modulator1_to_modulator0(const SoundState& state) noexcept {
-	const auto* fm = std::get_if<synth::FmState>(&state.plays.engine);
+	const auto* fm = std::get_if<state::FmState>(&state.plays.engine);
 	return fm != nullptr ? fm->modulator1_to_modulator0 : state.recall.modulator1_to_modulator0;
 }
 
-synth::LfoState lfo(const SoundState& state, size_t index) noexcept {
+state::LfoState lfo(const SoundState& state, size_t index) noexcept {
 	// LFO1 and LFO3 run per sound, LFO2 and LFO4 per voice
 	const auto& pair = (index % 2 == 0) ? state.plays.instrument_lfos : state.plays.voice_lfos;
 	return pair[index / 2];
 }
 
-synth::EnvelopeState envelope(const SoundState& state, size_t index) noexcept {
+state::EnvelopeState envelope(const SoundState& state, size_t index) noexcept {
 	return state.plays.envelopes[index];
 }
 
-SoundState with_ranges(SoundState state, SourceId id, std::vector<synth::SourceRange> ranges) {
-	synth::SlotState* kind = slot_kind_of(state, slot_index(id));
-	if (auto* wavetable = kind != nullptr ? std::get_if<synth::WavetableState>(kind) : nullptr) {
+SoundState with_ranges(SoundState state, SourceId id, std::vector<state::SourceRange> ranges) {
+	state::SlotState* kind = slot_kind_of(state, slot_index(id));
+	if (auto* wavetable = kind != nullptr ? std::get_if<state::WavetableState>(kind) : nullptr) {
 		// A wavetable's range is its note and its file
-		for (synth::SourceRange& r : ranges) {
+		for (state::SourceRange& r : ranges) {
 			r.zone = {};
 			r.tuning = {};
 		}
@@ -165,13 +161,13 @@ SoundState with_ranges(SoundState state, SourceId id, std::vector<synth::SourceR
 		return state;
 	}
 	// A sample's ranges are its own; any other kind's are the ones the slot keeps for a sample
-	auto* sample = kind != nullptr ? std::get_if<synth::SampleState>(kind) : nullptr;
+	auto* sample = kind != nullptr ? std::get_if<state::SampleState>(kind) : nullptr;
 	(sample != nullptr ? sample->ranges : memory_of(state, id).ranges) = std::move(ranges);
 	return state;
 }
 
 SoundState with_dx7_patch(SoundState state, std::optional<DxPatchState> patch) {
-	auto* dx7 = std::get_if<synth::Dx7State>(&state.plays.engine);
+	auto* dx7 = std::get_if<state::Dx7State>(&state.plays.engine);
 	(dx7 != nullptr ? *dx7 : state.recall.dx7).patch = patch;
 	return state;
 }

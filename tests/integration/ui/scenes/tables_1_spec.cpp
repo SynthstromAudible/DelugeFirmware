@@ -21,7 +21,6 @@
 #include "support/song_fixture.h"
 #include "support/tables_1_fixtures.h"
 #include "support/tables_2_fixtures.h"
-#include "synth/sources/source_state.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -61,6 +60,7 @@ import deluge.music.core;
 
 import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.state;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -75,7 +75,7 @@ using deluge::test::matchers::address_of;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace bindings = deluge::ui::scenes::menu::bindings;
 
-using deluge::synth::SourceRange;
+using deluge::instruments::classic::state::SourceRange;
 using t1::Fixture;
 using t1::fixture;
 using t1::RangeFixture;

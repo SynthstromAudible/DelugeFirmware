@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.wavetable;
+import deluge.instruments.classic.types;
 
 /// @file
 /// @brief The q31 instrument's per-source block inputs, note and release records, and the mixing helpers its sources
@@ -89,7 +89,8 @@ struct SourceNote {
 	uint8_t velocity{};        ///< DX7
 	int32_t priority_rating{}; ///< The voice's cull rating (a sample ranks its cluster loads by it)
 	void* dx_patch{};          ///< A DX7 source's patch, the opaque handle its port takes
-	OscType osc_type{};        ///< The source's type as set (a live input latches its channel from it)
+	instruments::classic::types::OscType
+	    osc_type{}; ///< The source's type as set (a live input latches its channel from it)
 };
 
 /// @brief A source's release at the note-off.

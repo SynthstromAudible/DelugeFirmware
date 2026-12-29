@@ -31,16 +31,16 @@
 #include "synth/sources/backend.h"
 #include "synth/sources/input/audio_input_port.h"
 #include "synth/sources/input/live/live_inputs.h"
-#include "synth/types/osc_type.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.instruments.classic.types;
 
 namespace {
+using deluge::instruments::classic::types::OscType;
 using deluge::synth::LiveInputStore;
-using deluge::synth::OscType;
 
 /// The unity phase increment: the input at its natural rate.
 constexpr uint32_t kUnity = 16777216;

@@ -38,7 +38,6 @@
 #include "hid/display/display.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
@@ -184,7 +183,6 @@
 #include "support/cable_invariant.h"
 #include "support/cc_invariant.h"
 #include "support/lane_stacks.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/bind/ports/clip_edits.h"
@@ -223,7 +221,6 @@
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "effects/state.h"
-#include "instruments/classic/params.h"
 #include "model/action/step_owner.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/topology/render_instances.h"
@@ -250,7 +247,6 @@
 #include "scenarios/slot_coherence.h"
 #include "support/current_song.h"
 #include "support/lane_values.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
@@ -264,6 +260,8 @@
 #include <variant>
 
 import deluge.music.core;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 import deluge.serialization.schema;
 import deluge.serialization.value;
 import deluge.note_devices.arp.params;
@@ -1163,7 +1161,7 @@ void rowMoveKeepsAddressTarget(Song* song) {
 	}
 	int32_t last = static_cast<int32_t>(std::ssize(clip->noteRows)) - 1;
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
-	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	while (last > 0 && drumLane(*song, *clip, last, p, memory) == nullptr) {
 		last--;
 	}
@@ -1353,7 +1351,7 @@ void expressionSetJoinsPlayerTarget(Song* song) {
 		if (!sound->player().plays(clip->paramManager)) {
 			continue;
 		}
-		const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+		const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 		const int32_t before = sound->player().patched(p);
 		ExpressionParamSet* expression = nullptr;
 		{
@@ -1386,7 +1384,7 @@ void hibernatedDrumComesBackTarget(Song* song) {
 		return;
 	}
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE]{};
-	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t p = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	int32_t index = 0;
 	while (index < std::ssize(clip->noteRows) && drumLane(*song, *clip, index, p, memory) == nullptr) {
 		index++;
@@ -1539,7 +1537,7 @@ bool tree_cables_agree(Song& song, const deluge::project::OwnerId& owner, std::o
 	if (!std::ranges::equal(doc->cables, list) || list.size() != records.size()) {
 		return false;
 	}
-	for (const deluge::synth::CableRecord& record : records) {
+	for (const deluge::instruments::classic::patch::CableRecord& record : records) {
 		const deluge::project::DocCable cable{
 		    .depth = {static_cast<uint32_t>(PatchCableSet::getParamId(record.target, record.source))},
 		    .polarity = static_cast<uint8_t>(record.polarity)};
@@ -1781,7 +1779,7 @@ void cableTarget(Song* song) {
 	PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
 	const deluge::project::ParamAddress soundOwner = *deluge::edits::ownerAddressFor(*ms);
 	// A cable's place in the model's list (edit order), which an edit by address takes
-	const auto listed = [&](PatchSource source, deluge::synth::CableTarget target) {
+	const auto listed = [&](PatchSource source, deluge::instruments::classic::patch::CableTarget target) {
 		return deluge::edits::cables::index_in(cables.cableList(), source, target);
 	};
 	deluge::edits::Context ctx{*currentSong, currentSong->project};
@@ -1789,7 +1787,8 @@ void cableTarget(Song* song) {
 		actionLogger.firstAction[BEFORE] = nullptr;
 		actionLogger.firstAction[AFTER] = nullptr;
 	};
-	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+	const deluge::instruments::classic::patch::CableTarget cutoff =
+	    deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ);
 	if (cables.records().find(PatchSource::Random, cutoff).has_value()) {
 		return; // the script needs RANDOM -> cutoff absent to start
 	}
@@ -1797,8 +1796,8 @@ void cableTarget(Song* song) {
 	// ADD
 	freshAction();
 	const deluge::instruments::classic::CableRecords before = cables.records();
-	deluge::edits::EditCable add =
-	    deluge::edits::EditCable::add(soundOwner, {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
+	deluge::edits::EditCable add = deluge::edits::EditCable::add(
+	    soundOwner, {PatchSource::Random, cutoff, deluge::instruments::classic::patch::CablePolarity::Bipolar});
 	check(apply_checked(ctx, add) == Error::NONE, "cable add: applies");
 	checkLanesPublished(__LINE__);
 	const deluge::instruments::classic::CableRecords after = cables.records();
@@ -1817,24 +1816,25 @@ void cableTarget(Song* song) {
 	// SET_POLARITY
 	freshAction();
 	const size_t added = *listed(PatchSource::Random, cutoff);
-	deluge::edits::EditCable polarity =
-	    deluge::edits::EditCable::setPolarity(soundOwner, added, deluge::synth::CablePolarity::Unipolar);
+	deluge::edits::EditCable polarity = deluge::edits::EditCable::setPolarity(
+	    soundOwner, added, deluge::instruments::classic::patch::CablePolarity::Unipolar);
 	check(apply_checked(ctx, polarity) == Error::NONE, "cable polarity: applies");
 	checkLanesPublished(__LINE__);
 	revert_checked(BEFORE, false, false);
 	checkLanesPublished(__LINE__);
 	check(cables.records()[*cables.records().find(PatchSource::Random, cutoff)].polarity
-	          == deluge::synth::CablePolarity::Bipolar,
+	          == deluge::instruments::classic::patch::CablePolarity::Bipolar,
 	      "cable polarity: undo");
 	revert_checked(AFTER, false, false);
 	checkLanesPublished(__LINE__);
 	check(cables.records()[*cables.records().find(PatchSource::Random, cutoff)].polarity
-	          == deluge::synth::CablePolarity::Unipolar,
+	          == deluge::instruments::classic::patch::CablePolarity::Unipolar,
 	      "cable polarity: redo");
 
 	// REROUTE, with a depth on the cable: the depth moves with it, both ways.
 	freshAction();
-	const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
+	const deluge::instruments::classic::patch::CableTarget resonance =
+	    deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE);
 	size_t at = *cables.records().find(PatchSource::Random, cutoff);
 	cables.patchCables[at].param.setBase(*cables.docForParam(static_cast<int32_t>(at)),
 	                                     cables.baselineOfCable(static_cast<int32_t>(at)), 98765);
@@ -8032,7 +8032,7 @@ void playerSwitchTarget(Song* song) {
 		// A cable added while playing lays the cables out again: a cable already there plays on
 		PatchCableSet& cables = *manager.getPatchCableSet();
 		const std::optional<deluge::plugin::ParamId> depth = deluge::instruments::classic::cable_depth_id(
-		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::param::kArpRate);
+		    deluge::instruments::classic::PatchSource::LfoGlobal1, deluge::instruments::classic::params::kArpRate);
 		if (cables.numPatchCables > 0 && depth && output->id()) {
 			const int32_t held =
 			    PatchCableSet::getParamId(cables.patchCables[0].destination, cables.patchCables[0].from);
@@ -8813,7 +8813,8 @@ void newCableDepthPlaysTarget(Song* song) {
 		auto& synth = *static_cast<SoundInstrument*>(output);
 		auto* clip = static_cast<InstrumentClip*>(output->getActiveClip());
 		PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
-		const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		const deluge::instruments::classic::patch::CableTarget cutoff =
+		    deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ);
 		if (cables.records().find(PatchSource::Random, cutoff).has_value()) {
 			continue;
 		}
@@ -8825,9 +8826,9 @@ void newCableDepthPlaysTarget(Song* song) {
 		ModelStackWithThreeMainThings* owner = setupModelStackWithThreeMainThingsButNoNoteRow(
 		    memory, song, deluge::model::owner_of(*output), clip, &clip->paramManager);
 		deluge::edits::Context ctx{*song, song->project};
-		deluge::edits::EditCable add =
-		    deluge::edits::EditCable::add(*deluge::edits::ownerAddressFor(*owner),
-			                              {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
+		deluge::edits::EditCable add = deluge::edits::EditCable::add(
+		    *deluge::edits::ownerAddressFor(*owner),
+		    {PatchSource::Random, cutoff, deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		if (deluge::edits::apply(ctx, add) != Error::NONE) {
 			continue;
 		}
@@ -9323,8 +9324,8 @@ void previewLevelsFromBasesTarget(Song* /*song*/) {
 		return;
 	}
 	PatchedParamSet& params = *AudioEngine::paramManagerForSamplePreview->getPatchedParamSet();
-	const int32_t postFx = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX);
-	const int32_t local = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t postFx = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolumePostFX);
+	const int32_t local = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	AudioEngine::PreviewVolume volume = AudioEngine::PreviewVolume::neutral();
 	volume.volumePostFX = 0x1A000000;
 	volume.localVolume = -0x05000000;
@@ -9910,7 +9911,8 @@ void sourceSilenceTarget(Song* song) {
 			continue;
 		}
 		PatchCableSet& cables = *clip->paramManager.getPatchCableSet();
-		const deluge::synth::CableTarget target = deluge::synth::CableTarget::param(params::LOCAL_NOISE_VOLUME);
+		const deluge::instruments::classic::patch::CableTarget target =
+		    deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_NOISE_VOLUME);
 		deluge::edits::Context ctx{*song, song->project};
 		const auto fresh = [] {
 			actionLogger.firstAction[BEFORE] = nullptr;
@@ -10370,7 +10372,8 @@ void routingPublishedTarget(Song* song) {
 	}
 	loaded->let_go();
 
-	const deluge::synth::CableTarget cutoff = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+	const deluge::instruments::classic::patch::CableTarget cutoff =
+	    deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ);
 	if (cables.records().find(PatchSource::Random, cutoff).has_value()) {
 		std::fprintf(io.out, "# random-to-cutoff-present-for-routing-published\n");
 		return;
@@ -10379,11 +10382,11 @@ void routingPublishedTarget(Song* song) {
 	const modulation::CompiledRouting* held = before != nullptr ? before->routing() : nullptr;
 	const uint8_t heldUsable = held != nullptr ? held->num_usable() : 0;
 	const deluge::project::ParamAddress soundOwner = *deluge::edits::ownerAddressFor(*ms);
-	const auto listed = [&](PatchSource source, deluge::synth::CableTarget target) {
+	const auto listed = [&](PatchSource source, deluge::instruments::classic::patch::CableTarget target) {
 		return deluge::edits::cables::index_in(cables.cableList(), source, target);
 	};
-	deluge::edits::EditCable add =
-	    deluge::edits::EditCable::add(soundOwner, {PatchSource::Random, cutoff, deluge::synth::CablePolarity::Bipolar});
+	deluge::edits::EditCable add = deluge::edits::EditCable::add(
+	    soundOwner, {PatchSource::Random, cutoff, deluge::instruments::classic::patch::CablePolarity::Bipolar});
 	{
 		// Held off the publish: the add is the model's, and the player waits for the publish to compile it
 		const modulation::LaneOperation operation;
@@ -10396,11 +10399,12 @@ void routingPublishedTarget(Song* song) {
 	agrees("routing-published: an added cable publishes its routing and records");
 
 	deluge::edits::EditCable polarity = deluge::edits::EditCable::setPolarity(
-	    soundOwner, *listed(PatchSource::Random, cutoff), deluge::synth::CablePolarity::Unipolar);
+	    soundOwner, *listed(PatchSource::Random, cutoff), deluge::instruments::classic::patch::CablePolarity::Unipolar);
 	apply_checked(ctx, polarity);
 	agrees("routing-published: a polarity change publishes");
 
-	const deluge::synth::CableTarget resonance = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
+	const deluge::instruments::classic::patch::CableTarget resonance =
+	    deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE);
 	if (!cables.records().find(PatchSource::Random, resonance).has_value()) {
 		deluge::edits::EditCable reroute =
 		    deluge::edits::EditCable::reroute(soundOwner, *listed(PatchSource::Random, cutoff), resonance);
@@ -10760,7 +10764,7 @@ void seed_clipless_set(Song& song, Output& output, ParamManagerForTimeline& mana
 /// polarity, and a MIDI clip's CCs.
 struct ManagerPicture {
 	deluge::project::DocParamManager lanes;
-	std::vector<deluge::synth::CableRecord> cables;
+	std::vector<deluge::instruments::classic::patch::CableRecord> cables;
 	std::vector<deluge::project::DocMidiParam> ccs;
 };
 
@@ -10984,7 +10988,7 @@ void instrumentChangeIndexesTarget(Song* song) {
 	auto& clip = static_cast<InstrumentClip&>(*found);
 	int32_t heldChecks = 0;
 	auto* first = static_cast<Instrument*>(clip.output);
-	const int32_t volume = deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume);
+	const int32_t volume = deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume);
 	const auto at = [&](const Output& owner) {
 		return deluge::project::ParamAddress{deluge::project::OwnerId::instrument(*owner.id()),
 		                                     deluge::project::ParamSpace::ENGINE,
@@ -11468,7 +11472,7 @@ void resolverFollowsOwnerMovesTarget(Song* song) {
 	std::fprintf(io.out, "# target resolver-follows-owner-moves\n");
 	int32_t moves = 0;
 	const deluge::plugin::ParamId volume{
-	    static_cast<uint32_t>(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume))};
+	    static_cast<uint32_t>(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume))};
 	// A kit row moved to the front
 	for (Clip* clip : song->live.clips.session_clips) {
 		auto* kitClip = static_cast<InstrumentClip*>(clip);
@@ -11601,7 +11605,7 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 	namespace bridge = deluge::bridge;
 	namespace classic = deluge::instruments::classic;
 	const std::optional<deluge::plugin::ParamId> depth =
-	    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kArpRate);
+	    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::params::kArpRate);
 	for (Output* output = song->live.media.first_output; output != nullptr && depth; output = output->next) {
 		if (output->type != OutputType::SYNTH || !output->id() || output->getActiveClip() == nullptr) {
 			continue;
@@ -11638,14 +11642,15 @@ void cableDepthCreateAndUndoTarget(Song* song) {
 		// A polarity change recorded through the lane
 		auto& cables = *static_cast<PatchCableSet*>(made->collection);
 		PatchSource source{};
-		deluge::synth::CableTarget target{};
+		deluge::instruments::classic::patch::CableTarget target{};
 		PatchCableSet::dissectParamId(made->param_id, &target, &source);
 		const std::optional<size_t> index = cables.records().find(source, target);
 		if (index) {
-			const deluge::synth::CablePolarity before = cables.records()[*index].polarity;
-			const deluge::synth::CablePolarity flipped = before == deluge::synth::CablePolarity::Bipolar
-			                                                 ? deluge::synth::CablePolarity::Unipolar
-			                                                 : deluge::synth::CablePolarity::Bipolar;
+			const deluge::instruments::classic::patch::CablePolarity before = cables.records()[*index].polarity;
+			const deluge::instruments::classic::patch::CablePolarity flipped =
+			    before == deluge::instruments::classic::patch::CablePolarity::Bipolar
+			        ? deluge::instruments::classic::patch::CablePolarity::Unipolar
+			        : deluge::instruments::classic::patch::CablePolarity::Bipolar;
 			const deluge::project::ParamAddress owner = *deluge::edits::ownerAddressFor(*made);
 			const std::optional<size_t> listed = deluge::edits::cables::index_in(cables.cableList(), source, target);
 			(void)actionLogger.getNewAction(ActionType::PARAM_UNAUTOMATED_VALUE_CHANGE, ActionAddition::NOT_ALLOWED);
@@ -11684,7 +11689,7 @@ void paramUndoRecordsByLaneTarget(Song* song) {
 		const deluge::project::ParamAddress volume{
 		    deluge::project::OwnerId::instrument(*output->id()), deluge::project::ParamSpace::ENGINE,
 		    deluge::plugin::ParamId{
-		        static_cast<uint32_t>(bridge::patchedIndex(deluge::instruments::classic::param::kVolume))},
+		        static_cast<uint32_t>(bridge::patchedIndex(deluge::instruments::classic::params::kVolume))},
 		    clip->id()};
 		const std::optional<bridge::LaneTarget> lane = bridge::lane_at(*song, volume);
 		if (!lane || lane->auto_param == nullptr) {

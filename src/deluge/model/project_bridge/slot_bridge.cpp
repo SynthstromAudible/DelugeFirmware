@@ -281,7 +281,7 @@ void recordLoadedSound(::Sound& sound, ::Song& song) {
 	deluge::edits::Context ctx{song, song.project};
 	for (int32_t s = 0; s < kNumSources; s++) {
 		const auto id = static_cast<deluge::instruments::classic::SourceId>(s);
-		if (std::vector<synth::SourceRange> held = rangesOf(sound.sourceResources[s]);
+		if (std::vector<instruments::classic::state::SourceRange> held = rangesOf(sound.sourceResources[s]);
 		    !std::ranges::equal(held, deluge::instruments::classic::source_ranges(sound.state(), id))) {
 			deluge::edits::SetSourceRanges ranges{*address, static_cast<uint8_t>(s), std::move(held)};
 			(void)deluge::edits::apply(ctx, ranges);

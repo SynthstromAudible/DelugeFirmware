@@ -1,6 +1,5 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
 
@@ -11,7 +10,10 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::instruments::classic;
+using namespace deluge::instruments::classic::params;
 using deluge::plugin::ParamId;
 
 namespace {
@@ -20,28 +22,28 @@ constexpr std::array kModes{SynthMode::Subtractive, SynthMode::Ringmod, SynthMod
 
 /// What the voice's DX7 controls read (synth/voice/voice.cpp `dx7_controls`), and the source-activity rules read in
 /// DX7 mode: the DX7's own params and the first envelope's attack.
-constexpr std::array kDx7Reads{param::kDx7Level, param::kDx7Pitch, param::kDx7AmpMod, param::kEnv1Attack};
+constexpr std::array kDx7Reads{params::kDx7Level, params::kDx7Pitch, params::kDx7AmpMod, params::kEnv1Attack};
 
 /// What the oscillator engines' controls read (`dual_source_controls`, `fm_controls`), with the noise and both slots'
 /// volumes the source-activity rules read.
-constexpr std::array kOscillatorReads{param::kOscAVolume,
-                                      param::kOscBVolume,
-                                      param::kOscAPitch,
-                                      param::kOscBPitch,
-                                      param::kOscAPhaseWidth,
-                                      param::kOscBPhaseWidth,
-                                      param::kOscAWavetablePosition,
-                                      param::kOscBWavetablePosition,
-                                      param::kNoiseVolume,
-                                      param::kCarrier1Feedback,
-                                      param::kCarrier2Feedback,
-                                      param::kModulator1Volume,
-                                      param::kModulator2Volume,
-                                      param::kModulator1Pitch,
-                                      param::kModulator2Pitch,
-                                      param::kModulator1Feedback,
-                                      param::kModulator2Feedback,
-                                      param::kEnv1Attack};
+constexpr std::array kOscillatorReads{params::kOscAVolume,
+                                      params::kOscBVolume,
+                                      params::kOscAPitch,
+                                      params::kOscBPitch,
+                                      params::kOscAPhaseWidth,
+                                      params::kOscBPhaseWidth,
+                                      params::kOscAWavetablePosition,
+                                      params::kOscBWavetablePosition,
+                                      params::kNoiseVolume,
+                                      params::kCarrier1Feedback,
+                                      params::kCarrier2Feedback,
+                                      params::kModulator1Volume,
+                                      params::kModulator2Volume,
+                                      params::kModulator1Pitch,
+                                      params::kModulator2Pitch,
+                                      params::kModulator1Feedback,
+                                      params::kModulator2Feedback,
+                                      params::kEnv1Attack};
 
 /// The ids each engine owns, pinned apart from the code's lists: the oscillator engines' slots' volume, pitch, pulse
 /// width and wavetable position, the noise, the carriers' feedback and the modulators; the DX7's own three.
@@ -99,21 +101,21 @@ describe engine_params("which engine owns each of the Deluge instrument's params
 	});
 
 	it("names a parked oscillator A volume, pulse width or pitch by the DX7's own in DX7 mode, and back", _ {
-		expect(playing_param(SynthMode::Dx7, param::kOscAVolume)->value).to_equal(param::kDx7Level.value);
-		expect(playing_param(SynthMode::Dx7, param::kOscAPhaseWidth)->value).to_equal(param::kDx7AmpMod.value);
-		expect(playing_param(SynthMode::Dx7, param::kOscAPitch)->value).to_equal(param::kDx7Pitch.value);
-		expect(playing_param(SynthMode::Dx7, param::kOscBVolume).has_value()).to_equal(false);
-		expect(playing_param(SynthMode::Subtractive, param::kDx7Level)->value).to_equal(param::kOscAVolume.value);
-		expect(playing_param(SynthMode::Subtractive, param::kOscAVolume)->value).to_equal(param::kOscAVolume.value);
-		const ParamId on_osc = *cable_depth_id(PatchSource::LfoGlobal1, param::kOscAVolume);
+		expect(playing_param(SynthMode::Dx7, params::kOscAVolume)->value).to_equal(params::kDx7Level.value);
+		expect(playing_param(SynthMode::Dx7, params::kOscAPhaseWidth)->value).to_equal(params::kDx7AmpMod.value);
+		expect(playing_param(SynthMode::Dx7, params::kOscAPitch)->value).to_equal(params::kDx7Pitch.value);
+		expect(playing_param(SynthMode::Dx7, params::kOscBVolume).has_value()).to_equal(false);
+		expect(playing_param(SynthMode::Subtractive, params::kDx7Level)->value).to_equal(params::kOscAVolume.value);
+		expect(playing_param(SynthMode::Subtractive, params::kOscAVolume)->value).to_equal(params::kOscAVolume.value);
+		const ParamId on_osc = *cable_depth_id(PatchSource::LfoGlobal1, params::kOscAVolume);
 		expect(playing_target(SynthMode::Dx7, on_osc)->value)
-		    .to_equal(cable_depth_id(PatchSource::LfoGlobal1, param::kDx7Level)->value);
+		    .to_equal(cable_depth_id(PatchSource::LfoGlobal1, params::kDx7Level)->value);
 	});
 
 	it("keeps a cable's depth live while the param it roots at is", _ {
-		const ParamId on_osc = *cable_depth_id(PatchSource::LfoGlobal1, param::kOscAVolume);
+		const ParamId on_osc = *cable_depth_id(PatchSource::LfoGlobal1, params::kOscAVolume);
 		const ParamId on_dx7 = *cable_depth_id(PatchSource::Envelope1, *cable_depth_id(PatchSource::LfoGlobal1,
-		                                                                                param::kDx7Level));
+		                                                                                params::kDx7Level));
 		expect(target_is_live(SynthMode::Dx7, on_osc)).to_equal(false);
 		expect(target_is_live(SynthMode::Dx7, on_dx7)).to_equal(true);
 		expect(target_is_live(SynthMode::Fm, on_osc)).to_equal(true);

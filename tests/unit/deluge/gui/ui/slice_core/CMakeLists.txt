@@ -28,6 +28,7 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
   LIBRARIES
     etl::etl
     deluge_ui_gfx_oled
+    deluge_instruments_classic_public
     deluge_ui_gfx_grid
     deluge_serialization
     deluge_instruments_classic

@@ -24,7 +24,6 @@
 
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "integration/scenarios/drivers/tree_load.h"
 #include "model/baselines.h"
@@ -62,8 +61,6 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "synth/modulation/cable.h"
-
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -77,11 +74,13 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 import deluge.serialization.value;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 namespace params = deluge::modulation::params;
 
 namespace {
@@ -237,7 +236,7 @@ std::vector<std::tuple<int32_t, bool, int64_t>> nodes_of(const project::DocAutoP
 /// The depth id of the cable from LFO 1 to the filter frequency.
 deluge::plugin::ParamId lfo_depth_id() {
 	return deluge::bridge::cable_depth(PatchSource::LfoGlobal1,
-	                                   deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ));
+	                                   deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ));
 }
 
 /// The LFO cable's depth lane in @p clip's store, or null where it holds none.
@@ -485,7 +484,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 		deluge::modulation::publishDirtyLanes(true);
 		const int32_t played = active != nullptr ? lane_at(active, 0) : 0;
 		const deluge::plugin::ParamId route =
-		    deluge::bridge::cable_depth(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE));
+		    deluge::bridge::cable_depth(PatchSource::Envelope1, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE));
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			deluge::model::set_baseline(*loaded.song, loaded.owner, ip::kLpfFrequency, baseline + 0x1000);
@@ -499,7 +498,7 @@ describe param_layers_model("the model's three layers from a loaded song", ${
 			expect(lpf_lane(loaded, &clip)->clip_offset).to_equal(offsets[c]);
 			expect(project::clip_value(baseline + 0x1000, *lpf_lane(loaded, &clip))).to_equal(values[c] + 0x1000);
 			expect(clip.paramManager.getPatchCableSet()->getPatchCableIndex(
-			           PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
+			           PatchSource::Envelope1, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
 			    .not_().to_equal(uint8_t{255});
 		}
 		expect(active).not_().to_be_null();

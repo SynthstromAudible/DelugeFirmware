@@ -6,7 +6,6 @@
 #include "gui/ui/menu_view_of.h"
 #include "libdeluge/control_surface.h"
 #include "project/device_settings.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_core.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -61,6 +60,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -164,8 +165,8 @@ struct Rig {
 ///        null.
 PatchCable* volume_cable(Rig& r, PatchSource source) {
 	PatchCableSet& set = *r.song.clip->paramManager.getPatchCableSet();
-	const uint8_t index = set.getPatchCableIndex(
-	    source, deluge::synth::CableTarget::param(static_cast<uint8_t>(r.st().walk.patching_param)));
+	const uint8_t index = set.getPatchCableIndex(source, deluge::instruments::classic::patch::CableTarget::param(
+	                                                         static_cast<uint8_t>(r.st().walk.patching_param)));
 	return index == 255 ? nullptr : &set.patchCables[index];
 }
 

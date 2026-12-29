@@ -5,6 +5,7 @@ target_sources(deluge_dsp_core PUBLIC FILE_SET CXX_MODULES BASE_DIRS ${CMAKE_CUR
     ../core.cppm
     blocks.cppm
     buffer_view.cppm
+    channel_select.cppm
     concepts.cppm
     fixed_point.cppm
     frame.cppm

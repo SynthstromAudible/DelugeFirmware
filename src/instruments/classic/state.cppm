@@ -15,21 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief deluge.instruments.classic.state: The Deluge instrument's persistent state: each source's, each engine's, the
+/// voicing's, and the envelopes' and LFOs' settings.
+export module deluge.instruments.classic.state;
 
-import std.compat;
-
-namespace deluge::synth {
-
-/// @brief An LFO's shape.
-enum class LFOType : uint8_t {
-	Sine,
-	Triangle,
-	Square,
-	Saw,
-	SampleAndHold,
-	RandomWalk,
-	Warbler,
-};
-
-} // namespace deluge::synth
+export import :engine;
+export import :envelope;
+export import :lfo;
+export import :source;
+export import :voicing;

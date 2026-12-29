@@ -7,7 +7,7 @@
 /// (`origin/main:src/deluge/gui/menu_item/envelope/segment.h`), which is a `source::PatchedParam` -- a patched param
 /// whose index is `p + source_id_` (`origin/main:src/deluge/gui/menu_item/source/patched_param.h`), with the envelope
 /// number playing the part of the source id. Main's menu therefore uses `LOCAL_ENV_0_ATTACK` with an envelope
-/// index of 0..3 and the four attack params come out consecutive (`instruments::classic::param::kEnv1Attack` to
+/// index of 0..3 and the four attack params come out consecutive (`instruments::classic::params::kEnv1Attack` to
 /// `kEnv4Attack`), which is exactly what a `ParamRef` carries directly here.
 ///
 // clang-format off
@@ -31,7 +31,6 @@
 /// (`EnvelopeMenu`'s `FIXED`), and its segments' page is the envelope's graph. Names and titles with a `*` carry the
 /// envelope's number as the node's `title_arg` (`FormattedTitle`).
 
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -42,6 +41,7 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -49,7 +49,7 @@ namespace deluge::ui::scenes::menu::nodes {
 ///
 /// The first of the four envelopes' ids + @p index is `source::PatchedParam::getP()`
 /// (`origin/main:src/deluge/gui/menu_item/source/patched_param.h`) written out: the four envelopes' copies of each
-/// parameter are consecutive enumerators (`instruments::classic::param::kEnv1Attack` to `kEnv4Attack`).
+/// parameter are consecutive enumerators (`instruments::classic::params::kEnv1Attack` to `kEnv4Attack`).
 constexpr Node envelope_segment(uint16_t name, uint16_t title, deluge::plugin::ParamId first_param, uint8_t index,
                                 ParamShows shows = {}) {
 	return with_patch_chain(
@@ -65,26 +65,26 @@ constexpr Node envelope_segment(uint16_t name, uint16_t title, deluge::plugin::P
 	ValueText env##n##_release_text(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);     \
 	inline constexpr Node env##n##_attack = with_title_arg(                                                            \
 	    envelope_segment(sid(deluge::ui::l10n::TextId::Attack), sid(deluge::ui::l10n::TextId::EnvAttackMenuTitle),     \
-		                 deluge::instruments::classic::param::kEnv1Attack, (index)),                                   \
+		                 deluge::instruments::classic::params::kEnv1Attack, (index)),                                  \
 	    (n));                                                                                                          \
 	inline constexpr Node env##n##_decay =                                                                             \
 	    with_name_text(with_title_arg(envelope_segment(sid(deluge::ui::l10n::TextId::Decay),                           \
 		                                               sid(deluge::ui::l10n::TextId::EnvDecayMenuTitle),               \
-		                                               deluge::instruments::classic::param::kEnv1Decay, (index),       \
+		                                               deluge::instruments::classic::params::kEnv1Decay, (index),      \
 		                                               param_shows::kEnvelopeDecay[(index)]),                          \
 		                              (n)),                                                                            \
 		               env##n##_decay_text);                                                                           \
 	inline constexpr Node env##n##_sustain =                                                                           \
 	    with_name_text(with_title_arg(envelope_segment(sid(deluge::ui::l10n::TextId::Sustain),                         \
 		                                               sid(deluge::ui::l10n::TextId::EnvSustainMenuTitle),             \
-		                                               deluge::instruments::classic::param::kEnv1Sustain, (index),     \
+		                                               deluge::instruments::classic::params::kEnv1Sustain, (index),    \
 		                                               param_shows::kEnvelopeSustain[(index)]),                        \
 		                              (n)),                                                                            \
 		               env##n##_sustain_text);                                                                         \
 	inline constexpr Node env##n##_release =                                                                           \
 	    with_name_text(with_title_arg(envelope_segment(sid(deluge::ui::l10n::TextId::Release),                         \
 		                                               sid(deluge::ui::l10n::TextId::EnvReleaseMenuTitle),             \
-		                                               deluge::instruments::classic::param::kEnv1Release, (index)),    \
+		                                               deluge::instruments::classic::params::kEnv1Release, (index)),   \
 		                              (n)),                                                                            \
 		               env##n##_release_text);                                                                         \
 	inline constexpr Node env##n##_mode = with_affect_entire(                                                          \

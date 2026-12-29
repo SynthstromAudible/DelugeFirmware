@@ -55,7 +55,6 @@
 #include "synth/matrix/evaluator.h"
 #include "synth/matrix/matrix_block.h"
 #include "synth/modulation/lfo.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/voice/sound_config.h"
@@ -65,6 +64,7 @@ import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.synth.voice;
+import deluge.instruments.classic.state;
 
 struct CableGroup;
 using StereoSample = deluge::dsp::StereoSample;
@@ -699,7 +699,7 @@ public:
 	void wontBeRenderedForAWhile();
 	virtual ArpeggiatorBase* getArp() = 0;
 
-	deluge::dsp::UQ<32> getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config);
+	deluge::dsp::UQ<32> getSyncedLFOPhaseIncrement(const deluge::instruments::classic::state::LfoState& config);
 
 	/// @brief Does this sound have any active voices?
 	[[nodiscard]] bool hasActiveVoices() const override {

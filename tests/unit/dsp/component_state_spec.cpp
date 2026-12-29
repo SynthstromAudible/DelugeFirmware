@@ -1,19 +1,16 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/sync.h"
-#include "synth/engines/engine_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/lfo_type.h"
-#include "synth/types/polyphony_mode.h"
-#include "synth/types/sample_repeat_mode.h"
-#include "synth/voice/voicing_state.h"
 
 #include <variant>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 
-using namespace deluge::synth;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
+
+using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::state;
 
 // clang-format off
 describe component_states("what a sound's components save, as a new synth starts", ${

@@ -15,13 +15,10 @@
 ///       *declare* those types here (as references, or as a return type never invoked from this
 ///       header), which never requires a complete type, so this header stays free of the shell's
 ///       and the oled toolkit's own dependency closures.
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
 #include "project/device_settings.h" // RangeSpec::upper_path
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"        // CustomItem::learn_descriptor -- returned by value
-#include "synth/modulation/patch_source.h" // PatchSource, the type of the pads' sources in `source_press`
 #include "ui/scenes/bind/target.h"
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/core/frame_context.h" // CustomItem::owned_input
@@ -38,6 +35,8 @@ import std.compat;
 import deluge.midi.device_id;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::widgets::core {
 class LedFrame;
@@ -57,7 +56,7 @@ namespace deluge::ui::scenes::menu {
 
 /// The patch source type, as `source_press` and `source_blink` take it; this namespace holds the menu's nodes, which
 /// name sources unqualified.
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::PatchSource;
 
 /// @brief What a `Node` is: which builder made it, and (with `Hint`) which widget renders it.
 ///
@@ -147,7 +146,7 @@ struct ParamRef {
 	constexpr bool valid() const { return id.has_value(); }
 };
 
-/// @brief The sound's param @p id: a `deluge::instruments::classic::param` constant.
+/// @brief The sound's param @p id: a `deluge::instruments::classic::params` constant.
 constexpr ParamRef sound_param(deluge::plugin::ParamId id) {
 	return {.table = deluge::ui::scenes::bind::ParamTable::SOUND, .id = id};
 }
@@ -165,15 +164,16 @@ constexpr ParamRef arp_param(deluge::plugin::ParamId id) {
 /// @brief Whether @p p is one of a sound's patched params: the ones a cable reaches and a source pad patches.
 constexpr bool is_patched(ParamRef p) {
 	return p.table == deluge::ui::scenes::bind::ParamTable::SOUND && p.id
-	       && deluge::instruments::classic::is_patched(*p.id);
+	       && deluge::instruments::classic::params::is_patched(*p.id);
 }
 
-/// @brief The byte a cable's word names patched param @p p by (`synth::CableTarget`): its runtime index
-///        (`instruments::classic::flat_index`).
+/// @brief The byte a cable's word names patched param @p p by (`instruments::classic::patch::CableTarget`): its
+///        runtime index (`instruments::classic::params::flat_index`).
 /// @param p A patched param (`is_patched`).
 /// @return The byte.
 constexpr uint8_t patched_byte(ParamRef p) {
-	return static_cast<uint8_t>(deluge::instruments::classic::flat_index(*p.id));
+	return static_cast<uint8_t>(
+	    deluge::instruments::classic::params::flat_index(p.id.value_or(deluge::plugin::ParamId{})));
 }
 
 /// @brief Forward declared only -- see the file-level note. Defined in `menu/context.h` (a later task).
@@ -959,7 +959,10 @@ struct CustomItem {
 	///
 	/// A null descriptor (the default) means "this item has nothing to learn", which is what
 	/// `MenuScene::learn_target` falls back from to `bindings::learn_target`.
-	virtual deluge::synth::CableTarget learn_descriptor(const MenuContext&, const MenuState&) const { return {}; }
+	[[nodiscard]] virtual deluge::instruments::classic::patch::CableTarget
+	learn_descriptor(const MenuContext& /*ctx*/, const MenuState& /*state*/) const {
+		return {};
+	}
 	/// @}
 
 	/// @name Automation

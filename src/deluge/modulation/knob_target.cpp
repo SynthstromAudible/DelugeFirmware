@@ -18,26 +18,26 @@
 #include "modulation/knob_target.h"
 
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "model/project_bridge/param_ids.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 import std.compat;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::modulation {
 
-deluge::synth::CableTarget knobWord(const KnobTarget& target) {
+deluge::instruments::classic::patch::CableTarget knobWord(const KnobTarget& target) {
 	if (!target || target->space != deluge::project::ParamSpace::ENGINE) {
 		return {}; // an arp param's knob has no descriptor word: the word names the sound's own params
 	}
 	if (deluge::instruments::classic::is_cable_depth(target->id)) {
 		return {deluge::bridge::cableWordOf(target->id)};
 	}
-	return deluge::synth::CableTarget::param(
-	    static_cast<uint8_t>(deluge::instruments::classic::flat_index(target->id)));
+	return deluge::instruments::classic::patch::CableTarget::param(
+	    static_cast<uint8_t>(deluge::instruments::classic::params::flat_index(target->id)));
 }
 
-KnobTarget knobTargetOf(deluge::synth::CableTarget word) {
+KnobTarget knobTargetOf(deluge::instruments::classic::patch::CableTarget word) {
 	if (word.is_null()) {
 		return std::nullopt;
 	}

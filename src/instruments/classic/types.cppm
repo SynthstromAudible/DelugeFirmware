@@ -15,18 +15,15 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief deluge.instruments.classic.types: The Deluge instrument's words: oscillator and synth modes, polyphony, LFO
+/// and sample repeat types, MIDI characteristics and the instrument's counts.
+export module deluge.instruments.classic.types;
 
-import std.compat;
-
-namespace deluge::synth {
-
-/// @brief How a sound makes its sound: its two sources subtractive, FM or ring-modulated, or a DX7.
-enum class SynthMode : uint8_t {
-	Subtractive,
-	Fm,
-	Ringmod,
-	Dx7, ///< One DX7 voice per unison part in place of the oscillators, through the same filters and amp envelope
-};
-
-} // namespace deluge::synth
+export import :lfo_type;
+export import :limits;
+export import :midi_characteristic;
+export import :osc_type;
+export import :polyphony_mode;
+export import :sample_repeat_mode;
+export import :synth_mode;

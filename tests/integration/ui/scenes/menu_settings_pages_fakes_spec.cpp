@@ -359,8 +359,8 @@ describe menu_settings_pages_fakes("the settings pages' DEVICE rows, over the po
 		ctx.source_index = 0;
 		deluge::instruments::classic::SoundState& state = r.fakes.host.sound.states[7];
 		state = deluge::instruments::classic::with_ranges(state, deluge::instruments::classic::SourceId::A,
-		                                        {deluge::synth::SourceRange{.top_note = 60},
-		                                         deluge::synth::SourceRange{.top_note = 72}});
+		                                        {deluge::instruments::classic::state::SourceRange{.top_note = 60},
+		                                         deluge::instruments::classic::state::SourceRange{.top_note = 72}});
 		// Range 1 starts at the note above range 0's top, 61: C sharp 3 or D flat 3.
 		std::array<char, 32> buf{};
 		deluge::ui::shell::TextScratch scratch;

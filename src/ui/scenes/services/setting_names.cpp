@@ -19,7 +19,6 @@
 
 #include "effects/words.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/setting.h"
@@ -28,6 +27,7 @@
 
 import deluge.ui.l10n.id;
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::services {
 namespace {
@@ -1263,11 +1263,11 @@ const SettingNames* setting_names(NamesOwner owner, std::string_view path, const
 TextId param_name(plugin::PluginId engine, ParamId id, const ParamNameContext& state) {
 	// The ladder filters repurpose morph, so legacy names it for what it does there; the SVF modes really morph.
 	if (engine == plugin::kDelugeInstrument) {
-		if (id == instruments::classic::param::kLpfMorph
+		if (id == instruments::classic::params::kLpfMorph
 		    && effects::filter_family(state.lpf_mode) == effects::FilterFamily::LpLadder) {
 			return TextId::LpfDrive;
 		}
-		if (id == instruments::classic::param::kHpfMorph && state.hpf_mode == effects::HpfMode::HpLadder) {
+		if (id == instruments::classic::params::kHpfMorph && state.hpf_mode == effects::HpfMode::HpLadder) {
 			return TextId::HpfFm;
 		}
 		return name_in(kInstrumentParamNames, id);

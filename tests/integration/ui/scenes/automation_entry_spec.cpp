@@ -13,7 +13,6 @@
 #include "gui/ui/ui.h"
 #include "modulation/patch/patch_cable.h"
 #include "support/scene_steps.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 
@@ -56,10 +55,11 @@
 #include "board_layout.hpp"
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
-#include "synth/modulation/cable.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.patch;
 
 namespace diff = deluge::ui::test::differential;
 namespace ne = deluge::ui::test::note_edit;
@@ -381,10 +381,10 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		const deluge::project::ParamAddress shown_at = deluge::project::ParamAddress::of(owner, depth->target, clip->id());
 		expect(automation_possibly_refresh_editor_grid(clip, shown_at)).to_be_true();
 		// A cable the menu adds: last in the model's edit order, wherever the compile puts it
-		const deluge::synth::CableRecord added{PatchSource::Random,
-		                                       deluge::synth::CableTarget::param(
+		const deluge::instruments::classic::patch::CableRecord added{PatchSource::Random,
+		                                       deluge::instruments::classic::patch::CableTarget::param(
 		                                           static_cast<uint8_t>(deluge::modulation::params::LOCAL_PAN)),
-		                                       deluge::synth::CablePolarity::Bipolar};
+		                                       deluge::instruments::classic::patch::CablePolarity::Bipolar};
 		deluge::edits::EditCable add = deluge::edits::EditCable::add({.owner = owner, .clip_id = clip->id()}, added);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		expect(deluge::edits::apply(ctx, add)).to_equal(Error::NONE);

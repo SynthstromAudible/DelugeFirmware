@@ -15,16 +15,10 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+/// @file
+/// @brief deluge.instruments.classic.patch: The Deluge instrument's patching words: the sources a cable starts at, and
+/// a cable's target, polarity and record.
+export module deluge.instruments.classic.patch;
 
-namespace deluge::synth {
-
-/// @brief How a sample source plays past its end.
-enum class SampleRepeatMode {
-	Cut,
-	Once,
-	Loop,
-	Stretch,
-};
-
-} // namespace deluge::synth
+export import :cable;
+export import :source;

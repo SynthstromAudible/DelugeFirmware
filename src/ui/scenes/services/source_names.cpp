@@ -1,11 +1,11 @@
 #include "ui/scenes/services/source_names.h"
-#include "synth/modulation/patch_source.h"
 
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::services {
 
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::PatchSource;
 using deluge::ui::l10n::TextId;
 
 const char* source_short_name(PatchSource source) {

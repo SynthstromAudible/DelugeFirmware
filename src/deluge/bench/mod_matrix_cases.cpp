@@ -77,30 +77,30 @@ MatrixBlock control_block(MatrixRig& r, bool all_presets) {
 void build(MatrixRig& r) {
 	std::bitset<kMaxNumPatchCables> usable;
 	for (const mm::WorkloadCable& w : mm::kCables) {
-		deluge::synth::CableTarget target;
+		deluge::instruments::classic::patch::CableTarget target;
 		if (w.range_of >= 0) {
-			target =
-			    deluge::synth::CableTarget::depth_of(w.param, static_cast<PatchSource>(mm::kCables[w.range_of].source));
+			target = deluge::instruments::classic::patch::CableTarget::depth_of(
+			    w.param, static_cast<PatchSource>(mm::kCables[w.range_of].source));
 		}
 		else {
-			target = deluge::synth::CableTarget::param(w.param);
+			target = deluge::instruments::classic::patch::CableTarget::param(w.param);
 		}
 		usable[r.cables.numPatchCables] = true;
-		r.cables.appendCable(
-		    {static_cast<PatchSource>(w.source), target,
-			 w.unipolar ? deluge::synth::CablePolarity::Unipolar : deluge::synth::CablePolarity::Bipolar});
+		r.cables.appendCable({static_cast<PatchSource>(w.source), target,
+		                      w.unipolar ? deluge::instruments::classic::patch::CablePolarity::Unipolar
+		                                 : deluge::instruments::classic::patch::CablePolarity::Bipolar});
 	}
 	r.cables.setupPatching(r.cables_summary, usable);
 	// the workload's cables must all route
 	deluge::contract::check(r.cables.numUsablePatchCables == mm::kCables.size(), "MMB1"_f);
 	for (const mm::WorkloadCable& w : mm::kCables) {
-		deluge::synth::CableTarget target;
+		deluge::instruments::classic::patch::CableTarget target;
 		if (w.range_of >= 0) {
-			target =
-			    deluge::synth::CableTarget::depth_of(w.param, static_cast<PatchSource>(mm::kCables[w.range_of].source));
+			target = deluge::instruments::classic::patch::CableTarget::depth_of(
+			    w.param, static_cast<PatchSource>(mm::kCables[w.range_of].source));
 		}
 		else {
-			target = deluge::synth::CableTarget::param(w.param);
+			target = deluge::instruments::classic::patch::CableTarget::param(w.param);
 		}
 		const uint8_t c = r.cables.getPatchCableIndex(static_cast<PatchSource>(w.source), target);
 		r.cables.patchCables[c].param.setBase(*r.cables.docForParam(c), r.cables.baselineOfCable(c), w.amount);

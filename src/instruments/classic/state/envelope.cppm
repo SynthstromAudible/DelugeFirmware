@@ -15,19 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std.compat;
-
 /// @file
 /// @brief What an envelope saves beyond its params: its mode, its curve and what MPE mode follows, as main's
 /// `EnvelopeConfig` (`modulation/envelope_curve.h` there).
+export module deluge.instruments.classic.state:envelope;
 
-namespace deluge::synth {
+import std.compat;
+
+export namespace deluge::instruments::classic::state {
 
 /// An envelope attack rate above this counts as instant: the envelope starts at its decay, and a voice's first block
 /// takes its levels at once rather than ramping up to them.
-inline constexpr int32_t kInstantAttack = 245632;
+constexpr int32_t kInstantAttack = 245632;
 
 /// @brief How an envelope runs; the numbers are main's.
 enum class EnvelopeMode : uint8_t {
@@ -44,11 +43,11 @@ enum class EnvelopeFollow : uint8_t {
 };
 
 /// @brief The least curve control.
-inline constexpr int32_t kMinCurve = -50;
+constexpr int32_t kMinCurve = -50;
 /// @brief The greatest curve control.
-inline constexpr int32_t kMaxCurve = 50;
+constexpr int32_t kMaxCurve = 50;
 /// @brief The curve control of the Deluge's original shape.
-inline constexpr int32_t kClassicCurve = 32;
+constexpr int32_t kClassicCurve = 32;
 
 /// @brief Each stage's curve, in eighths of an octave.
 struct EnvelopeEighths {
@@ -62,7 +61,7 @@ struct EnvelopeEighths {
 	return {.attack = curve, .decay = twice, .release = twice};
 }
 /// @brief Audio clips release along a shallower curve, 4 octaves; their other stages are classic.
-inline constexpr EnvelopeEighths kAudioClipEighths{.attack = 32, .decay = 64, .release = 32};
+constexpr EnvelopeEighths kAudioClipEighths{.attack = 32, .decay = 64, .release = 32};
 
 /// @brief An envelope's mode, curve and follow input.
 struct EnvelopeState {
@@ -118,4 +117,4 @@ struct EnvelopeState {
 	return word == "y" ? EnvelopeFollow::Y : EnvelopeFollow::Z;
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::state

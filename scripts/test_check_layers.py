@@ -1041,7 +1041,7 @@ class RealTable(unittest.TestCase):
         self.assertEqual(
             len(
                 self.library_found(
-                    "host-chains", '#include "instruments/classic/params.h"\n'
+                    "host-chains", "import deluge.instruments.classic.params;\n"
                 )
             ),
             1,

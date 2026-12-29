@@ -21,7 +21,6 @@
 #include "ui/scenes/menu/shortcut_overlay.h"
 
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "project/device_settings.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
@@ -37,6 +36,7 @@ import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.palette;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 
@@ -169,14 +169,14 @@ void fill_source_column(deluge::ui::views::grid::PadImage& image, const MenuCont
 	}
 	const bool is_volume =
 	    param
-	        == deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostFX)
+	        == deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolumePostFX)
 	               .param_index()
 	    || param
 	           == deluge::instruments::classic::cable_target_of(
-	                  deluge::instruments::classic::param::kVolumePostReverbSend)
+	                  deluge::instruments::classic::params::kVolumePostReverbSend)
 	                  .param_index()
 	    || param
-	           == deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume)
+	           == deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolume)
 	                  .param_index();
 	const auto allowed = [&](PatchSource source, bool edits_range) {
 		if (source >= PatchSource::None) {
@@ -187,22 +187,22 @@ void fill_source_column(deluge::ui::views::grid::PadImage& image, const MenuCont
 			// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength.cpp`) for a cable's range.
 			return source < PatchSource::Envelope0
 			       || param < deluge::instruments::classic::cable_target_of(
-			                      deluge::instruments::classic::kFirstGlobalParam)
+			                      deluge::instruments::classic::params::kFirstGlobalParam)
 			                      .param_index();
 		}
 		// The volume triple takes the destination the source can reach.
 		if (is_volume) {
-			return patching::source_may_patch(
-			           ctx, source,
-			           deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolumePostFX)
-			               .param_index())
+			return patching::source_may_patch(ctx, source,
+			                                  deluge::instruments::classic::cable_target_of(
+			                                      deluge::instruments::classic::params::kVolumePostFX)
+			                                      .param_index())
 			       || patching::source_may_patch(
 			           ctx, source,
-			           deluge::instruments::classic::cable_target_of(deluge::instruments::classic::param::kVolume)
+			           deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolume)
 			               .param_index())
 			       || patching::source_may_patch(ctx, source,
 			                                     deluge::instruments::classic::cable_target_of(
-			                                         deluge::instruments::classic::param::kVolumePostReverbSend)
+			                                         deluge::instruments::classic::params::kVolumePostReverbSend)
 			                                         .param_index());
 		}
 		return patching::source_may_patch(ctx, source, param);

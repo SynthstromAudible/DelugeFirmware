@@ -22,7 +22,6 @@
 
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-#include "synth/modulation/envelope_state.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -32,6 +31,7 @@
 
 import std.compat;
 import deluge.ui.l10n;
+import deluge.instruments.classic.state;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -43,14 +43,15 @@ const std::span<const Node* const> kSoundEnvChildren{kRoots};
 
 namespace {
 
-using deluge::synth::EnvelopeMode;
+using deluge::instruments::classic::state::EnvelopeMode;
 using deluge::ui::l10n::TextId;
 
 /// @brief The settings of envelope @p e (0..3) of the sound @p ctx edits; a classic ADSR's where it edits none.
-deluge::synth::EnvelopeState envelope_state(const MenuContext& ctx, size_t e) {
+deluge::instruments::classic::state::EnvelopeState envelope_state(const MenuContext& ctx, size_t e) {
 	const deluge::instruments::classic::SoundState* state =
 	    ctx.ports.sound != nullptr && ctx.addresses.slot ? ctx.ports.sound->sound_state(*ctx.addresses.slot) : nullptr;
-	return state != nullptr ? deluge::instruments::classic::envelope(*state, e) : deluge::synth::EnvelopeState{};
+	return state != nullptr ? deluge::instruments::classic::envelope(*state, e)
+	                        : deluge::instruments::classic::state::EnvelopeState{};
 }
 
 /// @brief Envelope @p e's name or title from @p name or @p title, its `*` the envelope's number.
@@ -86,8 +87,9 @@ ValueText release_text(const MenuContext& ctx, size_t e, ValueTextUse use, std::
 /// envelope @p e's four segments.
 deluge::ui::views::oled::MenuPage envelope_page(const MenuContext& ctx, int32_t focused, size_t e, const Node& attack,
                                                 const Node& decay, const Node& sustain, const Node& release) {
-	const deluge::synth::EnvelopeState state = envelope_state(ctx, e);
-	const deluge::synth::EnvelopeEighths shape = deluge::synth::eighths_of(state.curve);
+	const deluge::instruments::classic::state::EnvelopeState state = envelope_state(ctx, e);
+	const deluge::instruments::classic::state::EnvelopeEighths shape =
+	    deluge::instruments::classic::state::eighths_of(state.curve);
 	using Mode = ui::widgets::oled::EnvelopeGraph::Mode;
 	static constexpr std::array<Mode, 4> kModes{Mode::ADSR, Mode::AHD, Mode::AR, Mode::MPE}; // in EnvelopeMode's order
 	return {.kind = deluge::ui::views::oled::MenuPage::Kind::Envelope,

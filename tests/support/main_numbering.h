@@ -9,7 +9,6 @@
 ///        rate).
 
 #include "effects/words.h"
-#include "instruments/classic/params.h"
 #include "project/param_address.h"
 
 #include <array>
@@ -18,6 +17,7 @@
 #include <optional>
 #include <utility>
 
+import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::spec::main_numbering {
@@ -34,10 +34,11 @@ inline constexpr uint32_t kPatchedArpRate = 54;
 }
 
 /// @brief This tree's runtime index of main's patched index @p index: main numbers a patched param by its id, which
-///        this tree's runtime keeps with the per-voice params first (instruments::classic::flat_index).
+///        this tree's runtime keeps with the per-voice params first (instruments::classic::params::flat_index).
 /// @param index Main's patched index, not the arp rate's.
 [[nodiscard]] constexpr int32_t patched_index_of(int32_t index) {
-	return static_cast<int32_t>(instruments::classic::flat_index(plugin::ParamId{static_cast<uint32_t>(index)}));
+	return static_cast<int32_t>(
+	    instruments::classic::params::flat_index(plugin::ParamId{static_cast<uint32_t>(index)}));
 }
 
 /// @brief The arp id of main's unpatched runtime index @p index, or nullopt for one that is not an arp param.

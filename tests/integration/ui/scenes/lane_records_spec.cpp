@@ -9,7 +9,6 @@
 #include "gui/views/arranger_view.h"
 #include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -101,6 +100,8 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.instruments.classic.params;
+
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
 namespace classic = deluge::instruments::classic;
@@ -156,13 +157,14 @@ project::ParamAddress synth_lane(const spec::SongFixture& f, project::ParamTarge
 
 /// A synth clip automated on two params, its expression and a cable's depth; the addresses of those lanes.
 std::vector<project::ParamAddress> automated_synth(spec::SongFixture& f) {
-	const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
-	const project::ParamAddress resonance = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfResonance});
+	const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfFrequency});
+	const project::ParamAddress resonance =
+	    synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfResonance});
 	std::vector<project::ParamAddress> lanes{lpf, resonance};
 	(void)f.clip->paramManager.getOrCreateExpressionParamSet();
 	lanes.push_back(synth_lane(f, {project::ParamSpace::EXPRESSION, deluge::plugin::ParamId{0}}));
 	if (const std::optional<deluge::plugin::ParamId> depth =
-	        classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kLpfFrequency)) {
+	        classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::params::kLpfFrequency)) {
 		const project::ParamAddress cable = synth_lane(f, {project::ParamSpace::ENGINE, *depth});
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		deluge::edits::SetPatchCable make{cable, 1 << 28, classic::Polarity::Bipolar,
@@ -225,7 +227,7 @@ bool automate_early(Song& song, const project::ParamAddress& address) {
 
 project::ParamAddress drum_lpf(const spec::SongFixture& f, SoundDrum& drum) {
 	return project::ParamAddress::of(project::OwnerId::drum(*drum.id()),
-	                                 {project::ParamSpace::ENGINE, classic::param::kLpfFrequency}, f.clip->id());
+	                                 {project::ParamSpace::ENGINE, classic::params::kLpfFrequency}, f.clip->id());
 }
 
 /// The bytes the undo step of shortening a kit of 16 rows to 24 ticks holds: @p late rows automated past 24 and
@@ -521,7 +523,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		NoteRow* row = f.clip->getNoteRowForDrum(drum);
 		const project::ParamAddress lpf = project::ParamAddress::of(
-		    project::OwnerId::drum(*drum->id()), {project::ParamSpace::ENGINE, classic::param::kLpfFrequency},
+		    project::OwnerId::drum(*drum->id()), {project::ParamSpace::ENGINE, classic::params::kLpfFrequency},
 		    f.clip->id());
 		expect(automate(*f.song, lpf, 0x10000000, 0x30000000)).to_equal(true);
 		const LaneSeen before = seen(*f.song, lpf);
@@ -1099,7 +1101,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
 		const std::optional<deluge::plugin::ParamId> depth =
-		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::param::kLpfResonance);
+		    classic::cable_depth_id(classic::PatchSource::LfoGlobal1, classic::params::kLpfResonance);
 		expect(depth.has_value()).to_equal(true);
 		const project::ParamAddress cable = synth_lane(f, {project::ParamSpace::ENGINE, *depth});
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
@@ -1330,7 +1332,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(f.song);
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
-		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfFrequency});
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		{
 			deluge::edits::Context ctx{*f.song, f.song->project};
@@ -1418,7 +1420,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(f.song);
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
-		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfFrequency});
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		{
 			deluge::edits::Context ctx{*f.song, f.song->project};
@@ -1445,7 +1447,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(f.song);
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
-		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfFrequency});
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		const auto length = static_cast<int32_t>(f.clip->loopLength());
 		{
@@ -1663,7 +1665,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(f.song);
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
-		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfFrequency});
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		note_at(f, 60, 30, 6);
 		note_at(f, 62, 0, 12);
@@ -1680,7 +1682,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(f.song);
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
-		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfFrequency});
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		note_at(f, 60, 30, 6);
 		actionLogger.deleteAllLogs();
@@ -1697,7 +1699,7 @@ describe lane_records("a clip-wide edit's lanes through undo and redo", ${
 		spec::make_current(f.song);
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
-		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::param::kLpfFrequency});
+		const project::ParamAddress lpf = synth_lane(f, {project::ParamSpace::ENGINE, classic::params::kLpfFrequency});
 		(void)automate(*f.song, lpf, 0x10000000, 0x30000000);
 		note_at(f, 60, 30, 6);
 		note_at(f, 62, 0, 12);

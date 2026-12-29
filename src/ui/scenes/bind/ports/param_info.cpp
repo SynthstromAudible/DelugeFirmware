@@ -1,11 +1,11 @@
 #include "ui/scenes/bind/ports/param_info.h"
 
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "project/param_address.h"
 
+import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::bind {
@@ -19,7 +19,7 @@ const plugin::ParamInfo* deluge_param_info(plugin::PluginId plugin, const projec
 		return nullptr;
 	}
 	if (plugin == plugin::kDelugeInstrument) {
-		return plugin::find_param(instruments::classic::kParams, target.id);
+		return plugin::find_param(instruments::classic::params::kParams, target.id);
 	}
 	return plugin == plugin::kGlobalEffectable ? plugin::find_param(host::chains::kParams, target.id) : nullptr;
 }

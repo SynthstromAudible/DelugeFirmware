@@ -31,7 +31,6 @@
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
@@ -66,7 +65,6 @@
 #include "project/setting_group.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "util/functions.h"
 
@@ -88,6 +86,8 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 import deluge.serialization.value;
 
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included
@@ -107,7 +107,7 @@ using Layout = std::array<std::string_view, 16>;
 
 /// @brief @p target named as a preset file names it: the param, then a cable's sources after `<`.
 std::string knob_name(const deluge::modulation::KnobTarget& target) {
-	const deluge::synth::CableTarget word = deluge::modulation::knobWord(target);
+	const deluge::instruments::classic::patch::CableTarget word = deluge::modulation::knobWord(target);
 	std::string name = params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index());
 	if (!word.is_param()) {
 		name += std::string{"<"} + sourceToString(word.top_source());
@@ -504,7 +504,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 			set_pair(self, sound, *f.song, 1,
 			         deluge::modulation::knobTargetOf(
-			             deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LfoLocal1)),
+			             deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LfoLocal1)),
 			         param_knob(params::LOCAL_LPF_FREQ));
 			// `instruments::classic::remap_for_mode` swaps a knob only when it is on the plain param, never on a cable's depth.
 			constexpr Layout kCable = with_button1(kDefaultSynth, "lpfResonance<lfo2", "lpfFrequency");
@@ -538,16 +538,16 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			const bool changed = deluge::bridge::writeKnobPairs(
 			    sound, *f.song, [](const deluge::instruments::classic::KnobPairs& knobs) {
 				    deluge::instruments::classic::KnobPairs out = knobs;
-				    out[2] = {.lower = deluge::instruments::classic::param::kModulator2Volume,
-				              .upper = deluge::instruments::classic::param::kModulator1Volume};
+				    out[2] = {.lower = deluge::instruments::classic::params::kModulator2Volume,
+				              .upper = deluge::instruments::classic::params::kModulator1Volume};
 				    return out;
 			    });
 			hold.put_in(*f.instrument, place);
 			expect(changed).to_be_true();
 			const auto* record = f.song->project.controls(*deluge::bridge::controlsAddressOf(sound));
 			expect(record).not_().to_be_null("the sound's controls record");
-			const deluge::instruments::classic::KnobPair want{.lower = deluge::instruments::classic::param::kModulator2Volume,
-			                                        .upper = deluge::instruments::classic::param::kModulator1Volume};
+			const deluge::instruments::classic::KnobPair want{.lower = deluge::instruments::classic::params::kModulator2Volume,
+			                                        .upper = deluge::instruments::classic::params::kModulator1Volume};
 			if (record != nullptr) {
 				expect(deluge::bridge::knobPairsOf(*record)[2]).to_equal(want, "the record's mod button 2");
 			}

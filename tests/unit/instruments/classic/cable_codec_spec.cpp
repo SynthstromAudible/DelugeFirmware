@@ -1,6 +1,5 @@
 #include "instruments/classic/cable_codec.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
@@ -18,9 +17,11 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
 import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
+using namespace deluge::instruments::classic::params;
 using deluge::plugin::ParamId;
 using deluge::serialization::Value;
 
@@ -41,12 +42,12 @@ uint32_t depth(PatchSource source, ParamId destination) {
 // clang-format off
 describe cable_codec("the Deluge instrument's cable decoder", ${
 	it("encodes each cable to a param with the cables controlling its depth beneath it, in order", _ {
-		const ParamId cutoff = param::kLpfFrequency;
+		const ParamId cutoff = params::kLpfFrequency;
 		const ParamId depth = *cable_depth_id(PatchSource::Envelope0, cutoff);
 		const std::vector<CableState> records{
 		    {PatchSource::X, depth, Polarity::Bipolar, nullptr},
 		    {PatchSource::Envelope0, cutoff, Polarity::Bipolar, nullptr},
-		    {PatchSource::Velocity, param::kVolume, Polarity::Unipolar, nullptr},
+		    {PatchSource::Velocity, params::kVolume, Polarity::Unipolar, nullptr},
 		    {PatchSource::Y, depth, Polarity::Unipolar, nullptr},
 		};
 		const std::vector<EncodedCable> encoded = encode_cables(records);
@@ -63,15 +64,15 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 
 	it("writes a depth cable whose cable is absent beneath its route, marked absent", _ {
 		// #5425's absent route: a clip lost the cable while cables still control its depth
-		const ParamId depth = *cable_depth_id(PatchSource::Envelope0, param::kLpfFrequency);
-		const std::vector<CableState> records{{PatchSource::Velocity, param::kVolume, Polarity::Unipolar, nullptr},
+		const ParamId depth = *cable_depth_id(PatchSource::Envelope0, params::kLpfFrequency);
+		const std::vector<CableState> records{{PatchSource::Velocity, params::kVolume, Polarity::Unipolar, nullptr},
 		                                      {PatchSource::X, depth, Polarity::Bipolar, nullptr},
 		                                      {PatchSource::Y, depth, Polarity::Unipolar, nullptr}};
 		const std::vector<EncodedCable> encoded = encode_cables(records);
 		expect(encoded.size()).to_equal(size_t{2});
 		if (encoded.size() == 2) {
 			expect(encoded[0].absent).to_equal(false);
-			expect(encoded[1].route).to_equal(CableRoute{PatchSource::Envelope0, param::kLpfFrequency});
+			expect(encoded[1].route).to_equal(CableRoute{PatchSource::Envelope0, params::kLpfFrequency});
 			expect(encoded[1].absent).to_equal(true);
 			expect(encoded[1].depth_controllers.size()).to_equal(size_t{2});
 			expect(encoded[1].depth_controllers[1].record).to_equal(size_t{2});
@@ -84,14 +85,14 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		// the nested envelope2 first (the second envelope2 repeats its source and is dropped), then lfo1
 		expect(cables.size()).to_equal(size_t{4});
 		expect(to_string(cables[0].source)).to_equal(std::string_view("envelope2"));
-		expect(cables[0].destination.value).to_equal(depth(PatchSource::LfoGlobal1, param::kLpfFrequency));
+		expect(cables[0].destination.value).to_equal(depth(PatchSource::LfoGlobal1, params::kLpfFrequency));
 		expect(to_string(cables[0].polarity)).to_equal(std::string_view("unipolar"));
 		expect(to_string(cables[1].source)).to_equal(std::string_view("lfo1"));
-		expect(cables[1].destination.value).to_equal(param::kLpfFrequency.value);
-		expect(cables[1].depth().value).to_equal(depth(PatchSource::LfoGlobal1, param::kLpfFrequency));
+		expect(cables[1].destination.value).to_equal(params::kLpfFrequency.value);
+		expect(cables[1].depth().value).to_equal(depth(PatchSource::LfoGlobal1, params::kLpfFrequency));
 		expect(to_string(cables[2].source)).to_equal(std::string_view("aftertouch"));
 		expect(to_string(cables[2].polarity)).to_equal(std::string_view("unipolar")); // aftertouch's default
-		expect(cables[3].destination.value).to_equal(param::kVolume.value);
+		expect(cables[3].destination.value).to_equal(params::kVolume.value);
 		expect(*deluge::serialization::text_of(cables[3].amount)).to_equal(std::string("0x3FFFFFE8"));
 	});
 
@@ -127,7 +128,7 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 		cables.append(std::move(box));
 		const std::vector<CableState> decoded = decode_cables(cables, [](const Value&) { return true; });
 		expect(decoded.size()).to_equal(size_t{1});
-		expect(decoded[0].destination.value).to_equal(param::kVolumePostReverbSend.value);
+		expect(decoded[0].destination.value).to_equal(params::kVolumePostReverbSend.value);
 		// The runtime keeps the reverb-send volume at 49: the word's low byte, with the sidechain (2) above it
 		const uint32_t word = cable_word_of(decoded[0].depth());
 		expect(word).to_equal(0xFFFF'0231u);
@@ -205,11 +206,11 @@ describe cable_codec("the Deluge instrument's cable decoder", ${
 	it("gives a depth lane to each cable whose depth has an id, and none to one whose has none", _ {
 		const Value amount = Value::make_text(std::string{"0x10000000"});
 		const std::vector<CableState> cables{
-		    {.source = PatchSource::LfoGlobal1, .destination = param::kPitch, .amount = &amount},
+		    {.source = PatchSource::LfoGlobal1, .destination = params::kPitch, .amount = &amount},
 		    {.source = PatchSource::LfoGlobal1, .destination = ParamId{300}, .amount = &amount}};
 		const std::vector<CableDepthLeaf> leaves = depth_leaves(cables);
 		expect(leaves.size()).to_equal(std::size_t{1});
-		expect(leaves[0].depth).to_equal(*cable_depth_id(PatchSource::LfoGlobal1, param::kPitch));
+		expect(leaves[0].depth).to_equal(*cable_depth_id(PatchSource::LfoGlobal1, params::kPitch));
 		expect(leaves[0].amount).to_equal(&amount);
 	});
 });

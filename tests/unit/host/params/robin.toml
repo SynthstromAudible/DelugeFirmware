@@ -1,0 +1,4 @@
+[specs.host_params_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+deps = ["host_params", "instruments_classic_public", "host_chains", "plugin_types"]

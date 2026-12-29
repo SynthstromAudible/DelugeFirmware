@@ -21,9 +21,8 @@
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
 
-#include "synth/types/osc_type.h"
-
 import std.compat;
+import deluge.instruments.classic.types;
 
 /// @file
 /// @brief The classic engines' drawing data: a source's cycle, ring mod's product, and the FM and DX7 operator boxes.
@@ -46,11 +45,13 @@ struct DxLink {
 /// @brief One cycle of source @p source (0 or 1), `out.size()` samples at the note's pitch, through the classic
 /// source's own render at its pulse width, scaled to peak 1. A type with no cycle of its own (wavetable, sample,
 /// DX7, the inputs) fills NaN; a supersaw draws its saw.
-void source_cycle(OscType type, std::span<const float> params, uint8_t source, std::span<float> out);
+void source_cycle(instruments::classic::types::OscType type, std::span<const float> params, uint8_t source,
+                  std::span<float> out);
 
 /// @brief Ring mod's cycle: source 0 as @p a times source 1 as @p b, both at the note's pitch, scaled to peak 1;
 /// NaN when either has no cycle of its own.
-void ring_cycle(OscType a, OscType b, std::span<const float> params, std::span<float> out);
+void ring_cycle(instruments::classic::types::OscType a, instruments::classic::types::OscType b,
+                std::span<const float> params, std::span<float> out);
 
 /// @brief Classic FM's boxes: `[0]`, `[1]` modulators 1 and 2, `[2]`, `[3]` carriers 1 and 2; each level its volume
 /// param (÷ 2^31) times its envelope level in @p extra at the same index (NaN or missing reads 1), held to 0..1.

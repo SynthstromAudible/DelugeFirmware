@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.instruments.classic.patch:source;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::patch {
 
 /// @brief What a patch cable carries: the synth's modulation sources, numbered as the runtime and the files number
 /// them. None also stands for a source a file names that the instrument does not know.
@@ -46,10 +47,10 @@ enum class PatchSource : uint8_t {
 };
 
 /// One past the last real source (`None`); its number is the count of real sources.
-inline constexpr PatchSource kLastPatchSource = PatchSource::None;
+constexpr PatchSource kLastPatchSource = PatchSource::None;
 /// How many sources a cable can carry.
-inline constexpr int32_t kNumPatchSources = static_cast<int32_t>(kLastPatchSource);
+constexpr int32_t kNumPatchSources = std::to_underlying(kLastPatchSource);
 /// The first source each voice computes for itself; those before it are the sound's.
-inline constexpr PatchSource kFirstLocalSource = PatchSource::Envelope0;
+constexpr PatchSource kFirstLocalSource = PatchSource::Envelope0;
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::patch

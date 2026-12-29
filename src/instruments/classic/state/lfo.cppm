@@ -15,32 +15,22 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-#include "plugin/types/voice_priority.h"
-#include "synth/sources/source_state.h"
-#include "synth/types/polyphony_mode.h"
+#include "plugin/types/sync.h"
 
-import std.compat;
+export module deluge.instruments.classic.state:lfo;
 
-namespace deluge::synth {
+import deluge.instruments.classic.types;
 
-/// @brief How many unison parts each voice plays, how far apart they are tuned and how wide they spread.
-struct UnisonState {
-	uint8_t count{1};
-	int8_t detune{8};
-	uint8_t spread{0};
-	bool operator==(const UnisonState&) const = default;
+export namespace deluge::instruments::classic::state {
+
+/// @brief What an LFO saves: its shape, and how it follows the song's tempo (level NONE runs free).
+struct LfoState {
+	types::LFOType shape{types::LFOType::Triangle};
+	plugin::SyncType sync_type{plugin::SyncType::Even};
+	plugin::SyncLevel sync_level{plugin::SyncLevel::None};
+	bool operator==(const LfoState&) const = default;
 };
 
-/// @brief How a sound's voices are allocated and tuned as a whole.
-struct VoicingState {
-	PolyphonyMode polyphony{PolyphonyMode::Poly};
-	uint8_t max_voices{8};
-	plugin::VoicePriority priority{plugin::VoicePriority::Medium};
-	Tuning master;
-	UnisonState unison;
-	bool operator==(const VoicingState&) const = default;
-};
-
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::state

@@ -36,7 +36,6 @@
 ///       `lfo::Sync`'s is (`origin/main:src/deluge/gui/menu_item/lfo/sync.h`) for the `STRING_FOR_LFO_SYNC` its menus
 ///       pass; both nodes carry that number as their `title_arg`.
 
-#include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/column_hooks.h"
@@ -47,6 +46,7 @@
 
 import std;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -83,10 +83,10 @@ inline constexpr IntRange kSyncLevelRange{0, deluge::plugin::kMaxCombinedSync, 1
 	inline constexpr const Node* kLfo##n##Children[] = {&lfo##n##_type, &lfo##n##_sync, &lfo##n##_rate};               \
 	inline constexpr Node lfo##n = submenu(sid(deluge::ui::l10n::TextId::Lfo##n), kLfo##n##Children, Layout::Horizontal)
 
-DELUGE_LFO(1, deluge::instruments::classic::param::kLfo1Rate, Lfo1Rate);
-DELUGE_LFO(2, deluge::instruments::classic::param::kLfo2Rate, Lfo2Rate);
-DELUGE_LFO(3, deluge::instruments::classic::param::kLfo3Rate, Lfo3Rate);
-DELUGE_LFO(4, deluge::instruments::classic::param::kLfo4Rate, Lfo4Rate);
+DELUGE_LFO(1, deluge::instruments::classic::params::kLfo1Rate, Lfo1Rate);
+DELUGE_LFO(2, deluge::instruments::classic::params::kLfo2Rate, Lfo2Rate);
+DELUGE_LFO(3, deluge::instruments::classic::params::kLfo3Rate, Lfo3Rate);
+DELUGE_LFO(4, deluge::instruments::classic::params::kLfo4Rate, Lfo4Rate);
 
 #undef DELUGE_LFO
 

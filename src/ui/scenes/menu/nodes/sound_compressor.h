@@ -27,13 +27,13 @@
 ///       legacy's `DecimalWithoutScrolling` does (`audio_compressor::CompressorValue`); their banners and screens show
 ///       `getDisplayValue()`'s real units through `compressor_banner`/`compressor_screen`.
 
-#include "instruments/classic/params.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/detail.h"
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -55,7 +55,7 @@ template <CompressorShown kWhich>
 ValueText compressor_screen(const MenuContext& ctx, int32_t value, ValueTextUse use, std::span<char> out);
 
 inline constexpr Node comp_threshold = param(
-    sid(deluge::ui::l10n::TextId::Threshold), sound_param(deluge::instruments::classic::param::kCompressorThreshold),
+    sid(deluge::ui::l10n::TextId::Threshold), sound_param(deluge::instruments::classic::params::kCompressorThreshold),
     Hint::Bar, nullptr, sid(deluge::ui::l10n::TextId::CompThresholdMenuTitle), Scaling::HalfPrecision);
 // The decimal-place counts are the `getNumDecimalPlaces()` overrides of `audio_compressor::CompressorValue`, `Release`
 // and `Blend`; the hints are the `getRenderingStyle()` overrides of `CompressorValue`, `Attack`, `Release` and

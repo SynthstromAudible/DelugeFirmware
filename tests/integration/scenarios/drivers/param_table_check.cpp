@@ -38,7 +38,6 @@
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "model/fx/chain_params.h"
 #include "model/project_bridge/param_ids.h"
 #include "modulation/params/arp_param_set.h"
@@ -68,6 +67,7 @@
 #include <string_view>
 #include <vector>
 
+import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
 
 namespace {
@@ -410,9 +410,9 @@ void checkDefaults(Checker& check) {
 	ParamManagerForTimeline sound;
 	sound.setupWithPatching();
 	Sound::initParams(&sound);
-	for (const ParamInfo& info : deluge::instruments::classic::kParams) {
-		auto slot = *deluge::instruments::classic::runtime_slot(info.id);
-		ParamSet* set = slot.set == deluge::instruments::classic::RuntimeSet::Patched
+	for (const ParamInfo& info : deluge::instruments::classic::params::kParams) {
+		auto slot = *deluge::instruments::classic::params::runtime_slot(info.id);
+		ParamSet* set = slot.set == deluge::instruments::classic::params::RuntimeSet::Patched
 		                    ? static_cast<ParamSet*>(sound.getPatchedParamSet())
 		                    : static_cast<ParamSet*>(sound.getUnpatchedParamSet());
 		int32_t value = base_value(0, *set->docForParam(slot.index));
@@ -608,6 +608,7 @@ void checkBehaviour(Checker& check) {
 int param_table_check_main(int /*argc*/, char** /*argv*/, Io io) {
 	Checker check{io};
 	using namespace deluge::instruments::classic;
+	using namespace deluge::instruments::classic::params;
 	for (const ParamInfo& info : kParams) {
 		RuntimeSlot slot = *runtime_slot(info.id);
 		const bool patched = slot.set == RuntimeSet::Patched;

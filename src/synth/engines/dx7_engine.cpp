@@ -23,7 +23,6 @@
 #include "synth/sources/dx7/dx_voice_port.h"
 #include "synth/sources/source_blocks.h"
 #include "synth/sources/source_slot.h"
-#include "synth/types/osc_type.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
@@ -33,6 +32,7 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.vca;
 import deluge.synth.engine;
 import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -98,7 +98,7 @@ bool Dx7Engine::note_on(const EngineNote& note) {
 	    .velocity = note.velocity,
 	    .priority_rating = note.priority_rating,
 	    .dx_patch = dx7.patch,
-	    .osc_type = OscType::Dx7,
+	    .osc_type = instruments::classic::types::OscType::Dx7,
 	};
 	for (int32_t u = 0; u < count; u++) {
 		if (parts_[u].active && !parts_[u].dx7.note_on(source_note)) [[unlikely]] {

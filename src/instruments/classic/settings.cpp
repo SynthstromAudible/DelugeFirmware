@@ -33,12 +33,9 @@
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
-#include "synth/sources/source_state.h"
-#include "synth/voice/voicing_state.h"
 
 import std.compat;
+import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
 namespace deluge::instruments::classic {
@@ -121,7 +118,7 @@ namespace {
 // The rows' readers and writers, over a sound's record through its readers and its record edits.
 
 Answer top_level_value(const SoundState& state, std::string_view path) {
-	const synth::VoicingState v = voicing(state);
+	const state::VoicingState v = voicing(state);
 	if (path == "polyphonic") {
 		return word(to_string(v.polyphony));
 	}
@@ -200,7 +197,7 @@ Answer lfo_value(const SoundState& state, std::string_view path) {
 	if (!l) {
 		return std::nullopt;
 	}
-	const synth::LfoState lfo_state = lfo(state, *l);
+	const state::LfoState lfo_state = lfo(state, *l);
 	const std::string_view rest = path.substr(5);
 	if (rest == "type") {
 		return word(to_string(lfo_state.shape));
@@ -230,15 +227,15 @@ Answer envelope_value(const SoundState& state, std::string_view path) {
 	if (!at) {
 		return std::nullopt;
 	}
-	const synth::EnvelopeState e = envelope(state, at->first);
+	const state::EnvelopeState e = envelope(state, at->first);
 	if (at->second == "mode") {
-		return word(synth::to_string(e.mode));
+		return word(state::to_string(e.mode));
 	}
 	if (at->second == "curve") {
 		return number(e.curve);
 	}
 	if (at->second == "follow") {
-		return word(synth::to_string(e.follow));
+		return word(state::to_string(e.follow));
 	}
 	return std::nullopt;
 }
@@ -248,7 +245,7 @@ Answer modulator_value(const SoundState& state, std::string_view path, bool held
 	if (!m || (!held && synth_mode(state) != SynthMode::Fm)) {
 		return std::nullopt; // only FM writes its modulators
 	}
-	const synth::Pitch pitch = modulators(state)[*m];
+	const state::Pitch pitch = modulators(state)[*m];
 	const std::string_view rest = path.substr(11);
 	if (rest == "transpose") {
 		return number(pitch.tuning.transpose);
@@ -270,7 +267,7 @@ Answer dx7_value(const SoundState& state, std::string_view path, bool held) {
 	if (!held && synth_mode(state) != SynthMode::Dx7) {
 		return std::nullopt;
 	}
-	const synth::Pitch pitch = dx7_pitch(state);
+	const state::Pitch pitch = dx7_pitch(state);
 	const std::string_view rest = path.substr(4);
 	if (rest == "transpose") {
 		return number(pitch.tuning.transpose);
@@ -285,7 +282,7 @@ Answer dx7_value(const SoundState& state, std::string_view path, bool held) {
 }
 
 Answer unison_value(const SoundState& state, std::string_view path) {
-	const synth::UnisonState u = unison(state);
+	const state::UnisonState u = unison(state);
 	const std::string_view rest = path.substr(7);
 	if (rest == "num") {
 		return number(u.count);
@@ -331,7 +328,7 @@ Answer any_value(const SoundState& state, std::string_view path, bool held = fal
 
 bool write_top_level(SoundState& state, std::string_view path, const serialization::Value& value) {
 	const int32_t n = int_or_zero(value);
-	synth::VoicingState& v = state.plays.voicing;
+	state::VoicingState& v = state.plays.voicing;
 	if (path == "polyphonic") {
 		v.polyphony = parse_polyphony_mode(value.str());
 	}
@@ -381,7 +378,7 @@ bool write_oscillator(SoundState& state, std::string_view path, const serializat
 		return true;
 	}
 	if (rest == "transpose" || rest == "cents" || rest == "retrigPhase") {
-		synth::Pitch& pitch = source_pitch_of(state, *s);
+		state::Pitch& pitch = source_pitch_of(state, *s);
 		if (rest == "transpose") {
 			pitch.tuning.transpose = static_cast<int16_t>(n);
 		}
@@ -393,7 +390,7 @@ bool write_oscillator(SoundState& state, std::string_view path, const serializat
 		}
 		return true;
 	}
-	synth::SamplePlayback& playback = sample_playback_of(state, *s);
+	state::SamplePlayback& playback = sample_playback_of(state, *s);
 	if (rest == "linearInterpolation") {
 		playback.interpolation = n != 0 ? plugin::InterpolationMode::Linear : plugin::InterpolationMode::Smooth;
 	}
@@ -417,7 +414,7 @@ bool write_lfo(SoundState& state, std::string_view path, const serialization::Va
 	if (!l) {
 		return false;
 	}
-	synth::LfoState& lfo_state = lfo_of(state, *l);
+	state::LfoState& lfo_state = lfo_of(state, *l);
 	const std::string_view rest = path.substr(5);
 	if (rest == "type") {
 		lfo_state.shape = parse_lfo_type(value.str());
@@ -439,15 +436,15 @@ bool write_envelope(SoundState& state, std::string_view path, const serializatio
 	if (!at) {
 		return false;
 	}
-	synth::EnvelopeState& e = envelope_of(state, at->first);
+	state::EnvelopeState& e = envelope_of(state, at->first);
 	if (at->second == "mode") {
-		e.mode = synth::envelope_mode_from(value.str());
+		e.mode = state::envelope_mode_from(value.str());
 	}
 	else if (at->second == "curve") {
-		e.curve = synth::EnvelopeState::clamped_curve(int_or_zero(value));
+		e.curve = state::EnvelopeState::clamped_curve(int_or_zero(value));
 	}
 	else if (at->second == "follow") {
-		e.follow = synth::envelope_follow_from(value.str());
+		e.follow = state::envelope_follow_from(value.str());
 	}
 	else {
 		return false;
@@ -460,7 +457,7 @@ bool write_modulator(SoundState& state, std::string_view path, const serializati
 	if (!m) {
 		return false;
 	}
-	synth::Pitch& pitch = modulators_of(state)[*m];
+	state::Pitch& pitch = modulators_of(state)[*m];
 	const std::string_view rest = path.substr(11);
 	const int32_t n = int_or_zero(value);
 	if (rest == "transpose") {
@@ -482,7 +479,7 @@ bool write_modulator(SoundState& state, std::string_view path, const serializati
 }
 
 bool write_dx7(SoundState& state, std::string_view path, const serialization::Value& value) {
-	synth::Pitch& pitch = dx7_pitch_of(state);
+	state::Pitch& pitch = dx7_pitch_of(state);
 	const std::string_view rest = path.substr(4);
 	const int32_t n = int_or_zero(value);
 	if (rest == "transpose") {
@@ -501,7 +498,7 @@ bool write_dx7(SoundState& state, std::string_view path, const serialization::Va
 }
 
 bool write_unison(SoundState& state, std::string_view path, const serialization::Value& value) {
-	synth::UnisonState& u = state.plays.voicing.unison;
+	state::UnisonState& u = state.plays.voicing.unison;
 	const std::string_view rest = path.substr(7);
 	const int32_t n = int_or_zero(value);
 	if (rest == "num") {

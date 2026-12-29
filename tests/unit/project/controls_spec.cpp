@@ -1,6 +1,5 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/naming.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "project/controller_mapping.h"
 #include "project/controls_codec.h"
@@ -16,13 +15,14 @@
 
 #include <cppspec.hpp>
 
+import deluge.instruments.classic.params;
 import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::project;
 using deluge::plugin::ParamId;
 using deluge::serialization::Value;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 
 namespace {
 Value element(std::string_view xml, std::string_view name) {

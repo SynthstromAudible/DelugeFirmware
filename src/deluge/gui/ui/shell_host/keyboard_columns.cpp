@@ -17,7 +17,6 @@
 #include "processing/dx7/dx_patch.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/arrangement.h"
-#include "synth/sources/source_state.h"
 #include "ui/scenes/bind/ports/keyboard_columns.h"
 #include "util/menu_entry.h"
 #include "util/sound_menu_open.h"
@@ -25,6 +24,7 @@
 import std.compat;
 import deluge.music.core;
 import deluge.dsp.fixed.dx7;
+import deluge.instruments.classic.state;
 
 namespace deluge::gui::shell_host {
 

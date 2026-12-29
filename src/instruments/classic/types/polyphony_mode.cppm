@@ -14,15 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-namespace deluge::synth {
+export module deluge.instruments.classic.types:polyphony_mode;
 
-/// @brief What a voice remembers of the MIDI that started it, by index: the note before the arpeggiator, and the
-/// channel it came on. Int-sized, as the app's was (its holders' layouts stay as they were).
-enum class MidiCharacteristic {
-	Note,
-	Channel,
+import std.compat;
+
+export namespace deluge::instruments::classic::types {
+
+/// @brief How a sound shares voices among its notes.
+enum class PolyphonyMode : uint8_t {
+	Auto,
+	Poly,
+	Mono,
+	Legato,
+	Choke,
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::types

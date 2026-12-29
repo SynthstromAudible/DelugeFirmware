@@ -61,7 +61,6 @@
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
@@ -123,14 +122,10 @@
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
 #include "synth/matrix/program.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/cable_depth.h"
 #include "synth/modulation/envelope.h"
-#include "synth/modulation/envelope_state.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/lfo_sync.h"
 #include "synth/modulation/patch_routing.h"
-#include "synth/modulation/patch_source.h"
 #include "synth/sources/source_slot.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
@@ -142,6 +137,9 @@ import std.compat;
 import deluge.base.contract;
 import deluge.base.profile;
 import deluge.synth.voice;
+import deluge.instruments.classic.state;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
@@ -630,12 +628,12 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 							new_knob.target = deluge::modulation::knobParam(p);
 						}
 						else if (s2 == PatchSource::NotAvailable) {
-							new_knob.target =
-							    deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(p, s));
+							new_knob.target = deluge::modulation::knobTargetOf(
+							    deluge::instruments::classic::patch::CableTarget::depth_of(p, s));
 						}
 						else {
-							new_knob.target =
-							    deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of_depth(p, s, s2));
+							new_knob.target = deluge::modulation::knobTargetOf(
+							    deluge::instruments::classic::patch::CableTarget::depth_of_depth(p, s, s2));
 						}
 
 						ensureKnobReferencesCorrectVolume(new_knob);
@@ -720,7 +718,7 @@ PatchCableAcceptance Sound::maySourcePatchToParam(PatchSource s, uint8_t p, Para
 	// Only the playing engine's params, and the sound's own, take a cable
 	if (p != 255
 	    && !deluge::instruments::classic::param_is_live(getSynthMode(),
-	                                                    deluge::instruments::classic::flat_param_id(p))) {
+	                                                    deluge::instruments::classic::params::flat_param_id(p))) {
 		return PatchCableAcceptance::DISALLOWED;
 	}
 
@@ -1555,7 +1553,8 @@ deluge::model::ReverbCandidate Sound::reverbCandidate(deluge::model::ReverbCandi
 
 	// The duck's depth is the sidechain's cable to the post-reverb volume, if there is one.
 	const int32_t whichCable = reads.cable_index(
-	    PatchSource::Sidechain, deluge::synth::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
+	    PatchSource::Sidechain,
+	    deluge::instruments::classic::patch::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
 	// The duck reads the cable's Q30 depth word as its Q29 depth
 	const auto depth =
 	    (whichCable != 255)
@@ -1669,7 +1668,7 @@ void Sound::reactToValueChange(deluge::players::SetKind kind, int32_t key, int32
 	case SetKind::CABLES:
 		if (old_value != new_value) {
 			PatchSource source;
-			deluge::synth::CableTarget destination;
+			deluge::instruments::classic::patch::CableTarget destination;
 			PatchCableSet::dissectParamId(key, &destination, &source);
 			recalculatePatchingToParam(destination.param_index(), &manager);
 		}
@@ -2132,14 +2131,14 @@ void Sound::getArpBackInTimeAfterSkippingRendering(ArpeggiatorSettings* arpSetti
 
 template <deluge::modulation::params::Global P>
 deluge::dsp::UQ<32> Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId) {
-	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return deluge::synth::matrix::global_param_value<P>(params.param_final_values);
 	}
 	return getSyncedLFOPhaseIncrement(config);
 }
 
-deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::synth::LfoState& config) {
+deluge::dsp::UQ<32> Sound::getSyncedLFOPhaseIncrement(const deluge::instruments::classic::state::LfoState& config) {
 	// The synced increment comes from the transport's integer tick maths
 	return deluge::dsp::UQ<32>::from_raw(deluge::synth::synced_phase_increment(
 	    playbackHandler.getTimePerInternalTickInverse(), config.sync_level, config.sync_type));
@@ -2154,7 +2153,7 @@ void Sound::resyncGlobalLFOs(bool reset_state) {
 }
 
 void Sound::resyncGlobalLFO(LFO& lfo, LFO_ID lfoId, bool reset_state) {
-	const deluge::synth::LfoState& config = synth_.config().lfos[lfoId];
+	const deluge::instruments::classic::state::LfoState& config = synth_.config().lfos[lfoId];
 	if (config.sync_level == SYNC_LEVEL_NONE) {
 		return;
 	}
@@ -2436,8 +2435,9 @@ void Sound::readParamsFromFile(Deserializer& reader, ParamManagerForTimeline* pa
 		}
 		else if (deluge::bridge::readSoundParamTagToDoc(reader, tagName, *pStore, *uStore, readAutomationUpToPos,
 		                                                aStore)) {}
-		else if (deluge::bridge::readLayeredParamTagToDoc(reader, tagName, deluge::instruments::classic::kParams,
-		                                                  pStore, *uStore, aStore, readAutomationUpToPos)) {}
+		else if (deluge::bridge::readLayeredParamTagToDoc(reader, tagName,
+		                                                  deluge::instruments::classic::params::kParams, pStore,
+		                                                  *uStore, aStore, readAutomationUpToPos)) {}
 		else {
 			reader.exitTag(tagName);
 		}
@@ -2606,7 +2606,8 @@ Error Sound::deriveRanges(int32_t s, const deluge::instruments::classic::SoundSt
 	const bool wavetable = type == OscType::Wavetable;
 	source.ranges.clear();
 	(void)source.ranges.changeType(wavetable ? sizeof(MultiWaveTableRange) : sizeof(MultisampleRange));
-	for (const deluge::synth::SourceRange& range : deluge::instruments::classic::source_ranges(state, id)) {
+	for (const deluge::instruments::classic::state::SourceRange& range :
+	     deluge::instruments::classic::source_ranges(state, id)) {
 		MultiRangeArray::RangeVariant variant =
 		    wavetable ? MultiRangeArray::RangeVariant(std::in_place_type<MultiWaveTableRange>)
 			          : MultiRangeArray::RangeVariant(std::in_place_type<MultisampleRange>);
@@ -2892,8 +2893,8 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			// A knob on a param of an engine that is not playing is saved as no knob
 			const bool live = !target || target->space != deluge::project::ParamSpace::ENGINE
 			                  || deluge::instruments::classic::target_is_live(getSynthMode(), target->id);
-			const deluge::synth::CableTarget word =
-			    live ? deluge::modulation::knobWord(target) : deluge::synth::CableTarget{};
+			const deluge::instruments::classic::patch::CableTarget word =
+			    live ? deluge::modulation::knobWord(target) : deluge::instruments::classic::patch::CableTarget{};
 			writer.writeAttribute("controlsParam",
 			                      params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index()), false);
 			if (!word.is_param()) {
@@ -2988,14 +2989,14 @@ deluge::storage::Walk Sound::walkSourceDemands(deluge::storage::SampleLoadVisito
 namespace {
 /// Whether an envelope in @p mode holds its note, where the mode alone says: an AHD is a one-shot, AR and MPE hold
 /// while the note does. An ADSR's params decide.
-std::optional<bool> holds_by_mode(deluge::synth::EnvelopeMode mode) {
+std::optional<bool> holds_by_mode(deluge::instruments::classic::state::EnvelopeMode mode) {
 	switch (mode) {
-	case deluge::synth::EnvelopeMode::Ahd:
+	case deluge::instruments::classic::state::EnvelopeMode::Ahd:
 		return false;
-	case deluge::synth::EnvelopeMode::Ar:
-	case deluge::synth::EnvelopeMode::Mpe:
+	case deluge::instruments::classic::state::EnvelopeMode::Ar:
+	case deluge::instruments::classic::state::EnvelopeMode::Mpe:
 		return true;
-	case deluge::synth::EnvelopeMode::Adsr:
+	case deluge::instruments::classic::state::EnvelopeMode::Adsr:
 		break;
 	}
 	return std::nullopt;
@@ -3222,7 +3223,7 @@ deluge::plugin::EngineKind Sound::engineViewKind() const {
 void Sound::restingLocalFinals(ParamManager& paramManager,
                                std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const {
 	// Every source at zero: what the knobs (and the cables' presets) alone make
-	static constexpr std::array<int32_t, deluge::synth::kNumPatchSources> kSilent{};
+	static constexpr std::array<int32_t, deluge::instruments::classic::patch::kNumPatchSources> kSilent{};
 	const deluge::players::ManagerReads managerReads{paramManager};
 	const deluge::synth::matrix::MatrixBlock block = matrixBlock(reads(managerReads), PresetGather::ALL);
 	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(

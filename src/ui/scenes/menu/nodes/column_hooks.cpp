@@ -29,7 +29,6 @@
 
 #include "effects/words.h"
 #include "instruments/classic/state_access.h"
-#include "instruments/classic/words.h"
 #include "plugin/types/arp_rhythm.h"
 #include "plugin/types/display_mapping.h"
 #include "project/song.h"
@@ -43,6 +42,7 @@
 #include "ui/widgets/oled/columns.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
 import deluge.ui.l10n;
 
 import deluge.ui.gfx.oled.canvas;
@@ -87,7 +87,7 @@ int32_t choice_of(const Node& node, const MenuContext& ctx, int32_t value) {
 }
 
 std::optional<ArtColumn> osc_type_art(const Node& node, const MenuContext& ctx, int32_t value) {
-	using instruments::classic::OscType;
+	using instruments::classic::types::OscType;
 	const auto type = static_cast<OscType>(choice_of(node, ctx, value));
 	const Icon* icon = &icons::sine;
 	switch (type) {
@@ -187,7 +187,7 @@ std::optional<ArtColumn> direction_art(const MenuContext&, int32_t value) {
 }
 
 std::optional<ArtColumn> lfo_type_art(const MenuContext&, int32_t value) {
-	using instruments::classic::LFOType;
+	using instruments::classic::types::LFOType;
 	const Icon* icon = &icons::sine;
 	switch (static_cast<LFOType>(value)) {
 	case LFOType::Triangle:
@@ -244,7 +244,7 @@ std::optional<ArtColumn> arp_rhythm_midi_art(const MenuContext&, int32_t value) 
 }
 
 std::optional<ArtColumn> repeat_art(const MenuContext&, int32_t value) {
-	using instruments::classic::SampleRepeatMode;
+	using instruments::classic::types::SampleRepeatMode;
 	const Icon* icon = &icons::sample_mode_cut;
 	switch (static_cast<SampleRepeatMode>(value)) {
 	case SampleRepeatMode::Once:
@@ -521,9 +521,10 @@ ValueText file_label(const MenuContext& ctx, int32_t source, ValueTextUse use, s
 	if (sound == nullptr) {
 		return ValueText{};
 	}
-	const std::vector<synth::SourceRange> ranges =
+	const std::vector<instruments::classic::state::SourceRange> ranges =
 	    instruments::classic::source_ranges(*sound, static_cast<instruments::classic::SourceId>(source));
-	if (std::ranges::none_of(ranges, [](const synth::SourceRange& r) { return !r.file_path.empty(); })) {
+	if (std::ranges::none_of(ranges,
+	                         [](const instruments::classic::state::SourceRange& r) { return !r.file_path.empty(); })) {
 		return kValueTextFallback;
 	}
 	if (ranges.size() > 1) {
@@ -629,8 +630,9 @@ ValueText source_page_title(const MenuContext& ctx, uint8_t page, std::span<char
 	if (page == 0) {
 		return kValueTextFallback;
 	}
-	const auto type = static_cast<synth::OscType>(choice_of(type_node, ctx, bindings::read(type_node, ctx)));
-	if (type != synth::OscType::Sample) {
+	const auto type =
+	    static_cast<instruments::classic::types::OscType>(choice_of(type_node, ctx, bindings::read(type_node, ctx)));
+	if (type != instruments::classic::types::OscType::Sample) {
 		return kValueTextFallback;
 	}
 	const std::string_view title = deluge::ui::l10n::text(TextId::OscSampleMenuTitle);

@@ -22,7 +22,6 @@ export module deluge.dsp.fixed.pitch_shift;
 
 export import :hop_planner;
 export import :hop_scheduler;
-export import :input_channel;
 export import :input_history;
 export import :limits;
 export import :live_input;

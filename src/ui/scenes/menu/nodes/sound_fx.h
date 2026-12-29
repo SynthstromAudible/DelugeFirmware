@@ -79,7 +79,6 @@
 ///       (`Type::showColumnLabel` and `Type::showNotification` in
 ///       `origin/main:src/deluge/gui/menu_item/mod_fx/type.h`).
 
-#include "instruments/classic/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -99,6 +98,7 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -141,15 +141,15 @@ ValueText stutter_direction_text(const MenuContext& ctx, int32_t value, ValueTex
 // title, and each node's title is its name. No `getRenderingStyle` override, so the `IntegerContinuous` default, KNOB.
 
 inline constexpr Node eq_bass =
-    param(sid(deluge::ui::l10n::TextId::Bass), sound_param(deluge::instruments::classic::param::kBass));
+    param(sid(deluge::ui::l10n::TextId::Bass), sound_param(deluge::instruments::classic::params::kBass));
 inline constexpr Node eq_treble =
-    param(sid(deluge::ui::l10n::TextId::Treble), sound_param(deluge::instruments::classic::param::kTreble));
+    param(sid(deluge::ui::l10n::TextId::Treble), sound_param(deluge::instruments::classic::params::kTreble));
 inline constexpr Node eq_bass_freq = with_column_name(
-    param(sid(deluge::ui::l10n::TextId::BassFrequency), sound_param(deluge::instruments::classic::param::kBassFreq)),
+    param(sid(deluge::ui::l10n::TextId::BassFrequency), sound_param(deluge::instruments::classic::params::kBassFreq)),
     sid(deluge::ui::l10n::TextId::BassFrequencyShort));
 inline constexpr Node eq_treble_freq =
     with_column_name(param(sid(deluge::ui::l10n::TextId::TrebleFrequency),
-	                       sound_param(deluge::instruments::classic::param::kTrebleFreq)),
+	                       sound_param(deluge::instruments::classic::params::kTrebleFreq)),
 	                 sid(deluge::ui::l10n::TextId::TrebleFrequencyShort));
 
 /// `EqMenu::ensureCorrectItemsOrderAndGetValues` (`origin/main:src/deluge/gui/menu_item/eq/eq_menu.h`) orders the four
@@ -163,8 +163,8 @@ inline constexpr Node eq =
 
 inline constexpr Node delay_amount = with_column_draw(
     with_column_name(with_patch_chain(param(sid(deluge::ui::l10n::TextId::Amount),
-	                                        sound_param(deluge::instruments::classic::param::kDelayFeedback), Hint::Bar,
-	                                        nullptr, sid(deluge::ui::l10n::TextId::DelayAmount))),
+	                                        sound_param(deluge::instruments::classic::params::kDelayFeedback),
+	                                        Hint::Bar, nullptr, sid(deluge::ui::l10n::TextId::DelayAmount))),
 	                 sid(deluge::ui::l10n::TextId::AmountShort)),
     delay_amount_draw);
 inline constexpr Node delay_ping_pong = with_affect_entire(with_column_art(
@@ -178,8 +178,8 @@ inline constexpr Node delay_sync = with_affect_entire(
 	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/syncLevel"}),
 	           sid(deluge::ui::l10n::TextId::DelaySync)));
 inline constexpr Node delay_rate = with_patch_chain(
-    param(sid(deluge::ui::l10n::TextId::Rate), sound_param(deluge::instruments::classic::param::kDelayRate), Hint::Knob,
-	      nullptr, sid(deluge::ui::l10n::TextId::DelayRate)));
+    param(sid(deluge::ui::l10n::TextId::Rate), sound_param(deluge::instruments::classic::params::kDelayRate),
+	      Hint::Knob, nullptr, sid(deluge::ui::l10n::TextId::DelayRate)));
 inline constexpr Node delay_type = with_affect_entire(
     with_title(setting_item(sid(deluge::ui::l10n::TextId::Type), Kind::Enum,
 	                        {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "delay/type"}),
@@ -198,7 +198,7 @@ inline constexpr Node delay = submenu(sid(deluge::ui::l10n::TextId::Delay), kDel
 
 inline constexpr Node reverb_amount =
     with_column_name(with_patch_chain(param(sid(deluge::ui::l10n::TextId::Amount),
-	                                        sound_param(deluge::instruments::classic::param::kReverbAmount), Hint::Bar,
+	                                        sound_param(deluge::instruments::classic::params::kReverbAmount), Hint::Bar,
 	                                        nullptr, sid(deluge::ui::l10n::TextId::ReverbAmount))),
 	                 sid(deluge::ui::l10n::TextId::AmountShort));
 inline constexpr Node reverb_room_size =
@@ -297,7 +297,7 @@ inline constexpr Node reverb = submenu(sid(deluge::ui::l10n::TextId::Reverb), kR
 
 inline constexpr Node stutter_rate =
     with_turn(with_leaf_text(with_value_text(param(sid(deluge::ui::l10n::TextId::Rate),
-	                                               sound_param(deluge::instruments::classic::param::kStutterRate),
+	                                               sound_param(deluge::instruments::classic::params::kStutterRate),
 	                                               Hint::Knob, nullptr, sid(deluge::ui::l10n::TextId::StutterRate)),
 	                                         stutter_rate_text),
 	                         stutter_rate_text),
@@ -325,22 +325,22 @@ inline constexpr Node mod_fx_type =
         4))))); // `origin/main:src/deluge/gui/menu_item/mod_fx/type.h`
 inline constexpr Node mod_fx_depth = with_name_text(
     with_value_text(with_patch_chain(param(sid(deluge::ui::l10n::TextId::Depth),
-	                                       sound_param(deluge::instruments::classic::param::kModFXDepth), Hint::Bar,
+	                                       sound_param(deluge::instruments::classic::params::kModFXDepth), Hint::Bar,
 	                                       param_shows::kModFxDepth, sid(deluge::ui::l10n::TextId::ModfxDepth))),
 	                mod_fx_depth_text),
     mod_fx_depth_text);
 inline constexpr Node mod_fx_rate = with_patch_chain(
-    param(sid(deluge::ui::l10n::TextId::Rate), sound_param(deluge::instruments::classic::param::kModFXRate), Hint::Knob,
-	      param_shows::kModFxIsOn, sid(deluge::ui::l10n::TextId::ModfxRate)));
+    param(sid(deluge::ui::l10n::TextId::Rate), sound_param(deluge::instruments::classic::params::kModFXRate),
+	      Hint::Knob, param_shows::kModFxIsOn, sid(deluge::ui::l10n::TextId::ModfxRate)));
 inline constexpr Node mod_fx_feedback =
     with_name_text(with_value_text(param(sid(deluge::ui::l10n::TextId::Feedback),
-	                                     sound_param(deluge::instruments::classic::param::kModFXFeedback), Hint::Knob,
+	                                     sound_param(deluge::instruments::classic::params::kModFXFeedback), Hint::Knob,
 	                                     param_shows::kModFxFeedback, sid(deluge::ui::l10n::TextId::ModfxFeedback)),
 	                               mod_fx_feedback_text),
 	               mod_fx_feedback_text);
 inline constexpr Node mod_fx_offset =
     with_name_text(with_value_text(param(sid(deluge::ui::l10n::TextId::Offset),
-	                                     sound_param(deluge::instruments::classic::param::kModFXOffset), Hint::Knob,
+	                                     sound_param(deluge::instruments::classic::params::kModFXOffset), Hint::Knob,
 	                                     param_shows::kModFxOffset, sid(deluge::ui::l10n::TextId::ModfxOffset)),
 	                               mod_fx_offset_text),
 	               mod_fx_offset_text);
@@ -357,12 +357,12 @@ inline constexpr Node saturation = with_affect_entire(with_value_style(
 	             {.kind = deluge::ui::scenes::bind::Target::Kind::EFFECT, .path = "clippingAmount"}, Hint::Bar),
     deluge::ui::widgets::oled::ValueStyle{.off_at_zero = true}));
 inline constexpr Node bitcrush = param(sid(deluge::ui::l10n::TextId::Bitcrush),
-                                       sound_param(deluge::instruments::classic::param::kBitcrushAmount), Hint::Bar);
+                                       sound_param(deluge::instruments::classic::params::kBitcrushAmount), Hint::Bar);
 inline constexpr Node decimation =
     param(sid(deluge::ui::l10n::TextId::Decimation),
-	      sound_param(deluge::instruments::classic::param::kSampleRateReduction), Hint::Bar);
+	      sound_param(deluge::instruments::classic::params::kSampleRateReduction), Hint::Bar);
 inline constexpr Node wavefold = with_patch_chain(param(
-    sid(deluge::ui::l10n::TextId::Wavefold), sound_param(deluge::instruments::classic::param::kWaveFold), Hint::Bar));
+    sid(deluge::ui::l10n::TextId::Wavefold), sound_param(deluge::instruments::classic::params::kWaveFold), Hint::Bar));
 
 inline constexpr const Node* kDistortionChildren[] = {&saturation, &bitcrush, &decimation, &wavefold};
 inline constexpr Node distortion =

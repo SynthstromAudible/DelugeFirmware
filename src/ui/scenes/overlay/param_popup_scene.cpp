@@ -6,7 +6,6 @@
 #include "plugin/types/param_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
@@ -17,8 +16,8 @@
 #include "ui/widgets/oled/popup.h"
 
 #include "base/notify/notice_queue.h"
+#include "host/params/rows.h"
 #include "instruments/classic/cables.h"
-#include "instruments/classic/params.h"
 #include "plugin/types/arp_rhythm.h"
 #include "plugin/types/display_mapping.h"
 #include "plugin/types/param.h"
@@ -27,10 +26,12 @@
 import std.compat;
 import deluge.base.text.number_format;
 import deluge.ui.l10n;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::overlay {
 
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::PatchSource;
 
 using deluge::project::ParamSpace;
 using deluge::project::PluginParam;
@@ -132,13 +133,13 @@ void format_name(const PluginParam& param, PatchSource source1, PatchSource sour
 		// `knobsOnClipContext() && getCurrentOutputType() == OutputType::MIDI_OUT`; a non-null instrument *is* that
 		// test having passed.
 		if (param.target.space == ParamSpace::EXPRESSION) {
-			if (id == deluge::instruments::classic::kExpressionPitchBend) {
+			if (id == deluge::host::params::kExpressionPitchBend) {
 				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::PitchBend));
 			}
-			else if (id == deluge::instruments::classic::kExpressionPressure) {
+			else if (id == deluge::host::params::kExpressionPressure) {
 				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ChannelPressure));
 			}
-			else if (id == deluge::instruments::classic::kExpressionSlide) {
+			else if (id == deluge::host::params::kExpressionSlide) {
 				// In mono expression this is the mod wheel; the y axis is not directly controllable.
 				out.append(deluge::ui::l10n::c_str(deluge::ui::l10n::TextId::ModWheel));
 			}

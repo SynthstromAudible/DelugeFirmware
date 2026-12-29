@@ -122,7 +122,7 @@ std::optional<std::string> sample_path(const menu::MenuContext& ctx) {
 	if (state == nullptr) {
 		return std::nullopt;
 	}
-	const std::vector<synth::SourceRange> ranges = deluge::instruments::classic::source_ranges(
+	const std::vector<instruments::classic::state::SourceRange> ranges = deluge::instruments::classic::source_ranges(
 	    *state, static_cast<deluge::instruments::classic::SourceId>(ctx.source_index));
 	return static_cast<size_t>(ctx.range_index) < ranges.size()
 	           ? std::optional{ranges[static_cast<size_t>(ctx.range_index)].file_path}

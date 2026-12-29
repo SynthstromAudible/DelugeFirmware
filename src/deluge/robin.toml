@@ -90,7 +90,7 @@ optimize = "size"
 # itself.
 [library.audio_stream_kernels]
 public.include_dirs = ["../../include", "..", "."]
-deps = ["crate_headers", "gfx_oled", "dsp_vector", "argon", "dsp_core"]
+deps = ["crate_headers", "gfx_oled", "instruments_classic_public", "dsp_vector", "argon", "dsp_core"]
 private_deps = ["neon"]
 when.with_app.no.sources = [
     "storage/audio/stream/convert.cpp",

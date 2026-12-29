@@ -17,7 +17,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "synth/sources/source_state.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -49,6 +48,7 @@
 #include <vector>
 
 import deluge.midi.device_id;
+import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind::test {
@@ -206,7 +206,8 @@ bool RecordingClipWrites::shift_clip_horizontally(project::ClipAddress clip, int
 }
 
 bool RecordingSoundWrites::write_ranges(project::SlotAddress slot, uint8_t source,
-                                        std::span<const synth::SourceRange> ranges, RangesCause cause) {
+                                        std::span<const instruments::classic::state::SourceRange> ranges,
+                                        RangesCause cause) {
 	calls.push_back({.kind = Call::Kind::RANGES,
 	                 .slot = slot,
 	                 .source = source,

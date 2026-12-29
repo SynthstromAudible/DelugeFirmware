@@ -10,7 +10,6 @@
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
 #include "instruments/classic/pages.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "plugin/types/display_mapping.h"
@@ -22,7 +21,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/page.h"
@@ -45,6 +43,8 @@ import std.compat;
 import deluge.music.note_length;
 import deluge.base.text.number_format;
 import deluge.ui.l10n;
+import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 import deluge.serialization.value;
 
 namespace deluge::ui::scenes::services {
@@ -53,7 +53,7 @@ namespace {
 
 using deluge::project::ControllerMapping;
 using deluge::ui::l10n::TextId;
-namespace ip = deluge::instruments::classic::param;
+namespace ip = deluge::instruments::classic::params;
 
 /// The song compressor's lower-knob settings, by name, in the compressor view's order.
 constexpr std::array<const char*, 5> kCompParamNames{"ratio", "attack", "release", "hpf", "blend"};
@@ -465,17 +465,19 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 	}
 	if (instruments::classic::is_cable_depth(id)) {
 		const int level = instruments::classic::detail::depth_level(id.value);
-		const auto first = static_cast<synth::PatchSource>(instruments::classic::detail::source_field(id.value, 0) - 1);
-		const auto second =
-		    level > 1
-		        ? static_cast<synth::PatchSource>(instruments::classic::detail::source_field(id.value, level - 1) - 1)
-		        : synth::PatchSource::None;
+		const auto first = static_cast<instruments::classic::patch::PatchSource>(
+		    instruments::classic::detail::source_field(id.value, 0) - 1);
+		const auto second = level > 1 ? static_cast<instruments::classic::patch::PatchSource>(
+		                                    instruments::classic::detail::source_field(id.value, level - 1) - 1)
+		                              : instruments::classic::patch::PatchSource::None;
 		const plugin::ParamId root = instruments::classic::cable_root(id);
-		const plugin::ParamId destination = instruments::classic::runtime_slot(root) ? root : plugin::ParamId{0};
-		std::string out = second == synth::PatchSource::None ? std::string{l10n::c_str(source_display_string(first))}
-		                                                     : std::string{source_short_name(first)};
+		const plugin::ParamId destination =
+		    instruments::classic::params::runtime_slot(root) ? root : plugin::ParamId{0};
+		std::string out = second == instruments::classic::patch::PatchSource::None
+		                      ? std::string{l10n::c_str(source_display_string(first))}
+		                      : std::string{source_short_name(first)};
 		out += " -> ";
-		if (second != synth::PatchSource::None) {
+		if (second != instruments::classic::patch::PatchSource::None) {
 			out += source_short_name(second);
 			out += " -> ";
 		}
@@ -488,7 +490,7 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 		           ? std::string{l10n::text(param_name(assignment.plugin, id, fx.filter.lpf_mode, fx.filter.hpf_mode))}
 				   : std::string{};
 	}
-	if (!instruments::classic::runtime_slot(id)) {
+	if (!instruments::classic::params::runtime_slot(id)) {
 		return {};
 	}
 	return std::string{

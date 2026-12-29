@@ -17,11 +17,10 @@
 #pragma once
 
 #include "modulation/params/param.h" // the pitch-adjust params, GLOBAL_DELAY_RATE
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.patch;
 
 /// @file
 /// @brief The matrix's per-cable arithmetic: how a cable reads its source, how a depth cable's range value scales a
@@ -31,17 +30,19 @@ namespace deluge::synth {
 
 /// @brief A source value as a cable of @p polarity from @p from reads it. Aftertouch is stored unipolar, every other
 /// source bipolar; Y carries both the unipolar mod wheel and bipolar MPE Y, so it is never converted.
-[[nodiscard]] [[gnu::always_inline]] inline dsp::Q<31> to_polarity(PatchSource from, CablePolarity polarity,
+[[nodiscard]] [[gnu::always_inline]] inline dsp::Q<31> to_polarity(instruments::classic::patch::PatchSource from,
+                                                                   instruments::classic::patch::CablePolarity polarity,
                                                                    dsp::Q<31> value) {
 	constexpr dsp::Q<31> kHalf = halve_floor(dsp::Q<31>::max());
-	if (from == PatchSource::Aftertouch) {
-		if (polarity == CablePolarity::Unipolar) {
+	if (from == instruments::classic::patch::PatchSource::Aftertouch) {
+		if (polarity == instruments::classic::patch::CablePolarity::Unipolar) {
 			return value;
 		}
 		// the unipolar value centred one LSB under a half and doubled, wrapping
 		return scale_shl_wrap<1>(sub_wrap(value, kHalf));
 	}
-	if (from == PatchSource::Y || polarity == CablePolarity::Bipolar) {
+	if (from == instruments::classic::patch::PatchSource::Y
+	    || polarity == instruments::classic::patch::CablePolarity::Bipolar) {
 		return value;
 	}
 	// half the bipolar value, rounded toward zero, centred one LSB under a half
@@ -58,7 +59,8 @@ namespace deluge::synth {
 /// small depths stay small, and for the master pitch scaled so velocity's steps are semitones (and other sources get
 /// three octaves rather than four).
 /// @param depth The cable's depth, [-1, 1].
-[[nodiscard]] inline dsp::Q<30> modified_depth(dsp::Q<30> depth, PatchSource from, int32_t p) {
+[[nodiscard]] inline dsp::Q<30> modified_depth(dsp::Q<30> depth, instruments::classic::patch::PatchSource from,
+                                               int32_t p) {
 	namespace params = modulation::params;
 	switch (p) {
 	case params::LOCAL_PITCH_ADJUST:
@@ -75,8 +77,9 @@ namespace deluge::synth {
 		}
 		auto squared = dsp::Q<29>::from_raw(output);
 		if (p == params::LOCAL_PITCH_ADJUST) { // times 2/3 for velocity, 1/√2 for any other source
-			const dsp::Q<31> scale =
-			    from == PatchSource::Velocity ? dsp::q<31>(2.0 / 3.0) : dsp::q<31>(1.0 / std::numbers::sqrt2);
+			const dsp::Q<31> scale = from == instruments::classic::patch::PatchSource::Velocity
+			                             ? dsp::q<31>(2.0 / 3.0)
+			                             : dsp::q<31>(1.0 / std::numbers::sqrt2);
 			squared = mul_r_as_wrap<dsp::Q<29>>(squared, scale);
 		}
 		// The square's word is the shaped depth: a full depth's square is 2^29, half the plain one's reach

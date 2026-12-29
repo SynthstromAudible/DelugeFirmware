@@ -20,14 +20,13 @@
 #include "synth/sources/backend.h"
 #include "synth/sources/source_slot.h"
 #include "synth/sources/source_table.h"
-#include "synth/types/limits.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h" // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
 #include "synth/voice/voice_inputs.h"
 #include "util/lookuptables/lookuptables.h" // noteIntervalTable
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
@@ -35,7 +34,8 @@ namespace {
 
 /// @brief A source's phase increment for @p transposed_note_code, before its cents and unison detune.
 /// @return None when the note is too high to render (above 22.05 kHz).
-std::optional<uint32_t> base_phase_increment(const SourceSetup& source, SynthMode synth_mode,
+std::optional<uint32_t> base_phase_increment(const SourceSetup& source,
+                                             instruments::classic::types::SynthMode synth_mode,
                                              int32_t transposed_note_code) {
 	// A sample or live input plays at its own rate: its neutral increment is the root note's
 	if (plays_at_own_rate(source.osc_type, synth_mode)) {
@@ -78,7 +78,7 @@ bool SlotEngine::note_on(const EngineNote& note) {
 
 bool SlotEngine::mark_active(const EngineNote& note, bool refuse_silent) {
 	const NoteSetup& setup = *note.setup;
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		bool source_ever_active = setup.sources[s].ever_active;
 		if (!source_ever_active || !setup.sources[s].playable) {
 			if (refuse_silent) {
@@ -98,7 +98,7 @@ void SlotEngine::calculate_phase_increments(const EngineNote& note) {
 	const SoundConfig& config = *note.config;
 	const int32_t note_code_with_master_transpose = note.note_code + config.voicing.transpose;
 
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		const SourceSetup& source = setup.sources[s];
 
 		const std::optional<uint32_t> base =
@@ -138,7 +138,7 @@ void SlotEngine::calculate_phase_increments(const EngineNote& note) {
 bool SlotEngine::start_sources(const EngineNote& note) {
 	const NoteSetup& setup = *note.setup;
 	const SoundConfig& config = *note.config;
-	for (int32_t s = 0; s < kNumSources; s++) {
+	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		if (!setup.sources[s].ever_active) [[unlikely]] {
 			continue;
 		}

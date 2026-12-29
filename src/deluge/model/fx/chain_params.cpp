@@ -17,7 +17,6 @@
 
 #include "model/fx/chain_params.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/fx/effect_reads.h"
 #include "modulation/params/arp_param_set.h"
 #include "modulation/params/param.h"
@@ -28,6 +27,7 @@
 #include "project/param_automation.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::model {
 
@@ -65,8 +65,9 @@ void setRowsToDefaults(UnpatchedParamSet& set, std::span<const plugin::ParamInfo
 
 void initSharedParams(ParamManager* paramManager, params::Kind defaults) {
 	const std::span<const plugin::ParamInfo> table =
-	    defaults == params::Kind::UnpatchedSound ? std::span<const plugin::ParamInfo>{instruments::classic::kParams}
-		                                         : std::span<const plugin::ParamInfo>{host::chains::kParams};
+	    defaults == params::Kind::UnpatchedSound
+	        ? std::span<const plugin::ParamInfo>{instruments::classic::params::kParams}
+	        : std::span<const plugin::ParamInfo>{host::chains::kParams};
 	setRowsToDefaults(*paramManager->getUnpatchedParamSet(), table, kFirstSharedId, kLastSharedId, {});
 	// A sound's or a kit's arp starts at its owner's values too.
 	if (ArpParamSet* arp = paramManager->getArpParamSet()) {

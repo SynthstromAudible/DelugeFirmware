@@ -21,9 +21,9 @@
 #include "synth/matrix/matrix_block.h"
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/program.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth::matrix {
 
@@ -34,8 +34,8 @@ namespace params = modulation::params;
 /// One pass's working values: each source read's source as its cables read it, and each depth destination's result.
 template <class B>
 struct Working {
-	std::array<typename B::Source, kMaxCables> reads;
-	std::array<typename B::Combination, kMaxCables> depth_results;
+	std::array<typename B::Source, instruments::classic::patch::kMaxCables> reads;
+	std::array<typename B::Combination, instruments::classic::patch::kMaxCables> depth_results;
 };
 
 /// A scope's first param.

@@ -233,7 +233,7 @@ DelayParamRole delayParamRole(const deluge::bridge::LaneTarget& lane) {
 		reaches = lane.param_id == params::UNPATCHED_DELAY_AMOUNT;
 		break;
 	case params::Kind::PatchCable: {
-		deluge::synth::CableTarget destination;
+		deluge::instruments::classic::patch::CableTarget destination;
 		PatchSource source{};
 		PatchCableSet::dissectParamId(lane.param_id, &destination, &source);
 		reaches = destination.param_index() == params::GLOBAL_DELAY_FEEDBACK;

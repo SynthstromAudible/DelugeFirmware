@@ -23,7 +23,6 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-#include "synth/sources/source_state.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
@@ -82,6 +81,7 @@
 
 import deluge.midi.device_id;
 import deluge.music.core;
+import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind::test {
@@ -293,8 +293,8 @@ struct RecordingSoundWrites final : SoundWrites {
 		/// The range an ATTACH, DEFAULT_RANGE or TRANSPOSE names, or an INSERT_RANGE's position or a DELETE_RANGE's
 		/// index; none for a source's own transpose.
 		std::optional<uint16_t> range;
-		std::vector<synth::SourceRange> ranges; ///< RANGES' ranges
-		RangesCause cause{};                    ///< RANGES' cause
+		std::vector<instruments::classic::state::SourceRange> ranges; ///< RANGES' ranges
+		RangesCause cause{};                                          ///< RANGES' cause
 		/// INSERT_RANGE's new top note, DX_PROGRAM's program, TRANSPOSE's menu value.
 		int64_t value{0};
 		/// An INSERT_RANGE's new top for the range below the inserted one; a DELETE_RANGE's new top for the range
@@ -307,8 +307,8 @@ struct RecordingSoundWrites final : SoundWrites {
 	};
 	std::vector<Call> calls; ///< every request taken, in order
 	bool accept{true};       ///< what each request answers (set_default_range answers nothing)
-	bool write_ranges(project::SlotAddress slot, uint8_t source, std::span<const synth::SourceRange> ranges,
-	                  RangesCause cause) override;
+	bool write_ranges(project::SlotAddress slot, uint8_t source,
+	                  std::span<const instruments::classic::state::SourceRange> ranges, RangesCause cause) override;
 	void set_default_range(project::SlotAddress slot, uint8_t source, uint16_t range) override;
 	bool insert_range(project::SlotAddress slot, uint8_t source, uint16_t at, int16_t top_note,
 	                  std::optional<int16_t> previous_top) override;

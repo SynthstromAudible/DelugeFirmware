@@ -29,13 +29,9 @@
 #include "synth/matrix/param_format.h"
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/lfo.h"
-#include "synth/modulation/lfo_state.h"
 #include "synth/modulation/param_plane.h"
 #include "synth/modulation/patch_routing.h" // Globality*
 #include "synth/sources/dx7/dx_voice_port.h"
-#include "synth/types/limits.h"
-#include "synth/types/midi_characteristic.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/block_values.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison_part.h"
@@ -45,6 +41,8 @@ import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.filter;
 import deluge.synth.voice;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.state;
 
 namespace deluge::synth {
 
@@ -62,7 +60,7 @@ public:
 	// Each unison part's source slots. Public: the app's slicer, sample marker editor and unison-count change read
 	// the parts' samples through it.
 	// NOLINTNEXTLINE(cppcoreguidelines-non-private-member-variables-in-classes)
-	std::array<UnisonPart, kMaxNumVoicesUnison> unison_parts{};
+	std::array<UnisonPart, instruments::classic::types::kMaxNumVoicesUnison> unison_parts{};
 
 	/// Envelope @p e: 0 the amplitude envelope, 1 the second.
 	[[nodiscard]] Envelope& envelope(int32_t e) { return envelopes_[e]; }
@@ -70,7 +68,7 @@ public:
 	/// The playing note, after the arpeggiator.
 	[[nodiscard]] int32_t note_code() const { return note_code_after_arpeggiation_; }
 	/// The note before the arpeggiator, or the MIDI channel it came on.
-	[[nodiscard]] int32_t input_characteristic(MidiCharacteristic which) const {
+	[[nodiscard]] int32_t input_characteristic(instruments::classic::types::MidiCharacteristic which) const {
 		return input_characteristics_[std::to_underlying(which)];
 	}
 	/// A note-off came while note tails were not allowed, and was only remembered.
@@ -80,7 +78,8 @@ public:
 		Evaluator::run_uncabled_param(matrix_pass(), control_block, param);
 	}
 
-	dsp::UQ<32> get_local_lfo_phase_increment(const LfoState& config, deluge::modulation::params::Local param,
+	dsp::UQ<32> get_local_lfo_phase_increment(const instruments::classic::state::LfoState& config,
+	                                          deluge::modulation::params::Local param,
 	                                          dsp::UQ<32> synced_phase_increment);
 	/// Renders one block, adding into @p args.buffer. @return false once the voice has ended and must be unassigned.
 	bool render(const matrix::MatrixBlock& control_block, const SoundConfig& config, const BlockValues& cfg,
@@ -93,7 +92,7 @@ public:
 	/// Moves the playing note to another, gliding when @p setup says to.
 	void change_note(const NoteSetup& setup, const SoundConfig& config, int32_t note_before_arpeggiation,
 	                 int32_t note_after_arpeggiation, int32_t midi_channel,
-	                 std::span<const int16_t, kNumExpressionDimensions> mpe);
+	                 std::span<const int16_t, instruments::classic::types::kNumExpressionDimensions> mpe);
 	/// Each source's phase increment for the playing note, in each unison part; a source too high to render is made
 	/// inactive.
 	void calculate_phase_increments(const NoteSetup& setup, const SoundConfig& config);
@@ -105,7 +104,7 @@ public:
 	void bind_dx7(int32_t u, DxVoicePort* port);
 	/// @brief [audio] Unison part 0's DX7 op levels, op k + 1 at @p out[k] (DxVoicePort::op_levels): DX7 mode's
 	/// engine in @p mode Dx7, else source 0's DX7 oscillator; NaN for a voice with no DX7 port.
-	void dx7_op_levels(SynthMode mode, std::span<float, 6> out);
+	void dx7_op_levels(instruments::classic::types::SynthMode mode, std::span<float, 6> out);
 	/// @brief [audio] Unison part 0's source 0 sample's play position, 0 to 1 (SamplePlaybackPort::play_fraction);
 	/// NaN for no sample port.
 	[[nodiscard]] float sample_play_fraction();
@@ -117,17 +116,17 @@ public:
 	[[nodiscard]] bool fast_releasing() const { return envelopes_[0].stage() == Envelope::Stage::FastRelease; }
 	/// @brief Each envelope's output level now, for a re-triggered note to resume from.
 	/// @return The levels, by envelope.
-	[[nodiscard]] std::array<dsp::Q<31>, kNumEnvelopes> envelope_levels() const {
-		std::array<dsp::Q<31>, kNumEnvelopes> levels{};
-		for (size_t e = 0; e < kNumEnvelopes; e++) {
+	[[nodiscard]] std::array<dsp::Q<31>, instruments::classic::types::kNumEnvelopes> envelope_levels() const {
+		std::array<dsp::Q<31>, instruments::classic::types::kNumEnvelopes> levels{};
+		for (size_t e = 0; e < instruments::classic::types::kNumEnvelopes; e++) {
 			levels[e] = envelopes_[e].output_level();
 		}
 		return levels;
 	}
 	/// @brief Each envelope's attack resumes from @p levels (envelope_levels() before the re-trigger).
 	/// @param levels The levels, by envelope.
-	void resume_attack(const std::array<dsp::Q<31>, kNumEnvelopes>& levels) {
-		for (size_t e = 0; e < kNumEnvelopes; e++) {
+	void resume_attack(const std::array<dsp::Q<31>, instruments::classic::types::kNumEnvelopes>& levels) {
+		for (size_t e = 0; e < instruments::classic::types::kNumEnvelopes; e++) {
 			envelopes_[e].resume_attack(levels[e]);
 		}
 	}
@@ -135,7 +134,7 @@ public:
 	/// @param num_unison The sound's unison count.
 	/// @param deleting_song True when the song is going, so nothing is handed back.
 	void unassign_sources(int32_t num_unison, bool deleting_song) {
-		for (int32_t s = 0; s < kNumSources; s++) {
+		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			for (int32_t u = 0; u < num_unison; u++) {
 				unison_parts[u].slots[s].unassign(deleting_song);
 			}
@@ -191,11 +190,12 @@ private:
 	// here than to make the matrix pick and choose where to look.
 	VoiceParams params_;
 
-	std::bitset<kNumExpressionDimensions> expression_sources_currently_smoothing_;
-	std::bitset<kNumExpressionDimensions> expression_sources_final_value_changed_;
-	std::array<int32_t, kNumExpressionDimensions> local_expression_source_values_before_smoothing_{};
+	std::bitset<instruments::classic::types::kNumExpressionDimensions> expression_sources_currently_smoothing_;
+	std::bitset<instruments::classic::types::kNumExpressionDimensions> expression_sources_final_value_changed_;
+	std::array<int32_t, instruments::classic::types::kNumExpressionDimensions>
+	    local_expression_source_values_before_smoothing_{};
 
-	std::array<Envelope, kNumEnvelopes> envelopes_{};
+	std::array<Envelope, instruments::classic::types::kNumEnvelopes> envelopes_{};
 
 	// Voice-cull timestamp for the amplitude envelope (envelopes_[0]): the voice clock's tick when it entered its
 	// stage. A voice-scheduling concern, not envelope DSP — the Envelope reports stage changes (take_stage_changed())
@@ -294,7 +294,7 @@ private:
 	template <bool kClipping>
 	void write_mono(const VoiceOutput& output);
 	/// Each FM modulator's volume param this block.
-	[[nodiscard]] std::array<dsp::Q<31>, kNumModulators> modulator_volumes() const {
+	[[nodiscard]] std::array<dsp::Q<31>, instruments::classic::types::kNumModulators> modulator_volumes() const {
 		return {matrix::param_value<deluge::modulation::params::LOCAL_MODULATOR_0_VOLUME>(params_.param_final_values),
 		        matrix::param_value<deluge::modulation::params::LOCAL_MODULATOR_1_VOLUME>(params_.param_final_values)};
 	}

@@ -18,9 +18,9 @@
 #pragma once
 
 #include "synth/modulation/patch_routing.h" // Globality
-#include "synth/modulation/patch_source.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth {
 
@@ -28,21 +28,22 @@ namespace deluge::synth {
 /// param holds, and what a patched param's automation can reach. The render's smoothed patched values are not here:
 /// they are the sound's own smoothing state, not the params'.
 template <class V>
-concept param_view = requires(const V& view, int32_t param, PatchSource source, Globality scope) {
-	/// An unpatched param's current value.
-	{ view.unpatched(param) } -> std::same_as<int32_t>;
-	/// An unpatched param's current value as a knob position.
-	{ view.knob(param) } -> std::same_as<dsp::Q<31>>;
-	/// Whether a cable reaches a patched param.
-	{ view.modulated(param) } -> std::same_as<bool>;
-	/// Whether a source is wired to anything, at either scope.
-	{ view.wired(source) } -> std::same_as<bool>;
-	/// A bit per source wired to anything at @p scope.
-	{ view.sources_wired(scope) } -> std::same_as<uint32_t>;
-	/// Whether a patched param's value or automation rises above its minimum anywhere (a source that can sound).
-	{ view.can_sound(param) } -> std::same_as<bool>;
-	/// The main and per-finger pitch-bend ranges, in semitones.
-	{ view.bend_ranges() } -> std::same_as<std::array<uint8_t, 2>>;
-};
+concept param_view =
+    requires(const V& view, int32_t param, instruments::classic::patch::PatchSource source, Globality scope) {
+	    /// An unpatched param's current value.
+	    { view.unpatched(param) } -> std::same_as<int32_t>;
+	    /// An unpatched param's current value as a knob position.
+	    { view.knob(param) } -> std::same_as<dsp::Q<31>>;
+	    /// Whether a cable reaches a patched param.
+	    { view.modulated(param) } -> std::same_as<bool>;
+	    /// Whether a source is wired to anything, at either scope.
+	    { view.wired(source) } -> std::same_as<bool>;
+	    /// A bit per source wired to anything at @p scope.
+	    { view.sources_wired(scope) } -> std::same_as<uint32_t>;
+	    /// Whether a patched param's value or automation rises above its minimum anywhere (a source that can sound).
+	    { view.can_sound(param) } -> std::same_as<bool>;
+	    /// The main and per-finger pitch-bend ranges, in semitones.
+	    { view.bend_ranges() } -> std::same_as<std::array<uint8_t, 2>>;
+    };
 
 } // namespace deluge::synth

@@ -14,6 +14,7 @@ deps = [
     "synth_source",
     "synth_engine",
     "synth_voice",
+    "instruments_classic_public",
     "base",
     "contract",
     "numeric",

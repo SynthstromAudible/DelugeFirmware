@@ -21,9 +21,9 @@
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
-#include "synth/sources/source_state.h"
 
 import std.compat;
+import deluge.instruments.classic.state;
 import deluge.serialization.value;
 
 /// @file
@@ -35,7 +35,7 @@ namespace deluge::instruments::classic {
 // The record and the flat layout: one slot at a time, and the whole sound
 /// @brief A slot source split into what its kind holds and what the slot remembers of the rest.
 struct PackedSlot {
-	synth::SlotState kind;
+	state::SlotState kind;
 	SlotMemory memory;
 };
 
@@ -49,7 +49,7 @@ struct UnpackedSlot {
 [[nodiscard]] PackedSlot pack_slot(const SourceState& source, uint32_t phase);
 
 /// @brief The slot source a kind and the slot's memory make, with its retrigger phase word.
-[[nodiscard]] UnpackedSlot unpack_slot(const synth::SlotState& kind, const SlotMemory& memory);
+[[nodiscard]] UnpackedSlot unpack_slot(const state::SlotState& kind, const SlotMemory& memory);
 
 /// @brief The memory of a slot parked while FM plays: its kind and parts, its pitch left to the carrier.
 [[nodiscard]] SlotMemory park_slot(SourceState source);

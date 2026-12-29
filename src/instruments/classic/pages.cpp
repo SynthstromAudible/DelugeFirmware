@@ -19,7 +19,6 @@
 
 #include "instruments/classic/cables.h"
 #include "instruments/classic/engine_params.h"
-#include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 
@@ -31,6 +30,7 @@
 #include "plugin/types/remote_controls.h"
 
 import std.compat;
+import deluge.instruments.classic.params;
 
 namespace deluge::instruments::classic {
 
@@ -107,11 +107,11 @@ namespace {
 constexpr size_t kWavetableButton = 7;
 
 /// The depth of the first local LFO's cable to oscillator 1's wave index.
-static_assert(cable_depth_id(PatchSource::LfoLocal1, param::kOscAWavetablePosition).has_value());
-constexpr plugin::ParamId kLfoOnWaveA = *cable_depth_id(PatchSource::LfoLocal1, param::kOscAWavetablePosition);
+static_assert(cable_depth_id(PatchSource::LfoLocal1, params::kOscAWavetablePosition).has_value());
+constexpr plugin::ParamId kLfoOnWaveA = *cable_depth_id(PatchSource::LfoLocal1, params::kOscAWavetablePosition);
 
 [[nodiscard]] plugin::ParamId wave_index_of(uint8_t osc) {
-	return osc == 0 ? param::kOscAWavetablePosition : param::kOscBWavetablePosition;
+	return osc == 0 ? params::kOscAWavetablePosition : params::kOscBWavetablePosition;
 }
 
 /// Whether @p knob is @p param, or the depth of a cable (of any depth level) whose param is @p param.
@@ -124,13 +124,13 @@ constexpr plugin::ParamId kLfoOnWaveA = *cable_depth_id(PatchSource::LfoLocal1, 
 KnobPairs wavetable_claimed(KnobPairs knobs, uint8_t osc) {
 	KnobPair& pair = knobs[kWavetableButton];
 	if (osc == 0) {
-		pair.upper = param::kOscAWavetablePosition;
-		if (pair.lower != param::kOscBWavetablePosition) {
+		pair.upper = params::kOscAWavetablePosition;
+		if (pair.lower != params::kOscBWavetablePosition) {
 			pair.lower = kLfoOnWaveA;
 		}
 	}
 	else {
-		pair.lower = param::kOscBWavetablePosition;
+		pair.lower = params::kOscBWavetablePosition;
 	}
 	return knobs;
 }
@@ -139,10 +139,10 @@ KnobPairs wavetable_released(KnobPairs knobs, uint8_t osc) {
 	KnobPair& pair = knobs[kWavetableButton];
 	const plugin::ParamId wave = wave_index_of(osc);
 	if (targets_param(pair.lower, wave)) {
-		pair.lower = param::kBitcrushAmount;
+		pair.lower = params::kBitcrushAmount;
 	}
 	if (targets_param(pair.upper, wave)) {
-		pair.upper = param::kSampleRateReduction;
+		pair.upper = params::kSampleRateReduction;
 	}
 	return knobs;
 }

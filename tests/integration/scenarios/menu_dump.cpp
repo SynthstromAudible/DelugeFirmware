@@ -134,7 +134,6 @@
 #include "gui/ui/note_edit_seam.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -179,6 +178,7 @@
 #include <vector>
 
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 import deluge.note_devices.arp.params;
 
 namespace menu = deluge::ui::scenes::menu;
@@ -206,7 +206,7 @@ const deluge::plugin::ParamInfo* param_info(const deluge::ui::scenes::bind::Targ
 	std::span<const deluge::plugin::ParamInfo> table;
 	switch (target.param_table) {
 	case ParamTable::SOUND:
-		table = deluge::instruments::classic::kParams;
+		table = deluge::instruments::classic::params::kParams;
 		break;
 	case ParamTable::CHAIN:
 		table = deluge::host::chains::kParams;

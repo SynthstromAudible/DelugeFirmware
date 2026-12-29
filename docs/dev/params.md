@@ -5,7 +5,7 @@ q31 instrument and any later instrument publish through the same model; only the
 
 ## Identity
 
-A param is a `plugin::ParamId` in its plugin's table: `instruments::classic::kParams` (`src/instruments/classic/params.h`) for a
+A param is a `plugin::ParamId` in its plugin's table: `instruments::classic::params::kParams` (`deluge.instruments.classic.params`) for a
 sound, `host::chains::kParams` (`src/host/chains/params.h`) for the song, a kit's affect-entire and
 an audio track. Ids are pinned forever by the tables' specs. The runtime's own numbering (the `params::` enums, a
 collection `Kind` and index) maps to ids through `model/project_bridge/param_ids.cpp`, and
@@ -41,7 +41,7 @@ What names params by target:
   the descriptor word the files and the model stack use), learned MIDI knobs (an `OwnerParamTarget` in the song's
   mapping table), the global effectable's default knob layout, and what a learning menu teaches a knob
   (`getLearningThing()`);
-- the cable set and the patch-cable menus, by `synth::CableTarget` word.
+- the cable set and the patch-cable menus, by `instruments::classic::patch::CableTarget` word.
 
 A clip's and the song's automation selection is `selectedParam`, a `std::optional<project::PluginParam>`: a kit's
 selection carries its plugin because it decides Affect Entire. The files keep the runtime pair in their
@@ -747,8 +747,8 @@ chain's table (`host/chains/params.h`, ids 90–116) and the Deluge instrument's
 unpatched prefix and its patched filter, mod FX, delay and reverb rows) are built this way; the channel's rows (pan,
 volume, pitch adjust, tempo) are the tables' own. Where a reader gathers several params of one
 effect, the table names their ids in the effect's order (`host::chains::kFilterIds`, `kModFxIds`, `kEqIds`,
-`kBitcrushIds`; `instruments::classic::kEqIds`, `kBitcrushIds`), and `effects::built_from` checks each list against the effect's
-params at compile time.
+`kBitcrushIds`; `instruments::classic::params::kEqIds`, `kBitcrushIds`), and `effects::built_from` checks each list
+against the effect's params at compile time.
 
 The app's adapters (`model/fx/chain_inputs.cpp`, `processing/sound/fx_section_inputs.cpp`) read by those ids through
 `model/fx/effect_reads.h` and know nothing of the curves. A chain's init (`model/fx/chain_params.cpp`) sets every row

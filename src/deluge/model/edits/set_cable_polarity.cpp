@@ -7,9 +7,9 @@
 #include "model/edits/edit_cable.h"
 #include "model/project_bridge/param_stack.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::edits {
 
@@ -23,7 +23,8 @@ Error SetCablePolarity::apply(Context& ctx) {
 		return Error::UNSPECIFIED;
 	}
 	(void)cableEditInStep(ctx.song, owner, std::nullopt, [&] {
-		return cables::set_polarity(ctx.song, owner, *index, static_cast<deluge::synth::CablePolarity>(polarity_));
+		return cables::set_polarity(ctx.song, owner, *index,
+		                            static_cast<deluge::instruments::classic::patch::CablePolarity>(polarity_));
 	});
 	return Error::NONE;
 }

@@ -594,7 +594,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		const deluge::instruments::classic::SoundState* state = deluge::gui::shell_host::host_ports().sound->sound_state(r.slot());
 		expect(state).not_().to_be_null();
 		if (state != nullptr) {
-			const std::vector<deluge::synth::SourceRange> ranges =
+			const std::vector<deluge::instruments::classic::state::SourceRange> ranges =
 			    deluge::instruments::classic::source_ranges(*state, deluge::instruments::classic::SourceId::A);
 			expect(deluge::instruments::classic::source_type(*state, deluge::instruments::classic::SourceId::A)).to_equal(OscType::Sample);
 			expect(ranges.empty()).to_be_false();

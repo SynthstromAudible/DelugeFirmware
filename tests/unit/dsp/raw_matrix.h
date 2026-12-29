@@ -20,14 +20,16 @@
 // value is Q31, a depth Q30, a combination and a range Q29, a neutral read at Q31.
 
 #include "synth/matrix/param_functions.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/cable_depth.h"
-#include "synth/modulation/patch_source.h"
 #include <array>
 #include <cstddef>
 #include <cstdint>
 
+import deluge.instruments.classic.patch;
+
 namespace deluge::synth::test::raw_matrix {
+
+using namespace deluge::instruments::classic::patch;
 
 [[nodiscard]] inline int32_t to_polarity(PatchSource from, CablePolarity polarity, int32_t value) {
 	return synth::to_polarity(from, polarity, dsp::Q<31>::from_raw(value)).raw();

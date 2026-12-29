@@ -1,6 +1,6 @@
 # Synth Phase 2 — Data plane & modulation-core extraction
 
-> **The model today:** an LFO's settings are `synth::LfoState` (`src/synth/modulation/lfo_state.h`), from the
+> **The model today:** an LFO's settings are `instruments::classic::state::LfoState` (`deluge.instruments.classic.state`), from the
 > sound's record to the render; this plan records the June state it was written against.
 
 > **Status:** Done (updated 2026-12-11; planned 2026-06-14). Re-scoped from the original

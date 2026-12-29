@@ -224,7 +224,7 @@ describe kit_drums("a kit's drums: a pool by id, read in its rows' order", ${
 		deluge::edits::recordRanges(*drum, 0); // as the preset's read leaves it: its end unset
 		range->sampleHolder.endPos = 1000;     // the load's end, the sample's length, on the range alone
 		kit->addDrum(drum, f.song);
-		const std::vector<deluge::synth::SourceRange> held = deluge::bridge::rangesOf(drum->sourceResources[0]);
+		const std::vector<deluge::instruments::classic::state::SourceRange> held = deluge::bridge::rangesOf(drum->sourceResources[0]);
 		expect(held.size()).to_equal(std::size_t{1});
 		if (held.empty()) {
 			return;

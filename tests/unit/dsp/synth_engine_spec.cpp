@@ -11,9 +11,6 @@
 #include "modulation/params/param.h"
 #include "synth/sources/backend.h"
 #include "synth/sources/source_blocks.h"
-#include "synth/types/limits.h"
-#include "synth/types/osc_type.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
@@ -33,8 +30,11 @@
 import deluge.dsp.core;
 import deluge.synth.engine;
 import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+
+using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;
 
 namespace {

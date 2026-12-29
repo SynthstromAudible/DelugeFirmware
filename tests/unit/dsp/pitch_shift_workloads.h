@@ -46,7 +46,7 @@ import deluge.dsp.fixed.pitch_shift;
 
 namespace pitch_shift_workloads {
 
-using deluge::dsp::fixed::pitch_shift::InputChannel;
+using deluge::dsp::ChannelSelect;
 namespace ref = deluge::dsp::test::reference_pitch_shift;
 
 /// @brief The signal a workload feeds the input.
@@ -135,11 +135,11 @@ private:
 template <typename Buffer>
 class PooledBuffer {
 public:
-	explicit PooledBuffer(InputChannel channel) {
+	explicit PooledBuffer(ChannelSelect channel) {
 		const std::size_t size =
 		    sizeof(Buffer)
-		    + (channel == InputChannel::Stereo ? deluge::dsp::fixed::pitch_shift::kInputRawBufferSize * sizeof(int32_t)
-		                                       : 0);
+		    + (channel == ChannelSelect::Both ? deluge::dsp::fixed::pitch_shift::kInputRawBufferSize * sizeof(int32_t)
+		                                      : 0);
 		storage_.assign(size, std::byte{0});
 		// Placed in the zeroed storage, destroyed by the destructor
 		buffer_ = new (storage_.data())
@@ -172,8 +172,8 @@ struct BlockInput {
 /// `exists(slot)`, `removable(slot)`, and `render(slot, out, n, block, noise)` returning the hops.
 class ReferenceSystem {
 public:
-	explicit ReferenceSystem(InputChannel channel) : buffer_(channel) {}
-	void create(std::size_t slot, InputChannel channel, int32_t phase) {
+	explicit ReferenceSystem(ChannelSelect channel) : buffer_(channel) {}
+	void create(std::size_t slot, ChannelSelect channel, int32_t phase) {
 		shifters_[slot] = std::make_unique<ref::ReferenceLivePitchShifter>(channel, phase);
 	}
 	void destroy(std::size_t slot) { shifters_[slot].reset(); }
@@ -242,7 +242,7 @@ inline constexpr int32_t kUp24 = 67108864;
 struct Workload {
 	WorkloadId id;
 	const char* name;
-	InputChannel channel;
+	ChannelSelect channel;
 	Signal signal;
 	int32_t interpolation_size; ///< 2 or deluge::dsp::fixed::kInterpolationMaxNumSamples.
 	int32_t block_length;       ///< Frames per block, 1 … 128.
@@ -280,9 +280,9 @@ inline std::vector<int32_t> glide_phases() {
 /// @brief Every workload, in WorkloadId order.
 inline const std::vector<Workload>& all_workloads() {
 	using enum WorkloadId;
-	constexpr auto kL = InputChannel::Left;
-	constexpr auto kR = InputChannel::Right;
-	constexpr auto kS = InputChannel::Stereo;
+	constexpr auto kL = ChannelSelect::Left;
+	constexpr auto kR = ChannelSelect::Right;
+	constexpr auto kS = ChannelSelect::Both;
 	constexpr int32_t kSinc = deluge::dsp::fixed::kInterpolationMaxNumSamples;
 	// NOLINTNEXTLINE(bugprone-dynamic-static-initializers): built once, on first use
 	static const std::vector<Workload> w{
@@ -409,7 +409,7 @@ template <typename System>
 	Fnv hops;
 	Fnv lifecycle;
 	deluge::dsp::fixed::Cong noise(kNoiseSeed);
-	const std::size_t channels = w.channel == InputChannel::Stereo ? 2 : 1;
+	const std::size_t channels = w.channel == ChannelSelect::Both ? 2 : 1;
 	std::vector<deluge::dsp::Q<31>> out(static_cast<std::size_t>(w.block_length) * channels);
 	uint32_t time = 0;
 	for (int32_t b = 0; b < w.blocks; ++b) {

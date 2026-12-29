@@ -9,7 +9,6 @@
 #include "synth/engines/fm_engine.h"
 #include "synth/engines/source_levels.h"
 #include "synth/sources/backend.h"
-#include "synth/types/synth_mode.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
 #include "synth/voice/unison_part.h"
@@ -18,6 +17,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
+import deluge.instruments.classic.types;
 
 namespace deluge::bench {
 
@@ -45,7 +45,7 @@ constexpr Q<31> kFeedback = dsp::q<31>(0.3);
 
 struct FmRig {
 	synth::FMEngine engine{};
-	std::array<synth::UnisonPart, synth::kMaxNumVoicesUnison> parts{};
+	std::array<synth::UnisonPart, instruments::classic::types::kMaxNumVoicesUnison> parts{};
 	synth::SoundConfig config{};
 	synth::NoteSetup setup{};
 	synth::SourceLevels levels{};
@@ -68,7 +68,7 @@ std::span<synth::UnisonPart> parts(const FmConfig& config) {
 void FmCase::setup(std::size_t /*n*/) {
 	synth::SoundConfig& sound = rig.config;
 	sound = synth::SoundConfig{};
-	sound.engine.mode = synth::SynthMode::Fm;
+	sound.engine.mode = instruments::classic::types::SynthMode::Fm;
 	sound.engine.modulator1_to_modulator0 = config_.chain;
 	sound.voicing.unison = synth::derive_unison(config_.unison, kUnisonDetune, config_.stereo ? kUnisonSpread : 0);
 

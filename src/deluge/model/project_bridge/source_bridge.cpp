@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/source_bridge.h"
 import std.compat;
+import deluge.instruments.classic.state;
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -32,11 +33,10 @@ import std.compat;
 #include "storage/audio/audio_file_vector.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multisample_range.h"
-#include "synth/sources/source_state.h"
 
 namespace deluge::bridge {
 
-std::vector<synth::SourceRange> rangesOf(const ::SourceResources& source) {
+std::vector<instruments::classic::state::SourceRange> rangesOf(const ::SourceResources& source) {
 	return source.heldRanges();
 }
 
@@ -53,16 +53,17 @@ bool equal_paths(std::string_view a, std::string_view b) {
 /// there is no such range. With @p fileless, only a range holding no file counts (a new range has none). Ranges alike
 /// in file and zone (empty new ones) are told apart by their top notes, of which only the extra one's lower neighbour
 /// may have moved; failing that, by file and zone alone.
-std::optional<size_t> extraAt(const std::vector<synth::SourceRange>& shorter,
-                              const std::vector<synth::SourceRange>& longer, bool fileless) {
-	const auto same = [](const synth::SourceRange& a, const synth::SourceRange& b) {
+std::optional<size_t> extraAt(const std::vector<instruments::classic::state::SourceRange>& shorter,
+                              const std::vector<instruments::classic::state::SourceRange>& longer, bool fileless) {
+	const auto same = [](const instruments::classic::state::SourceRange& a,
+	                     const instruments::classic::state::SourceRange& b) {
 		return a.file_path == b.file_path && a.zone == b.zone;
 	};
 	const auto find = [&](bool by_top) -> std::optional<size_t> {
 		for (size_t at = 0; at < longer.size(); at++) {
 			bool rest = !fileless || longer[at].file_path.empty();
 			for (size_t i = 0; rest && i < shorter.size(); i++) {
-				const synth::SourceRange& other = longer[i < at ? i : i + 1];
+				const instruments::classic::state::SourceRange& other = longer[i < at ? i : i + 1];
 				rest = same(shorter[i], other) && (!by_top || i + 1 == at || shorter[i].top_note == other.top_note);
 			}
 			if (rest) {
@@ -79,7 +80,8 @@ std::optional<size_t> extraAt(const std::vector<synth::SourceRange>& shorter,
 
 /// Whether @p ranges can replace @p now in place: the same length, each range keeping its file, and the top notes in
 /// order wherever one moves or is @p added (two ranges a malformed file left on one top note stand).
-bool takes(const std::vector<synth::SourceRange>& now, const std::vector<synth::SourceRange>& ranges,
+bool takes(const std::vector<instruments::classic::state::SourceRange>& now,
+           const std::vector<instruments::classic::state::SourceRange>& ranges,
            std::optional<size_t> added = std::nullopt) {
 	if (now.size() != ranges.size()) {
 		return false;
@@ -121,9 +123,9 @@ bool takes(const std::vector<synth::SourceRange>& now, const std::vector<synth::
 	return nullptr;
 }
 
-Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRange>& ranges) {
+Error applyRanges(::Sound& sound, int32_t s, const std::vector<instruments::classic::state::SourceRange>& ranges) {
 	::SourceResources& source = sound.sourceResources[s];
-	const std::vector<synth::SourceRange> now = rangesOf(source);
+	const std::vector<instruments::classic::state::SourceRange> now = rangesOf(source);
 	if (now == ranges) {
 		sound.recordHeldRanges(s); // a gesture changed the runtime itself and records the result
 		return Error::NONE;
@@ -140,7 +142,7 @@ Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRang
 	if (ranges.size() == now.size() + 1) {
 		if (const std::optional<size_t> at = extraAt(now, ranges, true)) {
 			// Judged before anything changes: the list as it will be once the range is in
-			std::vector<synth::SourceRange> next = now;
+			std::vector<instruments::classic::state::SourceRange> next = now;
 			next.insert(next.begin() + static_cast<std::ptrdiff_t>(*at), ranges[*at]);
 			if (!takes(next, ranges, *at)) {
 				return Error::UNSPECIFIED;
@@ -161,7 +163,7 @@ Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRang
 	}
 	if (ranges.size() + 1 == now.size()) {
 		if (const std::optional<size_t> gone = extraAt(ranges, now, false)) {
-			std::vector<synth::SourceRange> next = now;
+			std::vector<instruments::classic::state::SourceRange> next = now;
 			next.erase(next.begin() + static_cast<std::ptrdiff_t>(*gone));
 			if (!takes(next, ranges)) {
 				return Error::UNSPECIFIED;
@@ -184,7 +186,8 @@ Error applyRanges(::Sound& sound, int32_t s, const std::vector<synth::SourceRang
 			refiled.emplace_back(i, file);
 		}
 	}
-	std::vector<synth::SourceRange> kept = now; // the list as it is with the new files, its top notes judged alone
+	std::vector<instruments::classic::state::SourceRange> kept =
+	    now; // the list as it is with the new files, its top notes judged alone
 	for (const auto& [i, file] : refiled) {
 		kept[i].file_path = ranges[i].file_path;
 	}

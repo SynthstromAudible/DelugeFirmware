@@ -29,7 +29,6 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/document_format.h"
-#include "synth/modulation/cable.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -38,6 +37,7 @@
 #include <utility>
 #include <vector>
 
+import deluge.instruments.classic.patch;
 import deluge.serialization.value;
 
 namespace {
@@ -98,7 +98,7 @@ int cable_decode_main(int argc, char** argv, Io io) {
 		deluge::bridge::loadCables(set, *node, kAllAutomation);
 		for (int32_t i = 0; i < set.numPatchCables; ++i) {
 			const PatchCable& cable = set.patchCables[i];
-			deluge::synth::CableTarget withSource = cable.destination;
+			deluge::instruments::classic::patch::CableTarget withSource = cable.destination;
 			withSource = withSource.add_source(cable.from);
 			const deluge::project::DocAutoParam& amount = *set.docForParam(i);
 			std::fprintf(io.out, "%s %08x %d %d %d\n", path.c_str(),

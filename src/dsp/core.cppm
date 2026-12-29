@@ -25,6 +25,7 @@ export module deluge.dsp.core;
 export import :fixed_point;
 export import :stereo_pair;
 export import :frame;
+export import :channel_select;
 export import :pack;
 export import :mode;
 export import :blocks;

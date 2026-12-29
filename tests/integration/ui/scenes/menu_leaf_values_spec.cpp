@@ -76,7 +76,6 @@
 #include "plugin/types/arp_rhythm.h"
 #include "processing/engines/cv_engine.h"
 #include "storage/flash_storage.h"
-#include "synth/modulation/cable.h"
 
 #include "support/fake_ports.h"
 #include "support/song_fixture.h"
@@ -100,6 +99,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;
@@ -460,7 +460,7 @@ describe leaf_turns("scenes::menu full-screen turn rules", $ {
 		     {PatchSource::LfoGlobal1, PatchSource::LfoLocal1, PatchSource::Envelope0, PatchSource::Envelope1,
 		      PatchSource::Velocity, PatchSource::Note, PatchSource::Random}) {
 			cables.items[cables.count++].depth =
-			    deluge::bridge::cable_depth(source, deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ));
+			    deluge::bridge::cable_depth(source, deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ));
 		}
 		const deluge::ui::scenes::spec::CablesOverSound sound{*r.ctx.ports.sound, cables};
 		r.ctx.ports.sound = &sound;

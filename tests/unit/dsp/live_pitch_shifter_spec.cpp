@@ -57,7 +57,7 @@ namespace {
 
 namespace golden = deluge::test::golden;
 namespace pw = pitch_shift_workloads;
-using deluge::dsp::fixed::pitch_shift::InputChannel;
+using deluge::dsp::ChannelSelect;
 
 constexpr std::string_view kHeader = "tests/unit/dsp/pitch_shift_component_records.h";
 
@@ -72,9 +72,9 @@ constexpr bool kRecordsHere = true;
 /// of the input ring.
 class WorkloadInput {
 public:
-	explicit WorkloadInput(InputChannel channel)
+	explicit WorkloadInput(ChannelSelect channel)
 	    : shifters_{memory_.pool(deluge::synth::kShifterBytes, deluge::synth::kShifterAlign)} {
-		if (channel == InputChannel::Stereo) {
+		if (channel == ChannelSelect::Both) {
 			stereo_ = std::make_unique<deluge::dsp::fixed::pitch_shift::StereoLiveInput>(channel);
 		}
 		else {
@@ -101,7 +101,7 @@ private:
 /// The pitch shifter as a workload system: the shared live input, and its shifters.
 class ShifterSystem {
 public:
-	explicit ShifterSystem(InputChannel channel) : input_(channel) {}
+	explicit ShifterSystem(ChannelSelect channel) : input_(channel) {}
 	ShifterSystem(const ShifterSystem&) = delete;
 	ShifterSystem& operator=(const ShifterSystem&) = delete;
 	~ShifterSystem() {
@@ -109,7 +109,7 @@ public:
 			shifter.destroy();
 		}
 	}
-	void create(std::size_t slot, InputChannel channel, int32_t phase) {
+	void create(std::size_t slot, ChannelSelect channel, int32_t phase) {
 		if (!shifters_[slot].create(channel, phase, input_.inputs())) {
 			std::abort(); // The pool has a block for each shifter
 		}
@@ -166,7 +166,7 @@ describe live_pitch_shifter("deluge::dsp::fixed::pitch_shift::LivePitchShifter",
 		// An input ingested for 20,000 frames, then a shifter made on it: until its first hop its head reads the block
 		// directly, at the direct level (×8 of the rounded high word of the frame times the amplitude)
 		pw::InputRing ring;
-		ShifterSystem system(InputChannel::Left);
+		ShifterSystem system(ChannelSelect::Left);
 		const auto amplitude = deluge::dsp::Q<31>::from_raw(0x3000'0000);
 		uint32_t time = 0;
 		deluge::dsp::fixed::Cong noise(pw::kNoiseSeed);
@@ -180,12 +180,12 @@ describe live_pitch_shifter("deluge::dsp::fixed::pitch_shift::LivePitchShifter",
 			return input;
 		};
 		// The first shifter runs the input for 20,000 frames; the second is made after them
-		system.create(0, InputChannel::Left, pw::kUp7);
+		system.create(0, ChannelSelect::Left, pw::kUp7);
 		for (int b = 0; b < 625; ++b) {
 			std::ranges::fill(out, deluge::dsp::Q<31>{});
 			std::ignore = system.render(0, out.data(), 32, block(), noise);
 		}
-		system.create(1, InputChannel::Left, pw::kUp7);
+		system.create(1, ChannelSelect::Left, pw::kUp7);
 		const uint32_t first = time;
 		std::ranges::fill(out, deluge::dsp::Q<31>{});
 		const pw::BlockInput input = block();

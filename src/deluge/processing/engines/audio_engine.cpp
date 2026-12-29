@@ -27,7 +27,6 @@
 #include "effects/state.h"
 #include "extern.h"
 #include "host/chains/params.h"
-#include "instruments/classic/params.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_follow.h"
 #include "io/usb/usb_audio.h"
@@ -117,6 +116,7 @@ import deluge.base.concurrency.retire_list;
 import deluge.base.concurrency.snapshot_domain;
 import deluge.base.concurrency.spsc_ring;
 import deluge.synth.voice;
+import deluge.instruments.classic.params;
 
 using namespace deluge::site::literals;
 
@@ -2050,8 +2050,8 @@ void registerSideChainHit(int32_t strength) {
 
 PreviewVolume PreviewVolume::neutral() {
 	return {
-	    .volumePostFX = deluge::plugin::find_param(deluge::instruments::classic::kParams,
-		                                           deluge::instruments::classic::param::kVolumePostFX)
+	    .volumePostFX = deluge::plugin::find_param(deluge::instruments::classic::params::kParams,
+		                                           deluge::instruments::classic::params::kVolumePostFX)
 		                    ->default_value,
 	    .localVolume = 0,
 	    .velocityCableDepth = cableDepthFromPreset(kSampleDrumVelocityCableUserValue),
@@ -2073,8 +2073,8 @@ void soundPreview(PreviewVolume const& volume) {
 	const auto setLevel = [&](int32_t p, int32_t value) {
 		previewParams->params[p].setBase(*previewParams->docForParam(p), previewParams->baselineOf(p), value);
 	};
-	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), volume.volumePostFX);
-	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolume), volume.localVolume);
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolumePostFX), volume.volumePostFX);
+	setLevel(deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolume), volume.localVolume);
 
 	// setupAsSample() gives the preview drum one patch cable, VELOCITY -> the volume (kVolume), unless it ran out of
 	// memory.
@@ -2096,7 +2096,8 @@ void soundPreview(PreviewVolume const& volume) {
 		bindPreviewPlayer();
 	}
 	sampleForPreview->recalculatePatchingToParam(
-	    deluge::bridge::patchedIndex(deluge::instruments::classic::param::kVolumePostFX), paramManagerForSamplePreview);
+	    deluge::bridge::patchedIndex(deluge::instruments::classic::params::kVolumePostFX),
+	    paramManagerForSamplePreview);
 
 	alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithThreeMainThings* modelStack = setupModelStackWithThreeMainThingsButNoNoteRow(

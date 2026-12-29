@@ -21,17 +21,17 @@
 #include "synth/sources/input/live/live_inputs.h"
 #include "synth/sources/input/live/pitch_shifter.h"
 #include "synth/sources/source_blocks.h"
-#include "synth/types/osc_type.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.pitch_shift;
 import deluge.dsp.fixed.sample_format;
 import deluge.synth.source;
+import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
-using dsp::fixed::pitch_shift::InputChannel;
+using dsp::ChannelSelect;
 using dsp::fixed::pitch_shift::InputRing;
 
 namespace {
@@ -46,21 +46,21 @@ namespace {
 	return dsp::Q<31>::from_raw(*word);
 }
 
-/// The input channel a live-input `OscType` names: the note-on boundary is the only place the synth reads it.
-InputChannel channel_from_osc_type(OscType input_type) {
+/// The sides of the input a live-input `OscType` plays: the note-on boundary is the only place the synth reads it.
+ChannelSelect channels_of(instruments::classic::types::OscType input_type) {
 	switch (input_type) {
-	case OscType::InputR:
-		return InputChannel::Right;
-	case OscType::InputStereo:
-		return InputChannel::Stereo;
+	case instruments::classic::types::OscType::InputR:
+		return ChannelSelect::Right;
+	case instruments::classic::types::OscType::InputStereo:
+		return ChannelSelect::Both;
 	default:
-		return InputChannel::Left;
+		return ChannelSelect::Left;
 	}
 }
 } // namespace
 
 bool InputSource::note_on(const SourceNote& note) {
-	channel_ = channel_from_osc_type(note.osc_type);
+	channels_ = channels_of(note.osc_type);
 	return true;
 }
 
@@ -75,20 +75,20 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 
 		if (!live_pitch_shifter_.exists()) {
 
-			// A configured-stereo channel folds to the left channel when the host has no stereo input.
-			InputChannel channel_now = channel_;
-			if (channel_now == InputChannel::Stereo && !in_->stereo_input_available()) {
-				channel_now = InputChannel::Left;
+			// Both sides fold to the left side when the host has no stereo input.
+			ChannelSelect channels_now = channels_;
+			if (channels_now == ChannelSelect::Both && !in_->stereo_input_available()) {
+				channels_now = ChannelSelect::Left;
 			}
 			// The oscillator's history of the channel's frame: without one there is nothing to shift
 			const bool have_input = live_inputs_ != nullptr
-			                        && (channel_now == InputChannel::Stereo ? live_inputs_->stereo != nullptr
+			                        && (channels_now == ChannelSelect::Both ? live_inputs_->stereo != nullptr
 			                                                                : live_inputs_->mono != nullptr);
 
 			// A pool with no block free leaves the slot silent this block, to try again next block: the input at its
 			// natural rate would be the wrong pitch
 			if (have_input
-			    && !live_pitch_shifter_.create(channel_now, static_cast<int32_t>(phase_increment), *live_inputs_)) {
+			    && !live_pitch_shifter_.create(channels_now, static_cast<int32_t>(phase_increment), *live_inputs_)) {
 				in_->report_shifter_refusal();
 				return;
 			}
@@ -136,11 +136,11 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 		dsp::Q<31> source_amplitude_this_unison = source_amplitude;
 
 		// Just left, or just right, or if (stereo but there's only the internal, mono mic)
-		if (channel_ != InputChannel::Stereo || !in_->stereo_input_available()) {
+		if (channels_ != ChannelSelect::Both || !in_->stereo_input_available()) {
 
 			int32_t channel_offset = 0;
 			// If right, but not internal mic
-			if (channel_ == InputChannel::Right && in_->stereo_input_available()) {
+			if (channels_ == ChannelSelect::Right && in_->stereo_input_available()) {
 				channel_offset = 1;
 
 				// Or if left or using internal mic

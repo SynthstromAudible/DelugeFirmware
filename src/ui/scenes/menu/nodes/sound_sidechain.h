@@ -35,7 +35,6 @@
 ///       two arrays `extern` and transcribes `getLookupIndexFromValue` (`util/functions.cpp`) locally. The same
 ///       treatment `sound_compressor.cpp` gives `lshiftAndSaturate<24>`.
 
-#include "instruments/classic/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -44,6 +43,7 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -93,7 +93,7 @@ inline constexpr Node sidechain_sync = with_affect_entire(
 // `origin/main:src/deluge/gui/menu_item/unpatched_param/updating_reverb_params.h`), which SetParamValue raises for the
 // param.
 inline constexpr Node sidechain_shape = with_column_name(
-    param(sid(deluge::ui::l10n::TextId::Shape), sound_param(deluge::instruments::classic::param::kCompressorShape),
+    param(sid(deluge::ui::l10n::TextId::Shape), sound_param(deluge::instruments::classic::params::kCompressorShape),
 	      Hint::Knob, nullptr, sid(deluge::ui::l10n::TextId::SidechShapeMenuTitle)),
     sid(deluge::ui::l10n::TextId::ShapeShort));
 inline constexpr Node sidechain_send =

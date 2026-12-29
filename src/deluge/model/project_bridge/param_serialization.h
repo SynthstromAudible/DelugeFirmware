@@ -19,10 +19,10 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
-#include "synth/modulation/cable.h"
-#include "synth/types/synth_mode.h"
 
 import std.compat;
+import deluge.instruments.classic.types;
+import deluge.instruments.classic.patch;
 
 #include "project/param_automation.h"
 
@@ -180,9 +180,9 @@ bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, b
 /// @param mode             The sound's synth mode: only the playing engine's params (and the sound's own), and the
 ///                         cables rooted at them, are written.
 void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatched,
-                          std::span<const deluge::synth::CableRecord> cables,
+                          std::span<const deluge::instruments::classic::patch::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation,
-                          const DocParamSet* arp, deluge::synth::SynthMode mode);
+                          const DocParamSet* arp, deluge::instruments::classic::types::SynthMode mode);
 
 /// @brief Write the `<patchCables>` block from the document's patch cables, byte-identical to
 /// `PatchCableSet::writePatchCablesToFile` (including the depth-controlling / range-cable nesting).
@@ -191,7 +191,7 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 /// @param cableDepths     The lanes of the cables' depths.
 /// @param out             The serializer to write to.
 /// @param writeAutomation Whether to write the automation nodes.
-void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
+void serializePatchCables(std::span<const deluge::instruments::classic::patch::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation);
 
 /// @brief Write the `<midiParams>` block from the document's MIDI-CC params (what
@@ -231,7 +231,8 @@ void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store);
 ///
 /// @param in                    The reader, at the tag.
 /// @param tagName               The tag's name.
-/// @param table                 The element's table: classic::kParams for a sound's, host::chains::kParams else.
+/// @param table                 The element's table: classic::params::kParams for a sound's, host::chains::kParams
+///                              else.
 /// @param patched               The patched store, or null for an element holding none.
 /// @param unpatched             The unpatched store.
 /// @param arp                   The arp's store, where its params land; may be null.

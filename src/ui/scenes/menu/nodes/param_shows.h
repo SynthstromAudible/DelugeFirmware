@@ -9,11 +9,11 @@
 #include "plugin/types/arp.h"
 #include "plugin/types/setting.h"
 #include "project/setting_group.h"
-#include "synth/modulation/envelope_state.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
 
 import std.compat;
+import deluge.instruments.classic.state;
 
 namespace deluge::ui::scenes::menu::nodes::param_shows {
 
@@ -125,8 +125,9 @@ inline constexpr std::array kOnSound{plugin::instrument_is(kSoundInstruments)};
 inline constexpr std::array kOnSynth{plugin::instrument_is(kSynthInstrument)};
 
 // An envelope's mode (`envelope::Segment::isRelevant`): AR and MPE have no decay, AHD no sustain.
-inline constexpr std::array<int32_t, 2> kArOrMpe{value_of(synth::EnvelopeMode::Ar), value_of(synth::EnvelopeMode::Mpe)};
-inline constexpr std::array<int32_t, 1> kAhd{value_of(synth::EnvelopeMode::Ahd)};
+inline constexpr std::array<int32_t, 2> kArOrMpe{value_of(instruments::classic::state::EnvelopeMode::Ar),
+                                                 value_of(instruments::classic::state::EnvelopeMode::Mpe)};
+inline constexpr std::array<int32_t, 1> kAhd{value_of(instruments::classic::state::EnvelopeMode::Ahd)};
 inline constexpr std::array<std::string_view, 4> kEnvelopeModePath{"envelope1Settings/mode", "envelope2Settings/mode",
                                                                    "envelope3Settings/mode", "envelope4Settings/mode"};
 inline constexpr std::array<std::array<SettingCondition, 1>, 4> kHasDecay{

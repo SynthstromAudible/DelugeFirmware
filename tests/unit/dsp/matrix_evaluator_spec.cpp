@@ -23,13 +23,13 @@
 #include <cstdint>
 #include <memory>
 
-#include "synth/modulation/cable.h"
-
 #include "support/spec_main.h"
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::patch;
 using namespace deluge::synth::matrix;
 using namespace deluge::synth::test;
 

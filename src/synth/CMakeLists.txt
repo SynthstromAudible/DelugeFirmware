@@ -26,11 +26,11 @@ set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/engines/drawing/classic_dr
 deluge_library_target(deluge_synth ARM)
 target_include_directories(deluge_synth PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 # src/deluge stays on the path for three app headers: the modulation core's modulation/params/param.h (the mod matrix's
-# first milestone cuts it), the lookup tables and the input source's allocator seam. The synth's own words are in
-# synth/types/ and synth/modulation/patch_source.h; the synth-boundary and synth-no-definitions rules
-# (scripts/layers.toml) hold it to that.
+# first milestone cuts it), the lookup tables and the input source's allocator seam. The synth's words are the
+# instrument's public modules (deluge.instruments.classic.types, .state and .patch); the synth-boundary and
+# synth-no-definitions rules (scripts/layers.toml) hold it to that.
 target_include_directories(deluge_synth PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../deluge)
 target_link_libraries(deluge_synth
     PUBLIC deluge_dsp deluge_plugin_types deluge_plugin deluge_base deluge_synth_source deluge_synth_engine
-           deluge_synth_voice
+           deluge_synth_voice deluge_instruments_classic_public
     PRIVATE argon_module etl::etl)

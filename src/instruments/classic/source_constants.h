@@ -21,9 +21,8 @@
 
 #pragma once
 
-#include "synth/sources/source_state.h"
-
 import std.compat;
+import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 
@@ -32,12 +31,12 @@ namespace deluge::instruments::classic {
 inline constexpr int16_t kOpenTopNote = 32767;
 
 /// @brief The phase word of an oscillator that runs free: the file writes it and the render adds it.
-using synth::kFreeRunningPhase;
+using state::kFreeRunningPhase;
 
 /// @brief The end a range's zone has before a file sets it: a file loaded into it plays to its own end.
 inline constexpr uint64_t kUnsetEndPos = 9999999;
 
 /// @brief The DX7 patch the DX7 engine plays: the 156 voice bytes and two extensions.
-using DxPatchState = synth::DxPatch;
+using DxPatchState = state::DxPatch;
 
 } // namespace deluge::instruments::classic
