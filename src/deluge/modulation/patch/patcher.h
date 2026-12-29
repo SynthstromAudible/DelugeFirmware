@@ -19,6 +19,8 @@
 
 #include "definitions_cxx.hpp"
 #include "model/note/note_locks.h"
+#include "modulation/params/param.h"
+#include <array>
 #include <cstdint>
 #include <span>
 
@@ -29,12 +31,40 @@ class ParamManagerForTimeline;
 class PatchCableSet;
 struct Destination;
 class ParamManager;
-class PatchCable;
 class ParamRenderValues;
 
 enum Globality {
 	GLOBALITY_LOCAL = 0,
 	GLOBALITY_GLOBAL = 1,
+};
+
+/// Values of params which only global sources are patched to, which come out the same for each voice of a sound that's
+/// rendered with the same sources changed: the first voice works them out, and the rest take them from here. Lasts for
+/// one render of a sound's voices.
+class SharedPatching {
+public:
+	[[nodiscard]] bool has(int32_t param) const { return ((known_ >> param) & 1) != 0; }
+	[[nodiscard]] int32_t get(int32_t param) const { return values_[param]; }
+	void set(int32_t param, int32_t value) {
+		values_[param] = value;
+		known_ |= uint64_t{1} << param;
+	}
+
+private:
+	static constexpr size_t kNumLocalParams = deluge::modulation::params::FIRST_GLOBAL;
+	static_assert(kNumLocalParams <= 64);
+	uint64_t known_ = 0;
+	std::array<int32_t, kNumLocalParams> values_; // Only read once known, so not initialized
+};
+
+/// What each of a Voice's params comes to with no cables, which only depends on its preset value. Kept by the Sound
+/// from one note to the next, along with the preset values they're for, so that starting a voice only works out those
+/// which have changed. Comparing the preset values means nothing has to be told when one changes.
+struct UnpatchedValues {
+	static constexpr size_t kNumParams = deluge::modulation::params::FIRST_GLOBAL;
+	std::array<int32_t, kNumParams> presets{};
+	std::array<int32_t, kNumParams> values{};
+	bool filled = false; // Until then they mean nothing
 };
 
 class Patcher {
@@ -53,15 +83,18 @@ public:
 	Patcher(const Config& config, std::span<int32_t> source_values, std::span<int32_t> param_final_values,
 	        const deluge::note_locks::LockSet* locks = nullptr)
 	    : config(config), source_values_(source_values), param_final_values_(param_final_values), locks_(locks) {};
-	// Each entry point checks for locks inline, so a voice without them goes straight to the <false> instantiation
-	// (the code as it was before locks): these run per voice per render.
-	void performInitialPatching(Sound& sound, ParamManager& param_manager) {
-		hasLocks() ? performInitialPatchingImpl<true>(sound, param_manager)
-		           : performInitialPatchingImpl<false>(sound, param_manager);
-	}
-	void performPatching(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager) {
-		hasLocks() ? performPatchingImpl<true>(sources_changed, sound, param_manager)
-		           : performPatchingImpl<false>(sources_changed, sound, param_manager);
+	/// Work out every param, for a voice that's starting or when any may have changed.
+	/// `unpatched`: for a Voice, the ones its sound keeps, or nullptr to work everything out.
+	void performInitialPatching(Sound& sound, ParamManager& param_manager, UnpatchedValues* unpatched = nullptr);
+	// The entry points below check for locks inline, so a voice without them goes straight to the <false>
+	// instantiation (the code as it was before locks): these run per voice per render.
+	/// `shared`: for a Voice, what the sound's voices rendered before it worked out, or nullptr to share nothing. Every
+	/// voice given the same one has to have the same global source values and global sources changed. A voice with
+	/// locks doesn't take part, as its preset values are its own.
+	void performPatching(uint32_t sources_changed, Sound& sound, ParamManager& param_manager,
+	                     SharedPatching* shared = nullptr) {
+		hasLocks() ? performPatchingImpl<true>(sources_changed, sound, param_manager, nullptr)
+		           : performPatchingImpl<false>(sources_changed, sound, param_manager, shared);
 	}
 	void recalculateFinalValueForParamWithNoCables(int32_t param, Sound& sound,
 	                                               ParamManagerForTimeline& param_manager) {
@@ -72,31 +105,19 @@ public:
 private:
 	[[nodiscard]] bool hasLocks() const { return locks_ != nullptr && !locks_->empty(); }
 	template <bool kLocks>
-	void performInitialPatchingImpl(Sound& sound, ParamManager& param_manager);
-	template <bool kLocks>
-	void performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager);
+	void performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManager& param_manager,
+	                         SharedPatching* shared);
 	template <bool kLocks>
 	void recalculateFinalValueForParamWithNoCablesImpl(int32_t param, Sound& sound,
 	                                                   ParamManagerForTimeline& param_manager);
 	template <bool kLocks>
 	int32_t presetValue(uint32_t param, Sound& sound, const ParamRenderValues& values) const;
 
-	int32_t combineCablesLinearForRangeParam(Destination const* destination, ParamManager& param_manager);
-	// The caller supplies one render reader so each preset value read stays inline.
+	static int32_t unpatchedFinalValue(const Config& config, int32_t param, int32_t preset);
 	template <bool kLocks>
-	int32_t combineCablesLinear(Destination const* destination, uint32_t param, Sound& sound,
-	                            ParamManager& param_manager, const ParamRenderValues& values);
-	template <bool kLocks>
-	int32_t combineCablesExp(Destination const* destination, uint32_t param, Sound& sound, ParamManager& param_manager,
-	                         const ParamRenderValues& values);
-	static int32_t cableToLinearParamWithoutRangeAdjustment(int32_t running_total, int32_t source_value,
-	                                                        int32_t cable_strength);
-	static int32_t cableToLinearParam(int32_t running_total, const PatchCable& cable, int32_t source_value,
-	                                  int32_t cable_strength);
-	static int32_t cableToExpParamWithoutRangeAdjustment(int32_t running_total, int32_t source_value,
-	                                                     int32_t cable_strength);
-	static int32_t cableToExpParam(int32_t running_total, const PatchCable& cable, int32_t source_value,
-	                               int32_t cable_strength);
+	void patchParams(Destination const* destination, uint32_t sources_changed, Sound& sound,
+	                 PatchCableSet const& cables, const ParamRenderValues& values, SharedPatching* shared);
+	static int32_t finalValue(const Config& config, int32_t param, int32_t combination);
 
 	const Config& config;
 	std::span<int32_t> source_values_;

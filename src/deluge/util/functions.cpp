@@ -182,66 +182,6 @@ void functionsInit() {
 	}
 }
 
-int32_t getFinalParameterValueHybrid(int32_t paramNeutralValue, int32_t patchedValue) {
-	// Allows for max output values of +- 1073741824, which the panning code understands as the full range from left to
-	// right
-	int32_t preLimits = (paramNeutralValue >> 2) + (patchedValue >> 1);
-	return signed_saturate<32 - 3>(preLimits) << 2;
-}
-
-int32_t getFinalParameterValueVolume(int32_t paramNeutralValue, int32_t patchedValue) {
-
-	// patchedValue's range is ideally +- 536870912, but may get up to 1610612736 due to multiple patch cables having
-	// been multiplied
-
-	// No need for max/min here - it's already been taken care of in patchAllCablesToParameter(),
-	// ... or if we got here from patchSourceToAllExclusiveCables(), there's no way it could have been too big
-	int32_t positivePatchedValue = patchedValue + 536870912;
-
-	// positivePatchedValue's range is ideally 0 ("0") to 1073741824 ("2"), but potentially up to 2147483647 ("4").
-	// 536870912 represents "1".
-
-	// If this parameter is a volume one, then apply a parabola curve to the patched value, at this late stage
-	/*
-	if (isVolumeParam) {
-	    // But, our output value can't get bigger than 2147483647 ("4"), which means we have to clip our input off at
-	1073741824 ("2") if (positivePatchedValue >= 1073741824) positivePatchedValue = 2147483647; else {
-	        //int32_t madeSmaller = positivePatchedValue >> 15;
-	        //positivePatchedValue = (madeSmaller * madeSmaller) << 1;
-	        positivePatchedValue = (positivePatchedValue >> 15) * (positivePatchedValue >> 14);
-	    }
-	}
-	*/
-
-	// This is a temporary (?) fix I've done to allow FM modulator amounts to get past where I clipped off volume
-	// params. So now volumes can get higher too. Problem? Not sure.
-
-	// But, our output value can't get bigger than 2147483647 ("4"), which means we have to clip our input off at
-	// 1073741824 ("2")
-	positivePatchedValue = (positivePatchedValue >> 16) * (positivePatchedValue >> 15);
-
-	// return multiply_32x32_rshift32(positivePatchedValue, paramNeutralValue) << 5;
-
-	// Must saturate, otherwise mod fx depth can easily overflow
-	return lshiftAndSaturate<5>(multiply_32x32_rshift32(positivePatchedValue, paramNeutralValue));
-}
-
-int32_t getFinalParameterValueLinear(int32_t paramNeutralValue, int32_t patchedValue) {
-
-	// patchedValue's range is ideally +- 536870912 ('1'), but may get up to 1610612736 ('3') due to multiple patch
-	// cables having been multiplied
-
-	// No need for max/min here - it's already been taken care of in patchAllCablesToParameter(),
-	// ... or if we got here from patchSourceToAllExclusiveCables(), there's no way it could have been too big
-	int32_t positivePatchedValue = patchedValue + 536870912;
-
-	// positivePatchedValue's range is ideally 0 ("0") to 1073741824 ("2"), but potentially up to 2147483647 ("4").
-	// 536870912 represents "1".
-
-	// Must saturate, otherwise sustain level can easily overflow
-	return lshiftAndSaturate<3>(multiply_32x32_rshift32(positivePatchedValue, paramNeutralValue));
-}
-
 int32_t getFinalParameterValueExp(int32_t paramNeutralValue, int32_t patchedValue) {
 	return getExp(paramNeutralValue, patchedValue);
 }
@@ -436,25 +376,6 @@ char const* sourceToStringShort(PatchSource source) {
 	}
 }
 
-int32_t interpolateTable(uint32_t input, int32_t numBitsInInput, const uint16_t* table, int32_t numBitsInTableSize) {
-	int32_t whichValue = input >> (numBitsInInput - numBitsInTableSize);
-	int32_t value1 = table[whichValue];
-	int32_t value2 = table[whichValue + 1];
-
-	int32_t rshiftAmount = numBitsInInput - 15 - numBitsInTableSize;
-	uint32_t rshifted;
-	if (rshiftAmount >= 0) {
-		rshifted = input >> rshiftAmount;
-	}
-	else {
-		rshifted = input << (-rshiftAmount);
-	}
-
-	int32_t strength2 = rshifted & 32767;
-	int32_t strength1 = 32768 - strength2;
-	return value1 * strength1 + value2 * strength2;
-}
-
 uint32_t interpolateTableInverse(int32_t tableValueBig, int32_t numBitsInLookupOutput, const uint16_t* table,
                                  int32_t numBitsInTableSize) {
 	int32_t tableValue = tableValueBig >> 15;
@@ -517,7 +438,12 @@ int32_t getExp(int32_t presetValue, int32_t adjustment) {
 		return static_cast<int32_t>(std::clamp<int64_t>(shifted, INT32_MIN, INT32_MAX));
 	}
 
-	return increaseMagnitudeAndSaturate(adjustedPresetValue, magnitudeIncrease);
+	if (magnitudeIncrease <= 0) {
+		return adjustedPresetValue >> -magnitudeIncrease;
+	}
+	// As lshiftAndSaturateUnknown(), without its jump table: this runs for every exponential param patched
+	int32_t limit = std::numeric_limits<int32_t>::max() >> magnitudeIncrease;
+	return std::clamp(adjustedPresetValue, ~limit, limit) << magnitudeIncrease;
 }
 
 int32_t quickLog(uint32_t input) {

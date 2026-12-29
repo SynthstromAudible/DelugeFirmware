@@ -59,6 +59,7 @@
 #include <algorithm>
 #include <cstring>
 #include <new>
+#include <utility>
 
 extern "C" {
 #include "RZA1/mtu/mtu.h"
@@ -276,7 +277,7 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 	for (int32_t s = 0; s < util::to_underlying(kFirstLocalSource); s++) {
 		sourceValues[s] = sound.globalSourceValues[s];
 	}
-	patcher.performInitialPatching(sound, *paramManager);
+	patcher.performInitialPatching(sound, *paramManager, &sound.unpatchedVoiceValues);
 
 	// Setup and render envelopes - again. Because they're local params (since mid-late 2017), we really need to render
 	// them *after* initial patching is performed.
@@ -900,13 +901,15 @@ bool Voice::hpfIsOpen() const {
 // Returns false if became inactive and needs unassigning
 [[gnu::hot]] bool Voice::render(ModelStackWithSoundFlags* modelStack, int32_t* soundBuffer, int32_t numSamples,
                                 bool soundRenderingInStereo, bool applyingPanAtVoiceLevel, uint32_t sourcesChanged,
-                                bool doLPF, bool doHPF, int32_t externalPitchAdjust) {
+                                bool doLPF, bool doHPF, int32_t externalPitchAdjust, SharedPatching* shared) {
 	// we spread out over a render cycle - allocating and starting the voice takes more time than rendering it so this
 	// avoids the cpu spike at note on
 	if (justCreated == false) {
 		justCreated = true;
+		sourcesMissed = sourcesChanged;
 		return true;
 	}
+	sourcesChanged |= std::exchange(sourcesMissed, 0);
 	GeneralMemoryAllocator::get().checkStack("Voice::render");
 
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;
@@ -1004,7 +1007,7 @@ bool Voice::hpfIsOpen() const {
 		for (int32_t s = 0; s < util::to_underlying(kFirstLocalSource); s++) {
 			sourceValues[s] = sound.globalSourceValues[s];
 		}
-		patcher.performPatching(sourcesChanged, sound, *paramManager);
+		patcher.performPatching(sourcesChanged, sound, *paramManager, shared);
 	}
 
 	// Sort out pitch

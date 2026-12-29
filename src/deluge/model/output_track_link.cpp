@@ -432,8 +432,8 @@ private:
 			    }
 			    uint8_t c = cables->getPatchCableIndex(source, destination);
 			    if (c != 255 && cables->patchCables[c].polarity != state->polarity) {
-				    // Rendering reads the polarity directly, so no patching setup is needed, but an active clip's
-				    // sound recalculates its patching to the route.
+				    // Setting the polarity updates what rendering reads, so no patching setup is needed, but an active
+				    // clip's sound recalculates its patching to the route.
 				    cables->patchCables[c].polarity = state->polarity;
 				    patching_changed = true;
 			    }
@@ -594,7 +594,7 @@ PLACE_SDRAM_TEXT bool bindUnboundPresetValues(Output* output, Song* song, ModCon
 	    true);
 	return error == Error::NONE;
 }
-// Gives a route its polarity, if the set has it and its source has one. Rendering reads the polarity directly, so no
+// Gives a route its polarity, if the set has it and its source has one. Setting it updates what rendering reads, so no
 // patching setup is needed.
 PLACE_SDRAM_TEXT void setRoutePolarity(PatchCableSet* cables, int32_t id, Polarity polarity) {
 	PatchSource source = PatchSource::NOT_AVAILABLE;

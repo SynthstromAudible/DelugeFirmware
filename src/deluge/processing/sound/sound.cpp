@@ -1719,7 +1719,7 @@ void Sound::updateLiveNoteLocks(uint16_t tag, int32_t param, int32_t value, Mode
 	for (const ActiveVoice& voice : voices_) {
 		if (voice->noteLocks.liveEditTag == tag && voice->noteLocks.set(param, value)) {
 			voicesMayHaveNoteLocks = true;
-			voice->patcher.performInitialPatching(*this, *modelStack->paramManager);
+			voice->patcher.performInitialPatching(*this, *modelStack->paramManager, &unpatchedVoiceValues);
 			if (volume) {
 				voice->calculatePhaseIncrements(modelStack);
 			}
@@ -1779,7 +1779,7 @@ void Sound::noteOnPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t 
 		// The new note's parameter locks (or lack of them) take over the gliding voice
 		if (legatoVoice.noteLocks.takePending()) [[unlikely]] {
 			voicesMayHaveNoteLocks = true;
-			legatoVoice.patcher.performInitialPatching(*this, *modelStack->paramManager);
+			legatoVoice.patcher.performInitialPatching(*this, *modelStack->paramManager, &unpatchedVoiceValues);
 		}
 		legatoVoice.changeNoteCode(modelStack, noteCodePreArp, noteCodePostArp, fromMIDIChannel, mpeValues);
 	}
@@ -2846,6 +2846,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		    [[likely]] {
 			volumesOn = kVolumesKnown | (patchedOn / VOLUMES_ON & kVolumeBits);
 		}
+		SharedPatching shared_patching;
+		SharedPatching* shared = (voices_.size() > 1) ? &shared_patching : nullptr;
 		for (auto it = voices_.begin(); it != voices_.end();) {
 			ActiveVoice& voice = *it;
 
@@ -2860,7 +2862,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 			bool stillGoing = voice->render(modelStackWithSoundFlags, sound_voices.data(), sound_voices.size(),
 			                                voice_rendered_in_stereo, applyingPanAtVoiceLevel, sourcesChanged, voiceLPF,
-			                                voiceHPF, pitchAdjust);
+			                                voiceHPF, pitchAdjust, shared);
 			if (!stillGoing) {
 				this->checkVoiceExists(voice, "E201");
 				this->freeActiveVoice(voice, modelStackWithSoundFlags, false);

@@ -43,6 +43,37 @@ struct Destination {
 	uint8_t endCable;
 };
 
+/// What rendering needs of a cable besides its strength, packed so that eight cables share a cache line.
+struct CableRoute {
+	PatchSource source;
+	SourceForm form;
+	uint8_t rangeSlot;
+	uint8_t unused;
+};
+
+/// For some params, we square the cable strength, to make it slope up more slowly at first, so we have access to small
+/// effects as well as big
+[[gnu::always_inline]] constexpr bool hasSquaredCableStrength(int32_t p) {
+	namespace params = deluge::modulation::params;
+	return (p >= params::LOCAL_PITCH_ADJUST && p <= params::LOCAL_MODULATOR_1_PITCH_ADJUST)
+	       || p == params::GLOBAL_DELAY_RATE;
+}
+
+/// A cable's strength to a param hasSquaredCableStrength() is true of
+[[gnu::always_inline]] inline int32_t squaredCableStrength(int32_t amount, int32_t p, PatchSource from) {
+	int32_t output = (amount >> 15) * (amount >> 16);
+	if (amount < 0) {
+		output = -output;
+	}
+	if (p == deluge::modulation::params::LOCAL_PITCH_ADJUST) {
+		// If patching to master pitch, adjust range so that, on max range, the velocity-editing steps correspond with
+		// whole semitones. Otherwise, divide by square root of 2, which gives us 3 octaves of shifting rather than 4.
+		output = multiply_32x32_rshift32_rounded(output, (from == PatchSource::VELOCITY) ? 1431655765 : 1518500250)
+		         << 1;
+	}
+	return output;
+}
+
 class PatchCableSet;
 
 // Destination tables reserved ahead for the patch cable sets an operation will add routes to or delete routes from,
@@ -112,12 +143,16 @@ public:
 	// False if the route is still there, without memory to rebuild the patching.
 	bool deleteRoute(ModelStackWithParamCollection const* modelStack, int32_t paramId);
 	bool patchCableIsUsable(uint8_t c, ModelStackWithThreeMainThings const* modelStack);
-	int32_t getModifiedPatchCableAmount(int32_t c, int32_t p);
-	// The strength rendering uses: one load while no value has changed outside playback.
-	[[nodiscard]] int32_t getStrengthForRender(int32_t c) const {
+	int32_t getModifiedPatchCableAmount(int32_t c, int32_t p) const;
+	// Bring the strengths and routes rendering uses up to date: one compare while no value has changed outside
+	// playback.
+	[[gnu::always_inline]] void resolveForRender() const {
 		if (resolvedVersion_ != parameter_value_epoch) [[unlikely]] {
 			refreshResolved();
 		}
+	}
+	// The strength rendering uses. Call resolveForRender() first.
+	[[gnu::always_inline]] [[nodiscard]] int32_t resolvedStrength(int32_t c) const {
 #ifdef PARAMETER_RESOLVED_VERIFY
 		parameterVerifyReads = parameterVerifyReads + 1;
 		// A held ramp is left held, as in verifyRenderValue().
@@ -131,6 +166,25 @@ public:
 		}
 #endif
 		return std::clamp(resolvedStrengths_[c], -PatchCable::kMaxStrength, PatchCable::kMaxStrength);
+	}
+	// Likewise the cable's route
+	[[gnu::always_inline]] [[nodiscard]] CableRoute resolvedRoute(int32_t c) const {
+#ifdef PARAMETER_RESOLVED_VERIFY
+		CableRoute const& route = resolvedRoutes_[c];
+		PatchCable const& cable = patchCables[c];
+		if (route.source != cable.from || route.form != cable.sourceForm() || route.rangeSlot != cable.rangeSlot) {
+			parameterVerifyMismatches = parameterVerifyMismatches + 1;
+			parameterVerifyLastMismatch = 0x80000000U | static_cast<uint32_t>(c);
+		}
+#endif
+		return resolvedRoutes_[c];
+	}
+	// Likewise, a bit per cable: whether it's PatchCable::isAdditiveUnipolar(), and whether another controls its depth
+	[[nodiscard]] uint32_t resolvedAdditiveUnipolar() const { return resolvedAdditiveUnipolar_; }
+	[[nodiscard]] uint32_t resolvedDepthControlled() const { return resolvedDepthControlled_; }
+	[[nodiscard]] int32_t getStrengthForRender(int32_t c) const {
+		resolveForRender();
+		return resolvedStrength(c);
 	}
 	void removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p);
 	bool isSourcePatchedToSomething(PatchSource s);
@@ -166,7 +220,11 @@ public:
 	void convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength);
 	/// Whether a unipolar cable adds to param p, so it can rise above its knob: a param whose knob is at its minimum
 	/// can still be heard. Counts every cable, usable or not and whatever its amount, so it can decide usability.
-	bool hasAdditiveUnipolarCableTo(int32_t p) const;
+	/// Voices ask every render about whatever is turned off.
+	[[nodiscard]] bool hasAdditiveUnipolarCableTo(int32_t p) const {
+		resolveForRender();
+		return ((resolvedAdditiveUnipolarParams_ >> p) & 1) != 0;
+	}
 	/// A legacy unipolar cable's amount to param p, converted, for a knob at knobValue (ignoring automation)
 	static int32_t convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue);
 	/// Marks unipolar cables from firstCable on as legacy, for default cables whose amounts are in the old maths.
@@ -223,6 +281,12 @@ private:
 	// Unclamped cable strengths, refreshed whenever the value version moves; playback
 	// loops keep the cables they advance up to date.
 	mutable std::array<int32_t, kMaxNumPatchCables> resolvedStrengths_{};
+	// What else rendering needs of each cable, refreshed along with the strengths.
+	mutable std::array<CableRoute, kMaxNumPatchCables> resolvedRoutes_{};
+	static_assert(kMaxNumPatchCables <= 32);
+	mutable uint32_t resolvedAdditiveUnipolar_ = 0;
+	mutable uint32_t resolvedDepthControlled_ = 0;
+	mutable uint64_t resolvedAdditiveUnipolarParams_ = 0; // A bit for each param one goes to, not another's depth
 	mutable uint32_t resolvedVersion_ = 0;
 	uint32_t tickedBaselineEpoch_ = 0;
 	const PatchCablePresetValues* presetValues_ = nullptr;
