@@ -59,6 +59,7 @@
 #include <algorithm>
 #include <cstring>
 #include <new>
+#include <utility>
 
 extern "C" {
 #include "RZA1/mtu/mtu.h"
@@ -905,8 +906,10 @@ bool Voice::hpfIsOpen() const {
 	// avoids the cpu spike at note on
 	if (justCreated == false) {
 		justCreated = true;
+		sourcesMissed = sourcesChanged;
 		return true;
 	}
+	sourcesChanged |= std::exchange(sourcesMissed, 0);
 	GeneralMemoryAllocator::get().checkStack("Voice::render");
 
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;

@@ -101,6 +101,8 @@ public:
 	int32_t overrideAmplitudeEnvelopeReleaseRate;
 
 	bool justCreated{false};
+	/// The sources changed in the render the voice sat out when created, still to be patched
+	uint32_t sourcesMissed{0};
 
 	/// Parameter locks of the note this voice is playing. Read by `patcher`.
 	VoiceNoteLocks noteLocks;

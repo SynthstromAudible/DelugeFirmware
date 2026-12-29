@@ -5,11 +5,14 @@
 #include "instruments.h"
 #include "model/voice/voice.h"
 #include "modulation/patch/unipolar_cable.h"
+#include "processing/engines/audio_engine.h"
 #include "util/functions.h"
 #include "util/lookuptables/lookuptables.h"
+#include <algorithm>
 #include <array>
 #include <limits>
 #include <random>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -449,4 +452,90 @@ TEST(PatcherTests, ExpTotalsSaturate) {
 	}
 	voice->~Voice();
 	delugeDealloc(voice);
+}
+
+// Notes started at any time and played through Sound::render(), with square LFOs, which change all at once and then
+// hold. A note starting as one changes has to hear of it, and voices only share what this render worked out.
+TEST(PatcherTests, RenderedVoicesMatchThePlainVersion) {
+	{
+		Instruments world;
+		Random random;
+		Sound& sound = *world.synth;
+		ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+		PatchedParamSet& preset = *manager.getPatchedParamSet();
+		PatchCableSet& cables = *manager.getPatchCableSet();
+		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+		auto* stack = world.stack(memory)
+		                  ->addTimelineCounter(world.synth_clip)
+		                  ->addOtherTwoThingsButNoNoteRow(world.synth, &manager);
+		preset.params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(kMax);
+		for (auto [lfo, rate] :
+		     {std::pair{LFO1_ID, params::GLOBAL_LFO_FREQ_1}, std::pair{LFO3_ID, params::GLOBAL_LFO_FREQ_2}}) {
+			sound.lfoConfig[lfo].waveType = LFOType::SQUARE;
+			sound.lfoConfig[lfo].syncLevel = SYNC_LEVEL_NONE;
+			preset.params[rate].setCurrentValueBasicForSetup(0x60000000);
+		}
+		constexpr std::array<int32_t, 5> kParams = {params::LOCAL_PITCH_ADJUST, params::LOCAL_LPF_FREQ,
+		                                            params::LOCAL_PAN, params::LOCAL_OSC_A_PHASE_WIDTH,
+		                                            params::LOCAL_LPF_RESONANCE};
+		constexpr std::array<PatchSource, 5> kSources = {PatchSource::LFO_GLOBAL_1, PatchSource::LFO_GLOBAL_2,
+		                                                 PatchSource::ENVELOPE_1, PatchSource::VELOCITY,
+		                                                 PatchSource::NOTE};
+		int32_t flips = 0;
+		int32_t checked = 0;
+		int32_t wrong = 0; // Counted, as a failure while voices play would leave them behind
+		for (int32_t patch = 0; patch < 30; patch++) {
+			cables.numPatchCables = 0;
+			for (int32_t p : kParams) {
+				for (PatchSource source : kSources) {
+					if (random.below(3) == 0) {
+						PatchCable& cable = cables.patchCables[cables.numPatchCables++];
+						cable.setup(source, p, random.strength() >> 2);
+						cable.polarity = random.polarity();
+					}
+				}
+			}
+			CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
+			sound.patcher.performInitialPatching(sound, manager);
+			for (int32_t render = 0; render < 300; render++) {
+				if (random.below(20) == 0) {
+					sound.killAllVoices();
+				}
+				if (random.below(3) == 0 && sound.voices().size() < 4) {
+					std::array<int16_t, kNumExpressionDimensions> mpe{};
+					const int32_t note = 40 + random.below(40);
+					sound.noteOnPostArpeggiator(stack->addSoundFlags(), note, note, 1 + random.below(127), mpe.data(),
+					                            0, 0, 0);
+				}
+				const int32_t lfo = sound.globalSourceValues[0];
+				std::vector<Voice*> rendering; // All but new ones, which sit this one out
+				for (auto const& voice : sound.voices()) {
+					if (voice->justCreated) {
+						rendering.push_back(voice.get());
+					}
+				}
+				std::array<StereoSample, 64> output{};
+				std::array<int32_t, 64> reverb{};
+				sound.render(stack, output, reverb.data(), 0);
+				flips += sound.globalSourceValues[0] != lfo;
+				for (auto const& voice : sound.voices()) {
+					if (std::ranges::find(rendering, voice.get()) == rendering.end()) {
+						continue;
+					}
+					auto sources = voice->sourceValues;
+					std::ranges::copy(sound.globalSourceValues, sources.begin());
+					PlainPatcher plain{cables, manager, sources};
+					for (int32_t p : kParams) {
+						wrong += plain.finalValue(p) != voice->paramFinalValues[p];
+						checked++;
+					}
+				}
+			}
+			sound.killAllVoices();
+		}
+		LONGS_EQUAL(0, wrong);
+		CHECK(flips > 100);
+		CHECK(checked > 10000);
+	}
+	AudioEngine::VoicePool::get().clear(); // Its storage is made with its first voice, and kept
 }
