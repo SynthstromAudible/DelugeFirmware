@@ -2,7 +2,7 @@
 /// @brief The schema's descriptors: how a record's fields are found, written and read.
 ///
 /// A descriptor names its members through small accessor functions over `void*`, so that one copy of the walk serves
-/// every record type; the typed builders in fields.h make them, and Schema<R> keeps a record's type beside its
+/// every record type; the typed builders in :fields make them, and Schema<R> keeps a record's type beside its
 /// descriptor.
 export module deluge.serialization.schema:descriptor;
 
@@ -124,7 +124,7 @@ enum class PluginRead : uint8_t {
 	Bad,     ///< the node is not a plugin node: BadPluginState
 };
 
-/// @brief How a plugin's state member is written and read, as a node (plugin_node.h).
+/// @brief How a plugin's state member is written and read, as a node (:plugin_node).
 struct PluginOps {
 	std::string_view name; ///< what the schema lock records
 	uint32_t version;      ///< the node version it writes
@@ -185,7 +185,7 @@ struct KeyIndex {
 struct RecordDesc {
 	std::string_view name;
 	std::span<const FieldDesc> fields;
-	std::span<const KeyIndex> by_key; ///< each field's key and index, sorted by key (fields.h builds it)
+	std::span<const KeyIndex> by_key; ///< each field's key and index, sorted by key (:fields builds it)
 	/// Its kept unknown keys; null for a closed record, which drops them.
 	const Extras* (*extras)(const void* record) = nullptr;
 	Extras* (*extras_mut)(void* record) = nullptr;

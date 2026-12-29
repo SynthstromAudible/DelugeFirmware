@@ -16,13 +16,14 @@ Modules:
 
 Legacy headers, each marked with the step that removes it: `parse_xml.h` and `tree.h` (main's XML and the helpers over
 a parsed tree, B); `parse_json.h`, `write_json.h` and, in `schema/`, `value_reader.h`, `value_writer.h` and
-`value_codec.h` (the whole-document tree the device loads and saves through, C). They import the modules; no module
-unit names them, so B and C delete files nothing in the core depends on.
+`value_codec.h` (the whole-document tree the device loads and saves through, C). They import the modules; no unit of
+the modules names them, so B and C delete files nothing in the core depends on.
 
 Rules:
 - Include only `base/contract/` and `base/text/` beside the standard library (`scripts/layers.toml`): serialization
   is vocabulary and knows no model, plugin or storage type.
-- No module unit includes a legacy header (`serialization-modules-no-legacy`). The one exception is the walk's
-  tree-form plugin read (removed by C), in `schema/traversal.cpp` and `schema/plugin_node.cpp`, which keep
-  `value_reader.h` and nothing else (`serialization-walk-tree-form-only`).
+- No unit of the modules includes a legacy header, directly or through another header
+  (`serialization-modules-no-legacy`). The one exception is the walk's tree-form plugin read (removed by C), in
+  `schema/traversal.cpp` and `schema/plugin_node.cpp`, which keep `value_reader.h` and nothing else
+  (`serialization-walk-tree-form-only`).
 - `parse_xml` reads main's XML only until the firmware writes and reads the clean format alone; new formats are JSON.

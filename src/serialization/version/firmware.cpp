@@ -12,5 +12,5 @@ FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {
 	if (!parse_result) {
 		return {Type::Unknown, SemVer{}};
 	}
-	return FirmwareVersion{type, parse_result.value()};
+	return FirmwareVersion{type, *parse_result};
 }

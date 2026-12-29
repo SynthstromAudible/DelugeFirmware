@@ -34,6 +34,7 @@ import deluge.serialization.value;
 #include <utility>
 #include <vector>
 
+#include "support/spec_main.h"
 #include <cppspec.hpp>
 
 using deluge::serialization::test::allocations;
@@ -190,6 +191,16 @@ describe plugin_node("a plugin node in stream", ${
 		        std::unexpected(LoadError{LoadError::Kind::BadPluginState, "node"})});
 	});
 
+	it("passes on an error in its entries, at its path", _ {
+		const Read read = read_node(json(R"({"version": 2, "tickMagnitude": 0, "entries": {"x": "four"}})"), "node");
+		expect(read.outcome).to_equal(std::expected<PluginOutcome, LoadError>{
+		    std::unexpected(LoadError{LoadError::Kind::WrongType, "node/entries/x"})});
+	});
+});
+// clang-format on
+
+// clang-format off
+describe plugin_node_tree("a plugin node read from a tree", ${
 	it("reads a tree's version and tick magnitude as decimal text, text that does not parse as 0", _ {
 		const Value node = json(R"({"version": "2", "tickMagnitude": "three", "entries": {"x": 4}})");
 		const std::optional<PluginNode> read = read_plugin_node(node);
@@ -199,13 +210,7 @@ describe plugin_node("a plugin node in stream", ${
 		    .not_().to_have_value();
 		expect(read_plugin_node(json(R"({"tickMagnitude": 3, "entries": {"x": 4}})"))).not_().to_have_value();
 	});
-
-	it("passes on an error in its entries, at its path", _ {
-		const Read read = read_node(json(R"({"version": 2, "tickMagnitude": 0, "entries": {"x": "four"}})"), "node");
-		expect(read.outcome).to_equal(std::expected<PluginOutcome, LoadError>{
-		    std::unexpected(LoadError{LoadError::Kind::WrongType, "node/entries/x"})});
-	});
 });
 // clang-format on
 
-CPPSPEC_SPEC(plugin_node);
+DELUGE_SPEC(plugin_node_spec, plugin_node, plugin_node_tree)

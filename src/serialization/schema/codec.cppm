@@ -13,7 +13,7 @@ import :writer;
 
 using namespace deluge::site::literals;
 
-export namespace deluge::serialization::schema {
+namespace deluge::serialization::schema::detail {
 
 /// @brief Write @p record through @p out on the walk @p context: what every entry point that writes does.
 template <typename R>
@@ -31,6 +31,10 @@ template <typename R>
 	return Loaded<R>{std::move(onto), std::move(context).take_report()};
 }
 
+} // namespace deluge::serialization::schema::detail
+
+export namespace deluge::serialization::schema {
+
 /// @brief Write @p record through @p out, a schema that needs no caller context.
 /// @param schema The record's schema.
 /// @param record The record.
@@ -41,14 +45,14 @@ void encode(Schema<R> schema, const R& record, Writer& out) {
 		deluge::contract::audit(!needs_caller(*schema.desc),
 		                        "a schema that needs a caller context is encoded through one"_f);
 	}
-	encode_in(schema, record, out, WalkContext{});
+	detail::encode_in(schema, record, out, WalkContext{});
 }
 
 /// @brief Write @p record through @p out, its codecs and plugins reading @p caller.
 template <typename R, typename C>
 requires(!std::derived_from<C, Writer>)
 void encode(Schema<R> schema, const R& record, Writer& out, const C& caller) {
-	encode_in(schema, record, out, WalkContext{caller});
+	detail::encode_in(schema, record, out, WalkContext{caller});
 }
 
 /// @brief Read a record of @p schema from @p in onto @p onto.
@@ -58,14 +62,14 @@ void encode(Schema<R> schema, const R& record, Writer& out, const C& caller) {
 /// @return The record and what its decode did, or the error that stopped it.
 template <typename R>
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, Reader& in, R onto = R{}) {
-	return decode_in(schema, in, WalkContext{}, std::move(onto));
+	return detail::decode_in(schema, in, WalkContext{}, std::move(onto));
 }
 
 /// @brief Read a record of @p schema from @p in onto @p onto, its codecs and plugins reading @p caller.
 template <typename R, typename C>
 requires(!std::same_as<C, R>)
 [[nodiscard]] std::expected<Loaded<R>, LoadError> decode(Schema<R> schema, Reader& in, const C& caller, R onto = R{}) {
-	return decode_in(schema, in, WalkContext{caller}, std::move(onto));
+	return detail::decode_in(schema, in, WalkContext{caller}, std::move(onto));
 }
 
 } // namespace deluge::serialization::schema

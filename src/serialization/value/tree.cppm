@@ -172,7 +172,7 @@ private:
 	/// What a scalar is.
 	enum class Category : uint8_t { Null, Bool, Number, Text };
 
-	Value(std::string text, Category category) : data_(std::move(text)), category_(category) {}
+	constexpr Value(std::string text, Category category) : data_(std::move(text)), category_(category) {}
 	/// @brief Whether this and @p other are both text, both numbers, or both literals.
 	[[nodiscard]] constexpr bool same_category(const Value& other) const {
 		const auto literal = [](Category c) { return c == Category::Null || c == Category::Bool; };

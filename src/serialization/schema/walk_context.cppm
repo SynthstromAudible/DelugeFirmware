@@ -103,11 +103,11 @@ private:
 	/// below it and an encode, which takes none, nothing at all.
 	static constexpr std::size_t kDepth = 16;
 
-	constexpr void push(const Step& step) {
+	constexpr void push(Step step) {
 		if (path_.capacity() == 0) {
 			path_.reserve(kDepth);
 		}
-		path_.push_back(step);
+		path_.push_back(std::move(step));
 	}
 
 	std::vector<Step> path_;
