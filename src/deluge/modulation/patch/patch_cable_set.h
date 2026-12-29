@@ -135,7 +135,7 @@ public:
 	void removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p);
 	bool isSourcePatchedToSomething(PatchSource s);
 	bool isSourcePatchedToSomethingManuallyCheckCables(PatchSource s);
-	bool doesParamHaveSomethingPatchedToIt(int32_t p);
+	bool doesParamHaveSomethingPatchedToIt(int32_t p) const { return ((patchedParams_ >> p) & 1) != 0; }
 
 	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override;
 	void clipValueChanged(ModelStackWithAutoParam const* modelStack) override;
@@ -201,12 +201,14 @@ public:
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCH_CABLE; }
 
 	uint32_t sourcesPatchedToAnything[2]; // Only valid after setupPatching()
+	uint64_t patchedParams_ = 0; // A bit for each param in destinations, not counting cables to another's depth
 
-	PatchCable patchCables[kMaxNumPatchCables]; // TODO: store these in dynamic memory.
-	uint8_t numUsablePatchCables;
+	uint8_t numUsablePatchCables; // Ahead of the cables, with what else is read every render
 	uint8_t numPatchCables;
 
 	Destination* destinations[2];
+
+	PatchCable patchCables[kMaxNumPatchCables]; // TODO: store these in dynamic memory.
 
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override { return true; };
 

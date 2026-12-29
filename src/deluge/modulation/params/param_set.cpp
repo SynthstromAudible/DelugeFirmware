@@ -73,6 +73,7 @@ PLACE_SDRAM_TEXT void ParamSet::bindPresetValues(const int32_t* values) const {
 
 void refreshRenderValues(const ParamCollectionSummary& summary) {
 	static_cast<const ParamSet*>(summary.paramCollection)->renderSource(summary).refresh();
+	summary.paramCollection->noteValues(0);
 }
 
 #ifdef PARAMETER_RESOLVED_VERIFY

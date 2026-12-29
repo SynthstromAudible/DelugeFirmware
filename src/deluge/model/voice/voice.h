@@ -122,6 +122,11 @@ public:
 	void randomizeOscPhases(const Sound& sound);
 	void changeNoteCode(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBeforeArpeggiation,
 	                    int32_t newNoteCodeAfterArpeggiation, int32_t newInputMIDIChannel, const int16_t* newMPEValues);
+	/// Whether a 12dB or 24dB ladder low-pass is so far open, with so little resonance, that its gain can stand in for
+	/// it
+	[[nodiscard]] bool lpfIsOpen() const;
+	/// Whether the high-pass's cutoff is at its bottom, with no morph
+	[[nodiscard]] bool hpfIsOpen() const;
 	bool hasReleaseStage();
 	void unassignStuff(bool deletingSong);
 	[[nodiscard]] uint32_t getPriorityRating() const;
