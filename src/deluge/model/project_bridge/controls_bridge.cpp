@@ -402,7 +402,7 @@ namespace {
 /// A sound element's instrument, read onto a new synth's state as a load reads it: a new sound's state follows the song
 /// of @p tick_magnitude (its delay and sidechain sync), and a file that leaves those out keeps them.
 deluge::plugin::StateHandle decodeInstrument(const deluge::serialization::Value& element, int32_t tick_magnitude,
-                                             const FirmwareVersion& firmware) {
+                                             const serialization::version::FirmwareVersion& firmware) {
 	deluge::instruments::classic::SoundState state = deluge::instruments::classic::with_song_defaults(
 	    deluge::instruments::classic::SoundState{}, deluge::model::songDefaults(tick_magnitude));
 	(void)readSoundElement(element, state, tick_magnitude, firmware);

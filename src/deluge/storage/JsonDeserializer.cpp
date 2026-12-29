@@ -53,7 +53,8 @@ void JsonDeserializer::reset() {
 		fileReadBufferCurrentPos = Cluster::size;
 		currentReadBufferEndPos = Cluster::size;
 	}
-	song_firmware_version = FirmwareVersion{FirmwareVersion::Type::Official, {}};
+	song_firmware_version = deluge::serialization::version::FirmwareVersion{
+	    deluge::serialization::version::FirmwareVersion::Type::Official, {}};
 
 	objectDepth = 0;
 	arrayDepth = 0;
@@ -572,13 +573,13 @@ Error JsonDeserializer::tryReadingFirmwareTagFromFile(char const* tagName, bool 
 
 	if (!strcmp(tagName, "firmwareVersion")) {
 		char const* firmware_version_string = readTagOrAttributeValue();
-		song_firmware_version = FirmwareVersion::parse(firmware_version_string);
+		song_firmware_version = deluge::serialization::version::FirmwareVersion::parse(firmware_version_string);
 	}
 
 	// If this tag doesn't exist, it's from old firmware so is ok
 	else if (!strcmp(tagName, "earliestCompatibleFirmware")) {
 		char const* firmware_version_string = readTagOrAttributeValue();
-		auto earliestFirmware = FirmwareVersion::parse(firmware_version_string);
+		auto earliestFirmware = deluge::serialization::version::FirmwareVersion::parse(firmware_version_string);
 		if (earliestFirmware > current_firmware_version() && !ignoreIncorrectFirmware) {
 			closeWriter();
 			return Error::FILE_FIRMWARE_VERSION_TOO_NEW;

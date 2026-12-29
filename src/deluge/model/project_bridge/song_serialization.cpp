@@ -154,7 +154,8 @@ bool isUpstreamLayeredSong(Deserializer& in, const deluge::serialization::Value&
 		return false;
 	}
 	const std::string* earliest = deluge::serialization::text_of(songNode.find("earliestCompatibleFirmware"));
-	return earliest != nullptr && FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
+	return earliest != nullptr
+	       && serialization::version::FirmwareVersion::parse(*earliest) >= deluge::project::kUpstreamLayersFirmware;
 }
 
 } // namespace

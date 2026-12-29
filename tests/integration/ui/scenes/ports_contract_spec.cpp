@@ -148,9 +148,10 @@ namespace {
 
 /// What a host test build's UI shows: the release version, and the fixed identity every host build but the emulator
 /// reports (commit "test", clean).
-const deluge::serialization::DisplayVersion kTestFirmwareVersion =
-    deluge::serialization::display_version(deluge::serialization::kReleaseVersion, deluge::serialization::kPrerelease,
-	                                       deluge::serialization::kIsRelease, "test", false);
+const deluge::serialization::version::DisplayVersion kTestFirmwareVersion =
+    deluge::serialization::version::display_version(deluge::serialization::kReleaseVersion,
+	                                                deluge::serialization::kPrerelease,
+	                                                deluge::serialization::kIsRelease, "test", false);
 
 constexpr size_t kClusterSize = 32768;
 constexpr int32_t kNumClusters = 32;

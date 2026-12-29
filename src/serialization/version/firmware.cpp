@@ -2,6 +2,8 @@ module deluge.serialization.version;
 
 import std;
 
+namespace deluge::serialization::version {
+
 FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {
 	const bool community = version_string.starts_with('c');
 	const Type type = community ? Type::Community : Type::Official;
@@ -14,3 +16,5 @@ FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {
 	}
 	return FirmwareVersion{type, *parse_result};
 }
+
+} // namespace deluge::serialization::version
