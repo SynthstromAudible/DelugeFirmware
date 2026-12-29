@@ -107,9 +107,12 @@ int32_t g_editDepth = 0;
 #endif
 
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
-/// The outermost held edit on the interaction tier: the site it is timed under, and when it began.
+/// The outermost held edit on the interaction tier: the site it is timed under (a record edit's with the source line
+/// that opened it), and when it began.
 struct HeldEdit {
 	const char* site{nullptr};
+	const char* file{nullptr};
+	uint32_t line{0};
 	uint64_t startUs{0};
 };
 HeldEdit g_heldEdit{};
@@ -129,7 +132,8 @@ const char* span_site(deluge::project::ModelEdit kind) {
 
 } // namespace
 
-extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
+extern "C" bool deluge_model_edit_enter(uint8_t kind, [[maybe_unused]] const char* file,
+                                        [[maybe_unused]] uint32_t line) noexcept {
 	g_editDepth++;
 	if (!deluge::bridge::holdsRender(static_cast<deluge::project::ModelEdit>(kind))) {
 		return false;
@@ -140,7 +144,11 @@ extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
 		g_editsHeld.fetch_add(1, std::memory_order_relaxed);
 	}
 	if (entered && deluge_audio_excluded_depth() == 1 && deluge_tier_current() == DELUGE_TIER_INTERACTION) {
-		g_heldEdit = {.site = span_site(static_cast<deluge::project::ModelEdit>(kind)),
+		const auto edit = static_cast<deluge::project::ModelEdit>(kind);
+		const bool sited = edit == deluge::project::ModelEdit::Records && file != nullptr;
+		g_heldEdit = {.site = span_site(edit),
+		              .file = sited ? file : nullptr,
+		              .line = sited ? line : 0,
 		              .startUs = deluge::playback::MaskedSpan::nowUs()};
 	}
 #else
@@ -154,7 +162,8 @@ extern "C" void deluge_model_edit_exit(bool entered) noexcept {
 	// Timed inside the hold, so the span counts no render block run as it lifts.
 	if (entered && deluge_audio_excluded_depth() == 1 && g_heldEdit.site != nullptr) {
 		deluge::playback::MaskedSpan::record(
-		    g_heldEdit.site, static_cast<uint32_t>(deluge::playback::MaskedSpan::nowUs() - g_heldEdit.startUs));
+		    g_heldEdit.site, static_cast<uint32_t>(deluge::playback::MaskedSpan::nowUs() - g_heldEdit.startUs),
+		    g_heldEdit.file, g_heldEdit.line);
 		g_heldEdit = {};
 	}
 #endif

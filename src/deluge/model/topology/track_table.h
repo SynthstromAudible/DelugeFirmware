@@ -16,6 +16,7 @@
  */
 #pragma once
 
+#include "definitions.h"
 #include "libdeluge/system.h"
 #include "model/topology/instance_list.h"
 #include "model/topology/topology_snapshot.h"
@@ -186,15 +187,25 @@ void promote_incoming_tracks(const ::Song& song) noexcept;
 ///        store no longer holds. Nested operations publish once, at the outermost end; a write to a song that is not
 ///        current (a load) publishes nothing; at the outermost end each kit's drums are reconciled to its rows first
 ///        (model/instrument/kit_reconciler.h). An operation spans the write only: never a clip's or output's deletion,
-///        whose retire may wait on the render.
+///        whose retire may wait on the render. The outermost operation off the render is timed as a `record-op` span
+///        under the source line that opened it (playback::MaskedSpan, ALPHA builds and the host).
 class RecordOperation {
 public:
 	/// @brief Begins a write to @p song's instances.
 	/// @param song The song whose instances change.
-	explicit RecordOperation(::Song& song);
+	/// @param where The line that opens it, its span's site.
+	explicit RecordOperation(::Song& song, std::source_location where = std::source_location::current())
+	    : RecordOperation{&song, where} {}
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
-	explicit RecordOperation(::Song* song);
+	/// @param where The line that opens it, its span's site.
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	explicit RecordOperation(::Song* song, std::source_location where = std::source_location::current())
+	    : RecordOperation{song, where.file_name(), where.line()} {}
+#else
+	explicit RecordOperation(::Song* song, std::source_location /*where*/ = std::source_location::current())
+	    : RecordOperation{song, nullptr, 0} {}
+#endif
 	~RecordOperation();
 	RecordOperation(const RecordOperation&) = delete;
 	RecordOperation& operator=(const RecordOperation&) = delete;
@@ -202,8 +213,15 @@ public:
 	RecordOperation& operator=(RecordOperation&&) = delete;
 
 private:
+	RecordOperation(::Song* song, const char* file, uint32_t line);
+
 	AudioExcludedSection section_; ///< Released after the destructor's body has published.
 	::Song* song_;
+#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
+	const char* file_{nullptr}; ///< The site an outermost operation off the render is timed under; null for any other
+	uint32_t line_{0};
+	uint64_t startUs_{0};
+#endif
 };
 
 #ifdef DELUGE_HOST

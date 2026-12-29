@@ -30,6 +30,7 @@
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "ui/shell/shell.h"
@@ -273,6 +274,21 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (declined != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
+	// Each hold of the render the file made, under its site: the inventory later plans burn down (informational)
+	static const char* hold_id;
+	hold_id = id;
+	deluge::playback::MaskedSpan::forEachSite([](const deluge::playback::MaskedSpan::Site& site) {
+		if (site.file != nullptr) {
+			std::printf("HOLD-SITE %s site=%s at=%s:%u count=%u longest_us=%u\n", hold_id, site.name, site.file,
+			            static_cast<unsigned>(site.line), static_cast<unsigned>(site.count),
+			            static_cast<unsigned>(site.longestUs));
+		}
+		else {
+			std::printf("HOLD-SITE %s site=%s at=- count=%u longest_us=%u\n", hold_id, site.name,
+			            static_cast<unsigned>(site.count), static_cast<unsigned>(site.longestUs));
+		}
+	});
+	std::printf("HOLD-SITE-DROPPED %s n=%u\n", id, static_cast<unsigned>(deluge::playback::MaskedSpan::droppedSites()));
 	std::printf("SCENES-SPEC %s exit=%d\n", id, g_exit);
 	std::fflush(stdout);
 }

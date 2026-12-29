@@ -64,7 +64,7 @@ void deluge::project::test::free_held() {
 	}
 }
 
-extern "C" bool deluge_model_edit_enter(uint8_t kind) noexcept {
+extern "C" bool deluge_model_edit_enter(uint8_t kind, const char* /*file*/, uint32_t /*line*/) noexcept {
 	counts.last_kind = static_cast<deluge::project::ModelEdit>(kind);
 	counts.enters++;
 	counts.depth++;

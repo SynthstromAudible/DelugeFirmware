@@ -26,6 +26,7 @@
 #include "runtime/app_loop.h"
 
 import std.compat;
+import deluge.base.site;
 
 using namespace deluge::log::literals;
 using deluge::playback::playback_log;
@@ -95,11 +96,12 @@ MoveEffects::Scope::~Scope() {
 
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
 namespace {
-/// Sites measured, in the order first seen; a site past the room is not measured. All-zero at start: .sdram_bss.
-constexpr size_t kSpanSites = 48;
+/// Sites measured, in the order first seen; a span whose site finds no room is counted as dropped. All-zero at start:
+/// .sdram_bss.
 struct Spans {
-	std::array<MaskedSpan::Site, kSpanSites> sites;
+	std::array<MaskedSpan::Site, MaskedSpan::kSpanSites> sites;
 	size_t count;
+	uint32_t dropped;
 };
 PLACE_SDRAM_BSS Spans g_spans;
 
@@ -125,18 +127,43 @@ MaskedSpan::~MaskedSpan() {
 	}
 }
 
-void MaskedSpan::record(const char* site, uint32_t us) {
+namespace {
+/// A site's file as the report prints it: from its `src/` on (the build's own path is no part of it), and at most a
+/// log field's 64 bytes, its tail.
+std::string_view reportedFile(const char* file) {
+	std::string_view path{file};
+	if (const size_t src = path.find("src/"); src != std::string_view::npos) {
+		path.remove_prefix(src);
+	}
+	constexpr size_t kMaxBytes = 64;
+	return path.size() > kMaxBytes ? path.substr(path.size() - kMaxBytes) : path;
+}
+
+/// Whether two sites' files are the same: one string, or two copies of one path (each translation unit has its own).
+bool sameFile(const char* a, const char* b) {
+	return a == b || (a != nullptr && b != nullptr && std::string_view{a} == std::string_view{b});
+}
+} // namespace
+
+void MaskedSpan::record(const char* site, uint32_t us, const char* file, uint32_t line) {
 	for (size_t i = 0; i < g_spans.count; i++) {
 		MaskedSpan::Site& known = g_spans.sites[i];
-		if (known.name == site) {
+		if (known.name == site && known.line == line && sameFile(known.file, file)) {
 			known.longestUs = std::max(known.longestUs, us);
 			known.count++;
 			return;
 		}
 	}
 	if (g_spans.count < kSpanSites) {
-		g_spans.sites[g_spans.count++] = {.name = site, .longestUs = us, .count = 1};
+		g_spans.sites[g_spans.count++] = {.name = site, .file = file, .line = line, .longestUs = us, .count = 1};
 	}
+	else {
+		g_spans.dropped++;
+	}
+}
+
+uint32_t MaskedSpan::droppedSites() {
+	return g_spans.dropped;
 }
 
 uint64_t MaskedSpan::nowUs() {
@@ -151,9 +178,22 @@ void MaskedSpan::forEachSite(void (*visit)(const Site&)) {
 
 void MaskedSpan::report() {
 	forEachSite([](const Site& site) {
-		playback_log::info("PM-SPAN site={site} longest_us={longest_us} count={count}"_f, site.name,
-		                   static_cast<unsigned>(site.longestUs), static_cast<unsigned>(site.count));
+		if (site.file != nullptr) {
+			// A sited span is a record operation's or record hold's, whose names are short: the cap leaves the frame
+			// room
+			playback_log::info("PM-SPAN site={site} longest_us={longest_us} count={count} at={at}:{line}"_f,
+			                   deluge::site::capped<24>(site.name), static_cast<unsigned>(site.longestUs),
+			                   static_cast<unsigned>(site.count), deluge::site::capped<64>(reportedFile(site.file)),
+			                   static_cast<unsigned>(site.line));
+		}
+		else {
+			playback_log::info("PM-SPAN site={site} longest_us={longest_us} count={count}"_f, site.name,
+			                   static_cast<unsigned>(site.longestUs), static_cast<unsigned>(site.count));
+		}
 	});
+	if (g_spans.dropped != 0) {
+		playback_log::info("PM-SPAN-DROPPED n={n}"_f, static_cast<unsigned>(g_spans.dropped));
+	}
 #if ALPHA_OR_BETA_VERSION
 	playback_log::info("LANES-MEM bytes={bytes}"_f,
 	                   static_cast<unsigned>(deluge::modulation::publishedBytes.load(std::memory_order_relaxed)));

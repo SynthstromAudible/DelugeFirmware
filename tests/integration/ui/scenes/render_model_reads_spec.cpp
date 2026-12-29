@@ -47,7 +47,7 @@ namespace spec = deluge::ui::scenes::spec;
 
 namespace {
 
-/// How many spans @p site has recorded so far.
+/// How many spans the site @p site has recorded so far, over each source line it was opened at.
 uint32_t span_count(const char* site) {
 	static std::string_view wanted;
 	static uint32_t found;
@@ -55,7 +55,7 @@ uint32_t span_count(const char* site) {
 	found = 0;
 	deluge::playback::MaskedSpan::forEachSite([](const deluge::playback::MaskedSpan::Site& each) {
 		if (std::string_view{each.name} == wanted) {
-			found = each.count;
+			found += each.count;
 		}
 	});
 	return found;
