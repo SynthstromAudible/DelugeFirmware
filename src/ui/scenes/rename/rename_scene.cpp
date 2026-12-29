@@ -246,7 +246,7 @@ bool RenameScene::on_enter(const SceneId& id) {
 	// Unarm the blink: the first render arms it against that tick's clock, so the cursor is lit on
 	// the frame the editor opens -- `setupBlink(..., shouldBlinkImmediately = true)`
 	// (`QwertyUI::drawTextForOLEDEditing` in `origin/main:src/deluge/gui/ui/qwerty_ui.cpp`, and
-	// `hid/display/oled.cpp`).
+	// `origin/main:src/deluge/hid/display/oled.cpp`).
 	cursor_blink_ = deluge::ui::widgets::core::Blink{};
 	repeat_armed_ = false;
 	repeat_at_ms_ = 0;

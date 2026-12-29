@@ -53,7 +53,7 @@
 ///     which the host answers from the performance scene's mode, so the item and the view cannot disagree.
 ///  4. **The settings items that write flash notify the owner.** Each writes its DEVICE row through the device port,
 ///     whose store sets the flash setting and does the rest of the write: for the two screensaver items,
-///     `Screensaver::settingsChanged()`.
+///     `pushShellScreensaver()`.
 
 #include "board_layout.hpp"
 

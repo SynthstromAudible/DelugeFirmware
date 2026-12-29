@@ -6,7 +6,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/display/oled.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -73,8 +72,7 @@ public:
 	}
 
 	void arranger_tempo_readout(bool holding_instance_alone) override {
-		if (!deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kArranger) || holding_instance_alone
-		    || deluge::hid::display::OLED::isPermanentPopupPresent()) {
+		if (!deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kArranger) || holding_instance_alone) {
 			return;
 		}
 		if (const float tempo = playbackHandler.calculateBPMForDisplay(); std::abs(tempo - arranger_tempo_) > 0.5f) {

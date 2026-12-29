@@ -38,7 +38,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/set_mod_knob_mode.h"
@@ -49,7 +48,6 @@
 #include "modulation/automation/auto_param.h"
 #include "modulation/params/param.h"
 
-#include "support/popup_capture.h"
 #include "support/printers/param_address_printer.h"
 #include "support/song_fixture.h"
 
@@ -131,7 +129,6 @@ struct Rig {
 	Recording out;
 
 	Rig() {
-		display = &deluge::ui::scenes::spec::quiet_display();
 		deluge::test::make_current(f.song);
 		knobs.set_ports(&deluge::ports::host_ports());
 		knobs.set_model(&f.song->project);
@@ -147,7 +144,6 @@ struct Rig {
 			stack.pop(SceneKind::Null);
 		}
 		menu_scene().reset_process_state();
-		display = nullptr;
 		deluge::test::make_current(nullptr);
 	}
 

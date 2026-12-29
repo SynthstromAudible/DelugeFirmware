@@ -31,9 +31,6 @@ class SessionScene;
 }
 class Clip;
 class UI;
-namespace deluge::hid::display::oled_canvas {
-class Canvas;
-}
 namespace deluge::project {
 enum class SessionMacroKind : int8_t;
 }

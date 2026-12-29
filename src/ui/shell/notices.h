@@ -83,13 +83,13 @@ public:
 
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 	/// @brief Transparent on every surface: legacy draws a popup onto the image the UI beneath left
-	///        (`OLED::sendMainImage`, `hid/display/oled.cpp`), so around its window the screen
+	///        (`OLED::sendMainImage`, `origin/main:src/deluge/hid/display/oled.cpp`), so around its window the screen
 	///        still shows that UI, and the shell has to draw the scene below first.
 	bool oled_transparent(SurfaceRole role) const override;
 	/// @brief A grid overlay that paints nothing.
 	///
 	/// Legacy's popups, console lines and working animation are OLED-only: `sendMainImage`
-	/// composites them into the display image (`hid/display/oled.cpp`) and the pads carry
+	/// composites them into the display image (`origin/main:src/deluge/hid/display/oled.cpp`) and the pads carry
 	/// on rendering whatever view is underneath. This is how the shell says the same thing --
 	/// `Shell::render_grid` picks its base as the topmost scene that is *not* a grid overlay, so
 	/// without this a pushed notice would become the base, and (having no `render_grid` of its
@@ -108,9 +108,9 @@ public:
 
 private:
 	/// @brief `Framed` for every legacy `PopupType` except `NOTIFICATION` -- exactly
-	///        `OLED::setupPopup`'s own branch (`oled.cpp`: draws the rounded border unless
-	///        `type == PopupType::Notification`). `PopupStyle::Permanent` is never selected here:
-	///        it is `drawPermanentPopupLookingText`'s own, separate call path
+	///        `OLED::setupPopup`'s own branch (`origin/main:src/deluge/hid/display/oled.cpp`: draws the rounded border
+	///        unless `type == PopupType::Notification`). `PopupStyle::Permanent` is never selected here: it is
+	///        `drawPermanentPopupLookingText`'s own, separate call path
 	///        (`origin/main:src/deluge/gui/views/session_view.cpp`,
 	///        `origin/main:src/deluge/gui/views/automation_view.cpp`, `stem_export.cpp`), never reached through
 	///        `Notice`/ `notify_drain.cpp`, so a persistent (`timeout_ms == 0`) popup still draws `Framed`/
@@ -169,7 +169,7 @@ public:
 	/// @brief A grid overlay that paints nothing.
 	///
 	/// Legacy's popups, console lines and working animation are OLED-only: `sendMainImage`
-	/// composites them into the display image (`hid/display/oled.cpp`) and the pads carry
+	/// composites them into the display image (`origin/main:src/deluge/hid/display/oled.cpp`) and the pads carry
 	/// on rendering whatever view is underneath. This is how the shell says the same thing --
 	/// `Shell::render_grid` picks its base as the topmost scene that is *not* a grid overlay, so
 	/// without this a pushed notice would become the base, and (having no `render_grid` of its
@@ -241,7 +241,7 @@ public:
 	/// @brief A grid overlay that paints nothing.
 	///
 	/// Legacy's popups, console lines and working animation are OLED-only: `sendMainImage`
-	/// composites them into the display image (`hid/display/oled.cpp`) and the pads carry
+	/// composites them into the display image (`origin/main:src/deluge/hid/display/oled.cpp`) and the pads carry
 	/// on rendering whatever view is underneath. This is how the shell says the same thing --
 	/// `Shell::render_grid` picks its base as the topmost scene that is *not* a grid overlay, so
 	/// without this a pushed notice would become the base, and (having no `render_grid` of its
@@ -270,17 +270,18 @@ private:
 /// statement:
 ///   * **Position and pixels.** `render_oled` is `ui::widgets::oled::notification`,
 ///     that function's own transcription: the band from `OLED_MAIN_TOPMOST_PIXEL` to
-///     `+ kTextSpacingY + 1`, inverted (`OLED::displayNotification` in `oled.cpp`).
+///     `+ kTextSpacingY + 1`, inverted (`OLED::displayNotification` in `origin/main:src/deluge/hid/display/oled.cpp`).
 ///   * **Lifetime.** `uiTimerManager.setTimer(TimerName::DISPLAY, 2000)` (in `OLED::displayNotification`), whose
-///     expiry runs `OLED::timerRoutine` (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`) and, with no working
-///     animation, `removePopup()`. `kNotificationMs`; `Notices::tick` removes the
-///     scene once `expired()` **and** the working animation is not armed -- while one runs,
-///     `timerRoutine` animates instead, and the banner stays until `removeWorkingAnimation` takes it
-///     down (`oled.cpp`), which is `Notices::drain`'s `ClearWorking` case.
+///     expiry runs `OLED::timerRoutine` (`UITimerManager::routine` in
+///     `origin/main:src/deluge/gui/ui_timer_manager.cpp`) and, with no working animation, `removePopup()`.
+///     `kNotificationMs`; `Notices::tick` removes the scene once `expired()` **and** the working animation is not armed
+///     -- while one runs, `timerRoutine` animates instead, and the banner stays until `removeWorkingAnimation` takes it
+///     down (`origin/main:src/deluge/hid/display/oled.cpp`), which is `Notices::drain`'s `ClearWorking` case.
 ///   * **Replacement.** `setupPopup` overwrites the one slot's `oledPopupWidth`/`popupType` and clears the area
-///     (`oled.cpp`), and `setTimer` re-arms `DISPLAY`: a second notification rewrites the banner and restarts the 2000
-///     ms, and `Notices::drain` removes the scene and pushes it again so the shell repaints (`markChanged()` in
-///     `OLED::displayNotification`, `oled.cpp`). See `Notices::drain` for the slot it shares with `PopupScene`.
+///     (`origin/main:src/deluge/hid/display/oled.cpp`), and `setTimer` re-arms `DISPLAY`: a second notification
+///     rewrites the banner and restarts the 2000 ms, and `Notices::drain` removes the scene and pushes it again so the
+///     shell repaints (`markChanged()` in `OLED::displayNotification`, `origin/main:src/deluge/hid/display/oled.cpp`).
+///     See `Notices::drain` for the slot it shares with `PopupScene`.
 class NotificationScene final : public Scene {
 public:
 	/// Legacy's `TimerName::DISPLAY` duration for a notification (`OLED::displayNotification`).
@@ -312,7 +313,8 @@ public:
 	void render_oled(SurfaceRole role, ui::widgets::oled::OledFrame& frame) override;
 	/// @brief Always transparent: it draws its eleven-row top band on `Main` and nothing on any
 	///        other surface, so every surface still needs the scene beneath. Legacy composites
-	///        the popup over the running UI's image (`OLED::sendMainImage`, `oled.cpp`).
+	///        the popup over the running UI's image (`OLED::sendMainImage`,
+	///        `origin/main:src/deluge/hid/display/oled.cpp`).
 	bool oled_transparent(SurfaceRole) const override { return true; }
 	/// @brief A grid overlay that paints nothing -- see `PopupScene::is_grid_overlay`.
 	/// @return Always true.
@@ -354,28 +356,31 @@ public:
 	///
 	/// `Notice::Kind::Error` resolves to a popup through `show_popup()`, always at `General`, ignoring \p n.popup_type
 	/// -- legacy's `displayError` reaches `displayPopup` with its default `type = GENERAL` (`Display::displayPopup`'s
-	/// default in `hid/display/display.h`) -- *unless* \p n.error_code is legacy's `Error::NONE` or
-	/// `Error::ABORTED_BY_USER`, which `OLED::displayError` suppresses entirely (`return;` before ever reaching
+	/// default in `origin/main:src/deluge/hid/display/display.h`) -- *unless* \p n.error_code is legacy's `Error::NONE`
+	/// or `Error::ABORTED_BY_USER`, which `OLED::displayError` suppresses entirely (`return;` before ever reaching
 	/// `displayPopup`); this drops the notice the same way, showing nothing. `Kind::Text` also resolves to a popup, but
 	/// not always through the plain `show_popup()` path: a `persistent` text notice never times out (`OLED::popupText`
-	/// in `oled.cpp`, `unsetTimer(TimerName::DISPLAY)`) while every other gets the ordinary `timeout_for()` duration --
-	/// carried to `PopupScene::show`'s own `timeout_ms == 0` persistence, via the private helper
-	/// `show_popup_with_timeout()` both this case and the public `show_popup()` below share.
+	/// in `origin/main:src/deluge/hid/display/oled.cpp`, `unsetTimer(TimerName::DISPLAY)`) while every other gets the
+	/// ordinary `timeout_for()` duration -- carried to `PopupScene::show`'s own `timeout_ms == 0` persistence, via the
+	/// private helper `show_popup_with_timeout()` both this case and the public `show_popup()` below share.
 	/// `Kind::Console` appends to the console scene; `Kind::Working`/`Kind::ClearWorking` arm/clear the working scene
 	/// (and push it, on the way up, the first time it is armed); `Kind::CancelPopup` excises the popup scene by kind,
 	/// wherever it sits -- including a still-persistent one, exactly as legacy's `cancelPopup()`/`removePopup()`
-	/// (`oled.cpp`) does not consult the timer state either. This is `SceneStack::remove`, not `pop`: a popup is
-	/// `input_transparent()`, so an application `Push` can legitimately land above a live one, and cancelling the popup
-	/// must not take that scene down with it -- it excises just the popup and closes the gap, leaving whatever else is
-	/// on the stack exactly where it was. A no-op when no popup is stacked at all.
+	/// (`origin/main:src/deluge/hid/display/oled.cpp`) does not consult the timer state either. This is
+	/// `SceneStack::remove`, not `pop`: a popup is `input_transparent()`, so an application `Push` can legitimately
+	/// land above a live one, and cancelling the popup must not take that scene down with it -- it excises just the
+	/// popup and closes the gap, leaving whatever else is on the stack exactly where it was. A no-op when no popup is
+	/// stacked at all.
 	///
 	/// `Kind::Notification` is legacy's `display->displayNotification(title, value)`: it shows `NotificationScene`
 	/// (rewritten, lifetime re-armed, and removed and pushed again when already up, so the rewrite reaches the panel on
 	/// a tick with no input). Legacy has one popup slot shared by `displayPopup` and `displayNotification`
-	/// (`OLED::setupPopup`, `oled.cpp`), so the banner and `PopupScene` displace each other: a notification removes a
-	/// live popup, and `Error`/`Text` (through `show_popup_with_timeout`) remove a live banner. `CancelPopup` removes
-	/// the banner too (`removePopup` has no type test, `oled.cpp`), and so does `ClearWorking`
-	/// (`removeWorkingAnimation`, `oled.cpp`). `Kind::CancelNotification` is the guarded cancel
+	/// (`OLED::setupPopup`, `origin/main:src/deluge/hid/display/oled.cpp`), so the banner and `PopupScene` displace
+	/// each other: a notification removes a live popup, and `Error`/`Text` (through `show_popup_with_timeout`) remove a
+	/// live banner. `CancelPopup` removes the banner too (`removePopup` has no type test,
+	/// `origin/main:src/deluge/hid/display/oled.cpp`), and so does `ClearWorking`
+	/// (`removeWorkingAnimation`, `origin/main:src/deluge/hid/display/oled.cpp`). `Kind::CancelNotification` is the
+	/// guarded cancel
 	/// (`HorizontalMenu::switchHorizontalMenu` and `::endSession` in
 	/// `origin/main:src/deluge/gui/menu_item/horizontal_menu.cpp`): `stack_.remove(SceneKind::Notification)`, which can
 	/// only ever take down a notification, the guard's own meaning.
@@ -387,8 +392,8 @@ public:
 	/// @param now_ms The tick's wall clock.
 	void drain(base::notify::NoticeQueue& queue, uint32_t now_ms);
 
-	/// @brief Take down whatever holds the one popup slot, now: the shell's popup, banner or knob popup, and legacy's
-	///        display's own (`set_legacy_popup_cancel`). A drained `Notice::Kind::CancelPopup` runs this.
+	/// @brief Take down whatever holds the one popup slot, now: the shell's popup, banner or knob popup. A drained
+	///        `Notice::Kind::CancelPopup` runs this.
 	void cancel_popup();
 
 	/// @brief Disarm the working animation and take it off the stack, with no notice.
@@ -453,10 +458,10 @@ public:
 	///
 	/// Ported from `OLED::popupText`: every non-persistent popup gets the
 	/// same `TimerName::DISPLAY` timeout, 800ms, regardless of `PopupType`
-	/// (`oled.cpp`; unset entirely for a persistent popup). Every
+	/// (`origin/main:src/deluge/hid/display/oled.cpp`; unset entirely for a persistent popup). Every
 	/// `Notice`-reachable popup call -- `displayPopup` (used by `Notice::Kind::Error` and
 	/// `Kind::Text` alike, `drain_notifications` (`notify_drain.cpp`)), `popupText`, `popupTextTemporary` --
-	/// funnels through this one routine (`oled.cpp`), so there is no per-`PopupType`
+	/// funnels through this one routine (`origin/main:src/deluge/hid/display/oled.cpp`), so there is no per-`PopupType`
 	/// duration to port: this table is flat by construction, not by omission. (The one *other*
 	/// `DISPLAY`-timer setter tied to a specific type, in `OLED::displayNotification`,
 	/// sets 2000ms for `PopupType::Notification` -- that call path is `Notice::Kind::Notification`'s,
@@ -530,10 +535,5 @@ private:
 	/// The token of the popup `popup_` shows, ended when it times out or is removed for a newer one.
 	base::notify::PopupToken shown_token_ = 0;
 };
-
-/// @brief The cancel a drained `Notice::Kind::CancelPopup` also runs, for the popups still drawn outside the shell:
-///        legacy's display's own (a track swap's messages), which hold the same one slot, and its display timer.
-/// @param cancel Takes those popups down; null runs none.
-void set_legacy_popup_cancel(void (*cancel)());
 
 } // namespace deluge::ui::shell

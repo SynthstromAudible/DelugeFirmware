@@ -27,10 +27,8 @@
 #include "ui/widgets/grid/keyboard.h"
 
 #include "base/notify/dirty_set.h"
-#include "hid/display/display.h"
 #include "model/sample/last_file_path_loaded.h"
 
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 // Before <cppspec.hpp>: it #defines `it`, which collides with every local named `it` in the project headers this
@@ -119,18 +117,13 @@ private:
 /// that drives a listing does not fail, it segfaults (`support/card_access.h`).
 struct CleanBrowser {
 	QuietAudio quiet;
-	deluge::hid::Display* saved_display;
 	/// The host installed before the example, which `reset` replaces with the recording one.
 	deluge::ui::scenes::browser::BrowserHost* saved_host;
 
-	CleanBrowser() : saved_display(display), saved_host(browser_scene().installed_host()) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-		reset();
-	}
+	CleanBrowser() : saved_host(browser_scene().installed_host()) { reset(); }
 	~CleanBrowser() {
 		reset();
 		browser_scene().set_host(saved_host);
-		display = saved_display;
 	}
 	static void reset() {
 		// The scene's requests go to the recording host; an example reads them there and answers by hand.

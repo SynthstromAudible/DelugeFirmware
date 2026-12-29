@@ -231,7 +231,6 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 	}
 	// A clip or automation screen shows the new instrument's row colours.
 	outcome::follow_up(FollowUp::RowColoursIfClipRoot);
-	outcome::follow_up(FollowUp::ClearLoadingNow);
 	return &instrument;
 }
 
@@ -244,7 +243,6 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 		if (acquired.error != Error::NO_ERROR_BUT_GET_OUT) {
 			outcome::failed(acquired.error, Where::OutputSwap);
 		}
-		outcome::follow_up(FollowUp::ClearWorkingNow);
 		return nullptr;
 	}
 	Song& song = *stack->song;
@@ -283,7 +281,6 @@ void check_kit_params(Song& song, ::Instrument& instrument, const storage::Acqui
 	}
 	if (error != Error::NONE) {
 		outcome::failed(error, Where::OutputSwap);
-		outcome::follow_up(FollowUp::ClearLoadingNow);
 		return nullptr;
 	}
 	edits::preset_run_landed(opening, project::TrackId{instrument->id().value_or(0)});

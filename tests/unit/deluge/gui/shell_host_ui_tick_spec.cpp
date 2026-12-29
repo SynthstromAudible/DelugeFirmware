@@ -3,7 +3,6 @@
 #include "gui/support/fake_legacy_hid.h"
 #include "gui/support/fake_legacy_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/led/indicator_leds.h"
 #include "support/shell_host_ui_rig.h"
 
 #include "ui/shell/profile.h"
@@ -19,6 +18,13 @@
 #include "support/spec_main.h"
 
 using namespace shell_host_ui_rig;
+
+namespace {
+/// The board's LED numbers for BACK and PLAY, x + y * 9 of their buttons: legacy's `LED::BACK` and `LED::PLAY`
+/// (`origin/main:src/deluge/hid/led/indicator_leds.h`).
+constexpr uint8_t kBackLed = 16;
+constexpr uint8_t kPlayLed = 35;
+} // namespace
 
 // clang-format off
 describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer and the LEDs", $ {
@@ -229,10 +235,8 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 	it("blinks a declared LED on schedule with no input at all", _ {
 		Rig r;
 		// `LedId`'s values ARE `ButtonId`'s (`ui/shell/profiles/deluge.h`), and the profile maps
-		// `Back` to board LED 16 -- cross-checked here against legacy's own enum rather than
-		// hardcoded, so a profile that renumbered would fail here rather than pass silently.
-		const uint8_t back = static_cast<uint8_t>(IndicatorLED::BACK);
-		expect(back).to_equal(uint8_t(16));
+		// `Back` to board LED 16: legacy's `LED::BACK` (`origin/main:src/deluge/hid/led/indicator_leds.h`).
+		const uint8_t back = kBackLed;
 		r.base.led_declared = true;
 		r.base.led_id = static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back);
 		// The same shape `MenuScene::leds` declares for BACK and LEARN
@@ -253,7 +257,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(nth_or(fired, 4, uint32_t(0))).to_equal(uint32_t(512));
 
 		// And the LED actually changed state on those boundaries, through
-		// `indicator_leds::setLedState`. The first tick sends it lit (`sent_once` was false), then
+		// `deluge_control_set_led`. The first tick sends it lit (`sent_once` was false), then
 		// one write per flip and no writes in between -- `Shell::flush` diffs
 		// (`led_send_needed`).
 		const std::vector<bool> history = led_history(back);
@@ -267,7 +271,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 
 	it("writes only the LEDs a scene lights, and turns one off once when it stops being declared", _ {
 		Rig r;
-		const uint8_t back = static_cast<uint8_t>(IndicatorLED::BACK);
+		const uint8_t back = kBackLed;
 		r.base.led_declared = true;
 		r.base.led_id = static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back);
 		r.base.led_state = deluge::ui::widgets::core::LedState{deluge::ui::widgets::core::LedState::Kind::Blink, 128, 0};
@@ -281,7 +285,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		for (const fakelegacy::LedWrite& w : fakelegacy::led_writes) {
 			expect(w.led).to_equal(back);
 		}
-		expect(led_history(static_cast<uint8_t>(IndicatorLED::PLAY)).empty()).to_be_true();
+		expect(led_history(kPlayLed).empty()).to_be_true();
 
 		// The fifth tick left BACK lit and armed the blink's next boundary (640 = 512 + 128). Undeclared, BACK is
 		// written off once on that tick, and with nothing declared the chain then ends.

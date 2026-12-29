@@ -2,7 +2,7 @@
 /// @brief The application's notices: the shell is their one consumer, and draws them in its own scenes.
 ///
 /// Legacy's `drain_notifications` (`gui/ui/ui.cpp`) leaves the notice queue alone; the shell's `Notices::drain`
-/// (`Shell::tick`) pops it and draws every kind itself, so legacy's display holds no popup of theirs.
+/// (`Shell::tick`) pops it and draws every kind itself.
 ///
 /// This lives in the scenes spec rather than `tests/unit/deluge/gui/` because that suite does not build
 /// `notify_drain.cpp` (`tests/trees/host/CMakeLists.txt` compiles only `notify_drain_mapping.cpp`), while
@@ -16,9 +16,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "processing/engines/audio_engine.h"
 #include "support/root_input.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h" // IWYU pragma: keep — defines InstrumentClipScene, whose members the spec reaches through the root scene
@@ -49,28 +46,13 @@ using deluge::test::matchers::calling;
 namespace {
 
 using deluge::base::notify::Notice;
-using deluge::hid::display::OLED;
-
-/// @brief A real `OLED` installed as `display` for one example's scope; the previous `display` and
-///        an empty popup slot are restored on the way out.
-struct LegacyDisplay {
-	OLED oled;
-	decltype(display) saved = display;
-	LegacyDisplay() {
-		display = &oled;
-		oled.cancelPopup();
-		OLED::popup.clear();
+/// @brief Empties the notice queue and the dirty facts, so one example starts from nothing another raised.
+struct CleanNotices {
+	CleanNotices() {
 		Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
 		(void)deluge::base::notify::dirty().drain();
 	}
-	~LegacyDisplay() {
-		oled.cancelPopup();
-		OLED::popup.clear();
-		display = saved;
-	}
-	LegacyDisplay(const LegacyDisplay&) = delete;
-	LegacyDisplay& operator=(const LegacyDisplay&) = delete;
 };
 
 /// @brief A `Shell` over the fake surfaces with the application's registry, as the other scenes
@@ -108,25 +90,22 @@ struct TeardownOnPop {
 
 // clang-format off
 describe app_notices_spec_body("the application's notices, drawn by the shell alone", $ {
-	it("a notification is the shell's banner, not legacy's popup, and its cancel takes it down", _ {
-		LegacyDisplay legacy;
+	it("a notification is the shell's banner, and its cancel takes it down", _ {
+		CleanNotices clean;
 		ShellRig r;
 
 		deluge::base::notify::notice_notification("Probability", "100%");
 		r.shell.tick(0);
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
 		expect(r.shell.state_lines()).to_contain("scene Notification");
-		expect(display->hasPopup()).to_be_false();
 
 		deluge::base::notify::notice_kind(Notice::Kind::CancelNotification);
 		r.shell.tick(10);
 		expect(r.shell.state_lines()).not_().to_contain("scene Notification");
-		expect(display->hasPopup()).to_be_false();
 	});
 
 	it("a replacement banner reaches the panel on the tick that drains it, with no input", _ {
-		// Legacy's replacement is a redraw as well as a rewrite: `displayNotification` ends in
-		// `markChanged()` (`oled.cpp`), so the new title is on the panel at once.
+		// A replacement is a redraw as well as a rewrite, so the new title is on the panel at once.
 		Notice discard;
 		while (deluge::base::notify::notices().pop(discard)) {}
 		ShellRig r;
@@ -147,7 +126,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 	it("with the guest current, legacy's drain leaves a Text notice for the shell", _ {
 		// One consumer, as main has: while the guest is the current UI the shell shows notices, so legacy's drain must
 		// not pop them first.
-		LegacyDisplay legacy;
+		CleanNotices clean;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
@@ -158,7 +137,6 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		deluge::base::notify::notice_text("SAVED");
 		drain_notifications();
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{1});
-		expect(display->hasPopupOfType(PopupType::General)).to_be_false();
 
 		deluge::ui::test::root_input::tick(); // the guest owns the queue while current, and pops it
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
@@ -181,7 +159,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		// A browser that cannot list closes, and the menu under it goes up and out; `main`'s refused browser leaves its
 		// editor the same way, and its error popup outlives both, because legacy has one display. The root view shares
 		// the guest's shell, so the popup stays on it, timed from its raise.
-		LegacyDisplay legacy;
+		CleanNotices clean;
 		deluge::ui::scenes::spec::UiStackGuard ui_guard;
 		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
@@ -190,11 +168,9 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		// The clip view seated beneath the guest as the shell's root, as opening an editor from it leaves it.
 		deluge::gui::ui::shellRootView.openInBackground(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
-		uiTimerManager.unsetTimer(TimerName::DISPLAY);
 
 		deluge::base::notify::notice_text("SD CARD ERROR");
 		deluge::ui::test::root_input::tick(); // the guest's shell pops it into its own popup
-		expect(display->hasPopupOfType(PopupType::General)).to_be_false();
 		const uint32_t shown_at = deluge::gui::ui::shellRuntime().nowMs();
 
 		// 300 ms on, the menu leaves and nothing that takes input is left, so the guest's next tick closes it.
@@ -202,7 +178,6 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		deluge::ui::test::root_input::tick();
 		expect(shellHostUI.isOpen()).to_be_false();
-		expect(display->hasPopup()).to_be_false();
 		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
 		    deluge::app::legacy_app().shell().notices().shown_popup(deluge::gui::ui::shellRuntime().nowMs());
 		expect(shown.has_value()).to_be_true();
@@ -237,19 +212,6 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		    .to_be_true();
 		to_violate_contract(expect(calling([] { nullifyUIs(); })).not_());
 		expect(shellHostUI.isOpen()).to_be_false();
-	});
-
-	it("a guest that closes with no popup up leaves legacy's display clear", _ {
-		LegacyDisplay legacy;
-		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
-		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
-		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
-		    .to_be_true();
-		expect(deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
-		deluge::ui::test::root_input::tick();
-		expect(shellHostUI.isOpen()).to_be_false();
-		expect(display->hasPopup()).to_be_false();
 	});
 });
 DELUGE_SPEC(app_notices_spec, app_notices_spec_body)

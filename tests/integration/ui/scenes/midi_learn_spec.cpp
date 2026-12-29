@@ -76,10 +76,8 @@
 #include "ui/shell/scene_stack.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host_ui.h"
-#include "hid/display/display.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device.h"
@@ -111,7 +109,6 @@
 
 #include "fakes.h"
 #include "support/card_access.h" // before <cppspec.hpp> -- see its @warning
-#include "support/popup_capture.h"
 #include "support/printers/learn_input_printer.h"
 #include "support/printers/mapping_printer.h"
 #include "support/song_fixture.h"
@@ -541,7 +538,6 @@ struct CableDefaults {
 // clang-format off
 describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 	before_each([] {
-		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 		(void)cables();
 	});
@@ -969,7 +965,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		expect(on->kind).to_equal(deluge::ui::widgets::core::LedState::Kind::Shared);
 		expect(on->rate).to_equal(deluge::ui::widgets::core::BlinkRate::Fast);
 		// A blink with no deadline: `numBlinks == 255` never folds back
-		// (`blinkLed` in `hid/led/indicator_leds.cpp`, `updateBlinkingLedStates`).
+		// (`blinkLed` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`, `updateBlinkingLedStates`).
 		expect(on->until_ms).to_equal(0);
 		// And it really does change on its own at the fast period, which is what makes the declaration a blink rather
 		// than a name for one.
@@ -1322,7 +1318,6 @@ describe midi_learn_reference("bridge::command_of: the device a learned command 
 
 describe midi_learn_table("a pad's learn is the song's mapping table's", $ {
 	before_each([] {
-		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 		(void)cables();
 	});

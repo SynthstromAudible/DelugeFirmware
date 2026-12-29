@@ -89,7 +89,6 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/sound_target.h"
 #include "model/note/note_row.h"
@@ -895,12 +894,6 @@ describe browser_choice_host("gui::ui's browser host, performing on the press", 
 	// Every example installs a `ClaimSpy` or `RefusingClaimSpy`, because a real file press reaches the claim, and the
 	// shipped dispatcher would run it.
 
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	it("claims the file a real press chose while the press is routed, with the browser up and waiting", _ {
 		CleanBrowser clean;
 		ClaimSpy spy;
@@ -975,12 +968,6 @@ describe browser_choice_claim(
     "the browser host performing the claim", $ {
 	    // What the host *does*: `SampleBrowser::enterKeyPress`'s file arm, once the browser it reads
 	    // is gone, is a claim request naming the chosen file -- which `ClaimSpy` records whole.
-
-	    before_each([] {
-		    if (display == nullptr) {
-			    display = &deluge::ui::scenes::spec::quiet_display();
-		    }
-	    });
 
 	    it(
 	        "requests the guest's claim of the chosen file on the press, carrying its own path", _ {
@@ -1179,12 +1166,6 @@ describe browser_choice_reroot(
 	    //       `column_press`, and `ui/widgets/oled/columns.cpp` behind it). The shortcut pad is what is
 	    //       left, and it re-roots to depth 0 (`handle`'s `Replace` arm).
 
-	    before_each([] {
-		    if (display == nullptr) {
-			    display = &deluge::ui::scenes::spec::quiet_display();
-		    }
-	    });
-
 	    it(
 	        "lands the menu on the source page, at the root, with the file selector focused", _ {
 		        CleanBrowser clean;
@@ -1309,12 +1290,6 @@ describe browser_choice_reroot(
 
 // clang-format off
 describe browser_choice_preview("the browser host and the browser scene's preview", $ {
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	it("starts the file's load as the last file loaded once the browser asks for its preview", _ {
 		CleanBrowser clean;
 		ClaimSpy spy;
@@ -1684,12 +1659,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 
 describe browser_choice_long_press(
     "the browser host performing the sample browser's folder menus", $ {
-	    before_each([] {
-		    if (display == nullptr) {
-			    display = &deluge::ui::scenes::spec::quiet_display();
-		    }
-	    });
-
 	    it(
 	        "claims BASIC, SINGLE-CYCLE and WAVETABLE with main's detection arguments, keeping the menu up", _ {
 		        struct Want {

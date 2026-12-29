@@ -49,8 +49,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -164,16 +162,10 @@ struct RootNoticePopupsHidden {
 /// global into the next. Releasing the press in the destructor (the pad-up a user makes) leaves the session's presses
 /// as the next example expects them.
 struct RealNoteSelectionGuard {
-	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
-	deluge::hid::Display* saved_display = display;
 	bool pressed = false;
 
-	RealNoteSelectionGuard() {
-		currentPlaybackMode = &::session;
-		deluge::hid::display::OLED::removePopup(); // no popup carried from an earlier example
-		display = &oled_display;
-	}
+	RealNoteSelectionGuard() { currentPlaybackMode = &::session; }
 
 	/// @brief Add one note to a fresh note row at pad row 0 on a non-kit clip, and select it with a press of its pad on
 	///        the clip's root, as a regular create-or-select press does.
@@ -209,7 +201,6 @@ struct RealNoteSelectionGuard {
 			release();
 		}
 		currentPlaybackMode = saved_playback_mode;
-		display = saved_display;
 	}
 
 	RealNoteSelectionGuard(const RealNoteSelectionGuard&) = delete;
@@ -679,7 +670,6 @@ public:
 		lowering.clear_all_held(deluge::gui::ui::shellRuntime().nowMs());
 		lowering.clear_shift_sticky();
 		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
-		display->cancelPopup();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
 		}

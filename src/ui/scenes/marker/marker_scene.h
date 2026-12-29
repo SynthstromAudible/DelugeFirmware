@@ -48,7 +48,7 @@
 ///
 ///   * **The collapse/explode animation.** `WaveformRenderer::renderOneColForCollapseAnimation` and
 ///     `...ZoomedOut` have exactly one caller each: `PadLEDs::renderAudioClipCollapseAnimation`
-///     (`hid/led/pad_leds.cpp`) and `PadLEDs::renderAudioClipExplodeAnimation`, driven
+///     (`origin/main:src/deluge/hid/led/pad_leds.cpp`) and `PadLEDs::renderAudioClipExplodeAnimation`, driven
 ///     by `sessionView`/`arrangerView` setting `collapseAnimationToWhichRow`
 ///     (`origin/main:src/deluge/gui/views/session_view.cpp`, several sites). **`SampleMarkerEditor` never reaches
 ///     either**, so this is not this scene's to port -- not a judgement call, a call-graph fact.

@@ -197,7 +197,7 @@ Result SlicerScene::horizontal_encoder(int32_t offset, bool shift) {
 	// then `display->popupTextTemporary(buffer)`. A computed string, so it travels through the
 	// notify seam rather than as an `Action::Kind::Popup`, whose `popup_string` is an l10n id --
 	// the same split `MenuScene` makes for its own formatted lines. `popupTextTemporary` is
-	// `popupText(text, /*persistent=*/false)` (`hid/display/oled.h`), i.e. a timed popup,
+	// `popupText(text, /*persistent=*/false)` (`origin/main:src/deluge/hid/display/oled.h`), i.e. a timed popup,
 	// which is what `Notice::Kind::Text` is.
 	char buffer[24]; // legacy's own `char buffer[24]`
 	deluge::base::notify::notice_text(

@@ -323,7 +323,7 @@ void GlobalControls::handle_sync_scaling(bool on, const UiContext& ctx, Result& 
 	if (!model_->settings.get()->sync_scaling.clip_id) {
 		if (!clip_minder_current()) {
 			// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)`, which is
-			// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`). Here that is a deadline
+			// `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). Here that is a deadline
 			// `leds()` declares a fast blink until; see `kAlertMs`.
 			clip_view_alert_until_ms_ = ctx.now_ms + kAlertMs;
 			return;
@@ -988,7 +988,7 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	}
 
 	// `indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW)` (`View::buttonAction`) =
-	// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`): FIVE half-periods of
+	// `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): FIVE half-periods of
 	// `kFastFlashTime` -- see `kAlertMs`, and the spec pins it against legacy's own countdown --
 	// then `setLedState(led, returnToState)`, the state the LED had when the alert began.
 	// Declared only while alerting: then the LED shows whatever the scenes beneath declare (lit over a clip view).

@@ -32,7 +32,6 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/display/display.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/lane_owner.h"
@@ -115,10 +114,7 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
-#include "gui/ui_timer_manager.h"
 #include "hid/button.h"
-#include "hid/display/oled.h"
-#include "hid/display/screensaver.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
 #include "memory/heaps.h"
@@ -139,7 +135,6 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"
-#include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "support/spec_device.h"
 #include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — defines KeyboardScene, whose members the spec reaches through the root scene
@@ -820,9 +815,6 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 	it("Shift + (8,7) from the clip view, menu closed, opens the menu through menuShortcutPadAction", _ {
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
-		deluge::hid::display::OLED oled_display;
-		deluge::hid::Display* const saved_display = display;
-		display = &oled_display;
 		const deluge::ui::shell::Gestures saved_mode = deluge::ui::scenes::spec::staged();
 		deluge::ui::scenes::spec::stage({});
 		RootUIGuard root_guard;
@@ -834,8 +826,6 @@ describe menu_entry_shortcut("site 9: a shortcut pad from a clip view opens the 
 		expect(shellHostUI.isOpen()).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
 		nullifyUIs();
-		deluge::hid::display::OLED::removePopup();
-		display = saved_display;
 		deluge::ui::scenes::spec::stage(saved_mode);
 	});
 });
@@ -886,81 +876,6 @@ describe menu_entry_undo_log("the undo log across a menu open", $ {
 		expect(entry::openMenu(f.clip, 0, false, false, false, false)).to_be_true();
 		expect(actionLogger.firstAction[BEFORE]).not_().to_be_null();
 		closeGuest();
-	});
-});
-
-describe menu_entry_screensaver("legacy's screensaver stands down while the guest is current", $ {
-	it("re-arms at the full idle period instead of animating, and wakes if it was showing", _ {
-		// The collision at `hid/display/screensaver.cpp`:
-		// with the guest open, `shell::Screensaver` pushes `overlay::ScreensaverScene` through the
-		// guest's surfaces while this class draws its own canvas over the same panel. The fix is an
-		// early return in `Screensaver::timerEvent()` while the guest is the current UI.
-		//
-		// **What is asserted is the ARM, because that is what distinguishes the two paths.** An
-		// animated mode that ran re-arms at `kFrameIntervalMS` (50 ms); the stand-down re-arms at
-		// `arm()`'s full `screensaverTimeoutMinutes * 60000`. A silent `return` would arm neither,
-		// which is the third outcome and the one the note warned against, so the timer is cleared
-		// before each call and the arm is read back rather than assumed.
-		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
-		(void)f;
-
-		const ScreensaverMode saved_mode = FlashStorage::screensaverMode;
-		const uint8_t saved_minutes = FlashStorage::screensaverTimeoutMinutes;
-		FlashStorage::screensaverMode = ScreensaverMode::STARSCAPE;
-		FlashStorage::screensaverTimeoutMinutes = 2;
-
-		auto armed_ms = []() -> int32_t {
-			const Timer& t = uiTimerManager.getTimer(TimerName::SCREENSAVER);
-			return t.active ? static_cast<int32_t>(t.triggerTime - AudioEngine::audioSampleTimer) / 44 : -1;
-		};
-
-		// ---- the control: a legacy root view is current, so this class owns the panel ----
-		seat_root(deluge::ui::scenes::root_kind::kSession);
-		uiTimerManager.unsetTimer(TimerName::SCREENSAVER);
-		(void)deluge::hid::display::Screensaver::consumeFrameDirty();
-		deluge::hid::display::Screensaver::timerEvent();
-		// It activated, drew a frame, and is animating: `kFrameIntervalMS`, not the idle period.
-		expect(deluge::hid::display::Screensaver::isActive()).to_be_true();
-		expect(deluge::hid::display::Screensaver::consumeFrameDirty()).to_be_true();
-		expect(armed_ms()).to_equal(int32_t(50));
-
-		// ---- the guest on top: same settings, same call, same already-showing screensaver ----
-		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
-		expect(shellHostUI.isOpen()).to_be_true();
-		uiTimerManager.unsetTimer(TimerName::SCREENSAVER);
-		deluge::hid::display::Screensaver::timerEvent();
-		// Re-armed at the full idle period (2 minutes), so it is ready the instant the guest closes,
-		// and NOT disarmed.
-		expect(armed_ms()).to_equal(int32_t(120000));
-		// And it stood down rather than merely skipping a frame: it was SHOWING from the control
-		// above, so the guest branch had to take the panel back.
-		expect(deluge::hid::display::Screensaver::isActive()).to_be_false();
-		expect(deluge::hid::display::Screensaver::consumeFrameDirty()).to_be_false();
-
-		// A second tick under the guest is idempotent -- nothing to wake this time, still armed full.
-		uiTimerManager.unsetTimer(TimerName::SCREENSAVER);
-		deluge::hid::display::Screensaver::timerEvent();
-		expect(armed_ms()).to_equal(int32_t(120000));
-		expect(deluge::hid::display::Screensaver::isActive()).to_be_false();
-
-		// **The OFF early-out still comes first**, and it is asserted with the guest OPEN as well as
-		// without it -- that pair is what pins the ORDER of the two tests. A stand-down placed above
-		// the OFF check would arm the timer here, where legacy leaves it unarmed.
-		FlashStorage::screensaverMode = ScreensaverMode::OFF;
-		uiTimerManager.unsetTimer(TimerName::SCREENSAVER);
-		deluge::hid::display::Screensaver::timerEvent();
-		expect(armed_ms()).to_equal(int32_t(-1));
-
-		closeGuest();
-		seat_root(deluge::ui::scenes::root_kind::kSession);
-		uiTimerManager.unsetTimer(TimerName::SCREENSAVER);
-		deluge::hid::display::Screensaver::timerEvent();
-		expect(armed_ms()).to_equal(int32_t(-1));
-
-		FlashStorage::screensaverMode = saved_mode;
-		FlashStorage::screensaverTimeoutMinutes = saved_minutes;
-		uiTimerManager.unsetTimer(TimerName::SCREENSAVER);
-		nullifyUIs();
 	});
 });
 
@@ -1121,14 +1036,11 @@ namespace {
 /// @brief The automation view as the root, through its entry; on a clip, the low-pass filter's editor in pad-selection
 ///        mode with a pad held, through the view's own presses. The display and the UI mode put back.
 struct HeldPadInAutomation {
-	deluge::hid::display::OLED oled_display;
-	deluge::hid::Display* saved_display = display;
 	const deluge::ui::shell::Gestures saved_mode = deluge::ui::scenes::spec::staged();
 	RootUIGuard root_guard;
 	bool clip = false;
 	explicit HeldPadInAutomation(bool arranger = false) : clip(!arranger) {
 		using From = deluge::ui::scenes::bind::AutomationEntry::From;
-		display = &oled_display;
 		automation_set_entry({.from = arranger ? From::ARRANGEMENT : From::CLIP});
 		settle();
 		if (clip && getCurrentClip()->type == ClipType::INSTRUMENT) {
@@ -1152,7 +1064,6 @@ struct HeldPadInAutomation {
 			deluge::ui::test::root_input::pad(4, 3, 0);
 		}
 		deluge::ui::scenes::spec::stage(saved_mode);
-		display = saved_display;
 	}
 	HeldPadInAutomation(const HeldPadInAutomation&) = delete;
 	HeldPadInAutomation& operator=(const HeldPadInAutomation&) = delete;
@@ -2393,6 +2304,6 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 // clang-format on
 
 DELUGE_SPEC(menu_entry_spec, menu_entry_roots, menu_entry_node_arg, menu_entry_shortcut, menu_entry_refusal,
-            menu_entry_undo_log, menu_entry_screensaver, menu_entry_tick_rate, menu_entry_midi_learn,
-            menu_entry_automation_notes, menu_entry_close_mode, menu_entry_reopen, menu_entry_shortcut_whole,
-            menu_entry_published_target, menu_entry_kit_affect_entire, menu_entry_audition_end)
+            menu_entry_undo_log, menu_entry_tick_rate, menu_entry_midi_learn, menu_entry_automation_notes,
+            menu_entry_close_mode, menu_entry_reopen, menu_entry_shortcut_whole, menu_entry_published_target,
+            menu_entry_kit_affect_entire, menu_entry_audition_end)

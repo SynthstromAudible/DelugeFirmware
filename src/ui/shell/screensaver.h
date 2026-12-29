@@ -9,7 +9,7 @@ namespace deluge::ui::shell {
 /// @brief Pushes and pops the idle-animation scene after a configurable period with no input.
 ///
 /// Ports the *policy* half of legacy's `hid::display::Screensaver`
-/// (`hid/display/screensaver.h`): when to show and hide the screensaver, not what it
+/// (`origin/main:src/deluge/hid/display/screensaver.h`): when to show and hide the screensaver, not what it
 /// draws. The real animation is `deluge::ui::scenes::overlay::ScreensaverScene`, which the
 /// application registers under `SceneKind::Screensaver` exactly like any other scene; this service
 /// only knows the kind and pushes/pops it by name, so it neither owns nor constructs one -- a spec
@@ -17,7 +17,8 @@ namespace deluge::ui::shell {
 ///
 /// @note `idle_ms == 0` disables the service outright, the port of legacy's `ScreensaverMode::OFF` (the OFF early-outs
 ///       of `Screensaver::noteActivity`, `Screensaver::timerEvent` and `Screensaver::settingsChanged` in
-///       `hid/display/screensaver.cpp`): `tick()` never pushes and `note_activity()` never re-arms the deadline.
+///       `origin/main:src/deluge/hid/display/screensaver.cpp`): `tick()` never pushes and `note_activity()` never
+///       re-arms the deadline.
 ///
 /// @note **A refused push disables the service for good.** `SceneStack::push` returns false when
 ///       `SceneKind::Screensaver` names no registered scene, and the idle deadline stays past for
@@ -47,7 +48,7 @@ public:
 	/// @brief Register that a physical control was touched: wake the screensaver if it is
 	///        showing, and re-arm the idle deadline either way.
 	///
-	/// Ported from `Screensaver::noteActivity` (`hid/display/screensaver.cpp`): the wake
+	/// Ported from `Screensaver::noteActivity` (`origin/main:src/deluge/hid/display/screensaver.cpp`): the wake
 	/// check runs first and unconditionally, exactly as legacy's own comment on that ordering
 	/// warns ("sits on the input hot path... so a mode that somehow reached OFF... can never
 	/// strand the panel"), and the deadline is re-armed afterwards regardless of whether the
@@ -63,7 +64,7 @@ public:
 	void note_activity(uint32_t now_ms);
 
 	/// @brief Re-supply the timeout after a settings change -- the port of
-	///        `Screensaver::settingsChanged` (`hid/display/screensaver.cpp`).
+	///        `Screensaver::settingsChanged` (`origin/main:src/deluge/hid/display/screensaver.cpp`).
 	///
 	/// Legacy re-reads `FlashStorage::screensaverMode` and `screensaverTimeoutMinutes` on every arm
 	/// and every tick, so a settings change takes effect by itself; this service is handed one
@@ -95,9 +96,9 @@ public:
 	uint32_t idle_ms() const { return idle_ms_; }
 
 	/// @brief Push the screensaver once idle and not already showing. The inhibitors are asked where legacy's
-	///        `Screensaver::timerEvent` asks them (`hid/display/screensaver.cpp`): when the deadline comes,
-	///        which then re-arms the full timeout from now instead of showing, and at each re-check while showing,
-	///        which takes the screensaver down and re-arms.
+	///        `Screensaver::timerEvent` asks them (`origin/main:src/deluge/hid/display/screensaver.cpp`): when the
+	///        deadline comes, which then re-arms the full timeout from now instead of showing, and at each re-check
+	///        while showing, which takes the screensaver down and re-arms.
 	///
 	/// Inhibited by the working animation on the stack or the host's fact (`set_inhibit`). A timed or persistent
 	/// popup does not inhibit, as in legacy: a stuck one would otherwise disable burn-in protection for good.
@@ -121,7 +122,7 @@ public:
 	uint32_t push_refused() const { return push_refused_; }
 
 	/// @brief How often a showing screensaver re-checks its inhibitors -- legacy's `kInhibitRecheckMS`
-	///        (`hid/display/screensaver.cpp`). The scene animates on its own timer.
+	///        (`origin/main:src/deluge/hid/display/screensaver.cpp`). The scene animates on its own timer.
 	static constexpr uint32_t kInhibitRecheckMs = 1000;
 
 private:

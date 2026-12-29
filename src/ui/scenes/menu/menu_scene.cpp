@@ -1318,7 +1318,8 @@ void MenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 		screen->custom->leds(f, ctx_, st_);
 	}
 
-	// `blinkLed`'s default blink, on the phase every normal blink shares (`indicator_leds.cpp`).
+	// `blinkLed`'s default blink, on the phase every normal blink shares
+	// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 	if (visit_.blink_restart) {
 		visit_.blink_restart = false;
 		f.restart(deluge::ui::widgets::core::BlinkRate::Normal);

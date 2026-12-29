@@ -5,7 +5,6 @@
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/clip_view_transitions.h"
@@ -16,7 +15,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
-#include "util/misc.h"
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -40,8 +38,6 @@ int closed = 0;
 int oled_redraws = 0;
 double system_time_s = 0.0;
 bool sd_routine_active = false;
-int knob_indicator_clears = 0;
-bool knob_clear_saw_close = false;
 int service_wirings = 0;
 int root_fact_refreshes = 0;
 int transition_dispatches = 0;
@@ -62,8 +58,6 @@ bool drum_creator_discard_saw_close = false;
 bool slice_out = false;
 int slicer_releases = 0;
 bool slicer_release_saw_close = false;
-std::vector<TimerArm> timer_arms;
-std::vector<TimerName> timer_unsets;
 
 int wake_asks = 0;
 
@@ -77,8 +71,6 @@ void reset() {
 	system_time_s = 0.0;
 	AudioEngine::audioSampleTimer = 0;
 	sd_routine_active = false;
-	knob_indicator_clears = 0;
-	knob_clear_saw_close = false;
 	service_wirings = 0;
 	root_fact_refreshes = 0;
 	transition_dispatches = 0;
@@ -99,14 +91,9 @@ void reset() {
 	slice_out = false;
 	slicer_releases = 0;
 	slicer_release_saw_close = false;
-	timer_arms.clear();
-	timer_unsets.clear();
 	deluge::gui::ui::ShellRuntime::cancelWake();
 	wake_asks = 0;
 	deluge::gui::ui::ShellRuntime::setWakeRequest([](uint32_t /*in_ms*/) { ++wake_asks; });
-	for (int32_t i = 0; i < util::to_underlying(TimerName::NUM_TIMERS); i++) {
-		uiTimerManager.getTimer(static_cast<TimerName>(i)).active = false;
-	}
 	// `ShellHostUI::opened()` reads `ShiftIsSticky` out of the global below, and a spec that left it
 	// set would change how a *later* example's shift tap behaves -- with the clock at 0, every tap
 	// is shorter than `hold_time_ms` and would latch. `Rig` calls this in its constructor, so an
@@ -115,52 +102,6 @@ void reset() {
 }
 
 } // namespace fakelegacyui
-
-// ---------------------------------------------------------------------------
-// gui/ui_timer_manager.cpp's share: the one global and the five out-of-line
-// members. The real file drags in `soundEditor`, `view`, every legacy view and
-// `AudioEngine::audioSampleTimer`; what a guest spec needs is only that an arm
-// is recorded with its duration and that `isTimerSet` answers honestly.
-//
-// `routine()` is deliberately a no-op rather than a reimplementation of
-// `gui/ui_timer_manager.cpp`: dispatching would need the current host,
-// which needs the root view this suite does not build. A
-// spec that wants the tick chain calls `timerCallback()` itself, at the moment
-// the recorded arm says the manager would have.
-// ---------------------------------------------------------------------------
-
-UITimerManager uiTimerManager{};
-
-UITimerManager::UITimerManager() {
-	timeNextEvent = 2147483647;
-}
-
-void UITimerManager::routine() {
-}
-
-void UITimerManager::setTimer(TimerName which, int32_t ms) {
-	fakelegacyui::timer_arms.push_back(fakelegacyui::TimerArm{which, ms});
-	getTimer(which).active = true;
-}
-
-void UITimerManager::setTimerSamples(TimerName which, int32_t samples) {
-	// The real conversion, run backwards, so a spec reads one unit: `setTimer` is
-	// `setTimerSamples(which, ms * 44)` (`gui/ui_timer_manager.cpp`).
-	fakelegacyui::timer_arms.push_back(fakelegacyui::TimerArm{which, samples / 44});
-	getTimer(which).active = true;
-}
-
-void UITimerManager::unsetTimer(TimerName which) {
-	fakelegacyui::timer_unsets.push_back(which);
-	getTimer(which).active = false;
-}
-
-bool UITimerManager::isTimerSet(TimerName which) {
-	return getTimer(which).active;
-}
-
-void UITimerManager::workOutNextEventTime() {
-}
 
 // ---------------------------------------------------------------------------
 // The scheduler's share: the two answers the
@@ -271,22 +212,6 @@ void dealloc(void* ptr) {
 namespace FlashStorage {
 int32_t holdTime = (2 * kSampleRate) / 20;
 } // namespace FlashStorage
-
-// ---------------------------------------------------------------------------
-// hid/led/indicator_leds.cpp's share of the guest's close path. The real file is
-// the whole LED driver plus its blink timers; `clearKnobIndicatorLevels` is the
-// one symbol `ShellHostUI::exitUI` names, and what a spec is about is that it
-// was called, once, before `close()`.
-// ---------------------------------------------------------------------------
-namespace indicator_leds {
-void clearKnobIndicatorLevels() {
-	fakelegacyui::knob_indicator_clears++;
-	// The **order** matters and is what this records: `guestClosed` hands focus to the root on the
-	// same call (`gui/ui/ui.cpp`) and that is what re-fills the indicators, so a clear made after the
-	// close blanks indicators nothing then refreshes. True here means the close had already happened.
-	fakelegacyui::knob_clear_saw_close = fakelegacyui::closed != 0;
-}
-} // namespace indicator_leds
 
 // ---------------------------------------------------------------------------
 // gui/ui/shell_guest_services.cpp's share: the one function, recorded rather

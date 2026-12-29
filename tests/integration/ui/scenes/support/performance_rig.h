@@ -87,14 +87,6 @@ import deluge.ui.gfx.grid.pad_grid;
 /// `gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one is followed by a
 /// redraw.
 
-/// @name `PadLEDs`' greyout, which a session the grid jump opened can leave set.
-/// @{
-namespace PadLEDs {
-extern uint32_t greyoutCols;
-extern uint32_t greyoutRows;
-} // namespace PadLEDs
-/// @}
-
 namespace deluge::ui::test::performance {
 
 namespace diff = deluge::ui::test::differential;

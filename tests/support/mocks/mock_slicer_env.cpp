@@ -464,13 +464,6 @@ DELUGE_STUB_FN(stub_voiceHostUnassign, "_ZNK14SoundVoiceHost8unassignER10SoundVo
 DELUGE_STUB_FN(stub_voiceHostRelease, "_ZNK14SoundVoiceHost7releaseER10SoundVoice")
 DELUGE_STUB_FN(stub_voiceHostNoteEdit, "_ZN14SoundVoiceHost9note_editEv")
 DELUGE_STUB_FN(stub_audioEngineRetireDrum, "_ZN11AudioEngine6retireEP9SoundDrum")
-DELUGE_STUB_FN(
-    stub_canvasDrawString,
-    "_ZN6deluge3hid7display11oled_canvas6Canvas10drawStringESt17basic_string_viewIcSt11char_traitsIcEEiiiiiib")
-DELUGE_STUB_FN(stub_canvasDrawRectangle, "_ZN6deluge3hid7display11oled_canvas6Canvas13drawRectangleEiiii")
-DELUGE_STUB_FN(stub_canvasClearAreaExact, "_ZN6deluge3hid7display11oled_canvas6Canvas14clearAreaExactEiiii")
-DELUGE_STUB_FN(stub_canvasDrawStringCentred, "_ZN6deluge3hid7display11oled_canvas6Canvas17drawStringCentredEPKciiii")
-DELUGE_STUB_FN(stub_canvasDrawHorizontalLine, "_ZN6deluge3hid7display11oled_canvas6Canvas18drawHorizontalLineEiii")
 /// The Itanium ABI letter for std::size_t on this target: `j` (unsigned int) where it is 32 bits, `m` (unsigned long)
 /// where it is 64. A stub whose mangled name has a size_t parameter spells it with this.
 #if __SIZEOF_SIZE_T__ == 8

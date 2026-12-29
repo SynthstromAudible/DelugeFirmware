@@ -36,6 +36,7 @@
 #include "libdeluge/board.h"
 #include "ports/host_ports.h"
 #include "ports/waveforms.h"
+#include "project/device_settings.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/browser/browser_kind.h"
@@ -51,13 +52,10 @@
 #include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/sample/sample.h"
 #include "storage/cluster/cluster.h"
 
 #include "support/fake_ports.h"
-#include "support/popup_capture.h"
 #include "support/slicer_scene_fixtures.h"
 
 // NOT `support/card_access.h`; the omission is deliberate. Nothing here drives a listing, and the
@@ -153,12 +151,6 @@ struct PadDiff {
 
 // clang-format off
 describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
-
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
 
 	// --- composition --------------------------------------------------------------------------
 
@@ -711,17 +703,17 @@ describe slicer_scene_spec_body("scenes/slicer SlicerScene", $ {
 		slicer_scene().set_mode(Mode::Region);
 		// Each leg waits out the 15 ms playhead tick, so each reads a frame drawn under its own setting.
 		uint32_t at = 0;
-		for (const auto [setting, drawn] : {std::pair{uint8_t{FLASH_CURSOR_SLOW}, true},
-		                                    std::pair{uint8_t{FLASH_CURSOR_FAST}, false},
-		                                    std::pair{uint8_t{FLASH_CURSOR_SLOW}, true},
-		                                    std::pair{uint8_t{FLASH_CURSOR_OFF}, false}}) {
+		for (const auto [setting, drawn] : {std::pair{std::to_underlying(deluge::project::FlashCursor::SLOW), true},
+		                                    std::pair{std::to_underlying(deluge::project::FlashCursor::FAST), false},
+		                                    std::pair{std::to_underlying(deluge::project::FlashCursor::SLOW), true},
+		                                    std::pair{std::to_underlying(deluge::project::FlashCursor::OFF), false}}) {
 			FlashStorage::flashCursor = setting;
 			r.settle(at);
 			at += 20;
 			expect(r.fake.grid().grid().at(5, 7) == tick).to_equal(drawn);
 		}
 		// Fast: the PIC flashes rows 7 to 4 when the square moves, and paints nothing.
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		ops.next_play_position = static_cast<int32_t>(slicer_scene().x_scroll() + 9 * slicer_scene().x_zoom());
 		const size_t from = r.fake.flashes_sent.size();
 		r.settle(at);

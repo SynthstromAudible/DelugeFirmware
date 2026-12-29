@@ -1173,7 +1173,7 @@ describe menu_scene_navigation("scenes::menu::MenuScene navigation", $ {
 		r.shell.tick(15);
 		expect(learn_led().kind).to_equal(deluge::ui::widgets::core::LedState::Kind::Shared);
 		expect(learn_led().rate).to_equal(deluge::ui::widgets::core::BlinkRate::Fast);
-		// `ledBlinkState[1] = initialState` with the timer armed from the press (`blinkLed` in `indicator_leds.cpp`):
+		// `ledBlinkState[1] = initialState` with the timer armed from the press (`blinkLed` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`):
 		// lit for its first 60 ms from the press, as routed at 15, then toggling every 60.
 		expect(lit()).to_be_true();
 		r.shell.tick(70);

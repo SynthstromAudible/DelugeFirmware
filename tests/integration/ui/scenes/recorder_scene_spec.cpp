@@ -73,6 +73,7 @@
 #include "ui/widgets/grid/shortcut_blink.h"
 #include "ui/widgets/oled/threshold_meter.h"
 #include "util/menu_entry.h"
+#include "util/notify.h"
 
 #include "ui/shell/leds.h"
 #include "ui/shell/profiles/deluge.h"
@@ -80,7 +81,6 @@
 #include "ui/widgets/core/led_frame.h"
 
 #include "base/notify/dirty_set.h"
-#include "hid/display/display.h"
 #include "integration/scenarios/slot_coherence.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -389,12 +389,6 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 	// has nothing to leak. Every process global this spec touches is held by `Guards` instead --
 	// see the comment above `spec_bail`. `before_each` cannot `expect`, so a defensive reset here
 	// could only ever repair silently, which would hide a leak from the assertions that should see it.
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
-
 	// --- arming -------------------------------------------------------------------------------
 
 	it("arms a recorder when it opens, and reports it as waiting", _ {
@@ -815,7 +809,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			deluge::ui::test::root_input::tick();
 		}
 		expect(recorder_scene().recording()).to_be_true();
-		display->displayLoadingAnimationText("Loading");
+		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
 		nullifyUIs();
 		drain_notifications();
 		expect(recorder_scene().recording()).to_be_false();
@@ -844,10 +838,11 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(recorder_scene().stopping()).to_be_true();
 		expect(working_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 
-		display->displayLoadingAnimationText("Loading");
+		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
 		nullifyUIs();
 		drain_notifications();
 		expect(shown.working()).to_be_true();
+		deluge::base::notify::notice_clear_working(); // the load ends, and takes its own down
 
 		deluge::ui::scenes::spec::settle_torn_down_take();
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
@@ -1038,7 +1033,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		r.tick(0);
 		SampleRecorder* rec = deluge::ports::input_take();
 		rec->numSamplesCaptured = 1024;
-		display->displayLoadingAnimationText("Loading");
+		deluge::base::notify::notice_working("Loading"); // the song load's, before its teardown
 		r.shell.stack().pop(deluge::ui::shell::SceneKind::Null);
 		r.tick(10);
 		rec->status = RecorderStatus::COMPLETE;

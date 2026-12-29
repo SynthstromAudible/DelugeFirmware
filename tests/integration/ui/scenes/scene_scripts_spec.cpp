@@ -99,8 +99,8 @@
 #include "memory/heaps.h"
 #include "ports/host_ports.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "support/peak_seed.h"
-#include "support/popup_capture.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -123,8 +123,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
@@ -250,12 +248,6 @@ Sample* make_sample() {
 		                                 static_cast<int8_t>(cluster_peak(i))};
 	});
 	return s;
-}
-
-void install_display() {
-	if (display == nullptr) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-	}
 }
 
 /// @brief Reset the two process-global channels and the language, exactly as
@@ -441,7 +433,7 @@ void attach_audio_sample(spec::AudioSongFixture& f, Sample* sample) {
 	// latch for the same reason, and `audio_clip.txt` needs it because that script starts real
 	// playback and `AudioClipScene::compute_tick_square` then asks the clip where it is.
 	currentlyActioningSwungTickOrResettingPlayPos = true;
-	FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+	FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 }
 
 } // namespace
@@ -454,7 +446,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("AudioClipScene: the root scene boots, the end marker goes up, the length edits, and BACK "
 	   "over a held X-encoder clears the clip", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -481,7 +472,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("AudioClipScene: the same scene at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -505,7 +495,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("SlicerScene: the count edits in REGION, X_ENC switches to MANUAL, a slot selects a slice, "
 	   "and the horizontal encoder moves its start", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		ScriptOps ops;
@@ -535,7 +524,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("SlicerScene: the same scene at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		ScriptOps ops;
@@ -559,7 +547,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("ParamPopupScene: a gold-knob turn reaches ModKnobs, which writes the param and pushes the "
 	   "popup; the popup then times itself out", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -603,7 +590,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("ParamPopupScene: the same popup over the same base scene at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
@@ -648,7 +634,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 		// node built with `param()` instead, showing the exact modulation param GoldUpper points at, would suppress it;
 		// this node can't, by construction, which is the case this script now pins.
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
@@ -730,7 +715,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 	it("ScreensaverScene: 200 ms of nothing pushes it, quiet ticks animate it, and the pad that "
 	   "wakes it still reaches the scene underneath", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		SavedScreensaverMode mode{::ScreensaverMode::DELUGE};
@@ -757,7 +741,6 @@ describe scene_scripts("scenes level-2 acceptance scripts", $ {
 
 	it("ScreensaverScene: the animation at 64 rows", _ {
 		reset_globals();
-		install_display();
 		SceneReset reset;
 		spec::QuietAudio quiet;
 		SavedScreensaverMode mode{::ScreensaverMode::DELUGE};

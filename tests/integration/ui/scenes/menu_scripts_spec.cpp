@@ -124,7 +124,6 @@
 #include "support/midi_settings_held.h"
 #include "support/param_values.h"
 #include "support/peak_seed.h"
-#include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -160,7 +159,6 @@
 #include "ui/shell/scene.h"
 
 #include "gui/l10n/strings.h"
-#include "hid/display/display.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -385,13 +383,6 @@ struct SavedRange {
 // two do not end the same way: the ordinary route leaves the item at depth 2 where
 // `MenuWalkState::go_up_on_resume` ascends to the ACTIONS list, and the jump re-roots onto the item at
 // depth 0, where going up closes the menu.
-
-/// @brief Install `ScriptDisplay` once, for the scripts that need one.
-void install_display() {
-	if (display == nullptr) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-	}
-}
 
 /// @name The sample fixture, lifted from `marker_scene_spec.cpp` for its reason.
 ///
@@ -1209,7 +1200,7 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 	});
 
 	// -----------------------------------------------------------------------------------------
-	// The per-device MIDI page and the three scene scripts; see the block above `ScriptDisplay`
+	// The per-device MIDI page and the three scene scripts; see the block above the sample fixture
 	// for why three of the four are entered through the shortcut-pad jump.
 
 	it("the per-device MIDI page: the cable, the direction and the zone all survive to the write", _ {
@@ -1275,7 +1266,6 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 	it("BrowserScene: a shortcut jump opens the sample browser, which lists, descends and ascends", _ {
 		reset_globals();
-		install_display();
 		ScratchCard card;
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
@@ -1300,7 +1290,6 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 	it("MarkerScene: a shortcut jump opens the marker editor, whose blink runs on quiet ticks", _ {
 		reset_globals();
-		install_display();
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
 		MultisampleRange* range = install_sample_source(song, make_sample());
@@ -1332,7 +1321,6 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 
 	it("RecorderScene: both doors arm a real recorder, and both close tidily", _ {
 		reset_globals();
-		install_display();
 		spec::QuietAudio quiet;
 		spec::SongFixture song = spec::make_synth_song();
 		MultisampleRange* range = install_sample_source(song, nullptr);

@@ -7,15 +7,14 @@
 ///
 /// Values are display positions, as `main`'s are knob positions with the offset added: 0..128 for a param, -128..128
 /// for a cable's depth (`bind::AutomationFacts`' knob position plus 64). A column shows the lane at its middle, dimly
-/// while the lane holds no automation, and a column past the lane's end is grey; the rings and the screen's value line
-/// show the lane's value now with nothing selected, a selected or held pad's value at its middle, or two pads' range
-/// from the left one's start to the right one's last node in the lane.
+/// while the lane holds no automation, and a column past the lane's end is grey; the knob indicators and the screen's
+/// value line show the lane's value now with nothing selected, a selected or held pad's value at its middle, or two
+/// pads' range from the left one's start to the right one's last node in the lane.
 
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
 #include "ports/automation_facts.h"
 #include "project/param_address.h"
@@ -34,9 +33,12 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <variant>
 #include <vector>
+
+import deluge.ui.gfx.oled.canvas;
 
 namespace deluge::ui::test::automation_view {
 
@@ -223,12 +225,22 @@ inline bool shown_pixel(int32_t column, int32_t row) {
 	return at < frame.size() && (frame[at] & (1 << (row & 7))) != 0;
 }
 
+/// @brief A whole panel's expected screen, drawn as the screen's text lines are.
+using ExpectedScreen = gfx::oled::OwnedCanvas<gfx::oled::kDelugeOled>;
+/// @brief The font the screen's text lines are drawn in.
+inline constexpr gfx::oled::FontId kLineFont = gfx::oled::FontId::Apple7Padded;
+
+/// @brief Whether @p expected has pixel (@p column, @p row) lit.
+inline bool expected_pixel(const ExpectedScreen& expected, int32_t column, int32_t row) {
+	const std::span<const uint8_t> bytes = expected.bytes();
+	return (bytes[static_cast<size_t>((row >> 3) * OLED_MAIN_WIDTH_PIXELS + column)] & (1 << (row & 7))) != 0;
+}
+
 /// @brief Whether the screen from row @p from down is @p expected's.
-inline bool screen_matches(hid::display::oled_canvas::Canvas& expected, int32_t from) {
-	auto& expected_image = expected.hackGetImageStore();
+inline bool screen_matches(const ExpectedScreen& expected, int32_t from) {
 	for (int32_t row = from; row < OLED_MAIN_HEIGHT_PIXELS; ++row) {
 		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
-			const bool want = (expected_image[row >> 3][column] & (1 << (row & 7))) != 0;
+			const bool want = expected_pixel(expected, column, row);
 			if (shown_pixel(column, row) != want) {
 				return false;
 			}
@@ -239,13 +251,13 @@ inline bool screen_matches(hid::display::oled_canvas::Canvas& expected, int32_t 
 
 /// @brief The one number the screen shows instead, centred under the status, if it is one from -200 to 200.
 inline std::string shown_instead(bool automated, int32_t status_y) {
-	static hid::display::oled_canvas::Canvas candidate;
+	static ExpectedScreen candidate;
 	for (int32_t n = -200; n <= 200; ++n) {
 		candidate.clear();
-		candidate.drawStringCentred(
+		candidate.draw_string_centred(
 		    l10n::get(automated ? l10n::String::STRING_FOR_AUTOMATION_ON : l10n::String::STRING_FOR_AUTOMATION_OFF),
-		    status_y, kTextSpacingX, kTextSpacingY);
-		candidate.drawStringCentred(std::to_string(n).c_str(), status_y + 12, kTextSpacingX, kTextSpacingY);
+		    status_y, kLineFont);
+		candidate.draw_string_centred(std::to_string(n), status_y + 12, kLineFont);
 		if (screen_matches(candidate, status_y)) {
 			return std::format(" (it shows {})", n);
 		}
@@ -256,13 +268,13 @@ inline std::string shown_instead(bool automated, int32_t status_y) {
 /// @brief The screen's automation status and value lines, below the param's name (`main`'s
 ///        `renderAutomationEditorDisplayOLED`): a MIDI clip's CC as its knob position, else the menu's number.
 inline std::string screen_misrendered(const ShownLane& lane, const std::array<int32_t, 2>& values, bool two) {
-	static hid::display::oled_canvas::Canvas expected;
+	static ExpectedScreen expected;
 	expected.clear();
 	int32_t y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3) + 12;
 	const int32_t status_y = y;
-	expected.drawStringCentred(l10n::get(lane.facts.automated ? l10n::String::STRING_FOR_AUTOMATION_ON
-	                                                          : l10n::String::STRING_FOR_AUTOMATION_OFF),
-	                           y, kTextSpacingX, kTextSpacingY);
+	expected.draw_string_centred(l10n::get(lane.facts.automated ? l10n::String::STRING_FOR_AUTOMATION_ON
+	                                                            : l10n::String::STRING_FOR_AUTOMATION_OFF),
+	                             y, kLineFont);
 	y += 12;
 	// The numbers as the host formats a knob position for this lane (`main`'s `calculateKnobPosForDisplay`, a MIDI
 	// clip's position as it is); the legs pin the formatting on its own.
@@ -271,12 +283,12 @@ inline std::string screen_misrendered(const ShownLane& lane, const std::array<in
 	std::string text;
 	if (!two) {
 		text = numbers.left;
-		expected.drawStringCentred(text.c_str(), y, kTextSpacingX, kTextSpacingY);
+		expected.draw_string_centred(text, y, kLineFont);
 	}
 	else {
 		const std::string right = numbers.right.value_or(std::string{});
-		expected.drawString(numbers.left, 0, y, kTextSpacingX, kTextSpacingY);
-		expected.drawStringAlignRight(right.c_str(), y, kTextSpacingX, kTextSpacingY);
+		expected.draw_string(numbers.left, 0, y, kLineFont);
+		expected.draw_string_align_right(right, y, kLineFont);
 		text = numbers.left + "  " + right;
 	}
 	if (screen_matches(expected, status_y)) {
@@ -289,14 +301,13 @@ inline std::string screen_misrendered(const ShownLane& lane, const std::array<in
 /// @brief Whether the screen's name line fails to name @p name (`main`'s `nameMisrendered`): the line drawn centred,
 ///        shrunk if it must be, at the name's place, compared down to the automation status below it.
 inline std::string name_misrendered(const char* name) {
-	static hid::display::oled_canvas::Canvas expected;
+	static ExpectedScreen expected;
 	expected.clear();
 	const int32_t name_y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3);
-	expected.drawStringCentredShrinkIfNecessary(name, name_y, kTextSpacingX, kTextSpacingY);
-	auto& expected_image = expected.hackGetImageStore();
+	expected.draw_string_centred_shrink_if_necessary(name, name_y, kLineFont);
 	for (int32_t row = name_y; row < name_y + 12; ++row) {
 		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
-			const bool want = (expected_image[row >> 3][column] & (1 << (row & 7))) != 0;
+			const bool want = expected_pixel(expected, column, row);
 			if (shown_pixel(column, row) != want) {
 				return std::string("display not naming ") + name + "; ";
 			}

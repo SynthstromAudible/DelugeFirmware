@@ -1229,8 +1229,8 @@ and `gui/ui/menu_entry.cpp`'s table names all fourteen.
   the device port. The host keeps it in flash byte 60 (`FlashStorage::shortcutsVersion`). The settings item writes
   it.
 * **The screensaver timeout** (`ShellConfig::screensaver_idle_ms`) is pushed through
-  `Shell::set_screensaver_idle_ms` from `Screensaver::settingsChanged()`, which the device port's store calls for a
-  write of either screensaver row.
+  `Shell::set_screensaver_idle_ms` from `pushShellScreensaver()`, which boot, a settings reset and the device port's
+  store for either screensaver row call.
 * **The services** are installed by `gui/ui/shell_guest_services.cpp`, from `deluge_boot` and from
   `ShellHostUI::opened()`.
 * **The node ids**: `deluge_boot` calls `assigned_node_ids()` explicitly, rather than relying on the

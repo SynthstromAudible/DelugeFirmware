@@ -41,8 +41,6 @@
 #include "support/held_gestures.h"
 #include "ui/scenes/timeline/timeline.h"
 
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 
@@ -104,28 +102,10 @@ struct Sentinel {
 	int32_t loop_length = 768;
 };
 
-/// @brief `deluge_boot`'s own `display = new OLED` (`src/deluge/deluge.cpp`).
-///
-/// A spec process never calls `deluge_boot()` (see `support/song_fixture.h` for why), so the
-/// `display` global is null (`hid/display/display.cpp`). Legacy's scroll arm ends in
-/// `displayScrollPos()` -> `display->popupTextTemporary` **unconditionally**
-/// (`TimelineView::displayScrollPos`, `TimelineView::initiateXScroll`), and its zoom arm in `displayZoomLevel()` ->
-/// `displayPopup`
-///. Without this the gesture examples below do not fail, they segfault -- found by
-/// running them without it.
-void ensure_display() {
-	if (display == nullptr) {
-		display = new deluge::hid::display::OLED;
-	}
-}
-
 struct Rig {
 	spec_fixture::AudioSongFixture f = spec_fixture::make_audio_clip_song();
 
-	Rig() {
-		ensure_display();
-		deluge::ui::scenes::spec::stage({});
-	}
+	Rig() { deluge::ui::scenes::spec::stage({}); }
 
 	/// @brief Put @p s into the `Song`, which is what the port reads from.
 	void seed(const Sentinel& s) const {

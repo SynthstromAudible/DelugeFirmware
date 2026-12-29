@@ -614,7 +614,7 @@ public:
 	///
 	/// A popup, a console line and the working animation are the shipped cases: legacy draws all
 	/// three straight into the OLED image on their way out (`OLED::sendMainImage`,
-	/// `hid/display/oled.cpp`) and no key press, pad or encoder ever reaches them -- the
+	/// `origin/main:src/deluge/hid/display/oled.cpp`) and no key press, pad or encoder ever reaches them -- the
 	/// UI underneath keeps running exactly as it was. Without this flag, a scene that merely
 	/// *sits* on the stack would take the input focus away from the scene it is drawn over, which
 	/// would make a console message deafen the view beneath it for as long as the line is up.

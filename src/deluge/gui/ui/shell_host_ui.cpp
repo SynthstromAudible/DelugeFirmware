@@ -197,8 +197,8 @@ void ShellHostUI::refreshRootFacts() {
 ActionResult ShellHostUI::timerCallback() {
 	const uint32_t now = nowMs();
 
-	// The screensaver's legacy-side inhibitors (`Screensaver::timerEvent` in `hid/display/screensaver.cpp`); the
-	// working animation is the shell's own scene.
+	// The screensaver's legacy-side inhibitors (`Screensaver::timerEvent` in
+	// `origin/main:src/deluge/hid/display/screensaver.cpp`); the working animation is the shell's own scene.
 	tickShell(now);
 
 	// The menu's transition record, the automation view's half of the wall: filed by `after_render`, so drained after
@@ -506,7 +506,7 @@ ActionResult ShellHostUI::exitUI() {
 	// `grep -rn "exitUI" src/ | grep -v exitUIMode` is 26 lines; two of them read what comes back,
 	// and they read it for different values:
 	//
-	//   * `gui/ui_timer_manager.cpp` stores it. There is no `closeUI` in that path.
+	//   * `origin/main:src/deluge/gui/ui_timer_manager.cpp` stores it. There is no `closeUI` in that path.
 	//   * the keyboard columns' host (`KeyboardColumns::exit_overlay`, `deluge/ports/keyboard_columns.cpp`) tests for
 	//     `ACTIONED_AND_CAUSED_CHANGE`, and on it the scene's sidebar kills its top-left key -- the keyboard sidebar's
 	//     menu-exit pad, behind `RuntimeFeatureSettingType::EnableKeyboardViewSidebarMenuExit`.

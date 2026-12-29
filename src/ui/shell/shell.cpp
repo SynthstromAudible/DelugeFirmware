@@ -35,13 +35,13 @@ using base::notify::Dirty;
 ///
 /// The toolkit's `amount` *is* legacy's `greyProportion` (`ui/widgets/grid/effects.h`: "Legacy's `greyProportion`, the
 /// argument `Color::grey_out` takes"), and `greyProportion` is not the 0..1 float the callers pass --
-/// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000` (`hid/led/pad_leds.cpp`). Every place
-/// that greys a whole view outright asks for the full amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout`'s
-/// instant branch, `skipGreyoutFade`, `doGreyoutInstantly`, and the end of the fade in `timerRoutine`), so the scaled
-/// constant is `1 * 6500000`. (The fractional values at `timerRoutine` (`pad_leds.cpp`) are a transition ramping the
-/// same scale in and out, which the tween driver owns.) `Color::grey_out` then reads it as `0x808080 - proportion` plus
-/// `totalRGB * (proportion >> 5)` over a 23-bit shift (`Color::grey_out`), which is why the number is this size
-/// rather than 0..255.
+/// `setGreyoutAmount(float)` scales it: `greyProportion = newAmount * 6500000`
+/// (`origin/main:src/deluge/hid/led/pad_leds.cpp`). Every place that greys a whole view outright asks for the full
+/// amount, `setGreyoutAmount(1)` (`PadLEDs::reassessGreyout`'s instant branch, `skipGreyoutFade`, `doGreyoutInstantly`,
+/// and the end of the fade in `timerRoutine`), so the scaled constant is `1 * 6500000`. (The fractional values at
+/// `timerRoutine` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) are a transition ramping the same scale in and out,
+/// which the tween driver owns.) `Color::grey_out` then reads it as `0x808080 - proportion` plus `totalRGB *
+/// (proportion >> 5)` over a 23-bit shift (`Color::grey_out`), which is why the number is this size rather than 0..255.
 constexpr int32_t kGreyoutAmountFull = 6500000;
 
 /// @brief Does \p f name a surface the shell can invalidate on its own?
@@ -98,7 +98,7 @@ void clear_regions(ui::gfx::grid::PadGrid& grid, PadRegions regions) {
 
 /// @brief Assemble column pair \p pair_index's 16 pad colours from \p grid.
 ///
-/// Legacy order (`PadLEDs::sortLedsForCol`, `hid/led/pad_leds.cpp`): column
+/// Legacy order (`PadLEDs::sortLedsForCol`, `origin/main:src/deluge/hid/led/pad_leds.cpp`): column
 /// `pair_index * 2` rows 0..7, then column `pair_index * 2 + 1` rows 0..7 -- `doubleColumn`'s two
 /// back-to-back fills, each over `kDisplayHeight` (8) rows.
 ColumnPair read_column_pair(const ui::gfx::grid::PadGrid& grid, uint8_t pair_index) {
@@ -140,7 +140,7 @@ constexpr widgets::core::KnobIndicator kDarkIndicator{};
 
 /// @brief Legacy's "come back in a little while" retry interval for backpressured pad sends.
 ///
-/// `setTimerForSoon` (`hid/led/pad_leds.cpp`) re-arms `TimerName::MATRIX_DRIVER` at
+/// `setTimerForSoon` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) re-arms `TimerName::MATRIX_DRIVER` at
 /// 20 ms when `deluge_control_pad_output_space()` was too small to send (the `sendOutMainPadColours`
 /// / `timerRoutine` backpressure paths).
 constexpr uint32_t kBackpressureRetryMs = 20;
@@ -172,7 +172,7 @@ uint32_t tween_cadence_ms(ActiveTween::Kind kind) {
 	switch (kind) {
 	case ActiveTween::Kind::Fade:
 		// `renderFade` re-arms `TimerName::MATRIX_DRIVER` at `UI_MS_PER_REFRESH`
-		// (`hid/led/pad_leds.cpp`; 50 ms, `board_config.h`).
+		// (`origin/main:src/deluge/hid/led/pad_leds.cpp`; 50 ms, `board_config.h`).
 		return 50;
 	case ActiveTween::Kind::ScrollH:
 		// `horizontal::renderScroll` re-arms at `UI_MS_PER_REFRESH_SCROLLING`
@@ -1024,7 +1024,7 @@ size_t Shell::oled_lowest(SurfaceRole role) const {
 	if (scenes.empty()) {
 		return 0;
 	}
-	// The port of `OLED::sendMainImage`'s if-chain (`hid/display/oled.cpp`), which asked the
+	// The port of `OLED::sendMainImage`'s if-chain (`origin/main:src/deluge/hid/display/oled.cpp`), which asked the
 	// same question with two hard-coded layers (console over main, popup over that) and a
 	// `copyBackgroundAroundForeground` blit per layer; here it is a property each scene declares.
 	size_t lowest = scenes.size() - 1;
@@ -1580,10 +1580,10 @@ void Shell::flush(uint32_t now_ms) {
 	// armed on) a panel the backend says cannot take a frame right now.
 	//
 	// Legacy has no `deluge_display_busy` skip around `OLED::sendMainImage`: it
-	// (`OLED::sendMainImage` in `hid/display/oled.cpp`) gates only on its own `needsSending` flag, and
-	// no file under `src/deluge/` calls `deluge_display_busy` or `deluge_display_busy_n` at all -- the
-	// only callers in the tree are the BSPs that define them and `board_surfaces.cpp`. What legacy
-	// actually consults before pushing a panel is the pad-output gate in `doAnyPendingUIRendering`
+	// (`OLED::sendMainImage` in `origin/main:src/deluge/hid/display/oled.cpp`) gates only on its own `needsSending`
+	// flag, and no file under `src/deluge/` calls `deluge_display_busy` or `deluge_display_busy_n` at all -- the only
+	// callers in the tree are the BSPs that define them and `board_surfaces.cpp`. What legacy actually consults before
+	// pushing a panel is the pad-output gate in `doAnyPendingUIRendering`
 	// (`gui/ui/ui.cpp`, the `deluge_control_pad_output_space()` test), which guards the grid and the
 	// OLED render together. `oled_busy` is therefore whatever the backend's own
 	// pre-push condition is: `deluge_display_busy_n` for `BoardSurfaceSet`.
@@ -1610,7 +1610,7 @@ void Shell::flush(uint32_t now_ms) {
 
 	// Grid: send the column pairs that changed since `last_sent`, budgeted by the control
 	// surface's free pad-output space. Port of `sendOutMainPadColours`'s backpressure check
-	// (`hid/led/pad_leds.cpp`, gated on `kNumBytesInMainPadRedraw`) generalised to a
+	// (`origin/main:src/deluge/hid/led/pad_leds.cpp`, gated on `kNumBytesInMainPadRedraw`) generalised to a
 	// per-pair budget instead of an all-or-nothing gate, so a large backlog drains over several
 	// ticks instead of stalling until the whole frame fits at once -- the same spirit as
 	// `timerRoutine`'s retry-soon and `doAnyPendingUIRendering`'s *2 headroom, but pin the tick, not

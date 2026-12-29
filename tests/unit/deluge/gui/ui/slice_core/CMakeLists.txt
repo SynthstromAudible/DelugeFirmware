@@ -9,7 +9,6 @@ deluge_specs_driver(deluge_gui_ui_slice_core_specs TREES host NEON
   SOURCES
     ${DELUGE_REPO_ROOT}/src/deluge/model/instrument/slice_core.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_slicer_env.cpp
-    ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_display.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_hal.cpp
     ${DELUGE_REPO_ROOT}/tests/support/mocks/mock_critical_section.cpp
     ${DELUGE_REPO_ROOT}/src/project/node_state.cpp

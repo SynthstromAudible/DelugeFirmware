@@ -2,8 +2,8 @@
 
 #include "base/panic.h"
 #include "deluge_base_events.h"
+#include "hid/display/halt_hook.h"
 #include "hid/display/halt_screen.h"
-#include "hid/display/oled.h"
 #include "libdeluge/tier.h"
 
 #include <algorithm>
@@ -18,15 +18,13 @@ namespace {
 
 using deluge::hid::display::halt_fault_kind;
 using deluge::hid::display::halt_lines;
-using deluge::hid::display::OLED;
+using deluge::hid::display::kHaltFrameBytes;
 
 constexpr std::array<std::uint8_t, 6> kBuildId{0xde, 0xad, 0xbe, 0xef, 0x01, 0x02};
 
-/// Whether the OLED's main image has any pixel lit.
-bool main_image_lit() {
-	const auto& image = OLED::main.hackGetImageStore();
-	return std::ranges::any_of(image,
-	                           [](const auto& row) { return std::ranges::any_of(row, [](auto b) { return b; }); });
+/// Whether @p frame has any pixel lit.
+bool lit(const std::array<std::uint8_t, kHaltFrameBytes>& frame) {
+	return std::ranges::any_of(frame, [](std::uint8_t b) { return b != 0; });
 }
 
 } // namespace
@@ -66,13 +64,19 @@ describe halt_screen_spec_body("the halt screen", ${
 		}
 	});
 
-	it("draws onto a cleared screen and returns", _ {
-		OLED oled;
-		OLED::clearMainImage();
-		expect(main_image_lit()).to_be_false();
-		oled.showHalt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO);
-		expect(main_image_lit()).to_be_true();
-		OLED::clearMainImage();
+	it("draws onto a cleared frame and returns", _ {
+		std::array<std::uint8_t, kHaltFrameBytes> frame{};
+		deluge::hid::display::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, frame);
+		expect(lit(frame)).to_be_true();
+	});
+
+	it("clears whatever the frame held before it draws", _ {
+		std::array<std::uint8_t, kHaltFrameBytes> drawn{};
+		deluge::hid::display::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, drawn);
+		std::array<std::uint8_t, kHaltFrameBytes> dirty{};
+		dirty.fill(0xff);
+		deluge::hid::display::draw_halt(0x1a2b, kBuildId, DELUGE_TIER_AUDIO, dirty);
+		expect(dirty).to_equal(drawn);
 	});
 });
 // clang-format on

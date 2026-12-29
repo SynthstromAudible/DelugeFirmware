@@ -24,7 +24,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "io/midi/midi_transpose.h"
 #include "memory/heaps.h"
@@ -2699,20 +2698,6 @@ describe shell_root_view_readouts("the tempo and the song's key, shown by the sc
 		expect(k.popups.size()).to_equal(size_t{1});
 		expect(k.first()).to_equal(key_name());
 		shellHostUI.closeNow();
-	});
-
-	it("pops both up over a permanent popup, on the session as on the arranger", _ {
-		Guard guard;
-		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_equal(true);
-		deluge::hid::display::OLED::drawPermanentPopupLookingText("EXPORTING");
-		const Shown t = tempo();
-		expect(t.redraws).to_equal(0);
-		expect(t.popups.size()).to_equal(size_t{1});
-		const Shown k = key();
-		expect(k.redraws).to_equal(0);
-		expect(k.popups.size()).to_equal(size_t{1});
-		deluge::hid::display::OLED::clearMainImage();
 	});
 
 	it("shows a transposing note's key once, and only on a song screen", _ {

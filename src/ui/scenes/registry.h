@@ -76,12 +76,12 @@ uint16_t assigned_node_ids();
 ///     `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes *
 ///     60000` -- both live in `FlashStorage`, which `shell::Screensaver` may not read at all (`check_layer_rules.py`'s
 ///     `shell-includes-outside` row), so the port takes one number and spells "off" as `idle_ms == 0`. Pushed from
-///     `Screensaver::settingsChanged()` (`hid/display/screensaver.cpp`), through `Shell::set_screensaver_idle_ms` --
-///     which is also the **port of `settingsChanged()` itself** (`shell::Screensaver::set_idle_ms`), the gap
-///     `overlay/screensaver_scene.h` records. That function is where every writer funnels: `deluge_boot`, the two
-///     legacy settings items (`origin/main:src/deluge/gui/menu_item/defaults/screensaver.h`), and the device port's
-///     store for the `ui/screensaver/mode` and `ui/screensaver/timeout` rows, which the ported tree's two items write;
-///     this layer may not include `hid/`, so the host makes the call at the write.
+///     `pushShellScreensaver()` (`gui/ui/shell_action_dispatch.cpp`), through `Shell::set_screensaver_idle_ms` --
+///     which is also the **port of main's `Screensaver::settingsChanged()`**
+///     (`origin/main:src/deluge/hid/display/screensaver.cpp`; `shell::Screensaver::set_idle_ms`). That function is
+///     where every writer funnels: `deluge_boot`, a settings reset, and the device port's store for the
+///     `ui/screensaver/mode` and `ui/screensaver/timeout` rows, which the tree's two items write; this layer may not
+///     include the host, so the host makes the call at the write.
 ///
 ///   * **The three services are installed** -- `services::ModKnobs`, `services::GlobalControls`,
 ///     `services::MidiLearn`. Each is constructed from a `SceneStack&` (the first two also from an

@@ -11,8 +11,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/screensaver.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
@@ -108,13 +106,6 @@ std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& shell, uint32_t now_
 	return std::nullopt;
 }
 
-/// @brief A touch for the screensaver legacy runs under a root view.
-void observe_board(const DelugeInputEvent& event) {
-	if (event.kind != DELUGE_EVENT_NO_PRESSES) {
-		deluge::hid::display::Screensaver::noteActivity();
-	}
-}
-
 } // namespace
 
 extern "C" uint32_t deluge_app_ui_pass(uint32_t now_ms) {
@@ -130,7 +121,6 @@ void register_ui_job() {
 	                                        DELUGE_WAKE_INPUT | DELUGE_WAKE_ENCODERS);
 	// The board's input goes to the shell through the pass, as the firmware runs.
 	legacy_app().set_tick(&host_tick);
-	legacy_app().set_board_observer(&observe_board);
 	legacy_app().shell().set_load_window_hooks(
 	    [](bool on) { deluge::storage::load::songLoader.loadButtonAction(on); },
 	    [](int8_t delta) { deluge::storage::load::songLoader.armedSelectEncoderAction(delta); });
@@ -147,7 +137,6 @@ void register_ui_job() {
 
 std::optional<uint32_t> tick_ui() {
 	using deluge::gui::ui::ShellRuntime;
-	uiTimerManager.routine();
 	if (ShellRuntime::takeDueWake()) {
 		deluge::gui::ui::tickCurrentHost();
 	}

@@ -52,7 +52,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
-#include "hid/display/display.h"
 #include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "model/clip/clip.h"
@@ -73,7 +72,10 @@
 #include "support/held_gestures.h"
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/shell/profile.h"
+#include "ui/shell/scene.h"
+#include "ui/shell/scene_stack.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -279,6 +281,13 @@ bool loadingAnimationShown() {
 	return deluge::base::notify::working_up();
 }
 
+/// Whether the shell shows a popup now: a popup scene anywhere on its stack.
+bool popupShown() {
+	return std::ranges::any_of(deluge::harness::guestStack().scenes(), [](const deluge::ui::shell::Scene* scene) {
+		return scene->kind() == deluge::ui::shell::SceneKind::Popup;
+	});
+}
+
 /// The browser's selected entry's file name, its extension included; empty with nothing selected.
 std::string currentFileName() {
 	const auto entry = preset_load_scene().selected();
@@ -333,7 +342,7 @@ void backAndCheck(const char* stage, const char* name, const char* file) {
 	const bool browserStayed = browserOnTop() && currentFileName() == file && !preset_load_scene().listing_busy();
 	const bool dropped = !instrumentLoad.inFlight();
 	const bool animation = loadingAnimationShown();
-	g_popupSeen = display->hasPopup();
+	g_popupSeen = popupShown();
 	printf("LC-%s-BACK wasCurrent=%d cancels=%d dropped=%d browserStayed=%d file=%s kept=%d animation=%d popup=%d "
 	       "steps=%d\n",
 	       stage, wasCurrent ? 1 : 0, cancels, dropped ? 1 : 0, browserStayed ? 1 : 0, currentFileName().c_str(),
@@ -452,7 +461,7 @@ void stepStageWait() {
 }
 
 void stepStageAfter() {
-	g_popupSeen = g_popupSeen || display->hasPopup();
+	g_popupSeen = g_popupSeen || popupShown();
 	if (++g_steps < kAfterSteps) {
 		return;
 	}
@@ -481,7 +490,7 @@ void stepSamplesWait() {
 }
 
 void stepSamplesAfter() {
-	g_popupSeen = g_popupSeen || display->hasPopup();
+	g_popupSeen = g_popupSeen || popupShown();
 	if (++g_steps < kAfterSteps) {
 		return;
 	}
@@ -530,13 +539,13 @@ void stepQueuedSecond() {
 		g_report.fail("QUEUED BACK after a fast scroll left a scroll-load loading, or moved the browser");
 	}
 	deluge_audio_load_set_latency_ms(0);
-	g_popupSeen = display->hasPopup();
+	g_popupSeen = popupShown();
 	g_steps = 0;
 	g_stage = Stage::QueuedAfter;
 }
 
 void stepQueuedAfter() {
-	g_popupSeen = g_popupSeen || display->hasPopup();
+	g_popupSeen = g_popupSeen || popupShown();
 	if (++g_steps < kAfterSteps) {
 		return;
 	}

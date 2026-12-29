@@ -52,7 +52,7 @@ constexpr Color kBaseColour{100, 80, 60};
 /// The colour the overlay scene paints its one pad.
 constexpr Color kOverlayColour{255, 0, 0};
 /// Legacy's full greyout strength (`setGreyoutAmount(1)` -> `greyProportion = 1 * 6500000`,
-/// `hid/led/pad_leds.cpp`), repeated here so the spec pins the *value* `render_grid`
+/// `origin/main:src/deluge/hid/led/pad_leds.cpp`), repeated here so the spec pins the *value* `render_grid`
 /// is bound to rather than reusing whatever constant the implementation happens to define.
 constexpr int32_t kGreyoutAmountFull = 6500000;
 

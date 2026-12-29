@@ -8,14 +8,12 @@
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
 #include "base/notify/notice_queue.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -70,15 +68,6 @@
 
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
-
-/// @name `PadLEDs`' greyout and slow flash, which `prepareColour` applies and a shell another side ran can leave set.
-/// @{
-namespace PadLEDs {
-extern uint32_t greyoutCols;
-extern uint32_t greyoutRows;
-extern uint8_t slowFlashSquares[kDisplayHeight];
-} // namespace PadLEDs
-/// @}
 
 namespace deluge::ui::test::keyboard {
 
@@ -293,8 +282,6 @@ public:
 	SceneSide& operator=(const SceneSide&) = delete;
 
 	void enter() override {
-		// A case starts with no popup up: one the other side left would make this side's same popup a no-op.
-		display->cancelPopup();
 		// Nor any incoming note highlighted: the host's arrays outlive a case, and the side before left its own.
 		std::ranges::fill(deluge::ports::incoming_note_highlights(), 0);
 		std::ranges::fill(deluge::ports::norns_note_highlights(), 0);
@@ -450,7 +437,6 @@ public:
 	ShimSide& operator=(const ShimSide&) = delete;
 
 	void enter() override {
-		display->cancelPopup();
 		std::ranges::fill(deluge::ports::incoming_note_highlights(), 0);
 		std::ranges::fill(deluge::ports::norns_note_highlights(), 0);
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {

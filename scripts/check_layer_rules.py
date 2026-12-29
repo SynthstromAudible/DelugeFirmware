@@ -70,9 +70,7 @@ ROOT_UI_GLOBALS = (
 # Why this needs a row of its own, and why it is the only arm of `dispatchShellActions` that does.
 # Every other verb's legacy target is already unreachable from `src/ui/scenes`: `performanceView`,
 # and `audioClipView` are `ROOT_UI_GLOBALS`
-# above, and `Screensaver::settingsChanged` lives in `hid/display/screensaver.h`, which
-# `scenes-includes-gui` and `scenes-includes-outside` BOTH refuse (probed: adding that include to
-# `menu/nodes/settings.cpp` raises two regressions). `stemExport` is the exception --
+# above, and the screensaver's settings go through the device port's rows. `stemExport` is the exception --
 # `processing/**` is on `scenes-includes-outside`' allow-list on purpose, so
 # `MenuAction::StartStemExport` is the one verb whose target the scenes layer could reach through an
 # allowed include. The export's seven options are DEVICE rows the host stores on `stemExport`, so the
@@ -102,21 +100,17 @@ STEM_EXPORT_PROCESS_CALLS = (
 # `ui/widgets/grid/`. It is a SYMBOL row for the same reason `scenes-no-root-ui` is: the way a regression
 # would be spelled is a bare `extern WaveformRenderer waveformRenderer;`.
 LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
-# The legacy HID OUTPUT DRIVERS the `scenes-no-legacy-hid-drivers` row forbids -- the five
-# spellings by which legacy code lights an LED, arms a UI timer, or asks for a redraw. Named
-# here, like `ROOT_UI_GLOBALS`, so `--audit-symbols` can check each is a real symbol.
+# The legacy redraw requests the `scenes-no-legacy-hid-drivers` row forbids -- the two spellings by which legacy
+# code asks for a redraw. Named here, like `ROOT_UI_GLOBALS`, so `--audit-symbols` can check each is a real symbol.
+# The LED and UI timer drivers this row also named are deleted, so nothing can call them.
 #
 # This is `model-calls-ui`'s alternative list minus everything another row already holds the
 # scenes layer to: `display->` is `scenes-no-display`, and `getRootUI(`/`getCurrentUI(`/
-# `openUI(`/`changeRootUI(` are `scenes-no-root-ui`'s `UI_STACK_CALLS`. What was left over was
-# what this row covers for the scenes layer, and it matters because the three services here are the port of main's `View` (`origin/main:src/deluge/gui/views/view.cpp`), which is main's
-# caller of all five -- `indicator_leds::setLedState`/`blinkLed`/`setKnobIndicatorLevel`/
-# `indicateAlertOnLed` for the transport and gold-knob LEDs, `uiTimerManager.setTimer` for the
-# MIDI-learn flash and the two 25 ms automation timers, `uiNeedsRendering`/`renderUIsForOled`
-# for every repaint. The port declares LEDs through `shell::Leds`, files `Action::Kind::Repaint`
-# and returns a deadline from `Service::next_timer()`; reaching for these instead is the exact
-# regression this row exists to catch, and it is spelled as a bare call because
-# `scenes-includes-gui` already forbids the header.
+# `openUI(`/`changeRootUI(` are `scenes-no-root-ui`'s `UI_STACK_CALLS`. The three services here are the port of
+# main's `View` (`origin/main:src/deluge/gui/views/view.cpp`), which asks for every repaint with
+# `uiNeedsRendering`/`renderUIsForOled`. The port files `Action::Kind::Repaint` instead; reaching for these is the
+# exact regression this row exists to catch, and it is spelled as a bare call because `scenes-includes-gui` already
+# forbids the header.
 #
 # `currentUIMode` and `isUIModeActive(` are deliberately NOT here, and the reason is measured
 # rather than assumed: `is_comment_line` does not strip a TRAILING comment, so the three
@@ -127,16 +121,10 @@ LEGACY_WAVEFORM_GLOBALS = ("waveformRenderer",)
 LEGACY_HID_DRIVERS = (
     "uiNeedsRendering",
     "renderUIsForOled",
-    "indicator_leds",
-    "PadLEDs",
-    "uiTimerManager",
 )
 # ...and the matching regex, which is not mechanically derivable from the names above because
 # each is spelled with a different suffix (a call, a namespace qualifier, a member access).
-LEGACY_HID_DRIVER_RE = (
-    r"\b(uiNeedsRendering\(|renderUIsForOled\(|indicator_leds::|"
-    r"PadLEDs::|uiTimerManager\.)"
-)
+LEGACY_HID_DRIVER_RE = r"\b(uiNeedsRendering\(|renderUIsForOled\()"
 # The UI-stack entry points (declared in `gui/ui/ui.h`), matched with a following `(`.
 UI_STACK_CALLS = (
     "openUI",
@@ -972,8 +960,7 @@ RULES = [
     ),
     (
         # The services' boundary, stated as a rule. See `LEGACY_HID_DRIVERS` above for what the
-        # five spellings are, and why the other seven of `model-calls-ui`'s alternatives are not
-        # repeated here.
+        # two spellings are, and why the rest of `model-calls-ui`'s alternatives are not repeated here.
         #
         # Same ratchet-not-proof caveat as every symbol row: it sees these spellings, not every
         # possible one, and `is_comment_line` skips only whole-line comments.
@@ -986,8 +973,7 @@ RULES = [
     (
         # Same rule, `src/ui/widgets/**` side -- one glob per row, as `shell-no-clock` is three rows and
         # `scenes-no-legacy-waveform` is two. The toolkit half matters because `Rainfall` and
-        # `Starfield` (`src/ui/widgets/oled/`) are ports of code from `hid/display/`, the directory
-        # `indicator_leds` and `PadLEDs` live in, where those calls were allowed.
+        # `Starfield` (`src/ui/widgets/oled/`) are ports of legacy display code, where those calls were allowed.
         "scenes-no-legacy-hid-drivers",
         "src/ui/widgets/**",
         "symbol",
@@ -1388,11 +1374,7 @@ AUDITED_SYMBOLS = (
         STEM_EXPORT_PROCESS_CALLS,
         "src/deluge/processing",
     ),
-    # `src/deluge` rather than a narrower root, and deliberately: the five span three legacy
-    # directories -- `indicator_leds`/`PadLEDs` are `hid/led/`, `uiTimerManager` is
-    # `gui/ui_timer_manager.h` but is used throughout `hid/display/`, and `uiNeedsRendering`/
-    # `renderUIsForOled` are `gui/ui/ui.h`. No single directory declares all five, and a root
-    # that covered only some of them would report the rest as "declared nowhere".
+    # `uiNeedsRendering`/`renderUIsForOled` are `gui/ui/ui.h`'s.
     ("scenes-no-legacy-hid-drivers", LEGACY_HID_DRIVERS, "src/deluge"),
 )
 

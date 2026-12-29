@@ -3,8 +3,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/display/screensaver.h"
-#include "hid/led/pad_leds.h"
+#include "hid/led/pad_timing.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -49,14 +48,10 @@ using plugin::SettingInfo;
 using project::device_path;
 using project::Feature;
 using project::FeatureInfo;
-using project::FlashCursor;
 using project::ShortcutsVersion;
 using serialization::Value;
 
 // A CHOICE row's index is the legacy value for these.
-static_assert(std::to_underlying(FlashCursor::FAST) == FLASH_CURSOR_FAST);
-static_assert(std::to_underlying(FlashCursor::OFF) == FLASH_CURSOR_OFF);
-static_assert(std::to_underlying(FlashCursor::SLOW) == FLASH_CURSOR_SLOW);
 static_assert(std::to_underlying(ShortcutsVersion::V1) == FlashStorage::kShortcutsVersion1);
 static_assert(std::to_underlying(ShortcutsVersion::V3) == FlashStorage::kShortcutsVersion3);
 static_assert(std::to_underlying(instruments::classic::Polarity::Unipolar) == 0
@@ -579,15 +574,15 @@ std::optional<DeviceWrite> store_pads_and_screen(std::string_view path, int32_t 
 	}
 	if (path == device_path::kScreensaverMode) {
 		// `ScreensaverModeMenu::writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/defaults/screensaver.h`):
-		// both screensavers take the mode at once.
+		// the screensaver takes the mode at once.
 		FlashStorage::screensaverMode = static_cast<ScreensaverMode>(stored);
-		deluge::hid::display::Screensaver::settingsChanged();
+		gui::ui::pushShellScreensaver();
 		return DeviceWrite::STORED;
 	}
 	if (path == device_path::kScreensaverTimeout) {
-		// `ScreensaverTimeout::writeCurrentValue`: both screensavers re-arm for the timeout at once.
+		// `ScreensaverTimeout::writeCurrentValue`: the screensaver re-arms for the timeout at once.
 		FlashStorage::screensaverTimeoutMinutes = static_cast<uint8_t>(stored);
-		deluge::hid::display::Screensaver::settingsChanged();
+		gui::ui::pushShellScreensaver();
 		return DeviceWrite::STORED;
 	}
 	if (path == device_path::kSamplePreview) {

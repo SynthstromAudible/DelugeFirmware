@@ -49,7 +49,6 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/display/display.h"
 #include "model/clip/audio_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/project_bridge/slot_bridge.h"
@@ -63,7 +62,6 @@
 
 #include "fakes.h"
 #include "support/menu_engine.h"
-#include "support/popup_capture.h"
 #include "support/sample_items_fixtures.h"
 #include "support/shortcut_layout.h"
 #include "support/song_fixture.h"
@@ -493,12 +491,6 @@ describe sample_items_mapping("scenes::menu the sample items: the mapping", $ {
 });
 
 describe sample_items_opening("scenes::menu the sample items: what each one opens", $ {
-
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
 
 	it("file0_selector opens the sample browser in source 0's folder", _ {
 		spec::QuietAudio quiet;

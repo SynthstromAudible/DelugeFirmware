@@ -74,8 +74,6 @@
 #include "ui/widgets/oled/text.h"
 
 #include "gui/ui/shell_guest_services.h"
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/edits/setting_edit.h"
 #include "model/model_stack.h"
@@ -99,7 +97,6 @@
 #include "support/global_guest_menu.h"
 #include "support/marker_scene_fixtures.h"
 #include "support/menu_over_root.h"
-#include "support/popup_capture.h"
 #include "support/slot_record.h"
 #include "support/song_fixture.h"
 
@@ -385,12 +382,6 @@ struct FakeMarkerRig {
 
 // clang-format off
 describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
-
-	before_each([] {
-		if (display == nullptr) {
-			display = &deluge::ui::scenes::spec::quiet_display();
-		}
-	});
 
 	context("on fakes", _ {
 		it("refuses to open with no waveform at the range, and with no waveforms port", _ {
@@ -1338,7 +1329,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		// `graphicsRoutine` (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`): `(pos - xScroll) / xZoom`, all
 		// eight rows, through `PadLEDs::setTickSquares`.
 		const uint8_t saved = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		Rig r;
 		bind::test::FakeWaveforms playing = host_fake(r.address());
 		r.waveforms = &playing;
@@ -1359,7 +1350,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		}
 		// Fast: nothing painted; the PIC flashes each row's square when it moves (`setTickSquares`' fast arm), and
 		// only then -- the square it is on was already handed over under Slow.
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		size_t from = r.fake.flashes_sent.size();
 		r.tick(40);
 		expect(r.fake.grid().grid().at(7, 0)).not_().to_equal(tick);
@@ -1373,7 +1364,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(at_nine).to_equal(size_t{8});
 		expect(r.fake.grid().grid().at(9, 0)).not_().to_equal(tick);
 		// Off: nothing, and nothing asked for.
-		FlashStorage::flashCursor = FLASH_CURSOR_OFF;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::OFF);
 		from = r.fake.flashes_sent.size();
 		playing.waveforms[0].position = 11 * kZoomMax;
 		r.tick(80);
@@ -1381,7 +1372,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		expect(r.fake.flashes_sent.size()).to_equal(from);
 		expect(marker_scene().next_timer()).not_().to_equal(std::optional<uint32_t>{15});
 		// The voice ends under Slow: one more frame, which clears the playhead, and then no more.
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		playing.waveforms[0].position = 7 * kZoomMax;
 		r.tick(100);
 		r.tick(120);
@@ -2059,7 +2050,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 
 	it("presents the playhead's column on every row, painted with the flash cursor Slow", _ {
 		const uint8_t saved = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		Rig r;
 		r.open(SampleMarker::END);
 		r.tick(0);
@@ -2071,7 +2062,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		for (const deluge::ui::widgets::grid::TickSquare& t : d.per_row) {
 			expect(static_cast<int32_t>(t.col)).to_equal(7);
 		}
-		FlashStorage::flashCursor = FLASH_CURSOR_OFF;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::OFF);
 		const deluge::ui::views::grid::Playhead off = marker_scene().present_playhead(16, 7 * kZoomMax);
 		expect(off.paint).to_be_false();
 		expect(off.flash).to_be_false();

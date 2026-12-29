@@ -34,7 +34,6 @@
 #include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // nullifyUIs
-#include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "ports/automation_view.h"
 #include "ports/instrument_clip_view.h"
@@ -555,7 +554,6 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		deluge::ui::scenes::spec::stage({});
 		shift_save();
 		expect(static_cast<int32_t>(std::ssize(sound->sourceResources[0].ranges))).to_equal(2);
-		display->cancelPopup();
 
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Save, true);
 		// The save browser over the menu, on the synth preset's row.

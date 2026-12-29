@@ -23,8 +23,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/control_surface.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
@@ -32,7 +30,6 @@ import std.compat;
 import deluge.base.profile;
 import deluge.midi.device;
 
-using deluge::hid::display::OLED;
 using namespace deluge::site::literals;
 
 namespace {
@@ -182,20 +179,13 @@ void renderUIsForOled() {
 void doAnyPendingOLEDRendering() {
 	if (doesOLEDNeedRendering) {
 		const auto profiled = deluge::profile::ui::span("oled"_f);
-		OLED::clearMainImage();
 		// The shell draws and sends the panel's frames; a whole-screen render is news only to the root scene, which
 		// drops what its legacy view's own render would have (`whole_screen_rendered`).
-		if (const std::optional<deluge::gui::ui::Host> host = deluge::gui::ui::shellRuntime().currentHost()) {
-			OLED::stopScrollingAnimation();
-			if (*host == deluge::gui::ui::Host::Root) {
-				deluge::gui::ui::shellRootView.wholeScreenRendered();
-			}
+		if (deluge::gui::ui::shellRuntime().currentHost() == deluge::gui::ui::Host::Root) {
+			deluge::gui::ui::shellRootView.wholeScreenRendered();
 		}
-
 		doesOLEDNeedRendering = false;
 	}
-
-	OLED::sendMainImage();
 }
 
 bool pendingUIRenderingLock = false;

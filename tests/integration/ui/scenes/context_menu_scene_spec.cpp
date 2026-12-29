@@ -17,7 +17,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/shell_action_dispatch.h"
-#include "hid/display/screensaver.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ports/host_ports.h"
@@ -45,7 +44,6 @@
 #include "base/error.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -597,7 +595,6 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 
 		(void)context_menu::descriptor(DescriptorId::ResetCommunityFeatures).accept(ctx, 0);
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundedCorners)).to_be_true(); // the default
-		expect(deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled).to_be_false();
 		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->rounded).to_be_false();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, rounded);
@@ -617,20 +614,20 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::NO_INVERSION;
 		deluge::gui::ui::pushShellHighlighting();
 		FlashStorage::screensaverMode = ScreensaverMode::OFF;
-		deluge::hid::display::Screensaver::settingsChanged();
+		deluge::gui::ui::pushShellScreensaver();
 		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
 
 		(void)context_menu::descriptor(DescriptorId::ResetFlash).accept(ctx, 0);
 		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->highlighting)
 		    .to_equal(deluge::ui::widgets::core::Highlighting::PartialInversion); // `resetSettings`' default
 		expect(deluge::app::legacy_app().shell().screensaver_idle_ms())
-		    .to_equal(static_cast<uint32_t>(kDefaultScreensaverTimeoutMinutes) * 60000u); // a minute, as `arm()` counts
+		    .to_equal(static_cast<uint32_t>(kDefaultScreensaverTimeoutMinutes) * 60000u); // a minute, as the screensaver counts
 
 		FlashStorage::accessibilityMenuHighlighting = highlighting;
 		FlashStorage::screensaverMode = mode;
 		FlashStorage::screensaverTimeoutMinutes = minutes;
 		deluge::gui::ui::pushShellHighlighting();
-		deluge::hid::display::Screensaver::settingsChanged();
+		deluge::gui::ui::pushShellScreensaver();
 		restore(entry);
 		reset_globals();
 	});

@@ -1925,7 +1925,7 @@ describe tables_4_items("scenes::menu settings items: the pad colours, the curso
 		const TablesRoot& settings = installed_root("settings");
 		const uint8_t saved = FlashStorage::flashCursor;
 
-		// FAST / DISABLED / SLOW is `FLASH_CURSOR_FAST` 0, `_OFF` 1, `_SLOW` 2 (`hid/led/pad_leds.h`) -- a value order,
+		// FAST / DISABLED / SLOW is `FLASH_CURSOR_FAST` 0, `_OFF` 1, `_SLOW` 2 (`origin/main:src/deluge/hid/led/pad_leds.h`) -- a value order,
 		// not a reading order, so getting it wrong would silently mean "off" where the user asked for "slow". Each
 		// value is driven from a sentinel that is not itself.
 		std::string_view got[menu::kMaxDynamicNames];

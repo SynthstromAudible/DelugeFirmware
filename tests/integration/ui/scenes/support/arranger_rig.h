@@ -15,7 +15,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_root_view.h"
-#include "hid/display/display.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -25,6 +24,7 @@
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "storage/flash_storage.h"
@@ -53,8 +53,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "hid/led/pad_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -116,13 +114,6 @@ extern AudioInputChannel defaultAudioOutputInputChannel;
 /// @brief The graphics routine's OLED step: the UIs' screens drawn into the panel when one asked (`gui/ui/ui.cpp`, no
 ///        header).
 void doAnyPendingOLEDRendering();
-
-/// @name `PadLEDs`' tick squares as the view last sent them (file-local in `hid/led/pad_leds.cpp`, no header).
-/// @{
-namespace PadLEDs {
-extern uint8_t slowFlashColours[kDisplayHeight];
-} // namespace PadLEDs
-/// @}
 
 namespace deluge::ui::test::arranger {
 
@@ -571,7 +562,6 @@ public:
 
 	void enter() override {
 		deluge::gui::ui::shellRuntime().shell().discard_pending_input();
-		display->cancelPopup();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
 		}
@@ -579,7 +569,7 @@ public:
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
@@ -696,7 +686,6 @@ public:
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		nullifyUIs();
 		deluge::ui::scenes::spec::stage({});
-		uiTimerManager.unsetTimer(TimerName::MATRIX_DRIVER);
 		deluge::gui::ui::wireShellGuestServices();
 		change_root(deluge::ui::scenes::root_kind::kArranger);
 	}

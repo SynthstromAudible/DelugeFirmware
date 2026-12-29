@@ -4177,7 +4177,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 	auto* const clip = static_cast<InstrumentClip*>(deluge::edits::clip_at(song, place));
 	if (error != Error::NONE || clip == nullptr) {
 		deluge::outcome::failed(error != Error::NONE ? error : Error::BUG, deluge::outcome::Where::OutputSwap);
-		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 		return nullptr;
 	}
 	modelStack->setTimelineCounter(clip); // the copy, when a kit swap made one
@@ -4194,9 +4194,7 @@ Instrument* InstrumentClip::finishChangeOutputType(ModelStackWithTimelineCounter
 	clip->outputChanged(modelStack, newInstrument);
 	song.ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E062", "H062");
 
-	// NOTIFY-DEFERRED: the working animation has no notice mapping yet, so it stays a direct
-	// display call.
-	deluge::base::notify::notice_clear_working();
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 
 	return newInstrument;
 }

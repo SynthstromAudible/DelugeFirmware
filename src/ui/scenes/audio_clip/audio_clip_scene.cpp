@@ -1401,8 +1401,8 @@ void AudioClipScene::render_grid(GridFrame& f) {
 	}
 
 	// `graphicsRoutine`'s `PadLEDs::setTickSquares`, which the driver applies to the whole rendered image on its way
-	// out (`PadLEDs::prepareColour`, `hid/led/pad_leds.cpp`) -- hence last, and over the root frame rather than the
-	// main-column region.
+	// out (`PadLEDs::prepareColour`, `origin/main:src/deluge/hid/led/pad_leds.cpp`) -- hence last, and over the root
+	// frame rather than the main-column region.
 	deluge::ui::views::grid::playhead(f, present_playhead(tick_col, std::exchange(tick_squares_set_, false)),
 	                                  flashed_ticks_);
 }

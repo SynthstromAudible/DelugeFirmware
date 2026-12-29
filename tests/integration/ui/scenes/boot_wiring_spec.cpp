@@ -16,6 +16,7 @@
 
 #include "app/composition.h"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "modulation/params/param.h"
 #include "ports/host_ports.h"
@@ -47,7 +48,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 
-#include "hid/display/screensaver.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/overlay/screensaver_scene.h"
@@ -109,7 +109,7 @@ struct ScreensaverSettings {
 uint32_t idle_after(ScreensaverMode mode, uint8_t minutes) {
 	FlashStorage::screensaverMode = mode;
 	FlashStorage::screensaverTimeoutMinutes = minutes;
-	deluge::hid::display::Screensaver::settingsChanged();
+	deluge::gui::ui::pushShellScreensaver();
 	return deluge::app::legacy_app().shell().screensaver_idle_ms();
 }
 
@@ -180,7 +180,7 @@ describe boot_screensaver("ShellConfig::screensaver_idle_ms follows the two sett
 		const ScreensaverSettings guard;
 
 		// `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes * 60000`
-		// (`hid/display/screensaver.cpp`'s `arm()` and its three OFF early-outs). Both settings
+		// (`origin/main:src/deluge/hid/display/screensaver.cpp`'s `arm()` and its three OFF early-outs). Both settings
 		// varied, and each varied while the other is held, so "always 0" and "always the minutes"
 		// both fail -- and so does an implementation that reads only one of the two.
 		expect(idle_after(ScreensaverMode::OFF, 5)).to_equal(uint32_t(0));
@@ -203,7 +203,7 @@ describe boot_screensaver("ShellConfig::screensaver_idle_ms follows the two sett
 
 		FlashStorage::screensaverTimeoutMinutes = 30;
 		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(180000));
-		deluge::hid::display::Screensaver::settingsChanged();
+		deluge::gui::ui::pushShellScreensaver();
 		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(1800000));
 	});
 });

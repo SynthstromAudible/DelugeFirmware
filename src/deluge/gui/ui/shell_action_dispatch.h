@@ -36,9 +36,9 @@ void saveSettingsBeforeClose();
 ///         the export renders, and hardly at all while it waits on the card.
 [[nodiscard]] bool stemExportRendersOffline();
 
-/// @brief What the host inhibits the screensaver for, beyond the shell's own working animation: a permanent-looking
-///        popup is up, or a stem export is running (`Screensaver::timerEvent`'s inhibitors). The guest hands it to the
-///        shell before every tick.
+/// @brief What the host inhibits the screensaver for, beyond the shell's own working animation: a stem export is
+///        running (`Screensaver::timerEvent`'s inhibitor, `origin/main:src/deluge/hid/display/screensaver.cpp`). The
+///        guest hands it to the shell before every tick.
 bool hostInhibitsScreensaver();
 
 /// @brief Restyle the guest's panels from `FlashStorage::accessibilityMenuHighlighting`, which legacy's renderers read
@@ -46,14 +46,16 @@ bool hostInhibitsScreensaver();
 ///        boot once the settings are read, and after every write of it.
 void pushShellHighlighting();
 
-/// @brief Apply the RoundedCorners community feature to main's canvas (`Canvas::roundedCornersEnabled`, which its
-///        rounded primitives read) and to the guest's panels: once the card's settings are read, and after every write
-///        of it.
+/// @brief Apply the RoundedCorners community feature to the shell's panels: once the card's settings are read, and
+///        after every write of it.
 void pushShellRoundedCorners();
 
+/// @brief Give the shell's screensaver the card's mode and timeout, as one idle time (none for OFF): at boot once the
+///        settings are read, after a write of either, and after a settings reset.
+void pushShellScreensaver();
+
 /// @brief After a flash, community-features or full reset, give the open guest every reset setting main reads live: the
-///        menu highlighting, the screensaver's timing (which also re-arms legacy's screensaver, as
-///        `Screensaver::settingsChanged` does), sticky shift and horizontal menus. Rounded corners and pad
+///        menu highlighting, the screensaver's timing, sticky shift and horizontal menus. Rounded corners and pad
 ///        brightness are left as they are, stale until the next boot, as main leaves its own copies.
 void reapplyLiveSettingsAfterReset();
 

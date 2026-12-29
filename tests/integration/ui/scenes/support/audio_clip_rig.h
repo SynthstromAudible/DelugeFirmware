@@ -32,12 +32,12 @@
 #include "playback/mode/playback_mode.h"
 #include "ports/host_ports.h"
 #include "project/clip_address.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "serialization/value.h"
 #include "storage/flash_storage.h"
 #include "support/held_gestures.h"
 #include "support/peak_seed.h"
-#include "support/popup_capture.h"
 #include "support/root_input.h"
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "ui/scenes/profile.h"
@@ -51,8 +51,6 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 
-#include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -190,12 +188,6 @@ const BoardProfile& profile_64() {
 	return p;
 }
 
-void ensure_display() {
-	if (display == nullptr) {
-		display = &deluge::ui::scenes::spec::quiet_display();
-	}
-}
-
 /// @brief The starting state BOTH sides read, and neither derives from the other.
 ///
 /// @warning **Only some scroll/zoom pairs can be scanned in a spec process, and the ones that
@@ -254,7 +246,6 @@ struct Rig {
 	explicit Rig(const DelugeBoard& board = deluge::ui::shell::kDelugeBoard, const BoardProfile& p = deluge_profile())
 	    : profile(p), fake(board, p), shell(fake, p, reg, deluge::ui::shell::Services{},
 		                                    ShellConfig{.frame_ms = deluge::ui::shell::kGraphicsRoutineMs}) {
-		ensure_display();
 		deluge::ui::scenes::spec::stage({});
 		deluge::ui::scenes::spec::make_current(
 		    f.song);                    // the app's sink and facts resolve the clip's address in the current song
@@ -278,7 +269,7 @@ struct Rig {
 		currentlyActioningSwungTickOrResettingPlayPos = true;
 		// The scene's play cursor reads this; the factory default is SLOW (`resetSettings` in
 		// `storage/flash_storage.cpp`).
-		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::SLOW);
 		playbackHandler.playbackState = 0;
 		currentPlaybackMode = &::session;
 		// The app's ports, which act on the current song: the fixture's.
@@ -423,9 +414,9 @@ void expect_grid_has_content(Self& self, Rig& r, int32_t at_least) {
 
 /// @brief The colour the pad driver substitutes for a `Normal` tick square.
 ///
-/// `PadLEDs::flashColours[0]` (`hid/led/pad_leds.cpp`), which is `ui::widgets::grid::tick_colour`'s
-/// `kPlayheadColour`. No waveform bar can take it: the bars are a scaling of the clip's colour,
-/// whose green channel is 26, and grey is `Color::monochrome(7)`.
+/// `PadLEDs::flashColours[0]` (`origin/main:src/deluge/hid/led/pad_leds.cpp`), which is
+/// `ui::widgets::grid::tick_colour`'s `kPlayheadColour`. No waveform bar can take it: the bars are a scaling of the
+/// clip's colour, whose green channel is 26, and grey is `Color::monochrome(7)`.
 constexpr deluge::ui::gfx::Color kPlayheadColour{130, 120, 130};
 
 /// @brief How many pads the port painted in the play cursor's colour.

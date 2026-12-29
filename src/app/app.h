@@ -3,7 +3,6 @@
 /// @file
 /// @brief `deluge::app::App`: the application's one object, owning the UI's services over the shell they serve.
 
-#include "libdeluge/control_surface.h"
 #include "ui/scenes/services/edit_presenter.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
@@ -50,12 +49,6 @@ public:
 	std::optional<uint32_t> ui_pass(uint32_t now_ms);
 	/// @brief Tick the shell with @p tick from the next pass on.
 	void set_tick(Tick tick) { tick_ = tick; }
-	/// @brief What else hears each board event the pass lowers, before the shell does: the board's queue as it comes,
-	///        and each run of encoder edges as a `DELUGE_EVENT_ENCODER` event (`x` the encoder's index, `value` its
-	///        edges).
-	using BoardObserver = void (*)(const DelugeInputEvent& event);
-	/// @brief Show every board event to @p observer from the next pass on; null for none.
-	void set_board_observer(BoardObserver observer) { board_observer_ = observer; }
 	/// @brief Whether a stem export runs, which the pass asks before it lowers anything: pads and encoders do nothing
 	///        meanwhile (`InputLowering::set_exporting`).
 	using Exporting = bool (*)();
@@ -98,7 +91,6 @@ private:
 
 	deluge::ui::shell::Shell& shell_;
 	Tick tick_ = &App::shell_tick;
-	BoardObserver board_observer_ = nullptr;
 	Exporting exporting_ = nullptr;
 	deluge::ui::scenes::services::MidiLearn learn_;
 	deluge::ui::scenes::services::ModKnobs knobs_;

@@ -55,16 +55,16 @@ constexpr int32_t kLegacyNumBytesInMainPadRedraw = kLegacyNumBytesInColUpdateMes
 static_assert(kBytesPerColumnPair == static_cast<uint32_t>(kLegacyNumBytesInMainPadRedraw / 8));
 
 /// Legacy's full greyout strength (`setGreyoutAmount(1)` -> `greyProportion = 1 * 6500000`,
-/// `hid/led/pad_leds.cpp`), repeated here (as `tests/unit/ui/shell/tick_spec.cpp` also does) so this file pins
-/// the value the `GreyOut` tween is bound to rather than reusing whatever constant the
-/// implementation happens to define.
+/// `origin/main:src/deluge/hid/led/pad_leds.cpp`), repeated here (as `tests/unit/ui/shell/tick_spec.cpp` also does) so
+/// this file pins the value the `GreyOut` tween is bound to rather than reusing whatever constant the implementation
+/// happens to define.
 constexpr int32_t kGreyoutAmountFull = 6500000;
-/// Legacy's backpressure retry interval (`setTimerForSoon`, `hid/led/pad_leds.cpp`:
+/// Legacy's backpressure retry interval (`setTimerForSoon`, `origin/main:src/deluge/hid/led/pad_leds.cpp`:
 /// `uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, 20)`), independently of `shell.cpp`'s own
 /// (unexported) constant of the same value.
 constexpr uint32_t kBackpressureRetryMs = 20;
 /// Legacy's `UI_MS_PER_REFRESH` (`board_config.h`), the `Fade` tween's step cadence
-/// (`renderFade`, `pad_leds.cpp`).
+/// (`renderFade`, `origin/main:src/deluge/hid/led/pad_leds.cpp`).
 constexpr uint32_t kFadeCadenceMs = 50;
 
 /// @brief `count` distinct colours, deterministic from `seed`, for a scroll-tween spec: a flat
@@ -326,7 +326,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.grid().dirty).to_be_true(); // pair 6 is still owed
 		// Intra-pair byte order: column `pair * 2` (2, untouched -- the flat `colour`) rows 0..7,
 		// then column `pair * 2 + 1` (3, overridden) rows 0..7 -- `sortLedsForCol`'s order
-		// (`pad_leds.cpp`), which `read_column_pair` ports.
+		// (`origin/main:src/deluge/hid/led/pad_leds.cpp`), which `read_column_pair` ports.
 		const ColumnPair& pair1 = r.fake.columns_sent.back().second;
 		for (uint8_t i = 0; i < 8; i++) {
 			expect(pair1.colours[i]).to_equal(r.base.colour);
@@ -576,7 +576,7 @@ describe shell_flush("shell::Shell::flush", $ {
 		r.base.row_colours = to_rows;
 		r.shell.tick(100); // halfway: offset == 1
 
-		// `vertical::renderScroll`'s shape (`hid/led/pad_leds.cpp`): the sidebar moves
+		// `vertical::renderScroll`'s shape (`origin/main:src/deluge/hid/led/pad_leds.cpp`): the sidebar moves
 		// with the rows, unlike the horizontal case -- `scroll_vertical` shifts every column.
 		deluge::ui::gfx::grid::PadGrid from_grid(dims), to_grid(dims), expected(dims);
 		for (uint8_t y = 0; y < dims.rows; y++) {

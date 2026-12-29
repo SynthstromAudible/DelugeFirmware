@@ -76,8 +76,7 @@ constexpr std::array kWakeDriven = {
 };
 /// The job whose rate is bounded rather than zero: the ui tick.
 constexpr const char* kUiJob = "ui tick";
-/// The ui tick's bounds, in runs per second: the graphics routine's 15 ms frame alone is about 67 a second
-/// (ui-timer-deadline's UT-RATE bounds).
+/// The ui tick's bounds, in runs per second: the graphics routine's 15 ms frame alone is about 67 a second.
 constexpr double kUiMinPerSecond = 30.0;
 constexpr double kUiMaxPerSecond = 400.0;
 

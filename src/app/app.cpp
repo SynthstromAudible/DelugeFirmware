@@ -56,9 +56,6 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 	DelugeInputEvent event;
 	while (deluge_control_poll_event(&event)) {
 		fed = true;
-		if (board_observer_ != nullptr) {
-			board_observer_(event);
-		}
 		shell_.on_board_event(event, now_ms);
 	}
 	// The board's encoder ordinals are the profile's: each run of edges at the time the board decoded it.
@@ -69,10 +66,6 @@ std::optional<uint32_t> App::ui_pass(uint32_t now_ms) {
 		                                                             static_cast<uint8_t>(runs.size()));
 		fed = fed || n != 0;
 		for (uint8_t r = 0; r < n; ++r) {
-			if (board_observer_ != nullptr) {
-				board_observer_(DelugeInputEvent{
-				    .kind = DELUGE_EVENT_ENCODER, .x = static_cast<uint8_t>(i), .y = 0, .value = runs[r].edges});
-			}
 			shell_.on_encoder_edges(static_cast<uint8_t>(i), runs[r].edges, now_ms, runs[r].time_us);
 		}
 	}

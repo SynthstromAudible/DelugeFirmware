@@ -86,7 +86,6 @@
 
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -367,7 +366,6 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// on every press. It reads `display` too (see the file docstring).
 		nullifyUIs();
 		seat_root(deluge::ui::scenes::root_kind::kSession);
-		display = &deluge::ui::scenes::spec::quiet_display();
 		(void)quiet_audio();
 	});
 

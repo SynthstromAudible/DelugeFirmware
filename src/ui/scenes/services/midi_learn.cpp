@@ -519,7 +519,7 @@ void MidiLearn::tick(uint32_t /*now_ms*/, uint32_t dt_ms) {
 	// A countdown against `dt_ms`, not a deadline against a `now`: `Service::tick`'s `now_ms` is
 	// the only clock this layer has and it is not monotonic across a `Shell` that was never
 	// ticked, whereas `dt_ms` is exactly what legacy's `uiTimerManager` counts down
-	// (`gui/ui_timer_manager.cpp`). A tick longer than one half-period advances the phase once,
+	// (`origin/main:src/deluge/gui/ui_timer_manager.cpp`). A tick longer than one half-period advances the phase once,
 	// not N times -- which is `setTimer`'s behaviour too, since it re-arms from the moment it
 	// fires and not from the moment it was due.
 	if (dt_ms >= *flash_remaining_ms_) {

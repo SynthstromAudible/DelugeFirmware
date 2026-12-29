@@ -1,10 +1,10 @@
 #include "gui/ui/threshold_readout.h"
 
 #include "base/notify/notice_queue.h"
+#include "base/notify/popup_type.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/display.h"
 #include "model/song/song.h"
 #include "util/misc.h"
 
@@ -39,8 +39,8 @@ void show(const Song& song) {
 	default:
 		break;
 	}
-	token =
-	    deluge::base::notify::notice_popup(text.c_str(), static_cast<uint8_t>(PopupType::ThresholdRecordingMode), true);
+	token = deluge::base::notify::notice_popup(
+	    text.c_str(), static_cast<uint8_t>(deluge::base::notify::PopupType::ThresholdRecordingMode), true);
 }
 
 } // namespace

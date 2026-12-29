@@ -137,7 +137,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 	// `exitUI` above is the LONG press only: `Buttons` arms `TimerName::BACK_MENU_EXIT` on Back
 	// down (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) and the manager calls `exitUI` from
 	// that arm alone
-	// (`UITimerManager::routine` in `gui/ui_timer_manager.cpp`). A short Back is fed into the shell like any other
+	// (`UITimerManager::routine` in `origin/main:src/deluge/gui/ui_timer_manager.cpp`). A short Back is fed into the shell like any other
 	// button and routed inside `Shell::tick`, where a scene can take itself off the stack --
 	// `MenuScene`'s `Action::Kind::Remove` at depth 0. If nothing closed the guest
 	// when that emptied the stack, `shellHostUI` would stay current, drawing nothing and swallowing
@@ -168,7 +168,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// And no re-arm on the close path: `guestClosed` unsets `TimerName::UI_SPECIFIC` itself
 		// (`gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
 		// either be undone one line later or deliver this guest's `timerCallback` to that UI
-		// (`gui/ui_timer_manager.cpp`).
+		// (`origin/main:src/deluge/gui/ui_timer_manager.cpp`).
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 	});
 

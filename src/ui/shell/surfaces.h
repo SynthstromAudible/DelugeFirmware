@@ -64,8 +64,8 @@ struct OledSurface {
 
 /// @brief The 16 pad colours of one main-grid column pair.
 ///
-/// Legacy order (`pad_leds.cpp` `sortLedsForCol`): column `x` rows 0..7, then column `x + 1`
-/// rows 0..7.
+/// Legacy order (`origin/main:src/deluge/hid/led/pad_leds.cpp` `sortLedsForCol`): column `x` rows 0..7, then column `x
+/// + 1` rows 0..7.
 struct ColumnPair {
 	gfx::Color colours[kColumnPairLeds];
 	bool operator==(const ColumnPair&) const = default;
@@ -202,8 +202,7 @@ public:
 			styles_[i].highlighting = h;
 		}
 	}
-	/// @brief Restyle every surface's rounded primitives: main's `Canvas::roundedCornersEnabled`, which its rounded
-	///        rectangle and invert read live.
+	/// @brief Restyle every surface's rounded primitives, which the rounded rectangle and invert read live.
 	/// @param rounded Whether `rect_rounded` and `invert_rounded` round their corners.
 	void set_rounded(bool rounded) {
 		for (uint8_t i = 0; i < oled_count_; i++) {

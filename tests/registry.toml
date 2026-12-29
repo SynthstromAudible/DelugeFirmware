@@ -1101,19 +1101,6 @@ job = "app"
 runtime_s = 5
 
 [[harness]]
-name = "ui-timer-deadline"
-template = "scenario"
-kind = "property"
-gates = "the UI runs at its deadlines instead of polling"
-areas = ["platform", "host-app", "storage", "model", "ui", "synth", "effects"]
-scenario = "ui_timer_deadline"
-markers = ["UT-RATE", "UT-EARLIER"]
-result = "UT-RESULT failures=0"
-tier = "pr"
-job = "app"
-runtime_s = 60
-
-[[harness]]
 name = "idle-job-rates"
 template = "scenario"
 kind = "property"

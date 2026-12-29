@@ -5,7 +5,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -18,7 +17,6 @@
 #include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 
-#include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
 #include <cstdint>
@@ -65,7 +63,6 @@ namespace {
 // clang-format off
 describe create_drum("model/instrument create_drum", ${
 	it("names each new drum uniquely, U for a loaded sample and TEM for a take", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
@@ -74,11 +71,9 @@ describe create_drum("model/instrument create_drum", ${
 		expect(drum_name(made_row(f, true))).to_equal(std::string{"TEM1"});
 		expect(drum_name(made_row(f, true))).to_equal(std::string{"TEM2"});
 		spec::make_current(saved);
-		display = nullptr;
 	});
 
 	it("sets a sample drum of the kit on the row, the row taking its default params", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
@@ -98,11 +93,9 @@ describe create_drum("model/instrument create_drum", ${
 			expect(row->paramManager.containsAnyMainParamCollections()).to_be_true();
 		}
 		spec::make_current(saved);
-		display = nullptr;
 	});
 
 	it("files no undo step", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
@@ -110,11 +103,9 @@ describe create_drum("model/instrument create_drum", ${
 		expect(made_row(f, false)).not_().to_be_null();
 		expect(undo_steps()).to_equal(0);
 		spec::make_current(saved);
-		display = nullptr;
 	});
 
 	it("files its drum in the step it is given, which undo takes back and redo brings again", _ {
-		display = &spec::quiet_display();
 		spec::SongFixture f = spec::make_kit_song();
 		Song* const saved = currentSong;
 		spec::make_current(f.song);
@@ -142,7 +133,6 @@ describe create_drum("model/instrument create_drum", ${
 		actionLogger.deleteAllLogs();
 		nullifyUIs();
 		spec::make_current(saved);
-		display = nullptr;
 	});
 });
 // clang-format on

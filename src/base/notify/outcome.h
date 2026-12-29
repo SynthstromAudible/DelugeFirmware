@@ -100,8 +100,7 @@ enum class FollowUp : uint8_t {
 	RowColoursIfClipRoot,     ///<
 	PadsIfClipRoot,           ///<
 	OutputChangedUnderRoot,   ///<
-	ClearWorkingNow,          ///< the working animation comes down at once
-	ClearLoadingNow,          ///< the loading animation comes down at once
+	ClearWorking,             ///< the working animation comes down: what failed has nothing left to show working
 	ArmTickSoon,              ///< the shell's tick asked for soon, to take what the completion left
 	ArrangementPlaybackBegan, ///< id = the arrangement's x scroll the playback began at (two's complement)
 	ArrangerFollowReassess,   ///< whether the screen follows the play cursor, judged again at the arrangement's live

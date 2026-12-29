@@ -4,7 +4,6 @@
 /// @brief What every `ShellHostUI` spec builds on: a guest over a scene table, with the legacy fakes reset, the
 ///        boards and profiles the drawing examples are checked at, and the helpers that read legacy's side back.
 
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "fake_legacy_hid.h"
 #include "fake_legacy_ui.h"
@@ -13,9 +12,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/button.h"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/pad_leds.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -47,7 +43,6 @@ namespace shell_host_ui_rig {
 
 using deluge::gui::ui::ShellHostUI;
 using deluge::gui::ui::ShellRuntime;
-using deluge::hid::display::OLED;
 using namespace deluge::ui::shell;
 
 inline constexpr SceneKind kBase = SceneKind::FirstApp;
@@ -328,16 +323,6 @@ inline const BoardProfile& profile_no_horizontal() {
 	return p;
 }
 
-/// @brief Zero legacy's pad image without touching anything else, so a later read of it can only be
-///        something the guest wrote.
-inline void blank_legacy_pads() {
-	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::image[y][x] = deluge::ui::gfx::Color{0, 0, 0};
-		}
-	}
-}
-
 /// @brief Is any byte of the canvas set? A frame comparison between two blank panels passes
 ///        forever; every render example here asserts this too.
 inline bool any_ink(std::span<const uint8_t> bytes) {
@@ -442,7 +427,7 @@ inline T nth_or(const std::vector<T>& v, size_t i, T fallback) {
 	return i < v.size() ? v[i] : fallback;
 }
 
-/// @brief Every `indicator_leds::setLedState` call for \p board_led, as its on/off sequence.
+/// @brief Every `deluge_control_set_led` call for \p board_led, as its on/off sequence.
 inline std::vector<bool> led_history(uint8_t board_led) {
 	std::vector<bool> out;
 	for (const fakelegacy::LedWrite& w : fakelegacy::led_writes) {

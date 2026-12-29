@@ -817,7 +817,8 @@ inline constexpr Node sample_browser_preview =
     setting_item(sid(String::STRING_FOR_SAMPLE_PREVIEW), Kind::Enum, device_row(project::device_path::kSamplePreview));
 
 /// `flash::Status` (`origin/main:src/deluge/gui/menu_item/flash/status.h`): the DEVICE row, listed in its *value*
-/// order, `FLASH_CURSOR_FAST` 0 / `_OFF` 1 / `_SLOW` 2 (`hid/led/pad_leds.h`), not a reading order.
+/// order, `FLASH_CURSOR_FAST` 0 / `_OFF` 1 / `_SLOW` 2 (`origin/main:src/deluge/hid/led/pad_leds.h`), not a reading
+/// order.
 inline constexpr Node flash_status =
     setting_item(sid(String::STRING_FOR_PLAY_CURSOR), Kind::Enum, device_row(project::device_path::kPlayCursor));
 

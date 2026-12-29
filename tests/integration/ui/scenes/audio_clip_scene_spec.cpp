@@ -28,7 +28,6 @@
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/ui/menu_view_of.h"
-#include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
 #include "model/consequence/consequence.h"
@@ -44,6 +43,7 @@
 #include "playback/playback_handler.h"
 #include "ports/host_ports.h"
 #include "processing/audio_output.h"
+#include "project/device_settings.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
 #include "project/version_capture.h"
@@ -215,7 +215,7 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 	it("flashes the cursor through the PIC with the flash cursor FAST, once per square, and paints none", _ {
 		// `PadLEDs::setTickSquares`' fast arm: `flashMainPad` for each row whose square moved.
 		Rig r;
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		playbackHandler.playbackState = PLAYBACK_SWITCHED_ON | PLAYBACK_CLOCK_INTERNAL_ACTIVE;
 		r.seed(Sentinel{.last_processed_pos = 240});
 		const size_t from = r.fake.flashes_sent.size();

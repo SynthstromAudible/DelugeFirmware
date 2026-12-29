@@ -86,7 +86,7 @@
 /// @par The flash
 ///
 /// `View::midiLearnFlash` is a self-re-arming `kFastFlashTime` timer
-/// (`TimerName::MIDI_LEARN_FLASH`, driven from `gui/ui_timer_manager.cpp`) that toggles
+/// (`TimerName::MIDI_LEARN_FLASH`, driven from `origin/main:src/deluge/gui/ui_timer_manager.cpp`) that toggles
 /// `midiLearnFlashOn`, asks the root UI to repaint its grid and writes three
 /// indicator LEDs from the same phase. Here it is `tick()` + `next_timer()` + `flash_on()`, with
 /// `timer_repaints()` claiming **the grid only**: every reader of `midiLearnFlashOn` in the tree
@@ -101,7 +101,7 @@
 ///       this. The LEARN LED is the exception and *is* a `Blink`, because legacy drives that one from a separate
 ///       blinker with its own phase -- `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)` (`View::startMIDILearn`
 ///       in `origin/main:src/deluge/gui/views/view.cpp`), whose `blinkingType` 1 period is `kFastFlashTime`
-///       (`hid/led/indicator_leds.cpp`).
+///       (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 ///
 /// @warning **No wall clock.** `Service::tick(now_ms, dt_ms)` is the only place a clock arrives
 ///          (`shell-no-clock`), so the flash is a countdown against `dt_ms` rather than a deadline
@@ -234,7 +234,7 @@ public:
 	/// `View::midiLearnFlash` re-arms `TimerName::MIDI_LEARN_FLASH` with it
 	/// (`origin/main:src/deluge/gui/views/view.cpp`), and `indicator_leds::blinkLed(IndicatorLED::LEARN, 255, 1)`
 	/// (`View::startMIDILearn`) picks the same number by asking for `blinkingType` 1, whose period is `kFastFlashTime`
-	/// (`hid/led/indicator_leds.cpp`). Public so a spec can drive the clock by it rather
+	/// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). Public so a spec can drive the clock by it rather
 	/// than by a literal 60 that would not move if this did.
 	static constexpr uint32_t kFlashMs = 60;
 

@@ -83,7 +83,7 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	// over `shell()` (`app/app.h`) and installs them through `Shell::set_services` from `wireShellGuestServices()`,
 	// called at boot and from the guest's `opened()`. This object is a static-init global, so the constructor is not a
 	// place a real service (or a real setting) can be reached from at all: `screensaver_idle_ms` is seated through
-	// `Shell::set_screensaver_idle_ms` from `Screensaver::settingsChanged()`, and `lowering.hold_time_ms` through
+	// `Shell::set_screensaver_idle_ms` from `pushShellScreensaver()`, and `lowering.hold_time_ms` through
 	// `InputLowering::set_hold_time_ms` on every event a host feeds.
 	// The scenes stacked are part of what the engine's decisions are made of (a menu's note editor, a pattern load,
 	// the scale list), so the engine hears each change of them.

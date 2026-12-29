@@ -1,11 +1,5 @@
 #include "fake_legacy_hid.h"
 
-#include "board_config.h"
-#include "board_layout.hpp"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "libdeluge/abi.h"
 #include "libdeluge/control_surface.h"
 #include "libdeluge/display.h"
@@ -17,103 +11,15 @@
 #include <utility>
 #include <vector>
 
-import deluge.ui.gfx.color;
-
-using deluge::ui::gfx::Color;
-
 namespace fakelegacy {
 
-std::vector<ColumnSend> column_sends;
 std::vector<LedWrite> led_writes;
 std::vector<IndicatorWrite> indicator_writes;
-std::vector<std::pair<uint8_t, std::vector<Color>>> raw_pad_column_writes;
 int control_flushes = 0;
 std::vector<PadFlash> pad_flashes;
-int oled_frames_marked = 0;
-int oled_scrolling_stops = 0;
 uint32_t pad_output_space = 1u << 20;
-bool led_blinking[64]{};
 
 } // namespace fakelegacy
-
-// ---------------------------------------------------------------------------
-// hid/display/oled.cpp's share: the main canvas and the dirty flag.
-// ---------------------------------------------------------------------------
-namespace deluge::hid::display {
-
-oled_canvas::Canvas OLED::main;
-bool OLED::needsSending = false;
-
-// The fake stands in for `OLED::sendMainImage` (`hid/display/oled.cpp`) and keeps the two
-// things about it a guest can observe: it does nothing when the flag is down, and it lowers the
-// flag when it sends. Everything else that function does -- the screensaver swap, the console and
-// popup compositing, the sysex mirror, the actual `deluge_display_blit_oled` -- belongs to legacy
-// and is out of this spec's scope.
-void OLED::sendMainImage() {
-	if (!needsSending) {
-		return;
-	}
-	fakelegacy::oled_frames_marked++;
-	needsSending = false;
-}
-
-// Stands in for `OLED::stopScrollingAnimation` (`hid/display/oled.cpp`), which ends legacy's side scrollers and their
-// timer; the fake counts the calls.
-void OLED::stopScrollingAnimation() {
-	fakelegacy::oled_scrolling_stops++;
-}
-
-} // namespace deluge::hid::display
-
-// ---------------------------------------------------------------------------
-// hid/led/pad_leds.cpp's share: the pad image and the per-column send.
-// ---------------------------------------------------------------------------
-namespace PadLEDs {
-
-Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
-// Defined for the legacy symbols the guest's host code links; nothing under test writes it.
-uint8_t occupancyMask[kDisplayHeight][kDisplayWidth + kSideBarWidth];
-
-// Stands in for `sortLedsForCol` (`hid/led/pad_leds.cpp`). The real one reads `image`
-// through `prepareColour` and pushes the pair to the control surface; the fake records the column
-// it was asked for and pushes what `image` holds *at that moment*, which is what lets a spec check
-// that the guest wrote the buffer BEFORE asking legacy to send it, not after.
-void sortLedsForCol(int32_t x) {
-	x &= 0b11111110;
-	fakelegacy::column_sends.push_back(fakelegacy::ColumnSend{x});
-	std::vector<Color> colours;
-	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		colours.push_back(image[y][x]);
-	}
-	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		colours.push_back(image[y][x + 1]);
-	}
-	fakelegacy::raw_pad_column_writes.emplace_back(static_cast<uint8_t>(x >> 1), std::move(colours));
-}
-
-} // namespace PadLEDs
-
-// ---------------------------------------------------------------------------
-// hid/led/indicator_leds.cpp's share: the one entry point the guest calls.
-// ---------------------------------------------------------------------------
-namespace indicator_leds {
-
-bool ledStates[NUM_LED_COLS * NUM_LED_ROWS];
-
-// Stands in for `setLedState` (`hid/led/indicator_leds.cpp`): keeps `ledStates[]` as the real one does. The real one
-// also stops any blinker on the LED.
-void setLedState(LED led, bool newState, bool allowContinuedBlinking) {
-	(void)allowContinuedBlinking;
-	ledStates[static_cast<uint8_t>(led)] = newState;
-	fakelegacy::led_blinking[static_cast<uint8_t>(led)] = false;
-}
-
-// Stands in for `getLedBlinkerIndex` (`hid/led/indicator_leds.cpp`): 255 means no blinker.
-uint8_t getLedBlinkerIndex(LED led) {
-	return fakelegacy::led_blinking[static_cast<uint8_t>(led)] ? 0 : 255;
-}
-
-} // namespace indicator_leds
 
 // ---------------------------------------------------------------------------
 // The libdeluge control-surface boundary, which this suite links no BSP for.
@@ -170,40 +76,11 @@ bool deluge_display_busy_n(uint8_t /*index*/) DELUGE_NOEXCEPT {
 namespace fakelegacy {
 
 void reset() {
-	column_sends.clear();
 	led_writes.clear();
 	pad_flashes.clear();
-	std::memset(led_blinking, 0, sizeof(led_blinking));
-	std::memset(indicator_leds::ledStates, 0, sizeof(indicator_leds::ledStates));
 	indicator_writes.clear();
-	raw_pad_column_writes.clear();
 	control_flushes = 0;
-	oled_frames_marked = 0;
-	oled_scrolling_stops = 0;
 	pad_output_space = 1u << 20;
-	std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-	std::memset(PadLEDs::occupancyMask, 0, sizeof(PadLEDs::occupancyMask));
-	deluge::hid::display::OLED::main.clear();
-	// `Canvas::clear()` only zeroes the bytes; it does not touch the dirty flag. Drain it through
-	// the same door a spec would.
-	consume_oled_frame();
-	oled_frames_marked = 0;
-}
-
-bool consume_oled_frame() {
-	const int before = oled_frames_marked;
-	deluge::hid::display::OLED::sendMainImage();
-	return oled_frames_marked != before;
-}
-
-bool oled_marked() {
-	if (!consume_oled_frame()) {
-		return false;
-	}
-	// Put it back: this query is meant to be non-destructive.
-	deluge::hid::display::OLED::markChanged();
-	oled_frames_marked--;
-	return true;
 }
 
 } // namespace fakelegacy

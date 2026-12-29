@@ -49,8 +49,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h" // openGuest
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -194,9 +192,7 @@ struct ActiveClipSeed {
 /// handlers here also touch: the held edit pads, the note and row selection, `currentUIMode`, and the
 /// undo log (a process singleton a later example's edit could otherwise join).
 struct LegacyViewGuard {
-	deluge::hid::display::OLED oled_display;
 	PlaybackMode* saved_playback_mode = currentPlaybackMode;
-	deluge::hid::Display* saved_display = display;
 	deluge::ui::scenes::services::NoteEditSession saved_session = deluge::gui::ui::shared_note_edit_session();
 	struct Square {
 		int32_t x;
@@ -206,8 +202,6 @@ struct LegacyViewGuard {
 
 	LegacyViewGuard() {
 		currentPlaybackMode = &session;
-		deluge::hid::display::OLED::removePopup();
-		display = &oled_display;
 		deluge::ui::scenes::spec::stage({});
 		drain_notices();
 	}
@@ -225,8 +219,6 @@ struct LegacyViewGuard {
 		// `closeAction`, not `deleteAllLogs()` -- see `note_edits_port_spec.cpp`'s `ActionLogGuard`.
 		actionLogger.closeAction(ActionType::NOTE_EDIT);
 		actionLogger.closeAction(ActionType::NOTE_NUDGE);
-		deluge::hid::display::OLED::removePopup();
-		display = saved_display;
 		currentPlaybackMode = saved_playback_mode;
 		drain_notices();
 	}
@@ -571,7 +563,6 @@ describe note_mode_reads_note_editor("the note editor's handlers' own menu calls
 		legacy.add_square_note(0, 0, deluge::project::kProbabilityValueCount);
 		legacy.press(0, 0);
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
-		deluge::hid::display::OLED::removePopup();
 
 		deluge::ui::scenes::spec::turn_notes(deluge::ports::note_edit::note_targets(),
 		                                                   {.param = deluge::project::NoteParam::VELOCITY, .offset = 5});

@@ -1162,7 +1162,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("the BACK and LEARN blinks start at the open and restart together on a LEARN-blinking item", _ {
 		// `blinkLed(IndicatorLED::BACK)` when the editor opens (`SoundEditor::setLedStates`) and `blinkLed(LEARN)` in
 		// `SoundEditor::updatePadLightsFor` (from `beginScreen`) for an item that wants it: both reset the shared
-		// `ledBlinkState[0]` and its timer, so BACK restarts with LEARN (`blinkLed` in `indicator_leds.cpp`).
+		// `ledBlinkState[0]` and its timer, so BACK restarts with LEARN (`blinkLed` in `origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 		select_language();
 		deluge::base::notify::dirty().drain();
 		Rig r;
@@ -2336,8 +2336,8 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 	it("an unrelated Console notice survives a menu cancel", _ {
 		// Undo/Redo (`ActionLogger::undo`, `ActionLogger::redo`) and the startup banner are `Kind::Console`
 		// lines, and legacy's cancel of the menu's notification never touches the console:
-		// `cancelPopup` -> `removePopup` clears only the popup slot (`oled.h`,
-		// `oled.cpp`). The menu's notification is its own `Notification` banner, so
+		// `cancelPopup` -> `removePopup` clears only the popup slot (`origin/main:src/deluge/hid/display/oled.h`,
+		// `origin/main:src/deluge/hid/display/oled.cpp`). The menu's notification is its own `Notification` banner, so
 		// cancelling it must take the banner down and leave the unrelated line, and its scene, up.
 		select_language();
 		deluge::base::notify::dirty().drain();

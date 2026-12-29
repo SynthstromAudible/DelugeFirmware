@@ -6,7 +6,6 @@ sources = ["**/*_spec.cpp"]
 support = [
     "../../../../../../src/deluge/model/instrument/slice_core.cpp",
     "../../../../../../tests/support/mocks/mock_slicer_env.cpp",
-    "../../../../../../tests/support/mocks/mock_display.cpp",
     "../../../../../../tests/support/mocks/mock_hal.cpp",
     "../../../../../../tests/support/mocks/mock_critical_section.cpp",
     "../../../../../../src/project/node_state.cpp",

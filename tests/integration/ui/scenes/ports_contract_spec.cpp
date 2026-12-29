@@ -1,6 +1,7 @@
 #include "app/composition.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
+#include "gui/ui/shell_action_dispatch.h"
 #include "memory/heaps.h"
 #include "model/lane_owner.h"
 #include "playback/mode/playback_mode.h"
@@ -37,8 +38,6 @@
 #include "ui/views/waveform/view.h"
 
 #include "gui/ui/shell_slice_ops.h"
-#include "hid/display/screensaver.h"
-#include "hid/led/pad_leds.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -570,7 +569,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 
 		// The legacy sources themselves, each put back.
 		const uint8_t cursor = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST;
+		FlashStorage::flashCursor = std::to_underlying(deluge::project::FlashCursor::FAST);
 		expect(p.device->read(device_path::kPlayCursor).value_or(-1)).to_equal(0);
 		// A flash byte past the choices reads clamped to the last, and the page shows it as Slow, as a choice item's
 		// widget clamps it.
@@ -810,7 +809,7 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		deluge::hid::pad_timing::set_brightness_level(brightness);
 		FlashStorage::screensaverMode = screensaver;
 		FlashStorage::screensaverTimeoutMinutes = timeout;
-		deluge::hid::display::Screensaver::settingsChanged();
+		deluge::gui::ui::pushShellScreensaver();
 		FlashStorage::keyboardLayout = text_keyboard;
 		FlashStorage::padColours[FlashStorage::PAD_COLOUR_STOPPED] = stopped;
 		FlashStorage::sampleBrowserPreviewMode = preview;

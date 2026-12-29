@@ -13,9 +13,10 @@ namespace deluge::ui::widgets::core {
 /// @brief Turn one knob's level into the four segment brightnesses its indicator column shows.
 ///
 /// The port of the brightness half of `indicator_leds::actuallySetKnobIndicatorLevel`
-/// (`src/deluge/hid/led/indicator_leds.cpp`) together with the two helpers it calls, `getBipolarBrightnessOutputValue`
-/// and `getBrightnessOutputValue`. Everything else in that legacy function is state the port does not have here -- the
-/// "unchanged, so skip" cache (`knobIndicatorLevels`/`knobIndicatorBipolar`), the metering timer
+/// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`) together with the two helpers it calls,
+/// `getBipolarBrightnessOutputValue` and `getBrightnessOutputValue`. Everything else in that legacy function is state
+/// the port does not have here -- the "unchanged, so skip" cache (`knobIndicatorLevels`/`knobIndicatorBipolar`), the
+/// metering timer
 /// (`setKnobIndicatorLevel`) and the blink override (the `levelIndicatorBlinkOn` branch) -- because an `LedFrame` is
 /// redeclared from scratch every tick and the caller owns the blink phase (`KnobIndicatorBlink` below).
 ///
@@ -25,9 +26,9 @@ namespace deluge::ui::widgets::core {
 /// *what the column looks like*.
 ///
 /// @param level   Legacy's `level`, "out of 128" -- and, as in legacy, a `uint8_t`: the parameter
-///                is declared `uint8_t` by `setKnobIndicatorLevel` (`indicator_leds.h`), so a caller's wider `knobPos`
-///                is truncated before any of this arithmetic runs, and the port must truncate at
-///                the same place to agree.
+///                is declared `uint8_t` by `setKnobIndicatorLevel` (`origin/main:src/deluge/hid/led/indicator_leds.h`),
+///                so a caller's wider `knobPos` is truncated before any of this arithmetic runs, and the port must
+///                truncate at the same place to agree.
 /// @param bipolar Legacy's `isBipolar`: the column reads outward from the middle rather than up
 ///                from the bottom, so `level - 64` is a signed deflection.
 /// @return The four brightnesses, index 0 first, in `deluge_control_set_indicator`'s own order.
@@ -35,11 +36,12 @@ KnobIndicator knob_indicator_levels(uint8_t level, bool bipolar);
 
 /// @brief How long `indicator_leds::blinkKnobIndicator` blinks an indicator for, in milliseconds.
 ///
-/// `blinkKnobIndicator` (`indicator_leds.cpp`) sets `levelIndicatorBlinksLeft = 26` and
+/// `blinkKnobIndicator` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`) sets `levelIndicatorBlinksLeft = 26` and
 /// `blinkKnobIndicatorLevelTimeout` re-arms a 20 ms timer until the counter runs out,
 /// so the blink lasts 26 half-periods of 20 ms.
 constexpr uint32_t kKnobIndicatorBlinkHalfMs = 20;
-/// @brief The number of half-periods `blinkKnobIndicator` runs for (`indicator_leds.cpp`).
+/// @brief The number of half-periods `blinkKnobIndicator` runs for
+/// (`origin/main:src/deluge/hid/led/indicator_leds.cpp`).
 constexpr uint32_t kKnobIndicatorBlinkHalves = 26;
 /// @brief Total blink duration, `kKnobIndicatorBlinkHalves * kKnobIndicatorBlinkHalfMs`.
 constexpr uint32_t kKnobIndicatorBlinkMs = kKnobIndicatorBlinkHalves * kKnobIndicatorBlinkHalfMs;
@@ -48,7 +50,7 @@ constexpr uint32_t kKnobIndicatorBlinkMs = kKnobIndicatorBlinkHalves * kKnobIndi
 ///
 /// Legacy drives this from a `TimerName::LEVEL_INDICATOR_BLINK` callback that alternates
 /// `setKnobIndicatorLevel(which, blinkOn ? 64 : 0, blinkOn ? bipolar : false)` and then flips
-/// `levelIndicatorBlinkOn` (`blinkKnobIndicatorLevelTimeout`, `indicator_leds.cpp`);
+/// `levelIndicatorBlinkOn` (`blinkKnobIndicatorLevelTimeout`, `origin/main:src/deluge/hid/led/indicator_leds.cpp`);
 /// `levelIndicatorBlinkOn` starts **false**, so the first half-period is the dark one. On the lit
 /// half of a *bipolar* blink, `actuallySetKnobIndicatorLevel`'s own override lights the two middle
 /// segments outright rather than computing a brightness, which is why this cannot be

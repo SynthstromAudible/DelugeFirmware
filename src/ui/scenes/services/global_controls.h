@@ -446,7 +446,7 @@ public:
 	static constexpr uint32_t kClipArmFlashMs = 60;
 	/// @brief How long `indicator_leds::indicateAlertOnLed` blinks for.
 	///
-	/// `indicateAlertOnLed` is `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`), which sets
+	/// `indicateAlertOnLed` is `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`), which sets
 	/// `blinksLeft = numBlinks * 2` == 6 and then calls `updateBlinkingLedStates` **once, at arm time**, which
 	/// decrements it to 5 (`blinksLeft--` in its body). The fold-back in its `blinksLeft == 0` branch therefore happens
 	/// after **five** further `kFastFlashTime` timeouts (`ledBlinkTimeout`), not six: 300 ms, not 360. Pinned against

@@ -75,7 +75,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
-#include "hid/display/oled.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -512,7 +511,8 @@ describe browser_descriptors("scenes::browser descriptor table", $ {
 	});
 
 	it("gives each browser its own row icon, and only the MIDI one a second piece", _ {
-		// `SampleBrowser`'s `fileIcon = OLED::waveIcon` (`SampleBrowser`'s constructor); `LoadMidiDeviceDefinitionUI`'s
+		// `SampleBrowser`'s `fileIcon = OLED::waveIcon` (`SampleBrowser`'s constructor in
+		// `origin/main:src/deluge/gui/ui/browser/sample_browser.cpp`); `LoadMidiDeviceDefinitionUI`'s
 		// `fileIcon = OLED::midiIcon` plus `fileIconPt2 = OLED::midiIconPt2` at width 1
 		// (`LoadMidiDeviceDefinitionUI::setupForLoadingMidiDeviceDefinition` in `origin/main:src/deluge/gui/ui/load/load_midi_device_definition_ui.cpp`).
 		const browser::Descriptor& sample = browser::descriptor(BrowserId::Sample);
@@ -523,27 +523,6 @@ describe browser_descriptors("scenes::browser descriptor table", $ {
 		expect(midi.file_icon_pt2).to_equal(&deluge::ui::gfx::oled::icons::browser_midi_edge);
 		expect(static_cast<int>(midi.file_icon_pt2->width)).to_equal(1);
 		expect(static_cast<int>(sample.file_icon->width)).to_equal(8);
-	});
-
-	it("ports the legacy icon bitmaps byte for byte", _ {
-		// The four `Icon`s added to `ui/gfx/oled/icons.cpp` are the legacy arrays (`OLED::folderIcon`, `OLED::waveIcon`,
-		// `OLED::midiIcon` and `OLED::midiIconPt2` in `hid/display/oled_icons.cpp`), and this compares them against
-		// those arrays rather than re-spelling the bits: a transcription typo would otherwise only show up as a golden
-		// nobody could read.
-		const deluge::ui::gfx::oled::Icon& folder = deluge::ui::gfx::oled::icons::browser_folder;
-		const deluge::ui::gfx::oled::Icon& wave = deluge::ui::gfx::oled::icons::browser_wave;
-		const deluge::ui::gfx::oled::Icon& midi = deluge::ui::gfx::oled::icons::browser_midi;
-		for (int i = 0; i < 8; i++) {
-			expect(static_cast<int>(folder.data[i]))
-			    .to_equal(static_cast<int>(deluge::hid::display::OLED::folderIcon[i]));
-			expect(static_cast<int>(wave.data[i]))
-			    .to_equal(static_cast<int>(deluge::hid::display::OLED::waveIcon[i]));
-			expect(static_cast<int>(midi.data[i]))
-			    .to_equal(static_cast<int>(deluge::hid::display::OLED::midiIcon[i]));
-		}
-		// Legacy blits only the first column of `midiIconPt2` (`fileIconPt2Width = 1`).
-		expect(static_cast<int>(deluge::ui::gfx::oled::icons::browser_midi_edge.data[0]))
-		    .to_equal(static_cast<int>(deluge::hid::display::OLED::midiIconPt2[0]));
 	});
 });
 

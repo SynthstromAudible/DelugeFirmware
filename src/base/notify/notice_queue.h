@@ -96,6 +96,8 @@ public:
 	void popup_slot_taken();
 	/// @brief Is a working animation up? See the free `working_up`. [any]
 	[[nodiscard]] bool working_up() const { return working_up_.load(std::memory_order_relaxed); }
+	/// @brief How many working raises have been pushed. See the free `working_raises`. [any]
+	[[nodiscard]] uint32_t working_raises() const { return working_raises_.load(std::memory_order_relaxed); }
 
 private:
 	Notice ring_[kNoticeCapacity];
@@ -109,6 +111,8 @@ private:
 	/// Whether the last working raise a push carried was `Kind::Working` rather than `Kind::ClearWorking`. Relaxed, as
 	/// `slot_owner_`.
 	std::atomic<bool> working_up_{false};
+	/// How many `Kind::Working` raises a push carried; wraps. Relaxed, as `slot_owner_`.
+	std::atomic<uint32_t> working_raises_{0};
 };
 
 /// @brief The process-global NoticeQueue.
@@ -137,6 +141,11 @@ void notice_kind(Notice::Kind k, uint8_t popup_type = 0); // Working/ClearWorkin
 ///        (`Kind::ClearWorking`), or a load, save or import outcome begun and not ended (`OutcomeQueue::working_up`),
 ///        whether or not the shell has drained the raise yet. The first clear takes it down, as the shell's does.
 [[nodiscard]] bool working_up();
+
+/// @brief [any] How many working raises (`Kind::Working`) have been pushed, wrapping: a feature that raised the
+///        animation compares it later to learn whether another feature has raised it since, so that it takes down
+///        only its own.
+[[nodiscard]] uint32_t working_raises();
 
 /// @brief Raise a `Notice::Kind::Notification`: legacy's `display->displayNotification(title, value)`
 ///        pair, carried in the one `text` buffer as "<title>\0<value>\0".

@@ -21,38 +21,38 @@ static constexpr ButtonId kMatrix[] = {
 // clang-format on
 static_assert(sizeof(kMatrix) / sizeof(kMatrix[0]) == 9 * 4);
 
-// LED indices by ButtonId: x + y*9 for buttons with LEDs (from `LED::AFFECT_ENTIRE` through `LED::SHIFT` in
-// `indicator_leds.h`), -1 for encoder buttons. All values from legacy LED enum: `indicator_leds.h`.
+// LED indices by ButtonId: x + y*9 for buttons with LEDs, -1 for encoder buttons. Every value is legacy's `LED` enum
+// (`origin/main:src/deluge/hid/led/indicator_leds.h`), from `LED::AFFECT_ENTIRE` through `LED::SHIFT`.
 static constexpr int8_t kLedByButton[] = {
     -1, // None
-    3,  // AffectEntire (3, 0) -> 3; `LED::AFFECT_ENTIRE` (`indicator_leds.h`)
-    12, // Session (3, 1) -> 12; `LED::SESSION_VIEW` (`indicator_leds.h`)
-    21, // Clip (3, 2) -> 21; `LED::CLIP_VIEW` (`indicator_leds.h`)
-    5,  // Synth (5, 0) -> 5; `LED::SYNTH` (`indicator_leds.h`)
-    14, // Kit (5, 1) -> 14; `LED::KIT` (`indicator_leds.h`)
-    23, // Midi (5, 2) -> 23; `LED::MIDI` (`indicator_leds.h`)
-    32, // Cv (5, 3) -> 32; `LED::CV` (`indicator_leds.h`)
-    30, // Keyboard (3, 3) -> 30; `LED::KEYBOARD` (`indicator_leds.h`)
-    6,  // Scale (6, 0) -> 6; `LED::SCALE_MODE` (`indicator_leds.h`)
-    24, // CrossScreen (6, 2) -> 24; `LED::CROSS_SCREEN_EDIT` (`indicator_leds.h`)
-    16, // Back (7, 1) -> 16; `LED::BACK` (`indicator_leds.h`)
-    15, // Load (6, 1) -> 15; `LED::LOAD` (`indicator_leds.h`)
-    33, // Save (6, 3) -> 33; `LED::SAVE` (`indicator_leds.h`)
-    7,  // Learn (7, 0) -> 7; `LED::LEARN` (`indicator_leds.h`)
-    34, // TapTempo (7, 3) -> 34; `LED::TAP_TEMPO` (`indicator_leds.h`)
-    25, // SyncScaling (7, 2) -> 25; `LED::SYNC_SCALING` (`indicator_leds.h`)
-    17, // Triplets (8, 1) -> 17; `LED::TRIPLETS` (`indicator_leds.h`)
-    35, // Play (8, 3) -> 35; `LED::PLAY` (`indicator_leds.h`)
-    26, // Record (8, 2) -> 26; `LED::RECORD` (`indicator_leds.h`)
-    8,  // Shift (8, 0) -> 8; `LED::SHIFT` (`indicator_leds.h`)
-    1,  // Mod0 (1, 0) -> 1; `LED::MOD_0` (`indicator_leds.h`)
-    10, // Mod1 (1, 1) -> 10; `LED::MOD_1` (`indicator_leds.h`)
-    19, // Mod2 (1, 2) -> 19; `LED::MOD_2` (`indicator_leds.h`)
-    28, // Mod3 (1, 3) -> 28; `LED::MOD_3` (`indicator_leds.h`)
-    2,  // Mod4 (2, 0) -> 2; `LED::MOD_4` (`indicator_leds.h`)
-    11, // Mod5 (2, 1) -> 11; `LED::MOD_5` (`indicator_leds.h`)
-    20, // Mod6 (2, 2) -> 20; `LED::MOD_6` (`indicator_leds.h`)
-    29, // Mod7 (2, 3) -> 29; `LED::MOD_7` (`indicator_leds.h`)
+    3,  // AffectEntire (3, 0) -> 3; `LED::AFFECT_ENTIRE`
+    12, // Session (3, 1) -> 12; `LED::SESSION_VIEW`
+    21, // Clip (3, 2) -> 21; `LED::CLIP_VIEW`
+    5,  // Synth (5, 0) -> 5; `LED::SYNTH`
+    14, // Kit (5, 1) -> 14; `LED::KIT`
+    23, // Midi (5, 2) -> 23; `LED::MIDI`
+    32, // Cv (5, 3) -> 32; `LED::CV`
+    30, // Keyboard (3, 3) -> 30; `LED::KEYBOARD`
+    6,  // Scale (6, 0) -> 6; `LED::SCALE_MODE`
+    24, // CrossScreen (6, 2) -> 24; `LED::CROSS_SCREEN_EDIT`
+    16, // Back (7, 1) -> 16; `LED::BACK`
+    15, // Load (6, 1) -> 15; `LED::LOAD`
+    33, // Save (6, 3) -> 33; `LED::SAVE`
+    7,  // Learn (7, 0) -> 7; `LED::LEARN`
+    34, // TapTempo (7, 3) -> 34; `LED::TAP_TEMPO`
+    25, // SyncScaling (7, 2) -> 25; `LED::SYNC_SCALING`
+    17, // Triplets (8, 1) -> 17; `LED::TRIPLETS`
+    35, // Play (8, 3) -> 35; `LED::PLAY`
+    26, // Record (8, 2) -> 26; `LED::RECORD`
+    8,  // Shift (8, 0) -> 8; `LED::SHIFT`
+    1,  // Mod0 (1, 0) -> 1; `LED::MOD_0`
+    10, // Mod1 (1, 1) -> 10; `LED::MOD_1`
+    19, // Mod2 (1, 2) -> 19; `LED::MOD_2`
+    28, // Mod3 (1, 3) -> 28; `LED::MOD_3`
+    2,  // Mod4 (2, 0) -> 2; `LED::MOD_4`
+    11, // Mod5 (2, 1) -> 11; `LED::MOD_5`
+    20, // Mod6 (2, 2) -> 20; `LED::MOD_6`
+    29, // Mod7 (2, 3) -> 29; `LED::MOD_7`
     -1, // SelectEnc
     -1, // TempoEnc
     -1, // XEnc

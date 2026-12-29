@@ -61,7 +61,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/song_browsers.h"
-#include "hid/display/display.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -90,6 +89,7 @@
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 #include "ui/shell/gesture.h"
+#include "util/notify.h"
 #include <cstdint>
 #include <cstdio>
 #include <expected>
@@ -814,7 +814,7 @@ void runTick() {
 		if (!songLoader.listingNextSong()) {
 			g_report.fail("NEXT-ANIMATION NEXT_SONG did not start listing");
 		}
-		display->displayLoadingAnimationText("Working");
+		deluge::base::notify::notice_working("Working");
 		playbackHandler.endPlayback();
 		g_nextWait = Wait{g_report, "NEXT_SONG's listing ending under another animation", kMaxLoadTicks};
 		g_stage = Stage::NextOtherAnimationWait;
@@ -830,7 +830,7 @@ void runTick() {
 		if (!kept || songLoader.loadInFlight()) {
 			g_report.fail("NEXT-ANIMATION a listing that ended with nothing took down another feature's animation");
 		}
-		display->removeWorkingAnimation();
+		deluge::base::notify::notice_clear_working();
 		deluge_file_directory_set_latency_ms(0);
 		g_stage = Stage::NextRename;
 		break;

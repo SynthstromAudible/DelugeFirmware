@@ -5168,7 +5168,7 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 	// Every turn that stays where it is leaves through here: `main`'s `removeWorkingAnimationAndGetOut`
 	// (`origin/main:src/deluge/model/song/song.cpp`'s `Song::navigateThroughPresetsForInstrument`).
 	const auto removeWorkingAnimationAndGetOut = [oldInstrument]() -> Output* {
-		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 		return oldInstrument;
 	};
 	if (acquired.error != Error::NONE) {
@@ -5187,7 +5187,7 @@ Output* Song::applyNavigateThroughPresets(Instrument* oldInstrument, const delug
 	// Back on the device the run started from, which its step holds: the run's undo lists it again
 	if (deluge::edits::step_back_to_run_origin(*newInstrument,
 	                                           deluge::project::TrackId{oldInstrument->id().value_or(0)})) {
-		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorkingNow);
+		deluge::outcome::follow_up(deluge::base::notify::FollowUp::ClearWorking);
 		return newInstrument;
 	}
 	if (acquired.wasHibernating) {

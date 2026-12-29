@@ -341,7 +341,7 @@ std::optional<ModLed> port_mod_led(const deluge::ui::widgets::core::LedFrame& fr
 			return ModLed{true, false};
 		case deluge::ui::widgets::core::LedState::Kind::Blink:
 		case deluge::ui::widgets::core::LedState::Kind::Shared:
-			// `blinkLed`'s default `initialState` is true (`indicator_leds.h`), and
+			// `blinkLed`'s default `initialState` is true (`origin/main:src/deluge/hid/led/indicator_leds.h`), and
 			// `ui/shell/leds.h`'s `led_is_on` reads phase 0 of a blink as lit too, so a freshly
 			// declared blink is lit.
 			return ModLed{true, true};
@@ -3108,7 +3108,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 
 	it("clears both indicator columns when the knobs point at nothing, as clearKnobIndicatorLevels does", _ {
 		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`) ends in
-		// `indicator_leds::clearKnobIndicatorLevels` (`hid/led/indicator_leds.cpp`): both columns dark.
+		// `indicator_leds::clearKnobIndicatorLevels` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`): both columns dark.
 		KnobRig rig;
 		expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 		expect(std::holds_alternative<std::monostate>(rig.knobs.focus().owner)).to_be_true();

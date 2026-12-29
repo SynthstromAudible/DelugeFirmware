@@ -1,6 +1,5 @@
 #pragma once
 #include "definitions_cxx.hpp"
-#include "gui/ui_timer_manager.h"
 
 #include <cstdint>
 #include <format>
@@ -42,25 +41,8 @@ extern int closed;
 extern int oled_redraws;
 /// @}
 
-/// @brief One recorded `UITimerManager::setTimer` call.
-struct TimerArm {
-	TimerName which;
-	int32_t ms;
-};
-
-/// @name The `uiTimerManager` recorder
-///
-/// `ShellHostUI` is a *client* of legacy's timer manager: `timerCallback` is the
-/// shell's tick and `TimerName::UI_SPECIFIC` is what schedules it. The real manager
-/// (`gui/ui_timer_manager.cpp`) converts milliseconds to audio samples against
-/// `AudioEngine::audioSampleTimer` and dispatches through the current host, neither of which this
-/// suite has -- so the fake keeps only the two facts a guest spec is about: which timer was armed,
-/// and for how long. `active` is modelled too, so `isTimerSet` answers the way legacy's does.
+/// @name The shell's wake
 /// @{
-/// Every `setTimer` call, in order. `setTimerSamples` is recorded here as well, in milliseconds.
-extern std::vector<TimerArm> timer_arms;
-/// Every `unsetTimer` call, in order.
-extern std::vector<TimerName> timer_unsets;
 /// @brief The delay, in milliseconds, of the shell's wake the guest last asked for (`ShellRuntime::wakeIn`), or -1 for
 ///        none.
 int32_t wake_asked_ms();
@@ -84,13 +66,6 @@ extern bool sd_routine_active;
 
 /// @name What the guest calls out to, on the two paths this suite cannot build
 /// @{
-/// How many times `indicator_leds::clearKnobIndicatorLevels()` was called -- the guest's close-path
-/// hand-back of the two gold-knob rings.
-extern int knob_indicator_clears;
-/// Whether `guestClosed` had already run when `clearKnobIndicatorLevels()` was called. Must be false:
-/// the clear is only useful *before* the close, because `guestClosed` runs the `focusRegained` that
-/// re-fills the rings.
-extern bool knob_clear_saw_close;
 /// How many times `deluge::gui::ui::wireShellGuestServices()` was called. The real one lives in the
 /// `deluge_ui_scenes` closure this suite never builds; see its own header for why the seam is a free
 /// function rather than three members.

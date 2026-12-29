@@ -10,7 +10,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/mapping_index.h"
@@ -458,14 +457,12 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
 			}
 			(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
-			const uint32_t drawn = deluge::hid::display::OLED::getMainImageGeneration();
 			const auto fx_before = fx_shown();
 			sink.learned_written(address, 5);
 			const bool repainted = deluge::base::notify::dirty()
 			                           .drain(deluge::base::notify::DirtyConsumer::Legacy)
 			                           .has(deluge::base::notify::Dirty::GridMain);
-			const Seen seen{repainted,
-			                deluge::hid::display::OLED::getMainImageGeneration() != drawn || fx_shown() != fx_before};
+			const Seen seen{repainted, fx_shown() != fx_before};
 			nullifyUIs();
 			return seen;
 		};

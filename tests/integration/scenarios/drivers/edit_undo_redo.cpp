@@ -19,7 +19,6 @@
 #include "effects/reverb.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "hid/display/display.h"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
@@ -317,10 +316,9 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
-/// @brief Take the popup down between turns, as a pause would let it time out: legacy's display, and the one popup slot
-///        the note and row editors' popups are notices in (`deluge::base::notify::popup_up`).
+/// @brief Take the popup down between turns, as a pause would let it time out: the one popup slot the note and row
+///        editors' popups are notices in (`deluge::base::notify::popup_up`).
 void cancel_popups() {
-	display->cancelPopup();
 	deluge::base::notify::notice_cancel_popup();
 }
 

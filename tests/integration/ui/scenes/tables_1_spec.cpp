@@ -8,7 +8,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
-#include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_instrument.h"
@@ -337,7 +336,6 @@ describe tables_1_range_picker("scenes::menu sound-subtree tables: the multi-ran
 		expect(static_cast<int32_t>(std::ssize(sound->sourceResources[0].ranges))).to_equal(2);
 		expect(static_cast<int32_t>(state.list[0].cursor)).to_equal(1);
 		expect(static_cast<int32_t>(state.walk.range_choice)).to_equal(1);
-		display->cancelPopup();
 
 		// `selectEncoderAction` is refused whole while a popup is up (`MultiRange::selectEncoderAction` in
 		// `origin/main:src/deluge/gui/menu_item/multi_range.cpp`): the turn moves no cursor.

@@ -76,7 +76,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "hid/led/pad_leds.h"                // the image both backings render into
 #include "io/file.hpp"                       // the card swap's unlink + rename
 #include "libdeluge/file_prefix.h"           // deluge_file_prefix_set_latency_ms
 #include "model/clip/instrument_clip.h"      // the boot song's session clip, driven by the clip's gestures
@@ -151,6 +150,9 @@ DELUGE_SCENARIO_DECLARE(song_preview_ab);
 
 using deluge::storage::SongPreviewOutcome;
 
+/// The pads a preview answered, as the browser draws them: what every case fingerprints.
+Color g_previewImage[kDisplayHeight][kDisplayWidth + kSideBarWidth];
+
 /// Drives the song browser's preview read: `deluge::ports::song_preview()`, the port the load browser asks
 /// for each song's pads through.
 ///
@@ -176,7 +178,7 @@ public:
 	}
 
 	/// The per-tick surface, and the only thing driven once a case has started: the browser's `take()`. Its answer is
-	/// written into `PadLEDs::imageStore`, which nothing else in a headless run writes, so the case fingerprints the
+	/// written into `g_previewImage`, which nothing else in a headless run writes, so the case fingerprints the
 	/// pads the port answered -- dark for an error, as the browser draws one.
 	static void tick() {
 		if (!asked_ || answered_) {
@@ -215,7 +217,7 @@ private:
 			error_ = static_cast<Error>(answer.error());
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-					PadLEDs::imageStore[y][x] = Color{};
+					g_previewImage[y][x] = Color{};
 				}
 			}
 			return;
@@ -225,7 +227,7 @@ private:
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
 				const auto& pad = (*answer)[y][x];
-				PadLEDs::imageStore[y][x] = Color{.r = pad.r, .g = pad.g, .b = pad.b};
+				g_previewImage[y][x] = Color{.r = pad.r, .g = pad.g, .b = pad.b};
 			}
 		}
 	}
@@ -665,7 +667,7 @@ std::array<int32_t, kMaxCorpusCases> g_deferralsByCorpusCase{};
 int32_t g_windowDeferrals = 0;
 
 /// Bytes one rendered preview occupies: exactly what `beginPreviewRender` clears, and the front of
-/// `PadLEDs::imageStore` (which is twice this tall, the rest belonging to a scroll).
+/// `g_previewImage` (which is twice this tall, the rest belonging to a scroll).
 constexpr size_t kImageBytes = kDisplayHeight * (kDisplayWidth + kSideBarWidth) * sizeof(Color);
 
 /// Plain CRC32 (IEEE 802.3, reflected) -- the same routine `audio_load_ab_scenario.cpp` uses.
@@ -683,7 +685,7 @@ uint32_t crc32(const void* data, size_t len) {
 
 /// Fingerprint the pads the preview actually drew on.
 uint32_t imageCrc() {
-	return crc32(&PadLEDs::imageStore[0][0], kImageBytes);
+	return crc32(&g_previewImage[0][0], kImageBytes);
 }
 
 /// The image a song whose every preview pad carries `value` must render to.
@@ -717,7 +719,7 @@ uint32_t blankImageCrc() {
 void poisonImage() {
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::imageStore[y][x] = Color{.r = 0xA5, .g = 0x5A, .b = 0xC3};
+			g_previewImage[y][x] = Color{.r = 0xA5, .g = 0x5A, .b = 0xC3};
 		}
 	}
 }
@@ -2556,7 +2558,7 @@ void runOpenScrollTick() {
 		bool whole = true;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-				const Color& pad = PadLEDs::imageStore[y][x];
+				const Color& pad = g_previewImage[y][x];
 				whole = whole && !(pad.r == poison.r && pad.g == poison.g && pad.b == poison.b);
 			}
 		}

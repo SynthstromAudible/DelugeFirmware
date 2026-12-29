@@ -896,8 +896,8 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 
 	constexpr deluge::ui::widgets::core::LedState kOff{deluge::ui::widgets::core::LedState::Kind::Off, 0, 0};
 	constexpr deluge::ui::widgets::core::LedState kOn{deluge::ui::widgets::core::LedState::Kind::On, 0, 0};
-	// `indicator_leds::blinkLed(led)`'s defaults (`hid/led/indicator_leds.h`): `numBlinks` 255 (i.e. forever) on
-	// the normal blink every `blinkingType` 0 LED shares, MenuScene's BACK and LEARN among them.
+	// `indicator_leds::blinkLed(led)`'s defaults (`origin/main:src/deluge/hid/led/indicator_leds.h`): `numBlinks` 255
+	// (i.e. forever) on the normal blink every `blinkingType` 0 LED shares, MenuScene's BACK and LEARN among them.
 	constexpr deluge::ui::widgets::core::LedState kBlink =
 	    deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
 	bool normal_blinks = false; // a `blinkLed(led)` main's call makes

@@ -36,7 +36,6 @@
 #include "ui/scenes/services/note_readout.h"
 
 #include "definitions_cxx.hpp"
-#include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -213,7 +212,6 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		if (filed != nullptr) {
 			expect(static_cast<int32_t>(filed->type)).to_equal(static_cast<int32_t>(ActionType::NOTE_EDIT));
 		}
-		expect(display->hasPopup()).to_be_false(); // the editor shows the value; no popup covers it
 	});
 
 	it("writes an iterance outright", _ {
@@ -242,7 +240,6 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		root_input::tick();
 		const std::optional<project::NoteSpan> target = deluge::gui::ui::shared_note_edit_session().leftmost_target();
 		expect(target.has_value()).to_be_true();
-		expect(display->hasPopup()).to_be_false();
 		deluge::ports::note_edit::take(deluge::ports::note_edit::Surface::CLIP_GRID); // the grid takes the turn
 		const int32_t steps = undo_steps();
 		deluge::ui::scenes::spec::PopupCapture popups;
@@ -536,7 +533,6 @@ describe note_edits_group("scenes::bind NoteEdits, the host's port over the inst
 		deluge::ui::scenes::spec::turn_row(*selected, {.param = project::RowParam::PROBABILITY, .offset = -1});
 		expect(static_cast<int32_t>(made->probabilityValue)).to_equal(project::kProbabilityValueCount - 1);
 		expect(undo_steps()).to_equal(steps + 1);
-		expect(display->hasPopup()).to_be_false();
 	});
 
 	it("writes a row's play direction", _ {

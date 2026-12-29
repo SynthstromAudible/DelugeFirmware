@@ -82,13 +82,10 @@ still up, which turns false once it times out, is cancelled, or anything else ta
 
 ## Deferred sites
 
-Some `display->`/UI-hook call sites in the model are deliberately not migrated yet; each is
-marked `// NOTIFY-DEFERRED: <reason>` and is counted by `scripts/check_layer_rules.py`'s
-`model-calls-display` rule so the count can't silently grow. `instrument_clip_minder.cpp` is a
-separate, unmarked exception: it's the accepted model/UI mixin (spec §1/§5), so its
-`display->displayPopup` sites are left as-is rather than tagged. The working-animation pairs that
-bracket a synchronous load, and errors on a path that never returns to the tick, stay as direct
-`display->` calls until the shell can tick during `sd_busy` (spec D).
+Every model site reports through a notice; `scripts/check_layer_rules.py`'s `model-calls-display` rule keeps the
+model off a display of its own. A notice raised on a path that never returns to the tick (a fatal allocation
+failure, a contract failure) never drains, so it never shows; each such site is marked
+`// NOTIFY-DEFERRED: <reason>` until the shell can show a notice from there.
 
 Two ratchets track the direction per file, and a count may only shrink: `scripts/layers.toml`'s
 `model-includes-ui` and `notify-is-leaf` include rules (`scripts/check_layers.py`, baseline

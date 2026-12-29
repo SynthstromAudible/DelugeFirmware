@@ -9,11 +9,9 @@
 /// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
-#include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_root_view.h"
-#include "hid/display/display.h"
 #include "libdeluge/control_surface.h"
 #include "ports/arranger_root.h"
 #include "ports/clip_transition_running.h"
@@ -65,7 +63,6 @@
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "board_layout.hpp"
 #include "ui/scenes/bind/ports/ports.h"
 #include <algorithm>
 #include <cstdint>
@@ -80,16 +77,6 @@
 #include <vector>
 
 import deluge.ui.gfx.grid.pad_grid;
-
-/// @name `PadLEDs`' greyout and slow flash, which `prepareColour` applies and a shell another side ran can leave set.
-/// @{
-namespace PadLEDs {
-extern uint32_t greyoutCols;
-extern uint32_t greyoutRows;
-extern uint8_t slowFlashSquares[kDisplayHeight];
-extern int32_t greyProportion;
-} // namespace PadLEDs
-/// @}
 
 namespace deluge::ui::test::session {
 
@@ -340,7 +327,6 @@ public:
 	SceneSide& operator=(const SceneSide&) = delete;
 
 	void enter() override {
-		display->cancelPopup();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}

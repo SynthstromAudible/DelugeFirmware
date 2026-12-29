@@ -45,8 +45,8 @@ struct ShellConfig {
 	///       `Shell::set_screensaver_idle_ms` is that entry point and the port of
 	///       `Screensaver::settingsChanged()`; a host built at static-init cannot supply a real
 	///       number here at all, so for such a host this default of 0 is only ever a placeholder.
-	///       The firmware's wiring is `hid/display/screensaver.cpp`'s `settingsChanged()`, which
-	///       computes the formula and pushes it, which covers boot and both settings items.
+	///       The firmware's wiring is `pushShellScreensaver()` (`gui/ui/shell_action_dispatch.cpp`), which
+	///       computes the formula and pushes it: at boot, after a settings reset and after a write of either item.
 	uint32_t screensaver_idle_ms = 0;
 	/// The seed the screensaver's animation is started from; passed through to the pushed
 	/// scene's `SceneId::arg` (see `Screensaver`).
@@ -219,7 +219,7 @@ public:
 	/// @brief Re-supply `ShellConfig::screensaver_idle_ms` after the settings behind it changed.
 	///
 	/// The shell-level half of `Screensaver::set_idle_ms`, which is the port of legacy's
-	/// `Screensaver::settingsChanged()` (`hid/display/screensaver.cpp`). The number is
+	/// `Screensaver::settingsChanged()` (`origin/main:src/deluge/hid/display/screensaver.cpp`). The number is
 	/// `screensaverMode == ScreensaverMode::OFF ? 0 : screensaverTimeoutMinutes * 60000`, computed
 	/// by the host -- `src/ui/shell` may not read `storage/` (`check_layer_rules.py`'s
 	/// `shell-includes-outside` row) -- and it has to be re-supplied on every change, because the
@@ -240,14 +240,16 @@ public:
 	}
 
 	/// @brief Register a physical control the host handled itself -- a pad, button or encoder it forwarded to legacy
-	///        instead of feeding: legacy's `Screensaver::noteActivity()` (`hid/display/screensaver.cpp`).
+	///        instead of feeding: legacy's `Screensaver::noteActivity()`
+	///        (`origin/main:src/deluge/hid/display/screensaver.cpp`).
 	/// @param now_ms The wall clock the input arrived at.
 	void note_activity(uint32_t now_ms) { screensaver_.note_activity(now_ms); }
 
 	/// @brief Set the host's screensaver inhibitors: stem export running, or a permanent-looking popup up (legacy
 	///        `Screensaver::timerEvent`'s `isPermanentPopupPresent() || stemExport.processStarted` check,
-	///        `hid/display/screensaver.cpp`), which `shell::Screensaver::tick` (`src/ui/shell/screensaver.cpp`) obeys
-	///        while the shell runs. The working animation is the shell's own and needs no fact.
+	///        `origin/main:src/deluge/hid/display/screensaver.cpp`), which `shell::Screensaver::tick`
+	///        (`src/ui/shell/screensaver.cpp`) obeys while the shell runs. The working animation is the shell's own and
+	///        needs no fact.
 	/// @param inhibit Whether either holds now.
 	void set_screensaver_inhibit(bool inhibit) { screensaver_.set_inhibit(inhibit); }
 	/// @brief Whether `tick` drains the notice queue: the host gives it to whichever consumer shows notices now, so

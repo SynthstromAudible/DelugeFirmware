@@ -200,7 +200,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 
 	it("the idle deadline arriving while the working animation runs pushes no screensaver", _ {
 		// `shell::Screensaver::tick` (`src/ui/shell/screensaver.cpp`) mirrors `Screensaver::timerEvent`
-		// (`hid/display/screensaver.cpp`): the working animation inhibits it, and each inhibited check re-arms the full
+		// (`origin/main:src/deluge/hid/display/screensaver.cpp`): the working animation inhibits it, and each inhibited check re-arms the full
 		// timeout from then.
 		deluge::base::notify::dirty().drain();
 		drain_global_notices();
@@ -233,7 +233,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		r.shell.tick(1000);
 		expect(stacked(r, SceneKind::Screensaver)).to_be_true();
 		// While showing, the service re-checks its inhibitors (`kInhibitRecheckMS` in `Screensaver::timerEvent`,
-		// `hid/display/screensaver.cpp`).
+		// `origin/main:src/deluge/hid/display/screensaver.cpp`).
 		expect(r.shell.next_wake().has_value()).to_be_true();
 
 		deluge::base::notify::notice_text("Loading", deluge::base::notify::Notice::Kind::Working);
@@ -262,7 +262,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 
 	it("a working animation that ends before the idle deadline does not move it", _ {
 		// Main asks about inhibitors only when the deadline comes (`Screensaver::timerEvent` in
-		// `hid/display/screensaver.cpp`).
+		// `origin/main:src/deluge/hid/display/screensaver.cpp`).
 		deluge::base::notify::dirty().drain();
 		drain_global_notices();
 		Rig r{ShellConfig{.screensaver_idle_ms = 1000, .seed = 7}};
@@ -280,7 +280,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 
 	it("a timed popup does not inhibit the screensaver", _ {
 		// Legacy's inhibitors are the permanent-looking popup class, the working animation and stem export only
-		// (`Screensaver::timerEvent`'s inhibitor arm in `hid/display/screensaver.cpp`): an ordinary popup is covered.
+		// (`Screensaver::timerEvent`'s inhibitor arm in `origin/main:src/deluge/hid/display/screensaver.cpp`): an ordinary popup is covered.
 		deluge::base::notify::dirty().drain();
 		drain_global_notices();
 		Rig r{ShellConfig{.screensaver_idle_ms = 1000, .seed = 7}};
@@ -383,7 +383,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		expect(r.screensaver.enters).to_equal(0);
 		expect(r.shell.next_wake().has_value()).to_be_false();
 
-		// `Screensaver::settingsChanged`'s `arm()` arm (`hid/display/screensaver.cpp`): the deadline
+		// `Screensaver::settingsChanged`'s `arm()` arm (`origin/main:src/deluge/hid/display/screensaver.cpp`): the deadline
 		// is re-armed from *now*, which for this layer is the last tick's clock -- 100000, not 0.
 		// Asserted through `next_wake()` before the push, so the example is about the arm and not
 		// only about the eventual appearance.
@@ -397,7 +397,7 @@ describe shell_lifecycle("shell::Shell lifecycle", $ {
 		expect(r.shell.stack().top().kind()).to_equal(SceneKind::Screensaver);
 		expect(r.screensaver.enters).to_equal(1);
 
-		// The OFF arm (`Screensaver::settingsChanged`'s `unsetTimer` in `hid/display/screensaver.cpp`), and legacy's
+		// The OFF arm (`Screensaver::settingsChanged`'s `unsetTimer` in `origin/main:src/deluge/hid/display/screensaver.cpp`), and legacy's
 		// ordering: the wake is unconditional and happens *before* the OFF test, so switching the screensaver off while
 		// it is showing takes it down rather than stranding the panel.
 		r.shell.set_screensaver_idle_ms(0);

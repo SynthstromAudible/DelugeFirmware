@@ -18,8 +18,8 @@
 /// @par What is deliberately not ported
 ///
 ///   * **7SEG.** Legacy's function has no "7SEG/OLED split".
-///     `Display::displayNotification` (`hid/display/display.h`) is pure virtual
-///     with exactly one override, `OLED::displayNotification` (`hid/display/oled.cpp`) --
+///     `Display::displayNotification` (`origin/main:src/deluge/hid/display/display.h`) is pure virtual
+///     with exactly one override, `OLED::displayNotification` (`origin/main:src/deluge/hid/display/oled.cpp`) --
 ///     `hid/display/` has no 7SEG display (only a `seven_segment_tombstone.cpp`, and nothing
 ///     else there answers to the name), so `displayModEncoderValuePopup` has no 7SEG arm to drop.
 ///

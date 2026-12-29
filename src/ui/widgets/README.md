@@ -254,7 +254,7 @@ CI.
 | 5 | `wrap_lines`' `max_chars_per_line` is read by nothing, as in legacy's `breakStringIntoLines`; only `max_width_px` caps a line | `wrap_lines` in `core/text_wrap.h` | `popup_spec.cpp` "ignores max_chars_per_line, because legacy never reads the field" | drop the parameter |
 | 6 | `length_slider`'s `min_pos` defaults to `true`, because `main`'s `menu_item::Number::drawLengthSlider` defaults `bool min_slider_pos = 3` (truthy; `origin/main:src/deluge/gui/menu_item/number.h`); every new call site inherits it | `length_slider` in `oled/meters.h` | `meters_spec.cpp` "puts the thumb one pixel right when min_pos, and defaults it on"; `meter_length_slider_48/64.pbm` | default `false`, re-record the two goldens |
 
-Five more are in the tweens `ui/gfx/grid/tween.cpp` ports from `hid/led/pad_leds.cpp` (detail in
+Five more are in the tweens `ui/gfx/grid/tween.cpp` ports from `origin/main:src/deluge/hid/led/pad_leds.cpp` (detail in
 `src/ui/gfx/README.md`). `tests/unit/ui/gfx/tween_spec.cpp`'s goldens, recorded while the tweens matched
 main's byte for byte, pin each, so a fix re-records them.
 

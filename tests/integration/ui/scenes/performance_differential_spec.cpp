@@ -7,7 +7,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/led/pad_leds.h"
 #include "host/chains/params.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
@@ -272,7 +271,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		const diff::Frame f = side.frame(ms);
 		for (size_t y = 0; y < diff::kPadRows; ++y) {
 			for (size_t x = 16; x < 18; ++x) {
-				const Color c = PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), meter[y][x]);
+				const Color c = meter[y][x]; // no greyout and no slow flash over the view: drawn as painted
 				expect(main_pads_of(f, x, y)).to_equal(std::format("{:02x}{:02x}{:02x}", c.r, c.g, c.b));
 			}
 		}

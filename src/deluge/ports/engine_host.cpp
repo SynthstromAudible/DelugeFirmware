@@ -1,4 +1,5 @@
 #include "ports/engine_host.h"
+#include "base/notify/popup_type.h"
 #include "gui/ui/shell_root_view.h"
 #include "ports/board.h"
 #include "ports/view.h"
@@ -18,8 +19,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
-#include "hid/display/display.h"
-#include "hid/display/oled.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -75,10 +74,6 @@ extern void setupBlankSong();
 
 namespace deluge::ports {
 namespace {
-
-/// The working animation's raise count once the next-song listing raised it: the listing's end takes the animation
-/// down only if no other feature has raised it since.
-PLACE_SDRAM_BSS uint32_t g_list_animation;
 
 /// @return The lister the next-song listing walks with: it gives the channel to every other lister. The listers are
 ///         cold, so they live in SDRAM.
@@ -174,11 +169,8 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 			deluge::ports::view::redraw_grid();
 		}
 		return;
-	case FollowUp::ClearWorkingNow:
-		display->removeWorkingAnimation();
-		return;
-	case FollowUp::ClearLoadingNow:
-		display->removeLoadingAnimation();
+	case FollowUp::ClearWorking:
+		base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
 		return;
 	case FollowUp::ArmTickSoon:
 		gui::ui::ShellRuntime::armTickSoon();
@@ -288,29 +280,31 @@ void installPresetFollowUps() {
 	    });
 }
 
+/// The working raises once the next-song listing raised its animation: the listing's end takes the animation down only
+/// if no other feature has raised it since.
+PLACE_SDRAM_BSS uint32_t g_list_animation;
+
 /// @brief The root note a song screen last showed, for a transposing MIDI note to compare the song's with.
 ::deluge::ui::scenes::services::KeyShown keyShown;
 
 /// @return Where @p what shows now: on the screen of the scene on top, or in a popup.
-::deluge::ui::scenes::services::ReadoutPlace readoutPlace(::deluge::ui::shell::SongReadout what, bool permanentPopup) {
-	return ::deluge::ui::scenes::services::place_of(
-	    gui::ui::shellRuntime().shell().stack().input_top(), what,
-	    {.root_current = deluge::ports::view::root_takes_input(), .permanent_popup = permanentPopup});
+::deluge::ui::scenes::services::ReadoutPlace readoutPlace(::deluge::ui::shell::SongReadout what) {
+	return ::deluge::ui::scenes::services::place_of(gui::ui::shellRuntime().shell().stack().input_top(), what,
+	                                                {.root_current = deluge::ports::view::root_takes_input()});
 }
 
 /// @brief A tempo was set or asked for: the song's screen draws it as it stands when the scene on top shows it, and a
 ///        popup under the token the raiser took shows it otherwise.
 void showTempo(const base::notify::TempoOutcome& tempo) {
 	using ::deluge::ui::scenes::services::ReadoutPlace;
-	if (readoutPlace(::deluge::ui::shell::SongReadout::Tempo, hid::display::OLED::isPermanentPopupPresent())
-	    == ReadoutPlace::Screen) {
+	if (readoutPlace(::deluge::ui::shell::SongReadout::Tempo) == ReadoutPlace::Screen) {
 		base::notify::raise(base::notify::Dirty::Oled);
 		return;
 	}
 	etl::string<27> number;
 	playbackHandler.getTempoStringForOLED(tempo.bpm, number);
 	(void)base::notify::notice_popup_as(tempo.token, ::deluge::ui::scenes::services::tempo_popup_text(number.c_str()),
-	                                    static_cast<uint8_t>(PopupType::Tempo));
+	                                    static_cast<uint8_t>(deluge::base::notify::PopupType::Tempo));
 }
 
 /// @brief The song's key was asked for, or a transposing MIDI note may have moved it: the song's screen draws it as it
@@ -323,10 +317,10 @@ void showKey(const base::notify::ScaleOutcome& key) {
 		return;
 	}
 	if (key.when_changed
-	    && (readoutPlace(SongReadout::KeyAndScale, false) != ReadoutPlace::Screen || !keyShown.take(key.root))) {
+	    && (readoutPlace(SongReadout::KeyAndScale) != ReadoutPlace::Screen || !keyShown.take(key.root))) {
 		return;
 	}
-	if (readoutPlace(SongReadout::KeyAndScale, hid::display::OLED::isPermanentPopupPresent()) == ReadoutPlace::Screen) {
+	if (readoutPlace(SongReadout::KeyAndScale) == ReadoutPlace::Screen) {
 		base::notify::raise(base::notify::Dirty::Oled);
 		return;
 	}
@@ -424,10 +418,10 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		return;
 	case OutcomeKind::ListBegan:
 		base::notify::notice_text("Loading", base::notify::Notice::Kind::Working);
-		g_list_animation = hid::display::OLED::workingAnimationRaises();
+		g_list_animation = base::notify::working_raises();
 		return;
 	case OutcomeKind::ListEnded:
-		if (hid::display::OLED::workingAnimationRaises() == g_list_animation) {
+		if (base::notify::working_raises() == g_list_animation) {
 			base::notify::notice_kind(base::notify::Notice::Kind::ClearWorking);
 		}
 		return;

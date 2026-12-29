@@ -22,12 +22,8 @@
 
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
 #include "gui/ui/shell_runtime.h"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
-#include "hid/display/screensaver.h" // Screensaver::settingsChanged, for reapplyLiveSettingsAfterReset
 #include "io/midi/midi_settings_app.h"
 #include "model/settings/runtime_feature_settings.h"
-#include "ports/session_root.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -48,7 +44,7 @@ bool stemExportRendersOffline() {
 }
 
 bool hostInhibitsScreensaver() {
-	return deluge::hid::display::OLED::isPermanentPopupPresent() || stemExport.processStarted;
+	return stemExport.processStarted;
 }
 
 void saveSettingsBeforeClose() {
@@ -69,7 +65,6 @@ void saveSettingsBeforeClose() {
 
 void pushShellHighlighting() {
 	const MenuHighlighting stored = FlashStorage::accessibilityMenuHighlighting;
-	deluge::hid::display::oled_canvas::Canvas::menuHighlightingInverts = stored != MenuHighlighting::NO_INVERSION;
 	deluge::ui::widgets::core::Highlighting h = deluge::ui::widgets::core::Highlighting::PartialInversion;
 	if (stored == MenuHighlighting::FULL_INVERSION) {
 		h = deluge::ui::widgets::core::Highlighting::FullInversion;
@@ -82,13 +77,22 @@ void pushShellHighlighting() {
 
 void pushShellRoundedCorners() {
 	const bool rounded = runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundedCorners);
-	deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled = rounded;
 	deluge::gui::ui::shellRuntime().shell().set_rounded(rounded);
+}
+
+void pushShellScreensaver() {
+	constexpr uint32_t kMillisecondsPerMinute = 60'000;
+	// Main arms its screensaver for the timeout in minutes, and never with the mode OFF
+	// (`origin/main:src/deluge/hid/display/screensaver.cpp`); the shell spells OFF as no idle time.
+	deluge::gui::ui::shellRuntime().shell().set_screensaver_idle_ms(
+	    FlashStorage::screensaverMode == ScreensaverMode::OFF
+	        ? 0u
+			: static_cast<uint32_t>(FlashStorage::screensaverTimeoutMinutes) * kMillisecondsPerMinute);
 }
 
 void reapplyLiveSettingsAfterReset() {
 	pushShellHighlighting();
-	deluge::hid::display::Screensaver::settingsChanged();
+	pushShellScreensaver();
 	// The setting alone: a latch made before the reset stays, as `Buttons`' does in main.
 	deluge::gui::ui::shellRuntime().shell().lowering().adopt_shift_is_sticky(
 	    runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShiftIsSticky));

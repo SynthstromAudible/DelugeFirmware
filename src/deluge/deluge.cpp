@@ -24,11 +24,7 @@
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
-#include "gui/ui_timer_manager.h"
-#include "hid/display/display.h"
 #include "hid/display/halt_hook.h"
-#include "hid/display/oled.h"
-#include "hid/display/screensaver.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "io/debug/event_drain.h"
 #include "io/midi/mapping_index_stale.h"
@@ -117,7 +113,6 @@ using namespace deluge::site::literals;
 #include "model/topology/track_table.h"
 #include "runtime_log.h"
 #include "ui/scenes/registry.h"
-#include "ui/shell/notices.h"
 
 using deluge::runtime_log;
 
@@ -492,12 +487,9 @@ void registerJobs() {
 	// Actions undo/redo MIDI commands that had to wait for the card. Requested where a command is made to wait, and
 	// again while the card is busy -- see PlaybackHandler::slowRoutine.
 	playbackHandler.slowJob = appLoop.add("playback slow routine", [] { playbackHandler.slowRoutine(); }, kNever, 0);
-	// The UI timers (the drivers' animations and blinks), the shell's tick and the graphics routine, in one job after
-	// the jobs above: a run for any of them serves every one that is due. routine() and setTimer() ask for the job's
-	// next run themselves.
-	uiTimerManager.jobId = deluge::app::register_ui_tick_job();
-	// Boot armed its timers before the job existed, so nothing has asked for its first run yet.
-	appLoop.request(uiTimerManager.jobId);
+	// The shell's tick and the graphics routine, in one job after the jobs above: a run for either serves both when
+	// both are due. Its first run is asked for here; each run asks for the next.
+	appLoop.request(deluge::app::register_ui_tick_job());
 	startupJob = appLoop.add("startup/render", &startupWhenCardReady, us(0.004), 0);
 #if DELUGE_STREAM_BENCH
 	// The benchmark zeroes and reads the job stats itself, per phase.
@@ -540,7 +532,6 @@ static void deluge_boot(const DelugeBoard* board) {
 	deluge_board_init_early(true);
 
 	deluge_display_init(); // Set up OLED now
-	display = new deluge::hid::display::OLED;
 
 	// Setup audio output on SSI0
 	deluge_board_init_audio();
@@ -636,8 +627,8 @@ static void deluge_boot(const DelugeBoard* board) {
 	// a boot call alone goes stale the moment the user changes the setting; where the writer is the flash read itself,
 	// the push is also below.
 	//
-	//   * **The screensaver timeout** is pushed from `Screensaver::settingsChanged()`
-	//     (`hid/display/screensaver.cpp`), where all its writers funnel, including the call below.
+	//   * **The screensaver's mode and timeout** are pushed by `gui::ui::pushShellScreensaver`, from the device port's
+	//     store for either row, a settings reset and the call below.
 	//   * **The shortcut layout** (flash byte 60) needs no push: the scenes read `FlashStorage::shortcutsVersion`
 	//     through the device port's `pads/shortcutsVersion` row where they select a layout.
 	//   * **The menu highlighting** (flash byte 175) is pushed by `gui::ui::pushShellHighlighting`, from the
@@ -655,10 +646,6 @@ static void deluge_boot(const DelugeBoard* board) {
 	// Install the slicer's host: `SlicerScene`'s slices, performed with `SliceCore`.
 	deluge::gui::ui::wireShellSliceOps();
 
-	// Legacy's display still draws a track swap's messages, in the one slot the shell's popups share, and runs its own
-	// display timer: a cancel the shell drains takes both down too.
-	deluge::ui::shell::set_legacy_popup_cancel([] { display->cancelPopup(); });
-
 	// Install the audio clip clone follower: a cloned clip's marker-editor view starts as the original's.
 	deluge::gui::ui::wireShellClipCloneViews();
 
@@ -666,9 +653,8 @@ static void deluge_boot(const DelugeBoard* board) {
 	// `ShellHostUI::opened()` wires them again on every open, to read the song again.
 	deluge::app::compose();
 
-	// The UI is up: start the idle countdown. This also supplies the ported screensaver service's
-	// timeout for the first time (see `settingsChanged` itself).
-	deluge::hid::display::Screensaver::settingsChanged();
+	// The UI is up: the screensaver takes the card's timeout, and its idle countdown starts.
+	deluge::gui::ui::pushShellScreensaver();
 
 	// The guest's panels take the card's menu highlighting; its writers push it again on every change.
 	deluge::gui::ui::pushShellHighlighting();
@@ -696,8 +682,8 @@ extern "C" void deluge_app_init(const DelugeBoard* board) noexcept {
 		// The BSP's audio tier starts rendering once this returns.
 		AudioEngine::renderDrivenByTier.store(true, std::memory_order_release);
 	} catch (...) {
-		// A boot that ran out of memory cannot go on; halt with a code rather than terminate silently. The throw may
-		// come before the display exists, which the halt hook allows for.
+		// A boot that ran out of memory cannot go on; halt with a code rather than terminate silently. The halt hook
+		// draws its screen from a frame of its own, so a throw before the shell exists still shows it.
 		deluge::contract::fail("BOOT"_f);
 	}
 }

@@ -1007,9 +1007,10 @@ void ContextMenuScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	// (`ContextMenuForSaving::focusRegained` blinks SAVE and turns LOAD off).
 	//
 	// The period is `ui::kFlashTime` (`ui/widgets/core/metrics.h`), imported rather than re-spelled as a literal 110:
-	// `indicator_leds::blinkLed` runs at exactly that constant (`ledBlinkTimeout` in `hid/led/indicator_leds.cpp`,
-	// `kFlashTime` in `definitions_cxx.hpp`), and `rename_scene.cpp` imports it the same way. `blinkLed`'s default
-	// blink on the phase every normal blink shares, restarted at the open (`ContextMenu::focusRegained` in
+	// `indicator_leds::blinkLed` runs at exactly that constant (`ledBlinkTimeout` in
+	// `origin/main:src/deluge/hid/led/indicator_leds.cpp`, `kFlashTime` in `definitions_cxx.hpp`), and
+	// `rename_scene.cpp` imports it the same way. `blinkLed`'s default blink on the phase every normal blink shares,
+	// restarted at the open (`ContextMenu::focusRegained` in
 	// `origin/main:src/deluge/gui/context_menu/context_menu.cpp`).
 	if (blink_restart_) {
 		blink_restart_ = false;

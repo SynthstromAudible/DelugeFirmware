@@ -58,9 +58,9 @@ int ui_script_encoder_index(const char* role);
 ///
 /// The reverse of `ui_script_button_xy`, over the same table. `host_script.c`'s `.state` writer
 /// uses this to name an indicator LED by the button at its legacy `x + y*9` coordinate
-/// (the `LED` enum in `indicator_leds.h` builds every value from its button's own coordinates, so the
-/// matrix already *is* the LED table) — kept here rather than re-scanned from a second copy of
-/// the table, which is exactly the drift this split exists to prevent.
+/// (the `LED` enum in `origin/main:src/deluge/hid/led/indicator_leds.h` builds every value from its button's own
+/// coordinates, so the matrix already *is* the LED table) — kept here rather than re-scanned from a second copy of the
+/// table, which is exactly the drift this split exists to prevent.
 /// @param x Matrix column.
 /// @param y Matrix row.
 /// @return The button's name, or NULL when no button sits at (\p x, \p y).

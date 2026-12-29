@@ -70,6 +70,7 @@
 ///     made on the audio tier, the globals are compared across each render block).
 
 #include "base/notify/outcome.h"
+#include "base/notify/popup_type.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
 #include "libdeluge/file_io.h"
@@ -92,7 +93,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
-#include "hid/display/display.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "model/action/action_logger.h"
@@ -310,7 +310,8 @@ void watchLoadNotices(const deluge::base::notify::Notice& n, deluge::base::notif
 	if (turn != deluge::base::notify::NoticeTurn::Pushed) {
 		return;
 	}
-	if (n.kind == Notice::Kind::Text && n.popup_type == static_cast<uint8_t>(PopupType::Loading)) {
+	if (n.kind == Notice::Kind::Text
+	    && n.popup_type == static_cast<uint8_t>(deluge::base::notify::PopupType::Loading)) {
 		g_loadingPopup = n.token;
 	}
 	else if (n.kind == Notice::Kind::Working) {
