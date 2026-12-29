@@ -776,7 +776,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/note/note_vector.h" = "all"
 "src/deluge/model/note/row_publication.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/note/row_publication.h" = "all"
-"src/deluge/model/note/row_publication_render.cpp" = { except = ["clip-lifetime", "container-guard", "corpus-guard"] }
+"src/deluge/model/note/row_publication_render.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/output.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/output.h" = "all"
 "src/deluge/model/packed_owner.h" = { except = ["corpus-guard"] }
