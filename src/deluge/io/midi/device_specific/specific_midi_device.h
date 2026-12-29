@@ -38,6 +38,9 @@ public:
 	/// @{
 
 	// Add new hooks to the below list.
+	//
+	// Implementations can't yield. Another task could run meanwhile and destroy the device, e.g. the USB one when it's
+	// disconnected, leaving the hook and iterateAndCallSpecificDeviceHook() using freed memory.
 
 	// Gets called once each time the device is connected.
 	virtual void hookOnConnected() {};

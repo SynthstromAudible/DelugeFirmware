@@ -176,6 +176,8 @@ bool upstreamIdentityReplyReceived(std::span<uint8_t const> sysex) {
 	return true;
 }
 
+/// This runs from the USB task, and destroys a device which hooks are called on from other tasks. That's safe only
+/// because no hook yields, so this can't run partway through one, or through the list of devices
 void upstreamUSBDisconnected() {
 	if (SpecificMidiDevice* device = getSpecificMidiDevice(MIDIDeviceManager::upstreamUSBMIDICable3)) {
 		device->~SpecificMidiDevice();
