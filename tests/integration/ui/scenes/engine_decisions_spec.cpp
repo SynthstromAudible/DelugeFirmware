@@ -10,6 +10,7 @@
 /// change, and reads what the engine holds. An example that passes with the sender missing would be a gap; the
 /// neuters are in the ledger.
 
+#include "app/composition.h"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
@@ -221,7 +222,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	it("opens a step in the note editor, the note-row editor, the pattern load and the scale list, and in no other menu", _ {
 		World w;
 		(void)deluge::gui::ui::openGuest();
-		(void)shellHostUI.shell();
+		(void)deluge::app::legacy_app().shell();
 		expect(actionLogger.steps_allowed()).to_equal(false);
 		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE); })).to_equal(true);
 		expect(steps_after(false, [&] { note_edit::give_up(note_edit::Surface::MENU_NOTE); })).to_equal(false);
@@ -234,7 +235,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(steps_after(true, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }))
 		    .to_equal(1);
 		// Its close hands the board back to the root, whose decision it is again.
-		expect(steps_after(true, [&] { shellHostUI.shell().stack().pop(); })).to_equal(true);
+		expect(steps_after(true, [&] { deluge::app::legacy_app().shell().stack().pop(); })).to_equal(true);
 		GlobalGuestGuard::empty_guest_stack();
 		shellHostUI.closeNow();
 		expect(steps_after(false, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong); }))
@@ -247,7 +248,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 			(void)deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
 		})).to_equal(1);
 		// Its close hands the board back to the root, whose decision it is again.
-		expect(steps_after(true, [&] { shellHostUI.shell().stack().pop(); })).to_equal(true);
+		expect(steps_after(true, [&] { deluge::app::legacy_app().shell().stack().pop(); })).to_equal(true);
 	});
 });
 // clang-format on

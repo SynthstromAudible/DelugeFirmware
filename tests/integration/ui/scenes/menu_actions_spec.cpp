@@ -19,6 +19,7 @@
 /// The song verbs run on recorded song actions (`bind::test::RecordingSongActions`) except where an example says it
 /// runs the app's.
 
+#include "app/composition.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
@@ -472,8 +473,8 @@ struct GlobalGuestGuard {
 	GlobalGuestGuard& operator=(const GlobalGuestGuard&) = delete;
 	GlobalGuestGuard() = default;
 	~GlobalGuestGuard() {
-		while (shellHostUI.shell().stack().depth() > 0) {
-			shellHostUI.shell().stack().pop(SceneKind::Null);
+		while (deluge::app::legacy_app().shell().stack().depth() > 0) {
+			deluge::app::legacy_app().shell().stack().pop(SceneKind::Null);
 		}
 	}
 };
@@ -725,7 +726,7 @@ constexpr int32_t kModeDelugeIndex = 3;
 struct ScreensaverGuard {
 	ScreensaverMode mode = FlashStorage::screensaverMode;
 	uint8_t minutes = FlashStorage::screensaverTimeoutMinutes;
-	uint32_t idle_ms = shellHostUI.shell().screensaver_idle_ms();
+	uint32_t idle_ms = deluge::app::legacy_app().shell().screensaver_idle_ms();
 
 	ScreensaverGuard(const ScreensaverGuard&) = delete;
 	ScreensaverGuard& operator=(const ScreensaverGuard&) = delete;
@@ -734,7 +735,7 @@ struct ScreensaverGuard {
 	~ScreensaverGuard() {
 		FlashStorage::screensaverMode = mode;
 		FlashStorage::screensaverTimeoutMinutes = minutes;
-		shellHostUI.shell().set_screensaver_idle_ms(idle_ms);
+		deluge::app::legacy_app().shell().set_screensaver_idle_ms(idle_ms);
 		uiTimerManager.unsetTimer(TimerName::SCREENSAVER);
 	}
 };
@@ -1113,7 +1114,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 	// Both items write a DEVICE row (`ui/screensaver/mode`, `ui/screensaver/timeout`), whose store in the device port
 	// sets its `FlashStorage` global and then calls main's `Screensaver::settingsChanged()`: the second statement of
 	// both items' `writeCurrentValue`. That one call moves both screensavers, so every example
-	// reads both: `shellHostUI.shell().screensaver_idle_ms()` is the guest's `shell::Screensaver` period and
+	// reads both: `deluge::app::legacy_app().shell().screensaver_idle_ms()` is the guest's `shell::Screensaver` period and
 	// `legacy_armed_ms()` is `TimerName::SCREENSAVER`, which the call re-arms, or unsets for `ScreensaverMode::OFF`.
 	//
 	// **The global `shellHostUI`, even where the rig has a guest of its own.** `settingsChanged()` names that object,
@@ -1134,7 +1135,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		ScreensaverGuard guard;
 		// Seeded at the value the answer is not, on both screensavers.
 		seed_screensaver(ScreensaverMode::DELUGE, 5);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
 		expect(legacy_armed_ms()).to_equal(int32_t(300000));
 
 		Rig r;
@@ -1143,7 +1144,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		// Nine minutes, on both: `arm()`'s `screensaverTimeoutMinutes * kMillisecondsPerMinute` and the identical formula
 		// the guest is handed, at the write.
 		expect(static_cast<int>(FlashStorage::screensaverTimeoutMinutes)).to_equal(9);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(540000));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(540000));
 		expect(legacy_armed_ms()).to_equal(int32_t(540000));
 	});
 
@@ -1154,14 +1155,14 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 
 		// OFF -> DELUGE: both screensavers come on, at the timeout already stored.
 		seed_screensaver(ScreensaverMode::OFF, 5);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(0));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(0));
 		expect(legacy_armed_ms()).to_equal(int32_t(-1));
 		{
 			Rig r;
 			expect(choose_screensaver(r, nodes::screensaver_mode, true, kModeDelugeIndex)).to_equal(kModeDelugeIndex);
 		}
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::DELUGE);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
 		expect(legacy_armed_ms()).to_equal(int32_t(300000));
 
 		// ...and back to OFF, `settingsChanged()`'s other branch: the legacy timer is unset rather than re-armed, and the
@@ -1171,7 +1172,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 			expect(choose_screensaver(r, nodes::screensaver_mode, true, kModeOffIndex)).to_equal(kModeOffIndex);
 		}
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::OFF);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(0));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(0));
 		expect(legacy_armed_ms()).to_equal(int32_t(-1));
 	});
 
@@ -1192,7 +1193,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		r.turn(1, 200);
 		r.shell.tick(210);
 		expect(scene().state().edit_int).to_equal(int32_t(8));
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(480000));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(480000));
 		expect(legacy_armed_ms()).to_equal(int32_t(480000));
 		expect(scene().focused()).to_equal(&nodes::screensaver_timeout);
 	});
@@ -1218,7 +1219,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		}
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::DELUGE);
 		expect(static_cast<int>(FlashStorage::screensaverTimeoutMinutes)).to_equal(5);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
 		expect(legacy_armed_ms()).to_equal(armed);
 	});
 
@@ -1240,7 +1241,7 @@ describe menu_action_screensaver("the screensaver items -- the device port's sto
 		GuestRig::step();
 
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::BLANK);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t(300000));
 		expect(legacy_armed_ms()).to_equal(int32_t(300000));
 	});
 });
@@ -1296,8 +1297,8 @@ describe menu_action_open_perform("scenes::menu OpenPerformanceView", $ {
 
 		expect(static_cast<int>(mode_from_view())).to_equal(static_cast<int>(PerformanceEditingMode::VALUE));
 		bool menu_stacked = false;
-		for (size_t i = 0; i < shellHostUI.shell().stack().depth(); i++) {
-			menu_stacked = menu_stacked || shellHostUI.shell().stack().id_at(i).kind == SceneKind::FirstApp;
+		for (size_t i = 0; i < deluge::app::legacy_app().shell().stack().depth(); i++) {
+			menu_stacked = menu_stacked || deluge::app::legacy_app().shell().stack().id_at(i).kind == SceneKind::FirstApp;
 		}
 		expect(menu_stacked).to_be_false();
 	});
@@ -1718,7 +1719,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		                      static_cast<int32_t>(MenuHighlighting::FULL_INVERSION));
 		expect(FlashStorage::accessibilityMenuHighlighting).to_equal(MenuHighlighting::FULL_INVERSION);
 		expect(deluge::hid::display::oled_canvas::Canvas::menuHighlightingInverts).to_be_true();
-		expect(shellHostUI.shell().surfaces().oled()[0].style->highlighting)
+		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->highlighting)
 		    .to_equal(deluge::ui::widgets::core::Highlighting::FullInversion);
 
 		// `flash::Status::writeCurrentValue`: the play cursor's device row stores the cursor; the scenes draw it.
@@ -1773,7 +1774,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		const MenuHighlighting was = FlashStorage::accessibilityMenuHighlighting;
 		FlashStorage::accessibilityMenuHighlighting = MenuHighlighting::NO_INVERSION;
 		deluge::gui::ui::pushShellHighlighting();
-		expect(shellHostUI.shell().surfaces().oled()[0].style->highlighting)
+		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->highlighting)
 		    .to_equal(deluge::ui::widgets::core::Highlighting::NoInversion);
 		FlashStorage::accessibilityMenuHighlighting = was;
 		deluge::gui::ui::pushShellHighlighting();
@@ -1791,10 +1792,10 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		ctx.ports = deluge::ports::host_ports(); // a DEVICE row is written through the device port
 		menu::bindings::write(nodes::feature_rounded_corners, ctx, 0);
 		expect(deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled).to_be_false();
-		expect(shellHostUI.shell().surfaces().oled()[0].style->rounded).to_be_false();
+		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->rounded).to_be_false();
 		menu::bindings::write(nodes::feature_rounded_corners, ctx, 1);
 		expect(deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled).to_be_true();
-		expect(shellHostUI.shell().surfaces().oled()[0].style->rounded).to_be_true();
+		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->rounded).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, saved);
 		deluge::gui::ui::pushShellRoundedCorners();
 	});
@@ -1804,7 +1805,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, RuntimeFeatureStateToggle::Off);
 		deluge::gui::ui::pushShellRoundedCorners();
 		expect(deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled).to_be_false();
-		expect(shellHostUI.shell().surfaces().oled()[0].style->rounded).to_be_false();
+		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->rounded).to_be_false();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, saved);
 		deluge::gui::ui::pushShellRoundedCorners();
 	});
@@ -1838,19 +1839,19 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		r.shell.tick(5);
 		menu::MenuContext ctx{};
 		ctx.ports = deluge::ports::host_ports(); // a DEVICE row is written through the device port
-		shellHostUI.shell().lowering().set_shift_is_sticky(false);
+		deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(false);
 
 		menu::bindings::write(nodes::feature_sticky_shift, ctx, 1);
-		expect(shellHostUI.shell().lowering().shift_is_sticky()).to_be_true();
+		expect(deluge::app::legacy_app().shell().lowering().shift_is_sticky()).to_be_true();
 
-		shellHostUI.shell().lowering().seed_shift(false, true, 0); // SHIFT latched, which the off arm releases
+		deluge::app::legacy_app().shell().lowering().seed_shift(false, true, 0); // SHIFT latched, which the off arm releases
 		menu::bindings::write(nodes::feature_sticky_shift, ctx, 0);
-		expect(shellHostUI.shell().lowering().shift_is_sticky()).to_be_false();
-		expect(shellHostUI.shell().lowering().shift()).to_be_false();
+		expect(deluge::app::legacy_app().shell().lowering().shift_is_sticky()).to_be_false();
+		expect(deluge::app::legacy_app().shell().lowering().shift()).to_be_false();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, saved);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::LightShiftLed, saved_light);
-		shellHostUI.shell().lowering().set_shift_is_sticky(saved == RuntimeFeatureStateToggle::On);
+		deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(saved == RuntimeFeatureStateToggle::On);
 		Buttons::clearShiftSticky();
 	});
 

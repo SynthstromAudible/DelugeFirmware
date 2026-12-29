@@ -32,6 +32,7 @@
 /// @note The spec may include `gui/` (for the browser host and the guest); the library may not. Same
 ///       rule `sample_items_spec.cpp` and `browser_scene_spec.cpp` run under.
 
+#include "app/composition.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "board_layout.hpp"
@@ -522,7 +523,7 @@ struct GuestRig {
 		guest_step();
 	}
 
-	bool browser_on_stack() { return scene_on_stack(shellHostUI.shell(), browser::kBrowserSceneKind); }
+	bool browser_on_stack() { return scene_on_stack(deluge::app::legacy_app().shell(), browser::kBrowserSceneKind); }
 };
 
 /// @brief A `Shell` over a MIDI song, on the MIDI device definition browser.
@@ -1394,11 +1395,11 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(&shellHostUI.shell().stack().input_top()).to_equal(&browser::browser_scene());
+		expect(&deluge::app::legacy_app().shell().stack().input_top()).to_equal(&browser::browser_scene());
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_true();
 		// The audio tier reads what the guest's tick published, so the answer changes at the next tick.
-		shellHostUI.shell().stack().pop();
-		expect(&shellHostUI.shell().stack().input_top()).to_equal(&menu_scene());
+		deluge::app::legacy_app().shell().stack().pop();
+		expect(&deluge::app::legacy_app().shell().stack().input_top()).to_equal(&menu_scene());
 		deluge::gui::ui::refreshShellSamplePreviewSounds();
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_false();
 	});
@@ -1585,7 +1586,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::ui::test::root_input::button(ButtonId::Record, false);
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 		// The browser's RECORD opened the recorder over it.
-		auto& stack = shellHostUI.shell().stack();
+		auto& stack = deluge::app::legacy_app().shell().stack();
 		expect(stack.input_top().kind()).to_equal(deluge::ui::scenes::recorder::kRecorderSceneKind);
 		// The recorder and the browser go, and the recorder's take is ended.
 		stack.remove(deluge::ui::scenes::recorder::kRecorderSceneKind);
@@ -1626,8 +1627,8 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		deluge::ui::test::root_input::button(ButtonId::Record, false);
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF); // and its release armed nothing
 		// The press ended the take; tear the stack down so the recorder is ended rather than left armed, and settle it.
-		while (shellHostUI.shell().stack().depth() > 0) {
-			shellHostUI.shell().stack().pop(SceneKind::Null);
+		while (deluge::app::legacy_app().shell().stack().depth() > 0) {
+			deluge::app::legacy_app().shell().stack().pop(SceneKind::Null);
 		}
 		expect(deluge::ui::scenes::recorder::recorder_scene().recording()).to_be_false();
 		spec::settle_torn_down_take();
@@ -1653,7 +1654,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(&shellHostUI.shell().stack().input_top()).to_equal(&browser::browser_scene());
+		expect(&deluge::app::legacy_app().shell().stack().input_top()).to_equal(&browser::browser_scene());
 		const int32_t before = model.song.clip->yScroll;
 		deluge::ui::test::root_input::vertical(1);
 		expect(model.song.clip->yScroll).not_().to_equal(before);

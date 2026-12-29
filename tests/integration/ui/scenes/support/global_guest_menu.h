@@ -8,6 +8,7 @@
 /// note surface while it is on the singleton guest's stack, so it has to be there -- a spec-local `ShellHostUI` would
 /// not be seen.
 
+#include "app/composition.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
@@ -58,8 +59,8 @@ struct GlobalGuestGuard {
 	}
 	/// Pop every scene off `shellHostUI`'s stack, for an example that re-opens mid-way.
 	static void empty_guest_stack() {
-		while (shellHostUI.shell().stack().depth() > 0) {
-			shellHostUI.shell().stack().pop(deluge::ui::shell::SceneKind::Null);
+		while (deluge::app::legacy_app().shell().stack().depth() > 0) {
+			deluge::app::legacy_app().shell().stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 	}
 };

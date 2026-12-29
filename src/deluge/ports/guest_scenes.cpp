@@ -2,6 +2,7 @@
 /// @brief A scene opened through the guest over the view: the one way the hosts' browsers, menus and editors come up.
 
 #include "ports/guest_scenes.h"
+#include "app/composition.h"
 
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
@@ -13,7 +14,7 @@ namespace deluge::ports {
 
 bool open_guest_scene(const deluge::ui::shell::SceneId& scene) {
 	if (shellHostUI.isOpen()) {
-		const bool pushed = shellHostUI.shell().stack().push(scene);
+		const bool pushed = deluge::app::legacy_app().shell().stack().push(scene);
 		deluge::gui::ui::ShellRuntime::armTickSoon();
 		return pushed;
 	}

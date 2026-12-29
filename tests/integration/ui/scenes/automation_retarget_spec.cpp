@@ -8,6 +8,7 @@
 /// real `MenuScene` in a `Shell` of their own, with the automation view seated as the root, and drain the menu's
 /// transition record after each tick as the guest's timer does.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
@@ -229,10 +230,10 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		on_lpf_freq(fx.clip);
 		shellHostUI.refreshRootFacts();
 		expect(menu_scene().menu_context().root_greyout).to_equal(MenuContext::RootGreyout::Nothing);
-		expect(deluge::ui::scenes::root_facts_of(shellHostUI.shell().stack()).automation_editor).to_equal(true);
+		expect(deluge::ui::scenes::root_facts_of(deluge::app::legacy_app().shell().stack()).automation_editor).to_equal(true);
 		deluge::ui::test::root_input::tick();
-		expect(shellHostUI.shell().greyout().cols).to_equal(0u); // greys nothing
-		expect(shellHostUI.shell().greyout().rows).to_equal(0u);
+		expect(deluge::app::legacy_app().shell().greyout().cols).to_equal(0u); // greys nothing
+		expect(deluge::app::legacy_app().shell().greyout().rows).to_equal(0u);
 
 	});
 

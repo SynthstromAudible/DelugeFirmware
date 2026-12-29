@@ -4,9 +4,9 @@
 /// A file of its own: `Deluge::factoryReset` rebuilds the MIDI singletons and rewrites the flash settings, which no
 /// later example in the same process may inherit. The runner gives each file a fresh process and card copy.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
-#include "gui/ui/shell_host_ui.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -45,8 +45,8 @@ describe reset_all("scenes::context_menu's full factory reset on the guest", $ {
 		FlashStorage::screensaverMode = ScreensaverMode::OFF;
 		deluge::hid::display::Screensaver::settingsChanged();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, RuntimeFeatureStateToggle::On);
-		shellHostUI.shell().lowering().set_shift_is_sticky(true);
-		shellHostUI.shell().lowering().seed_shift(/*pressed=*/false, /*stuck=*/true, 0);
+		deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(true);
+		deluge::app::legacy_app().shell().lowering().seed_shift(/*pressed=*/false, /*stuck=*/true, 0);
 		menu_scene().set_horizontal_menus(false);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, RuntimeFeatureStateToggle::Off);
 		deluge::gui::ui::pushShellRoundedCorners();
@@ -55,16 +55,16 @@ describe reset_all("scenes::context_menu's full factory reset on the guest", $ {
 
 		(void)deluge::ui::scenes::context_menu::descriptor(DescriptorId::ResetAll).accept(ctx, 0);
 
-		expect(shellHostUI.shell().surfaces().oled()[0].style->highlighting)
+		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->highlighting)
 		    .to_equal(deluge::ui::widgets::core::Highlighting::PartialInversion);
-		expect(shellHostUI.shell().screensaver_idle_ms())
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms())
 		    .to_equal(static_cast<uint32_t>(kDefaultScreensaverTimeoutMinutes) * 60000u);
-		expect(shellHostUI.shell().lowering().shift_is_sticky()).to_be_false();
-		expect(shellHostUI.shell().lowering().sticky()).to_be_true(); // the latch outlives the reset, as in main
+		expect(deluge::app::legacy_app().shell().lowering().shift_is_sticky()).to_be_false();
+		expect(deluge::app::legacy_app().shell().lowering().sticky()).to_be_true(); // the latch outlives the reset, as in main
 		expect(menu_scene().menu_context().horizontal_menus).to_be_true();
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundedCorners)).to_be_true(); // the default
 		expect(deluge::hid::display::oled_canvas::Canvas::roundedCornersEnabled).to_be_false();
-		expect(shellHostUI.shell().surfaces().oled()[0].style->rounded).to_be_false();
+		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->rounded).to_be_false();
 		// Pad brightness is stale too: the stored default is reset, the dimmer keeps its level until the next boot.
 		expect(deluge::hid::pad_timing::dimmer_interval()).to_equal(kDimmed);
 	});

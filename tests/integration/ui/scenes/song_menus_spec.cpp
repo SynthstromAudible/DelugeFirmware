@@ -3,6 +3,7 @@
 ///        open guest in place of a context menu already up, and DONE opens from the UI's drain however the export
 ///        ends.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/l10n/strings.h"
@@ -72,7 +73,7 @@ struct Over {
 /// @return How many context menus the guest's stack holds.
 std::size_t context_menus() {
 	std::size_t n = 0;
-	for (const deluge::ui::shell::Scene* s : shellHostUI.shell().stack().scenes()) {
+	for (const deluge::ui::shell::Scene* s : deluge::app::legacy_app().shell().stack().scenes()) {
 		n += s->kind() == cm::kContextMenuSceneKind ? 1 : 0;
 	}
 	return n;
@@ -80,8 +81,8 @@ std::size_t context_menus() {
 
 /// @return Whether the guest is up with the context menu on top showing @p id.
 bool showing(cm::DescriptorId id) {
-	return shellHostUI.isOpen() && shellHostUI.shell().stack().depth() > 0
-	       && shellHostUI.shell().stack().input_top().kind() == cm::kContextMenuSceneKind
+	return shellHostUI.isOpen() && deluge::app::legacy_app().shell().stack().depth() > 0
+	       && deluge::app::legacy_app().shell().stack().input_top().kind() == cm::kContextMenuSceneKind
 	       && cm::context_menu_scene().descriptor_id() == id;
 }
 

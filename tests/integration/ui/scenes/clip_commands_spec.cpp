@@ -7,6 +7,7 @@
 /// The synth song's rows with notes are on pad rows 1, 3 and 5 (`ne::kNoteRows`). The kit song's three drums are on
 /// pad rows 0 to 2.
 
+#include "app/composition.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/undo_navigation.h"
@@ -143,7 +144,7 @@ std::string guest_top() {
 	if (!shellHostUI.isOpen()) {
 		return "closed";
 	}
-	const auto kind = shellHostUI.shell().stack().input_top().kind();
+	const auto kind = deluge::app::legacy_app().shell().stack().input_top().kind();
 	return std::format("kind={} save={}", static_cast<int32_t>(kind), kind == deluge::ui::scenes::save::kSaveSceneKind);
 }
 

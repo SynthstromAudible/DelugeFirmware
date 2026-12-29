@@ -2,6 +2,7 @@
 /// @brief The song context menus, opened as the context menu scene through the guest. See `gui/ui/song_menus.h`.
 
 #include "gui/ui/song_menus.h"
+#include "app/composition.h"
 #include "project/clip_address.h"
 #include "ui/scenes/menu/context.h"
 
@@ -58,7 +59,7 @@ bool open_context_menu(deluge::ui::scenes::context_menu::DescriptorId id,
 		// One context menu at a time: DONE takes the cancel window's place when the export ends under it. Only the
 		// export's windows can be up then: MIDI learn and the song macros do not open while an export runs. The scene
 		// is one object, and the remove's exit clears its context, so it is pointed at this one after.
-		(void)shellHostUI.shell().stack().remove(cm::kContextMenuSceneKind);
+		(void)deluge::app::legacy_app().shell().stack().remove(cm::kContextMenuSceneKind);
 	}
 	cm::context_menu_scene().open(ctx);
 	return deluge::ports::open_guest_scene(scene);

@@ -3,8 +3,8 @@
 ///        the arranged song with the arranger the root: the audition drum a kit sounds, the rename scene on a track's
 ///        name, the session holding a clip handed over from the arranger, and the way into a clip from its instance.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
@@ -143,7 +143,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 		deluge::ports::root_views().open_track_name(ar::track(0));
 		deluge::ports::dispatchRootViewOpens();
 		namespace rename = deluge::ui::scenes::rename;
-		auto& stack = shellHostUI.shell().stack();
+		auto& stack = deluge::app::legacy_app().shell().stack();
 		const int32_t top = stack.has_input_scene() ? static_cast<int32_t>(stack.input_top().kind()) : -1;
 		expect(std::format("{}, top scene {}, target {}, text '{}'", roots(), top,
 		                   static_cast<int32_t>(rename::rename_scene().target_id()), rename::rename_scene().entered_text()))

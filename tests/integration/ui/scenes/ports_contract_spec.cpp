@@ -1,3 +1,4 @@
+#include "app/composition.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "memory/heaps.h"
@@ -35,7 +36,6 @@
 #include "ui/views/waveform/peaks.h"
 #include "ui/views/waveform/view.h"
 
-#include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "hid/display/screensaver.h"
 #include "hid/led/pad_leds.h"
@@ -787,9 +787,9 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		(void)p.device->write(device_path::kScreensaverTimeout, 7);
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::DELUGE);
 		expect(static_cast<int>(FlashStorage::screensaverTimeoutMinutes)).to_equal(7);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t{7 * 60000});
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t{7 * 60000});
 		(void)p.device->write(device_path::kScreensaverMode, 0);
-		expect(shellHostUI.shell().screensaver_idle_ms()).to_equal(uint32_t{0});
+		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
 
 		// The plain rows land where the device keeps them.
 		(void)p.device->write(device_path::kTextKeyboardLayout, 2);

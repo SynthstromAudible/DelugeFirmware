@@ -6,6 +6,7 @@
 /// The instance here is the firmware's one root view, `shellRootView`, hosting each root scene in turn.
 
 // Before the audio clip rig, which brings in cppspec and its `context` macro.
+#include "app/composition.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
@@ -2129,12 +2130,12 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_equal(true);
 		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
-		const uint32_t saved_idle = shellHostUI.shell().screensaver_idle_ms();
+		const uint32_t saved_idle = deluge::app::legacy_app().shell().screensaver_idle_ms();
 		constexpr uint32_t kSamplesPerMs = 44;
 		const auto at_ms = [&](uint32_t ms) { AudioEngine::audioSampleTimer = 50'000'000 + ms * kSamplesPerMs; };
 		const auto saver_showing = [&] { return stack().top().kind() == deluge::ui::shell::SceneKind::Screensaver; };
 
-		shellHostUI.shell().set_screensaver_idle_ms(1000);
+		deluge::app::legacy_app().shell().set_screensaver_idle_ms(1000);
 		const auto mod_tap = [] {
 			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Mod0, true);
 			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Mod0, false);
@@ -2151,7 +2152,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(saver_showing()).to_equal(true, "1000 ms idle from the press has passed");
 
 		mod_tap();
-		shellHostUI.shell().set_screensaver_idle_ms(saved_idle);
+		deluge::app::legacy_app().shell().set_screensaver_idle_ms(saved_idle);
 		AudioEngine::audioSampleTimer = saved_timer;
 	});
 

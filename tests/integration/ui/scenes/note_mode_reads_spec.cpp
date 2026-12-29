@@ -19,6 +19,7 @@
 /// (its arm starts an `initiateXZoom` animation), `notify_drain.cpp`'s playback re-dispatch (it needs a playback-state
 /// edge), and `note_row.cpp`'s render read (it is inside `NoteRow::renderRow`).
 
+#include "app/composition.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "board_layout.hpp"
@@ -47,8 +48,7 @@
 
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // openGuest
+#include "gui/ui/ui.h" // openGuest
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -394,7 +394,7 @@ void set_row_direction(LegacyViewGuard& legacy, int32_t y, SequenceDirection dir
 
 /// @brief Is the menu on the global guest's stack at all?
 bool menu_on_guest_stack() {
-	for (const deluge::ui::shell::Scene* scene : shellHostUI.shell().stack().scenes()) {
+	for (const deluge::ui::shell::Scene* scene : deluge::app::legacy_app().shell().stack().scenes()) {
 		if (scene == &menu_scene()) {
 			return true;
 		}
@@ -444,7 +444,7 @@ describe note_mode_reads_predicates("ports::note_edit's note modes -- legacy's q
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 
-		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
 		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_false();
 	});

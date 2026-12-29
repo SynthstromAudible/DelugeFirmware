@@ -14,6 +14,7 @@
 ///
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
+#include "app/composition.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -73,7 +74,6 @@
 #include "ui/widgets/oled/text.h"
 
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -1298,7 +1298,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(&shellHostUI.shell().stack().input_top()).to_equal(&marker_scene());
+		expect(&deluge::app::legacy_app().shell().stack().input_top()).to_equal(&marker_scene());
 		const int32_t before = r.song.clip->yScroll;
 		deluge::ui::test::root_input::vertical(1);
 		expect(r.song.clip->yScroll).not_().to_equal(before);

@@ -12,11 +12,11 @@
 /// owner in the session view; a held audition's release goes to the root that took the press, a menu editor over it
 /// notwithstanding.
 
+#include "app/composition.h"
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "ports/audition_voices.h"
 #include "ports/automation_view.h"
 #include "ports/note_edit_seam.h"
@@ -400,7 +400,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 			expect(targets[0].length).to_equal(note_edit::span_of(kept).length);
 		}
 
-		(void)shellHostUI.shell().stack().remove(deluge::ui::shell::SceneKind::FirstApp); // the menu closes
+		(void)deluge::app::legacy_app().shell().stack().remove(deluge::ui::shell::SceneKind::FirstApp); // the menu closes
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 	});
 

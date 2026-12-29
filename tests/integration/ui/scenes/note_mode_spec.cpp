@@ -13,6 +13,7 @@
 /// **Not covered here:** what the guest does with a handed event and an unhanded one --
 /// `tests/unit/deluge/gui/shell_host_ui_buttons_spec.cpp`'s, against scenes that hand on whatever an example sets.
 
+#include "app/composition.h"
 #include "ports/note_edit_seam.h"
 
 #include "gui/ui/shell_guest_note_session.h" // shared_note_edit_session
@@ -20,7 +21,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "processing/sound/sound_drum.h"
@@ -112,13 +112,13 @@ deluge::ui::shell::Scene* clip_scene() {
 
 /// @brief The scene the menu hands @p event on to over the guest's root, if any.
 deluge::ui::shell::Scene* handed_to(const deluge::ui::shell::UiEvent& event) {
-	return menu_scene().hand_on(event, shellHostUI.shell().stack().root());
+	return menu_scene().hand_on(event, deluge::app::legacy_app().shell().stack().root());
 }
 
 /// @brief The scene the menu hands a press (@p on) or release of @p b on to, mapped as the guest maps it.
 deluge::ui::shell::Scene* button_handed_to(deluge::hid::Button b, bool on) {
 	const Cartesian xy = button::toXY(b);
-	const deluge::ui::shell::BoardProfile& p = shellHostUI.shell().lowering().profile();
+	const deluge::ui::shell::BoardProfile& p = deluge::app::legacy_app().shell().lowering().profile();
 	const auto i = (static_cast<size_t>(xy.y) * p.button_cols) + static_cast<size_t>(xy.x);
 	return handed_to(
 	    {.kind = deluge::ui::shell::UiEvent::Kind::Button,
@@ -166,7 +166,7 @@ describe note_mode_active("the note modes -- inNoteEditor() / inNoteRowEditor(),
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
 
-		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(menu_scene().menu_context().root).to_equal(Root::NoteEditor);
 		expect(note_mode()).to_equal(MenuNoteMode::None);
 	});
@@ -183,8 +183,8 @@ describe note_mode_active("the note modes -- inNoteEditor() / inNoteRowEditor(),
 		// (`Shell`'s `table_`), and it takes input -- `input_transparent()` is false
 		// (`LoadingScene::input_transparent`) -- so with it on top, the menu is on the stack and NOT the input
 		// top.
-		expect(shellHostUI.shell().stack().push(SceneId{SceneKind::Loading, 0})).to_be_true();
-		expect(&shellHostUI.shell().stack().input_top())
+		expect(deluge::app::legacy_app().shell().stack().push(SceneId{SceneKind::Loading, 0})).to_be_true();
+		expect(&deluge::app::legacy_app().shell().stack().input_top())
 		    .not_().to_equal(static_cast<deluge::ui::shell::Scene*>(&menu_scene()));
 		expect(note_mode()).to_equal(MenuNoteMode::NoteEditor);
 
@@ -192,8 +192,8 @@ describe note_mode_active("the note modes -- inNoteEditor() / inNoteRowEditor(),
 		// (`overlay::kParamPopupSceneKind`) and asserted to BE that scene once pushed, so
 		// a registry reorder cannot silently retarget this half at another kind. It is
 		// input-transparent (`ParamPopupScene::input_transparent`).
-		expect(shellHostUI.shell().stack().push(SceneId{overlay::kParamPopupSceneKind, 0})).to_be_true();
-		expect(&shellHostUI.shell().stack().top())
+		expect(deluge::app::legacy_app().shell().stack().push(SceneId{overlay::kParamPopupSceneKind, 0})).to_be_true();
+		expect(&deluge::app::legacy_app().shell().stack().top())
 		    .to_equal(static_cast<deluge::ui::shell::Scene*>(&overlay::param_popup_scene()));
 		expect(note_mode()).to_equal(MenuNoteMode::NoteEditor);
 	});
@@ -208,7 +208,7 @@ describe note_mode_active("the note modes -- inNoteEditor() / inNoteRowEditor(),
 		deluge::base::notify::DirtySet dirty;
 		dirty.raise(deluge::base::notify::Dirty::SongSwapped);
 		menu_scene().on_model_changed(dirty);
-		expect(shellHostUI.shell().stack().depth()).to_be_greater_than(0u);
+		expect(deluge::app::legacy_app().shell().stack().depth()).to_be_greater_than(0u);
 		expect(note_mode()).to_equal(MenuNoteMode::None);
 	});
 });
@@ -360,7 +360,7 @@ describe note_mode_exit("MenuScene::on_exit -- SoundEditor::exitCompletely's not
 		remember_one();
 		expect(remembered()).to_equal(size_t{1});
 
-		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(remembered()).to_equal(size_t{0});
 	});
 
@@ -375,7 +375,7 @@ describe note_mode_exit("MenuScene::on_exit -- SoundEditor::exitCompletely's not
 			guest::shared_note_edit_session().forget_remembered();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
 			remember_one();
-			expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+			expect(deluge::app::legacy_app().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 			expect(remembered()).to_equal(size_t{1});
 		}
 		guest::shared_note_edit_session().forget_remembered();
@@ -389,10 +389,10 @@ describe note_mode_exit("MenuScene::on_exit -- SoundEditor::exitCompletely's not
 		remember_one();
 		const SceneId at{SceneKind::FirstApp,
 		                 deluge::ui::scenes::menu::node_id(deluge::ui::scenes::spec::menu_node_for_root(Root::NoteEditor))};
-		expect(shellHostUI.shell().stack().replace_top(at)).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().replace_top(at)).to_be_true();
 		expect(remembered()).to_equal(size_t{1});
 		expect(deluge::ports::note_edit::note_editor_open()).to_be_true();
-		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(remembered()).to_equal(size_t{0});
 	});
 
@@ -402,9 +402,9 @@ describe note_mode_exit("MenuScene::on_exit -- SoundEditor::exitCompletely's not
 		root_input::open();
 		expect(open_menu_on_global_guest_at(fx, Root::NoteEditor)).to_be_true();
 		remember_one();
-		shellHostUI.shell().tick(1);
+		deluge::app::legacy_app().shell().tick(1);
 		expect(remembered()).to_equal(size_t{1});
-		expect(shellHostUI.shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 	});
 });
 // clang-format on

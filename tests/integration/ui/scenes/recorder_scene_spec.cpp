@@ -24,6 +24,7 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` and
 ///       `marker_scene_spec.cpp` run under.
 
+#include "app/composition.h"
 #include "definitions_cxx.hpp"
 #include "fakes.h"
 #include "gui/l10n/strings.h"
@@ -734,10 +735,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
 		expect(shellHostUI.canSeeViewUnderneath()).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
+		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 		expect(shellHostUI.canSeeViewUnderneath()).to_be_false();
 		nullifyUIs();
 	});
@@ -754,10 +755,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::gui::ui::wireShellGuestServices(); // the services read this song
 		deluge::ui::test::root_input::open();
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
+		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 		currentSong->changeFillMode(true);
 		expect(currentSong->isFillModeActive()).to_be_true();
 		// The press is not the recorder's to pass on: fill stays on.
@@ -765,7 +766,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(currentSong->isFillModeActive()).to_be_true();
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, false);
 		expect(currentSong->isFillModeActive()).to_be_false();
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
+		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction, saved_action);
 		nullifyUIs();
 	});
@@ -778,13 +779,13 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		// The clip view under the guest, as on the device: the guest's close needs a UI to close back to.
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_true();
+		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 		expect(recorder_scene().last_enter_refused()).to_be_false();
 		// The take ends from outside (its `on_exit` ends it and keeps its file); the menu resumes and goes up, out.
-		(void)shellHostUI.shell().stack().remove(kRecorderSceneKind);
+		(void)deluge::app::legacy_app().shell().stack().remove(kRecorderSceneKind);
 		for (int32_t i = 0; i < 8 && shellHostUI.isOpen(); i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -802,12 +803,12 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		KitRig k;
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
 		expect(recorder_scene().recording()).to_be_true();
 		nullifyUIs();
-		expect(recorder_on_stack(shellHostUI.shell())).to_be_false();
+		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_false();
 		expect(recorder_scene().recording()).to_be_false();
 		// Still published until its file is closed, then freed by the foreground recording, attached to nothing.
 		expect(deluge::recording::inputTakeInProgress()).to_be_true();
@@ -827,7 +828,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		KitRig k;
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
 		expect(recorder_scene().recording()).to_be_true();
@@ -849,7 +850,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		KitRig k;
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
 		deluge::ports::input_take()->numSamplesCaptured = 44100;
@@ -858,7 +859,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		deluge::ui::test::root_input::tick();
 		deluge::ui::test::root_input::tick();
 		expect(recorder_scene().stopping()).to_be_true();
-		expect(working_on_stack(shellHostUI.shell())).to_be_true();
+		expect(working_on_stack(deluge::app::legacy_app().shell())).to_be_true();
 
 		display->displayLoadingAnimationText("Loading");
 		nullifyUIs();
@@ -867,13 +868,13 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 
 		deluge::ui::scenes::spec::settle_torn_down_take();
 		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(shellHostUI.shell()); i++) {
+		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(working_on_stack(shellHostUI.shell())).to_be_false();
+		expect(working_on_stack(deluge::app::legacy_app().shell())).to_be_false();
 		deluge::base::notify::notice_text("POPUP");
 		deluge::ui::test::root_input::tick();
-		expect(shellHostUI.shell().notices().next_timer().has_value()).to_be_true();
+		expect(deluge::app::legacy_app().shell().notices().next_timer().has_value()).to_be_true();
 		nullifyUIs();
 	});
 

@@ -8,6 +8,7 @@
 /// `notify_drain.cpp` (`tests/trees/host/CMakeLists.txt` compiles only `notify_drain_mapping.cpp`), while
 /// this executable links the real `deluge_app`.
 
+#include "app/composition.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
@@ -185,12 +186,12 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 
 		// 300 ms on, the menu leaves and nothing that takes input is left, so the guest's next tick closes it.
 		AudioEngine::audioSampleTimer += 300 * 44;
-		expect(shellHostUI.shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		deluge::ui::test::root_input::tick();
 		expect(shellHostUI.isOpen()).to_be_false();
 		expect(display->hasPopup()).to_be_false();
 		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
-		    shellHostUI.shell().notices().shown_popup(deluge::gui::ui::shellRuntime().nowMs());
+		    deluge::app::legacy_app().shell().notices().shown_popup(deluge::gui::ui::shellRuntime().nowMs());
 		expect(shown.has_value()).to_be_true();
 		if (shown) {
 			expect(shown->text).to_equal(std::string{"SD CARD ERROR"});
@@ -232,7 +233,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
-		expect(shellHostUI.shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
+		expect(deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		deluge::ui::test::root_input::tick();
 		expect(shellHostUI.isOpen()).to_be_false();
 		expect(display->hasPopup()).to_be_false();
