@@ -40,9 +40,8 @@ bool same_rendered_state(const Voice& a, const Voice& b) {
 	       && ar.modal.modes == br.modal.modes && ar.modal.previous == br.modal.previous
 	       && ar.string.write == br.string.write && ar.string.average == br.string.average && ar.level == br.level
 	       && ar.struck == br.struck && ar.quiet == br.quiet && ar.string.comb.primed == br.string.comb.primed
-	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.scale == br.string.comb.scale
-	       && ar.string.comb.since == br.string.comb.since && ar.string.clean == br.string.clean
-	       && ar.stretch == br.stretch && ar.string.window == br.string.window
+	       && ar.string.comb.left == br.string.comb.left && ar.string.comb.since == br.string.comb.since
+	       && ar.string.clean == br.string.clean && ar.stretch == br.stretch && ar.string.window == br.string.window
 	       && ar.string.window_squares == br.string.window_squares && ar.string.resum == br.string.resum
 	       && ar.string.allpass == br.string.allpass && a.line == b.line;
 }
@@ -293,7 +292,8 @@ describe physical_part(
 		        // The ratios only for the first block, the structure and the family: not the damping or the pitch
 		        expect(stats.modal_recurrence_recomputes).to_equal(5u);
 		        expect(stats.modal_recurrence_hits).to_equal(2u);
-		        expect(stats.modal_weight_recomputes).to_equal(7u);
+		        // The weights go by the position, not by what strikes them: the exciter's colour moves none
+		        expect(stats.modal_weight_recomputes).to_equal(6u);
 		        expect(stats.modal_ratio_recomputes).to_equal(3u);
 	        });
 
@@ -329,7 +329,7 @@ describe physical_part(
 		        stats = engine::testing::coefficient_cache_stats();
 		        expect(stats.modal_ratio_recomputes).to_equal(2u);
 		        const engine::ModalCoeffs fresh =
-		            engine::modal_coeffs(Resonator::DRUM, drum.setup.increment, 0.1f, 1.f, 0.f, 0.f, false);
+		            engine::modal_coeffs(Resonator::DRUM, drum.setup.increment, 0.1f, 1.f, 0.f, false);
 		        const std::array<float, 8> want = unpack(fresh.minus_a2);
 		        const auto& saved = drum.state.coefficients.payload.modal;
 		        for (size_t i = 0; i < 8; i++) {

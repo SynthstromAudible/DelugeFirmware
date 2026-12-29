@@ -259,8 +259,8 @@ inline constexpr float kExciterCeiling = 1.f;
 }
 
 /// Render @p n samples of the exciter into @p out (which must have room for that rounded up to 8), at @p gain, and if
-/// @p kMakeUp scale it by its make-up (ExciterCoeffs::after) and soft-clip a strike or a pluck to its ceiling. Returns
-/// false, writing nothing, if there's nothing: a strike or pluck that's over.
+/// @p kMakeUp soft-clip a strike or a pluck to its ceiling. Returns false, writing nothing, if there's nothing: a
+/// strike or pluck that's over.
 ///
 /// A sustained exciter isn't clipped. Its level leaves its peaks well under the ceiling, where the clip would change
 /// it by a small fraction of a dB and dull clicks.
@@ -329,7 +329,7 @@ template <bool kMakeUp = kSaturateExciters>
 			// Noise that goes on: its threshold may thin it, to dust or to bursts, or it may be held
 			held_noise(n, state, out, coeffs.threshold, coeffs.hold, coeffs.hold_jitter, coeffs.bursts);
 		}
-		lowpass_in_place(n, coeffs.pole, kMakeUp ? gain * coeffs.after : gain, state, out);
+		lowpass_in_place(n, coeffs.pole, gain, state, out);
 	}
 	if constexpr (kMakeUp) {
 		if (coeffs.type == Exciter::PLUCK) {

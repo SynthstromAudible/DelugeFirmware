@@ -173,8 +173,8 @@ struct SustainSigns {
 /// damping's menu value times that damped (decay_rate()). A string's fundamental decays at decay_rate(). A modal
 /// family's mode at ratio 1 does at that times its bends' decay (modal_decays(): its slope factor is 1 there, and it
 /// doesn't radiate), which is a drum's kDrumDecay
-[[gnu::always_inline]] inline Argon<float> undamped_fall(const ExciterTarget& target) {
-	const Argon<float> decay = modal_internal::relative_decay(target.resonator, target.shape);
+[[gnu::always_inline]] inline Argon<float> undamped_fall(const SourceSetup& target) {
+	const Argon<float> decay = modal_internal::relative_decay(target.resonator, target.resonator_params.shape);
 	const Argon<float> increment = Argon<uint32_t>{target.increment}.ConvertTo<float>();
 	const Argon<float> per_sample = decay * (kLongestDecayRate * 0x1p32f);
 	return per_sample * neon::reciprocal<1>(increment * Argon<float>{target.ratio});
@@ -183,8 +183,8 @@ struct SustainSigns {
 /// The most octaves a resonator is taken to fall by over a period: 0, near enough
 constexpr float kMostFall = 64.f;
 
-/// What a periodic exciter (@p coeffs) is scaled by into @p target's resonator, so a held note builds up in it about as
-/// loud as noise does.
+/// What a periodic exciter, its pulses' signs flipped with a chance of @p flip, is scaled by into @p target's
+/// resonator, so a held note builds up in it about as loud as noise does.
 ///
 /// Its harmonics fall on the resonator's, so each period adds to what's still ringing. With g what the fundamental
 /// decays to over the resonator's period, it builds up in power by (1 + g)/(1 − g) times what noise does, which adds
@@ -193,16 +193,10 @@ constexpr float kMostFall = 64.f;
 /// kPulseSustainMakeup, worked out as k·(1 − g)/√((1 − g)·(1 + (2μ² − 1)·g)).
 ///
 /// With no flips, as a periodic waveform has none, μ² is exactly 1, so it's k·√((1 − g)/(1 + g)). It's worked out from
-/// the settings, not from the output. 1 for any other exciter, and with no resonator.
-///
-/// An exciter's for the resonator it's rendered for is in its coefficients (ExciterCoeffs::sustain): periodic_coeffs()
-/// works out the same thing alongside the rest
-[[gnu::always_inline]] inline float sustain_makeup(const ExciterCoeffs& coeffs, const ExciterTarget& target) {
-	if (!periodic(coeffs.type) || target.resonator == Resonator::OFF) {
-		return 1.f;
-	}
-	const SustainSigns signs = sustain_signs(coeffs.type, Argon<float>{coeffs.flip});
-	const Argon<float> damped = fast_exp2(menu_of(Argon<float>{target.damping}) * 4.f);
+/// the settings, not from the output
+[[gnu::always_inline]] inline float sustain_makeup(Exciter exciter, float flip, const SourceSetup& target) {
+	const SustainSigns signs = sustain_signs(exciter, Argon<float>{flip});
+	const Argon<float> damped = fast_exp2(menu_of(Argon<float>{target.resonator_params.colour}) * 4.f);
 	const Argon<float> g = fast_exp2((damped * undamped_fall(target)).Min(Argon<float>{kMostFall}) * -1.f);
 	const Argon<float> one{1.f};
 	const Argon<float> lost = one - g;
@@ -333,16 +327,14 @@ constexpr float kColourOctaves = 3.f;
 	        .bandwidth = powers.GetLane<0>()}; // the colour lowpass's corner
 }
 
-/// A periodic exciter's settings (PITCHED_NOISE, PULSED), with its sustain make-up for the resonator it's rendered for,
-/// @p target.
+/// A periodic exciter's settings (PITCHED_NOISE, PULSED).
 ///
-/// They come to seven powers and roots, some waiting on others. They're worked out as three vectors, a lane each, as
-/// one power takes the A9 as long as four:
+/// Their powers and roots are worked out as three vectors, a lane each, as one power takes the A9 as long as four:
 ///
-///             lane 0        lane 1                 lane 2                     lane 3
-///     first   harmonics     harmonics / steps      16^damping (decay_rate())  steps
-///     second  colour pole   pole over the steps    g (sustain_makeup())       1
-///     third   its make-up   its make-up            sustain make-up            pulse rate level
+///             lane 0        lane 1                 lane 2       lane 3
+///     first   harmonics     harmonics / steps      1            steps
+///     second  colour pole   pole over the steps    1            1
+///     third   its make-up   its make-up            1            pulse rate level
 ///
 /// The first two are powers of 2 and the third t/√(t·b), which is √(t/b).
 ///
@@ -359,45 +351,34 @@ constexpr float kColourOctaves = 3.f;
 /// goes as its pulse rate, so this keeps it about as loud at every pitch as it is at 220 Hz. P / P₂₂₀ is held to at
 /// most 4, so it's at most 2 and a note below 55 Hz is as loud as 55 Hz's, its pulses no taller
 template <Exciter kType>
-[[gnu::always_inline]] inline ExciterCoeffs periodic_coeffs(const SourceSetup& setup, const ExciterTarget& target) {
+[[gnu::always_inline]] inline ExciterCoeffs periodic_coeffs(const SourceSetup& setup) {
 	constexpr bool kPulsed = kType == Exciter::PULSED;
 	const Argon<float> u = unipolar_timbre(setup.exciter_params.timbre);
 	const Argon<float> colour = colour_of(setup.exciter_params);
 	const Argon<float> increment = Argon<uint32_t>{setup.increment}.ConvertTo<float>();
 	Argon<float> flip = u * 0.5f;
-	const SustainSigns signs = sustain_signs(kType, flip);
 	const Argon<float> steps = kPulsed ? Argon<float>{0.f} : pitched::steps_log2(u, increment);
 
-	// (Whatever's ready last goes in last)
-	const Argon<float> damping = menu_of(Argon<float>{target.damping});
 	Argon<float> first = fast_exp2(Argon<float>{kColourOctaves, kColourOctaves, 0.f, 0.f}
 	                                   .MultiplyAdd(colour, Argon<float>{kColourOctaves, kColourOctaves, 0.f, 0.f})
-	                                   .MultiplyAdd(damping, Argon<float>{0.f, 0.f, 4.f, 0.f})
 	                                   .MultiplyAdd(steps, Argon<float>{0.f, -1.f, 0.f, 1.f}));
 
-	const Argon<float> octaves = Argon<float>{0.f, kPoleOctaves, 0.f, 0.f}
-	                                 .MultiplyAdd(increment, Argon<float>{kPoleOctaves * 0x1p-32f, 0.f, 0.f, 0.f})
-	                                 .MultiplyAdd(undamped_fall(target), Argon<float>{0.f, 0.f, -1.f, 0.f});
-	Argon<float> second = fast_exp2((first * octaves).Max(Argon<float>{kPoleOctaves, kPoleOctaves, -kMostFall, 0.f}));
+	const Argon<float> octaves = Argon<float>{0.f, kPoleOctaves, 0.f, 0.f}.MultiplyAdd(
+	    increment, Argon<float>{kPoleOctaves * 0x1p-32f, 0.f, 0.f, 0.f});
+	Argon<float> second = fast_exp2((first * octaves).Max(Argon<float>{kPoleOctaves}));
 
 	constexpr float kOver220 = 44100.f / (220.f * 4294967296.f);
 	const Argon<float> rate = (increment * kOver220).Max(Argon<float>{0.25f}); // of 220 Hz's, no less than 55 Hz's
-	const Argon<float> top = Argon<float>{1.f}.MultiplyAdd(second, Argon<float>{1.f, 1.f, -1.f, 0.f});
-	Argon<float> signed_part{-1.f, -1.f, 1.f, 0.f};
-	Argon<float> rest{1.f};
-	if constexpr (kPulsed) {
-		signed_part = Argon<float>{-1.f, -1.f, 0.f, 0.f}.MultiplyAdd(signs.lined_up, Argon<float>{0.f, 0.f, 1.f, 0.f});
-		rest = Argon<float>{1.f, 1.f, 1.f, 0.f}.MultiplyAdd(rate, Argon<float>{0.f, 0.f, 0.f, 1.f});
-	}
-	const Argon<float> bottom = rest.MultiplyAdd(second, signed_part);
+	const Argon<float> top = Argon<float>{1.f}.MultiplyAdd(second, Argon<float>{1.f, 1.f, 0.f, 0.f});
+	const Argon<float> rest = Argon<float>{1.f, 1.f, 1.f, 0.f}.MultiplyAdd(rate, Argon<float>{0.f, 0.f, 0.f, 1.f});
+	const Argon<float> bottom = rest.MultiplyAdd(second, Argon<float>{-1.f, -1.f, 0.f, 0.f});
 	const Argon<float> root = neon::reciprocal_sqrt<1>((top * bottom).Max(Argon<float>{kLeastPower}));
-	const Argon<float> third = (top * root).Min(Argon<float>{kMostMakeup});
+	Argon<float> third = (top * root).Min(Argon<float>{kMostMakeup});
 
-	const Argon<uint32_t> resonates{0u - static_cast<uint32_t>(target.resonator != Resonator::OFF)};
-	Argon<float> sustain =
-	    resonates.BitwiseSelect(Argon<float>{third.GetHigh(), third.GetHigh()} * signs.scale, Argon<float>{1.f});
 	Argon<float> level = third * (kPulsed ? kPulseLevel : kPitchedNoiseLevel);
-	Argon<float> after = kPulsed ? sustain * Argon<float>{third.GetHigh().GetLane<1>()} : sustain;
+	if constexpr (kPulsed) {
+		level = level * Argon<float>{third.GetHigh().GetLane<1>()};
+	}
 	// The colour lowpass's corner, and half the steps
 	Argon<float> bandwidth = kPulsed ? first : first.Min(Argon<float>{first.GetLane<3>()} * 0.5f);
 
@@ -410,9 +391,7 @@ template <Exciter kType>
 	        .bandwidth = bandwidth.GetLane<0>(),
 	        .increment = setup.increment,
 	        .steps = pitched::steps_for(steps),
-	        .flip = kPulsed ? flip.GetLane<0>() : 0.f,
-	        .sustain = sustain.GetLane<0>(),
-	        .after = after.GetLane<0>()};
+	        .flip = kPulsed ? flip.GetLane<0>() : 0.f};
 }
 
 /// Sustained noise's settings. It costs the same wherever timbre is: what thins it below 0 and what holds it above are
@@ -484,31 +463,22 @@ template <Exciter kType>
 	return coeffs;
 }
 
-/// An exciter's settings from its source's params and note, and the resonator it's rendered for. Timbre is how hard
-/// (strike, pluck), how dense below 0 and how long held above it (noise), how many steps (periodic), or how many signs
-/// are flipped (pulses); colour how bright, as a lowpass at 1 to 64 times the note's frequency
-ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& target) {
+/// An exciter's settings from its source's params and note. Timbre is how hard (strike, pluck), how dense below 0 and
+/// how long held above it (noise), how many steps (periodic), or how many signs are flipped (pulses); colour how
+/// bright, as a lowpass at 1 to 64 times the note's frequency
+ExciterCoeffs exciter_coeffs(const SourceSetup& setup) {
 	switch (setup.exciter) {
 	case Exciter::STRIKE:
 		return strike_coeffs(setup);
 	case Exciter::PLUCK:
 		return pluck_coeffs(setup);
 	case Exciter::PITCHED_NOISE:
-		return periodic_coeffs<Exciter::PITCHED_NOISE>(setup, target);
+		return periodic_coeffs<Exciter::PITCHED_NOISE>(setup);
 	case Exciter::PULSED:
-		return periodic_coeffs<Exciter::PULSED>(setup, target);
+		return periodic_coeffs<Exciter::PULSED>(setup);
 	default:
 		return noise_coeffs(setup);
 	}
-}
-
-/// What a periodic exciter's made up for in @p setup's resonator
-[[gnu::always_inline]] inline ExciterTarget exciter_target(const SourceSetup& setup) {
-	return {.increment = setup.increment,
-	        .ratio = setup.ratio,
-	        .damping = setup.resonator_params.colour,
-	        .shape = setup.resonator_params.shape,
-	        .resonator = setup.resonator};
 }
 
 /// @p key with @p value mixed in. Each step can be undone, so when just one of the values mixed into a key moves, the
@@ -521,32 +491,20 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 	return mix(key, std::bit_cast<uint32_t>(value));
 }
 
-/// @p key with all a periodic exciter's made up for in @p target's resonator mixed in (exciter_target())
-[[gnu::always_inline]] inline uint32_t mix_target(uint32_t key, const SourceSetup& target) {
-	key = mix(key, target.increment);
-	key = mix(key, target.ratio);
-	key = mix(key, target.resonator_params.colour);
-	key = mix(key, target.resonator_params.shape);
-	return mix(key, static_cast<uint32_t>(target.resonator));
-}
-
-/// @p setup's exciter's settings to be rendered for @p target's resonator. A sustained one's are kept in its state, and
-/// worked out again (exciter_coeffs()) only when something they come from has moved. A strike's or a pluck's aren't, as
-/// it's soon over
-[[gnu::always_inline]] inline ExciterCoeffs exciter_settings(const SourceSetup& setup, const SourceSetup& target) {
+/// @p setup's exciter's settings. A sustained one's are kept in its state, and worked out again (exciter_coeffs()) only
+/// when something they come from has moved. A strike's or a pluck's aren't, as it's soon over
+[[gnu::always_inline]] inline ExciterCoeffs exciter_settings(const SourceSetup& setup) {
 	const Exciter type = setup.exciter;
 	if (!sustained(type)) {
-		return exciter_coeffs(setup, exciter_target(target));
+		return exciter_coeffs(setup);
 	}
 	uint32_t key = mix(static_cast<uint32_t>(type), setup.increment);
 	key = mix(key, setup.exciter_params.timbre);
 	key = mix(key, setup.exciter_params.colour);
-	if (periodic(type)) {
-		key = mix_target(key, target);
-	}
-	KeptSettings& kept = setup.state->exciter.kept;
-	if (!kept.valid || kept.key != key) {
-		const ExciterCoeffs coeffs = exciter_coeffs(setup, exciter_target(target));
+	ExciterState& state = setup.state->exciter;
+	KeptSettings& kept = state.kept;
+	if (!state.kept_valid || kept.key != key) {
+		const ExciterCoeffs coeffs = exciter_coeffs(setup);
 		kept.key = key;
 		kept.pole = coeffs.pole;
 		kept.level = coeffs.level;
@@ -555,21 +513,16 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 			kept.threshold = coeffs.threshold;
 			kept.hold = coeffs.hold;
 			kept.hold_jitter = coeffs.hold_jitter;
-			kept.bursts = coeffs.bursts;
+			state.kept_bursts = coeffs.bursts;
+		}
+		else if (type == Exciter::PULSED) {
+			kept.flip = coeffs.flip;
 		}
 		else {
-			if (type == Exciter::PULSED) {
-				kept.flip = coeffs.flip;
-			}
-			else {
-				kept.blend = coeffs.steps.blend;
-				kept.coarse = static_cast<uint8_t>(coeffs.steps.coarse);
-			}
-			kept.sustain = coeffs.sustain;
-			kept.after = coeffs.after;
+			kept.blend = coeffs.steps.blend;
+			kept.coarse = coeffs.steps.coarse;
 		}
-		kept.valid = true;
-		kept.cross_valid = false;
+		state.kept_valid = true;
 		return coeffs;
 	}
 	ExciterCoeffs coeffs;
@@ -580,15 +533,14 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 	coeffs.pole = kept.pole;
 	coeffs.level = kept.level;
 	coeffs.bandwidth = kept.bandwidth;
+	coeffs.increment = setup.increment;
 	if (type == Exciter::NOISE) {
 		coeffs.threshold = kept.threshold;
 		coeffs.hold = kept.hold;
 		coeffs.hold_jitter = kept.hold_jitter;
-		coeffs.bursts = kept.bursts;
-		return coeffs;
+		coeffs.bursts = state.kept_bursts;
 	}
-	coeffs.increment = setup.increment;
-	if (type == Exciter::PULSED) {
+	else if (type == Exciter::PULSED) {
 		coeffs.flip = kept.flip;
 	}
 	else {
@@ -596,8 +548,6 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 		                .fine = std::min<uint32_t>(kept.coarse + 1u, pitched::kStepsLog2),
 		                .blend = kept.blend};
 	}
-	coeffs.sustain = kept.sustain;
-	coeffs.after = kept.after;
 	return coeffs;
 }
 
@@ -647,15 +597,15 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 ///   nothing. The pitch moves far more often than these.
 /// - The recurrence, a1 and −a2, keyed on the family, @p increment, the damping (clamped to 1e-12 to 1) and the held
 ///   structure.
-/// - The input weights b, only if @p excited: the modes are being struck this block. Keyed on the position and
-///   bandwidth, each held to at least 0, and recomputed whenever the recurrence is. A recurrence recomputed while not
+/// - The input weights b, only if @p excited: the modes are being struck this block. Keyed on the position, held to at
+///   least 0, and recomputed whenever the recurrence is. A recurrence recomputed while not
 ///   excited marks the weights stale.
 ///
 /// If the source's cache last held string coefficients, it's reset first. While not excited, b is left as it was, and
-/// @p position and @p bandwidth aren't read.
+/// @p position isn't read.
 [[gnu::noinline]] CoefficientCache::Modal& update_modal_coeffs(SourceState& source, Resonator family,
                                                                uint32_t increment, float damping, float structure,
-                                                               float position, float bandwidth, bool excited) {
+                                                               float position, bool excited) {
 	CoefficientCache& cache = source.coefficients;
 	if (cache.kind != CoefficientCache::Kind::MODAL) {
 		cache.payload.modal = {};
@@ -668,10 +618,9 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 	// number, else +0, so −0 comes out +0 and the keys don't flip between the two. A NaN with its sign bit clear is
 	// kept as it is, where > 0 would give 0
 	const float effective_position = is_positive_bits(position) ? position : 0.f;
-	const float effective_bandwidth = is_positive_bits(bandwidth) ? bandwidth : 0.f;
 	const uint8_t family_key = static_cast<uint8_t>(family);
 	// The float keys compare by their bits, by same_bits(). None of them can come out −0 here: the damping is at least
-	// 1e-12, NEON's max makes −0 +0 for the structure, and the position and bandwidth are held as above
+	// 1e-12, NEON's max makes −0 +0 for the structure, and the position is held as above
 	const bool structure_changed = !same_bits(saved.structure, effective_structure);
 	const bool recurrence_changed = !saved.recurrence_valid || saved.family != family_key
 	                                || saved.increment != increment || !same_bits(saved.damping, effective_damping)
@@ -692,7 +641,7 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 		const std::array<Argon<float>, 2> factors{Argon<float>::Load(&saved.factors[0]),
 		                                          Argon<float>::Load(&saved.factors[4])};
 		ModalCoeffs computed = modal_coeffs(family, ratios, factors, increment, effective_damping, effective_structure,
-		                                    effective_position, effective_bandwidth, excited);
+		                                    effective_position, excited);
 		for (size_t h = 0; h < 2; h++) {
 			computed.a1[h].StoreTo(&saved.a1[4 * h]);
 			computed.minus_a2[h].StoreTo(&saved.minus_a2[4 * h]);
@@ -709,7 +658,6 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 				computed.b[h].StoreTo(&saved.b[4 * h]);
 			}
 			saved.position = effective_position;
-			saved.bandwidth = effective_bandwidth;
 			saved.weights_valid = true;
 			PHYSICAL_COUNT(modal_weight_recomputes);
 		}
@@ -717,19 +665,17 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 	else {
 		PHYSICAL_COUNT(modal_recurrence_hits);
 		if (excited) {
-			if (!saved.weights_valid || !same_bits(saved.position, effective_position)
-			    || !same_bits(saved.bandwidth, effective_bandwidth)) {
+			if (!saved.weights_valid || !same_bits(saved.position, effective_position)) {
 				const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
 				                                         Argon<float>::Load(&saved.ratios[4])};
 				// The recurrence's sin ω is worked out again from the cached ratios.
 				// It isn't cached, which keeps the cache small.
 				std::array<Argon<float>, 2> weights = modal_internal::modal_input_coeffs(
-				    family, ratios, increment, effective_structure, effective_position, effective_bandwidth);
+				    family, ratios, increment, effective_structure, effective_position);
 				for (size_t h = 0; h < 2; h++) {
 					weights[h].StoreTo(&saved.b[4 * h]);
 				}
 				saved.position = effective_position;
-				saved.bandwidth = effective_bandwidth;
 				saved.weights_valid = true;
 				PHYSICAL_COUNT(modal_weight_recomputes);
 			}
@@ -1125,18 +1071,26 @@ constexpr float kChainFeed = 0x1p-4f;
 	}
 }
 
-/// An exciter's block
+/// An exciter's block, as it is, and what a resonator goes by to scale it on its way in (input_gain())
 struct Excitation {
 	const float* samples; ///< The part's scratch block it's in, or null if it wrote nothing this block
-	/// How many of the note's harmonics it reaches (exciter_coeffs())
-	float bandwidth;
 	/// The exciter's gain, full scale 1, while it runs, written or not, and 0 when it doesn't
 	float level;
-	/// What its block's scaled by into each source's resonator: 1 for the one it was rendered for, and cross_scale()
-	/// for the other
-	std::array<float, 2> scales;
+	/// How many of the note's harmonics it reaches (exciter_coeffs())
+	float bandwidth;
+	/// A strike's 28·step, 1 for the rest. The modes take in a strike's area where a string takes its height, and the
+	/// area grows with the strike's length. So into them, or into no resonator, it's brought back to the area of the
+	/// 28-sample strike (timbre 0, where its height is 1), and a harder, shorter strike is louder on the modes as it is
+	/// on the string
+	float area;
+	float flip; ///< ExciterCoeffs::flip
+	/// The source it's from, if it's sustained: null for a strike, a pluck, or Chain's feed
+	const SourceSetup* sustained;
 	bool hit; ///< It's a strike or a pluck
 };
+/// An exciter that doesn't run
+constexpr Excitation kNoExcitation{
+    .samples = nullptr, .level = 0.f, .bandwidth = 0.f, .area = 1.f, .flip = 0.f, .sustained = nullptr, .hit = false};
 
 /// Whether a source's exciter runs this block: it's part of the note, its gain isn't 0 and, for a strike or a pluck,
 /// it isn't over
@@ -1145,79 +1099,71 @@ struct Excitation {
 	return setup.exciter_on && !setup.gain.is_zero() && !over;
 }
 
-/// Whether an exciter is taken in by its area into @p resonator, so scaled by 28·step: a strike into the modes, or
-/// into no resonator. The modes take in a strike's area where a string takes its height, and the area grows with the
-/// strike's length: brought back to the area of the 28-sample strike (timbre 0, where its height is 1), so a harder,
-/// shorter strike is louder on the modes as it is on the string
-[[gnu::always_inline]] inline bool by_area(const ExciterCoeffs& coeffs, Resonator resonator) {
-	return coeffs.type == Exciter::STRIKE && resonator != Resonator::STRING;
-}
-
-/// Render a source's exciter, which runs this block (exciter_runs()), for a block of @p n samples into @p excitation
-/// with its @p coeffs, and return the block.
+/// Render a source's exciter, which runs this block (exciter_runs()), for a block of @p n samples into @p excitation,
+/// and return the block.
 ///
-/// It's rendered for the resonator @p coeffs were worked out for, @p target. Its gain is the source's, averaged over
-/// the block, and scaled by 28·step if that resonator takes it in by its area (by_area()). It's soft-clipped and scaled
-/// by its make-up for the resonator as it's rendered, and a written excitation is zeroed past @p n to the next multiple
-/// of 8, as far as the loops read.
-Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& coeffs, Resonator target, int32_t n,
-                                float* excitation) {
+/// It's the same whatever it feeds: each resonator scales it on its way in (input_gain()). Its gain is the source's,
+/// averaged over the block. It's soft-clipped as it's rendered, and a written excitation is zeroed past @p n to the
+/// next multiple of 8, as far as the loops read.
+Excitation render_exciter_block(const SourceSetup& setup, int32_t n, float* excitation) {
 	constexpr float kQ31 = 1.f / 2147483648.f;
-	float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
-	Excitation block{.samples = nullptr,
-	                 .bandwidth = coeffs.bandwidth,
-	                 .level = gain,
-	                 .scales = {1.f, 1.f},
-	                 .hit = !sustained(coeffs.type)};
-	if (by_area(coeffs, target)) {
-		gain *= 28.f * coeffs.step;
-	}
-	if (render_exciter(coeffs, gain, n, setup.state->exciter, excitation)) {
+	const ExciterCoeffs coeffs = exciter_settings(setup);
+	const float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
+	const bool goes_on = sustained(coeffs.type);
+	const bool wrote = render_exciter(coeffs, gain, n, setup.state->exciter, excitation);
+	if (wrote) {
 		pad_block(excitation, n);
-		block.samples = excitation;
 	}
-	return block;
+	return {.samples = wrote ? excitation : nullptr,
+	        .level = gain,
+	        .bandwidth = coeffs.bandwidth,
+	        .area = coeffs.type == Exciter::STRIKE ? 28.f * coeffs.step : 1.f,
+	        .flip = coeffs.flip,
+	        .sustained = goes_on ? &setup : nullptr,
+	        .hit = !goes_on};
 }
 
-/// What @p setup's exciter, rendered with @p coeffs for @p rendered_for's resonator, is scaled by into @p target's.
-/// It's two things:
-/// - Its strike scaling there over the one it's rendered with, which is 28·step where a resonator takes it in by its
-///   area (by_area()) and 1 otherwise.
-/// - If it's periodic, its sustain make-up there (sustain_makeup()) over the one it's rendered with
-///   (ExciterCoeffs::sustain). Kept with its settings till something it comes from moves
-[[gnu::always_inline]] inline float cross_scale(const SourceSetup& setup, const ExciterCoeffs& coeffs,
-                                                const SourceSetup& rendered_for, const SourceSetup& target) {
-	if (!periodic(coeffs.type)) {
-		const bool into_area = by_area(coeffs, target.resonator);
-		if (into_area == by_area(coeffs, rendered_for.resonator)) {
-			return 1.f;
+/// What @p excitation is scaled by on its way into @p target's resonator, struck at @p position:
+/// - a strike's area, into anything but a string (Excitation::area);
+/// - a periodic exciter's sustain make-up there (sustain_makeup());
+/// - away from the end, @p makeup(bandwidth), the resonator's for being struck there.
+///
+/// A sustained exciter's is kept with its settings till something it comes from moves
+template <class Makeup>
+[[gnu::always_inline]] inline float input_gain(const Excitation& excitation, const SourceSetup& target, float position,
+                                               Makeup&& makeup) {
+	const bool along = is_positive_bits(position);
+	if (excitation.sustained == nullptr) {
+		const float gain = target.resonator == Resonator::STRING ? 1.f : excitation.area;
+		return along ? gain * makeup(excitation.bandwidth) : gain;
+	}
+	const SourceSetup& source = *excitation.sustained;
+	const bool sustains = periodic(source.exciter) && target.resonator != Resonator::OFF;
+	if (!sustains && !along) {
+		return 1.f;
+	}
+	KeptSettings& settings = source.state->exciter.kept; // (exciter_settings() has just brought it up to date)
+	uint32_t key = mix(settings.key, target.increment);
+	key = mix(key, target.ratio);
+	key = mix(key, target.resonator_params.colour);
+	key = mix(key, target.resonator_params.shape);
+	key = mix(key, static_cast<uint32_t>(target.resonator));
+	key = mix(key, along ? position : 0.f);
+	InputGain& kept = settings.gains[&source == &target ? 0 : 1];
+	if (kept.key != key || is_zero_bits(kept.gain)) {
+		float gain = sustains ? sustain_makeup(source.exciter, excitation.flip, target) : 1.f;
+		if (along) {
+			gain *= makeup(excitation.bandwidth);
 		}
-		const float area = 28.f * coeffs.step;
-		return into_area ? area : reciprocal_lane(area);
+		kept = {.key = key, .gain = gain};
 	}
-	KeptSettings& kept = setup.state->exciter.kept; // (exciter_settings() has just brought it up to date)
-	const uint32_t key = mix_target(kept.key, target);
-	if (!kept.cross_valid || kept.cross_key != key) {
-		kept.cross = sustain_makeup(coeffs, exciter_target(target)) * reciprocal_lane(coeffs.sustain);
-		kept.cross_key = key;
-		kept.cross_valid = true;
-	}
-	return kept.cross;
+	return kept.gain;
 }
-
-/// An exciter that wrote this block, feeding a resonator, or Chain's resonator 1 feeding resonator 2
-struct Feeder {
-	const float* samples; ///< Its block
-	float scale;          ///< What that's scaled by into this resonator (cross_scale())
-	float bandwidth;      ///< Its bandwidth (exciter_coeffs()), for its make-up at the resonator's position
-	bool home;            ///< It's the resonator's own source's exciter
-};
 
 /// What drives a resonator for a block: whatever feeds it, and the settings that come from that
 struct ResonatorDrive {
-	/// What's coming in, the first @p count of them. The first one's make-up at the resonator's position is folded into
-	/// the resonator's own (the comb's scale, the modes' weights), and the second is scaled to its own over that
-	std::array<Feeder, 2> feeders;
+	/// What's coming in, the first @p count of them
+	std::array<const Excitation*, 2> feeders;
 	size_t count;
 	/// The gains of the exciters feeding it, summed, whether they wrote or not, or for Chain's resonator 2 those
 	/// feeding resonator 1: what it hears through it (follow_input())
@@ -1234,13 +1180,12 @@ struct ResonatorDrive {
 	/// the block to the next multiple of 8, as far as the loops read
 	float* feed;
 
-	/// Take in @p excitation, scaled by @p scale, if it wrote anything
-	[[gnu::always_inline]] void take(const Excitation& excitation, bool home, float scale) {
+	/// Take in @p excitation, if it wrote anything
+	[[gnu::always_inline]] void take(const Excitation& excitation) {
 		level += excitation.level;
 		if (excitation.samples != nullptr) {
 			hit = hit || excitation.hit;
-			feeders[count++] = {
-			    .samples = excitation.samples, .scale = scale, .bandwidth = excitation.bandwidth, .home = home};
+			feeders[count++] = &excitation;
 		}
 	}
 };
@@ -1264,109 +1209,62 @@ struct ResonatorInput {
 	float scale;
 };
 
-/// A resonator's input from what's feeding it, as far as the loops read, the second scaled by @p second besides its own
-/// scale. One feeder's block is used where it is, two are summed into the drive's work block, and with none that's
-/// zeroed: a resonator's loop always takes a block in
-[[gnu::always_inline]] inline ResonatorInput resonator_input(const ResonatorDrive& drive, int32_t n, float second) {
-	const Feeder& first = drive.feeders[0];
-	if (drive.count == 1) {
-		return {.samples = first.samples, .scale = first.scale};
-	}
+/// @p setup's resonator's input from what's feeding it, as far as the loops read, each exciter scaled by its
+/// input_gain() at @p position. One's block is used where it is, two are summed into the drive's work block, and with
+/// none that's zeroed: a resonator's loop always takes a block in
+template <class Makeup>
+[[gnu::always_inline]] inline ResonatorInput resonator_input(const ResonatorDrive& drive, const SourceSetup& setup,
+                                                             int32_t n, float position, Makeup&& makeup) {
 	const int32_t rounded = (n + 7) & ~7;
 	float* const to = drive.work;
 	if (drive.count == 0) {
 		std::fill_n(to, rounded, 0.f);
 		return {.samples = to, .scale = 1.f};
 	}
-	// The first as it is, the second at its own scale over the first's, and the sum still to be scaled by the first's
-	float over = drive.feeders[1].scale * second;
-	if (!is_bits(first.scale, 1.f)) {
-		over *= reciprocal_lane(first.scale);
+	const float* const a = drive.feeders[0]->samples;
+	const float first = input_gain(*drive.feeders[0], setup, position, makeup);
+	if (drive.count == 1) {
+		return {.samples = a, .scale = first};
 	}
-	const Argon<float> scale{over};
-	const float* const a = first.samples;
-	const float* const b = drive.feeders[1].samples;
+	const float* const b = drive.feeders[1]->samples;
+	const Argon<float> first_gain{first};
+	const Argon<float> second_gain{input_gain(*drive.feeders[1], setup, position, makeup)};
 	for (int32_t i = 0; i < rounded; i += 8) {
-		const Argon<float> low = Argon<float>::Load(b + i) * scale;
-		const Argon<float> high = Argon<float>::Load(b + i + 4) * scale;
-		(Argon<float>::Load(a + i) + low).StoreTo(to + i);
-		(Argon<float>::Load(a + i + 4) + high).StoreTo(to + i + 4);
+		const Argon<float> low = Argon<float>::Load(a + i) * first_gain;
+		const Argon<float> high = Argon<float>::Load(a + i + 4) * first_gain;
+		low.MultiplyAdd(Argon<float>::Load(b + i), second_gain).StoreTo(to + i);
+		high.MultiplyAdd(Argon<float>::Load(b + i + 4), second_gain).StoreTo(to + i + 4);
 	}
-	return {.samples = to, .scale = first.scale};
-}
-
-/// What @p feeder is scaled by going into a string's comb at @p position: its make-up there over the scale the comb has
-/// for its run, so it comes out of the comb at its own. That's 1 for the exciter the scale's for, whose own make-up is
-/// held for the run
-[[gnu::always_inline]] inline float comb_factor(const Feeder& feeder, float position, const CombState& comb) {
-	if (feeder.home != comb.crossed) {
-		return 1.f;
-	}
-	return comb_makeup(feeder.bandwidth, position) * reciprocal_lane(comb.scale);
+	return {.samples = to, .scale = 1.f};
 }
 
 /// A string's input for a block, from what's feeding it, and whether there's anything in it
 struct StringInput {
-	const float* samples; ///< Everything's scaled already
+	ResonatorInput input;
 	bool sounds;
 };
 
 /// Work out a string's input, combed for where it's struck (string.h's comb_excitation()) while anything's coming in
-/// and for the comb's delay after, so its copy goes in whole: a strike can be over long before it's due.
-///
-/// The comb's scale is held for its run, so the copy comes back out at the scale it went in at. It's for the first
-/// exciter in as the run starts, the string's own if it's one of them, and the other goes in at comb_factor()
-[[gnu::always_inline]] inline StringInput string_input(const ResonatorDrive& drive, int32_t n,
-                                                       const StringCoeffs& coeffs, float* line, StringState& string) {
+/// and for the comb's delay after, so its copy goes in whole: a strike can be over long before it's due
+[[gnu::always_inline]] inline StringInput string_input(const ResonatorDrive& drive, const SourceSetup& setup, int32_t n,
+                                                       const StringCoeffs& coeffs, StringState& string) {
 	CombState& comb = string.comb;
 	const uint32_t delay = comb_delay(drive.position, coeffs);
 	const bool coming_in = drive.count > 0;
-	if (delay == 0 || (!coming_in && comb.left == 0)) {
-		comb.primed = false;
-		comb.left = 0;
-		comb.since = static_cast<uint16_t>(std::min<uint32_t>(comb.since + static_cast<uint32_t>(n), kStringLength));
-		ResonatorInput input = resonator_input(drive, n, 1.f);
-		if (!is_bits(input.scale, 1.f)) {
-			copy_from_ring(input.samples, 0, static_cast<uint32_t>((n + 7) & ~7), input.scale, drive.work);
-			input.samples = drive.work;
-		}
-		return {.samples = input.samples, .sounds = coming_in};
+	const bool combed = delay != 0 && (coming_in || comb.left != 0);
+	const float position = combed ? drive.position : 0.f;
+	const ResonatorInput input =
+	    resonator_input(drive, setup, n, position, [&](float bandwidth) { return comb_makeup(bandwidth, position); });
+	if (combed) {
+		comb_excitation(input.samples, input.scale, drive.work, n, delay, setup.line, string);
+		comb.left = static_cast<uint16_t>(coming_in ? delay : comb.left - std::min<uint32_t>(comb.left, n));
+		comb.since = 0;
+		return {.input = {.samples = drive.work, .scale = 1.f}, .sounds = true};
 	}
-	float first = 1.f;
-	float second = 1.f;
-	if (coming_in) {
-		if (!comb.primed) {
-			comb.scale = comb_makeup(drive.feeders[0].bandwidth, drive.position);
-			comb.crossed = !drive.feeders[0].home;
-		}
-		first = comb_factor(drive.feeders[0], drive.position, comb);
-		if (drive.count > 1) {
-			second = comb_factor(drive.feeders[1], drive.position, comb);
-		}
-	}
-	// (Two are summed before the first's factor, so the second's is over it. Only one of them's ever not 1)
-	const ResonatorInput input = resonator_input(drive, n, is_bits(first, 1.f) ? second : reciprocal_lane(first));
-	comb_excitation(input.samples, input.scale * first, drive.work, n, delay, comb.scale, line, string);
-	comb.left = static_cast<uint16_t>(coming_in ? delay : comb.left - std::min<uint32_t>(comb.left, n));
-	comb.since = 0;
-	return {.samples = drive.work, .sounds = true};
-}
-
-/// What the second exciter in is scaled by into the modes of @p family, besides its own scale: its make-up at their
-/// position over the first's, which the modes' input weights have folded in (@p saved, as update_modal_coeffs() left
-/// it)
-[[gnu::always_inline]] inline float modal_cross_makeup(const ResonatorDrive& drive, Resonator family,
-                                                       const CoefficientCache::Modal& saved) {
-	if (drive.count < 2 || !is_positive_bits(drive.position)) {
-		return 1.f;
-	}
-	const float bandwidth = drive.feeders[1].bandwidth;
-	const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&saved.ratios[0]),
-	                                         Argon<float>::Load(&saved.ratios[4])};
-	const float own = modal_internal::position_makeup(family, ratios, saved.structure, drive.position, bandwidth);
-	const float first =
-	    modal_internal::position_makeup(family, ratios, saved.structure, drive.position, drive.feeders[0].bandwidth);
-	return own * reciprocal_lane(first);
+	comb.primed = false;
+	comb.left = 0;
+	comb.since = static_cast<uint16_t>(std::min<uint32_t>(comb.since + static_cast<uint32_t>(n), kStringLength));
+	return {.input = input, .sounds = coming_in};
 }
 
 /// A string whose loop is longer than this, in samples (below 68 Hz), is settled every block (settle()): a drift of its
@@ -1462,7 +1360,7 @@ constexpr float kLongestSettled = 650.f;
 			scale_taps(runs[r].to, gain);
 		}
 	}
-	const StringInput excitation = string_input(drive, n, coeffs, setup.line, string);
+	const StringInput excitation = string_input(drive, setup, n, coeffs, string);
 	const bool input = excitation.sounds;
 	// A line handed on from an old note: none of its samples within the taps' reach (state.h's StringState::clean),
 	// as far as any glide's run's whole reaches
@@ -1492,10 +1390,10 @@ constexpr float kLongestSettled = 650.f;
 		const OutputLevel run_level{.start = level.start + (level.step * static_cast<float>(offset / 4)),
 		                            .step = level.step};
 		return to.period >= kMinWideStringPeriod
-		           ? render_string_wide(out + offset, length, run_level, excitation.samples + offset, to, from,
-		                                setup.line, string)
-		           : render_string_narrow(out + offset, length, run_level, excitation.samples + offset, to, from,
-		                                  setup.line, string);
+		           ? render_string_wide(out + offset, length, run_level, excitation.input.samples + offset,
+		                                excitation.input.scale, to, from, setup.line, string)
+		           : render_string_narrow(out + offset, length, run_level, excitation.input.samples + offset,
+		                                  excitation.input.scale, to, from, setup.line, string);
 	};
 	float loudest = 0.f; // its peak says when it's quiet
 	if (glides == 0) {
@@ -1537,9 +1435,7 @@ constexpr float kLongestSettled = 650.f;
 /// the modes have gone quiet. Its output steps from the last block's output level to this one's (common.h's
 /// OutputLevel).
 ///
-/// @param drive What drives it. The first exciter's bandwidth sets the modes' input weights, and the second, if there
-/// is one, is summed in once they're known (modal_cross_makeup()). Its feed, if any, is copied once the modes have
-/// played.
+/// @param drive What drives it, summed by resonator_input(). Its feed, if any, is copied once the modes have played.
 [[gnu::noinline]] void render_modal_source(int32_t* out, int32_t n, const SourceSetup& setup,
                                            const ResonatorDrive& drive) {
 	SourceState& state = *setup.state;
@@ -1551,11 +1447,13 @@ constexpr float kLongestSettled = 650.f;
 	const uint32_t at_rest = analog::ratio_increment(setup.increment, setup.ratio);
 	const uint32_t increment = stretched_increment(at_rest, depth, resonator);
 	const OutputLevel level = ramp_level(resonator.output_level, setup.level, n);
-	// The bandwidth only counts away from the end
-	const float bandwidth = excited && is_positive_bits(drive.position) ? drive.feeders[0].bandwidth : 0.f;
-	CoefficientCache::Modal& coeffs = update_modal_coeffs(state, setup.resonator, increment, params.colour,
-	                                                      params.shape, drive.position, bandwidth, excited);
-	const ResonatorInput input = resonator_input(drive, n, modal_cross_makeup(drive, setup.resonator, coeffs));
+	const CoefficientCache::Modal& coeffs =
+	    update_modal_coeffs(state, setup.resonator, increment, params.colour, params.shape, drive.position, excited);
+	const ResonatorInput input = resonator_input(drive, setup, n, drive.position, [&](float bandwidth) {
+		const std::array<Argon<float>, 2> ratios{Argon<float>::Load(&coeffs.ratios[0]),
+		                                         Argon<float>::Load(&coeffs.ratios[4])};
+		return modal_internal::position_makeup(setup.resonator, ratios, coeffs.structure, drive.position, bandwidth);
+	});
 	float* const samples = drive.work; // the modes' own, from here
 	render_modal(n, input.samples, samples, input.scale, coeffs, resonator.modal);
 	pad_block(samples, n);
@@ -1597,7 +1495,9 @@ bool render_resonator(int32_t* out, int32_t n, const SourceSetup& setup, const R
 	}
 	switch (setup.resonator) {
 	case Resonator::OFF:
-		write_excitation(out, n, drive.feeders[0].samples, drive.feeders[0].scale); // it takes in only one
+		// (It takes in only one)
+		write_excitation(out, n, drive.feeders[0]->samples,
+		                 input_gain(*drive.feeders[0], setup, 0.f, [](float) { return 1.f; }));
 		return true;
 	case Resonator::STRING:
 		render_string_source(out, n, setup, drive);
@@ -1622,8 +1522,10 @@ void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& s
 	}
 	float* block = scratch.blocks[0].data();
 	ResonatorDrive drive = undriven(setup, block);
+	Excitation excitation; // (left as it is till there's one)
 	if (exciter_runs(setup)) {
-		drive.take(render_exciter_block(setup, exciter_settings(setup, setup), setup.resonator, n, block), true, 1.f);
+		excitation = render_exciter_block(setup, n, block);
+		drive.take(excitation);
 	}
 	render_resonator(out, n, setup, drive);
 }
@@ -1636,12 +1538,11 @@ void render_source(int32_t* out, int32_t n, const SourceSetup& setup, Scratch& s
 /// Render a part's block with its exciters feeding both resonators (Routing::PARALLEL, Routing::CHAIN), added into
 /// @p out.
 ///
-/// Each exciter is rendered once, into the scratch block of its number, for one of the resonators it feeds: a string if
-/// there is one, as the modes can take in its scale for them with their weights, else its own. The other takes it at
-/// its scale there (cross_scale()). It runs only while a resonator it feeds can sound it (sounds()), else, as in Pairs,
-/// it waits. One that's silent or over is left out altogether, so once a strike's over the other exciter is all there
-/// is to work out. An OFF resonator takes in only its own exciter and passes it out as it is, as in Pairs, so with both
-/// OFF each exciter is heard once.
+/// Each exciter is rendered once, into the scratch block of its number, and each resonator
+/// it feeds scales it on its way in (input_gain()). It runs only while a resonator it feeds can sound it (sounds()),
+/// else, as in Pairs, it waits. One that's silent or over is left out altogether, so once a strike's over the other
+/// exciter is all there is to work out. An OFF resonator takes in only its own exciter and passes it out as it is, as
+/// in Pairs, so with both OFF each exciter is heard once.
 ///
 /// What comes into a resonator is followed as one level, its exciters' summed (follow_input()).
 ///
@@ -1676,28 +1577,18 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 
 	std::array<Excitation, 2> excitations;
 	for (size_t s = 0; s < 2; s++) {
-		excitations[s] = {.samples = nullptr, .bandwidth = 0.f, .level = 0.f, .scales = {1.f, 1.f}, .hit = false};
+		excitations[s] = kNoExcitation;
 		if (setups[s] == nullptr || !exciter_runs(*setups[s])) {
 			continue;
 		}
 		const size_t other = 1 - s;
-		const SourceSetup* home = takes[s] && sounds(setups[s]) ? setups[s] : nullptr;
-		const SourceSetup* cross = crosses[other] && sounds(setups[other]) ? setups[other] : nullptr;
-		if (home == nullptr && cross == nullptr) {
-			continue;
-		}
-		const bool for_cross =
-		    home == nullptr
-		    || (cross != nullptr && cross->resonator == Resonator::STRING && home->resonator != Resonator::STRING);
-		const SourceSetup& target = for_cross ? *cross : *home;
-		const ExciterCoeffs coeffs = exciter_settings(*setups[s], target);
-		excitations[s] = render_exciter_block(*setups[s], coeffs, target.resonator, n, scratch.blocks[s].data());
-		if (home != nullptr && cross != nullptr) {
-			excitations[s].scales[for_cross ? s : other] =
-			    cross_scale(*setups[s], coeffs, target, for_cross ? *home : *cross);
+		if ((takes[s] && sounds(setups[s])) || (crosses[other] && sounds(setups[other]))) {
+			excitations[s] = render_exciter_block(*setups[s], n, scratch.blocks[s].data());
 		}
 	}
 	float* const feed = scratch.blocks[1].data();
+	Excitation chain_feed = kNoExcitation;
+	chain_feed.samples = feed;
 	bool fed = false;  // resonator 1 ran this block, so resonator 2 has its feed
 	float level = 0.f; // and what fed resonator 1 (ResonatorDrive::level)
 	for (size_t m = 0; m < 2; m++) {
@@ -1710,17 +1601,16 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 			drive.work = feed;
 			drive.position = 0.f;
 			drive.depth = 0.f;
-			drive.level = level;
 			if (fed) {
-				drive.feeders[0] = {.samples = feed, .scale = 1.f, .bandwidth = 0.f, .home = true};
-				drive.count = 1;
+				drive.take(chain_feed);
 			}
+			drive.level = level;
 		}
 		else {
 			const size_t other = 1 - m;
-			drive.take(excitations[m], true, excitations[m].scales[m]);
+			drive.take(excitations[m]);
 			if (crosses[m]) {
-				drive.take(excitations[other], false, excitations[other].scales[m]);
+				drive.take(excitations[other]);
 			}
 			if (chained) {
 				drive.feed = feed;

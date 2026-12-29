@@ -155,28 +155,19 @@ struct ExciterCoeffs {
 	/// Noise: whether threshold thins it a hold at a time, not a sample at a time. A hold that's let through is a
 	/// burst of noise, every sample ±1, and one that isn't is silent
 	bool bursts = false;
-	/// A periodic exciter: its make-up for the resonator it's rendered for (part.cpp's sustain_makeup())
-	float sustain = 1.f;
-	/// What it's scaled by - its sustain make-up, and a pulse train's level for its rate
-	float after = 1.f;
 };
 
-/// The settings of a resonator that an exciter feeding it is made up for (part.cpp's sustain_makeup(), by_area())
-struct ExciterTarget {
-	uint32_t increment;
-	float ratio;
-	float damping;
-	float shape;
-	Resonator resonator;
+/// What an exciter's scaled by on its way into a resonator (part.cpp's input_gain()), and what that was worked out from
+struct InputGain {
+	uint32_t key; ///< Mixed, as KeptSettings::key is
+	float gain;   ///< 0 for not worked out yet
 };
 
 /// A sustained exciter's last settings (part.cpp's exciter_settings()), so they're only worked out again when something
 /// they come from moves. Only what its type uses of ExciterCoeffs, and one key in place of everything they come from,
 /// as a voice's two sources have to fit in a 1 KB block (physical_memory.cpp)
 struct KeptSettings {
-	uint32_t key;       ///< What they were worked out from, mixed (part.cpp's mix()), the type with it
-	uint32_t cross_key; ///< And what cross was
-	float cross;        ///< What its block's scaled by into the other resonator it feeds (part.cpp's cross_scale())
+	uint32_t key; ///< What they were worked out from, mixed (part.cpp's mix()), the type with it
 	float pole;
 	float level;
 	float bandwidth;
@@ -186,17 +177,12 @@ struct KeptSettings {
 		float flip;         ///< PULSED
 	};
 	union {
-		uint32_t hold; ///< NOISE
-		float sustain; ///< The periodic ones
+		uint32_t hold;   ///< NOISE
+		uint32_t coarse; ///< PITCHED_NOISE: its steps'. The fine ones follow from it
 	};
-	union {
-		uint32_t hold_jitter; ///< NOISE
-		float after;          ///< The periodic ones
-	};
-	uint8_t coarse; ///< PITCHED_NOISE: its steps'. The fine ones follow from it
-	bool bursts;    ///< NOISE
-	bool valid;
-	bool cross_valid;
+	uint32_t hold_jitter; ///< NOISE
+	/// Its gains into its own source's resonator and into the other
+	std::array<InputGain, 2> gains;
 };
 
 /// What an exciter keeps between blocks
@@ -216,9 +202,11 @@ struct ExciterState {
 	int32_t held;
 	/// A pitched exciter's phase, a pulse's carry and the sign flips' generator
 	pitched::PitchedState pitched;
+	KeptSettings kept;
 	/// Which of pitched::kWaveforms a periodic exciter repeats
 	uint8_t waveform;
-	KeptSettings kept;
+	bool kept_valid;  ///< kept's settings are what its key makes
+	bool kept_bursts; ///< And NOISE's ExciterCoeffs::bursts. (Here, where there's room)
 };
 
 /// What a modal resonator's modes keep between blocks
@@ -235,12 +223,9 @@ struct CombState {
 	/// Samples the string's written since the end of the comb's last block, up to kStringLength: its period's held
 	/// below kCombClearPeriod + this, off what the comb kept (kCombOffset)
 	uint16_t since;
-	/// What the comb scales what it lets through by, for its run (part.cpp's comb_makeup())
-	float scale;
 	/// The comb has kept every sample of its excitation since it last cleared what came before. Unset whenever a block
 	/// goes by without the comb, so the next one starts from silence
 	bool primed;
-	bool crossed; ///< scale is for the other source's exciter, not the string's own
 };
 
 /// What a string keeps between blocks, apart from its samples, which are in its delay line
@@ -382,7 +367,6 @@ struct CoefficientCache {
 		float damping;
 		float structure; ///< Held to 0 to 1: the key for ratios and factors, and with the rest for the recurrence
 		float position;
-		float bandwidth;
 		uint8_t family;
 		bool recurrence_valid;
 		bool weights_valid;

@@ -106,7 +106,7 @@ describe physical_modal(
 		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
 		        const auto slope = [&](float structure, size_t fundamental, size_t upper, double ratio) {
 			        const engine::ModalCoeffs coeffs =
-			            engine::modal_coeffs(Resonator::BELL, increment, 0.5f, structure, 0.f, 0.f, false);
+			            engine::modal_coeffs(Resonator::BELL, increment, 0.5f, structure, 0.f, false);
 			        const std::array<float, 8> minus_r2 = unpack(coeffs.minus_a2);
 			        const double base = -std::log(-static_cast<double>(minus_r2[fundamental]));
 			        const double top = -std::log(-static_cast<double>(minus_r2[upper]));
@@ -172,7 +172,7 @@ describe physical_modal(
 			        for (const float damping : {1e-12f, 0.5f, 1.f}) {
 				        for (int32_t step = 0; step <= 20; step++) {
 					        const engine::ModalCoeffs coeffs = engine::modal_coeffs(
-					            family, increment, damping, static_cast<float>(step) / 20.f, 0.f, 0.f, false);
+					            family, increment, damping, static_cast<float>(step) / 20.f, 0.f, false);
 					        const std::array<float, 8> minus_r2 = unpack(coeffs.minus_a2);
 					        for (const float m : minus_r2) {
 						        decays = decays && m > -1.f && m <= 0.f;
@@ -316,9 +316,9 @@ describe physical_modal(
 			            engine::modal_internal::modal_decays(family, bends, ratios);
 			        for (const float position : {0.f, 0.2f, 0.5f}) {
 				        const engine::ModalCoeffs all =
-				            engine::modal_coeffs(family, ratios, factors, increment, 0.5f, 0.5f, position, 4.f, true);
+				            engine::modal_coeffs(family, ratios, factors, increment, 0.5f, 0.5f, position, true);
 				        const std::array<Argon<float>, 2> weights =
-				            engine::modal_internal::modal_input_coeffs(family, ratios, increment, 0.5f, position, 4.f);
+				            engine::modal_internal::modal_input_coeffs(family, ratios, increment, 0.5f, position);
 				        for (size_t h = 0; h < 2; h++) {
 					        std::array<float, 4> expected{};
 					        std::array<float, 4> got{};
@@ -456,7 +456,7 @@ describe physical_modal(
 		        namespace mi = engine::modal_internal;
 		        for (const float structure : {0.f, 1.f}) {
 			        const engine::ModalCoeffs coeffs =
-			            engine::modal_coeffs(Resonator::DRUM, increment, 0.5f, structure, 0.f, 0.f, false);
+			            engine::modal_coeffs(Resonator::DRUM, increment, 0.5f, structure, 0.f, false);
 			        const std::array<float, 8> minus_a2 = unpack(coeffs.minus_a2);
 			        std::array<double, 8> decay{};
 			        for (size_t m = 0; m < 8; m++) {
@@ -511,7 +511,7 @@ describe physical_modal(
 						        sloped.slope = slope;
 						        const engine::ModalCoeffs coeffs =
 						            engine::modal_coeffs(family, r, mi::modal_decays(family, sloped, r), increment,
-						                                 damping, 0.5f, 0.f, 0.f, false);
+						                                 damping, 0.5f, 0.f, false);
 						        const std::array<float, 8> minus_a2 = unpack(coeffs.minus_a2);
 						        for (const float m : minus_a2) {
 							        decays = decays && m > -1.f && m <= 0.f;
@@ -583,7 +583,7 @@ describe physical_modal(
 		        // The timpani's thud is an octave under the note: on a 30 Hz note, at 15 Hz
 		        namespace mi = engine::modal_internal;
 		        const engine::ModalCoeffs coeffs =
-		            engine::modal_coeffs(Resonator::DRUM, increment_of(30.), 0.5f, 1.f, 0.f, 0.f, false);
+		            engine::modal_coeffs(Resonator::DRUM, increment_of(30.), 0.5f, 1.f, 0.f, false);
 		        const std::array<float, 8> ratio =
 		            unpack(mi::modal_ratios(Resonator::DRUM, mi::family_bends(Resonator::DRUM, 1.f)));
 		        expect(ratio[0]).to_be_greater_than(mi::kMinRatio);
@@ -598,9 +598,8 @@ describe physical_modal(
 		        constexpr auto increment = static_cast<uint32_t>(4000. / 44100. * 4294967296.);
 		        const engine::ModeBends bends{.power = 2.f, .stiffness = 4.f};
 		        const std::array<Argon<float>, 2> r = mi::modal_ratios(Resonator::BAR, bends);
-		        const engine::ModalCoeffs coeffs =
-		            engine::modal_coeffs(Resonator::BAR, r, mi::modal_decays(Resonator::BAR, bends, r), increment, 0.5f,
-		                                 0.5f, 0.f, 0.f, false);
+		        const engine::ModalCoeffs coeffs = engine::modal_coeffs(
+		            Resonator::BAR, r, mi::modal_decays(Resonator::BAR, bends, r), increment, 0.5f, 0.5f, 0.f, false);
 		        const std::array<float, 8> ratio = unpack(r);
 		        const std::array<float, 8> a1 = unpack(coeffs.a1);
 		        const std::array<float, 8> minus_a2 = unpack(coeffs.minus_a2);
