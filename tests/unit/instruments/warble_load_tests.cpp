@@ -48,9 +48,11 @@ constexpr PatchSource kLfo1 = PatchSource::LFO_GLOBAL_1;
 constexpr PatchSource kLfo3 = PatchSource::LFO_GLOBAL_2;
 constexpr int32_t kLpf = params::LOCAL_LPF_FREQ;
 constexpr int32_t kDepth = 1 << 29;
-// An LFO's phase increment with its rate knob at 25 and at 30.
+// An LFO's phase increment with its rate knob at 25, 30, 35 and 40.
 constexpr uint32_t kIncrement25 = 121736;
 constexpr uint32_t kIncrement30 = 369040;
+constexpr uint32_t kIncrement35 = 1118720;
+constexpr uint32_t kIncrement40 = 3391296;
 
 int32_t scaledDepth(uint32_t phaseIncrement) {
 	return static_cast<int32_t>(std::lround(kDepth * deluge::modulation::warble::depthScale(phaseIncrement)));
@@ -490,6 +492,24 @@ TEST(WarbleLoadTests, EachClipScalesByItsOwnRate) {
 	CHECK_EQUAL(0, first.clipValue.getOffset());
 	CHECK(first.clipValue.isBoundTo(loaded.synth()->getPresetPatchCableValues().find(routeId(kLfo1, kLpf))));
 	CHECK(loaded.synth()->isBoundToPresetValues(&loaded.synthParams(1)));
+}
+
+TEST(WarbleLoadTests, EachLfoScalesByItsOwnRate) {
+	Instruments world;
+	Sound& sound = *world.synth;
+	ParamManager& manager = world.synth_clip->paramManager;
+	constexpr std::array<int32_t, LFO_COUNT> kKnobs{25, 30, 35, 40};
+	constexpr std::array<uint32_t, LFO_COUNT> kIncrements{kIncrement25, kIncrement30, kIncrement35, kIncrement40};
+	setLfoTypes(sound, LFOType::WARBLER);
+	for (int32_t lfo = 0; lfo < LFO_COUNT; ++lfo) {
+		turnPreset(sound, manager, kRates[lfo], kKnobs[lfo]);
+		patchPreset(sound, manager, kLfos[lfo], toParam(kLpf));
+	}
+	const Loaded loaded(saveOld(*world.song));
+	for (int32_t lfo = 0; lfo < LFO_COUNT; ++lfo) {
+		LONGS_EQUAL(scaledDepth(kIncrements[lfo]), depth(loaded.synthParams(), kLfos[lfo]));
+		LONGS_EQUAL(scaledDepth(kIncrements[lfo]), presetDepth(*loaded.synth(), kLfos[lfo]));
+	}
 }
 
 // The clip still follows the preset, with the cable and its knob as they were in both.

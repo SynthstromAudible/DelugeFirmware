@@ -324,7 +324,7 @@ PLACE_SDRAM_TEXT void ModControllableAudio::scalePresetWarbleDepths(PatchSource 
 		PatchSource from = PatchSource::NOT_AVAILABLE;
 		ParamDescriptor destination{};
 		PatchCableSet::dissectParamId(entry.id, &destination, &from);
-		// No clip has a route whose polarity isn't known, and a new cable starts bipolar
+		// No clip has a route whose polarity isn't known, so it counts as bipolar
 		const Polarity polarity = cables.polarityAt(c).value_or(Polarity::BIPOLAR);
 		if (from != source || (polarity == Polarity::UNIPOLAR && depthIsControlled(cables, entry.id))) {
 			continue;

@@ -27,14 +27,14 @@
 /// amounts down keeps an old sound's depth close to what it was.
 namespace deluge::modulation::warble {
 
-struct DepthScale {
+struct ScaleRow {
 	uint32_t phaseIncrement;
 	double scale;
 };
 
 /// The old warble's swing over the new one's, measured at LFO speeds of about 0.54, 1.65, 5, 15, 46 and 139 Hz. Those
 /// are rate knobs of about 21, 26, 31, 36, 41 and 46
-constexpr std::array<DepthScale, 6> kDepthScales{{
+constexpr std::array<ScaleRow, 6> kDepthScales{{
     {52990, 1.00},
     {160636, 0.54},
     {486956, 0.30},
@@ -43,8 +43,8 @@ constexpr std::array<DepthScale, 6> kDepthScales{{
     {13565434, 0.09},
 }};
 
-/// How much to scale the depths of an old warble running at phaseIncrement by. Interpolates in log2 of the increment,
-/// which the rate knob is linear in, and holds the end values outside the table.
+/// How much to scale the depths of an old warble running at phaseIncrement by. Interpolates in the log of the
+/// increment, which the rate knob is linear in, and holds the end values outside the table.
 inline double depthScale(uint32_t phaseIncrement) {
 	if (phaseIncrement <= kDepthScales.front().phaseIncrement) {
 		return kDepthScales.front().scale;
@@ -53,10 +53,10 @@ inline double depthScale(uint32_t phaseIncrement) {
 		return kDepthScales.back().scale;
 	}
 	auto above = std::upper_bound(kDepthScales.begin(), kDepthScales.end(), phaseIncrement,
-	                              [](uint32_t i, DepthScale const& row) { return i < row.phaseIncrement; });
+	                              [](uint32_t i, ScaleRow const& row) { return i < row.phaseIncrement; });
 	auto below = above - 1;
-	double fraction = std::log2(static_cast<double>(phaseIncrement) / below->phaseIncrement)
-	                  / std::log2(static_cast<double>(above->phaseIncrement) / below->phaseIncrement);
+	double fraction = std::log(static_cast<double>(phaseIncrement) / below->phaseIncrement)
+	                  / std::log(static_cast<double>(above->phaseIncrement) / below->phaseIncrement);
 	return below->scale + fraction * (above->scale - below->scale);
 }
 
