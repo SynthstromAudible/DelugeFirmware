@@ -220,7 +220,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 
 	it("opens a step in the note editor, the note-row editor, the pattern load and the scale list, and in no other menu", _ {
 		World w;
-		(void)openUI(&shellHostUI);
+		(void)deluge::gui::ui::openGuest();
 		(void)shellHostUI.shell();
 		expect(actionLogger.steps_allowed()).to_equal(false);
 		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE); })).to_equal(true);
@@ -236,7 +236,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		// Its close hands the board back to the root, whose decision it is again.
 		expect(steps_after(true, [&] { shellHostUI.shell().stack().pop(); })).to_equal(true);
 		GlobalGuestGuard::empty_guest_stack();
-		closeUI(&shellHostUI);
+		shellHostUI.closeNow();
 		expect(steps_after(false, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong); }))
 		    .to_equal(0);
 	});

@@ -74,7 +74,7 @@
 #include "gui/ui/root_ui.h" // PerformExitStubUI's base, for the arms that close()
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h" // isUIOpen / nullifyUIs, for the groups that use the real UI stack
+#include "gui/ui/ui.h" // nullifyUIs, openGuest
 #include "gui/ui_timer_manager.h"
 #include "gui/views/audio_clip_root.h"
 #include "gui/views/automation_root.h"
@@ -303,7 +303,7 @@ struct GuestRig {
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
 		seat_root(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::scenes::spec::stage({});
-		return openUI(&shellHostUI);
+		return deluge::gui::ui::openGuest();
 	}
 
 	/// The shell's tick, with the polls after it.
@@ -424,17 +424,8 @@ struct PerformViewGuard {
 	}
 };
 
-/// @brief Put the legacy UI hierarchy back to "nothing open" after an example let the dispatcher
-///        `openUI(&performanceView)`.
-///
-/// `nullifyUIs()` rather than `closeUI`, on `menu_entry_spec.cpp`'s terms: closing the only open UI is not a close
-/// `closeUI` (`gui/ui/ui.cpp`) performs -- it returns early, where main's indexes
-/// `uiNavigationHierarchy[u - 1]` with `u == 0` (`origin/main:src/deluge/gui/ui/ui.cpp`) -- and `nullifyUIs()` is what
-/// legacy itself calls to tear the hierarchy down.
-///
-/// **Nothing is left behind.** With the stack empty, `getCurrentUI()` answers `emptyStackUI` (`gui/ui/ui.cpp`) and
-/// `getRootUI()` reads only `numUIsOpen`. Main's `nullifyUIs()` instead keeps `lastUIBeforeNullifying`, which main's
-/// `getCurrentUI()` answers on an empty hierarchy.
+/// @brief Take every view down after an example let the dispatcher open the performance view: `nullifyUIs()`, as a
+///        load does, leaves only the load's window, with no host current.
 struct UiStackGuard {
 	UiStackGuard(const UiStackGuard&) = delete;
 	UiStackGuard& operator=(const UiStackGuard&) = delete;
@@ -494,16 +485,15 @@ struct GlobalGuestGuard {
 	}
 };
 
-/// @brief Open the menu at @p root on the global guest, with the guest **on `uiNavigationHierarchy`** as well as on its
-///        own scene stack -- so `getCurrentUI() == &shellHostUI`, the way production leaves it.
+/// @brief Open the menu at @p root on the global guest, the guest open over the root view -- the current host, the
+///        way production leaves it.
 ///
-/// The re-arm example needs it for the thing under test: the guard in `ShellHostUI::rearmTimer` is
-/// `getCurrentUI() != this`, so an example where the guest was never current could not tell a working guard from a
-/// broken one. `openUI(&shellHostUI)` is production's own call (`gui/ui/menu_entry.cpp`), and runs `opened()` itself.
+/// The re-arm example needs it for the thing under test: the guard in `ShellHostUI::rearmTimer` refuses unless the
+/// guest is the current host, so an example where the guest was never current could not tell a working guard from a
+/// broken one. `openGuest()` is production's own call (`gui/ui/menu_entry.cpp`), and runs `opened()` itself.
 ///
-/// @warning Seat a root UI first. `openUI` writes `uiNavigationHierarchy[numUIsOpen]` (`ui.cpp`), so with an empty
-///          hierarchy the guest lands at index 0 and becomes `getRootUI()`. Teardown is `UiStackGuard`'s
-///          `nullifyUIs()`, never `closeUI`; `GlobalGuestGuard` empties the guest's stack.
+/// @warning Seat a root view first. Teardown is `UiStackGuard`'s `nullifyUIs()`; `GlobalGuestGuard` empties the
+///          guest's stack.
 bool open_global_guest_on_ui_stack(const Node& root, spec::SongFixture& song) {
 	const bool song_root = &root == &nodes::root_song;
 	const MenuContext ctx = spec::ctx_of(*song.song, deluge::gui::menuViewOf(song_root ? nullptr : song.clip), 0, false,
@@ -512,7 +502,7 @@ bool open_global_guest_on_ui_stack(const Node& root, spec::SongFixture& song) {
 	(void)menu::assign_node_ids(kRoots);
 	menu_scene().open(root, ctx);
 	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(root)});
-	return openUI(&shellHostUI);
+	return deluge::gui::ui::openGuest();
 }
 
 /// @brief Leave `TimerName::UI_SPECIFIC` unset afterwards, whatever an example armed.
@@ -1100,14 +1090,14 @@ describe menu_action_dispatch("scenes::menu actions under the guest", $ {
 		menu_scene().open(nodes::stem_export, ctx);
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::stem_export)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		deluge::ui::test::root_input::tick(); // settle the first frame
 
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		shellHostUI.closeNow();
 
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(songs.clip_stem_exports).to_equal(1);
 		expect(menu_scene().state().walk.pending_action.engaged()).to_be_false();
 	});

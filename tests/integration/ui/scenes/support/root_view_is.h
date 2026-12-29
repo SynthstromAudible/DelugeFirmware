@@ -23,7 +23,7 @@ namespace deluge::ui::scenes::spec {
 
 /// @return Whether the root view is the current UI, showing the root scene of @p kind.
 [[nodiscard]] inline bool app_current_is(deluge::ports::view::RootKind kind) {
-	return getCurrentUI() == &deluge::gui::ui::shellRootView && app_root_is(kind);
+	return deluge::gui::ui::shellRuntime().currentHost() == &deluge::gui::ui::shellRootView && app_root_is(kind);
 }
 
 /// @return Whether @p ui is the root view, showing the root scene of @p kind.

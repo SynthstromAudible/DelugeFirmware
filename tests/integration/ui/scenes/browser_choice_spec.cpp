@@ -26,10 +26,8 @@
 /// (in `ui/scenes/menu/nodes/sample.cpp`) opens the scene and files `MenuWalkState::pending_scene`
 /// (`FileBrowserItem::on_focus`), so the browser is always **above** a `MenuScene` on the shell stack. Pushed alone,
 /// the stack would empty the moment the claim's completion closed it, and `ShellHostUI::timerCallback` would take
-/// its `closeGuest()` arm -- `closeUI` on a guest that is not
-/// on the legacy UI stack, i.e. the index `-1` read `openPerformanceView`'s doc in
-/// `gui/ui/shell_action_dispatch.cpp` describes. A rig that has to avoid a production path is a rig that is testing
-/// something else.
+/// its `closeGuest()` arm on a guest that was never opened. A rig that has to avoid a production path is a rig that is
+/// testing something else.
 ///
 /// @note The spec may include `gui/` (for the browser host and the guest); the library may not. Same
 ///       rule `sample_items_spec.cpp` and `browser_scene_spec.cpp` run under.
@@ -508,7 +506,7 @@ struct GuestRig {
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		return openUI(&shellHostUI);
+		return deluge::gui::ui::openGuest();
 	}
 
 	/// One tick of the shell, with the polls after it.
@@ -1391,7 +1389,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		expect(deluge::gui::ui::samplePreviewUIOpen()).to_be_false();
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1464,7 +1462,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1578,7 +1576,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1618,7 +1616,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::sample0_recorder)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
@@ -1652,7 +1650,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		deluge::ui::scenes::spec::stage({});
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}

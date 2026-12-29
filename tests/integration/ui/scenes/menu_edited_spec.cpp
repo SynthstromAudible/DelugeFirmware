@@ -93,7 +93,7 @@ bool open_on_guest(const menu::Node& node, const menu::MenuContext& ctx) {
 	menu_scene().open(node, ctx);
 	shellHostUI.setInitialScene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::gui::ui::openGuest()) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {

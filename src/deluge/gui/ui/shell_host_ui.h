@@ -38,7 +38,7 @@ namespace deluge::gui::ui {
 
 /// @brief The legacy `UI` that owns a whole `Shell` and renders it -- the *shell as guest*.
 ///
-/// `ShellHostUI` is registered and pushed like any other legacy UI (`openUI(&shellHostUI)`), and
+/// `ShellHostUI` opens over the root view (`deluge::gui::ui::openGuest`), and
 /// inside it a `Shell` runs its own scene stack over a `GuestSurfaceSet`. Legacy's render hooks are
 /// served out of the shell's surfaces; legacy's input hooks feed the shell's `InputLowering`; and
 /// `timerCallback` is the shell's tick -- see `@par The tick` below, which is also where the LEDs
@@ -96,11 +96,10 @@ namespace deluge::gui::ui {
 /// So a guest that asked for no wake is a guest that is frozen, however much legacy is feeding
 /// it -- which is why the ask is made again in every place legacy can cancel it, not only in `opened()`.
 ///
-/// The wake is the shared runtime's (`ShellRuntime::wakeAt`), and the ui pass runs it on `getCurrentUI()`. Legacy
-/// cancels it at three places -- `change_root`, `closeUI` and `openUI` (`gui/ui/ui.cpp`) -- all of
-/// them *before* the `opened()`/`focusRegained()` that follows, so asking from those two hooks is safe and is the only
-/// thing that makes the guest survive a UI opening and closing over it. The deadline's conversion into the scheduler's
-/// delay, and why its floor is 1 ms, are `app/rearm.h`'s.
+/// The wake is the shared runtime's (`ShellRuntime::wakeAt`), and the ui pass runs it on the current host. It is
+/// cancelled at three places -- `change_root`, `guestClosed` and `openGuest` (`gui/ui/ui.cpp`) -- each *before* the
+/// `opened()`/`focusRegained()` that follows, so asking from those two hooks is safe. The deadline's conversion into
+/// the scheduler's delay, and why its floor is 1 ms, are `app/rearm.h`'s.
 ///
 /// @par The LEDs: the ownership rule, in both directions
 ///
@@ -130,7 +129,7 @@ namespace deluge::gui::ui {
 ///    it marks the indicator handed over (`indicator_leds::handOverKnobIndicator`): legacy's next level
 ///    is written whatever it is, and that write tells the shell (`indicator_overwritten`) to send its
 ///    own indicator again the next time one is declared. `closeGuest()` clears both indicators before
-///    `close()`; see that function.
+///    `guestClosed`; see that function.
 ///
 /// @par The gold knobs are the scenes' `ModKnobs`
 ///
@@ -263,9 +262,9 @@ public:
 	///        SESSION). The same hand-back as the guest's own two close paths (`closeGuest`).
 	void closeNow() { closeGuest(); }
 
-	/// @brief Whether the guest is open over the root: the one UI the legacy stack holds above the shell's root view.
+	/// @brief Whether the guest is open over the root view.
 	[[nodiscard]] bool isOpen() const { return open_.load(std::memory_order_relaxed); }
-	/// @brief The legacy stack's record of the guest (`openUI`, `closeUI`, a root change, `nullifyUIs`).
+	/// @brief The record of the guest (`openGuest`, `guestClosed`, a root change, `nullifyUIs`).
 	void setOpen(bool open) { open_.store(open, std::memory_order_relaxed); }
 
 	/// @brief Mark this visit as one `main` runs with no editor open: the drum creator's browser or take, opened
@@ -323,16 +322,15 @@ private:
 	///        from outside a tick.
 	void armTickSoon();
 
-	/// @brief Hand the knob indicator rings back to legacy and `close()` this UI.
+	/// @brief Hand the knob indicators back to legacy and close this guest (`guestClosed`).
 	///
 	/// The body both of the guest's close paths share: `exitUI()`'s long-press Back, and
 	/// `timerCallback()`'s "the shell's stack emptied during the tick", which is what a *short* Back
 	/// at the menu's root produces (`MenuScene`'s `Action::Kind::Remove`,
-	/// `MenuScene::handle_event`'s Back arm, `ui/scenes/menu/menu_scene.cpp`). Neither the ring hand-back nor the close
-	/// may be skipped on either path; see the definition for why the order between them is fixed.
+	/// `MenuScene::handle_event`'s Back arm, `ui/scenes/menu/menu_scene.cpp`). Neither the indicator hand-back nor the
+	/// close may be skipped on either path; see the definition for why the order between them is fixed.
 	///
-	/// Asks for no wake: `close()` is `closeUI(this)`, which cancels the wake itself (`gui/ui/ui.cpp`). Callers must
-	/// not ask after it.
+	/// Asks for no wake: `guestClosed` cancels the wake itself. Callers must not ask after it.
 	void closeGuest();
 	/// @brief Empty the stack down to the root scene of the root view that is still the root
 	/// (`ShellRuntime::rootHost`),
@@ -408,8 +406,8 @@ private:
 
 /// @brief The one guest, named the way legacy names its UIs (`extern SessionView sessionView;`).
 ///
-/// Constructed over `deluge::ui::scenes::scene_registry()`. The menu entry points push it with
-/// `openUI(&shellHostUI)`.
+/// Constructed over `deluge::ui::scenes::scene_registry()`. The menu entry points open it with
+/// `deluge::gui::ui::openGuest()`.
 extern deluge::gui::ui::ShellHostUI shellHostUI;
 
 namespace deluge::gui::ui {

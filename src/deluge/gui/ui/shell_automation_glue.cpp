@@ -29,7 +29,7 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h" // getRootUI, rootUIIsClipMinderScreen, uiNeedsRendering
+#include "gui/ui/ui.h" // root_view_if, uiNeedsRendering
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "gui/views/instrument_clip_root.h"

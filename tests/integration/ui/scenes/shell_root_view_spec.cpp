@@ -224,7 +224,7 @@ bool open_menu_over(Rig& r) {
 	    menu::nodes::root_song,
 	    deluge::ui::scenes::spec::ctx_of(*r.f.song, deluge::gui::menuViewOf(r.f.clip), 0, false, false, false, false));
 	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::root_song)});
-	return openUI(&shellHostUI);
+	return deluge::gui::ui::openGuest();
 }
 
 deluge::ui::shell::SceneStack& stack() {
@@ -270,7 +270,7 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		Rig r;
 		expect(open_root(r)).to_be_true();
 		expect(open_menu_over(r)).to_be_true();
-		expect(getCurrentUI() == &shellHostUI).to_equal(true);
+		expect(shellHostUI.isOpen()).to_be_true();
 		expect(stack().depth()).to_equal(size_t{2});
 		expect(stack().root()->kind()).to_equal(deluge::ui::scenes::audio_clip::kAudioClipSceneKind);
 		expect(stack().top().kind()).to_equal(menu::kMenuSceneKind);
@@ -287,7 +287,7 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(open_menu_over(r)).to_be_true();
 		// A long BACK takes the menu off; nothing above the root takes input any more.
 		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_equal(false);
+		expect(shellHostUI.isOpen()).to_equal(false);
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(stack().top().kind()).to_equal(deluge::ui::scenes::audio_clip::kAudioClipSceneKind);
 	});
@@ -640,7 +640,7 @@ bool open_menu_over_keyboard(deluge::ui::test::keyboard::Rig& r) {
 	    menu::nodes::root_song,
 	    deluge::ui::scenes::spec::ctx_of(*r.f.song, deluge::gui::menuViewOf(r.f.clip), 0, false, false, false, false));
 	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(menu::nodes::root_song)});
-	return openUI(&shellHostUI);
+	return deluge::gui::ui::openGuest();
 }
 
 describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scene", $ {
@@ -757,7 +757,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		deluge::ui::test::root_input::tick();
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		deluge::ui::test::root_input::tick();
-		expect(isUIOpen(&shellHostUI)).to_be_true();
+		expect(shellHostUI.isOpen()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		// What the pads show under the menu: the menu owns none, so the root view's copy of the shell's grid.
 		Color before[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
@@ -834,7 +834,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 			expect(open_menu_over_keyboard(r)).to_be_true();
 			expect(shellRuntime().shell().stack().push(SceneId{deluge::ui::scenes::slicing::kSlicerSceneKind, 0}))
 			    .to_be_true();
-			expect(getCurrentUI() == &shellHostUI).to_equal(true);
+			expect(shellHostUI.isOpen()).to_be_true();
 			// Region mode: every pad but the audition column, so (3, 3) is the slicer's.
 			expect(shellRuntime().shell().stack().input_top().grid_pad_claim()
 			       == deluge::ui::shell::GridPadClaim::AllButAudition)
@@ -1099,7 +1099,7 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		audition_pad(2, true);
 		expect(static_cast<int>(auditioned_count())).to_equal(1);
 		expect(deluge::gui::ui::openShellNoteRowEditor(r.f.clip, false)).to_be_true();
-		expect(getCurrentUI()).to_equal(&shellHostUI);
+		expect(shellHostUI.isOpen()).to_be_true();
 		audition_pad(2, false);
 		expect(static_cast<int>(auditioned_count())).to_equal(1);
 		expect(shellRuntime().shell().live_pad_open(kDisplayWidth + 1, 2, false)).to_be_false();

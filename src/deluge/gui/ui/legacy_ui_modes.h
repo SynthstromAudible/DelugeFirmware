@@ -46,8 +46,7 @@ void send_play_target();
 void end_save_load_hold();
 /// @brief A held SAVE used up: SAVE's LED off.
 void end_save_hold();
-/// @return Whether the current UI is a clip screen (`getCurrentUI()->toClipMinder()`): an audition names its note
-///         only over one.
+/// @return Whether the root view takes input and is a clip screen: an audition names its note only over one.
 [[nodiscard]] bool clip_minder_current();
 /// @return Whether the current UI is the instrument clip view itself, no screen over it: the drum creator opens only
 ///         then.

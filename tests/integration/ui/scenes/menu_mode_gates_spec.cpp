@@ -103,7 +103,7 @@ bool open_settings_node(spec::SongFixture& fx, const menu::Node& node) {
 	menu_scene().open(node, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
 	shellHostUI.setInitialScene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(node)});
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::gui::ui::openGuest()) {
 		return false;
 	}
 	deluge::ui::test::root_input::tick();
@@ -212,7 +212,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 		                                                       menu::node_id(nodes::source0_transpose)});
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		const auto pos = [] { return menu_scene().state().decimal_pos; };
 		const auto edit = [] { return menu_scene().state().edit_int; };
@@ -258,7 +258,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 			shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return openUI(&shellHostUI);
+			return deluge::gui::ui::openGuest();
 		};
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
@@ -266,7 +266,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		// A turn, then the long-press close before any tick routes it.
 		deluge::ui::test::root_input::horizontal(1);
 		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
@@ -284,14 +284,14 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 		                                                       menu::node_id(nodes::source0_transpose)});
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		expect(static_cast<int>(menu_scene().state().decimal_pos)).to_equal(2); // a turn steps one semitone
 		auto* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*fx.instrument))->sound;
 		const int32_t before = sound->config().sources[0].transpose;
 		deluge::ui::test::root_input::select(1);
 		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(sound->config().sources[0].transpose).to_equal(before + 1);
 	});
 
@@ -308,7 +308,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		expect(static_cast<int>(before)).to_equal(FlashStorage::kShortcutsVersion3);
 		deluge::ui::test::root_input::select(-1); // to V1
 		(void)shellHostUI.exitUI();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		// The turn writes flash byte 60, which the menu tables select on and the close then saves.
 		expect(static_cast<int>(FlashStorage::shortcutsVersion)).to_equal(FlashStorage::kShortcutsVersion1);
 		expect(spec::shortcut_layout()).to_equal(deluge::project::ShortcutsVersion::V1);
@@ -324,7 +324,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		(void)menu::assign_node_ids(nodes::kAllRoots);
 		menu_scene().open(nodes::sound_root, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 		shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, 0});
-		expect(openUI(&shellHostUI)).to_be_true();
+		expect(deluge::gui::ui::openGuest()).to_be_true();
 		deluge::ui::test::root_input::tick();
 		static int closes = 0;
 		closes = 0;
@@ -341,7 +341,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
 		deluge::gui::ui::ShellHostUI::setCloseHook(saved);
 		expect(closes).to_equal(1);
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kInstrumentClip)).to_be_true();
 	});
 
@@ -356,7 +356,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 			shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return openUI(&shellHostUI);
+			return deluge::gui::ui::openGuest();
 		};
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
@@ -388,7 +388,7 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 			menu_scene().open(nodes::source0_transpose, spec::menu_context_at(fx, menu::MenuContext::Root::Sound));
 			shellHostUI.setInitialScene(deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp,
 			                                                       menu::node_id(nodes::source0_transpose)});
-			return openUI(&shellHostUI);
+			return deluge::gui::ui::openGuest();
 		};
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();

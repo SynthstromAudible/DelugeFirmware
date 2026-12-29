@@ -267,8 +267,8 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 /// @brief The current UI's letter (`ui_letter`), where a scene the shared shell holds over a root view (the settings
 ///        menu SHIFT + SELECT opens there) is the guest legacy opened for it.
 [[nodiscard]] inline char current_ui_letter() {
-	UI* const ui = getCurrentUI();
-	if (ui != nullptr && ui == getRootUI()
+	UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
+	if (ui != nullptr && ui == deluge::gui::ui::shellRuntime().rootHost()
 	    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
 		return 'm';
 	}
@@ -358,8 +358,8 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 		mode |= uint32_t{1} << static_cast<uint8_t>(deluge::ui::shell::Gesture::Count);
 	}
 	return std::format("presses={} held={:02x} sel={} drum={} mode={:x} root={} ui={} auto={} clip={}", session.count(),
-	                   held, deluge::ports::note_edit::selected_y().value_or(0), drum, mode, ui_letter(getRootUI()),
-	                   current_ui_letter(), editor, current);
+	                   held, deluge::ports::note_edit::selected_y().value_or(0), drum, mode,
+	                   ui_letter(deluge::gui::ui::shellRuntime().rootHost()), current_ui_letter(), editor, current);
 }
 
 /// @brief A transition image's margined rows 0-9 (the eight screen rows and the off-screen row on either side), one a
@@ -616,10 +616,12 @@ inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 	return deluge::gui::ui::ShellRuntime::wakeSample();
 }
 
-/// @brief The shell's wake, run as the ui pass runs it once due: the current UI's tick.
+/// @brief The shell's wake, run as the ui pass runs it once due: the current host's tick; none between songs.
 inline void run_wake() {
 	deluge::gui::ui::ShellRuntime::cancelWake();
-	(void)getCurrentUI()->timerCallback();
+	if (::UI* const host = deluge::gui::ui::shellRuntime().currentHost(); host != nullptr) {
+		(void)host->timerCallback();
+	}
 }
 
 /// @brief Every wake due by @p now run in the order they fall due, each at its own time, as the device's ui pass would
@@ -791,8 +793,8 @@ public:
 		settle();
 		finish_clip_slides();
 		diff::Frame out;
-		UI* const ui = getCurrentUI();
-		RootUI* const root = getRootUI();
+		UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
+		::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
 		if (deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kArranger)) {
 			// The whole-screen render the frame is read through, which the arranger's root hears of, then its
 			// shell's frame drawn.
@@ -913,7 +915,7 @@ private:
 		}
 		scene.finish_slides();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		UI* const ui = getCurrentUI();
+		UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
 		if (shell_drawn(ui)) {
 			(void)ui->timerCallback();
 		}
@@ -925,14 +927,15 @@ private:
 	void settle() {
 		for (int32_t i = 0; i < 4; ++i) {
 			follow_cursor_setting();
-			UI* const ui = getCurrentUI();
+			UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)) {
 				(void)ui->timerCallback();
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.
-			if (getCurrentUI() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
+			if (deluge::gui::ui::shellRuntime().currentHost() == ui
+			    && deluge::ui::scenes::spec::app_root_kind() == root) {
 				break;
 			}
 		}

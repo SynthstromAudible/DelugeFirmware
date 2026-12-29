@@ -8,7 +8,7 @@
 /// pad rows 0 to 2.
 
 #include "board_layout.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
 #include "gui/views/automation_root.h"
@@ -140,7 +140,7 @@ int32_t learning_kind() {
 
 /// @brief The scene the guest shows on top, or none when the guest is not open.
 std::string guest_top() {
-	if (!isUIOpen(&shellHostUI)) {
+	if (!shellHostUI.isOpen()) {
 		return "closed";
 	}
 	const auto kind = shellHostUI.shell().stack().input_top().kind();
@@ -551,7 +551,7 @@ describe clip_commands_group("scenes::bind ClipCommands, the host's port over th
 		// the velocity shortcut takes the held audition into the automation view's note editor
 		run.begin({Step::pad(kAudition, kRow, true), Step::turn(EncoderRole::Tempo, 1),
 		           Step::pad(kShortcutX, kShortcutY, true), Step::pad(kShortcutX, kShortcutY, false)});
-		expect(ne::ui_letter(getRootUI())).to_equal('t');
+		expect(ne::ui_letter(deluge::gui::ui::shellRuntime().rootHost())).to_equal('t');
 		expect(automation_in_note_editor()).to_be_true();
 		run.feed({Step::pad(kAudition, kRow, false)});
 

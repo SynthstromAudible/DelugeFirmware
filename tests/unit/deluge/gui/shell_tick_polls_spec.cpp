@@ -212,7 +212,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 
 	it("polls on the tick that closes the guest, which returns before the re-arm", _ {
 		// `timerCallback`'s close arm `return`s: it does not fall through to `rearmTimer`, because
-		// `closeUI` unsets `TimerName::UI_SPECIFIC` itself. So "after the tick and before the
+		// `guestClosed` unsets `TimerName::UI_SPECIFIC` itself. So "after the tick and before the
 		// re-arm" is satisfied by two different lines, and only one of them is on every path. A record filed earlier
 		// in this same tick and left in the outbox would sit there until the guest was next opened and ticked.
 		Rig r;

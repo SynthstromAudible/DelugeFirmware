@@ -102,7 +102,7 @@ std::string pads_text() {
 	if (deluge::ui::scenes::services::clip_transition().running()) {
 		deluge::gui::ui::shellRuntime().copyGrid(0xFFFFFFFFu, pads, 0, kDisplayWidth + kSideBarWidth);
 	}
-	else if (RootUI* const root = getRootUI(); root != nullptr) {
+	else if (::UI* const root = deluge::gui::ui::shellRuntime().rootHost(); root != nullptr) {
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
 		(void)root->renderMainPads(0xFFFFFFFFu, pads, occupancy, true);
 		(void)root->renderSidebar(0xFFFFFFFFu, pads, occupancy);
@@ -152,7 +152,7 @@ struct Walk {
 				last = now;
 			}
 		}
-		const UI* const root = getRootUI();
+		const UI* const root = deluge::gui::ui::shellRuntime().rootHost();
 		const char* const root_name =
 		    deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)    ? "session"
 			: deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kKeyboard) ? "keyboard"

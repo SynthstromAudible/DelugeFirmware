@@ -122,7 +122,7 @@ using deluge::ui::shell::ButtonId;
 ///        reads as legacy's arranger's hold mode), and the song's current clip by
 ///        session index (`-1` for none or one outside the session).
 inline std::string view_digest() {
-	const RootUI* root = getRootUI();
+	const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
 	char r = '?';
 	if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)) {
 		r = 's';
@@ -213,7 +213,7 @@ inline std::string legacy_leds() {
 		// out.
 		const bool view_led =
 		    button && (*button == ButtonId::AffectEntire || *button == ButtonId::Session || *button == ButtonId::Clip)
-		    && getCurrentUI() != &shellHostUI;
+		    && !shellHostUI.isOpen();
 		const bool blinking = indicator_leds::getLedBlinkerIndex(led) != 255
 		                      || ((g_digest_shell_blinks || view_led) && button
 		                          && deluge::gui::ui::shellRuntime().shell().led_blinking(
@@ -748,7 +748,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		if (stack.depth() > 1 || getCurrentUI() != &root) {
+		if (stack.depth() > 1 || deluge::gui::ui::shellRuntime().currentHost() != &root) {
 			out.oled = kUiOverView;
 			out.pads = {};
 		}

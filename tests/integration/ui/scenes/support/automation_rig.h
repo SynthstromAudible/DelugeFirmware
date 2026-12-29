@@ -44,7 +44,6 @@
 #include "board_config.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
 #include "gui/views/arranger_root.h"
 #include "gui/views/automation_root.h"
 #include "hid/led/indicator_leds.h"
@@ -553,8 +552,9 @@ public:
 			out.pads = {};
 		}
 		ViewState v{.arrangement = automation_on_arranger_view(),
-		            .root = ne::ui_letter(getRootUI()),
-		            .current = shell_over ? ne::ui_letter(&shellHostUI) : ne::ui_letter(getCurrentUI()),
+		            .root = ne::ui_letter(deluge::gui::ui::shellRuntime().rootHost()),
+		            .current = shell_over ? ne::ui_letter(&shellHostUI)
+		                                  : ne::ui_letter(deluge::gui::ui::shellRuntime().currentHost()),
 		            .interpolation = scene().interpolation(),
 		            .pad_selection = scene().pad_selection_mode(),
 		            .menu_view = automation_on_menu_view()};

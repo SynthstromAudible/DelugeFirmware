@@ -284,10 +284,10 @@ public:
 	void feed(const diff::Step& s, uint32_t at_ms) override { inner_.feed(s, at_ms); }
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
-		if (getRootUI() != nullptr) {
+		if (deluge::gui::ui::shellRuntime().rootHost() != nullptr) {
 			// The main loop runs the root's graphics routine before it renders, the clock brought to the frame first.
 			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
-			getRootUI()->graphicsRoutine();
+			deluge::gui::ui::shellRuntime().rootHost()->graphicsRoutine();
 		}
 		// A row collapse draws a step on the shell's refresh; legacy's side draws one at every frame read, so the step
 		// due at this read is drawn

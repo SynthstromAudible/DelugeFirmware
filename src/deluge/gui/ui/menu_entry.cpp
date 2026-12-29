@@ -255,7 +255,7 @@ bool openGuest(const menu::Node& root, const menu::MenuContext& ctx, uint16_t ar
 	// `setup()` cancels whatever popup legacy's display holds once it has found its item: a drum name an audition
 	// left up does not stay over the menu.
 	deluge::base::notify::notice_cancel_popup();
-	return openUI(&shellHostUI);
+	return deluge::gui::ui::openGuest();
 }
 
 /// @brief `MenuScene::KitGlobalShortcutFn`: while the latch is set, the kit's own effects resolved now, as legacy's

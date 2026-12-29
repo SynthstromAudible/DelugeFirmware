@@ -123,11 +123,7 @@ void Screensaver::timerEvent() {
 	// `shell::Screensaver` advances only when the shell ticks, and the shell ticks only while
 	// `shellHostUI` is open (`ShellHostUI::tickShell`), so the collision is live whenever it is.
 	//
-	// **The guest owns the panel while it is the current UI, so its own service owns the idle
-	// policy there.** The condition is `getCurrentUI()`, not "the guest exists" and not "the guest
-	// is anywhere in the hierarchy": with a legacy UI open *over* the guest, that UI owns the panel
-	// and the shell is not ticking at all (`openUI` in `gui/ui/ui.cpp` cancels the shell's wake), so
-	// this class is the only screensaver there and must keep running.
+	// **The guest owns the panel while it is open, so its own service owns the idle policy there.**
 	//
 	// **Re-armed, not disarmed**, and woken first -- the same three lines the inhibitor arm below
 	// uses, in the same order, and for the same reason: a silent `return` would leave

@@ -44,10 +44,10 @@ UI::UI() {
 }
 
 void UI::graphicsRoutine() {
-	RootUI* rootUI = getRootUI();
+	::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
 	// A root that is the current UI and keeps this base has no view underneath to run.
-	if (rootUI != nullptr && static_cast<UI*>(rootUI) != this && canSeeViewUnderneath()) {
-		rootUI->graphicsRoutine();
+	if (root != nullptr && root != this && canSeeViewUnderneath()) {
+		root->graphicsRoutine();
 	}
 }
 
@@ -55,38 +55,13 @@ void UI::displayOrLanguageChanged() {
 	renderUIsForOled();
 }
 
-void UI::close() {
-	closeUI(this);
-}
-
 namespace {
-/// @brief What getCurrentUI() reports while the UI stack is empty: a UI that acts on nothing.
-///
-/// The stack is empty while a song load or a song clear has taken every UI down, until the incoming song's root UI is
-/// set. The UIs that were open belong to the outgoing song, which the load frees before it puts a UI back, so none of
-/// them may be handed input, timers or rendering. Callers that only ask what the current UI is find no match here;
-/// callers that act on it act on this, which does nothing -- except the mod encoders and mod buttons, which go to the
-/// view as every UI's do by default: the view keeps the playing song's sound under the knobs until the swap, and the
-/// swap's interaction side lets go of it (deluge::playback::songSwappedOut()).
-class EmptyStackUI final : public UI {
-public:
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas&) override {}
-	UIType getUIType() override { return UIType::NONE; }
-};
-
-EmptyStackUI emptyStackUI;
-
 /// @brief The legacy UIs over the shell's stack, bottom first: the view that hosts the shell's root scene, then the
 ///        guest while it is open over it. The shell's stack is the one record of the root; the guest's own flag is the
 ///        record of the guest.
 struct Layers {
 	std::array<UI*, 2> at{};
 	int32_t n = 0;
-
-	[[nodiscard]] UI* top() const { return n > 0 ? at[n - 1] : nullptr; }
-	[[nodiscard]] RootUI* root() const {
-		return n > 0 && at[0] == &deluge::gui::ui::shellRootView ? &deluge::gui::ui::shellRootView : nullptr;
-	}
 };
 
 /// @return The kind of the app's root scene; none with no root scene up.
@@ -153,7 +128,7 @@ bool change_root(deluge::ports::view::RootKind kind) {
 }
 
 RootUI* root_view_if(deluge::ports::view::RootKind kind) {
-	return app_root_kind() == kind ? getRootUI() : nullptr;
+	return app_root_kind() == kind ? &deluge::gui::ui::shellRootView : nullptr;
 }
 
 void seat_root(deluge::ports::view::RootKind kind) {
@@ -163,20 +138,6 @@ void seat_root(deluge::ports::view::RootKind kind) {
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
 	PadLEDs::reassessGreyout();
-}
-
-bool uiStackEmpty() {
-	return layers().n == 0;
-}
-
-UI* getCurrentUI() {
-	UI* const top = layers().top();
-	return top != nullptr ? top : &emptyStackUI;
-}
-
-// Null while waiting to swap songs, so check for this anytime you're gonna call a function on the result!
-RootUI* getRootUI() {
-	return layers().root();
 }
 
 void seat_root_beneath(deluge::ports::view::RootKind kind) {
@@ -190,21 +151,21 @@ void open_root_beneath(deluge::ports::view::RootKind kind) {
 	deluge::gui::ui::shellRootView.openInBackground(kind);
 }
 
-// Only the guest closes over the root: the root itself, or a UI not open, is left as it is.
-void closeUI(UI* uiToClose) {
-	const Layers before = layers();
-	if (uiToClose != &shellHostUI || !shellHostUI.isOpen() || before.root() == nullptr) {
+namespace deluge::gui::ui {
+
+void guestClosed(::UI& guest) {
+	RootUI* const root = app_root_kind() ? &shellRootView : nullptr;
+	if (!shellHostUI.isOpen() || root == nullptr) {
 		return;
 	}
-	bool redrawMainPads = uiToClose->renderMainPads();
-	bool redrawSidebar = uiToClose->renderSidebar();
+	bool redrawMainPads = guest.renderMainPads();
+	bool redrawSidebar = guest.renderSidebar();
 
 	shellHostUI.setOpen(false);
-	deluge::gui::ui::send_engine_decisions();
+	send_engine_decisions();
 
-	deluge::gui::ui::ShellRuntime::cancelWake();
+	ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
-	RootUI* const root = before.root();
 	root->focusRegained();
 	renderUIsForOled();
 
@@ -224,30 +185,29 @@ void closeUI(UI* uiToClose) {
 	}
 }
 
-// Only the guest opens over the root; it is on the stack while it opens, as what it wakes reads it current.
-bool openUI(UI* newUI) {
-	newUI = newUI->getUI();
-	UI* const oldUI = getCurrentUI();
-	const bool guest = newUI == &shellHostUI;
-	if (guest) {
-		shellHostUI.setOpen(true);
-	}
-	deluge::gui::ui::send_engine_decisions();
+// The guest is open while it opens, as what it wakes reads it current.
+bool openGuest() {
+	const bool wasOpen = shellHostUI.isOpen();
+	shellHostUI.setOpen(true);
+	send_engine_decisions();
 
-	deluge::gui::ui::ShellRuntime::cancelWake();
+	ShellRuntime::cancelWake();
 	PadLEDs::reassessGreyout();
-	const bool success = guest && newUI->opened();
+	const bool success = shellHostUI.opened();
 
 	if (!success) {
-		shellHostUI.setOpen(oldUI == &shellHostUI);
-		deluge::gui::ui::send_engine_decisions();
+		shellHostUI.setOpen(wasOpen);
+		send_engine_decisions();
 		PadLEDs::reassessGreyout();
-		oldUI->focusRegained(); // Or maybe we should instead let the caller deal with this failure, and call this if
-		                        // they wish?
+		if (::UI* const current = shellRuntime().currentHost(); current != nullptr) {
+			current->focusRegained();
+		}
 	}
 	renderUIsForOled();
 	return success;
 }
+
+} // namespace deluge::gui::ui
 
 void refreshTripletsLed() {
 	if (deluge::ports::view::root_takes_input() && deluge::gui::ui::rootIsTimelineView()) {
@@ -256,10 +216,6 @@ void refreshTripletsLed() {
 	}
 }
 
-bool isUIOpen(UI* ui) {
-	const Layers l = layers();
-	return std::ranges::find(l.at.begin(), l.at.begin() + l.n, ui) != l.at.begin() + l.n;
-}
 bool doesOLEDNeedRendering = false;
 
 namespace {
@@ -333,13 +289,13 @@ void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
 }
 
 void rootNeedsRendering(uint32_t whichMainRows, uint32_t whichSideRows) {
-	if (RootUI* const root = layers().root(); root != nullptr) {
+	if (::UI* const root = deluge::gui::ui::shellRuntime().rootHost(); root != nullptr) {
 		uiNeedsRendering(root, whichMainRows, whichSideRows);
 	}
 }
 
 void topNeedsRendering(uint32_t whichMainRows, uint32_t whichSideRows) {
-	if (UI* const top = layers().top(); top != nullptr) {
+	if (::UI* const top = deluge::gui::ui::shellRuntime().currentHost(); top != nullptr) {
 		uiNeedsRendering(top, whichMainRows, whichSideRows);
 	}
 }

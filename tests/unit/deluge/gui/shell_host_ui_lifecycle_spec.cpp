@@ -160,7 +160,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(r.base.exits).to_equal(1);
-		// `closeUI(this)`, the same thing `RenameUI::exitUI` and `SampleMarkerEditor::exitUI` do
+		// The guest closes (`guestClosed`), as `RenameUI::exitUI` and `SampleMarkerEditor::exitUI` close themselves
 		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`,
 		// `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the same thing `SoundEditor::exitCompletely`
 		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped: neither reader of
@@ -217,7 +217,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
 		expect(fakelegacyui::closed[0]).to_equal(static_cast<::UI*>(&r.guest));
-		// And no re-arm on the close path: `closeUI` unsets `TimerName::UI_SPECIFIC` itself
+		// And no re-arm on the close path: `guestClosed` unsets `TimerName::UI_SPECIFIC` itself
 		// (`gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
 		// either be undone one line later or deliver this guest's `timerCallback` to that UI
 		// (`gui/ui_timer_manager.cpp`).
@@ -251,7 +251,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 		// **What this proves, precisely: non-override.** The fake replaces `UI::graphicsRoutine`'s
 		// body with a counter (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`), because the real body needs
-		// `getRootUI()` and a legacy view tree this suite does not build -- so reaching the counter
+		// the root host and a legacy view tree this suite does not build -- so reaching the counter
 		// says the call landed on the base, and says nothing about a root view animating. That the
 		// base's real body then runs the root's animation while `canSeeViewUnderneath()` is a claim
 		// about `UI::graphicsRoutine` (`gui/ui/ui.cpp`), read, not driven here. The example's job is the half that can
@@ -284,7 +284,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(fakelegacy::oled_marked()).to_be_true();
 	});
 
-	// ---- the close paths: what runs before close(), and the services each open installs ---------
+	// ---- the close paths: what runs before guestClosed, and the services each open installs ---------
 
 	it("installs the three services on every open, not only the first", _ {
 		// `wireShellGuestServices()` is what `Shell::set_services` is called from. This suite never builds the `deluge_ui_scenes` closure,
@@ -301,7 +301,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.open()).to_be_true();
 		expect(fakelegacyui::service_wirings).to_equal(2);
 
-		// A refused open does not wire: `openUI` rolls the hierarchy back on `false`
+		// A refused open does not wire: `openGuest` puts the open flag back on `false`
 		// (`gui/ui/ui.cpp`), so there is no guest to serve.
 		Rig refused;
 		expect(fakelegacyui::service_wirings).to_equal(0); // the Rig ctor reset the counter
@@ -357,7 +357,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(fakelegacyui::knob_indicator_clears).to_equal(0);
 		expect(fakelegacyui::closed.empty()).to_be_true();
 
-		// The close path: cleared, exactly once, and **before** `close()` -- `closeUI` hands focus
+		// The close path: cleared, exactly once, and **before** `close()` -- `guestClosed` hands focus
 		// to the UI beneath on the same call (`gui/ui/ui.cpp`) and that is what re-fills the
 		// rings, so a clear after it would blank rings nothing then refreshes.
 		expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
@@ -366,8 +366,8 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(fakelegacyui::knob_clear_saw_close).to_be_false();
 	});
 
-	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before "
-	   "close()", _ {
+	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before the "
+	   "guest closes", _ {
 		// `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) runs before
 		// its
 		// `close()`; `closeGuest` is the body of both of the guest's close paths, so both

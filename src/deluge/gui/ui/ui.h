@@ -104,7 +104,6 @@ public:
 	// called when back is held, used to exit menus or similar full screen views completely
 	/// returns whether a UI exited
 	virtual ActionResult exitUI() { return ActionResult::DEALT_WITH; };
-	void close();
 
 	virtual void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) = 0;
 	bool oledShowsUIUnderneath;
@@ -134,29 +133,14 @@ protected:
 
 // UIs
 
-/// @brief True while a song load or a song clear has taken every UI down (nullifyUIs()), until the incoming song's
-///        root UI is set -- and at boot, before the first root UI is set.
-///
-/// Input dispatchers ask this to route the gestures the load itself answers -- arming its swap, and the armed swap's
-/// loop count -- to the load rather than to getCurrentUI().
-bool uiStackEmpty();
-
-/// @brief The UI on top of the stack.
-///
-/// Never null. While uiStackEmpty(), it is a UI that acts on nothing: the UIs that were open belong to the song being
-/// replaced, which may already be freed. It compares unequal to every real UI, reports no clip minder, timeline view
-/// or view underneath, and drops input, timers and rendering, except the mod encoders and mod buttons, which go
-/// to the view.
-UI* getCurrentUI();
-/// @brief The view that hosts the shell's root scene; null with no root scene up (between songs).
-RootUI* getRootUI();
-/// @brief Close the guest (`shellHostUI`) over the root: the root's focus comes back. Nothing for any other UI.
-void closeUI(UI* ui);
-/// @brief Open the guest (`shellHostUI`) over the root.
-/// @return Whether it opened; false for any other UI, which the stack does not hold.
-bool openUI(UI* newUI);
-/// @brief Whether @p ui is the root view or the open guest.
-bool isUIOpen(UI* ui);
+namespace deluge::gui::ui {
+/// @brief Open the guest (`shellHostUI`) over the root view.
+/// @return Whether it opened; on a refusal whatever was current before takes focus again.
+bool openGuest();
+/// @brief The guest (@p guest) has left the root view: the root's focus comes back and the pads it drew over are
+///        drawn again. The last step of the guest's close (`ShellHostUI::closeGuest`).
+void guestClosed(::UI& guest);
+} // namespace deluge::gui::ui
 /// @brief The TRIPLETS LED as the root view shows it, while it takes input and is one of `main`'s timeline views;
 ///        nothing otherwise.
 void refreshTripletsLed();

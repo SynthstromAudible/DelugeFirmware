@@ -9,7 +9,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
@@ -284,7 +283,7 @@ describe preview_scope("a preview scope", ${
 	it("opens its own steps over the view, and no other kind", _ {
 		SynthRig r;
 		BrowserUp browser;
-		expect(getCurrentUI()).to_equal(static_cast<UI*>(&shellHostUI));
+		expect(shellHostUI.isOpen()).to_be_true();
 		deluge::edits::PreviewScope scope;
 		scope.open(ActionType::TRACK_EDIT);
 		expect(actionLogger.may_open_step(ActionType::TRACK_EDIT, false)).to_be_true();

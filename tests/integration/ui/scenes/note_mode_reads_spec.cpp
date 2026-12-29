@@ -4,9 +4,9 @@
 ///
 /// **Everything real.** A real `Song`/clip (`support/song_fixture.h`), the clip's real root
 /// (the instrument clip root view), the real `MenuScene` on the GLOBAL guest's stack, and the guest itself opened over
-/// the clip's root with `openUI` -- production's shape, which is what makes `ActionLogger::getNewAction`'s current-UI
-/// gate a real question. No recorder: the forwarded handlers run for real. Without that, every navigation-record
-/// example below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
+/// the clip's root with `openGuest` -- production's shape, which is what makes `ActionLogger::getNewAction`'s
+/// current-UI gate a real question. No recorder: the forwarded handlers run for real. Without that, every
+/// navigation-record example below would dereference `soundEditor`'s null record or run legacy's `exitCompletely`.
 ///
 /// **What is pinned:** `note_edit::note_editor_open()`/`note_row_editor_open()` per root, closed and open; the menu's
 /// own answers to the handlers (`MenuScene::go_up_one_level`, `toggle_note_param_menu`, `read_value_again`) observed
@@ -48,7 +48,7 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/ui/ui.h"            // openUI
+#include "gui/ui/ui.h"            // openGuest
 #include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"

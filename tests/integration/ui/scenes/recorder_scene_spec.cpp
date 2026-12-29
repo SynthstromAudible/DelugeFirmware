@@ -724,7 +724,7 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			}
 		}
 		expect(recorder_scene().last_enter_refused()).to_be_true();
-		expect(isUIOpen(&shellHostUI)).to_be_true();
+		expect(shellHostUI.isOpen()).to_be_true();
 		expect(menu_scene().state().depth).to_equal(0);
 		expect(menu_scene().state().path[0]).to_equal(&menu::nodes::file0_selector);
 		// The leaf's hook asked for the browser, which the menu's next render pushes.
@@ -792,10 +792,10 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(recorder_scene().last_enter_refused()).to_be_false();
 		// The take ends from outside (its `on_exit` ends it and keeps its file); the menu resumes and goes up, out.
 		(void)shellHostUI.shell().stack().remove(kRecorderSceneKind);
-		for (int32_t i = 0; i < 8 && isUIOpen(&shellHostUI); i++) {
+		for (int32_t i = 0; i < 8 && shellHostUI.isOpen(); i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(menu_scene().state().path[0]).not_().to_equal(&menu::nodes::file0_selector);
 		nullifyUIs();
 	});
@@ -896,12 +896,12 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 			expect(deluge::gui::ui::openMenu(k.song.clip, 0, false, false, false, false,
 			                                      deluge::gui::ui::MenuNode::Osc0Recorder))
 			    .to_be_true();
-			for (int32_t i = 0; i < 8 && isUIOpen(&shellHostUI); i++) {
+			for (int32_t i = 0; i < 8 && shellHostUI.isOpen(); i++) {
 				deluge::ui::test::root_input::tick();
 			}
 		}
 		expect(recorder_scene().last_enter_refused()).to_be_true();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		nullifyUIs();
 	});
 

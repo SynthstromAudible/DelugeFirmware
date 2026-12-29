@@ -81,7 +81,7 @@ std::size_t context_menus() {
 
 /// @return Whether the guest is up with the context menu on top showing @p id.
 bool showing(cm::DescriptorId id) {
-	return isUIOpen(&shellHostUI) && shellHostUI.shell().stack().depth() > 0
+	return shellHostUI.isOpen() && shellHostUI.shell().stack().depth() > 0
 	       && shellHostUI.shell().stack().input_top().kind() == cm::kContextMenuSceneKind
 	       && cm::context_menu_scene().descriptor_id() == id;
 }
@@ -98,7 +98,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
 		deluge::ui::test::root_input::tick();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		drain_notifications();
 		expect(popups.last_popup()).to_equal(std::string{deluge::l10n::get(deluge::l10n::String::STRING_FOR_STOP_EXPORT_STEMS)});
 		expect(popups.count(deluge::ui::scenes::spec::PopupEvent::Kind::WORKING)).to_equal(std::size_t{0});
@@ -131,7 +131,7 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		// No timerCallback: the UI timers stand still while the export waits on the card.
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		stemExport.processStarted = false;
 		stemExport.renderOffline = false;
 	});

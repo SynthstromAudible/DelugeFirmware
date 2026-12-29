@@ -5,7 +5,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/views/instrument_clip_root.h"
 #include "gui/views/session_root.h"
 #include "model/clip/clip_writes.h"
@@ -98,8 +98,9 @@ bool name_synth(std::string_view name) {
 /// @brief The root and the current UI, by letter (`note_edit::ui_letter`: `s` the session, `i` the instrument clip
 ///        view, `m` the guest).
 std::string roots() {
-	return std::format("root {} ui {}", deluge::ui::test::note_edit::ui_letter(getRootUI()),
-	                   deluge::ui::test::note_edit::ui_letter(getCurrentUI()));
+	return std::format("root {} ui {}",
+	                   deluge::ui::test::note_edit::ui_letter(deluge::gui::ui::shellRuntime().rootHost()),
+	                   deluge::ui::test::note_edit::ui_letter(deluge::gui::ui::shellRuntime().currentHost()));
 }
 
 /// @brief The arranger opened on the arranged song, @p prepare run on it first, and its first frame read.

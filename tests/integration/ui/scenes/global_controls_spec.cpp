@@ -39,7 +39,7 @@
 ///
 /// @par Why the session view as the root
 ///
-/// `ActionLogger::allowedToDoReversion` asks `getCurrentUI() == getRootUI()`, which an empty stack answers false, so
+/// `ActionLogger::allowedToDoReversion` asks whether the root view takes input, which no root answers false, so
 /// each example seats the session view with `seat_root`, the door that runs no view's `opened()`. The view
 /// claims none of the buttons the examples press, so each reaches the transport tail.
 
@@ -690,7 +690,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		// And BACK: main's BACK arm (`origin/main:src/deluge/gui/views/view.cpp`) claims it unconditionally, so an
 		// ungated service would fire undo/redo from inside any non-root scene that does not claim BACK for itself.
 		//
-		// `ActionLogger::allowedToDoReversion` tests `getCurrentUI() == getRootUI()` for itself, so it would
+		// `ActionLogger::allowedToDoReversion` asks whether the root view takes input for itself, so it would
 		// refuse for the wrong reason with no root view up. With the session view the root it is true, and it is the
 		// service's own gate that refuses.
 		expect(actionLogger.allowedToDoReversion()).to_be_true();
@@ -1034,9 +1034,8 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		deluge::test::make_current(fixture.song);
 		expect(reset_transport(100'000)).to_be_true();
 		actionLogger.deleteAllLogs();
-		// `ActionLogger::allowedToDoReversion` is
-		// `currentSong && getCurrentUI() == getRootUI() && isUIModeWithinRange(reversionUIModes)`
-		// -- it does NOT ask whether there is anything to revert. With the session view the root and a
+		// `ActionLogger::allowedToDoReversion` asks for a song, a root view that takes input and refuses no
+		// reversion, and no preview or take in the way -- it does NOT ask whether there is anything to revert. With the session view the root and a
 		// song, it is true, which is the arm-runs case.
 		expect(actionLogger.allowedToDoReversion()).to_be_true();
 

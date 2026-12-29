@@ -96,7 +96,7 @@ describe stale_menu_setting("a card that still says legacyMenu=1", $ {
 		deluge::ui::test::root_input::open();
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SelectEnc, false);
-		expect(getCurrentUI()).to_equal(&shellHostUI);
+		expect(shellHostUI.isOpen()).to_be_true();
 		nullifyUIs();
 	});
 });

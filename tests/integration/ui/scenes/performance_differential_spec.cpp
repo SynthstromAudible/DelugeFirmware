@@ -376,7 +376,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Keyboard, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Keyboard, false), ++ms);
 		(void)side.frame(ms);
-		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
+		expect(static_cast<int>(deluge::gui::ui::shellRuntime().rootHost()->getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		deluge::ui::scenes::spec::stage({});
@@ -409,7 +409,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Clip, false), ++ms);
 		(void)side.frame(ms);
 		expect(perf_state().last_press.active).to_equal(true);
-		expect(static_cast<int>(getRootUI()->getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
+		expect(static_cast<int>(deluge::gui::ui::shellRuntime().rootHost()->getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
 		// Let go, CLIP may act again.
 		side.feed(diff::Step::pad(17, 1, false), ++ms);
 		(void)side.frame(ms);

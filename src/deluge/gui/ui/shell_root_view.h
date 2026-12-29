@@ -282,8 +282,8 @@ public:
 		return true;
 	}
 
-	/// @brief The root scene's greyout while this view is the current UI (`ClipView::getGreyoutColsAndRows` asks
-	///        `getCurrentUI() == this`); false, "obey the UI under me", otherwise or when it greys nothing.
+	/// @brief The root scene's greyout while this view is the current host (`ClipView::getGreyoutColsAndRows` asks
+	///        the same of main's current UI); false, "obey the UI under me", otherwise or when it greys nothing.
 	bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) override {
 		const deluge::ui::widgets::grid::GreyoutMask mask = greyoutMask();
 		if (mask.cols == 0 && mask.rows == 0) {

@@ -111,8 +111,9 @@ public:
 	/// @brief Whether a tick is running now; a stack reset from inside one would pull the stack from under it.
 	[[nodiscard]] bool ticking() const { return ticking_; }
 
-	/// @brief The legacy root view whose body is the root scene at the bottom of the stack, or null.
-	[[nodiscard]] const ::UI* rootHost() const;
+	/// @brief The legacy root view whose body is the root scene at the bottom of the stack; null with no root scene up
+	///        (between songs).
+	[[nodiscard]] ::UI* rootHost() const;
 	/// @brief Name the root view that hosts the root scenes; it does so as it opens one.
 	void setRootHost(::UI* host) { root_host_ = host; }
 	/// @brief Name the guest that opens over the root; it does so as it opens.

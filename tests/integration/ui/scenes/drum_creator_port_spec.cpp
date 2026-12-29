@@ -20,7 +20,6 @@
 #include "ui/scenes/bind/ports/drum_creator.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -129,7 +128,7 @@ deluge::ui::scenes::bind::DrumCreator& creator() {
 void back_out() {
 	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
 	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);
-	for (int tick = 0; tick < 8 && isUIOpen(&shellHostUI); ++tick) {
+	for (int tick = 0; tick < 8 && shellHostUI.isOpen(); ++tick) {
 		deluge::ui::test::root_input::tick();
 	}
 }
@@ -158,7 +157,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(selected_drum()).to_equal(std::optional<uint32_t>{4});
 		expect(selected_name()).to_equal(std::string{"U1"});
-		expect(isUIOpen(&shellHostUI)).to_be_true();
+		expect(shellHostUI.isOpen()).to_be_true();
 		expect(actionLogger.preview_open()).to_be_true();
 		back_out();
 	});
@@ -174,7 +173,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(creator().open(current_clip(), kAbove, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 		back_out();
 
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3"});
 		expect(kit().drumWithId(4)).to_be_null();
 		expect(ne::undo_steps()).to_equal(0);
@@ -192,7 +191,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		expect(creator().open(current_clip(), 2, /*record=*/false, /*quiet=*/false).value_or(false)).to_be_true();
 		back_out();
 
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d4"});
 		expect(ne::undo_steps()).to_equal(steps + 1);
 	});
@@ -205,7 +204,7 @@ describe drum_creator_port_group("scenes::bind DrumCreator, the host's port over
 		auto_load("SAMPLES/KICK.WAV");
 		back_out();
 
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(rows()).to_equal(std::string{"r1:d1 r2:d2 r3:d3 r4:d4"});
 		expect(ne::undo_steps()).to_equal(1);
 		(void)actionLogger.revert(BEFORE, false, false);

@@ -297,7 +297,8 @@ inline void settle_loads() {
 	};
 	const std::string_view anim = deluge::ui::scenes::spec::transition_name(deluge::gui::clip_transition_hold());
 	const Clip* const clip = currentSong->getCurrentClip();
-	return std::format("root={} ui={} anim={} clip={}", letter(getRootUI()), letter(getCurrentUI()), anim,
+	return std::format("root={} ui={} anim={} clip={}", letter(deluge::gui::ui::shellRuntime().rootHost()),
+	                   letter(deluge::gui::ui::shellRuntime().currentHost()), anim,
 	                   clip != nullptr ? std::format("c{}", clip->id()) : std::string{"-"});
 }
 
@@ -715,12 +716,12 @@ public:
 		}
 		else if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			// A clip entered from the arranger: its scene's tick draws the frame, as the root's does on the device.
-			getRootUI()->graphicsRoutine();
+			deluge::gui::ui::shellRuntime().rootHost()->graphicsRoutine();
 			deluge::ui::test::root_input::tick();
 		}
 		diff::Frame out;
-		UI* const ui = getCurrentUI();
-		RootUI* const root = getRootUI();
+		UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
+		::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
 		if (shell_drawn(ui)
 		    || deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)) {
 			deluge::hid::display::OLED::clearMainImage();
@@ -802,7 +803,7 @@ private:
 	///        the root's `scrollFinished`.
 	static void settle_ui() {
 		for (int32_t i = 0; i < 4; ++i) {
-			UI* const ui = getCurrentUI();
+			UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)
 			    || deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)) {
@@ -810,7 +811,8 @@ private:
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.
-			if (getCurrentUI() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {
+			if (deluge::gui::ui::shellRuntime().currentHost() == ui
+			    && deluge::ui::scenes::spec::app_root_kind() == root) {
 				break;
 			}
 		}

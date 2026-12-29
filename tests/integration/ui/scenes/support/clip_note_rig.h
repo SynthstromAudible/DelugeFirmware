@@ -234,7 +234,8 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	const LegacyRedraw earlier = legacy_redraw_for(drained_before);
 	const LegacyRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
 	                          .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
-	if (RootUI* const root = getRootUI(); root != nullptr && (redraw.main_rows || redraw.sidebar_rows)) {
+	if (::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
+	    root != nullptr && (redraw.main_rows || redraw.sidebar_rows)) {
 		uiNeedsRendering(root, redraw.main_rows ? 0xFFFFFFFF : 0, redraw.sidebar_rows ? 0xFFFFFFFF : 0);
 	}
 	const std::pair<uint32_t, uint32_t> masks{whichMainRowsNeedRendering, whichSideRowsNeedRendering};
@@ -314,8 +315,8 @@ public:
 		// whole grid (`PadLEDs::renderZoom`, `TimelineView::scrollFinished`).
 		const auto& after = currentSong->persistentView;
 		if (before != std::pair<uint32_t, int32_t>{after.xZoom[NAVIGATION_CLIP], after.xScroll[NAVIGATION_CLIP]}
-		    && getRootUI() != nullptr) {
-			uiNeedsRendering(getRootUI(), 0xFFFFFFFF, 0);
+		    && deluge::gui::ui::shellRuntime().rootHost() != nullptr) {
+			uiNeedsRendering(deluge::gui::ui::shellRuntime().rootHost(), 0xFFFFFFFF, 0);
 		}
 	}
 
@@ -332,8 +333,8 @@ public:
 		// off, as legacy's blinkers did. A menu over the view on the shared shell blinks as the guest's menu did,
 		// read as the indicator's state.
 		deluge::ui::test::session::g_digest_shell_blinks =
-		    getCurrentUI() == getRootUI() && shell_drawn_root()
-		    && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
+		    deluge::gui::ui::shellRuntime().currentHost() == deluge::gui::ui::shellRuntime().rootHost()
+		    && shell_drawn_root() && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
 		out.model += std::format(" | {} | leds={}", repaint, deluge::ui::test::session::legacy_leds());
 		deluge::ui::test::session::g_digest_shell_blinks = false;
 		if (!undo_log_.empty()) {

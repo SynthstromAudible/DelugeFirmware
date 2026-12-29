@@ -47,6 +47,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "libdeluge/file_io.h"
 #include "ports/view.h"
 #include "project/lane_write_scope.h"
@@ -403,7 +404,7 @@ void runTick() {
 		// cancel_in_stage: the song plays while the load stages, with the byte channel holding its read.
 		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
 		g_songBefore = currentSong;
-		g_uiBefore = getCurrentUI();
+		g_uiBefore = deluge::gui::ui::shellRuntime().currentHost();
 		g_orphansBefore = StorageManager::orphanedStagingCount();
 		// With LASTOPENED, a finished load records the song in the settings file. Start without one, so a write
 		// for a load that never happened shows up as the file appearing.
@@ -438,7 +439,8 @@ void runTick() {
 		SongLoadChannelProbe::pressLoadBack();
 		const bool dropped = !songLoader.loadInFlight();
 		// A load cancelled while it stages has taken nothing down: what was in front of it still is.
-		const bool browserStayed = getCurrentUI() == g_uiBefore && deluge::ports::view::none_held();
+		const bool browserStayed =
+		    deluge::gui::ui::shellRuntime().currentHost() == g_uiBefore && deluge::ports::view::none_held();
 		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
 		const bool animation = deluge::base::notify::working_up();
@@ -465,7 +467,7 @@ void runTick() {
 		}
 		const bool songKept = currentSong == g_songBefore && currentSong->settings().clock_scale == kDecoyMagnitude;
 		const bool playing = playbackHandler.isEitherClockActive();
-		const bool browserStayed = getCurrentUI() == g_uiBefore;
+		const bool browserStayed = deluge::gui::ui::shellRuntime().currentHost() == g_uiBefore;
 		const int32_t parked = StorageManager::orphanedStagingCount() - g_orphansBefore;
 		const deluge::storage::CancelResult idle = songLoader.cancelLoad();
 		printf("SL-CANCEL songKept=%d playing=%d browserStayed=%d inFlight=%d parked=%d idleCancel=%d\n",

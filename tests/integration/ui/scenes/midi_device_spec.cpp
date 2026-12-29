@@ -263,7 +263,7 @@ bool open_device_page_on_guest(Fixture& f, const MenuContext& ctx) {
 	(void)menu::assign_node_ids(nodes::kAllRoots);
 	menu_scene().open(nodes::midi_device, ctx);
 	shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::midi_device)});
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::gui::ui::openGuest()) {
 		return false;
 	}
 	deluge::ui::test::root_input::tick();

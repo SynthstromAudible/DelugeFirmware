@@ -112,10 +112,7 @@ extern bool currentlyActioningSwungTickOrResettingPlayPos;
 ///
 /// The arms under test branch on `Buttons::isButtonPressed(...)` and `isShiftButtonPressed()`, whose
 /// backing store (`Buttons`' `buttonStates` and `shiftCurrentlyPressed`) is namespace-scope and not in the header.
-/// **`Buttons::buttonAction` cannot be used to set it in a spec process**: its very first act after
-/// recording the press is `getCurrentUI()->buttonAction(...)` (in `Buttons::buttonAction`), and
-/// `getCurrentUI()` (`gui/ui/ui.cpp`) answers `emptyStackUI` here, a UI that acts on nothing; main's answers
-/// `lastUIBeforeNullifying`, which is null in a spec process (`origin/main:src/deluge/gui/ui/ui.cpp`).
+/// The board's events write it (`Buttons::noteBoardEvent`); a spec writes it directly.
 /// @{
 namespace Buttons {
 extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];

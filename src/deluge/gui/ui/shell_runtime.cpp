@@ -102,7 +102,7 @@ bool ShellRuntime::legacy_shift_held() {
 	return Buttons::isShiftButtonPressed();
 }
 
-const ::UI* ShellRuntime::rootHost() const {
+::UI* ShellRuntime::rootHost() const {
 	return rootUp() ? root_host_ : nullptr;
 }
 
@@ -215,9 +215,8 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 }
 
 void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
-	// The guard is on `getCurrentUI()`, not on a list of the paths that open a UI over the host, so it does not go
-	// stale when that list does. Returning early cannot strand the host: when the UI opened above it closes,
-	// `closeUI` cancels the wake and calls the host's `focusRegained()`, which asks for a tick unconditionally.
+	// The wake goes to the current host, so only the current host may ask for it: a wake asked by any other would
+	// deliver its tick to a stranger.
 	if (currentHost() != owner) {
 		return;
 	}

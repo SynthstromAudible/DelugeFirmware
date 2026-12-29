@@ -400,7 +400,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		if (getCurrentUI() != getRootUI()) {
+		if (deluge::gui::ui::shellRuntime().currentHost() != deluge::gui::ui::shellRuntime().rootHost()) {
 			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
 			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;
@@ -562,7 +562,7 @@ public:
 				out.pads[y][x] = {c.r, c.g, c.b};
 			}
 		}
-		if (getCurrentUI() != getRootUI()) {
+		if (deluge::gui::ui::shellRuntime().currentHost() != deluge::gui::ui::shellRuntime().rootHost()) {
 			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
 			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.
 			out.oled = kUiOverView;

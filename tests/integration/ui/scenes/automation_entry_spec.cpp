@@ -7,7 +7,7 @@
 /// pad rows 0 to 2.
 
 #include "board_layout.hpp"
-#include "gui/ui/ui.h"
+#include "gui/ui/shell_runtime.h"
 #include "modulation/patch/patch_cable.h"
 #include "ports/drum_selection.h"
 #include "ports/note_edit_seam.h"
@@ -167,7 +167,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		deluge::ports::root_views().to_automation(AutomationEntry{.mode = AutomationEntry::Mode::NOTE_VELOCITY});
 		deluge::ports::forgetRootViewOpens();
 		dispatched();
-		expect(ne::ui_letter(getRootUI())).to_equal('i');
+		expect(ne::ui_letter(deluge::gui::ui::shellRuntime().rootHost())).to_equal('i');
 	});
 
 	it("sends the param editor back to its overview on the frame another audition pad selects another drum", _ {
@@ -226,7 +226,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		run.rig.start = ne::Start::AUTOMATION;
 		run.begin({Step::pad(kAudition, 0, true), Step::pad(kAudition, 0, false), Step::pad(kLpfX, kLpfY, true),
 		           Step::pad(kLpfX, kLpfY, false), Step::press(ButtonId::Clip, true), Step::press(ButtonId::Clip, false)});
-		expect(ne::ui_letter(getRootUI())).to_equal('i');
+		expect(ne::ui_letter(deluge::gui::ui::shellRuntime().rootHost())).to_equal('i');
 		run.feed({Step::pad(kAudition, 2, true), Step::pad(kAudition, 2, false), Step::press(ButtonId::Clip, true),
 		          Step::press(ButtonId::Clip, false)});
 		(void)frame_of(run);
@@ -447,7 +447,7 @@ describe automation_entry_group("scenes::bind RootViews, the clip views' switche
 		run.rig.start = ne::Start::AUTOMATION;
 		run.begin({Step::pad(kLpfX, kLpfY, true), Step::pad(kLpfX, kLpfY, false), Step::press(ButtonId::Clip, true),
 		           Step::press(ButtonId::Clip, false)});
-		expect(ne::ui_letter(getRootUI())).to_equal('i');
+		expect(ne::ui_letter(deluge::gui::ui::shellRuntime().rootHost())).to_equal('i');
 		expect(selection()).not_().to_equal(std::string{"none"});
 		deluge::ports::root_views().to_automation({.mode = AutomationEntry::Mode::OVERVIEW});
 		dispatched();

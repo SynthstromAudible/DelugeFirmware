@@ -79,7 +79,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/learned_midi.h"
@@ -1174,7 +1173,7 @@ describe midi_learn_spec_body("scenes::services::MidiLearn", $ {
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::MidiLearn});
 		// The current UI is not the menu, so the base answer is the branch this example is about.
 		// Asserted, because under the menu this would assert nothing.
-		expect(getCurrentUI()).not_().to_equal(static_cast<UI*>(&shellHostUI));
+		expect(shellHostUI.isOpen()).to_be_false();
 		learn.thing_pressed(LearnTarget::section(6), true);
 		bool thru = false;
 		deluge::test::received::cc(deluge::test::group_of(cables().a), 2, 74, 100, &thru);

@@ -65,7 +65,7 @@ describe context_menu_bridge_body("the guest's bridge under a song mode window",
 			// The scroll stands at its floor, the clip on the top row: a turn up moves it.
 			deluge::ui::test::root_input::vertical(1);
 			expect(currentSong->persistentView.songViewYScroll).not_().to_equal(scroll);
-			expect(isUIOpen(&shellHostUI)).to_be_true();
+			expect(shellHostUI.isOpen()).to_be_true();
 		});
 
 		it("keeps the audition column, whose press closes the window", _ {
@@ -74,7 +74,7 @@ describe context_menu_bridge_body("the guest's bridge under a song mode window",
 			deluge::ui::test::root_input::tick();
 			deluge::ui::test::root_input::pad(17, 3, 64);
 			deluge::ui::test::root_input::tick();
-			expect(isUIOpen(&shellHostUI)).to_be_false();
+			expect(shellHostUI.isOpen()).to_be_false();
 		});
 	}
 });

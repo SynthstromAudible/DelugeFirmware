@@ -187,7 +187,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 		blank_legacy_pads();
 
 		// `UI`'s contract: quizzable without any rendering (`UI::renderMainPads`). Legacy asks it
-		// this way in `uiNeedsRendering` (`gui/ui/ui.cpp`) and in `closeUI`
+		// this way in `uiNeedsRendering` (`gui/ui/ui.cpp`) and in `guestClosed`
 		//.
 		expect(static_cast<::UI&>(r.guest).renderMainPads()).to_be_true();
 		expect(static_cast<::UI&>(r.guest).renderSidebar()).to_be_true();
@@ -330,7 +330,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 
 	it("on opening over an overlay-only stack, asks legacy to draw the root's pads and re-reads the greyout", _ {
 		// `SoundEditor::opened` calls `uiNeedsRendering(this, 0xFFFFFFFF, 0)` (`SoundEditor::opened`),
-		// and `openUI` re-reads the greyout before `opened()` -- when the guest's stack is still empty --
+		// and `openGuest` re-reads the greyout before `opened()` -- when the guest's stack is still empty --
 		// so the guest re-reads it once its scene is on.
 		Rig r;
 		r.base.overlay = true;
@@ -455,7 +455,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 	});
 
 	it("hands the main pads back when the guest closes while it owns them", _ {
-		// `closeUI` asks the closing guest whether it drew the pads (`gui/ui/ui.cpp`), and by
+		// `guestClosed` asks the closing guest whether it drew the pads (`gui/ui/ui.cpp`), and by
 		// then its stack is empty and answers no -- so the guest itself must ask for the root view's
 		// main pads, or the keyboard's last frame stays on them.
 		Rig r;
@@ -475,7 +475,7 @@ describe shell_host_ui_drawing("gui::ui::ShellHostUI: what it draws into legacy'
 			mainAsked = mainAsked || (q.ui == &r.guest && q.main_rows == 0xFFFFFFFF && q.side_rows == 0);
 		}
 		expect(mainAsked).to_be_true();
-		// Before `closeUI`: legacy's `uiNeedsRendering` files rows only for a UI it still finds on
+		// Before `guestClosed`: legacy's `uiNeedsRendering` files rows only for a UI it still finds on
 		// its stack (`gui/ui/ui.cpp`), so a request after the close would be dropped.
 		expect(fakelegacyui::ui_calls.size()).to_equal(size_t(2));
 		expect(nth_or(fakelegacyui::ui_calls, 0, fakelegacyui::UiCall::Close)).to_equal(fakelegacyui::UiCall::Render);

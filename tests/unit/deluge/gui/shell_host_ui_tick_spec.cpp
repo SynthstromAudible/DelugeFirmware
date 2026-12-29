@@ -33,10 +33,9 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 
 		// The same guest shape, varying only the one thing the refusal is about: no initial scene,
-		// so `Shell::init`'s push is refused and `opened()` returns false. `openUI` then rolls the
-		// hierarchy back to the previous UI (`gui/ui/ui.cpp`) -- a wake left standing here
-		// would deliver this guest's `timerCallback` to *that* UI, since the ui pass ticks
-		// `getCurrentUI()`.
+		// so `Shell::init`'s push is refused and `opened()` returns false. `openGuest` then puts the
+		// open flag back (`gui/ui/ui.cpp`) -- a wake left standing here would deliver this guest's
+		// `timerCallback` to the root, since the ui pass ticks the current host.
 		Rig refused;
 		expect(refused.guest.opened()).to_be_false();
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
@@ -174,16 +173,15 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(first_of(r.base, UiEvent::Kind::Pad)).not_().to_be_null();
 	});
 
-	it("asks for a tick on focusRegained, because closeUI cancels the wake one line before calling it", _ {
+	it("asks for a tick on focusRegained, because the wake was cancelled one line before calling it", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
 		uint32_t now = 0;
 		(void)run_quiet(r.guest, now, 3);
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 
-		// What legacy does when a UI opened over the guest closes again: `closeUI` cancels the wake
-		// (`gui/ui/ui.cpp`) and then hands focus back. Without the ask the guest
-		// would tick normally until anything was opened over it and never again.
+		// What `openGuest` does when it rolls back a refused open with the guest already open: it cancels the
+		// wake and then hands focus back. Without the ask the guest would never tick again.
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		r.guest.focusRegained();
 
@@ -221,9 +219,8 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(survive.guest.exitUI()).to_equal(ActionResult::DEALT_WITH);
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 
-		// The close path, varying only the stack depth. `close()` is `closeUI(this)`, which cancels
-		// the wake itself (`gui/ui/ui.cpp`) -- so asking here would be undone one line later,
-		// or worse, handed to the UI beneath.
+		// The close path, varying only the stack depth. `guestClosed` cancels the wake itself
+		// (`gui/ui/ui.cpp`) -- so asking here would be undone one line later, or worse, handed to the root.
 		Rig closing;
 		expect(closing.open()).to_be_true();
 		(void)run_quiet(closing.guest, now, 3);

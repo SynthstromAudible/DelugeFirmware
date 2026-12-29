@@ -152,7 +152,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
-		expect(getCurrentUI()).to_equal(&shellHostUI);
+		expect(shellHostUI.isOpen()).to_be_true();
 
 		deluge::base::notify::notice_text("SAVED");
 		drain_notifications();
@@ -187,7 +187,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		AudioEngine::audioSampleTimer += 300 * 44;
 		expect(shellHostUI.shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		deluge::ui::test::root_input::tick();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(display->hasPopup()).to_be_false();
 		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
 		    shellHostUI.shell().notices().shown_popup(deluge::gui::ui::shellRuntime().nowMs());
@@ -222,7 +222,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
 		to_violate_contract(expect(calling([] { nullifyUIs(); })).not_());
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 	});
 
 	it("a guest that closes with no popup up leaves legacy's display clear", _ {
@@ -234,7 +234,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		    .to_be_true();
 		expect(shellHostUI.shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		deluge::ui::test::root_input::tick();
-		expect(isUIOpen(&shellHostUI)).to_be_false();
+		expect(shellHostUI.isOpen()).to_be_false();
 		expect(display->hasPopup()).to_be_false();
 	});
 });

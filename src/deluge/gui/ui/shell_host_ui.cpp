@@ -97,10 +97,8 @@ bool ShellHostUI::opened() {
 	runtime_.setGuest(this);
 	// A profile whose Main surface legacy's single `OLED::main` cannot hold has nowhere to put its
 	// bytes: `GuestSurfaceSet::blit` would drop every frame and the user would see the last thing
-	// legacy drew, forever. Refusing here is what `canReachMainPanel()` was built for, and legacy
-	// acts on the refusal: `openUI` unwinds `numUIsOpen`, re-assesses the greyout and resumes the
-	// previous UI when `opened()` returns false (`openUI` in `gui/ui/ui.cpp`, the rollback). `changeUIAtLevel` has its
-	// own copy of that unwind; `openUI` does not go through it.
+	// legacy drew, forever. Refusing here is what `canReachMainPanel()` was built for, and `openGuest` acts on the
+	// refusal: it puts the open flag back, re-assesses the greyout and resumes whatever was current.
 	if (!canOpen()) {
 		return false;
 	}
@@ -176,7 +174,7 @@ bool ShellHostUI::opened() {
 	// indicators at zero, on every tick the guest runs.
 	//
 	// **After the refusal check**, like the arm below and for a weaker version of the same reason:
-	// a refused open is rolled back to the previous UI (`openUI`), so there is no
+	// a refused open is rolled back to the previous UI (`openGuest`), so there is no
 	// guest to serve and re-seating slots on a shell nothing is about to tick is work with no
 	// reader. The two lowering seeds above are deliberately not moved with it -- they are pure
 	// writes to this object's own state and reading flash twice is cheaper than the reader having
@@ -184,7 +182,7 @@ bool ShellHostUI::opened() {
 	wireShellGuestServices();
 
 	// `SoundEditor::opened` asks for the root's pads: while the guest
-	// owns none they are the UI underneath's, greyed by the mask `openUI` read before the scene was
+	// owns none they are the UI underneath's, greyed by the mask `openGuest` read before the scene was
 	// on the stack -- so the greyout is read again now.
 	using deluge::ui::shell::PadRegions;
 	using deluge::ui::shell::regions_without;
@@ -200,20 +198,18 @@ bool ShellHostUI::opened() {
 	// `Shell::next_wake()` is still `std::nullopt` here and there is nothing to convert. See
 	// `armTickSoon`.
 	//
-	// **Only on the success path**, and that matters rather than being tidy: `openUI` cancels the
-	// shell's wake *before* calling this (`openUI` in `gui/ui/ui.cpp`) and on a refusal rolls the
-	// hierarchy back to the previous UI. A wake asked for by a refused open would therefore deliver
-	// this guest's `timerCallback` to whichever UI is current instead -- the ui pass ticks
-	// `getCurrentUI()`, not whatever asked.
+	// **Only on the success path**, and that matters rather than being tidy: `openGuest` cancels the
+	// shell's wake *before* calling this and on a refusal puts the open flag back. A wake asked for by a refused open
+	// would therefore deliver this guest's `timerCallback` to the root instead -- the ui pass ticks the current host,
+	// not whatever asked.
 
 	armTickSoon();
 	return true;
 }
 
 void ShellHostUI::focusRegained() {
-	// Legacy calls this on the UI that is the current one again after something above it closed
-	// (`closeUI`, `gui/ui/ui.cpp`), and `Scene::on_resume` is the port of exactly that
-	// call, in as many words (`Scene::on_resume`).
+	// The guest is current again (`openGuest`'s refusal rollback, with the guest already open), and
+	// `Scene::on_resume` is the port of exactly that call, in as many words (`Scene::on_resume`).
 	//
 	// **`input_top()`, not `top()`**, and `on_resume`'s own contract is that it fires on the scene
 	// *input reaches* again, which is why `SceneStack` fires it on `input_top()` and never on a
@@ -222,10 +218,9 @@ void ShellHostUI::focusRegained() {
 	// input back.
 	shell().stack().input_top().on_resume();
 
-	// **And ask again, because legacy just cancelled the wake.** Both routes into this hook cancel
-	// it on the line before they call it -- `closeUI` and `openUI`'s refusal rollback. Without this the
-	// guest would tick normally until any UI was opened over it and then never again: frozen pads,
-	// a frozen panel, and input piling up in a queue only `Shell::tick` drains.
+	// **And ask again, because the wake was just cancelled.** `openGuest` cancels it before the open it rolls back.
+	// Without this the guest would never tick again: frozen pads, a frozen panel, and input piling up in a queue only
+	// `Shell::tick` drains.
 	armTickSoon();
 }
 
@@ -419,8 +414,8 @@ bool ShellHostUI::serveGrid(uint32_t whichRows, Color image[][kDisplayWidth + kS
                             deluge::ui::shell::PadRegions region) {
 	const bool isOpaque = deluge::ui::shell::holds(surfaces().owned_regions(), region);
 	// The query form. `UI`'s own contract: "These *must* check whether image has been supplied - if
-	// not, just return, saying whether opaque or not" (`UI::renderMainPads`). Legacy asks it that
-	// way in two places -- `uiNeedsRendering`'s walk down the stack and `closeUI`'s "does anything
+	// not, just return, saying whether opaque or not" (`UI::renderMainPads`). It is asked that
+	// way in two places -- `uiNeedsRendering`'s walk down the hosts and `guestClosed`'s "does anything
 	// need redrawing after this close" pass (both in `gui/ui/ui.cpp`).
 	if (image == nullptr || !isOpaque) {
 		return isOpaque;
@@ -514,9 +509,9 @@ ActionResult ShellHostUI::timerCallback() {
 	// **After the tick, not before**: the tick is what routes the Back and applies the `Remove`
 	// (`Shell::tick`), so the stack cannot be seen empty until it has run. And **before
 	// `rearmTimer`**, which is skipped entirely on this path for the same reason `exitUI`'s close
-	// asks for nothing: `closeUI` cancels the wake itself (`gui/ui/ui.cpp`) before handing focus to
-	// the UI beneath, so an ask here would either be undone one line later or deliver this guest's
-	// `timerCallback` to that UI (the ui pass ticks `getCurrentUI()`).
+	// asks for nothing: `guestClosed` cancels the wake itself before handing focus to the root, so an ask here would
+	// either be undone one line later or deliver this guest's `timerCallback` to the root (the ui pass ticks the
+	// current host).
 	// Nothing left that takes input -- an empty stack, or only passive overlays (a knob popup, a console line) -- is a
 	// guest with nothing to offer: it closes, and `closeGuest` hands a showing knob popup to legacy and leaves the
 	// notices' scenes to the root.
@@ -532,9 +527,7 @@ ActionResult ShellHostUI::timerCallback() {
 	shell().reconsider_wake(now);
 
 	// Unconditional here, but **not unconditional inside**: `rearmTimer` refuses when this guest is
-	// no longer the current UI, which is exactly what the drain above leaves behind when an arm ends
-	// in `openUI(...)`. The whole argument, including why the guard is in the callee, is at
-	// `rearmTimer` itself.
+	// no longer the current host. The argument is at `rearmTimer` itself.
 	rearmTimer(now);
 
 	// `DEALT_WITH` is inert
@@ -543,25 +536,13 @@ ActionResult ShellHostUI::timerCallback() {
 }
 
 void ShellHostUI::rearmTimer(uint32_t now) {
-	// **Only while this guest is the current UI -- which the action drain does not guarantee.** The runtime's `rearm`
-	// holds the guard; this is why the guest needs it.
+	// **Only while this guest is the current host.** The runtime's `rearm` holds the guard; this is why the guest
+	// needs it.
 	//
-	// The wake is not this object's. It is *the current UI's*: the ui pass runs
-	// `getCurrentUI()->timerCallback()`, never whatever asked. Asking while something else is
-	// current does not delay this guest's tick, it **delivers this guest's tick to a stranger**.
-	//
-	// `opened()` guards the same hazard for a refused open, and `timerCallback`'s close check for the short-Back exit.
-	// The path neither covers is a menu action that ends in a legacy `openUI(...)` while the menu stays on the shell
-	// stack: none does (the performance view's editing mode leaves the menu, and the song's MIDI-learn window and
-	// macros menu are scenes on the guest's own stack), so this guard is defence in depth for the next one.
-	//
-	// **The guard is on `getCurrentUI()`, not on a list of such arms**, so it does not go stale when the arms change.
-	//
-	// **Returning early cannot strand the guest, and that is by construction rather than by luck.**
-	// When the UI opened above it closes, `closeUI` cancels the wake and
-	// calls `newUI->focusRegained()` -- which for this guest is an **unconditional**
-	// `armTickSoon()` (`ShellHostUI::focusRegained`), written for exactly this shape of disarm. So the guest sleeps
-	// while it is covered and re-arms the instant it is uncovered.
+	// The wake is not this object's. It is *the current host's*: the ui pass runs the current host's
+	// `timerCallback()`, never whatever asked. Asking while something else is current does not delay this guest's
+	// tick, it **delivers this guest's tick to a stranger**. `opened()` guards that hazard for a refused open, and
+	// `timerCallback`'s close check for the short-Back exit; this guard is defence in depth for the next path.
 	//
 	// The guard is in the re-arm rather than at the one call site because arming a timer that will be
 	// delivered elsewhere violates the re-arm's contract, not its caller's -- and because the re-arm's
@@ -934,8 +915,8 @@ void ShellHostUI::closeGuest() {
 	flushPendingInput();
 	// **Hand the two knob indicators back to legacy.** An indicator the guest drew marks legacy's shadow as handed over
 	// (`GuestSurfaceSet::set_indicator`), so `clearKnobIndicatorLevels()` writes both indicators dark whatever the
-	// shadow held. It must run **before** `close()`: `closeUI` hands focus to the UI beneath on the same call
-	// (`closeUI` in `gui/ui/ui.cpp`), and that is what fills the indicators again -- every root view's `focusRegained`
+	// shadow held. It must run **before** `guestClosed`, which hands focus to the root on the same call, and that is
+	// what fills the indicators again -- every root view's `focusRegained`
 	// reaches `deluge::ports::focus_knobs_on(...)`, whose tail is `setKnobIndicatorLevels()`. Clearing after
 	// the close would blank indicators nothing then refreshes.
 	//
@@ -944,8 +925,7 @@ void ShellHostUI::closeGuest() {
 	// thing that sets levels.
 	//
 	// This function is the body of both of the guest's own close paths -- `exitUI`'s long-press Back and
-	// `timerCallback`'s close once nothing stacked takes input. A `closeUI(&shellHostUI)` from elsewhere has no hook to
-	// run it from, since `UI` declares none.
+	// `timerCallback`'s close once nothing stacked takes input.
 	indicator_leds::clearKnobIndicatorLevels();
 
 	// `SoundEditor::exitCompletely`'s note arms are the menu's own, run as it leaves the stack (`MenuScene::on_exit`):
@@ -964,10 +944,9 @@ void ShellHostUI::closeGuest() {
 	if (closeHook_ != nullptr) {
 		closeHook_(nowMs(), rootKeepsPopups());
 	}
-	// `closeUI` asks the closing UI whether it drew the pads (`closeUI` in `gui/ui/ui.cpp`), and the
-	// guest's emptied stack answers no, so the regions it answered for are handed back here, while
-	// it is still on legacy's stack for `uiNeedsRendering` to find. They are the regions `syncPads`
-	// last recorded, not the stack's: on the short-Back path the tick has already emptied it.
+	// `guestClosed` asks the guest whether it drew the pads, and its emptied stack answers no, so the regions it
+	// answered for are handed back here, while it is still open for `uiNeedsRendering` to find. They are the regions
+	// `syncPads` last recorded, not the stack's: on the short-Back path the tick has already emptied it.
 	const deluge::ui::shell::PadRegions answered = padsAnswered_;
 	clearToRoot();
 	// The exits just run may have asked the browser host for something (the sample browser stops its preview), and the
@@ -980,10 +959,10 @@ void ShellHostUI::closeGuest() {
 	handBack(answered);
 	refreshShellSamplePreviewSounds(); // the emptied stack: no preview sounds when the guest next opens
 
-	// No ask on the close path: `UI::close()` is `closeUI(this)`, which cancels the wake itself before handing focus to
-	// the UI beneath. Asking here would either be undone one line later or, worse, deliver this guest's `timerCallback`
-	// to that UI -- the ui pass ticks `getCurrentUI()`.
-	close();
+	// No ask on the close path: `guestClosed` cancels the wake itself before handing focus to the root. Asking here
+	// would either be undone one line later or, worse, deliver this guest's `timerCallback` to the root -- the ui pass
+	// ticks the current host.
+	deluge::gui::ui::guestClosed(*this);
 
 	// `exitCompletely`'s last statement, after its `close()`: the audition the note-row editor keeps ends with the menu
 	// (a held AFFECT ENTIRE ends in the menu's own exit). A visit `main` runs with no editor open

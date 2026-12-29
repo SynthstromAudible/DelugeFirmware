@@ -18,7 +18,7 @@ class UI;
 ///
 /// The host spec suite deliberately never builds legacy's `deluge_app` closure (the note at the top
 /// of `tests/trees/host/CMakeLists.txt`), and `gui/ui/ui.cpp` is squarely inside it: its five out-of-line
-/// `UI` virtuals forward to `view`, `getRootUI()` and `renderUIsForOled()`, which between them drag
+/// `UI` virtuals forward to `view`, the root host and `renderUIsForOled()`, which between them drag
 /// in the model, the playback engine and every legacy view. But a subclass's *vtable* names all
 /// five, so nothing deriving from `UI` links without them.
 ///
@@ -26,7 +26,7 @@ class UI;
 /// `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` (the HID buffers) and
 /// `tests/unit/ui/scenes/menu/support/fake_shortcuts.cpp` (the menu shortcut tables). Each one records that it was
 /// called and does nothing else, which is what makes them observable: a spec can assert that `ShellHostUI::exitUI`
-/// closed the guest, which is a fact about `closeUI(this)` and cannot be seen from inside the shell.
+/// closed the guest, which is a fact about `guestClosed` and cannot be seen from inside the shell.
 ///
 /// It also defines `deluge::ui::scenes::scene_registry()`, for the same reason and not the same shape:
 /// `shell_host_ui.cpp` defines the one `shellHostUI` global over the application's real scene table,
@@ -43,7 +43,7 @@ namespace fakelegacyui {
 
 /// @name Recorders
 /// @{
-/// Every `closeUI(ui)` call, in order.
+/// Every `guestClosed` call, in order.
 extern std::vector<UI*> closed;
 /// How many times `renderUIsForOled()` was asked for a redraw.
 extern int oled_redraws;
@@ -59,9 +59,9 @@ extern std::vector<RenderRequest> render_requests;
 /// @brief Which of the two hand-off calls a `ui_calls` entry records.
 enum class UiCall : uint8_t {
 	Render, ///< A `uiNeedsRendering` call.
-	Close,  ///< A `closeUI` call.
+	Close,  ///< A `guestClosed` call.
 };
-/// Every `uiNeedsRendering` and `closeUI` call, in one sequence, so a spec can pin their order.
+/// Every `uiNeedsRendering` and `guestClosed` call, in one sequence, so a spec can pin their order.
 extern std::vector<UiCall> ui_calls;
 /// @}
 
@@ -76,7 +76,7 @@ struct TimerArm {
 /// `ShellHostUI` is a *client* of legacy's timer manager: `timerCallback` is the
 /// shell's tick and `TimerName::UI_SPECIFIC` is what schedules it. The real manager
 /// (`gui/ui_timer_manager.cpp`) converts milliseconds to audio samples against
-/// `AudioEngine::audioSampleTimer` and dispatches through `getCurrentUI()`, neither of which this
+/// `AudioEngine::audioSampleTimer` and dispatches through the current host, neither of which this
 /// suite has -- so the fake keeps only the two facts a guest spec is about: which timer was armed,
 /// and for how long. `active` is modelled too, so `isTimerSet` answers the way legacy's does.
 /// @{
@@ -123,8 +123,8 @@ extern bool shift_stuck;
 /// How many times `indicator_leds::clearKnobIndicatorLevels()` was called -- the guest's close-path
 /// hand-back of the two gold-knob rings.
 extern int knob_indicator_clears;
-/// Whether `closeUI` had already run when `clearKnobIndicatorLevels()` was called. Must be false:
-/// the clear is only useful *before* the close, because `closeUI` runs the `focusRegained` that
+/// Whether `guestClosed` had already run when `clearKnobIndicatorLevels()` was called. Must be false:
+/// the clear is only useful *before* the close, because `guestClosed` runs the `focusRegained` that
 /// re-fills the rings.
 extern bool knob_clear_saw_close;
 /// How many times `deluge::gui::ui::wireShellGuestServices()` was called. The real one lives in the
@@ -169,7 +169,7 @@ extern int browser_answer_deliveries;
 extern std::function<void()> on_browser_answer_delivery;
 
 /// How many times `deluge::gui::ui::renderClipViewSidebarUnderMarker()` was called. The real one
-/// reads `getRootUI()` and draws `instrumentClipView`'s sidebar, neither of which this suite builds.
+/// reads the root view and draws `instrumentClipView`'s sidebar, neither of which this suite builds.
 extern int marker_sidebar_requests;
 /// What `renderClipViewSidebarUnderMarker()` answers: whether the root is the keyboard screen.
 extern bool marker_sidebar_answer;
@@ -195,43 +195,20 @@ extern int settings_saves;
 extern bool slice_out;
 /// How many times `releaseShellSlicerBeforeClose()` was called.
 extern int slicer_releases;
-/// Whether `closeUI` had already run when `releaseShellSlicerBeforeClose()` was called. Must be false: a load the close
-/// leaves out is dropped before the UI beneath gets focus.
+/// Whether `guestClosed` had already run when `releaseShellSlicerBeforeClose()` was called. Must be false: a load the
+/// close leaves out is dropped before the UI beneath gets focus.
 extern bool slicer_release_saw_close;
 /// How many times `discardShellDrumCreatorBeforeClose()` was called.
 extern int drum_creator_discards;
-/// Whether `closeUI` had already run when `discardShellDrumCreatorBeforeClose()` was called. Must be false: legacy's
-/// `SampleBrowser::exitAction` deletes the drum before `Browser::exitAction` closes.
+/// Whether `guestClosed` had already run when `discardShellDrumCreatorBeforeClose()` was called. Must be false:
+/// legacy's `SampleBrowser::exitAction` deletes the drum before `Browser::exitAction` closes.
 extern bool drum_creator_discard_saw_close;
-/// Whether `closeUI` had already run when `saveSettingsBeforeClose()` was called. Must be false: legacy saves before
-/// `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
+/// Whether `guestClosed` had already run when `saveSettingsBeforeClose()` was called. Must be false: legacy saves
+/// before `exitCompletely`'s `close()` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
 extern bool settings_save_saw_close;
 /// @}
 
-/// @brief Which `UI` this suite's `getCurrentUI()` answers -- i.e. **who owns
-///        `TimerName::UI_SPECIFIC` right now**.
-///
-/// There is no `uiNavigationHierarchy` in this suite, which the timer-manager note above already
-/// records as the reason `routine()` cannot dispatch. `ShellHostUI::rearmTimer` nevertheless has to
-/// ask, because it refuses to arm `UI_SPECIFIC` for a UI that is no longer current
-/// (`ShellHostUI::rearmTimer`) -- the guard that stops an arm whose `openUI(...)` has just put
-/// something else on top from handing this guest's tick to that something else.
-///
-/// So each `Rig` sets this to its own `guest`, and that is not a convenience: it is the precondition
-/// under which the real `UITimerManager` would have called `timerCallback()` at all
-/// (`gui/ui_timer_manager.cpp`'s `routine`). A spec driving `timerCallback()` by hand is standing in for
-/// that dispatch, and saying so out loud is what makes the re-arm assertions mean what they claim.
-///
-/// @note **`reset()` deliberately does NOT clear this**, unlike every other field here. It describes
-///       the fixture's topology rather than something an example recorded, and several examples call
-///       `reset()` again mid-way to zero the counters -- clearing it there would silently disarm the
-///       guest for the rest of the example. Each `Rig`'s constructor sets it and its destructor
-///       clears it, so it never outlives the object it points at.
-extern UI* current_ui;
-
 /// @brief Clear every recorder, and put the clock and the SD lock back to 0 / false.
-///
-/// Everything except `current_ui` -- see its note.
 void reset();
 
 } // namespace fakelegacyui

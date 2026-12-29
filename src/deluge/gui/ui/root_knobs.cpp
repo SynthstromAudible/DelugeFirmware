@@ -29,7 +29,6 @@
 #include "ui/controls/board.h"
 
 #include "base/notify/notice_queue.h"
-#include "gui/ui/root_ui.h" // IWYU pragma: keep — getRootUI() passed as a UI* needs RootUI complete
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"

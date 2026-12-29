@@ -321,7 +321,6 @@ void reportLeg() {
 
 /// The press that lands on a preview whose read the channel holds: BACK discards it, Enter replaces it.
 void actOverHeldRead() {
-	using namespace deluge::hid::button;
 	if (g_leg == Leg::Discard) {
 		deluge::harness::guestPress(deluge::ui::shell::ButtonId::Back);
 	}
@@ -332,7 +331,6 @@ void actOverHeldRead() {
 
 /// Press the leg's buttons, as a user would, against the listing's selection.
 void act() {
-	using namespace deluge::hid::button;
 	switch (g_leg) {
 	case Leg::Load:
 		deluge::harness::guestPress(deluge::ui::shell::ButtonId::SelectEnc);

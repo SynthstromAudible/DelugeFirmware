@@ -54,7 +54,7 @@ bool open_follow_list(spec::SongFixture& fx) {
 	menu_scene().open(nodes::midi_follow_channel, spec::menu_context_at(fx, menu::MenuContext::Root::Settings));
 	shellHostUI.setInitialScene(
 	    deluge::ui::shell::SceneId{deluge::ui::shell::SceneKind::FirstApp, menu::node_id(nodes::midi_follow_channel)});
-	if (!openUI(&shellHostUI)) {
+	if (!deluge::gui::ui::openGuest()) {
 		return false;
 	}
 	for (int32_t i = 0; i < 4; i++) {

@@ -81,8 +81,6 @@ int32_t wake_asked_ms() {
 	return deluge::gui::ui::ShellRuntime::wakeIn().value_or(-1);
 }
 
-UI* current_ui = nullptr;
-
 void reset() {
 	closed.clear();
 	oled_redraws = 0;
@@ -142,8 +140,8 @@ void reset() {
 // is recorded with its duration and that `isTimerSet` answers honestly.
 //
 // `routine()` is deliberately a no-op rather than a reimplementation of
-// `gui/ui_timer_manager.cpp`: dispatching would need `getCurrentUI()`,
-// which needs the whole `uiNavigationHierarchy` this suite does not build. A
+// `gui/ui_timer_manager.cpp`: dispatching would need the current host,
+// which needs the root view this suite does not build. A
 // spec that wants the tick chain calls `timerCallback()` itself, at the moment
 // the recorded arm says the manager would have.
 // ---------------------------------------------------------------------------
@@ -197,8 +195,7 @@ extern "C" bool isSDRoutineActive(void) {
 }
 
 // ---------------------------------------------------------------------------
-// gui/ui/ui.cpp's share: the non-inline members of `UI`, plus `closeUI`
-// and `renderUIsForOled`, which two of them call.
+// gui/ui/ui.cpp's share: the non-inline members of `UI`, `guestClosed`, and `renderUIsForOled`.
 // ---------------------------------------------------------------------------
 
 // `UI::UI` (`gui/ui/ui.cpp`) sets exactly one thing, and it is the field legacy's OLED
@@ -221,33 +218,10 @@ void UI::displayOrLanguageChanged() {
 	renderUIsForOled();
 }
 
-// The MIDI-learn offers' base answers are the song view's learn (`gui/ui/ui.cpp`), and there is no `View` here: they
-// record the offer and use nothing.
-void UI::close() {
-	closeUI(this);
-}
-
-void closeUI(UI* uiToClose) {
-	fakelegacyui::closed.push_back(uiToClose);
+// No root view in this suite to hand focus to: the guest's last close step is recorded, in order with the renders.
+void deluge::gui::ui::guestClosed(::UI& guest) {
+	fakelegacyui::closed.push_back(&guest);
 	fakelegacyui::ui_calls.push_back(fakelegacyui::UiCall::Close);
-}
-
-// `getCurrentUI` (`gui/ui/ui.cpp`) reads `uiNavigationHierarchy`, which this suite does
-// not build. `ShellHostUI::rearmTimer` asks it anyway -- it refuses to arm `TimerName::UI_SPECIFIC`
-// for a UI that is no longer current -- so the fake answers whatever the rig declared. See
-// `fakelegacyui::current_ui` for why that declaration is the honest model rather than a shim.
-UI* getCurrentUI() {
-	return fakelegacyui::current_ui;
-}
-
-// No root view in this suite: the guest keeps no root scene across its sessions (`ShellHostUI::clearToRoot`).
-RootUI* getRootUI() {
-	return nullptr;
-}
-
-// `isUIOpen` walks the same hierarchy; the UI the rig declared current is the one open.
-bool isUIOpen(UI* ui) {
-	return ui == fakelegacyui::current_ui;
 }
 
 // `gui/ui/legacy_ui_modes.cpp`'s: this suite links no engine to tell, and no engine runs a count-in or a stem
@@ -350,9 +324,9 @@ int32_t holdTime = (2 * kSampleRate) / 20;
 namespace indicator_leds {
 void clearKnobIndicatorLevels() {
 	fakelegacyui::knob_indicator_clears++;
-	// The **order** matters and is what this records: `closeUI` hands focus to the UI beneath on the
-	// same call (`gui/ui/ui.cpp`) and that is what re-fills the rings, so a clear made after the
-	// close blanks rings nothing then refreshes. True here means the close had already happened.
+	// The **order** matters and is what this records: `guestClosed` hands focus to the root on the
+	// same call (`gui/ui/ui.cpp`) and that is what re-fills the indicators, so a clear made after the
+	// close blanks indicators nothing then refreshes. True here means the close had already happened.
 	fakelegacyui::knob_clear_saw_close = !fakelegacyui::closed.empty();
 }
 } // namespace indicator_leds
@@ -501,7 +475,7 @@ void releaseShellSlicerBeforeClose() {
 	fakelegacyui::slicer_release_saw_close = !fakelegacyui::closed.empty();
 }
 
-// The same file's root-UI question for the marker's sidebar: the real one reads `getRootUI()` and
+// The same file's root-UI question for the marker's sidebar: the real one reads the root view and
 // draws through `instrumentClipView`, neither of which this suite builds.
 bool renderClipViewSidebarUnderMarker(uint32_t, Color[][kDisplayWidth + kSideBarWidth],
                                       uint8_t[][kDisplayWidth + kSideBarWidth]) {

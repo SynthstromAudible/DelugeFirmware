@@ -409,7 +409,7 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The root's timer (the performance view's, or the session's once a jump left for it): the shell draws and
 		// sends its frame.
-		(void)getRootUI()->timerCallback();
+		(void)deluge::gui::ui::shellRuntime().rootHost()->timerCallback();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none. The knob value popup, legacy's display drew on its popup layer, is taken down
 		// unrecorded.
@@ -424,7 +424,7 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)getRootUI()->timerCallback();
+			(void)deluge::gui::ui::shellRuntime().rootHost()->timerCallback();
 		}
 		diff::Frame out;
 		deluge::hid::display::OLED::clearMainImage();
@@ -433,8 +433,8 @@ public:
 		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
 		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
 		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)getRootUI()->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)getRootUI()->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
+		(void)deluge::gui::ui::shellRuntime().rootHost()->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
+		(void)deluge::gui::ui::shellRuntime().rootHost()->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
 		for (size_t y = 0; y < diff::kPadRows; ++y) {
 			for (size_t x = 0; x < diff::kPadColumns; ++x) {
 				const gfx::Color c =
