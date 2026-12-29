@@ -269,7 +269,11 @@ struct StringState {
 	/// Blocks left to move the window on before it is summed afresh, so rounding never builds up. Set to
 	/// kResumBlocks when summed, so a fresh sum comes at least every kResumBlocks + 1 blocks (part.cpp's
 	/// resum_energy()).
-	uint32_t resum;
+	uint16_t resum;
+	/// Samples since its stiffness and stretch were last moved on (part.cpp's kSettleEvery). kSettleNow moves them on
+	/// in the next block
+	uint16_t since_settled;
+	static constexpr uint16_t kSettleNow = 0x8000;
 	/// The last four q of its allpass (string.h's render_string_wide()), the oldest first
 	std::array<float, 4> allpass;
 	/// The string's strike-position comb's state
@@ -425,6 +429,7 @@ struct SourceState {
 		state.resonator.output_level = -1.f;               // its first block starts at its own level
 		state.resonator.string.comb.since = kStringLength; // a new line's silent: nothing kept to keep off
 		state.resonator.string.clean = 0;
+		state.resonator.string.since_settled = StringState::kSettleNow;
 		return state;
 	}
 
@@ -438,6 +443,7 @@ struct SourceState {
 		resonator.input.fresh = InputTrack::kFreshest;
 		resonator.string.comb.primed = false;
 		resonator.string.comb.left = 0;
+		resonator.string.since_settled = StringState::kSettleNow;
 	}
 };
 

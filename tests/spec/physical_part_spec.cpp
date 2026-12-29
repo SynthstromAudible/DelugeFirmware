@@ -265,7 +265,8 @@ describe physical_part(
 		        string.render(96, 32, kQuietGain);
 		        string.setup.resonator_params.colour = 0.4f;
 		        string.render(32, 32, kQuietGain);
-		        string.setup.resonator_params.shape = 0.7f; // its stiffness
+		        string.setup.resonator_params.shape = 0.7f;                                    // its stiffness
+		        string.state.resonator.string.since_settled = engine::StringState::kSettleNow; // due to move
 		        string.render(32, 32, kQuietGain);
 		        string.setup.increment = increment_of(110.);
 		        string.render(32, 32, kQuietGain);

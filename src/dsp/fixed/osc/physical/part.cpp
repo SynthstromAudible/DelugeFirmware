@@ -887,7 +887,7 @@ constexpr uint32_t kResumBlocks = 32;
 /// leaving its window (StringState::window_squares) taken out, as it moves on to the block's end and to @p window
 /// samples (its taps' whole period). Before, as the block's samples will write over some of them: they're at most
 /// kMaxStringPeriod back from start, inside the ring. If it's to be summed afresh instead (resum_energy()), nothing.
-/// Called only for the blocks in which the string's energy is followed (render_string_source()'s following).
+/// Called only for the blocks in which the string's energy is measured (render_string_source()'s measuring).
 [[gnu::always_inline]] inline void string_energy_before(StringState& string, const float* line, uint32_t start,
                                                         int32_t n, uint32_t window) {
 	if (resum_energy(string, n, window)) {
@@ -909,8 +909,8 @@ constexpr uint32_t kResumBlocks = 32;
 /// Update a string's energy after its block, and return the energy its loop holds.
 ///
 /// The block's new samples are added to the window's sum. When resum_energy() says so, the whole window is summed
-/// afresh instead. Called only for the blocks in which the string's energy is followed (render_string_source()'s
-/// following), so the first block it's followed again sums it afresh.
+/// afresh instead. Called only for the blocks in which the string's energy is measured (render_string_source()'s
+/// measuring), so the first block it's measured again sums it afresh.
 ///
 /// @param start Where the block's first sample went in @p line.
 /// @param window The window's new length: the taps' whole period.
@@ -1338,6 +1338,17 @@ struct StringInput {
 	return own * reciprocal_lane(first);
 }
 
+/// How often a string's stiffness and stretch are moved on, in samples, while its loop's no longer than
+/// kLongestSettled: 6 ms.
+///
+/// They drift for the first quarter second or so of a note. Each time they move, the string's taps are worked out
+/// again, glide across the block, and its energy's summed, which at every block is a good part of what a string costs.
+/// In between they're left where they are, so the taps stay cached unless the note's own pitch moves
+constexpr uint32_t kSettleEvery = 256;
+/// A longer loop than this, below 68 Hz, is moved on every block: a drift of its pitch is more samples, and this many
+/// blocks' worth at once could pass more whole periods than a glide can (kMaxGlideWholes), and step
+constexpr float kLongestSettled = 650.f;
+
 /// How stiff a string is for a block of @p n samples: its shape's @p asked (string_stiffness()), as fresh as what comes
 /// in is (follow_input()), so none once that's gone on for a while.
 ///
@@ -1350,8 +1361,9 @@ struct StringInput {
 /// @param last How stiff it was last block, or null if this is its first, which starts where it's going. From there it
 /// moves no faster than kStiffnessStep, and while it's still getting stiffer, what comes in gets no less fresh: so a
 /// loosened string that's struck again gets all of it back.
+/// @param elapsed Samples since it was last moved on, this block's included, or 0 to leave it as it was last block
 [[gnu::always_inline]] inline float fresh_stiffness(InputTrack& input, float asked, const float* last, float level,
-                                                    int32_t n) {
+                                                    int32_t n, uint32_t elapsed) {
 	// Hold freshness while a struck string is stiffening so it maxes out before starting to decay
 	const bool rising =
 	    last != nullptr && is_bits(input.fresh, InputTrack::kFreshest) && is_negative_bits(*last - asked);
@@ -1360,7 +1372,10 @@ struct StringInput {
 	if (last == nullptr) {
 		return target;
 	}
-	const float most = kStiffnessStep * static_cast<float>(n);
+	if (elapsed == 0) {
+		return *last;
+	}
+	const float most = kStiffnessStep * static_cast<float>(elapsed);
 	return clamp_lane(target, *last - most, *last + most);
 }
 
@@ -1388,9 +1403,17 @@ struct StringInput {
 	const float period = min_lane(period_of(increment), clear);
 	CoefficientCache& cache = state.coefficients;
 	const bool cached = cache.kind == CoefficientCache::Kind::STRING;
+	// Whether its stiffness and stretch are moved on this block (kSettleEvery)
+	const auto samples = static_cast<uint32_t>(n);
+	const uint32_t elapsed = string.since_settled + samples;
+	const bool settling = !cached || elapsed >= kSettleEvery || period > kLongestSettled;
+	string.since_settled = static_cast<uint16_t>(settling ? 0 : elapsed);
+	// (After a note on it's moved on by this block's worth)
+	const uint32_t settled_by = !settling ? 0 : (elapsed >= StringState::kSettleNow ? samples : elapsed);
 	// Its shape stiffens it, sustained input loosens it
-	const float stiffness = fresh_stiffness(resonator.input, string_stiffness(params.shape),
-	                                        cached ? &cache.payload.string.stiffness : nullptr, drive.level, n);
+	const float stiffness =
+	    fresh_stiffness(resonator.input, string_stiffness(params.shape),
+	                    cached ? &cache.payload.string.stiffness : nullptr, drive.level, n, settled_by);
 	// Gliding from the last block's taps to this one's, if they've changed (plan_glide())
 	CoefficientCache::String before; // filled in only if they have
 	const bool changed = update_string_coeffs(cache, period, params.colour, stiffness, before) && cached;
@@ -1437,7 +1460,8 @@ struct StringInput {
 	// Not followed once input is stale (nothing coming in)
 	const bool following =
 	    depth > 0.f && is_positive_bits(resonator.input.fresh) && (input || resonator.stretch >= kStretchFloor);
-	if (following) {
+	const bool measuring = following && settling;
+	if (measuring) {
 		string_energy_before(string, setup.line, start, n, coeffs.period);
 	}
 	const OutputLevel level = ramp_level(resonator.output_level, setup.level, n);
@@ -1470,14 +1494,17 @@ struct StringInput {
 	// Its samples, all clean, and everything else n further back
 	string.clean = std::min<uint32_t>(string.clean + static_cast<uint32_t>(n), kStringLength);
 	measure(resonator, loudest, input, n, coeffs.over_loop);
-	if (following) {
+	if (measuring) {
 		const float energy = string_energy_after(string, setup.line, start, n, coeffs.period,
 		                                         coeffs.period_samples - static_cast<float>(coeffs.period), coeffs);
 		string_stretch(resonator, energy, coeffs.over_loop, depth);
 	}
 	else {
-		// At its pitch, and its window summed afresh when it's next followed
-		resonator.stretch = 0.f;
+		// Its stretch left as it is till it's next measured, or at its pitch if it isn't followed. Its window's summed
+		// afresh then
+		if (!following) {
+			resonator.stretch = 0.f;
+		}
 		string.window = 0;
 	}
 }
