@@ -775,6 +775,29 @@ ExciterCoeffs exciter_coeffs(const SourceSetup& setup, const ExciterTarget& targ
 	return static_cast<uint32_t>(std::min(stretched, 2147483520.f));
 }
 
+/// How often a resonator's stretch, and a string's stiffness, are moved on, in samples: 6 ms.
+///
+/// They drift for the first quarter second or so of a note, a drum's for as long as it rings. Each time they move, the
+/// resonator's coefficients are worked out again, which at every block is a good part of what it costs. In between
+/// they're left where they are, so the coefficients stay cached unless the note's own pitch moves
+constexpr uint32_t kSettleEvery = 256;
+
+/// Whether what a strike does to a resonator's pitch is moved on this block of @p n samples (kSettleEvery): the samples
+/// since it last was, or 0 to leave it. A note on moves it on in its first block, by that block's worth. For any
+/// resonator whose pitch goes by how it's struck, called once a block
+///
+/// @param always Move it on whether it's due or not
+[[gnu::always_inline]] inline uint32_t settle(ResonatorState& resonator, int32_t n, bool always = false) {
+	const auto samples = static_cast<uint32_t>(n);
+	const uint32_t elapsed = resonator.since_settled + samples;
+	if (!always && elapsed < kSettleEvery) {
+		resonator.since_settled = static_cast<uint16_t>(elapsed);
+		return 0;
+	}
+	resonator.since_settled = 0;
+	return elapsed >= ResonatorState::kSettleNow ? samples : elapsed;
+}
+
 /// Follow what comes into a resonator (InputTrack): @p level, the level of the exciters feeding it this block of @p n
 /// samples (Excitation::level), 0 with none.
 ///
@@ -1112,6 +1135,7 @@ struct Excitation {
 	/// What its block's scaled by into each source's resonator: 1 for the one it was rendered for, and cross_scale()
 	/// for the other
 	std::array<float, 2> scales;
+	bool hit; ///< It's a strike or a pluck
 };
 
 /// Whether a source's exciter runs this block: it's part of the note, its gain isn't 0 and, for a strike or a pluck,
@@ -1140,7 +1164,11 @@ Excitation render_exciter_block(const SourceSetup& setup, const ExciterCoeffs& c
                                 float* excitation) {
 	constexpr float kQ31 = 1.f / 2147483648.f;
 	float gain = (setup.gain.start + setup.gain.end) * (0.5f * kQ31);
-	Excitation block{.samples = nullptr, .bandwidth = coeffs.bandwidth, .level = gain, .scales = {1.f, 1.f}};
+	Excitation block{.samples = nullptr,
+	                 .bandwidth = coeffs.bandwidth,
+	                 .level = gain,
+	                 .scales = {1.f, 1.f},
+	                 .hit = !sustained(coeffs.type)};
 	if (by_area(coeffs, target)) {
 		gain *= 28.f * coeffs.step;
 	}
@@ -1198,6 +1226,7 @@ struct ResonatorDrive {
 	float position;
 	/// How far sharp it's pulled at its stretch level (pitch_drop()): 0 for Chain's resonator 2
 	float depth;
+	bool hit; ///< A strike or a pluck is still going in
 	/// A scratch block for the resonator to work in. It may be the one its only feeder's in, if nothing reads that
 	/// after
 	float* work;
@@ -1209,6 +1238,7 @@ struct ResonatorDrive {
 	[[gnu::always_inline]] void take(const Excitation& excitation, bool home, float scale) {
 		level += excitation.level;
 		if (excitation.samples != nullptr) {
+			hit = hit || excitation.hit;
 			feeders[count++] = {
 			    .samples = excitation.samples, .scale = scale, .bandwidth = excitation.bandwidth, .home = home};
 		}
@@ -1222,6 +1252,7 @@ struct ResonatorDrive {
 	drive.level = 0.f;
 	drive.position = strike_position(setup.exciter_params.shape);
 	drive.depth = pitch_drop(setup.resonator);
+	drive.hit = false;
 	drive.work = work;
 	drive.feed = nullptr;
 	return drive;
@@ -1338,15 +1369,9 @@ struct StringInput {
 	return own * reciprocal_lane(first);
 }
 
-/// How often a string's stiffness and stretch are moved on, in samples, while its loop's no longer than
-/// kLongestSettled: 6 ms.
-///
-/// They drift for the first quarter second or so of a note. Each time they move, the string's taps are worked out
-/// again, glide across the block, and its energy's summed, which at every block is a good part of what a string costs.
-/// In between they're left where they are, so the taps stay cached unless the note's own pitch moves
-constexpr uint32_t kSettleEvery = 256;
-/// A longer loop than this, below 68 Hz, is moved on every block: a drift of its pitch is more samples, and this many
-/// blocks' worth at once could pass more whole periods than a glide can (kMaxGlideWholes), and step
+/// A string whose loop is longer than this, in samples (below 68 Hz), is settled every block (settle()): a drift of its
+/// pitch is more samples, and kSettleEvery's worth at once could pass more whole periods than a glide can
+/// (kMaxGlideWholes), and step
 constexpr float kLongestSettled = 650.f;
 
 /// How stiff a string is for a block of @p n samples: its shape's @p asked (string_stiffness()), as fresh as what comes
@@ -1403,13 +1428,9 @@ constexpr float kLongestSettled = 650.f;
 	const float period = min_lane(period_of(increment), clear);
 	CoefficientCache& cache = state.coefficients;
 	const bool cached = cache.kind == CoefficientCache::Kind::STRING;
-	// Whether its stiffness and stretch are moved on this block (kSettleEvery)
-	const auto samples = static_cast<uint32_t>(n);
-	const uint32_t elapsed = string.since_settled + samples;
-	const bool settling = !cached || elapsed >= kSettleEvery || period > kLongestSettled;
-	string.since_settled = static_cast<uint16_t>(settling ? 0 : elapsed);
-	// (After a note on it's moved on by this block's worth)
-	const uint32_t settled_by = !settling ? 0 : (elapsed >= StringState::kSettleNow ? samples : elapsed);
+	// Whether its stiffness and stretch are moved on this block
+	const uint32_t settled_by = settle(resonator, n, !cached || period > kLongestSettled);
+	const bool settling = settled_by != 0;
 	// Its shape stiffens it, sustained input loosens it
 	const float stiffness =
 	    fresh_stiffness(resonator.input, string_stiffness(params.shape),
@@ -1545,10 +1566,15 @@ constexpr float kLongestSettled = 650.f;
 	if (depth > 0.f) {
 		// However much more comes in, from more osc volume or a harder strike, it's stretched further. A bright hit's
 		// high modes stretch it most and die soonest, so it falls fast at first, then settles slowly with the low ones
-		resonator.stretch = is_positive_bits(resonator.input.fresh)
-		                        ? stretch_at(modal_energy(coeffs, resonator, at_rest), modal_internal::kStretchEnergy,
-		                                     depth, resonator.input)
-		                        : 0.f;
+		// It's followed every block while a hit's still going in, so it's as sharp as the hit makes it straight away
+		const bool settling = settle(resonator, n, drive.hit) != 0;
+		if (!is_positive_bits(resonator.input.fresh)) {
+			resonator.stretch = 0.f;
+		}
+		else if (settling) {
+			resonator.stretch = stretch_at(modal_energy(coeffs, resonator, at_rest), modal_internal::kStretchEnergy,
+			                               depth, resonator.input);
+		}
 	}
 	resonator.output_level = setup.level;
 	measure(resonator, loudest, excited, n);
@@ -1650,7 +1676,7 @@ void render_routed(const std::array<const SourceSetup*, 2>& sources, Routing rou
 
 	std::array<Excitation, 2> excitations;
 	for (size_t s = 0; s < 2; s++) {
-		excitations[s] = {.samples = nullptr, .bandwidth = 0.f, .level = 0.f, .scales = {1.f, 1.f}};
+		excitations[s] = {.samples = nullptr, .bandwidth = 0.f, .level = 0.f, .scales = {1.f, 1.f}, .hit = false};
 		if (setups[s] == nullptr || !exciter_runs(*setups[s])) {
 			continue;
 		}

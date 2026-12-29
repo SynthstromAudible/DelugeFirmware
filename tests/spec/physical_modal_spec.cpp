@@ -226,8 +226,8 @@ describe physical_modal(
 
 	    it(
 	        "lets a struck drum's pitch fall smoothly once it's struck, not hold and then drop", _ {
-		        // Every block after the strike or pluck is over, while it's more than a cent sharp: lower than the one
-		        // before
+		        // After the strike or pluck is over, while it's more than a cent sharp: never higher than the block
+		        // before, and lower than it was 256 samples ago, as often as it's moved on (part.cpp's kSettleEvery)
 		        const std::array<std::pair<Exciter, float>, 3> hits{
 		            {{Exciter::STRIKE, 0.f}, {Exciter::STRIKE, 1.f}, {Exciter::PLUCK, 0.f}}};
 		        for (const auto [exciter, hardness] : hits) {
@@ -239,9 +239,9 @@ describe physical_modal(
 				        }
 			        });
 			        bool falling = true;
-			        for (size_t b = 1; b < stretches.size(); b++) {
+			        for (size_t b = 2; b < stretches.size(); b++) {
 				        if (stretches[b - 1] >= 0.000578f) {
-					        falling = falling && stretches[b] < stretches[b - 1];
+					        falling = falling && stretches[b] <= stretches[b - 1] && stretches[b] < stretches[b - 2];
 				        }
 			        }
 			        expect(falling).to_be_true();
