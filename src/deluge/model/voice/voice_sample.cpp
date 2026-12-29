@@ -17,6 +17,7 @@
 
 #include "model/voice/voice_sample.h"
 #include "definitions_cxx.hpp"
+#include "dsp/sample_reading.h"
 #include "dsp/timestretch/time_stretcher.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
@@ -957,11 +958,7 @@ readCachedWindow:
 		    && !cacheCluster) { // If it got stolen - but we should have already detected this above
 			FREEZE_WITH_ERROR("E157");
 		}
-		int32_t* __restrict__ readPos = (int32_t*)&cacheCluster->data[bytePosWithinCluster - 4 + kCacheByteDepth];
-
-		int32_t sampleRead[2]; // Somehow works out a tiny bit faster having it as an array
-
-		sampleRead[0] = *readPos; // Do first read up here so there's time for the processor to access the memory
+		char* readPos = &cacheCluster->data[bytePosWithinCluster - 4 + kCacheByteDepth];
 
 		int32_t bytesTilCacheClusterEnd = Cluster::size - bytePosWithinCluster;
 
@@ -994,49 +991,21 @@ readCachedWindow:
 		}
 
 		// Ok, now we know how many samples we can read from the cache right now. Do it.
-		// Note: I tried putting this loop in another function, but it just wasn't quite as fast, even with it set to
-		// inline.
-		int32_t const* const oscBufferEndNow =
-		    outputBufferWritePos + numSamplesThisCacheRead * numChannelsInOutputBuffer;
-
-		while (true) {
-
-			int32_t existingValueL = *outputBufferWritePos;
-
-			readPos = (int32_t*)((char*)readPos + kCacheByteDepth);
-
-			if (sampleSourceNumChannels == 2) {
-				sampleRead[1] = *readPos;
-				readPos = (int32_t*)((char*)readPos + kCacheByteDepth);
-
-				// If condensing to mono, do that now
-				if (numChannelsInOutputBuffer == 1) {
-					sampleRead[0] = ((sampleRead[0] >> 1) + (sampleRead[1] >> 1));
-				}
-			}
-
-			amplitude += amplitudeIncrement;
-
-			// Mono / left channel (or stereo condensed to mono)
-			*outputBufferWritePos = multiply_accumulate_32x32_rshift32_rounded(existingValueL, sampleRead[0],
-			                                                                   amplitude); // Yup, accumulate is faster
-			outputBufferWritePos++;
-
-			// Right channel. Surprisingly, putting this as an "else" inside the above "numChannels == 2" was slightly
-			// slower
-			if (numChannelsInOutputBuffer == 2) {
-				int32_t existingValueR = *outputBufferWritePos;
-				*outputBufferWritePos =
-				    multiply_accumulate_32x32_rshift32_rounded(existingValueR, sampleRead[1], amplitude);
-				outputBufferWritePos++;
-			}
-
-			if (outputBufferWritePos == oscBufferEndNow) {
-				break;
-			}
-
-			sampleRead[0] = *readPos;
+		namespace sample_reading = deluge::dsp::sample_reading;
+		if (sampleSourceNumChannels == 1) {
+			sample_reading::readNative<kCacheByteDepth, 1, 1, false>(
+			    readPos, outputBufferWritePos, numSamplesThisCacheRead, amplitude, amplitudeIncrement);
 		}
+		else if (numChannelsInOutputBuffer == 1) {
+			sample_reading::readNative<kCacheByteDepth, 2, 1, false>(
+			    readPos, outputBufferWritePos, numSamplesThisCacheRead, amplitude, amplitudeIncrement);
+		}
+		else {
+			sample_reading::readNative<kCacheByteDepth, 2, 2, false>(
+			    readPos, outputBufferWritePos, numSamplesThisCacheRead, amplitude, amplitudeIncrement);
+		}
+		amplitude += amplitudeIncrement * numSamplesThisCacheRead;
+		outputBufferWritePos += numSamplesThisCacheRead * numChannelsInOutputBuffer;
 
 		cacheBytePos += numSamplesThisCacheRead * kCacheByteDepth * sampleSourceNumChannels;
 
