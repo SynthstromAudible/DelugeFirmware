@@ -3,6 +3,7 @@
 #include "app/app.h"
 #include "app/composition.h"
 #include "app/rearm.h"
+#include "app/remote_display.h"
 #include "board_config.h"      // PLACE_SDRAM_DATA
 #include "definitions_cxx.hpp" // kNumBytesInColUpdateMessage
 #include "gui/ui/root_knobs.h"
@@ -13,8 +14,8 @@
 #include "gui/ui_timer_manager.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
-#include "hid/hid_sysex.h"
 #include "hid/matrix/matrix_driver.h"
+#include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
 #include "libdeluge/tier.h"
@@ -151,8 +152,10 @@ void register_ui_job() {
 	legacy_app().shell().set_reads_board(true);
 	legacy_app().knobs().set_root_presentation(&deluge::gui::ui::root_knobs::presentation());
 	legacy_app().shell().set_host_forwards(&deluge::gui::ui::guestForwards());
-	// The display mirror over MIDI sysex shows the frames the shell sends.
-	legacy_app().shell().set_mirror(&HIDSysex::showFrame);
+	// The remote display over MIDI SysEx shows the frames the shell sends.
+	legacy_app().shell().set_mirror(&remote_display::show_frame);
+	midiEngine.set_hid_handler(&remote_display::received);
+	remote_display::register_job();
 }
 
 std::optional<uint32_t> tick_ui() {

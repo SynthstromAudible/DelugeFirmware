@@ -1618,8 +1618,7 @@ void Shell::flush(uint32_t now_ms) {
 		s.blit_pending = false;
 		s.frames_sent++;
 		any_sent = true;
-		// `HIDSysex` mirrors the one main panel, not every OLED a board might have
-		// (`sendMainImage` -> `HIDSysex::sendDisplayIfChanged`, `hid/display/oled.cpp`).
+		// The remote display mirrors the one main panel, not every OLED a board might have.
 		if (s.role == SurfaceRole::Main) {
 			mirror_.after_blit(s, now_ms);
 		}

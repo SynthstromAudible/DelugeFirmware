@@ -197,7 +197,13 @@ public:
 	/// @param received The message, framed by `F0` and `F7`, in the group's reassembly buffer, and its request
 	void midiSysexReceived(deluge::midi::GroupRef from, const deluge::midi::ReceivedSysex& received);
 
+	/// @brief What takes a HID SysEx command: its device and group, and its payload from the first byte.
+	using HidHandler = void (*)(deluge::midi::GroupRef from, const uint8_t* data, int32_t len);
+	/// @brief Install @p handler for HID commands, or none (null), which drops them.
+	void set_hid_handler(HidHandler handler) { hid_handler_ = handler; }
+
 private:
+	HidHandler hid_handler_ = nullptr;
 	using EventStackStorage = std::array<MIDISource, 16>;
 	/// Storage for the stack of currently being processed MIDI events. When a new event is received, this is searched
 	/// to make sure it wasn't generated in a loop.

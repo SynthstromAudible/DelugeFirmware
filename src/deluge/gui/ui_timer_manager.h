@@ -43,7 +43,6 @@ enum class TimerName {
 	MATRIX_DRIVER,
 	OLED_CONSOLE,
 	OLED_SCROLLING_AND_BLINKING,
-	SYSEX_DISPLAY,
 	METER_INDICATOR_BLINK,
 	LOADING_ANIMATION,
 	/// Idle countdown before the screensaver appears, then its frame clock while it shows

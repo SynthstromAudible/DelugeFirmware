@@ -368,8 +368,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/hid/encoders.cpp" = ["stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/hid/encoders.h" = { except = ["corpus-guard"] }
 "src/deluge/hid/hid_log.h" = "all"
-"src/deluge/hid/hid_sysex.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-tick-hold", "cable-decode", "clip-clone-roundtrip", "corpus-guard", "document-version", "drum-rebuild", "edit-substrate", "edit-undo-redo", "effect-owners", "embassy-layout-invariance", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "main-keys", "mapping-dispatch", "midi-converter-reference", "midi-settings-roundtrip", "model-decode-diff", "param-clone", "param-projection", "param-record-diff", "param-table-check", "param-target-check", "patch-routing", "preset-parse", "preset-roundtrip", "sample-collect-channel", "scale-change", "serializer-check", "song-edit-roundtrip", "song-roundtrip", "song-settings", "stem-export", "ui-menu-dump", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered", "voice-pins", "xml-replay-diff"] }
-"src/deluge/hid/hid_sysex.h" = "all"
 "src/deluge/hid/led/indicator_leds.cpp" = { except = ["corpus-guard"] }
 "src/deluge/hid/led/indicator_leds.h" = "all"
 "src/deluge/hid/led/pad_leds.cpp" = "all"

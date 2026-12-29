@@ -27,7 +27,6 @@
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h"
-#include "hid/hid_sysex.h"
 #include "libdeluge/display.h"
 #include "libdeluge/tier.h"
 #include "playback/playback_handler.h"
@@ -373,11 +372,7 @@ void OLED::sendMainImage() {
 	oledCurrentImage = &main.hackGetImageStore()[0];
 
 	if (Screensaver::isActive()) {
-		// Point at the screensaver canvas before the dirty guard below, not after. This
-		// global is also read independently by the sysex display mirror
-		// (HIDSysex::sendOLEDData / sendOLEDDataDelta), which runs on its own schedule --
-		// if it were still pointed at `main` here, that mirror would show the live UI while
-		// the panel itself is showing the screensaver.
+		// Point at the screensaver canvas before the dirty guard below, not after.
 		oledCurrentImage = &Screensaver::getCanvas().hackGetImageStore()[0];
 
 		if (!Screensaver::consumeFrameDirty()) {

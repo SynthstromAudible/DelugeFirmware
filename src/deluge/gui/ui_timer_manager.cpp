@@ -19,7 +19,6 @@
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/display/screensaver.h"
-#include "hid/hid_sysex.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "processing/engines/audio_engine.h"
@@ -93,10 +92,6 @@ void UITimerManager::routine() {
 
 				case TimerName::SCREENSAVER:
 					deluge::hid::display::Screensaver::timerEvent();
-					break;
-
-				case TimerName::SYSEX_DISPLAY:
-					HIDSysex::sendDisplayIfChanged();
 					break;
 
 				// explicit fallthrough cases
