@@ -791,7 +791,7 @@ bool Kit::renderContent(ModelStackWithTimelineCounter* modelStack, std::span<Ste
 
 		NoteRowVector* noteRows = &((InstrumentClip*)activeClip)->noteRows;
 		// The sound-drum rows' expression: the kit's expression player ticks it
-		clip_player().tick_samples(static_cast<int32_t>(buffer.size()));
+		active_sets().tick_samples(static_cast<int32_t>(buffer.size()));
 
 		for (int32_t i = 0; i < std::ssize(*noteRows); i++) {
 			NoteRow* thisNoteRow = &(*noteRows)[i];
@@ -973,7 +973,7 @@ void Kit::renderNonAudioArpPostOutput(std::span<StereoSample> output) {
 		NonAudioDrum* nonAudioDrum = (NonAudioDrum*)thisNoteRow->drum;
 		// The row's arp plays its own set's values: the kit's clip player's, where it plays them
 		if (const std::optional<deluge::note_devices::arp::params::Values> played =
-		        clip_player().row_arp_values(*thisNoteRow)) {
+		        active_sets().row_arp_values(*thisNoteRow)) {
 			nonAudioDrum->arpeggiator.play_by(*played);
 		}
 

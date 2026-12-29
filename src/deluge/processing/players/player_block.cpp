@@ -34,8 +34,8 @@
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/binding.h"
-#include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
 #include "processing/players/sound_player.h"
@@ -261,7 +261,7 @@ void forEachClipPlayer(::Song& song, Visit visit) {
 		}
 		auto& instrument = *static_cast<Instrument*>(output);
 		if (auto* clip = static_cast<InstrumentClip*>(output->getActiveClip())) {
-			visit(instrument.clip_player(), *clip);
+			visit(instrument.active_sets(), *clip);
 		}
 	});
 }
@@ -308,7 +308,7 @@ void reserveExpressionRoom(::Song& song) {
 		const int32_t room = rowRoomFor(clip->output->type,
 		                                static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)));
 		if (room > 0) {
-			grew = static_cast<Instrument*>(clip->output)->clip_player().reserve_rows(room) || grew;
+			grew = static_cast<Instrument*>(clip->output)->active_sets().reserve_rows(room) || grew;
 		}
 	}
 	if (grew) {
@@ -394,7 +394,7 @@ void playBlock(::Song& song) {
 				playerStaleBindings++; // an edit that changed what a player should play without announcing it
 			}
 		});
-		forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
+		forEachClipPlayer(song, [&](ActiveClipSets& player, InstrumentClip& clip) {
 			if (!player.plays(clip)) {
 				playerStaleBindings++;
 			}
@@ -403,7 +403,7 @@ void playBlock(::Song& song) {
 		return;
 	}
 	song.track_player().follow(Position{.pos = song.getLastProcessedPos(), .length = song.getLoopLength()});
-	forEachClipPlayer(song, [&](ClipPlayer& player, InstrumentClip& clip) {
+	forEachClipPlayer(song, [&](ActiveClipSets& player, InstrumentClip& clip) {
 		if (!player.plays(clip)) {
 			player.bind(&clip); // its rows changed: the same sets keep where they stand, new rows join
 		}

@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -106,11 +106,11 @@ void forEachRowSet(InstrumentClip& clip, Visit visit) {
 }
 } // namespace
 
-ClipPlayer::~ClipPlayer() {
+ActiveClipSets::~ActiveClipSets() {
 	unbind();
 }
 
-bool ClipPlayer::reserve_rows(int32_t rows) {
+bool ActiveClipSets::reserve_rows(int32_t rows) {
 	if (rows <= row_capacity()) {
 		return false;
 	}
@@ -126,7 +126,7 @@ bool ClipPlayer::reserve_rows(int32_t rows) {
 	return true;
 }
 
-void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row) {
+void ActiveClipSets::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row) {
 	std::array<int32_t, kCCSlots> scratch{};
 	const std::span<const int32_t> keys = kind.keys(collection, scratch);
 	if (Binding* previous = collection.binding(); previous != nullptr && previous != this) {
@@ -149,7 +149,7 @@ void ClipPlayer::bind_block(Block& block, const BlockKind& kind, ParamCollection
 }
 
 template <class Fn>
-void ClipPlayer::for_each_bound(Fn fn) {
+void ActiveClipSets::for_each_bound(Fn fn) {
 	if (mono_.set().bound()) {
 		fn(mono_);
 	}
@@ -166,7 +166,7 @@ void ClipPlayer::for_each_bound(Fn fn) {
 	}
 }
 
-void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamCollection* set) {
+void ActiveClipSets::bind_clip_block(Block& block, const BlockKind& kind, ParamCollection* set) {
 	const auto release = [&] {
 		if (!block.set().bound()) {
 			return;
@@ -190,7 +190,7 @@ void ClipPlayer::bind_clip_block(Block& block, const BlockKind& kind, ParamColle
 	rekey_clip_block(block, kind, *set);
 }
 
-void ClipPlayer::rekey_clip_block(Block& block, const BlockKind& kind, ParamCollection& set) {
+void ActiveClipSets::rekey_clip_block(Block& block, const BlockKind& kind, ParamCollection& set) {
 	// The same set: re-keyed where its lanes changed (a CC lane made while playing), each kept slot where it stands
 	std::array<int32_t, kCCSlots> scratch{};
 	const std::span<const int32_t> keys = kind.keys(set, scratch);
@@ -210,7 +210,7 @@ void ClipPlayer::rekey_clip_block(Block& block, const BlockKind& kind, ParamColl
 	(void)block.set().keep_from(std::span{keptKeys}.first(keptCount), std::span{keptStates}.first(keptCount));
 }
 
-void ClipPlayer::keys_changed(const ParamCollection& collection) {
+void ActiveClipSets::keys_changed(const ParamCollection& collection) {
 	Block* block = block_of(collection);
 	if (block == nullptr || block->kind == nullptr) {
 		return;
@@ -222,7 +222,7 @@ void ClipPlayer::keys_changed(const ParamCollection& collection) {
 	bind_clip_block(*block, *block->kind, const_cast<ParamCollection*>(&collection));
 }
 
-void ClipPlayer::bind(InstrumentClip* clip) {
+void ActiveClipSets::bind(InstrumentClip* clip) {
 	// A bind is many writes the render must not see half made: on the interaction tier the render is held off
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
@@ -300,7 +300,7 @@ void ClipPlayer::bind(InstrumentClip* clip) {
 	pointed_ = ParamCollection::anySetChanges();
 }
 
-void ClipPlayer::repoint() {
+void ActiveClipSets::repoint() {
 	const uint32_t changes = ParamCollection::anySetChanges();
 	if (changes == pointed_ || clip_ == nullptr) {
 		return;
@@ -324,7 +324,7 @@ void ClipPlayer::repoint() {
 	}
 }
 
-void ClipPlayer::unbind() {
+void ActiveClipSets::unbind() {
 	std::optional<AudioExcludedSection> section;
 	if (!memory::onRenderTier()) {
 		section.emplace();
@@ -351,7 +351,7 @@ void ClipPlayer::unbind() {
 	clip_ = nullptr;
 }
 
-bool ClipPlayer::plays(const InstrumentClip& clip) const {
+bool ActiveClipSets::plays(const InstrumentClip& clip) const {
 	if (clip_ != &clip) {
 		return false;
 	}
@@ -387,8 +387,8 @@ bool ClipPlayer::plays(const InstrumentClip& clip) const {
 	return pairs && played == rows_bound_;
 }
 
-std::optional<int32_t> ClipPlayer::row_value(const NoteRow& row, int32_t dimension) const {
-	const_cast<ClipPlayer*>(this)->repoint();
+std::optional<int32_t> ActiveClipSets::row_value(const NoteRow& row, int32_t dimension) const {
+	const_cast<ActiveClipSets*>(this)->repoint();
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		if (rows_[i]->row == &row && rows_[i]->set().bound()) {
 			return rows_[i]->set().value(dimension);
@@ -397,7 +397,7 @@ std::optional<int32_t> ClipPlayer::row_value(const NoteRow& row, int32_t dimensi
 	return std::nullopt;
 }
 
-void ClipPlayer::tick_samples(int32_t samples) {
+void ActiveClipSets::tick_samples(int32_t samples) {
 	repoint(); // the row each row block is in now, if rows moved since
 	for_each_bound([&](Block& block) {
 		// A MIDI or gate drum's row steps by ticks (NoteRow::processCurrentPos does not let it interpolate by samples):
@@ -411,7 +411,7 @@ void ClipPlayer::tick_samples(int32_t samples) {
 	});
 }
 
-std::optional<note_devices::arp::params::Values> ClipPlayer::arp_values() const {
+std::optional<note_devices::arp::params::Values> ActiveClipSets::arp_values() const {
 	if (!clip_arp_.set().bound()) {
 		return std::nullopt;
 	}
@@ -423,8 +423,8 @@ std::optional<note_devices::arp::params::Values> ClipPlayer::arp_values() const 
 	return values;
 }
 
-std::optional<note_devices::arp::params::Values> ClipPlayer::row_arp_values(const NoteRow& row) const {
-	const_cast<ClipPlayer*>(this)->repoint();
+std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(const NoteRow& row) const {
+	const_cast<ActiveClipSets*>(this)->repoint();
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		const Block& block = *rows_[i];
 		if (block.kind == &kRowArp && block.row == &row && block.set().bound()) {
@@ -439,23 +439,23 @@ std::optional<note_devices::arp::params::Values> ClipPlayer::row_arp_values(cons
 	return std::nullopt;
 }
 
-const NoteRow* ClipPlayer::row_of(const ParamCollection& collection) const {
-	const_cast<ClipPlayer*>(this)->repoint();
+const NoteRow* ActiveClipSets::row_of(const ParamCollection& collection) const {
+	const_cast<ActiveClipSets*>(this)->repoint();
 	const Block* block = block_of(collection);
 	return block != nullptr ? block->row : nullptr;
 }
 
-bool ClipPlayer::current(const ParamCollection& collection) const {
+bool ActiveClipSets::current(const ParamCollection& collection) const {
 	const Block* block = block_of(collection);
 	return block != nullptr && block->set().current();
 }
 
-void ClipPlayer::follow() {
+void ActiveClipSets::follow() {
 	repoint();
 	for_each_bound([&](Block& block) { block.set().follow(positionOf(clip_, block.row)); });
 }
 
-ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) {
+ActiveClipSets::Block* ActiveClipSets::block_of(const ParamCollection& collection) {
 	for (Block* block : {static_cast<Block*>(&mono_), static_cast<Block*>(&ccs_), static_cast<Block*>(&clip_arp_)}) {
 		if (block->set().bound() && block->set().source().collection() == &collection) {
 			return block;
@@ -469,11 +469,11 @@ ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) {
 	return nullptr;
 }
 
-const ClipPlayer::Block* ClipPlayer::block_of(const ParamCollection& collection) const {
-	return const_cast<ClipPlayer*>(this)->block_of(collection);
+const ActiveClipSets::Block* ActiveClipSets::block_of(const ParamCollection& collection) const {
+	return const_cast<ActiveClipSets*>(this)->block_of(collection);
 }
 
-void ClipPlayer::sourceGone(const ParamCollection& collection) {
+void ActiveClipSets::sourceGone(const ParamCollection& collection) {
 	if (Block* block = block_of(collection)) {
 		block->set().unbind();
 		block->row = nullptr;
@@ -481,7 +481,7 @@ void ClipPlayer::sourceGone(const ParamCollection& collection) {
 }
 
 template <class Fn>
-void ClipPlayer::for_each_of(const NoteRow* row, Fn fn) {
+void ActiveClipSets::for_each_of(const NoteRow* row, Fn fn) {
 	if (row == nullptr) {
 		for (Block* block :
 		     {static_cast<Block*>(&ccs_), static_cast<Block*>(&mono_), static_cast<Block*>(&clip_arp_)}) {
@@ -517,7 +517,7 @@ void ClipPlayer::for_each_of(const NoteRow* row, Fn fn) {
 	}
 }
 
-bool ClipPlayer::has_automation_of(const NoteRow* row) {
+bool ActiveClipSets::has_automation_of(const NoteRow* row) {
 	bool any = false;
 	for_each_of(row, [&](Block& block) {
 		PlayedSetCore* set = &block.set();
@@ -526,7 +526,7 @@ bool ClipPlayer::has_automation_of(const NoteRow* row) {
 	return any;
 }
 
-void ClipPlayer::pingponged_of(const NoteRow* row) {
+void ActiveClipSets::pingponged_of(const NoteRow* row) {
 	for_each_of(row, [](Block& block) {
 		block.set().reverse_interpolations();
 		block.set().schedule_now();
@@ -534,7 +534,7 @@ void ClipPlayer::pingponged_of(const NoteRow* row) {
 	});
 }
 
-std::optional<int32_t> ClipPlayer::advance_of(const NoteRow* row, const Advance& advance) {
+std::optional<int32_t> ActiveClipSets::advance_of(const NoteRow* row, const Advance& advance) {
 	std::optional<int32_t> next;
 	for_each_of(row, [&](Block& block) {
 		PlayedSetCore* set = &block.set();
@@ -546,11 +546,11 @@ std::optional<int32_t> ClipPlayer::advance_of(const NoteRow* row, const Advance&
 	return next;
 }
 
-std::optional<int32_t> ClipPlayer::advance(const Advance& /*advance*/) {
+std::optional<int32_t> ActiveClipSets::advance(const Advance& /*advance*/) {
 	return std::nullopt; // each set keeps its own schedule: advance_set steps it
 }
 
-std::optional<int32_t> ClipPlayer::advance_set(const ParamCollection& collection, const Advance& advance) {
+std::optional<int32_t> ActiveClipSets::advance_set(const ParamCollection& collection, const Advance& advance) {
 	Block* block = block_of(collection);
 	if (block == nullptr) {
 		return std::nullopt;
@@ -559,7 +559,7 @@ std::optional<int32_t> ClipPlayer::advance_set(const ParamCollection& collection
 	return block->engine.advance(advance, std::span<PlayedSetCore* const>{&set, 1});
 }
 
-bool ClipPlayer::has_automation() {
+bool ActiveClipSets::has_automation() {
 	bool any = false;
 	for_each_bound([&](Block& block) {
 		PlayedSetCore* set = &block.set();
@@ -568,53 +568,53 @@ bool ClipPlayer::has_automation() {
 	return any;
 }
 
-void ClipPlayer::schedule_now(const ParamCollection& collection) {
+void ActiveClipSets::schedule_now(const ParamCollection& collection) {
 	if (Block* block = block_of(collection)) {
 		block->set().schedule_now();
 	}
 }
 
-void ClipPlayer::pingponged(const ParamCollection& collection) {
+void ActiveClipSets::pingponged(const ParamCollection& collection) {
 	if (Block* block = block_of(collection)) {
 		block->set().reverse_interpolations();
 	}
 }
 
-void ClipPlayer::schedule_all_now() {
+void ActiveClipSets::schedule_all_now() {
 	for_each_bound([](Block& block) { block.engine.schedule_now(); });
 }
 
-void ClipPlayer::sought(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where) {
+void ActiveClipSets::sought(const ParamCollection& collection, int32_t key, const project::lane_play::Context& where) {
 	if (Block* block = block_of(collection)) {
 		seekSlot(block->set(), key, where);
 	}
 }
 
-void ClipPlayer::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
+void ActiveClipSets::grabbed(const ParamCollection& collection, int32_t key, int32_t pos, int32_t length) {
 	if (Block* block = block_of(collection)) {
 		grabSlot(block->set(), key, pos, length);
 	}
 }
 
-std::optional<int32_t> ClipPlayer::played(const ParamCollection& collection, int32_t key) const {
+std::optional<int32_t> ActiveClipSets::played(const ParamCollection& collection, int32_t key) const {
 	const Block* block = block_of(collection);
 	const int32_t slot = block != nullptr ? block->set().slot_of(key) : -1;
 	return slot >= 0 ? std::optional{block->set().value(slot)} : std::nullopt;
 }
 
-bool ClipPlayer::overriding(const ParamCollection& collection, int32_t key) const {
+bool ActiveClipSets::overriding(const ParamCollection& collection, int32_t key) const {
 	const Block* block = block_of(collection);
 	const int32_t slot = block != nullptr ? block->set().slot_of(key) : -1;
 	return slot >= 0 && block->set().state(slot).overriding != 0;
 }
 
-void ClipPlayer::apply(const PlayerCommand& command) {
+void ActiveClipSets::apply(const PlayerCommand& command) {
 	if (Block* block = block_of(*command.collection)) {
 		applyCommand(block->set(), command);
 	}
 }
 
-void ClipPlayer::Block::changed(SetKind /*kind*/, int32_t key, int32_t old_value, int32_t new_value) {
+void ActiveClipSets::Block::changed(SetKind /*kind*/, int32_t key, int32_t old_value, int32_t new_value) {
 #if ALPHA_OR_BETA_VERSION
 	playerReactions++;
 #endif
@@ -663,7 +663,7 @@ std::optional<project::OwnerKey> ownerKeyOf(const InstrumentClip& clip, const No
 }
 
 /// A CC change is sent as the collection's notify sent it: through its instrument, while its output plays.
-void react_cc(ClipPlayer& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
+void react_cc(ActiveClipSets& player, NoteRow* /*row*/, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	if (currentSong != nullptr) {
 		ccReaction(*currentSong, *static_cast<MIDIInstrument*>(clip.output), key, old_value, new_value);
@@ -686,13 +686,13 @@ std::span<const int32_t> arp_keys(const ParamCollection& collection, std::span<i
 }
 
 /// A clip's arp set is read each block by its arpeggiator: a change raises the view flag alone.
-void react_arp(ClipPlayer& player, NoteRow* row, int32_t /*key*/, int32_t /*old_value*/, int32_t /*new_value*/) {
+void react_arp(ActiveClipSets& player, NoteRow* row, int32_t /*key*/, int32_t /*old_value*/, int32_t /*new_value*/) {
 	modulation::tellViewPlayedValueChanged(ownerKeyOf(*player.clip(), row));
 }
 
 /// The receiver the set's manager told, as ExpressionParamSet::notifyParamModifiedInSomeWay does: the row's drum, or
 /// the clip's instrument (a row's per-note event, or the clip's mono event).
-void react_expression(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
+void react_expression(ActiveClipSets& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value) {
 	InstrumentClip& clip = *player.clip();
 	expressionReaction(clip, row, key, old_value, new_value);
 	modulation::tellViewPlayedValueChanged(ownerKeyOf(clip, row));

@@ -34,7 +34,7 @@ class NoteRow;
 
 namespace deluge::players {
 
-class ClipPlayer;
+class ActiveClipSets;
 
 /// @brief What a clip player's block plays and how it reacts, as data: its set kind, the keys of its slots for a
 ///        collection, and its reaction to a change it plays (the clip's or row's receiver, a CC send, ...).
@@ -42,7 +42,7 @@ struct BlockKind {
 	SetKind kind;
 	/// The keys of @p collection's slots, written into @p scratch where they are not fixed.
 	std::span<const int32_t> (*keys)(const ParamCollection& collection, std::span<int32_t> scratch);
-	void (*react)(ClipPlayer& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
+	void (*react)(ActiveClipSets& player, NoteRow* row, int32_t key, int32_t old_value, int32_t new_value);
 };
 
 /// The clip's own expression set (mono expression) and a row's (per-note expression).
@@ -60,12 +60,12 @@ inline constexpr std::size_t kCCSlots = CC_NUMBER_NONE + 1;
 ///        clip's) and each note row's (per-note expression: a melodic row's, a kit's sound-drum row's), each on its own
 ///        schedule, since a row may play from its own position. The instrument holds it; a set's player reacts to its
 ///        changes as the set's manager did (the clip's or row's receiver: its instrument, or the row's drum).
-class ClipPlayer final : public Binding {
+class ActiveClipSets final : public Binding {
 public:
-	explicit ClipPlayer(Instrument& owner) : owner_(owner) {}
-	ClipPlayer(const ClipPlayer&) = delete;
-	ClipPlayer& operator=(const ClipPlayer&) = delete;
-	~ClipPlayer();
+	explicit ActiveClipSets(Instrument& owner) : owner_(owner) {}
+	ActiveClipSets(const ActiveClipSets&) = delete;
+	ActiveClipSets& operator=(const ActiveClipSets&) = delete;
+	~ActiveClipSets();
 
 	/// @brief [interaction, the render held off] Room for @p rows rows (grown, never shrunk): a bind on the render
 	///        plays only the rows it has room for.
@@ -123,7 +123,7 @@ public:
 private:
 	/// One set played on its own schedule, reacting for its row (null: the clip's own set) as its kind says.
 	struct Block : ChangeSink {
-		ClipPlayer* owner{};
+		ActiveClipSets* owner{};
 		const BlockKind* kind{};
 		NoteRow* row{}; ///< refreshed from the set after an announced change (repoint): rows move
 		bool is_row{};  ///< a row's set (row null then means the row is gone: it reacts to nothing)

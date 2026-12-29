@@ -36,7 +36,7 @@ class Output;
 
 namespace deluge::players {
 
-class ClipPlayer;
+class ActiveClipSets;
 
 /// @brief [render] The players' work at the start of each block, with the record events: each sound-family instance
 /// whose player does not play the sets it renders from is bound by its
@@ -68,7 +68,7 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 ///        CV) and its instrument's clip player (expression, arp, CCs), each null where it plays another owner.
 struct OwnerPlayers {
 	Binding* instance{};
-	ClipPlayer* clip{};
+	ActiveClipSets* clip{};
 	const NoteRow* row{}; ///< the row whose sets the clip player plays (null: the clip's own)
 	/// @brief [render] Whether either has an automated lane to step.
 	[[nodiscard]] bool has_automation() const;

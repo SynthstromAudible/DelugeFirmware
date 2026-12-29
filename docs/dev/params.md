@@ -422,7 +422,7 @@ chain (`Song::track_player()`; `Song::reads()` gives it on the render). A player
 by the engine's counts, stepped over the lanes of the sets it is bound to through `PublishedSource` handles: lanes as
 `playedLane()` gives them (the working copy while recording, else the published snapshot's),
 bases from the published bases, a cable set's records and routing from its snapshot (the routing held while bound).
-Each instrument (a synth, a MIDI or CV track, a kit) also holds a `ClipPlayer` for its active clip: a block per set
+Each instrument (a synth, a MIDI or CV track, a kit) also holds a `ActiveClipSets` for its active clip: a block per set
 it plays outside the sound family, each on its own schedule since a row may play from its own position. A block's
 kind is data, the sink it reports to and how its slots are keyed: `kMonoExpression` (a clip's own expression),
 `kRowExpression` (each melodic row's and each kit row's, the receiver the row's drum), `kClipCCs` (a MIDI clip's CC

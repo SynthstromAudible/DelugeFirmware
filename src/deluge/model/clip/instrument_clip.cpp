@@ -78,7 +78,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
@@ -1433,7 +1433,7 @@ void InstrumentClip::reserveRowRoom(int32_t rows) {
 		return;
 	}
 	if (const int32_t room = deluge::players::rowRoomFor(output->type, rows); room > 0) {
-		(void)static_cast<Instrument*>(output)->clip_player().reserve_rows(room);
+		(void)static_cast<Instrument*>(output)->active_sets().reserve_rows(room);
 	}
 }
 

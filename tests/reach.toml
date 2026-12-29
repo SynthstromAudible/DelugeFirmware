@@ -1056,11 +1056,11 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/processing/live/audio_input_adapter.h" = { except = ["corpus-guard"] }
 "src/deluge/processing/metronome/metronome.cpp" = "all"
 "src/deluge/processing/metronome/metronome.h" = "all"
+"src/deluge/processing/players/active_clip_sets.cpp" = { except = ["corpus-guard"] }
+"src/deluge/processing/players/active_clip_sets.h" = "all"
 "src/deluge/processing/players/address_index.cpp" = { except = ["corpus-guard"] }
 "src/deluge/processing/players/address_index.h" = "all"
 "src/deluge/processing/players/binding.h" = "all"
-"src/deluge/processing/players/clip_player.cpp" = { except = ["corpus-guard"] }
-"src/deluge/processing/players/clip_player.h" = "all"
 "src/deluge/processing/players/lane_engine.cpp" = { except = ["corpus-guard"] }
 "src/deluge/processing/players/lane_engine.h" = "all"
 "src/deluge/processing/players/param_reads.cpp" = { except = ["corpus-guard"] }
