@@ -103,15 +103,6 @@ double rms(const std::vector<double>& wave) {
 	return std::sqrt(sum / static_cast<double>(wave.size()));
 }
 
-/// The wave's steepest slope, over the plain sine's (2π a cycle)
-double steepest(const std::vector<double>& wave) {
-	double worst = 0;
-	for (size_t j = 0; j < wave.size(); j++) {
-		worst = std::max(worst, std::abs(wave[(j + 1) % wave.size()] - wave[j]));
-	}
-	return worst * static_cast<double>(wave.size()) / kTau;
-}
-
 } // namespace
 
 // clang-format off
@@ -197,16 +188,6 @@ describe va_sine("Virtual analog sine cores", $ {
 	it("leave colour to the warp in the warpers' core", _ {
 		expect(worst_difference(render<analog::FeedbackSineCore>(0.8f, 0.6f), render<analog::FeedbackSineCore>(0.f, 0.6f)))
 		    .to_equal(0.0);
-	});
-
-	it("are never steeper than the warpers' bound says, within the 1% FmWarp::slew() allows", _ {
-		for (const float beta : {0.f, 0.4f, 0.8f, 1.f}) {
-			const BlockParams params{.timbre = {0.f, 0.f}, .colour = {0.f, 0.f}, .shape = {beta, beta}};
-			expect(steepest(render<analog::FeedbackSineCore>(0.f, beta)))
-			    .to_be_less_than(
-			        static_cast<double>(analog::FeedbackSineCore::steepest(analog::FeedbackSineCore::coeffs(params)))
-			        * 1.01);
-		}
 	});
 });
 

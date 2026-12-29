@@ -44,8 +44,7 @@ namespace sine_internal {
 /// and is never negative before signed_size() puts t's sign on; c = 3.584131 is then the minimax fit (least worst
 /// absolute error). Within 9.2e-4 (−61 dB), its worst harmonic −64 dB below the fundamental: it's the warpers'
 /// modulation, which the warp's own distance from the exact wave (about a dB in its harmonics) swamps, and a shorter
-/// polynomial is a shorter chain every sample. Never steeper than the cosine (its steepest is 0.992 of it), so a bound
-/// on how fast the wave moves (FmWarp::slew()) needs no allowance for it.
+/// polynomial is a shorter chain every sample.
 ///
 /// Read as its two factors side by side, then a multiply: by Horner's rule the second multiply-add would wait on the
 /// first, and a multiply-add takes 10 cycles on the A9 where a multiply takes 6. Here {¼, c, −4, 0}
@@ -85,9 +84,9 @@ inline constexpr float kWarpPole = 0.9274f;
 alignas(16) inline constexpr std::array<float, 4> kWarpRow{2.f * kWarpScale, 4.f * kWarpScale, 0.f, 0.f};
 
 /// The warp's row (warp_offset()), {2m, 4m, 0, 0} for the warp's m at feedback @p beta, into the 4 floats at @p row.
-/// Once a block per sine unit, from its coeffs(); nothing else works m out (steepest() reads it back from the row). The
-/// division by a NEON reciprocal estimate and a Newton step (within about 1e-5), not the VFP's divide: that takes about
-/// 15 cycles, and holds up whatever comes after it, every block, for every unit
+/// Once a block per sine unit, from its coeffs(). The division by a NEON reciprocal estimate and a Newton step (within
+/// about 1e-5), not the VFP's divide: that takes about 15 cycles, and holds up whatever comes after it, every block,
+/// for every unit
 [[gnu::always_inline]] inline void store_warp_row(float* row, float beta) {
 	const Argon<float> denominator{1.f - (kWarpPole * beta)};
 	Argon<float> inverse = reciprocal_estimate(denominator);
@@ -130,18 +129,12 @@ struct FeedbackSineCore {
 
 	struct Coeffs {
 		ConstantRows<1> rows; ///< What evaluate() reads: the warp (sine_internal::store_warp_row())
-		/// steepest(), for a warp that bounds how fast it moves its target. (Also what keeps a Coeffs past 16 bytes:
-		/// GCC copies one of exactly 16 through the core registers, twice over, every time one's worked out)
-		float steepest;
 	};
 
 	static Coeffs coeffs(const BlockParams& params) {
 		using namespace sine_internal;
 		Coeffs coeffs; // all written
 		store_warp_row(coeffs.rows.data(), scalar_lane<2>(magnitudes(params)));
-		// The warp's slope at the zero crossing, 1 + m, where it's steepest: m read back from its row ({2m, 4m, ...}),
-		// so the division isn't done again
-		coeffs.steepest = 1.f + (0.5f * coeffs.rows[0]);
 		return coeffs;
 	}
 
@@ -162,10 +155,6 @@ struct FeedbackSineCore {
 		EdgeList none; // not `{}`, which zeroes its array: a memset every block
 		return none;
 	}
-
-	/// The steepest the wave gets with @p coeffs, as its slope over the plain sine's steepest (2π a cycle). For a warp
-	/// that bounds how fast it moves its target (FmWarp::slew())
-	static float steepest(const Coeffs& coeffs) { return coeffs.steepest; }
 };
 static_assert(OscillatorCore<FeedbackSineCore>);
 

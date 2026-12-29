@@ -19,9 +19,7 @@
 #include "dsp/fixed/osc/analog/cores/sine.h"
 #include "dsp/fixed/osc/analog/driver.h"
 #include "dsp/fixed/osc/analog/warp.h"
-#include <algorithm>
 #include <argon.hpp>
-#include <cmath>
 #include <cstdint>
 
 namespace deluge::dsp::fixed::analog {
@@ -51,7 +49,7 @@ struct FmWarp {
 	/// cores in one loop need more than NEON's 16 registers, and the spills cost more than the offsets' store and load
 	/// (llvm-mca, per 8 samples: a saw about 210 cycles against 290, a sine 275 against 345). One sample late, as
 	/// every unit.
-	/// @param coeffs Core::coeffs() of the warper's params, which the caller also has slew() read
+	/// @param coeffs Core::coeffs() of the warper's params
 	/// @param depth_start depths(params)' lane 0, and @p depth_end its lane 1. Worked out by the caller, and passed as
 	/// floats: worked out here, or passed as the vector, GCC orders this loop's multiplies differently, which costs it
 	/// about 20 cycles per 8 samples (llvm-mca)
@@ -65,23 +63,6 @@ struct FmWarp {
 		state.held = stream_unit<Core>(coeffs, n, increment, ramp, state, [&]<class V>(int32_t i, V samples) {
 			phase_of(samples * depth.template next<V>()).StoreTo(offsets + i);
 		});
-	}
-
-	/// The most the offsets change from one sample to the next, UQ32, rounded up, for band limiting an oscillator that
-	/// reads them (band_limit_smooth()): depth · the sine moves at most depth · 2π · its steepest
-	/// (FeedbackSineCore::steepest(): 1 for the plain sine, more fed back) · its step, plus the depth's own ramp, plus
-	/// rounding (the sine's polynomial is never steeper than the sine itself) and phase_of()'s. Saturates past half a
-	/// cycle (then every step is tested)
-	static uint32_t slew(const BlockParams& params, const Core::Coeffs& coeffs, uint32_t increment, float per_n) {
-		const Argon<float> ends = depths(params);
-		const float depth = scalar_lane<0>(ends.GetLow().PairwiseMax(ends.GetLow()));
-		const float sine_step = static_cast<float>(increment) * 0x1p-32f * 6.2831853f * Core::steepest(coeffs) * 1.01f;
-		const float change = std::abs(scalar_lane<1>(ends) - scalar_lane<0>(ends));
-		const float cycles = (depth * (sine_step + 2e-6f)) + (change * per_n * 1.01f) + 0x1p-24f;
-		// (Capped and converted in NEON: std::min would wait on the VFP's flags)
-		ArgonHalf<uint32_t> swing = // (not const: GetLane() needs it so)
-		    ArgonHalf<float>{cycles * 0x1p32f}.Min(ArgonHalf<float>{0x1p31f}).ConvertTo<uint32_t>();
-		return swing.GetLane<0>() + 2u;
 	}
 
 	/// The depth at the block's start and its end (lanes 0 and 1), in cycles of swing per unit of sine: |colour| ·

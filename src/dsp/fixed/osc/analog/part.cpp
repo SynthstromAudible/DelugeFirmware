@@ -91,7 +91,7 @@ template <OscillatorCore C>
 		});
 		return;
 	case WarpType::FM: {
-		const FmWarp::Core::Coeffs sine = FmWarp::Core::coeffs(warper.params); // once, for the sine and its slew
+		const FmWarp::Core::Coeffs sine = FmWarp::Core::coeffs(warper.params);
 		const uint32_t increment = FmWarp::increment(setup.increment, warper.ratio);
 		const Argon<float> depths = FmWarp::depths(warper.params);
 		FmWarp::render(sine, scalar_lane<0>(depths), scalar_lane<1>(depths), increment, n, per_n, *warper.state,
@@ -101,10 +101,8 @@ template <OscillatorCore C>
 				write.template operator()<C>(StoredOffsets{scratch.offsets.data()});
 			}
 			else {
-				// A core with edges is band limited from where it read each sample, bounded by how fast the sine moves
-				// it
-				const uint32_t slew = setup.band_limit ? FmWarp::slew(warper.params, sine, increment, per_n) : 0u;
-				write.template operator()<C>(RecordedOffsets{scratch.offsets.data(), slew});
+				// A core with edges is band limited from where it read each sample
+				write.template operator()<C>(RecordedOffsets{scratch.offsets.data()});
 			}
 		});
 		return;
