@@ -1369,6 +1369,19 @@ TEST(NoteRecordingTests, AtRecordAutomationANoteRecordedWhileTheSustainIsDownIsA
 	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
 }
 
+// At Hold Note Off the sustain pedal holds the recorded notes on, and records nothing else: none of the clip's
+// parameters gets automation from it.
+TEST(NoteRecordingTests, AtHoldNoteOffThePedalRecordsNoAutomation) {
+	using enum Input64;
+	Instruments world;
+	CHECK(
+	    (recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}}) == Notes{{12, 30}}));
+	ParamManager& params = world.synth_clip->paramManager;
+	for (auto* summary = params.summaries; summary != params.paramCollectionsEnd(); ++summary) {
+		CHECK_FALSE(summary->containsAutomation());
+	}
+}
+
 // MIDI > Latch > Mode shows the latch mode, offers Record Automation (AUTO) and Hold Note Off (HOLD), and sets the mode
 // it's turned to.
 TEST(NoteRecordingTests, TheMIDILatchMenusModeSetsTheLatchMode) {

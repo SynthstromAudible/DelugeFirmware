@@ -22,6 +22,7 @@ add_executable(InstrumentTests
   song_files.cpp
   song_round_trip_tests.cpp
   sound_render_tests.cpp
+  sustain_pedal_tests.cpp
   triplets_button_tests.cpp
   voice_note_off_tests.cpp
   warper_controls_tests.cpp

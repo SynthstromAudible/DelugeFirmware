@@ -27,6 +27,7 @@ instrument tests, by file:
 | `menu_hierarchy_tests.cpp` | The menus the sound editor shows in each context, which the website's menu hierarchies page is checked against (`website/scripts/verify-menu-hierarchies.mjs`) |
 | `param_collection_tests.cpp` | Every parameter collection of each kind of clip reached by each operation which goes through them all |
 | `preset_file_tests.cpp` | Presets saved to a card and loaded back from it, and a clip changed to a synth taking a preset from the card |
+| `sustain_pedal_tests.cpp` | A synth's sustain pedal (CC 64): which instruments take it, by which way it arrives, the notes it holds on, and what lets it go |
 | `triplets_button_tests.cpp` | The triplets button as the Triplets button community setting has it: triplets view, or also latching the shown synth's sustain as a sustain pedal does, in the clip and keyboard views, and its LED |
 
 The routing tests check which parameter a message reaches. They don't check the value it renders at: that's what the
@@ -383,6 +384,26 @@ the instrument input tests.
 | `MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsArpRate` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the sound parameter it did, and the kit's arp rate's CC to it |
 | `MidiFollowsMappingFileLoadsBackEachGlobalMapping` | MIDI Follow's mapping file, written to a card and read back, maps each CC to the global parameter it did, and each to its CC: the defaults map a parameter both collections have to both on its one CC, as the file does |
 | `MidiFollowsDefaultMappingsAgreeEachWay` | MIDI Follow's default mappings agree each way: each CC's parameter has that CC, and each parameter's CC maps to it (`MidiFollow::initDefaultMappings()`), for the sound's and the global parameters |
+
+## The sustain pedal
+
+`sustain_pedal_tests.cpp` checks a synth's sustain pedal (CC 64) as the firmware has it now, so a change to it shows: the
+instruments that take it and the ways it reaches them, the notes it holds on past their note-offs, and what lets it go.
+What it does to the notes a clip records is with the note recording tests, and the triplets button's latch with its own.
+
+| Test | Shows |
+| --- | --- |
+| `TheSynthsPedalIsDownFrom64AndUpBelow` | A synth's pedal is down at a CC 64 value of 64 or more on its input channel, and up below it |
+| `APedalOnAnotherChannelIsntTheSynths` | A CC 64 on a channel the synth doesn't take leaves its pedal up |
+| `MidiFollowPassesThePedalToTheCurrentClipsSynth` | MIDI Follow passes a CC 64 on its channel to the current clip's synth as its pedal |
+| `AKitTakesNoPedal` | A kit, as the current clip's instrument, takes no pedal: neither its drum's pedal nor the synth's goes down |
+| `AMidiClipTakesThePedalAsItsCC64` | A MIDI clip takes CC 64 as its own CC 64 parameter, and no synth's pedal goes down |
+| `ACC64LearnedToAKnobTurnsItAndIsThePedalToo` | A CC 64 learned to a synth's parameter turns it, and is the synth's pedal too |
+| `ThePedalHoldsANoteOnPastItsNoteOffUntilItsRelease` | A note released while the pedal is down keeps sounding until the pedal is up; a note still held keeps sounding after |
+| `ThePedalHoldsOnTheNotesTheSequencerPlays` | A sequenced note ends at the pedal's release, not at its sequenced end, while the pedal is down; once it's up, a note ends where it's sequenced to |
+| `ThePedalStaysDownAsTheSynthsClipChanges` | The pedal is the synth's, not its clip's: it stays down as the synth's clip changes |
+| `CuttingTheSynthsSoundLetsThePedalGo` | Cutting the synth's sound lets its pedal go |
+| `ThePedalIsntSavedWithTheSong` | A song saved with the pedal down loads with it up |
 
 ## The sound editor's setup
 
