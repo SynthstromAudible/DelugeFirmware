@@ -16,14 +16,13 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"                     // deluge::synth::Source, SourceBlock
-#include "instruments/classic/audio/sources/sample/sample_playback_port.h" // SamplePlaybackPort
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.ports;
 import std.compat;
 import deluge.synth.source;
 
 /// @brief The sample-playback source (OscType::Sample) for one voice-source — the library-resident render
-/// orchestration of @ref deluge::synth::Source.
+/// orchestration of @ref deluge::instruments::classic::audio::backend::Source.
 ///
 /// Drives one pooled voice-sample reader through a @ref SamplePlaybackPort: derives this block's
 /// pitch + time-stretch (incl. sequence-sync), decides + sets up the resampling cache, handles the mid-note late
@@ -36,18 +35,22 @@ import deluge.synth.source;
 /// engine — see `docs/dev/synth_l1_engine_architecture.md`.
 namespace deluge::synth {
 
-class SampleSource : public Source {
+class SampleSource : public instruments::classic::audio::backend::Source {
 public:
-	explicit SampleSource(SamplePlaybackPort* port) : port_(port) {}
+	explicit SampleSource(instruments::classic::audio::ports::SamplePlaybackPort* port) : port_(port) {}
 
 	/// The port this source plays through.
-	[[nodiscard]] SamplePlaybackPort* port() const { return port_; }
+	[[nodiscard]] instruments::classic::audio::ports::SamplePlaybackPort* port() const { return port_; }
 	/// Plays through @p port, which must outlive this source.
-	void bind_port(SamplePlaybackPort* port) { port_ = port; }
+	void bind_port(instruments::classic::audio::ports::SamplePlaybackPort* port) { port_ = port; }
 	/// Starts the port's reader for the note, @c note.samples_late into it. @return false if it cannot play.
-	bool note_on(const SourceNote& note) override { return port_->note_on(note.samples_late, note.priority_rating); }
+	bool note_on(const instruments::classic::audio::backend::SourceNote& note) override {
+		return port_->note_on(note.samples_late, note.priority_rating);
+	}
 	/// The note-off: a sample with loop points plays on past its loop end. @return false when it ends now.
-	bool release(const SourceRelease& release) override { return port_->note_off_at_loop_end(release.priority_rating); }
+	bool release(const instruments::classic::audio::backend::SourceRelease& release) override {
+		return port_->note_off_at_loop_end(release.priority_rating);
+	}
 	/// Releases the port's reader, if it holds one.
 	void unassign(bool deleting_song) override {
 		if (port_ != nullptr) {
@@ -58,7 +61,7 @@ public:
 	/// Renders one block of sample playback into @c block.osc_buffer. Reads the voice's per-block values in
 	/// @c block.sample (porta, priority, the pre-modulation phase increment, the caching pitch-mod flag); the
 	/// resampling, time-stretch and cache machinery and the note's source and guide live behind the port.
-	SourceRenderResult render(const SourceBlock& block) override;
+	SourceRenderResult render(const instruments::classic::audio::backend::SourceBlock& block) override;
 
 private:
 	/// Derive this block's pitch (@p phaseIncrement, mutated in place) + @p timeStretchRatio (+ @p noteLengthInSamples
@@ -73,7 +76,7 @@ private:
 	/// one is kept.
 	uint32_t stretch_to_undo_pitch(int32_t pitch_adjust_neutral_value, uint32_t phase_increment);
 
-	SamplePlaybackPort* port_;
+	instruments::classic::audio::ports::SamplePlaybackPort* port_;
 	int32_t stretch_cache_neutral_ = 0;
 	uint32_t stretch_cache_increment_ = 0;
 	uint32_t stretch_cache_ratio_ = 0;

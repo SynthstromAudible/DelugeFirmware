@@ -14,12 +14,13 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.instruments.classic.audio.ports:dx_voice;
 
 import std.compat;
 import deluge.dsp.core;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::ports {
 
 /// @brief The port through which a DX7 source drives one pooled DX/MSFA FM voice — the dependency-inversion seam
 /// that lets `DX7Source` live in the library without naming the firmware's `dx7::Voice`/`DxPatch`/`getDxEngine()`.
@@ -29,7 +30,7 @@ namespace deluge::synth {
 /// hands the firmware's `DxPatch*` straight back through. See `docs/dev/synth_source_ports.md`.
 class DxVoicePort {
 public:
-	virtual ~DxVoicePort() = default;
+	constexpr virtual ~DxVoicePort() = default;
 
 	/// Solicit + initialise a pooled voice for this note, caching @p patch for subsequent renders. @return false
 	/// if the pool is empty (the source should fail to start).
@@ -49,9 +50,9 @@ public:
 
 	/// @brief [audio] Each operator's envelope level as the last render left it, op k + 1 at @p out[k], 0 to 1 on the
 	/// envelope's doubling scale (a level meter); NaN with no voice held. A port that cannot tell reads NaN.
-	virtual void op_levels(std::span<float, 6> out) const {
+	constexpr virtual void op_levels(std::span<float, 6> out) const {
 		std::ranges::fill(out, std::numeric_limits<float>::quiet_NaN());
 	}
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::ports

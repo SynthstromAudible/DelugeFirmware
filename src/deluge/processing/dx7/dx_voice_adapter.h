@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/dx7/dx_voice_port.h" // synth::DxVoicePort
+import deluge.instruments.classic.audio.ports;
 import std.compat;
 #include <gsl/gsl>
 import deluge.dsp.core;
@@ -27,15 +27,14 @@ class DxPatch;
 
 namespace deluge::dsp {
 
-/// @brief The firmware adapter behind @ref deluge::synth::DxVoicePort: a pooled `dx7::Voice` for one voice-source.
-/// Holds the source's voice + cached `DxPatch`, soliciting/releasing from the global `getDxEngine()` pool, and per
-/// block derives the log pitch and controls and renders the voice over the patch's clamped bytes, which it renews at
-/// note-on and when the patch changes. It is the
-/// app-coupled half of `DX7Source`: the voice is the DSP library's, and the app keeps the pool, the patch and this
-/// adapter. Ownership of the pooled voice is
+/// @brief The firmware adapter behind @ref deluge::instruments::classic::audio::ports::DxVoicePort: a pooled
+/// `dx7::Voice` for one voice-source. Holds the source's voice + cached `DxPatch`, soliciting/releasing from the global
+/// `getDxEngine()` pool, and per block derives the log pitch and controls and renders the voice over the patch's
+/// clamped bytes, which it renews at note-on and when the patch changes. It is the app-coupled half of `DX7Source`: the
+/// voice is the DSP library's, and the app keeps the pool, the patch and this adapter. Ownership of the pooled voice is
 /// **explicit** (freed only in @ref unassign, never in a destructor) — the per-source objects are pooled and
 /// reused in place, so an owning dtor would risk a double-free.
-class DxVoiceAdapter final : public synth::DxVoicePort {
+class DxVoiceAdapter final : public instruments::classic::audio::ports::DxVoicePort {
 	gsl::owner<fixed::dx7::Voice<fixed::Cong>*> voice_ = nullptr;
 	DxPatch* patch_ = nullptr;
 	int midinote_ = 60;  ///< The note, for a key-up between blocks.

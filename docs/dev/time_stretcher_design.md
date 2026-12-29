@@ -477,7 +477,7 @@ reader cases (`src/deluge/bench/pitch_shift_cases.cpp`,
 ## 3. The seam to the sample
 
 **Why a port of its own.** Two kinds of voice stretch: a synth voice plays its sample through `SamplePlaybackPort`
-(`src/instruments/classic/audio/sources/sample/sample_playback_port.h`), implemented by `SamplePlaybackAdapter`
+(`src/instruments/classic/audio/ports/sample_playback.cppm`), implemented by `SamplePlaybackAdapter`
 (`src/deluge/model/voice/sample_playback_adapter.h`); an audio clip renders its `VoiceSample` directly, with no port.
 Both reach the stretcher from `VoiceSample::render`. So the stretcher's sample access cannot live on
 `SamplePlaybackPort` alone. It gets a port of its own, `SampleStretchPort`

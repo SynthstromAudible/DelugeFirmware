@@ -14,15 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "instruments/classic/audio/sources/source_blocks.h" // deluge::synth::BlockControls
+/// @file Bundles a source's already-modulated per-block values into a @ref backend::BlockControls, for the
+/// voice's per-source render (in a @ref backend::SourceBlock) and for @ref RingModEngine.
+export module deluge.instruments.classic.audio.controls:block_controls;
+
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.vca;
+import deluge.instruments.classic.audio.backend;
 
-/// @file Bundles a source's already-modulated per-block values into a @ref deluge::synth::BlockControls, for the
-/// voice's per-source render (in a @ref deluge::synth::SourceBlock) and for @ref RingModEngine.
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::controls {
 
 /// @brief A source's pulse width from its phase-width param: the Q31 param doubled, held to 31 bits first. A signed
 /// width, carried as a word: its magnitude is the fraction of the cycle the pulse is high for.
@@ -32,9 +34,19 @@ namespace deluge::synth {
 
 /// Build the already-modulated per-block controls a source component renders from; the component derives its pulse,
 /// sync, retrigger, band and scale from them.
-synth::BlockControls make_block_controls(dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment, uint32_t pulse_width,
-                                         bool apply_amplitude, bool do_osc_sync, dsp::UQ<32> resetter_phase,
-                                         dsp::UQ<32> resetter_phase_increment, uint32_t retrigger_phase,
-                                         int32_t cpu_direness);
+constexpr backend::BlockControls make_block_controls(dsp::Q<31> amplitude, dsp::Q<31> amplitude_increment,
+                                                     uint32_t pulse_width, bool apply_amplitude, bool do_osc_sync,
+                                                     dsp::UQ<32> resetter_phase, dsp::UQ<32> resetter_phase_increment,
+                                                     uint32_t retrigger_phase, int32_t cpu_direness) {
+	return backend::BlockControls{
+	    .amplitude = dsp::Ramp{amplitude, amplitude_increment},
+	    .apply_amplitude = apply_amplitude,
+	    .pulse_width = pulse_width,
+	    .retrigger_phase = retrigger_phase,
+	    .sync = do_osc_sync ? std::optional<dsp::Phasor>{dsp::Phasor{resetter_phase, resetter_phase_increment}}
+		                    : std::nullopt,
+	    .cpu_direness = cpu_direness,
+	};
+}
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::controls

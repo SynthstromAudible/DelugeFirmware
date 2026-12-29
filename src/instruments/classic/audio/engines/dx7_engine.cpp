@@ -16,14 +16,10 @@
  */
 
 #include "instruments/classic/audio/engines/dx7_engine.h"
-#include "instruments/classic/audio/engines/engine_controls.h"
-#include "instruments/classic/audio/engines/pitch.h"
-#include "instruments/classic/audio/engines/source_levels.h"
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/sources/dx7/dx_voice_port.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/sources/source_slot.h"
-#include "instruments/classic/audio/voice/block_values.h"
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
@@ -42,17 +38,18 @@ Dx7Engine::~Dx7Engine() {
 	}
 }
 
-void Dx7Engine::bind(int32_t u, DxVoicePort* port) {
+void Dx7Engine::bind(int32_t u, instruments::classic::audio::ports::DxVoicePort* port) {
 	parts_[u].dx7.bind_port(port);
 }
 
-void Dx7Engine::calculate_phase_increments(const EngineNote& note) {
+void Dx7Engine::calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) {
 	const Dx7Setup& dx7 = note.setup->dx7;
 	const SoundConfig& config = *note.config;
 	const int32_t count = config.voicing.unison.count;
-	const std::optional<uint32_t> base =
-	    dx7.ever_active ? wave_phase_increment(note.note_code + config.voicing.transpose + dx7.transpose)
-		                : std::nullopt;
+	const std::optional<uint32_t> base = dx7.ever_active
+	                                         ? instruments::classic::audio::controls::wave_phase_increment(
+	                                               note.note_code + config.voicing.transpose + dx7.transpose)
+	                                         : std::nullopt;
 	if (!base.has_value()) { // Not sounding, or too high to render (above 22.05 kHz)
 		for (int32_t u = 0; u < count; u++) {
 			parts_[u].active = false;
@@ -67,7 +64,8 @@ void Dx7Engine::calculate_phase_increments(const EngineNote& note) {
 		return;
 	}
 	for (int32_t u = 0; u < count; u++) {
-		const std::optional<uint32_t> part = detuned_increment(increment, config.voicing.unison.detunes[u]);
+		const std::optional<uint32_t> part =
+		    instruments::classic::audio::controls::detuned_increment(increment, config.voicing.unison.detunes[u]);
 		if (part.has_value()) {
 			parts_[u].phase_increment = dsp::UQ<32>::from_raw(*part);
 		}
@@ -79,7 +77,7 @@ void Dx7Engine::calculate_phase_increments(const EngineNote& note) {
 
 // The voice's phase draws came first (randomize_osc_phases); here, per part, the DX7's note-on, whose port draws its
 // detunes and phases.
-bool Dx7Engine::note_on(const EngineNote& note) {
+bool Dx7Engine::note_on(const instruments::classic::audio::backend::EngineNote& note) {
 	const Dx7Setup& dx7 = note.setup->dx7;
 	const int32_t count = note.config->voicing.unison.count;
 	for (int32_t u = 0; u < count; u++) {
@@ -92,7 +90,7 @@ bool Dx7Engine::note_on(const EngineNote& note) {
 	if (!dx7.ever_active) [[unlikely]] {
 		return true;
 	}
-	const SourceNote source_note{
+	const instruments::classic::audio::backend::SourceNote source_note{
 	    .samples_late = note.samples_late,
 	    .note_code = note.note_code,
 	    .velocity = note.velocity,
@@ -108,12 +106,12 @@ bool Dx7Engine::note_on(const EngineNote& note) {
 	return true;
 }
 
-EngineRenderResult Dx7Engine::render(const EngineBlock& block) {
+EngineRenderResult Dx7Engine::render(const instruments::classic::audio::backend::EngineBlock& block) {
 	using dsp::Q;
-	const BlockValues& cfg = *block.values;
-	const Dx7Controls& c = block.dx7();
+	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
+	const instruments::classic::audio::controls::Dx7Controls& c = block.dx7();
 	const int32_t num_samples = block.num_samples;
-	SourceLevels& levels = *block.levels;
+	instruments::classic::audio::controls::SourceLevels& levels = *block.levels;
 
 	// The level at Q27: times the filters' gain rounded, or a sixteenth unfiltered. The Q27 word is the DX7's level as
 	// the oscillators' VCAs take it, read as the Q31 level the DX7's render steps (the subtractive engine's crossing)
@@ -140,14 +138,14 @@ EngineRenderResult Dx7Engine::render(const EngineBlock& block) {
 			}
 			// The voice's pitch adjust, then the DX7's
 			dsp::UQ<32> phase_increment = part.phase_increment;
-			if (!adjust_pitch(phase_increment, c.overall_pitch_adjust)
-			    || !adjust_pitch(phase_increment, c.pitch_adjust)) {
+			if (!instruments::classic::audio::controls::adjust_pitch(phase_increment, c.overall_pitch_adjust)
+			    || !instruments::classic::audio::controls::adjust_pitch(phase_increment, c.pitch_adjust)) {
 				continue; // Too high to render
 			}
 			const bool stereo_unison = block.config->voicing.unison_spread != 0u && count > 1 && stereo;
 			const dsp::fixed::PanAmplitudes pans =
 			    dsp::fixed::pan_amplitudes(stereo_unison ? block.config->voicing.unison.pans[u] : Q<31>{});
-			const SourceBlock source_block{
+			const instruments::classic::audio::backend::SourceBlock source_block{
 			    .osc_buffer = block.osc_buffer,
 			    .num_samples = num_samples,
 			    .stereo_buffer = stereo,

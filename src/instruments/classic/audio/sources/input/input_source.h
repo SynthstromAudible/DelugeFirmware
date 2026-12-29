@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h" // synth::Source, SourceBlock
-#include "instruments/classic/audio/sources/input/live/pitch_shifter.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.ports;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
@@ -27,40 +26,39 @@ import deluge.synth.source;
 
 namespace deluge::synth {
 
-class AudioInputPort;
-struct LiveInputs;
-
-/// @brief The live-input source (InputL / InputR / InputStereo) for one voice-source — a @ref synth::Source.
+/// @brief The live-input source (InputL / InputR / InputStereo) for one voice-source — a @ref
+/// instruments::classic::audio::backend::Source.
 ///
 /// Reads the host's live-input ring (through the injected @ref AudioInputPort — the ring + frame
 /// clock + plug-state) and sums it into the voice's oscBuffer, pitch-shifting from the oscillator's own histories
 /// (@ref LiveInputs) through a lazily-created @ref PitchShifter when the played note is off the input's natural
 /// rate. The port keeps the source free of `AudioEngine`. It owns the pooled pitch-shifter; ownership is
 /// **explicit** (freed in @ref unassign, never in a destructor) — the per-source objects are pooled and reused.
-class InputSource : public Source {
-	AudioInputPort* in_;
+class InputSource : public instruments::classic::audio::backend::Source {
+	instruments::classic::audio::ports::AudioInputPort* in_;
 	/// The oscillator's histories, which the pitch shifter reads.
-	const LiveInputs* live_inputs_ = nullptr;
-	PitchShifter live_pitch_shifter_{};
+	const instruments::classic::audio::ports::LiveInputs* live_inputs_ = nullptr;
+	instruments::classic::audio::ports::PitchShifter live_pitch_shifter_{};
 	/// Which sides of the live input this source plays: latched once at note-on (see @ref note_on), so the per-block
 	/// render context need not carry it. Both folds to the left side at render time when the host has no stereo
 	/// input.
 	dsp::ChannelSelect channels_ = dsp::ChannelSelect::Left;
 
 public:
-	explicit InputSource(AudioInputPort* in) : in_(in) {}
+	explicit InputSource(instruments::classic::audio::ports::AudioInputPort* in) : in_(in) {}
 	/// Reads through @p in and @p live_inputs, which must outlive this source.
-	void bind_port(AudioInputPort* in, const LiveInputs* live_inputs) {
+	void bind_port(instruments::classic::audio::ports::AudioInputPort* in,
+	               const instruments::classic::audio::ports::LiveInputs* live_inputs) {
 		in_ = in;
 		live_inputs_ = live_inputs;
 	}
 
 	/// Latches the input channel for the note about to start, from the source's type.
-	bool note_on(const SourceNote& note) override;
+	bool note_on(const instruments::classic::audio::backend::SourceNote& note) override;
 
 	/// Renders this live-input source's contribution into @c block.osc_buffer (always Active: live input never
 	/// ends by itself). The channel routing and pitch shift are @ref render_input below.
-	SourceRenderResult render(const SourceBlock& block) override;
+	SourceRenderResult render(const instruments::classic::audio::backend::SourceBlock& block) override;
 
 	/// Frees the pooled pitch-shifter (no-op if none held).
 	void unassign(bool deleting_song) override;

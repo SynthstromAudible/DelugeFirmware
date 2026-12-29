@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/source_blocks.h" // BlockControls
+import deluge.instruments.classic.audio.backend;
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.types;
@@ -49,7 +49,8 @@ public:
 	[[nodiscard]] dsp::UQ<32> increment() const { return phasor_.increment(); }
 	void set_increment(dsp::UQ<32> increment) { phasor_.set_increment(increment); }
 	void seek(dsp::UQ<32> phase) { phasor_.seek(phase); }
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 };
 
 /// @brief Triangle: crude (half-scale, doubled VCA) at low pitch / dire CPU, else band-limited.
@@ -62,7 +63,8 @@ public:
 	[[nodiscard]] dsp::UQ<32> increment() const { return phasor_.increment(); }
 	void set_increment(dsp::UQ<32> increment) { phasor_.set_increment(increment); }
 	void seek(dsp::UQ<32> phase) { phasor_.seek(phase); }
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 };
 
 /// @brief Sawtooth: crude (phase ramp) at low table number / dire CPU, else band-limited.
@@ -75,7 +77,8 @@ public:
 	[[nodiscard]] dsp::UQ<32> increment() const { return phasor_.increment(); }
 	void set_increment(dsp::UQ<32> increment) { phasor_.set_increment(increment); }
 	void seek(dsp::UQ<32> phase) { phasor_.seek(phase); }
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 };
 
 /// @brief Square / pulse: crude switch at low table number / dire CPU; the perfect band-limited pulse (two
@@ -89,7 +92,8 @@ public:
 	[[nodiscard]] dsp::UQ<32> increment() const { return phasor_.increment(); }
 	void set_increment(dsp::UQ<32> increment) { phasor_.set_increment(increment); }
 	void seek(dsp::UQ<32> phase) { phasor_.seek(phase); }
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 };
 
 /// @brief Analog sawtooth — band-limited, but downgrades internally to the crude digital saw at a high band
@@ -104,7 +108,8 @@ public:
 	[[nodiscard]] dsp::UQ<32> increment() const { return phasor_.increment(); }
 	void set_increment(dsp::UQ<32> increment) { phasor_.set_increment(increment); }
 	void seek(dsp::UQ<32> phase) { phasor_.seek(phase); }
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 };
 
 /// @brief Analog square — always band-limited.
@@ -117,7 +122,8 @@ public:
 	[[nodiscard]] dsp::UQ<32> increment() const { return phasor_.increment(); }
 	void set_increment(dsp::UQ<32> increment) { phasor_.set_increment(increment); }
 	void seek(dsp::UQ<32> phase) { phasor_.seek(phase); }
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 };
 
 /// @brief Whether @p type is one of the six virtual-analog waves (the first OscType entries, up to AnalogSaw2);

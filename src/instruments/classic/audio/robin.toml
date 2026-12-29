@@ -1,7 +1,7 @@
 # The Deluge instrument's render tier: ARM and the library flags on the device. Private to the instrument.
 [library.instruments_classic_audio]
 use = ["deluge_library", "dsp_code"]
-sources = ["**/*.cpp"]
+sources = ["**/*.cpp", "**/*.cppm"]
 public.include_dirs = ["../../.."]
 include_dirs = ["../../../deluge"]
 deps = [

@@ -151,7 +151,7 @@ import deluge.dsp.fixed.sample_read;
 
 using namespace deluge;
 
-using deluge::synth::BlockValues;
+using deluge::instruments::classic::audio::backend::BlockValues;
 using deluge::synth::SourceSlot;
 
 namespace params = deluge::modulation::params;
@@ -1948,7 +1948,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		// The DX7 is source 0 in DX7 mode, active by its own level
 		facts.dx7_active_currently = getSynthMode() == SynthMode::Dx7 && facts.source_active_currently[0];
 		facts.dx7_patch_changed = dx7Patch.changed;
-		const deluge::synth::BlockValues blockValues =
+		const deluge::instruments::classic::audio::backend::BlockValues blockValues =
 		    deluge::instruments::classic::DelugeSynth::begin_block(hostBlock, facts);
 
 		// The matrix's per-block input. Sound-level + stable across the voice loop (the param sets are fixed and

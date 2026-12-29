@@ -18,8 +18,7 @@
 #pragma once
 
 #include "instruments/classic/audio/engines/slot_engine.h"
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/voice/block_values.h" // IWYU pragma: keep — B::BlockValues, which the engine contract's blocks name
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 import std.compat;
@@ -39,35 +38,37 @@ public:
 protected:
 	/// The noise source into @c block.osc_buffer across @p channels, or a cleared buffer when it is silent.
 	/// @return whether noise was written.
-	static bool render_noise(const EngineBlock& block, int32_t channels);
+	static bool render_noise(const instruments::classic::audio::backend::EngineBlock& block, int32_t channels);
 	/// Source 0's phase in each unison part at block start: the osc-sync master's.
 	[[nodiscard]] static std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>
-	capture_sync(const EngineBlock& block);
+	capture_sync(const instruments::classic::audio::backend::EngineBlock& block);
 	/// Each source's wavetable index slope for this block.
 	[[nodiscard]] static std::array<int32_t, instruments::classic::types::kNumSources>
-	wave_index_increments(const EngineBlock& block);
+	wave_index_increments(const instruments::classic::audio::backend::EngineBlock& block);
 	/// Stores the levels the next block starts from: @p amplitudes and this block's wavetable indexes.
-	static void store_levels(const EngineBlock& block,
+	static void store_levels(const instruments::classic::audio::backend::EngineBlock& block,
 	                         const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>* amplitudes);
 
 	/// Renders source @p s in each unison part, adding into @c block.osc_buffer. @p increments_out, unless empty,
 	/// takes each part's increment (0 when too high to render) for the parts osc sync follows; with @p advance_only
 	/// the source only advances its phase. @return whether a unison part became inactive (its sample ended).
-	[[nodiscard]] static bool render_source(const EngineBlock& block, int32_t s, bool stereo_buffer,
-	                                        dsp::Q<31> source_amplitude, dsp::Q<31> amplitude_increment,
-	                                        bool do_osc_sync, const dsp::UQ<32>* sync_pos,
-	                                        const dsp::UQ<32>* sync_increments, std::span<dsp::UQ<32>> increments_out,
-	                                        bool advance_only, int32_t wave_index_increment);
+	[[nodiscard]] static bool render_source(const instruments::classic::audio::backend::EngineBlock& block, int32_t s,
+	                                        bool stereo_buffer, dsp::Q<31> source_amplitude,
+	                                        dsp::Q<31> amplitude_increment, bool do_osc_sync,
+	                                        const dsp::UQ<32>* sync_pos, const dsp::UQ<32>* sync_increments,
+	                                        std::span<dsp::UQ<32>> increments_out, bool advance_only,
+	                                        int32_t wave_index_increment);
 	/// Whether every unison part's sources have ended, with no noise to keep the voice sounding.
-	[[nodiscard]] static bool all_parts_inactive(const EngineBlock& block);
+	[[nodiscard]] static bool all_parts_inactive(const instruments::classic::audio::backend::EngineBlock& block);
 
 private:
 	/// One unison part of one source through the @ref Source contract.
-	static SourceRenderResult render_part(const EngineBlock& block, int32_t u, int32_t s, bool stereo_buffer,
-	                                      dsp::Q<31> source_amplitude, dsp::Q<31> amplitude_increment,
-	                                      dsp::UQ<32> phase_increment, bool do_osc_sync, const dsp::UQ<32>* sync_pos,
-	                                      const dsp::UQ<32>* sync_increments, int32_t wave_index_increment,
-	                                      bool stereo_unison, dsp::Q<30> amplitude_l, dsp::Q<30> amplitude_r);
+	static SourceRenderResult render_part(const instruments::classic::audio::backend::EngineBlock& block, int32_t u,
+	                                      int32_t s, bool stereo_buffer, dsp::Q<31> source_amplitude,
+	                                      dsp::Q<31> amplitude_increment, dsp::UQ<32> phase_increment, bool do_osc_sync,
+	                                      const dsp::UQ<32>* sync_pos, const dsp::UQ<32>* sync_increments,
+	                                      int32_t wave_index_increment, bool stereo_unison, dsp::Q<30> amplitude_l,
+	                                      dsp::Q<30> amplitude_r);
 };
 
 } // namespace deluge::synth

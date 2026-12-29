@@ -18,7 +18,7 @@
 #include "modulation/params/param.h"
 #include "voice_rig.h"
 
-#include "instruments/classic/audio/sources/dx7/dx_voice_port.h"
+import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/voice/unison.h"
 
 #include <array>
@@ -38,6 +38,7 @@ import deluge.dsp.core;
 import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::ports;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;

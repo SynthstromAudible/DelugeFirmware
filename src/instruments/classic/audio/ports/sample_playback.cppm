@@ -14,13 +14,14 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-import deluge.dsp.fixed.sample_read;
+export module deluge.instruments.classic.audio.ports:sample_playback;
+
 import std.compat;
 import deluge.dsp.core;
+import deluge.dsp.fixed.sample_read;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::ports {
 
 /// @brief The port through which a sample source drives one pooled voice-sample reader — the dependency-inversion
 /// seam that lets `SampleSource` live in the library without naming the firmware's `VoiceSample`, `Sample`,
@@ -37,7 +38,7 @@ namespace deluge::synth {
 /// unison clone, the GUI's play-cursor read-out) is the adapter's own app-typed API, called directly by the App.
 class SamplePlaybackPort {
 public:
-	virtual ~SamplePlaybackPort() = default;
+	constexpr virtual ~SamplePlaybackPort() = default;
 
 	/// Resolved sample loop bounds (in bytes) for the cache loop-length decision: the loop point if defined, else
 	/// the play bound. Derived App-side from the `SampleHolderForVoice`.
@@ -76,7 +77,7 @@ public:
 	[[nodiscard]] virtual LoopPoints loop_points() const = 0;
 	/// @brief [audio] Where the reader plays, 0 to 1 of the sample's length; NaN when it cannot tell (no sample, or
 	/// a length not yet known).
-	[[nodiscard]] virtual float play_fraction() const { return std::numeric_limits<float>::quiet_NaN(); }
+	[[nodiscard]] constexpr virtual float play_fraction() const { return std::numeric_limits<float>::quiet_NaN(); }
 
 	// --- Per-block transport / sync queries ------------------------------------------------------------------
 	/// The current time-per-internal-tick (the transport clock; UQ value the sync maths shifts down by 32).
@@ -121,4 +122,4 @@ public:
 	                    dsp::Q<31> amplitude_increment, int32_t interpolation_buffer_size, int32_t priority_rating) = 0;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::ports

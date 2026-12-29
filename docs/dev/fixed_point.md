@@ -310,7 +310,7 @@ operation: on the x86 host through SIMDe, and under qemu on the A9's own instruc
   kernel's value type is a `Q<F>` (the DX7 engine's `Q<24>`) stepped as itself or as `QVec<F>`, or a `StereoSample`
   stepped as itself or as `StereoVector`; the float kernels step `f32` as `Argon<float>`. The component framework has no
   raw-integer path. `fixed::SeededNoise` gives raw noise words, the specs' and benches' inputs.
-- **The synth's and the app's buffers** are typed. The synth backend (`instruments/classic/audio/sources/backend.h`) names a sample and a
+- **The synth's and the app's buffers** are typed. The synth backend (`instruments/classic/audio/backend/fixed.cppm`) names a sample and a
   level `Q<31>` and a pan `Q<30>`, so the source and engine blocks, the voice's buffers and the render scratch
   (`render_scratch.h`'s voice rows and stereo scratch, the osc-sync buffer) are `Q<31>`; the DX7 port returns `Q<24>`. The FM operators' buffers and
   the sample reader's mix hold their Q30 products as the words of the voice's Q31 samples (`buffer_sample`, `mixed_in`).

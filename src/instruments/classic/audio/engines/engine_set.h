@@ -18,12 +18,11 @@
 #pragma once
 
 #include "instruments/classic/audio/engines/dx7_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
-#include "instruments/classic/audio/engines/engine_table.h"
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/audio/engines/fm_engine.h"
 #include "instruments/classic/audio/engines/ring_mod_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
 #include "instruments/classic/audio/engines/subtractive_engine.h" // IWYU pragma: keep — the set holds every engine of the table by value, named through the table's rows
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/table_rows.h"
+import deluge.instruments.classic.audio.backend;
 import std;
 import deluge.instruments.classic.types;
 
@@ -47,15 +46,16 @@ struct EnginesOf<std::tuple<Rows...>> {
 class EngineSet {
 public:
 	/// @brief The engine of @p mode's row; the first row's for a mode no row names.
-	[[nodiscard]] Engine& for_mode(instruments::classic::types::SynthMode mode) {
-		Engine* chosen = &std::get<0>(engines_);
-		(void)find_row<EngineRows>([&]<class Row>(Row) {
-			if (Row::kMode != mode) {
-				return false;
-			}
-			chosen = &of<Row>();
-			return true;
-		});
+	[[nodiscard]] instruments::classic::audio::backend::Engine& for_mode(instruments::classic::types::SynthMode mode) {
+		instruments::classic::audio::backend::Engine* chosen = &std::get<0>(engines_);
+		(void)instruments::classic::audio::backend::find_row<instruments::classic::audio::engine_table::EngineRows>(
+		    [&]<class Row>(Row) {
+			    if (Row::kMode != mode) {
+				    return false;
+			    }
+			    chosen = &of<Row>();
+			    return true;
+		    });
 		return *chosen;
 	}
 	/// @brief The engine of @p Row.
@@ -64,10 +64,10 @@ public:
 		return std::get<typename Row::Engine>(engines_);
 	}
 	/// @brief FM, whose modulator levels the voice keeps current in every mode.
-	[[nodiscard]] FMEngine& fm() { return of<FmRow>(); }
+	[[nodiscard]] FMEngine& fm() { return of<instruments::classic::audio::engine_table::FmRow>(); }
 
 private:
-	detail::EnginesOf<EngineRows>::type engines_;
+	detail::EnginesOf<instruments::classic::audio::engine_table::EngineRows>::type engines_;
 };
 
 } // namespace deluge::synth

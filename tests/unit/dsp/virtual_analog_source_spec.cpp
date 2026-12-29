@@ -21,7 +21,7 @@
 // with apply_amplitude=false (the raw "standalone" wave) and cross-check against the DSP library kernel built
 // directly. cpu_direness is set high to force the crude (non-band-limited) arms for deterministic comparison.
 
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/va/va_shapes.h"
 #include "instruments/classic/audio/sources/va/virtual_analog_source.h"
 
@@ -44,7 +44,7 @@ namespace {
 using deluge::dsp::Phasor;
 using deluge::dsp::Ramp;
 using deluge::dsp::UQ;
-using deluge::synth::BlockControls;
+using deluge::instruments::classic::audio::backend::BlockControls;
 using deluge::synth::VirtualAnalogSource;
 using Wave = deluge::synth::va_shape::Wave;
 
@@ -197,7 +197,7 @@ describe vae_spec("deluge::synth::VirtualAnalogSource", ${
 		expect(engine.phase().raw()).to_equal(ref.phase().raw());
 	});
 
-	// adjust_pitch (instruments/classic/audio/engines/pitch.h) reports success with a zero increment when its pitch multiply rounds down to nothing. A
+	// adjust_pitch (instruments/classic/audio/controls/pitch.cppm) reports success with a zero increment when its pitch multiply rounds down to nothing. A
 	// pulse width turns that into a self-sync whose resetter is the oscillator's own zero increment, which no caller
 	// guard can see; an explicit sync can pass a stalled master straight through. Either divides by zero unless the
 	// sync machinery treats the stalled resetter as never crossing. Returning at all is the assertion.

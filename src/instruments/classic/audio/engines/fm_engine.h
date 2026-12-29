@@ -18,9 +18,8 @@
 #pragma once
 
 #include "instruments/classic/audio/engines/slot_engine.h"
-#include "instruments/classic/audio/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/voice/block_values.h" // IWYU pragma: keep — B::BlockValues, which the engine contract's blocks name
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/unison_part.h" // IWYU pragma: keep — B::UnisonPart, which the engine contract's blocks name
 #include "instruments/classic/audio/voice/voice_inputs.h" // IWYU pragma: keep — B::VoiceInputs, B::Setup and B::Release, which the engine contract's blocks name
 import std.compat;
@@ -43,10 +42,10 @@ public:
 
 	/// Starts the note: the carriers' slots as every engine does, then the modulators: each with a retrigger phase
 	/// restarts there, and a new voice clears their feedback.
-	bool note_on(const EngineNote& note) override;
+	bool note_on(const instruments::classic::audio::backend::EngineNote& note) override;
 	/// The carriers' increments as every engine works them out, then each audible modulator's; a modulator too high
 	/// to render is inactive.
-	void calculate_phase_increments(const EngineNote& note) override;
+	void calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) override;
 	/// A new voice's random modulator phases for unison part @p u, drawn after its sources' (the draw order).
 	void randomize_part(int32_t u, dsp::fixed::Cong& noise) override;
 	/// Clears the modulator levels' de-zipper (a new voice, whatever its mode).
@@ -57,7 +56,7 @@ public:
 
 	/// Renders @p block's FM into its buffer, which it clears first (FM renders no noise), and stores the source levels
 	/// the next block starts from.
-	EngineRenderResult render(const EngineBlock& block) override;
+	EngineRenderResult render(const instruments::classic::audio::backend::EngineBlock& block) override;
 
 private:
 	/// What each unison part's render in this block shares.
@@ -75,20 +74,20 @@ private:
 	};
 
 	/// The block's carrier levels (held, or ramping from the last block's) and which modulators sound.
-	[[nodiscard]] Pass begin(const EngineBlock& block) const;
+	[[nodiscard]] Pass begin(const instruments::classic::audio::backend::EngineBlock& block) const;
 	/// The carriers' increments in unison part @p u, knocking a too-high carrier's amplitude to 0.
 	[[nodiscard]] static std::array<dsp::UQ<32>, instruments::classic::types::kNumSources>
-	carrier_increments(const EngineBlock& block, int32_t u, Pass& pass);
+	carrier_increments(const instruments::classic::audio::backend::EngineBlock& block, int32_t u, Pass& pass);
 	/// The modulators' increments in unison part @p u, silencing a too-high modulator.
 	[[nodiscard]] std::array<dsp::UQ<32>, instruments::classic::types::kNumModulators>
-	modulator_increments(const EngineBlock& block, int32_t u, Pass& pass) const;
+	modulator_increments(const instruments::classic::audio::backend::EngineBlock& block, int32_t u, Pass& pass) const;
 	/// Renders unison part @p u's modulators into the modulator scratch. @return whether any sounded.
 	[[nodiscard]] bool
-	render_modulators(const EngineBlock& block, int32_t u,
+	render_modulators(const instruments::classic::audio::backend::EngineBlock& block, int32_t u,
 	                  std::span<const dsp::UQ<32>, instruments::classic::types::kNumModulators> increments,
 	                  const Pass& pass);
 	/// Renders unison part @p u, adding into the voice's buffer.
-	void render_unison_part(const EngineBlock& block, int32_t u,
+	void render_unison_part(const instruments::classic::audio::backend::EngineBlock& block, int32_t u,
 	                        std::span<const dsp::UQ<32>, instruments::classic::types::kNumSources> phase_increments,
 	                        Pass& pass);
 

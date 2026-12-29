@@ -21,7 +21,7 @@
 /// @brief The Deluge synth as a plugin: its state and codec, what its state makes of a sound (its config), and which
 /// parts of the state an edit changed.
 
-#include "instruments/classic/audio/voice/block_values.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/codec.h"
@@ -93,8 +93,8 @@ struct DelugeSynth {
 	/// @param host The engine's facts for the block.
 	/// @param facts The sound's own facts for the block.
 	/// @return The block's values.
-	[[nodiscard]] static synth::BlockValues begin_block(const synth::HostBlock& host,
-	                                                    const SoundBlockFacts& facts) noexcept;
+	[[nodiscard]] static audio::backend::BlockValues begin_block(const synth::HostBlock& host,
+	                                                             const SoundBlockFacts& facts) noexcept;
 
 	/// @brief One sound's synth: the config its state derives and the voices it plays.
 	/// @tparam H The host its voices come from (synth::voice_host).

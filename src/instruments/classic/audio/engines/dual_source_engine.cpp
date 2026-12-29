@@ -17,14 +17,9 @@
 
 #include "instruments/classic/audio/engines/dual_source_engine.h"
 
-#include "instruments/classic/audio/engines/block_controls.h"
-#include "instruments/classic/audio/engines/engine_controls.h"
-#include "instruments/classic/audio/engines/pitch.h"
-#include "instruments/classic/audio/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/sources/interpolation_buffer_size.h"
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/source_slot.h"
-#include "instruments/classic/audio/voice/block_values.h"
 #include "instruments/classic/audio/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
@@ -38,9 +33,9 @@ import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
-bool DualSourceEngine::render_noise(const EngineBlock& block, int32_t channels) {
+bool DualSourceEngine::render_noise(const instruments::classic::audio::backend::EngineBlock& block, int32_t channels) {
 	dsp::Q<31>* const osc_buffer = block.osc_buffer;
-	const DualSourceControls& c = block.dual();
+	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
 	// Rendered once for every unison part rather than for each: more unison parts turn the oscillators down
 	if (c.noise_volume != dsp::Q<31>{}) [[unlikely]] {
 		// >>1 rather than >>2: noise was too loud with a filter on in V2.0.x, and is kept as loud since
@@ -73,7 +68,7 @@ bool DualSourceEngine::render_noise(const EngineBlock& block, int32_t channels) 
 }
 
 std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>
-DualSourceEngine::capture_sync(const EngineBlock& block) {
+DualSourceEngine::capture_sync(const instruments::classic::audio::backend::EngineBlock& block) {
 	std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison> phases{};
 	for (int32_t u = 0; u < block.config->voicing.unison.count; u++) {
 		phases[u] = block.parts[u].slots[0].current_osc_phase();
@@ -82,7 +77,7 @@ DualSourceEngine::capture_sync(const EngineBlock& block) {
 }
 
 std::array<int32_t, instruments::classic::types::kNumSources>
-DualSourceEngine::wave_index_increments(const EngineBlock& block) {
+DualSourceEngine::wave_index_increments(const instruments::classic::audio::backend::EngineBlock& block) {
 	std::array<int32_t, instruments::classic::types::kNumSources> increments{};
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		increments[s] = base::numeric::divide_by_small(
@@ -93,7 +88,8 @@ DualSourceEngine::wave_index_increments(const EngineBlock& block) {
 }
 
 void DualSourceEngine::store_levels(
-    const EngineBlock& block, const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>* amplitudes) {
+    const instruments::classic::audio::backend::EngineBlock& block,
+    const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>* amplitudes) {
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		if (amplitudes != nullptr) {
 			block.levels->amplitudes_last_time[s] = (*amplitudes)[s];
@@ -110,8 +106,8 @@ void DualSourceEngine::release(std::span<UnisonPart> parts, const ReleaseInfo& i
 	}
 }
 
-bool DualSourceEngine::all_parts_inactive(const EngineBlock& block) {
-	const BlockValues& cfg = *block.values;
+bool DualSourceEngine::all_parts_inactive(const instruments::classic::audio::backend::EngineBlock& block) {
+	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
 	if (cfg.noise_volume_contains_something) {
 		return false; // noise keeps the voice sounding
 	}
@@ -132,9 +128,9 @@ bool DualSourceEngine::all_parts_inactive(const EngineBlock& block) {
 // straight onto the voice's buffer, which is cleared once. Applying the amplitude to the parts' sum would need a
 // buffer per source to clear, sum into and copy out of, and an osc-synced wave already applies its amplitude only as
 // it adds onto the buffer, once its render has finished rewriting its own.
-bool DualSourceEngine::render_source(const EngineBlock& block, int32_t s, bool stereo_buffer,
-                                     dsp::Q<31> source_amplitude, dsp::Q<31> amplitude_increment, bool do_osc_sync,
-                                     const dsp::UQ<32>* sync_pos, const dsp::UQ<32>* sync_increments,
+bool DualSourceEngine::render_source(const instruments::classic::audio::backend::EngineBlock& block, int32_t s,
+                                     bool stereo_buffer, dsp::Q<31> source_amplitude, dsp::Q<31> amplitude_increment,
+                                     bool do_osc_sync, const dsp::UQ<32>* sync_pos, const dsp::UQ<32>* sync_increments,
                                      std::span<dsp::UQ<32>> increments_out, bool advance_only,
                                      int32_t wave_index_increment) {
 	bool unison_part_became_inactive = false;
@@ -149,8 +145,8 @@ bool DualSourceEngine::render_source(const EngineBlock& block, int32_t s, bool s
 
 		// The overall pitch adjust, then this source's
 		dsp::UQ<32> phase_increment = slot.phase_increment_stored_value;
-		if (!adjust_pitch(phase_increment, block.dual().overall_pitch_adjust)
-		    || !adjust_pitch(phase_increment, block.dual().pitch_adjust[s])) {
+		if (!instruments::classic::audio::controls::adjust_pitch(phase_increment, block.dual().overall_pitch_adjust)
+		    || !instruments::classic::audio::controls::adjust_pitch(phase_increment, block.dual().pitch_adjust[s])) {
 			// Too high to render
 			if (!increments_out.empty()) {
 				increments_out[u] = dsp::UQ<32>{};
@@ -185,26 +181,27 @@ bool DualSourceEngine::render_source(const EngineBlock& block, int32_t s, bool s
 	return unison_part_became_inactive;
 }
 
-SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32_t u, int32_t s, bool stereo_buffer,
-                                                 dsp::Q<31> source_amplitude, dsp::Q<31> amplitude_increment,
-                                                 dsp::UQ<32> phase_increment, bool do_osc_sync,
-                                                 const dsp::UQ<32>* sync_pos, const dsp::UQ<32>* sync_increments,
-                                                 int32_t wave_index_increment, bool stereo_unison,
-                                                 dsp::Q<30> amplitude_l, dsp::Q<30> amplitude_r) {
-	const BlockValues& cfg = *block.values;
-	const DualSourceControls& c = block.dual();
+SourceRenderResult DualSourceEngine::render_part(const instruments::classic::audio::backend::EngineBlock& block,
+                                                 int32_t u, int32_t s, bool stereo_buffer, dsp::Q<31> source_amplitude,
+                                                 dsp::Q<31> amplitude_increment, dsp::UQ<32> phase_increment,
+                                                 bool do_osc_sync, const dsp::UQ<32>* sync_pos,
+                                                 const dsp::UQ<32>* sync_increments, int32_t wave_index_increment,
+                                                 bool stereo_unison, dsp::Q<30> amplitude_l, dsp::Q<30> amplitude_r) {
+	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
+	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
 	SourceSlot& slot = block.parts[u].slots[s];
 
 	const uint32_t osc_retrigger_phase = block.config->engine.osc_retrigger_phase[s]; // needed even without osc sync
 	const dsp::UQ<32> sync_pos_this_unison = do_osc_sync ? sync_pos[u] : dsp::UQ<32>{};
 	const dsp::UQ<32> sync_increment_this_unison = do_osc_sync ? sync_increments[u] : dsp::UQ<32>{};
-	const uint32_t pulse_width = pulse_width_from(c.phase_width[s]);
+	const uint32_t pulse_width = instruments::classic::audio::controls::pulse_width_from(c.phase_width[s]);
 
-	std::optional<SyncMaster> sync;
+	std::optional<instruments::classic::audio::backend::SyncMaster> sync;
 	if (do_osc_sync) {
-		sync = SyncMaster{.phase = sync_pos_this_unison, .increment = sync_increment_this_unison};
+		sync = instruments::classic::audio::backend::SyncMaster{.phase = sync_pos_this_unison,
+		                                                        .increment = sync_increment_this_unison};
 	}
-	const SourceBlock source_block{
+	const instruments::classic::audio::backend::SourceBlock source_block{
 	    .osc_buffer = block.osc_buffer,
 	    .num_samples = block.num_samples,
 	    .stereo_buffer = stereo_buffer,
@@ -215,9 +212,9 @@ SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32
 	    .amplitude_increment = amplitude_increment,
 	    .phase_increment = phase_increment,
 	    .sync = sync,
-	    .controls = make_block_controls(source_amplitude, amplitude_increment, pulse_width, /*apply_amplitude=*/true,
-		                                do_osc_sync, sync_pos_this_unison, sync_increment_this_unison,
-		                                osc_retrigger_phase, cfg.cpu_direness),
+	    .controls = instruments::classic::audio::controls::make_block_controls(
+	        source_amplitude, amplitude_increment, pulse_width, /*apply_amplitude=*/true, do_osc_sync,
+	        sync_pos_this_unison, sync_increment_this_unison, osc_retrigger_phase, cfg.cpu_direness),
 	    .stereo_scratch = block.stereo_scratch,
 	    .sync_scratch = block.sync_scratch.data(),
 	    .noise = block.noise,
@@ -236,7 +233,7 @@ SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32
 	        },
 	    .input =
 	        {
-	            .interpolation_buffer_size = interpolation_buffer_size(
+	            .interpolation_buffer_size = instruments::classic::audio::backend::interpolation_buffer_size(
 	                // the buffer size reads the increment's word, as a signed sample step
 	                block.config->sources[s].interpolation_mode, static_cast<int32_t>(phase_increment.raw()),
 	                cfg.cpu_direness),
@@ -245,7 +242,7 @@ SourceRenderResult DualSourceEngine::render_part(const EngineBlock& block, int32
 
 	// A port-backed source by the sound's current type, else the oscillator the note built. A slot holding none (a
 	// mode change under a live voice) renders nothing this block.
-	Source* component = slot.source_for(block.config->sources[s].osc_type);
+	instruments::classic::audio::backend::Source* component = slot.source_for(block.config->sources[s].osc_type);
 	if (component == nullptr) [[unlikely]] {
 		return SourceRenderResult::Skip;
 	}

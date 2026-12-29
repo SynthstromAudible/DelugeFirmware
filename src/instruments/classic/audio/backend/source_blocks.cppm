@@ -14,7 +14,11 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+/// @file
+/// @brief The q31 instrument's per-source block inputs, note and release records, and the mixing helpers its sources
+/// add into a voice's buffer with: what its backend (backend.h) names for the source contract's per-type blocks.
+export module deluge.instruments.classic.audio.backend:source_blocks;
 
 import std.compat;
 import deluge.dsp.core;
@@ -22,11 +26,7 @@ import deluge.dsp.fixed.vca;
 import deluge.dsp.fixed.wavetable;
 import deluge.instruments.classic.types;
 
-/// @file
-/// @brief The q31 instrument's per-source block inputs, note and release records, and the mixing helpers its sources
-/// add into a voice's buffer with: what its backend (backend.h) names for the source contract's per-type blocks.
-
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::backend {
 
 /// @brief Adds @p value into the buffer sample at @p sample, wrapping.
 [[gnu::always_inline]] inline void add_into(dsp::Q<31>* sample, dsp::Q<31> value) {
@@ -53,7 +53,7 @@ namespace deluge::synth {
 }
 
 /// @brief A voice's portamento position when it is not gliding.
-inline constexpr uint32_t kNoPorta = 0xFFFFFFFF;
+constexpr uint32_t kNoPorta = 0xFFFFFFFF;
 
 /// @brief The already-modulated per-block control values handed to a @ref Source.
 ///
@@ -125,4 +125,4 @@ struct InputBlock {
 	int32_t interpolation_buffer_size{}; ///< The pitch shift's interpolation size for this block's increment
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::backend

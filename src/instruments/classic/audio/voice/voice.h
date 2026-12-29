@@ -18,9 +18,8 @@
 #pragma once
 
 #include "effects/saturation.h"
-#include "instruments/classic/audio/engines/engine_controls.h"
+import deluge.instruments.classic.audio.controls;
 #include "instruments/classic/audio/engines/engine_set.h"
-#include "instruments/classic/audio/engines/source_levels.h"
 #include "instruments/classic/audio/matrix/evaluator.h"
 #include "instruments/classic/audio/matrix/matrix_block.h"
 #include "instruments/classic/audio/matrix/matrix_fixed.h"
@@ -29,8 +28,8 @@
 #include "instruments/classic/audio/modulation/lfo.h"
 #include "instruments/classic/audio/modulation/param_plane.h"
 #include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
-#include "instruments/classic/audio/sources/dx7/dx_voice_port.h"
-#include "instruments/classic/audio/voice/block_values.h"
+import deluge.instruments.classic.audio.ports;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
@@ -82,8 +81,9 @@ public:
 	                                          deluge::modulation::params::Local param,
 	                                          dsp::UQ<32> synced_phase_increment);
 	/// Renders one block, adding into @p args.buffer. @return false once the voice has ended and must be unassigned.
-	bool render(const matrix::MatrixBlock& control_block, const SoundConfig& config, const BlockValues& cfg,
-	            const VoiceBlock& block, const VoiceRenderArgs& args);
+	bool render(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+	            const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+	            const VoiceRenderArgs& args);
 
 	/// Starts @p event's note. @p num_active_voices is the sound's voice count, which the cull order ranks by.
 	/// @return false if the note cannot play and the voice must be unassigned again.
@@ -101,7 +101,7 @@ public:
 	void note_off(const ReleaseInfo& release, bool allow_release_stage, VoiceClock clock);
 	void randomize_osc_phases(const SoundConfig& config, dsp::fixed::Cong& noise);
 	/// @brief Plays unison part @p u's DX7 (DX7 mode) through @p port, which must outlive this voice.
-	void bind_dx7(int32_t u, DxVoicePort* port);
+	void bind_dx7(int32_t u, instruments::classic::audio::ports::DxVoicePort* port);
 	/// @brief [audio] Unison part 0's DX7 op levels, op k + 1 at @p out[k] (DxVoicePort::op_levels): DX7 mode's
 	/// engine in @p mode Dx7, else source 0's DX7 oscillator; NaN for a voice with no DX7 port.
 	void dx7_op_levels(instruments::classic::types::SynthMode mode, std::span<float, 6> out);
@@ -175,7 +175,8 @@ public:
 		return params_.param_final_values;
 	}
 	/// Whether a source that can change during the note modulates source @p s's pitch, so its sample is not cached.
-	[[nodiscard]] bool pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block, const BlockValues& cfg,
+	[[nodiscard]] bool pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block,
+	                                             const instruments::classic::audio::backend::BlockValues& cfg,
 	                                             int32_t s) const;
 
 private:
@@ -225,7 +226,8 @@ private:
 
 	/// One of each engine; the sound's synth mode picks the one that plays.
 	EngineSet engines_;
-	SourceLevels source_levels_; ///< The source levels' de-zipper, which FM and the dual-source engines share
+	instruments::classic::audio::controls::SourceLevels
+	    source_levels_; ///< The source levels' de-zipper, which FM and the dual-source engines share
 	/// The output stage's saturation; its memory starts at 0 and is set silent when the envelopes reset.
 	deluge::effects::Saturation output_saturation_{0u};
 
@@ -241,18 +243,19 @@ private:
 	[[nodiscard]] int32_t next_noise() { return static_cast<int32_t>(noise_->next()); }
 
 	/// The controls a dual-source engine renders this block from, derived from the voice's params.
-	[[nodiscard]] DualSourceControls dual_source_controls(const matrix::MatrixBlock& control_block,
-	                                                      const SoundConfig& config, const BlockValues& cfg,
-	                                                      const VoiceBlock& block, dsp::Q<28> filter_gain,
-	                                                      dsp::Q<24> overall_pitch_adjust, bool first_render,
-	                                                      bool stereo_unison) const;
+	[[nodiscard]] instruments::classic::audio::controls::DualSourceControls
+	dual_source_controls(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+	                     const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+	                     dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
+	                     bool stereo_unison) const;
 	/// The controls the DX7 engine renders this block from, derived from the voice's params.
-	[[nodiscard]] Dx7Controls dx7_controls(const VoiceBlock& block, dsp::Q<28> filter_gain,
-	                                       dsp::Q<24> overall_pitch_adjust, bool first_render,
-	                                       bool stereo_unison) const;
+	[[nodiscard]] instruments::classic::audio::controls::Dx7Controls
+	dx7_controls(const VoiceBlock& block, dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust, bool first_render,
+	             bool stereo_unison) const;
 	/// The controls FM renders this block from, derived from the voice's params.
-	[[nodiscard]] FmControls fm_controls(dsp::Q<31> overall_osc_amplitude, dsp::Q<28> filter_gain,
-	                                     dsp::Q<24> overall_pitch_adjust, bool first_render, bool stereo_unison) const;
+	[[nodiscard]] instruments::classic::audio::controls::FmControls
+	fm_controls(dsp::Q<31> overall_osc_amplitude, dsp::Q<28> filter_gain, dsp::Q<24> overall_pitch_adjust,
+	            bool first_render, bool stereo_unison) const;
 	/// The voice-level pan: whether to pan, and the gains (none when the sound pans, or renders the engine in mono).
 	struct VoicePan {
 		bool do_panning{};
@@ -274,19 +277,23 @@ private:
 
 	/// The envelopes, local LFOs, MPE smoothing and patching for this block. @return whether the amplitude envelope
 	/// has ended, so the voice is done after this block.
-	bool render_modulation(const matrix::MatrixBlock& control_block, const SoundConfig& config, const BlockValues& cfg,
-	                       const VoiceBlock& block, int32_t num_samples, uint32_t sources_changed);
+	bool render_modulation(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+	                       const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+	                       int32_t num_samples, uint32_t sources_changed);
 	/// Moves the MPE sources that are smoothing towards their targets for this block.
-	void smooth_expression(const BlockValues& cfg, int32_t num_samples);
+	void smooth_expression(const instruments::classic::audio::backend::BlockValues& cfg, int32_t num_samples);
 	/// The sources a play-once sample's auto-release would follow: each active one, when every active one is a
 	/// play-once sample that may release itself; else none.
-	[[nodiscard]] static uint32_t play_once_sample_sources(const SoundConfig& config, const BlockValues& cfg,
+	[[nodiscard]] static uint32_t play_once_sample_sources(const SoundConfig& config,
+	                                                       const instruments::classic::audio::backend::BlockValues& cfg,
 	                                                       const VoiceBlock& block);
 	/// Every unison part's sources ended. @return true to unassign at once; with filters on, it fast-releases instead.
 	[[nodiscard]] bool end_with_parts();
 	/// The voice's pitch adjust this block: the patched one, the kit's, bend and MPE, and portamento (which advances).
-	dsp::Q<24> pitch_adjust(const BlockValues& cfg, int32_t num_samples, dsp::Q<24> external_pitch_adjust);
-	[[nodiscard]] VoicePan voice_pan(const BlockValues& cfg, bool applying_pan_at_voice_level) const;
+	dsp::Q<24> pitch_adjust(const instruments::classic::audio::backend::BlockValues& cfg, int32_t num_samples,
+	                        dsp::Q<24> external_pitch_adjust);
+	[[nodiscard]] VoicePan voice_pan(const instruments::classic::audio::backend::BlockValues& cfg,
+	                                 bool applying_pan_at_voice_level) const;
 	/// Adds the voice's stereo buffer into the sound's, with the overall amplitude, saturation and pan.
 	template <bool kClipping>
 	void write_stereo(const VoiceOutput& output);
@@ -300,8 +307,8 @@ private:
 	}
 	void setup_porta(int32_t last_note_code);
 	/// Starts the release of a voice of play-once samples so that it ends with them.
-	void auto_release_if_due(const SoundConfig& config, const BlockValues& cfg, const VoiceBlock& block,
-	                         dsp::Q<24> overall_pitch_adjust);
+	void auto_release_if_due(const SoundConfig& config, const instruments::classic::audio::backend::BlockValues& cfg,
+	                         const VoiceBlock& block, dsp::Q<24> overall_pitch_adjust);
 	[[nodiscard]] int32_t combine_expression_values(int32_t synth_level_value, int32_t expression_dimension) const;
 };
 

@@ -19,7 +19,7 @@
 // edge-to-edge BLEP has to carry an edge across a block boundary), its headroom, and the SupersawSource seam over it.
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
 #include <algorithm>
 #include <array>
@@ -43,7 +43,7 @@ using deluge::dsp::Q;
 using deluge::dsp::Ramp;
 using deluge::dsp::UQ;
 using deluge::dsp::fixed::Supersaw;
-using deluge::synth::BlockControls;
+using deluge::instruments::classic::audio::backend::BlockControls;
 using deluge::synth::SupersawSource;
 namespace internal = deluge::dsp::fixed::supersaw_internal;
 

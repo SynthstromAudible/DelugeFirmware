@@ -15,36 +15,36 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
 /// @file
 /// @brief The q31 Deluge instrument's numeric backend, @ref Fixed, and the source and engine contracts instantiated
 /// over it under their plain names (@ref Source, @ref Engine, …).
+export module deluge.instruments.classic.audio.backend:fixed;
 
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.synth.engine;
 import deluge.synth.source;
+import :block_values;
+import :source_blocks;
 
-namespace deluge::synth {
+// global-module attachment: backend forward-declares these types; the cycle is removed in classic's rewrites
+export extern "C++" {
+	namespace deluge::instruments::classic::audio::controls {
+	struct DualSourceControls;
+	struct FmControls;
+	struct Dx7Controls;
+	struct SourceLevels;
+	} // namespace deluge::instruments::classic::audio::controls
+	namespace deluge::synth {
+	struct UnisonPart;
+	struct VoiceBlock;
+	struct NoteSetup;
+	struct SoundConfig;
+	struct ReleaseInfo;
+	} // namespace deluge::synth
+}
 
-struct BlockControls;
-struct WavetableBlock;
-struct Dx7Block;
-struct SampleBlock;
-struct InputBlock;
-struct DualSourceControls;
-struct FmControls;
-struct Dx7Controls;
-struct UnisonPart;
-struct SourceLevels;
-struct BlockValues;
-struct VoiceBlock;
-struct NoteSetup;
-struct SoundConfig;
-struct ReleaseInfo;
-struct SourceNote;
-struct SourceRelease;
+export namespace deluge::instruments::classic::audio::backend {
 
 /// @brief The numeric backend of the q31 Deluge instrument: what @ref BasicSource and @ref BasicEngine are built over.
 /// A float instrument defines its own backend with the same member names (float samples and controls, its own
@@ -57,37 +57,37 @@ struct Fixed {
 	using Phase = dsp::UQ<32>; ///< A phase or phase increment, one cycle at 2^32
 
 	// A source's per-block inputs beyond the common ones
-	using OscillatorControls = synth::BlockControls;
-	using Wavetable = synth::WavetableBlock;
-	using Dx7 = synth::Dx7Block;
-	using SampleInputs = synth::SampleBlock;
-	using Input = synth::InputBlock;
+	using OscillatorControls = BlockControls;
+	using Wavetable = WavetableBlock;
+	using Dx7 = Dx7Block;
+	using SampleInputs = SampleBlock;
+	using Input = InputBlock;
 
 	// The voice an engine plays and the controls it derives for each engine family
 	using UnisonPart = synth::UnisonPart;
-	using Levels = synth::SourceLevels;
-	using BlockValues = synth::BlockValues;
+	using Levels = controls::SourceLevels;
+	using BlockValues = backend::BlockValues;
 	using VoiceInputs = synth::VoiceBlock;
 	using Setup = synth::NoteSetup;
 	using SoundConfig = synth::SoundConfig;
 	using Release = synth::ReleaseInfo;
-	using DualSourceControls = synth::DualSourceControls;
-	using FmControls = synth::FmControls;
-	using Dx7Controls = synth::Dx7Controls;
+	using DualSourceControls = controls::DualSourceControls;
+	using FmControls = controls::FmControls;
+	using Dx7Controls = controls::Dx7Controls;
 
 	// What a source draws its noise from, and the records it starts and releases a note with
 	using Noise = dsp::fixed::Cong;
-	using SourceNote = synth::SourceNote;
-	using SourceRelease = synth::SourceRelease;
+	using SourceNote = backend::SourceNote;
+	using SourceRelease = backend::SourceRelease;
 };
 
 /// The source and engine contracts over the q31 backend
-using SyncMaster = BasicSyncMaster<Fixed>;
-using SourceBlock = BasicSourceBlock<Fixed>;
-using Source = BasicSource<Fixed>;
-using EngineNote = BasicEngineNote<Fixed>;
-using EngineBlock = BasicEngineBlock<Fixed>;
-using SoundStage = BasicSoundStage<Fixed>;
-using Engine = BasicEngine<Fixed>;
+using SyncMaster = synth::BasicSyncMaster<Fixed>;
+using SourceBlock = synth::BasicSourceBlock<Fixed>;
+using Source = synth::BasicSource<Fixed>;
+using EngineNote = synth::BasicEngineNote<Fixed>;
+using EngineBlock = synth::BasicEngineBlock<Fixed>;
+using SoundStage = synth::BasicSoundStage<Fixed>;
+using Engine = synth::BasicEngine<Fixed>;
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::backend

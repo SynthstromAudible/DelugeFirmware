@@ -16,12 +16,8 @@
  */
 #include "instruments/classic/audio/sources/input/input_source.h"
 
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/sources/input/audio_input_port.h"
-#include "instruments/classic/audio/sources/input/input_ring.h"
-#include "instruments/classic/audio/sources/input/live/live_inputs.h"
-#include "instruments/classic/audio/sources/input/live/pitch_shifter.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
+import deluge.instruments.classic.audio.ports;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
@@ -60,7 +56,7 @@ ChannelSelect channels_of(instruments::classic::types::OscType input_type) {
 }
 } // namespace
 
-bool InputSource::note_on(const SourceNote& note) {
+bool InputSource::note_on(const instruments::classic::audio::backend::SourceNote& note) {
 	channels_ = channels_of(note.osc_type);
 	return true;
 }
@@ -113,18 +109,20 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 			dsp::Q<31>* render_buffer = mono_scratch;
 			std::fill_n(render_buffer, num_samples, dsp::Q<31>{});
 
-			in_->report_hops(live_pitch_shifter_.render(
-			    render_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude,
-			    amplitude_increment, interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
+			in_->report_hops(
+			    live_pitch_shifter_.render(render_buffer, num_samples, static_cast<int32_t>(phase_increment),
+				                           source_amplitude, amplitude_increment, interpolation_buffer_size,
+				                           instruments::classic::audio::ports::ring_of(*in_), *live_inputs_, noise));
 
 			for (int32_t i = 0; i < num_samples; i++) {
-				add_panned(&osc_buffer[i << 1], render_buffer[i], amplitude_l, amplitude_r);
+				instruments::classic::audio::backend::add_panned(&osc_buffer[i << 1], render_buffer[i], amplitude_l,
+				                                                 amplitude_r);
 			}
 		}
 		else {
 			in_->report_hops(live_pitch_shifter_.render(
 			    osc_buffer, num_samples, static_cast<int32_t>(phase_increment), source_amplitude, amplitude_increment,
-			    interpolation_buffer_size, ring_of(*in_), *live_inputs_, noise));
+			    interpolation_buffer_size, instruments::classic::audio::ports::ring_of(*in_), *live_inputs_, noise));
 		}
 	}
 
@@ -132,7 +130,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 	else {
 
 		dsp::Q<31>* __restrict__ osc_buffer_pos = osc_buffer;
-		const InputRing ring = ring_of(*in_);
+		const InputRing ring = instruments::classic::audio::ports::ring_of(*in_);
 		int32_t const* __restrict__ input_read_pos = ring.read_pos;
 		dsp::Q<31> source_amplitude_this_unison = source_amplitude;
 
@@ -159,9 +157,9 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 				do {
 					source_amplitude_now = add_wrap(source_amplitude_now, amplitude_increment);
 
-					add_panned(osc_buffer_pos,
-					           levelled(input_sample(&input_read_pos[channel_offset]), source_amplitude_now),
-					           amplitude_l, amplitude_r);
+					instruments::classic::audio::backend::add_panned(
+					    osc_buffer_pos, levelled(input_sample(&input_read_pos[channel_offset]), source_amplitude_now),
+					    amplitude_l, amplitude_r);
 					osc_buffer_pos += 2;
 
 					input_read_pos = ring.after(input_read_pos);
@@ -173,8 +171,9 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 					source_amplitude_now = add_wrap(source_amplitude_now, amplitude_increment);
 
 					// Mono / left channel (or stereo condensed to mono)
-					add_into(osc_buffer_pos++,
-					         levelled(input_sample(&input_read_pos[channel_offset]), source_amplitude_now));
+					instruments::classic::audio::backend::add_into(
+					    osc_buffer_pos++,
+					    levelled(input_sample(&input_read_pos[channel_offset]), source_amplitude_now));
 
 					input_read_pos = ring.after(input_read_pos);
 				} while (osc_buffer_pos != osc_buffer_end);
@@ -201,11 +200,13 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 				}
 
 				// Mono / left channel (or stereo condensed to mono)
-				add_into(osc_buffer_pos++, levelled(sample_l, source_amplitude_now));
+				instruments::classic::audio::backend::add_into(osc_buffer_pos++,
+				                                               levelled(sample_l, source_amplitude_now));
 
 				// Right channel
 				if (stereo_buffer) {
-					add_into(osc_buffer_pos++, levelled(sample_r, source_amplitude_now));
+					instruments::classic::audio::backend::add_into(osc_buffer_pos++,
+					                                               levelled(sample_r, source_amplitude_now));
 				}
 
 				input_read_pos = ring.after(input_read_pos);
@@ -214,7 +215,7 @@ void InputSource::render_input(dsp::Q<31>* osc_buffer, int32_t num_samples, uint
 	}
 }
 
-SourceRenderResult InputSource::render(const SourceBlock& block) {
+SourceRenderResult InputSource::render(const instruments::classic::audio::backend::SourceBlock& block) {
 	// Live input never ends by itself; channel routing follows the channel latched at note-on.
 	// The pitch shifter steps the increment's word
 	render_input(block.osc_buffer, block.num_samples, block.phase_increment.raw(), block.source_amplitude,

@@ -17,24 +17,24 @@
 
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 
 namespace deluge::synth {
 
 /// @brief An engine over the Deluge voice's source slots: the per-source note-on and phase increments every engine
 /// here shares. Each source is marked active in every part where it can sound, gets its phase increments, and its
 /// slot starts.
-class SlotEngine : public Engine {
+class SlotEngine : public instruments::classic::audio::backend::Engine {
 public:
-	bool note_on(const EngineNote& note) override;
-	void calculate_phase_increments(const EngineNote& note) override;
+	bool note_on(const instruments::classic::audio::backend::EngineNote& note) override;
+	void calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) override;
 
 protected:
 	/// Marks each source active in every part where it can sound. @return false (with @p refuse_silent) when a source
 	/// cannot sound: ring-mod needs both.
-	static bool mark_active(const EngineNote& note, bool refuse_silent);
+	static bool mark_active(const instruments::classic::audio::backend::EngineNote& note, bool refuse_silent);
 	/// Starts each active slot for the note. @return false when one cannot start.
-	static bool start_sources(const EngineNote& note);
+	static bool start_sources(const instruments::classic::audio::backend::EngineNote& note);
 };
 
 } // namespace deluge::synth

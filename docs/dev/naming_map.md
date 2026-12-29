@@ -24,12 +24,12 @@ for routing edges and summing buffers.
 | `Kit::renderGlobalEffectableForClip`, `AudioOutput::renderGlobalEffectableForClip` | `renderContent` | done | the content a track's channel renders around |
 | `getThingWithMostReverb` | `Output::reverbCandidate` | done | |
 | `synth::SoundSnapshot` | `synth::SoundConfig` (`Voicing`, `EngineSettings`, `lfos`) | done | derived by `DelugeSynth::derive` |
-| `synth::VoiceConfig` | the sound's `SoundConfig` plus `synth::BlockValues` | done | the block values are what changes each block: host facts, the transport's, what the params make of it |
+| `synth::VoiceConfig` | the sound's `SoundConfig` plus `backend::BlockValues` | done | the block values are what changes each block: host facts, the transport's, what the params make of it |
 | a sound render's param reads | `synth::param_view` (concept) over `ParamManagerView` | done | |
 | `instruments::classic::DelugeInstrument` | `instruments::classic::DelugeSynth` | done | the plugin id `kDelugeInstrument` is a file word and stays |
 | `PhaseIncrementFineTuner` | `dsp::fixed::FineTune` | the synth library: done; the app's sample holders: DelugeSynth state plan D | |
 | `instruments::classic::SoundState` | `DelugeSynth::State` | at the split (the float instrument's arrival) | composed of its components' states (`plays`) and `Recall` already; the directory and namespace rename with it |
-| app `Source` (`processing/source.h`) | `SourceResources`: an oscillator's files, patch and inputs; its settings in the state and the config | done | `synth::Source` keeps its name |
+| app `Source` (`processing/source.h`) | `SourceResources`: an oscillator's files, patch and inputs; its settings in the state and the config | done | `backend::Source` keeps its name |
 | `Sound::sources` | `Sound::sourceResources` | done | |
 | `LFOConfig` | `instruments::classic::state::LfoState` | done | an LFO's component state, from the record to the render |
 | `ModControllableSnapshot` | deleted | done | an effects binding's render copy is its own `renderEffects()` and `renderModFXParam()` |

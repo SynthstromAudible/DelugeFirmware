@@ -28,7 +28,7 @@ The strangler-fig is well advanced. `Voice::render` now takes
 int32_t externalPitchAdjust, const VoiceConfig& cfg, std::array<int32_t*, 4> spareBuffers)` — **no `Sound&`, no
 `ModelStackWithSoundFlags*`**. A new app-side `VoiceConfig`
 (then `src/synth/voice/voice_config.h`; now `SoundConfig` in `src/instruments/classic/audio/voice/sound_config.h`, with the per-block
-values in `BlockValues`, `src/instruments/classic/audio/voice/block_values.h`), built once at the adapter edge (`Sound::render`), carries the snapshotted config.
+values in `BlockValues`, `src/instruments/classic/audio/backend/block_values.cppm`), built once at the adapter edge (`Sound::render`), carries the snapshotted config.
 
 - **Config-snapshot arc — DONE** (slices 1–13): filter set, synthMode + LFO config, `hasFilters`, MPE expression
   state, saturation/`clippingAmount` (DSP relocated into `voice.cpp` file-local helpers), `doingOscSync`, unison
@@ -38,7 +38,7 @@ values in `BlockValues`, `src/instruments/classic/audio/voice/block_values.h`), 
   `Sound&`-free** (all five source branches decoupled). DX7 patch is injected at note-on (`DX7Engine` caches it,
   render takes no `DxPatch&`); the sample engine reads `voice.sound` internally and `Voice::renderSourceComponent`
   dropped its `Sound&` param. The abstract interface followed later: all five sources now render through
-  `synth::Source` on ports (sub-slice e, below).
+  `backend::Source` on ports (sub-slice e, below).
 - **modelStack-drop arc — DONE** (slices 16–19): `sound` deref → `this->sound`; source-active flags, the
   noise-source predicate, and `numUnison` snapshotted so `areAllUnisonPartsInactive` + `SubtractiveEngine::render`
   are `modelStack`-free; `paramManager` passed explicitly; `Voice::noteOff` reworked to take
@@ -119,7 +119,7 @@ d. ✅ **DONE — Pass transport-synced LFO increments in.** `Sound::render` sna
    `cfg.lfo2SyncedPhaseIncrement`/`cfg.lfo4SyncedPhaseIncrement` (`sound.cpp` ~1923–1928);
    `getLocalLFOPhaseIncrement` takes the increment and no longer reaches `sound`.
 e. ✅ **DONE — source dispatch and ports.** `renderSourceComponent` is `Sound&`-free and dispatches through the
-   polymorphic `synth::Source`. All five sources live in `instruments/classic/audio/sources/` on ports (`synth_source_ports.md`); only
+   polymorphic `backend::Source`. All five sources live in `instruments/classic/audio/sources/` on ports (`synth_source_ports.md`); only
    the adapters (`SamplePlaybackAdapter`, `AudioInputAdapter`, `DxVoiceAdapter`) stay App-side. The
    Subtractive/FM `friend`-couplings are dissolved: **`Voice` has no `friend`s.** The engines still take `Voice&`.
 f. ✅ **DONE — Lift to `synth::Voice`.** Note-on, note change and note-off read a `NoteSetup` / `ReleaseInfo` the

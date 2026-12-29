@@ -19,7 +19,7 @@
 
 #include "effects/filter_slots.h"
 #include "effects/words.h"
-#include "instruments/classic/audio/voice/block_values.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/unison.h"
 #include "instruments/classic/block_facts.h"
@@ -156,7 +156,8 @@ Parts DelugeSynth::changes(const State& before, const State& after) noexcept {
 	return parts;
 }
 
-synth::BlockValues DelugeSynth::begin_block(const synth::HostBlock& host, const SoundBlockFacts& facts) noexcept {
+audio::backend::BlockValues DelugeSynth::begin_block(const synth::HostBlock& host,
+                                                     const SoundBlockFacts& facts) noexcept {
 	constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
 	const bool low = facts.has_filters
 	                 && (facts.lpf_mode == effects::LpfMode::Transistor24dBDrive || facts.lpf_modulated

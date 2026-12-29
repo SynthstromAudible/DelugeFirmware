@@ -17,8 +17,8 @@
 
 #include "instruments/classic/audio/engines/drawing/classic_drawing.h"
 
-#include "instruments/classic/audio/engines/block_controls.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/va/va_shapes.h"
 #include "instruments/classic/audio/sources/va/virtual_analog_source.h"
 #include "modulation/params/param.h"
@@ -67,9 +67,10 @@ void render(instruments::classic::types::OscType type, uint32_t pulse_width, std
 	const auto start = dsp::UQ<32>::from_raw(va_shape::initial_phase_for_zero(wave));
 	VirtualAnalogSource source{va_shape::wave_for(wave), dsp::Phasor{start, increment}};
 	// The ring-mod engine's raw render: no amplitude, no sync, no retrigger
-	const BlockControls controls =
-	    make_block_controls(dsp::Q<31>{}, dsp::Q<31>{}, pulse_width,
-		                    /*apply_amplitude=*/false, /*do_osc_sync=*/false, dsp::UQ<32>{}, dsp::UQ<32>{}, 0, 0);
+	const instruments::classic::audio::backend::BlockControls controls =
+	    instruments::classic::audio::controls::make_block_controls(dsp::Q<31>{}, dsp::Q<31>{}, pulse_width,
+		                                                           /*apply_amplitude=*/false, /*do_osc_sync=*/false,
+		                                                           dsp::UQ<32>{}, dsp::UQ<32>{}, 0, 0);
 	std::array<dsp::Q<31>, kChunk> block{};
 	std::array<dsp::Q<31>, kChunk> scratch{};
 	std::array<float, kChunk> piece{};
@@ -101,7 +102,8 @@ void scale_to_one(std::span<float> out) {
 
 /// Source @p source 's pulse width from its phase-width param.
 uint32_t pulse_width_of(std::span<const float> params, uint8_t source) {
-	return pulse_width_from(word_of(params, params::LOCAL_OSC_A_PHASE_WIDTH + std::min<std::size_t>(source, 1)));
+	return instruments::classic::audio::controls::pulse_width_from(
+	    word_of(params, params::LOCAL_OSC_A_PHASE_WIDTH + std::min<std::size_t>(source, 1)));
 }
 
 /// A value 0..1 from @p values at @p i (NaN and missing as @p otherwise).

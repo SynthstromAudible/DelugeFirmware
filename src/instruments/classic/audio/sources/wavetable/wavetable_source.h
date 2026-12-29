@@ -16,17 +16,16 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
-#include "instruments/classic/audio/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.wavetable;
 
 namespace deluge::synth {
 
-/// @brief The wavetable source: a persistent per-voice-source @ref synth::Source over a storage-independent
-/// band-data view.
+/// @brief The wavetable source: a persistent per-voice-source @ref instruments::classic::audio::backend::Source over a
+/// storage-independent band-data view.
 ///
 /// It renders through the DSP library view-based @ref deluge::dsp::fixed::WavetableOscillator (non-sync) /
 /// @ref deluge::dsp::fixed::WavetableSyncOscillator (hard-sync), built from a @ref deluge::dsp::fixed::WaveTableData
@@ -66,14 +65,16 @@ public:
 		wave_index_increment_ = increment;
 	}
 
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch);
 
 	/// Render one block into @p output (sets the wavetable + per-block pitch + wave-index/morph inputs first), VCA
 	/// per @p controls. The public block-render API used by @ref RingModEngine (raw render) and by
 	/// @ref renderOscBlock. The engine owns its phase across blocks.
-	void render_into(const BlockControls& controls, const deluge::dsp::fixed::WaveTableData& table,
-	                 int32_t last_wave_index, int32_t wave_index_increment, dsp::UQ<32> phase_increment,
-	                 std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+	void render_into(const instruments::classic::audio::backend::BlockControls& controls,
+	                 const deluge::dsp::fixed::WaveTableData& table, int32_t last_wave_index,
+	                 int32_t wave_index_increment, dsp::UQ<32> phase_increment, std::span<dsp::Q<31>> output,
+	                 std::span<dsp::Q<31>> scratch) {
 		set_wave_data(table);
 		set_increment(phase_increment);
 		set_wave_index(last_wave_index, wave_index_increment);
@@ -81,7 +82,9 @@ public:
 	}
 
 protected:
-	void render_osc_block(const BlockControls& controls, const SourceBlock& block, std::span<dsp::Q<31>> out) override {
+	void render_osc_block(const instruments::classic::audio::backend::BlockControls& controls,
+	                      const instruments::classic::audio::backend::SourceBlock& block,
+	                      std::span<dsp::Q<31>> out) override {
 		render_into(controls, block.wavetable.data, block.wavetable.index_last, block.wavetable.index_increment,
 		            block.phase_increment, out,
 		            std::span<dsp::Q<31>>{block.sync_scratch, static_cast<size_t>(block.num_samples)});

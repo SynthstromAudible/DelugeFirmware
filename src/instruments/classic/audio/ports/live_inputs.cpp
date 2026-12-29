@@ -14,16 +14,20 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#include "instruments/classic/audio/sources/input/live/live_inputs.h"
+
+module;
+
 #include "plugin/memory_service.h"
 #include "plugin/types/placement.h"
+
+module deluge.instruments.classic.audio.ports;
 
 import std;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
 import deluge.instruments.classic.types;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::ports {
 
 using dsp::ChannelSelect;
 using dsp::fixed::pitch_shift::LiveInput;
@@ -100,4 +104,4 @@ void LiveInputStore::swap(LiveInputStore& other) noexcept {
 	std::swap(memory_, other.memory_);
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::ports

@@ -17,7 +17,7 @@ implements the seam in `deluge.synth.voice` (`src/synth/voice/host.cppm`).
 
 | When | Input | Built by |
 |---|---|---|
-| Each block, per sound | `BlockValues` (`instruments/classic/audio/voice/block_values.h`): the filter slots and route, CPU direness, the synced LFO rates, the sound's MPE values, the osc sync and the slot settings the runtime holds | `DelugeSynth::begin_block`, once for all its voices, from the engine's `synth::HostBlock` and the `instruments::classic::SoundBlockFacts` `Sound::render` gathers |
+| Each block, per sound | `BlockValues` (`instruments/classic/audio/backend/block_values.cppm`): the filter slots and route, CPU direness, the synced LFO rates, the sound's MPE values, the osc sync and the slot settings the runtime holds | `DelugeSynth::begin_block`, once for all its voices, from the engine's `synth::HostBlock` and the `instruments::classic::SoundBlockFacts` `Sound::render` gathers |
 | Each block, per sound | `MatrixBlock` (`instruments/classic/audio/matrix/matrix_block.h`): the compiled matrix program, preset values and cable depths the matrix evaluator reads (see `synth_mod_matrix.md`) | `Sound::matrixBlock` |
 | Each block, per voice | `VoiceBlock` (`voice_inputs.h`): each wavetable source's band data, whether a play-once sample may auto-release, which sources render in stereo, the sound's voice count, the voice clock | `Sound::voiceBlock` |
 | Each block, per voice | `VoiceRenderArgs`: the sound's buffer and sample count, stereo and panning flags, the changed sources, the pitch adjust, and the shared scratch (spare buffers, filter scratch, osc-sync scratch) | `Sound::render`, for the pool's `render` |

@@ -265,12 +265,11 @@ may_include = [
     "dsp/fixed/filter.cppm",
     # the DSP core's numbers the sources' states hold
     "dsp/core.cppm",
-    "instruments/classic/audio/engines/engine_table.h",
-    "instruments/classic/audio/table_rows.h",
+    # the engine table, and the block values begin_block makes for the voices with the table rows' walks
+    "instruments/classic/audio/engine_table.cppm",
+    "instruments/classic/audio/backend.cppm",
     # the voice seam, whose instrument side the pool is
     "synth/voice.cppm",
-    # the block values begin_block makes for the synth's voices, and the engine's facts it makes them from
-    "instruments/classic/audio/voice/block_values.h",
     # the numbers its records write as text
     "base/text/",
 ]

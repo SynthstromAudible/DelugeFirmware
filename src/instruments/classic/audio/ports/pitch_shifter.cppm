@@ -15,17 +15,19 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
-#include "instruments/classic/audio/sources/input/live/live_inputs.h"
 #include "plugin/memory_service.h"
+
+export module deluge.instruments.classic.audio.ports:pitch_shifter;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.pitch_shift;
+import :live_inputs;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::ports {
 
 /// @brief A voice's live pitch shifter, mono or stereo as its input channel: one allocation, made when the voice's
 /// pitch leaves the input's own.
@@ -39,9 +41,9 @@ public:
 	[[nodiscard]] bool create(dsp::ChannelSelect channels, int32_t phase_increment, const LiveInputs& inputs);
 	/// @brief [render] Ends the shifter, if there is one, and gives its block back to the pool it came from.
 	void destroy();
-	[[nodiscard]] bool exists() const { return block_ != nullptr; }
+	[[nodiscard]] constexpr bool exists() const { return block_ != nullptr; }
 	/// @brief Whether the shifter's input is stereo, so its output is interleaved frames.
-	[[nodiscard]] bool stereo() const { return stereo_; }
+	[[nodiscard]] constexpr bool stereo() const { return stereo_; }
 
 	/// @brief Adds @p num_samples of the pitch-shifted input into @p output_buffer (interleaved when stereo), through
 	/// the shifter of the input's frame.
@@ -63,4 +65,4 @@ private:
 	bool stereo_ = false;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::ports

@@ -16,13 +16,13 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/input/audio_input_port.h" // synth::AudioInputPort
+import deluge.instruments.classic.audio.ports;
 import std.compat;
 
-/// @brief The firmware adapter behind @ref deluge::synth::AudioInputPort: exposes AudioEngine's live-input ring,
-/// frame clock and plug-state to the (library) live-input DSP.
-/// Stateless — all of it lives in AudioEngine; this is the thin seam that keeps the DSP free of that global.
-class AudioInputAdapter final : public deluge::synth::AudioInputPort {
+/// @brief The firmware adapter behind @ref deluge::instruments::classic::audio::ports::AudioInputPort: exposes
+/// AudioEngine's live-input ring, frame clock and plug-state to the (library) live-input DSP. Stateless — all of it
+/// lives in AudioEngine; this is the thin seam that keeps the DSP free of that global.
+class AudioInputAdapter final : public deluge::instruments::classic::audio::ports::AudioInputPort {
 public:
 	[[nodiscard]] uint32_t sample_time() const override;
 	[[nodiscard]] bool stereo_input_available() const override;

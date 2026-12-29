@@ -17,9 +17,9 @@
 
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/dx7/dx7_source.h"
-#include "instruments/classic/audio/sources/dx7/dx_voice_port.h"
+import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/voice/unison_part.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 import std.compat;
@@ -31,7 +31,7 @@ namespace deluge::synth {
 
 /// @brief The DX7 engine: one DX7 voice per unison part, rendered into the voice's buffer at the DX7's level, the
 /// voice's chain around it. It plays no oscillator slot; at its note-on it marks the voice's slots inactive.
-class Dx7Engine final : public Engine {
+class Dx7Engine final : public instruments::classic::audio::backend::Engine {
 public:
 	Dx7Engine() = default;
 	Dx7Engine(const Dx7Engine&) = delete;
@@ -42,18 +42,20 @@ public:
 	~Dx7Engine() override;
 
 	/// @brief Plays part @p u's DX7 through @p port, which must outlive this engine.
-	void bind(int32_t u, DxVoicePort* port);
+	void bind(int32_t u, instruments::classic::audio::ports::DxVoicePort* port);
 	/// @brief The port part @p u plays through; null when unbound.
-	[[nodiscard]] DxVoicePort* port(int32_t u) const { return parts_[u].dx7.port(); }
+	[[nodiscard]] instruments::classic::audio::ports::DxVoicePort* port(int32_t u) const {
+		return parts_[u].dx7.port();
+	}
 	/// @brief Marks the parts that can sound, works out their increments, and starts each one's DX7.
 	/// @return False when a part's DX7 cannot start (its pool is empty).
-	bool note_on(const EngineNote& note) override;
+	bool note_on(const instruments::classic::audio::backend::EngineNote& note) override;
 	/// @brief Each part's increment from the DX7's pitch, the master transpose and tune and the unison detune; a part
 	/// too high to render goes inactive.
-	void calculate_phase_increments(const EngineNote& note) override;
+	void calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) override;
 	/// @brief Each sounding part's DX7 at the DX7's level, ramped across the block, panned across the unison spread.
 	/// @return Whether it rendered stereo pairs, and whether every part ended.
-	EngineRenderResult render(const EngineBlock& block) override;
+	EngineRenderResult render(const instruments::classic::audio::backend::EngineBlock& block) override;
 	/// @brief Keys up each part's DX7, which releases on its own envelopes.
 	void release(std::span<UnisonPart> parts, const ReleaseInfo& info, int32_t priority_rating) override;
 

@@ -17,8 +17,8 @@
 
 #include "instruments/classic/audio/engines/slot_engine.h"
 
-#include "instruments/classic/audio/engines/pitch.h"
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/source_slot.h"
 #include "instruments/classic/audio/sources/source_table.h"
 #include "instruments/classic/audio/voice/sound_config.h"
@@ -64,12 +64,12 @@ std::optional<uint32_t> base_phase_increment(const SourceSetup& source,
 		return phase_increment << shift_left_amount;
 	}
 
-	return wave_phase_increment(transposed_note_code);
+	return instruments::classic::audio::controls::wave_phase_increment(transposed_note_code);
 }
 
 } // namespace
 
-bool SlotEngine::note_on(const EngineNote& note) {
+bool SlotEngine::note_on(const instruments::classic::audio::backend::EngineNote& note) {
 	if (!mark_active(note, /*refuse_silent=*/false)) {
 		return false;
 	}
@@ -77,7 +77,7 @@ bool SlotEngine::note_on(const EngineNote& note) {
 	return start_sources(note);
 }
 
-bool SlotEngine::mark_active(const EngineNote& note, bool refuse_silent) {
+bool SlotEngine::mark_active(const instruments::classic::audio::backend::EngineNote& note, bool refuse_silent) {
 	const NoteSetup& setup = *note.setup;
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 		bool source_ever_active = setup.sources[s].ever_active;
@@ -94,7 +94,7 @@ bool SlotEngine::mark_active(const EngineNote& note, bool refuse_silent) {
 	return true;
 }
 
-void SlotEngine::calculate_phase_increments(const EngineNote& note) {
+void SlotEngine::calculate_phase_increments(const instruments::classic::audio::backend::EngineNote& note) {
 	const NoteSetup& setup = *note.setup;
 	const SoundConfig& config = *note.config;
 	const int32_t note_code_with_master_transpose = note.note_code + config.voicing.transpose;
@@ -123,8 +123,8 @@ void SlotEngine::calculate_phase_increments(const EngineNote& note) {
 		}
 		else {
 			for (int32_t u = 0; u < config.voicing.unison.count; u++) {
-				const std::optional<uint32_t> part =
-				    detuned_increment(phase_increment, config.voicing.unison.detunes[u]);
+				const std::optional<uint32_t> part = instruments::classic::audio::controls::detuned_increment(
+				    phase_increment, config.voicing.unison.detunes[u]);
 				if (part.has_value()) {
 					note.parts[u].slots[s].phase_increment_stored_value = dsp::UQ<32>::from_raw(*part);
 				}
@@ -136,7 +136,7 @@ void SlotEngine::calculate_phase_increments(const EngineNote& note) {
 	}
 }
 
-bool SlotEngine::start_sources(const EngineNote& note) {
+bool SlotEngine::start_sources(const instruments::classic::audio::backend::EngineNote& note) {
 	const NoteSetup& setup = *note.setup;
 	const SoundConfig& config = *note.config;
 	for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {

@@ -16,7 +16,7 @@
  */
 #include "instruments/classic/audio/sources/wavetable/wavetable_source.h"
 
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/va/va_shapes.h" // multiply_pulse_rewrite
 import std.compat;
 import deluge.dsp.core;
@@ -27,8 +27,8 @@ import deluge.dsp.fixed.wavetable;
 
 namespace deluge::synth {
 
-void WavetableSource::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output,
-                                   std::span<dsp::Q<31>> scratch) {
+void WavetableSource::render_block(const instruments::classic::audio::backend::BlockControls& controls,
+                                   std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// Raw: the pulse rewrite works on the phases' words
 	const uint32_t orig_phase = phasor_.phase().raw();
 	const uint32_t orig_inc = phasor_.increment().raw();

@@ -17,7 +17,7 @@
 #pragma once
 
 #include "instruments/classic/audio/engines/dual_source_engine.h"
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/source_slot.h"
 import std.compat;
 import deluge.dsp.core;
@@ -45,10 +45,10 @@ public:
 	};
 
 	/// Starts the note; a source that cannot sound fails it, as ring-mod needs both.
-	bool note_on(const EngineNote& note) override;
+	bool note_on(const instruments::classic::audio::backend::EngineNote& note) override;
 	/// Renders @p block's noise (or clears its buffer), then adds the ring-mod, and stores the wavetable indexes the
 	/// next block starts from. The unison parts render in ascending frequency, so one too high to render ends the rest.
-	EngineRenderResult render(const EngineBlock& block) override;
+	EngineRenderResult render(const instruments::classic::audio::backend::EngineBlock& block) override;
 
 	/// @brief The level the two sources' product is scaled by: 2^27, times the filters' Q28 gain (2^28 unity) when
 	/// there are filters, then doubled for a saw source and quadrupled for a wavetable or supersaw one, as those waves
@@ -60,7 +60,7 @@ public:
 private:
 	/// Renders each unison part; stops at the first too high to render.
 	static void
-	render_parts(const EngineBlock& block,
+	render_parts(const instruments::classic::audio::backend::EngineBlock& block,
 	             const std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>& sync_pos,
 	             const std::array<int32_t, instruments::classic::types::kNumSources>& wave_index_increments);
 	/// Render one unison part of the ring-mod, *adding* into @p osc_buffer. Source 0 is the hard-sync master (its

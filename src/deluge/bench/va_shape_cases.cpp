@@ -5,7 +5,7 @@
 
 #include "bench/cases.h"
 
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/va/va_shapes.h"
 
 import std.compat;
@@ -57,7 +57,8 @@ void VaShapeCase::setup(std::size_t /*n*/) {
 }
 
 void VaShapeCase::block(std::size_t n) {
-	synth::BlockControls controls{.amplitude = dsp::Ramp{kAmplitude, dsp::Q<31>{}}, .apply_amplitude = true};
+	instruments::classic::audio::backend::BlockControls controls{.amplitude = dsp::Ramp{kAmplitude, dsp::Q<31>{}},
+	                                                             .apply_amplitude = true};
 	if (config_.sync) {
 		controls.sync = rig.master;
 	}

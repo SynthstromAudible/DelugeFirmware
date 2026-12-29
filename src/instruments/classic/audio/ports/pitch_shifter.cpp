@@ -15,17 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "instruments/classic/audio/sources/input/live/pitch_shifter.h"
+module;
 
-#include "instruments/classic/audio/sources/input/live/live_inputs.h"
 #include "plugin/memory_service.h"
+
+module deluge.instruments.classic.audio.ports;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
 import deluge.dsp.fixed.pitch_shift;
 
-namespace deluge::synth {
+namespace deluge::instruments::classic::audio::ports {
 
 using dsp::ChannelSelect;
 using dsp::fixed::pitch_shift::InputRing;
@@ -97,4 +98,4 @@ bool PitchShifter::may_be_removed_without_click() const {
 	return static_cast<const MonoShifter*>(block_)->may_be_removed_without_click();
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::ports

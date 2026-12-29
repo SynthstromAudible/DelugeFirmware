@@ -14,20 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "instruments/classic/audio/sources/input/audio_input_port.h"
+/// @file
+/// @brief deluge.instruments.classic.audio.ports: What the instrument's sources read the outside world through: the
+/// sample playback port, the audio input port and ring, the live inputs and their pitch shifter, and the DX7 voice
+/// port.
+export module deluge.instruments.classic.audio.ports;
 
-import deluge.dsp.fixed.pitch_shift;
-
-namespace deluge::synth {
-
-/// @brief The block's view of the input ring through @p port, as the live-input kernels read it.
-[[nodiscard]] inline dsp::fixed::pitch_shift::InputRing ring_of(const AudioInputPort& port) {
-	return {.begin = port.ring_begin(),
-	        .end = port.ring_end(),
-	        .read_pos = port.ring_read_pos(),
-	        .now = port.sample_time()};
-}
-
-} // namespace deluge::synth
+export import :audio_input;
+export import :dx_voice;
+export import :input_ring;
+export import :live_inputs;
+export import :pitch_shifter;
+export import :sample_playback;

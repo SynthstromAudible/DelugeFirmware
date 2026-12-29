@@ -17,12 +17,10 @@
 
 #include "instruments/classic/audio/sources/source_slot.h"
 
-#include "instruments/classic/audio/engines/engine_table.h"
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.engine_table;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/source_table.h"
 #include "instruments/classic/audio/sources/va/va_shapes.h" // va_shape::initial_phase_for_zero
-#include "instruments/classic/audio/table_rows.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.core;
@@ -37,12 +35,13 @@ SourceSlot::~SourceSlot() {
 }
 
 void SourceSlot::bind(const SourcePorts& ports) {
-	for_each_row<PortedKinds>([&]<class Kind>(Kind) { Kind::bind(std::get<typename Kind::Source>(ported_), ports); });
+	instruments::classic::audio::backend::for_each_row<PortedKinds>(
+	    [&]<class Kind>(Kind) { Kind::bind(std::get<typename Kind::Source>(ported_), ports); });
 }
 
 template <class Fn>
 bool SourceSlot::with_ported(instruments::classic::types::OscType type, Fn fn) {
-	return find_row<PortedKinds>([&]<class Kind>(Kind) {
+	return instruments::classic::audio::backend::find_row<PortedKinds>([&]<class Kind>(Kind) {
 		if (!Kind::plays(type)) {
 			return false;
 		}
@@ -54,7 +53,7 @@ bool SourceSlot::with_ported(instruments::classic::types::OscType type, Fn fn) {
 bool SourceSlot::note_on(const SourceSetup& source, uint32_t samples_late, uint32_t osc_retrigger_phase,
                          bool reset_everything, instruments::classic::types::SynthMode synth_mode, int32_t note_code,
                          uint8_t velocity, int32_t priority_rating, dsp::fixed::Cong& noise) {
-	const SourceNote note{
+	const instruments::classic::audio::backend::SourceNote note{
 	    .samples_late = samples_late,
 	    .note_code = note_code,
 	    .velocity = velocity,
@@ -66,7 +65,7 @@ bool SourceSlot::note_on(const SourceSetup& source, uint32_t samples_late, uint3
 	// of the slot's) and any other type builds its held wave
 	bool started = true;
 	bool owned = false;
-	const bool plays_slots = holds_oscillators(synth_mode);
+	const bool plays_slots = instruments::classic::audio::engine_table::holds_oscillators(synth_mode);
 	const bool ported = plays_slots && with_ported(source.osc_type, [&]<class Kind>(Kind, auto& src) {
 		                    started = Kind::note_on(src, note);
 		                    owned = Kind::kOwnsNote;
@@ -101,7 +100,7 @@ void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type,
 	                      .reset_everything = reset_everything,
 	                      .osc_pos = osc_pos,
 	                      .noise = &noise};
-	const bool held = engine_mode && find_row<HeldKinds>([&]<class Kind>(Kind) {
+	const bool held = engine_mode && instruments::classic::audio::backend::find_row<HeldKinds>([&]<class Kind>(Kind) {
 		                  if (!Kind::plays(osc_type)) {
 			                  return false;
 		                  }
@@ -118,11 +117,12 @@ void SourceSlot::build_oscillator(instruments::classic::types::OscType osc_type,
 
 void SourceSlot::unassign(bool deleting_song) {
 	active = false;
-	for_each_row<PortedKinds>(
+	instruments::classic::audio::backend::for_each_row<PortedKinds>(
 	    [&]<class Kind>(Kind) { std::get<typename Kind::Source>(ported_).unassign(deleting_song); });
 }
 
-void SourceSlot::release(instruments::classic::types::OscType type, const SourceRelease& release) {
+void SourceSlot::release(instruments::classic::types::OscType type,
+                         const instruments::classic::audio::backend::SourceRelease& release) {
 	bool keeps = true;
 	(void)with_ported(type, [&]<class Kind>(Kind, auto& src) { keeps = Kind::release(src, release, active); });
 	if (!keeps) {
@@ -130,13 +130,13 @@ void SourceSlot::release(instruments::classic::types::OscType type, const Source
 	}
 }
 
-Source* SourceSlot::source_for(instruments::classic::types::OscType type) {
-	Source* ported = nullptr;
+instruments::classic::audio::backend::Source* SourceSlot::source_for(instruments::classic::types::OscType type) {
+	instruments::classic::audio::backend::Source* ported = nullptr;
 	if (with_ported(type, [&]<class Kind>(Kind, auto& src) { ported = &src; })) {
 		return ported;
 	}
 	return std::visit(
-	    []<class Held>(Held& held) -> Source* {
+	    []<class Held>(Held& held) -> instruments::classic::audio::backend::Source* {
 		    if constexpr (std::is_same_v<Held, std::monostate>) {
 			    return nullptr;
 		    }

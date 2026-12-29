@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "instruments/classic/audio/engines/engine_set.h"
-#include "instruments/classic/audio/engines/engine_table.h"
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/words.h"
 
 #include <array>
@@ -26,8 +26,7 @@
 #include <type_traits>
 #include <variant>
 
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/table_rows.h"
+import deluge.instruments.classic.audio.backend;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
@@ -36,6 +35,8 @@ import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::backend;
+using namespace deluge::instruments::classic::audio::engine_table;
 using namespace deluge::instruments::classic::types;
 using namespace deluge::instruments::classic::state;
 using deluge::instruments::classic::parse_synth_mode;

@@ -17,10 +17,9 @@
 
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/input/input_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "instruments/classic/audio/sources/sample/sample_source.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
 #include "instruments/classic/audio/sources/source_table.h"
 #include "instruments/classic/audio/sources/supersaw/supersaw_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
 #include "instruments/classic/audio/sources/va/virtual_analog_source.h" // IWYU pragma: keep — the slot holds every source by value in its variant
@@ -74,12 +73,13 @@ public:
 	/// slot; a held wave has nothing to release.
 	/// @param type The slot's type as set.
 	/// @param release The voice's cull rating, which a sample's loop-end release ranks its loads by.
-	void release(instruments::classic::types::OscType type, const SourceRelease& release);
+	void release(instruments::classic::types::OscType type,
+	             const instruments::classic::audio::backend::SourceRelease& release);
 
 	/// The source that renders a source of @p type now: a port-backed one by type, else the held oscillator, whatever
 	/// its class (a VA wave changed on a re-triggered voice keeps the wave it built). Null when the slot holds none (a
 	/// mode change under a live voice can leave it so).
-	[[nodiscard]] Source* source_for(instruments::classic::types::OscType type);
+	[[nodiscard]] instruments::classic::audio::backend::Source* source_for(instruments::classic::types::OscType type);
 	/// The held oscillator, for an engine that renders it directly (ring-mod renders the raw wave).
 	[[nodiscard]] Oscillator& oscillator() { return oscillator_; }
 	/// The held oscillator's phase, else @ref osc_pos. (Osc sync seeds the slave from the master at block start.)

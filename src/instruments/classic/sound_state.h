@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "instruments/classic/audio/engines/engine_table.h"
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/composed_state.h"
 
 import deluge.instruments.classic.state;
@@ -35,7 +35,7 @@ struct SoundState {
 	///        step holding a version of it counts.
 	[[nodiscard]] std::size_t heap_bytes() const noexcept {
 		std::size_t bytes = 0;
-		if (const state::DualSourceState* oscillators = synth::oscillators_of(plays.engine)) {
+		if (const state::DualSourceState* oscillators = audio::engine_table::oscillators_of(plays.engine)) {
 			for (const state::SlotState& slot : oscillators->slots) {
 				bytes += state::heap_bytes(slot);
 			}

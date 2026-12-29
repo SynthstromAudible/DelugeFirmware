@@ -56,7 +56,7 @@ sources = [
     "../harness/level3/host_snapshot.c",
 ]
 include_dirs = [".."]
-deps = [
+deps = ["instruments_classic_audio", 
     "eyalroz_printf",
     "dsp_vector",
     "dsp_drivers",

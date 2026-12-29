@@ -14,15 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.instruments.classic.audio.backend:block_values;
 
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.filter;
-import deluge.instruments.classic.types;
 import deluge.instruments.classic.patch;
+import deluge.instruments.classic.types;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::backend {
 
 /// @brief What changes block by block for a sound's voices: the host's facts, what the transport and the sound's
 /// params make of this block, its expression, and the slot settings the runtime holds (an FM sound's oscillators play
@@ -80,4 +81,4 @@ struct BlockValues {
 	std::array<bool, instruments::classic::types::kNumSources> source_active_currently{};
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::backend

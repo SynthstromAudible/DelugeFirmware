@@ -16,10 +16,8 @@
  */
 #include "instruments/classic/audio/engines/subtractive_engine.h"
 
-#include "instruments/classic/audio/engines/engine_controls.h"
-#include "instruments/classic/audio/engines/source_levels.h"
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/voice/block_values.h"
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.backend;
 import std.compat;
 import deluge.dsp.core;
 import deluge.synth.engine;
@@ -27,9 +25,9 @@ import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
-EngineRenderResult SubtractiveEngine::render(const EngineBlock& block) {
-	const BlockValues& cfg = *block.values;
-	const DualSourceControls& c = block.dual();
+EngineRenderResult SubtractiveEngine::render(const instruments::classic::audio::backend::EngineBlock& block) {
+	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
+	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
 	const int32_t num_samples = block.num_samples;
 	dsp::Q<31>* const osc_buffer = block.osc_buffer;
 
@@ -96,10 +94,10 @@ EngineRenderResult SubtractiveEngine::render(const EngineBlock& block) {
 }
 
 SubtractiveEngine::Pass
-SubtractiveEngine::begin(const EngineBlock& block,
+SubtractiveEngine::begin(const instruments::classic::audio::backend::EngineBlock& block,
                          const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>& source_amplitudes) {
-	const DualSourceControls& c = block.dual();
-	SourceLevels& levels = *block.levels;
+	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
+	instruments::classic::audio::controls::SourceLevels& levels = *block.levels;
 
 	// A new filter gain, or an instant attack on the first block, jumps to the new levels rather than ramping to them
 	if (levels.take_filter_gain(c.first_render, c.env0_attack, c.filter_gain)) {
@@ -118,7 +116,8 @@ SubtractiveEngine::begin(const EngineBlock& block,
 	return pass;
 }
 
-bool SubtractiveEngine::render_one(const EngineBlock& block, Pass& pass, int32_t s, bool stereo) {
+bool SubtractiveEngine::render_one(const instruments::classic::audio::backend::EngineBlock& block, Pass& pass,
+                                   int32_t s, bool stereo) {
 	const bool doing_osc_sync = block.values->doing_osc_sync;
 	std::span<dsp::UQ<32>> master_increments;
 	if (s == 0 && doing_osc_sync) {

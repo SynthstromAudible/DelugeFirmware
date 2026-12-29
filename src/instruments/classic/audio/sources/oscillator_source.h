@@ -16,8 +16,7 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"       // Source, SourceBlock
-#include "instruments/classic/audio/sources/source_blocks.h" // BlockControls
+import deluge.instruments.classic.audio.backend;
 import std.compat;
 import deluge.dsp.core;
 import deluge.synth.source;
@@ -28,9 +27,9 @@ namespace deluge::synth {
 /// (VCA applied per @ref BlockControls) into a work buffer and pan-fold it into the voice's stereo buffer, with the
 /// same osc-sync freq-too-high SKIP. The *only* per-engine difference — setting the engine's per-block inputs and
 /// running the block render — is the @ref renderOscBlock hook each concrete engine implements.
-class OscillatorSource : public Source {
+class OscillatorSource : public instruments::classic::audio::backend::Source {
 public:
-	SourceRenderResult render(const SourceBlock& block) final {
+	SourceRenderResult render(const instruments::classic::audio::backend::SourceBlock& block) final {
 		// Osc sync with the master too high to render: skip this unison part without unassigning.
 		if (block.sync.has_value() && block.sync->increment == dsp::UQ<32>{}) {
 			return SourceRenderResult::Skip;
@@ -48,7 +47,8 @@ public:
 
 		if (block.stereo_buffer) {
 			for (int32_t i = 0; i < block.num_samples; i++) {
-				add_panned(&block.osc_buffer[i << 1], render_buffer[i], block.amplitude_l, block.amplitude_r);
+				instruments::classic::audio::backend::add_panned(&block.osc_buffer[i << 1], render_buffer[i],
+				                                                 block.amplitude_l, block.amplitude_r);
 			}
 		}
 		return SourceRenderResult::Active;
@@ -57,7 +57,8 @@ public:
 protected:
 	/// Set the engine's per-block inputs (pitch — and, for the wavetable, its table + morph index) and render the
 	/// mono block into @p out. The oscillator hard-sync work buffer is @c block.sync_scratch.
-	virtual void render_osc_block(const BlockControls& controls, const SourceBlock& block,
+	virtual void render_osc_block(const instruments::classic::audio::backend::BlockControls& controls,
+	                              const instruments::classic::audio::backend::SourceBlock& block,
 	                              std::span<dsp::Q<31>> out) = 0;
 };
 

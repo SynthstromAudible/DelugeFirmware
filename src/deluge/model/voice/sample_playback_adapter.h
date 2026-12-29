@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"                                             // MarkerType
-#include "instruments/classic/audio/sources/sample/sample_playback_port.h" // synth::SamplePlaybackPort
-#include "instruments/classic/audio/voice/sound_config.h"                  // synth::SourceConfig
+#include "definitions_cxx.hpp" // MarkerType
+import deluge.instruments.classic.audio.ports;
+#include "instruments/classic/audio/voice/sound_config.h" // synth::SourceConfig
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;
@@ -27,17 +27,17 @@ class Sample;
 class VoiceSample;
 class VoiceSamplePlaybackGuide;
 
-/// @brief The firmware adapter behind @ref deluge::synth::SamplePlaybackPort: one pooled @ref VoiceSample reader
-/// for one voice-source. Holds the source's `VoiceSample` + the per-note source settings/guide cached at note-on,
-/// soliciting/releasing from the `AudioEngine` voice-sample pool and answering the library `SampleSource`'s render
-/// queries/ops from that state: the app-coupled half of sample playback (storage, the SD cluster cache,
-/// time-stretch, the pool, `playbackHandler`), behind the library `SampleSource`.
+/// @brief The firmware adapter behind @ref deluge::instruments::classic::audio::ports::SamplePlaybackPort: one pooled
+/// @ref VoiceSample reader for one voice-source. Holds the source's `VoiceSample` + the per-note source settings/guide
+/// cached at note-on, soliciting/releasing from the `AudioEngine` voice-sample pool and answering the library
+/// `SampleSource`'s render queries/ops from that state: the app-coupled half of sample playback (storage, the SD
+/// cluster cache, time-stretch, the pool, `playbackHandler`), behind the library `SampleSource`.
 ///
 /// It also owns the note **lifecycle** (solicit/release, note-off-at-loop-end, zone change, the GUI play-cursor
 /// read-out, the unison-count-change clone) — app-typed methods called directly by the App, deliberately off the
 /// port (the library shell never drives them). Ownership of the pooled `VoiceSample` is **explicit** (released in
 /// @ref unassign, never in a destructor) — the per-source objects are pooled and reused in place.
-class SamplePlaybackAdapter final : public deluge::synth::SamplePlaybackPort {
+class SamplePlaybackAdapter final : public deluge::instruments::classic::audio::ports::SamplePlaybackPort {
 public:
 	// --- App-side note lifecycle (called directly by the App, not via the port) ------------------------------
 
@@ -63,7 +63,7 @@ public:
 	/// into it, and play @p from's settings through its guide. Returns false if none could be solicited.
 	bool cloneVoiceSampleFrom(const SamplePlaybackAdapter& from);
 
-	// --- deluge::synth::SamplePlaybackPort (primitive queries/ops the library SampleSource drives) ------------
+	// --- ports::SamplePlaybackPort (primitive queries/ops the library SampleSource drives) -------------------
 	[[nodiscard]] int32_t num_channels() const override;
 	[[nodiscard]] int32_t sample_rate() const override;
 	[[nodiscard]] int32_t neutral_phase_increment() const override;

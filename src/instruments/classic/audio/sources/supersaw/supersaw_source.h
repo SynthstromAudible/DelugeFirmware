@@ -16,9 +16,8 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
-#include "instruments/classic/audio/sources/source_blocks.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.osc;
@@ -58,11 +57,14 @@ public:
 	/// (raw render) and by @ref renderOscBlock.
 	/// @param waveIndexLast the wave index param's previous block value, which sets the spread
 	/// @param waveIndexIncrement its per-sample slope; spread is taken where the block ends
-	void render_into(const BlockControls& controls, dsp::UQ<32> phase_increment, int32_t wave_index_last,
-	                 int32_t wave_index_increment, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch);
+	void render_into(const instruments::classic::audio::backend::BlockControls& controls, dsp::UQ<32> phase_increment,
+	                 int32_t wave_index_last, int32_t wave_index_increment, std::span<dsp::Q<31>> output,
+	                 std::span<dsp::Q<31>> scratch);
 
 protected:
-	void render_osc_block(const BlockControls& controls, const SourceBlock& block, std::span<dsp::Q<31>> out) override {
+	void render_osc_block(const instruments::classic::audio::backend::BlockControls& controls,
+	                      const instruments::classic::audio::backend::SourceBlock& block,
+	                      std::span<dsp::Q<31>> out) override {
 		render_into(controls, block.phase_increment, block.wavetable.index_last, block.wavetable.index_increment, out,
 		            std::span<dsp::Q<31>>{block.sync_scratch, static_cast<size_t>(block.num_samples)});
 	}

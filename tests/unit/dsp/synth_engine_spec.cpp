@@ -8,8 +8,7 @@
 // The L1 engines on the host: each engine family through a voice, a source and an engine written against the
 // contracts alone, and a voice whose sound changes mode while it sounds.
 
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
 #include "voice_rig.h"
@@ -33,6 +32,7 @@ import deluge.synth.source;
 import deluge.instruments.classic.types;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::audio::backend;
 
 using namespace deluge::instruments::classic::types;
 using namespace deluge::synth::test;

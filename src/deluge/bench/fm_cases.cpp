@@ -5,10 +5,9 @@
 
 #include "bench/cases.h"
 
-#include "instruments/classic/audio/engines/engine_controls.h"
+import deluge.instruments.classic.audio.controls;
 #include "instruments/classic/audio/engines/fm_engine.h"
-#include "instruments/classic/audio/engines/source_levels.h"
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/unison.h"
 #include "instruments/classic/audio/voice/unison_part.h"
@@ -48,7 +47,7 @@ struct FmRig {
 	std::array<synth::UnisonPart, instruments::classic::types::kMaxNumVoicesUnison> parts{};
 	synth::SoundConfig config{};
 	synth::NoteSetup setup{};
-	synth::SourceLevels levels{};
+	instruments::classic::audio::controls::SourceLevels levels{};
 	dsp::fixed::Cong noise{};
 	bool swap = false; ///< A ramping case's levels are at their alternate values this block
 	alignas(16) std::array<Q<31>, 2 * kMaxBlock> osc{};
@@ -84,17 +83,17 @@ void FmCase::setup(std::size_t /*n*/) {
 			slot.carrier_feedback = {};
 		}
 	}
-	const synth::EngineNote note{.parts = parts(config_),
-	                             .setup = &rig.setup,
-	                             .config = &sound,
-	                             .note_code = kNote,
-	                             .velocity = kVelocity,
-	                             .reset = true,
-	                             .noise = &rig.noise};
+	const instruments::classic::audio::backend::EngineNote note{.parts = parts(config_),
+	                                                            .setup = &rig.setup,
+	                                                            .config = &sound,
+	                                                            .note_code = kNote,
+	                                                            .velocity = kVelocity,
+	                                                            .reset = true,
+	                                                            .noise = &rig.noise};
 	rig.engine.calculate_phase_increments(note);
 
 	rig.engine.reset_levels();
-	rig.levels = synth::SourceLevels{};
+	rig.levels = instruments::classic::audio::controls::SourceLevels{};
 	rig.swap = false;
 }
 
@@ -104,7 +103,7 @@ void FmCase::block(std::size_t n) {
 	const Q<31> carrier_volume = alt ? kCarrierVolumeAlt : kCarrierVolume;
 	const Q<31> modulator_volume = alt ? kModulatorVolumeAlt : kModulatorVolume;
 
-	synth::FmControls controls{};
+	instruments::classic::audio::controls::FmControls controls{};
 	controls.carrier_volume = {carrier_volume, carrier_volume};
 	controls.carrier_pitch_adjust = {Q<24>::one(), Q<24>::one()};
 	controls.carrier_feedback = {config_.carrier_fb ? kFeedback : Q<31>{}, config_.carrier_fb ? kFeedback : Q<31>{}};
@@ -118,7 +117,7 @@ void FmCase::block(std::size_t n) {
 	controls.overall_pitch_adjust = Q<24>::one();
 	controls.stereo_unison = config_.stereo;
 
-	const synth::EngineBlock block{
+	const instruments::classic::audio::backend::EngineBlock block{
 	    .osc_buffer = rig.osc.data(),
 	    .num_samples = static_cast<int32_t>(n),
 	    .parts = parts(config_),

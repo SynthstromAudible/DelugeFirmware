@@ -16,7 +16,7 @@
  */
 #include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
 
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
@@ -26,9 +26,9 @@ import deluge.dsp.fixed.osc;
 
 namespace deluge::synth {
 
-void SupersawSource::render_into(const BlockControls& controls, dsp::UQ<32> phase_increment, int32_t wave_index_last,
-                                 int32_t wave_index_increment, std::span<dsp::Q<31>> output,
-                                 std::span<dsp::Q<31>> scratch) {
+void SupersawSource::render_into(const instruments::classic::audio::backend::BlockControls& controls,
+                                 dsp::UQ<32> phase_increment, int32_t wave_index_last, int32_t wave_index_increment,
+                                 std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	using deluge::dsp::fixed::Supersaw;
 	const size_t num_samples = output.size();
 

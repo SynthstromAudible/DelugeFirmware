@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+export module deluge.instruments.classic.audio.ports:audio_input;
 
 import std.compat;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::ports {
 
 /// @brief The port through which the live-input source reads the host's audio input: the frame clock, the codec ring,
 /// the plug state and the hop report, so the live-input DSP lives in the library without naming `AudioEngine`.
@@ -29,7 +30,7 @@ namespace deluge::synth {
 /// reads are the oscillator's own (@ref LiveInputs).
 class AudioInputPort {
 public:
-	virtual ~AudioInputPort() = default;
+	constexpr virtual ~AudioInputPort() = default;
 
 	/// The monotonic audio frame clock (`AudioEngine::audioSampleTimer`) — the ingest idempotency/staleness key.
 	[[nodiscard]] virtual uint32_t sample_time() const = 0;
@@ -53,4 +54,4 @@ public:
 	virtual void report_shifter_refusal() = 0;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::ports

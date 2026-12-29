@@ -16,10 +16,9 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/oscillator_source.h" // OscillatorSource (+ Source, SourceBlock, BlockControls)
-#include "instruments/classic/audio/sources/source_blocks.h"
-#include "instruments/classic/audio/sources/va/va_shapes.h" // the shape vocabulary + va_shape::Wave
+#include "instruments/classic/audio/sources/va/va_shapes.h"      // the shape vocabulary + va_shape::Wave
 import std.compat;
 import deluge.dsp.core;
 
@@ -71,7 +70,8 @@ public:
 		std::visit([&](auto& shape) { shape.seek(phase); }, shape_);
 	}
 
-	void render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+	void render_block(const instruments::classic::audio::backend::BlockControls& controls, std::span<dsp::Q<31>> output,
+	                  std::span<dsp::Q<31>> scratch) {
 		// The engine owns its phase across blocks. The shape advances/seeks its phasor only meaningfully on a real
 		// hard-sync block (where it lands on the synced phase); otherwise we advance the original-domain phase by
 		// the block length here — exactly the legacy "phase += increment * numSamples, real-sync overrides" rule.
@@ -86,14 +86,16 @@ public:
 	/// Render one block into @p output (sets the per-block pitch first), VCA per @p controls. The public
 	/// block-render API used by @ref RingModEngine (raw render) and by @ref renderOscBlock. The engine owns its
 	/// phase across blocks.
-	void render_into(const BlockControls& controls, dsp::UQ<32> phase_increment, std::span<dsp::Q<31>> output,
-	                 std::span<dsp::Q<31>> scratch) {
+	void render_into(const instruments::classic::audio::backend::BlockControls& controls, dsp::UQ<32> phase_increment,
+	                 std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 		set_increment(phase_increment);
 		render_block(controls, output, scratch);
 	}
 
 protected:
-	void render_osc_block(const BlockControls& controls, const SourceBlock& block, std::span<dsp::Q<31>> out) override {
+	void render_osc_block(const instruments::classic::audio::backend::BlockControls& controls,
+	                      const instruments::classic::audio::backend::SourceBlock& block,
+	                      std::span<dsp::Q<31>> out) override {
 		render_into(controls, block.phase_increment, out,
 		            std::span<dsp::Q<31>>{block.sync_scratch, static_cast<size_t>(block.num_samples)});
 	}

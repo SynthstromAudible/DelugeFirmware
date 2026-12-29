@@ -17,7 +17,7 @@
 #pragma once
 
 #include "effects/words.h"
-#include "instruments/classic/audio/voice/block_values.h"
+import deluge.instruments.classic.audio.backend;
 import std.compat;
 
 /// @file
@@ -29,7 +29,7 @@ namespace deluge::instruments::classic {
 /// wire and hold, its synced LFO rates, its expression, and what its sources can do now. DelugeSynth::begin_block turns
 /// them into the block's values; each field's type is the block value it becomes, or feeds.
 struct SoundBlockFacts {
-	using Values = synth::BlockValues;
+	using Values = audio::backend::BlockValues;
 
 	bool has_filters{};                               ///< Either filter is set to run
 	effects::LpfMode lpf_mode{effects::LpfMode::Off}; ///< The low-pass's mode as set

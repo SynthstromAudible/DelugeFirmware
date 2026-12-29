@@ -17,18 +17,13 @@
 
 #include "instruments/classic/audio/engines/ring_mod_engine.h"
 
-#include "instruments/classic/audio/engines/block_controls.h" // make_block_controls
+import deluge.instruments.classic.audio.controls;
 #include "instruments/classic/audio/engines/dual_source_engine.h"
-#include "instruments/classic/audio/engines/engine_controls.h"
-#include "instruments/classic/audio/engines/pitch.h"
-#include "instruments/classic/audio/engines/source_levels.h" // IWYU pragma: keep — B::Levels, which the engine contract's blocks name
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/sources/source_blocks.h" // add_panned
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/source_slot.h"
 #include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
 #include "instruments/classic/audio/sources/va/virtual_analog_source.h"
 #include "instruments/classic/audio/sources/wavetable/wavetable_source.h"
-#include "instruments/classic/audio/voice/block_values.h"
 #include "instruments/classic/audio/voice/sound_config.h" // IWYU pragma: keep — B::SoundConfig, which the engine contract's blocks name
 import std.compat;
 import deluge.dsp.core;
@@ -40,7 +35,7 @@ using namespace deluge;
 
 namespace deluge::synth {
 
-bool RingModEngine::note_on(const EngineNote& note) {
+bool RingModEngine::note_on(const instruments::classic::audio::backend::EngineNote& note) {
 	if (!mark_active(note, /*refuse_silent=*/true)) {
 		return false;
 	}
@@ -48,9 +43,9 @@ bool RingModEngine::note_on(const EngineNote& note) {
 	return start_sources(note);
 }
 
-EngineRenderResult RingModEngine::render(const EngineBlock& block) {
-	const BlockValues& cfg = *block.values;
-	const DualSourceControls& c = block.dual();
+EngineRenderResult RingModEngine::render(const instruments::classic::audio::backend::EngineBlock& block) {
+	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
+	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
 	const bool stereo_unison = c.stereo_unison;
 
 	const std::array<int32_t, instruments::classic::types::kNumSources> wave_index_increments =
@@ -70,10 +65,11 @@ EngineRenderResult RingModEngine::render(const EngineBlock& block) {
 }
 
 void RingModEngine::render_parts(
-    const EngineBlock& block, const std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>& sync_pos,
+    const instruments::classic::audio::backend::EngineBlock& block,
+    const std::array<dsp::UQ<32>, instruments::classic::types::kMaxNumVoicesUnison>& sync_pos,
     const std::array<int32_t, instruments::classic::types::kNumSources>& wave_index_increments) {
-	const BlockValues& cfg = *block.values;
-	const DualSourceControls& c = block.dual();
+	const instruments::classic::audio::backend::BlockValues& cfg = *block.values;
+	const instruments::classic::audio::controls::DualSourceControls& c = block.dual();
 	const bool stereo_unison = c.stereo_unison;
 
 	for (int32_t u = 0; u < block.config->voicing.unison.count; u++) {
@@ -93,7 +89,7 @@ void RingModEngine::render_parts(
 		// If overall pitch adjusted...
 		if (c.overall_pitch_adjust != dsp::Q<24>::one()) {
 			for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-				if (!adjust_pitch(phase_increments[s], c.overall_pitch_adjust)) {
+				if (!instruments::classic::audio::controls::adjust_pitch(phase_increments[s], c.overall_pitch_adjust)) {
 					return;
 				}
 			}
@@ -101,7 +97,7 @@ void RingModEngine::render_parts(
 
 		// If individual source pitch adjusted...
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
-			if (!adjust_pitch(phase_increments[s], c.pitch_adjust[s])) {
+			if (!instruments::classic::audio::controls::adjust_pitch(phase_increments[s], c.pitch_adjust[s])) {
 				return;
 			}
 		}
@@ -109,7 +105,8 @@ void RingModEngine::render_parts(
 		std::array<RingSource, instruments::classic::types::kNumSources> ring_mod_sources{};
 		for (int32_t s = 0; s < instruments::classic::types::kNumSources; s++) {
 			// The pulse width only matters to a square wave, but is cheap to work out for any
-			const auto pulse_width = static_cast<int32_t>(pulse_width_from(c.phase_width[s]));
+			const auto pulse_width =
+			    static_cast<int32_t>(instruments::classic::audio::controls::pulse_width_from(c.phase_width[s]));
 
 			ring_mod_sources[s] = RingSource{
 			    .part = &block.parts[u].slots[s],
@@ -184,9 +181,10 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 		// source 0 (phase osc_sync_pos, increment src0.phase_increment).
 		// The master's phase and increment are the resetter's
 		// NOLINTBEGIN(readability-suspicious-call-argument)
-		const synth::BlockControls controls =
-		    make_block_controls(dsp::Q<31>{}, dsp::Q<31>{}, source.pulse_width, /*apply_amplitude=*/false, synced,
-			                    osc_sync_pos, src0.phase_increment, source.retrigger_phase, cpu_direness);
+		const instruments::classic::audio::backend::BlockControls controls =
+		    instruments::classic::audio::controls::make_block_controls(
+		        dsp::Q<31>{}, dsp::Q<31>{}, source.pulse_width, /*apply_amplitude=*/false, synced, osc_sync_pos,
+		        src0.phase_increment, source.retrigger_phase, cpu_direness);
 		// NOLINTEND(readability-suspicious-call-argument)
 		const std::span<dsp::Q<31>> out{scratch[s], static_cast<size_t>(num_samples)};
 		const std::span<dsp::Q<31>> sync_block = sync_scratch.first(static_cast<size_t>(num_samples));
@@ -219,7 +217,7 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 		dsp::Q<31> const* const osc_buffer_end = osc_buffer + 2 * num_samples;
 		do {
 			const dsp::Q<31> out = ring_product(*input0, *input1, amplitude_for_ring_mod);
-			add_panned(output, out, unison_amplitude_l, unison_amplitude_r);
+			instruments::classic::audio::backend::add_panned(output, out, unison_amplitude_l, unison_amplitude_r);
 			output += 2;
 			input0++;
 			input1++;
@@ -228,7 +226,8 @@ void RingModEngine::render_unison_part(const RingSource& src0, const RingSource&
 	else {
 		dsp::Q<31> const* const osc_buffer_end = osc_buffer + num_samples;
 		do {
-			add_into(output, ring_product(*input0, *input1, amplitude_for_ring_mod));
+			instruments::classic::audio::backend::add_into(output,
+			                                               ring_product(*input0, *input1, amplitude_for_ring_mod));
 			input0++;
 			input1++;
 		} while (++output != osc_buffer_end);

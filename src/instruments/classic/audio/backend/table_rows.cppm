@@ -15,15 +15,14 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
-
-import std;
-
 /// @file
 /// @brief Walks over a table of rows, a row being a type and a table a std::tuple of them: the synth's source and
 /// engine tables are generated with these.
+export module deluge.instruments.classic.audio.backend:table_rows;
 
-namespace deluge::synth {
+import std;
+
+export namespace deluge::instruments::classic::audio::backend {
 
 /// @brief Calls @p fn with each row of @p Rows (a tuple of row types) as a value of that type, in order, until @p fn
 /// returns true.
@@ -43,4 +42,4 @@ constexpr void for_each_row(Fn fn) {
 	[&]<class... Row>(std::type_identity<std::tuple<Row...>>) { (fn(Row{}), ...); }(std::type_identity<Rows>{});
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::backend

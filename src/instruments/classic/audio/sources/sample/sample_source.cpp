@@ -18,9 +18,8 @@
 #include "instruments/classic/audio/sources/sample/sample_source.h"
 
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/sample/time_stretch_adjust.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
 
 import std.compat;
 import deluge.dsp.core;
@@ -35,7 +34,7 @@ namespace deluge::synth {
 
 // Late start, sync, caching and stereo unison, each a branch:
 // NOLINTNEXTLINE(readability-function-cognitive-complexity)
-SourceRenderResult SampleSource::render(const SourceBlock& block) {
+SourceRenderResult SampleSource::render(const instruments::classic::audio::backend::SourceBlock& block) {
 	dsp::Q<31>* __restrict__ osc_buffer = block.osc_buffer;
 	const int32_t num_samples = block.num_samples;
 	const dsp::Q<31> source_amplitude = block.source_amplitude;
@@ -51,8 +50,8 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 	const int32_t num_channels = port_->num_channels();
 
 	// (The legacy TEST_SAMPLE_LOOP_POINTS fuzzing block was removed here: it mutated voice/sound state via
-	// Voice&/paramManager, incompatible with the synth::Source contract. A debug-only #ifdef, never in normal or
-	// golden builds; reintroduce app-side if wanted.)
+	// Voice&/paramManager, incompatible with the instruments::classic::audio::backend::Source contract. A debug-only
+	// #ifdef, never in normal or golden builds; reintroduce app-side if wanted.)
 
 	// First figure out the time-stretching amount.
 	uint32_t time_stretch_ratio = 0;
@@ -96,11 +95,11 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 		}
 
 		switch (port_->attempt_late_start(raw_samples_late, num_samples)) {
-		case SamplePlaybackPort::LateStartOutcome::Failure:
+		case instruments::classic::audio::ports::SamplePlaybackPort::LateStartOutcome::Failure:
 			return SourceRenderResult::Unassign;
-		case SamplePlaybackPort::LateStartOutcome::Wait:
+		case instruments::classic::audio::ports::SamplePlaybackPort::LateStartOutcome::Wait:
 			return SourceRenderResult::Skip;
-		case SamplePlaybackPort::LateStartOutcome::Ok:
+		case instruments::classic::audio::ports::SamplePlaybackPort::LateStartOutcome::Ok:
 			break; // it started fine!
 		}
 	}
@@ -122,13 +121,14 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 		// happen to work out pitch and timestretch there as well as here (where it'll be worked out anyway),
 		// including checking the result of patching / modulation (and we *do* allow caching where, say,
 		// velocity or note is affecting pitch), and stretch-syncing.
-		if (!port_->done_first_render_yet() && !try_to_start_mid_note && block.sample.porta_envelope_pos == kNoPorta) {
+		if (!port_->done_first_render_yet() && !try_to_start_mid_note
+		    && block.sample.porta_envelope_pos == instruments::classic::audio::backend::kNoPorta) {
 
 			bool use_cache = true;
 			// If looping, make sure the loop isn't too short. If so, caching just wouldn't sound good /
 			// accurate
 			if (looping_type != dsp::fixed::sample_read::LoopType::None) {
-				SamplePlaybackPort::LoopPoints loop = port_->loop_points();
+				const instruments::classic::audio::ports::SamplePlaybackPort::LoopPoints loop = port_->loop_points();
 
 				int32_t loop_length = loop.end - loop.start;
 				loop_length = std::abs(loop_length);
@@ -190,13 +190,14 @@ SourceRenderResult SampleSource::render(const SourceBlock& block) {
 	if (stereo_unison) {
 		if (num_channels == 2) {
 			for (int32_t i = 0; i < num_samples; i++) {
-				add_panned(&osc_buffer[i << 1], render_buffer[i << 1], render_buffer[(i << 1) + 1], amplitude_l,
-				           amplitude_r);
+				instruments::classic::audio::backend::add_panned(&osc_buffer[i << 1], render_buffer[i << 1],
+				                                                 render_buffer[(i << 1) + 1], amplitude_l, amplitude_r);
 			}
 		}
 		else {
 			for (int32_t i = 0; i < num_samples; i++) {
-				add_panned(&osc_buffer[i << 1], render_buffer[i], amplitude_l, amplitude_r);
+				instruments::classic::audio::backend::add_panned(&osc_buffer[i << 1], render_buffer[i], amplitude_l,
+				                                                 amplitude_r);
 			}
 		}
 	}

@@ -17,7 +17,7 @@
 
 #include "model/sample/sample_controls.h"
 #include "definitions_cxx.hpp"
-#include "instruments/classic/audio/sources/interpolation_buffer_size.h"
+import deluge.instruments.classic.audio.backend;
 #include "processing/engines/audio_engine.h"
 import std.compat;
 
@@ -33,7 +33,8 @@ int32_t SampleControls::getInterpolationBufferSize(int32_t phaseIncrement) {
 }
 
 int32_t SampleControls::getInterpolationBufferSize(InterpolationMode interpolationMode, int32_t phaseIncrement) {
-	return deluge::synth::interpolation_buffer_size(interpolationMode, phaseIncrement, AudioEngine::cpuDireness);
+	return deluge::instruments::classic::audio::backend::interpolation_buffer_size(interpolationMode, phaseIncrement,
+	                                                                               AudioEngine::cpuDireness);
 }
 
 bool SampleControls::isCurrentlyReversed() const {

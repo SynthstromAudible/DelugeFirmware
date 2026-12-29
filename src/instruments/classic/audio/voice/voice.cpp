@@ -18,22 +18,18 @@
 #include "instruments/classic/audio/voice/voice.h"
 
 #include "effects/saturation.h"
-#include "instruments/classic/audio/engines/engine_controls.h"
-#include "instruments/classic/audio/engines/engine_table.h"
-#include "instruments/classic/audio/engines/pitch.h"
+import deluge.instruments.classic.audio.controls;
+import deluge.instruments.classic.audio.engine_table;
 #include "instruments/classic/audio/matrix/matrix_block.h"
 #include "instruments/classic/audio/matrix/param_format.h"
 #include "instruments/classic/audio/matrix/program.h"
 #include "instruments/classic/audio/modulation/envelope.h"
 #include "instruments/classic/audio/modulation/patch_routing.h"
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/dx7/dx7_source.h"
-#include "instruments/classic/audio/sources/dx7/dx_voice_port.h"
-#include "instruments/classic/audio/sources/sample/sample_playback_port.h"
+import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/sources/sample/sample_source.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
 #include "instruments/classic/audio/sources/source_slot.h"
-#include "instruments/classic/audio/voice/block_values.h"
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
@@ -149,7 +145,7 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 		setup_porta(setup.last_note_code);
 	}
 	else {
-		porta_envelope_pos_ = kNoPorta;
+		porta_envelope_pos_ = instruments::classic::audio::backend::kNoPorta;
 	}
 
 	// Patch all sources to exclusive params, to give them an initial value. Exclusive params (params with just 1
@@ -186,7 +182,7 @@ bool Voice::note_on(const deluge::synth::NoteSetup& setup, const SoundConfig& co
 	}
 
 	// The engine marks each source active where it can sound, works out the phase increments and starts the sources
-	const EngineNote note{
+	const instruments::classic::audio::backend::EngineNote note{
 	    .parts = unison_parts,
 	    .setup = &setup,
 	    .config = &config,
@@ -267,16 +263,17 @@ void Voice::setup_porta(int32_t last_note_code) {
 	porta_envelope_max_amplitude_ = sub_wrap(Q<24>::from_raw(phase_increment), Q<24>::one());
 }
 
-void Voice::bind_dx7(int32_t u, DxVoicePort* port) {
-	engines_.of<Dx7Row>().bind(u, port);
+void Voice::bind_dx7(int32_t u, instruments::classic::audio::ports::DxVoicePort* port) {
+	engines_.of<instruments::classic::audio::engine_table::Dx7Row>().bind(u, port);
 }
 
 void Voice::dx7_op_levels(instruments::classic::types::SynthMode mode, std::span<float, 6> out) {
-	const DxVoicePort* port = nullptr;
+	const instruments::classic::audio::ports::DxVoicePort* port = nullptr;
 	if (mode == instruments::classic::types::SynthMode::Dx7) {
-		port = engines_.of<Dx7Row>().port(0);
+		port = engines_.of<instruments::classic::audio::engine_table::Dx7Row>().port(0);
 	}
-	else if (Source* source = unison_parts[0].slots[0].source_for(instruments::classic::types::OscType::Dx7);
+	else if (instruments::classic::audio::backend::Source* source =
+	             unison_parts[0].slots[0].source_for(instruments::classic::types::OscType::Dx7);
 	         source != nullptr) {
 		port = static_cast<DX7Source*>(source)->port();
 	}
@@ -288,8 +285,10 @@ void Voice::dx7_op_levels(instruments::classic::types::SynthMode mode, std::span
 }
 
 float Voice::sample_play_fraction() {
-	Source* source = unison_parts[0].slots[0].source_for(instruments::classic::types::OscType::Sample);
-	const SamplePlaybackPort* port = source != nullptr ? static_cast<SampleSource*>(source)->port() : nullptr;
+	instruments::classic::audio::backend::Source* source =
+	    unison_parts[0].slots[0].source_for(instruments::classic::types::OscType::Sample);
+	const instruments::classic::audio::ports::SamplePlaybackPort* port =
+	    source != nullptr ? static_cast<SampleSource*>(source)->port() : nullptr;
 	return port != nullptr ? port->play_fraction() : std::numeric_limits<float>::quiet_NaN();
 }
 
@@ -360,7 +359,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 
 // Returns false if became inactive and needs unassigning
 [[gnu::hot]] bool Voice::render(const matrix::MatrixBlock& control_block, const SoundConfig& config,
-                                const BlockValues& cfg, const VoiceBlock& block, const VoiceRenderArgs& args) {
+                                const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+                                const VoiceRenderArgs& args) {
 	spare_buffers_ = args.spare_buffers; // the render helpers read these
 	sync_scratch_ = args.sync_scratch;
 	stereo_scratch_ = args.stereo_scratch;
@@ -456,7 +456,7 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 	// two first indicies are reserved in case we need stereo for unison spread
 	dsp::Q<31>* osc_buffer = spare_buffers_[0];
 
-	EngineBlock engine_block{
+	instruments::classic::audio::backend::EngineBlock engine_block{
 	    .osc_buffer = osc_buffer,
 	    .num_samples = num_samples,
 	    .parts = unison_parts,
@@ -538,8 +538,8 @@ dsp::UQ<32> Voice::get_local_lfo_phase_increment(const instruments::classic::sta
 }
 
 bool Voice::render_modulation(const matrix::MatrixBlock& control_block, const SoundConfig& config,
-                              const BlockValues& cfg, const VoiceBlock& block, int32_t num_samples,
-                              uint32_t sources_changed) {
+                              const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+                              int32_t num_samples, uint32_t sources_changed) {
 	// Do envelopes - if they're patched to something (always do the first one though)
 	for (int32_t e = 0; e < instruments::classic::types::kNumEnvelopes; e++) {
 		if (e == 0
@@ -658,7 +658,8 @@ Q<24> pitch_product(Q<24> a, Q<24> b) {
 }
 } // namespace
 
-Q<24> Voice::pitch_adjust(const BlockValues& cfg, int32_t num_samples, Q<24> external_pitch_adjust) {
+Q<24> Voice::pitch_adjust(const instruments::classic::audio::backend::BlockValues& cfg, int32_t num_samples,
+                          Q<24> external_pitch_adjust) {
 	// Sort out pitch
 	Q<24> overall_pitch_adjust = matrix::param_value<params::LOCAL_PITCH_ADJUST>(params_.param_final_values);
 
@@ -696,7 +697,8 @@ Q<24> Voice::pitch_adjust(const BlockValues& cfg, int32_t num_samples, Q<24> ext
 	return overall_pitch_adjust;
 }
 
-Voice::VoicePan Voice::voice_pan(const BlockValues& cfg, bool applying_pan_at_voice_level) const {
+Voice::VoicePan Voice::voice_pan(const instruments::classic::audio::backend::BlockValues& cfg,
+                                 bool applying_pan_at_voice_level) const {
 	// Even if first rendering into a local Voice buffer, we'll very often still just do panning at the Sound level
 	if (!applying_pan_at_voice_level || !cfg.engine_rendering_in_stereo) {
 		return {};
@@ -780,7 +782,7 @@ void Voice::write_mono(const VoiceOutput& output) {
 	} while (++osc_buffer_pos != osc_buffer_end);
 }
 
-void Voice::smooth_expression(const BlockValues& cfg, int32_t num_samples) {
+void Voice::smooth_expression(const instruments::classic::audio::backend::BlockValues& cfg, int32_t num_samples) {
 	expression_sources_currently_smoothing_ |= cfg.expression_sources_changed_at_synth_level;
 
 	if (expression_sources_currently_smoothing_.any()) {
@@ -808,7 +810,9 @@ void Voice::smooth_expression(const BlockValues& cfg, int32_t num_samples) {
 	}
 }
 
-uint32_t Voice::play_once_sample_sources(const SoundConfig& config, const BlockValues& cfg, const VoiceBlock& block) {
+uint32_t Voice::play_once_sample_sources(const SoundConfig& config,
+                                         const instruments::classic::audio::backend::BlockValues& cfg,
+                                         const VoiceBlock& block) {
 	uint32_t which_sources_need_attention = 0;
 
 	// Only if all active sources are play-once samples
@@ -843,8 +847,8 @@ bool Voice::end_with_parts() {
 
 // A voice whose every active source is a play-once sample starts its release so that it ends with the sample: once the
 // highest-pitched unison part has less left than the release takes.
-void Voice::auto_release_if_due(const SoundConfig& config, const BlockValues& cfg, const VoiceBlock& block,
-                                Q<24> overall_pitch_adjust) {
+void Voice::auto_release_if_due(const SoundConfig& config, const instruments::classic::audio::backend::BlockValues& cfg,
+                                const VoiceBlock& block, Q<24> overall_pitch_adjust) {
 	// Not if already releasing, or with no release set, or a noise source
 	if (config.engine.mode == instruments::classic::types::SynthMode::Fm
 	    || envelopes_[0].stage() >= Envelope::Stage::Release || !has_release_stage()
@@ -874,8 +878,8 @@ void Voice::auto_release_if_due(const SoundConfig& config, const BlockValues& cf
 			continue;
 		}
 
-		const deluge::synth::SamplePlaybackPort& port = *slot->sample().port();
-		int32_t bytes_left = port.bytes_left_to_end();
+		const deluge::instruments::classic::audio::ports::SamplePlaybackPort& port = *slot->sample().port();
+		const int32_t bytes_left = port.bytes_left_to_end();
 		int32_t bytes_per_sample = port.bytes_per_frame();
 
 		int32_t release_stage_length_bytes = release_stage_length_samples * bytes_per_sample;
@@ -883,10 +887,10 @@ void Voice::auto_release_if_due(const SoundConfig& config, const BlockValues& cf
 		// The actual read rate: the last unison part's native rate, with the overall and this source's pitch adjust.
 		// If the pitch goes crazy-high, this source does not hold the auto-release back
 		dsp::UQ<32> actual_sample_read_rate = slot->phase_increment_stored_value;
-		if (!adjust_pitch(actual_sample_read_rate, overall_pitch_adjust)) {
+		if (!instruments::classic::audio::controls::adjust_pitch(actual_sample_read_rate, overall_pitch_adjust)) {
 			continue;
 		}
-		if (!adjust_pitch(
+		if (!instruments::classic::audio::controls::adjust_pitch(
 		        actual_sample_read_rate,
 		        matrix::param_value_at<params::LOCAL_OSC_A_PITCH_ADJUST, instruments::classic::types::kNumSources>(
 		            params_.param_final_values, s))) {
@@ -929,11 +933,12 @@ void Voice::auto_release_if_due(const SoundConfig& config, const BlockValues& cf
 	stamp_envelope0_stage_entry(block.clock);
 }
 
-DualSourceControls Voice::dual_source_controls(const matrix::MatrixBlock& control_block, const SoundConfig& config,
-                                               const BlockValues& cfg, const VoiceBlock& block, Q<28> filter_gain,
-                                               Q<24> overall_pitch_adjust, bool first_render,
-                                               bool stereo_unison) const {
-	DualSourceControls controls{
+instruments::classic::audio::controls::DualSourceControls
+Voice::dual_source_controls(const matrix::MatrixBlock& control_block, const SoundConfig& config,
+                            const instruments::classic::audio::backend::BlockValues& cfg, const VoiceBlock& block,
+                            Q<28> filter_gain, Q<24> overall_pitch_adjust, bool first_render,
+                            bool stereo_unison) const {
+	instruments::classic::audio::controls::DualSourceControls controls{
 	    .noise_volume = matrix::param_value<params::LOCAL_NOISE_VOLUME>(params_.param_final_values),
 	    .env0_attack = matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values),
 	    .filter_gain = filter_gain,
@@ -961,8 +966,9 @@ DualSourceControls Voice::dual_source_controls(const matrix::MatrixBlock& contro
 }
 
 // The DX7's level, pitch adjust and amplitude modulation are its own params
-Dx7Controls Voice::dx7_controls(const VoiceBlock& block, Q<28> filter_gain, Q<24> overall_pitch_adjust,
-                                bool first_render, bool stereo_unison) const {
+instruments::classic::audio::controls::Dx7Controls Voice::dx7_controls(const VoiceBlock& block, Q<28> filter_gain,
+                                                                       Q<24> overall_pitch_adjust, bool first_render,
+                                                                       bool stereo_unison) const {
 	return {
 	    .volume = matrix::param_value<params::LOCAL_DX7_LEVEL>(params_.param_final_values),
 	    .pitch_adjust = matrix::param_value<params::LOCAL_DX7_PITCH_ADJUST>(params_.param_final_values),
@@ -977,9 +983,10 @@ Dx7Controls Voice::dx7_controls(const VoiceBlock& block, Q<28> filter_gain, Q<24
 	};
 }
 
-FmControls Voice::fm_controls(Q<31> overall_osc_amplitude, Q<28> filter_gain, Q<24> overall_pitch_adjust,
-                              bool first_render, bool stereo_unison) const {
-	FmControls controls{
+instruments::classic::audio::controls::FmControls Voice::fm_controls(Q<31> overall_osc_amplitude, Q<28> filter_gain,
+                                                                     Q<24> overall_pitch_adjust, bool first_render,
+                                                                     bool stereo_unison) const {
+	instruments::classic::audio::controls::FmControls controls{
 	    .overall_osc_amplitude = overall_osc_amplitude,
 	    .env0_attack = matrix::param_value<params::LOCAL_ENV_0_ATTACK>(params_.param_final_values),
 	    .filter_gain = filter_gain,
@@ -1013,8 +1020,8 @@ FmControls Voice::fm_controls(Q<31> overall_osc_amplitude, Q<28> filter_gain, Q<
 	return controls;
 }
 
-bool Voice::pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block, const BlockValues& cfg,
-                                      int32_t s) const {
+bool Voice::pitch_mod_disallows_cache(const matrix::MatrixBlock& control_block,
+                                      const instruments::classic::audio::backend::BlockValues& cfg, int32_t s) const {
 	// A sample is not cached when a source that can change during the note modulates its pitch: only the two pitch
 	// destinations' cables are scanned.
 	if (control_block.program == nullptr) {

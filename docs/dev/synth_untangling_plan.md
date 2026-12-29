@@ -270,7 +270,7 @@ Key boundary: **an Engine _coordinates_ Sources; a Voice _wraps_ an Engine with
 the VCA/filter/envelope chain.** That Source↔Engine↔Voice split is precisely the
 L1/L2 cut the Phase-4 lift is making. "Engine" is reserved for the *coordinator*
 tier — so the Phase-3 `synth::SourceEngine` (a single-source renderer) is
-mis-named and becomes **`synth::Source`** (folding in the `SourceRenderResult`
+mis-named and becomes **`backend::Source`** (folding in the `SourceRenderResult`
 outcome). See `synth_l1_engine_architecture.md` for the Source/Engine contracts.
 
 ### Extensibility model — two plug-in boundaries

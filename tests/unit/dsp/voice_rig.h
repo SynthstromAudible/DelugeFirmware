@@ -11,7 +11,7 @@
 
 #include "fake_voice_ports.h"
 #include "instruments/classic/audio/matrix/matrix_block.h"
-#include "instruments/classic/audio/voice/block_values.h"
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/audio/voice/voice.h"
 
@@ -107,7 +107,7 @@ inline SoundConfig snapshot(SynthMode mode) {
 /// A sound's config and one block's values, as a voice renders from them.
 struct RenderConfig {
 	SoundConfig sound;
-	BlockValues values;
+	instruments::classic::audio::backend::BlockValues values;
 };
 
 inline RenderConfig config(SynthMode mode, OscType osc) {

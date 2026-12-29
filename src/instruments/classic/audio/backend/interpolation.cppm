@@ -14,13 +14,17 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+module;
 
 #include "plugin/types/interpolation_mode.h"
+
+export module deluge.instruments.classic.audio.backend:interpolation;
+
 import std.compat;
 import deluge.dsp.fixed.interpolation;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::backend {
 
 /// @brief How many input samples the sample reader interpolates over for @p phase_increment.
 /// @details Linear interpolation (2) for the LINEAR mode, and, as the render falls behind, for ever lower pitches:
@@ -43,4 +47,4 @@ namespace deluge::synth {
 	return dsp::fixed::kInterpolationMaxNumSamples;
 }
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::backend

@@ -5,7 +5,7 @@ support = ["../../../harness/snapshot.cpp", "../../../../robin/app_object_dir.cp
 use = ["app_warnings"]
 include_dirs = ["../../.."]
 public_include_dirs = ["."]
-deps = [
+deps = ["instruments_classic_audio", 
     "deluge_app",
     "scenes",
     "contract",

@@ -104,7 +104,8 @@ void Sound::voiceExpressionImmediate(SoundVoice& voice, int32_t voiceLevelValue,
 }
 
 void Sound::dumpVoiceSources(const SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
-                             const deluge::synth::SoundConfig& config, const deluge::synth::BlockValues& cfg) const {
+                             const deluge::synth::SoundConfig& config,
+                             const deluge::instruments::classic::audio::backend::BlockValues& cfg) const {
 #if defined(DELUGE_PARAM_DUMP)
 	std::array<deluge::param_dump::SourceState, kMaxNumVoicesUnison * kNumSources> states{};
 	size_t n = 0;
@@ -332,7 +333,7 @@ uint32_t SoundVoiceHost::sources_changed() const {
 
 void SoundVoiceHost::voice_rendered(SoundVoice& voice, const deluge::synth::matrix::MatrixBlock& controlBlock,
                                     const deluge::synth::SoundConfig& config,
-                                    const deluge::synth::BlockValues& values) const {
+                                    const deluge::instruments::classic::audio::backend::BlockValues& values) const {
 	deluge::param_dump::plane(GlobalityLocal, sound, &voice, voice.kernel.param_final_values());
 	sound->dumpVoiceSources(voice, controlBlock, config, values);
 }

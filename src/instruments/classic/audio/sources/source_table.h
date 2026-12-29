@@ -16,17 +16,15 @@
  */
 #pragma once
 
-#include "instruments/classic/audio/engines/engine_table.h"
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.engine_table;
+import deluge.instruments.classic.audio.backend;
 #include "instruments/classic/audio/sources/input/input_source.h"
-#include "instruments/classic/audio/sources/sample/sample_playback_port.h"
+import deluge.instruments.classic.audio.ports;
 #include "instruments/classic/audio/sources/sample/sample_source.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
 #include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
 #include "instruments/classic/audio/sources/va/va_shapes.h"
 #include "instruments/classic/audio/sources/va/virtual_analog_source.h"
 #include "instruments/classic/audio/sources/wavetable/wavetable_source.h"
-#include "instruments/classic/audio/table_rows.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
@@ -45,9 +43,9 @@ namespace deluge::synth {
 
 /// @brief The firmware ports a slot's port-backed sources play through; they outlive the slot.
 struct SourcePorts {
-	SamplePlaybackPort* sample{};    ///< the sample reader and its pool
-	AudioInputPort* input{};         ///< the engine's live input
-	const LiveInputs* live_inputs{}; ///< the oscillator's live histories
+	instruments::classic::audio::ports::SamplePlaybackPort* sample{};    ///< the sample reader and its pool
+	instruments::classic::audio::ports::AudioInputPort* input{};         ///< the engine's live input
+	const instruments::classic::audio::ports::LiveInputs* live_inputs{}; ///< the oscillator's live histories
 };
 
 /// @brief What a held source's build reads.
@@ -74,10 +72,13 @@ struct SampleKind {
 	static void bind(Source& source, const SourcePorts& ports) { source.bind_port(ports.sample); }
 	/// @brief Starts @p note on @p source.
 	/// @return False when the note cannot play.
-	[[nodiscard]] static bool note_on(Source& source, const SourceNote& note) { return source.note_on(note); }
+	[[nodiscard]] static bool note_on(Source& source, const instruments::classic::audio::backend::SourceNote& note) {
+		return source.note_on(note);
+	}
 	/// @brief The note-off for @p source, while the slot is @p active.
 	/// @return False when the release ends the note at once and the slot unassigns.
-	[[nodiscard]] static bool release(Source& source, const SourceRelease& release, bool active) {
+	[[nodiscard]] static bool release(Source& source,
+	                                  const instruments::classic::audio::backend::SourceRelease& release, bool active) {
 		return !active || source.release(release);
 	}
 };
@@ -98,13 +99,15 @@ struct InputKind {
 	static void bind(Source& source, const SourcePorts& ports) { source.bind_port(ports.input, ports.live_inputs); }
 	/// @brief Starts @p note on @p source, latching its input channel.
 	/// @return True: the note-on only latches the input channel.
-	[[nodiscard]] static bool note_on(Source& source, const SourceNote& note) {
+	[[nodiscard]] static bool note_on(Source& source, const instruments::classic::audio::backend::SourceNote& note) {
 		(void)source.note_on(note);
 		return true;
 	}
 	/// @brief The note-off for a live input.
 	/// @return True: a live input has nothing to release.
-	[[nodiscard]] static bool release(Source& /*source*/, const SourceRelease& /*release*/, bool /*active*/) {
+	[[nodiscard]] static bool release(Source& /*source*/,
+	                                  const instruments::classic::audio::backend::SourceRelease& /*release*/,
+	                                  bool /*active*/) {
 		return true;
 	}
 };
@@ -250,8 +253,9 @@ using HeldKinds = detail::HeldKindsOf<SourceKinds>::type;
 /// @return True for a sample or a live input outside FM.
 [[nodiscard]] inline bool plays_at_own_rate(instruments::classic::types::OscType type,
                                             instruments::classic::types::SynthMode mode) {
-	return holds_oscillators(mode)
-	       && find_row<PortedKinds>([&]<class Kind>(Kind) { return Kind::kOwnRate && Kind::plays(type); });
+	return instruments::classic::audio::engine_table::holds_oscillators(mode)
+	       && instruments::classic::audio::backend::find_row<PortedKinds>(
+	           [&]<class Kind>(Kind) { return Kind::kOwnRate && Kind::plays(type); });
 }
 
 } // namespace deluge::synth

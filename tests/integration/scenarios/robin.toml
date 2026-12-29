@@ -4,7 +4,7 @@ only = ["app", "app-asan", "app-cov", "app-tsan"]
 use = ["app_warnings"]
 sources = ["*.cpp", "drivers/*.cpp", "support/*.cpp"]
 include_dirs = ["../..", ".."]
-deps = [
+deps = ["instruments_classic_audio", 
     "deluge_app",
     "level3",
     "scenes_in_app",

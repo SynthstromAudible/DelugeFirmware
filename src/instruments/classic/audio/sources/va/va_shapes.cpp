@@ -16,7 +16,7 @@
  */
 #include "instruments/classic/audio/sources/va/va_shapes.h"
 
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.drivers;
@@ -139,7 +139,8 @@ Resolved divide_pulse_sync(Phasor original, uint32_t pulse_width, uint32_t retri
 
 /// Resolve a "multiply-family" wave's pulse/sync: a real sync wins (no pulse rewrite); otherwise a non-zero
 /// pulse-width becomes self-sync via @ref multiplyPulseSync; otherwise the original phasor renders straight.
-Resolved resolve_multiply(Phasor original, const BlockControls& controls, uint32_t retrigger, uint32_t resetter_tweak) {
+Resolved resolve_multiply(Phasor original, const instruments::classic::audio::backend::BlockControls& controls,
+                          uint32_t retrigger, uint32_t resetter_tweak) {
 	if (!controls.sync && controls.pulse_width != 0) {
 		return multiply_pulse_sync(original, controls.pulse_width, retrigger, resetter_tweak);
 	}
@@ -249,7 +250,8 @@ void render_perfect_pulse(Ramp amplitude, uint32_t pulse_width, UQ<32> band_sele
 
 } // namespace
 
-void Sine::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+void Sine::render_block(const instruments::classic::audio::backend::BlockControls& controls,
+                        std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// Sine has no aliasing — a single band (the small sine table) covers every pitch.
 	static constexpr std::array<fixed::Band, 1> kSineBand{
 	    {{.table = deluge::dsp::fixed::tables::kSineSmall.data(), .magnitude = 8, .max_phase_increment = 0xFFFFFFFFu}}};
@@ -262,8 +264,8 @@ void Sine::render_block(const BlockControls& controls, std::span<dsp::Q<31>> out
 	phasor_.seek(r.render.phase());
 }
 
-void Triangle::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output,
-                            std::span<dsp::Q<31>> scratch) {
+void Triangle::render_block(const instruments::classic::audio::backend::BlockControls& controls,
+                            std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// Triangle takes no retrigger or self-sync resetter tweak.
 	Resolved r = resolve_multiply(phasor_, controls, controls.retrigger_phase, 0u);
 	if (r.render.increment() < kTriangleCrudeIncrement || controls.cpu_direness >= 7) {
@@ -285,7 +287,8 @@ void Triangle::render_block(const BlockControls& controls, std::span<dsp::Q<31>>
 	phasor_.seek(r.render.phase());
 }
 
-void Saw::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+void Saw::render_block(const instruments::classic::audio::backend::BlockControls& controls,
+                       std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// Retrigger shifts half a cycle; its pulse-as-sync self-sync master shifts the same.
 	const uint32_t retrigger = controls.retrigger_phase + kHalfCycle;
 	Resolved r = resolve_multiply(phasor_, controls, retrigger, kHalfCycle);
@@ -309,7 +312,8 @@ void Saw::render_block(const BlockControls& controls, std::span<dsp::Q<31>> outp
 	phasor_.seek(r.render.phase());
 }
 
-void Square::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
+void Square::render_block(const instruments::classic::audio::backend::BlockControls& controls,
+                          std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// The square's pulse is the *perfect* pulse (not pulse-as-sync), so its render phase is never rewritten — only
 	// a real sync resets it. The width is offset half a cycle, and the band is mildly limited (×0.6) when pulsing.
 	const bool pulse_wave = (controls.pulse_width != 0);
@@ -343,8 +347,8 @@ void Square::render_block(const BlockControls& controls, std::span<dsp::Q<31>> o
 	                    phasor_);
 }
 
-void AnalogSaw::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output,
-                             std::span<dsp::Q<31>> scratch) {
+void AnalogSaw::render_block(const instruments::classic::audio::backend::BlockControls& controls,
+                             std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// At a high band number on a dire CPU, downgrade to the crude digital saw. The downgrade keeps the digital
 	// saw's self-sync resetter tweak (+half cycle) but — matching the legacy — *not* its retrigger tweak (the
 	// analog saw never gets that). The decision is on the original pitch.
@@ -374,8 +378,8 @@ void AnalogSaw::render_block(const BlockControls& controls, std::span<dsp::Q<31>
 	phasor_.seek(r.render.phase());
 }
 
-void AnalogSquare::render_block(const BlockControls& controls, std::span<dsp::Q<31>> output,
-                                std::span<dsp::Q<31>> scratch) {
+void AnalogSquare::render_block(const instruments::classic::audio::backend::BlockControls& controls,
+                                std::span<dsp::Q<31>> output, std::span<dsp::Q<31>> scratch) {
 	// Analog square's pulse-as-sync uses the "divide" rewrite; no retrigger or resetter tweak.
 	Resolved r = (controls.sync || controls.pulse_width == 0)
 	                 ? Resolved{.render = phasor_, .sync = controls.sync, .retrigger = uq32(controls.retrigger_phase)}

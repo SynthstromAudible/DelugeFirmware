@@ -30,7 +30,7 @@ include_dirs = [
     "../../../../../../tests/support/mocks",
 ]
 defines = ["_GLIBCXX_USE_TBB_PAR_BACKEND=0"]
-deps = [
+deps = ["instruments_classic_audio", 
     "gfx_oled",
     "instruments_classic_public",
     "gfx_grid",

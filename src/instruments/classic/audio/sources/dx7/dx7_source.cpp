@@ -16,15 +16,14 @@
  */
 #include "instruments/classic/audio/sources/dx7/dx7_source.h"
 
-#include "instruments/classic/audio/sources/backend.h"
-#include "instruments/classic/audio/sources/source_blocks.h"
+import deluge.instruments.classic.audio.backend;
 import std;
 import deluge.dsp.core;
 import deluge.synth.source;
 
 namespace deluge::synth {
 
-SourceRenderResult DX7Source::render(const SourceBlock& block) {
+SourceRenderResult DX7Source::render(const instruments::classic::audio::backend::SourceBlock& block) {
 	// The port renders the FM block (a pooled dx7::Voice + log-pitch/control derivation); the bespoke per-unison
 	// amplitude+sum below is Voice's buffer layout. An empty span means the voice has ended.
 	// The port derives the voice's log pitch from the increment's word
@@ -46,14 +45,15 @@ SourceRenderResult DX7Source::render(const SourceBlock& block) {
 		for (int i = 0; i < block.num_samples; i++) {
 			amplitude = add_wrap(amplitude, step);
 			const auto amplified = mul_as_wrap<Q<31>>(dsp::reinterpret_bits<Q<26>>(fm[i]), amplitude);
-			add_panned(&block.osc_buffer[i << 1], amplified, amplitude_l, amplitude_r);
+			instruments::classic::audio::backend::add_panned(&block.osc_buffer[i << 1], amplified, amplitude_l,
+			                                                 amplitude_r);
 		}
 	}
 	else {
 		for (int i = 0; i < block.num_samples; i++) {
 			amplitude = add_wrap(amplitude, step);
 			const auto amplified = mul_as_wrap<Q<31>>(dsp::reinterpret_bits<Q<26>>(fm[i]), amplitude);
-			add_into(&block.osc_buffer[i], amplified);
+			instruments::classic::audio::backend::add_into(&block.osc_buffer[i], amplified);
 		}
 	}
 	return SourceRenderResult::Active;

@@ -17,7 +17,7 @@
 #pragma once
 
 #include "instruments/classic/audio/engines/dual_source_engine.h"
-#include "instruments/classic/audio/sources/backend.h"
+import deluge.instruments.classic.audio.backend;
 import std.compat;
 import deluge.dsp.core;
 import deluge.synth.engine;
@@ -31,7 +31,7 @@ namespace deluge::synth {
 class SubtractiveEngine : public DualSourceEngine {
 public:
 	/// Renders @p block's sources and noise, adding into its buffer, and stores the levels the next block starts from.
-	EngineRenderResult render(const EngineBlock& block) override;
+	EngineRenderResult render(const instruments::classic::audio::backend::EngineBlock& block) override;
 
 private:
 	/// What each source's render in this block shares.
@@ -51,11 +51,12 @@ private:
 
 	/// The block's levels (held, or ramping from the last block's), wavetable slopes and osc-sync master phases, from
 	/// this block's @p source_amplitudes.
-	static Pass begin(const EngineBlock& block,
+	static Pass begin(const instruments::classic::audio::backend::EngineBlock& block,
 	                  const std::array<dsp::Q<31>, instruments::classic::types::kNumSources>& source_amplitudes);
 	/// Renders source @p s into the mono (or, with @p stereo, the stereo) buffer: source 0 takes the osc-sync master's
 	/// increments even when silent, and source 1 syncs to them. @return whether a unison part became inactive.
-	static bool render_one(const EngineBlock& block, Pass& pass, int32_t s, bool stereo);
+	static bool render_one(const instruments::classic::audio::backend::EngineBlock& block, Pass& pass, int32_t s,
+	                       bool stereo);
 };
 
 } // namespace deluge::synth

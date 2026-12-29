@@ -30,8 +30,8 @@ engine that owns both, not in a source.
 Both contracts are templates over a **numeric backend**, and name nothing of one: a backend supplies the sample,
 level, pan and phase types, its noise stream (`B::Noise`), the records a source starts and releases a note with
 (`B::SourceNote`, `B::SourceRelease`), its per-type source blocks, voice types and control structs. `Fixed`
-(`src/instruments/classic/audio/sources/backend.h`) is the q31 Deluge instrument's and the only one instantiated; its per-type source
-blocks, note records and q31 mixing helpers are `src/instruments/classic/audio/sources/source_blocks.h`. The templates are named
+(`src/instruments/classic/audio/backend/fixed.cppm`) is the q31 Deluge instrument's and the only one instantiated; its per-type source
+blocks, note records and q31 mixing helpers are `src/instruments/classic/audio/backend/source_blocks.cppm`. The templates are named
 `Basic*<B>`; the plain names (`Source`, `SourceBlock`, `Engine`, `EngineBlock`, …) are their `Fixed` instantiations,
 declared in `backend.h`. Neither contract names a Deluge param index: the voice derives each engine's controls from
 its param planes.
@@ -87,7 +87,7 @@ oscillator, whatever its class; null when the slot holds none (a mode change und
 `BasicEngineNote<B>` carries the sound's config (`synth::SoundConfig`, `src/instruments/classic/audio/voice/sound_config.h`: its voicing
 and unison layout, its engine settings and its LFOs, which the Deluge instrument derives from its state in one place,
 `DelugeSynth::derive`) beside the note's own values.
-Each block, the voice and its engine read that config beside `synth::BlockValues` (`src/instruments/classic/audio/voice/block_values.h`):
+Each block, the voice and its engine read that config beside `backend::BlockValues` (`src/instruments/classic/audio/backend/block_values.cppm`):
 the host's facts, the transport's synced LFO rates, what the sound's params make of this block (read through
 `synth::param_view`), its expression, and the slot settings the runtime still holds.
 

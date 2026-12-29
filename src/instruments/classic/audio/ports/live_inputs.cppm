@@ -14,28 +14,28 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
+
+module;
 
 #include "plugin/memory_service.h"
+
+/// @file
+/// @brief The live histories an input oscillator owns, and the view of them its voices read.
+export module deluge.instruments.classic.audio.ports:live_inputs;
 
 import std;
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
 import deluge.instruments.classic.types;
 
-/// @file
-/// @brief The live histories an input oscillator owns, and the view of them its voices read.
-
-namespace deluge::synth {
+export namespace deluge::instruments::classic::audio::ports {
 
 /// @brief The bytes of one pitch shifter's block: the larger of the mono and the stereo shifter.
-inline constexpr std::size_t kShifterBytes =
-    std::max(sizeof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::Q<31>>),
-	         sizeof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::StereoSample>));
+constexpr std::size_t kShifterBytes = std::max(sizeof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::Q<31>>),
+                                               sizeof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::StereoSample>));
 /// @brief The alignment of one pitch shifter's block: the larger of the mono and the stereo shifter's.
-inline constexpr std::size_t kShifterAlign =
-    std::max(alignof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::Q<31>>),
-	         alignof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::StereoSample>));
+constexpr std::size_t kShifterAlign = std::max(alignof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::Q<31>>),
+                                               alignof(dsp::fixed::pitch_shift::LivePitchShifter<dsp::StereoSample>));
 
 /// @brief The histories an input oscillator's voices read, borrowed from its @ref LiveInputStore, and the pool their
 /// pitch shifters take their blocks from.
@@ -72,7 +72,7 @@ public:
 	~LiveInputStore();
 	LiveInputStore(const LiveInputStore&) = delete;
 	LiveInputStore& operator=(const LiveInputStore&) = delete;
-	LiveInputStore(LiveInputStore&& other) noexcept { swap(other); }
+	constexpr LiveInputStore(LiveInputStore&& other) noexcept { swap(other); }
 	LiveInputStore& operator=(LiveInputStore&&) = delete;
 
 	/// @brief The histories an oscillator of @p type reads, made afresh from @p memory, and its shifters' pool: none
@@ -89,7 +89,7 @@ public:
 	void swap(LiveInputStore& other) noexcept;
 
 	/// @brief The histories, for the voices to read.
-	[[nodiscard]] const LiveInputs& inputs() const { return inputs_; }
+	[[nodiscard]] constexpr const LiveInputs& inputs() const { return inputs_; }
 
 private:
 	LiveInputs inputs_{};
@@ -97,4 +97,4 @@ private:
 	    nullptr; ///< Where the histories came from; null in a default or moved-from store, which holds none.
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::audio::ports
