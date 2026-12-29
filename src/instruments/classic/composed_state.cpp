@@ -25,12 +25,12 @@
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
-import deluge.dsp.fixed.pitch_shift;
+import deluge.dsp.core;
 import deluge.instruments.classic.state;
 
 namespace deluge::instruments::classic {
 
-using dsp::fixed::pitch_shift::InputChannel;
+using dsp::ChannelSelect;
 
 // The flat record and the synth config carry the phase as the file's 32-bit word; the composed state holds it typed,
 // so the crossing is here and in phase_word.
@@ -56,24 +56,24 @@ OscType type_of(state::VaShape shape) {
 	return static_cast<OscType>(std::to_underlying(shape));
 }
 
-InputChannel channel_of(OscType type) {
+ChannelSelect channels_of(OscType type) {
 	switch (type) {
 	case OscType::InputR:
-		return InputChannel::Right;
+		return ChannelSelect::Right;
 	case OscType::InputStereo:
-		return InputChannel::Stereo;
+		return ChannelSelect::Both;
 	default:
-		return InputChannel::Left;
+		return ChannelSelect::Left;
 	}
 }
 
-OscType type_of(InputChannel channel) {
-	switch (channel) {
-	case InputChannel::Right:
+OscType type_of(ChannelSelect channels) {
+	switch (channels) {
+	case ChannelSelect::Right:
 		return OscType::InputR;
-	case InputChannel::Stereo:
+	case ChannelSelect::Both:
 		return OscType::InputStereo;
-	case InputChannel::Left:
+	case ChannelSelect::Left:
 		break;
 	}
 	return OscType::InputL;
@@ -131,7 +131,7 @@ state::SlotState pack_kind(const SourceState& src, uint32_t phase, SourceState& 
 		return state::VaState{.pitch = pitch, .shape = state::VaShape::Square};
 	default:
 		keep_no_tuning();
-		return state::InputState{.pitch = pitch, .channel = channel_of(src.osc_type)};
+		return state::InputState{.pitch = pitch, .channels = channels_of(src.osc_type)};
 	}
 }
 
@@ -173,7 +173,7 @@ SourceState unpack_kind(const state::SlotState& slot, const SourceState& kept, c
 			    }
 		    }
 		    else {
-			    src.osc_type = type_of(state.channel);
+			    src.osc_type = type_of(state.channels);
 			    take_pitch(state.pitch);
 		    }
 	    },
@@ -211,7 +211,7 @@ OscType osc_type_of(const state::SlotState& kind) noexcept {
 	if (std::holds_alternative<state::SampleState>(kind)) {
 		return OscType::Sample;
 	}
-	return type_of(std::get_if<state::InputState>(&kind)->channel);
+	return type_of(std::get_if<state::InputState>(&kind)->channels);
 }
 
 uint32_t phase_word(const state::Retrigger& retrigger) noexcept {

@@ -8,7 +8,7 @@ The vocabulary and the kernel framework are the module `deluge.dsp.core` (`../co
 - **Vocabulary.** The fixed-point formats (`deluge.base.numeric.fixed_point`, declared in `deluge::dsp` by
   `:fixed_point`: `Q<F>`, `UQ<F>` and their typed operations, each naming its overflow and rounding), the block spans
   (`:blocks`: `f32`, `Buffer`, `Signal`, `StereoBuffer`, `StereoSignal`), stereo pairs and frames (`:stereo_pair`,
-  `:frame`), lane packs (`:pack`, `:lanes`), the seam to the app's raw `int32_t` buffers (`:buffer_view`), and the
+  `:frame`), a selection from a stereo pair (`:channel_select`), lane packs (`:pack`, `:lanes`), the seam to the app's raw `int32_t` buffers (`:buffer_view`), and the
   supersaw's tuning both backends' supersaws play (`:supersaw_tuning`).
 - **The kernel framework** (`:kernel`, `:mode`, `:concepts`). A kernel is a plain struct of Settings, Coefficients,
   State and a `step`; the concepts in `:concepts` are the contract a component offers its caller, and each component

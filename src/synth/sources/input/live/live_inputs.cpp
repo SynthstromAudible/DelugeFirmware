@@ -25,19 +25,19 @@ import deluge.instruments.classic.types;
 
 namespace deluge::synth {
 
-using dsp::fixed::pitch_shift::InputChannel;
+using dsp::ChannelSelect;
 using dsp::fixed::pitch_shift::LiveInput;
 
 namespace {
-/// @brief A new history of @p channel, or nullptr if there is no memory for it.
+/// @brief A new history of @p channels, or nullptr if there is no memory for it.
 template <typename Frame>
-[[nodiscard]] LiveInput<Frame>* make(plugin::MemoryService& memory, InputChannel channel) {
+[[nodiscard]] LiveInput<Frame>* make(plugin::MemoryService& memory, ChannelSelect channels) {
 	void* block = memory.allocate(sizeof(LiveInput<Frame>), alignof(LiveInput<Frame>), plugin::Placement::Fast);
 	if (block == nullptr) {
 		return nullptr;
 	}
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the store frees it
-	return new (block) LiveInput<Frame>(channel);
+	return new (block) LiveInput<Frame>(channels);
 }
 
 template <typename Frame>
@@ -49,13 +49,13 @@ void release(plugin::MemoryService& memory, LiveInput<Frame>* input) {
 }
 
 /// @brief The channel of the mono history @p type reads, if it reads one.
-[[nodiscard]] std::optional<InputChannel> mono_channel(instruments::classic::types::OscType type) {
+[[nodiscard]] std::optional<ChannelSelect> mono_channel(instruments::classic::types::OscType type) {
 	switch (type) {
 	case instruments::classic::types::OscType::InputL:
 	case instruments::classic::types::OscType::InputStereo:
-		return InputChannel::Left;
+		return ChannelSelect::Left;
 	case instruments::classic::types::OscType::InputR:
-		return InputChannel::Right;
+		return ChannelSelect::Right;
 	default:
 		return std::nullopt;
 	}
@@ -77,7 +77,7 @@ LiveInputStore LiveInputStore::for_type(instruments::classic::types::OscType typ
 		store.inputs_.mono = make<dsp::Q<31>>(memory, *channel);
 	}
 	if (type == instruments::classic::types::OscType::InputStereo) {
-		store.inputs_.stereo = make<dsp::StereoSample>(memory, InputChannel::Stereo);
+		store.inputs_.stereo = make<dsp::StereoSample>(memory, ChannelSelect::Both);
 	}
 	if (mono_channel(type)) {
 		store.inputs_.memory = &memory;
@@ -89,7 +89,7 @@ LiveInputStore LiveInputStore::for_type(instruments::classic::types::OscType typ
 bool LiveInputStore::holds_for(instruments::classic::types::OscType type) const {
 	const auto channel = mono_channel(type);
 	const bool mono_held =
-	    channel ? inputs_.mono != nullptr && inputs_.mono->channel() == *channel : inputs_.mono == nullptr;
+	    channel ? inputs_.mono != nullptr && inputs_.mono->channels() == *channel : inputs_.mono == nullptr;
 	const bool stereo_held = (type == instruments::classic::types::OscType::InputStereo) == (inputs_.stereo != nullptr);
 	const bool pool_held = !channel || static_cast<bool>(inputs_.shifters);
 	return mono_held && stereo_held && pool_held;

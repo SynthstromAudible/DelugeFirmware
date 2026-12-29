@@ -34,13 +34,13 @@ import deluge.dsp.fixed.pitch_shift;
 import deluge.instruments.classic.types;
 
 namespace {
-using deluge::dsp::fixed::pitch_shift::InputChannel;
+using deluge::dsp::ChannelSelect;
 using deluge::synth::LiveInputStore;
 
 /// The channel of the store's mono history, or nothing
-std::optional<InputChannel> mono_channel(const LiveInputStore& store) {
+std::optional<ChannelSelect> mono_channel(const LiveInputStore& store) {
 	const auto* mono = store.inputs().mono;
-	return mono == nullptr ? std::nullopt : std::optional{mono->channel()};
+	return mono == nullptr ? std::nullopt : std::optional{mono->channels()};
 }
 /// A host memory over a test platform, which the specs count through.
 struct TestMemory {
@@ -54,14 +54,14 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 	it("holds the left history for the left input", _ {
 		TestMemory memory;
 		const LiveInputStore store = LiveInputStore::for_type(deluge::instruments::classic::types::OscType::InputL, memory.service);
-		expect(mono_channel(store)).to_equal(InputChannel::Left);
+		expect(mono_channel(store)).to_equal(ChannelSelect::Left);
 		expect(store.inputs().stereo).to_be_null();
 	});
 
 	it("holds the right history for the right input", _ {
 		TestMemory memory;
 		const LiveInputStore store = LiveInputStore::for_type(deluge::instruments::classic::types::OscType::InputR, memory.service);
-		expect(mono_channel(store)).to_equal(InputChannel::Right);
+		expect(mono_channel(store)).to_equal(ChannelSelect::Right);
 		expect(store.inputs().stereo).to_be_null();
 	});
 
@@ -69,8 +69,8 @@ describe live_inputs("deluge::synth::LiveInputStore", ${
 		TestMemory memory;
 		const LiveInputStore store = LiveInputStore::for_type(deluge::instruments::classic::types::OscType::InputStereo, memory.service);
 		expect(store.inputs().stereo).not_().to_be_null();
-		expect(store.inputs().stereo->channel()).to_equal(InputChannel::Stereo);
-		expect(mono_channel(store)).to_equal(InputChannel::Left);
+		expect(store.inputs().stereo->channels()).to_equal(ChannelSelect::Both);
+		expect(mono_channel(store)).to_equal(ChannelSelect::Left);
 	});
 
 	it("holds nothing for a type that is not an input", _ {

@@ -28,14 +28,14 @@ namespace {
 	return dsp::Q<31>::from_raw(*word); // A codec word
 }
 
-/// @brief The frame of @p channel in the codec's interleaved frame at @p frame.
+/// @brief The frame of @p channels in the codec's interleaved frame at @p frame.
 template <typename Frame>
-[[gnu::always_inline]] inline Frame frame_at(const int32_t* frame, InputChannel channel) {
+[[gnu::always_inline]] inline Frame frame_at(const int32_t* frame, ChannelSelect channels) {
 	if constexpr (std::is_same_v<Frame, dsp::StereoSample>) {
 		return {.l = codec_sample(frame), .r = codec_sample(frame + 1)};
 	}
 	else {
-		return codec_sample(channel == InputChannel::Right ? frame + 1 : frame);
+		return codec_sample(channels == ChannelSelect::Right ? frame + 1 : frame);
 	}
 }
 
@@ -45,9 +45,9 @@ template <typename Frame>
 struct CodecFrames {
 	InputRing ring; ///< A copy, so its bounds stay in registers across the history's stores
 	const int32_t* read_pos;
-	InputChannel channel;
+	ChannelSelect channels;
 	[[gnu::always_inline]] Frame next() {
-		const auto frame = frame_at<Frame>(read_pos, channel);
+		const auto frame = frame_at<Frame>(read_pos, channels);
 		read_pos = ring.after(read_pos);
 		return frame;
 	}
@@ -65,7 +65,7 @@ void LiveInput<Frame>::ingest(int32_t n, const InputRing& ring) {
 		history_.restart(); // Frames were missed
 	}
 
-	CodecFrames<Frame> source{ring, ring.read_pos, channel_};
+	CodecFrames<Frame> source{ring, ring.read_pos, channels_};
 	history_.write(source, static_cast<uint32_t>(n));
 	ingested_to_ = end;
 }

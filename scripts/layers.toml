@@ -265,8 +265,6 @@ may_include = [
     # (`deluge.dsp.fixed.filter`'s `:filter_modes`)
     "base/numeric/",
     "dsp/fixed/filter.cppm",
-    # the input channel an input oscillator's state names (`deluge.dsp.fixed.pitch_shift`'s `:input_channel`)
-    "dsp/fixed/pitch_shift.cppm",
     # the DSP core's numbers the sources' states hold
     "dsp/core.cppm",
     "synth/engines/engine_table.h",

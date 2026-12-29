@@ -108,7 +108,7 @@ inline std::ostream& operator<<(std::ostream& os, const Dx7State& s) {
 
 /// @brief Prints a live input's state.
 inline std::ostream& operator<<(std::ostream& os, const InputState& s) {
-	return os << "{input, pitch " << s.pitch << ", channel " << std::to_underlying(s.channel) << "}";
+	return os << "{input, pitch " << s.pitch << ", channel " << std::to_underlying(s.channels) << "}";
 }
 
 /// @brief Prints whichever kind a slot holds.

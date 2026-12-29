@@ -23,7 +23,6 @@ export module deluge.instruments.classic.state:source;
 
 import std.compat;
 import deluge.dsp.core;
-import deluge.dsp.fixed.pitch_shift;
 import deluge.instruments.classic.types;
 
 export namespace deluge::instruments::classic::state {
@@ -123,7 +122,7 @@ struct Dx7State {
 /// @brief What a live-input oscillator saves.
 struct InputState {
 	Pitch pitch;
-	dsp::fixed::pitch_shift::InputChannel channel{dsp::fixed::pitch_shift::InputChannel::Left};
+	dsp::ChannelSelect channels{dsp::ChannelSelect::Left};
 	bool operator==(const InputState&) const = default;
 };
 

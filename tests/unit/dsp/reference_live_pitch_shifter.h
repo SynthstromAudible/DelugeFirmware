@@ -246,7 +246,7 @@ inline StereoSample ReferenceInterpolator::interpolate_linear(std::size_t channe
 
 namespace deluge::dsp::test::reference_pitch_shift {
 
-using deluge::dsp::fixed::pitch_shift::InputChannel;
+using deluge::dsp::ChannelSelect;
 using deluge::dsp::fixed::reference_interpolator::ReferenceInterpolator;
 using std::memset;
 
@@ -283,7 +283,7 @@ public:
 	ReferenceInputBuffer();
 	~ReferenceInputBuffer() = default;
 	/// Ingest @p numSamples of fresh input (via @p port — the ring + frame clock) and run the angle/perc analysis.
-	void give_input(int32_t num_samples, const ReferencePort& port, InputChannel channel);
+	void give_input(int32_t num_samples, const ReferencePort& port, ChannelSelect channel);
 	bool get_averages_for_crossfade(int32_t* totals, int32_t start_pos, int32_t length_to_average_each,
 	                                int32_t num_channels);
 
@@ -342,7 +342,7 @@ class ReferenceInputBuffer;
 
 class ReferenceLivePitchShifter {
 public:
-	ReferenceLivePitchShifter(InputChannel channel, int32_t phase_increment);
+	ReferenceLivePitchShifter(ChannelSelect channel, int32_t phase_increment);
 	~ReferenceLivePitchShifter();
 
 	/// Render @p numSamplesThisFunctionCall of pitch-shifted output, summed into @p outputBuffer.
@@ -356,7 +356,7 @@ public:
 	bool may_be_removed_without_click();
 
 	int8_t num_channels;
-	InputChannel channel;
+	ChannelSelect channel;
 
 	uint32_t crossfade_progress; // Out of deluge::dsp::fixed::kMaxSampleValue
 	// crossfadeIncrement + percThresholdForCut are only set at the first hop (before the crossfade/perc logic that
@@ -386,7 +386,7 @@ inline ReferenceInputBuffer::ReferenceInputBuffer() {
 	memset(angle_lpf_mem, 0, sizeof(angle_lpf_mem));
 }
 
-inline void ReferenceInputBuffer::give_input(int32_t num_samples, const ReferencePort& port, InputChannel channel) {
+inline void ReferenceInputBuffer::give_input(int32_t num_samples, const ReferencePort& port, ChannelSelect channel) {
 
 	uint32_t current_time = port.time;
 
@@ -411,12 +411,12 @@ inline void ReferenceInputBuffer::give_input(int32_t num_samples, const Referenc
 
 		int32_t this_sample_read;
 
-		if (channel == InputChannel::Left) {
+		if (channel == ChannelSelect::Left) {
 			this_sample_read = input_read_pos[0] >> 2;
 			raw_buffer[num_raw_samples_processed & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1)] =
 			    input_read_pos[0];
 		}
-		else if (channel == InputChannel::Right) {
+		else if (channel == ChannelSelect::Right) {
 			this_sample_read = input_read_pos[1] >> 2;
 			raw_buffer[num_raw_samples_processed & (deluge::dsp::fixed::pitch_shift::kInputRawBufferSize - 1)] =
 			    input_read_pos[1];
@@ -648,9 +648,9 @@ inline void ReferencePlayHead::fill_interpolation_buffer(ReferenceInputBuffer* l
 	}
 }
 
-inline ReferenceLivePitchShifter::ReferenceLivePitchShifter(InputChannel new_channel, int32_t phase_increment) {
+inline ReferenceLivePitchShifter::ReferenceLivePitchShifter(ChannelSelect new_channel, int32_t phase_increment) {
 	channel = new_channel;
-	num_channels = (new_channel == InputChannel::Stereo) ? 2 : 1;
+	num_channels = (new_channel == ChannelSelect::Both) ? 2 : 1;
 
 	if (phase_increment < deluge::dsp::fixed::kMaxSampleValue) {
 		next_crossfade_length = samples_til_hop_end = deluge::dsp::fixed::kInterpolationMaxNumSamples * 2;

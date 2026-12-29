@@ -166,7 +166,7 @@ inline constexpr sch::RecordDesc kSampleDesc = sch::closed_record<kSampleFields>
 
 inline constexpr std::array kInputFields{
     sch::record<&state::InputState::pitch>("pitch", kPitchDesc),
-    sch::scalar<&state::InputState::channel>("channel", {.words = kInputChannelWords}),
+    sch::scalar<&state::InputState::channels>("channel", {.words = kInputChannelWords}),
 };
 inline constexpr sch::RecordDesc kInputDesc = sch::closed_record<kInputFields>("input");
 

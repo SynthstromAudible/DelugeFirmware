@@ -44,7 +44,6 @@
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
-import deluge.dsp.fixed.pitch_shift;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
 
@@ -54,7 +53,7 @@ namespace sch = deluge::serialization::schema;
 using namespace deluge::synth;
 using namespace deluge::instruments::classic::types;
 using namespace deluge::instruments::classic::state;
-using namespace deluge::dsp::fixed::pitch_shift;
+using deluge::dsp::ChannelSelect;
 using deluge::instruments::classic::SlotMemory;
 using deluge::instruments::classic::SoundState;
 using deluge::plugin::CodecContext;
@@ -147,7 +146,7 @@ SoundState ring_mod() {
 	SoundState sound;
 	sound.plays.engine = RingModState{
 	    .oscillators = {.slots = {VaState{.pitch = {.tuning = {.transpose = 7}}, .shape = VaShape::Supersaw},
-		                          InputState{.pitch = {}, .channel = InputChannel::Stereo}}}};
+		                          InputState{.pitch = {}, .channels = ChannelSelect::Both}}}};
 	return sound;
 }
 

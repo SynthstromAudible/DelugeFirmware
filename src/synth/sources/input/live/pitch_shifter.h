@@ -33,10 +33,10 @@ namespace deluge::synth {
 /// owner calls @ref destroy and nothing frees the shifter behind it.
 class PitchShifter {
 public:
-	/// @brief [render] Makes the shifter for @p channel at @p phase_increment, in a block of @p inputs' shifters' pool.
+	/// @brief [render] Makes the shifter for @p channels at @p phase_increment, in a block of @p inputs' shifters'
+	/// pool.
 	/// @return false if the pool had no block free, or there is no pool.
-	[[nodiscard]] bool create(dsp::fixed::pitch_shift::InputChannel channel, int32_t phase_increment,
-	                          const LiveInputs& inputs);
+	[[nodiscard]] bool create(dsp::ChannelSelect channels, int32_t phase_increment, const LiveInputs& inputs);
 	/// @brief [render] Ends the shifter, if there is one, and gives its block back to the pool it came from.
 	void destroy();
 	[[nodiscard]] bool exists() const { return block_ != nullptr; }

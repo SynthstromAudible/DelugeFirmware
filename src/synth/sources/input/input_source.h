@@ -42,9 +42,10 @@ class InputSource : public Source {
 	/// The oscillator's histories, which the pitch shifter reads.
 	const LiveInputs* live_inputs_ = nullptr;
 	PitchShifter live_pitch_shifter_{};
-	/// Which input channel this source plays — latched once at note-on (see @ref note_on), so the per-block
-	/// render context need not carry it.
-	dsp::fixed::pitch_shift::InputChannel channel_ = dsp::fixed::pitch_shift::InputChannel::Left;
+	/// Which sides of the live input this source plays: latched once at note-on (see @ref note_on), so the per-block
+	/// render context need not carry it. Both folds to the left side at render time when the host has no stereo
+	/// input.
+	dsp::ChannelSelect channels_ = dsp::ChannelSelect::Left;
 
 public:
 	explicit InputSource(AudioInputPort* in) : in_(in) {}
@@ -66,7 +67,7 @@ public:
 
 private:
 	/// Render one block, *summing* the live input into @p oscBuffer. Channel routing follows the latched
-	/// @ref channel_ (L / R / stereo, with the internal-mic + condense rules); @p phaseIncrement != unity engages
+	/// @ref channels_ (L / R / stereo, with the internal-mic + condense rules); @p phaseIncrement != unity engages
 	/// the pitch-shifter. @p interpolationBufferSize is precomputed by Voice (only used on the pitch-shift arm).
 	/// When @p stereoUnison is set, oscBuffer is an interleaved stereo buffer and this unison part's mono input
 	/// is panned across it with @p amplitudeL / @p amplitudeR (the stereo-unison-spread fix).

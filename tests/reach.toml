@@ -1478,7 +1478,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/dsp/fixed/pitch_shift.cppm" = "all"
 "src/dsp/fixed/pitch_shift/hop_planner.cppm" = "all"
 "src/dsp/fixed/pitch_shift/hop_scheduler.cppm" = "all"
-"src/dsp/fixed/pitch_shift/input_channel.cppm" = "all"
 "src/dsp/fixed/pitch_shift/input_history.cppm" = "all"
 "src/dsp/fixed/pitch_shift/limits.cppm" = "all"
 "src/dsp/fixed/pitch_shift/live_input.cpp" = ["golden-synth"]
@@ -3524,3 +3523,4 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "third_party/clap/clap/process.h" = "all"
 "third_party/clap/clap/version.h" = "all"
 "third_party/printf/printf.h" = { except = ["corpus-guard"] }
+"src/dsp/core/channel_select.cppm" = "all"

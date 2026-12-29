@@ -19,7 +19,6 @@ export module deluge.dsp.fixed.pitch_shift:live_input;
 
 import std.compat;
 import deluge.dsp.core;
-import :input_channel;
 import :input_history;
 
 export namespace deluge::dsp::fixed::pitch_shift {
@@ -53,8 +52,8 @@ class LiveInput {
 public:
 	using History = InputHistory<Frame>;
 
-	/// @brief The input of @p channel: LEFT or RIGHT for a mono input, STEREO for a stereo one.
-	constexpr explicit LiveInput(InputChannel channel) : channel_(channel) {}
+	/// @brief The input of @p channels: Left or Right for a mono input, Both for a stereo one.
+	constexpr explicit LiveInput(ChannelSelect channels) : channels_(channels) {}
 
 	/// @brief Writes this block's @p n frames from @p ring into the history, once per block.
 	/// @param n The block's frames, at least 1.
@@ -62,14 +61,14 @@ public:
 	void ingest(int32_t n, const InputRing& ring);
 
 	[[nodiscard]] constexpr const History& history() const { return history_; }
-	[[nodiscard]] constexpr InputChannel channel() const { return channel_; }
+	[[nodiscard]] constexpr ChannelSelect channels() const { return channels_; }
 	/// @brief The frame clock the last block ingested ended at.
 	[[nodiscard]] constexpr uint32_t ingested_to() const { return ingested_to_; }
 
 private:
 	History history_{};
 	uint32_t ingested_to_ = 0;
-	InputChannel channel_;
+	ChannelSelect channels_;
 };
 
 /// The live history of the left or the right input channel.

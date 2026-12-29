@@ -40,9 +40,9 @@ namespace {
 namespace pw = pitch_shift_workloads;
 namespace ref = deluge::dsp::test::reference_pitch_shift;
 namespace ps = deluge::dsp::fixed::pitch_shift;
+using deluge::dsp::ChannelSelect;
 using deluge::dsp::Q;
 using deluge::dsp::StereoSample;
-using ps::InputChannel;
 
 // The block of @p ring that starts at @p read_pos, at frame clock @p time
 [[nodiscard]] ps::InputRing block_of(const pw::InputRing& ring, const int32_t* read_pos, uint32_t time) {
@@ -62,11 +62,11 @@ template <typename Frame>
 // Ingests @p blocks blocks of @p block_length through LiveInput and the reference buffer alike, comparing everything
 // the history holds after each.
 template <typename Frame>
-bool ingests_as_the_buffer(InputChannel channel, pw::Signal signal, std::size_t block_length, std::size_t blocks) {
+bool ingests_as_the_buffer(ChannelSelect channel, pw::Signal signal, std::size_t block_length, std::size_t blocks) {
 	pw::InputRing ring;
 	auto input = std::make_unique<ps::LiveInput<Frame>>(channel);
 	pw::PooledBuffer<ref::ReferenceInputBuffer> reference(channel);
-	const int channels = channel == InputChannel::Stereo ? 2 : 1;
+	const int channels = channel == ChannelSelect::Both ? 2 : 1;
 	uint32_t time = 0;
 	for (std::size_t b = 0; b < blocks; ++b) {
 		const int32_t* read_pos = ring.write(signal, time, block_length);
@@ -115,16 +115,16 @@ describe input_history("ps::InputHistory and ps::LiveInput", ${
 	it("ingests each channel as the input buffer did, for every block length", _ {
 		for (const std::size_t block : {std::size_t{1}, std::size_t{7}, std::size_t{128}, std::size_t{300}}) {
 			const std::size_t blocks = (3 * ps::kHistoryFrames) / block + 1; // past three laps of the ring
-			expect(ingests_as_the_buffer<Q<31>>(InputChannel::Left, pw::Signal::PERCUSSIVE, block, blocks)).to_be_true();
-			expect(ingests_as_the_buffer<Q<31>>(InputChannel::Right, pw::Signal::SINE, block, blocks)).to_be_true();
-			expect(ingests_as_the_buffer<StereoSample>(InputChannel::Stereo, pw::Signal::PERCUSSIVE, block, blocks))
+			expect(ingests_as_the_buffer<Q<31>>(ChannelSelect::Left, pw::Signal::PERCUSSIVE, block, blocks)).to_be_true();
+			expect(ingests_as_the_buffer<Q<31>>(ChannelSelect::Right, pw::Signal::SINE, block, blocks)).to_be_true();
+			expect(ingests_as_the_buffer<StereoSample>(ChannelSelect::Both, pw::Signal::PERCUSSIVE, block, blocks))
 			    .to_be_true();
 		}
 	});
 
 	it("ingests a block once however many voices ask, and starts over when blocks are missed", _ {
 		pw::InputRing ring;
-		auto input = std::make_unique<ps::MonoLiveInput>(InputChannel::Left);
+		auto input = std::make_unique<ps::MonoLiveInput>(ChannelSelect::Left);
 		const int32_t* first = ring.write(pw::Signal::SAW, 0, 128);
 		input->ingest(128, block_of(ring, first, 0));
 		input->ingest(128, block_of(ring, first, 0));
@@ -144,7 +144,7 @@ describe input_history("ps::InputHistory and ps::LiveInput", ${
 			words[static_cast<std::size_t>(f) * ps::kInputRingFrameWords] = f + 1;
 			words[(static_cast<std::size_t>(f) * ps::kInputRingFrameWords) + 1] = -(f + 1);
 		}
-		ps::MonoLiveInput input{InputChannel::Left};
+		ps::MonoLiveInput input{ChannelSelect::Left};
 		input.ingest(4, {.begin = words.data(),
 		                 .end = words.data() + words.size(),
 		                 .read_pos = words.data() + (6 * ps::kInputRingFrameWords),
