@@ -58,6 +58,8 @@ enum class ModelEdit : uint8_t {
 	              ///< place, or the topology's track list
 	RowRecord,    ///< a note row's record or its notes, which the render reads only as its clip published them
 	              ///< (model::RowPublishing)
+	Settings,     ///< the song's settings record, which the render reads only as the batch published it
+	              ///< (model/song/settings_publication.h)
 };
 
 /// @brief Brackets one structural edit (insert, erase, reorder, reallocate, hand-over) of a model container. The host

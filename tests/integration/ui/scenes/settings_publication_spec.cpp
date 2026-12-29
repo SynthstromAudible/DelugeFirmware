@@ -9,6 +9,7 @@
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
 #include "processing/engines/audio_engine.h"
+#include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/song_settings.h"
 #include "util/render_model_writes.h"
@@ -223,6 +224,16 @@ describe settings_publication_spec_body("the song's settings as a part of the pa
 		deluge::memory::noteRenderBlock(false);
 		expect(std::tuple{model, published, deluge::render_settings_reads() - reads, deluge::render_settings_read_faults() - faults})
 		    .to_equal(std::tuple{played + 1, played, 2u, 0u});
+		pass(song);
+		take(song);
+	});
+
+	it("writes the song's settings without holding the render", _ {
+		Song& song = *fresh().song;
+		const uint32_t held = deluge_model_edits_held();
+		write(song, [](deluge::project::SongSettings& s) { s.samples_per_timer_tick_big += 1024; });
+		expect(deluge_model_edits_held()).to_equal(held);
+		write(song, [](deluge::project::SongSettings& s) { s.samples_per_timer_tick_big -= 1024; });
 		pass(song);
 		take(song);
 	});

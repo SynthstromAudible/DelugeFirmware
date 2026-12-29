@@ -27,6 +27,7 @@
 #include "project/doc_drum.h"
 #include "project/doc_note_row.h"
 #include "project/doc_output.h"
+#include "project/edit_guard.h"
 #include "project/fx_chain.h"
 #include "project/lane_access.h"
 #include "project/mapping_table.h"
@@ -221,7 +222,7 @@ struct MasterChainRecord {
 struct SongSettingsRecord {
 	using Key = std::monostate;
 	using Record = SongSettings;
-	using Noted = NotedRecord<Record>::Noted;
+	using Noted = NotedRecord<Record, ModelEdit::Settings>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version);
 	static Noted on_noted(Song& song, Noted noted);
