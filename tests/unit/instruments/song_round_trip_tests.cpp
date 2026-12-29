@@ -113,8 +113,9 @@ std::vector<std::string> contents(std::string const& owner, ParamManager& manage
 			for (int32_t c = 0; c < cables->numPatchCables; ++c) {
 				PatchCable& cable = cables->patchCables[c];
 				lines.push_back(std::format("{} route {}->{:x} {} {}{}", owner, static_cast<int32_t>(cable.from),
-				                            cable.destinationParamDescriptor.data, static_cast<int32_t>(cable.polarity),
-				                            current(cable.param, saved), nodes(cable.param)));
+				                            cable.destinationParamDescriptor.data,
+				                            static_cast<int32_t>(Polarity{cable.polarity}), current(cable.param, saved),
+				                            nodes(cable.param)));
 			}
 			break;
 		}

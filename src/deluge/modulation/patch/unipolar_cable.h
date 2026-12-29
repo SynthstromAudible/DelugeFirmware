@@ -57,6 +57,11 @@ constexpr int32_t kOne = 1 << 29;
 	return static_cast<int32_t>(total) & ~7;
 }
 
+/// linearBase() with no unipolar cables
+[[gnu::always_inline]] inline int32_t linearBase(int32_t knobContribution) {
+	return std::max<int32_t>(add_saturate(knobContribution, kOne), 0) & ~7;
+}
+
 /// How much to scale a legacy unipolar cable's amount to an exp or hybrid param by: the old effect over the new.
 /// @param doubledCables the param doubles its cables' sum (wave index), which unipolar cables now bypass
 /// @param squaredAmount the cable's amount is squared before use (pitch, delay rate)

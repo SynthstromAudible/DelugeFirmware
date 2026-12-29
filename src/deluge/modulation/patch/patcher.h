@@ -29,7 +29,6 @@ class ParamManagerForTimeline;
 class PatchCableSet;
 struct Destination;
 class ParamManager;
-class PatchCable;
 class ParamRenderValues;
 
 enum Globality {
@@ -81,22 +80,12 @@ private:
 	template <bool kLocks>
 	int32_t presetValue(uint32_t param, Sound& sound, const ParamRenderValues& values) const;
 
-	int32_t combineCablesLinearForRangeParam(Destination const* destination, ParamManager& param_manager);
-	// The caller supplies one render reader so each preset value read stays inline.
 	template <bool kLocks>
-	int32_t combineCablesLinear(Destination const* destination, uint32_t param, Sound& sound,
-	                            ParamManager& param_manager, const ParamRenderValues& values);
+	int32_t unpatchedFinalValue(int32_t param, Sound& sound, const ParamRenderValues& values) const;
 	template <bool kLocks>
-	int32_t combineCablesExp(Destination const* destination, uint32_t param, Sound& sound, ParamManager& param_manager,
-	                         const ParamRenderValues& values);
-	static int32_t cableToLinearParamWithoutRangeAdjustment(int32_t running_total, int32_t source_value,
-	                                                        int32_t cable_strength);
-	static int32_t cableToLinearParam(int32_t running_total, const PatchCable& cable, int32_t source_value,
-	                                  int32_t cable_strength);
-	static int32_t cableToExpParamWithoutRangeAdjustment(int32_t running_total, int32_t source_value,
-	                                                     int32_t cable_strength);
-	static int32_t cableToExpParam(int32_t running_total, const PatchCable& cable, int32_t source_value,
-	                               int32_t cable_strength);
+	void patchParams(Destination const* destination, uint32_t sources_changed, Sound& sound,
+	                 PatchCableSet const& cables, const ParamRenderValues& values);
+	static int32_t finalValue(const Config& config, int32_t param, int32_t combination);
 
 	const Config& config;
 	std::span<int32_t> source_values_;

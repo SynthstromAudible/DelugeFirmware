@@ -23,13 +23,13 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/patch/unipolar_cable.h"
 #include "processing/sound/sound.h"
-#include <etl/vector.h>
+#include <array>
+#include <limits>
 #include <utility>
 
 namespace params = deluge::modulation::params;
 namespace unipolar = deluge::modulation::unipolar;
 
-// If NULL Destination, that means no cables - just the preset value
 template <bool kLocks>
 [[gnu::always_inline]] inline int32_t Patcher::presetValue(uint32_t param, Sound& sound,
                                                            const ParamRenderValues& values) const {
@@ -41,357 +41,257 @@ template <bool kLocks>
 	return sound.getSmoothedPatchedParamValue(static_cast<int32_t>(param), values);
 }
 
+namespace {
+/// The depth of each cable another one controls, worked out just before the params that use it. Shared by every
+/// patcher, so a range Destination is always patched along with the param it leads to. The first is the neutral depth
+/// (kNeutralRangeSlot) and never written.
+std::array<int32_t, kMaxNumPatchCables + 1> range_values = {unipolar::kOne};
+
+[[gnu::always_inline]] inline int32_t sourceForCable(CableRoute route, const int32_t* source_values) {
+	int32_t value = source_values[std::to_underlying(route.source)];
+	if (route.form == SourceForm::AS_STORED) {
+		return value;
+	}
+	if (route.form == SourceForm::BIPOLAR_TO_UNIPOLAR) {
+		return (value / 2) + (std::numeric_limits<int32_t>::max() / 2);
+	}
+	if (route.form == SourceForm::AFTERTOUCH_TO_BIPOLAR) {
+		return (value - (std::numeric_limits<int32_t>::max() / 2)) * 2;
+	}
+	// Normally, unlike other sources, aftertouch goes from 0 to 2147483647. This is because we want it to have no
+	// effect at its negative extreme, which isn't normally what we want. However, when patched to range, we do want
+	// this again, so "transpose" it here.
+	return (value - 1073741824) << 1;
+}
+
+[[gnu::always_inline]] inline int32_t applyRange(int32_t value, CableRoute route) {
+	int32_t small = multiply_32x32_rshift32(value, range_values[route.rangeSlot]);
+	return signed_saturate<32 - 5>(small) << 3; // Not sure if these limits are as wide as they could be...
+}
+
+/// applyRange() for a cable nothing controls the depth of
+[[gnu::always_inline]] inline int32_t applyNeutralRange(int32_t value) {
+	static_assert(unipolar::kOne == 1 << 29);
+	return signed_saturate<32 - 5>(value >> 3) << 3;
+}
+
+/// @param scaled_source the change the cable makes: 536870912 counts as "1"
+[[gnu::always_inline]] inline int32_t multiplyIn(int32_t running_total, int32_t scaled_source) {
+	return lshiftAndSaturate<3>(multiply_32x32_rshift32(running_total, scaled_source + unipolar::kOne));
+}
+
+/// Works out the depth of a cable from the cables controlling it
+[[gnu::always_inline]] inline int32_t combineCablesForRange(Destination const& destination, PatchCableSet const& cables,
+                                                            const int32_t* source_values) {
+	int32_t running_total = unipolar::kOne;
+	for (int32_t c = destination.firstCable; c < destination.endCable; c++) {
+		int32_t source_value = sourceForCable(cables.resolvedRoute(c), source_values);
+		running_total = multiplyIn(running_total, multiply_32x32_rshift32(source_value, cables.resolvedStrength(c)));
+	}
+	return running_total - unipolar::kOne;
+}
+
+/// The bits of a per-cable mask which belong to the Destination's cables
+[[gnu::always_inline]] inline uint32_t cablesIn(uint32_t mask, Destination const& destination) {
+	return (mask >> destination.firstCable) << (32 - (destination.endCable - destination.firstCable));
+}
+
+/// Whether a Destination has only the common kind of cable: not unipolar, and nothing controlling its depth
+[[gnu::always_inline]] inline bool hasOnlyPlainCables(Destination const& destination, PatchCableSet const& cables) {
+	return cablesIn(cables.resolvedAdditiveUnipolar() | cables.resolvedDepthControlled(), destination) == 0;
+}
+
+/// Linear param - combine all cables by multiplying their values (values centred around 1). Inputs effectively range
+/// from "0" to "2". Output (product) clips off at "4". For params before the first hybrid one - "Pan" sits at the end
+/// of the linear params and is the exception to the rule - it doesn't want this multiplying treatment.
+/// @param knob the preset value's contribution
+/// @return ideally between -536870912 and 536870912, but may get up to 1610612736 if the total was "4" because of
+/// multiple patch cables being multiplied together
+[[gnu::always_inline]] inline int32_t combineCablesLinear(Destination const& destination, PatchCableSet const& cables,
+                                                          const int32_t* source_values, int32_t knob, int32_t param) {
+	if (hasOnlyPlainCables(destination, cables)) [[likely]] {
+		int32_t running_total = unipolar::linearBase(knob);
+		for (int32_t c = destination.firstCable; c < destination.endCable; c++) {
+			int32_t source_value = sourceForCable(cables.resolvedRoute(c), source_values);
+			int32_t scaled = multiply_32x32_rshift32(source_value, cables.resolvedStrength(c));
+			running_total = multiplyIn(running_total, applyNeutralRange(scaled));
+		}
+		return running_total - unipolar::kOne;
+	}
+
+	// Unipolar cables add to the knob a fraction of its whole range
+	int32_t unipolar_sum = 0;
+	const uint32_t unipolar_cables = cables.resolvedAdditiveUnipolar();
+	const bool any_unipolar = cablesIn(unipolar_cables, destination) != 0;
+	if (any_unipolar) {
+		for (int32_t c = destination.firstCable; c < destination.endCable; c++) {
+			if (((unipolar_cables >> c) & 1) == 0) {
+				continue;
+			}
+			CableRoute route = cables.resolvedRoute(c);
+			unipolar_sum = add_saturate(
+			    unipolar_sum, unipolar::offset(sourceForCable(route, source_values), cables.resolvedStrength(c),
+			                                   range_values[route.rangeSlot], paramRanges[param]));
+		}
+	}
+	int32_t running_total = unipolar::linearBase(knob, unipolar_sum);
+
+	// Then each bipolar cable multiplies in
+	for (int32_t c = destination.firstCable; c < destination.endCable; c++) {
+		if (any_unipolar && ((unipolar_cables >> c) & 1) != 0) {
+			continue;
+		}
+		CableRoute route = cables.resolvedRoute(c);
+		int32_t scaled = multiply_32x32_rshift32(sourceForCable(route, source_values), cables.resolvedStrength(c));
+		running_total = multiplyIn(running_total, applyRange(scaled, route));
+	}
+	return running_total - unipolar::kOne;
+}
+
+/// Exp param - combine all cables by adding their values (centred around 0). For params from the first hybrid one on.
+/// Totals saturate rather than wrap: wrapping would flip a param at one extreme of its range straight to the other
+/// (e.g. cutoff fully closed to fully open) mid-note.
+[[gnu::always_inline]] inline int32_t combineCablesExp(Destination const& destination, PatchCableSet const& cables,
+                                                       const int32_t* source_values, int32_t knob, int32_t param) {
+	int32_t running_total = 0;
+	int32_t unipolar_sum = 0;
+	const uint32_t unipolar_cables = cables.resolvedAdditiveUnipolar();
+	const bool plain = hasOnlyPlainCables(destination, cables);
+	const bool squared = hasSquaredCableStrength(param);
+	for (int32_t c = destination.firstCable; c < destination.endCable; c++) {
+		CableRoute route = cables.resolvedRoute(c);
+		int32_t source_value = sourceForCable(route, source_values);
+		int32_t strength = cables.resolvedStrength(c);
+		if (squared) {
+			strength = squaredCableStrength(strength, param, route.source);
+		}
+		if (plain) [[likely]] {
+			running_total =
+			    add_saturate(running_total, applyNeutralRange(multiply_32x32_rshift32(source_value, strength)));
+			continue;
+		}
+		// Unipolar cables add a fraction of the knob's whole range; bipolar ones add at a fixed scale
+		if (((unipolar_cables >> c) & 1) != 0) {
+			unipolar_sum =
+			    add_saturate(unipolar_sum, unipolar::offset(source_value, strength, range_values[route.rangeSlot],
+			                                                paramRanges[param]));
+		}
+		else {
+			running_total =
+			    add_saturate(running_total, applyRange(multiply_32x32_rshift32(source_value, strength), route));
+		}
+	}
+
+	// Hack for wave index params - make the patching (but not the preset value) stretch twice as far, to allow the
+	// opposite end to be reached even if the user's preset value is all the way to one end. These params are
+	// "hybrid" ones, and probably in a perfect world I would have made the other ones behave the same way. But I
+	// can't break users' songs. Unipolar cables already reach the whole range, so they skip it.
+	if (param == params::LOCAL_OSC_A_WAVE_INDEX || param == params::LOCAL_OSC_B_WAVE_INDEX) {
+		running_total = lshiftAndSaturate<1>(running_total);
+	}
+	return add_saturate(add_saturate(running_total, unipolar_sum), knob);
+}
+
+/// Work out the depths of the cables that others control, for the sources that changed.
+/// @return the first Destination that's a param
+[[gnu::always_inline]] inline Destination const* patchRanges(Destination const* destination,
+                                                             PatchCableSet const& cables, const int32_t* source_values,
+                                                             uint32_t sources_changed) {
+	for (int32_t slot = kNeutralRangeSlot + 1; destination->destinationParamDescriptor.data < 0xFFFFFF00;
+	     destination++, slot++) {
+		if ((destination->sources & sources_changed) != 0) {
+			range_values[slot] = getFinalParameterValueLinear(
+			    unipolar::kOne, combineCablesForRange(*destination, cables, source_values));
+		}
+	}
+	return destination;
+}
+} // namespace
+
+/// Turn a param's combined cables into its final value
+[[gnu::always_inline]] inline int32_t Patcher::finalValue(const Config& config, int32_t param, int32_t combination) {
+	const int32_t neutral = paramNeutralValues[param];
+	if (param < config.firstHybridParam) {
+		return (param < config.firstNonVolumeParam) ? getFinalParameterValueVolume(neutral, combination)
+		                                            : getFinalParameterValueLinear(neutral, combination);
+	}
+	return (param < config.firstExpParam) ? getFinalParameterValueHybrid(neutral, combination)
+	                                      : getFinalParameterValueExpWithDumbEnvelopeHack(neutral, combination, param);
+}
+
+/// Patch every param Destination, from the first given, with a source that changed
+template <bool kLocks>
+[[gnu::always_inline]] inline void Patcher::patchParams(Destination const* destination, uint32_t sources_changed,
+                                                        Sound& sound, PatchCableSet const& cables,
+                                                        const ParamRenderValues& values) {
+	const int32_t* source_values = source_values_.data();
+	const Config config = this->config; // A copy, which storing the values can't change
+	int32_t* final_values = param_final_values_.data() - config.firstParam;
+	for (; destination->sources != 0; destination++) {
+		if ((destination->sources & sources_changed) == 0) {
+			continue;
+		}
+		const int32_t param = destination->destinationParamDescriptor.getJustTheParam();
+		const int32_t knob = multiply_32x32_rshift32(presetValue<kLocks>(param, sound, values), paramRanges[param]);
+		const int32_t combination = (param < config.firstHybridParam)
+		                                ? combineCablesLinear(*destination, cables, source_values, knob, param)
+		                                : combineCablesExp(*destination, cables, source_values, knob, param);
+		final_values[param] = finalValue(config, param, combination);
+	}
+}
+
+/// The value of a param with no cables
+template <bool kLocks>
+[[gnu::always_inline]] inline int32_t Patcher::unpatchedFinalValue(int32_t param, Sound& sound,
+                                                                   const ParamRenderValues& values) const {
+	const int32_t knob = multiply_32x32_rshift32(presetValue<kLocks>(param, sound, values), paramRanges[param]);
+	return finalValue(config, param,
+	                  (param < config.firstHybridParam) ? unipolar::linearBase(knob) - unipolar::kOne : knob);
+}
+
 template <bool kLocks>
 void Patcher::recalculateFinalValueForParamWithNoCablesImpl(int32_t p, Sound& sound,
                                                             ParamManagerForTimeline& param_manager) {
-	const ParamRenderValues values = param_manager.patchedRenderValues();
-	int32_t cable_combination = (p < config.firstHybridParam)
-	                                ? combineCablesLinear<kLocks>(nullptr, p, sound, param_manager, values)
-	                                : combineCablesExp<kLocks>(nullptr, p, sound, param_manager, values);
-
-	int32_t final_value = 0;
-	int32_t param_neutral_value = paramNeutralValues[p];
-
-	if (p < config.firstHybridParam) {
-		if (p < config.firstNonVolumeParam) {
-			final_value = getFinalParameterValueVolume(param_neutral_value, cable_combination);
-		}
-		else {
-			final_value = getFinalParameterValueLinear(param_neutral_value, cable_combination);
-		}
-	}
-	else {
-		if (p < config.firstExpParam) {
-			final_value = getFinalParameterValueHybrid(param_neutral_value, cable_combination); // Hybrid - add
-		}
-		else {
-			final_value = getFinalParameterValueExpWithDumbEnvelopeHack(param_neutral_value, cable_combination, p);
-		}
-	}
-
-	param_final_values_[p - config.firstParam] = final_value;
+	param_final_values_[p - config.firstParam] =
+	    unpatchedFinalValue<kLocks>(p, sound, param_manager.patchedRenderValues());
 }
 
-int32_t rangeFinalValues[kMaxNumPatchCables]; // TODO: storing these in permanent memory per voice could save a tiny bit
-                                              // of time... actually so minor though, maybe not worth it.
-
 // You may as well check sourcesChanged before calling this.
-
 template <bool kLocks>
-void Patcher::performPatchingImpl(uint32_t sourcesChanged, Sound& sound, ParamManagerForTimeline& param_manager) {
-
-	PatchCableSet& patch_cable_set = *param_manager.getPatchCableSet();
-	int32_t globality = config.globality;
-	Destination* destination = patch_cable_set.destinations[globality];
+void Patcher::performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager) {
+	PatchCableSet const& cables = *param_manager.getPatchCableSet();
+	Destination const* destination = cables.destinations[config.globality];
 	if (destination == nullptr) {
 		return;
 	}
-
-	sourcesChanged &= patch_cable_set.sourcesPatchedToAnything[globality];
-	if (sourcesChanged == 0u) {
+	sources_changed &= cables.sourcesPatchedToAnything[config.globality];
+	if (sources_changed == 0) {
 		return;
 	}
 
-	// First, "range" Destinations
-	for (int32_t i = 0; destination->destinationParamDescriptor.data < (uint32_t)0xFFFFFF00; destination++, i++) {
-		if (!(destination->sources & sourcesChanged)) {
-			continue; // And don't increment i.
-		}
-
-		int32_t cables_combination = combineCablesLinearForRangeParam(destination, param_manager);
-		rangeFinalValues[i] = getFinalParameterValueLinear(536870912, cables_combination);
-	}
-
-	const ParamRenderValues values = param_manager.patchedRenderValues();
-
-	// param_id, cable_combo
-	etl::vector<std::pair<int32_t, int32_t>, params::kNumParams> cable_combos;
-
-	// Now normal, actual params/destinations
-	for (; destination->destinationParamDescriptor.data < (config.firstHybridParam | 0xFFFFFF00); destination++) {
-		if ((destination->sources & sourcesChanged) == 0u) {
-			continue;
-		}
-
-		int32_t param = destination->destinationParamDescriptor.getJustTheParam();
-		cable_combos.push_back({param, combineCablesLinear<kLocks>(destination, param, sound, param_manager, values)});
-	}
-
-	for (; destination->sources != 0u; destination++) {
-		if ((destination->sources & sourcesChanged) == 0u) {
-			continue;
-		}
-
-		int32_t param = destination->destinationParamDescriptor.getJustTheParam();
-		cable_combos.push_back({param, combineCablesExp<kLocks>(destination, param, sound, param_manager, values)});
-	}
-
-	// Already in param_id order: PatchCableSet::setupPatching() sorts the Destinations by descriptor, and a plain
-	// param's descriptor is 0xFFFFFF00 | param, so the loops below can walk it in one pass
-
-	auto* iterator = cable_combos.begin();
-
-	// Now, turn those cableCombinations into paramFinalValues.
-	// Volume params
-	for (; iterator < cable_combos.end() && iterator->first < config.firstNonVolumeParam; iterator++) {
-		auto [param, combo] = *iterator;
-		param_final_values_[param - config.firstParam] = getFinalParameterValueVolume(paramNeutralValues[param], combo);
-	}
-
-	// Linear params
-	for (; iterator < cable_combos.end() && iterator->first < config.firstHybridParam; iterator++) {
-		auto [param, cable_combo] = *iterator;
-		param_final_values_[param - config.firstParam] =
-		    getFinalParameterValueLinear(paramNeutralValues[param], cable_combo);
-	}
-
-	// Hybrid params
-	for (; iterator < cable_combos.end() && iterator->first < config.firstExpParam; iterator++) {
-		auto [param, cable_combo] = *iterator;
-		param_final_values_[param - config.firstParam] =
-		    getFinalParameterValueHybrid(paramNeutralValues[param], cable_combo);
-	}
-
-	// Exp params
-	for (; iterator < cable_combos.end() && iterator->first < config.endParams; iterator++) {
-		auto [param, cable_combo] = *iterator;
-		param_final_values_[param - config.firstParam] =
-		    getFinalParameterValueExpWithDumbEnvelopeHack(paramNeutralValues[param], cable_combo, param);
-	}
-}
-
-int32_t Patcher::cableToLinearParamWithoutRangeAdjustment(int32_t running_total, int32_t source_value,
-                                                          int32_t cable_strength) {
-	int32_t scaled_source = multiply_32x32_rshift32(source_value, cable_strength);
-
-	// 0 to 1073741824; 536870912 counts as "1" for next multiplication
-	int32_t made_positive = (scaled_source + 536870912);
-	int32_t pre_limits = multiply_32x32_rshift32(running_total, made_positive);
-	return lshiftAndSaturate<3>(pre_limits);
-}
-
-int32_t Patcher::cableToLinearParam(int32_t running_total, const PatchCable& patch_cable, int32_t source_value,
-                                    int32_t cable_strength) {
-	int32_t scaled_source = multiply_32x32_rshift32(source_value, cable_strength);
-	scaled_source = patch_cable.applyRangeAdjustment(scaled_source);
-
-	// 0 to 1073741824; 536870912 counts as "1" for next multiplication
-	int32_t made_positive = (scaled_source + 536870912);
-	int32_t pre_limits = multiply_32x32_rshift32(running_total, made_positive);
-	return lshiftAndSaturate<3>(pre_limits);
-}
-
-// Exp param cable combinations saturate rather than wrap: wrapping would flip a param at one extreme of its range
-// straight to the other (e.g. cutoff fully closed to fully open) mid-note.
-int32_t Patcher::cableToExpParamWithoutRangeAdjustment(int32_t running_total, int32_t source_value,
-                                                       int32_t cable_strength) {
-	return add_saturate(running_total, multiply_32x32_rshift32(source_value, cable_strength));
-}
-
-int32_t Patcher::cableToExpParam(int32_t running_total, const PatchCable& patch_cable, int32_t source_value,
-                                 int32_t cable_strength) {
-	int32_t scaled_source = multiply_32x32_rshift32(source_value, cable_strength);
-	return add_saturate(running_total, patch_cable.applyRangeAdjustment(scaled_source));
-}
-
-[[gnu::always_inline]] inline int32_t Patcher::combineCablesLinearForRangeParam(const Destination* destination,
-                                                                                ParamManager& param_manager) {
-	int32_t running_total = 536870912; // 536870912 means "1". runningTotalCombination will not be allowed
-	                                   // to get bigger than 2147483647, which means "4".
-
-	PatchCableSet& patch_cable_set = *param_manager.getPatchCableSet();
-
-	// For each patch cable affecting the range of this cable (got that?)
-	for (int32_t cable = destination->firstCable; cable < destination->endCable; cable++) {
-		PatchCable& patch_cable = patch_cable_set.patchCables[cable];
-		PatchSource source = patch_cable.from;
-		int32_t source_value = source_values_[std::to_underlying(source)];
-
-		// Special exception: If we're patching aftertouch to range. Normally, unlike other sources, aftertouch goes
-		// from 0 to 2147483647. This is because we want it to have no effect at its negative extreme, which isn't
-		// normally what we want. However, when patched to range, we do want this again, so "transpose" it here.
-		if (source == PatchSource::AFTERTOUCH) {
-			source_value = (source_value - 1073741824) << 1;
-		}
-		else {
-			source_value = patch_cable.toPolarity(source_value);
-		}
-
-		int32_t cable_strength = patch_cable_set.getStrengthForRender(cable);
-		running_total = cableToLinearParamWithoutRangeAdjustment(running_total, source_value, cable_strength);
-	}
-
-	return running_total - 536870912;
-	// return value is ideally between -536870912 and 536870912, but may get up to 1610612736 if the result above was
-	// "4" because of multiple patch cables being multiplied together
-}
-
-// Linear param - combine all cables by multiplying their values (values centred around 1). Inputs effectively range
-// from "0" to "2". Output (product) clips off at "4". Call this if (p < getFirstHybridParam()) - "Pan" sits at the end
-// of the linear params and is the exception to the rule - it doesn't want this multiplying treatment
-template <bool kLocks>
-[[gnu::always_inline]] inline int32_t Patcher::combineCablesLinear(const Destination* destination, uint32_t p,
-                                                                   Sound& sound, ParamManager& param_manager,
-                                                                   const ParamRenderValues& values) {
-	int32_t running_total = 536870912; // 536870912 means "1". runningTotalCombination will not be allowed
-	                                   // to get bigger than 2147483647, which means "4".
-
-	PatchCableSet& patch_cable_set = *param_manager.getPatchCableSet();
-
-	// The "preset value", plus unipolar cables, which add to it a fraction of the knob's whole range
-	int32_t knob = multiply_32x32_rshift32(presetValue<kLocks>(p, sound, values), paramRanges[p]);
-	int32_t unipolar_sum = 0;
-	if (destination != nullptr) {
-		for (int32_t cable = destination->firstCable; cable < destination->endCable; cable++) {
-			PatchCable& patch_cable = patch_cable_set.patchCables[cable];
-			if (!patch_cable.isAdditiveUnipolar()) {
-				continue;
-			}
-			int32_t source_value = patch_cable.toPolarity(source_values_[std::to_underlying(patch_cable.from)]);
-			unipolar_sum =
-			    add_saturate(unipolar_sum, unipolar::offset(source_value, patch_cable_set.getStrengthForRender(cable),
-			                                                *patch_cable.rangeAdjustmentPointer, paramRanges[p]));
-		}
-	}
-	running_total = unipolar::linearBase(knob, unipolar_sum);
-
-	if (destination != nullptr) {
-		// Then each bipolar cable multiplies in
-		for (int32_t cable = destination->firstCable; cable < destination->endCable; cable++) {
-			PatchCable& patch_cable = patch_cable_set.patchCables[cable];
-			if (patch_cable.isAdditiveUnipolar()) {
-				continue;
-			}
-			PatchSource source = patch_cable.from;
-			int32_t source_value = source_values_[std::to_underlying(source)];
-			source_value = patch_cable.toPolarity(source_value);
-			int32_t cable_strength = patch_cable_set.getStrengthForRender(cable);
-			running_total = cableToLinearParam(running_total, patch_cable, source_value, cable_strength);
-		}
-	}
-
-	return running_total - 536870912;
-	// return value is ideally between -536870912 and 536870912, but may get up to 1610612736 if the result above was
-	// "4" because of multiple patch cables being multiplied together
-}
-
-// Exp param - combine all cables by adding their values (centred around 0)
-// Call this if (p >= getFirstHybridParam())
-template <bool kLocks>
-[[gnu::always_inline]] inline int32_t Patcher::combineCablesExp(const Destination* destination, uint32_t param,
-                                                                Sound& sound, ParamManager& param_manager,
-                                                                const ParamRenderValues& values) {
-
-	int32_t running_total = 0;
-
-	PatchCableSet& patch_cable_set = *param_manager.getPatchCableSet();
-
-	if (destination != nullptr) {
-		// Unipolar cables add a fraction of the knob's whole range; bipolar ones add at a fixed scale
-		int32_t unipolar_sum = 0;
-		for (int32_t c = destination->firstCable; c < destination->endCable; c++) {
-			PatchCable& patch_cable = patch_cable_set.patchCables[c];
-			int32_t source_value = source_values_[std::to_underlying(patch_cable.from)];
-			source_value = patch_cable.toPolarity(source_value);
-			int32_t cable_strength = patch_cable_set.getModifiedPatchCableAmount(c, param);
-			if (patch_cable.isAdditiveUnipolar()) {
-				unipolar_sum = add_saturate(unipolar_sum,
-				                            unipolar::offset(source_value, cable_strength,
-				                                             *patch_cable.rangeAdjustmentPointer, paramRanges[param]));
-			}
-			else {
-				running_total = cableToExpParam(running_total, patch_cable, source_value, cable_strength);
-			}
-		}
-
-		// Hack for wave index params - make the patching (but not the preset value) stretch twice as far, to allow the
-		// opposite end to be reached even if the user's preset value is all the way to one end. These params are
-		// "hybrid" ones, and probably in a perfect world I would have made the other ones behave the same way. But I
-		// can't break users' songs. Unipolar cables already reach the whole range, so they skip it.
-		if (param == params::LOCAL_OSC_A_WAVE_INDEX || param == params::LOCAL_OSC_B_WAVE_INDEX) {
-			running_total = lshiftAndSaturate<1>(running_total);
-		}
-		running_total = add_saturate(running_total, unipolar_sum);
-	}
-
-	// Do the "preset value" (which we treat like a "cable" here)
-	running_total = cableToExpParamWithoutRangeAdjustment(running_total, presetValue<kLocks>(param, sound, values),
-	                                                      paramRanges[param]);
-
-	return running_total;
+	cables.resolveForRender();
+	destination = patchRanges(destination, cables, source_values_.data(), sources_changed);
+	patchParams<kLocks>(destination, sources_changed, sound, cables, param_manager.patchedRenderValues());
 }
 
 // NOTE: parameter preset values can't be bigger than 536870912, otherwise overflowing will occur
 
 template <bool kLocks>
 void Patcher::performInitialPatchingImpl(Sound& sound, ParamManager& param_manager) {
-	// In this function, we are sneaky and write the "cable combination" working value in to paramFinalValues, before
-	// going back over that array with the final step. This saves memory. Didn't seem to have a real effect on speed.
-
-	// The contents of this bit could be optimized further by doing even more passes, splitting up e.g.
-	// combineCablesLinear into iterations, which sometimes could be done on all params at once. Or, could just
-	// pre-compute and copy "final values" for where there's no patching
-
 	const ParamRenderValues values = param_manager.patchedRenderValues();
 
-	// First for the params whose cables get multiplied, we go do them all as if they have no patching, and then for
-	// the few which do, we overwrite those values
-	for (int32_t p = config.firstParam; p < config.firstHybridParam; p++) {
-		param_final_values_[p - config.firstParam] =
-		    combineCablesLinear<kLocks>(nullptr, p, sound, param_manager, values);
+	// Every param as if it had no patching, and then the few which do overwrite those values
+	for (int32_t p = config.firstParam; p < config.endParams; p++) {
+		param_final_values_[p - config.firstParam] = unpatchedFinalValue<kLocks>(p, sound, values);
 	}
 
-	// And now we do the same for params whose cables get added
-	for (int32_t p = config.firstHybridParam; p < config.endParams; p++) {
-		param_final_values_[p - config.firstParam] = combineCablesExp<kLocks>(nullptr, p, sound, param_manager, values);
-	}
-
-	Destination* destination = param_manager.getPatchCableSet()->destinations[config.globality];
+	PatchCableSet const& cables = *param_manager.getPatchCableSet();
+	Destination const* destination = cables.destinations[config.globality];
 	if (destination != nullptr) {
-
-		// First, "range" Destinations
-		for (int32_t i = 0; destination->destinationParamDescriptor.data < (uint32_t)0xFFFFFF00; destination++, i++) {
-			int32_t cables_combination = combineCablesLinearForRangeParam(destination, param_manager);
-
-			rangeFinalValues[i] = getFinalParameterValueLinear(536870912, cables_combination);
-		}
-
-		// Now, regular Destinations going directly to a param
-		for (; destination->destinationParamDescriptor.data < (config.firstHybridParam | 0xFFFFFF00); destination++) {
-			int32_t p = destination->destinationParamDescriptor.getJustTheParam();
-			param_final_values_[p - config.firstParam] =
-			    combineCablesLinear<kLocks>(destination, p, sound, param_manager, values);
-		}
-		for (; destination->sources; destination++) {
-			int32_t p = destination->destinationParamDescriptor.getJustTheParam();
-			param_final_values_[p - config.firstParam] =
-			    combineCablesExp<kLocks>(destination, p, sound, param_manager, values);
-		}
-	}
-
-	// And now convert those "cable combinations" into "final values".
-	// Volume params
-	for (int32_t param = config.firstParam; param < config.firstNonVolumeParam; param++) {
-		param_final_values_[param - config.firstParam] =
-		    getFinalParameterValueVolume(paramNeutralValues[param], param_final_values_[param - config.firstParam]);
-	}
-
-	// Linear params
-	for (int32_t param = config.firstNonVolumeParam; param < config.firstHybridParam; param++) {
-		param_final_values_[param - config.firstParam] =
-		    getFinalParameterValueLinear(paramNeutralValues[param], param_final_values_[param - config.firstParam]);
-	}
-
-	// Hybrid params
-	for (int32_t param = config.firstHybridParam; param < config.firstExpParam; param++) {
-		param_final_values_[param - config.firstParam] =
-		    getFinalParameterValueHybrid(paramNeutralValues[param], param_final_values_[param - config.firstParam]);
-	}
-
-	// Exp params
-	for (int32_t param = config.firstExpParam; param < config.endParams; param++) {
-		param_final_values_[param - config.firstParam] = getFinalParameterValueExpWithDumbEnvelopeHack(
-		    paramNeutralValues[param], param_final_values_[param - config.firstParam], param);
+		constexpr uint32_t kAllSources = 0xFFFFFFFF;
+		cables.resolveForRender();
+		destination = patchRanges(destination, cables, source_values_.data(), kAllSources);
+		patchParams<kLocks>(destination, kAllSources, sound, cables, values);
 	}
 }
 

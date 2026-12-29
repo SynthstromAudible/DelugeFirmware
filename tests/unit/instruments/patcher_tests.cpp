@@ -1,0 +1,286 @@
+// Patching against a plain version of its maths: every param worked out from its cables one at a time, straight from
+// the PatchCables. The patcher itself reads routes and strengths the PatchCableSet resolves ahead, and only patches the
+// params whose sources changed, which has to come to the same values to the bit.
+#include "CppUTest/TestHarness.h"
+#include "instruments.h"
+#include "model/voice/voice.h"
+#include "modulation/patch/unipolar_cable.h"
+#include "util/functions.h"
+#include "util/lookuptables/lookuptables.h"
+#include <array>
+#include <limits>
+#include <random>
+#include <vector>
+
+namespace {
+namespace unipolar = deluge::modulation::unipolar;
+constexpr int32_t kMax = std::numeric_limits<int32_t>::max();
+constexpr int32_t kMin = std::numeric_limits<int32_t>::min();
+constexpr int32_t kOne = 536870912;
+
+// getExp() as it was first written, along with the interpolateTable() it used
+int32_t plainExp(int32_t preset, int32_t adjustment) {
+	int32_t magnitude = (adjustment >> 26) + 2;
+	int32_t position = (adjustment >> 18) & 255;
+	int32_t strength2 = (adjustment >> 3) & 32767;
+	int32_t strength1 = 32768 - strength2;
+	int32_t interpolated = expTableSmall[position] * strength1 + expTableSmall[position + 1] * strength2;
+	int32_t fine = multiply_32x32_rshift32(preset, interpolated);
+	if (magnitude > 20) {
+		return static_cast<int32_t>(std::clamp<int64_t>(int64_t{fine} << std::min<int32_t>(magnitude, 32), kMin, kMax));
+	}
+	return increaseMagnitudeAndSaturate(fine, magnitude);
+}
+
+int32_t plainSource(PatchCable const& cable, int32_t value) {
+	if (cable.from == PatchSource::AFTERTOUCH) {
+		return cable.polarity != Polarity::BIPOLAR ? value : (value - (kMax / 2)) * 2;
+	}
+	if (cable.from == PatchSource::Y || cable.polarity == Polarity::BIPOLAR) {
+		return value;
+	}
+	return (value / 2) + (kMax / 2);
+}
+
+// The strength of a cable to a param, squared for some of them
+int32_t plainStrength(PatchCable const& cable, int32_t p) {
+	int32_t amount = cable.getValue();
+	switch (p) {
+	case params::LOCAL_PITCH_ADJUST:
+	case params::LOCAL_OSC_A_PITCH_ADJUST:
+	case params::LOCAL_OSC_B_PITCH_ADJUST:
+	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
+	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
+	case params::GLOBAL_DELAY_RATE:
+		break;
+	default:
+		return amount;
+	}
+	int32_t squared = (amount >> 15) * (amount >> 16);
+	squared = amount < 0 ? -squared : squared;
+	if (p != params::LOCAL_PITCH_ADJUST) {
+		return squared;
+	}
+	return multiply_32x32_rshift32_rounded(squared, cable.from == PatchSource::VELOCITY ? 1431655765 : 1518500250) << 1;
+}
+
+struct PlainPatcher {
+	PatchCableSet& cables;
+	ParamManager& params;
+	std::span<const int32_t> sources;
+
+	// The depth of a cable from the cables controlling it, or neutral
+	int32_t depth(PatchCable const& controlled) const {
+		ParamDescriptor descriptor = controlled.destinationParamDescriptor;
+		descriptor.addSource(controlled.from);
+		int32_t total = kOne;
+		for (int32_t c = 0; c < cables.numUsablePatchCables; c++) {
+			PatchCable const& cable = cables.patchCables[c];
+			if (cable.destinationParamDescriptor != descriptor) {
+				continue;
+			}
+			int32_t source = sources[util::to_underlying(cable.from)];
+			source = cable.from == PatchSource::AFTERTOUCH ? (source - 1073741824) << 1 : plainSource(cable, source);
+			int32_t scaled = multiply_32x32_rshift32(source, cable.getValue());
+			total = lshiftAndSaturate<3>(multiply_32x32_rshift32(total, scaled + kOne));
+		}
+		return getFinalParameterValueLinear(kOne, total - kOne);
+	}
+
+	int32_t finalValue(int32_t p, bool linear, bool volume, bool hybrid) const {
+		ParamDescriptor descriptor;
+		descriptor.setToHaveParamOnly(p);
+		const int32_t knob = multiply_32x32_rshift32(params.getPatchedValueForRender(p), paramRanges[p]);
+		int32_t unipolar_sum = 0;
+		auto for_each = [&](bool additive, auto&& visit) {
+			for (int32_t c = 0; c < cables.numUsablePatchCables; c++) {
+				PatchCable const& cable = cables.patchCables[c];
+				if (cable.destinationParamDescriptor == descriptor && cable.isAdditiveUnipolar() == additive) {
+					visit(cable, plainSource(cable, sources[util::to_underlying(cable.from)]), plainStrength(cable, p));
+				}
+			}
+		};
+		auto ranged = [&](PatchCable const& cable, int32_t scaled) {
+			return signed_saturate<32 - 5>(multiply_32x32_rshift32(scaled, depth(cable))) << 3;
+		};
+		for_each(true, [&](PatchCable const& cable, int32_t source, int32_t strength) {
+			unipolar_sum = add_saturate(unipolar_sum, unipolar::offset(source, strength, depth(cable), paramRanges[p]));
+		});
+		if (linear) {
+			int32_t total = unipolar::linearBase(knob, unipolar_sum);
+			for_each(false, [&](PatchCable const& cable, int32_t source, int32_t strength) {
+				int32_t scaled = ranged(cable, multiply_32x32_rshift32(source, strength));
+				total = lshiftAndSaturate<3>(multiply_32x32_rshift32(total, scaled + kOne));
+			});
+			return volume ? getFinalParameterValueVolume(paramNeutralValues[p], total - kOne)
+			              : getFinalParameterValueLinear(paramNeutralValues[p], total - kOne);
+		}
+		int32_t total = 0;
+		for_each(false, [&](PatchCable const& cable, int32_t source, int32_t strength) {
+			total = add_saturate(total, ranged(cable, multiply_32x32_rshift32(source, strength)));
+		});
+		if (p == params::LOCAL_OSC_A_WAVE_INDEX || p == params::LOCAL_OSC_B_WAVE_INDEX) {
+			total = lshiftAndSaturate<1>(total);
+		}
+		total = add_saturate(add_saturate(total, unipolar_sum), knob);
+		if (hybrid) {
+			return getFinalParameterValueHybrid(paramNeutralValues[p], total);
+		}
+		if (p >= params::LOCAL_ENV_0_DECAY && p <= params::LOCAL_ENV_3_RELEASE) {
+			return multiply_32x32_rshift32(paramNeutralValues[p], lookupReleaseRate(total));
+		}
+		bool attack = p >= params::LOCAL_ENV_0_ATTACK && p <= params::LOCAL_ENV_3_ATTACK;
+		return plainExp(paramNeutralValues[p], attack ? -total : total);
+	}
+
+	int32_t finalValue(int32_t p) const {
+		if (p < params::FIRST_GLOBAL) {
+			return finalValue(p, p < params::FIRST_LOCAL__HYBRID, p < params::FIRST_LOCAL_NON_VOLUME,
+			                  p < params::FIRST_LOCAL_EXP);
+		}
+		return finalValue(p, p < params::FIRST_GLOBAL_HYBRID, p < params::FIRST_GLOBAL_NON_VOLUME,
+		                  p < params::FIRST_GLOBAL_EXP);
+	}
+};
+
+class Random {
+public:
+	int32_t below(int32_t n) { return static_cast<int32_t>(engine_() % static_cast<uint32_t>(n)); }
+	// Any value, often an extreme
+	int32_t value() {
+		constexpr std::array<int32_t, 6> kExtremes = {kMin, kMax, 0, kMin + 1, -1, 1};
+		return below(5) == 0 ? kExtremes.at(below(6)) : static_cast<int32_t>(engine_());
+	}
+	int32_t strength() {
+		constexpr std::array<int32_t, 3> kExtremes = {-1073741824, 1073741824, 0};
+		int32_t scale = below(4);
+		return below(6) == 0 ? kExtremes.at(below(3)) : (value() >> 1) >> (scale * 3);
+	}
+	Polarity polarity() {
+		constexpr std::array<Polarity, 3> kAll = {Polarity::BIPOLAR, Polarity::UNIPOLAR, Polarity::UNIPOLAR_LEGACY};
+		return kAll.at(below(3));
+	}
+	PatchSource source() { return static_cast<PatchSource>(below(kNumPatchSources)); }
+
+private:
+	std::mt19937 engine_{20261226};
+};
+} // namespace
+
+TEST_GROUP(PatcherTests){};
+
+TEST(PatcherTests, ExpMatchesThePlainVersion) {
+	Random random;
+	for (int32_t i = 0; i < 2000000; i++) {
+		int32_t preset = random.value();
+		int32_t adjustment = random.value();
+		LONGS_EQUAL(plainExp(preset, adjustment), getExp(preset, adjustment));
+	}
+}
+
+TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
+	Instruments world;
+	Random random;
+	Sound& sound = *world.synth;
+	ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+	PatchCableSet& cables = *manager.getPatchCableSet();
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack =
+	    world.stack(memory)->addTimelineCounter(world.synth_clip)->addOtherTwoThingsButNoNoteRow(world.synth, &manager);
+	auto* voice = create<Voice>(sound);
+	int32_t checked = 0;
+	int32_t patched = 0;
+	int32_t ranged = 0;
+	int32_t unipolar_cables = 0;
+
+	auto check = [&]() {
+		PlainPatcher local{cables, manager, voice->sourceValues};
+		for (int32_t p = 0; p < params::FIRST_GLOBAL; p++) {
+			LONGS_EQUAL(local.finalValue(p), voice->paramFinalValues[p]);
+			checked++;
+		}
+		PlainPatcher global{cables, manager, sound.globalSourceValues};
+		for (int32_t p = params::FIRST_GLOBAL; p < params::kNumParams; p++) {
+			LONGS_EQUAL(global.finalValue(p), sound.paramFinalValues[p - params::FIRST_GLOBAL]);
+			checked++;
+		}
+	};
+
+	for (int32_t patch = 0; patch < 300; patch++) {
+		cables.numPatchCables = 0;
+		const int32_t count = 1 + random.below(kMaxNumPatchCables);
+		// Few destinations, so many cables share one
+		const int32_t num_params = 1 + random.below(params::kNumParams);
+		while (cables.numPatchCables < count) {
+			PatchCable& cable = cables.patchCables[cables.numPatchCables];
+			ParamDescriptor destination;
+			destination.setToHaveParamOnly(random.below(num_params));
+			PatchSource from = random.source();
+			if (cables.numPatchCables > 0 && random.below(4) == 0) {
+				// Control the depth of a cable that goes to a param
+				PatchCable const& controlled = cables.patchCables[random.below(cables.numPatchCables)];
+				if (controlled.destinationParamDescriptor.isJustAParam()) {
+					destination = controlled.destinationParamDescriptor;
+					destination.addSource(controlled.from);
+				}
+			}
+			if (cables.getPatchCableIndex(from, destination) != 255) {
+				if (random.below(20) == 0) {
+					break;
+				}
+				continue;
+			}
+			cable.setup(from, 0, random.strength());
+			cable.destinationParamDescriptor = destination;
+			cable.polarity = random.polarity();
+			cables.numPatchCables++;
+		}
+		for (int32_t p = 0; p < params::kNumParams; p++) {
+			manager.getPatchedParamSet()->params[p].setCurrentValueBasicForSetup(random.value());
+		}
+		CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
+		for (int32_t c = 0; c < cables.numUsablePatchCables; c++) {
+			ranged += !cables.patchCables[c].destinationParamDescriptor.isJustAParam();
+			unipolar_cables += cables.patchCables[c].isAdditiveUnipolar();
+		}
+		patched += cables.numUsablePatchCables;
+
+		for (auto& value : voice->sourceValues) {
+			value = random.value();
+		}
+		for (auto& value : sound.globalSourceValues) {
+			value = random.value();
+		}
+		voice->patcher.performInitialPatching(sound, manager);
+		sound.patcher.performInitialPatching(sound, manager);
+		check();
+
+		for (int32_t render = 0; render < 6; render++) {
+			uint32_t changed = 0;
+			// Between renders, an edit can change a cable's polarity or strength without setting up patching again
+			if (cables.numUsablePatchCables > 0 && random.below(3) == 0) {
+				PatchCable& cable = cables.patchCables[random.below(cables.numUsablePatchCables)];
+				cable.polarity = random.polarity();
+				cable.param.setCurrentValueBasicForSetup(random.strength());
+				changed |= 1U << util::to_underlying(cable.from);
+			}
+			for (int32_t s = 0; s < kNumPatchSources; s++) {
+				if (random.below(3) == 0) {
+					changed |= 1U << s;
+					voice->sourceValues[s] = random.value();
+					if (s < std::ssize(sound.globalSourceValues)) {
+						sound.globalSourceValues[s] = random.value();
+					}
+				}
+			}
+			sound.patcher.performPatching(changed, sound, manager);
+			voice->patcher.performPatching(changed, sound, manager);
+			check();
+		}
+	}
+	CHECK(patched > 1000);
+	CHECK(ranged > 100);
+	CHECK(unipolar_cables > 100);
+	voice->~Voice();
+	delugeDealloc(voice);
+}

@@ -28,6 +28,32 @@ class Sound;
 class ParamManagerForTimeline;
 class InstrumentClip;
 
+/// Where a cable finds its depth among the patcher's range values: the first is the neutral depth of a cable nothing
+/// controls, the rest belong to the range Destinations being patched, in order.
+constexpr uint8_t kNeutralRangeSlot = 0;
+
+/// A cable's polarity. Rendering keeps routes worked out from it, so writing it marks those out of date.
+class CablePolarity {
+public:
+	CablePolarity& operator=(Polarity polarity) {
+		value_ = polarity;
+		parameterValuesChanged();
+		return *this;
+	}
+	operator Polarity() const { return value_; }
+
+private:
+	Polarity value_{Polarity::BIPOLAR};
+};
+
+/// How a cable's source value becomes what its strength multiplies.
+enum class SourceForm : uint8_t {
+	AS_STORED,
+	BIPOLAR_TO_UNIPOLAR,
+	AFTERTOUCH_TO_BIPOLAR,
+	AFTERTOUCH_TO_RANGE,
+};
+
 class PatchCable {
 public:
 	PatchCable() { param.rebindClipValueAfterMove(&clipValue); }
@@ -44,36 +70,31 @@ public:
 	bool isActive();
 	void initAmount(int32_t value);
 	void makeUnusable();
-	/// @brief Converts a patch cable source to the correct polarity.
-	/// The source is required because some sources are stored unipolar
-	int32_t toPolarity(int32_t value) {
-		// aftertouch is stored unipolar, all others are stored bipolar
+	/// How to convert this cable's source value to its polarity.
+	/// Aftertouch is stored unipolar, all others are stored bipolar.
+	[[nodiscard]] SourceForm sourceForm() const {
 		if (from == PatchSource::AFTERTOUCH) {
-			if (polarity != Polarity::BIPOLAR) {
-				return value;
+			if (!destinationParamDescriptor.isJustAParam()) {
+				return SourceForm::AFTERTOUCH_TO_RANGE;
 			}
-			return (value - (std::numeric_limits<int32_t>::max() / 2)) * 2; // Convert from unipolar to bipolar
+			return (polarity == Polarity::BIPOLAR) ? SourceForm::AFTERTOUCH_TO_BIPOLAR : SourceForm::AS_STORED;
 		}
 		// Because unipolar mod wheel and bipolar MPE y share the same mod source we can't convert :(
 		if (from == PatchSource::Y || polarity == Polarity::BIPOLAR) {
-			return value;
+			return SourceForm::AS_STORED;
 		}
-		return (value / 2) + (std::numeric_limits<int32_t>::max() / 2); // Convert from bipolar to unipolar
+		return SourceForm::BIPOLAR_TO_UNIPOLAR;
 	}
 	/// Whether this cable adds a fraction of its destination's whole range (see modulation/patch/unipolar_cable.h)
 	/// rather than combining like a bipolar cable. X and Y ignore polarity.
 	[[gnu::always_inline]] [[nodiscard]] bool isAdditiveUnipolar() const {
 		return polarity == Polarity::UNIPOLAR && from != PatchSource::X && from != PatchSource::Y;
 	}
-	[[gnu::always_inline]] [[nodiscard]] int32_t applyRangeAdjustment(int32_t value) const {
-		int32_t small = multiply_32x32_rshift32(value, *this->rangeAdjustmentPointer);
-		return signed_saturate<32 - 5>(small) << 3; // Not sure if these limits are as wide as they could be...
-	}
 
 	PatchSource from{PatchSource::NONE};
-	Polarity polarity{Polarity::BIPOLAR};
+	CablePolarity polarity;
+	uint8_t rangeSlot = kNeutralRangeSlot;
 	ParamDescriptor destinationParamDescriptor;
 	ClipParamValue clipValue;
 	AutoParam param; // Amounts have to be within +1073741824 and -1073741824
-	int32_t const* rangeAdjustmentPointer = nullptr;
 };
