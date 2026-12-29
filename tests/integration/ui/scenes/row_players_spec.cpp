@@ -1,0 +1,166 @@
+// A clip's rows as the render plays them through its clip player: one row player per row of the clip's published
+// table, keyed by the row's id, taken with the table.
+
+#include "memory/heaps.h"
+#include "model/clip/clip_array.h"
+#include "model/clip/instrument_clip.h"
+#include "model/drum/gate_drum.h"
+#include "model/note/note_row.h"
+#include "model/note/row_publication.h"
+#include "model/song/song.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/row_player.h"
+#include "project/topology/ids.h"
+#include "util/render_model_writes.h"
+
+#include "support/row_playing.h"
+#include "support/song_fixture.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+#include "cppspec.hpp"
+#include "support/spec_main.h"
+
+namespace {
+
+namespace spec = deluge::ui::scenes::spec;
+using namespace spec::row_playing;
+using deluge::project::NoteRowId;
+
+/// @return The ids of @p clip's rows, in row order.
+std::vector<NoteRowId> record_ids(const InstrumentClip& clip) {
+	std::vector<NoteRowId> ids;
+	for (const NoteRow& row : clip.noteRows) {
+		if (const std::optional<NoteRowId> id = row.heard_row_id()) {
+			ids.push_back(*id);
+		}
+	}
+	return ids;
+}
+
+/// @return The ids the rows of @p clip's player play, in order.
+std::vector<NoteRowId> played_ids(const InstrumentClip& clip) {
+	std::vector<NoteRowId> ids;
+	for (const deluge::players::RowPlayer& row : clip.player().row_players()) {
+		ids.push_back(row.id);
+	}
+	return ids;
+}
+
+/// @return @p f's second session clip (spec::add_session_synth()'s).
+InstrumentClip& second_clip(spec::SongFixture& f) {
+	ClipArray& clips = f.song->live.clips.session_clips;
+	for (Clip* clip : clips) {
+		if (clip != f.clip) {
+			return *static_cast<InstrumentClip*>(clip);
+		}
+	}
+	return *f.clip;
+}
+
+} // namespace
+
+// clang-format off
+describe row_players("players::ClipPlayer: a clip's row players, bound by row id", ${
+	it("binds a player to each published row by its id", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		for (const int32_t y : {60, 62, 64}) {
+			add_note(*row_of(f, *f.clip, y), 24);
+		}
+		settled(f);
+		expect(played_ids(*f.clip)).to_equal(record_ids(*f.clip));
+	});
+
+	it("takes the rows of a clip its instrument does not play", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		static_cast<void>(spec::add_session_synth(f, "second"));
+		InstrumentClip& other = second_clip(f);
+		add_note(*row_of(f, other, 60), 24);
+		settled(f);
+		expect(played_ids(other)).to_equal(record_ids(other));
+	});
+
+	it("keeps a row's player at its row's place after a row is added above it", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 64), 24);
+		settled(f);
+		const NoteRowId id = *f.clip->getNoteRowForYNote(64)->heard_row_id();
+		add_note(*row_of(f, *f.clip, 50), 24);
+		settled(f);
+		expect(played_ids(*f.clip)).to_equal(record_ids(*f.clip));
+		expect(f.clip->player().row_player(id)->index).to_equal(std::size_t{1});
+	});
+
+	it("ends a row's sounding note once across a reorder of the rows above it", ${
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 64), 24, 48);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		add_note(*row_of(f, *f.clip, 50), 120);
+		static_cast<void>(end_pass(f));
+		play_until(24 + 48 + 10);
+		expect(notes_sent(64)).to_equal(NotesSent{.ons = 1, .offs = 1});
+	});
+
+	it("takes a batch into the room its publish made, allocating nothing on the render", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		settled(f);
+		for (const int32_t y : {60, 61, 62, 63, 64, 65, 66, 67, 68}) {
+			add_note(*row_of(f, *f.clip, y), 24);
+		}
+		const uint32_t misses = deluge::players::rowPlayerRoomMisses;
+		const uint32_t allocations = deluge::memory::audioTierAllocations();
+		static_cast<void>(end_pass(f));
+		start_window(f);
+		expect(f.clip->player().row_players().size()).to_equal(std::size_t{9});
+		expect(deluge::players::rowPlayerRoomMisses - misses).to_equal(0u);
+		expect(deluge::memory::audioTierAllocations() - allocations).to_equal(0u);
+	});
+
+	it("names a kit row's drum as the published track table does", ${
+		spec::SongFixture f = spec::make_kit_song();
+		GateDrum* drum = spec::add_drum<GateDrum>(f);
+		add_note(f.clip->noteRows[0], 24);
+		settled(f);
+		const deluge::players::RowPlayer* row = f.clip->player().row_player(*f.clip->noteRows[0].heard_row_id());
+		expect(row->drum).to_equal(static_cast<Drum*>(drum));
+	});
+
+	it("counts a render reach into a melodic clip's row list", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 24);
+		settled(f);
+		const uint32_t reads = deluge::render_row_list_reads();
+		const deluge::players::RowPlayer& row = *f.clip->player().row_player(*f.clip->noteRows[0].heard_row_id());
+		const NoteRow* found = nullptr;
+		{
+			const deluge::RenderReadProbe probe; // the reach is the leg's: it counts, and fails no audit
+			deluge::memory::noteRenderBlock(true);
+			found = f.clip->player().model_row_of(row);
+			deluge::memory::noteRenderBlock(false);
+		}
+		expect(found).to_equal(static_cast<const NoteRow*>(nullptr));
+		expect(deluge::render_row_list_reads() - reads).to_equal(1u);
+	});
+
+	it("finds a kit row's model row on the render", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		static_cast<void>(spec::add_drum<GateDrum>(f));
+		add_note(f.clip->noteRows[0], 24);
+		settled(f);
+		const uint32_t faults = deluge::render_row_list_read_faults();
+		const deluge::players::RowPlayer& row = *f.clip->player().row_player(*f.clip->noteRows[0].heard_row_id());
+		deluge::memory::noteRenderBlock(true);
+		const NoteRow* found = f.clip->player().model_row_of(row);
+		deluge::memory::noteRenderBlock(false);
+		expect(found).to_equal(static_cast<const NoteRow*>(&f.clip->noteRows[0]));
+		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
+	});
+});
+// clang-format on
+
+DELUGE_SPEC(row_players_spec, row_players)

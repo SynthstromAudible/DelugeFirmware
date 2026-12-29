@@ -32,11 +32,10 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
-#include "support/card_access.h"
 #include "support/current_song.h"
 #include "support/instrument_clip_behaviour.h"
 #include "support/instrument_clip_rig.h"
-#include "support/midi_out_tap.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -59,71 +58,7 @@ namespace {
 namespace spec = deluge::ui::scenes::spec;
 using deluge::model::ClipRows;
 using deluge::model::played_rows;
-
-/// @return @p clip's row for @p y, made if it has none.
-NoteRow* row_of(spec::SongFixture& f, InstrumentClip& clip, int32_t y) {
-	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &clip);
-	return clip.getOrCreateNoteRowForYNote(y, stack)->getNoteRow();
-}
-
-/// Adds a note at @p pos to @p row, six ticks long, as a user's edit no step holds.
-void add_note(NoteRow& row, int32_t pos) {
-	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
-	if (const auto at = row.write_notes().insert_sorted(pos)) {
-		row.write_notes()[static_cast<std::size_t>(*at)] = deluge::project::new_note(pos, 6, static_cast<uint8_t>(90));
-	}
-}
-
-/// The block a render window runs.
-constexpr size_t kWindowFrames = 128;
-
-/// @brief @p f's song playing on the internal clock from its start for the scope, stopped on exit.
-struct Playing {
-	spec::QuietAudio quiet;
-	explicit Playing(spec::SongFixture& f) {
-		deluge::test::make_current(f.song);
-		playbackHandler.playbackState = 0;
-		playbackHandler.recording = RecordingMode::OFF;
-		AudioEngine::audioSampleTimer = 10 * 44100;
-		playbackHandler.timeNextTimerTickBig = 0;
-		playbackHandler.timeLastTimerTickBig = 0;
-		playbackHandler.lastTimerTickActioned = 0;
-		playbackHandler.nextTimerTickScheduled = 0;
-		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
-		spec::midi_out::clear();
-	}
-	Playing(const Playing&) = delete;
-	Playing& operator=(const Playing&) = delete;
-	~Playing() { playbackHandler.endPlayback(); }
-};
-
-/// @brief Renders windows, each taking the waiting batch first as the render does, until the clock has actioned
-///        @p tick.
-void play_until(int64_t tick) {
-	for (int32_t i = 0; i < 1 << 20 && playbackHandler.getActualSwungTickCount() < tick; ++i) {
-		AudioEngine::audioSampleTimer += kWindowFrames;
-		deluge::memory::noteRenderBlock(true);
-		currentSong->live.rows.take(*currentSong);
-		size_t frames = kWindowFrames;
-		AudioEngine::tickSongFinalizeWindows(frames);
-		deluge::memory::noteRenderBlock(false);
-	}
-}
-
-/// @return How many note-ons the MIDI out sent since the last call, @p pitch's alone.
-int32_t note_ons_sent(int32_t pitch) {
-	std::istringstream bytes{spec::midi_out::take()};
-	int32_t count = 0;
-	std::string status;
-	std::string key;
-	while (bytes >> status) {
-		if (status.size() == 2 && status[0] == '9' && bytes >> key && std::stoi(key, nullptr, 16) == pitch) {
-			count++;
-		}
-	}
-	return count;
-}
+using namespace spec::row_playing;
 
 namespace ib = deluge::ui::test::ic_behaviour;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -180,18 +115,6 @@ int32_t note_column(const NoteRow& row) {
 	return -1;
 }
 
-/// The end of a service pass: the changed rows handed over.
-bool end_pass(spec::SongFixture& f) {
-	return f.song->live.rows.publish(*f.song);
-}
-
-/// The start of a render window: the waiting batch taken.
-void start_window(spec::SongFixture& f) {
-	deluge::memory::noteRenderBlock(true);
-	f.song->live.rows.take(*f.song);
-	deluge::memory::noteRenderBlock(false);
-}
-
 /// @return How many notes the render plays for @p row.
 std::size_t played_notes_of(const NoteRow& row) {
 	const deluge::project::DocNoteRow* played = row.played_record();
@@ -218,11 +141,6 @@ InstrumentClip* clone_of(spec::SongFixture& f) {
 		return nullptr;
 	}
 	return static_cast<InstrumentClip*>(stack->getTimelineCounter());
-}
-
-/// Starts from a song whose rows are all published and taken.
-void settled(spec::SongFixture& f) {
-	f.song->live.rows.settle(*f.song);
 }
 
 /// The end of a service pass whose jobs changed the topology: its snapshot and table rebuilt, and handed over with

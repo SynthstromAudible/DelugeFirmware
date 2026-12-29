@@ -26,6 +26,7 @@
 #include "modulation/arpeggiator.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/staged_repeat.h"
+#include "processing/players/clip_player.h"
 #include "project/doc_note_row.h"
 #include "project/keyboard_state.h"
 #include "project/note_probability.h"
@@ -199,6 +200,9 @@ public:
 	/// The table the render plays this clip's rows from (deluge::model::RowPublishing), owned by the clip; swapped by
 	/// the render as it takes a batch.
 	std::atomic<deluge::model::ClipRows*> played_rows{nullptr};
+	/// @return The clip's play state, render-owned (processing/players/clip_player.h).
+	[[nodiscard]] deluge::players::ClipPlayer& player() noexcept { return player_; }
+	[[nodiscard]] const deluge::players::ClipPlayer& player() const noexcept { return player_; }
 	/// [interaction] The newest table handed over for this clip, taken or not: what the next one shares rows with.
 	/// Never read on the render.
 	deluge::model::ClipRows* newest_rows{nullptr};
@@ -402,6 +406,8 @@ private:
 	InstrumentClip* instrumentWasLoadedByReferenceFromClip{};
 	/// The song's clip mode records, which hold this clip's by its id (bound at construction).
 	deluge::project::ClipModes* clipModes_{nullptr};
+	/// The clip's play state: a clone's starts fresh.
+	deluge::players::ClipPlayer player_{*this};
 
 	void deleteEmptyNoteRowsAtEitherEnd(bool onlyIfNoDrum, ModelStackWithTimelineCounter* modelStack,
 	                                    bool mustKeepLastOne = true, bool keepOnesWithMIDIInput = true);
@@ -425,10 +431,10 @@ private:
 	/// open
 	///        capture frame holds that it was made.
 	void bindNoteRowStructure(NoteRow& nr, std::optional<deluge::project::NoteRowId> given = std::nullopt);
-	/// @brief [interaction] Room in the instrument's clip player for @p rows rows of this clip, made before a row can
-	///        be bound (the render binds only into room made off it). Nothing on the render, or with no clip player.
+	/// @brief [interaction] Room for @p rows rows of this clip in its own player and in its instrument's active sets,
+	///        made before a row can be bound (the render binds only into room made off it). Nothing on the render.
 	void reserveRowRoom(int32_t rows);
-	/// @brief [interaction] A new engine row at @p index, the instrument's clip player given room for it first.
+	/// @brief [interaction] A new engine row at @p index, room made for it first (reserveRowRoom()).
 	/// @return The row, or nullptr where there was no memory for it.
 	NoteRow* insertRowWithRoom(int32_t index);
 	/// @brief Gives a new @p row (bound, so its id is minted) its colour: `project::colour_offset_for` under

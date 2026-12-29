@@ -167,6 +167,7 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	const uint32_t render_note_row_faults = deluge_render_note_row_faults();
 	// The render reads a row only as its clip published it (model/note/row_publication.h)
 	const uint32_t render_row_reads = deluge::render_row_read_faults();
+	const uint32_t render_row_list_reads = deluge::render_row_list_read_faults();
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
 	std::printf("SCENES-SPEC %s start\n", id);
@@ -251,6 +252,12 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	std::printf("RENDER-ROW-READ %s n=%u\n", id, static_cast<unsigned>(row_reads));
 	print_sites(row_read_sites(), "RENDER-ROW-READ-SITE");
 	if (row_reads != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	// Nor does it walk a clip's row list, but a kit's or a take's (players::render_walks_rows())
+	const uint32_t row_lists = deluge::render_row_list_read_faults() - render_row_list_reads;
+	std::printf("RENDER-ROW-LIST-READ %s n=%u\n", id, static_cast<unsigned>(row_lists));
+	if (row_lists != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
 	// The render plays each clip's rows as published: settled, every clip's table matches its records

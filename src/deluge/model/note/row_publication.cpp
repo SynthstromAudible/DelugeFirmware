@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/note/row_publication.h"
+#include "processing/players/clip_player.h"
 
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
@@ -225,6 +226,8 @@ bool RowPublishing::publish(::Song& song) {
 			}
 			// Shares the newest table's rows, which a take running now may not have made the played one yet
 			std::unique_ptr<ClipRows> table = build(*clip, clip->newest_rows, all, rows);
+			// The render takes the table's rows into room made here
+			(void)clip->player().reserve_rows(static_cast<int32_t>(table->entries().size()));
 			batch->entries.push_back(
 			    {.clip = clip, .rows = table.get(), .expect = std::ranges::contains(expects_, id)});
 			clip->newest_rows = table.release(); // the staged batch's

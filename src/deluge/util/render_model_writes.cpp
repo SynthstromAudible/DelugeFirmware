@@ -15,6 +15,8 @@ std::atomic<uint32_t> render_allocations_{0};
 std::atomic<uint32_t> probed_note_rows_{0};
 std::atomic<uint32_t> row_reads_{0};
 std::atomic<uint32_t> row_read_faults_{0};
+std::atomic<uint32_t> row_list_reads_{0};
+std::atomic<uint32_t> row_list_read_faults_{0};
 std::atomic<int32_t> read_probes_{0};
 std::atomic<int32_t> published_probes_{0};
 std::atomic<void (*)()> row_read_hook_{nullptr};
@@ -46,6 +48,21 @@ bool note_row_record_read() {
 
 uint32_t render_row_read_faults() {
 	return row_read_faults_.load(std::memory_order_relaxed);
+}
+
+void render_row_list_read() noexcept {
+	row_list_reads_.fetch_add(1, std::memory_order_relaxed);
+	if (read_probes_.load(std::memory_order_relaxed) == 0 && published_probes_.load(std::memory_order_relaxed) == 0) {
+		row_list_read_faults_.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
+uint32_t render_row_list_read_faults() noexcept {
+	return row_list_read_faults_.load(std::memory_order_relaxed);
+}
+
+uint32_t render_row_list_reads() noexcept {
+	return row_list_reads_.load(std::memory_order_relaxed);
 }
 
 uint32_t render_row_reads() {
@@ -118,6 +135,10 @@ extern "C" uint32_t deluge_render_note_row_writes(void) {
 
 extern "C" uint32_t deluge_render_row_read_faults(void) {
 	return deluge::render_row_read_faults();
+}
+
+extern "C" uint32_t deluge_render_row_list_read_faults(void) {
+	return deluge::render_row_list_read_faults();
 }
 
 extern "C" uint32_t deluge_render_note_row_faults(void) {

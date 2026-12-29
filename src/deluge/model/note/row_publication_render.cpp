@@ -24,6 +24,7 @@
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "playback/playback_handler.h"
+#include "processing/players/clip_player.h"
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
 
@@ -83,6 +84,10 @@ void RowPublishing::take(::Song& song) noexcept {
 		const RowBatch::Entry& entry = batch->entries[i];
 		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));
 		bind(*entry.clip, entry.rows);
+		const TrackTable* tracks = tracks_table_of(song);
+		entry.clip->player().take_rows(entry.rows, tracks != nullptr && entry.clip->output != nullptr
+		                                               ? tracks->find(*entry.clip->output)
+													   : nullptr);
 		if (entry.expect) {
 			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
 			entry.clip->ticksTilNextNoteRowEvent = 0;

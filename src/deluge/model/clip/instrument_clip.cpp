@@ -1429,7 +1429,11 @@ void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelSta
 }
 
 void InstrumentClip::reserveRowRoom(int32_t rows) {
-	if (output == nullptr || deluge::memory::onRenderTier()) {
+	if (deluge::memory::onRenderTier()) {
+		return;
+	}
+	(void)player_.reserve_rows(rows);
+	if (output == nullptr) {
 		return;
 	}
 	if (const int32_t room = deluge::players::rowRoomFor(output->type, rows); room > 0) {

@@ -70,13 +70,27 @@ private:
 /// @return The count.
 uint32_t render_row_read_faults();
 
+/// @brief [task] [audio] Notes the render reaching into a clip's row list in the model for a clip whose render no
+///        longer walks it (players::render_walks_rows()): a fault outside a RenderReadProbe, which every image counts
+///        (none fails on it); the caller finds no row.
+void render_row_list_read() noexcept;
+
+/// @brief [task] The render's faulted reaches into a clip's row list since boot.
+/// @return The count.
+uint32_t render_row_list_read_faults() noexcept;
+
+/// @brief [task] The render's reaches into a clip's row list since boot, probed ones included.
+/// @return The count.
+uint32_t render_row_list_reads() noexcept;
+
 /// @brief [task] Has @p hook run at each render read of a note row's record outside a RenderReadProbe (the scene audit
 ///        notes its site); null for none.
 void set_row_read_hook(void (*hook)()) noexcept;
 
 /// @brief [task] Marks the render's row-record reads made in its lifetime as deliberate: a check holding the render's
 ///        tables to the model, or a spec probing the fault. They count in render_row_reads(), not in
-///        render_row_read_faults(), and run no hook.
+///        render_row_read_faults(), and run no hook; a reach into a row list counts in render_row_list_reads(), not
+///        in render_row_list_read_faults().
 class RenderReadProbe {
 public:
 	/// What a probed read reads.
@@ -115,6 +129,10 @@ extern "C" uint32_t deluge_render_note_row_writes(void);
 /// @brief [task] render_row_read_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.
 extern "C" uint32_t deluge_render_row_read_faults(void);
+
+/// @brief [task] render_row_list_read_faults(), for the harness and the scene audit: any fails the run.
+/// @return The count.
+extern "C" uint32_t deluge_render_row_list_read_faults(void);
 
 /// @brief [task] render_note_row_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.
