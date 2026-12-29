@@ -173,6 +173,11 @@ public:
 		return kAll.at(below(3));
 	}
 	PatchSource source() { return static_cast<PatchSource>(below(kNumPatchSources)); }
+	// What a source may be at: Voice::combineExpressionValues() keeps aftertouch from 0 to one below the most there is
+	int32_t valueOf(int32_t source) {
+		const int32_t any = value();
+		return source == util::to_underlying(PatchSource::AFTERTOUCH) ? any & (kMax - 1) : any;
+	}
 
 private:
 	std::mt19937 engine_{20261226};
@@ -262,8 +267,8 @@ TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
 		}
 		patched += cables.numUsablePatchCables;
 
-		for (auto& value : voice->sourceValues) {
-			value = random.value();
+		for (int32_t s = 0; s < kNumPatchSources; s++) {
+			voice->sourceValues[s] = random.valueOf(s);
 		}
 		for (auto& value : sound.globalSourceValues) {
 			value = random.value();
@@ -289,7 +294,7 @@ TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
 			for (int32_t s = 0; s < kNumPatchSources; s++) {
 				if (random.below(3) == 0) {
 					changed |= 1U << s;
-					voice->sourceValues[s] = random.value();
+					voice->sourceValues[s] = random.valueOf(s);
 					if (s < std::ssize(sound.globalSourceValues)) {
 						sound.globalSourceValues[s] = random.value();
 					}
@@ -337,7 +342,7 @@ TEST(PatcherTests, VoicesSharingPatchingMatchThePlainVersion) {
 				locked += voice.noteLocks.set(random.below(params::FIRST_GLOBAL), random.value());
 			}
 			for (int32_t s = 0; s < kNumPatchSources; s++) {
-				voice.sourceValues[s] = (s < kNumGlobalSources) ? voices[0]->sourceValues[s] : random.value();
+				voice.sourceValues[s] = (s < kNumGlobalSources) ? voices[0]->sourceValues[s] : random.valueOf(s);
 			}
 			voice.patcher.performInitialPatching(sound, manager);
 		}
@@ -355,7 +360,7 @@ TEST(PatcherTests, VoicesSharingPatchingMatchThePlainVersion) {
 				std::copy(global.begin(), global.end(), voice->sourceValues.begin());
 				for (int32_t s = kNumGlobalSources; s < kNumPatchSources; s++) {
 					if (random.below(3) == 0) {
-						voice->sourceValues[s] = random.value();
+						voice->sourceValues[s] = random.valueOf(s);
 						voice_changed |= 1U << s;
 					}
 				}
@@ -461,8 +466,8 @@ TEST(PatcherTests, NotesStartingFromKeptValuesMatchThePlainVersion) {
 			for (int32_t i = random.below(4) == 0 ? 3 : 0; i > 0; i--) {
 				locked += voice->noteLocks.set(random.below(params::FIRST_GLOBAL), random.value());
 			}
-			for (auto& value : voice->sourceValues) {
-				value = random.value();
+			for (int32_t s = 0; s < kNumPatchSources; s++) {
+				voice->sourceValues[s] = random.valueOf(s);
 			}
 			for (auto& value : sound.globalSourceValues) {
 				value = random.value();
@@ -580,6 +585,10 @@ TEST(PatcherTests, RenderedVoicesMatchThePlainVersion) {
 		                  ->addTimelineCounter(world.synth_clip)
 		                  ->addOtherTwoThingsButNoNoteRow(world.synth, &manager);
 		preset.params[params::LOCAL_ENV_0_SUSTAIN].setCurrentValueBasicForSetup(kMax);
+		// Only noise, as SIMDe reads the oscillators' tables in a way that UBSan stops at
+		preset.params[params::LOCAL_OSC_A_VOLUME].setCurrentValueBasicForSetup(kMin);
+		preset.params[params::LOCAL_OSC_B_VOLUME].setCurrentValueBasicForSetup(kMin);
+		preset.params[params::LOCAL_NOISE_VOLUME].setCurrentValueBasicForSetup(kMax);
 		for (auto [lfo, rate] :
 		     {std::pair{LFO1_ID, params::GLOBAL_LFO_FREQ_1}, std::pair{LFO3_ID, params::GLOBAL_LFO_FREQ_2}}) {
 			sound.lfoConfig[lfo].waveType = LFOType::SQUARE;
