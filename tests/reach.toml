@@ -2056,21 +2056,21 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/serialization/schema/codec.cppm" = "all"
 "src/serialization/schema/containers.cppm" = "all"
 "src/serialization/schema/descriptor.cppm" = "all"
-"src/serialization/schema/dump.cppm" = { except = ["clip-lifetime", "container-guard"] }
+"src/serialization/schema/dump.cppm" = "all"
 "src/serialization/schema/extras.cppm" = "all"
 "src/serialization/schema/fields.cppm" = "all"
 "src/serialization/schema/function_ref.cppm" = "all"
 "src/serialization/schema/hex_bytes.cppm" = "all"
 "src/serialization/schema/lookup.cppm" = "all"
-"src/serialization/schema/plugin_node.cppm" = { except = ["clip-lifetime", "container-guard"] }
-"src/serialization/schema/raw_word.cppm" = { except = ["clip-lifetime", "container-guard"] }
+"src/serialization/schema/plugin_node.cppm" = "all"
+"src/serialization/schema/raw_word.cppm" = "all"
 "src/serialization/schema/reader.cppm" = "all"
 "src/serialization/schema/report.cppm" = "all"
 "src/serialization/schema/scalars.cppm" = "all"
 "src/serialization/schema/traversal.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/schema/traversal.cppm" = "all"
 "src/serialization/schema/typed_ops.cppm" = "all"
-"src/serialization/schema/value_codec.h" = { except = ["clip-lifetime", "container-guard", "corpus-guard", "embassy-layout-invariance", "stem-export"] }
+"src/serialization/schema/value_codec.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/schema/value_reader.cpp" = ["midi-settings-roundtrip", "settings-channel", "ui-scenes-spec"]
 "src/serialization/schema/value_reader.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/schema/value_writer.cpp" = ["midi-converter-reference", "midi-settings-roundtrip", "ui-scenes-spec"]
