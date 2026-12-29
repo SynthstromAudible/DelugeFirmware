@@ -15,7 +15,6 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
 #include "app/composition.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
@@ -36,6 +35,7 @@
 #include "project/note_probability.h"
 #include "project/sample_marker.h"
 #include "storage/flash_storage.h"
+#include "support/board_input.h"
 #include "support/held_gestures.h"
 #include "support/root_input.h"
 #include "ui/scenes/bind/ports/device_settings.h"
@@ -74,7 +74,6 @@
 #include "ui/widgets/oled/text.h"
 
 #include "gui/ui/shell_guest_services.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/audio_clip.h"
@@ -142,11 +141,6 @@ import deluge.ui.gfx.palette;
 import deluge.base.numeric.divide;
 
 using deluge::ui::gfx::Color;
-
-/// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
 
 using deluge::project::SampleMarker;
 using namespace deluge::ui::scenes;
@@ -1330,10 +1324,9 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		if (r.song.clip->getNoteRowForYNote(note_y) != nullptr) {
 			expect(r.song.clip->getNoteRowForYNote(note_y)->hasNoNotes()).to_be_false();
 		}
-		const auto xy = deluge::hid::button::toXY(deluge::hid::button::X_ENC);
-		Buttons::buttonStates[xy.x][xy.y] = true;
+		deluge::ui::scenes::spec::board_hold(deluge::ui::shell::ButtonId::XEnc, true);
 		deluge::ui::test::root_input::vertical(1);
-		Buttons::buttonStates[xy.x][xy.y] = false;
+		deluge::ui::scenes::spec::board_hold(deluge::ui::shell::ButtonId::XEnc, false);
 		NoteRow* still = r.song.clip->getNoteRowForYNote(note_y);
 		expect(still).not_().to_be_null();
 		if (still != nullptr) {

@@ -200,7 +200,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity) {
 	auto& scene = arranger_scene();
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();
 	scene.performance_x_button(deluge::ports::view::held(deluge::ports::view::Gesture::XEncoderHeld));
-	(void)deluge::gui::ui::shellRuntime().with_legacy_context(
+	(void)deluge::gui::ui::shellRuntime().with_board_context(
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
 	held_track_changed(held_before);

@@ -25,8 +25,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "io/midi/device_registry.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -90,14 +88,6 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	// The scenes stacked are part of what the engine's decisions are made of (a menu's note editor, a pattern load,
 	// the scale list), so the engine hears each change of them.
 	shell_.stack().set_observer(&send_engine_decisions);
-}
-
-bool ShellRuntime::legacy_button_held(uint8_t x, uint8_t y) {
-	return Buttons::isButtonPressed(deluge::hid::button::fromXY(x, y));
-}
-
-bool ShellRuntime::legacy_shift_held() {
-	return Buttons::isShiftButtonPressed();
 }
 
 std::optional<Host> ShellRuntime::rootHost() const {

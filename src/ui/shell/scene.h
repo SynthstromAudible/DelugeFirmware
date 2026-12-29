@@ -191,9 +191,9 @@ struct UiContext {
 
 	/// @brief Has \p b's current press already been consumed by something else?
 	///
-	/// What `Buttons::selectButtonPressUsedUp` / `Buttons::recordButtonPressUsedUp` (`hid/buttons.h`) are for one
-	/// button each, for any button: a scene that acted on a *hold* marks the
-	/// press used up so the release does not also act.
+	/// What `Buttons::selectButtonPressUsedUp` / `Buttons::recordButtonPressUsedUp`
+	/// (`origin/main:src/deluge/hid/buttons.h`) are for one button each, for any button: a scene that acted on a *hold*
+	/// marks the press used up so the release does not also act.
 	/// @param b The button to ask about.
 	/// @return True if the press was consumed; false when `lowering` is null.
 	/// @note Defined alongside `InputLowering`, not in this header.
@@ -707,7 +707,7 @@ public:
 	/// Legacy has two dispatch fallbacks with **two different reachability rules**, and a service
 	/// routed at the end of the chain has to honour both:
 	///
-	///   * `Buttons::buttonAction`'s tail (`hid/buttons.cpp`) runs for **any** current UI
+	///   * `Buttons::buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`) runs for **any** current UI
 	///     that returned `NOT_DEALT_WITH` from `getCurrentUI()->buttonAction`, root or
 	///     not. That group needs no gate.
 	///   * `View::buttonAction` is reached only from a **root view**. `UI::buttonAction`'s base implementation is

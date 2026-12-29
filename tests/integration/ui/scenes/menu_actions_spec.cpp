@@ -78,7 +78,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // nullifyUIs, openGuest
 #include "gui/ui_timer_manager.h"
-#include "hid/buttons.h" // commandToggleShift / clearShiftSticky, for the shift+KEYBOARD gestures
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h" // the legacy screensaver, half of what the screensaver setters move
 #include "hid/led/pad_leds.h"
@@ -659,7 +658,7 @@ struct PerformGestureGuard {
 	PerformGestureGuard& operator=(const PerformGestureGuard&) = delete;
 	PerformGestureGuard() = default;
 	~PerformGestureGuard() {
-		Buttons::clearShiftSticky();
+		deluge::app::legacy_app().shell().lowering().clear_shift_sticky();
 		AudioEngine::audioSampleTimer = saved_sample_timer;
 		currentSong->persistentView.affectEntire = saved_affect_entire;
 		currentSong->persistentView.sessionLayout = saved_layout;
@@ -1852,7 +1851,7 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, saved);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::LightShiftLed, saved_light);
 		deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(saved == RuntimeFeatureStateToggle::On);
-		Buttons::clearShiftSticky();
+		deluge::app::legacy_app().shell().lowering().clear_shift_sticky();
 	});
 
 	it("shows a pad-grid layout the menu does not list as its last choice, as main's list clamps it", _ {

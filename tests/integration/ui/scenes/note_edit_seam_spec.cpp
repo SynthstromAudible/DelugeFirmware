@@ -13,7 +13,6 @@
 /// notwithstanding.
 
 #include "app/composition.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
@@ -28,8 +27,6 @@
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/note_edit_session.h"
 
-#include "definitions_cxx.hpp"
-#include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
@@ -70,11 +67,6 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
-/// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
-
 namespace note_edit = deluge::ports::note_edit;
 namespace services = deluge::ui::scenes::services;
 namespace diff = deluge::ui::test::differential;
@@ -112,19 +104,6 @@ struct EndAllPresses {
 	~EndAllPresses() { note_edit::end_all(); }
 	EndAllPresses(const EndAllPresses&) = delete;
 	EndAllPresses& operator=(const EndAllPresses&) = delete;
-};
-
-/// @brief Hold one legacy button for an example's lifetime, writing only what `isButtonPressed` reads.
-struct HeldButton {
-	deluge::hid::Button b;
-	explicit HeldButton(deluge::hid::Button button) : b(button) { set(true); }
-	~HeldButton() { set(false); }
-	HeldButton(const HeldButton&) = delete;
-	HeldButton& operator=(const HeldButton&) = delete;
-	void set(bool on) const {
-		const auto xy = deluge::hid::button::toXY(b);
-		::Buttons::buttonStates[xy.x][xy.y] = on;
-	}
 };
 
 /// @brief The shell's session put back however the example ends: every example shares it.

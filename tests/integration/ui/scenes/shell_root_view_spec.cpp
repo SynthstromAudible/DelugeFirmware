@@ -25,7 +25,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/display/oled.h"
-#include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
 #include "io/midi/midi_transpose.h"
 #include "memory/heaps.h"
@@ -1073,7 +1072,6 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		expect(stack().depth()).to_equal(size_t{0});
 		expect(shellRuntime().rootHost().has_value()).to_be_false();
 		expect(static_cast<int>(auditioned_count())).to_equal(0);
-		matrixDriver.padStates[kDisplayWidth + 1][2] = false;
 		expect(open_instrument_clip_root(r)).to_be_true();
 		expect(stack().top().kind()).to_equal(kInstrumentClipSceneKind);
 		expect(static_cast<int>(auditioned_count())).to_equal(0);

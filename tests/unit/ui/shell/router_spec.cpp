@@ -538,7 +538,7 @@ describe shell_router("shell::Router", $ {
 	it("ButtonId::ModEnc0/ModEnc1 presses reach the scene first and mod_knobs second, "
 	   "like every other View fallback", _ {
 		// The gold-knob PUSH is the third hook with this shape. `Buttons::buttonAction` handles
-		// `MOD_ENCODER_0`/`MOD_ENCODER_1` in its TAIL (`hid/buttons.cpp`), i.e. after
+		// `MOD_ENCODER_0`/`MOD_ENCODER_1` in its TAIL (`origin/main:src/deluge/hid/buttons.cpp`), i.e. after
 		// `getCurrentUI()->buttonAction` -- and what it runs there is
 		// `getCurrentUI()->modEncoderButtonAction(n, on)`, whose base implementation (`UI::modEncoderButtonAction`,
 		// `gui/ui/ui.cpp`) is another bare forward to `view`, overridden by five UIs

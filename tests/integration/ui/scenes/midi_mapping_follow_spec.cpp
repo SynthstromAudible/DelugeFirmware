@@ -10,7 +10,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -161,9 +160,8 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		deluge::gui::ui::installUiReceivers();
 		expect(held_of(deluge::control::ui_receivers()->follow_view().immediate())).to_equal(Held::No);
 	});
-	it("takes SHIFT from the shell's shift, not legacy's: held is immediate", _ {
+	it("takes SHIFT from the shell's shift: held is immediate", _ {
 		ShellShift shift{true};
-		expect(held_of(Buttons::isShiftButtonPressed())).to_equal(Held::No);
 		expect(held_of(deluge::control::ui_receivers()->follow_view().immediate())).to_equal(Held::Yes);
 	});
 	it("selects the song view's held clip pad's clip, and none with no pad held", _ {

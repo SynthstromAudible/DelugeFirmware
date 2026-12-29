@@ -30,7 +30,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
@@ -291,7 +290,7 @@ void setMenuKitGlobalFx(bool latched) {
 
 void latchMenuKitGlobalFxOnReentry() {
 	entry().latch_on_reentry(currentSong != nullptr && kitAffectEntireNow(getCurrentClip()),
-	                         Buttons::isShiftButtonPressed(),
+	                         deluge::ports::view::shift_held(),
 	                         deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning));
 }
 
@@ -482,7 +481,7 @@ ActionResult menuShortcutPadAction(int32_t x, int32_t y, bool on) {
 	if (!shellHostUI.isOpen()) {
 		entry().rewrite_on_press(currentSong != nullptr && kitAffectEntireNow(getCurrentClip()));
 	}
-	const bool shift = Buttons::isShiftButtonPressed();
+	const bool shift = deluge::ports::view::shift_held();
 	services::ShortcutPressFacts facts{.on = on,
 	                                   .x = static_cast<uint8_t>(std::min(x, int32_t{kDisplayWidth})),
 	                                   .y = static_cast<uint8_t>(y),

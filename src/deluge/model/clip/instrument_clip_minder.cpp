@@ -19,10 +19,8 @@
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
@@ -83,7 +81,7 @@ void InstrumentClipMinder::selectEncoderAction(int32_t offset) {
 
 	if (deluge::ports::view::held(deluge::ports::view::Gesture::SelectingMidiCc)) {
 		deluge::ui::scenes::services::show_midi_cc(deluge::ports::clip_screen().turn_midi_cc(
-		    static_cast<int8_t>(offset), Buttons::isButtonPressed(deluge::hid::button::SELECT_ENC)));
+		    static_cast<int8_t>(offset), deluge::ports::view::button_held(deluge::ports::view::ButtonId::SelectEnc)));
 	}
 	else {
 		deluge::ports::clip_screen().navigate_presets(static_cast<int8_t>(offset));
@@ -289,9 +287,9 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			// CROSS SCREEN held pastes without overwriting; SCALE held keeps the pattern's own scale.
 			using deluge::ui::scenes::bind::PatternPaste;
 			deluge::ui::scenes::services::show_pattern_refusal(screen.open_pattern_load(
-			    Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT) ? PatternPaste::NoOverwrite
-				: Buttons::isButtonPressed(deluge::hid::button::SCALE_MODE)      ? PatternPaste::NoScaling
-				                                                                 : PatternPaste::Plain,
+			    deluge::ports::view::button_held(deluge::ports::view::ButtonId::CrossScreen) ? PatternPaste::NoOverwrite
+				: deluge::ports::view::button_held(deluge::ports::view::ButtonId::Scale)     ? PatternPaste::NoScaling
+				                                                                             : PatternPaste::Plain,
 			    deluge::ports::affect_entire(deluge::ports::view::root().affect_entire)));
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
@@ -302,7 +300,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	}
 
 	// Select button, without shift
-	else if (b == SELECT_ENC && !Buttons::isShiftButtonPressed()) {
+	else if (b == SELECT_ENC && !deluge::ports::view::shift_held()) {
 		if (on && deluge::ports::view::none_held()) {
 			(void)deluge::ports::clip_screen().open_menu();
 		}
@@ -329,10 +327,10 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	// Which-instrument-type buttons
 	else if (b == SYNTH) {
 		if (on && deluge::ports::view::none_held()) {
-			if (Buttons::isButtonPressed(MOD7)) { // FM
+			if (deluge::ports::view::button_held(deluge::ports::view::ButtonId::Mod6)) { // FM
 				beginNewInstrumentAcquisition(OutputType::SYNTH, true);
 			}
-			else if (Buttons::isShiftButtonPressed()) {
+			else if (deluge::ports::view::shift_held()) {
 				beginNewInstrumentAcquisition(OutputType::SYNTH);
 			}
 			else {

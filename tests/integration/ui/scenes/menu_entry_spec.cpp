@@ -50,6 +50,7 @@
 #include "project/note_address.h"
 #include "project/owner_key.h"
 #include "project/topology/ids.h"
+#include "support/board_input.h"
 #include "support/held_gestures.h"
 #include "support/midi_live_group.h"
 #include "support/midi_settings_held.h"
@@ -184,15 +185,6 @@
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
 
-/// @name Legacy's shift state, reached by bare `extern`: `Buttons::isShiftButtonPressed` reads
-///       these (`hid/buttons.cpp`) and the header does not export them.
-/// @{
-namespace Buttons {
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
-
 namespace menu = deluge::ui::scenes::menu;
 namespace nodes = deluge::ui::scenes::menu::nodes;
 namespace shell = deluge::ui::shell;
@@ -279,15 +271,7 @@ spec::QuietAudio& quiet_audio() {
 }
 
 /// @brief Hold SHIFT for an example's lifetime.
-struct HeldShift {
-	HeldShift() {
-		::Buttons::shiftCurrentlyPressed = true;
-		::Buttons::shiftCurrentlyStuck = false;
-	}
-	~HeldShift() { ::Buttons::shiftCurrentlyPressed = false; }
-	HeldShift(const HeldShift&) = delete;
-	HeldShift& operator=(const HeldShift&) = delete;
-};
+using HeldShift = deluge::ui::scenes::spec::BoardShift;
 
 /// @brief Restore the root an example changes with `seat_root`.
 struct RootUIGuard {

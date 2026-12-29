@@ -39,10 +39,8 @@ struct LoweringConfig {
 
 /// @brief The one object between the board's raw input and the shell's `UiEvent`s.
 ///
-/// It owns every piece of input state the legacy firmware scattered across `Buttons::`
-/// (`hid/buttons.cpp`), `MatrixDriver::padStates` (`MatrixDriver::padAction` and `isPadPressed`,
-/// `hid/matrix/matrix_driver.cpp`) and the encoder accumulators (`hid/encoders.cpp`): which buttons and pads are down,
-/// when each press began, whether a press has been consumed, the sticky-shift latch, and each encoder's partial detent.
+/// It owns every piece of input state: which buttons and pads are down, when each press began, whether a press has been
+/// consumed, the sticky-shift latch, and each encoder's partial detent.
 /// From that it produces two things per tick: the `UiEvent` queue (`next()`) and the toolkit's `ui::InputSnapshot`
 /// (`snapshot()`).
 ///
@@ -202,38 +200,31 @@ public:
 	bool shift() const { return shift_pressed_ || shift_stuck_; }
 	/// @brief Is the sticky-shift latch engaged?
 	bool sticky() const { return shift_stuck_; }
-	/// @brief SHIFT pressed or let go: the button's own handling (`Buttons::commandToggleShift`), which a MIDI SHIFT
-	///        command makes too.
+	/// @brief SHIFT pressed or let go: the button's own handling, which a MIDI SHIFT command makes too.
 	/// @param on Pressed rather than let go.
 	/// @param now_ms The clock now.
 	void toggle_shift(bool on, uint32_t now_ms);
-	/// @brief Drop the sticky-shift latch and the pressed flag together.
-	///
-	/// `Buttons::clearShiftSticky`: the way out of a latch that nothing is
-	/// going to release, since the physical button is long since up.
+	/// @brief Drop the sticky-shift latch and the pressed flag together: the way out of a latch that nothing is going
+	///        to release, since the physical button is long since up.
 	void clear_shift_sticky();
 	/// @brief Turn the sticky-shift feature on or off at runtime.
 	///
-	/// The `ShiftIsSticky` settings toggle
-	/// (`origin/main:src/deluge/gui/menu_item/runtime_feature/shift_is_sticky.cpp`), which calls `clearShiftSticky()`
-	/// when it is switched off -- otherwise a shift latched under the old setting would stay on with nothing left to
-	/// clear it.
+	/// The `ShiftIsSticky` settings toggle; switched off, it drops the latch too, as a shift latched under the old
+	/// setting would otherwise stay on with nothing left to clear it.
 	/// @param sticky The new setting.
 	void set_shift_is_sticky(bool sticky);
 	/// @brief Take up a new sticky-shift setting and leave the latch as it is: a reset changes the setting under the
-	///        shift machine, and `Buttons::commandToggleShift` reads it at the next release while nothing releases a
-	///        latch made before (`RuntimeFeatureSettings::factoryReset` calls no `clearShiftSticky()`).
+	///        shift machine, which reads it at the next release, and leaves a latch made before as it was.
 	/// @param sticky The new setting.
 	void adopt_shift_is_sticky(bool sticky) { cfg_.shift_is_sticky = sticky; }
-	/// @brief Take up a SHIFT state that arose before this lowering saw any event: held (@p pressed), and latched
-	///        (@p stuck) -- legacy's `isShiftButtonPressed` and `isShiftStuck`, which a SHIFT pressed before the
-	///        shell took input leaves set. A held SHIFT carried in releases on its next release event, and latches
-	///        nothing on it; the release is timed from @p now_ms, so a quick one unlatches a latched SHIFT.
-	/// @param now_ms When the shell took over.
+	/// @brief Take up a SHIFT state with no event: held (@p pressed), and latched (@p stuck). A spec's stand-in for a
+	///        SHIFT it does not press. A held SHIFT taken up releases on its next release event, and latches nothing
+	///        on it; the release is timed from @p now_ms, so a quick one unlatches a latched SHIFT.
+	/// @param now_ms The clock now.
 	void seed_shift(bool pressed, bool stuck, uint32_t now_ms);
-	/// @brief Take up @p b as held with no event: pressed while a legacy view was the root, which never fed the shell.
-	///        Its press is used up (it was legacy's); its release reaches the scene as any release does.
-	/// @param b The button. @param now_ms When the shell took it up.
+	/// @brief Take up @p b as held with no event: a spec's stand-in for a hold it does not press. Its press is used
+	///        up; its release reaches the scene as any release does.
+	/// @param b The button. @param now_ms The clock now.
 	void adopt_held(ButtonId b, uint32_t now_ms);
 	/// @brief Forget every held pad without a release event: the shell is starting over, and the scenes that heard
 	///        those presses are gone. Unlike `clear_all_held`, nothing is emitted.
@@ -260,8 +251,8 @@ public:
 	bool shift_is_sticky() const { return cfg_.shift_is_sticky; }
 	/// @brief Set the tap threshold at runtime, in milliseconds.
 	///
-	/// The port of `FlashStorage::holdTime` (`storage/flash_storage.h`), which legacy reads live on every shift release
-	/// (`Buttons::commandToggleShift`) and which the settings menu writes (`HoldTime::writeCurrentValue` in
+	/// The port of `FlashStorage::holdTime` (`storage/flash_storage.h`), read on every shift release, which the
+	/// settings menu writes (`HoldTime::writeCurrentValue` in
 	/// `origin/main:src/deluge/gui/menu_item/defaults/hold_time.h`). `LoweringConfig::hold_time_ms` is otherwise a
 	/// construction-time field, and a host that is a static-init global cannot read flash at construction -- so without
 	/// this the shell's threshold is stuck at its 100 ms default while the user's is anywhere from 50 ms to 1 s, and a
@@ -281,7 +272,7 @@ public:
 	/// @brief Has \p b's current press already been consumed?
 	///
 	/// The generalisation of the legacy `recordButtonPressUsedUp` / `selectButtonPressUsedUp`
-	/// pair (`hid/buttons.cpp`): one bit per button, cleared when the button goes down.
+	/// pair (`origin/main:src/deluge/hid/buttons.cpp`): one bit per button, cleared when the button goes down.
 	/// @param b The button.
 	/// @return True if something has claimed the press.
 	bool press_used_up(ButtonId b) const { return used_up_.has(b); }
@@ -303,8 +294,8 @@ public:
 	///
 	/// @note The bit belongs to the button whose *release* should be suppressed, which is not always the button that
 	///       was pressed: legacy's single `recordButtonPressUsedUp` is written on a **Play** press (the `PLAY` arm of
-	///       `buttonAction` in `buttons.cpp`) to stop the following Record release acting, so that caller must pass
-	///       `ButtonId::Record`, not `ButtonId::Play`.
+	///       `buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) to stop the following Record release acting,
+	///       so that caller must pass `ButtonId::Record`, not `ButtonId::Play`.
 	/// @param b The button whose current press is consumed.
 	void mark_press_used_up(ButtonId b) { used_up_.set(b, true); }
 	/// @brief When \p b's current press began.
@@ -407,10 +398,10 @@ public:
 	/// @brief Release everything held: a synthetic release per held button and pad, then
 	///        `AllReleased`.
 	///
-	/// The safety net behind `DELUGE_EVENT_NO_PRESSES` (`MatrixDriver::noPressesHappening`, `matrix_driver.cpp`;
-	/// `buttons.cpp`). The synthetic releases run through the same path a real release
-	/// takes, so the sticky-shift rule sees a released shift exactly as it would have, and each
-	/// lands in whichever queue that event would normally have gone to.
+	/// The safety net behind `DELUGE_EVENT_NO_PRESSES` (`MatrixDriver::noPressesHappening`,
+	/// `origin/main:src/deluge/hid/matrix/matrix_driver.cpp`; `origin/main:src/deluge/hid/buttons.cpp`). The synthetic
+	/// releases run through the same path a real release takes, so the sticky-shift rule sees a released shift exactly
+	/// as it would have, and each lands in whichever queue that event would normally have gone to.
 	/// @param now_ms The clock to record the releases at.
 	void clear_all_held(uint32_t now_ms);
 	/// @}
@@ -496,7 +487,7 @@ private:
 	BoardProfile profile_;
 	LoweringConfig cfg_;
 
-	/// @name Button and pad state (the legacy `Buttons::` globals and `MatrixDriver::padStates`)
+	/// @name Button and pad state
 	/// @{
 	ButtonSet held_;
 	ButtonSet used_up_;

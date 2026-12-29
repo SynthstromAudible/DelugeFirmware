@@ -20,7 +20,6 @@
 #include "gui/ui/undo_navigation.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/matrix/matrix_driver.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -138,7 +137,6 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	switch (follow.what) {
 	case FollowUp::EndHeldPresses:
 		deluge::gui::ui::shellRuntime().releaseHeldPads();
-		matrixDriver.noteNoPresses();
 		return;
 	case FollowUp::ReleaseUis:
 		nullifyUIs();

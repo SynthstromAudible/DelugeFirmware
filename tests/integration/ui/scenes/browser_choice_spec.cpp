@@ -34,7 +34,6 @@
 
 #include "app/composition.h"
 #include "base/notify/dirty_set.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
@@ -53,6 +52,7 @@
 #include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "project/note_probability.h"
+#include "support/board_input.h"
 #include "support/held_gestures.h"
 #include "support/outcome_capture.h"
 #include "support/peak_seed.h"
@@ -89,7 +89,6 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/instrument/sound_target.h"
@@ -145,11 +144,6 @@
 import deluge.ui.gfx.grid.pad_grid;
 
 using deluge::ui::gfx::Color;
-
-/// `Buttons::isButtonPressed` reads `buttonStates` (`hid/buttons.cpp`), which the header does not export.
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-} // namespace Buttons
 
 using namespace deluge::ui::scenes;
 using deluge::ports::SampleClaimTarget;
@@ -1675,10 +1669,9 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		model.song.song->persistentView.xScroll[NAVIGATION_CLIP] = 0;
 		model.song.song->persistentView.xZoom[NAVIGATION_CLIP] = 48;
 		const int32_t note_y = row->y();
-		const auto xy = deluge::hid::button::toXY(deluge::hid::button::X_ENC);
-		Buttons::buttonStates[xy.x][xy.y] = true;
+		deluge::ui::scenes::spec::board_hold(deluge::ui::shell::ButtonId::XEnc, true);
 		deluge::ui::test::root_input::vertical(1);
-		Buttons::buttonStates[xy.x][xy.y] = false;
+		deluge::ui::scenes::spec::board_hold(deluge::ui::shell::ButtonId::XEnc, false);
 		expect(model.song.clip->yScroll).to_equal(moved);
 		NoteRow* still = model.song.clip->getNoteRowForYNote(note_y);
 		expect(still).not_().to_be_null();

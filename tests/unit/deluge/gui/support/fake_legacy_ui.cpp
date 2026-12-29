@@ -6,7 +6,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/buttons.h"
 #include "memory/heaps.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/clip_view_transitions.h"
@@ -41,8 +40,6 @@ int closed = 0;
 int oled_redraws = 0;
 double system_time_s = 0.0;
 bool sd_routine_active = false;
-bool shift_button_pressed = false;
-bool shift_stuck = false;
 int knob_indicator_clears = 0;
 bool knob_clear_saw_close = false;
 int service_wirings = 0;
@@ -80,8 +77,6 @@ void reset() {
 	system_time_s = 0.0;
 	AudioEngine::audioSampleTimer = 0;
 	sd_routine_active = false;
-	shift_button_pressed = false;
-	shift_stuck = false;
 	knob_indicator_clears = 0;
 	knob_clear_saw_close = false;
 	service_wirings = 0;
@@ -456,9 +451,6 @@ void discardShellDrumCreatorBeforeClose() {
 }
 } // namespace deluge::gui::ui
 
-// `hid/buttons.cpp`'s share of legacy state `ShellHostUI` reads directly rather than through the
-// shell: see the docblock on `fakelegacyui::shift_button_pressed` in the header for why this suite
-// cannot link the real one.
 namespace deluge::ports {
 void forgetRootViewOpens() {
 }
@@ -482,19 +474,6 @@ bool shellVisitFellBackToEditor() {
 	return false;
 }
 } // namespace deluge::ports
-
-namespace Buttons {
-bool isShiftButtonPressed() {
-	return fakelegacyui::shift_button_pressed;
-}
-bool isShiftStuck() {
-	return fakelegacyui::shift_stuck;
-}
-bool isButtonPressed(deluge::hid::Button b) {
-	(void)b;
-	return false; // no button held: the suite drives the shell, never legacy's matrix
-}
-} // namespace Buttons
 
 // The note-edit seam the host's guest close tells that held auditions leave the audition mode: the suite holds none.
 namespace deluge::ports::note_edit {

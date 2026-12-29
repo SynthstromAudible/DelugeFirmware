@@ -51,7 +51,6 @@
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -684,9 +683,6 @@ public:
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
 		deluge::gui::ui::sharedMidiLearn().end();
@@ -769,7 +765,6 @@ public:
 			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
 			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? strike_ : 0);
 			break;
 		case diff::Step::Kind::Encoder:

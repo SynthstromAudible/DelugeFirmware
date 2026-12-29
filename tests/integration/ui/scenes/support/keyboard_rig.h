@@ -8,7 +8,6 @@
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
 #include "base/notify/notice_queue.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
@@ -16,9 +15,7 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/button.h"
 #include "hid/display/display.h"
-#include "hid/matrix/matrix_driver.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -35,6 +32,7 @@
 #include "ports/knob_focus.h"
 #include "processing/engines/audio_engine.h"
 #include "project/keyboard_state.h"
+#include "support/board_input.h"
 #include "support/held_gestures.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -72,16 +70,6 @@
 
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
-
-/// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
-///       `isButtonPressed` / `isShiftButtonPressed` read.
-/// @{
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
 
 /// @name `PadLEDs`' greyout and slow flash, which `prepareColour` applies and a shell another side ran can leave set.
 /// @{
@@ -193,20 +181,14 @@ inline std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 	return {255, 255};
 }
 
-/// @brief Legacy's button for @p b, through legacy's own constructor.
-inline deluge::hid::Button legacy_button(ButtonId b) {
-	const auto [x, y] = matrix_xy(b);
-	return deluge::hid::button::fromXY(x, y);
-}
-
-/// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
-///        `Buttons::buttonAction`'s pre-section.
+/// @brief Hold or release @p b in the app's lowering with no event: what the host's code reads of the board, beside
+///        the rig's own shell.
 inline void legacy_hold(ButtonId b, bool on) {
-	const auto xy = deluge::hid::button::toXY(legacy_button(b));
-	::Buttons::buttonStates[xy.x][xy.y] = on;
 	if (b == ButtonId::Shift) {
-		::Buttons::shiftCurrentlyPressed = on;
-		::Buttons::shiftCurrentlyStuck = false;
+		deluge::ui::scenes::spec::board_shift(on);
+	}
+	else {
+		deluge::ui::scenes::spec::board_hold(b, on);
 	}
 }
 
@@ -319,9 +301,6 @@ public:
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
 		while (shell_.stack().depth() > 0) {
 			shell_.stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
@@ -354,8 +333,7 @@ public:
 		using deluge::ui::shell::UiEvent;
 		switch (s.kind) {
 		case diff::Step::Kind::Button: {
-			// The hardware state the host's legacy code reads (`isShiftButtonPressed`), set before the shell runs as
-			// `Buttons::buttonAction` sets it on the device.
+			// What the host's code reads of the board, set before the rig's shell runs.
 			legacy_hold(s.button, s.down);
 			const auto [x, y] = matrix_xy(s.button);
 			lowering_->on_board_event(
@@ -368,7 +346,6 @@ public:
 		}
 		case diff::Step::Kind::Pad:
 			// The live path: the pad reaches the scene at the press, the matrix's state set first as on the device.
-			matrixDriver.padStates[s.x][s.y] = s.down;
 			lowering_->note_live_pad(s.x, s.y, s.down ? 64 : 0);
 			route(UiEvent{.kind = UiEvent::Kind::Pad,
 			              .x = s.x,
@@ -479,9 +456,6 @@ public:
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
 		// The keyboard greys and flashes nothing: what an earlier case or spec left is not this case's.
 		deluge::ui::scenes::spec::stage({});
 		nullifyUIs();
@@ -513,7 +487,6 @@ public:
 			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
 			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:

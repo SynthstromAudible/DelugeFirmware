@@ -7,7 +7,6 @@
 /// unchanged while the MIDI settings resolver takes over the lookups (MIDI settings stage 2). Stage 2b goes through
 /// them one by one: a rule it changes changes its example with it.
 #include "definitions_cxx.hpp"
-#include "hid/buttons.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -28,6 +27,7 @@
 #include "processing/players/playing_value.h"
 #include "project/device_settings.h"
 #include "project/param_address.h"
+#include "support/board_input.h"
 #include "support/lane_stacks.h"
 #include "support/midi_live_group.h"
 #include "support/midi_out_tap.h"
@@ -154,7 +154,7 @@ struct World {
 	Song* song = spec::detail::make_bare_song();
 	~World() {
 		song->changeFillMode(false);
-		Buttons::commandToggleShift(false);
+		deluge::ui::scenes::spec::board_shift(false);
 	}
 };
 
@@ -197,7 +197,7 @@ bool fill() {
 }
 
 bool shift() {
-	return Buttons::isShiftButtonPressed();
+	return deluge::ui::scenes::spec::board_shift_held();
 }
 
 /// @brief MIDI follow with channel A on DIN channel @ref kChannel and only @p cc following a synth's LPF frequency, and
@@ -483,7 +483,7 @@ describe dispatch_rules("today's rules for what a received message drives", $ {
 			expect(shift()).to_equal(false, "shift from another device, differentiating");
 			noteOn(deviceA(), kChannel, kNote);
 			expect(shift()).to_equal(true, "shift from its own device, differentiating");
-			Buttons::commandToggleShift(false);
+			deluge::ui::scenes::spec::board_shift(false);
 		}
 		Differentiation differentiation{false};
 		noteOn(deviceB(), kChannel, kNote);

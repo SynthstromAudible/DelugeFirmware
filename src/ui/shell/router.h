@@ -27,7 +27,7 @@ struct Services {
 ///        controls, then MIDI learn.
 ///
 /// The tail half is `Buttons::buttonAction`'s shape exactly -- `getCurrentUI()->buttonAction` at
-/// `hid/buttons.cpp`, then its tail. The `mod_knobs` step sits between them because
+/// `origin/main:src/deluge/hid/buttons.cpp`, then its tail. The `mod_knobs` step sits between them because
 /// `mod_knobs` is the port of `View`, and `View` is what `UI`'s **base-class** hooks forward to;
 /// see `route()`.
 ///
@@ -116,7 +116,7 @@ public:
 	///
 	/// A gold knob's own push (`ButtonId::ModEnc0`/`ButtonId::ModEnc1`) is a `mod_knobs` event too, reached from the
 	/// same dispatcher one step lower: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in the tail
-	/// (`hid/buttons.cpp`), after the scene's own `buttonAction` call, and what it runs there is
+	/// (`origin/main:src/deluge/hid/buttons.cpp`), after the scene's own `buttonAction` call, and what it runs there is
 	/// `getCurrentUI()->modEncoderButtonAction(n, on)` -- main's `UI::modEncoderButtonAction`
 	/// (`origin/main:src/deluge/gui/ui/ui.cpp`) being another bare forward to `view` (`gui/ui/ui.cpp`'s calls
 	/// `root_knobs::push` instead), overridden by five UIs (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,

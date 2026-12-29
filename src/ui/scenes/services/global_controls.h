@@ -6,7 +6,7 @@
 ///
 /// The port of `View::buttonAction`'s global arms (`origin/main:src/deluge/gui/views/view.cpp`) and of the
 /// button tail `Buttons::buttonAction` runs *after* the current UI has declined an event
-/// (`hid/buttons.cpp`), together with the LEDs those two decide:
+/// (`origin/main:src/deluge/hid/buttons.cpp`), together with the LEDs those two decide:
 /// `View::setLedStates`, `View::setTimeBaseScaleLedState` and
 /// `PlaybackHandler::setLedStates`. The clip-arm
 /// flash is this service's `tick()` and `next_timer()`.
@@ -35,7 +35,7 @@
 /// `Router::route`'s chain is **top scene -> `mod_knobs` -> `global_controls`**
 /// (`ui/shell/router.cpp`'s `run_chain`), and this service is deliberately last. That is
 /// `Buttons::buttonAction` exactly: it calls `getCurrentUI()->buttonAction(b, on, inCardRoutine)`
-/// at `hid/buttons.cpp`, returns early if the UI dealt with it, and only then
+/// at `origin/main:src/deluge/hid/buttons.cpp`, returns early if the UI dealt with it, and only then
 /// runs the tail. So a scene gets first refusal and this service is the last word,
 /// which is what "routed last" means.
 ///
@@ -125,8 +125,8 @@
 ///
 /// @par The pre-UI section: verified, not re-ported
 ///
-/// `Buttons::buttonAction`'s section above the UI call (`hid/buttons.cpp`) is not re-ported here: **two of its
-/// five items are ported and three are not**:
+/// `Buttons::buttonAction`'s section above the UI call (`origin/main:src/deluge/hid/buttons.cpp`) is not re-ported
+/// here: **two of its five items are ported and three are not**:
 ///
 ///   * `considerShiftReleaseForSticky = false` on any press -- ported,
 ///     `InputLowering::on_button` (`ui/shell/input_lowering.cpp`). Its *cross-screen* twin on
@@ -494,7 +494,7 @@ private:
 	///        record-threshold readout up, the song's threshold mode steps by it, clamped to off and high; then the
 	///        readout shows the mode, up until RECORD's release takes it down.
 	void threshold_turn(int32_t delta);
-	/// @brief `Buttons::buttonAction`'s tail (`hid/buttons.cpp`).
+	/// @brief `Buttons::buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`).
 	/// @param button The button.
 	/// @param on     Press or release.
 	/// @param ctx    The world around it.

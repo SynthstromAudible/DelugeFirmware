@@ -101,8 +101,8 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.shift()).to_be_true();
 		in.on_board_event(button_ev(8, 0, false), 50);    // released inside hold_time_ms (100)
 		expect(in.sticky()).to_be_true();
-		expect(in.shift()).to_be_true();                  // `commandToggleShift` (`buttons.cpp`): stays on while stuck
-		// A second short press clears it (`commandToggleShift` in `buttons.cpp`).
+		expect(in.shift()).to_be_true();                  // `commandToggleShift` (`origin/main:src/deluge/hid/buttons.cpp`): stays on while stuck
+		// A second short press clears it (`commandToggleShift` in `origin/main:src/deluge/hid/buttons.cpp`).
 		in.on_board_event(button_ev(8, 0, true), 200);
 		in.on_board_event(button_ev(8, 0, false), 220);
 		expect(in.sticky()).to_be_false();
@@ -617,7 +617,7 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		in.on_board_event(button_ev(8, 0, true), 0);
 		in.on_board_event(button_ev(8, 0, false), 20);
 		expect(in.sticky()).to_be_true();
-		in.clear_shift_sticky();                          // `clearShiftSticky` (`buttons.cpp`)
+		in.clear_shift_sticky();                          // `clearShiftSticky` (`origin/main:src/deluge/hid/buttons.cpp`)
 		expect(in.sticky()).to_be_false();
 		expect(in.shift()).to_be_false();
 
@@ -654,7 +654,7 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(in.shift_is_sticky()).to_be_false();
 		expect(in.sticky()).to_be_true();
 		expect(in.shift()).to_be_true();
-		// A tap that would have unlatched it under sticky leaves it latched now (`buttons.cpp`'s release skips the
+		// A tap that would have unlatched it under sticky leaves it latched now (`origin/main:src/deluge/hid/buttons.cpp`'s release skips the
 		// latch arithmetic with sticky off and keeps the pressed flag while stuck).
 		in.on_board_event(button_ev(8, 0, true), 100);
 		in.on_board_event(button_ev(8, 0, false), 120);

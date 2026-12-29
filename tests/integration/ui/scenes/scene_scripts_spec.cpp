@@ -125,7 +125,6 @@
 
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "model/clip/audio_clip.h"
 #include "model/sample/sample.h"
 #include "model/song/song.h"
@@ -308,7 +307,6 @@ struct SceneReset {
 		playbackHandler.metronomeOn = saved_metronome;
 		AudioEngine::setForegroundRecording(nullptr, AudioInputChannel::NONE);
 		currentlyActioningSwungTickOrResettingPlayPos = saved_swung_latch;
-		std::memset(matrixDriver.padStates, 0, sizeof(matrixDriver.padStates));
 	}
 };
 

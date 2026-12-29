@@ -77,16 +77,11 @@ namespace deluge::gui::ui {
 ///  - **A turn arrives lowered.** `interpretEncoders` has accelerated it (`ContinuousEncoder::actionTurns`) before
 ///    it calls `modEncoderAction`, so the turn goes to `Shell::route_lowered_turn`, not into the lowering, where
 ///    `ModKnobs` would accelerate it a second time.
-///  - **A push is fed once.** `Buttons::buttonAction` delivers MOD_ENCODER_0/1 twice: to
-///    `buttonAction`, which feeds it, and to `modEncoderButtonAction` in its tail, which does
-///    nothing then.
 ///  - **In the automation view's editor the knobs are the view's.** A turn and a push go to
 ///    `automationView` (`forwardAutomationGoldTurn`, `forwardAutomationGoldPush`), which edits its selected
 ///    param, as `SoundEditor::modEncoderAction` hands them to the view; the push takes `modEncoderButtonAction`'s
 ///    delivery and is not fed. On the view's overview the knobs' service does what the view would, and keeps the
 ///    menu's readout following the knob.
-///  - **A mod button is fed as its matrix button.** `Buttons` hands the eight to `modButtonAction`
-///    and never to `buttonAction` (`origin/main:src/deluge/hid/buttons.cpp`).
 ///  - **The knob popup outlives the guest.** `ModKnobs`' param popup is a passive overlay; when only
 ///    such overlays are left the guest closes, and its close hook shows the popup through legacy's
 ///    display notification for the lifetime it had left, as legacy's own popup outlives the menu.
@@ -97,31 +92,12 @@ namespace deluge::gui::ui {
 /// **What it costs.** On the automation view's overview a gold turn edits through `ModKnobs`, where legacy hands
 /// every turn to `automationView.modEncoderAction` -- in learn mode too; both edit the knob's param there.
 ///
-/// @par Shift: two state machines, and what actually keeps them in step
+/// @par Shift
 ///
-/// The rule is that legacy `Buttons::` state is *read* into `UiContext`, not duplicated.
-/// **There is no seam to read it through.** `UiContext` is built by `Shell::make_context`, which is
-/// private and fills `.shift`/`.sticky` from the lowering's own fields, and `InputLowering` has no
-/// shift setter -- only `clear_shift_sticky()` and `set_shift_is_sticky()`. So the
-/// guest's only lever is *which events it feeds*, and the two machines stay in step only because
-/// `buttonAction` below feeds every button legacy hands it, `padAction` feeds every pad, and
-/// `InputLowering::toggle_shift` is a line-for-line port of `Buttons::commandToggleShift`
-/// (against `hid/buttons.cpp`).
-///
-/// The cases that could diverge are closed:
-///
-///  - **The sticky-shift feature flag.** `opened()` seeds `LoweringConfig::shift_is_sticky` from
-///    `RuntimeFeatureSettingType::ShiftIsSticky` through `InputLowering::set_shift_is_sticky`, and
-///    `ShiftIsSticky::writeCurrentValue` mirrors a live change.
-///  - **`hold_time_ms`.** `feed()` seats `FlashStorage::holdTime` (audio samples) through
-///    `InputLowering::set_hold_time_ms` on every pad and button, which is where legacy's own live read
-///    happens (`Buttons::commandToggleShift`): the menu's hold-time item has a DEVICE row whose store
-///    (`deluge/ports/device_settings.cpp`) writes `FlashStorage::holdTime` from inside the guest, so a
-///    per-open seed would lag it by a whole session.
-///  - **Mod buttons.** Legacy clears `considerShiftReleaseForSticky` on every button press including
-///    the eight mod buttons (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`); `modButtonAction` feeds them
-///    as matrix buttons,
-///    so `InputLowering::on_button` clears its own on the same presses.
+/// The lowering is the one shift machine: every button and pad reaches it. Its sticky-shift setting is seeded from
+/// flash when the guest opens and set live by the settings menu (`InputLowering::set_shift_is_sticky`), and `feed()`
+/// seats the hold time (`FlashStorage::holdTime`) on every event, so a hold time edited inside the guest applies at
+/// once.
 class ShellHostUI final {
 public:
 	/// @brief Build the guest over @p runtime's shell.

@@ -12,9 +12,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/buttons.h"
 #include "hid/display/screensaver.h"
-#include "hid/matrix/matrix_driver.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
@@ -110,22 +108,11 @@ std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& shell, uint32_t now_
 	return std::nullopt;
 }
 
-/// @brief What legacy still reads of the board, kept as its input handlers kept it: the held buttons, pads and SHIFT
-///        (`Buttons`, `MatrixDriver`), and a touch for the screensaver legacy runs under a root view.
+/// @brief A touch for the screensaver legacy runs under a root view.
 void observe_board(const DelugeInputEvent& event) {
 	if (event.kind != DELUGE_EVENT_NO_PRESSES) {
 		deluge::hid::display::Screensaver::noteActivity();
 	}
-	if (event.kind == DELUGE_EVENT_ENCODER) {
-		return;
-	}
-	if (event.kind == DELUGE_EVENT_PAD) {
-		matrixDriver.noteBoardPad(event.x, event.y, event.value);
-	}
-	else if (event.kind == DELUGE_EVENT_NO_PRESSES) {
-		matrixDriver.noteNoPresses();
-	}
-	Buttons::noteBoardEvent(event);
 }
 
 } // namespace

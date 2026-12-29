@@ -6,7 +6,6 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side.
 
-#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
@@ -19,6 +18,7 @@
 #include "project/param_address.h"
 #include "storage/flash_storage.h"
 #include "support/arranger_rig.h"
+#include "support/board_input.h"
 #include "support/held_gestures.h"
 #include "support/mocks/fake_surfaces.h"
 #include "support/popup_capture.h"
@@ -51,8 +51,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/button.h"
-#include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -68,7 +66,6 @@
 #include "ui/shell/profile.h"
 #include "unit/ui/gfx/support/pbm.h"
 
-#include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
@@ -86,16 +83,6 @@
 #include <utility>
 
 import deluge.ui.gfx.grid.pad_grid;
-
-/// @name Legacy's own held-button state, reached by bare `extern` (file-local in `hid/buttons.cpp`, no header): what
-///       `isButtonPressed` / `isShiftButtonPressed` read.
-/// @{
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
 
 /// `gui/ui/ui.cpp`'s count of open UIs (no header declares it): a step that opens or closes one is followed by a
 /// redraw.
@@ -192,20 +179,14 @@ inline std::pair<uint8_t, uint8_t> matrix_xy(ButtonId b) {
 	return {255, 255};
 }
 
-/// @brief Legacy's button for @p b, through legacy's own constructor.
-inline deluge::hid::Button legacy_button(ButtonId b) {
-	const auto [x, y] = matrix_xy(b);
-	return deluge::hid::button::fromXY(x, y);
-}
-
-/// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
-///        `Buttons::buttonAction`'s pre-section.
+/// @brief Hold or release @p b in the app's lowering with no event: what the host's code reads of the board, beside
+///        the rig's own shell.
 inline void legacy_hold(ButtonId b, bool on) {
-	const auto xy = deluge::hid::button::toXY(legacy_button(b));
-	::Buttons::buttonStates[xy.x][xy.y] = on;
 	if (b == ButtonId::Shift) {
-		::Buttons::shiftCurrentlyPressed = on;
-		::Buttons::shiftCurrentlyStuck = false;
+		deluge::ui::scenes::spec::board_shift(on);
+	}
+	else {
+		deluge::ui::scenes::spec::board_hold(b, on);
 	}
 }
 
@@ -354,9 +335,6 @@ public:
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			legacy_hold(static_cast<ButtonId>(b), false);
 		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
-		}
 		deluge::ui::scenes::spec::stage({});
 		nullifyUIs();
 		// Input the last case fed after its last tick waits in the shell's window: dropped, or this case's first tick
@@ -389,7 +367,6 @@ public:
 			deluge::test::ShellDrive::queue_button(s.button, s.down);
 			break;
 		case diff::Step::Kind::Pad:
-			matrixDriver.padStates[s.x][s.y] = s.down;
 			deluge::test::ShellDrive::queue_pad(s.x, s.y, s.down ? 64 : 0);
 			break;
 		case diff::Step::Kind::Encoder:

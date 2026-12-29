@@ -51,7 +51,6 @@
 #include "ui/shell/shell.h"
 #include "ui/widgets/core/input.h"
 
-#include "board_config.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
 #include "model/action/action.h"
@@ -107,19 +106,6 @@ import deluge.dsp.fixed.sample_format;
 /// (`playback/playback_handler.cpp`), so `getLivePos()` is exactly `lastProcessedPos`, which is what a spec that sets
 /// the play position by hand means.
 extern bool currentlyActioningSwungTickOrResettingPlayPos;
-
-/// @name Legacy's own held-button state, reached by bare `extern`
-///
-/// The arms under test branch on `Buttons::isButtonPressed(...)` and `isShiftButtonPressed()`, whose
-/// backing store (`Buttons`' `buttonStates` and `shiftCurrentlyPressed`) is namespace-scope and not in the header.
-/// The board's events write it (`Buttons::noteBoardEvent`); a spec writes it directly.
-/// @{
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::audio_clip::audio_clip_scene;

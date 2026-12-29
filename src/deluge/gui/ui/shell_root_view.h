@@ -27,8 +27,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/buttons.h"
-#include "libdeluge/control_surface.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -40,7 +38,6 @@
 #include "project/topology/ids.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_transition.h"
-#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
 
@@ -110,29 +107,7 @@ public:
 		ShellRuntime::armTickSoon();
 	}
 
-	/// @brief Bring the shell's held buttons to the hardware's. One released while a legacy view was the root, or under
-	///        a UI that closed, never reached the shell: it is let go. One pressed there and still down (Y_ENC held
-	///        into the view, which `main` reads from the hardware) is taken up with no event, so its press does not
-	///        act again. SHIFT, which has its own latch, is taken up as the hardware holds it.
-	void releaseStaleButtons() {
-		ShellRuntime& rt = runtime_();
-		rt.for_each_matrix_button([&rt](deluge::ui::shell::ButtonId b, uint8_t x, uint8_t y) {
-			const bool hardware = ShellRuntime::legacy_button_held(x, y);
-			if (rt.shell().lowering().held().has(b) && !hardware) {
-				rt.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, x, y, 0});
-			}
-			else if (hardware && b != deluge::ui::shell::ButtonId::Shift) {
-				rt.shell().lowering().adopt_held(b, rt.nowMs());
-			}
-		});
-		if (const bool legacy_shift = Buttons::isShiftButtonPressed() || Buttons::isShiftStuck();
-		    rt.shell().lowering().shift() != legacy_shift) {
-			rt.shell().lowering().seed_shift(Buttons::isShiftButtonPressed(), Buttons::isShiftStuck(), rt.nowMs());
-		}
-	}
-
 	void focusRegained() {
-		releaseStaleButtons();
 		// The meter is not drawn until the view's next frame.
 		deluge::ports::vu_meter().reset();
 		rootScene().root_focus_regained();

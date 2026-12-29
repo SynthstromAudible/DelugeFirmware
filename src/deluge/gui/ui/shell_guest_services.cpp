@@ -50,7 +50,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/ui_receivers.h"
 #include "model//clip/audio_clip.h"
@@ -466,7 +465,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 	const Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;
 	const bool instrument_clip_view = clip != nullptr && clip->type == ClipType::INSTRUMENT;
 	if (on && deluge::ports::view::none_held() && !engine_mode_active() && instrument_clip_view) {
-		if (Buttons::isShiftButtonPressed()) {
+		if (deluge::ports::view::shift_held()) {
 			deluge::ui::scenes::menu_scene().delete_range_press();
 		}
 		else {
@@ -722,10 +721,6 @@ public:
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
 		const bool on = edge == Edge::Press;
 		sharedGlobalControls().midi_command(command, on, control.number, shellRuntime().nowMs());
-		if (command == GlobalCommand::SHIFT) {
-			// Legacy's readers still ask `Buttons`.
-			Buttons::commandToggleShift(on);
-		}
 	}
 
 private:

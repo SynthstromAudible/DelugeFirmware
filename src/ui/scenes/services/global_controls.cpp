@@ -485,7 +485,7 @@ GlobalControls::ViewArm GlobalControls::view_button_action(ButtonId button, bool
 	return ViewArm::NotAnArm; // `return ActionResult::NOT_DEALT_WITH`
 }
 
-// -- `Buttons::buttonAction`'s tail (`hid/buttons.cpp`) ----------------------------------
+// -- `Buttons::buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`) ----------------------------------
 
 Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiContext& ctx) {
 	Result r;
@@ -523,9 +523,9 @@ Result GlobalControls::tail_button_action(ButtonId button, bool on, const UiCont
 			}
 		}
 		// `recordButtonPressUsedUp = true` sits INSIDE `if (on)` and OUTSIDE the if/else above (by the braces of
-		// `Buttons::buttonAction`'s PLAY arm in `hid/buttons.cpp`). The bit belongs to the button whose *release* it
-		// suppresses, which is RECORD, not PLAY -- exactly as `InputLowering::mark_press_used_up`'s
-		// own note says.
+		// `Buttons::buttonAction`'s PLAY arm in `origin/main:src/deluge/hid/buttons.cpp`). The bit belongs to the
+		// button whose *release* it suppresses, which is RECORD, not PLAY -- exactly as
+		// `InputLowering::mark_press_used_up`'s own note says.
 		lowering_.mark_press_used_up(ButtonId::Record);
 		r.handled = true;
 		return r;
@@ -759,7 +759,7 @@ Result GlobalControls::handle(const UiEvent& event, const UiContext& ctx) {
 	}
 
 	// `View::buttonAction` first, because `Buttons::buttonAction` calls it first (at
-	// `hid/buttons.cpp`) and skips the tail when it dealt with the event.
+	// `origin/main:src/deluge/hid/buttons.cpp`) and skips the tail when it dealt with the event.
 	//
 	// **Gated on the input-taking scene being a ROOT scene**, because `View::buttonAction` is the
 	// root view's fallback and only the root view's -- see `Scene::is_root`'s doc for the two-line

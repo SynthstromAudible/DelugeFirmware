@@ -484,7 +484,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("transport tail: suppresses the RECORD release after a PLAY press -- the record combo", _ {
-		// `hid/buttons.cpp`'s `recordButtonPressUsedUp = true` on a PLAY press, read by
+		// `origin/main:src/deluge/hid/buttons.cpp`'s `recordButtonPressUsedUp = true` on a PLAY press, read by
 		// the RECORD release arm. A single-press example cannot see it: it is only
 		// observable across two buttons.
 		static spec::SongFixture fixture = spec::make_synth_song();
@@ -498,7 +498,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.press(ButtonId::Play, true, 2'005);
 		// `InputLowering::press_used_up` is the port's `recordButtonPressUsedUp`
 		// (`InputLowering::press_used_up`), and `GlobalControls` marks it for RECORD, not for
-		// PLAY (`hid/buttons.cpp`'s bit suppresses the RECORD release).
+		// PLAY (`origin/main:src/deluge/hid/buttons.cpp`'s bit suppresses the RECORD release).
 		expect(rig.lowering.press_used_up(ButtonId::Record)).to_be_true();
 		rig.press(ButtonId::Record, false, 2'010);
 		// The whole point: the release did NOT toggle recording on.
@@ -610,7 +610,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("transport tail: declines PLAY and RECORD while MIDI learn is active, and claims them otherwise", _ {
 		// Main's PLAY arm and the RECORD arm after it (`origin/main:src/deluge/gui/views/view.cpp`) are both
-		// `&& currentUIMode == UI_MODE_MIDI_LEARN`, so under learn they claim the button and `hid/buttons.cpp` skips
+		// `&& currentUIMode == UI_MODE_MIDI_LEARN`, so under learn they claim the button and `origin/main:src/deluge/hid/buttons.cpp` skips
 		// the transport tail entirely. `MidiLearn` owns those arms; this service declines rather than swallowing them,
 		// so a future routed `MidiLearn` still gets them.
 		static spec::SongFixture fixture = spec::make_synth_song();
@@ -636,7 +636,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("transport tail: reports SHIFT handled without re-porting commandToggleShift", _ {
-		// `hid/buttons.cpp`'s SHIFT arm. `Buttons::commandToggleShift` is already
+		// `origin/main:src/deluge/hid/buttons.cpp`'s SHIFT arm. `Buttons::commandToggleShift` is already
 		// `InputLowering::toggle_shift`, called from
 		// `on_button` before the event is emitted -- so by the time `handle` sees it, shift is
 		// already down. Re-porting it here would toggle it twice.
@@ -694,7 +694,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.press(ButtonId::Back, false, 42'010);
 
 		// The tail is NOT gated: a RECORD tap from the same non-root scene still toggles recording,
-		// exactly as `hid/buttons.cpp` does under a menu.
+		// exactly as `origin/main:src/deluge/hid/buttons.cpp` does under a menu.
 		expect(playbackHandler.recording).to_equal(RecordingMode::OFF);
 		const Result record_off_root = rig.press(ButtonId::Record, true, 43'000);
 		expect(record_off_root.handled).to_be_true();
@@ -779,14 +779,14 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 	});
 
 	it("tap tempo / tempo encoder: suppresses the tempo popup in song/arranger view and while a song is loading", _ {
-		// `hid/buttons.cpp`. The reads are the root's facts and the card's; what is asserted is the decision, since
+		// `origin/main:src/deluge/hid/buttons.cpp`. The reads are the root's facts and the card's; what is asserted is the decision, since
 		// `commandDisplayTempo` itself only draws.
 		static spec::SongFixture fixture = spec::make_synth_song();
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
 		expect(reset_transport(100'000)).to_be_true();
 
-		// Shift wins over everything (`Buttons::buttonAction`'s `TEMPO_ENC` arm in `hid/buttons.cpp`).
+		// Shift wins over everything (`Buttons::buttonAction`'s `TEMPO_ENC` arm in `origin/main:src/deluge/hid/buttons.cpp`).
 		rig.press(ButtonId::Shift, true, 9'000);
 		expect(rig.press(ButtonId::TempoEnc, true, 9'005).handled).to_be_true();
 		rig.press(ButtonId::Shift, false, 9'010);

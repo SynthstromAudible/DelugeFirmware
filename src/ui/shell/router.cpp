@@ -20,9 +20,9 @@ namespace {
 /// See `Router::route`'s doc for the override census.
 ///
 /// A gold knob's own push (`ButtonId::ModEnc0`/`ModEnc1`) is included too, from one step further down the same
-/// dispatcher: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in its *tail* (`hid/buttons.cpp`,
-/// reached only past the `getCurrentUI()->buttonAction` call), and the line it runs there is
-/// `getCurrentUI()->modEncoderButtonAction(n, on)` -- again a hook whose base implementation (main's
+/// dispatcher: `Buttons::buttonAction` handles `MOD_ENCODER_0`/`MOD_ENCODER_1` in its *tail*
+/// (`origin/main:src/deluge/hid/buttons.cpp`, reached only past the `getCurrentUI()->buttonAction` call), and the line
+/// it runs there is `getCurrentUI()->modEncoderButtonAction(n, on)` -- again a hook whose base implementation (main's
 /// `UI::modEncoderButtonAction`, `origin/main:src/deluge/gui/ui/ui.cpp`, forwards to `view`; `gui/ui/ui.cpp`'s calls
 /// `root_knobs::push`), and which five UIs override (`origin/main:src/deluge/gui/views/instrument_clip_view.h`,
 /// `SoundEditor::modEncoderButtonAction` in `origin/main:src/deluge/gui/ui/sound_editor.h`,

@@ -30,7 +30,6 @@
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -368,7 +367,7 @@ bool forwardAutomationSelectTurn(int8_t offset) {
 	    || !menuShowsAutomationViewParam() || automation_range_selected()) {
 		return false;
 	}
-	const int32_t scaled = Buttons::isButtonPressed(deluge::hid::button::SHIFT) ? offset * 5 : offset;
+	const int32_t scaled = deluge::ports::view::button_held(deluge::ui::shell::ButtonId::Shift) ? offset * 5 : offset;
 	rootKnobTurn(0, scaled);
 	deluge::ui::scenes::menu_scene().read_value_again();
 	return true;
@@ -388,7 +387,7 @@ std::optional<ActionResult> forwardMenuHorizontal(int32_t offset, uint32_t now_m
 	}
 	using HorizontalTurn = deluge::ui::scenes::menu::MenuScene::HorizontalTurn;
 	const HorizontalTurn route = deluge::ui::scenes::menu_scene().route_horizontal_turn(
-	    offset, Buttons::isButtonPressed(deluge::hid::button::X_ENC), now_ms);
+	    offset, deluge::ports::view::button_held(deluge::ui::shell::ButtonId::XEnc), now_ms);
 	if (route == HorizontalTurn::Menu) {
 		return std::nullopt;
 	}
@@ -405,7 +404,7 @@ std::optional<ActionResult> forwardMenuVertical(int32_t offset) {
 	if (!menuTakesInput()) {
 		return std::nullopt;
 	}
-	if (Buttons::isShiftButtonPressed() || Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
+	if (deluge::ports::view::shift_held() || deluge::ports::view::button_held(deluge::ui::shell::ButtonId::XEnc)) {
 		return ActionResult::DEALT_WITH;
 	}
 	rootTurn(EncoderRole::Vertical, offset);
@@ -444,11 +443,11 @@ ActionResult rootViewButtonAction(deluge::hid::Button b, bool on) {
 std::optional<ActionResult> forwardBrowserVertical(int32_t offset) {
 	const deluge::ui::scenes::browser::BrowserScene& browser = deluge::ui::scenes::browser::browser_scene();
 	if (&deluge::gui::ui::shellRuntime().shell().stack().input_top() != &browser
-	    || browser.browser_id() != deluge::ui::scenes::browser::BrowserId::Sample || Buttons::isShiftButtonPressed()
+	    || browser.browser_id() != deluge::ui::scenes::browser::BrowserId::Sample || deluge::ports::view::shift_held()
 	    || !deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		return std::nullopt;
 	}
-	if (Buttons::isButtonPressed(deluge::hid::button::X_ENC)) {
+	if (deluge::ports::view::button_held(deluge::ui::shell::ButtonId::XEnc)) {
 		return ActionResult::DEALT_WITH;
 	}
 	rootTurn(EncoderRole::Vertical, offset);
@@ -460,8 +459,8 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 		return std::nullopt;
 	}
 	const Clip* clip = getCurrentClip();
-	if (Buttons::isShiftButtonPressed() || Buttons::isButtonPressed(deluge::hid::button::X_ENC) || clip == nullptr
-	    || clip->type == ClipType::AUDIO) {
+	if (deluge::ports::view::shift_held() || deluge::ports::view::button_held(deluge::ui::shell::ButtonId::XEnc)
+	    || clip == nullptr || clip->type == ClipType::AUDIO) {
 		return ActionResult::DEALT_WITH;
 	}
 	instrumentClipVertical(offset);

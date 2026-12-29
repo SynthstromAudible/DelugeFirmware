@@ -82,19 +82,6 @@ extern double system_time_s;
 extern bool sd_routine_active;
 /// @}
 
-/// @name Legacy's own shift state, made settable
-///
-/// The guest seeds the shell's SHIFT latch from `Buttons::isShiftButtonPressed()` as it opens -- legacy's own
-/// fact, not `ctx.shift`, which is the shell's latch. `hid/buttons.cpp`, where the real function reads a matrix-scan
-/// flag, is not in this suite's link closure (only `hid/button.cpp`, singular, is), so it is defined here over one
-/// settable bool, the same pattern as the scheduler's two answers above.
-/// @{
-/// What `Buttons::isShiftButtonPressed()` returns.
-extern bool shift_button_pressed;
-/// What `Buttons::isShiftStuck()` returns.
-extern bool shift_stuck;
-/// @}
-
 /// @name What the guest calls out to, on the two paths this suite cannot build
 /// @{
 /// How many times `indicator_leds::clearKnobIndicatorLevels()` was called -- the guest's close-path

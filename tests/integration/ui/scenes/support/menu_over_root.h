@@ -21,28 +21,10 @@
 
 #include <cstdint>
 
-/// @name Legacy's shift state, reached by bare `extern`: `Buttons::isShiftButtonPressed` reads these
-///       (`hid/buttons.cpp`) and the header does not export them.
-/// @{
-namespace Buttons {
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
-
 namespace deluge::ui::scenes::spec {
 
-/// @brief Hold Shift for an example, on legacy's side and in the shell's lowering, and let go however it ends.
-struct ShiftHeld {
-	BoardShift board;
-	ShiftHeld() { Buttons::shiftCurrentlyPressed = true; }
-	~ShiftHeld() {
-		Buttons::shiftCurrentlyPressed = false;
-		Buttons::shiftCurrentlyStuck = false;
-	}
-	ShiftHeld(const ShiftHeld&) = delete;
-	ShiftHeld& operator=(const ShiftHeld&) = delete;
-};
+/// @brief Hold Shift for an example in the shell's lowering, and let go however it ends.
+using ShiftHeld = BoardShift;
 
 /// @brief Open the menu over @p root at the sound shortcut (@p x, @p y) -- the page that lists the shortcut's
 ///        param, focused on it, as `SoundEditor::setup` lands one.

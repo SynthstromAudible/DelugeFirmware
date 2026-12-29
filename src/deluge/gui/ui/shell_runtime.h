@@ -27,7 +27,6 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/input.h"
 
 import std.compat;
 
@@ -189,56 +188,25 @@ public:
 	void feed(const DelugeInputEvent& ev);
 	/// @}
 
-	/// @brief Run @p visit on each button of the board's matrix: its id and its matrix cell (@p x, @p y), walked row by
-	///        row with the cell counted rather than divided out (a press path).
-	// TODO(c++26): take std::function_ref<void(deluge::ui::shell::ButtonId, uint8_t, uint8_t)> once the device's
-	// libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1 does not).
-	template <typename Visit>
-	void for_each_matrix_button(Visit&& visit) {
-		const deluge::ui::shell::BoardProfile& p = shell().lowering().profile();
-		uint8_t x = 0;
-		uint8_t y = 0;
-		for (const deluge::ui::shell::ButtonId b : p.button_by_matrix) {
-			if (b != deluge::ui::shell::ButtonId::None) {
-				visit(b, x, y);
-			}
-			if (++x == p.button_cols) {
-				x = 0;
-				++y;
-			}
-		}
-	}
-	/// @return Whether the hardware holds the button at matrix cell (@p x, @p y) (`Buttons::isButtonPressed`).
-	[[nodiscard]] static bool legacy_button_held(uint8_t x, uint8_t y);
-
-	/// @brief Run @p use on the context of an event a legacy root hands a scene by name, outside the shell's input
-	///        (the automation view's arranger context on the arranger's sidebar pads): the buttons held as the
-	///        hardware holds them, which the lowering does not track under a legacy root, no pads, shift as legacy
-	///        reads it, and the clock now.
+	/// @brief Run @p use on the context of an event a root hands a scene by name, outside the shell's routing (the
+	///        automation view's arranger context on the arranger's sidebar pads): what the board holds, as the
+	///        lowering has it, and the clock now.
 	/// @return What @p use returns.
 	// TODO(c++26): take std::function_ref<deluge::ui::shell::Result(const deluge::ui::shell::UiContext&)> once the
 	// device's libstdc++ provides it (arm-none-eabi GCC 16; 15.2.1 does not).
 	template <typename Use>
-	decltype(auto) with_legacy_context(Use&& use) {
-		deluge::ui::shell::ButtonSet held{};
-		for_each_matrix_button([&](deluge::ui::shell::ButtonId b, uint8_t x, uint8_t y) {
-			if (legacy_button_held(x, y)) {
-				held.set(b, true);
-			}
-		});
-		const deluge::ui::widgets::core::PadMask pads{};
-		const deluge::ui::shell::UiContext ctx{.held = held,
-		                                       .held_pads = pads,
-		                                       .shift = legacy_shift_held(),
-		                                       .sticky = false,
+	decltype(auto) with_board_context(Use&& use) {
+		const deluge::ui::shell::InputLowering& lowering = shell().lowering();
+		const deluge::ui::shell::UiContext ctx{.held = lowering.held(),
+		                                       .held_pads = lowering.held_pads(),
+		                                       .shift = lowering.shift(),
+		                                       .sticky = lowering.sticky(),
 		                                       .now_ms = nowMs(),
-		                                       .profile = shell().lowering().profile()};
+		                                       .profile = lowering.profile()};
 		return std::forward<Use>(use)(ctx);
 	}
 
 private:
-	/// @return Whether shift is held as legacy reads it (`Buttons::isShiftButtonPressed`).
-	[[nodiscard]] static bool legacy_shift_held();
 	/// @brief Log the boot's BOOT-FIRST-FRAME once the main panel has had its first frame.
 	void logFirstFrame();
 	bool first_frame_logged_ = false;

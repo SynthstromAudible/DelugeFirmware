@@ -33,8 +33,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "ports/automation_view.h"
 #include "ports/host_ports.h"
 #include "ports/performance_root.h"
@@ -43,7 +41,7 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/mod_target.h"
-#include "util/functions.h"
+#include "ui/shell/profile.h"
 #include "util/notify.h"
 
 import std.compat;
@@ -170,11 +168,12 @@ void push(uint8_t knob, bool on) {
 		return;
 	}
 	const int32_t mode = knobs->mode();
+	using deluge::ui::shell::ButtonId;
 	const bool mode_held =
-	    mode >= 0 && Buttons::isButtonPressed(deluge::hid::button::fromXY(modButtonX[mode], modButtonY[mode]));
+	    mode >= 0 && deluge::ports::view::button_held(static_cast<ButtonId>(std::to_underlying(ButtonId::Mod0) + mode));
 	knobs->push(slot->index, on,
-	            {.shift = Buttons::isShiftButtonPressed(),
-	             .learn = Buttons::isButtonPressed(deluge::hid::button::LEARN),
+	            {.shift = deluge::ports::view::shift_held(),
+	             .learn = deluge::ports::view::button_held(ButtonId::Learn),
 	             .mode_held = mode_held},
 	            root_presentation);
 }

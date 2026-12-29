@@ -361,7 +361,6 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		};
 		expect(open_transpose()).to_be_true();
 		deluge::ui::test::root_input::tick();
-		::Buttons::shiftCurrentlyPressed = true;
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		deluge::ui::test::root_input::tick();
 		deluge::ui::test::root_input::pad(9, 7, 64); // HPF frequency's shortcut, queued
@@ -373,7 +372,6 @@ describe menu_mode_gates_decimal("gui::ui::ShellHostUI::horizontalEncoderAction 
 		deluge::ui::test::root_input::tick();
 		expect(menu_scene().focused_value()).to_equal(&nodes::source0_transpose);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
-		::Buttons::shiftCurrentlyPressed = false;
 		deluge::ui::test::root_input::pad(9, 7, 0);
 		(void)shellHostUI.exitUI();
 	});

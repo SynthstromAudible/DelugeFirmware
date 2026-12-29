@@ -12,7 +12,6 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
-#include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ports/launch_actions.h"
@@ -186,10 +185,8 @@ describe clip_launch("scenes/session the host's LaunchActions against the sessio
 				// An unrelated event in the same tick: Y_ENC's press, which the session takes as nothing on its own.
 				deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::YEnc, true);
 			}
-			matrixDriver.padStates[kDisplayWidth][5] = true;
 			deluge::ui::test::root_input::pad(kDisplayWidth, 5, 64);
 			deluge::ui::test::root_input::tick();
-			matrixDriver.padStates[kDisplayWidth][5] = false;
 			deluge::ui::test::root_input::pad(kDisplayWidth, 5, 0);
 			deluge::ui::test::root_input::tick();
 			if (shift) {

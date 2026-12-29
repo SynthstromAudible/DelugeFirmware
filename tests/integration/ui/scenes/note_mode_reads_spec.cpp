@@ -21,7 +21,6 @@
 
 #include "app/composition.h"
 #include "base/notify/dirty_set.h"
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/song_menus.h"
@@ -37,6 +36,7 @@
 #include "project/note_params.h"
 #include "project/note_probability.h"
 #include "project/topology/ids.h"
+#include "support/board_input.h"
 #include "support/held_gestures.h"
 #include "support/root_view_is.h"
 #include "ui/scenes/menu/node.h"
@@ -49,7 +49,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h" // openGuest
-#include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "model/action/action_logger.h"
@@ -94,7 +93,6 @@
 #include <utility>
 #include <vector>
 
-#include "board_config.h"
 #include "board_layout.hpp"
 #include "modulation/action/action_type.h"
 #include "project/note_address.h"
@@ -110,19 +108,6 @@
 import deluge.base.containers.fixed_vector;
 
 using deluge::project::Iterance;
-
-/// @name Legacy's held-button state, reached by bare `extern`
-///
-/// `audio_clip_scene_spec.cpp`'s block, for its reason: `Buttons::isButtonPressed` reads
-/// `buttonStates` (`hid/buttons.cpp`), which the header does not export, and `Buttons::buttonAction`
-/// cannot set it in a spec process.
-/// @{
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-extern bool shiftCurrentlyPressed;
-extern bool shiftCurrentlyStuck;
-} // namespace Buttons
-/// @}
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -160,31 +145,11 @@ bool knobs_move(const deluge::model::LaneOwner& controllable) {
 	return owner && owner->owner == controllable;
 }
 
-/// @brief Hold one legacy button for an example's lifetime, by writing only what `isButtonPressed`
-///        reads.
-struct HeldButton {
-	deluge::hid::Button b;
-	explicit HeldButton(deluge::hid::Button button) : b(button) { set(true); }
-	~HeldButton() { set(false); }
-	HeldButton(const HeldButton&) = delete;
-	HeldButton& operator=(const HeldButton&) = delete;
-	void set(bool on) const {
-		const auto xy = deluge::hid::button::toXY(b);
-		::Buttons::buttonStates[xy.x][xy.y] = on;
-	}
-};
+/// @brief Hold one button in the shell's lowering for an example's lifetime, with no event.
+using HeldButton = deluge::ui::scenes::spec::BoardHeld;
 
-/// @brief Hold SHIFT for an example's lifetime: `Buttons::isShiftButtonPressed` reads
-///        `shiftCurrentlyPressed` (`hid/buttons.cpp`), not the button matrix.
-struct HeldShift {
-	HeldShift() {
-		::Buttons::shiftCurrentlyPressed = true;
-		::Buttons::shiftCurrentlyStuck = false;
-	}
-	~HeldShift() { ::Buttons::shiftCurrentlyPressed = false; }
-	HeldShift(const HeldShift&) = delete;
-	HeldShift& operator=(const HeldShift&) = delete;
-};
+/// @brief Hold SHIFT in the shell's lowering for an example's lifetime.
+using HeldShift = deluge::ui::scenes::spec::BoardShift;
 
 /// @name Two spec-local pages for `MenuScene::go_up_one_level`'s refusal arm
 ///
@@ -757,7 +722,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
-		HeldButton shift_for_silence(deluge::hid::button::SHIFT); // `auditionPadAction`'s silent arm: no synth voice
+		HeldButton shift_for_silence(deluge::ui::shell::ButtonId::Shift); // `auditionPadAction`'s silent arm: no synth voice
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		legacy.row_at(0)->probabilityValue = 5;
 		LegacyViewGuard::audition_row(0);
@@ -938,7 +903,7 @@ describe note_mode_reads_note_row_editor("the note-row editor's handlers' own me
 		legacy.pressed.push_back({0, 0});
 		expect(menu_scene().focused()).to_equal(&nodes::note_editor_root);
 
-		HeldButton x_enc(deluge::hid::button::X_ENC);
+		HeldButton x_enc(deluge::ui::shell::ButtonId::XEnc);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::XEnc, true); // the root's scene sees X held too
 		root_input::tick();
 		// Nudged left from tick 0, the note wraps to the row's end (`nudgeNotes`' `newPos +=
@@ -1176,7 +1141,7 @@ describe note_mode_reads_sound_direction("Play Direction under the sound menu --
 		UiStackGuard ui_guard;
 		GlobalGuestGuard guest_guard;
 		LegacyViewGuard legacy;
-		HeldButton shift_for_silence(deluge::hid::button::SHIFT); // `auditionPadAction`'s silent arm: no synth voice
+		HeldButton shift_for_silence(deluge::ui::shell::ButtonId::Shift); // `auditionPadAction`'s silent arm: no synth voice
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		set_clip_direction(fx, SequenceDirection::REVERSE);
 		set_row_direction(legacy, 4, SequenceDirection::PINGPONG);

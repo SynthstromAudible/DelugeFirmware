@@ -448,7 +448,7 @@ Result AudioClipScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	case UiEvent::Kind::Button:
 	case UiEvent::Kind::EncoderButton:
 		// One arm for both kinds, because legacy has one: `Buttons::buttonAction`
-		// (`hid/buttons.cpp`) hands `X_ENC`, `Y_ENC`, `SELECT_ENC` and `TEMPO_ENC` to
+		// (`origin/main:src/deluge/hid/buttons.cpp`) hands `X_ENC`, `Y_ENC`, `SELECT_ENC` and `TEMPO_ENC` to
 		// `getCurrentUI()->buttonAction` through the same call the ordinary buttons take, and
 		// `AudioClipView::buttonAction` claims two of them. `services::GlobalControls::handle`
 		// accepts the same pair for the same reason.

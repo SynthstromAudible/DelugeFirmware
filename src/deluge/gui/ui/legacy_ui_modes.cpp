@@ -6,8 +6,6 @@
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
-#include "hid/button.h"
-#include "hid/buttons.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
 #include "model/fx/stutter_gesture.h"
@@ -123,8 +121,8 @@ bool knob_indicator_blinking() {
 
 deluge::project::PlayRequest play_request() {
 	const bool restart = FlashStorage::accessibilityShortcuts
-	                         ? Buttons::isButtonPressed(deluge::hid::button::CROSS_SCREEN_EDIT)
-	                         : Buttons::isButtonPressed(deluge::hid::button::X_ENC);
+	                         ? deluge::ports::view::button_held(deluge::ports::view::ButtonId::CrossScreen)
+	                         : deluge::ports::view::button_held(deluge::ports::view::ButtonId::XEnc);
 	std::optional<int32_t> held;
 	if (arrangerHoldingInstance()) {
 		held = arrangerLastInteractedArrangementPos();

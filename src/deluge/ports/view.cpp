@@ -11,6 +11,7 @@
 #include "ui/scenes/arranger/arranger_state.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/scene_stack.h"
 #include "ui/shell/shell.h"
@@ -181,6 +182,14 @@ bool held(deluge::ui::shell::Gesture g) {
 
 bool none_held() {
 	return gestures().none();
+}
+
+bool button_held(deluge::ui::shell::ButtonId b) {
+	return gui::ui::shellRuntime().shell().lowering().held().has(b);
+}
+
+bool shift_held() {
+	return gui::ui::shellRuntime().shell().lowering().shift();
 }
 
 bool held_within(deluge::ui::shell::Gestures allowed) {

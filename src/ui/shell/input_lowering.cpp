@@ -426,8 +426,7 @@ void InputLowering::on_pad(uint8_t x, uint8_t y, uint8_t velocity, bool shortcut
 	}
 	had_input_ = true;
 	if (velocity != 0) {
-		// Main's `sendPadOrButton` (`origin/main:src/deluge/deluge.cpp`) calls `Buttons::ignoreCurrentShiftForSticky()`
-		// on every pad press, so shift held over a pad press does not latch when shift is then tapped off.
+		// A pad pressed while shift is held keeps the shift from latching when it is then tapped off.
 		consider_shift_release_for_sticky_ = false;
 	}
 	const bool down = velocity != 0;
@@ -519,7 +518,6 @@ void InputLowering::on_button(ButtonId b, bool on, uint32_t now_ms) {
 }
 
 void InputLowering::toggle_shift(bool on, uint32_t now_ms) {
-	// `Buttons::commandToggleShift`.
 	if (on) {
 		shift_pressed_at_ = now_ms;
 		shift_pressed_ = true;
@@ -541,7 +539,6 @@ void InputLowering::toggle_shift(bool on, uint32_t now_ms) {
 }
 
 void InputLowering::clear_shift_sticky() {
-	// `Buttons::clearShiftSticky`.
 	shift_stuck_ = false;
 	shift_pressed_ = false;
 }

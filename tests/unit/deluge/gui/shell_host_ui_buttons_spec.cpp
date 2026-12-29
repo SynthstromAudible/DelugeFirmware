@@ -74,7 +74,7 @@ describe shell_host_ui_buttons("gui::ui::ShellHostUI: buttons, MIDI learn, hande
 	// ---- input: buttons ------------------------------------------------------------------------
 
 	it("seeds the shell's sticky-shift setting from runtimeFeatureSettings when it opens", _ {
-		// Legacy reads `ShiftIsSticky` at shift-release time (`commandToggleShift` in `hid/buttons.cpp`); the shell
+		// Legacy reads `ShiftIsSticky` at shift-release time (`commandToggleShift` in `origin/main:src/deluge/hid/buttons.cpp`); the shell
 		// reads its own `LoweringConfig` field, which defaults to false. Unseeded, a sticky-shift user's latched shift
 		// is invisible to `ctx.shift` -- the whole gate on the menu's shortcut-pad jump (`MenuPads::handle_pad`,
 		// `ui/scenes/menu/pads.cpp`).

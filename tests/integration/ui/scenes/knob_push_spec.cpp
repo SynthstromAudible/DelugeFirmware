@@ -5,7 +5,6 @@
 // engine showed it.
 
 #include "arp/params.h"
-#include "board_config.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "effects/state.h"
@@ -43,8 +42,9 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
-#include "util/functions.h"
+#include "ui/shell/profile.h"
 
+#include "support/board_input.h"
 #include "support/main_numbering.h"
 #include "support/popup_capture.h"
 #include "support/recorded_knob_pushes.h"
@@ -69,10 +69,6 @@
 #include <vector>
 
 #include "cppspec.hpp"
-
-namespace Buttons {
-extern bool buttonStates[NUM_BUTTON_COLS + 1][NUM_BUTTON_ROWS];
-}
 
 namespace {
 
@@ -192,7 +188,8 @@ std::string first_difference(std::string_view expected, std::string_view actual)
 }
 
 void hold_mod_button(int32_t mode, bool held) {
-	Buttons::buttonStates[modButtonX[mode]][modButtonY[mode]] = held;
+	deluge::ui::scenes::spec::board_hold(
+	    static_cast<deluge::ui::shell::ButtonId>(std::to_underlying(deluge::ui::shell::ButtonId::Mod0) + mode), held);
 }
 
 /// @brief The last text notice raised, and the queue emptied.

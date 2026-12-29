@@ -93,7 +93,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "hid/display/display.h"
-#include "hid/matrix/matrix_driver.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "model/action/action_logger.h"
@@ -717,7 +716,8 @@ void stepAuditionRun() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (!g_auditionChecked && songLoader.loadInFlight() && stackEmpty() && currentSong == g_songBefore) {
 		g_auditionChecked = true;
-		g_padStillPressed = deluge::ports::note_edit::row_auditioned(0) || matrixDriver.isPadPressed(kAuditionX, 0);
+		g_padStillPressed = deluge::ports::note_edit::row_auditioned(0)
+		                    || deluge::gui::ui::shellRuntime().shell().lowering().held_pads().test(kAuditionX, 0);
 		g_stillAuditioning = g_auditioned->isAnyAuditioningHappening();
 	}
 	if (songLoader.loadInFlight() && stackEmpty()) {
@@ -775,7 +775,7 @@ void stepNoteSetup() {
 	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
 	deluge::harness::guestPad(kNoteX, kNoteY, 0, 1);
 	deluge::harness::guestPad(kNoteX, kNoteY, 64, 1);
-	g_noteTapped = matrixDriver.isPadPressed(kNoteX, kNoteY);
+	g_noteTapped = deluge::gui::ui::shellRuntime().shell().lowering().held_pads().test(kNoteX, kNoteY);
 	g_songBefore = currentSong;
 	g_loadSeen = false;
 	currentSong->loadNextSong();

@@ -321,7 +321,7 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		return Result::unhandled();
 	}
 
-	// A gold knob's push: `buttonAction`'s tail (`hid/buttons.cpp`'s `buttonAction`).
+	// A gold knob's push: `buttonAction`'s tail (`origin/main:src/deluge/hid/buttons.cpp`'s `buttonAction`).
 	if (event.kind == UiEvent::Kind::EncoderButton) {
 		if (event.button == ButtonId::ModEnc0 || event.button == ButtonId::ModEnc1) {
 			const uint8_t physical = event.button == ButtonId::ModEnc0 ? 0 : 1;

@@ -23,8 +23,8 @@
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
-#include "hid/buttons.h"
-#include "hid/matrix/matrix_driver.h"
+#include "app/app.h"
+#include "app/composition.h"
 #include "memory/heaps.h"
 #include "model/sample/sample.h"
 #include "storage/cluster/cluster.h"
@@ -112,14 +112,13 @@ struct Rig {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}
-		Buttons::clearShiftSticky();
+		deluge::app::legacy_app().shell().lowering().clear_shift_sticky();
 		// The scene is a process singleton and `FakeOps` is an example-scoped local, so leaving it
 		// wired would hand the next example a dangling boundary. Unwired is also the state
 		// `SliceOps`'s docstring calls the honest default.
 		slicer_scene().set_ops(nullptr);
 		slicer_scene().set_ports(nullptr);
 		held.reset();
-		std::memset(matrixDriver.padStates, 0, sizeof(matrixDriver.padStates));
 	}
 
 	explicit Rig(const DelugeBoard& board = deluge::ui::shell::kDelugeBoard, const BoardProfile& p = deluge_profile())

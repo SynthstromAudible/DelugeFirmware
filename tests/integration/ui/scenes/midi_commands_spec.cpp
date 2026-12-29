@@ -18,7 +18,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/buttons.h"
 #include "io/midi/midi_engine.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -30,6 +29,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "project/device_settings.h"
+#include "support/board_input.h"
 #include "support/held_gestures.h"
 #include "support/menu_over_root_up.h"
 #include "support/midi_live_group.h"
@@ -291,10 +291,10 @@ describe midi_tap("a learned MIDI TAP command", $ {
 		it("taps the normal way with SHIFT held: it does not toggle the metronome", _ {
 			Rig rig;
 			rig.bind(GlobalCommand::TAP);
-			Buttons::commandToggleShift(true);
+			deluge::ui::scenes::spec::board_shift(true);
 			const bool metronome = playbackHandler.metronomeOn;
 			rig.press();
-			Buttons::commandToggleShift(false);
+			deluge::ui::scenes::spec::board_shift(false);
 			expect(playbackHandler.tap_presses()).to_equal(1);
 			expect(playbackHandler.metronomeOn).to_equal(metronome);
 		});
@@ -465,10 +465,10 @@ describe midi_shift("a learned MIDI SHIFT command", $ {
 			Rig rig;
 			rig.bind(GlobalCommand::SHIFT);
 			rig.press();
-			const Held during = held_of(Buttons::isShiftButtonPressed());
+			const Held during = held_of(deluge::ui::scenes::spec::board_shift_held());
 			rig.release();
 			expect(during).to_equal(Held::Yes);
-			expect(held_of(Buttons::isShiftButtonPressed())).to_equal(Held::No);
+			expect(held_of(deluge::ui::scenes::spec::board_shift_held())).to_equal(Held::No);
 		});
 		it("is the shell's SHIFT too, which is what the scenes read", _ {
 			Rig rig;

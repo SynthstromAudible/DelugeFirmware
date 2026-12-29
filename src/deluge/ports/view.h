@@ -9,6 +9,7 @@
 #include "ui/scenes/root_kinds.h" // IWYU pragma: export — the root views' kinds, by name
 #include "ui/scenes/root_scene.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/scene.h" // IWYU pragma: export — the views' kinds are the shell's scene kinds
 
 import std.compat;
@@ -25,6 +26,9 @@ using Gesture = deluge::ui::shell::Gesture;
 /// @brief A root view's kind (`root_kinds.h`), named here for the legacy code that asks which root is up.
 using RootKind = deluge::ui::shell::SceneKind;
 using Gestures = deluge::ui::shell::Gestures;
+
+/// @brief The board's buttons, named here for the legacy code that asks which are held.
+using ButtonId = deluge::ui::shell::ButtonId;
 
 /// @brief The shell the reads answer from; null for none.
 void install(deluge::ui::shell::Shell* shell);
@@ -94,6 +98,12 @@ void stage(deluge::ui::shell::Gestures held);
 
 /// @return Whether nothing is held.
 [[nodiscard]] bool none_held();
+
+/// @return Whether the board holds button @p b, as the shell's input lowering has it.
+[[nodiscard]] bool button_held(ButtonId b);
+
+/// @return Whether SHIFT is held or latched.
+[[nodiscard]] bool shift_held();
 
 /// @return Whether everything held is one of @p allowed: true with nothing held.
 [[nodiscard]] bool held_within(deluge::ui::shell::Gestures allowed);

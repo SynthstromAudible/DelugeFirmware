@@ -33,7 +33,6 @@
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
 #include "hid/button.h"
-#include "hid/buttons.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/browser_host.h"
 #include "ports/view.h"
@@ -105,30 +104,12 @@ bool ShellHostUI::opened() {
 	// begins a menu session rather than resuming one. A root view whose body is a scene keeps it: the menu goes on top.
 	clearToRoot();
 
-	// **Seed the sticky-shift setting from flash, every time the guest opens.**
-	//
-	// The shell has its own shift state machine -- there is no seam to read legacy's through, see
-	// the class's `@par Shift` -- and `InputLowering::toggle_shift` is a faithful port of
-	// `Buttons::commandToggleShift` (`InputLowering::toggle_shift` against
-	// `hid/buttons.cpp`) *except* that legacy reads the runtime feature at release time
-	// while the shell reads a `LoweringConfig` field that defaults to false
-	// (`ui/shell/input_lowering.h`). Left unseeded, a sticky-shift user's latched shift would be
-	// invisible to `ctx.shift`, which is the whole gate on the menu's shortcut-pad jump
-	// (`MenuPads::handle_pad`, `ui/scenes/menu/pads.cpp`) -- so shortcut pads would silently stop working under the
-	// toggle.
-	//
-	// `opened()` is the right place and the setter is the right tool: `set_shift_is_sticky` exists
-	// precisely because "the settings menu toggles it live" (`InputLowering::set_shift_is_sticky`), and this function
-	// -- unlike the constructor, which runs at static-init before flash is read -- runs long after
-	// `readSettingsFromFile`. The live half is mirrored in `ShiftIsSticky::writeCurrentValue`
-	// (`origin/main:src/deluge/gui/menu_item/runtime_feature/shift_is_sticky.cpp`), which already had to pair with
-	// `Buttons::clearShiftSticky()` for exactly the same reason; this seed is what covers a guest
-	// opened after a setting changed while it was shut.
+	// The sticky-shift setting, from flash, every time the guest opens: the lowering's shift machine reads it from its
+	// own configuration, which defaults to off, so a latched shift would be invisible to the shortcut pads. The
+	// settings menu sets it live (`InputLowering::set_shift_is_sticky`); this covers a setting read from flash after
+	// boot.
 	shell().lowering().set_shift_is_sticky(runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShiftIsSticky)
 	                                       == RuntimeFeatureStateToggle::On);
-	// And the SHIFT itself: one pressed before the guest opened -- SHIFT then a shortcut pad in a clip view -- is still
-	// held, and the shell saw no press for it.
-	shell().lowering().seed_shift(Buttons::isShiftButtonPressed(), Buttons::isShiftStuck(), nowMs());
 
 	// **No `Shell::boot()` here, and its absence is deliberate.** The panels want a repaint on the way in,
 	// and they get one without it: `SceneStack::reset` sets `changed_` unconditionally and a

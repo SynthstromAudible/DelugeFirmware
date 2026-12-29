@@ -55,7 +55,6 @@
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "hid/led/pad_leds.h"
-#include "hid/matrix/matrix_driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -528,16 +527,9 @@ inline void run_timers_until(uint32_t now) {
 	Rig::run_ticks_until(now);
 }
 
-/// @brief The arranger's root view, driven as the device's input reaches it (buttons through `Buttons::buttonAction`,
-///        pads through `MatrixDriver::padAction`, encoders to the current UI as legacy's encoder routine routes them),
-///        ticked through its UI timers and its graphics routine, and read back through the root's render hooks: its
-///        pads and sidebar under `PadLEDs`' greyout, and the current UI's OLED (the shell's, for the guest or a hosted
-///        root). The root is the arranger scene, hosted through the shared shell.
-///
-/// A button runs `Buttons::buttonAction`'s global section before the view (the held state, sticky shift, the cross
-/// screen release's use, BACK's long-press timer, and PLAY, RECORD and SHIFT when the view leaves them), so the root
-/// view takes its buttons through that same section, as on the device; the status column goes live at the press, and
-/// the view's own graphics routine and focus run.
+/// @brief The arranger's root view, driven as the device's input reaches it, through the shared shell: ticked through
+///        its graphics routine, and read back through the root's render hooks and the shell's OLED. The root is the
+///        arranger scene; the status column goes live at the press, and the view's own graphics routine and focus run.
 class ShimSide final : public diff::Side {
 public:
 	explicit ShimSide(Rig& rig)
@@ -582,9 +574,6 @@ public:
 		display->cancelPopup();
 		for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Count); ++b) {
 			session::legacy_hold(static_cast<ButtonId>(b), false);
-		}
-		for (auto& column : matrixDriver.padStates) {
-			std::ranges::fill(column, false);
 		}
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		deluge::ui::scenes::spec::stage({});
