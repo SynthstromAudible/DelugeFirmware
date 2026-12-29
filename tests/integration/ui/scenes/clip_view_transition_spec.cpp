@@ -19,12 +19,9 @@
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/clip_transition.h"
 
-#include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
 #include "ports/automation_view.h"
-#include "ports/instrument_clip_view.h"
 #include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 
@@ -146,7 +143,7 @@ struct Walk {
 				last = now;
 			}
 		}
-		const UI* const root = deluge::gui::ui::shellRuntime().rootHost();
+		const const std::optional<deluge::gui::ui::Host> root = deluge::gui::ui::shellRuntime().rootHost();
 		const char* const root_name =
 		    deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)    ? "session"
 			: deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kKeyboard) ? "keyboard"

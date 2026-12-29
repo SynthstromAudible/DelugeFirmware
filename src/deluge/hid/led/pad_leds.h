@@ -49,8 +49,6 @@ void sendOutSidebarColours();
 void sendOutSidebarColoursSoon();
 
 void skipGreyoutFade();
-void reassessGreyout(bool doInstantly = false);
-void doGreyoutInstantly();
 
 deluge::ui::gfx::Color prepareColour(int32_t x, int32_t y, deluge::ui::gfx::Color colourSource);
 /// Sync one row's sidebar occupancy to its colours. Sidebars can legitimately contain black pads, and transition

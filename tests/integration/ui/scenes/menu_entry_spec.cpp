@@ -1193,9 +1193,9 @@ private:
 	///        root opens a press asked for.
 	static void settle() {
 		for (int32_t i = 0; i < 4; ++i) {
-			UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
+			const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
-			(void)ui->timerCallback();
+			deluge::gui::ui::tickCurrentHost();
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.
 			if (deluge::gui::ui::shellRuntime().currentHost() == ui && deluge::ui::scenes::spec::app_root_kind() == root) {

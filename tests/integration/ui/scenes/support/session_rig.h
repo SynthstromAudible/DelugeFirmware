@@ -60,8 +60,6 @@
 #include "model/song/song.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
-#include "ports/automation_view.h"
-#include "ports/instrument_clip_view.h"
 #include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/profile.h"
@@ -118,7 +116,7 @@ using deluge::ui::shell::ButtonId;
 ///        reads as legacy's arranger's hold mode), and the song's current clip by
 ///        session index (`-1` for none or one outside the session).
 inline std::string view_digest() {
-	const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
+	const std::optional<deluge::gui::ui::Host> root = deluge::gui::ui::shellRuntime().rootHost();
 	char r = '?';
 	if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kSession)) {
 		r = 's';
@@ -696,7 +694,7 @@ public:
 		diff::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		deluge::ui::scenes::spec::shell_pads(out.pads);
-		if (stack.depth() > 1 || deluge::gui::ui::shellRuntime().currentHost() != &root) {
+		if (stack.depth() > 1 || deluge::gui::ui::shellRuntime().currentHost() != deluge::gui::ui::Host::Root) {
 			out.oled = kUiOverView;
 			out.pads = {};
 		}

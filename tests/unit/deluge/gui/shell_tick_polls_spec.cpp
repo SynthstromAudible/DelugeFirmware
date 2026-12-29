@@ -232,7 +232,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		// The close really did happen on this tick -- otherwise this example is asserting the poll
 		// on an ordinary tick and saying "close path" about it.
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+		expect(fakelegacyui::closed).to_equal(1);
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
 
 		expect(fakelegacyui::transition_dispatches).to_equal(1);

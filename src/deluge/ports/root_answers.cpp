@@ -35,10 +35,6 @@ UIType ui_context_type(RootContext context) {
 	return UIType::NONE;
 }
 
-UIModControllableContext knobs_context(KnobsOn knobs) {
-	return knobs == KnobsOn::Song ? UIModControllableContext::SONG : UIModControllableContext::CLIP;
-}
-
 namespace {
 
 bool clip_affect_entire() {

@@ -22,7 +22,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/root_ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -230,7 +229,7 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	const LegacyRedraw earlier = legacy_redraw_for(drained_before);
 	const LegacyRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
 	                          .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
-	if (deluge::gui::ui::shellRuntime().rootHost() == nullptr) {
+	if (!deluge::gui::ui::shellRuntime().rootHost().has_value()) {
 		return {0, 0};
 	}
 	return {redraw.main_rows ? 0xFFFFFFFFu : 0u, redraw.sidebar_rows ? 0xFFFFFFFFu : 0u};
@@ -308,7 +307,7 @@ public:
 		// whole grid (`PadLEDs::renderZoom`, `TimelineView::scrollFinished`).
 		const auto& after = currentSong->persistentView;
 		if (before != std::pair<uint32_t, int32_t>{after.xZoom[NAVIGATION_CLIP], after.xScroll[NAVIGATION_CLIP]}
-		    && deluge::gui::ui::shellRuntime().rootHost() != nullptr) {
+		    && deluge::gui::ui::shellRuntime().rootHost().has_value()) {
 			deluge::ports::view::redraw_grid(true, false);
 		}
 	}

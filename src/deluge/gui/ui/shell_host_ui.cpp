@@ -20,7 +20,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h" // IWYU pragma: keep — host: static_cast from 'RootUI *' to 'const ::UI *', which are not related by inheritance, is not allowed
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
@@ -35,7 +34,6 @@
 #include "gui/ui/shell_guest_services.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/browser_host.h"
 #include "ports/view.h"
@@ -137,8 +135,7 @@ bool ShellHostUI::opened() {
 	// successful `push` sets it too, and `Shell::tick` reacts to `changed_since_last_query()` by
 	// requesting a repaint on **every** OLED surface, the grid and the widgets gate before it renders
 	// anything -- which is the same three things `boot()` does. A call here would be redundant, and a
-	// redundant repaint request reads as a load-bearing one. `displayOrLanguageChanged` does call
-	// `boot()`, where there is no stack change to ride on.
+	// redundant repaint request reads as a load-bearing one.
 
 	const size_t before = shell().stack().depth();
 	shell().init(initial_);
@@ -198,63 +195,6 @@ void ShellHostUI::focusRegained() {
 	armTickSoon();
 }
 
-void ShellHostUI::displayOrLanguageChanged() {
-	// The shell is retained-mode: a surface is re-rendered only when a gate asks for it
-	// (`Shell::boot` is the one public way to ask for all of them). A language change
-	// invalidates every string on screen without changing anything the shell watches, so without
-	// this the guest would keep serving the frame it last rendered until something else happened.
-	// `SoundEditor` overrides this hook too, for the same reason
-	// (`readValueAgain`).
-	//
-	// **What this does not buy.** The repaint lands on the shell's next tick, whereas the base's
-	// `renderUIsForOled()` makes legacy pull `renderOLED` before that -- so exactly one frame of the
-	// old language can still go out. Chaining to the base keeps that pull, because the alternative
-	// is legacy never being told the panel is stale at all.
-	shell().boot();
-	// `boot()` requests repaints without arming any deadline, so
-	// `compute_next_wake` has nothing to report and the "next tick" above would be whatever tick
-	// happened to come along. On an idle guest that is never. Hence the explicit ask.
-	armTickSoon();
-	::UI::displayOrLanguageChanged();
-}
-
-// ---------------------------------------------------------------------------------------------
-// Composition queries
-// ---------------------------------------------------------------------------------------------
-
-bool ShellHostUI::canSeeViewUnderneath() {
-	// **Not `oled_transparent(Main)`.** Pairing this hook with the scene's OLED transparency would be
-	// wrong, and the shipped tree contradicts it twice over:
-	//
-	//  - Legacy's OLED transparency is a *data member*, `UI::oledShowsUIUnderneath`
-	//    (`gui/ui/ui.h`), set false by `UI::UI` and read by
-	//    `doAnyPendingOLEDRendering` to decide how far down the stack to start drawing. `SoundEditor` leaves it false
-	//    and `MenuScene::oled_transparent` returns false (`ui/scenes/menu/menu_scene.h`) -- those two already agree,
-	//    and neither is this hook.
-	//  - `Slicer` sets `oledShowsUIUnderneath = true` and returns **false** here
-	//    (`origin/main:src/deluge/gui/ui/slicer.h`), on the same object. One legacy UI holding both values at once is
-	//    proof the two questions are independent.
-	//
-	// What this hook actually gates is whether the *root view* is still live underneath:
-	// `UI::graphicsRoutine` runs the root's per-frame animation only when it is true
-	// (`gui/ui/ui.cpp`), and `Session::armingChanged` re-arms the play flash and the OLED
-	// dirty bit through it. The shell's
-	// question of the same shape is `Scene::occludes_grid` -- "does this scene cover the grid
-	// completely, so scenes beneath need not render?" -- so this is its
-	// negation.
-	//
-	// It lands where legacy lands for the first tenant: `SoundEditor::canSeeViewUnderneath` is true
-	// (`origin/main:src/deluge/gui/ui/sound_editor.h`) and `MenuScene::occludes_grid` is false
-	// (`ui/scenes/menu/menu_scene.h`). Mapping it to `oled_transparent(Main)` would have made
-	// it false and frozen the clip view's playhead under an open menu.
-	// A scene over the view that legacy has as a plain `UI` (`canSeeViewUnderneath` false) stops the root's
-	// animation while it has the input: the recorder, the song browsers.
-	if (shell().stack().has_input_scene() && shell().stack().input_top().stops_root_animation()) {
-		return false;
-	}
-	return !shell().stack().top().occludes_grid();
-}
-
 void ShellHostUI::refreshRootFacts() {
 	refreshShellRootFacts();
 }
@@ -262,10 +202,6 @@ void ShellHostUI::refreshRootFacts() {
 // ---------------------------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------------------------
-
-void ShellHostUI::renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) {
-	// The shell sends its own frames.
-}
 
 // ---------------------------------------------------------------------------------------------
 // The tick
@@ -360,20 +296,11 @@ void ShellHostUI::rearmTimer(uint32_t now) {
 	// tick, it **delivers this guest's tick to a stranger**. `opened()` guards that hazard for a refused open, and
 	// `timerCallback`'s close check for the short-Back exit; this guard is defence in depth for the next path.
 	//
-	// The guard is in the re-arm rather than at the one call site because arming a timer that will be
-	// delivered elsewhere violates the re-arm's contract, not its caller's -- and because the re-arm's
-	// nothing-armed branch arms a second time for the SD poll, which a call-site guard
-	// would leave uncovered on the day someone adds a third. `armTickSoon` is mostly unguarded by
-	// design: of its fourteen call sites, ten -- the other input hooks, `opened()`,
-	// `displayOrLanguageChanged()` and `exitUI()` -- are on which the guest is current by
-	// construction, and `focusRegained`'s is the one arm that MUST fire while this guard is
-	// suppressing, so guarding it too would be the wedge this one avoids. **The eleventh is not**:
-	// `padAction`'s forward branch runs a legacy view's pad handler, which may open a UI over the guest -- so that
-	// one site carries its own `isOpen()` guard rather than relying on this
-	// precondition; see the comment there. Nor are the three note-mode forwards in
-	// `buttonAction`, `horizontalEncoderAction` and `verticalEncoderAction`, which call legacy
-	// handlers from inside this guest's hooks in the same way, and carry the same guard.
-	runtime_.rearm(now, this);
+	// The guard is in the re-arm rather than at its call site because arming a wake that will be delivered elsewhere
+	// violates the re-arm's contract, not its caller's, and because the re-arm's nothing-armed branch arms a second
+	// time for the SD poll. `armTickSoon` is unguarded: its callers run while the guest is current, or (its focus
+	// coming back) must wake it as it becomes current.
+	runtime_.rearm(now, Host::Guest);
 }
 
 void ShellHostUI::wakeForPendingFacts() {
@@ -531,7 +458,7 @@ std::optional<deluge::hid::Button> ShellHostUI::hidButtonOf(deluge::ui::shell::B
 // ---------------------------------------------------------------------------------------------
 
 void ShellHostUI::tickShell(uint32_t now) {
-	runtime_.tick(now, this);
+	runtime_.tick(now, Host::Guest);
 }
 
 void ShellHostUI::uisTakenDown() {
@@ -552,7 +479,7 @@ void ShellHostUI::uisTakenDown() {
 	deluge::ports::forgetRootViewOpens();
 	if (!isOpen()) {
 		// A root view's scene names the outgoing song too, guest or not; the root view that follows opens its own.
-		if (runtime_.rootHost() != nullptr) {
+		if (runtime_.rootHost()) {
 			shell().stack().reset();
 		}
 		return;
@@ -681,7 +608,7 @@ ActionResult ShellHostUI::exitUI() {
 
 bool ShellHostUI::rootKeepsPopups() {
 	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
-	return runtime_.rootHost() != nullptr && !scenes.empty() && scenes[0]->is_root();
+	return runtime_.rootHost().has_value() && !scenes.empty() && scenes[0]->is_root();
 }
 
 void ShellHostUI::clearToRoot() {
@@ -740,7 +667,7 @@ void ShellHostUI::closeGuest() {
 	// No ask on the close path: `guestClosed` cancels the wake itself before handing focus to the root. Asking here
 	// would either be undone one line later or, worse, deliver this guest's `timerCallback` to the root -- the ui pass
 	// ticks the current host.
-	deluge::gui::ui::guestClosed(*this);
+	deluge::gui::ui::guestClosed();
 
 	// `exitCompletely`'s last statement, after its `close()`: the audition the note-row editor keeps ends with the menu
 	// (a held AFFECT ENTIRE ends in the menu's own exit). A visit `main` runs with no editor open

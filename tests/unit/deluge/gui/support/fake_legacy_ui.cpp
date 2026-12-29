@@ -37,9 +37,8 @@ uint32_t audioSampleTimer = 0;
 
 namespace fakelegacyui {
 
-std::vector<UI*> closed;
+int closed = 0;
 int oled_redraws = 0;
-int graphics_routines = 0;
 double system_time_s = 0.0;
 bool sd_routine_active = false;
 bool shift_button_pressed = false;
@@ -76,9 +75,8 @@ int32_t wake_asked_ms() {
 }
 
 void reset() {
-	closed.clear();
+	closed = 0;
 	oled_redraws = 0;
-	graphics_routines = 0;
 	system_time_s = 0.0;
 	AudioEngine::audioSampleTimer = 0;
 	sd_routine_active = false;
@@ -185,32 +183,12 @@ extern "C" bool isSDRoutineActive(void) {
 }
 
 // ---------------------------------------------------------------------------
-// gui/ui/ui.cpp's share: the non-inline members of `UI`, `guestClosed`, and `renderUIsForOled`.
+// gui/ui/ui.cpp's share: `guestClosed` and `renderUIsForOled`.
 // ---------------------------------------------------------------------------
 
-// `UI::UI` (`gui/ui/ui.cpp`) sets exactly one thing, and it is the field legacy's OLED
-// transparency actually lives in -- the one `canSeeViewUnderneath()` is NOT (see
-// `ShellHostUI::canSeeViewUnderneath`). Reproduced rather than approximated so a spec can read it.
-UI::UI() {
-	oledShowsUIUnderneath = false;
-}
-
-// `UI::graphicsRoutine` (`gui/ui/ui.cpp`) runs the ROOT view's per-frame animation when
-// `canSeeViewUnderneath()` says the root is still visible. There is no root UI in this suite, so
-// the fake records the call and evaluates the predicate the real one gates on -- which is the half
-// a guest spec cares about.
-void UI::graphicsRoutine() {
-	fakelegacyui::graphics_routines++;
-	(void)canSeeViewUnderneath();
-}
-
-void UI::displayOrLanguageChanged() {
-	renderUIsForOled();
-}
-
-// No root view in this suite to hand focus to: the guest's last close step is recorded.
-void deluge::gui::ui::guestClosed(::UI& guest) {
-	fakelegacyui::closed.push_back(&guest);
+// No root view in this suite to hand focus to: the guest's last close step is counted.
+void deluge::gui::ui::guestClosed() {
+	fakelegacyui::closed++;
 }
 
 // `gui/ui/legacy_ui_modes.cpp`'s: this suite links no engine to tell, and no engine runs a count-in or a stem
@@ -311,7 +289,7 @@ void clearKnobIndicatorLevels() {
 	// The **order** matters and is what this records: `guestClosed` hands focus to the root on the
 	// same call (`gui/ui/ui.cpp`) and that is what re-fills the indicators, so a clear made after the
 	// close blanks indicators nothing then refreshes. True here means the close had already happened.
-	fakelegacyui::knob_clear_saw_close = !fakelegacyui::closed.empty();
+	fakelegacyui::knob_clear_saw_close = fakelegacyui::closed != 0;
 }
 } // namespace indicator_leds
 
@@ -456,7 +434,7 @@ void forgetShellDrumCreator() {
 
 void releaseShellSlicerBeforeClose() {
 	fakelegacyui::slicer_releases++;
-	fakelegacyui::slicer_release_saw_close = !fakelegacyui::closed.empty();
+	fakelegacyui::slicer_release_saw_close = fakelegacyui::closed != 0;
 }
 
 bool hostInhibitsScreensaver() {
@@ -469,12 +447,12 @@ bool stemExportRendersOffline() {
 
 void saveSettingsBeforeClose() {
 	fakelegacyui::settings_saves++;
-	fakelegacyui::settings_save_saw_close = !fakelegacyui::closed.empty();
+	fakelegacyui::settings_save_saw_close = fakelegacyui::closed != 0;
 }
 
 void discardShellDrumCreatorBeforeClose() {
 	fakelegacyui::drum_creator_discards++;
-	fakelegacyui::drum_creator_discard_saw_close = !fakelegacyui::closed.empty();
+	fakelegacyui::drum_creator_discard_saw_close = fakelegacyui::closed != 0;
 }
 } // namespace deluge::gui::ui
 

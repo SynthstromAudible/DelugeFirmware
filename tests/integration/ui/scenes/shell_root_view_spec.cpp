@@ -102,6 +102,7 @@
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/scenes/root_kinds.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "ui/scenes/session/session_scene.h"
@@ -290,14 +291,13 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(stack().top().kind()).to_equal(deluge::ui::scenes::audio_clip::kAudioClipSceneKind);
 	});
 
-	it("answers the legacy view's own traits: a clip screen with the clip's knobs, no triplets", _ {
+	it("answers the audio clip view's own traits: a clip screen with the clip's knobs", _ {
 		Guard guard;
 		Rig r;
 		expect(open_root(r)).to_be_true();
-		expect(deluge::gui::ui::shellRootView.toClipMinder()).not_().to_be_null();
+		expect(deluge::gui::ui::shellRootView.rootScene().root_facts().clip_minder).to_be_true();
 		expect(deluge::ports::view::root().clip_minder).to_be_true();
-		expect(deluge::gui::ui::shellRootView.getUIModControllableContext()).to_equal(UIModControllableContext::CLIP);
-		expect(deluge::gui::ui::shellRootView.supportsTriplets()).to_be_false();
+		expect(static_cast<int>(deluge::gui::ui::shellRootView.rootScene().root_facts().knobs)).to_equal(static_cast<int>(deluge::ui::scenes::KnobsOn::Clip));
 		expect(deluge::gui::ui::shellRootView.getUIType()).to_equal(UIType::AUDIO_CLIP);
 	});
 
@@ -339,7 +339,7 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(open_root(r)).to_be_true();
 		shellHostUI.uisTakenDown();
 		expect(stack().depth()).to_equal(size_t{0});
-		expect(shellRuntime().rootHost() == nullptr).to_equal(true);
+		expect(!shellRuntime().rootHost().has_value()).to_equal(true);
 	});
 });
 // clang-format on
@@ -449,8 +449,8 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		LateLayouts layouts;
 		PerformancePorts ports{layouts};
 		expect(open_performance_root(r)).to_be_true();
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIModControllableContext())).to_equal(static_cast<int>(UIModControllableContext::SONG));
-		expect(deluge::gui::ui::shellRootView.toClipMinder()).to_be_null();
+		expect(static_cast<int>(deluge::gui::ui::shellRootView.rootScene().root_facts().knobs)).to_equal(static_cast<int>(deluge::ui::scenes::KnobsOn::Song));
+		expect(deluge::gui::ui::shellRootView.rootScene().root_facts().clip_minder).to_be_false();
 		expect(deluge::ports::view::root().clip_minder).to_be_false();
 		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
@@ -680,8 +680,8 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIModControllableContext())).to_equal(static_cast<int>(UIModControllableContext::CLIP));
-		expect(deluge::gui::ui::shellRootView.toClipMinder()).not_().to_be_null();
+		expect(static_cast<int>(deluge::gui::ui::shellRootView.rootScene().root_facts().knobs)).to_equal(static_cast<int>(deluge::ui::scenes::KnobsOn::Clip));
+		expect(deluge::gui::ui::shellRootView.rootScene().root_facts().clip_minder).to_be_true();
 		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::KEYBOARD_SCREEN));
 		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIContextType())).to_equal(static_cast<int>(UIType::INSTRUMENT_CLIP));
 		expect(r.f.clip->onKeyboardScreen).to_be_true();
@@ -1008,9 +1008,8 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		r.reseed(deluge::ui::test::keyboard::SongKind::Synth);
 		r.f.clip->onAutomationClipView = true;
 		expect(open_instrument_clip_root(r)).to_be_true();
-		expect(clip_root().toClipMinder()).not_().to_be_null();
-		expect(clip_root().getUIModControllableContext()).to_equal(UIModControllableContext::CLIP);
-		expect(clip_root().supportsTriplets()).to_be_true();
+		expect(clip_root().rootScene().root_facts().clip_minder).to_be_true();
+		expect(static_cast<int>(clip_root().rootScene().root_facts().knobs)).to_equal(static_cast<int>(deluge::ui::scenes::KnobsOn::Clip));
 		expect(deluge::gui::ui::rootIsTimelineView()).to_equal(true);
 		expect(clip_root().getUIType()).to_equal(UIType::INSTRUMENT_CLIP);
 		// The song, keyboard and automation views come back here for the clip.
@@ -1072,7 +1071,7 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		expect(static_cast<int>(auditioned_count())).to_equal(1);
 		shellHostUI.uisTakenDown();
 		expect(stack().depth()).to_equal(size_t{0});
-		expect(shellRuntime().rootHost()).to_be_null();
+		expect(shellRuntime().rootHost().has_value()).to_be_false();
 		expect(static_cast<int>(auditioned_count())).to_equal(0);
 		matrixDriver.padStates[kDisplayWidth + 1][2] = false;
 		expect(open_instrument_clip_root(r)).to_be_true();
@@ -1170,15 +1169,14 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		shellHostUI.closeNow();
 	});
 
-	it("answers the session view's own traits: the song's knobs, no clip screen, the session's type, triplets", _ {
+	it("answers the session view's own traits: the song's knobs, no clip screen, the session's type", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_be_true();
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIModControllableContext()))
-		    .to_equal(static_cast<int>(UIModControllableContext::SONG));
-		expect(static_cast<const void*>(deluge::gui::ui::shellRootView.toClipMinder())).to_equal(static_cast<const void*>(nullptr));
+		expect(static_cast<int>(deluge::gui::ui::shellRootView.rootScene().root_facts().knobs))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::KnobsOn::Song));
+		expect(deluge::gui::ui::shellRootView.rootScene().root_facts().clip_minder).to_be_false();
 		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::SESSION));
-		expect(deluge::gui::ui::shellRootView.supportsTriplets()).to_be_true();
 	});
 
 	it("comes back as the root after the UIs are taken down for a new song, as a boot opens the saved root", _ {
@@ -1572,15 +1570,14 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		shellHostUI.closeNow();
 	});
 
-	it("answers the arranger's own traits: the song's knobs, no clip screen, the arranger's type, no triplets", _ {
+	it("answers the arranger's own traits: the song's knobs, no clip screen, the arranger's type", _ {
 		ar::Rig rig;
 		ar::ShimSide side{rig};
 		opened(side);
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIModControllableContext()))
-		    .to_equal(static_cast<int>(UIModControllableContext::SONG));
-		expect(static_cast<const void*>(deluge::gui::ui::shellRootView.toClipMinder())).to_equal(static_cast<const void*>(nullptr));
+		expect(static_cast<int>(deluge::gui::ui::shellRootView.rootScene().root_facts().knobs))
+		    .to_equal(static_cast<int>(deluge::ui::scenes::KnobsOn::Song));
+		expect(deluge::gui::ui::shellRootView.rootScene().root_facts().clip_minder).to_be_false();
 		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::ARRANGER));
-		expect(deluge::gui::ui::shellRootView.supportsTriplets()).to_be_false();
 	});
 
 	it("comes back as the root after the UIs are taken down for a new song, as a boot opens the saved root", _ {
@@ -2012,7 +2009,7 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		(void)side.frame(diff::kFirstFrameMs);
 	};
 	/// The scene's root view.
-	const auto root = []() -> RootUI& { return deluge::gui::ui::shellRootView; };
+	const auto root = []() -> deluge::gui::ui::ShellRootView& { return deluge::gui::ui::shellRootView; };
 	/// The param editor on the overview's pad (8, 7), as a press and release there opens it.
 	const auto open_editor = [root] {
 		deluge::ui::test::root_input::pad(8, 7, 64);
@@ -2040,21 +2037,21 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		struct Expected {
 			K kind;
 			UIType context_type;
-			UIModControllableContext knobs;
+			deluge::ui::scenes::KnobsOn knobs;
 			bool clip_minder;
 		};
-		for (const Expected& e : {Expected{K::SYNTH, UIType::INSTRUMENT_CLIP, UIModControllableContext::CLIP, true},
-		                          Expected{K::KIT, UIType::INSTRUMENT_CLIP, UIModControllableContext::CLIP, true},
-		                          Expected{K::AUDIO, UIType::AUDIO_CLIP, UIModControllableContext::CLIP, true},
-		                          Expected{K::ARRANGEMENT, UIType::ARRANGER, UIModControllableContext::SONG, false}}) {
+		for (const Expected& e : {Expected{K::SYNTH, UIType::INSTRUMENT_CLIP, deluge::ui::scenes::KnobsOn::Clip, true},
+		                          Expected{K::KIT, UIType::INSTRUMENT_CLIP, deluge::ui::scenes::KnobsOn::Clip, true},
+		                          Expected{K::AUDIO, UIType::AUDIO_CLIP, deluge::ui::scenes::KnobsOn::Clip, true},
+		                          Expected{K::ARRANGEMENT, UIType::ARRANGER, deluge::ui::scenes::KnobsOn::Song, false}}) {
 			am::Rig rig{e.kind};
 			am::ShimSide side{rig};
 			opened(side);
 			const std::string name = std::string{am::context_text(e.kind == K::ARRANGEMENT)};
 			expect(static_cast<int>(root().getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION), name);
 			expect(static_cast<int>(root().getUIContextType())).to_equal(static_cast<int>(e.context_type), name);
-			expect(static_cast<int>(root().getUIModControllableContext())).to_equal(static_cast<int>(e.knobs), name);
-			expect(root().toClipMinder() != nullptr).to_equal(e.clip_minder, name);
+			expect(static_cast<int>(root().rootScene().root_facts().knobs)).to_equal(static_cast<int>(e.knobs), name);
+			expect(root().rootScene().root_facts().clip_minder).to_equal(e.clip_minder, name);
 			expect(automation_on_arranger_view()).to_equal(e.kind == K::ARRANGEMENT, name);
 			// `main`'s `getAffectEntire`: the arrangement's always, an instrument clip's own flag, never an audio
 			// clip's. The AFFECT ENTIRE LED stays lit for the audio clip by the LED's own rule.

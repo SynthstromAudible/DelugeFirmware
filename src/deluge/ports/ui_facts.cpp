@@ -1,7 +1,6 @@
 #include "ui/scenes/bind/ports/ui_facts.h"
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/ui/root_ui.h" // IWYU pragma: keep — defines RootUI, whose pointer is compared with a UI pointer (a conversion to its base)
 #include "gui/ui/shell_runtime.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"

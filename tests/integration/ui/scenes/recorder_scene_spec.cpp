@@ -726,23 +726,6 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		nullifyUIs();
 	});
 
-	it("leaves the root view's animation stopped under the recorder, as main's base UI does", _ {
-		// `UI::canSeeViewUnderneath` is false and `AudioRecorder` does not override it; the menu under it says true.
-		Guards g;
-		deluge::ui::scenes::spec::UiStackGuard ui_guard;
-		deluge::ui::scenes::spec::GlobalGuestGuard guest_guard;
-		KitRig k;
-		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		expect(deluge::gui::ui::openShellDrumRecorder(k.song.clip)).to_be_true();
-		expect(shellHostUI.canSeeViewUnderneath()).to_be_true();
-		for (int32_t i = 0; i < 4 && !recorder_on_stack(deluge::app::legacy_app().shell()); i++) {
-			deluge::ui::test::root_input::tick();
-		}
-		expect(recorder_on_stack(deluge::app::legacy_app().shell())).to_be_true();
-		expect(shellHostUI.canSeeViewUnderneath()).to_be_false();
-		nullifyUIs();
-	});
-
 	it("passes a SYNC_SCALING release to the root view under the recorder while fill mode is on", _ {
 		// `AudioRecorder::buttonAction`: "allow turning off fill mode if it was active while entering audio recorder".
 		Guards g;

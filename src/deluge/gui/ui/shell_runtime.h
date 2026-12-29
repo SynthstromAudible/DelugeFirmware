@@ -35,10 +35,11 @@ import deluge.midi.device;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.geometry;
 
-class UI;
-
 namespace deluge::gui::ui {
 class ShellHostUI;
+
+/// @brief The host whose tick runs the shell: the root view, which hosts the root scene, or the guest open over it.
+enum class Host : uint8_t { Root, Guest };
 
 /// @brief The firmware's one shell: its surfaces, its clock, its tick and its wake, shared by every legacy `UI`
 ///        that hosts scenes (the guest, `ShellHostUI`, and the root views whose body is a scene).
@@ -103,21 +104,18 @@ public:
 	/// @brief Run one shell tick for @p owner: the screensaver's legacy-side inhibitors, the acceleration clock, the
 	///        notice queue while @p owner is the current UI, then `Shell::tick`.
 	/// @param now_ms The clock now.
-	/// @param owner The `UI` ticking: the guest or a root view. The shell shows the notices while it is the current
-	///              UI; under a legacy UI over it they wait on the queue.
-	void tick(uint32_t now_ms, const ::UI* owner);
+	/// @param owner The host ticking, or none between songs. The shell shows the notices while it is the current
+	///              host.
+	void tick(uint32_t now_ms, std::optional<Host> owner);
 	/// @brief Whether a tick is running now; a stack reset from inside one would pull the stack from under it.
 	[[nodiscard]] bool ticking() const { return ticking_; }
 
-	/// @brief The legacy root view whose body is the root scene at the bottom of the stack; null with no root scene up
-	///        (between songs).
-	[[nodiscard]] ::UI* rootHost() const;
-	/// @brief Name the root view that hosts the root scenes; it does so as it opens one.
-	void setRootHost(::UI* host) { root_host_ = host; }
+	/// @brief The root view, while a root scene is at the bottom of the stack; none between songs.
+	[[nodiscard]] std::optional<Host> rootHost() const;
 	/// @brief Name the guest that opens over the root; it does so as it opens.
 	void setGuest(ShellHostUI* guest) { guest_ = guest; }
-	/// @brief The host on top: the guest while it is open over the root, else the root view; null between songs.
-	[[nodiscard]] ::UI* currentHost() const;
+	/// @brief The host on top: the guest while it is open over the root, else the root view; none between songs.
+	[[nodiscard]] std::optional<Host> currentHost() const;
 	/// @return The kind of the stack's root scene; none with no root scene up.
 	[[nodiscard]] std::optional<deluge::ui::shell::SceneKind> rootKind();
 	/// @return Whether @p kind names a root scene the stack's table holds.
@@ -140,7 +138,7 @@ public:
 	/// @brief Draw the notices' scenes as @p owner's frames do (`setRootNoticePopupsDrawn`): each tick, and as the
 	///        guest closes onto the root, whose frames follow before its next tick.
 	/// @param owner The guest or a root view.
-	void drawNoticePopupsFor(const ::UI* owner) {
+	void drawNoticePopupsFor(std::optional<Host> owner) {
 		shell_.set_draws_notice_popups(root_notice_popups_drawn_ || owner != rootHost());
 		shell_.set_draws_notification(root_notice_popups_drawn_);
 	}
@@ -156,7 +154,7 @@ public:
 	/// the next input"), except while the lowering holds the SD-routine lock, whose deferred queue waits on a fact no
 	/// scene can name, so the shell keeps polling. A slicer load out polls too (`kShellSlicerPollMs`).
 	/// @param now_ms The clock the tick just ran on. @param owner The host that ran it.
-	void rearm(uint32_t now_ms, const ::UI* owner);
+	void rearm(uint32_t now_ms, Host owner);
 
 	/// @brief Ask for a tick a millisecond from now (`kMinRearmMs`).
 	///
@@ -253,7 +251,6 @@ private:
 	deluge::ui::shell::BoardSurfaceSet surfaces_;
 	deluge::ui::shell::Shell shell_;
 	bool ticking_ = false;
-	::UI* root_host_ = nullptr;
 	ShellHostUI* guest_ = nullptr;
 	/// @return Whether a root scene is up at the bottom of the stack.
 	[[nodiscard]] bool rootUp() const;

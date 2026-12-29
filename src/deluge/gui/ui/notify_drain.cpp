@@ -6,7 +6,6 @@
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
@@ -18,7 +17,6 @@
 #include "ports/arranger_root.h"
 #include "ports/automation_view.h"
 #include "ports/drum_selection.h"
-#include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/song_actions.h"
 #include "processing/engines/audio_engine.h"
@@ -80,8 +78,7 @@ void drain_notifications() {
 	shellHostUI.wakeForPendingFacts();
 	// So is a root view whose body is a scene, while it is the current UI: an undo or a sample load redraws it, a knob
 	// turn's popup shows.
-	if (const ::UI* root = deluge::gui::ui::shellRuntime().rootHost();
-	    root != nullptr && !shellHostUI.isOpen()
+	if (deluge::gui::ui::shellRuntime().rootHost() && !shellHostUI.isOpen()
 	    && (dirty().pending(DirtyConsumer::Shell) || notices().size() != 0
 	        || deluge::base::notify::outcomes().size() != 0)) {
 		deluge::gui::ui::ShellRuntime::armTickSoon();

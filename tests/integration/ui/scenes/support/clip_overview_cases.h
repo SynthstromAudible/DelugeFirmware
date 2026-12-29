@@ -7,7 +7,6 @@
 
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -105,7 +104,7 @@ struct RootGuard {
 /// `Unlatched` cases are the same clip with it clear, as a menu close leaves it. `KitSoundDrumLatched` is a sound
 /// row with affect-entire off under a latch a press set while it was on, which nothing has cleared since.
 /// @return The clip view the overview is drawn under.
-inline RootUI& set_up(Case c) {
+inline deluge::gui::ui::ShellRootView& set_up(Case c) {
 	deluge::gui::ui::setMenuKitGlobalFx(c == Case::KitAffectEntire || c == Case::KitAffectEntireGateDrum
 	                                    || c == Case::KitAffectEntireMidiDrum || c == Case::KitSoundDrumLatched);
 	switch (c) {

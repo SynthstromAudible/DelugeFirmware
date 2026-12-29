@@ -100,8 +100,8 @@ bool ShellRuntime::legacy_shift_held() {
 	return Buttons::isShiftButtonPressed();
 }
 
-::UI* ShellRuntime::rootHost() const {
-	return rootUp() ? root_host_ : nullptr;
+std::optional<Host> ShellRuntime::rootHost() const {
+	return rootUp() ? std::optional{Host::Root} : std::nullopt;
 }
 
 bool ShellRuntime::rootUp() const {
@@ -109,11 +109,11 @@ bool ShellRuntime::rootUp() const {
 	return root != nullptr && root->is_root();
 }
 
-::UI* ShellRuntime::currentHost() const {
+std::optional<Host> ShellRuntime::currentHost() const {
 	if (guest_ != nullptr && guest_->isOpen()) {
-		return guest_;
+		return Host::Guest;
 	}
-	return rootUp() ? root_host_ : nullptr;
+	return rootHost();
 }
 
 std::optional<deluge::ui::shell::SceneKind> ShellRuntime::rootKind() {
@@ -192,7 +192,7 @@ uint32_t ShellRuntime::accelerationClockMs() {
 	return static_cast<uint32_t>(static_cast<uint64_t>(seconds * 1000.0));
 }
 
-void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
+void ShellRuntime::tick(uint32_t now_ms, std::optional<Host> owner) {
 	shell_.set_screensaver_inhibit(hostInhibitsScreensaver());
 	shell_.set_acceleration_clock_ms(accelerationClockMs());
 	shell_.set_owns_notices(currentHost() == owner);
@@ -226,7 +226,7 @@ void ShellRuntime::logFirstFrame() {
 	}
 }
 
-void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
+void ShellRuntime::rearm(uint32_t now_ms, Host owner) {
 	// The wake goes to the current host, so only the current host may ask for it: a wake asked by any other would
 	// deliver its tick to a stranger.
 	if (currentHost() != owner) {

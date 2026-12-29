@@ -27,7 +27,7 @@ describe selftest_pass(
 	    it("passes", _ { expect(1).to_equal(1); });
 	    it(
 	        "runs before boot installs a root UI",
-	        _ { expect(deluge::gui::ui::shellRuntime().rootHost()).to_be_null(); });
+	        _ { expect(deluge::gui::ui::shellRuntime().rootHost().has_value()).to_be_false(); });
     });
 
 DELUGE_SPEC(selftest_pass_spec, selftest_pass)

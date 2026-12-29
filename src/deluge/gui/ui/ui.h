@@ -17,16 +17,7 @@
 
 #pragma once
 
-#include "board_layout.hpp"
-#include "definitions_cxx.hpp"
-#include "hid/display/oled_canvas/canvas.h"
 import std.compat;
-
-import deluge.midi.device;
-import deluge.ui.gfx.color;
-
-class ClipMinder;
-class RootUI;
 
 namespace deluge::gui::ui {
 /// @brief Tells the engine the decisions made of the UI's state (whether notes record now, whether an undo step may
@@ -52,93 +43,18 @@ private:
 	bool& lock_;
 };
 
-#define LONG_PRESS_DURATION 400
-class UI {
-public:
-	virtual ~UI() = default;
-	UI();
-
-	virtual void graphicsRoutine();
-	virtual ActionResult timerCallback() { return ActionResult::DEALT_WITH; }
-	/// @brief Whether the UI's own state refuses an undo or redo now, beyond the UI modes the action log reads (a
-	///        hosted scene's hold, which the legacy mode word does not carry).
-	[[nodiscard]] virtual bool refuses_reversion() const { return false; }
-	/// @brief Whether the UI's own state refuses RECORD's toggle of recording now, beyond the UI modes the transport
-	///        reads (a hosted scene's hold).
-	[[nodiscard]] virtual bool refuses_record_toggle() const { return false; }
-
-	virtual bool opened() {
-		focusRegained();
-		return true;
-	}
-
-	virtual void focusRegained() {}
-	// the `display` and/or `chosenLanguage` object changed. redraw accordingly.
-	virtual void displayOrLanguageChanged();
-	virtual bool canSeeViewUnderneath() { return false; }
-	/// Convert this clip to a clip minder. Returns true for views which manage a single clip,
-	/// false for song level views
-	virtual ClipMinder* toClipMinder() { return nullptr; }
-	/// @brief This UI as a root view, or null for a UI that is not one.
-	virtual RootUI* toRootUI() { return nullptr; }
-
-	virtual bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
-		return false;
-	} // Returning false means obey UI under me
-
-	// When these return false it means they're transparent, showing what's underneath.
-	// These *must* check whether image has been supplied - if not, just return, saying whether opaque or not.
-	// Cos we need to be able to quiz these without actually getting any rendering done.
-	virtual bool renderMainPads(uint32_t whichRows = 0,
-	                            deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth] = nullptr,
-	                            uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr,
-	                            bool drawUndefinedArea = true) {
-		return false;
-	}
-	virtual bool renderSidebar(uint32_t whichRows = 0,
-	                           deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth] = nullptr,
-	                           uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) {
-		return false;
-	}
-	/// @brief Back held: a menu or a similar full-screen view exits completely.
-	/// @return Whether a UI exited.
-	virtual ActionResult exitUI() { return ActionResult::DEALT_WITH; };
-
-	virtual void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) = 0;
-	bool oledShowsUIUnderneath;
-
-	/// \brief When entering a UI (e.g. automationView), you may wish to open a different UI
-	///        based on the current context (e.g. automationViewArranger, automationViewAudioClip, etc.)
-	virtual UI* getUI() { return this; }
-	/// \brief What type of UI is this? e.g. UIType::ARRANGER
-	virtual UIType getUIType() = 0;
-	/// \brief What context does UI relate to? e.g. UIType could be AUTOMATION but UIContextType could be
-	///		   ARRANGER, AUDIO CLIP, INSTRUMENT CLIP
-	virtual UIType getUIContextType() { return getUIType(); }
-	/// \brief Whose params is this UI's context on? E.g. Automation View can use the song's owner when in
-	///		   Arranger but the clip's owner when in a Clip.
-	virtual UIModControllableContext getUIModControllableContext() { return UIModControllableContext::NONE; }
-	virtual bool canDisplayFavourites() { return false; }
-	virtual bool isFavouritesVisible() { return false; }
-	virtual bool isBanksVisible() { return false; }
-
-#if ENABLE_MATRIX_DEBUG
-	const char* getUIName();
-#endif
-
-protected:
-	UIType uiType;
-};
-
-// UIs
-
 namespace deluge::gui::ui {
 /// @brief Open the guest (`shellHostUI`) over the root view.
 /// @return Whether it opened; on a refusal whatever was current before takes focus again.
 bool openGuest();
-/// @brief The guest (@p guest) has left the root view: the root's focus comes back and the pads it drew over are
-///        drawn again. The last step of the guest's close (`ShellHostUI::closeGuest`).
-void guestClosed(::UI& guest);
+/// @brief The guest has left the root view: the root's focus comes back. The last step of the guest's close
+///        (`ShellHostUI::closeGuest`).
+void guestClosed();
+/// @brief The current host's tick: the guest's while it is open over the root view, else the root view's; none
+///        between songs.
+void tickCurrentHost();
+/// @brief The root view's per-frame steps, while it is the current host.
+void runRootFrame();
 } // namespace deluge::gui::ui
 /// @brief Take every UI down, as a song load or a song clear does before the outgoing song goes.
 ///
@@ -149,7 +65,6 @@ void nullifyUIs();
 using UITeardownHook = void (*)();
 /// @brief Install @p hook, or none (null).
 void setUITeardownHook(UITeardownHook hook);
-std::pair<uint32_t, uint32_t> getUIGreyoutColsAndRows();
 
 void doAnyPendingUIRendering();
 

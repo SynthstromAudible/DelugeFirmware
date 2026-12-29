@@ -44,7 +44,6 @@
 #include "board_config.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_host_ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -553,7 +552,7 @@ public:
 		}
 		ViewState v{.arrangement = automation_on_arranger_view(),
 		            .root = ne::ui_letter(deluge::gui::ui::shellRuntime().rootHost()),
-		            .current = shell_over ? ne::ui_letter(&shellHostUI)
+		            .current = shell_over ? ne::ui_letter(deluge::gui::ui::Host::Guest)
 		                                  : ne::ui_letter(deluge::gui::ui::shellRuntime().currentHost()),
 		            .interpolation = scene().interpolation(),
 		            .pad_selection = scene().pad_selection_mode(),

@@ -188,7 +188,7 @@ struct TimelineState {
 	/// `PersistentViewState::xZoom`, `model/song/song_view_state.h`) -- ticks per pad column.
 	uint32_t x_zoom = 0;
 
-	/// @brief `RootUI::supportsTriplets()` (`gui/ui/root_ui.h`), as a field.
+	/// @brief `RootUI::supportsTriplets()` (`origin/main:src/deluge/gui/ui/root_ui.h`), as a field.
 	///
 	/// A scene fact, not model state: `AudioClipView` overrides it to false (`AudioClipView::supportsTriplets` in
 	/// `origin/main:src/deluge/gui/views/audio_clip_view.h`), `ArrangerView` too

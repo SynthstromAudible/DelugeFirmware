@@ -35,9 +35,6 @@ struct AcquireResult;
 }
 class InstrumentClip;
 class InstrumentClipMinder;
-class ClipMinder;
-class RootUI;
-class UI;
 
 /// @name The view itself
 /// @{

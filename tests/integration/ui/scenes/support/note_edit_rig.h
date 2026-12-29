@@ -234,10 +234,11 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	return n;
 }
 
-/// @brief One letter for @p ui: `s` session, `a` arranger, `i` instrument clip, `t` automation, `k` keyboard, `u` audio
+/// @brief One letter for @p host: `s` session, `a` arranger, `i` instrument clip, `t` automation, `k` keyboard, `u`
+/// audio
 ///        clip, `m` the guest (a menu or browser), `-` none, `?` anything else.
-[[nodiscard]] inline char ui_letter(const UI* ui) {
-	if (ui == nullptr) {
+[[nodiscard]] inline char ui_letter(std::optional<deluge::gui::ui::Host> ui) {
+	if (!ui) {
 		return '-';
 	}
 	if (deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kSession)) {
@@ -258,7 +259,7 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 	if (deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kAudioClip)) {
 		return 'u';
 	}
-	if (ui == &shellHostUI) {
+	if (ui == deluge::gui::ui::Host::Guest) {
 		return 'm';
 	}
 	return '?';
@@ -267,8 +268,8 @@ inline constexpr std::array<uint8_t, 3> kKitRows{0, 1, 2};
 /// @brief The current UI's letter (`ui_letter`), where a scene the shared shell holds over a root view (the settings
 ///        menu SHIFT + SELECT opens there) is the guest legacy opened for it.
 [[nodiscard]] inline char current_ui_letter() {
-	UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
-	if (ui != nullptr && ui == deluge::gui::ui::shellRuntime().rootHost()
+	const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
+	if (ui && ui == deluge::gui::ui::shellRuntime().rootHost()
 	    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
 		return 'm';
 	}
@@ -619,9 +620,7 @@ inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 /// @brief The shell's wake, run as the ui pass runs it once due: the current host's tick; none between songs.
 inline void run_wake() {
 	deluge::gui::ui::ShellRuntime::cancelWake();
-	if (::UI* const host = deluge::gui::ui::shellRuntime().currentHost(); host != nullptr) {
-		(void)host->timerCallback();
-	}
+	deluge::gui::ui::tickCurrentHost();
 }
 
 /// @brief Every wake due by @p now run in the order they fall due, each at its own time, as the device's ui pass would
@@ -639,10 +638,10 @@ inline void run_timers_until(uint32_t now) {
 	AudioEngine::audioSampleTimer = now;
 }
 
-/// @brief Whether @p ui draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
-[[nodiscard]] inline bool shell_drawn(const UI* ui) {
-	return ui == &shellHostUI
-	       || (ui == &deluge::gui::ui::shellRootView
+/// @brief Whether @p host draws through the shell (a hosted root scene or the guest) rather than its own render hooks.
+[[nodiscard]] inline bool shell_drawn(std::optional<deluge::gui::ui::Host> host) {
+	return host == deluge::gui::ui::Host::Guest
+	       || (host == deluge::gui::ui::Host::Root
 	           && !deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance));
 }
 
@@ -788,13 +787,13 @@ public:
 		settle();
 		finish_clip_slides();
 		diff::Frame out;
-		UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
-		::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
+		const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
+		const std::optional<deluge::gui::ui::Host> root = deluge::gui::ui::shellRuntime().rootHost();
 		if (deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kArranger)) {
 			// The whole-screen render the frame is read through, which the arranger's root hears of, then its
 			// shell's frame drawn.
-			ui->renderOLED(deluge::hid::display::OLED::main);
-			(void)ui->timerCallback();
+			deluge::gui::ui::shellRootView.wholeScreenRendered();
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 		}
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kInstrumentClip)
@@ -893,9 +892,9 @@ private:
 		}
 		scene.finish_slides();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-		UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
+		const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
 		if (shell_drawn(ui)) {
-			(void)ui->timerCallback();
+			deluge::gui::ui::tickCurrentHost();
 		}
 	}
 
@@ -905,10 +904,10 @@ private:
 	void settle() {
 		for (int32_t i = 0; i < 4; ++i) {
 			follow_cursor_setting();
-			UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
+			const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)) {
-				(void)ui->timerCallback();
+				deluge::gui::ui::tickCurrentHost();
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.

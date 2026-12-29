@@ -288,7 +288,7 @@ inline void settle_loads() {
 /// @brief The view: the root and current UI (`ui_letter`, `p` the performance view, `a` the arranger), the animation
 ///        under way (`spec::transition_name`, `-` for none) and the current clip's id.
 [[nodiscard]] inline std::string view_digest() {
-	const auto letter = [](const UI* ui) {
+	const auto letter = [](std::optional<deluge::gui::ui::Host> ui) {
 		return deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)
 		           ? 'p'
 				   : note_edit::ui_letter(ui);
@@ -676,7 +676,7 @@ public:
 		}
 		else if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			// A clip entered from the arranger: its scene's tick draws the frame, as the root's does on the device.
-			deluge::gui::ui::shellRuntime().rootHost()->graphicsRoutine();
+			deluge::gui::ui::shellRootView.graphicsRoutine();
 			deluge::ui::test::root_input::tick();
 		}
 		diff::Frame out;
@@ -714,9 +714,11 @@ public:
 
 private:
 	/// @brief The root this side drives.
-	[[nodiscard]] static RootUI& root() { return deluge::gui::ui::shellRootView; }
+	[[nodiscard]] static deluge::gui::ui::ShellRootView& root() { return deluge::gui::ui::shellRootView; }
 	/// @brief Whether @p ui draws through the shell: the guest, a hosted root, the arranger's.
-	[[nodiscard]] static bool shell_drawn(const UI* ui) { return note_edit::shell_drawn(ui); }
+	[[nodiscard]] static bool shell_drawn(std::optional<deluge::gui::ui::Host> ui) {
+		return note_edit::shell_drawn(ui);
+	}
 
 	static constexpr uint32_t kSamplesPerMs = 44;
 
@@ -727,11 +729,11 @@ private:
 	///        root opens a press asked for.
 	static void settle_ui() {
 		for (int32_t i = 0; i < 4; ++i) {
-			UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
+			const std::optional<deluge::gui::ui::Host> ui = deluge::gui::ui::shellRuntime().currentHost();
 			const auto root = deluge::ui::scenes::spec::app_root_kind();
 			if (shell_drawn(ui)
 			    || deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)) {
-				(void)ui->timerCallback();
+				deluge::gui::ui::tickCurrentHost();
 			}
 			deluge::ports::dispatchRootViewOpens();
 			// One root view hosts every root: a switch shows as its root kind changing.

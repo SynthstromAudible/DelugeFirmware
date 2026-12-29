@@ -233,13 +233,6 @@ enum class UIType : uint8_t {
 	NONE = 255,
 };
 
-// used for determining the active mod controllable context for a UI
-enum class UIModControllableContext : uint8_t {
-	SONG,
-	CLIP,
-	NONE = 255,
-};
-
 enum class AutomationParamType : uint8_t {
 	PER_SOUND,
 	NOTE_VELOCITY,

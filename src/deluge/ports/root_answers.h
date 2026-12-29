@@ -12,9 +12,6 @@ namespace deluge::ports {
 /// @brief `getUIContextType()` for a root that answers for @p context.
 [[nodiscard]] UIType ui_context_type(deluge::ui::scenes::RootContext context);
 
-/// @brief `getUIModControllableContext()` for a root whose knobs edit @p knobs.
-[[nodiscard]] UIModControllableContext knobs_context(deluge::ui::scenes::KnobsOn knobs);
-
 /// @brief `getAffectEntire()`: AFFECT ENTIRE as the model holds it for @p from.
 [[nodiscard]] bool affect_entire(deluge::ui::scenes::AffectEntireFrom from);
 

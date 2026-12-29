@@ -6,7 +6,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
@@ -54,7 +53,7 @@ public:
 	[[nodiscard]] ViewLedFacts facts() const override {
 		ViewLedFacts f;
 		const std::optional<deluge::ports::view::RootKind> kind = deluge::ports::view::root_kind();
-		RootUI* const root = kind ? &deluge::gui::ui::shellRootView : nullptr;
+		deluge::gui::ui::ShellRootView* const root = kind ? &deluge::gui::ui::shellRootView : nullptr;
 		if (root == nullptr || currentSong == nullptr) {
 			return f;
 		}

@@ -18,9 +18,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "hid/button.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "ui/shell/host_forwards.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
@@ -33,7 +31,7 @@ import deluge.ui.gfx.oled.geometry;
 
 namespace deluge::gui::ui {
 
-/// @brief The legacy `UI` that owns a whole `Shell` and renders it -- the *shell as guest*.
+/// @brief The guest: the host that runs the shell while scenes are open over the root view.
 ///
 /// `ShellHostUI` opens over the root view (`deluge::gui::ui::openGuest`), and pushes its scenes onto the runtime's
 /// one `Shell`, which writes the board itself. Legacy's input hooks feed the shell's `InputLowering`, and
@@ -48,39 +46,6 @@ namespace deluge::gui::ui {
 /// from what legacy does with it -- see each hook's note. The tick that drains the queue is
 /// `timerCallback`, and every one of those hooks arms it through `armTickSoon` -- see
 /// `@par The tick`.
-///
-/// **camelCase, deliberately**: everything here is a legacy `UI`
-/// override or something a legacy call site names, and a façade over legacy spells things the way
-/// legacy does. The `Shell` it drives is `snake_case` on the other side of that seam.
-///
-/// @par The virtuals this class does NOT override, and why
-///
-/// The failure mode this list exists for is a guest that silently inherits a `UI` default where it
-/// should have forwarded: nothing breaks until a scene needs that hook, and by then it reads as a
-/// scene bug. `::UI` declares 35 virtuals (`gui/ui/ui.h`, `grep -n virtual`); twenty-three are
-/// overridden below and the other twelve are listed here with the reason.
-///
-// clang-format off
-/// | not overridden | declared in | why |
-/// |---|---|---|
-/// | `~UI` | `ui.h` | Defaulted. This class owns its members by value; the implicit destructor is correct. |
-/// | `graphicsRoutine` | `ui.h` | **Deliberately kept.** The base runs the *root* view's per-frame animation whenever `canSeeViewUnderneath()` (`UI::graphicsRoutine` in `ui.cpp`), and `SoundEditor` does not override it either -- so the clip view under an open menu keeps its playhead moving. Overriding it would stop that. |
-/// | `toClipMinder` | `ui.h` | Null, as `SoundEditor` leaves it. A guest is not a clip minder; `rootUIIsClipMinderScreen()` answers about the view underneath. |
-/// | `getUI` | `ui.h` | Returns `this`, which is right: the guest is not a chooser that opens a different UI. |
-/// | `getUIContextType` | `ui.h` | Defaults to `getUIType()`, as `SoundEditor` leaves it. |
-/// | `getUIModControllableContext` | `ui.h` | `NONE`, as `SoundEditor` leaves it. |
-/// | `canDisplayFavourites` | `ui.h` | False, as `SoundEditor` leaves it. |
-/// | `isFavouritesVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
-/// | `isBanksVisible` | `ui.h` | False, as `SoundEditor` leaves it. |
-/// | `refuses_reversion` | `ui.h` | False: a guest's own scenes refuse nothing the UI modes do not already refuse. |
-/// | `refuses_record_toggle` | `ui.h` | False, likewise. |
-// clang-format on
-///
-/// One answer is a gap rather than settled: `displayOrLanguageChanged`, which **is** overridden below but only to
-/// ask the shell for a repaint -- see its own note for what that does and does not buy.
-///
-/// @warning The `UI` virtuals span the whole of `gui/ui/ui.h`'s class, not just its first block: `getUIType()`,
-///          near its end, is **pure** -- a guest written to the first block alone would not compile.
 ///
 /// @par The tick: `timerCallback` is the only thing that runs the shell
 ///
@@ -157,7 +122,7 @@ namespace deluge::gui::ui {
 ///    the eight mod buttons (`buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`); `modButtonAction` feeds them
 ///    as matrix buttons,
 ///    so `InputLowering::on_button` clears its own on the same presses.
-class ShellHostUI final : public ::UI {
+class ShellHostUI final {
 public:
 	/// @brief Build the guest over @p runtime's shell.
 	/// @param runtime The shell, surfaces and clock the guest drives; the firmware's is `shellRuntime()`.
@@ -193,9 +158,7 @@ public:
 	///        through here.
 	deluge::ui::shell::Shell& shell() { return runtime_.shell(); }
 
-	// ---- the legacy hooks, in `gui/ui/ui.h` order --------------------------------------------
-
-	ActionResult timerCallback() override;
+	ActionResult timerCallback();
 	/// @brief Arm a tick at once if the shell has model facts to drain and this guest is the current UI.
 	///
 	/// A fact raised between ticks -- by a legacy callback, or through `Shell::route_lowered_turn`
@@ -235,13 +198,10 @@ public:
 	///        audition and the drum creator's drum are dropped whether the guest is open or not. Installed as
 	///        `nullifyUIs`'s hook by `wireShellGuestServices()`, at boot and on every open.
 	void uisTakenDown();
-	bool opened() override;
-	void focusRegained() override;
-	void displayOrLanguageChanged() override;
-	bool canSeeViewUnderneath() override;
-	ActionResult exitUI() override;
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override;
-	UIType getUIType() override { return UIType::SHELL_HOST; }
+	bool opened();
+	void focusRegained();
+	ActionResult exitUI();
+	UIType getUIType() { return UIType::SHELL_HOST; }
 
 private:
 	/// @brief The runtime's clock (`ShellRuntime::nowMs`).

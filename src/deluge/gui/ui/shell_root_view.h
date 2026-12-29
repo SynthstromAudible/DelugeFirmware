@@ -27,11 +27,8 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "hid/buttons.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/control_surface.h"
-#include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -61,8 +58,6 @@ namespace deluge::gui::ui {
 struct RootViewTraits {
 	/// What `getUIType()` answers, which legacy code compares.
 	UIType type;
-	/// `supportsTriplets()`.
-	bool triplets = true;
 };
 
 /// @return The constant answers of the root view of @p kind.
@@ -73,10 +68,10 @@ struct RootViewTraits {
 /// A menu the guest opens over the root goes on top of the scene, and closes back to it. While this view is the
 /// current UI it feeds the shell like the guest does; while a menu is open over it, the input the guest passes down to
 /// the root view (the menu's vertical turns, a button it hands on) reaches the root scene alone; a pad the menu leaves
-/// closes the menu, as `main`'s does. The gold knobs and the mod buttons are `root_knobs`' (the `UI` defaults), as
-/// under every legacy root view. Undo's scroll and zoom and the triplets LED, which `main` answers through its timeline
-/// views, are the scene's.
-class ShellRootView final : public RootUI {
+/// closes the menu, as `main`'s does. The gold knobs and the mod buttons are `root_knobs`', as under every legacy root
+/// view. Undo's scroll and zoom and the triplets LED, which `main` answers through its timeline views, are the
+/// scene's.
+class ShellRootView final {
 public:
 	/// @param runtime The shell it hosts the root scene on.
 	explicit ShellRootView(ShellRuntime& (*runtime)() = &shellRuntime) : runtime_(runtime) {}
@@ -93,7 +88,6 @@ public:
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel())) {
 			return false;
 		}
-		rt.setRootHost(this);
 		// What the guest holds about the root (the menus' greyout arm, the global controls' view): this view now.
 		refreshShellRootFacts();
 		rt.shell().boot();
@@ -109,7 +103,6 @@ public:
 		if (!deluge::ui::scenes::open_root(rt.shell().stack(), kind, currentClip(), currentModel(), true)) {
 			return;
 		}
-		rt.setRootHost(this);
 		send_play_target(); // what PLAY starts from follows the shell's root
 		refreshShellRootFacts();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
@@ -138,7 +131,7 @@ public:
 		}
 	}
 
-	void focusRegained() override {
+	void focusRegained() {
 		releaseStaleButtons();
 		// The meter is not drawn until the view's next frame.
 		deluge::ports::vu_meter().reset();
@@ -181,13 +174,13 @@ public:
 	/// @brief The scene draws on the shell's frames (`Scene::frame_driven`); a view whose legacy routine drove legacy
 	///        views beneath it runs that half (its `graphics_routine` hook). `UI::graphicsRoutine` would
 	///        forward to the root view, which is this one.
-	void graphicsRoutine() override {
+	void graphicsRoutine() {
 		if (current()) {
 			rootScene().root_frame();
 		}
 	}
 
-	ActionResult timerCallback() override {
+	ActionResult timerCallback() {
 		// Legacy's pad animation from this view runs on the pads alone (`AudioClipView::graphicsRoutine` stood down):
 		// the shell neither draws nor re-arms until it ends.
 		if (legacyAnimating()) {
@@ -196,63 +189,39 @@ public:
 		ShellRuntime& rt = runtime_();
 		const uint32_t now = rt.nowMs();
 		// The notices are this view's shell's while it is the current UI; one raised under a legacy UI over it waits.
-		rt.tick(now, this);
+		rt.tick(now, Host::Root);
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 		deluge::ports::dispatchRootViewOpens();
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH; // SESSION's transition has begun
 		}
-		rt.rearm(now, this);
+		rt.rearm(now, Host::Root);
 		return ActionResult::DEALT_WITH;
 	}
 
-	ClipMinder* toClipMinder() override { return rootScene().root_facts().clip_minder ? &minder_ : nullptr; }
-	[[nodiscard]] bool supportsTriplets() const override { return traits().triplets; }
-	bool getAffectEntire() override { return deluge::ports::affect_entire(rootScene().root_facts().affect_entire); }
+	bool getAffectEntire() { return deluge::ports::affect_entire(rootScene().root_facts().affect_entire); }
 	/// @brief The scene's own refusal of an undo or redo, where it keeps one (an arranger instance held).
-	[[nodiscard]] bool refuses_reversion() const override { return rootScene().refuses_reversion(); }
+	[[nodiscard]] bool refuses_reversion() const { return rootScene().refuses_reversion(); }
 	/// @brief The rows the scene does not show @p output on, which a UI over it about that output greys (the audio
 	///        input's choice).
-	uint32_t getGreyedOutRowsNotRepresentingOutput(Output* output) override {
+	uint32_t getGreyedOutRowsNotRepresentingOutput(Output* output) {
 		return rootScene().rows_not_showing(
 		    output != nullptr && output->id() ? std::optional{deluge::project::TrackId{*output->id()}} : std::nullopt);
 	}
-	[[nodiscard]] bool refuses_record_toggle() const override { return rootScene().refuses_record_toggle(); }
-	UIModControllableContext getUIModControllableContext() override {
-		return deluge::ports::knobs_context(rootScene().root_facts().knobs);
-	}
+	[[nodiscard]] bool refuses_record_toggle() const { return rootScene().refuses_record_toggle(); }
 
-	/// @brief Redraw requests: the scene takes the model's changes itself (`Shell::apply_dirty`), so each only
-	///        wakes the shell.
-	/// @{
-	void notifyPlaybackBegun() override { rootScene().root_playback_changed(); }
-	void playbackEnded() override {
-		rootScene().playback_ended(current());
-		rootScene().root_playback_changed();
-		ShellRuntime::armTickSoon();
-	}
-	void clipNeedsReRendering(Clip* clip) override {
-		(void)clip;
-		ShellRuntime::armTickSoon();
-	}
-	void sampleNeedsReRendering(Sample* sample) override {
-		(void)sample;
-		ShellRuntime::armTickSoon();
-	}
-	void midiLearnFlash() override { ShellRuntime::armTickSoon(); }
-	/// @}
-
-	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override {
-		// Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod encoder's
-		// push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the next frame.
+	/// @brief Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod
+	///        encoder's push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the
+	///        next frame.
+	void wholeScreenRendered() {
 		if (rootScene().whole_screen_rendered(runtime_().nowMs())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 			ShellRuntime::armTickSoon();
 		}
 	}
 
-	UIType getUIType() override { return traits().type; }
-	UIType getUIContextType() override { return deluge::ports::ui_context_type(rootScene().root_facts().view); }
+	UIType getUIType() { return traits().type; }
+	UIType getUIContextType() { return deluge::ports::ui_context_type(rootScene().root_facts().view); }
 
 	/// @name The root scene's own input, from a UI over the view that hands it on
 	/// @{
@@ -298,7 +267,7 @@ private:
 	}
 
 	/// @return Whether this view is the current UI (nothing open over it).
-	[[nodiscard]] bool current() const { return runtime_().currentHost() == this; }
+	[[nodiscard]] bool current() const { return runtime_().currentHost() == Host::Root; }
 
 	/// @brief @p event, which a UI names this view for, to the view's scene: through the shell's root while this view
 	///        is the root, else to the scene itself on the current clip, as `main`'s UIs drive a view by name whichever
@@ -329,8 +298,6 @@ private:
 	}
 
 	ShellRuntime& (*runtime_)();
-	/// What `toClipMinder()` answers when the view is a clip screen.
-	ClipMinder minder_;
 };
 
 /// @brief The root view: up while the shell's stack has a root scene.

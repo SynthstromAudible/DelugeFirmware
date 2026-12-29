@@ -159,16 +159,13 @@ std::optional<uint32_t> tick_ui() {
 	using deluge::gui::ui::ShellRuntime;
 	uiTimerManager.routine();
 	if (ShellRuntime::takeDueWake()) {
-		if (::UI* const host = deluge::gui::ui::shellRuntime().currentHost(); host != nullptr) {
-			(void)host->timerCallback();
-		}
+		deluge::gui::ui::tickCurrentHost();
 	}
 	const uint32_t now = AudioEngine::audioSampleTimer;
 	std::optional<uint32_t>& graphics = next_graphics_sample();
 	if (graphics.has_value() && static_cast<int32_t>(now - *graphics) > 0) {
-		if (::UI* const host = deluge::gui::ui::shellRuntime().currentHost();
-		    host != nullptr && deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
-			host->graphicsRoutine();
+		if (deluge_control_pad_output_space() > kNumBytesInColUpdateMessage) {
+			deluge::gui::ui::runRootFrame();
 		}
 		graphics = now + (deluge::ui::shell::kGraphicsRoutineMs * deluge::gui::ui::SampleClockMs::kSamplesPerMs);
 	}

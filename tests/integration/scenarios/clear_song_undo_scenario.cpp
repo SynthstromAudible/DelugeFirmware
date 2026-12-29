@@ -324,7 +324,7 @@ void checkSong() {
 void checkGate() {
 	const bool released = deluge::ports::view::none_held();
 	// A press the UI must accept: with a gesture stranded, every gate asking for none would refuse it.
-	const bool accepted = released && deluge::gui::ui::shellRuntime().currentHost() != nullptr;
+	const bool accepted = released && deluge::gui::ui::shellRuntime().currentHost().has_value();
 	printf("CS-GATE released=%d accepted=%d\n", released ? 1 : 0, accepted ? 1 : 0);
 	if (!released || !accepted) {
 		g_report.fail("GATE the clear left the UI-mode gate closed behind it");

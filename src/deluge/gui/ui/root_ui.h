@@ -17,38 +17,18 @@
 
 #pragma once
 
-#include "gui/ui/ui.h"
 #include "ports/view.h"
-import std.compat;
-class Output;
-class NoteRow;
-class InstrumentClip;
-class Clip;
-class Sample;
 
-class RootUI : public UI {
-public:
-	RootUI() = default;
-	virtual bool getAffectEntire();
-	RootUI* toRootUI() final { return this; }
-	bool canSeeViewUnderneath() final { return true; }
-	[[nodiscard]] virtual bool supportsTriplets() const { return true; }
-	virtual void notifyPlaybackBegun() {}
-	virtual uint32_t getGreyedOutRowsNotRepresentingOutput(Output* output) { return 0; }
-	virtual void noteRowChanged(InstrumentClip* clip, NoteRow* noteRow) {}
-	virtual void playbackEnded() {}
-	virtual void clipNeedsReRendering(Clip* clip) {}
-
-	virtual void sampleNeedsReRendering(Sample* sample) {}
-	virtual void midiLearnFlash() {}
-};
+namespace deluge::gui::ui {
+class ShellRootView;
+} // namespace deluge::gui::ui
 
 /// @brief Make the root scene of @p kind the root view: it opens on the current clip as the shell's root and takes
 ///        the focus, and the guest goes.
 /// @return False for a kind with no root scene.
 bool change_root(deluge::ports::view::RootKind kind);
 /// @return The root view while the root scene of @p kind is the root; null otherwise.
-[[nodiscard]] RootUI* root_view_if(deluge::ports::view::RootKind kind);
+[[nodiscard]] deluge::gui::ui::ShellRootView* root_view_if(deluge::ports::view::RootKind kind);
 /// @brief Make the root scene of @p kind the shell's root with no view opening, and close the guest.
 void seat_root(deluge::ports::view::RootKind kind);
 /// @brief Make the root scene of @p kind the shell's root beneath what is open over it, with no view opening.

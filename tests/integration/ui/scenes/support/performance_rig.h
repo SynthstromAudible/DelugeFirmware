@@ -403,7 +403,7 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The root's timer (the performance view's, or the session's once a jump left for it): the shell draws and
 		// sends its frame.
-		(void)deluge::gui::ui::shellRuntime().rootHost()->timerCallback();
+		(void)deluge::gui::ui::shellRootView.timerCallback();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none. The knob value popup, legacy's display drew on its popup layer, is taken down
 		// unrecorded.
@@ -418,7 +418,7 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)deluge::gui::ui::shellRuntime().rootHost()->timerCallback();
+			(void)deluge::gui::ui::shellRootView.timerCallback();
 		}
 		diff::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);

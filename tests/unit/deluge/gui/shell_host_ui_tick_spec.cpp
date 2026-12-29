@@ -188,24 +188,6 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 	});
 
-	it("asks for a tick on displayOrLanguageChanged, which boot() alone cannot", _ {
-		Rig r;
-		expect(r.open()).to_be_true();
-		uint32_t now = 0;
-		(void)run_quiet(r.guest, now, 3);
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(-1));
-
-		// `Shell::boot()` calls `request_repaint()`, which fires a gate but arms no deadline, so `compute_next_wake` has nothing to report and the repaint
-        // would wait for an unrelated wake that never comes.
-		r.guest.displayOrLanguageChanged();
-		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
-
-		// And that tick really does repaint: the panel is sent a frame.
-		const uint32_t before = r.frames_sent();
-		(void)run_quiet(r.guest, now, 1);
-		expect(r.frames_sent()).to_equal(before + 1);
-	});
-
 	it("arms on exitUI when the guest survives the pop, and not when it closes", _ {
 		Rig survive;
 		expect(survive.open()).to_be_true();
@@ -225,7 +207,7 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		(void)run_quiet(closing.guest, now, 3);
 		fakelegacyui::wake_asks = 0;
 		expect(closing.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+		expect(fakelegacyui::closed).to_equal(1);
 		expect(fakelegacyui::wake_asks).to_equal(0);
 	});
 

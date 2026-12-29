@@ -35,45 +35,11 @@ import deluge.midi.device;
 using deluge::hid::display::OLED;
 using namespace deluge::site::literals;
 
-UI::UI() {
-	oledShowsUIUnderneath = false;
-}
-
-void UI::graphicsRoutine() {
-	::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
-	// A root that is the current UI and keeps this base has no view underneath to run.
-	if (root != nullptr && root != this && canSeeViewUnderneath()) {
-		root->graphicsRoutine();
-	}
-}
-
-void UI::displayOrLanguageChanged() {
-	renderUIsForOled();
-}
-
 namespace {
-/// @brief The legacy UIs over the shell's stack, bottom first: the view that hosts the shell's root scene, then the
-///        guest while it is open over it. The shell's stack is the one record of the root; the guest's own flag is the
-///        record of the guest.
-struct Layers {
-	std::array<UI*, 2> at{};
-	int32_t n = 0;
-};
 
 /// @return The kind of the app's root scene; none with no root scene up.
 std::optional<deluge::ports::view::RootKind> app_root_kind() {
 	return deluge::gui::ui::shellRuntime().rootKind();
-}
-
-Layers layers() {
-	Layers l;
-	if (app_root_kind()) {
-		l.at[l.n++] = &deluge::gui::ui::shellRootView;
-	}
-	if (shellHostUI.isOpen()) {
-		l.at[l.n++] = &shellHostUI;
-	}
-	return l;
 }
 
 /// @brief The root is about to change: the outgoing root's note surface goes with it, and the incoming clip view takes
@@ -85,23 +51,6 @@ void give_up_root_surface() {
 }
 
 } // namespace
-
-/**
- * @brief Get the greyout rows and columns for the current UI
- *
- * @return std::pair<uint32_t, uint32_t> a pair with [rows, columns]
- */
-std::pair<uint32_t, uint32_t> getUIGreyoutColsAndRows() {
-	uint32_t cols = 0;
-	uint32_t rows = 0;
-	const Layers l = layers();
-	for (int32_t u = l.n - 1; u >= 0; u--) {
-		if (l.at[u]->getGreyoutColsAndRows(&cols, &rows)) {
-			return std::make_pair(cols, rows);
-		}
-	}
-	return std::make_pair(0, 0);
-}
 
 // Called when we navigate between "root" UIs: the session and arranger, the clip views, automation, performance,
 // the keyboard. The guest over the old root goes with it, as the new root's stack replaces everything but the popups.
@@ -122,7 +71,7 @@ bool change_root(deluge::ports::view::RootKind kind) {
 	return true;
 }
 
-RootUI* root_view_if(deluge::ports::view::RootKind kind) {
+deluge::gui::ui::ShellRootView* root_view_if(deluge::ports::view::RootKind kind) {
 	return app_root_kind() == kind ? &deluge::gui::ui::shellRootView : nullptr;
 }
 
@@ -147,17 +96,35 @@ void open_root_beneath(deluge::ports::view::RootKind kind) {
 
 namespace deluge::gui::ui {
 
-void guestClosed(::UI& guest) {
-	RootUI* const root = app_root_kind() ? &shellRootView : nullptr;
-	if (!shellHostUI.isOpen() || root == nullptr) {
+void guestClosed() {
+	if (!shellHostUI.isOpen() || !app_root_kind()) {
 		return;
 	}
 	shellHostUI.setOpen(false);
 	send_engine_decisions();
 
 	ShellRuntime::cancelWake();
-	root->focusRegained();
+	shellRootView.focusRegained();
 	renderUIsForOled();
+}
+
+void tickCurrentHost() {
+	switch (const std::optional<Host> host = shellRuntime().currentHost(); host.value_or(Host::Root)) {
+	case Host::Guest:
+		(void)shellHostUI.timerCallback();
+		break;
+	case Host::Root:
+		if (host) {
+			(void)shellRootView.timerCallback();
+		}
+		break;
+	}
+}
+
+void runRootFrame() {
+	if (shellRuntime().currentHost() == Host::Root) {
+		shellRootView.graphicsRoutine();
+	}
 }
 
 // The guest is open while it opens, as what it wakes reads it current.
@@ -172,8 +139,11 @@ bool openGuest() {
 	if (!success) {
 		shellHostUI.setOpen(wasOpen);
 		send_engine_decisions();
-		if (::UI* const current = shellRuntime().currentHost(); current != nullptr) {
-			current->focusRegained();
+		if (const std::optional<Host> current = shellRuntime().currentHost(); current == Host::Guest) {
+			shellHostUI.focusRegained();
+		}
+		else if (current == Host::Root) {
+			shellRootView.focusRegained();
 		}
 	}
 	renderUIsForOled();
@@ -212,20 +182,15 @@ void renderUIsForOled() {
 void doAnyPendingOLEDRendering() {
 	if (doesOLEDNeedRendering) {
 		const auto profiled = deluge::profile::ui::span("oled"_f);
-		const Layers l = layers();
-		int32_t u = l.n - 1;
-		while ((u > 0) && l.at[u]->oledShowsUIUnderneath) {
-			u--;
-		}
-
 		OLED::clearMainImage();
-		u = std::max<int32_t>(u, 0);
-		for (; u < l.n; u++) {
+		// The shell draws and sends the panel's frames; a whole-screen render is news only to the root scene, which
+		// drops what its legacy view's own render would have (`whole_screen_rendered`).
+		if (const std::optional<deluge::gui::ui::Host> host = deluge::gui::ui::shellRuntime().currentHost()) {
 			OLED::stopScrollingAnimation();
-			l.at[u]->renderOLED(deluge::hid::display::OLED::main);
+			if (*host == deluge::gui::ui::Host::Root) {
+				deluge::gui::ui::shellRootView.wholeScreenRendered();
+			}
 		}
-
-		// Don't need to mark dirty because clearMainImage has already done that for us
 
 		doesOLEDNeedRendering = false;
 	}
@@ -253,32 +218,3 @@ void doAnyPendingUIRendering() {
 		doAnyPendingOLEDRendering();
 	}
 }
-
-#if ENABLE_MATRIX_DEBUG
-EnumStringMap<UIType, util::to_underlying(UIType::UI_TYPE_COUNT)> uiTypeMap = {
-    {{{UIType::ARRANGER, "arranger"},
-	  {UIType::AUDIO_CLIP, "audio_clip"},
-	  {UIType::AUTOMATION, "automation"},
-	  {UIType::CONTEXT_MENU, "context_menu"},
-	  {UIType::INSTRUMENT_CLIP, "instrument_clip"},
-	  {UIType::KEYBOARD_SCREEN, "keyboard_screen"},
-	  {UIType::LOAD_INSTRUMENT_PRESET, "load_instrument_preset"},
-	  {UIType::LOAD_MIDI_DEVICE_DEFINITION, "load_midi_device_definition"},
-	  {UIType::LOAD_PATTERN, "load_pattern"},
-	  {UIType::LOAD_SONG, "load_song"},
-	  {UIType::PERFORMANCE, "performance"},
-	  {UIType::RENAME, "rename"},
-	  {UIType::SAVE_INSTRUMENT_PRESET, "save_instrument_preset"},
-	  {UIType::SAVE_KIT_ROW, "save_kit_row"},
-	  {UIType::SAVE_MIDI_DEVICE_DEFINITION, "save_midi_device_definition"},
-	  {UIType::SAVE_PATTERN, "save_pattern"},
-	  {UIType::SAVE_SONG, "save_song"},
-	  {UIType::SESSION, "session"},
-	  {UIType::SHELL_HOST, "shell_host"}}}};
-
-const char* UI::getUIName() {
-	const UIType type = getUIType();
-	// The empty stack's UI has no entry in the map.
-	return type == UIType::NONE ? "none" : uiTypeMap(type);
-}
-#endif

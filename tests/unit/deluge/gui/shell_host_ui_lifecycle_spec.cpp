@@ -1,6 +1,5 @@
 #include "definitions_cxx.hpp"
 #include "gui/support/fake_legacy_ui.h"
-#include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "support/shell_host_ui_rig.h"
 
@@ -85,7 +84,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// Consumed, and the guest is still on legacy's hierarchy: closing here would pop it a level
 		// early, taking the whole guest down for a Back that only left one scene inside it.
 		expect(result).to_equal(ActionResult::DEALT_WITH);
-		expect(fakelegacyui::closed.empty()).to_be_true();
+		expect(fakelegacyui::closed).to_equal(0);
 	});
 
 	it("leaves a context menu up on a long BACK, as UI::exitUI does", _ {
@@ -99,7 +98,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.shell().stack().input_top().kind())
 		    .to_equal(deluge::ui::scenes::context_menu::kContextMenuSceneKind);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(2));
-		expect(fakelegacyui::closed.empty()).to_be_true();
+		expect(fakelegacyui::closed).to_equal(0);
 	});
 
 	it("closes itself when the pop empties the stack, because nothing else will", _ {
@@ -116,10 +115,9 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the same thing `SoundEditor::exitCompletely`
 		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped: neither reader of
 		// the return value closes anything.
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
-		expect(fakelegacyui::closed[0]).to_equal(static_cast<::UI*>(&r.guest));
+		expect(fakelegacyui::closed).to_equal(1);
 		// **The answer is `ACTIONED_AND_CAUSED_CHANGE`, not `NOT_DEALT_WITH`.** `ui.h`'s contract for this hook is
-		// "returns whether a UI exited" (`UI::exitUI` in `gui/ui/ui.h`), a UI did, and every legacy self-closing
+		// "returns whether a UI exited" (`UI::exitUI` in `origin/main:src/deluge/gui/ui/ui.h`), a UI did, and every legacy self-closing
 		// implementation answers this value -- including the tenant the guest stands in for, whose `exitUI` is
 		// `exitCompletely()` (`origin/main:src/deluge/gui/ui/sound_editor.h`, returning at
 		// `origin/main:src/deluge/gui/ui/sound_editor.cpp`).
@@ -131,7 +129,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		const ActionResult result = r.guest.exitUI();
 		expect(result).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+		expect(fakelegacyui::closed).to_equal(1);
 	});
 
 	// ---- the SHORT Back, which is the exit a user actually performs -----------------------------
@@ -155,7 +153,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// `timerCallback` calls. So nothing has closed yet at this point...
 		r.button(deluge::hid::button::BACK, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
-		expect(fakelegacyui::closed.empty()).to_be_true();
+		expect(fakelegacyui::closed).to_equal(0);
 
 		// Reset AFTER the press and before the tick, so the arm assertion below is about the tick
 		// alone: `buttonAction` arms `kMinRearmMs` on its way out (`armTickSoon`), which is correct
@@ -166,8 +164,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
-		expect(fakelegacyui::closed[0]).to_equal(static_cast<::UI*>(&r.guest));
+		expect(fakelegacyui::closed).to_equal(1);
 		// And no re-arm on the close path: `guestClosed` unsets `TimerName::UI_SPECIFIC` itself
 		// (`gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
 		// either be undone one line later or deliver this guest's `timerCallback` to that UI
@@ -186,72 +183,8 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.timerCallback()).to_equal(ActionResult::DEALT_WITH);
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
-		expect(fakelegacyui::closed.empty()).to_be_true();
+		expect(fakelegacyui::closed).to_equal(0);
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(120));
-	});
-
-	// ---- the hooks deliberately left to the base ----------------------------------------------
-
-	it("reports the view underneath as visible unless the top scene occludes the grid", _ {
-		Rig r;
-		expect(r.open()).to_be_true();
-
-		// `MenuScene::occludes_grid()` is false (`ui/scenes/menu/menu_scene.h`), and
-		// `SoundEditor::canSeeViewUnderneath()` is true (`origin/main:src/deluge/gui/ui/sound_editor.h`) -- the guest
-		// has to land on legacy's answer, because `UI::graphicsRoutine` runs the root view's
-		// animation only while it does (`gui/ui/ui.cpp`).
-		r.base.occludes = false;
-		expect(r.guest.canSeeViewUnderneath()).to_be_true();
-
-		r.base.occludes = true;
-		expect(r.guest.canSeeViewUnderneath()).to_be_false();
-
-		// It is emphatically not `oled_transparent(Main)`, which this scene never changes: legacy
-		// keeps OLED transparency in the `oledShowsUIUnderneath` member instead (`gui/ui/ui.h`),
-		// and `Slicer` holds the two at opposite values on one object (`origin/main:src/deluge/gui/ui/slicer.h`).
-		expect(r.guest.oledShowsUIUnderneath).to_be_false();
-	});
-
-	it("does not override graphicsRoutine, so the base's forward to the root view survives", _ {
-		Rig r;
-		r.base.occludes = false;
-		expect(r.open()).to_be_true();
-		fakelegacyui::reset();
-
-		static_cast<::UI&>(r.guest).graphicsRoutine();
-
-		// **What this proves, precisely: non-override.** The fake replaces `UI::graphicsRoutine`'s
-		// body with a counter (`tests/unit/deluge/gui/support/fake_legacy_ui.cpp`), because the real body needs
-		// the root host and a legacy view tree this suite does not build -- so reaching the counter
-		// says the call landed on the base, and says nothing about a root view animating. That the
-		// base's real body then runs the root's animation while `canSeeViewUnderneath()` is a claim
-		// about `UI::graphicsRoutine` (`gui/ui/ui.cpp`), read, not driven here. The example's job is the half that can
-		// regress silently: `ShellHostUI` adding an override.
-		expect(fakelegacyui::graphics_routines).to_equal(1);
-		// And the predicate the base gates on, evaluated by the fake, is the one the guest answers
-		// true for on a non-occluding scene -- so if a future override did appear, the thing it
-		// would be suppressing is a live `true`.
-		expect(r.guest.canSeeViewUnderneath()).to_be_true();
-	});
-
-	it("asks the shell for a repaint when the display or language changed, and still tells legacy", _ {
-		Rig r;
-		expect(r.open()).to_be_true();
-		r.guest.shell().tick(0);
-		// A tick with nothing new leaves the gates shut, so nothing is sent.
-		const uint32_t settled = r.frames_sent();
-		r.guest.shell().tick(1);
-		expect(r.frames_sent()).to_equal(settled);
-		fakelegacyui::reset();
-
-		r.guest.displayOrLanguageChanged();
-		// Legacy still hears about it: the base's `renderUIsForOled()` is what sets
-		// `doesOLEDNeedRendering` (`gui/ui/ui.cpp`).
-		expect(fakelegacyui::oled_redraws).to_equal(1);
-		// And the shell will actually re-render on its next tick, rather than serving the frame it
-		// happens to be holding.
-		r.guest.shell().tick(2);
-		expect(r.frames_sent()).to_equal(settled + 1);
 	});
 
 	// ---- the close paths: what runs before guestClosed, and the services each open installs ---------
@@ -282,7 +215,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 	it("closes when only an input-transparent overlay is left, running the close hook first", _ {
 		static int hook_calls = 0;
-		static size_t closed_at_hook = 0;
+		static int closed_at_hook = 0;
 		hook_calls = 0;
 		Rig r;
 		expect(r.open(kBase)).to_be_true();
@@ -290,13 +223,13 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 		ShellHostUI::setCloseHook([](uint32_t /*now_ms*/, bool /*popups_stay*/) {
 			hook_calls++;
-			closed_at_hook = fakelegacyui::closed.size();
+			closed_at_hook = fakelegacyui::closed;
 		});
 		expect(r.guest.shell().stack().remove(kBase)).to_be_true();
 		(void)r.guest.timerCallback();
 		expect(hook_calls).to_equal(1);
-		expect(closed_at_hook).to_equal(size_t(0));
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+		expect(closed_at_hook).to_equal(0);
+		expect(fakelegacyui::closed).to_equal(1);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		ShellHostUI::setCloseHook(nullptr);
 		r.over.passive = false;
@@ -308,7 +241,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		r.over.passive = true;
 		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
 		expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+		expect(fakelegacyui::closed).to_equal(1);
 		r.over.passive = false;
 	});
 
@@ -333,7 +266,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			expect(fakelegacyui::drum_creator_discard_saw_close).to_be_false();
 			expect(fakelegacyui::slicer_releases).to_equal(1);
 			expect(fakelegacyui::slicer_release_saw_close).to_be_false();
-			expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+			expect(fakelegacyui::closed).to_equal(1);
 		}
 		{
 			// The short-Back path: the scene removes itself inside the tick (`timerCallback`'s
@@ -352,7 +285,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			expect(fakelegacyui::drum_creator_discard_saw_close).to_be_false();
 			expect(fakelegacyui::slicer_releases).to_equal(1);
 			expect(fakelegacyui::slicer_release_saw_close).to_be_false();
-			expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+			expect(fakelegacyui::closed).to_equal(1);
 		}
 	});
 
@@ -363,11 +296,11 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		fakelegacyui::slice_out = true;
 		expect(r.guest.exitUI()).to_equal(ActionResult::DEALT_WITH);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
-		expect(fakelegacyui::closed.size()).to_equal(size_t(0));
+		expect(fakelegacyui::closed).to_equal(0);
 
 		fakelegacyui::slice_out = false;
 		expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
+		expect(fakelegacyui::closed).to_equal(1);
 	});
 });
 // clang-format on

@@ -20,7 +20,6 @@
 #include "board_config.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
 #include "ports/clip_transition_running.h"
 #include "processing/engines/audio_engine.h"
@@ -245,58 +244,6 @@ void refreshSidebarOccupancy(Color rowImage[], uint8_t rowOccupancyMask[]) {
 	for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
 		rowOccupancyMask[x] = (rowImage[x] == colors::black) ? 0 : 64;
 	}
-}
-
-void reassessGreyout(bool doInstantly) {
-	auto [newCols, newRows] = getUIGreyoutColsAndRows();
-
-	// If same as before, get out
-	if (newCols == greyoutCols && newRows == greyoutRows) {
-		return;
-	}
-
-	bool anythingBefore = (greyoutCols || greyoutRows);
-	bool anythingNow = (newCols || newRows);
-
-	bool anythingBoth = (anythingBefore && anythingNow);
-
-	if (anythingNow) {
-		greyoutCols = newCols;
-		greyoutRows = newRows;
-	}
-
-	if (doInstantly || anythingBoth) {
-		setGreyoutAmount(1);
-		sendOutMainPadColoursSoon();
-		sendOutSidebarColoursSoon();
-	}
-	else {
-		greyoutChangeStartTime = AudioEngine::audioSampleTimer;
-		greyoutChangeDirection = anythingNow ? 1 : -1;
-		uiTimerManager.setTimer(TimerName::MATRIX_DRIVER, UI_MS_PER_REFRESH);
-	}
-}
-
-void skipGreyoutFade() {
-
-	if (greyoutChangeDirection > 0) {
-		setGreyoutAmount(1);
-	}
-	else if (greyoutChangeDirection < 0) {
-		setGreyoutAmount(0);
-		greyoutCols = 0;
-		greyoutRows = 0;
-	}
-
-	greyoutChangeDirection = 0;
-}
-
-void doGreyoutInstantly() {
-	greyoutChangeDirection = 0;
-	greyoutCols = 0xFFFFFFFF;
-	greyoutRows = 0xFFFFFFFF;
-
-	setGreyoutAmount(1);
 }
 
 void setGreyoutAmount(float newAmount) {

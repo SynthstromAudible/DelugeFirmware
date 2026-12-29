@@ -11,22 +11,15 @@
 
 import deluge.midi.device;
 
-class UI;
-
-/// @brief Test doubles for the parts of `gui/ui/ui.cpp` a legacy `UI` subclass needs to exist at
-///        all.
+/// @brief Test doubles for the parts of `gui/ui/ui.cpp` the guest calls.
 ///
-/// The host spec suite deliberately never builds legacy's `deluge_app` closure (the note at the top
-/// of `tests/trees/host/CMakeLists.txt`), and `gui/ui/ui.cpp` is squarely inside it: its five out-of-line
-/// `UI` virtuals forward to `view`, the root host and `renderUIsForOled()`, which between them drag
-/// in the model, the playback engine and every legacy view. But a subclass's *vtable* names all
-/// five, so nothing deriving from `UI` links without them.
-///
-/// So this file defines exactly those five plus `UI::UI` and `UI::close`, the same arrangement as
-/// `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` (the HID buffers) and
-/// `tests/unit/ui/scenes/menu/support/fake_shortcuts.cpp` (the menu shortcut tables). Each one records that it was
-/// called and does nothing else, which is what makes them observable: a spec can assert that `ShellHostUI::exitUI`
-/// closed the guest, which is a fact about `guestClosed` and cannot be seen from inside the shell.
+/// The host spec suite never builds legacy's `deluge_app` closure (the note at the top of
+/// `tests/trees/host/CMakeLists.txt`), and `gui/ui/ui.cpp` is inside it. So this file defines the few functions the
+/// guest reaches there, the same arrangement as `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` (the HID
+/// buffers) and `tests/unit/ui/scenes/menu/support/fake_shortcuts.cpp` (the menu shortcut tables). Each one records
+/// that it was called and does nothing else, which is what makes them observable: a spec can assert that
+/// `ShellHostUI::exitUI` closed the guest, which is a fact about `guestClosed` and cannot be seen from inside the
+/// shell.
 ///
 /// It also defines `deluge::ui::scenes::scene_registry()`, for the same reason and not the same shape:
 /// `shell_host_ui.cpp` defines the one `shellHostUI` global over the application's real scene table,
@@ -43,11 +36,10 @@ namespace fakelegacyui {
 
 /// @name Recorders
 /// @{
-/// Every `guestClosed` call, in order.
-extern std::vector<UI*> closed;
+/// How many times `guestClosed` was called.
+extern int closed;
 /// How many times `renderUIsForOled()` was asked for a redraw.
 extern int oled_redraws;
-extern int graphics_routines;
 /// @}
 
 /// @brief One recorded `UITimerManager::setTimer` call.

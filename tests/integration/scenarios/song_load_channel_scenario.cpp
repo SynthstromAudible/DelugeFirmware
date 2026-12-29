@@ -61,7 +61,6 @@
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
@@ -273,7 +272,7 @@ constexpr int32_t kSettingsTicks = 1000;
 
 /// cancel_in_stage: the song and the UI in front before the load, and the staging buffers parked when BACK was pressed.
 Song* g_songBefore = nullptr;
-UI* g_uiBefore = nullptr;
+std::optional<deluge::gui::ui::Host> g_uiBefore;
 int32_t g_orphansBefore = 0;
 int32_t g_cancelTicks = 0;
 /// cancel_after_begin: whether a cancel was tried past STAGE, and how it answered.

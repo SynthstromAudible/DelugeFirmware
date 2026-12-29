@@ -32,7 +32,7 @@ RootViewTraits root_view_traits(deluge::ui::shell::SceneKind kind) {
 		return {.type = UIType::SESSION};
 	}
 	if (kind == kinds::kArranger) {
-		return {.type = UIType::ARRANGER, .triplets = false};
+		return {.type = UIType::ARRANGER};
 	}
 	if (kind == kinds::kKeyboard) {
 		return {.type = UIType::KEYBOARD_SCREEN};
@@ -41,7 +41,7 @@ RootViewTraits root_view_traits(deluge::ui::shell::SceneKind kind) {
 		return {.type = UIType::PERFORMANCE};
 	}
 	if (kind == kinds::kAudioClip) {
-		return {.type = UIType::AUDIO_CLIP, .triplets = false};
+		return {.type = UIType::AUDIO_CLIP};
 	}
 	if (kind == kinds::kInstrumentClip) {
 		return {.type = UIType::INSTRUMENT_CLIP};

@@ -34,8 +34,6 @@ namespace deluge::ui::scenes::automation {
 class AutomationScene;
 }
 class Clip;
-class RootUI;
-class UI;
 
 /// @name What the code outside the view asks of it (`main`'s view members of the same names)
 /// @{

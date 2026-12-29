@@ -474,7 +474,7 @@ void stepInertRun() {
 	g_loadSeen = g_loadSeen || songLoader.loadInFlight();
 	if (songLoader.loadInFlight() && stackEmpty()) {
 		g_emptySteps++;
-		if (deluge::gui::ui::shellRuntime().currentHost() != nullptr) {
+		if (deluge::gui::ui::shellRuntime().currentHost().has_value()) {
 			g_staleCurrent++;
 		}
 		deliverEverything();
@@ -606,7 +606,7 @@ void stepEditorRun() {
 		if (!swapped && !g_externalAuditioned && songLoader.arm_state() == deluge::base::notify::ArmState::Armed) {
 			g_externalAuditioned = auditionFromExternalMidi(g_clipBefore->output);
 		}
-		if (deluge::gui::ui::shellRuntime().currentHost() != nullptr || onStack(&deluge::ui::scenes::menu_scene())) {
+		if (deluge::gui::ui::shellRuntime().currentHost().has_value() || onStack(&deluge::ui::scenes::menu_scene())) {
 			g_staleEditor++;
 		}
 		if (swapped && (KnobOwner{}.counter() == g_clipBefore || KnobOwner{}.owner() == g_modBefore)) {

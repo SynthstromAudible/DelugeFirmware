@@ -525,7 +525,6 @@ void mpeZonesPotentiallyUpdated() {
 
 void wireShellGuestServices() {
 	deluge::app::App& services = guestServices();
-	shellRuntime().setRootHost(&shellRootView);
 	installUiReceivers();
 	ShellHostUI::setCloseHook(&handOffGuestOverlays);
 	// From boot on, not from the first open: the slicer's and the drum creator's state is dropped on a teardown

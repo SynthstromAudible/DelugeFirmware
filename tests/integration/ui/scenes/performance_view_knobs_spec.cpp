@@ -9,7 +9,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/display/oled.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -240,7 +239,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		(void)deluge::ports::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
 		expect(deluge::ports::performance_shows_param(deluge::host::chains::param::kLpfFrequency, 30)).to_be_true();
 		// The notice drain's whole-screen render the write's redraw causes (`notify_drain`'s `Dirty::Oled` arm).
-		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main);
+		deluge::gui::ui::shellRootView.wholeScreenRendered();
 		PerformanceRig::tick();
 		expect(scene().state().press[0].row.has_value()).to_be_true();
 		expect(scene().state().fx_display.has_value()).to_be_true();
@@ -252,7 +251,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig::pad(kStutterColumn, 7, 127);
 		expect(scene().state().fx_display.has_value()).to_be_true();
 		// `renderUIsForOled` (a mod encoder's push, a popup ending): the root view's whole-screen render.
-		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main);
+		deluge::gui::ui::shellRootView.wholeScreenRendered();
 		expect(scene().state().fx_display.has_value()).to_be_false();
 		PerformanceRig::pad(kStutterColumn, 7, 0);
 	});
@@ -322,15 +321,15 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig rig;
 		PerformanceRig::pad(0, 4, 127); // the song's low-pass frequency
 		// From the board: a turn that moves it shows it (the knob's popup is over it).
-		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // the press's FX display taken down
+		deluge::gui::ui::shellRootView.wholeScreenRendered(); // the press's FX display taken down
 		(void)deluge::ports::host_ports().performance->set_knob_pos(deluge::host::chains::param::kLpfFrequency, 30);
 		deluge::ui::test::root_input::gold(1, 1);
 		expect(scene().state().fx_display.has_value()).to_be_true();
 		// The scene's half: a turn that leaves the held param where it was draws nothing (`getParameterValue`'s
 		// compare against the press's last reading).
-		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // the notice drain's render of that redraw
+		deluge::gui::ui::shellRootView.wholeScreenRendered(); // the notice drain's render of that redraw
 		expect(scene().state().fx_display.has_value()).to_be_true();
-		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // a whole-screen render: the view's own display
+		deluge::gui::ui::shellRootView.wholeScreenRendered(); // a whole-screen render: the view's own display
 		expect(scene().mod_knob_turned()).to_be_false();
 		expect(scene().state().fx_display.has_value()).to_be_false();
 		PerformanceRig::pad(0, 4, 0);
@@ -388,7 +387,7 @@ describe performance_view_knobs("the performance view's FX columns, on the song"
 		PerformanceRig rig;
 		PerformanceRig::pad(0, 4, 127); // the low-pass frequency held, its FX display up
 		expect(deluge::ports::performance_shows_param(deluge::host::chains::param::kReverbAmount, 10)).to_be_false();
-		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main); // a whole-screen render: the view's own display
+		deluge::gui::ui::shellRootView.wholeScreenRendered(); // a whole-screen render: the view's own display
 		expect(scene().state().fx_display.has_value()).to_be_false();
 		PerformanceRig::pad(0, 4, 0);
 	});
