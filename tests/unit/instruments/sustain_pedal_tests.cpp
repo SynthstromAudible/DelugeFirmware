@@ -1,6 +1,7 @@
 // The sustain pedal: CC 64 from MIDI input as it reaches each kind of instrument, and the notes it holds a synth's
-// voices on for. What it does to recording is in note_recording_tests.cpp, and the triplets button's latch, which is
-// the same pedal, in triplets_button_tests.cpp.
+// voices on for, as does the latch parameter's automation that MIDI > Latch > Mode's Record Automation records it as.
+// What it does to recording is in note_recording_tests.cpp, and the triplets button's latch, which is the same pedal,
+// in triplets_button_tests.cpp.
 #include "firmware_host.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
@@ -8,8 +9,10 @@
 #include "heard_notes.h"
 #include "instruments.h"
 #include "model/voice/voice.h"
+#include "modulation/automation/auto_param.h"
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
+#include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include "song_files.h"
 #include "util/functions.h"
@@ -73,6 +76,24 @@ TEST_GROUP(SustainPedalTests) {
 		return std::ranges::count_if(synth.voices(), [&](auto const& voice) {
 			return voice->noteCodeAfterArpeggiation == note && voice->envelopes[0].state == EnvelopeStage::RELEASE;
 		});
+	}
+	// The synth's clip's model stack, for its own parameters
+	ModelStackWithThreeMainThings* clipStack(std::array<char, MODEL_STACK_MAX_SIZE> & stack_memory) const {
+		return world.stack(stack_memory)
+		    ->addTimelineCounter(world.synth_clip)
+		    ->addOtherTwoThingsButNoNoteRow(&synth, &world.synth_clip->paramManager);
+	}
+	// The synth's latch parameter automated on from the clip's start, and off from off on, if that's in the clip
+	void latchAutomated(int32_t off) const {
+		std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+		ModelStackWithAutoParam* stack = clipStack(stack_memory)->getSequencerAutoParamFromId(params::SEQUENCER_LATCH);
+		CHECK(stack->autoParam != nullptr);
+		const int32_t old_value = stack->autoParam->getCurrentValue();
+		CHECK(stack->autoParam->setNodeAtPos(0, INT32_MAX, false) >= 0);
+		if (off < world.synth_clip->loopLength) {
+			CHECK(stack->autoParam->setNodeAtPos(off, INT32_MIN, false) >= 0);
+		}
+		stack->paramCollection->notifyParamModifiedInSomeWay(stack, old_value, true, false, true);
 	}
 	void addNote(int32_t note, int32_t pos, int32_t length) const {
 		std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
@@ -186,6 +207,86 @@ TEST(SustainPedalTests, ThePedalHoldsOnTheNotesTheSequencerPlays) {
 	LONGS_EQUAL(2, listener.heard.size());
 	DOUBLES_EQUAL(24, listener.heard[0].off, 0.5);
 	DOUBLES_EQUAL(60, listener.heard[1].off, 0.5);
+}
+
+// The synth's latch parameter, as MIDI > Latch > Mode's Record Automation records the pedal, holds on the notes the
+// sequencer plays as the pedal does: a note's sequenced end doesn't end it while the latch's automation is on, the
+// automation's turning off does.
+TEST(SustainPedalTests, TheLatchsAutomationHoldsOnTheNotesTheSequencerPlays) {
+	sustaining();
+	latchAutomated(24);
+	addNote(60, 0, 12);
+	addNote(64, 48, 12);
+	heard_notes::Listener listener({{"", &synth}});
+	world.song->setCurrentClip(world.synth_clip);
+	deluge::gui::view.setActiveModControllableTimelineCounter(world.synth_clip);
+	{
+		heard_notes::Playing playing(world, world.synth_clip, listener);
+		playing.play(72);
+	}
+	deluge::gui::view.setActiveModControllableTimelineCounter(nullptr);
+	world.song->setCurrentClip(nullptr);
+	LONGS_EQUAL(2, listener.heard.size());
+	DOUBLES_EQUAL(24, listener.heard[0].off, 0.5);
+	DOUBLES_EQUAL(60, listener.heard[1].off, 0.5);
+}
+
+// The pedal and the latch's automation each hold the notes on: the pedal's release leaves on the notes the automation
+// still holds, until it turns off.
+TEST(SustainPedalTests, ThePedalsReleaseLeavesOnTheNotesTheLatchsAutomationHolds) {
+	sustaining();
+	latchAutomated(24);
+	addNote(60, 0, 6);
+	heard_notes::Listener listener({{"", &synth}});
+	world.song->setCurrentClip(world.synth_clip);
+	deluge::gui::view.setActiveModControllableTimelineCounter(world.synth_clip);
+	{
+		heard_notes::Playing playing(world, world.synth_clip, listener);
+		pedal(127);
+		playing.play(12);
+		pedal(0);
+		playing.play(36);
+	}
+	deluge::gui::view.setActiveModControllableTimelineCounter(nullptr);
+	world.song->setCurrentClip(nullptr);
+	LONGS_EQUAL(1, listener.heard.size());
+	DOUBLES_EQUAL(24, listener.heard[0].off, 0.5);
+}
+
+// The latch's automation holds notes on only as its clip plays: once playback stops, a note played live ends with its
+// note-off, though the latch was on as it stopped.
+TEST(SustainPedalTests, StoppingPlaybackEndsTheLatchsHold) {
+	ModelStackWithSoundFlags* stack = sustaining();
+	latchAutomated(world.synth_clip->loopLength);
+	addNote(60, 0, 12);
+	heard_notes::Listener listener({{"", &synth}});
+	world.song->setCurrentClip(world.synth_clip);
+	deluge::gui::view.setActiveModControllableTimelineCounter(world.synth_clip);
+	{
+		heard_notes::Playing playing(world, world.synth_clip, listener);
+		playing.play(24);
+		LONGS_EQUAL(1, sounding(60));
+	}
+	deluge::gui::view.setActiveModControllableTimelineCounter(nullptr);
+	world.song->setCurrentClip(nullptr);
+	noteOn(stack, 62);
+	synth.noteOffPostArpeggiator(stack, 62);
+	LONGS_EQUAL(0, sounding(62));
+	LONGS_EQUAL(1, releasing(62));
+}
+
+// Nor does it as the clip view takes a step's values with playback stopped, as it does as a step is held: a note played
+// live ends with its note-off.
+TEST(SustainPedalTests, TheLatchsValueTakenWithPlaybackStoppedHoldsNothing) {
+	ModelStackWithSoundFlags* stack = sustaining();
+	latchAutomated(24);
+	std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+	world.synth_clip->paramManager.grabValuesFromPos(0, clipStack(stack_memory));
+	CHECK(world.synth_clip->paramManager.getSequencerParamSet()->params[params::SEQUENCER_LATCH].getCurrentValue() > 0);
+	noteOn(stack, 62);
+	synth.noteOffPostArpeggiator(stack, 62);
+	LONGS_EQUAL(0, sounding(62));
+	LONGS_EQUAL(1, releasing(62));
 }
 
 // The pedal is the synth's, not its clip's: it stays down as the synth's clip changes, and holds the notes it plays

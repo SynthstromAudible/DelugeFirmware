@@ -15,7 +15,7 @@ instrument tests, by file:
 | `knob_value_tests.cpp`, `song_round_trip_tests.cpp` | The values a parameter of each kind takes from the firmware's own controls and files, and the automation view's selection a song keeps: an old song's, numbered before a move of parameters, loads as the parameter it was saved on |
 | `automation_region_tests.cpp` | Automation written over a region of a clip, as the automation editor writes a pad's |
 | `automation_view_tests.cpp` | The automation view as its documentation describes it |
-| `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, notes held by a synth's sustain pedal (CC 64) or the triplets button's latch, as MIDI > Latch > Mode has them, the pedal and latch recorded as a synth's latch parameter's automation at Record Automation, and doubling the clip they're in |
+| `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, notes held by a synth's sustain pedal (CC 64) or the triplets button's latch, as MIDI > Latch > Mode has them, the pedal and latch recorded as a synth's latch parameter's automation at Record Automation, which plays back as Hold Note Off's recording does, and doubling the clip they're in |
 | `oled_popup_tests.cpp` | The OLED's popup through a load's loading animation |
 | `warble_load_tests.cpp` | The version a warble LFO saves with, which warbles a file marks as saved before it, and the scaling of an old warble's cable depths |
 | `arp_note_off_tests.cpp` | The arpeggiator switching off every note it switched on: bass steps and the as-played note mode releasing the note playing before the last, and a kit row deleted below a held one |
@@ -388,7 +388,8 @@ the instrument input tests.
 ## The sustain pedal
 
 `sustain_pedal_tests.cpp` checks a synth's sustain pedal (CC 64) as the firmware has it now, so a change to it shows: the
-instruments that take it and the ways it reaches them, the notes it holds on past their note-offs, and what lets it go.
+instruments that take it and the ways it reaches them, the notes it holds on past their note-offs, and what lets it go,
+and the notes the latch parameter's automation, which Record Automation records it as, holds on as it plays.
 What it does to the notes a clip records is with the note recording tests, and the triplets button's latch with its own.
 
 | Test | Shows |
@@ -401,6 +402,10 @@ What it does to the notes a clip records is with the note recording tests, and t
 | `ACC64LearnedToAKnobTurnsItAndIsThePedalToo` | A CC 64 learned to a synth's parameter turns it, and is the synth's pedal too |
 | `ThePedalHoldsANoteOnPastItsNoteOffUntilItsRelease` | A note released while the pedal is down keeps sounding until the pedal is up; a note still held keeps sounding after |
 | `ThePedalHoldsOnTheNotesTheSequencerPlays` | A sequenced note ends at the pedal's release, not at its sequenced end, while the pedal is down; once it's up, a note ends where it's sequenced to |
+| `TheLatchsAutomationHoldsOnTheNotesTheSequencerPlays` | The synth's latch parameter's automation, as Record Automation records the pedal, holds sequenced notes on as the pedal does: a note ends as the automation turns off, not at its sequenced end |
+| `ThePedalsReleaseLeavesOnTheNotesTheLatchsAutomationHolds` | The pedal's release leaves on the notes the latch's automation still holds, until it turns off |
+| `StoppingPlaybackEndsTheLatchsHold` | Once playback stops, a note played live ends with its note-off, though the latch was on as playback stopped |
+| `TheLatchsValueTakenWithPlaybackStoppedHoldsNothing` | The latch's value taken from a step with playback stopped, as the clip view takes it as a step is held, holds no notes on |
 | `ThePedalStaysDownAsTheSynthsClipChanges` | The pedal is the synth's, not its clip's: it stays down as the synth's clip changes |
 | `CuttingTheSynthsSoundLetsThePedalGo` | Cutting the synth's sound lets its pedal go |
 | `ThePedalIsntSavedWithTheSong` | A song saved with the pedal down loads with it up |

@@ -7,6 +7,8 @@
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/view.h"
+#include "heard_notes.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/pad_leds.h"
@@ -1424,6 +1426,34 @@ TEST(NoteRecordingTests, AtRecordAutomationThePedalLeavesTheLatchAloneWhenNotRec
 	CHECK_FALSE(latchOf(world).isAutomated());
 	LONGS_EQUAL(-2147483648, latchOf(world).getCurrentValue());
 	midiEngine.midiLatchMode = saved_mode;
+}
+
+// What each mode records the pedal as plays back the same: Hold Note Off lengthens the recorded note to the pedal's
+// release, while Record Automation keeps the note as it was played and records the pedal as the latch parameter's
+// automation, which holds the note on until the same point. The latch's automation plays whichever mode is set then.
+TEST(NoteRecordingTests, EachLatchModesRecordingOfThePedalPlaysBackTheSame) {
+	using enum Input64;
+	std::vector<double> offs;
+	for (MIDILatchMode mode : {MIDILatchMode::HOLD_NOTE_OFF, MIDILatchMode::RECORD_AUTOMATION}) {
+		Instruments world;
+		const Notes notes = recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}},
+		                                         Input::MIDI, mode);
+		CHECK((notes == (mode == MIDILatchMode::HOLD_NOTE_OFF ? Notes{{12, 30}} : Notes{{12, 10}})));
+		heard_notes::Listener listener({{"", world.synth}});
+		world.song->setCurrentClip(world.synth_clip);
+		deluge::gui::view.setActiveModControllableTimelineCounter(world.synth_clip);
+		{
+			heard_notes::Playing playing(world, world.synth_clip, listener);
+			playing.play(60);
+		}
+		deluge::gui::view.setActiveModControllableTimelineCounter(nullptr);
+		world.song->setCurrentClip(nullptr);
+		LONGS_EQUAL(1, listener.heard.size());
+		DOUBLES_EQUAL(12, listener.heard[0].on, 0.5);
+		offs.push_back(listener.heard[0].off);
+	}
+	DOUBLES_EQUAL(42, offs[0], 0.5);
+	DOUBLES_EQUAL(offs[0], offs[1], 0.5);
 }
 
 // MIDI > Latch > Mode shows the latch mode, offers Record Automation (AUTO) and Hold Note Off (HOLD), and sets the mode
