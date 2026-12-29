@@ -9,6 +9,7 @@
 
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
+#include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
@@ -177,11 +178,16 @@ std::vector<Value> valuesOf(Song& song, const SettingAddress& address, const Set
 
 /// @brief Apply @p edit to @p song as the app applies an Edit in a job of its own: the job's end publishes the
 ///        lanes the Edit marked and clears the marks. Without it each later Edit would match every collection an
-///        earlier one marked against its snapshot again.
+///        earlier one marked against its snapshot again. Its batch goes too, and the next block takes it.
 Error applyAsJob(Song& song, deluge::edits::Edit& edit) {
 	deluge::edits::Context ctx{song, song.project};
 	const Error error = deluge::edits::apply(ctx, edit);
 	deluge::modulation::publishDirtyLanes(true);
+	static_cast<void>(song.live.rows.publish(song));
+	{
+		const deluge::memory::RenderBlock block;
+		song.live.rows.take(song);
+	}
 	return error;
 }
 
