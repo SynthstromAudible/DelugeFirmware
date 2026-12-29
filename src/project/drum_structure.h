@@ -33,24 +33,36 @@ namespace deluge::project {
 /// `assignMissingIds`).
 struct DrumStructure {
 	RecordStore<uint32_t, DocDrum> by_id;
+	/// @brief What notes a write of the store's records (RecordStore::Noted).
+	using Noted = RecordStore<uint32_t, DocDrum>::Noted;
 
 	/// @return The drum's record, to read, or nullptr when it has none. Valid until the record's next write.
 	[[nodiscard]] const DocDrum* find(uint32_t id) const { return by_id.find(id); }
 	/// @return The drum's record, to write: made empty when absent, copied while anything else holds it.
 	[[nodiscard]] RecordWriter<DocDrum> write(uint32_t id) { return by_id.write(id); }
+	/// @brief As write() above, the version it replaces noted first by @p by.
+	[[nodiscard]] RecordWriter<DocDrum> write(uint32_t id, const Noted& by) { return by_id.write(id, by); }
 	/// @return The drum's record, to write in place, or nullptr when it has none: the write is noted now (copied while
 	/// anything else holds it). The pointer is valid until the record is next held or written: take it for one write.
 	/// Never for the channel or the note: the drum is told of the write as it is noted, before the change, so the
 	/// copies it plays them from would miss it; write() tells it once the write ends.
 	[[nodiscard]] DocDrum* writable(uint32_t id) { return find(id) != nullptr ? &*by_id.write(id) : nullptr; }
+	/// @brief As writable() above, the version it replaces noted first by @p by.
+	[[nodiscard]] DocDrum* writable(uint32_t id, const Noted& by) {
+		return find(id) != nullptr ? &*by_id.write(id, by) : nullptr;
+	}
 	/// @return The drum's version, shared, or none.
 	[[nodiscard]] Shared<DocDrum> version(uint32_t id) const { return by_id.version(id); }
 	/// @return Whether something besides the store holds @p id's version.
 	[[nodiscard]] bool held(uint32_t id) const { return by_id.held(id); }
 	/// @brief The drum's record holds @p version (none erases it).
 	void restore(uint32_t id, Shared<DocDrum> version) { by_id.restore(id, std::move(version)); }
+	/// @brief As restore() above, the version it replaces noted first by @p by.
+	void restore(uint32_t id, Shared<DocDrum> version, const Noted& by) { by_id.restore(id, std::move(version), by); }
 	/// @brief Drop the drum's record (on drum destruction).
 	void remove(uint32_t id) { by_id.erase(id); }
+	/// @brief As remove() above, the version it replaces noted first by @p by.
+	void remove(uint32_t id, const Noted& by) { by_id.erase(id, by); }
 };
 
 } // namespace deluge::project

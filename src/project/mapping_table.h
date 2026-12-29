@@ -86,6 +86,11 @@ struct Mapping {
 /// holding the same bindings.
 class MappingTable {
 public:
+	/// The table's entries, as one version.
+	using Entries = std::vector<Mapping, ModelAllocator<Mapping>>;
+	/// @brief What runs before the entries are written or restored (NotedRecord::Noted).
+	using Noted = NotedRecord<Entries>::Noted;
+
 	/// @brief Learn @p mapping. A OwnerParamTarget replaces the entry whose source and target are both equal to its
 	/// own, devices compared exactly, else is appended; its relative flag is set unless the source is a pitch bend
 	/// (note_or_cc 128). Any other kind replaces that target's entry whatever its source, else is appended.
@@ -94,13 +99,17 @@ public:
 	/// decide; that caller finds the knob itself and uses relearn().
 	/// @param mapping The binding to learn.
 	/// @return The entry that now holds it.
-	Mapping& learn(Mapping mapping);
+	Mapping& learn(Mapping mapping) { return learn(std::move(mapping), entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	Mapping& learn(Mapping mapping, const Noted& by);
 	/// @return Whether learn(@p mapping) would change nothing: the table holds it already, as learn() would leave it.
 	[[nodiscard]] bool holds(const Mapping& mapping) const;
 	/// @brief Append @p mapping as it is, after the last: for a reader restoring a table it wrote, whose entries are
 	/// already what learning made them.
 	/// @param mapping The mapping.
-	void restore(Mapping mapping);
+	void restore(Mapping mapping) { restore(std::move(mapping), entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void restore(Mapping mapping, const Noted& by);
 	/// @brief Learn @p mapping, a OwnerParamTarget, in place of the entry for the same target whose source is
 	/// @p old_source, keeping that entry's place in the table; learn() it when there is no such entry. Its relative
 	/// flag is set as learn() sets it. When another knob of the target now has the same source, the two become one, at
@@ -108,11 +117,17 @@ public:
 	/// @param old_source The source of the knob it replaces.
 	/// @param mapping    The binding to learn.
 	/// @return The entry that now holds it.
-	Mapping& relearn(const MidiCommand& old_source, Mapping mapping);
+	Mapping& relearn(const MidiCommand& old_source, Mapping mapping) {
+		return relearn(old_source, std::move(mapping), entries_.installed());
+	}
+	/// @brief As above, the entries' version noted first by @p by.
+	Mapping& relearn(const MidiCommand& old_source, Mapping mapping, const Noted& by);
 	/// @brief Remove every entry for @p target (for a OwnerParamTarget: every knob on that param of that owner).
 	/// @param target What to unlearn.
 	/// @return How many entries were removed.
-	size_t unlearn(const MappingTarget& target);
+	size_t unlearn(const MappingTarget& target) { return unlearn(target, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	size_t unlearn(const MappingTarget& target, const Noted& by);
 	/// @brief The entry @p target has: for a OwnerParamTarget, the first such knob; for any other kind, its only one.
 	/// @param target What to look up.
 	/// @return The entry, or nullptr.
@@ -121,56 +136,71 @@ public:
 	/// entries are dropped first.
 	/// @param from The output whose entries move.
 	/// @param to The output that takes them.
-	void retarget_output(uint32_t from, uint32_t to);
+	void retarget_output(uint32_t from, uint32_t to) { retarget_output(from, to, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void retarget_output(uint32_t from, uint32_t to, const Noted& by);
 	/// @brief Make output @p to's param entries copies of output @p from's: @p to's own are dropped first.
 	/// @param from The source output.
 	/// @param to The output that gets copies.
-	void copy_params(uint32_t from, uint32_t to);
+	void copy_params(uint32_t from, uint32_t to) { copy_params(from, to, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void copy_params(uint32_t from, uint32_t to, const Noted& by);
 	/// @brief Make clip @p to's mute entry a copy of clip @p from's, or none when @p from has none.
 	/// @param from The source clip.
 	/// @param to The clip that gets the copy.
-	void copy_clip_mute(uint32_t from, uint32_t to);
+	void copy_clip_mute(uint32_t from, uint32_t to) { copy_clip_mute(from, to, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void copy_clip_mute(uint32_t from, uint32_t to, const Noted& by);
 	/// @brief Make @p owner's knobs @p knobs, in that order: they take the place of the owner's first knob, or go at
 	/// the end when it has none. Each is taken as given (its relative flag included); every other entry stays where it
 	/// is.
 	/// @param owner Whose knobs these are.
 	/// @param knobs The owner's knobs; each must be a OwnerParamTarget of @p owner.
-	void set_params(ControlsAddress owner, std::span<const Mapping> knobs);
+	void set_params(ControlsAddress owner, std::span<const Mapping> knobs) {
+		set_params(owner, knobs, entries_.installed());
+	}
+	/// @brief As above, the entries' version noted first by @p by.
+	void set_params(ControlsAddress owner, std::span<const Mapping> knobs, const Noted& by);
 	/// @brief @p owner's knobs, in table order.
 	/// @param owner Whose knobs.
 	/// @return Copies of its OwnerParamTarget entries.
 	[[nodiscard]] std::vector<Mapping> params_of(ControlsAddress owner) const;
 	/// @brief Drop every entry that targets clip @p clip_id.
-	void forget_clip(uint32_t clip_id);
+	void forget_clip(uint32_t clip_id) { forget_clip(clip_id, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void forget_clip(uint32_t clip_id, const Noted& by);
 	/// @brief Drop every entry that targets drum @p drum_id (its mute, its input, its params).
-	void forget_drum(uint32_t drum_id);
+	void forget_drum(uint32_t drum_id) { forget_drum(drum_id, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void forget_drum(uint32_t drum_id, const Noted& by);
 	/// @brief Drop every entry that targets output @p output_id (its params, its input).
-	void forget_output(uint32_t output_id);
+	void forget_output(uint32_t output_id) { forget_output(output_id, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void forget_output(uint32_t output_id, const Noted& by);
 
 	/// @brief Set the relative flag of the knob at @p index: a value only an absolute controller sends showed it is not
 	/// relative. The table's one in-place write: it changes no source or target, so it keeps one source per target.
 	/// @param index    The knob's place in entries().
 	/// @param relative The flag.
-	void set_relative(size_t index, bool relative);
+	void set_relative(size_t index, bool relative) { set_relative(index, relative, entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void set_relative(size_t index, bool relative, const Noted& by);
 
 	/// @brief Every entry, in table order. Read-only: the table's own writes keep one source per target.
 	/// @return The entries.
 	[[nodiscard]] std::span<const Mapping> entries() const { return list(); }
-
-	/// The table's entries, as one version.
-	using Entries = std::vector<Mapping, ModelAllocator<Mapping>>;
 
 	/// @return The entries as they stand: a version a copy of the table, or an undo, holds while the table is written.
 	[[nodiscard]] Shared<Entries> version() const { return entries_.version(); }
 
 	/// @brief The table holds @p entries from now on.
 	/// @param entries A version of a table's entries (version()); an empty one empties the table.
-	void restore_version(Shared<Entries> entries);
+	void restore_version(Shared<Entries> entries) { restore_version(std::move(entries), entries_.installed()); }
+	/// @brief As above, the entries' version noted first by @p by.
+	void restore_version(Shared<Entries> entries, const Noted& by);
 
 	bool operator==(const MappingTable& other) const { return std::ranges::equal(entries(), other.entries()); }
 
-	/// @brief What runs before the entries are written or restored (NotedRecord::Noted).
-	using Noted = NotedRecord<Entries>::Noted;
 	/// @brief @p noted runs before each write and restore of the entries. A copy of the table carries none.
 	/// @return The hook it replaces.
 	Noted on_noted(Noted noted) noexcept { return entries_.on_noted(noted); }

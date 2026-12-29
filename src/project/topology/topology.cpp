@@ -49,17 +49,25 @@ Shared<Track> Topology::track_version(TrackId id) const {
 }
 
 std::optional<RecordWriter<Track>> Topology::write_track(TrackId id) {
+	return write_track(id, noted_.hook);
+}
+
+std::optional<RecordWriter<Track>> Topology::write_track(TrackId id, const TrackNoted& by) {
 	const auto found = find_track(tracks_, id);
 	if (found == tracks_.end()) {
 		return std::nullopt;
 	}
-	note(id, found->version());
+	note(id, found->version(), by);
 	return std::optional<RecordWriter<Track>>{found->write()};
 }
 
 void Topology::restore_track(TrackId id, Shared<Track> version) {
+	restore_track(id, std::move(version), noted_.hook);
+}
+
+void Topology::restore_track(TrackId id, Shared<Track> version, const TrackNoted& by) {
 	const auto found = find_track(tracks_, id);
-	note(id, found == tracks_.end() ? Shared<Track>{} : found->version());
+	note(id, found == tracks_.end() ? Shared<Track>{} : found->version(), by);
 	if (found != tracks_.end() && version) {
 		found->restore(std::move(version));
 		return;
@@ -80,7 +88,11 @@ void Topology::restore_track(TrackId id, Shared<Track> version) {
 }
 
 void Topology::restore_order(Shared<TrackOrder> version) {
-	note_order();
+	restore_order(std::move(version), order_noted_.hook);
+}
+
+void Topology::restore_order(Shared<TrackOrder> version, const OrderNoted& by) {
+	note_order(by);
 	const TrackOrder& order = *version;
 	const auto rank = [&](const Record<Track>& track) {
 		const auto named = std::ranges::find(order, track.get()->id);
@@ -102,15 +114,15 @@ void Topology::restore_order(Shared<TrackOrder> version) {
 	}
 }
 
-void Topology::note(TrackId id, const Shared<Track>& before) const {
-	if (noted_.hook.note != nullptr) {
-		noted_.hook.note(id, before, noted_.hook.context);
+void Topology::note(TrackId id, const Shared<Track>& before, const TrackNoted& by) {
+	if (by.note != nullptr) {
+		by.note(id, before, by.context);
 	}
 }
 
-void Topology::note_order() const {
-	if (order_noted_.hook.note != nullptr) {
-		order_noted_.hook.note(std::monostate{}, order_.version(), order_noted_.hook.context);
+void Topology::note_order(const OrderNoted& by) const {
+	if (by.note != nullptr) {
+		by.note(std::monostate{}, order_.version(), by.context);
 	}
 }
 
@@ -123,8 +135,13 @@ void Topology::write_order_unnoted() {
 }
 
 RecordWriter<Track> Topology::add_track(Track track, std::size_t place) {
-	note(track.id, Shared<Track>{});
-	note_order();
+	return add_track(std::move(track), place, noted_.hook, order_noted_.hook);
+}
+
+RecordWriter<Track> Topology::add_track(Track track, std::size_t place, const TrackNoted& by,
+                                        const OrderNoted& order_by) {
+	note(track.id, Shared<Track>{}, by);
+	note_order(order_by);
 	place = std::min(place, tracks_.size());
 	const TrackId id = track.id;
 	Shared<Track> made = Shared<Track>::make(std::move(track));
@@ -141,12 +158,16 @@ RecordWriter<Track> Topology::add_track(Track track, std::size_t place) {
 }
 
 void Topology::remove_track(TrackId id) {
+	remove_track(id, noted_.hook, order_noted_.hook);
+}
+
+void Topology::remove_track(TrackId id, const TrackNoted& by, const OrderNoted& order_by) {
 	const auto found = find_track(tracks_, id);
 	if (found == tracks_.end()) {
 		return;
 	}
-	note(id, found->version());
-	note_order();
+	note(id, found->version(), by);
+	note_order(order_by);
 	const auto order = order_.write();
 	order->erase(std::ranges::find(*order, id));
 	const EditGuard guard{ModelEdit::Records};
@@ -154,11 +175,15 @@ void Topology::remove_track(TrackId id) {
 }
 
 void Topology::move_track(TrackId id, std::size_t place) {
+	move_track(id, place, order_noted_.hook);
+}
+
+void Topology::move_track(TrackId id, std::size_t place, const OrderNoted& order_by) {
 	const auto found = find_track(tracks_, id);
 	if (found == tracks_.end()) {
 		return;
 	}
-	note_order();
+	note_order(order_by);
 	place = std::min(place, tracks_.size() - 1);
 	const auto from = found - tracks_.begin();
 	const auto to = static_cast<std::ptrdiff_t>(place);

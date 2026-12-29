@@ -21,7 +21,7 @@
 /// what the step changed (parts.h, restore3).
 
 #include "project/capture_stores.h"
-#include "project/containers.h"
+#include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/shared.h"
 
@@ -31,36 +31,7 @@ namespace deluge::project {
 
 class Song;
 
-/// @brief One record's version before a step and after it. An empty before: the step made it; an empty after: the
-/// step erased it.
-template <class Key, class T>
-struct VersionPair {
-	Key key;
-	Shared<T> before;
-	Shared<T> after;
-};
-
-/// @brief The pairs of store @p S's records.
-template <class S>
-using PairsOf = model_vector<VersionPair<typename S::Key, typename S::Record>>;
-
 namespace capture_detail {
-
-/// @brief The position of @p S in @p List.
-template <class S, class List>
-struct IndexOf;
-template <class S, class... Rest>
-struct IndexOf<S, StoreList<S, Rest...>> : std::integral_constant<std::size_t, 0> {};
-template <class S, class First, class... Rest>
-struct IndexOf<S, StoreList<First, Rest...>>
-    : std::integral_constant<std::size_t, 1 + IndexOf<S, StoreList<Rest...>>::value> {};
-
-template <class List>
-struct PairTuple;
-template <class... S>
-struct PairTuple<StoreList<S...>> {
-	using type = std::tuple<PairsOf<S>...>;
-};
 
 /// @return Whether the write under way is one a step records.
 [[nodiscard]] inline bool recorded_write() {
@@ -104,35 +75,6 @@ struct KeptTuple<StoreList<S...>> {
 template <class S>
 [[nodiscard]] bool kept_open(const Song& model) {
 	return capture_detail::kept_hook<S>().model == &model;
-}
-
-/// @brief The records a step replaced, each as its pair of versions, store by store of @p List.
-template <class List>
-struct BasicCapturedVersions {
-	capture_detail::PairTuple<List>::type pairs;
-
-	/// @return Store @p S's pairs.
-	template <class S>
-	[[nodiscard]] PairsOf<S>& of() {
-		return std::get<capture_detail::IndexOf<S, List>::value>(pairs);
-	}
-	template <class S>
-	[[nodiscard]] const PairsOf<S>& of() const {
-		return std::get<capture_detail::IndexOf<S, List>::value>(pairs);
-	}
-	/// @return Whether the step replaced no record.
-	[[nodiscard]] bool empty() const {
-		return std::apply([](const auto&... each) { return (each.empty() && ...); }, pairs);
-	}
-};
-
-/// @brief The records a song's step replaced: a struct of its own, so a header can declare it ahead.
-struct CapturedVersions : BasicCapturedVersions<CapturedStores> {};
-
-/// @brief Calls @p visit with a default-made store tag for each store of @p List, in order: `visit(S{})`.
-template <class... S, class Visit>
-void for_each_store(StoreList<S...> /*list*/, const Visit& visit) {
-	(visit(S{}), ...);
 }
 
 /// @brief While open, notes the version each record of @p List's stores held before its first write, restore or erase

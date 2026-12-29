@@ -35,20 +35,32 @@ namespace deluge::project {
 /// `deluge::project::Song`.
 struct ClipParams {
 	ParamStoreMap<uint32_t> by_id;
+	/// @brief What notes a write of the store's records (RecordStore::Noted).
+	using Noted = ParamStoreMap<uint32_t>::Noted;
 
 	/// @return The clip's manager, to read, or nullptr when the clip has none. Valid until its next write.
 	[[nodiscard]] const DocParamManager* find(uint32_t id) const { return by_id.find(id); }
 	/// @return The clip's manager, to write (copied first while anything else holds it), or nullptr when the clip has
 	/// none.
 	[[nodiscard]] DocParamManager* writable(uint32_t id) { return by_id.writable(id); }
+	/// @brief As writable() above, the version it replaces noted first by @p by.
+	[[nodiscard]] DocParamManager* writable(uint32_t id, const Noted& by) { return by_id.writable(id, by); }
 	/// @return The clip's manager, to write: an empty one made when the clip has none.
 	[[nodiscard]] DocParamManager& write(uint32_t id) { return *by_id.write(id); }
+	/// @brief As write() above, the version it replaces noted first by @p by.
+	[[nodiscard]] DocParamManager& write(uint32_t id, const Noted& by) { return *by_id.write(id, by); }
 	/// @brief The clip's manager becomes @p manager.
 	void put(uint32_t id, DocParamManager manager) {
 		by_id.restore(id, Shared<DocParamManager>::make(std::move(manager)));
 	}
+	/// @brief As put() above, the version it replaces noted first by @p by.
+	void put(uint32_t id, DocParamManager manager, const Noted& by) {
+		by_id.restore(id, Shared<DocParamManager>::make(std::move(manager)), by);
+	}
 	/// @brief Drop the clip's manager (on clip destruction).
 	void remove(uint32_t id) { by_id.erase(id); }
+	/// @brief As remove() above, the version it replaces noted first by @p by.
+	void remove(uint32_t id, const Noted& by) { by_id.erase(id, by); }
 
 	/// @brief Whether @p a and @p b give each clip the same manager, whichever versions hold them.
 	friend bool operator==(const ClipParams& a, const ClipParams& b) { return same_managers(a.by_id, b.by_id); }

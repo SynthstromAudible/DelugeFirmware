@@ -1910,6 +1910,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/boxed.h" = "all"
 "src/project/capture_stores.cpp" = { except = ["corpus-guard"] }
 "src/project/capture_stores.h" = "all"
+"src/project/captured_versions.h" = "all"
 "src/project/chain_writer.h" = "all"
 "src/project/chunked_pos_vector.h" = "all"
 "src/project/clean_header.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
@@ -2022,6 +2023,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/preset_baselines.h" = "all"
 "src/project/preset_document.h" = ["model-decode-diff"]
 "src/project/record_store.h" = "all"
+"src/project/recorder.h" = "all"
 "src/project/reverb_settings.h" = "all"
 "src/project/row_access.h" = "all"
 "src/project/sample_marker.h" = "all"
@@ -2056,7 +2058,10 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/track_kind.h" = "all"
 "src/project/track_link.cpp" = { except = ["corpus-guard"] }
 "src/project/track_link.h" = { except = ["corpus-guard"] }
+"src/project/transaction.cpp" = { except = ["corpus-guard"] }
+"src/project/transaction.cppm" = { except = ["corpus-guard"] }
 "src/project/transport.h" = "all"
+"src/project/unrecorded.h" = "all"
 "src/project/version_capture.h" = "all"
 "src/project/while_recording.h" = "all"
 "src/serialization/json.cppm" = "all"

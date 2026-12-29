@@ -99,6 +99,25 @@ using TrackOrder = model_vector<TrackId>;
 /// @brief The song's topology: its tracks in order, its session and arrangement-only clip lists, and each clip's track.
 class Topology {
 public:
+	/// @brief What runs before a track is written or restored, with the version it holds (none for a track not yet
+	///        held): a capture frame (version_capture.h) keeps it, so the write's copy leaves it as it was.
+	struct TrackNoted {
+		void (*note)(const TrackId& id, const Shared<Track>& before, void* context){nullptr};
+		void* context{nullptr};
+	};
+	/// @brief @p noted runs before each track write and restore. A copy of the topology carries none.
+	/// @return The hook it replaces.
+	TrackNoted on_track_noted(TrackNoted noted) noexcept { return std::exchange(noted_.hook, noted); }
+
+	/// @brief What runs before the order is written or restored, with the version it holds.
+	struct OrderNoted {
+		void (*note)(const std::monostate& key, const Shared<TrackOrder>& before, void* context){nullptr};
+		void* context{nullptr};
+	};
+	/// @brief @p noted runs before each order write and restore. A copy of the topology carries none.
+	/// @return The hook it replaces.
+	OrderNoted on_order_noted(OrderNoted noted) noexcept { return std::exchange(order_noted_.hook, noted); }
+
 	model_vector<ClipId> session_clips;          ///< in order
 	model_vector<ClipId> arrangement_only_clips; ///< in order
 	model_map<ClipId, TopologyClip> clips;       ///< every clip of either list
@@ -125,6 +144,8 @@ public:
 	/// @param id A track's id.
 	/// @return The track's writer, or nullopt when the topology has none with that id.
 	[[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id);
+	/// @brief As write_track() above, the version it replaces noted first by @p by.
+	[[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id, const TrackNoted& by);
 
 	/// @brief The track @p id holds @p version: appended last when the topology has none, erased when the version is
 	///        empty. The order record follows, unnoted; the order's own restore (restore_order), after the tracks',
@@ -132,6 +153,8 @@ public:
 	/// @param id A track's id.
 	/// @param version The version to hold, or none.
 	void restore_track(TrackId id, Shared<Track> version);
+	/// @brief As restore_track() above, the version it replaces noted first by @p by.
+	void restore_track(TrackId id, Shared<Track> version, const TrackNoted& by);
 
 	/// @brief The tracks' order as it stands: a version a copy of the topology, or an undo, keeps while it is written.
 	/// @return The version.
@@ -141,44 +164,37 @@ public:
 	///        place among the others, after every track it names.
 	/// @param version The order to hold; every id it names is a track of the topology.
 	void restore_order(Shared<TrackOrder> version);
-
-	/// @brief What runs before a track is written or restored, with the version it holds (none for a track not yet
-	///        held): a capture frame (version_capture.h) keeps it, so the write's copy leaves it as it was.
-	struct TrackNoted {
-		void (*note)(const TrackId& id, const Shared<Track>& before, void* context){nullptr};
-		void* context{nullptr};
-	};
-	/// @brief @p noted runs before each track write and restore. A copy of the topology carries none.
-	/// @return The hook it replaces.
-	TrackNoted on_track_noted(TrackNoted noted) noexcept { return std::exchange(noted_.hook, noted); }
-
-	/// @brief What runs before the order is written or restored, with the version it holds.
-	struct OrderNoted {
-		void (*note)(const std::monostate& key, const Shared<TrackOrder>& before, void* context){nullptr};
-		void* context{nullptr};
-	};
-	/// @brief @p noted runs before each order write and restore. A copy of the topology carries none.
-	/// @return The hook it replaces.
-	OrderNoted on_order_noted(OrderNoted noted) noexcept { return std::exchange(order_noted_.hook, noted); }
+	/// @brief As restore_order() above, the version it replaces noted first by @p by.
+	void restore_order(Shared<TrackOrder> version, const OrderNoted& by);
 
 	/// @brief Adds @p track at @p place in order, noting the track (held by none before) and the order.
 	/// @param track The track; no other track of the topology has its id.
 	/// @param place Its index in order; past the end puts it last.
 	/// @return The new track's writer.
 	RecordWriter<Track> add_track(Track track, std::size_t place);
+	/// @brief As add_track() above, the track noted by @p by and the order by @p order_by.
+	RecordWriter<Track> add_track(Track track, std::size_t place, const TrackNoted& by, const OrderNoted& order_by);
 
 	/// @brief Appends @p track, last in order (add_track(track, track_count())).
 	RecordWriter<Track> add_track(Track track) { return add_track(std::move(track), track_count()); }
+	/// @brief As add_track(track) above, the track noted by @p by and the order by @p order_by.
+	RecordWriter<Track> add_track(Track track, const TrackNoted& by, const OrderNoted& order_by) {
+		return add_track(std::move(track), track_count(), by, order_by);
+	}
 
 	/// @brief Erases the track @p id and its place in order, noting both; nothing when the topology has no such track.
 	/// @param id A track's id.
 	void remove_track(TrackId id);
+	/// @brief As remove_track() above, the track noted by @p by and the order by @p order_by.
+	void remove_track(TrackId id, const TrackNoted& by, const OrderNoted& order_by);
 
 	/// @brief Moves the track @p id to @p place in order, noting the order; nothing when the topology has no such
 	///        track.
 	/// @param id A track's id.
 	/// @param place Its new index in order; past the end puts it last.
 	void move_track(TrackId id, std::size_t place);
+	/// @brief As move_track() above, the order noted by @p order_by.
+	void move_track(TrackId id, std::size_t place, const OrderNoted& order_by);
 
 	/// @brief The track a clip belongs to.
 	/// @param clip A clip's id.
@@ -213,10 +229,10 @@ public:
 	[[nodiscard]] bool operator==(const Topology& other) const;
 
 private:
-	/// @brief Runs the note hook for @p id holding @p before.
-	void note(TrackId id, const Shared<Track>& before) const;
-	/// @brief Runs the order's note hook with the version it holds.
-	void note_order() const;
+	/// @brief Runs @p by for @p id holding @p before.
+	static void note(TrackId id, const Shared<Track>& before, const TrackNoted& by);
+	/// @brief Runs @p by with the version the order holds.
+	void note_order(const OrderNoted& by) const;
 	/// @brief The order record names the tracks' ids in the order they stand, written unnoted.
 	void write_order_unnoted();
 
