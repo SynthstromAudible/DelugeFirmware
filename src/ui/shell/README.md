@@ -277,7 +277,6 @@ deleted.
 | `route_lowered_turn`, `route_midi` | `modEncoderAction`; the MIDI-learn hooks |
 | `set_services` | the real services (`gui/ui/shell_guest_services.h`) |
 | `Scene::grid_pad_claim` | unclaimed pads go to the root scene (`gui/ui/shell_pad_forward.cpp`) |
-| `occludes_grid()`, `Scene::stops_root_animation` | `canSeeViewUnderneath`: the root scene keeps animating under the menu, and stops under a scene legacy has as a plain `UI` drawn over the view (the recorder, the song browsers) |
 
 The shell writes the board itself (`BoardSurfaceSet`): the whole stack's grid, its greyout, the OLED and every LED.
 
