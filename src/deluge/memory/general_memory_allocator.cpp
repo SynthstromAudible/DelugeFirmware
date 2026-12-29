@@ -21,6 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "deluge_storage_resource.h"    // resource manager: the sole SDRAM reclaim coordinator
 #include "deluge_storage_sample_fill.h" // deluge_streamed_chunk_payload_offset(): Rust chunk's slot geometry
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "storage/audio/audio_file_manager.h" // setCardRead() — commit the cluster size before slab sizing
 #include "storage/cluster/cluster.h"          // kChunkPayloadOffset/kChunkTrailingGuard + Cluster::size: slab slot
@@ -206,7 +207,16 @@ void GeneralMemoryAllocator::checkEverythingOk(char const* errorString) {
 	// Walk each heap's physical block chain (deluge_heap_check is read-only and never allocates), the
 	// new-allocator replacement for the legacy MemoryRegion boundary-tag walk. A null heap (e.g. no frunk
 	// on a given BSP) is vacuously ok. Any corruption halts with the caller's context string.
-	bool ok = deluge_heap_check(deluge::memory::sram_heap()) && deluge_heap_check(deluge::memory::sdram_heap())
-	          && deluge_heap_check(deluge::memory::frunk_heap());
+	//
+	// The walk reads every block header, and a heap step on another context splits and merges them, so it
+	// excludes every other context's heap step while it reads: the render's walk on the device needs no
+	// mask (nothing that touches a heap preempts it), the interaction tier's (at boot, or in an offline
+	// export) masks, and on host every thread takes the one lock the heap steps take.
+	bool ok = false;
+	{
+		const AudioExcludedSection excluded;
+		ok = deluge_heap_check(deluge::memory::sram_heap()) && deluge_heap_check(deluge::memory::sdram_heap())
+		     && deluge_heap_check(deluge::memory::frunk_heap());
+	}
 	deluge::contract::check(ok, "{}"_f, errorString);
 }

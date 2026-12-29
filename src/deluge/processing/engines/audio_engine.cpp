@@ -1733,8 +1733,8 @@ uint32_t routine() {
 
 #if MEM_GUARD
 	// Periodically validate the whole heap from a safe point. inRoutine guards against re-entry, and
-	// checkEverythingOk additionally bails if an alloc/dealloc is in flight (lock held), so the boundary tags are
-	// stable while we walk.
+	// checkEverythingOk excludes every other context's heap step for its walk, so the boundary tags are stable
+	// while it reads them.
 	static uint32_t memGuardWalkCountdown = MEM_GUARD_WALK_INTERVAL;
 	if (--memGuardWalkCountdown == 0) {
 		memGuardWalkCountdown = MEM_GUARD_WALK_INTERVAL;
