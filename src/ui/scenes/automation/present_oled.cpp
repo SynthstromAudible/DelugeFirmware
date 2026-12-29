@@ -9,6 +9,7 @@
 
 #include "gui/l10n/strings.h"
 #include "ui/scenes/automation/context.h"
+#include "ui/scenes/bind/ports/arrangement_scroll.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -214,6 +215,11 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	    && ports_->clip_screen != nullptr) {
 		(void)frame.set(led(shell::ButtonId::CrossScreen),
 		                ports_->clip_screen->wrap_editing(*context_.clip) ? kOn : kOff);
+	}
+	// The arrangement's follow mode, as the arrangement lights it (`ArrangerView::setLedStates`).
+	if (context_.caps().cross_screen == CrossScreen::Follow && ports_ != nullptr
+	    && ports_->arrangement_scroll != nullptr) {
+		(void)frame.set(led(shell::ButtonId::CrossScreen), ports_->arrangement_scroll->follow_mode() ? kOn : kOff);
 	}
 	// The clip's own affect-entire, as the clip screens light it; lit over the whole song's params. The note editor's
 	// shows its fold.

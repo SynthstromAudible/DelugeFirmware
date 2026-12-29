@@ -95,10 +95,6 @@ struct Recording final : KnobPresentation {
 		calls.push_back("show " + std::to_string(turn.new_knob_pos));
 	}
 	void value_written() override { calls.emplace_back("written"); }
-	void blink_indicator(int32_t knob, bool bipolar) override {
-		calls.push_back("blink " + std::to_string(knob) + (bipolar ? " bipolar" : ""));
-	}
-	void stop_blink_indicator(int32_t knob) override { calls.push_back("stop " + std::to_string(knob)); }
 	void indicators_changed() override { calls.emplace_back("indicators"); }
 	void mode_changed() override { calls.emplace_back("mode"); }
 	void vu_sidebar_changed() override { calls.emplace_back("vu"); }
@@ -206,10 +202,12 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		expect(rig.set_value(deluge::modulation::params::LOCAL_PAN, 0)).to_be_true();
 
 		rig.knobs.turn(0, 1, 1000, rig.out);
-		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 1", "written", "stop 0"}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 1", "written"}));
+		expect(rig.knobs.indicator_blinking(0)).to_be_false();
 
 		rig.knobs.turn(0, -1, 1010, rig.out);
-		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 0", "written", "blink 0 bipolar"}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 0", "written"}));
+		expect(rig.knobs.indicator_blinking(0)).to_be_true();
 	});
 
 	it("shows no popup when the presentation suppresses it, and still writes", _ {
@@ -218,7 +216,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		expect(rig.set_value(deluge::modulation::params::LOCAL_PAN, 0)).to_be_true();
 		rig.out.suppress = true;
 		rig.knobs.turn(0, 1, 1000, rig.out);
-		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "written", "stop 0"}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "written"}));
 	});
 
 	it("asks only for the popup when a turn moves nothing", _ {
@@ -229,7 +227,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		expect(joined(rig.out.take())).to_equal(joined(Calls{"suppress", "show 64"}));
 	});
 
-	it("reports changed note tails between the write and the blink", _ {
+	it("reports changed note tails after the write", _ {
 		Rig rig;
 		rig.set_mode(2); // lower knob: envelope 1's release
 		expect(rig.set_value(deluge::modulation::params::LOCAL_ENV_0_SUSTAIN, std::numeric_limits<int32_t>::min())).to_be_true();
@@ -249,7 +247,7 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 		// The popup's position is the turn's; any shown position will do, but it must be a show.
 		const std::string shown = flip.size() > 1 ? flip[1] : std::string{};
 		expect(shown.starts_with("show ")).to_be_true();
-		expect(joined(flip)).to_equal(joined(Calls{"suppress", shown, "written", "tails", "stop 0"}));
+		expect(joined(flip)).to_equal(joined(Calls{"suppress", shown, "written", "tails"}));
 	});
 
 	it("shows a filter-knob push's setting as a notice, then re-levels the indicators", _ {

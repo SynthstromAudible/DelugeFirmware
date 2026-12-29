@@ -205,6 +205,19 @@ describe song_load_scene("the song browser", $ {
 		expect(static_cast<int>(sl::song_load_scene().state())).to_equal(static_cast<int>(sl::SongLoadScene::State::Browsing));
 	});
 
+	it("puts BACK and LOAD out while the song stages", _ {
+		Opened o;
+		o.press(ButtonId::SelectEnc);
+		// A whole blink period or more, so a blink would show lit at some tick.
+		bool lit = false;
+		for (int i = 0; i < 60; i++) {
+			o.run(10);
+			lit = lit || o.fake.leds().desired_on[static_cast<size_t>(ButtonId::Back)];
+			lit = lit || o.fake.leds().desired_on[static_cast<size_t>(ButtonId::Load)];
+		}
+		expect(lit).to_be_false();
+	});
+
 	it("waits once the loader has begun: the load takes the UIs down", _ {
 		Opened o;
 		o.press(ButtonId::SelectEnc);

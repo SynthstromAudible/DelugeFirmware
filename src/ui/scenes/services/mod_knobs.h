@@ -118,7 +118,7 @@ public:
 	ModKnobs& operator=(const ModKnobs&) = delete;
 	ModKnobs(overlay::ParamPopupScene& popup, deluge::ui::shell::SceneStack& stack,
 	         deluge::ui::shell::InputLowering& lowering, const deluge::ui::controls::Board& board)
-	    : stack_(stack), lowering_(lowering), board_(board), guest_(popup, stack, now_ms_) {
+	    : stack_(stack), lowering_(lowering), board_(board), guest_(popup, stack) {
 		deluge::contract::check(board.slots <= KnobPresentation::kKnobCount, "E-board"_f);
 	}
 
@@ -161,21 +161,16 @@ public:
 
 	/// @brief A track's type changed or was shown with a blink (main's `View::drawOutputNameFromDetails` with
 	///        `doBlink`): its type LED blinks, the other type LEDs go out, and KEYBOARD, SCALE and CROSS-SCREEN show
-	///        the clip. Declared from then on, under any scene that declares those LEDs itself, until a view's focus
-	///        puts the view LEDs out (@ref view_leds_out) or the next type change.
+	///        the clip. Declared from then on, under any scene that declares those LEDs itself, until a root view's
+	///        focus puts them out (@ref view_leds_out) or the next type change.
 	void show_output_type(const bind::OutputTypeLeds& leds) {
 		output_type_ = leds;
 		output_type_restart_ = true;
 	}
-	/// @brief A root view's focus puts out the view LEDs @p keyboard (KEYBOARD too) of the last type change: SCALE and
-	///        CROSS-SCREEN always (`SessionView::focusRegained`, `ArrangerView::focusRegained`).
-	void view_leds_out(bool keyboard) {
-		if (output_type_.has_value()) {
-			output_type_->scale = false;
-			output_type_->cross_screen = false;
-			output_type_->keyboard = output_type_->keyboard && !keyboard;
-		}
-	}
+	/// @brief A root view's focus puts out every LED of the last type change, its blink included, as main's song view
+	///        (`SessionView::setCentralLEDStates`) and arrangement (`ArrangerView::setLedStates`, `focusRegained`)
+	///        do: a clip view after it that declares no type LED shows none.
+	void view_leds_out() { output_type_.reset(); }
 
 	/// @brief Set the region automation is read and written at -- `View::setModRegion`. A held
 	///        region on a stopped clip grabs its params' values from @p pos.
@@ -361,10 +356,9 @@ public:
 
 	/// @name Observable state
 	/// @{
-	/// @brief Should knob @p which_encoder's indicator be blinking? (`blinkKnobIndicator` / `stop...`).
-	bool blink_indicator(int32_t which_encoder) const;
-	/// @brief Was the last blink decision for a bipolar param?
-	bool blink_indicator_bipolar(int32_t which_encoder) const;
+	/// @brief Is knob @p which_encoder inside its centre blink's flash? At most one knob blinks at a time
+	///        (`indicator_leds::isKnobIndicatorBlinking`).
+	bool indicator_blinking(int32_t which_encoder) const;
 	/// @brief Is a show of what played automation moved owed (`bind::PlayedAutomation::show`)?
 	bool automation_display_pending() const { return automation_display_ms_.has_value(); }
 	/// @brief Would that show also re-level the knobs' indicators?
@@ -395,14 +389,12 @@ private:
 	/// @brief main's `View::potentiallyMakeItHarderToTurnKnob`: blink the indicator at a centred position of a param
 	/// that
 	///        shows its middle; stop the blink otherwise.
-	void potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn, KnobPresentation& out);
+	void potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn);
 	/// @brief Let both knobs go from any centre they are held at, here and on the board's encoders
 	///        (`View::clearModEncoderCenterHolds`).
 	void release_centres();
 	/// @brief Declare both knob indicator columns -- `View::setKnobIndicatorLevels`.
 	void declare_indicators(deluge::ui::widgets::core::LedFrame& frame);
-	/// @brief Is knob @p which_encoder inside its blink's flash? At most one knob blinks at a time.
-	bool indicator_blinking(int32_t which_encoder) const;
 	/// @brief The param a knob turn reports to MIDI follow: which param in its plugin, where it is and the knob's new
 	///        position.
 	struct TurnedParam {
@@ -451,6 +443,14 @@ private:
 	std::optional<uint32_t> published_drum_;
 	/// Whether these are the knobs the firmware shows, which publish (@ref set_publishing).
 	bool publishing_ = false;
+	/// A knob's centre blink: which knob, its param's polarity and when it began, the phase origin of its flash.
+	/// One at a time, as `indicator_leds`' `whichLevelIndicatorBlinking`.
+	struct IndicatorBlink {
+		int32_t knob = 0;
+		bool bipolar = false;
+		uint32_t start_ms = 0;
+	};
+	std::optional<IndicatorBlink> blink_;
 	/// The last type change's LEDs (@ref show_output_type), and whether its blink starts again from lit.
 	std::optional<bind::OutputTypeLeds> output_type_;
 	bool output_type_restart_ = false;

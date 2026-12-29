@@ -75,6 +75,7 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -891,6 +892,31 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(panOn(elsewhere, elsewhere.clip->id())).to_equal(other_before);
 		deluge::ui::scenes::spec::make_current(f.song);
 		expect(panOn(f, f.clip->id())).to_equal(pan_before);
+		nullifyUIs();
+		deluge::ports::release_knobs();
+		deluge::ui::scenes::spec::make_current(nullptr);
+	});
+
+	// `indicator_leds::blinkKnobIndicator`: a turn landing on the middle flashes that knob's column, dark and lit by
+	// turns, for as long as its flash lasts, whichever view the turn reaches.
+	it("flashes a knob's indicator on the board as a root view's turn lands it on the middle", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		deluge::ui::scenes::spec::make_current(f.song);
+		(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 0);
+		deluge::ports::focus_knobs_on(f.clip, false);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
+		deluge::gui::ui::root_knobs::turn(0, 1);
+		deluge::gui::ui::root_knobs::turn(0, -1); // pan back on the middle
+		bool dark = false;
+		bool lit = false;
+		for (uint32_t ms = 0; ms < deluge::ui::widgets::core::kKnobIndicatorBlinkMs / 2; ms += 10) {
+			AudioEngine::audioSampleTimer += 10 * 44;
+			const std::array<uint8_t, 4> column = ring(0);
+			dark = dark || column == std::array<uint8_t, 4>{};
+			lit = lit || column != std::array<uint8_t, 4>{};
+		}
+		expect(dark).to_be_true("dark at some frame of the flash");
+		expect(lit).to_be_true("lit at some frame of the flash");
 		nullifyUIs();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);

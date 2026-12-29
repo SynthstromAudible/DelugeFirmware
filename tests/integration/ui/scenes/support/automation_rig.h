@@ -42,9 +42,9 @@
 #include "unit/ui/widgets/support/frames.h"
 
 #include "board_config.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_host_ui.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
@@ -69,6 +69,7 @@
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/registry.h"
+#include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/shell.h"
 
@@ -326,7 +327,7 @@ inline std::string selection_text(const std::optional<deluge::project::PluginPar
 		for (int32_t k = 0; k < NUM_LEVEL_INDICATORS; ++k) {
 			out += std::format("{}{}{}{}", k != 0 ? "," : "", deluge::ui::test::indicator_level(k),
 			                   deluge::ui::test::indicator_shown(k).bipolar ? "b" : "",
-			                   indicator_leds::isKnobIndicatorBlinking(k) ? "*" : "");
+			                   deluge::gui::ui::sharedModKnobs().indicator_blinking(k) ? "*" : "");
 		}
 	}
 	return out;

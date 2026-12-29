@@ -549,8 +549,6 @@ public:
 		shown++;
 	}
 	void value_written() override { shown++; }
-	void blink_indicator(int32_t, bool) override { shown++; }
-	void stop_blink_indicator(int32_t) override { shown++; }
 	void indicators_changed() override { shown++; }
 	void mode_changed() override { shown++; }
 	void vu_sidebar_changed() override { shown++; }

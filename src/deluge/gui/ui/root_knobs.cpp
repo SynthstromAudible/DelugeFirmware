@@ -94,8 +94,6 @@ public:
 		}
 	}
 	void value_written() override { deluge::ports::refresh_knob_owner(); }
-	void blink_indicator(int32_t knob, bool bipolar) override { indicator_leds::blinkKnobIndicator(knob, bipolar); }
-	void stop_blink_indicator(int32_t knob) override { indicator_leds::stopBlinkingKnobIndicator(knob); }
 	void indicators_changed() override { refresh_indicators(); }
 	void mode_changed() override { refresh_indicators(); }
 	/// @brief Only the sidebar, and only while the VU meter is drawn there (`View::modButtonAction`).
@@ -223,7 +221,7 @@ void refresh_indicators() {
 	}
 	const bool stuttering = deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
 	for (int32_t k = 0; k < knobs->board().slots; k++) {
-		if (indicator_leds::isKnobIndicatorBlinking(k)) {
+		if (knobs->indicator_blinking(k)) {
 			continue;
 		}
 		const ModKnobs::IndicatorLevel level = ModKnobs::indicator_level(knobs->indicator_info(k), stuttering);
@@ -258,6 +256,10 @@ void reset_vu_cache() {
 	cache.rendered = false;
 	cache.max_y_left = 255;
 	cache.max_y_right = 255;
+}
+
+bool indicator_blinking() {
+	return sharedModKnobs().indicator_blinking(0) || sharedModKnobs().indicator_blinking(1);
 }
 
 bool vu_meter_shows() {

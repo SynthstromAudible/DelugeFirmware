@@ -50,8 +50,6 @@ public:
 	                      deluge::synth::PatchSource /*source2*/,
 	                      const deluge::ui::scenes::overlay::PopupContext& /*context*/, uint32_t /*now_ms*/) override {}
 	void value_written() override {}
-	void blink_indicator(int32_t /*knob*/, bool /*bipolar*/) override {}
-	void stop_blink_indicator(int32_t /*knob*/) override {}
 	void indicators_changed() override {}
 	void mode_changed() override {}
 	void vu_sidebar_changed() override {}

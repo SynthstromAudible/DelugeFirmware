@@ -2,6 +2,7 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
+#include "gui/ui/root_knobs.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -127,7 +128,7 @@ bool device_colours_follow_clip() {
 }
 
 bool knob_indicator_blinking() {
-	return indicator_leds::isKnobIndicatorBlinking(0) || indicator_leds::isKnobIndicatorBlinking(1);
+	return root_knobs::indicator_blinking();
 }
 
 deluge::project::PlayRequest play_request() {

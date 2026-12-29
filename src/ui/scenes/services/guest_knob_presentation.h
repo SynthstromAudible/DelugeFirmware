@@ -18,21 +18,16 @@ namespace deluge::ui::scenes::services {
 
 /// @brief The gold knobs as the menu shell shows them.
 ///
-/// The value popup is a scene on the shell's stack; the indicators' blink is state the frame reads
-/// (`ModKnobs::leds`); a redraw is an action in the `shell::Result` the gesture returns; a popup or notice is a
-/// `deluge::base::notify` notice. The indicators, the mod LEDs and the VU sidebar are redeclared every frame, so the
-/// hooks that ask for them do nothing here.
+/// The value popup is a scene on the shell's stack; a redraw is an action in the `shell::Result` the gesture returns; a
+/// popup or notice is a `deluge::base::notify` notice. The indicators, the mod LEDs and the VU sidebar are redeclared
+/// every frame, so the hooks that ask for them do nothing here.
 class GuestKnobPresentation final : public KnobPresentation {
 public:
 	/// @param popup  The value popup.
 	/// @param stack  The scene stack the popup is pushed onto, whose top the same-param test reads and whose root view
 	///               a turn that changes note tails asks whether it is a timeline.
-	/// @param now_ms The clock a blink starts at: the knobs' last tick or event, read when the blink starts.
-	/// @note @p now_ms is held by reference, so it must outlive this presentation. `ModKnobs` owns it and the
-	///       presentation and cannot be copied, so the reference always reads its current clock, with no setter for
-	///       each entry into the presentation to remember.
-	GuestKnobPresentation(overlay::ParamPopupScene& popup, deluge::ui::shell::SceneStack& stack, const uint32_t& now_ms)
-	    : popup_(popup), stack_(stack), now_ms_(now_ms) {}
+	GuestKnobPresentation(overlay::ParamPopupScene& popup, deluge::ui::shell::SceneStack& stack)
+	    : popup_(popup), stack_(stack) {}
 
 	/// @name `KnobPresentation`
 	/// @{
@@ -43,13 +38,10 @@ public:
 	void show_value_popup(const ModTurn& turn, deluge::synth::PatchSource source1, deluge::synth::PatchSource source2,
 	                      const overlay::PopupContext& context, uint32_t now_ms) override;
 	void value_written() override {}
-	void blink_indicator(int32_t knob, bool bipolar) override;
-	void stop_blink_indicator(int32_t knob) override;
-	/// @brief Both indicators re-level, which ends a blink (`View::setKnobIndicatorLevels`; `indicator_leds`'
-	///        `actuallySetKnobIndicatorLevel` stops the blinking one); `ModKnobs::leds` declares the levels.
-	void indicators_changed() override { blink_.fill(false); }
-	/// @brief As `indicators_changed`: a mode change re-levels both indicators, ending a blink.
-	void mode_changed() override { blink_.fill(false); }
+	/// @brief Nothing: `ModKnobs::leds` declares the levels again.
+	void indicators_changed() override {}
+	/// @brief Nothing, as `indicators_changed`.
+	void mode_changed() override {}
 	void vu_sidebar_changed() override {}
 	/// @brief Repaint every pad of the shell's, and the root view's under the menu (which the legacy UI draws) when
 	///        it is a timeline view.
@@ -70,23 +62,10 @@ public:
 	/// @brief The actions the gestures since the last call owe, and forget them.
 	[[nodiscard]] deluge::ui::shell::Result take_result();
 
-	/// @brief Should knob @p knob's indicator be blinking? (`blinkKnobIndicator` / `stop...`).
-	[[nodiscard]] bool blink_on(int32_t knob) const { return in_range(knob) && blink_[knob]; }
-	/// @brief Was the last blink decision for knob @p knob a bipolar param's?
-	[[nodiscard]] bool blink_bipolar(int32_t knob) const { return in_range(knob) && blink_bipolar_[knob]; }
-	/// @brief When knob @p knob's blink started: the phase origin of its flash.
-	[[nodiscard]] uint32_t blink_start_ms(int32_t knob) const { return in_range(knob) ? blink_start_ms_[knob] : 0; }
-
 private:
-	static bool in_range(int32_t knob) { return knob >= 0 && knob < kKnobCount; }
-
 	overlay::ParamPopupScene& popup_;
 	deluge::ui::shell::SceneStack& stack_;
-	const uint32_t& now_ms_;
 	deluge::ui::shell::Result result_;
-	std::array<bool, kKnobCount> blink_{};
-	std::array<bool, kKnobCount> blink_bipolar_{};
-	std::array<uint32_t, kKnobCount> blink_start_ms_{};
 };
 
 } // namespace deluge::ui::scenes::services

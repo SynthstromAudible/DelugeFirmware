@@ -67,7 +67,7 @@ void exit_midi_transpose_scale_mode_if_idle();
 ///         that run beside others (`kConcurrentGestures`), and neither a count-in nor a stem export. A hook that
 ///         recolours a Lumi Keys asks it at the moment it fires.
 [[nodiscard]] bool device_colours_follow_clip();
-/// @return Whether a gold knob's indicator blinks (`indicator_leds::isKnobIndicatorBlinking`): the automation editor's
+/// @return Whether a gold knob's indicator blinks (`ModKnobs::indicator_blinking`): the automation editor's
 ///         indicators are left alone while one does.
 [[nodiscard]] bool knob_indicator_blinking();
 /// @return Whether the automation view is the root UI.

@@ -47,14 +47,6 @@ public:
 	/// @brief A turn wrote a value (`View::refreshKnobOwner`'s moment).
 	virtual void value_written() = 0;
 
-	/// @brief Start knob @p knob's centre blink, ending the other knob's (one blinks at a time).
-	/// @param knob    0 for the lower knob, 1 for the upper.
-	/// @param bipolar The param is bipolar.
-	virtual void blink_indicator(int32_t knob, bool bipolar) = 0;
-	/// @brief Stop knob @p knob's blink.
-	/// @param knob 0 for the lower knob, 1 for the upper.
-	virtual void stop_blink_indicator(int32_t knob) = 0;
-
 	/// @brief A push may have moved the knobs to other params: re-level both indicators.
 	/// @note A presentation may re-tell `ModKnobs` its song and view state from here (the root's does, through
 	///       `View::setKnobIndicatorLevels`), so `ModKnobs::push` calls this last and reads nothing after it.

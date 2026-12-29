@@ -1487,6 +1487,22 @@ describe automation_differential("scenes/automation the automation view against 
 		playbackHandler.endPlayback();
 	});
 
+	// `ArrangerView::setLedStates` lights CROSS SCREEN while the arrangement's follow mode is on.
+	it("lights CROSS SCREEN over the arrangement while its follow mode is on, as main does", _ {
+		am::Rig rig{K::ARRANGEMENT};
+		am::ShimSide scene{rig};
+		scene.enter();
+		bind::ArrangementScroll& scroll = deluge::ports::arrangement_scroll();
+		const bool was = scroll.follow_mode();
+		scroll.set_follow_mode(true);
+		const bool lit_following = cross_screen_lit();
+		scroll.set_follow_mode(false);
+		const bool lit_not_following = cross_screen_lit();
+		scroll.set_follow_mode(was);
+		expect(lit_following).to_be_true("the follow mode on");
+		expect(lit_not_following).to_be_false("the follow mode off");
+	});
+
 	// `main`'s automation view has no `playbackEnded`: the arranger's return to where playback began belongs to the
 	// arranger's own view, so the automation view's arrangement stays where the follow left it, near the start or far.
 	it("leaves the arrangement's screen where the follow left it when playback stops, near the start and far", _ {

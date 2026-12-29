@@ -61,6 +61,9 @@ void refresh_indicators();
 /// @return The address; none with no focus, for a knob on a setting or on nothing, or for a MIDI lane not made yet.
 [[nodiscard]] std::optional<deluge::project::ParamAddress> knob_address(int32_t knob);
 
+/// @return Whether either knob's indicator is inside its centre flash (`ModKnobs::indicator_blinking`).
+[[nodiscard]] bool indicator_blinking();
+
 /// @brief The VU meter's change cache: the levels the sidebar last showed, so a meter that has not moved is not drawn
 ///        or sent again.
 struct VuCache {

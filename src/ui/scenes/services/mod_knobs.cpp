@@ -477,7 +477,7 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 	if (turn.note_tails_changed) {
 		out.note_tails_changed();
 	}
-	potentially_make_it_harder_to_turn_knob(which_encoder, turn, out);
+	potentially_make_it_harder_to_turn_knob(which_encoder, turn);
 }
 
 void ModKnobs::show_popup(const ModTurn& turn, uint32_t now_ms, KnobPresentation& out) {
@@ -537,8 +537,7 @@ bool ModKnobs::show_value_popup_on_shell(const ModTurn& turn, deluge::synth::Pat
 	return committed;
 }
 
-void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn,
-                                                       KnobPresentation& out) {
+void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, const ModTurn& turn) {
 	// main's `View::potentiallyMakeItHarderToTurnKnob`.
 	if (which_encoder < 0 || which_encoder >= board_.slots) {
 		return;
@@ -549,7 +548,8 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 	if (turn.new_knob_pos == centre && turn.should_indicate_middle_value) {
 		// `indicator_leds::blinkKnobIndicator(whichModEncoder, isBipolar)`, and the knob held there: its next turn
 		// spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
-		out.blink_indicator(which_encoder, bind::is_bipolar(turn.param));
+		// Starting it ends the other knob's, which shows its level again.
+		blink_ = IndicatorBlink{.knob = which_encoder, .bipolar = bind::is_bipolar(turn.param), .start_ms = now_ms_};
 		// A raw turn's hold is spent here; a lowered turn's by the board's encoder, held through the port below
 		if (turning_raw_ && static_cast<size_t>(which_encoder) < centre_holds_.size()) {
 			centre_holds_[static_cast<size_t>(which_encoder)] = true;
@@ -559,7 +559,10 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 		}
 	}
 	else {
-		out.stop_blink_indicator(which_encoder); // `stopBlinkingKnobIndicator`
+		// `stopBlinkingKnobIndicator`
+		if (blink_.has_value() && blink_->knob == which_encoder) {
+			blink_.reset();
+		}
 	}
 }
 
@@ -636,6 +639,7 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 		out.popup_text(text);
 	}
 	rewrite_leds();
+	blink_.reset(); // both indicators re-level, which ends a blink
 	out.mode_changed();
 }
 
@@ -694,6 +698,8 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 	if (&stack_.input_top() == static_cast<const deluge::ui::shell::Scene*>(&menu_scene())) {
 		menu_scene().read_value_again();
 	}
+	// Both indicators re-level, which ends a blink (`indicator_leds`' `actuallySetKnobIndicatorLevel` stops it).
+	blink_.reset();
 	out.indicators_changed();
 }
 
@@ -791,10 +797,8 @@ ModKnobs::IndicatorLevel ModKnobs::indicator_level(const ModIndicatorInfo& info,
 }
 
 bool ModKnobs::indicator_blinking(int32_t which_encoder) const {
-	if (!guest_.blink_on(which_encoder)) {
-		return false;
-	}
-	return (now_ms_ - guest_.blink_start_ms(which_encoder)) < deluge::ui::widgets::core::kKnobIndicatorBlinkMs;
+	return blink_.has_value() && blink_->knob == which_encoder
+	       && (now_ms_ - blink_->start_ms) < deluge::ui::widgets::core::kKnobIndicatorBlinkMs;
 }
 
 ModIndicatorInfo ModKnobs::indicator_info(int32_t which_encoder) const {
@@ -869,11 +873,11 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 	const bool stuttering = facts != nullptr && facts->stutter_active();
 	for (int32_t k = 0; k < board_.slots; k++) {
-		if (indicator_blinking(k)) {
+		if (blink_.has_value() && blink_->knob == k && indicator_blinking(k)) {
 			// A blinking knob is driven by its blink's phase.
-			(void)frame.indicator(static_cast<deluge::ui::widgets::core::IndicatorId>(k),
-			                      deluge::ui::widgets::core::knob_indicator_blink(now_ms_ - guest_.blink_start_ms(k),
-			                                                                      guest_.blink_bipolar(k)));
+			(void)frame.indicator(
+			    static_cast<deluge::ui::widgets::core::IndicatorId>(k),
+			    deluge::ui::widgets::core::knob_indicator_blink(now_ms_ - blink_->start_ms, blink_->bipolar));
 			continue;
 		}
 		const IndicatorLevel level = indicator_level(indicator_info(k), stuttering);
@@ -1065,25 +1069,15 @@ std::optional<uint32_t> ModKnobs::next_timer() const {
 	consider(automation_feedback_ms_);
 	// A blinking indicator needs a frame every half-period, and one more when the flash ends and
 	// the ordinary level comes back (`indicator_leds::blinkKnobIndicatorLevelTimeout`'s 20 ms re-arm).
-	for (int32_t k = 0; k < board_.slots; k++) {
-		if (indicator_blinking(k)) {
-			const uint32_t elapsed = now_ms_ - guest_.blink_start_ms(k);
-			const uint32_t to_next_half = deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs
-			                              - (elapsed % deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs);
-			if (!next.has_value() || to_next_half < *next) {
-				next = to_next_half;
-			}
+	if (blink_.has_value() && indicator_blinking(blink_->knob)) {
+		const uint32_t elapsed = now_ms_ - blink_->start_ms;
+		const uint32_t to_next_half = deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs
+		                              - (elapsed % deluge::ui::widgets::core::kKnobIndicatorBlinkHalfMs);
+		if (!next.has_value() || to_next_half < *next) {
+			next = to_next_half;
 		}
 	}
 	return next;
-}
-
-bool ModKnobs::blink_indicator(int32_t which_encoder) const {
-	return guest_.blink_on(which_encoder);
-}
-
-bool ModKnobs::blink_indicator_bipolar(int32_t which_encoder) const {
-	return guest_.blink_bipolar(which_encoder);
 }
 
 } // namespace deluge::ui::scenes::services

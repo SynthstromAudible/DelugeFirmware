@@ -34,7 +34,7 @@ public:
 		if (playbackHandler.playbackState != 0 && currentPlaybackMode == &arrangement) {
 			gui::ui::shellRuntime().shell().skip_greyout_fade();
 		}
-		deluge::gui::ui::sharedModKnobs().view_leds_out(/*keyboard=*/false);
+		deluge::gui::ui::sharedModKnobs().view_leds_out();
 		if (!clip_held) {
 			focus_knobs_on(currentSong);
 		}
@@ -60,7 +60,7 @@ public:
 		if (!instance_held) {
 			focus_knobs_on(currentSong);
 		}
-		deluge::gui::ui::sharedModKnobs().view_leds_out(/*keyboard=*/true);
+		deluge::gui::ui::sharedModKnobs().view_leds_out();
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 	}
 

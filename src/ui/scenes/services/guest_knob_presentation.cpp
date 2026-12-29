@@ -95,30 +95,6 @@ void GuestKnobPresentation::show_value_popup(const ModTurn& turn, PatchSource so
 	}
 }
 
-void GuestKnobPresentation::blink_indicator(int32_t knob, bool bipolar) {
-	if (!in_range(knob)) {
-		return;
-	}
-	// One indicator blinks at a time (`indicator_leds.cpp`'s `whichLevelIndicatorBlinking`): starting this knob's
-	// blink ends the other's, which then shows its level again.
-	blink_.fill(false);
-	blink_start_ms_.fill(0);
-	blink_[knob] = true;
-	blink_bipolar_[knob] = bipolar;
-	// `blinkKnobIndicator` restarts the flash from the top on every qualifying turn
-	// (`indicator_leds::blinkKnobIndicator` re-seeds `levelIndicatorBlinksLeft`), so the phase origin moves with it.
-	// `ModKnobs::leds` declares it.
-	blink_start_ms_[knob] = now_ms_;
-}
-
-void GuestKnobPresentation::stop_blink_indicator(int32_t knob) {
-	if (!in_range(knob)) {
-		return;
-	}
-	blink_[knob] = false; // `stopBlinkingKnobIndicator`
-	blink_start_ms_[knob] = 0;
-}
-
 void GuestKnobPresentation::note_tails_changed() {
 	if (root_facts_of(stack_).timeline) {
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);

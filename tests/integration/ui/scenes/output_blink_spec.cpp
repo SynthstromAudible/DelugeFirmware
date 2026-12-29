@@ -4,7 +4,9 @@
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
 #include "ports/engine_host.h"
+#include "ports/root_steps.h"
 #include "project/lane_write_scope.h"
+#include "ui/scenes/bind/ports/root_steps.h"
 
 #include "support/shell_frame.h"
 #include "support/song_fixture.h"
@@ -79,6 +81,24 @@ describe output_blink_spec_body("engine host's OutputTypeBlink", ${
 	it("blinks no type for an audio track, and puts the clip's LEDs out with no instrument clip", _ {
 		spec::AudioSongFixture f = spec::make_audio_clip_song();
 		blink(OutputType::AUDIO, f.clip->id());
+		expect(leds()).to_equal(std::string{"off off off off off off off "});
+	});
+
+	// `SessionView::setCentralLEDStates` and `ArrangerView::setLedStates` put the type LEDs out at the focus, which
+	// ends the blink: a clip view after it that declares no type LED (an audio clip's) shows none.
+	it("ends the blink and the clip's LEDs at the song view's focus", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		f.clip->onKeyboardScreen = true;
+		blink(OutputType::KIT, f.clip->id());
+		deluge::ports::root_steps().session_focus(false);
+		expect(leds()).to_equal(std::string{"off off off off off off off "});
+	});
+
+	it("ends the blink and the clip's LEDs at the arrangement's focus", _ {
+		spec::SongFixture f = spec::make_kit_song();
+		f.clip->onKeyboardScreen = true;
+		blink(OutputType::KIT, f.clip->id());
+		deluge::ports::root_steps().arranger_focus(false);
 		expect(leds()).to_equal(std::string{"off off off off off off off "});
 	});
 });

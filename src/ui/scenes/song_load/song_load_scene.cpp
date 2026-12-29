@@ -634,8 +634,10 @@ void SongLoadScene::leds(deluge::ui::widgets::core::LedFrame& f) {
 	const auto shared = LedState::shared(deluge::ui::widgets::core::BlinkRate::Normal);
 	const LedState off{LedState::Kind::Off, 0, 0};
 	const LedState on{LedState::Kind::On, 0, 0};
-	(void)f.set(static_cast<LedId>(ButtonId::Back), shared);
-	(void)f.set(static_cast<LedId>(ButtonId::Load), shared);
+	// A load under way has them out (`LoadSongUI::performLoad`).
+	const LedState back_load = state_ == State::Staging ? off : shared;
+	(void)f.set(static_cast<LedId>(ButtonId::Back), back_load);
+	(void)f.set(static_cast<LedId>(ButtonId::Load), back_load);
 	(void)f.set(static_cast<LedId>(ButtonId::Save), off);
 	for (const ButtonId b : {ButtonId::Synth, ButtonId::Kit, ButtonId::Midi, ButtonId::CrossScreen, ButtonId::Clip,
 	                         ButtonId::Session, ButtonId::Scale}) {
