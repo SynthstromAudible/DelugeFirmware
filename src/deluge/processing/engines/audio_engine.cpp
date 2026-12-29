@@ -122,6 +122,7 @@ using namespace deluge::site::literals;
 
 // Last, after every other header: these declare namespace deluge::util, which would shadow the global ::util for
 // the headers above that name util:: from inside namespace deluge.
+#include "model/song/settings_publication.h"
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
@@ -2431,6 +2432,7 @@ void republish_without(const void* object, TableRepublish table = TableRepublish
 	}
 	else {
 		deluge::model::clear_published_tracks();
+		deluge::model::clear_published_settings();
 	}
 #ifdef DELUGE_HOST
 	deluge::model::check_retired_unnamed(object);

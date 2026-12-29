@@ -21,6 +21,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
+#include "model/song/settings_publication.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
 #include "playback/playback_handler.h"
@@ -78,6 +79,9 @@ void RowPublishing::take(::Song& song) noexcept {
 	}
 	if (batch->tracks) {
 		take_staged_tracks(song);
+	}
+	if (batch->settings) {
+		take_staged_settings(song);
 	}
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];

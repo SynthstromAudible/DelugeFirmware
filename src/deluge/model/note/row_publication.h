@@ -70,6 +70,8 @@ public:
 	std::optional<uint32_t> topology_generation;
 	/// Whether a track table was staged with the batch, taken with it.
 	bool tracks{false};
+	/// Whether a settings part was staged with the batch, taken with it.
+	bool settings{false};
 
 	RowBatch() = default;
 	RowBatch(const RowBatch&) = delete;

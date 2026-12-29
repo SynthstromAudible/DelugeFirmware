@@ -18,6 +18,7 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "definitions_cxx.hpp"
 #include "model/clip/clip_array.h"
+#include "model/song/settings_publication.h"
 #include "model/topology/topology_generation.h"
 #include "project/containers.h"
 #include "project/lane_write_scope.h"
@@ -249,6 +250,7 @@ bool publish_incoming(::Song& song) noexcept {
 		if (!model::publish_incoming_topology(song, generation) || !model::publish_incoming_tracks(song)) {
 			return failed();
 		}
+		model::publish_incoming_settings(song);
 		incoming_song = &song;
 		incoming_generation = generation;
 		return true;
