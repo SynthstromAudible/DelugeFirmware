@@ -54,6 +54,23 @@ void addNode(AutoParam& param, int32_t value) {
 void setupValue(ParamSet* set, int32_t value) {
 	set->getClipValueStorage(0)->setValue(value);
 }
+// The block the allocator gives a request, as MemoryRegion::padSize() rounds it: the request and the block's 8-byte
+// header, up to a power of 2, and never under 64 bytes.
+uint32_t blockFor(uint32_t size) {
+	uint32_t block = 64;
+	while (block < size + 8) {
+		block *= 2;
+	}
+	return block;
+}
+// The bytes of the blocks given for the requests since the allocator was reset.
+uint32_t blocksTaken() {
+	uint32_t total = 0;
+	for (uint32_t size : requestedSizes()) {
+		total += blockFor(size);
+	}
+	return total;
+}
 int32_t firstNodeValue(AutoParam const& param) {
 	return param.getNodeValue(param.nodeAt(0));
 }
@@ -339,6 +356,34 @@ TEST(ParamManagerTests, ASoundsUnpatchedSetKeepsItsResolvedValuesInTheSharedBloc
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&manager, true, true) == Error::NONE);
 	CHECK_EQUAL(2, held());
+}
+
+// Each owner's collections take no more of the allocator's blocks than they fit, as on the Deluge, whose pointers are 4
+// bytes (a 64-bit build's collections are bigger): an audio clip's or the song's unpatched set and its resolved values
+// one 1 KB block; a kit's those and its sequencer collection, whose clip values take a 256-byte block of their own, as
+// main's kit's resolved values did; and a sound's collections one 4 KB block.
+TEST(ParamManagerTests, EachOwnersCollectionsTakeTheBlocksTheyFit) {
+	if (sizeof(void*) != 4) {
+		return;
+	}
+	{
+		resetAllocator();
+		ParamManager manager;
+		CHECK(manager.setupUnpatched() == Error::NONE);
+		LONGS_EQUAL(1024, blocksTaken());
+	}
+	{
+		resetAllocator();
+		ParamManager manager;
+		CHECK(manager.setupUnpatchedWithSequencer() == Error::NONE);
+		LONGS_EQUAL(1024 + 256, blocksTaken());
+	}
+	{
+		resetAllocator();
+		ParamManager manager;
+		CHECK(manager.setupWithPatching() == Error::NONE);
+		LONGS_EQUAL(4096, blocksTaken());
+	}
 }
 
 // Failing to allocate an expression set reports the failure and leaves no expression set, with the main collections
