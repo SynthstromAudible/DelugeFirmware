@@ -717,6 +717,10 @@ each patch cable set one unclamped strength per cable slot, holding the value it
 the automation summary. A patch cable set also keeps the rest of what rendering needs of each cable, 4 bytes a slot
 (`CableRoute`): its source, how its polarity converts the source, and where its depth is.
 
+A sound also keeps what each of its voices' parameters comes to with no cables (`UnpatchedValues`), so that starting a
+voice needn't work them out again. Each is kept with the resolved value it's for and compared with it when a voice
+starts, so nothing has to say when it goes out of date.
+
 - A second global version, `parameter_value_epoch`, advances whenever any parameter value may have changed:
   - every baseline change;
   - every curve or standalone value change;

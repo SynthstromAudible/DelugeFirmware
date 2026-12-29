@@ -23,6 +23,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "modulation/patch/unipolar_cable.h"
 #include "processing/sound/sound.h"
+#include <argon.hpp>
 #include <array>
 #include <limits>
 #include <utility>
@@ -252,10 +253,9 @@ template <bool kLocks>
 }
 
 /// The value of a param with no cables
-template <bool kLocks>
-[[gnu::always_inline]] inline int32_t Patcher::unpatchedFinalValue(int32_t param, Sound& sound,
-                                                                   const ParamRenderValues& values) const {
-	const int32_t knob = multiply_32x32_rshift32(presetValue<kLocks>(param, sound, values), paramRanges[param]);
+[[gnu::always_inline]] inline int32_t Patcher::unpatchedFinalValue(const Config& config, int32_t param,
+                                                                   int32_t preset) {
+	const int32_t knob = multiply_32x32_rshift32(preset, paramRanges[param]);
 	return finalValue(config, param,
 	                  (param < config.firstHybridParam) ? unipolar::linearBase(knob) - unipolar::kOne : knob);
 }
@@ -264,12 +264,12 @@ template <bool kLocks>
 void Patcher::recalculateFinalValueForParamWithNoCablesImpl(int32_t p, Sound& sound,
                                                             ParamManagerForTimeline& param_manager) {
 	param_final_values_[p - config.firstParam] =
-	    unpatchedFinalValue<kLocks>(p, sound, param_manager.patchedRenderValues());
+	    unpatchedFinalValue(config, p, presetValue<kLocks>(p, sound, param_manager.patchedRenderValues()));
 }
 
 // You may as well check sourcesChanged before calling this.
 template <bool kLocks>
-void Patcher::performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager,
+void Patcher::performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManager& param_manager,
                                   SharedPatching* shared) {
 	PatchCableSet const& cables = *param_manager.getPatchCableSet();
 	Destination const* destination = cables.destinations[config.globality];
@@ -286,31 +286,80 @@ void Patcher::performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamM
 	patchParams<kLocks>(destination, sources_changed, sound, cables, param_manager.patchedRenderValues(), shared);
 }
 
+namespace {
+/// Give a voice the values its sound kept, if every preset value is still the one they're for, as it nearly always is.
+/// That's only looked at once all have been compared, as getting an answer out of NEON is slow.
+/// @return false if not, and then the values given are to be written over
+[[gnu::always_inline]] inline bool copyIfUnchanged(UnpatchedValues const& unpatched, const ParamRenderValues& values,
+                                                   int32_t* final_values) {
+	if (!unpatched.filled) {
+		return false;
+	}
+	constexpr size_t kLanes = Argon<int32_t>::lanes;
+	const std::span<const int32_t> presets = values.first(UnpatchedValues::kNumParams);
+	Argon<int32_t> differences{0};
+	int32_t difference = 0;
+	size_t p = 0;
+	for (; p + kLanes <= presets.size(); p += kLanes) {
+		differences = differences | (Argon<int32_t>::Load(&presets[p]) ^ Argon<int32_t>::Load(&unpatched.presets[p]));
+		Argon<int32_t>::Load(&unpatched.values[p]).StoreTo(&final_values[p]);
+	}
+	for (; p < presets.size(); p++) {
+		difference |= presets[p] ^ unpatched.presets[p];
+		final_values[p] = unpatched.values[p];
+	}
+	return difference == 0 && differences.As<uint32_t>().ReduceMax() == 0;
+}
+} // namespace
+
 // NOTE: parameter preset values can't be bigger than 536870912, otherwise overflowing will occur
 
-template <bool kLocks>
-void Patcher::performInitialPatchingImpl(Sound& sound, ParamManager& param_manager) {
+void Patcher::performInitialPatching(Sound& sound, ParamManager& param_manager, UnpatchedValues* unpatched) {
 	const ParamRenderValues values = param_manager.patchedRenderValues();
-
-	// Every param as if it had no patching, and then the few which do overwrite those values
-	for (int32_t p = config.firstParam; p < config.endParams; p++) {
-		param_final_values_[p - config.firstParam] = unpatchedFinalValue<kLocks>(p, sound, values);
+	const Config config = this->config; // A copy, which storing the values can't change
+	int32_t* final_values = param_final_values_.data();
+	if (unpatched != nullptr && config.globality != GLOBALITY_LOCAL) [[unlikely]] {
+		unpatched = nullptr; // Only has room for a voice's params
 	}
 
-	PatchCableSet const& cables = *param_manager.getPatchCableSet();
-	Destination const* destination = cables.destinations[config.globality];
-	if (destination != nullptr) {
-		constexpr uint32_t kAllSources = 0xFFFFFFFF;
-		cables.resolveForRender();
-		destination = patchRanges(destination, cables, source_values_.data(), kAllSources);
-		patchParams<kLocks>(destination, kAllSources, sound, cables, values, nullptr);
+	// Every param as if it had no patching or locks, and was at its preset value
+	if (unpatched == nullptr || !copyIfUnchanged(*unpatched, values, final_values)) {
+		for (int32_t p = config.firstParam; p < config.endParams; p++) {
+			const int32_t preset = values.get(p);
+			if (unpatched != nullptr && unpatched->filled && unpatched->presets[p] == preset) {
+				final_values[p - config.firstParam] = unpatched->values[p];
+				continue;
+			}
+			const int32_t value = unpatchedFinalValue(config, p, preset);
+			final_values[p - config.firstParam] = value;
+			if (unpatched != nullptr) {
+				unpatched->presets[p] = preset;
+				unpatched->values[p] = value;
+			}
+		}
+		if (unpatched != nullptr) {
+			unpatched->filled = true;
+		}
 	}
+
+	// Then the few which differ overwrite those values. First the one gliding to its preset value through the param
+	// LPF, as a lock takes its place
+	const int32_t gliding = sound.paramLPF.p;
+	if (gliding >= config.firstParam && gliding < config.endParams) [[unlikely]] {
+		final_values[gliding - config.firstParam] = unpatchedFinalValue(config, gliding, sound.paramLPF.currentValue);
+	}
+	if (hasLocks()) [[unlikely]] {
+		for (int32_t i = 0; i < locks_->size(); i++) {
+			const int32_t p = locks_->params()[i];
+			final_values[p - config.firstParam] = unpatchedFinalValue(config, p, locks_->values()[i]);
+		}
+	}
+	constexpr uint32_t kAllSources = 0xFFFFFFFF;
+	performPatching(kAllSources, sound, param_manager);
 }
 
 // The entry points in patcher.h call these from other files
-template void Patcher::performInitialPatchingImpl<false>(Sound&, ParamManager&);
-template void Patcher::performInitialPatchingImpl<true>(Sound&, ParamManager&);
-template void Patcher::performPatchingImpl<false>(uint32_t, Sound&, ParamManagerForTimeline&, SharedPatching*);
-template void Patcher::performPatchingImpl<true>(uint32_t, Sound&, ParamManagerForTimeline&, SharedPatching*);
+template void Patcher::performPatchingImpl<false>(uint32_t, Sound&, ParamManager&, SharedPatching*);
+template void Patcher::performPatchingImpl<true>(uint32_t, Sound&, ParamManager&, SharedPatching*);
 template void Patcher::recalculateFinalValueForParamWithNoCablesImpl<false>(int32_t, Sound&, ParamManagerForTimeline&);
 template void Patcher::recalculateFinalValueForParamWithNoCablesImpl<true>(int32_t, Sound&, ParamManagerForTimeline&);

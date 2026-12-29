@@ -97,6 +97,7 @@ public:
 	Sound& operator=(const Sound&) = delete;
 
 	Patcher patcher;
+	UnpatchedValues unpatchedVoiceValues; // Only looked at when a voice starts
 
 	Source sources[kNumSources];
 

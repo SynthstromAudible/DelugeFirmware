@@ -72,9 +72,13 @@ struct PlainPatcher {
 	ParamManager& params;
 	std::span<const int32_t> sources;
 	const deluge::note_locks::LockSet* locks = nullptr;
+	ParamLPF const* gliding = nullptr;
 
 	int32_t preset(int32_t p) const {
-		return (locks != nullptr && locks->has(p)) ? *locks->get(p) : params.getPatchedValueForRender(p);
+		if (locks != nullptr && locks->has(p)) {
+			return *locks->get(p);
+		}
+		return (gliding != nullptr && gliding->p == p) ? gliding->currentValue : params.getPatchedValueForRender(p);
 	}
 
 	// The depth of a cable from the cables controlling it, or neutral
@@ -412,6 +416,113 @@ TEST(PatcherTests, VoicesKeepTheirOwnCableDepths) {
 	LONGS_EQUAL(before, after);
 }
 
+// Voices starting one after another from the values their sound keeps, as presets change, one (maybe a global one)
+// glides through the param LPF, clips with their own presets take turns, and some notes are locked. What the sound
+// keeps is for the presets themselves, not the glide or the locks, so that the next note can use it.
+TEST(PatcherTests, NotesStartingFromKeptValuesMatchThePlainVersion) {
+	Instruments world;
+	Random random;
+	Sound& sound = *world.synth;
+	std::array<ParamManagerForTimeline*, 2> managers{&world.synth_clip->paramManager, nullptr};
+	ParamManagerForTimeline other;
+	CHECK(other.cloneParamCollectionsFrom(managers[0], false, true) == Error::NONE);
+	managers[1] = &other;
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* voice = create<Voice>(sound);
+	int32_t wrong = 0;
+	int32_t wrong_global = 0;
+	int32_t wrongly_kept = 0;
+	int32_t locked = 0;
+	int32_t gliding = 0;
+	int32_t gliding_global = 0;
+
+	for (int32_t patch = 0; patch < 300; patch++) {
+		for (auto* manager : managers) {
+			auto* stack = world.stack(memory)
+			                  ->addTimelineCounter(world.synth_clip)
+			                  ->addOtherTwoThingsButNoNoteRow(world.synth, manager);
+			PatchCableSet& cables = *manager->getPatchCableSet();
+			randomizePatch(random, cables, *manager);
+			CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager->getPatchCableSetSummary())));
+		}
+		for (int32_t note = 0; note < 20; note++) {
+			ParamManagerForTimeline& manager = *managers.at(random.below(2));
+			for (int32_t i = random.below(3); i > 0; i--) {
+				manager.getPatchedParamSet()->params[random.below(params::FIRST_GLOBAL)].setCurrentValueBasicForSetup(
+				    random.value());
+			}
+			sound.paramLPF.p = PARAM_LPF_OFF;
+			if (random.below(4) == 0) {
+				sound.paramLPF.p = random.below(params::kNumParams);
+				sound.paramLPF.currentValue = random.value();
+				(sound.paramLPF.p < params::FIRST_GLOBAL ? gliding : gliding_global)++;
+			}
+			voice->noteLocks.clear();
+			for (int32_t i = random.below(4) == 0 ? 3 : 0; i > 0; i--) {
+				locked += voice->noteLocks.set(random.below(params::FIRST_GLOBAL), random.value());
+			}
+			for (auto& value : voice->sourceValues) {
+				value = random.value();
+			}
+			for (auto& value : sound.globalSourceValues) {
+				value = random.value();
+			}
+			voice->patcher.performInitialPatching(sound, manager, &sound.unpatchedVoiceValues);
+			PlainPatcher plain{*manager.getPatchCableSet(), manager, voice->sourceValues, &voice->noteLocks,
+			                   &sound.paramLPF};
+			for (int32_t p = 0; p < params::FIRST_GLOBAL; p++) {
+				wrong += plain.finalValue(p) != voice->paramFinalValues[p];
+				wrongly_kept += sound.unpatchedVoiceValues.presets[p] != manager.getPatchedValueForRender(p);
+			}
+			sound.patcher.performInitialPatching(sound, manager);
+			PlainPatcher global{*manager.getPatchCableSet(), manager, sound.globalSourceValues, nullptr,
+			                    &sound.paramLPF};
+			for (int32_t p = params::FIRST_GLOBAL; p < params::kNumParams; p++) {
+				wrong_global += global.finalValue(p) != sound.paramFinalValues[p - params::FIRST_GLOBAL];
+			}
+		}
+	}
+	sound.paramLPF.p = PARAM_LPF_OFF;
+	voice->~Voice();
+	delugeDealloc(voice);
+	LONGS_EQUAL(0, wrong);
+	LONGS_EQUAL(0, wrong_global);
+	LONGS_EQUAL(0, wrongly_kept);
+	CHECK(locked > 100);
+	CHECK(gliding > 100);
+	CHECK(gliding_global > 100);
+}
+
+// A sound's first note, before it has kept anything: a preset value of 0 mustn't pass for one it has kept.
+TEST(PatcherTests, FirstNoteWithPresetsAtZero) {
+	Instruments world;
+	Sound& sound = *world.synth;
+	ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+	PatchCableSet& cables = *manager.getPatchCableSet();
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack =
+	    world.stack(memory)->addTimelineCounter(world.synth_clip)->addOtherTwoThingsButNoNoteRow(world.synth, &manager);
+	cables.numPatchCables = 0;
+	CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
+	auto* voice = create<Voice>(sound);
+	int32_t wrong = 0;
+	for (bool all : {false, true}) {
+		sound.unpatchedVoiceValues = {};
+		for (int32_t p = 0; p < params::FIRST_GLOBAL; p++) {
+			manager.getPatchedParamSet()->params[p].setCurrentValueBasicForSetup((all || p % 2 == 1) ? 0 : 12345678);
+		}
+		voice->patcher.performInitialPatching(sound, manager, &sound.unpatchedVoiceValues);
+		CHECK(sound.unpatchedVoiceValues.filled);
+		PlainPatcher plain{cables, manager, voice->sourceValues};
+		for (int32_t p = 0; p < params::FIRST_GLOBAL; p++) {
+			wrong += plain.finalValue(p) != voice->paramFinalValues[p];
+		}
+	}
+	voice->~Voice();
+	delugeDealloc(voice);
+	LONGS_EQUAL(0, wrong);
+}
+
 // Many cables pushing a param the same way hold it at that end of its range. A total which wrapped would throw it to
 // the other.
 TEST(PatcherTests, ExpTotalsSaturate) {
@@ -500,6 +611,9 @@ TEST(PatcherTests, RenderedVoicesMatchThePlainVersion) {
 			for (int32_t render = 0; render < 300; render++) {
 				if (random.below(20) == 0) {
 					sound.killAllVoices();
+					// The next note starts from the new value, not what the sound kept for the one before
+					preset.params[kParams.at(random.below(std::ssize(kParams)))].setCurrentValueBasicForSetup(
+					    random.value() >> 2);
 				}
 				if (random.below(3) == 0 && sound.voices().size() < 4) {
 					std::array<int16_t, kNumExpressionDimensions> mpe{};

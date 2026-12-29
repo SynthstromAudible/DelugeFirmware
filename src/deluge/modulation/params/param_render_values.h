@@ -20,7 +20,9 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_collection_summary.h"
 #include "modulation/params/param_value.h"
+#include <cstddef>
 #include <cstdint>
+#include <span>
 
 class ParamManager;
 
@@ -79,6 +81,15 @@ public:
 		}
 #endif
 		return values_[p];
+	}
+	/// The values of params 0 to count - 1
+	[[nodiscard]] std::span<const int32_t> first(size_t count) const {
+#ifdef PARAMETER_RESOLVED_VERIFY
+		for (size_t p = 0; p < count; p++) {
+			static_cast<void>(get(static_cast<int32_t>(p)));
+		}
+#endif
+		return {values_, count};
 	}
 
 private:
