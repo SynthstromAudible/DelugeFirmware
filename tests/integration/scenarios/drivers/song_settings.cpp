@@ -88,8 +88,9 @@ Song* loadSong(std::string_view bytes, deluge::storage::DocumentFormat format) {
 	}
 	deluge::test::make_current(song);
 	song->setCurrentClip(nullptr);
-	// The engine's one reverb takes the current song's, as when a loaded song becomes the one playing.
-	AudioEngine::getReverbParamsFromSong(song);
+	// The engine's one reverb takes the current song's, as when a loaded song becomes the one playing: its knobs came
+	// with its settings part at the promote; the model is rebuilt here.
+	AudioEngine::setReverbModel(static_cast<deluge::effects::ReverbModel>(song->settings().reverb.model));
 	return song;
 }
 

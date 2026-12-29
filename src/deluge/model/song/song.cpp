@@ -87,6 +87,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/clip_iterators.h"
 #include "model/song/note_spelling.h"
+#include "model/song/settings_publication.h"
 #include "model/song/track_reconciler.h"
 #include "model/song/track_state.h"
 #include "model/timeline_counter.h"
@@ -958,6 +959,11 @@ bool Song::areAllClipsInSectionPlaying(int32_t section) {
 }
 
 uint32_t Song::getInputTickScale() {
+	if (deluge::memory::onRenderTier()) {
+		if (const deluge::model::SettingsPart* part = deluge::model::played_settings(*this); part != nullptr) {
+			return part->input_tick_scale;
+		}
+	}
 	if (!live.sync_scaling_clip) {
 		return 3;
 	}
@@ -966,6 +972,15 @@ uint32_t Song::getInputTickScale() {
 		inputTickScale >>= 1;
 	}
 	return inputTickScale;
+}
+
+std::optional<uint32_t> Song::sync_scaling_clip_id() const {
+	if (deluge::memory::onRenderTier()) {
+		if (const deluge::model::SettingsPart* part = deluge::model::played_settings(*this); part != nullptr) {
+			return part->sync_clip_id;
+		}
+	}
+	return live.sync_scaling_clip != nullptr ? std::optional<uint32_t>{live.sync_scaling_clip->id()} : std::nullopt;
 }
 
 Clip* Song::getSyncScalingClip() {
@@ -2869,7 +2884,7 @@ void Song::setSwingAmount(int8_t amount) {
 }
 
 bool Song::hasAnySwing() {
-	return settings().groove.hasSwing();
+	return settings_as_played().groove.hasSwing(); // the render's tick asks
 }
 
 void Song::resyncLFOs(bool reset_state) {

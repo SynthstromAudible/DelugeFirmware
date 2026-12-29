@@ -19,7 +19,9 @@
 
 #include "model/song/settings_publication.h"
 #include "model/song/settings_publication_slot.h"
+#include "model/song/song.h"
 #include "model/topology/topology_publication.h"
+#include "processing/engines/audio_engine.h"
 
 namespace deluge::model {
 
@@ -31,19 +33,39 @@ SettingsSlot& settings_slot() noexcept {
 	return g_settings;
 }
 
-void take_staged_settings(const ::Song& song) noexcept {
+namespace {
+/// @brief [audio] Takes the staged part of @p song, and plays its reverb from the next reverb block.
+/// @return Whether it was taken.
+bool take(const ::Song& song) noexcept {
 	if (!g_settings.take_staged([&](const SettingsPart& in) { return in.song == &song; })) {
+		return false;
+	}
+	const SettingsPart& part = *g_settings.current();
+	AudioEngine::playReverbSettings(part.settings.get()->reverb, part.reverb_sidechain_sync_type);
+	return true;
+}
+} // namespace
+
+void take_staged_settings(const ::Song& song) noexcept {
+	if (!take(song)) {
 		note_batch_part_declined(); // the next pass finds the published part behind the record, and stages it again
 	}
 }
 
 void promote_incoming_settings(const ::Song& song) noexcept {
-	(void)g_settings.take_staged([&](const SettingsPart& in) { return in.song == &song; });
+	static_cast<void>(take(song));
 }
 
 const SettingsPart* played_settings(const ::Song& song) noexcept {
 	const SettingsPart* current = g_settings.current();
 	return current != nullptr && current->song == &song ? current : nullptr;
+}
+
+const project::SongSettings& played_settings_record(const ::Song& song) noexcept {
+	if (const SettingsPart* part = played_settings(song); part != nullptr) {
+		return *part->settings.get();
+	}
+	return *song.project.settings.get();
 }
 
 const SettingsPart* incoming_settings(const ::Song& song) noexcept {

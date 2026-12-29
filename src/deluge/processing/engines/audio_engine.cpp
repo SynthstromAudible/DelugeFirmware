@@ -126,6 +126,7 @@ using namespace deluge::site::literals;
 #include "model/topology/render_walk.h"
 #include "model/topology/topology_publication.h"
 #include "model/topology/track_table.h"
+#include "plugin/types/sync.h"
 #include "processing/audio_log.h"
 #include "processing/engines/render_domain.h"
 #include "util/model_retire_queue.h"
@@ -489,12 +490,18 @@ constexpr int MIN_VOICES = 7;
 #endif
 
 PLACE_ENGINE_STATIC deluge::effects::Reverb reverb{};
+namespace {
+// [audio] The reverb the render plays: its own working copies of the song's settings part (playReverbSettings), and on
+// auto the sidechain's rates of the owner with the most reverb (updateReverbParams). Only the render writes them.
 deluge::effects::SidechainState reverbSidechainSettings = deluge::modulation::default_sidechain_state();
 int32_t reverbSidechainVolume;
 int32_t reverbSidechainShape;
 int32_t reverbPan = 0;
+} // namespace
 
-bool mustUpdateReverbParamsBeforeNextRender = false;
+deluge::plugin::SyncType reverbSidechainSyncType = deluge::modulation::default_sidechain_state().sync_type;
+
+std::atomic<bool> mustUpdateReverbParamsBeforeNextRender{false};
 
 int32_t sideChainHitPending = false;
 
@@ -1504,9 +1511,8 @@ void renderReverb(size_t numSamples) {
 	std::span renderingBuffer{renderingMemory.data(), numSamples};
 	std::span reverbBuffer{reverbMemory.data(), numSamples};
 
-	if (currentSong && mustUpdateReverbParamsBeforeNextRender) {
+	if (currentSong && mustUpdateReverbParamsBeforeNextRender.exchange(false, std::memory_order_acq_rel)) {
 		updateReverbParams();
-		mustUpdateReverbParamsBeforeNextRender = false;
 	}
 
 	// The return's duck advances whether or not the reverb renders this block. The tick inverse is read only while it
@@ -2147,26 +2153,37 @@ void setReverbModel(deluge::effects::ReverbModel model) {
 	}
 }
 
-void publishReverbSettings(const deluge::project::ReverbSettings& knobs) {
-	AudioExcludedSection section; // the render reads the settings at its next block
-	reverb.publish({.room_size = knobs.room_size,
-	                .damping = knobs.damping,
-	                .width = knobs.width,
-	                .hpf = knobs.hpf,
-	                .lpf = knobs.lpf});
-}
-
-void getReverbParamsFromSong(Song* song) {
-	const deluge::project::ReverbSettings& settings = song->settings().reverb;
-	setReverbModel(static_cast<deluge::effects::ReverbModel>(settings.model));
-	publishReverbSettings(settings);
+void playReverbSettings(const deluge::project::ReverbSettings& settings, deluge::plugin::SyncType sync_type) {
+	const deluge::effects::Reverb::Settings knobs{.room_size = settings.room_size,
+	                                              .damping = settings.damping,
+	                                              .width = settings.width,
+	                                              .hpf = settings.hpf,
+	                                              .lpf = settings.lpf};
+	if (knobs != reverb.settings()) {
+		reverb.publish(knobs); // the render's own: it configures from them at its next reverb block
+	}
 	reverbPan = settings.pan;
 	reverbSidechainVolume = settings.sidechain_volume;
 	reverbSidechainShape = settings.sidechain_shape;
-	reverbSidechainSettings.attack = settings.sidechain_attack;
-	reverbSidechainSettings.release = settings.sidechain_release;
-	reverbSidechainSettings.sync_level = settings.sidechain_sync;
+	if (settings.sidechain_volume >= 0) {
+		// On auto the rates are the candidate's, which updateReverbParams sets
+		reverbSidechainSettings.attack = settings.sidechain_attack;
+		reverbSidechainSettings.release = settings.sidechain_release;
+		reverbSidechainSettings.sync_level = settings.sidechain_sync;
+	}
+	reverbSidechainSettings.sync_type = sync_type;
+	mustUpdateReverbParamsBeforeNextRender.store(true, std::memory_order_release);
 }
+
+#if defined(DELUGE_HOST)
+int32_t played_reverb_pan() noexcept {
+	return reverbPan;
+}
+
+deluge::effects::SidechainState played_reverb_sidechain() noexcept {
+	return reverbSidechainSettings;
+}
+#endif
 
 VoiceSample* solicitVoiceSample() {
 	try {

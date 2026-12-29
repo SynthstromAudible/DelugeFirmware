@@ -11,6 +11,7 @@
 #include "processing/engines/audio_engine.h"
 #include "project/lane_write_scope.h"
 #include "project/song_settings.h"
+#include "util/render_model_writes.h"
 
 #include "support/current_song.h"
 #include "support/song_fixture.h"
@@ -144,6 +145,86 @@ describe settings_publication_spec_body("the song's settings as a part of the pa
 		deluge::test::make_current(other.song);
 		expect(on_render(*other.song)->song).to_equal(static_cast<const Song*>(other.song));
 		deluge::test::make_current(before);
+	});
+
+	it("plays a reverb pan written in a pass only from the block that takes it", _ {
+		Song& song = *fresh().song;
+		pass(song);
+		take(song);
+		const int32_t old = AudioEngine::played_reverb_pan();
+		const int32_t pan = old == 9 ? 10 : 9;
+		write(song, [pan](deluge::project::SongSettings& s) { s.reverb.pan = pan; });
+		pass(song);
+		expect(AudioEngine::played_reverb_pan()).to_equal(old);
+		take(song);
+		expect(AudioEngine::played_reverb_pan()).to_equal(pan);
+	});
+
+	it("keeps the auto sidechain's rates when a part arrives", _ {
+		Song& song = *fresh().song;
+		write(song, [](deluge::project::SongSettings& s) { s.reverb.sidechain_volume = -1; });
+		pass(song);
+		take(song);
+		deluge::memory::noteRenderBlock(true);
+		AudioEngine::updateReverbParams();
+		deluge::memory::noteRenderBlock(false);
+		const int32_t candidate_attack = AudioEngine::played_reverb_sidechain().attack;
+		write(song, [candidate_attack](deluge::project::SongSettings& s) { s.reverb.sidechain_attack = candidate_attack + 1000; });
+		pass(song);
+		take(song);
+		expect(AudioEngine::played_reverb_sidechain().attack).to_equal(candidate_attack);
+		write(song, [](deluge::project::SongSettings& s) { s.reverb.sidechain_volume = 0; });
+		pass(song);
+		take(song);
+	});
+
+	it("follows the sync clip's new length at the next take", _ {
+		spec::SongFixture& f = fresh();
+		sync_to(*f.song, *f.clip, 192);
+		pass(*f.song);
+		take(*f.song);
+		{
+			const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+			f.song->setClipLength(f.clip, 320, false);
+		}
+		deluge::memory::noteRenderBlock(true);
+		const uint32_t before_take = f.song->getInputTickScale();
+		deluge::memory::noteRenderBlock(false);
+		expect(before_take).to_equal(3u);
+		pass(*f.song);
+		take(*f.song);
+		deluge::memory::noteRenderBlock(true);
+		const uint32_t after_take = f.song->getInputTickScale();
+		deluge::memory::noteRenderBlock(false);
+		expect(after_take).to_equal(5u);
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		f.song->setInputTickScaleClip(nullptr);
+	});
+
+	it("counts a render read of the song's settings, and reads the published part there", _ {
+		Song& song = *fresh().song;
+		pass(song);
+		take(song);
+		const int32_t played = on_render(song)->settings->reverb.pan;
+		write(song, [played](deluge::project::SongSettings& s) { s.reverb.pan = played + 1; });
+		const uint32_t faults = deluge::render_settings_read_faults();
+		const uint32_t reads = deluge::render_settings_reads();
+		deluge::memory::noteRenderBlock(true);
+		int32_t model = 0;
+		int32_t published = 0;
+		{
+			const deluge::RenderReadProbe probe;
+			model = song.settings().reverb.pan;
+		}
+		{
+			const deluge::RenderReadProbe probe{deluge::RenderReadProbe::Reads::Published};
+			published = song.settings().reverb.pan;
+		}
+		deluge::memory::noteRenderBlock(false);
+		expect(std::tuple{model, published, deluge::render_settings_reads() - reads, deluge::render_settings_read_faults() - faults})
+		    .to_equal(std::tuple{played + 1, played, 2u, 0u});
+		pass(song);
+		take(song);
 	});
 });
 // clang-format on

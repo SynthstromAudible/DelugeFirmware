@@ -19,11 +19,13 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "effects/master_chain.h"
+#include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/project_bridge/song_live.h"
+#include "model/song/settings_publication.h"
 #include "model/song/song_view_state.h"
 #include "model/timeline_counter.h"
 #include "modulation/params/param_manager.h"
@@ -38,6 +40,7 @@
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/preset_acquisition.h"
+#include "util/render_model_writes.h"
 
 #include <etl/string.h>
 
@@ -258,8 +261,20 @@ public:
 	int32_t getInputTickMagnitude() const { return timing().input_tick_magnitude(); }
 	/// @return The input tick magnitude a save writes sync levels against: the settings' as set, with no match.
 	[[nodiscard]] int32_t getSavedInputTickMagnitude() const { return settings().input_tick_magnitude(); }
-	/// @return The song's settings as set.
-	[[nodiscard]] const deluge::project::SongSettings& settings() const { return *project.settings.get(); }
+	/// @return The song's settings as set. A read on the render is a fault (util/render_model_writes.h), which reads
+	///         the settings as the song published them (model/song/settings_publication.h).
+	[[nodiscard]] const deluge::project::SongSettings& settings() const {
+		if (deluge::note_settings_record_read()) [[unlikely]] {
+			return deluge::model::played_settings_record(*this);
+		}
+		return *project.settings.get();
+	}
+	/// @return [audio] [interaction] The song's settings as the tier calling plays them: on the render as the song
+	///         published them (model/song/settings_publication.h), off it as set. No fault: for the readers both tiers
+	///         run.
+	[[nodiscard]] const deluge::project::SongSettings& settings_as_played() const {
+		return deluge::memory::onRenderTier() ? deluge::model::played_settings_record(*this) : *project.settings.get();
+	}
 	/// @return What the clock plays for this song: the playback handler's clock for the current song, its settings'
 	///         for another.
 	[[nodiscard]] deluge::playback::ClockTiming timing() const;
@@ -313,7 +328,13 @@ public:
 		}
 		runtimeView.currentClip = clip;
 	}
+	/// @return [audio] [interaction] The input clock's scale: the sync-scaling clip's length, its factors of two
+	///         removed (3 with none). On the render, as the song's settings part has it
+	///         (model/song/settings_publication.h).
 	uint32_t getInputTickScale();
+	/// @return [audio] [interaction] The sync-scaling clip's id, or none. On the render, as the song's settings part
+	///         has it.
+	[[nodiscard]] std::optional<uint32_t> sync_scaling_clip_id() const;
 	Clip* getSyncScalingClip();
 	void setInputTickScaleClip(Clip* clip);
 	/// @brief Point the input clock's scaling at @p clip, in the engine and the record, with no re-derivation of the

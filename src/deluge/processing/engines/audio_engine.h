@@ -24,6 +24,7 @@
 #include "model/output.h"
 #include "model/sample/sample_recorder.h"
 #include "plugin/clap/ext/budget.h"
+#include "plugin/types/sync.h"
 #include "processing/engines/input_monitor.h"
 #include "processing/engines/voice_budget.h"
 #include "runtime/app_loop.h"
@@ -213,8 +214,6 @@ void stopAnyPreviewing();
 void songSwapAboutToHappen();
 void killAllVoices(bool deletingSong = false);
 
-void getReverbParamsFromSong(Song* song);
-
 VoiceSample* solicitVoiceSample();
 void voiceSampleUnassigned(VoiceSample* voiceSample);
 
@@ -300,7 +299,9 @@ extern deluge::audio::InputMonitor inputMonitor;
 // Set during a render if any audio track is monitoring the USB input. USB direct monitoring stands aside for that
 // window, or the host's audio would be heard twice. Cleared at the start of each render
 extern bool usbInputMonitoredByTrack;
-extern bool mustUpdateReverbParamsBeforeNextRender;
+/// @brief [audio] [interaction] Asks the render to look again at the outputs' reverb sends before its next reverb block
+///        (a candidate for the auto sidechain changed, or the settings it plays did); the render exchanges it.
+extern std::atomic<bool> mustUpdateReverbParamsBeforeNextRender;
 extern bool bypassCulling;
 /// @brief Set by the render loop when it culls a voice while the high-CPU indicator is on; cleared
 ///        by the UI tick, which blinks the Play LED in response.
@@ -327,9 +328,9 @@ int32_t* inputRingStart();
 int32_t* inputRingEnd();
 extern int32_t cpuDireness;
 extern InputMonitoringMode inputMonitoringMode;
-/// The reverb sidechain's settings: the song's settings' reverb, or, on auto, those of the owner with the most
-/// reverb. Its sync type is set only from the menu.
-extern deluge::effects::SidechainState reverbSidechainSettings;
+/// [interaction] The reverb sidechain's sync type, set only from the menu, which no record holds: the song's settings
+/// part carries it to the render (model/song/settings_publication.h).
+extern deluge::plugin::SyncType reverbSidechainSyncType;
 extern uint32_t timeThereWasLastSomeReverb;
 /// Every live Sound. Changed only by Sound's constructor and destructor, walked by the render: see AudioOwnedList.
 extern deluge::AudioOwnedList<Sound, deluge::fast_vector<Sound*>> sounds;
@@ -338,9 +339,16 @@ extern deluge::effects::Reverb reverb;
 /// adds no reverb while it rebuilds. From the interaction tier, or from the render itself in a song swap at a launch;
 /// an audio-tier call during an interaction-tier rebuild is taken up by that rebuild before it commits.
 void setReverbModel(deluge::effects::ReverbModel model);
-/// @brief Publishes the song's reverb knobs, which the render takes up at its next block. From the
-/// interaction tier, or from the render itself in a song swap at a launch.
-void publishReverbSettings(const deluge::project::ReverbSettings& knobs);
+/// @brief [audio], or [interaction] with the render held off: plays @p settings' reverb from the next reverb block, as
+///        the song's settings part has it (its knobs, pan, and the sidechain's; on auto, the sidechain's rates stay the
+///        candidate's), with the sidechain's @p sync_type. The model is setReverbModel()'s.
+void playReverbSettings(const deluge::project::ReverbSettings& settings, deluge::plugin::SyncType sync_type);
+#if defined(DELUGE_HOST)
+/// @return [task] The reverb pan the render plays.
+int32_t played_reverb_pan() noexcept;
+/// @return [task] The reverb sidechain's settings the render plays.
+deluge::effects::SidechainState played_reverb_sidechain() noexcept;
+#endif
 /// The next tick of the clock every voice's envelope stamps are taken from.
 extern uint32_t nextVoiceState;
 /// @brief The clock every voice's envelope stamps are taken from, shared by every sound.
@@ -353,9 +361,6 @@ extern ParamManagerForTimeline* paramManagerForSamplePreview;
 /// @brief [render], or [interaction] with the render held off. Bind the preview drum's player to its params, every
 ///        value derived from their bases (the preview has no clip: nothing automated).
 void bindPreviewPlayer();
-extern int32_t reverbSidechainVolume;
-extern int32_t reverbSidechainShape;
-extern int32_t reverbPan;
 extern SampleRecorder* firstRecorder;
 /// Whether any SampleRecorder still refers to @p sample (it is still recording or finishing writing it).
 bool isSampleBeingRecorded(Sample const* sample);

@@ -108,6 +108,10 @@ void clear_published_settings() noexcept;
 /// @return [interaction] The newest part of @p song: held, else staged, else published; nullptr when there is none.
 [[nodiscard]] const SettingsPart* newest_settings(const ::Song& song) noexcept;
 
+/// @return [audio] The settings a faulted render read of @p song's record reads: its published part's, else the
+///         record's.
+[[nodiscard]] const project::SongSettings& played_settings_record(const ::Song& song) noexcept;
+
 /// @return [audio] [interaction] The incoming slot's part of @p song, a swap's, or nullptr.
 [[nodiscard]] const SettingsPart* incoming_settings(const ::Song& song) noexcept;
 

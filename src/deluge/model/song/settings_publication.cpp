@@ -40,7 +40,7 @@ std::unique_ptr<SettingsPart> g_held;
 	part->input_tick_scale = song.getInputTickScale();
 	const ::Clip* sync = song.getSyncScalingClip();
 	part->sync_clip_id = sync != nullptr ? std::optional<uint32_t>{sync->id()} : std::nullopt;
-	part->reverb_sidechain_sync_type = AudioEngine::reverbSidechainSettings.sync_type;
+	part->reverb_sidechain_sync_type = AudioEngine::reverbSidechainSyncType;
 	part->song = &song;
 	return part;
 }

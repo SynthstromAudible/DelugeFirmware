@@ -59,6 +59,7 @@
 #include "model/project_bridge/param_stack.h"
 #include "model/sample/sample_holder.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "model/song/settings_publication.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/sync.h"
@@ -1588,7 +1589,9 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 	preLoadedSongIsComplete.store(false, std::memory_order_release);
 
 	currentSong->sendAllMIDIPGMs();
-	AudioEngine::getReverbParamsFromSong(currentSong);
+	// Its reverb's knobs, pan and sidechain came with its settings part at the promote; the model is rebuilt here
+	AudioEngine::setReverbModel(
+	    static_cast<deluge::effects::ReverbModel>(deluge::model::played_settings_record(*currentSong).reverb.model));
 
 	// Some more "if we're playing" stuff - this needs to happen after currentSong is swapped over, because
 	// resyncInternalTicksToInputTicks() references it
