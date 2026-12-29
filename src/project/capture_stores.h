@@ -53,7 +53,7 @@ template <class S>
 concept capture_store =
     requires(Song& song, const Song& read, const S::Key& key, Shared<typename S::Record> version, S::Noted noted) {
 	    { S::live(read, key) } -> std::same_as<Shared<typename S::Record>>;
-	    S::restore(song, key, std::move(version));
+	    S::restore(song, key, std::move(version), noted);
 	    { S::on_noted(song, noted) } -> std::same_as<typename S::Noted>;
     };
 
@@ -67,7 +67,7 @@ struct OutputRecords {
 	using Record = DocOutput;
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -77,7 +77,7 @@ struct BaselineRecords {
 	using Record = DocBaselines;
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -87,7 +87,7 @@ struct TrackRecords {
 	using Record = Track;
 	using Noted = Topology::TrackNoted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -97,7 +97,7 @@ struct TrackOrderRecord {
 	using Record = TrackOrder;
 	using Noted = Topology::OrderNoted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -107,7 +107,7 @@ struct DrumRecords {
 	using Record = DocDrum;
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -117,7 +117,7 @@ struct ClipModeRecords {
 	using Record = DocClipMode;
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -127,7 +127,7 @@ struct AudioClipRecords {
 	using Record = DocAudioClip;
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -140,7 +140,7 @@ struct ClipFieldRecords {
 	/// @return A copy of the clip's fields (Song::clip_fields_version); none where the clip is gone.
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	/// @brief The clip's fields take @p version's values in place; a gone clip, or no version, changes nothing.
-	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -154,7 +154,7 @@ struct NoteRowRecords {
 	/// @return The row as a version (Song::note_row_version); none where its clip or row is gone.
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	/// @brief The row takes @p version's fields and notes, made first where the clip lacks it; no version drops it.
-	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 	/// @return Whether @p a and @p b are the same version of a row: its fields and its notes.
 	[[nodiscard]] static bool same(const Record& a, const Record& b) { return a.same_as(b); }
@@ -166,7 +166,7 @@ struct ClipParamRecords {
 	using Record = DocParamManager;
 	using Noted = ParamStoreMap<Key>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -176,7 +176,7 @@ struct BackedParamRecords {
 	using Record = DocParamManager;
 	using Noted = ParamStoreMap<Key>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -193,7 +193,7 @@ struct ParamLaneRecords {
 	/// @brief The lane takes @p version's value, made first where its owner drops lanes and lacks it (Song::make_lane);
 	///        no version takes it away there, and elsewhere leaves it unautomated at offset 0 (Song::drop_lane). A lane
 	///        the access can neither reach nor make is left alone.
-	static void restore(Song& song, const Key& key, const Shared<Record>& version);
+	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
 	/// @return Whether @p lane plays as no lane does: unautomated at offset 0. A pair judges such a lane and an absent
 	///         one the same, as a look-up may make a dropped lane again, empty.
 	[[nodiscard]] static bool plays_as_absent(const Record& lane) {
@@ -213,7 +213,7 @@ struct MasterChainRecord {
 	using Record = FxChain;
 	using Noted = NotedRecord<Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -223,7 +223,7 @@ struct SongSettingsRecord {
 	using Record = SongSettings;
 	using Noted = NotedRecord<Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 
@@ -233,7 +233,7 @@ struct MappingRecords {
 	using Record = MappingTable::Entries;
 	using Noted = MappingTable::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
-	static void restore(Song& song, const Key& key, Shared<Record> version);
+	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
 	static Noted on_noted(Song& song, Noted noted);
 };
 

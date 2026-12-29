@@ -34,6 +34,7 @@
 #include "model/edits/param_address_for.h"
 #include "model/edits/reset_param_values.h"
 #include "model/edits/set_param_value.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/note/note_row.h"
@@ -315,7 +316,7 @@ describe preset_rebase("a preset save moving the baselines", ${
 		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::LfoGlobal2, filter);
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-			project::set_route_baseline(song.project, loaded.owner, depth, {.amount = 0x30000000, .polarity = 1});
+			project::set_route_baseline(song.project, loaded.owner, depth, {.amount = 0x30000000, .polarity = 1}, deluge::edits::recorder());
 		}
 		deluge::model::follow_baselines(song, loaded.owner);
 		save::DocumentJob job{.kind = save::DocumentKind::InstrumentPreset,

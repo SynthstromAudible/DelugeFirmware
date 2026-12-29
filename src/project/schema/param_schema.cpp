@@ -21,6 +21,7 @@
 #include "project/schema/output_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 
@@ -771,7 +772,7 @@ sch::PluginRead read_baselines_node(const Value& node, const CleanContext& clean
 	}
 	report(cursor, context);
 	const EditGuard guard{ModelEdit::Records};
-	*baselines.by_owner.write(owner) = std::move(table);
+	*baselines.by_owner.write(owner, kUnrecorded) = std::move(table);
 	return sch::PluginRead::Decoded;
 }
 
@@ -793,7 +794,7 @@ void write_table(const DocBaselines* table, const plugin::ParamNaming* naming, s
 }
 
 void place_backed(BackedParams& sets, const OwnerId& owner, std::optional<uint32_t> clip, DocParamManager set) {
-	sets.put(BackedParamKey{.owner = owner, .clip_id = clip}, std::move(set));
+	sets.put(BackedParamKey{.owner = owner, .clip_id = clip}, std::move(set), kUnrecorded);
 }
 
 [[nodiscard]] OwnerId output_owner(const ConstOutputView& view) {
@@ -1063,7 +1064,7 @@ sch::PluginRead read_clip_params(ClipView& view, const Value& node, const CleanC
 			place_backed(*view.sets, OwnerId::instrument(view.entry->track), id, std::move(set));
 			return;
 		}
-		view.own->put(id, std::move(set));
+		view.own->put(id, std::move(set), kUnrecorded);
 	});
 }
 

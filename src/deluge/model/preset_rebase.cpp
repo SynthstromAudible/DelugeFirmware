@@ -209,7 +209,7 @@ Error rebase_to_preset(::Song& song, const save::WrittenValues& written) {
 			}
 		}
 	}
-	project::apply_preset_rebase(song.project, std::move(*rebase));
+	project::apply_preset_rebase(song.project, std::move(*rebase), deluge::edits::recorder());
 	for (const project::OwnerId& owner : owners) {
 		follow_baselines(song, owner);
 	}

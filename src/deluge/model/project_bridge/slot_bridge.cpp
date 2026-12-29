@@ -289,7 +289,8 @@ void recordLoadedSound(::Sound& sound, ::Song& song) {
 		}
 	}
 	if (const std::optional<deluge::project::ControlsAddress> owner = controlsAddressOf(sound)) {
-		if (std::vector<deluge::project::ControllerMapping>* controls = song.project.resolveControls(*owner)) {
+		if (std::vector<deluge::project::ControllerMapping>* controls =
+		        song.project.write_controls(*owner, deluge::edits::recorder())) {
 			*controls = controlsOf(sound); // the knobs the load read
 		}
 	}

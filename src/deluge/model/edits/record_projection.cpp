@@ -36,6 +36,7 @@
 #include "model/edits/edit.h"
 #include "model/edits/reset_param_values.h"
 #include "model/edits/runtime_follow_ups.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/kit_reconciler.h"
 #include "model/output.h"
@@ -50,6 +51,7 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
 #include "project/doc_drum.h"
@@ -219,7 +221,8 @@ void Follow<project::NoteRowRecords>::restore(Context& ctx, const project::Pairs
 	const auto restore_each = [&](Way way) {
 		for (std::size_t i = 0; i < pairs.size(); i++) {
 			if (ways[i] == way) {
-				project::NoteRowRecords::restore(ctx.model, pairs[i].key, pairs[i].after);
+				project::NoteRowRecords::restore(ctx.model, pairs[i].key, pairs[i].after,
+				                                 deluge::edits::sink<project::NoteRowRecords>(ctx.model));
 			}
 		}
 	};
@@ -296,7 +299,8 @@ void Follow<project::ParamLaneRecords>::restore(Context& ctx,
 				bridge::note_played(pair.key, *leaving, players::shownValue(*lane->collection, lane->param_id));
 			}
 		}
-		project::ParamLaneRecords::restore(ctx.model, pair.key, pair.after);
+		project::ParamLaneRecords::restore(ctx.model, pair.key, pair.after,
+		                                   deluge::edits::sink<project::ParamLaneRecords>(ctx.model));
 		// A lane the restore made has a player only now
 		const std::optional<bridge::LaneTarget> now = lane ? lane : bridge::lane_exact_found(ctx.song, pair.key);
 		if (now) {

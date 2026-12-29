@@ -136,7 +136,7 @@ AudioClip::~AudioClip() {
 		if (addr && currentSong->project.resolveClip(*addr) == docClip_) {
 			const deluge::project::DefaultWriteScope scope{
 			    deluge::project::LaneWrite::Load}; // the record follows a clip leaving the song
-			currentSong->project.removeDocAudioClip(*addr);
+			currentSong->project.remove_audio_clip(*addr, deluge::edits::recorder());
 		}
 	}
 

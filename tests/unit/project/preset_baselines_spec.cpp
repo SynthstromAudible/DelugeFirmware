@@ -155,7 +155,7 @@ describe preset_baselines("a preset save's baselines", ${
 			if (!rebase) {
 				return;
 			}
-			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			deluge::project::apply_preset_rebase(song, std::move(*rebase), deluge::project::Recorder::installed());
 			expect(song.baselines.param(synth, kVolume)).to_equal(125);
 			const DocAutoParam& saved = volume_of(song, synth, 1);
 			expect(std::pair{deluge::project::clip_value(125, saved), saved.nodes()[0].offset()})
@@ -177,7 +177,7 @@ describe preset_baselines("a preset save's baselines", ${
 			if (!rebase) {
 				return;
 			}
-			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			deluge::project::apply_preset_rebase(song, std::move(*rebase), deluge::project::Recorder::installed());
 			expect(deluge::project::clip_value(kMax, volume_of(song, synth, 1))).to_equal(int64_t{kMax} + 500);
 		});
 
@@ -229,7 +229,7 @@ describe preset_baselines("a preset save's baselines", ${
 			if (!rebase) {
 				return;
 			}
-			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			deluge::project::apply_preset_rebase(song, std::move(*rebase), deluge::project::Recorder::installed());
 			expect(std::pair{song.baselines.route(synth, kReplacement).amount, song.baselines.route(synth, kRoute).amount})
 			    .to_equal(std::pair{kStrength, 0});
 			expect(deluge::project::routes_lacking(song.baselines, synth, set_of(song, synth, 2).cables).size())
@@ -254,7 +254,7 @@ describe preset_baselines("a preset save's baselines", ${
 			if (!rebase) {
 				return;
 			}
-			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			deluge::project::apply_preset_rebase(song, std::move(*rebase), deluge::project::Recorder::installed());
 			expect(std::pair{song.baselines.route(synth, kReplacement).amount, song.baselines.route(synth, kRoute).amount})
 			    .to_equal(std::pair{kStrength, 0});
 			expect(std::pair{set_of(song, synth, 2).cables.size(),
@@ -295,7 +295,7 @@ describe preset_baselines("a preset save's baselines", ${
 			if (!rebase) {
 				return;
 			}
-			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			deluge::project::apply_preset_rebase(song, std::move(*rebase), deluge::project::Recorder::installed());
 			expect(set_of(song, synth, 2).cables.size()).to_equal(std::size_t{1});
 			expect(set_of(song, synth, 2).cables.at(0).depth.value).to_equal(kReplacement.value);
 			expect(set_of(song, synth, 2).cable_depths.size()).to_equal(std::size_t{1});
@@ -316,7 +316,7 @@ describe preset_baselines("a preset save's baselines", ${
 			if (!rebase) {
 				return;
 			}
-			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			deluge::project::apply_preset_rebase(song, std::move(*rebase), deluge::project::Recorder::installed());
 			expect(std::pair{song.baselines.cc(synth, kCc), song.baselines.cc(synth, kOtherCc)}).to_equal(std::pair{70, 20});
 			const auto value_of = [&](uint32_t clip) {
 				const auto& ccs = set_of(song, synth, clip).midi_params;
@@ -338,7 +338,7 @@ describe preset_baselines("a preset save's baselines", ${
 			if (!rebase) {
 				return;
 			}
-			deluge::project::apply_preset_rebase(song, std::move(*rebase));
+			deluge::project::apply_preset_rebase(song, std::move(*rebase), deluge::project::Recorder::installed());
 			const auto& ccs = set_of(song, synth, 2).midi_params;
 			expect(ccs.size()).to_equal(std::size_t{2});
 			const auto gained = std::ranges::find(ccs, kCc, &deluge::project::DocMidiParam::cc);

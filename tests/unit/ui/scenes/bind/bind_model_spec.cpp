@@ -74,7 +74,7 @@ describe bind_model("a model target", ${
 		     {.clip = kSynthClip, .instrument = Instrument::Synth}},
 		};
 		for (const Case& c : cases) {
-			expect(deluge::project::write_setting(f.song, c.address, c.path, c.value)).to_be_true();
+			expect(deluge::project::write_setting(f.song, c.address, c.path, c.value, deluge::project::Recorder::installed())).to_be_true();
 			const auto shown = view(model(c.address.group, c.path), &f.song, c.where, f.ports());
 			expect(std::string{c.path} + "=" + (shown ? std::to_string(shown->value) : "none"))
 			    .to_equal(std::string{c.path} + "=" + std::to_string(record_menu(f, c.address, c.path)));
@@ -84,7 +84,7 @@ describe bind_model("a model target", ${
 	it("reads a kit lane's arp, not its kit clip's, when the addresses name the lane", _ {
 		ModelFixture f;
 		const auto octaves = [&](const SettingAddress& address, int64_t n) {
-			expect(deluge::project::write_setting(f.song, address, "arpeggiator/numOctaves", Value::make_integer(n)))
+			expect(deluge::project::write_setting(f.song, address, "arpeggiator/numOctaves", Value::make_integer(n), deluge::project::Recorder::installed()))
 			    .to_be_true();
 		};
 		octaves({SettingGroupId::CLIP_ARP, kKitClip}, 2);
@@ -112,7 +112,7 @@ describe bind_model("a model target", ${
 		const Addresses row{.clip = kKitClip, .note_row = kSoundRow, .instrument = Instrument::Kit};
 		expect(shown(SettingGroupId::NOTE_ROW, "bendRange", row)).to_equal(kDeviceBendRange); // a drum's starts at main
 		expect(deluge::project::write_setting(f.song, {SettingGroupId::CLIP_VALUES, kMidiClip}, "bendRange",
-		                                      Value::make_integer(12)))
+		                                      Value::make_integer(12), deluge::project::Recorder::installed()))
 		    .to_be_true();
 		expect(shown(SettingGroupId::CLIP_VALUES, "bendRange", midi)).to_equal(12);
 	});
@@ -178,7 +178,7 @@ describe bind_model("a model target", ${
 	it("reads an audio clip's own row for a sound setting an audio clip also has", _ {
 		ModelFixture f;
 		expect(deluge::project::write_setting(f.song, {SettingGroupId::AUDIO_CLIP, kAudioClip}, "priority",
-		                                      Value::make_text("2")))
+		                                      Value::make_text("2"), deluge::project::Recorder::installed()))
 		    .to_be_true();
 		const Target priority{.kind = Target::Kind::SOUND, .path = "voicePriority", .audio_clip_path = "priority"};
 		const auto shown = view(priority, &f.song,

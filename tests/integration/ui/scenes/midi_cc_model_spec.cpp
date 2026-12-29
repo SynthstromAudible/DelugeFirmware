@@ -63,6 +63,7 @@
 #include "project/param_layers.h"
 #include "project/param_node.h"
 #include "project/setting_group.h"
+#include "project/unrecorded.h"
 #include "project/while_recording.h"
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
@@ -587,12 +588,14 @@ describe midi_cc_model(
 		        expect(static_cast<bool>(version)).to_equal(true);
 		        {
 			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {});
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {},
+					                                           deluge::project::kUnrecorded);
 		        }
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{});
 		        {
 			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version);
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version,
+					                                           deluge::project::kUnrecorded);
 		        }
 		        expect(listed(*f.song, *f.clip)).to_equal(std::vector<uint8_t>{20});
 		        const deluge::project::DocAutoParam* lane = f.song->project.read_lane(cc_at(*f.clip, 20));
@@ -607,8 +610,10 @@ describe midi_cc_model(
 		        const auto version = deluge::project::ParamLaneRecords::live(f.song->project, cc_at(*f.clip, 20));
 		        {
 			        const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Undo};
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {});
-			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version);
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), {},
+					                                           deluge::project::kUnrecorded);
+			        deluge::project::ParamLaneRecords::restore(f.song->project, cc_at(*f.clip, 20), version,
+					                                           deluge::project::kUnrecorded);
 		        }
 		        deluge::modulation::publishDirtyLanes(true);
 		        expect(follows(*f.song, *f.clip)).to_equal(true);

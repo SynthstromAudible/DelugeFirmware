@@ -20,12 +20,14 @@
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/song.h"
+#include "project/unrecorded.h"
 
 import std.compat;
 
@@ -152,7 +154,7 @@ std::expected<PresetRebase, RebaseRefusal> prepare_preset_rebase(const Song& son
 		move.after = preset_baselines(move.before, values);
 		// The new table alone, to count the routes each set lacks under it
 		Baselines trial;
-		*trial.by_owner.write(owner) = move.after;
+		*trial.by_owner.write(owner, kUnrecorded) = move.after;
 		bool fits = true;
 		const auto prepare = [&](const OwnerKey& key, const DocParamManager& held) {
 			if (!fits || baseline_owner_of(song, key) != owner) {
@@ -185,18 +187,19 @@ std::expected<PresetRebase, RebaseRefusal> prepare_preset_rebase(const Song& son
 	return rebase;
 }
 
-void apply_preset_rebase(Song& song, PresetRebase rebase) {
+void apply_preset_rebase(Song& song, PresetRebase rebase, Recorder by) {
 	const EditGuard guard{ModelEdit::Records};
 	for (OwnerMove& move : rebase.moves) {
 		for (auto& [key, set] : move.sets) {
 			if (key.owner.kind == OwnerId::Kind::CLIP) {
-				song.clip_params.put(key.owner.id, std::move(set));
+				song.clip_params.put(key.owner.id, std::move(set), by.sink<ClipParamRecords>(song));
 			}
 			else {
-				song.backed_params.put(BackedParamKey{.owner = key.owner, .clip_id = key.clip_id}, std::move(set));
+				song.backed_params.put(BackedParamKey{.owner = key.owner, .clip_id = key.clip_id}, std::move(set),
+				                       by.sink<BackedParamRecords>(song));
 			}
 		}
-		replace_baselines(song, move.owner, std::move(move.after));
+		replace_baselines(song, move.owner, std::move(move.after), by);
 	}
 }
 

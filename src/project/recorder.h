@@ -7,6 +7,7 @@
 
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
+#include "project/record_store.h"
 #include "project/shared.h"
 #include "project/unrecorded.h"
 
@@ -89,7 +90,7 @@ public:
 	}
 
 	/// @brief Notes each write into the hook its store has installed (S::on_noted), as a write given no recorder does.
-	[[nodiscard]] static Recorder installed() noexcept {
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] static Recorder installed() noexcept {
 		Recorder recorder{kUnrecorded};
 		recorder.installed_ = true;
 		return recorder;

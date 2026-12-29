@@ -1,4 +1,5 @@
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/doc_clip.h"
 #include "project/doc_clip_fields.h"
 #include "project/lane_write_scope.h"
@@ -63,7 +64,7 @@ describe clip_field_records("a clip's fields as a captured record", ${
 		const DocClipFields* const before = &clip.fields;
 		{
 			const LaneWriteScope undo{LaneWrite::Undo};
-			ClipFieldRecords::restore(song, kClip, with_section(clip.fields, 3));
+			ClipFieldRecords::restore(song, kClip, with_section(clip.fields, 3), {});
 		}
 		expect(clip.fields.section).to_equal(uint8_t{3});
 		expect(&clip.fields).to_equal(before);
@@ -74,7 +75,7 @@ describe clip_field_records("a clip's fields as a captured record", ${
 		DocClip& clip = clip_named_a(song);
 		{
 			const LaneWriteScope undo{LaneWrite::Undo};
-			ClipFieldRecords::restore(song, 99, with_section(clip.fields, 3));
+			ClipFieldRecords::restore(song, 99, with_section(clip.fields, 3), {});
 		}
 		expect(clip.fields.section).to_equal(uint8_t{0});
 		expect(song.resolveClip({.clip_id = 99})).to_be_null();

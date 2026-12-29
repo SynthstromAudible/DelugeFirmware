@@ -8,6 +8,7 @@
 #include "gui/ui/ui.h"
 #include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
+#include "model/edits/write_recorder.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
@@ -243,7 +244,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 		end_step();
 		{
 			const project::LaneWriteScope runtime{project::LaneWrite::Runtime}; // a write no step holds
-			project::set_baseline(song.project, loaded.owner, ip::kLpfResonance, 0x11000000);
+			project::set_baseline(song.project, loaded.owner, ip::kLpfResonance, 0x11000000, deluge::edits::recorder());
 		}
 		expect(undo()).to_be_true();
 		expect(song.project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(frequency);
@@ -263,7 +264,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 		end_step();
 		{
 			const project::LaneWriteScope runtime{project::LaneWrite::Runtime}; // a write no step holds
-			project::set_baseline(song.project, loaded.owner, ip::kLpfFrequency, 0x11000000);
+			project::set_baseline(song.project, loaded.owner, ip::kLpfFrequency, 0x11000000, deluge::edits::recorder());
 		}
 		expect(undo()).to_be_false();
 		expect(song.project.baselines.param(loaded.owner, ip::kLpfFrequency)).to_equal(0x11000000);

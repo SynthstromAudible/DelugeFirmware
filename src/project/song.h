@@ -179,7 +179,9 @@ public:
 	/// this song has no record of, and for the song, whose mod knobs hold no record.
 	/// @param address The controls' address.
 	/// @return The mappings, or nullptr.
-	std::vector<ControllerMapping>* resolveControls(ControlsAddress address);
+	DELUGE_UNNOTED_ENTRY std::vector<ControllerMapping>* resolveControls(ControlsAddress address);
+	/// @brief As resolveControls() above, the owner's record noted first by @p by.
+	std::vector<ControllerMapping>* write_controls(ControlsAddress address, Recorder by);
 	/// @brief The controls @p address names, to read; nullptr where resolveControls finds none. Valid until the owner's
 	/// record is next written.
 	/// @param address The controls' address.
@@ -228,7 +230,9 @@ public:
 	RecordWriter<DocAudioClip> write_audio_clip(const ClipAddress& address, Recorder by);
 	/// @brief Drop an AudioClip's descriptor record on destruction.
 	/// @param address The clip's address.
-	void removeDocAudioClip(const ClipAddress& address);
+	DELUGE_UNNOTED_ENTRY void removeDocAudioClip(const ClipAddress& address);
+	/// @brief As removeDocAudioClip() above, the removal noted by @p by.
+	void remove_audio_clip(const ClipAddress& address, Recorder by);
 
 	Metadata metadata;
 	ScaleSettings scale;

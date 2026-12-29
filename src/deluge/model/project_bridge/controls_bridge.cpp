@@ -171,7 +171,7 @@ bool writeKnobPairs(
 		// The record resolved but its owner did not: write both copies, so they stay equal.
 		model_log::info("controls refused: knobs written directly"_f);
 		applyControls(sound, controls);
-		*song.project.resolveControls(*address) = std::move(controls);
+		*song.project.write_controls(*address, deluge::edits::recorder()) = std::move(controls);
 	}
 	return true;
 }
@@ -392,8 +392,8 @@ void recordOutputControls(::Output& output, ::Song& song) {
 	if (output.doc() == nullptr || !output.id()) {
 		return;
 	}
-	std::vector<ControllerMapping>* record =
-	    song.project.resolveControls({deluge::project::ControlsAddress::Kind::OUTPUT, *output.id()});
+	std::vector<ControllerMapping>* record = song.project.write_controls(
+	    {deluge::project::ControlsAddress::Kind::OUTPUT, *output.id()}, deluge::edits::recorder());
 	if (deluge::model::is_none(ownControlsOf(output)) || record == nullptr) {
 		return;
 	}

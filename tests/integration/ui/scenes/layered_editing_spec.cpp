@@ -74,6 +74,7 @@
 #include "instruments/classic/cables.h"
 #include "model/edits/edit.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
@@ -738,7 +739,7 @@ describe layered_editing("Layered editing", ${
 			expect(patch(song, loaded.owner, loaded.clips[0], kSource, kResonance, 0)).to_be_true();
 			{
 				const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-				project::set_route_baseline(song.project, loaded.owner, route.id, {.amount = 100});
+				project::set_route_baseline(song.project, loaded.owner, route.id, {.amount = 100}, deluge::edits::recorder());
 			}
 			deluge::model::follow_baselines(song, loaded.owner);
 			seed(song, route, 125, {{0, 20}});

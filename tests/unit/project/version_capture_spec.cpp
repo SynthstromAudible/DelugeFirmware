@@ -8,6 +8,7 @@
 #include "model_hooks_for_tests.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/lane_write_scope.h"
 #include "project/mapping_table.h"
 #include "project/param_automation.h"
@@ -69,7 +70,8 @@ struct TestRecords {
 	static deluge::project::Shared<TestRecord> live(const deluge::project::Song& /*song*/, const Key& key) {
 		return g_test_store.version(key);
 	}
-	static void restore(deluge::project::Song& /*song*/, const Key& key, deluge::project::Shared<TestRecord> version) {
+	static void restore(deluge::project::Song& /*song*/, const Key& key, deluge::project::Shared<TestRecord> version,
+	                    const Noted& /*by*/) {
 		g_test_store.restore(key, std::move(version));
 	}
 	static Noted on_noted(deluge::project::Song& /*song*/, Noted noted) { return g_test_store.on_noted(noted); }
@@ -141,7 +143,7 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		    .to_equal(std::pair{true, false});
 		{
 			const LaneWriteScope undo{LaneWrite::Undo};
-			deluge::project::ClipModeRecords::restore(song, 7, modes[0].before);
+			deluge::project::ClipModeRecords::restore(song, 7, modes[0].before, deluge::project::Recorder::installed().sink<deluge::project::ClipModeRecords>(song));
 		}
 		expect(song.clip_modes.find(7)->in_scale_mode).to_be_true();
 	});
@@ -239,7 +241,7 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		deluge::project::Song trial = song;
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			deluge::project::set_baseline(trial, OwnerId::instrument(7), kVolume, 1);
+			deluge::project::set_baseline(trial, OwnerId::instrument(7), kVolume, 1, deluge::project::Recorder::installed());
 		}
 		expect(frame.take().empty()).to_be_true();
 	});
@@ -249,7 +251,7 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		VersionCapture frame{song};
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			deluge::project::set_baseline(song, OwnerId::instrument(7), kVolume, 1);
+			deluge::project::set_baseline(song, OwnerId::instrument(7), kVolume, 1, deluge::project::Recorder::installed());
 		}
 		const CapturedVersions got = frame.take();
 		expect(got.of<deluge::project::BaselineRecords>().size()).to_equal(1UZ);
@@ -391,7 +393,7 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		(void)lane.write_nodes().insertSorted(0);
 		const int kernels = deluge::project::test::counts.kernels;
 		const int lone = deluge::project::test::counts.lone_node_edits;
-		deluge::project::ParamLaneRecords::restore(song, volume, deluge::project::Shared<deluge::project::DocAutoParam>::make(lane));
+		deluge::project::ParamLaneRecords::restore(song, volume, deluge::project::Shared<deluge::project::DocAutoParam>::make(lane), {});
 		expect(deluge::project::test::counts.kernels).to_equal(kernels + 1);
 		expect(deluge::project::test::counts.lone_node_edits).to_equal(lone);
 		expect(song.resolveParam(volume)->clip_offset).to_equal(int64_t{5});
@@ -410,7 +412,7 @@ describe version_capture("a capture frame noting the versions a recorded edit's 
 		song.master_params.engine_params[1]->params.resize(43);
 		const deluge::project::ParamAddress volume{OwnerId::song(), deluge::project::ParamSpace::ENGINE, ParamId{129}};
 		song.resolveParam(volume)->clip_offset = 7;
-		deluge::project::ParamLaneRecords::restore(song, volume, {});
+		deluge::project::ParamLaneRecords::restore(song, volume, {}, {});
 		expect(song.resolveParam(volume)->clip_offset).to_equal(int64_t{0});
 		expect(song.resolveParam(volume)->nodes().size()).to_equal(size_t{0});
 	});

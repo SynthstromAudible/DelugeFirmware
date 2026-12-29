@@ -44,8 +44,8 @@ namespace deluge::project {
 Shared<DocOutput> OutputRecords::live(const Song& song, const Key& key) {
 	return song.output_structure.version(key);
 }
-void OutputRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.output_structure.restore(key, std::move(version));
+void OutputRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.output_structure.restore(key, std::move(version), by);
 }
 OutputRecords::Noted OutputRecords::on_noted(Song& song, Noted noted) {
 	return song.output_structure.by_id.on_noted(noted);
@@ -54,8 +54,8 @@ OutputRecords::Noted OutputRecords::on_noted(Song& song, Noted noted) {
 Shared<DocBaselines> BaselineRecords::live(const Song& song, const Key& key) {
 	return song.baselines.by_owner.version(key);
 }
-void BaselineRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.baselines.by_owner.restore(key, std::move(version));
+void BaselineRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.baselines.by_owner.restore(key, std::move(version), by);
 }
 BaselineRecords::Noted BaselineRecords::on_noted(Song& song, Noted noted) {
 	return song.baselines.by_owner.on_noted(noted);
@@ -64,8 +64,8 @@ BaselineRecords::Noted BaselineRecords::on_noted(Song& song, Noted noted) {
 Shared<Track> TrackRecords::live(const Song& song, const Key& key) {
 	return song.topology.track_version(key);
 }
-void TrackRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.topology.restore_track(key, std::move(version));
+void TrackRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.topology.restore_track(key, std::move(version), by);
 }
 TrackRecords::Noted TrackRecords::on_noted(Song& song, Noted noted) {
 	return song.topology.on_track_noted(noted);
@@ -74,8 +74,8 @@ TrackRecords::Noted TrackRecords::on_noted(Song& song, Noted noted) {
 Shared<TrackOrder> TrackOrderRecord::live(const Song& song, const Key& /*key*/) {
 	return song.topology.order_version();
 }
-void TrackOrderRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
-	song.topology.restore_order(std::move(version));
+void TrackOrderRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
+	song.topology.restore_order(std::move(version), by);
 }
 TrackOrderRecord::Noted TrackOrderRecord::on_noted(Song& song, Noted noted) {
 	return song.topology.on_order_noted(noted);
@@ -84,8 +84,8 @@ TrackOrderRecord::Noted TrackOrderRecord::on_noted(Song& song, Noted noted) {
 Shared<DocDrum> DrumRecords::live(const Song& song, const Key& key) {
 	return song.drum_structure.version(key);
 }
-void DrumRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.drum_structure.restore(key, std::move(version));
+void DrumRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.drum_structure.restore(key, std::move(version), by);
 }
 DrumRecords::Noted DrumRecords::on_noted(Song& song, Noted noted) {
 	return song.drum_structure.by_id.on_noted(noted);
@@ -94,8 +94,8 @@ DrumRecords::Noted DrumRecords::on_noted(Song& song, Noted noted) {
 Shared<DocAudioClip> AudioClipRecords::live(const Song& song, const Key& key) {
 	return song.audio_clip_structure.version(key);
 }
-void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.audio_clip_structure.restore(key, std::move(version));
+void AudioClipRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.audio_clip_structure.restore(key, std::move(version), by);
 }
 AudioClipRecords::Noted AudioClipRecords::on_noted(Song& song, Noted noted) {
 	return song.audio_clip_structure.by_id.on_noted(noted);
@@ -104,8 +104,8 @@ AudioClipRecords::Noted AudioClipRecords::on_noted(Song& song, Noted noted) {
 Shared<DocClipMode> ClipModeRecords::live(const Song& song, const Key& key) {
 	return song.clip_modes.version(key);
 }
-void ClipModeRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.clip_modes.restore(key, std::move(version));
+void ClipModeRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.clip_modes.restore(key, std::move(version), by);
 }
 ClipModeRecords::Noted ClipModeRecords::on_noted(Song& song, Noted noted) {
 	return song.clip_modes.by_id.on_noted(noted);
@@ -114,8 +114,8 @@ ClipModeRecords::Noted ClipModeRecords::on_noted(Song& song, Noted noted) {
 Shared<DocParamManager> ClipParamRecords::live(const Song& song, const Key& key) {
 	return song.clip_params.by_id.version(key);
 }
-void ClipParamRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.clip_params.by_id.restore(key, std::move(version));
+void ClipParamRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.clip_params.by_id.restore(key, std::move(version), by);
 }
 ClipParamRecords::Noted ClipParamRecords::on_noted(Song& song, Noted noted) {
 	return song.clip_params.by_id.on_noted(noted);
@@ -124,8 +124,8 @@ ClipParamRecords::Noted ClipParamRecords::on_noted(Song& song, Noted noted) {
 Shared<DocParamManager> BackedParamRecords::live(const Song& song, const Key& key) {
 	return song.backed_params.by_owner.version(key);
 }
-void BackedParamRecords::restore(Song& song, const Key& key, Shared<Record> version) {
-	song.backed_params.by_owner.restore(key, std::move(version));
+void BackedParamRecords::restore(Song& song, const Key& key, Shared<Record> version, const Noted& by) {
+	song.backed_params.by_owner.restore(key, std::move(version), by);
 }
 BackedParamRecords::Noted BackedParamRecords::on_noted(Song& song, Noted noted) {
 	return song.backed_params.by_owner.on_noted(noted);
@@ -135,7 +135,7 @@ Shared<DocAutoParam> ParamLaneRecords::live(const Song& song, const Key& key) {
 	const DocAutoParam* lane = song.read_lane(key);
 	return lane != nullptr ? Shared<DocAutoParam>::make(*lane) : Shared<DocAutoParam>{};
 }
-void ParamLaneRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+void ParamLaneRecords::restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& /*by*/) {
 	if (!version) {
 		(void)song.drop_lane(key);
 		return;
@@ -157,7 +157,7 @@ ParamLaneRecords::Noted ParamLaneRecords::on_noted(Song& song, Noted noted) {
 Shared<DocClipFields> ClipFieldRecords::live(const Song& song, const Key& key) {
 	return song.clip_fields_version(ClipId{key});
 }
-void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+void ClipFieldRecords::restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& /*by*/) {
 	DocClip* clip = song.resolveClip(ClipAddress{key});
 	if (clip == nullptr || !version) {
 		return;
@@ -177,7 +177,7 @@ ClipFieldRecords::Noted ClipFieldRecords::on_noted(Song& song, Noted noted) {
 Shared<DocNoteRow> NoteRowRecords::live(const Song& song, const Key& key) {
 	return song.note_row_version(key);
 }
-void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& version) {
+void NoteRowRecords::restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& /*by*/) {
 	if (!version) {
 		(void)song.drop_note_row(key);
 		return;
@@ -201,8 +201,8 @@ NoteRowRecords::Noted NoteRowRecords::on_noted(Song& song, Noted noted) {
 Shared<FxChain> MasterChainRecord::live(const Song& song, const Key& /*key*/) {
 	return song.master_effects.version();
 }
-void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
-	song.master_effects.restore(std::move(version));
+void MasterChainRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
+	song.master_effects.restore(std::move(version), by);
 }
 MasterChainRecord::Noted MasterChainRecord::on_noted(Song& song, Noted noted) {
 	return song.master_effects.on_noted(noted);
@@ -211,8 +211,8 @@ MasterChainRecord::Noted MasterChainRecord::on_noted(Song& song, Noted noted) {
 Shared<SongSettings> SongSettingsRecord::live(const Song& song, const Key& /*key*/) {
 	return song.settings.version();
 }
-void SongSettingsRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
-	song.settings.restore(std::move(version));
+void SongSettingsRecord::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
+	song.settings.restore(std::move(version), by);
 }
 SongSettingsRecord::Noted SongSettingsRecord::on_noted(Song& song, Noted noted) {
 	return song.settings.on_noted(noted);
@@ -221,8 +221,8 @@ SongSettingsRecord::Noted SongSettingsRecord::on_noted(Song& song, Noted noted) 
 Shared<MappingTable::Entries> MappingRecords::live(const Song& song, const Key& /*key*/) {
 	return song.mappings.version();
 }
-void MappingRecords::restore(Song& song, const Key& /*key*/, Shared<Record> version) {
-	song.mappings.restore_version(std::move(version));
+void MappingRecords::restore(Song& song, const Key& /*key*/, Shared<Record> version, const Noted& by) {
+	song.mappings.restore_version(std::move(version), by);
 }
 MappingRecords::Noted MappingRecords::on_noted(Song& song, Noted noted) {
 	return song.mappings.on_noted(noted);

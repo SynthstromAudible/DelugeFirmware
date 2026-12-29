@@ -123,9 +123,17 @@ bool lacks_other_param(const deluge::project::Song& /*song*/, const OwnerId& own
 template <class Holder>
 void take_layers(Holder& holder) {
 	const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
-	deluge::project::take_baselines(holder);
-	deluge::project::pin_lacking_routes(holder, &identity_word, &identity_word);
-	deluge::project::take_song_baselines(holder);
+	if constexpr (std::same_as<Holder, deluge::project::Song>) {
+		deluge::project::take_baselines(holder, {}, nullptr, nullptr, deluge::project::Recorder::installed());
+		deluge::project::pin_lacking_routes(holder, &identity_word, &identity_word,
+		                                    deluge::project::Recorder::installed());
+		deluge::project::take_song_baselines(holder, deluge::project::Recorder::installed());
+	}
+	else {
+		deluge::project::take_baselines(holder);
+		deluge::project::pin_lacking_routes(holder, &identity_word, &identity_word);
+		deluge::project::take_song_baselines(holder);
+	}
 }
 } // namespace
 
@@ -190,24 +198,24 @@ describe baselines("an owner's baselines", ${
 	it("sets a route baseline with its polarity; at 0 it keeps only a polarity other than bipolar", _ {
 		deluge::project::Song song;
 		const OwnerId synth = OwnerId::instrument(7);
-		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0x1000, .polarity = 0});
+		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0x1000, .polarity = 0}, deluge::project::Recorder::installed());
 		expect(song.baselines.route(synth, kEnvelopeToCutoff).amount).to_equal(0x1000);
 		expect(song.baselines.route(synth, kEnvelopeToCutoff).polarity).to_equal(uint8_t{0});
 		// A cleared route keeps the polarity a linked edit recreating it gives it (#5425's)
-		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 0});
+		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 0}, deluge::project::Recorder::installed());
 		expect(std::pair{song.baselines.route(synth, kEnvelopeToCutoff).amount,
 		                 song.baselines.route(synth, kEnvelopeToCutoff).polarity})
 		    .to_equal(std::pair{0, uint8_t{0}});
-		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 1});
+		deluge::project::set_route_baseline(song, synth, kEnvelopeToCutoff, RouteBaseline{.amount = 0, .polarity = 1}, deluge::project::Recorder::installed());
 		expect((*song.baselines.by_owner.write(synth)).routes.size()).to_equal(std::size_t{0});
 	});
 
 	it("sets a CC baseline, and erases it at 0", _ {
 		deluge::project::Song song;
 		const OwnerId track = OwnerId::instrument(9);
-		deluge::project::set_cc_baseline(song, track, kCc, 100);
+		deluge::project::set_cc_baseline(song, track, kCc, 100, deluge::project::Recorder::installed());
 		expect(song.baselines.cc(track, kCc)).to_equal(100);
-		deluge::project::set_cc_baseline(song, track, kCc, 0);
+		deluge::project::set_cc_baseline(song, track, kCc, 0, deluge::project::Recorder::installed());
 		expect((*song.baselines.by_owner.write(track)).ccs.size()).to_equal(std::size_t{0});
 	});
 
@@ -215,10 +223,10 @@ describe baselines("an owner's baselines", ${
 		deluge::project::Song song;
 		const OwnerId synth = OwnerId::instrument(7);
 		const OwnerId other = OwnerId::instrument(8);
-		deluge::project::set_baseline(song, synth, kVolume, 1);
-		deluge::project::set_baseline(song, other, kVolume, 3);
+		deluge::project::set_baseline(song, synth, kVolume, 1, deluge::project::Recorder::installed());
+		deluge::project::set_baseline(song, other, kVolume, 3, deluge::project::Recorder::installed());
 		const Baselines trial = song.baselines;
-		deluge::project::set_baseline(song, synth, kVolume, 2);
+		deluge::project::set_baseline(song, synth, kVolume, 2, deluge::project::Recorder::installed());
 		expect(std::pair{trial.by_owner.version(other).get(), trial.param(synth, kVolume)})
 		    .to_equal(std::pair{song.baselines.by_owner.version(other).get(), 1});
 		expect(song.baselines.param(synth, kVolume)).to_equal(2);
@@ -251,7 +259,7 @@ describe baselines("an owner's baselines", ${
 		(*song.baselines.by_owner.write(other)).params[kVolume] = 3;
 		deluge::project::DocBaselines table;
 		table.params[kOtherParam] = 4;
-		deluge::project::replace_baselines(song, synth, std::move(table));
+		deluge::project::replace_baselines(song, synth, std::move(table), deluge::project::Recorder::installed());
 		expect(song.baselines.param(synth, kVolume)).to_equal(0);
 		expect(song.baselines.cc(synth, kCc)).to_equal(0);
 		expect(song.baselines.param(synth, kOtherParam)).to_equal(4);
@@ -372,7 +380,7 @@ describe baselines("an owner's baselines", ${
 	it("takes no baseline for a slot the owner's table lacks, its lanes staying over 0", _ {
 		deluge::project::Song song = song_as_read();
 		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
-		deluge::project::take_baselines(song, {}, nullptr, &lacks_other_param);
+		deluge::project::take_baselines(song, {}, nullptr, &lacks_other_param, deluge::project::Recorder::installed());
 		expect(song.baselines.of(OwnerId::instrument(1))->params.contains(kOtherParam)).to_be_false();
 		expect(song.baselines.param(OwnerId::instrument(1), kVolume)).to_equal(100);
 		expect(song.baselines.of(OwnerId::instrument(kAudioTrack))->params.contains(kOtherParam)).to_be_true();

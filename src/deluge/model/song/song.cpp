@@ -507,7 +507,7 @@ void Song::bindSongParamStore() {
 
 void Song::takeSongBaselines() {
 	bindSongParamStore();
-	deluge::project::take_song_baselines(project);
+	deluge::project::take_song_baselines(project, deluge::edits::recorder());
 	UnpatchedParamSet& set = *paramManager.getUnpatchedParamSet();
 	set.setBaselineOwner(&project, deluge::project::OwnerId::song());
 	deluge::modulation::markLanesChanged(set);

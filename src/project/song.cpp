@@ -424,14 +424,20 @@ const std::vector<ControllerMapping>* Song::controls(ControlsAddress address) co
 }
 
 std::vector<ControllerMapping>* Song::resolveControls(ControlsAddress address) {
+	return write_controls(address, Recorder::installed());
+}
+
+std::vector<ControllerMapping>* Song::write_controls(ControlsAddress address, Recorder by) {
 	switch (address.kind) {
 	case ControlsAddress::Kind::OUTPUT: {
-		return output_structure.find(address.id) != nullptr ? &output_structure.write(address.id)->controls.write()
-		                                                    : nullptr;
+		return output_structure.find(address.id) != nullptr
+		           ? &output_structure.write(address.id, by.sink<OutputRecords>(*this))->controls.write()
+				   : nullptr;
 	}
 	case ControlsAddress::Kind::DRUM: {
-		return drum_structure.find(address.id) != nullptr ? &drum_structure.write(address.id)->controls.write()
-		                                                  : nullptr;
+		return drum_structure.find(address.id) != nullptr
+		           ? &drum_structure.write(address.id, by.sink<DrumRecords>(*this))->controls.write()
+				   : nullptr;
 	}
 	case ControlsAddress::Kind::SONG:
 		break;
@@ -499,7 +505,11 @@ RecordWriter<DocAudioClip> Song::write_audio_clip(const ClipAddress& address, Re
 }
 
 void Song::removeDocAudioClip(const ClipAddress& address) {
-	audio_clip_structure.remove(address.clip_id);
+	remove_audio_clip(address, Recorder::installed());
+}
+
+void Song::remove_audio_clip(const ClipAddress& address, Recorder by) {
+	audio_clip_structure.remove(address.clip_id, by.sink<AudioClipRecords>(*this));
 }
 
 } // namespace deluge::project

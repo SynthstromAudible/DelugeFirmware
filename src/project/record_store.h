@@ -167,7 +167,7 @@ public:
 	/// @return The hook it replaces.
 	Noted on_noted(Noted noted) noexcept { return std::exchange(noted_.hook, noted); }
 	/// @return The hook on_noted() installed.
-	[[nodiscard]] const Noted& installed() const noexcept { return noted_.hook; }
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] const Noted& installed() const noexcept { return noted_.hook; }
 
 private:
 	void note(const Noted& by) const {
@@ -341,7 +341,7 @@ public:
 	/// @return The hook it replaces.
 	Noted on_noted(Noted noted) noexcept { return std::exchange(noted_.hook, noted); }
 	/// @return The hook on_noted() installed.
-	[[nodiscard]] const Noted& installed() const noexcept { return noted_.hook; }
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] const Noted& installed() const noexcept { return noted_.hook; }
 
 	/// @brief Reads the records in key order as (key, payload) pairs.
 	class Iterator {
