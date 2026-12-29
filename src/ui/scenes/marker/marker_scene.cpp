@@ -64,9 +64,8 @@ constexpr uint16_t sid(TextId s) {
 	return std::to_underlying(s);
 }
 
-/// @brief The last frame a range's loop point can name: its record (`synth::SourceRange`'s zone) and the preset and
-/// song
-///        files store loop points as 32-bit unsigned.
+/// @brief The last frame a range's loop point can name: its record (`instruments::classic::state::SourceRange`'s
+///        zone) and the preset and song files store loop points as 32-bit unsigned.
 constexpr int64_t kLastLoopPoint = std::numeric_limits<uint32_t>::max();
 
 /// @brief The last frame an audio clip's start or end can name: the song file and the clip's rows store them as 32-bit

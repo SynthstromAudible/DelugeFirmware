@@ -118,7 +118,8 @@ Rules inside the layers:
   (`deluge.instruments.classic.types`, `.state`, `.patch`), its words until its code moves into the instrument.
 - **Classic's public modules name no runtime.** `deluge.instruments.classic.types`, `.state`, `.params` and `.patch`,
   which the host, the UI and the save format import, name only the plugin types, the effects' param rows and the dsp
-  core's numbers; the runtime's collection rows over them live in `host/params/`.
+  core's numbers, and nothing they reach is the synth, the legacy runtime, the host, the project model or the UI; the
+  runtime's collection rows over them live in `host/params/`.
 - **Only instruments include `synth/`, and no instrument includes another.** Shared pieces move down into `synth/` or
   `dsp/`; they are never borrowed sideways.
 - **The host sees plugins through `plugin/` and each plugin's public headers only**, never `synth/`, `dsp/` or a

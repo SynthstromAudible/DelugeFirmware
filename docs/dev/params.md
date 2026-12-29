@@ -747,8 +747,8 @@ chain's table (`host/chains/params.h`, ids 90–116) and the Deluge instrument's
 unpatched prefix and its patched filter, mod FX, delay and reverb rows) are built this way; the channel's rows (pan,
 volume, pitch adjust, tempo) are the tables' own. Where a reader gathers several params of one
 effect, the table names their ids in the effect's order (`host::chains::kFilterIds`, `kModFxIds`, `kEqIds`,
-`kBitcrushIds`; `instruments::classic::kEqIds`, `kBitcrushIds`), and `effects::built_from` checks each list against the effect's
-params at compile time.
+`kBitcrushIds`; `instruments::classic::params::kEqIds`, `kBitcrushIds`), and `effects::built_from` checks each list
+against the effect's params at compile time.
 
 The app's adapters (`model/fx/chain_inputs.cpp`, `processing/sound/fx_section_inputs.cpp`) read by those ids through
 `model/fx/effect_reads.h` and know nothing of the curves. A chain's init (`model/fx/chain_params.cpp`) sets every row

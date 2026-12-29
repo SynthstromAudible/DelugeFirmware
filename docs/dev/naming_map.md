@@ -46,7 +46,7 @@ for routing edges and summing buffers.
 | `Sound::render`'s `BlockValues` | `DelugeSynth::begin_block(synth::HostBlock, instruments::classic::SoundBlockFacts)` | done | `HostBlock` (`deluge.synth.voice`) is the engine's facts for a block, `SoundBlockFacts` (`instruments/classic/block_facts.h`) the sound's; the render's shared scratch stays in `VoiceRenderArgs` |
 | `Sound` | deleted | after Track A step 4 part 2 and P5 | it shrinks to a wrapper around `DelugeSynth`, then goes |
 | the synth's words (`synth/types`: oscillator types, synth modes, polyphony, LFO and repeat types, the counts) | `instruments::classic::types` (`deluge.instruments.classic.types`) | done | the instrument's words; the synth names them until its code moves into the instrument |
-| the sound's persistent records (`synth::SourceState`, `EngineState`, `Voicing`, the envelope and LFO settings) | `instruments::classic::state` (`deluge.instruments.classic.state`) | done | what the codec writes and the model reads |
+| the sound's persistent records (`synth::SlotState` and its sources' states, the engines' states, `VoicingState`, `EnvelopeState`, `LfoState`) | `instruments::classic::state` (`deluge.instruments.classic.state`) | done | what the codec writes and the model reads |
 | `instruments::classic::param::kX` and the table (`params.h`) | `instruments::classic::params::kX` (`deluge.instruments.classic.params`) | done | the ids are pinned forever; the runtime's collection rows by kind and index are `host::params` (`host/params/rows.h`) |
 | `synth::PatchSource`, `CableTarget`, `CablePolarity`, `CableRecord`, `kMaxCables` | `instruments::classic::patch` (`deluge.instruments.classic.patch`) | done | `definitions_cxx.hpp` re-exports the source words to the app |
 

@@ -15,8 +15,8 @@ target_sources(deluge_instruments_classic_public PUBLIC FILE_SET CXX_MODULES BAS
                      ${CMAKE_CURRENT_LIST_DIR}/params.cppm ${CMAKE_CURRENT_LIST_DIR}/patch.cppm
                      ${CMAKE_CURRENT_LIST_DIR}/patch/source.cppm ${CMAKE_CURRENT_LIST_DIR}/patch/cable.cppm)
 target_compile_features(deluge_instruments_classic_public PUBLIC cxx_std_23)
-target_link_libraries(deluge_instruments_classic_public PUBLIC deluge_plugin_types deluge_dsp_core deluge_dsp_fixed
-                                                                deluge_effects)
+target_link_libraries(deluge_instruments_classic_public PUBLIC deluge_plugin_types deluge_base_numeric deluge_dsp_core
+                                                                deluge_dsp_fixed deluge_effects)
 target_compile_options(deluge_instruments_classic_public PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 deluge_library_warnings(deluge_instruments_classic_public)
 

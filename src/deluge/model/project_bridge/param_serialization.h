@@ -231,7 +231,8 @@ void clearLanesForLayeredRead(const Deserializer& in, DocParamSet* store);
 ///
 /// @param in                    The reader, at the tag.
 /// @param tagName               The tag's name.
-/// @param table                 The element's table: classic::kParams for a sound's, host::chains::kParams else.
+/// @param table                 The element's table: classic::params::kParams for a sound's, host::chains::kParams
+///                              else.
 /// @param patched               The patched store, or null for an element holding none.
 /// @param unpatched             The unpatched store.
 /// @param arp                   The arp's store, where its params land; may be null.

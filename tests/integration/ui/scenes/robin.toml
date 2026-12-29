@@ -32,5 +32,6 @@ deps = [
     "synth_engine",
     "synth_source",
     "instruments_classic_public",
+    "host_params",
 ]
 private_deps = ["test_paths", "scenes_fakes", "spec_main", "cppspec"]

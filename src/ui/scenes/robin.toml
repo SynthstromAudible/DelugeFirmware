@@ -23,5 +23,6 @@ deps = [
     "gfx_oled",
     "deluge_ui_l10n",
     "instruments_classic_public",
+    "host_params",
 ]
 private_deps = ["neon"]

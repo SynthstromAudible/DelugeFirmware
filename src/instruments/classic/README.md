@@ -28,8 +28,10 @@ sound's record (`record_edit.h`), what its voices read each block (`block_facts.
 
 Rules:
 - The public modules name no runtime: only `plugin/types/`, the effects' param rows (`effects/param_row.h`,
-  `effects/params.h`, `effects/param_fragment.h`), their own partitions and `deluge.dsp.core` (the
-  `classic-public-no-runtime` rule in `scripts/layers.toml`).
+  `effects/params.h`, `effects/param_fragment.h`), their own partitions and `deluge.dsp.core`. In
+  `scripts/layers.toml`, `classic-public-no-runtime` is that allowlist over what each file names directly, and
+  `classic-public-reaches-no-runtime` the transitive guard: nothing they reach is the synth, the legacy runtime, the
+  host, the project model or the UI.
 - Include only `plugin/`, `effects/`, `serialization/`, `base/panic.h`, `base/numeric/`, the `synth/` and `dsp/`
   headers its `scripts/layers.toml` row names one by one, and the standard library.
 - Only instruments include `synth/`, and no instrument includes another: a piece both instruments need moves down

@@ -101,7 +101,6 @@ describe param_predicates("which collection and id a param is, and what the knob
 // clang-format off
 describe rows_of_the_instrument("the rows the runtime's numbering names in the Deluge instrument's table", ${
 	it("gives a patched runtime index its param's id, and a host space's index as its own id", _ {
-		using deluge::plugin::ParamKind;
 		expect(runtime_param_id(ParamKind::Patched, 45)->value).to_equal(kDx7Level.value);
 		expect(runtime_param_id(ParamKind::Patched, 48)->value).to_equal(kVolumePostFX.value);
 		expect(runtime_param_id(ParamKind::Patched, 57)->value).to_equal(kArpRate.value);
@@ -111,8 +110,8 @@ describe rows_of_the_instrument("the rows the runtime's numbering names in the D
 		}
 		expect(param_row_at(ParamKind::Patched, 48)->file_name).to_equal(std::string_view{"volumePostFX"});
 		expect(param_row_at(ParamKind::Patched, 45)->file_name).to_equal(std::string_view{"dx7Level"});
-		expect(is_bipolar(ParamKind::Patched, kDx7Pitch)).to_equal(true);
-		expect(is_bipolar(ParamKind::Patched, kDelayRate)).to_equal(false);
+		expect(is_bipolar(ParamKind::Patched, kDx7Pitch)).to_be_true();
+		expect(is_bipolar(ParamKind::Patched, kDelayRate)).to_be_false();
 	});
 
 	it("finds a param in the table of the plugin that owns it, and in no other", _ {

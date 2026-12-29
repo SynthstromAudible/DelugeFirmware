@@ -775,11 +775,27 @@ files = [
     "src/instruments/classic/patch.cppm",
     "src/instruments/classic/patch/**",
 ]
-# What each file names directly: the plugin types, the effects' param rows, the modules' own partitions and the dsp
-# core's numbers. Modules are judged as their directories (X.cppm as X/X.cppm).
-pattern = '^(?!plugin/types/|effects/param_row\.h$|effects/params\.h$|effects/param_fragment\.h$|instruments/classic/(types|state|params|patch)/|dsp/core/)'
+# The allowlist, over what each file names directly: the plugin types, the effects' param rows, the modules' own
+# partitions and the dsp core's numbers. Modules are judged as their directories (X.cppm as X/X.cppm);
+# classic-public-reaches-no-runtime is the transitive guard over everything they reach.
+pattern = '^(?!plugin/types/|effects/param_row\.h$|effects/params\.h$|effects/param_fragment\.h$|instruments/classic/(types|state|patch)/|instruments/classic/params/params\.cppm$|dsp/core/)'
 transitive = false
-reason = "classic's public modules, which the host, the UI and the save format import, name no runtime: only the plugin types and the effects' param rows"
+reason = "classic's public modules, which the host, the UI and the save format import, name no runtime: only the plugin types, the effects' param rows, their own partitions and the dsp core's numbers"
+
+[[rule]]
+name = "classic-public-reaches-no-runtime"
+files = [
+    "src/instruments/classic/types.cppm",
+    "src/instruments/classic/types/**",
+    "src/instruments/classic/state.cppm",
+    "src/instruments/classic/state/**",
+    "src/instruments/classic/params.cppm",
+    "src/instruments/classic/patch.cppm",
+    "src/instruments/classic/patch/**",
+]
+pattern = '^(synth/|modulation/|processing/|model/|playback/|storage/|gui/|hid/|io/|util/|memory/|host/|project/|ui/|definitions_cxx|instruments/(?!classic/(types|state|params|patch)/))'
+transitive = true
+reason = "nothing classic's public modules reach, directly or through another header or module, is the synth, the legacy runtime, the host, the project model or the UI"
 
 [[rule]]
 name = "no-legacy-param-numbering"

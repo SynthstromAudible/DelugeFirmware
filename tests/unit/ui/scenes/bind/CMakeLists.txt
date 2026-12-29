@@ -9,5 +9,5 @@ deluge_specs_driver(scenes_bind_specs TREES host
           ${CMAKE_CURRENT_LIST_DIR}/support/model_fixture.cpp
           # the name table's definitions; in the app they come from the app's own build of the file
           ${DELUGE_REPO_ROOT}/src/ui/scenes/services/setting_names.cpp
-  LIBRARIES deluge_ui_scenes_bind deluge_ui_scenes_fakes deluge_host_chains
+  LIBRARIES deluge_ui_scenes_bind deluge_ui_scenes_fakes deluge_host_chains deluge_host_params
   INCLUDES ${DELUGE_REPO_ROOT}/tests/support/mocks)

@@ -8,4 +8,4 @@ support = [
     "../../../../../src/ui/scenes/services/setting_names.cpp",
 ]
 include_dirs = ["../../../../../tests/support/mocks"]
-deps = ["scenes_bind", "scenes_fakes", "host_chains", "midi", "music", "deluge_ui_l10n", "synth_voice", "instruments_classic_public"]
+deps = ["scenes_bind", "scenes_fakes", "host_chains", "host_params", "midi", "music", "deluge_ui_l10n", "synth_voice", "instruments_classic_public"]
