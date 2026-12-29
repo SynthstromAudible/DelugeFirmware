@@ -63,3 +63,4 @@ model/project_bridge/clean_entries.cpp
 model/project_bridge/row_access.cpp
 playback/tap_tempo.cpp
 hid/encoder_input.cpp
+model/note/row_publication.cpp

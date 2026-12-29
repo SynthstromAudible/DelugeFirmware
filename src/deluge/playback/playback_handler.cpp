@@ -2877,6 +2877,10 @@ void PlaybackHandler::expectEvent() {
 	scheduleNextEvent();
 }
 
+void PlaybackHandler::expectEventRendered() {
+	scheduleNextEvent();
+}
+
 void PlaybackHandler::scheduleNextEvent() {
 	if (!currentlyActioningSwungTickOrResettingPlayPos && isEitherClockActive()) {
 		int32_t newSwungTicksTilNextEvent = getNumSwungTicksInSinceLastActionedSwungTick() + 1;

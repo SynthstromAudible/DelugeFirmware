@@ -62,17 +62,22 @@ def main(argv: list[str]) -> int:
         if result != 0:
             return result
     built: list[str] = []
+    failed: tuple[list[str], int] | None = None
     while True:
         argv = command(args.tree, args.closures, args.targets, args.config)
         targets = argv[argv.index("--target") + 1 :]
         if targets == built:
             return 0
+        if failed is not None and targets == failed[0]:
+            return failed[1]
         # The lock task-test.py's builds of a test tree hold (none where there is no flock: macOS).
         result = subprocess.run([*lock, *argv], check=False).returncode
-        if result != 0:
-            return result
         # A build that reconfigured the tree may have changed its closures: build again until they name nothing new.
-        built = targets
+        # That holds for a failed build too, which named a target the reconfigure dropped (a library renamed).
+        if result != 0:
+            failed = (targets, result)
+        else:
+            built = targets
 
 
 if __name__ == "__main__":
