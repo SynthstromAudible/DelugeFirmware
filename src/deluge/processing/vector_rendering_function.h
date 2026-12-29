@@ -17,8 +17,23 @@
 #pragma once
 #include "util/misc.h"
 #include <argon.hpp>
+#include <cstring>
 #include <limits>
 #include <utility>
+
+// Loads the two table values at `address`, which is only 2-byte aligned, into a lane as one 32-bit word, the first
+// value its low half. NEON's lane load takes any address, as it's given no alignment; SIMDe's, which the host tests
+// use, reads a uint32_t there, which would have to be aligned, so the host copies the word instead.
+template <int lane>
+[[gnu::always_inline]] static inline void loadValuePair(Argon<uint32_t>& vector, const int16_t* address) {
+#if defined(__ARM_NEON)
+	vector[lane].Load(reinterpret_cast<const uint32_t*>(address));
+#else
+	uint32_t pair;
+	std::memcpy(&pair, address, sizeof(pair));
+	vector[lane] = pair;
+#endif
+}
 
 // Renders 4 wave values (a "vector") together in one go.
 [[gnu::always_inline]] static inline std::pair<Argon<int32_t>, uint32_t> //<
@@ -33,8 +48,7 @@ waveRenderingFunctionGeneral(uint32_t phase, int32_t phaseIncrement, uint32_t _p
 		strength2[i] = rshifted;
 
 		uint32_t whichValue = phase >> (32 - tableSizeMagnitude);
-		uint32_t* readAddress = (uint32_t*)((uintptr_t)table + (whichValue << 1));
-		readValue[i].Load(readAddress);
+		loadValuePair<i>(readValue, table + whichValue);
 	});
 
 	strength2 = strength2 >> 1;
@@ -68,9 +82,9 @@ waveRenderingFunctionPulse(uint32_t phase, int32_t phaseIncrement, uint32_t phas
 	util::constexpr_for<0, 4, 1>([&]<int i>() {
 		uint32_t phaseHere = phase + phaseIncrement * (i + 1);
 		uint32_t whichValueA = phaseHere >> (32 - tableSizeMagnitude);
-		readValueA[i].Load((uint32_t*)((uintptr_t)table + (whichValueA << 1)));
+		loadValuePair<i>(readValueA, table + whichValueA);
 		uint32_t whichValueB = (phaseHere + phaseToAdd) >> (32 - tableSizeMagnitude);
-		readValueB[i].Load((uint32_t*)((uintptr_t)table + (whichValueB << 1)));
+		loadValuePair<i>(readValueB, table + whichValueB);
 	});
 	ArgonHalf<int16_t> valueA1 = readValueA.Narrow().As<int16_t>();
 	ArgonHalf<int16_t> valueA2 = readValueA.ShiftRightNarrow<16>().As<int16_t>();
