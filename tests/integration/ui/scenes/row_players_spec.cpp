@@ -2,10 +2,15 @@
 // table, keyed by the row's id, taken with the table.
 
 #include "definitions_cxx.hpp"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
+#include "model/drum/midi_drum.h"
+#include "model/edits/edit.h"
+#include "model/edits/kit_row_edits.h"
+#include "model/edits/row_mute.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
@@ -230,6 +235,76 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		deluge::memory::noteRenderBlock(false);
 		expect(found).to_equal(static_cast<const NoteRow*>(&f.clip->noteRows[0]));
 		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
+	});
+
+	it("plays a melodic clip without reading its row list on the render", ${
+		spec::SongFixture f = spec::make_midi_song();
+		for (const int32_t y : {60, 62, 64}) {
+			add_note(*row_of(f, *f.clip, y), 24);
+		}
+		settled(f);
+		const uint32_t faults = deluge::render_row_list_read_faults();
+		const Playing playing{f};
+		play_until(2 * static_cast<int64_t>(f.clip->loopLength()));
+		expect(deluge::render_row_list_read_faults() - faults).to_equal(0u);
+		expect(note_ons_sent(60)).to_equal(2);
+	});
+
+	it("late-starts the note under the play position at an unmute, before the batch is taken", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 38, 96); // begun two ticks before the unmute: within the lateness a MIDI note may start
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			row->setMuted(true);
+		}
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::toggle_row_mute(*f.clip, *f.clip->getNoteRowForYNote(60), *f.song);
+		expect(note_ons_sent(60)).to_equal(1);
+	});
+
+	it("ends a kit row's note on its own drum after the row moves", ${
+		spec::SongFixture f = spec::make_kit_song();
+		MIDIDrum* first = spec::add_drum<MIDIDrum>(f);
+		MIDIDrum* second = spec::add_drum<MIDIDrum>(f);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			first->setNote(36);
+			second->setNote(38);
+		}
+		add_note(f.clip->noteRows[0], 24, 96);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		deluge::edits::MoveNoteRow move{deluge::project::ClipId{f.clip->id()}, *f.clip->noteRows[0].heard_row_id(), 1};
+		static_cast<void>(move.apply(ctx));
+		static_cast<void>(end_pass(f));
+		play_until(24 + 96 + 10);
+		expect(notes_sent(36)).to_equal(NotesSent{.ons = 1, .offs = 1});
+		expect(notes_sent(38)).to_equal(NotesSent{});
+	});
+
+	it("stops the note a row sounds when a batch drops the row", ${
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 64), 24, 96);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		{
+			// As a row's deletion does: unrecorded, the render held off
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			const AudioExcludedSection held;
+			alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+			int32_t index = 0;
+			static_cast<void>(f.clip->getNoteRowForYNote(64, &index));
+			f.clip->deleteNoteRow(setupModelStackWithTimelineCounter(memory, f.song, f.clip), index);
+		}
+		static_cast<void>(end_pass(f));
+		start_window(f);
+		expect(notes_sent(64)).to_equal(NotesSent{.ons = 1, .offs = 1});
 	});
 });
 // clang-format on

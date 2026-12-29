@@ -17,7 +17,6 @@
 #include "model/note/note_row.h"
 #include "board_config.h"
 #include "board_layout.hpp"
-#include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 #include "memory/general_memory_allocator.h"
@@ -101,6 +100,11 @@ namespace {
 
 /// @return The player of @p row in its clip @p timeline, claimed off the render and found on it; else @p scratch,
 ///         fresh, whose state goes with it.
+/// The player of the clip @p timeline names, which plays its rows.
+deluge::players::ClipPlayer& clip_player_of(TimelineCounter* timeline) {
+	return static_cast<InstrumentClip*>(timeline)->player();
+}
+
 RowPlayer& player_of(TimelineCounter* timeline, const NoteRow& row, RowPlayer& scratch) {
 	RowPlayer* player = deluge::players::row_player_to_write(*static_cast<InstrumentClip*>(timeline), row);
 	return player != nullptr ? *player : scratch;
@@ -1674,657 +1678,12 @@ void NoteRow::deleteNoteByIndex(int32_t index) {
 	write_notes().erase(write_notes().begin() + index);
 }
 
-// note is usually supplied as NULL, and that means you don't get the lift-velocity
-void NoteRow::stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange, const Note* note) {
-	RowPlayer scratch;
-	RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
-	if (!player.sounding()) {
-		return;
-	}
-	if (actuallySoundChange) {
-		playNote(false, modelStack, note);
-	}
-	player.set_sounding(false);
-}
-
 SequenceDirection NoteRow::getEffectiveSequenceDirectionMode(ModelStackWithNoteRow const* modelStack) {
 	if (heard_direction() == SequenceDirection::OBEY_PARENT) {
 		return ((Clip*)modelStack->getTimelineCounter())->sequenceDirectionMode;
 	}
 	else {
 		return heard_direction();
-	}
-}
-
-// Returns num ticks til next event
-int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ticksSinceLast,
-                                   PendingNoteOnList* pendingNoteOnList) {
-
-	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
-	RowPlayer scratch;
-	RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
-
-	int32_t effectiveLength = modelStack->getLoopLength();
-	bool playingReversedNow = modelStack->isCurrentlyPlayingReversed();
-	bool didPingpong = false;
-
-	// If we have an independent play-pos, we need to check if we've reached the end (right of left) of this NoteRow.
-	if (hasIndependentPlayPos()) {
-
-		// Remember, the row's position has already been incremented during call to Clip::incrementPos().
-
-		// Deal with recording from session to arrangement.
-		if (heard_loop_length() // Only if independent *length* - which isn't always the case when we have
-		                        // independent play pos.
-		    && playbackHandler.recording == RecordingMode::ARRANGEMENT
-		    && player.pos() == (playingReversedNow ? 0 : effectiveLength) // If reached end (or start) of row length.
-		    && clip->isArrangementOnlyClip()) {
-
-			alignas(ModelStackWithAutoParam) char otherModelStackMemory[MODEL_STACK_MAX_SIZE];
-			ModelStackWithNoteRow* otherModelStackWithNoteRow =
-			    clip->duplicateModelStackForClipBeingRecordedFrom(modelStack, otherModelStackMemory);
-
-			NoteRow* otherNoteRow = otherModelStackWithNoteRow->getNoteRowAllowNull();
-
-			if (otherNoteRow) {
-
-				// The notes are already past the length, written ahead by the drain (keepNoteRepeatsAhead()); the
-				// render grows the length into them. The interaction tier appends the repeat's automation before its
-				// next job
-				if (!repeat_ready(effectiveLength)) {
-					deluge::channel::note_take_repeat_late();
-				}
-				grow_take_length(otherNoteRow->heard_loop_length());
-				effectiveLength = heard_loop_length(); // Re-get, since we changed it.
-
-				deluge::modulation::appendRepeatIntoRowCopies(*this, modelStack, otherModelStackWithNoteRow);
-				// The repeat plays from its staged snapshots, published here
-				(void)deluge::modulation::swapStagedRowRepeat(*this, modelStack, otherModelStackWithNoteRow);
-				deluge::modulation::countRowRepeat(*this);
-				deluge::modulation::takeLoopEnded(*clip, this);
-			}
-		}
-
-		if (playingReversedNow) {
-
-			// If actually got left of zero, it's time to loop, and normally this wouldn't happen if pingponging
-			// because direction changes right when we hit zero.
-			if (player.pos() < 0) {
-				player.set_pos(player.pos() + effectiveLength);
-			}
-
-			// Normally we do the pingpong when we hit pos 0, so the direction will change and we'll start going
-			// right again now, in time for NoteRows and stuff to know the direction as they're processed and
-			// predict what notes we're going to hit next etc.
-			if (!player.pos()) { // Possibly only just became the case
-				player.set_repeat_count(player.repeat_count() + 1);
-				if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
-					player.set_pos(-player.pos()); // In case it did get left of zero.
-					playingReversedNow = !playingReversedNow;
-					player.set_reversed(playingReversedNow);
-					didPingpong = true;
-				}
-			}
-		}
-		else {
-
-			int32_t ticksTilEnd = effectiveLength - player.pos();
-			if (ticksTilEnd <= 0) { // Yes, note it might not always arrive directly at the end. When (Audio)
-			                        // Clip length is shortened,
-				// the lastProcessedPos is altered, but it could be that many swung ticks have actually passed
-				// since we last processed, so there might be a big jump forward and we end up past the loop
-				// point.
-
-				player.set_pos(player.pos() - effectiveLength);
-				player.set_repeat_count(player.repeat_count() + 1);
-
-				if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
-					// Normally we'll have hit the exact loop point, meaning lastProcessedPos will have wrapped
-					// to 0, above. But just in case we went further, and need to wrap back to somewhere nearish
-					// the right-hand edge of the Clip...
-					if (player.pos() > 0) {
-						player.set_pos(effectiveLength - player.pos());
-					}
-					playingReversedNow = !playingReversedNow;
-					player.set_reversed(playingReversedNow);
-					didPingpong = true;
-				}
-			}
-		}
-	}
-
-	int32_t ticksTilNextParamManagerEvent = 2147483647;
-
-	// The players the row's sets play from. A sound drum's player no switch has bound yet is bound now, where it stands
-	Instrument& instrument = *static_cast<Instrument*>(clip->output);
-	deluge::players::OwnerPlayers players = instrument.playersFor(*clip, *this);
-	if (drum != nullptr && drum->type == DrumType::SOUND && players.instance == nullptr
-	    && clip->output->type == OutputType::KIT && clip->output->getActiveClip() == clip) {
-#if ALPHA_OR_BETA_VERSION
-		deluge::players::playerDemandBinds++;
-#endif
-		static_cast<Kit*>(clip->output)->bindDrum(*static_cast<SoundDrum*>(drum));
-		players = instrument.playersFor(*clip, *this);
-	}
-	// Stepped where a player has automation to step
-	if (players.has_automation()) {
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-
-		if (didPingpong) {
-			players.pingponged();
-		}
-
-		bool mayInterpolate = drum ? drum->type == DrumType::SOUND : (clip->output->type == OutputType::SYNTH);
-		// We'll not interpolate for CV, just for efficiency. Since our CV output steps are limited anyway, this
-		// is probably reasonably reasonable.
-
-		if (const std::optional<int32_t> next = players.advance(deluge::players::advanceAt(
-		        *modelStackWithThreeMainThings, ticksSinceLast, playingReversedNow, didPingpong, mayInterpolate))) {
-			ticksTilNextParamManagerEvent = *next;
-		}
-	}
-
-	int32_t ticksTilNextNoteEvent = 2147483647;
-	// A take's row may hold its next repeat past its length: the notes that play are those within it
-	const int32_t played = played_until(effectiveLength);
-	int32_t effectiveCurrentPos = modelStack->getLastProcessedPos(); // May have got incremented above
-	int32_t effectiveForwardPos =
-	    playingReversedNow ? (effectiveLength - effectiveCurrentPos - 1) : effectiveCurrentPos;
-
-	// If we've "arrived" at a note we actually just recorded, reset the ignore state
-	if (effectiveForwardPos >= player.ignore_note_ons_before()
-	    || (effectiveForwardPos < ticksSinceLast
-	        && (effectiveForwardPos + effectiveLength - ticksSinceLast) >= player.ignore_note_ons_before())) {
-		player.set_ignore_note_ons_before(0);
-	}
-
-	if (heard_muted()) {
-noFurtherNotes:
-		// If this NoteRow has independent length set, make sure we come back at its end. Otherwise, the Clip
-		// handles this.
-		if (heard_loop_length()) {
-			ticksTilNextNoteEvent = effectiveCurrentPos;
-			if (!playingReversedNow) {
-				ticksTilNextNoteEvent = heard_loop_length() - ticksTilNextNoteEvent;
-			}
-			else if (!ticksTilNextNoteEvent) {
-				ticksTilNextNoteEvent =
-				    heard_loop_length(); // Wrap from 0 up to length. Need to do this when playing reversed.
-			}
-		}
-	}
-
-	else {
-		bool justStoppedConstantNote = false;
-		bool alreadySearchedBackwards = false;
-		const Note* thisNote = nullptr;
-
-		// If user is auditioning note...
-		if (isAuditioning(modelStack)) {
-
-			// If they've also just recorded a note and it was quantized later, we do need to keep an eye out
-			// for it, despite the fact that we're auditioning.
-			if (effectiveForwardPos < player.ignore_note_ons_before()) {
-				goto currentlyOff;
-			}
-
-			// There's nothing else we can do.
-			goto noFurtherNotes;
-		}
-
-		// If a note is currently playing, all we can do is see if it's stopped yet.
-		if (player.sounding()) {
-
-			if (played == 0) {
-stopNote:
-				// Ideally (but optionally) supply the note, so lift-velocity can be used
-				stopCurrentlyPlayingNote(modelStack, true, thisNote);
-			}
-			else {
-
-				// First search for the (should-be-existent) note which begins "earlier" than our current pos.
-				int32_t searchLessThan = effectiveCurrentPos;
-
-				// If we're playing backwards, we want to include notes whose pos is *equal* to the current pos,
-				// which would mean ending right now (cos we're playing backwards).
-				searchLessThan += (bool)playingReversedNow;
-				// Buuut, a special condition for pingponging to allow notes touching the right-end of this Clip
-				// / NoteRow to just keep sounding as the direction changes. Nah actually don't do that.
-				//&& (effectiveCurrentPos || getEffectiveSequenceDirectionMode(modelStack) !=
-				// SequenceDirection::PINGPONG));
-
-				int32_t i = heard_notes().first_at_or_after(searchLessThan) - 1;
-				bool wrapping = (i == -1);
-				if (wrapping) {
-					i = played - 1;
-				}
-				thisNote = &heard_notes()[i];
-
-				// If playing reversed, we have to check that we've even reached this note yet. Maybe we
-				// haven't, and there's actually no note that should be currently playing (e.g. after an undo).
-				if (playingReversedNow) {
-					int32_t posRelativeToNoteLeftEdge = effectiveCurrentPos - thisNote->pos;
-					if (posRelativeToNoteLeftEdge < 0) {
-						posRelativeToNoteLeftEdge += effectiveLength;
-					}
-					if (posRelativeToNoteLeftEdge >= thisNote->length) {
-						goto stopNote; // This is probably fine as either ">" or ">="
-					}
-				}
-
-				int32_t noteLateEdgePos = thisNote->pos; // Depending on play direction, this will be either the
-				                                         // left or right edge of the Note.
-				if (!playingReversedNow) {
-					noteLateEdgePos += thisNote->length;
-				}
-
-				if (wrapping) {
-					noteLateEdgePos -= effectiveLength;
-				}
-
-				ticksTilNextNoteEvent = noteLateEdgePos - effectiveCurrentPos;
-				if (playingReversedNow) {
-					ticksTilNextNoteEvent = -ticksTilNextNoteEvent;
-				}
-
-				// If note ends right now (or even earlier, which shouldn't normally happen but let's be
-				// safe)...
-				if (ticksTilNextNoteEvent <= 0) {
-
-					// If it's a droning, full-length note...
-					if (deluge::project::is_drone(*thisNote, effectiveLength)) {
-
-						// If it's a cut-mode sample, though, we want it to stop, so it can get retriggered
-						// again from the start. Same for time-stretching - although those can loop themselves,
-						// caching comes along and stuffs that up, so let's just stop em.
-						if (clip->output->type == OutputType::SYNTH
-						    && clip->arpSettings.mode == ArpMode::OFF) { // For Sounds
-
-							if (((SoundInstrument*)clip->output)->hasCutModeSamples(&clip->paramManager)) {
-								goto stopNote;
-							}
-
-							if (((SoundInstrument*)clip->output)->hasAnyTimeStretchSyncing(&clip->paramManager)) {
-								goto stopNote;
-							}
-						}
-						else if (clip->output->type == OutputType::KIT && drum && drum->type == DrumType::SOUND
-						         && clip->arpSettings.mode == ArpMode::OFF) { // For Kits
-							if (((SoundDrum*)drum)->hasCutModeSamples(&paramManager)) {
-								goto stopNote;
-							}
-
-							if (((SoundDrum*)drum)->hasAnyTimeStretchSyncing(&paramManager)) {
-								goto stopNote;
-							}
-						}
-
-						justStoppedConstantNote = true;
-						player.set_sounding(false);
-					}
-
-					// Or normal case - just stop sounding the Note.
-					else {
-						goto stopNote;
-					}
-				}
-			}
-		}
-
-		// Now, if no note is playing (even if that only became the case just now as one ended, above)...
-		if (!player.sounding()) {
-currentlyOff:
-			ticksTilNextNoteEvent = 2147483647; // Do it again
-
-			// If no Notes at all...
-			if (played == 0) {
-				goto noFurtherNotes;
-			}
-
-			// Or, more normally, when some Notes do exist...
-			else {
-
-				// We want to search for the next note which will sound (which depends on our play direction)...
-				int32_t searchPos = effectiveCurrentPos;
-				int32_t nextNoteI;
-
-				bool allowingNoteTailsNow; // We'll only bother populating this if playingReversedNow
-
-				// If playing reversed, a bunch of extra logic needs applying
-				if (playingReversedNow) {
-					allowingNoteTailsNow = clip->allowNoteTails(modelStack);
-
-					// Special case for currentPos 0...
-					if (searchPos == 0) {
-						if (!allowingNoteTailsNow) {
-							if (!alreadySearchedBackwards && played != 0 && !heard_notes()[0].pos) {
-								nextNoteI = 0;
-								goto gotValidNoteIndex;
-							}
-						}
-						effectiveCurrentPos = effectiveLength;
-						searchPos = effectiveLength;
-					}
-
-					// Or normal case, for all other currentPos's...
-					else {
-						// Basic case for say synth sounds, when playing reversed, is we want to stop sounding
-						// each Note at its "pos". So it's appropriate to just search further-left than that.
-						// But for one-shot sounds, we do still sound the Note at the "pos", so we need to
-						// include that in the search so we'll see that Note now. But, not if we've actually
-						// already sounded it just before (on previous loop of this code) and are now wanting to
-						// search past it.
-						searchPos += (!allowingNoteTailsNow && !alreadySearchedBackwards);
-					}
-				}
-
-				// When playing reversed this wants one left of the lower bound (the old LESS), else the bound itself
-				nextNoteI = heard_notes().first_at_or_after(searchPos) - (int32_t)playingReversedNow;
-
-				// Or if no further Notes until end of this NoteRow...
-				if (nextNoteI < 0 || nextNoteI >= played) {
-					// If playing reversed, we might still want to try again, taking notice of a "wrapping" note
-					// at the right-hand end of this NoteRow.
-					if (playingReversedNow && allowingNoteTailsNow) {
-						nextNoteI = played - 1;
-					}
-
-					// Otherwise, yeah, there are no further notes, so change course.
-					else {
-						goto noFurtherNotes;
-					}
-				}
-
-				// Or if still here, we've decided on a valid note index
-gotValidNoteIndex:
-				const Note* nextNote = &heard_notes()[nextNoteI];
-				int32_t newTicksTil = nextNote->pos - effectiveCurrentPos; // Assumes we're playing forwards - it'll get
-				                                                           // modified just below otherwise
-
-				// If playing reversed...
-				if (playingReversedNow) {
-					newTicksTil = -newTicksTil;
-
-					// So long as notes have tails (e.g. they're synth sounds, not one-shot), we of course want
-					// to start sounding the note at its right-most edge, which we'll hit a while sooner.
-					if (allowingNoteTailsNow) {
-						newTicksTil -= nextNote->length;
-					}
-
-					// If it's past the wrap-point, we don't care where the Note is anymore. But we might care
-					// where the wrap-point is.
-					if (newTicksTil < 0) {
-						goto noFurtherNotes;
-					}
-				}
-
-				// If we've arrived at a Note right now...
-				if (newTicksTil <= 0) {
-					if (effectiveForwardPos >= player.ignore_note_ons_before()) {
-						playNote(true, modelStack, nextNote, 0, 0, justStoppedConstantNote, pendingNoteOnList);
-					}
-
-					// If playing reversed and not allowing note tails (i.e. doing one-shot drums), we're
-					// already at the left-most edge of the note, so immediately stop it again
-					// - and we'll then come back near here and look at the *next* Note further to the left, too
-					if (playingReversedNow && !allowingNoteTailsNow) {
-						alreadySearchedBackwards = true;
-						thisNote = nextNote;
-						goto stopNote;
-					}
-
-					newTicksTil =
-					    nextNote->length; // Want this even if we're "skipping" playing the note (why exactly?)
-				}
-
-				ticksTilNextNoteEvent = newTicksTil;
-			}
-		}
-	}
-
-	return std::min(ticksTilNextNoteEvent, ticksTilNextParamManagerEvent);
-}
-
-bool NoteRow::isAuditioning(ModelStackWithNoteRow* modelStack) {
-	Clip* clip = (Clip*)modelStack->getTimelineCounter();
-	Output* output = clip->output;
-
-	if (output->type == OutputType::KIT) {
-		return drum && drum->auditioned;
-	}
-	else {
-		return ((MelodicInstrument*)output)->notesAuditioned.contains(heard_y());
-	}
-}
-
-// Only call if we already know the "next note" should have already started
-void NoteRow::attemptLateStartOfNextNoteToPlay(ModelStackWithNoteRow* modelStack, const Note* note) {
-
-	bool currentlyPlayingReversed = modelStack->isCurrentlyPlayingReversed();
-
-	if (currentlyPlayingReversed && !((InstrumentClip*)modelStack->getTimelineCounter())->allowNoteTails(modelStack)) {
-		// Not supported yet - would be tricky cos by the time it's "late", we'd be left of note->pos
-		return;
-	}
-
-	int32_t numSwungTicksInSinceLastActionedOne = playbackHandler.getNumSwungTicksInSinceLastActionedSwungTick();
-
-	int32_t noteBeginsSoundingAtPos = note->pos;
-	if (currentlyPlayingReversed) {
-		noteBeginsSoundingAtPos += note->length; // We already know that allowNoteTails() is true, from check above
-	}
-
-	int32_t swungTicksAgo = modelStack->getLastProcessedPos() - noteBeginsSoundingAtPos;
-	if (currentlyPlayingReversed) {
-		swungTicksAgo = -swungTicksAgo;
-	}
-	swungTicksAgo += numSwungTicksInSinceLastActionedOne;
-
-	int32_t effectiveLoopLength = modelStack->getLoopLength();
-
-	if (swungTicksAgo < 0) {
-		swungTicksAgo += effectiveLoopLength;
-
-		// We also have to check and wrap if swungTicksAgo is >= length, which can happen when doing an
-		// instant-(late)-start because the last actioned swung tick might have been a while ago, and so
-		// clip->currentPos is sitting at some fairly high number (leading to a big swungTicksAgo), because the
-		// expectation is it's about to wrap around when it gets a big increment when we do action a tick very
-		// shortly. Seems to happen when instant-launching long Clips with short quantization, e.g. the one-bar
-		// when no other Clips active. This obviously isn't really ideal - could we do something like
-		// "actioning" the tick before we get here, to keep the numbers making more sense? Fix only applied 1
-		// Mar 2021, for V3.1.6
-	}
-	else if (swungTicksAgo >= effectiveLoopLength) {
-		swungTicksAgo -= effectiveLoopLength;
-	}
-
-	int32_t swungTicksBeforeLastActionedOne =
-	    swungTicksAgo - numSwungTicksInSinceLastActionedOne; // This may end up negative, meaning after; that's ok
-
-	int32_t noteOnTime = playbackHandler.getInternalTickTime(playbackHandler.lastSwungTickActioned
-	                                                         - swungTicksBeforeLastActionedOne); // Might be negative!
-
-	int32_t timeAgo = AudioEngine::audioSampleTimer - noteOnTime;
-
-	model_log::debug("timeAgo:  {}"_f, timeAgo);
-
-	if (timeAgo < 0) { // Gregory J got this. And Vinz
-#if ALPHA_OR_BETA_VERSION
-		deluge::base::notify::notice("E336"); // Popup only
-#endif
-		timeAgo = 0; // Just don't crash
-	}
-
-	/*
-	if (playbackHandler.isInternalClockActive())
-	    timeAgo += (((uint64_t)ticksAgo * currentSong->timePerTimerTickFraction + 4294967296 -
-	playbackHandler.lastTimerTickDoneFraction) >> 32); // This sometimes ends up 1 sample off, I think - not
-	quite sure why
-
-	// TODO: that logic won't deliver a perfect result if the tempo has changed though, or there's an imperfect
-	external clock source, or swing stuff...
-
-	if (playbackHandler.lastInternalTickDone > 0) {
-	    timeAgo += AudioEngine::audioSampleTimer - playbackHandler.timeLastInternalTick;
-	}
-	*/
-
-	Sound* sound = nullptr;
-	ParamManagerForTimeline* thisParamManager;
-	if (drum && drum->type == DrumType::SOUND) {
-		sound = (SoundDrum*)drum;
-		thisParamManager = &paramManager;
-	}
-	else if (((Clip*)modelStack->getTimelineCounter())->output->type == OutputType::SYNTH) {
-		sound = (SoundInstrument*)((Clip*)modelStack->getTimelineCounter())->output;
-		thisParamManager = &modelStack->getTimelineCounter()->paramManager;
-	}
-
-	bool allows = false;
-
-	if ((sound
-	     && (allows =
-	             sound->allowsVeryLateNoteStart(((InstrumentClip*)modelStack->getTimelineCounter()), thisParamManager)))
-	    || timeAgo < kAmountNoteOnLatenessAllowed) {
-
-		model_log::debug("doing late"_f);
-
-		if (!allows) {
-			swungTicksBeforeLastActionedOne = 0;
-			timeAgo = 0; // For one-shot samples, we don't want the sample to start part-way through.
-		}
-		playNote(true, modelStack, note, swungTicksBeforeLastActionedOne, timeAgo);
-	}
-}
-/// If a note is on in a SoundInstrument and it's allowed to have tails it might be a drone
-bool NoteRow::check_for_note_still_sounding(ModelStackWithNoteRow* modelStack, SoundInstrument* output) {
-	return (output)->noteIsOn(getNoteCode(), true)
-	       && (output)->allowNoteTails(
-	           modelStack
-	               ->addOtherTwoThings(deluge::model::owner_of(*((Clip*)modelStack->getTimelineCounter())->output),
-				                       &modelStack->getTimelineCounter()->paramManager)
-	               ->addSoundFlags());
-}
-// Note may be NULL if it's a note-off, in which case you don't get lift-velocity
-void NoteRow::playNote(bool on, ModelStackWithNoteRow* modelStack, const Note* thisNote, int32_t ticksLate,
-                       uint32_t samplesLate, bool noteMightBeConstant, PendingNoteOnList* pendingNoteOnList) {
-	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
-	Output* output = clip->output;
-
-	if (output->type != OutputType::KIT) {
-		// If it's a note-on, we'll send it "soon", after all note-offs
-
-		if (on) {
-			if (noteMightBeConstant) {
-
-				// Special case for Sounds
-				if (output->type == OutputType::SYNTH) {
-					if (check_for_note_still_sounding(modelStack, static_cast<SoundInstrument*>(output))) {
-						// Alright yup the note's still sounding from before - no need to do anything
-					}
-
-					// Or if those conditions failed, then yes we need to send the note again
-					else {
-						goto doSentNoteForMelodicInstrument;
-					}
-				}
-
-				// Or for all other MelodicInstruments, we just don't send
-			}
-			else {
-
-doSentNoteForMelodicInstrument:
-				// If there's room in the buffer, store the note-on to send soon
-				if (pendingNoteOnList && pendingNoteOnList->count < kMaxNumNoteOnsPending) {
-storePendingNoteOn:
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].noteRow = this;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].noteRowId = modelStack->noteRowId;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].velocity = thisNote->velocity;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].probability = thisNote->probability;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].iterance = thisNote->iterance;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].fill = thisNote->fill;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].sampleSyncLength = thisNote->length;
-					pendingNoteOnList->pendingNoteOns[pendingNoteOnList->count].ticksLate = ticksLate;
-					pendingNoteOnList->count++;
-				}
-				// FIXME: this is almost certainly a bad idea, we can't handle more than 8-10 note ons per
-				// render without culling Otherwise, just send it now.
-				else {
-					int16_t mpeValues[kNumExpressionDimensions];
-					getMPEValues(modelStack, mpeValues);
-
-					ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addOtherTwoThings(
-					    deluge::model::owner_of(*((Clip*)modelStack->getTimelineCounter())->output),
-					    &modelStack->getTimelineCounter()->paramManager);
-					((MelodicInstrument*)output)
-					    ->sendNote(modelStackWithThreeMainThings, true, getNoteCode(), mpeValues, MIDI_CHANNEL_NONE,
-						           thisNote->velocity, thisNote->length, ticksLate, samplesLate);
-				}
-			}
-		}
-
-		// Or if a note-off, we can just send it now
-		else {
-			int32_t lift = kDefaultLiftValue;
-			if (thisNote) {
-				lift = thisNote->lift;
-			}
-
-			ModelStackWithThreeMainThings* modelStackWithThreeMainThings = modelStack->addOtherTwoThings(
-			    deluge::model::owner_of(*((Clip*)modelStack->getTimelineCounter())->output),
-			    &modelStack->getTimelineCounter()->paramManager);
-			((MelodicInstrument*)output)
-			    ->sendNote(modelStackWithThreeMainThings, false, getNoteCode(), nullptr, MIDI_CHANNEL_NONE, lift);
-		}
-	}
-	else if (drum) {
-		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStack->addOtherTwoThings(deluge::model::owner_of(*drum), &paramManager);
-
-		if (on) {
-			if (noteMightBeConstant && drum->hasActiveVoices()
-			    && drum->allowNoteTails(modelStackWithThreeMainThings->addSoundFlags())) {
-				// Alright yup the note's still sounding from before - no need to do anything
-				if (drum->type == DrumType::SOUND) {
-					((SoundDrum*)drum)->resetTimeEnteredState();
-				}
-			}
-			else {
-
-				// If there's room in the buffer, store the note-on to send soon
-				if (pendingNoteOnList && pendingNoteOnList->count < kMaxNumNoteOnsPending) {
-					goto storePendingNoteOn;
-				}
-				// FIXME: this is almost certainly a bad idea, we can't handle more than 8-10 note ons per
-				// render without culling Otherwise, just send it now.
-				else {
-					int16_t mpeValues[kNumExpressionDimensions];
-					getMPEValues(modelStack, mpeValues);
-
-					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStack->addOtherTwoThings(deluge::model::owner_of(*drum), &paramManager);
-					drum->kit->noteOnPreKitArp(modelStackWithThreeMainThings, drum, thisNote->velocity, mpeValues,
-					                           MIDI_CHANNEL_NONE, thisNote->length, ticksLate, samplesLate);
-				}
-			}
-		}
-		else {
-			int32_t lift = kDefaultLiftValue;
-			if (thisNote) {
-				lift = thisNote->lift;
-			}
-
-			drum->kit->noteOffPreKitArp(modelStackWithThreeMainThings, drum, lift);
-		}
-	}
-
-	// And for all cases of a note-on, remember that that's what's happening, for later.
-	if (on) {
-		if (clip->allowNoteTails(modelStack)) {
-			RowPlayer scratch;
-			player_of(modelStack->getTimelineCounter(), *this, scratch).set_sounding(true);
-		}
 	}
 }
 
@@ -2357,7 +1716,7 @@ void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength,
 		}
 
 		if (shouldResumePlaybackOnNoteRowLengthSet) {
-			resumePlayback(modelStack, true);
+			clip_player_of(modelStack->getTimelineCounter()).resume_row(*modelStack, *this, true);
 		}
 	}
 }
@@ -2760,94 +2119,21 @@ void NoteRow::toggleMute(ModelStackWithNoteRow* modelStack, bool clipIsActiveAnd
 	if (clipIsActiveAndPlaybackIsOn) {
 		// If we just muted it, make sure we're not playing a note
 		if (muted()) {
-			stopCurrentlyPlayingNote(modelStack);
+			clip_player_of(modelStack->getTimelineCounter()).stop_row(*modelStack, *this);
 		}
 
 		// If we've just un-muted
 		else {
 			deluge::playback::MoveSection section{"NoteRow::toggleMute"};
-			resumePlayback(modelStack, clipIsActiveAndPlaybackIsOn);
+			clip_player_of(modelStack->getTimelineCounter())
+			    .resume_row(*modelStack, *this, clipIsActiveAndPlaybackIsOn);
 			((InstrumentClip*)modelStack->getTimelineCounter())->expectEvent();
 		}
 	}
 }
 
-void NoteRow::maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effectiveActualCurrentPos) {
-	// See if our play-pos is inside of a note, which we might want to try playing...
-	const int32_t played = played_until(modelStack->getLoopLength()); // a take's repeat ahead is past the loop
-	if (played == 0) {
-		return;
-	}
-	int32_t i = heard_notes().first_at_or_after(effectiveActualCurrentPos) - 1;
-	bool wrapping = (i == -1);
-	if (wrapping) {
-		i = played - 1;
-	}
-	const Note* note = &heard_notes()[i];
-	int32_t noteEnd = note->pos + note->length;
-	if (wrapping) {
-		noteEnd -= modelStack->getLoopLength();
-	}
-
-	if (noteEnd > effectiveActualCurrentPos) {
-		// if we're not allowed we'll just come back here later (next tick)
-		attemptLateStartOfNextNoteToPlay(modelStack, note);
-	}
-}
-// Attempts (possibly late) start of any note at or overlapping the currentPos
-void NoteRow::resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMakeSound) {
-	RowPlayer scratch;
-	RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
-	if (noteRowMayMakeSound(clipMayMakeSound) && !player.sounding() && !isAuditioning(modelStack)) {
-
-		if (heard_notes().empty()) {
-			return;
-		}
-
-		int32_t effectiveActualCurrentPos = getLivePos(modelStack);
-
-		if ((runtimeFeatureSettings.get(RuntimeFeatureSettingType::CatchNotes) == RuntimeFeatureStateToggle::On)) {
-			maybeStartLateNote(modelStack, effectiveActualCurrentPos);
-		}
-	}
-
-	player.set_ignore_note_ons_before(0);
-}
-
-// TODO: make this compatible with reverse playback
-void NoteRow::silentlyResumePlayback(ModelStackWithNoteRow* modelStack) {
-
-	const int32_t played = played_until(modelStack->getLoopLength()); // a take's repeat ahead is past the loop
-	if (played == 0) {
-		return; // No notes, so the play-pos can't be inside one (and the lookup below would have no element)
-	}
-
-	int32_t effectiveCurrentPos = modelStack->getLastProcessedPos(); // Why did we not opt for the "actual" one?
-
-	// See if our play-pos is inside of a note
-	int32_t i = heard_notes().first_at_or_after(effectiveCurrentPos) - 1;
-	bool wrapping = (i == -1);
-	if (wrapping) {
-		i = played - 1;
-	}
-	const Note* note = &heard_notes()[i];
-	int32_t noteEnd = note->pos + note->length;
-	if (wrapping) {
-		noteEnd -= modelStack->getLoopLength();
-	}
-
-	if (noteEnd > effectiveCurrentPos) {
-		RowPlayer scratch;
-		player_of(modelStack->getTimelineCounter(), *this, scratch).set_sounding(true);
-	}
-}
-
 bool NoteRow::hasNoNotes() const {
 	return notes().empty();
-}
-
-bool NoteRow::noteRowMayMakeSound(bool clipMayMakeSound) {
-	return clipMayMakeSound && !heard_muted();
 }
 
 uint32_t NoteRow::getNumNotes() {
@@ -3452,7 +2738,7 @@ void NoteRow::clear(ModelStackWithNoteRow* modelStack, bool clearAutomation, boo
 	// if clearSequenceAndMPE is true, clear notes
 	if (clearSequenceAndMPE) {
 
-		stopCurrentlyPlayingNote(modelStack);
+		clip_player_of(modelStack->getTimelineCounter()).stop_row(*modelStack, *this);
 
 		write_notes().clear();
 	}
@@ -3723,67 +3009,11 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 	return Error::NONE;
 }
 
-// This gets called on the "unique" copy of the original NoteRow
-void NoteRow::resumeOriginalNoteRowFromThisClone(ModelStackWithNoteRow* modelStackOriginal,
-                                                 ModelStackWithNoteRow* modelStackClone) {
-
-	const RowPlayer* clone_player =
-	    deluge::players::row_player_of(*static_cast<InstrumentClip*>(modelStackClone->getTimelineCounter()), *this);
-	bool wasSounding = (!muted() && clone_player != nullptr && clone_player->sounding());
-
-	NoteRow* originalNoteRow =
-	    modelStackOriginal->getNoteRowAllowNull(); // It might be NULL - we'll check for that below.
-
-	if (originalNoteRow && !originalNoteRow->muted()) {
-		originalNoteRow->silentlyResumePlayback(modelStackOriginal);
-	}
-
-	const RowPlayer* original_player =
-	    originalNoteRow != nullptr
-	        ? deluge::players::row_player_of(*static_cast<InstrumentClip*>(modelStackOriginal->getTimelineCounter()),
-	                                         *originalNoteRow)
-	        : nullptr;
-	bool stillSounding =
-	    (originalNoteRow && !originalNoteRow->muted() && original_player != nullptr && original_player->sounding());
-
-	bool shouldSoundNoteOffNow = (wasSounding && !stillSounding);
-
-	stopCurrentlyPlayingNote(modelStackClone, shouldSoundNoteOffNow);
-}
-
 void NoteRow::trimParamManager(ModelStackWithNoteRow* modelStack) {
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 	int32_t effectiveLength = modelStackWithThreeMainThings->getLoopLength();
 	paramManager.trimToLength(effectiveLength, modelStackWithThreeMainThings, false);
-}
-
-uint32_t NoteRow::getLivePos(ModelStackWithNoteRow const* modelStack) {
-
-	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
-
-	// Often this is up to the parent Clip
-	if (!hasIndependentPlayPos()) {
-		return clip->getLivePos();
-	}
-
-	const deluge::players::RowPlayView view = deluge::players::row_play_view(*clip, *this);
-	int32_t effectiveLastProcessedPos = view.pos; // We established this, above
-
-	int32_t numSwungTicksInSinceLastActioned =
-	    playbackHandler.getNumSwungTicksInSinceLastActionedSwungTick() + deluge::players::rows_ticks_behind_view(*clip);
-
-	if (modelStack->isCurrentlyPlayingReversed()) {
-		numSwungTicksInSinceLastActioned = -numSwungTicksInSinceLastActioned;
-	}
-
-	int32_t livePos = effectiveLastProcessedPos + numSwungTicksInSinceLastActioned;
-
-	if (livePos < 0) {
-		livePos += modelStack->getLoopLength(); // Could happen if reversing and currentPosHere is 0.
-	}
-
-	return livePos;
 }
 
 bool NoteRow::hasIndependentPlayPos() {
@@ -3934,7 +3164,7 @@ void NoteRow::setSequenceDirectionMode(ModelStackWithNoteRow* modelStack, Sequen
 			player.set_pos(modelStack->getLoopLength() - player.pos()); // Again, might have no effect.
 			if (!muted() && playbackHandler.isEitherClockActive()
 			    && modelStack->song->isClipActive((Clip*)modelStack->getTimelineCounter())) {
-				resumePlayback(modelStack, true);
+				clip_player_of(modelStack->getTimelineCounter()).resume_row(*modelStack, *this, true);
 			}
 		}
 	}

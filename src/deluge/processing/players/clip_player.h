@@ -17,14 +17,19 @@
 
 #pragma once
 
+#include "model/note/note.h"
 #include "processing/players/row_player.h"
 #include "project/note_probability.h"
+#include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 
 import std.compat;
 
 class InstrumentClip;
+class ModelStackWithNoteRow;
+class ModelStackWithTimelineCounter;
 class NoteRow;
+class SoundInstrument;
 
 namespace deluge::model {
 struct ClipRows;
@@ -32,6 +37,12 @@ struct TrackEntry;
 } // namespace deluge::model
 
 namespace deluge::players {
+
+struct Advance;
+struct OwnerPlayers;
+struct PendingNoteOn;
+struct PendingNoteOnList;
+struct PlayedRow;
 
 /// @brief What a clip's probability draws remember: each value's last result and the clip position it was drawn at
 ///        (-1: none since playback started), so the rows that share a value share the draw at one position.
@@ -105,8 +116,78 @@ public:
 	///        call is a counted fault (render_row_list_read()) and finds nothing.
 	[[nodiscard]] NoteRow* model_row_of(const RowPlayer& row) noexcept;
 
+	// The rows' playing (row_playing.cpp): each [render], or [interaction] with the render held off. The render plays
+	// a clip whose rows it no longer walks (render_walks_rows()) from their published records; off the render, and for
+	// a clip it still walks, from the model's rows.
+
+	/// @brief [render] The rows' part of InstrumentClip::processCurrentPos: each row steps to now, then the note-ons
+	///        it found sound by their probability, iterance and fill.
+	void play_rows(ModelStackWithTimelineCounter& clip_stack);
+	/// @brief [render] One model row's step (@p stack names it), its note-ons gathered into @p pending.
+	/// @return The ticks to the row's next event.
+	int32_t play_row(ModelStackWithNoteRow& stack, NoteRow& row, int32_t ticks_since_last, PendingNoteOnList& pending);
+	/// @brief The clip moved @p ticks (InstrumentClip::incrementPos): the rows with their own position move with it
+	///        once their next event is due.
+	void advance_rows(int32_t ticks);
+	/// @brief The clip sought @p new_pos (InstrumentClip::setPos): each row with its own position seeks it.
+	void seek_rows(int32_t new_pos);
+	/// @brief Every row resumes at the play position, a note under it late-started (CatchNotes) where @p
+	/// may_make_sound.
+	void resume_rows(ModelStackWithTimelineCounter& clip_stack, bool may_make_sound);
+	/// @brief Every row's sounding note stops, sounded off where @p sound_change.
+	void stop_rows(ModelStackWithTimelineCounter& clip_stack, bool sound_change);
+	/// @brief The note @p row sounds stops (@p note, where given, for its lift), sounded off where @p sound_change.
+	void stop_row(ModelStackWithNoteRow& stack, NoteRow& row, bool sound_change = true, const Note* note = nullptr);
+	/// @brief @p row's @p note starts late, the play position already inside it (CatchNotes).
+	void late_start(ModelStackWithNoteRow& stack, NoteRow& row, const Note& note);
+	/// @brief @p row resumes at the play position (NoteRow::toggleMute's unmute, a follow-up).
+	void resume_row(ModelStackWithNoteRow& stack, NoteRow& row, bool may_make_sound);
+	/// @brief [this the clone's player] A recording's clone hands @p clone_row back to its original's row
+	///        (@p original_row, null for none): the original resumes silently, and the clone's note ends where the
+	///        original's does not carry it on.
+	void resume_row_from_clone(ModelStackWithNoteRow& original_stack, NoteRow* original_row,
+	                           ModelStackWithNoteRow& clone_stack, NoteRow& clone_row);
+	/// @brief [render] @p row, a recording's original's, resumes where it stands with no sound: a note under the play
+	///        position is taken to be sounding.
+	void silently_resume(ModelStackWithNoteRow& stack, NoteRow& row);
+	/// @return @p row's play position now, between ticks.
+	[[nodiscard]] uint32_t live_pos(const ModelStackWithNoteRow& stack, NoteRow& row);
+
 private:
 	[[nodiscard]] std::size_t place_of(const NoteRow& row) const noexcept;
+	/// @p row of the model, as its player plays it (@p scratch where it has none).
+	[[nodiscard]] PlayedRow played_row(NoteRow& row, int32_t stack_id, RowPlayer& scratch) noexcept;
+	/// Calls @p fn for each row the tier reading plays: the published rows on the render where it plays them, else the
+	/// model's.
+	template <class Fn>
+	void for_each_row(Fn fn);
+	[[nodiscard]] bool reversed(const PlayedRow& row) const noexcept;
+	[[nodiscard]] int32_t length(const PlayedRow& row) const noexcept;
+	[[nodiscard]] int32_t last_pos(const PlayedRow& row) const noexcept;
+	[[nodiscard]] int32_t repeat_count_of(const PlayedRow& row) const noexcept;
+	[[nodiscard]] project::SequenceDirection direction_of(const PlayedRow& row) const noexcept;
+	[[nodiscard]] int32_t cut_pos(const PlayedRow& row, const ModelStackWithTimelineCounter& clip_stack) const;
+	[[nodiscard]] Advance advance_at(const PlayedRow& row, const ModelStackWithTimelineCounter& clip_stack,
+	                                 int32_t ticks_since_last, bool playing_reversed, bool did_pingpong,
+	                                 bool may_interpolate) const;
+	[[nodiscard]] OwnerPlayers players_of(const PlayedRow& row);
+	[[nodiscard]] bool auditioning(const PlayedRow& row) const;
+	void mpe_values(const PlayedRow& row, int16_t* values);
+	int32_t play_row(ModelStackWithTimelineCounter& clip_stack, PlayedRow& row, int32_t ticks_since_last,
+	                 PendingNoteOnList* pending);
+	void send_pending(ModelStackWithTimelineCounter& clip_stack, PendingNoteOn& pending);
+	[[nodiscard]] bool note_still_sounding(ModelStackWithNoteRow& stack, const PlayedRow& row, SoundInstrument* output);
+	void play_note(bool on, ModelStackWithNoteRow& stack, PlayedRow& row, const Note* note, int32_t ticks_late = 0,
+	               uint32_t samples_late = 0, bool note_might_be_constant = false,
+	               PendingNoteOnList* pending = nullptr);
+	void stop_row(ModelStackWithNoteRow& stack, PlayedRow& row, bool sound_change, const Note* note = nullptr);
+	void late_start(ModelStackWithNoteRow& stack, PlayedRow& row, const Note* note);
+	void maybe_start_late(ModelStackWithNoteRow& stack, PlayedRow& row, int32_t live_pos);
+	void resume_row(ModelStackWithNoteRow& stack, PlayedRow& row, bool may_make_sound);
+	void silently_resume(ModelStackWithNoteRow& stack, PlayedRow& row);
+	[[nodiscard]] uint32_t live_pos(const PlayedRow& row, bool playing_reversed) const;
+	/// @brief [render] A row a take drops while its note sounds: the note ends (a melodic row's, from its record).
+	void stop_dropped(RowPlayer& row);
 
 	InstrumentClip& clip_;
 	/// The rows played, in table order, then any pending ones; room (capacity) made off the render.

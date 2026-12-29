@@ -23,6 +23,7 @@
 #include "processing/players/played_set.h"
 #include "processing/players/sound_player.h"
 #include "project/owner_key.h"
+#include "project/topology/ids.h"
 import std.compat;
 
 class Song;
@@ -69,7 +70,9 @@ void bindTo(TrackPlayer& player, ParamManagerForTimeline* manager, bool of_clip,
 struct OwnerPlayers {
 	Binding* instance{};
 	ActiveClipSets* clip{};
-	const NoteRow* row{}; ///< the row whose sets the clip player plays (null: the clip's own)
+	const NoteRow* row{}; ///< the row whose sets the clip player plays (null: the clip's own, or row_id's)
+	/// A melodic row played from its published record, its sets found by its id (none: row's)
+	std::optional<project::NoteRowId> row_id{};
 	/// @brief [render] Whether either has an automated lane to step.
 	[[nodiscard]] bool has_automation() const;
 	/// @brief [render] Play turned round on the owner: each set's interpolations turn and it steps at the next advance.

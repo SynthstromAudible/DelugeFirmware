@@ -45,6 +45,8 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/played_row.h"
 #include "processing/sound/sound_drum.h"
 #include "project/capture_stores.h"
 #include "project/clip_address.h"
@@ -311,7 +313,8 @@ void grow_at_loop_end(spec::SongFixture& f, InstrumentClip& take, int32_t pos) {
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &take);
 	ModelStackWithNoteRow* rowStack = take.getNoteRowForYNote(60, stack);
 	deluge::memory::noteRenderBlock(true);
-	(void)row.processCurrentPos(rowStack, 0, nullptr);
+	deluge::players::PendingNoteOnList pending{};
+	(void)take.player().play_row(*rowStack, row, 0, pending);
 	deluge::memory::noteRenderBlock(false);
 }
 
@@ -1646,7 +1649,7 @@ describe recording_changes("a take's changes the render made, recorded at the dr
 			const uint32_t writes = deluge_render_note_row_writes();
 			take->lastProcessedPos = 10;
 			deluge::memory::noteRenderBlock(true);
-			rowStack->getNoteRow()->silentlyResumePlayback(rowStack);
+			take->player().silently_resume(*rowStack, *rowStack->getNoteRow());
 			deluge::memory::noteRenderBlock(false);
 			expect(deluge_render_note_row_writes()).to_equal(writes);
 			stop_recording(*take);

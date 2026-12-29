@@ -18,6 +18,7 @@ std::atomic<uint32_t> row_read_faults_{0};
 std::atomic<uint32_t> row_list_reads_{0};
 std::atomic<uint32_t> row_list_read_faults_{0};
 std::atomic<int32_t> read_probes_{0};
+std::atomic<int32_t> off_limits_{0};
 std::atomic<int32_t> published_probes_{0};
 std::atomic<void (*)()> row_read_hook_{nullptr};
 } // namespace
@@ -55,6 +56,18 @@ void render_row_list_read() noexcept {
 	if (read_probes_.load(std::memory_order_relaxed) == 0 && published_probes_.load(std::memory_order_relaxed) == 0) {
 		row_list_read_faults_.fetch_add(1, std::memory_order_relaxed);
 	}
+}
+
+RowListOffLimits::RowListOffLimits() noexcept {
+	off_limits_.fetch_add(1, std::memory_order_relaxed);
+}
+
+RowListOffLimits::~RowListOffLimits() {
+	off_limits_.fetch_sub(1, std::memory_order_relaxed);
+}
+
+bool row_list_off_limits() noexcept {
+	return off_limits_.load(std::memory_order_relaxed) != 0;
 }
 
 uint32_t render_row_list_read_faults() noexcept {

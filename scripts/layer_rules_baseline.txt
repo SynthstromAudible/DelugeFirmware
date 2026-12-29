@@ -75,10 +75,10 @@ src/deluge/model/clip/clip.cpp	notices-outside-ui	1
 src/deluge/model/clip/clip.h	interaction-model-stacks	34
 src/deluge/model/clip/clip_reconciler.cpp	interaction-model-stacks	11
 src/deluge/model/clip/clip_reconciler.cpp	notices-outside-ui	1
-src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	161
-src/deluge/model/clip/instrument_clip.cpp	note-row-stacks	44
+src/deluge/model/clip/instrument_clip.cpp	interaction-model-stacks	149
+src/deluge/model/clip/instrument_clip.cpp	note-row-stacks	35
 src/deluge/model/clip/instrument_clip.cpp	notices-outside-ui	5
-src/deluge/model/clip/instrument_clip.h	interaction-model-stacks	65
+src/deluge/model/clip/instrument_clip.h	interaction-model-stacks	64
 src/deluge/model/clip/instrument_clip.h	note-row-stacks	2
 src/deluge/model/clip/instrument_clip_minder.cpp	interaction-model-stacks	5
 src/deluge/model/clip/instrument_clip_minder.cpp	model-calls-ui	21
@@ -164,9 +164,9 @@ src/deluge/model/instrument/sound_target.cpp	no-param-kind-outside-runtime	1
 src/deluge/model/instrument/sound_target.h	interaction-model-stacks	2
 src/deluge/model/mod_controllable/delay_type.cpp	lane-target-engine-manager	2
 src/deluge/model/note/note_row.cpp	interaction-cc-set-writes	1
-src/deluge/model/note/note_row.cpp	interaction-model-stacks	68
-src/deluge/model/note/note_row.cpp	notices-outside-ui	2
-src/deluge/model/note/note_row.h	interaction-model-stacks	42
+src/deluge/model/note/note_row.cpp	interaction-model-stacks	45
+src/deluge/model/note/note_row.cpp	notices-outside-ui	1
+src/deluge/model/note/note_row.h	interaction-model-stacks	30
 src/deluge/model/output.cpp	interaction-model-stacks	13
 src/deluge/model/output.h	interaction-model-stacks	16
 src/deluge/model/project_bridge/cable_bridge.cpp	interaction-cable-set-writes	1
@@ -227,6 +227,8 @@ src/deluge/playback/mode/arrangement.cpp	notices-outside-ui	1
 src/deluge/playback/playback_handler.cpp	notices-outside-ui	11
 src/deluge/playback/render_requests.cpp	notices-outside-ui	1
 src/deluge/processing/engines/audio_engine.cpp	notices-outside-ui	2
+src/deluge/processing/players/row_playing.cpp	note-row-stacks	5
+src/deluge/processing/players/row_playing.cpp	notices-outside-ui	1
 src/deluge/processing/players/unplayed_reactions.cpp	lane-target-engine-manager	1
 src/deluge/processing/recording/foreground_recording.cpp	notices-outside-ui	3
 src/deluge/processing/sound/sound.cpp	interaction-cable-set-writes	6

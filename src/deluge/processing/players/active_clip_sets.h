@@ -105,6 +105,12 @@ public:
 	///        manager lists them.
 	/// @return The ticks to the earliest next event among them, if any is automated.
 	std::optional<int32_t> advance_of(const NoteRow* row, const Advance& advance);
+	/// @brief [render] As has_automation_of(), pingponged_of(), advance_of() and row_value(), for the row @p id: a
+	///        melodic row, played from its published record, whose one set (its expression) is found by its id.
+	[[nodiscard]] bool has_automation_of_id(project::NoteRowId id);
+	void pingponged_of_id(project::NoteRowId id);
+	std::optional<int32_t> advance_of_id(project::NoteRowId id, const Advance& advance);
+	[[nodiscard]] std::optional<int32_t> row_value_of(project::NoteRowId id, int32_t dimension);
 	/// @brief [render], or [interaction] held: publishes @p player's rows' play state for the interaction tier, where
 	///        it is the player of the clip this plays (nothing otherwise, or before any room was made).
 	void observe(const ClipPlayer& player) noexcept;
@@ -138,7 +144,12 @@ private:
 		ActiveClipSets* owner{};
 		const BlockKind* kind{};
 		NoteRow* row{}; ///< refreshed from the set after an announced change (repoint): rows move
-		bool is_row{};  ///< a row's set (row null then means the row is gone: it reacts to nothing)
+		/// The id of the row the set is in (none for the clip's own set, or a row gone or bound to no record): what a
+		/// row played from its published record finds its sets by.
+		std::optional<project::NoteRowId> row_id;
+		bool is_row{}; ///< a row's set (row null then means the row is gone: it reacts to nothing)
+		/// The set is in @p to (null: the clip's own, or gone).
+		void point(NoteRow* to);
 		LaneEngine engine;
 		virtual PlayedSetCore& set() = 0;
 		[[nodiscard]] const PlayedSetCore& set() const { return const_cast<Block*>(this)->set(); }
@@ -170,6 +181,8 @@ private:
 	/// Each bound block of @p row (null: the clip's own, CCs, then mono expression, then arp: the manager's order).
 	template <class Fn>
 	void for_each_of(const NoteRow* row, Fn fn);
+	/// The bound block of the melodic row @p id, if any.
+	[[nodiscard]] Block* block_of_id(project::NoteRowId id);
 
 	Instrument& owner_;
 	InstrumentClip* clip_{};

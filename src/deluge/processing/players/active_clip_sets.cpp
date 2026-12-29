@@ -185,7 +185,7 @@ void ActiveClipSets::bind_block(Block& block, const BlockKind& kind, ParamCollec
 	}
 	block.owner = this;
 	block.kind = &kind;
-	block.row = row;
+	block.point(row);
 	block.is_row = row != nullptr;
 	const Position at = positionOf(clip_, row);
 	block.engine.reset(at);
@@ -307,11 +307,11 @@ void ActiveClipSets::bind(InstrumentClip* clip) {
 	// pointed at the row where it now is; a block whose set is gone is freed; a new row takes a free block where there
 	// is room, and is otherwise left to its manager (never taking a bound row's block)
 	for (int32_t i = 0; i < rows_bound_; i++) {
-		rows_[i]->row = nullptr; // unseen until a row holds its set
+		rows_[i]->point(nullptr); // unseen until a row holds its set
 	}
 	forEachRowSet(*clip_, [&](NoteRow& row, ParamCollection& set, const BlockKind& /*kind*/) {
 		if (Block* block = block_of(set)) {
-			block->row = &row;
+			block->point(&row);
 		}
 	});
 	// Free the unseen: swap each to the end of the bound blocks
@@ -359,7 +359,7 @@ void ActiveClipSets::repoint() {
 	pointed_ = changes;
 	for (int32_t i = 0; i < rows_bound_; i++) {
 		Block& block = *rows_[i];
-		block.row = nullptr;
+		block.point(nullptr);
 		if (!block.set().bound()) {
 			continue;
 		}
@@ -368,7 +368,7 @@ void ActiveClipSets::repoint() {
 			if (row.paramManager.getExpressionParamSet() == set
 			    || (row.drum != nullptr && row.drum->type != DrumType::SOUND
 			        && row.paramManager.getArpParamSet() == set)) {
-				block.row = &row;
+				block.point(&row);
 				break;
 			}
 		}
@@ -390,7 +390,7 @@ void ActiveClipSets::unbind() {
 			collection->setBinding(nullptr);
 		}
 		block.set().unbind();
-		block.row = nullptr;
+		block.point(nullptr);
 	};
 	release(mono_);
 	release(ccs_);
@@ -527,7 +527,7 @@ const ActiveClipSets::Block* ActiveClipSets::block_of(const ParamCollection& col
 void ActiveClipSets::sourceGone(const ParamCollection& collection) {
 	if (Block* block = block_of(collection)) {
 		block->set().unbind();
-		block->row = nullptr;
+		block->point(nullptr);
 	}
 }
 
@@ -566,6 +566,57 @@ void ActiveClipSets::for_each_of(const NoteRow* row, Fn fn) {
 			wanted--;
 		}
 	}
+}
+
+void ActiveClipSets::Block::point(NoteRow* to) {
+	row = to;
+	row_id = to != nullptr ? to->heard_row_id() : std::nullopt;
+}
+
+ActiveClipSets::Block* ActiveClipSets::block_of_id(project::NoteRowId id) {
+	repoint(); // the row each row block is in now, if rows moved since
+	// From the last row's first block: rows tick in order and are bound in order, so the next row's block follows
+	const int32_t start = rows_bound_ > 0 ? row_hint_.load(std::memory_order_relaxed) % rows_bound_ : 0;
+	for (int32_t n = 0; n < rows_bound_; n++) {
+		const int32_t i = (start + n) % rows_bound_;
+		Block& block = *rows_[i];
+		if (block.is_row && block.row_id == id && block.set().bound()) {
+			row_hint_.store(i, std::memory_order_relaxed); // the same row asked again starts here
+			return &block;
+		}
+	}
+	return nullptr;
+}
+
+bool ActiveClipSets::has_automation_of_id(project::NoteRowId id) {
+	Block* block = block_of_id(id);
+	if (block == nullptr) {
+		return false;
+	}
+	PlayedSetCore* set = &block->set();
+	return block->engine.has_automation(std::span<PlayedSetCore* const>{&set, 1});
+}
+
+void ActiveClipSets::pingponged_of_id(project::NoteRowId id) {
+	if (Block* block = block_of_id(id)) {
+		block->set().reverse_interpolations();
+		block->set().schedule_now();
+		block->engine.schedule_now();
+	}
+}
+
+std::optional<int32_t> ActiveClipSets::advance_of_id(project::NoteRowId id, const Advance& advance) {
+	Block* block = block_of_id(id);
+	if (block == nullptr) {
+		return std::nullopt;
+	}
+	PlayedSetCore* set = &block->set();
+	return block->engine.advance(advance, std::span<PlayedSetCore* const>{&set, 1});
+}
+
+std::optional<int32_t> ActiveClipSets::row_value_of(project::NoteRowId id, int32_t dimension) {
+	const Block* block = block_of_id(id);
+	return block != nullptr ? std::optional{block->set().value(dimension)} : std::nullopt;
 }
 
 bool ActiveClipSets::has_automation_of(const NoteRow* row) {

@@ -226,7 +226,7 @@ void render_row(int32_t y) {
 ///        resumes it.
 void resume_row(::InstrumentClip& clip, ::NoteRow& row, ModelStackWithNoteRow* stack) {
 	if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(&clip)) {
-		row.resumePlayback(stack, true);
+		clip.player().resume_row(*stack, row, true);
 	}
 }
 

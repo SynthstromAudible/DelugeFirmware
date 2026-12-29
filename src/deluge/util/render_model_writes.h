@@ -75,6 +75,19 @@ uint32_t render_row_read_faults();
 ///        (none fails on it); the caller finds no row.
 void render_row_list_read() noexcept;
 
+/// @brief [audio] While one lives, the render plays a clip's rows from their players: a read of a model row's record
+///        (NoteRow::heard()) is a reach into the clip's row list (render_row_list_read()).
+class RowListOffLimits {
+public:
+	RowListOffLimits() noexcept;
+	~RowListOffLimits();
+	RowListOffLimits(const RowListOffLimits&) = delete;
+	RowListOffLimits& operator=(const RowListOffLimits&) = delete;
+};
+
+/// @return [audio] Whether a RowListOffLimits lives.
+[[nodiscard]] bool row_list_off_limits() noexcept;
+
 /// @brief [task] The render's faulted reaches into a clip's row list since boot.
 /// @return The count.
 uint32_t render_row_list_read_faults() noexcept;

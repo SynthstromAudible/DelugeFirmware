@@ -63,8 +63,6 @@ class ModelStackWithTimelineCounter;
 class ModelStackWithModControllable;
 class ModelStackWithNoteRow;
 
-struct PendingNoteOn;
-
 enum class VerticalNudgeType { ROW, OCTAVE };
 
 namespace deluge::edits {
@@ -407,7 +405,6 @@ private:
 
 	void deleteEmptyNoteRowsAtEitherEnd(bool onlyIfNoDrum, ModelStackWithTimelineCounter* modelStack,
 	                                    bool mustKeepLastOne = true, bool keepOnesWithMIDIInput = true);
-	void sendPendingNoteOn(ModelStackWithTimelineCounter* modelStack, PendingNoteOn* pendingNoteOn);
 	Error undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimelineCounter* modelStack);
 	bool possiblyDeleteEmptyNoteRow(NoteRow* noteRow, bool onlyIfNoDrum, Song* song, bool onlyIfNonNumeric = false,
 	                                bool keepIfHasMIDIInput = true);

@@ -146,6 +146,7 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/address_index.h"
 #include "processing/players/param_reads.h"
+#include "processing/players/played_row.h"
 #include "processing/players/played_set.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
@@ -10204,9 +10205,9 @@ void inactiveRowBindsNothingTarget(Song* song) {
 			alignas(ModelStackWithNoteRow) char mem[MODEL_STACK_MAX_SIZE]{};
 			ModelStackWithNoteRow* ms =
 			    setupModelStackWithTimelineCounter(mem, song, clip)->addNoteRow(clip->getNoteRowId(&row, i), &row);
-			PendingNoteOnList pending{};
+			players::PendingNoteOnList pending{};
 			const uint32_t before = players::playerDemandBinds;
-			(void)row.processCurrentPos(ms, 0, &pending);
+			(void)clip->player().play_row(*ms, row, 0, pending);
 			check(players::playerDemandBinds == before,
 			      "inactive-row-binds-nothing: a row of an inactive clip binds nothing");
 			return;

@@ -181,7 +181,7 @@ int32_t ModelStackWithNoteRow::getPosAtWhichPlaybackWillCut() const {
 
 int32_t ModelStackWithNoteRow::getLivePos() const {
 	if (noteRow) {
-		return noteRow->getLivePos(this);
+		return static_cast<InstrumentClip*>(getTimelineCounter())->player().live_pos(*this, *noteRow);
 	}
 	else {
 		return getTimelineCounter()->getLivePos();

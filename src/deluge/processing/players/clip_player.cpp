@@ -78,6 +78,7 @@ void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry*
 			rows_[i].reset(entry.id);
 		}
 		else if (i < rows_.size()) {
+			stop_dropped(rows_[i]);
 			rows_[i].reset(entry.id); // no room for both: the player here goes
 		}
 		else {
@@ -102,6 +103,9 @@ void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry*
 				rows_[kept] = rows_[j];
 			}
 			++kept;
+		}
+		else {
+			stop_dropped(rows_[j]); // the row is gone: its note must not stick
 		}
 	}
 	rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(kept), rows_.end());

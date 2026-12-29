@@ -81,7 +81,8 @@ bool onRenderTier() {
 }
 
 bool OwnerPlayers::has_automation() const {
-	return (instance != nullptr && instance->has_automation()) || (clip != nullptr && clip->has_automation_of(row));
+	return (instance != nullptr && instance->has_automation())
+	       || (clip != nullptr && (row_id ? clip->has_automation_of_id(*row_id) : clip->has_automation_of(row)));
 }
 
 void OwnerPlayers::pingponged() const {
@@ -89,7 +90,12 @@ void OwnerPlayers::pingponged() const {
 		instance->pingponged_all();
 	}
 	if (clip != nullptr) {
-		clip->pingponged_of(row);
+		if (row_id) {
+			clip->pingponged_of_id(*row_id);
+		}
+		else {
+			clip->pingponged_of(row);
+		}
 	}
 }
 
@@ -104,7 +110,7 @@ std::optional<int32_t> OwnerPlayers::advance(const Advance& advance) const {
 		earliest(instance->advance(advance));
 	}
 	if (clip != nullptr) {
-		earliest(clip->advance_of(row, advance));
+		earliest(row_id ? clip->advance_of_id(*row_id, advance) : clip->advance_of(row, advance));
 	}
 	return next;
 }
