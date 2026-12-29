@@ -14,6 +14,8 @@
 #include "io/midi/midi_engine.h"
 #include "model/note/note.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include <algorithm>
@@ -1262,6 +1264,10 @@ Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<i
 	midiEngine.midiLatchMode = saved_mode;
 	return notes;
 }
+// The synth's latch parameter, as its clip holds it.
+AutoParam& latchOf(Instruments& world) {
+	return world.synth_clip->paramManager.getSequencerParamSet()->params[params::SEQUENCER_LATCH];
+}
 } // namespace
 
 // The MIDI menu's item, which menus.cpp defines without declaring.
@@ -1380,6 +1386,44 @@ TEST(NoteRecordingTests, AtHoldNoteOffThePedalRecordsNoAutomation) {
 	for (auto* summary = params.summaries; summary != params.paramCollectionsEnd(); ++summary) {
 		CHECK_FALSE(summary->containsAutomation());
 	}
+}
+
+// At Record Automation, the sustain pedal, or the triplets button's latch, is recorded into the synth's clip as its
+// latch parameter's automation: on from the pedal's press until its release, and off around it.
+TEST(NoteRecordingTests, AtRecordAutomationThePedalIsRecordedAsTheLatchsAutomation) {
+	using enum Input64;
+	const uint32_t action = runtimeFeatureSettings.get(RuntimeFeatureSettingType::TripletsButtonAction);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction,
+	                           static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::LatchThenTriplets));
+	for (auto [down, up] : {std::pair{PEDAL_DOWN, PEDAL_UP}, {LATCH, LATCH}}) {
+		Instruments world;
+		recordedWithThePedal(world, {{0, down}, {20, up}}, Input::MIDI, MIDILatchMode::RECORD_AUTOMATION);
+		AutoParam& latch = latchOf(world);
+		const int32_t length = world.synth_clip->loopLength;
+		CHECK(latch.isAutomated());
+		LONGS_EQUAL(-2147483648, latch.getValueAtPos(6, length));
+		LONGS_EQUAL(2147483647, latch.getValueAtPos(12, length));
+		LONGS_EQUAL(2147483647, latch.getValueAtPos(31, length));
+		LONGS_EQUAL(-2147483648, latch.getValueAtPos(32, length));
+		LONGS_EQUAL(-2147483648, latch.getValueAtPos(40, length));
+	}
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
+}
+
+// Not recording, the pedal holds the synth's notes on and leaves its latch parameter alone, so a song saved while it's
+// down doesn't keep it on.
+TEST(NoteRecordingTests, AtRecordAutomationThePedalLeavesTheLatchAloneWhenNotRecording) {
+	Instruments world;
+	const MIDILatchMode saved_mode = midiEngine.midiLatchMode;
+	midiEngine.midiLatchMode = MIDILatchMode::RECORD_AUTOMATION;
+	bool thru = false;
+	std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+	world.synth->receivedCC(world.stack(stack_memory)->addTimelineCounter(world.synth_clip), world.cable,
+	                        MIDIMatchType::CHANNEL, 0, 64, 127, &thru);
+	CHECK_TRUE(world.synth->sustainPedalDown);
+	CHECK_FALSE(latchOf(world).isAutomated());
+	LONGS_EQUAL(-2147483648, latchOf(world).getCurrentValue());
+	midiEngine.midiLatchMode = saved_mode;
 }
 
 // MIDI > Latch > Mode shows the latch mode, offers Record Automation (AUTO) and Hold Note Off (HOLD), and sets the mode
