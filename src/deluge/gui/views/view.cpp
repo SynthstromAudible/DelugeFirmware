@@ -574,7 +574,7 @@ void View::sustainLatchButtonAction(bool on) {
 }
 
 bool View::tripletsLEDShowsLatch() {
-	return clipShown() && tripletsButtonAction() == RuntimeFeatureStateTripletsButton::LatchThenTriplets;
+	return tripletsButtonAction() == RuntimeFeatureStateTripletsButton::LatchThenTriplets && clipShown();
 }
 
 void View::setSustainLatchLEDState() {
