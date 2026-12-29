@@ -220,7 +220,11 @@ public:
 	void convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength);
 	/// Whether a unipolar cable adds to param p, so it can rise above its knob: a param whose knob is at its minimum
 	/// can still be heard. Counts every cable, usable or not and whatever its amount, so it can decide usability.
-	bool hasAdditiveUnipolarCableTo(int32_t p) const;
+	/// Voices ask every render about whatever is turned off.
+	[[nodiscard]] bool hasAdditiveUnipolarCableTo(int32_t p) const {
+		resolveForRender();
+		return ((resolvedAdditiveUnipolarParams_ >> p) & 1) != 0;
+	}
 	/// A legacy unipolar cable's amount to param p, converted, for a knob at knobValue (ignoring automation)
 	static int32_t convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue);
 	/// Marks unipolar cables from firstCable on as legacy, for default cables whose amounts are in the old maths.
@@ -282,6 +286,7 @@ private:
 	static_assert(kMaxNumPatchCables <= 32);
 	mutable uint32_t resolvedAdditiveUnipolar_ = 0;
 	mutable uint32_t resolvedDepthControlled_ = 0;
+	mutable uint64_t resolvedAdditiveUnipolarParams_ = 0; // A bit for each param one goes to, not another's depth
 	mutable uint32_t resolvedVersion_ = 0;
 	uint32_t tickedBaselineEpoch_ = 0;
 	const PatchCablePresetValues* presetValues_ = nullptr;

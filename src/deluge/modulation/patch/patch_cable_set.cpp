@@ -167,6 +167,7 @@ int32_t* PatchCableSet::resolvedValueSlot(int32_t paramId) {
 void PatchCableSet::refreshResolved() const {
 	uint32_t additive_unipolar = 0;
 	uint32_t depth_controlled = 0;
+	uint64_t additive_unipolar_params = 0;
 	// The set's cables only: a slot past them holds nothing rendering reads.
 	for (int32_t c = 0; std::cmp_less(c, numPatchCables); ++c) {
 		PatchCable const& cable = patchCables[c];
@@ -175,9 +176,14 @@ void PatchCableSet::refreshResolved() const {
 		    .source = cable.from, .form = cable.sourceForm(), .rangeSlot = cable.rangeSlot, .unused = 0};
 		additive_unipolar |= static_cast<uint32_t>(cable.isAdditiveUnipolar()) << c;
 		depth_controlled |= static_cast<uint32_t>(cable.rangeSlot != kNeutralRangeSlot) << c;
+		const ParamDescriptor destination = cable.destinationParamDescriptor;
+		if (cable.isAdditiveUnipolar() && destination.isJustAParam() && !destination.isNull()) {
+			additive_unipolar_params |= uint64_t{1} << destination.getJustTheParam();
+		}
 	}
 	resolvedAdditiveUnipolar_ = additive_unipolar;
 	resolvedDepthControlled_ = depth_controlled;
+	resolvedAdditiveUnipolarParams_ = additive_unipolar_params;
 	resolvedVersion_ = parameter_value_epoch;
 #ifdef PARAMETER_RESOLVED_VERIFY
 	parameterVerifyRefreshes = parameterVerifyRefreshes + 1;
@@ -848,16 +854,6 @@ int32_t PatchCableSet::convertLegacyUnipolarAmount(int32_t p, int32_t amount, in
 		return unipolar::legacyLinearAmount(amount, knobValue, paramRanges[p]);
 	}
 	return static_cast<int32_t>(std::lround(amount * legacyExpFactorForParam(p)));
-}
-
-bool PatchCableSet::hasAdditiveUnipolarCableTo(int32_t p) const {
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		PatchCable const& cable = patchCables[c];
-		if (cable.isAdditiveUnipolar() && cable.destinationParamDescriptor.isSetToParamWithNoSource(p)) {
-			return true;
-		}
-	}
-	return false;
 }
 
 void PatchCableSet::markUnipolarAsLegacy(int32_t firstCable) {

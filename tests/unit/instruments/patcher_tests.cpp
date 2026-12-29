@@ -653,3 +653,52 @@ TEST(PatcherTests, RenderedVoicesMatchThePlainVersion) {
 	}
 	AudioEngine::VoicePool::get().clear(); // Its storage is made with its first voice, and kept
 }
+
+// Whether a param has a unipolar cable, which is looked up rather than going through the cables, stays right as cables
+// are added, deleted and change polarity.
+TEST(PatcherTests, UnipolarCablesToParamsAreKnown) {
+	Instruments world;
+	Random random;
+	ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+	PatchCableSet& cables = *manager.getPatchCableSet();
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack = world.stack(memory)
+	                  ->addTimelineCounter(world.synth_clip)
+	                  ->addOtherTwoThingsButNoNoteRow(world.synth, &manager)
+	                  ->addParamCollection(&cables, manager.getPatchCableSetSummary());
+	int32_t found = 0;
+	for (int32_t edit = 0; edit < 5000; edit++) {
+		const int32_t kind = random.below(edit % 200 < 100 ? 3 : 5); // Fills up, then empties
+		if (kind == 0 && cables.numPatchCables < kMaxNumPatchCables) {
+			ParamDescriptor destination;
+			destination.setToHaveParamOnly(random.below(params::kNumParams));
+			if (cables.numPatchCables > 0 && random.below(4) == 0) {
+				PatchCable const& controlled = cables.patchCables[random.below(cables.numPatchCables)];
+				if (controlled.destinationParamDescriptor.isJustAParam()) {
+					destination = controlled.destinationParamDescriptor;
+					destination.addSource(controlled.from);
+				}
+			}
+			const uint8_t c = cables.getPatchCableIndex(random.source(), destination, stack, true);
+			if (c != 255) {
+				cables.patchCables[c].polarity = random.polarity();
+			}
+		}
+		else if (kind < 3 && cables.numPatchCables > 0) {
+			cables.patchCables[random.below(cables.numPatchCables)].polarity = random.polarity();
+		}
+		else if (cables.numPatchCables > 0) {
+			CHECK(cables.deletePatchCable(stack, random.below(cables.numPatchCables)));
+		}
+		for (int32_t p = 0; p < params::kNumParams; p++) {
+			bool expected = false;
+			for (int32_t c = 0; c < cables.numPatchCables; c++) {
+				PatchCable const& cable = cables.patchCables[c];
+				expected |= cable.isAdditiveUnipolar() && cable.destinationParamDescriptor.isSetToParamWithNoSource(p);
+			}
+			found += expected;
+			CHECK_EQUAL(expected, cables.hasAdditiveUnipolarCableTo(p));
+		}
+	}
+	CHECK(found > 1000);
+}
