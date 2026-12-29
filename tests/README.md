@@ -427,9 +427,10 @@ The gates run side by side, and several build and read one C++ tree, so each tre
 - Whatever reads what a tree built holds it shared: a ctest gate's run, a cargo test whose build scripts link the
   tree's archives (`DELUGE_CPP_TREE`), and the scripts that run a tree's programs. Readers run side by side; a build
   waits for them, and they wait for a build.
-- A tree that must be configured afresh (another source or compiler) is cleared under the lock by
-  `configure_tree.py`, and so is every tree `./dbt test --clean` drops; the clear keeps the lock file, so every holder
-  locks the same file. The products that build a test tree take its compiler as its own gates do (`test_compilers`:
+- A configure and the build after it are one hold (`configure_tree.py`), so no reader starts on a tree configured but
+  not built. A tree that must be configured afresh (another source or compiler) is cleared under that hold, and every
+  tree `./dbt test --clean` drops is cleared under the lock too; the clear keeps the lock file, so every holder locks
+  the same file. The products that build a test tree take its compiler as its own gates do (`test_compilers`:
   `CC`/`CXX` from the environment, else `DELUGE_LLVM_ROOT`'s), so neither finds the tree configured with another.
 - A script gate takes its trees' locks itself (log-round-trip builds in the tree it reads). Building a test tree by
   hand while tests run: `flock -o build/test-host/.build.lock cmake --build build/test-host ...`.

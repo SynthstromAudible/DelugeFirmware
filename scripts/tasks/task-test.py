@@ -330,15 +330,14 @@ def _steps(
 
     tree = root / h.tree
     source = root / h.source
-    steps = []
     # The C++ compiler a configure of the tree takes in the gate's environment, which the tree's products resolve alike.
     cxx = tb.tree_cxx(tree, env)
-    if tb.needs_configure(tree, source, cxx):
-        configure = ["cmake", "-S", str(source), "-B", str(tree), *h.configure]
-        steps.append(
-            ("configure", tb.configure_step(tree, source, cxx, configure, root).argv)
-        )
-    steps.append(("build", tree_build(tree, ["cmake", "--build", str(tree)])))
+    configure = ["cmake", "-S", str(source), "-B", str(tree), *h.configure]
+    build = ["cmake", "--build", str(tree)]
+    steps = [
+        (step.what, step.argv)
+        for step in tb.tree_steps(tree, source, cxx, configure, build, root)
+    ]
     # --no-tests=error: a -R filter that matches nothing must fail, not pass having run nothing.
     run = [
         "ctest",

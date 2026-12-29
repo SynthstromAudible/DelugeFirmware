@@ -8,7 +8,8 @@ It reads each closure's targets (link_closure.targets), builds as wide as CMAKE_
 tree's build lock, as every build of a test tree does. A test product plans this step before its tree is configured, so
 the closure is read when the step runs, once it exists.
 
-Usage: build_closure.py <tree> [--config C] [--closures NAME...] [--targets T...]
+Usage: build_closure.py <tree> [--config C] [--closures NAME...] [--targets T...] [--held]
+    --held: the caller holds the tree's build lock (configure_tree.py), so this takes none.
 """
 
 from __future__ import annotations
@@ -45,13 +46,15 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--config")
     parser.add_argument("--closures", nargs="*", default=[])
     parser.add_argument("--targets", nargs="*", default=[])
+    # The caller holds the tree's build lock already (configure_tree.py, building after its configure in one hold).
+    parser.add_argument("--held", action="store_true")
     args = parser.parse_args(argv)
     if not args.closures and not args.targets:
         parser.error("name a closure or a target")
     if not (args.tree / "CMakeCache.txt").is_file():
         parser.error(f"{args.tree} is not a configured CMake tree: configure it first")
     # The tree's build lock, as every build of a test tree holds it (test_builds.tree_build; none without flock: macOS).
-    lock = tb.tree_build(args.tree, [])
+    lock = [] if args.held else tb.tree_build(args.tree, [])
     # A closure the tree's last configure did not write (one added since): configure it again, from its cache.
     if any(
         not (args.tree / "link_closure" / name / "targets.txt").is_file()

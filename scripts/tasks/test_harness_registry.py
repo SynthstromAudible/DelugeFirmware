@@ -1129,13 +1129,17 @@ class BuildsTest(unittest.TestCase):
         # the closure's targets when it runs
         root = Path("/repo")
         for name in ["host-app", "host-app-asan", "host-app-arm"]:
-            build = next(
-                s for s in tb.products(root)[name].steps(root) if s.what == "build"
-            )
-            self.assertEqual(Path(build.argv[1]).name, "build_closure.py", name)
+            (step,) = tb.products(root)[name].steps(root)
+            build = step.argv[step.argv.index("--then") + 1 :]
+            self.assertEqual(Path(build[1]).name, "build_closure.py", name)
             self.assertEqual(
-                build.argv[2:],
-                [str(root / f"build/{name}"), "--closures", tb.HOST_APP_CLOSURE],
+                build[2:],
+                [
+                    str(root / f"build/{name}"),
+                    "--closures",
+                    tb.HOST_APP_CLOSURE,
+                    "--held",
+                ],
                 name,
             )
 
@@ -1219,6 +1223,25 @@ class BuildsTest(unittest.TestCase):
             ["flock", "-o", str(tree / tb.TREE_BUILD_LOCK), "cmake", "--build"],
         )
 
+    def test_a_closure_build_whose_caller_holds_the_lock_takes_none(self):
+        tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (tree / "CMakeCache.txt").write_text("")
+        (tree / "link_closure" / "app").mkdir(parents=True)
+        (tree / "link_closure" / "app" / "targets.txt").write_text("")
+        with (
+            mock.patch.object(
+                build_closure.link_closure, "targets", return_value=["a"]
+            ),
+            mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"),
+            mock.patch.object(
+                build_closure.subprocess, "run", return_value=mock.Mock(returncode=0)
+            ) as run,
+        ):
+            self.assertEqual(
+                build_closure.main([str(tree), "--closures", "app", "--held"]), 0
+            )
+        self.assertEqual(run.call_args.args[0][:2], ["cmake", "--build"])
+
     def run_closure_build(self, reads, results):
         """build_closure.main on a configured tree whose closure reads `reads` in turn and whose builds return
         `results` in turn: the exit code and the target lists built."""
@@ -1298,7 +1321,7 @@ class BuildsTest(unittest.TestCase):
         known = tb.products(root)
         for name in self.TEST_TREES:
             configure = known[name].steps(root)[0]
-            self.assertEqual(configure.what, "configure", name)
+            self.assertEqual(configure.what, "configure and build", name)
             self.assertFalse(
                 any("DELUGE_VERSION_FROM_GIT" in arg for arg in configure.argv), name
             )
@@ -2194,6 +2217,7 @@ def ctest_entry(root: Path, configured: bool = True) -> hr.Harness:
     if configured:
         (root / "build/x/CMakeCache.txt").write_text(
             f"CMAKE_HOME_DIRECTORY:INTERNAL={root / 'x'}\n"
+            f"CMAKE_CXX_COMPILER:FILEPATH={sys.executable}\n"
         )
     return h
 
@@ -2266,7 +2290,7 @@ class TreeLockTest(unittest.TestCase):
         h = ctest_entry(root)
         tree = root / "build/x"
         with mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"):
-            steps = dict(tt._steps(root, h, [], None, {}))
+            steps = dict(tt._steps(root, h, [], None, {"CXX": sys.executable}))
         self.assertEqual(steps["build"][:5], [*self.built(tree), "cmake", "--build"])
         self.assertEqual(steps["run"][:5], [*self.held(tree), "ctest"])
 
@@ -2276,21 +2300,38 @@ class TreeLockTest(unittest.TestCase):
                 run = self.steps(h.name)["run"]
                 self.assertEqual(run[:4], self.held(self.ROOT / h.tree), h.name)
 
-    def test_a_ctest_gate_configures_holding_the_lock(self):
+    def test_a_ctest_gate_configures_and_builds_in_one_hold(self):
+        # A reader starting between a configure and its build would find the tree configured but not built.
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         h = ctest_entry(root, configured=False)
         tree = root / "build/x"
-        configure = dict(tt._steps(root, h, [], None, {"CXX": "/c/clang++"}))[
-            "configure"
-        ]
-        self.assertEqual(Path(configure[1]).name, "configure_tree.py")
+        steps = tt._steps(root, h, [], None, {"CXX": "/c/clang++"})
+        self.assertEqual([phase for phase, _ in steps], ["configure and build", "run"])
+        argv = steps[0][1]
+        self.assertEqual(Path(argv[1]).name, "configure_tree.py")
+        self.assertEqual(argv[2:6], [str(tree), str(root / "x"), "--cxx", "/c/clang++"])
         self.assertEqual(
-            configure[2:6], [str(tree), str(root / "x"), "--cxx", "/c/clang++"]
-        )
-        self.assertEqual(
-            configure[configure.index("--") + 1 :],
+            argv[argv.index("--") + 1 : argv.index("--then")],
             ["cmake", "-S", str(root / "x"), "-B", str(tree)],
         )
+        self.assertEqual(
+            argv[argv.index("--then") + 1 :], ["cmake", "--build", str(tree)]
+        )
+
+    def test_every_product_configures_and_builds_its_tree_in_one_hold(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name, product in tb.products(root).items():
+            steps = product.steps(root)
+            if not any(s.what.startswith("configure") for s in steps):
+                continue
+            self.assertEqual([s.what for s in steps], ["configure and build"], name)
+            argv = steps[0].argv
+            self.assertEqual(Path(argv[1]).name, "configure_tree.py", name)
+            build = argv[argv.index("--then") + 1 :]
+            self.assertNotIn("flock", build, name)
+            if Path(build[1]).name == "build_closure.py":
+                # It would wait for the lock configure_tree.py already holds.
+                self.assertIn("--held", build, name)
 
     def test_without_flock_the_command_runs_bare(self):
         h = dataclasses.replace(entry("c"), runner="cargo", run=["cargo", "test"])
@@ -2400,12 +2441,53 @@ class ConfigureTreeTest(unittest.TestCase):
         )
         return [sys.executable, "-c", probe]
 
-    def configure(self, cxx: str | None = None) -> int:
+    def configure(self, cxx: str | None = None, then: list[str] | None = None) -> int:
         configure_tree = importlib.import_module("configure_tree")
         extra = ["--cxx", cxx] if cxx else []
+        tail = ["--then", *then] if then else []
         return configure_tree.main(
-            [str(self.tree), str(self.source), *extra, "--", *self.command()]
+            [str(self.tree), str(self.source), *extra, "--", *self.command(), *tail]
         )
+
+    def build_command(self) -> list[str]:
+        """Like command(), into the marker `built`."""
+        return [
+            arg.replace(str(self.marker), str(self.root / "built"))
+            for arg in self.command()
+        ]
+
+    def test_the_build_after_a_configure_runs_in_the_same_hold(self):
+        self.assertEqual(self.configure(then=self.build_command()), 0)
+        self.assertEqual(self.marker.read_text(), "held")
+        self.assertEqual((self.root / "built").read_text(), "held")
+
+    def test_a_reusable_tree_is_still_built_holding_the_lock(self):
+        (self.tree / "CMakeCache.txt").write_text(
+            f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\n"
+            f"CMAKE_CXX_COMPILER:FILEPATH={sys.executable}\n"
+        )
+        self.assertEqual(
+            self.configure(cxx=sys.executable, then=self.build_command()), 0
+        )
+        self.assertFalse(self.marker.exists())
+        self.assertEqual((self.root / "built").read_text(), "held")
+
+    def test_a_failed_configure_builds_nothing(self):
+        configure_tree = importlib.import_module("configure_tree")
+        result = configure_tree.main(
+            [
+                str(self.tree),
+                str(self.source),
+                "--",
+                sys.executable,
+                "-c",
+                "raise SystemExit(3)",
+                "--then",
+                *self.build_command(),
+            ]
+        )
+        self.assertEqual(result, 3)
+        self.assertFalse((self.root / "built").exists())
 
     def test_a_tree_from_another_source_is_cleared_but_its_lock(self):
         (self.tree / "CMakeCache.txt").write_text(
@@ -2477,7 +2559,9 @@ class TestTreeCompilerTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CXX": "/c/clang++", "CC": "/c/clang"}):
             env = tt._environment(self.root, unit, {})
             configure = tb.products(self.root)["test-host"].steps(self.root)[0]
-            gate = dict(tt._steps(self.root, unit, [], None, env))["configure"]
+            gate = dict(tt._steps(self.root, unit, [], None, env))[
+                "configure and build"
+            ]
         self.assertIn("-DCMAKE_CXX_COMPILER=/c/clang++", configure.argv)
         cxx = lambda argv: argv[argv.index("--cxx") + 1]
         self.assertEqual(cxx(configure.argv), cxx(gate))

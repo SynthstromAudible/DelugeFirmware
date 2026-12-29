@@ -163,16 +163,27 @@ def tree_cxx(tree: Path, env: Mapping[str, str]) -> str:
     return test_compilers(env)["CXX"]
 
 
-def configure_step(
-    tree: Path, source: Path, cxx: str | None, cmake: list[str], cwd: Path
-) -> "Step":
-    """The step that configures `tree` from `source` with `cmake` (its `cmake -S … -B …` command), holding the tree's
-    build lock and clearing the tree first when it cannot be reused (configure_tree.py)."""
+def tree_steps(
+    tree: Path,
+    source: Path,
+    cxx: str | None,
+    cmake: list[str],
+    build: list[str],
+    cwd: Path,
+) -> list["Step"]:
+    """The steps that configure `tree` from `source` with `cmake` (its `cmake -S … -B …` command) when it needs it, and
+    build it with `build`, all in one hold of the tree's build lock: a reader let in between the configure and the
+    build would find the tree configured but not built. A configure clears a tree it cannot reuse first
+    (configure_tree.py). `build` is the bare command; build_closure.py takes the lock itself unless told it is held."""
+    closure = len(build) > 1 and Path(build[1]).name == "build_closure.py"
+    if not needs_configure(tree, source, cxx):
+        return [Step("build", build if closure else tree_build(tree, build), cwd)]
     argv = [sys.executable, str(Path(__file__).with_name("configure_tree.py"))]
     argv += [str(tree), str(source)]
     if cxx is not None:
         argv += ["--cxx", cxx]
-    return Step("configure", [*argv, "--", *cmake], cwd)
+    held = [*build, "--held"] if closure else build
+    return [Step("configure and build", [*argv, "--", *cmake, "--then", *held], cwd)]
 
 
 def cache_entry(tree: Path, name: str) -> str | None:
@@ -249,30 +260,27 @@ def ninja_build(tree: Path) -> list[str]:
 class HostApp(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_TREE
-        steps = []
+        # clang, because the firmware ships built with it: the host renders the golden masters record must take the
+        # same code generation.
         cc = llvm_root.host_compilers()
-        if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
-            # clang, because the firmware ships built with it: the host renders the golden masters record must take
-            # the same code generation.
-            steps.append(
-                Step(
-                    "configure",
-                    [
-                        "cmake",
-                        "-S",
-                        "src/platform/host",
-                        "-B",
-                        str(tree),
-                        "-G",
-                        "Ninja",
-                        f"-DCMAKE_C_COMPILER={cc['CC']}",
-                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
-                    ],
-                    root,
-                )
-            )
-        steps.append(Step("build", ninja_build(tree), root))
-        return steps
+        return tree_steps(
+            tree,
+            root / "src/platform/host",
+            cc["CXX"],
+            [
+                "cmake",
+                "-S",
+                "src/platform/host",
+                "-B",
+                str(tree),
+                "-G",
+                "Ninja",
+                f"-DCMAKE_C_COMPILER={cc['CC']}",
+                f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
+            ],
+            ninja_build(tree),
+            root,
+        )
 
 
 class HostAppAsan(Product):
@@ -280,31 +288,26 @@ class HostAppAsan(Product):
 
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_ASAN_TREE
-        steps = []
         cc = llvm_root.host_compilers()
-        if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
-            steps.append(
-                configure_step(
-                    tree,
-                    root / "src/platform/host",
-                    cc["CXX"],
-                    [
-                        "cmake",
-                        "-S",
-                        "src/platform/host",
-                        "-B",
-                        str(tree),
-                        "-G",
-                        "Ninja",
-                        f"-DCMAKE_C_COMPILER={cc['CC']}",
-                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
-                        "-DDELUGE_SIM_SANITIZE=ON",
-                    ],
-                    root,
-                )
-            )
-        steps.append(Step("build", ninja_build(tree), root))
-        return steps
+        return tree_steps(
+            tree,
+            root / "src/platform/host",
+            cc["CXX"],
+            [
+                "cmake",
+                "-S",
+                "src/platform/host",
+                "-B",
+                str(tree),
+                "-G",
+                "Ninja",
+                f"-DCMAKE_C_COMPILER={cc['CC']}",
+                f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
+                "-DDELUGE_SIM_SANITIZE=ON",
+            ],
+            ninja_build(tree),
+            root,
+        )
 
 
 class HostAppCov(Product):
@@ -312,32 +315,27 @@ class HostAppCov(Product):
 
     def steps(self, root: Path) -> list[Step]:
         tree = root / COVERAGE_TREE
-        steps = []
         cc = llvm_root.host_compilers()
-        if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
-            steps.append(
-                configure_step(
-                    tree,
-                    root / "src/platform/host",
-                    cc["CXX"],
-                    [
-                        "cmake",
-                        "-S",
-                        "src/platform/host",
-                        "-B",
-                        str(tree),
-                        "-G",
-                        "Ninja",
-                        f"-DCMAKE_C_COMPILER={cc['CC']}",
-                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
-                        f"-DCMAKE_C_FLAGS={COV_FLAGS}",
-                        f"-DCMAKE_CXX_FLAGS={COV_FLAGS}",
-                    ],
-                    root,
-                )
-            )
-        steps.append(Step("build", ninja_build(tree), root))
-        return steps
+        return tree_steps(
+            tree,
+            root / "src/platform/host",
+            cc["CXX"],
+            [
+                "cmake",
+                "-S",
+                "src/platform/host",
+                "-B",
+                str(tree),
+                "-G",
+                "Ninja",
+                f"-DCMAKE_C_COMPILER={cc['CC']}",
+                f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
+                f"-DCMAKE_C_FLAGS={COV_FLAGS}",
+                f"-DCMAKE_CXX_FLAGS={COV_FLAGS}",
+            ],
+            ninja_build(tree),
+            root,
+        )
 
 
 TEST_HOST_TREE = Path("build") / "test-host"
@@ -354,46 +352,35 @@ class TestHost(Product):
 
     def steps(self, root: Path) -> list[Step]:
         tree = root / TEST_HOST_TREE
-        steps = []
         cc = test_compilers()
-        if needs_configure(tree, root / "tests/trees/host", cc["CXX"]):
-            steps.append(
-                configure_step(
-                    tree,
-                    root / "tests/trees/host",
-                    cc["CXX"],
-                    [
-                        "cmake",
-                        "-S",
-                        "tests/trees/host",
-                        "-B",
-                        str(tree),
-                        "-G",
-                        "Ninja Multi-Config",
-                        f"-DCMAKE_C_COMPILER={cc['CC']}",
-                        f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
-                    ],
-                    root,
-                )
-            )
-        steps.append(
-            Step(
-                "build",
-                [
-                    sys.executable,
-                    str(Path(__file__).with_name("build_closure.py")),
-                    str(tree),
-                    "--config",
-                    "Debug",
-                    "--closures",
-                    *TEST_HOST_CLOSURES,
-                    "--targets",
-                    *DSP_DIFF_TARGETS,
-                ],
-                root,
-            )
+        return tree_steps(
+            tree,
+            root / "tests/trees/host",
+            cc["CXX"],
+            [
+                "cmake",
+                "-S",
+                "tests/trees/host",
+                "-B",
+                str(tree),
+                "-G",
+                "Ninja Multi-Config",
+                f"-DCMAKE_C_COMPILER={cc['CC']}",
+                f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
+            ],
+            [
+                sys.executable,
+                str(Path(__file__).with_name("build_closure.py")),
+                str(tree),
+                "--config",
+                "Debug",
+                "--closures",
+                *TEST_HOST_CLOSURES,
+                "--targets",
+                *DSP_DIFF_TARGETS,
+            ],
+            root,
         )
-        return steps
 
 
 class TestArm(Product):
@@ -401,34 +388,21 @@ class TestArm(Product):
 
     def steps(self, root: Path) -> list[Step]:
         tree = root / TEST_ARM_TREE
-        steps = []
         # The tree's toolchain file takes DELUGE_LLVM_ROOT's clang++ as host_compilers does.
-        if needs_configure(
-            tree, root / "tests/trees/arm", llvm_root.host_compilers()["CXX"]
-        ):
-            steps.append(
-                configure_step(
-                    tree,
-                    root / "tests/trees/arm",
-                    llvm_root.host_compilers()["CXX"],
-                    ["cmake", "-S", "tests/trees/arm", "-B", str(tree), "-G", "Ninja"],
-                    root,
-                )
-            )
-        steps.append(
-            Step(
-                "build",
-                [
-                    sys.executable,
-                    str(Path(__file__).with_name("build_closure.py")),
-                    str(tree),
-                    "--targets",
-                    *DSP_DIFF_TARGETS,
-                ],
-                root,
-            )
+        return tree_steps(
+            tree,
+            root / "tests/trees/arm",
+            llvm_root.host_compilers()["CXX"],
+            ["cmake", "-S", "tests/trees/arm", "-B", str(tree), "-G", "Ninja"],
+            [
+                sys.executable,
+                str(Path(__file__).with_name("build_closure.py")),
+                str(tree),
+                "--targets",
+                *DSP_DIFF_TARGETS,
+            ],
+            root,
         )
-        return steps
 
 
 class HostAppArm(Product):
@@ -436,31 +410,24 @@ class HostAppArm(Product):
 
     def steps(self, root: Path) -> list[Step]:
         tree = root / HOST_APP_ARM_TREE
-        steps = []
         # The toolchain file takes DELUGE_LLVM_ROOT's clang++ as host_compilers does.
-        if needs_configure(
-            tree, root / "src/platform/host", llvm_root.host_compilers()["CXX"]
-        ):
-            steps.append(
-                configure_step(
-                    tree,
-                    root / "src/platform/host",
-                    llvm_root.host_compilers()["CXX"],
-                    [
-                        "cmake",
-                        "-S",
-                        "src/platform/host",
-                        "-B",
-                        str(tree),
-                        "-G",
-                        "Ninja",
-                        f"-DCMAKE_TOOLCHAIN_FILE={root / 'src/platform/host/arm-linux-toolchain.cmake'}",
-                    ],
-                    root,
-                )
-            )
-        steps.append(Step("build", ninja_build(tree), root))
-        return steps
+        return tree_steps(
+            tree,
+            root / "src/platform/host",
+            llvm_root.host_compilers()["CXX"],
+            [
+                "cmake",
+                "-S",
+                "src/platform/host",
+                "-B",
+                str(tree),
+                "-G",
+                "Ninja",
+                f"-DCMAKE_TOOLCHAIN_FILE={root / 'src/platform/host/arm-linux-toolchain.cmake'}",
+            ],
+            ninja_build(tree),
+            root,
+        )
 
 
 LOG_ROUND_TRIP_ARM_TREE = Path("build") / "log-round-trip-arm"
@@ -472,34 +439,23 @@ class LogRoundTripArm(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / LOG_ROUND_TRIP_ARM_TREE
         source = root / "tests/component/log-round-trip/arm"
-        steps = []
-        if needs_configure(tree, source, llvm_root.host_compilers()["CXX"]):
-            steps.append(
-                configure_step(
-                    tree,
-                    source,
-                    llvm_root.host_compilers()["CXX"],
-                    [
-                        "cmake",
-                        "-S",
-                        str(source),
-                        "-B",
-                        str(tree),
-                        "-G",
-                        "Ninja",
-                        f"-DCMAKE_TOOLCHAIN_FILE={root / 'cmake/arm-linux-clang.cmake'}",
-                    ],
-                    root,
-                )
-            )
-        steps.append(
-            Step(
-                "build",
-                tree_build(tree, ["ninja", "-C", str(tree), "log_round_trip_device"]),
-                root,
-            )
+        return tree_steps(
+            tree,
+            source,
+            llvm_root.host_compilers()["CXX"],
+            [
+                "cmake",
+                "-S",
+                str(source),
+                "-B",
+                str(tree),
+                "-G",
+                "Ninja",
+                f"-DCMAKE_TOOLCHAIN_FILE={root / 'cmake/arm-linux-clang.cmake'}",
+            ],
+            ["ninja", "-C", str(tree), "log_round_trip_device"],
+            root,
         )
-        return steps
 
 
 class GoldenVtRenderArm(Product):
@@ -740,7 +696,6 @@ __all__ = [
     "Product",
     "Step",
     "clear_tree",
-    "configure_step",
     "needs_configure",
     "order",
     "products",
@@ -749,6 +704,7 @@ __all__ = [
     "tree_build",
     "tree_cxx",
     "tree_hold",
+    "tree_steps",
 ]
 
 
