@@ -860,11 +860,12 @@ combine.
 ## The arpeggiator's params
 
 An arp's sixteen values (gate, rate, rhythm, sequence length, chord polyphony, ratchet amount, the probabilities, the
-spreads) are its own params: one table, `arp::kParams` (`src/arp/params.h`), for every owner. A param is
-`ParamTarget{ParamSpace::ARP, id}` on a sound, a kit, a kit row, or a MIDI or CV clip alike; at run time it is
+spreads) are its own params: one table, `note_devices::arp::params::kParams` (`deluge.note_devices.arp.params`, in
+`src/note_devices/arp`), for every owner. A param is `ParamTarget{ParamSpace::ARP, id}` on a sound, a kit, a kit row,
+or a MIDI or CV clip alike; at run time it is
 `Kind::Arp` in the owner's `ArpParamSet` (`modulation/params/arp_param_set.h`), the last main collection of the owner's
 `ParamManager` (a MIDI or gate kit row's and a CV clip's manager holds it alone, which counts as no main collection).
-The owner's starting values differ only for a kit's own arp, whose gate starts fully open (`arp::default_value`). The
+The owner's starting values differ only for a kit's own arp, whose gate starts fully open (`params::default_value`). The
 engine plays a per-block snapshot of the set (`ArpeggiatorSettings::values`).
 A sound's arp rate is its arp's `kRate` too, but the mod matrix computes the rate a sound's arp plays: its arp-rate
 destination (`GLOBAL_ARP_RATE`) takes its base from the arp set (`Sound::matrixBlock`), adds its cables and applies its

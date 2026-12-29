@@ -23,7 +23,6 @@
 /// Built from the MIDI settings store (io/midi/midi_settings_app.h), again whenever the store has been projected
 /// since, so every edit is seen by the next lookup.
 
-#include "control/midi_dispatch.h"
 #include "project/device_settings.h"
 #include "project/midi_resolver.h"
 #include "project/param_address.h"
@@ -31,6 +30,7 @@
 
 import std.compat;
 import deluge.midi.device;
+import deluge.host.midi.control;
 
 /// @brief The resolved bindings and the lookups dispatch makes.
 class MidiBindings {
@@ -47,7 +47,7 @@ public:
 	///         it has one, its zone. The devices that apply are every device when input differentiation is off, else
 	///         those whose cable hears @p from.
 	[[nodiscard]] bool commandAnswers(deluge::project::GlobalCommand command, const deluge::midi::Device& from,
-	                                  const deluge::control::Control& control) const;
+	                                  const deluge::host::midi::control::Control& control) const;
 
 	/// @brief Which param each CC follows, as MIDI follow's lookup reads it.
 	/// @return Tables into this object's own arrays: always valid, their contents rewritten by a refresh() that

@@ -1,8 +1,6 @@
 /// @file
 /// @brief MidiBindings: the resolver's answers over today's command slots and follow tables, through the stage-2
 ///        adapter, equal to what the slots and tables answer themselves.
-#include "arp/params.h"
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_bindings.h"
@@ -29,6 +27,8 @@
 #include "support/spec_main.h"
 
 import deluge.midi.device;
+import deluge.note_devices.arp.params;
+import deluge.host.midi.control;
 
 namespace project = deluge::project;
 
@@ -93,8 +93,8 @@ struct Rng {
 
 /// A channel or zone within a kind's 18: a few channels, and the lower and upper zones (16, 17).
 /// Note 60 on channel 3, as the single-slot legs learn PLAY.
-constexpr deluge::control::Control kPlayControl{
-    .kind = deluge::control::ControlKind::Note, .channel = 3, .zone = std::nullopt, .number = 60};
+constexpr deluge::host::midi::control::Control kPlayControl{
+    .kind = deluge::host::midi::control::ControlKind::Note, .channel = 3, .zone = std::nullopt, .number = 60};
 
 uint32_t channelOffset(Rng& rng) {
 	constexpr std::array<uint32_t, 5> kOffsets{0, 1, 2, 16, 17};
@@ -157,16 +157,16 @@ describe midi_bindings("MidiBindings over the MIDI settings store", $ {
 				deluge::midi::Device& device = *from[rng.next(from.size())];
 				// a control of each kind on a raw channel, now and then with its zone: its legacy codes are the raw
 				// channel's and the zone's, each plus the kind's offset (a CC's +18, a program change's +36)
-				const auto kind = static_cast<deluge::control::ControlKind>(rng.next(3));
+				const auto kind = static_cast<deluge::host::midi::control::ControlKind>(rng.next(3));
 				const int32_t offset = static_cast<int32_t>(kind) * 18;
 				const auto raw = static_cast<uint8_t>(rng.next(3));
 				const uint32_t zone_pick = rng.next(3);
 				const std::optional<uint8_t> zone =
 				    zone_pick == 0 ? std::nullopt : std::optional<uint8_t>{static_cast<uint8_t>(15 + zone_pick)};
-				const int32_t note = kind == deluge::control::ControlKind::Note && rng.next(10) == 0
+				const int32_t note = kind == deluge::host::midi::control::ControlKind::Note && rng.next(10) == 0
 				                         ? -32768
 				                         : static_cast<int32_t>(rng.next(3));
-				const deluge::control::Control control{.kind = kind, .channel = raw, .zone = zone, .number = note};
+				const deluge::host::midi::control::Control control{.kind = kind, .channel = raw, .zone = zone, .number = note};
 				for (size_t c = 0; c < project::kGlobalCommandCount; c++) {
 					const auto command = static_cast<project::GlobalCommand>(c);
 					const ::LearnedMIDI& slot = midiEngine.globalMIDICommands[c];
@@ -239,7 +239,7 @@ describe midi_bindings("MidiBindings over the MIDI settings store", $ {
 
 	it("follows a CC for a sound and for the song apart", _ {
 		Saved saved;
-		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = deluge::arp::param::kRate};
+		const project::ParamTarget rate{.space = project::ParamSpace::ARP, .id = deluge::note_devices::arp::params::kRate};
 		deluge::midi::settings::store().follow.mappings.clear();
 		deluge::test::midi_settings::follow_cc(30, rate, project::ParamScope::Sound);
 		deluge::test::midi_settings::follow_cc(30, rate, project::ParamScope::Global);

@@ -1,6 +1,5 @@
 #include "model/lane_changes.h"
 
-#include "arp/params.h"
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/lane_change.h"
@@ -25,6 +24,7 @@
 #include "project/owner_key.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 
@@ -123,8 +123,8 @@ void onLaneChanged(const bridge::LaneTarget& lane, const LaneChange& change) {
 		noteAutomatedSummary(lane, change.automated_before, change.automated_now);
 		commonEffects(lane, change);
 		// A sound's own arp rate reaches its matrix; a row's or a clip's arp set is read by its arpeggiator
-		if (static_cast<ArpParamSet&>(*lane.collection).owner() == arp::Owner::SOUND
-		    && lane.param_id == static_cast<int32_t>(arp::param::kRate.value)) {
+		if (static_cast<ArpParamSet&>(*lane.collection).owner() == note_devices::arp::params::Owner::Sound
+		    && lane.param_id == static_cast<int32_t>(note_devices::arp::params::kRate.value)) {
 			reactIfUnplayed(lane, kind, change);
 		}
 		break;

@@ -1,11 +1,9 @@
 # Include-layer baseline: file<TAB>rule<TAB>count. A count may only fall.
-src/arp	library-readme	0
 src/base	library-readme	0
 src/base/concurrency	library-readme	0
 src/base/containers	library-readme	0
 src/base/numeric	library-readme	0
 src/base/text	library-readme	0
-src/control	library-readme	0
 src/deluge/io/midi/midi_device_manager.cpp	model-includes-ui	1
 src/deluge/io/midi/midi_engine.cpp	model-includes-ui	1
 src/deluge/model/clip/clip_minder.cpp	model-includes-ui	1
@@ -36,12 +34,14 @@ src/deluge/storage/startup_song.cpp	model-includes-ui	1
 src/dsp	library-readme	0
 src/effects	library-readme	0
 src/host/chains	library-readme	0
+src/host/midi	library-readme	0
 src/instruments/classic	library-readme	0
 src/instruments/modern	library-readme	0
 src/music/core	library-readme	0
 src/music/key_change	library-readme	0
 src/music/note_length	library-readme	0
 src/music/western	library-readme	0
+src/note_devices/arp	library-readme	0
 src/plugin	library-readme	0
 src/plugin/resources	library-readme	0
 src/plugin/types	library-readme	0

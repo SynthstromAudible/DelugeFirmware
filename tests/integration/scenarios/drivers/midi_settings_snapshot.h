@@ -23,7 +23,6 @@
 ///        MIDI follow's settings. Written from the running app, so two ways of loading the same settings — next's XML
 ///        readers and the SETTINGS/MIDI store — can be compared by what they make the app do, not by how they hold it.
 
-#include "control/midi_dispatch.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_bindings.h"
 #include "io/midi/midi_device.h"
@@ -49,6 +48,7 @@
 
 import deluge.midi.device;
 import deluge.midi.protocol;
+import deluge.host.midi.control;
 
 namespace deluge::scenarios::midi_settings {
 
@@ -93,14 +93,16 @@ inline Value commands_json(bool differentiating) {
 		Value per_device = Value::make_array();
 		for (midi::Device* device : devices()) {
 			Value answering = Value::make_array();
-			for (const control::ControlKind kind :
-			     {control::ControlKind::Note, control::ControlKind::Cc, control::ControlKind::ProgramChange}) {
+			for (const host::midi::control::ControlKind kind :
+			     {host::midi::control::ControlKind::Note, host::midi::control::ControlKind::Cc,
+			      host::midi::control::ControlKind::ProgramChange}) {
 				for (uint8_t channel = 0; channel < 16; channel++) {
 					const int32_t corz = channelOrZone(device->expression_config().zones(midi::Direction::In), channel);
 					const std::optional<uint8_t> zone =
 					    corz >= 16 ? std::optional<uint8_t>{static_cast<uint8_t>(corz)} : std::nullopt;
 					for (int32_t number = 0; number < 128; number++) {
-						const control::Control probe{.kind = kind, .channel = channel, .zone = zone, .number = number};
+						const host::midi::control::Control probe{
+						    .kind = kind, .channel = channel, .zone = zone, .number = number};
 						if (midiBindings().commandAnswers(static_cast<project::GlobalCommand>(c), *device, probe)) {
 							answering.append(Value::make_text(std::to_string(static_cast<int>(kind)) + " "
 							                                  + std::to_string(channel) + " "

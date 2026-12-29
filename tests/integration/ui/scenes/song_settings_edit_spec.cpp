@@ -2,7 +2,6 @@
 /// @brief `SetSetting` over a booted song: each setting group's Edit writes its record, then projects it onto the
 ///        engine object, and the `*SettingFor` helpers reach an owner outside the song through its setter alone.
 
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "effects/reverb.h"
 #include "extern.h"
@@ -68,6 +67,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 
@@ -521,16 +522,16 @@ describe song_settings_edit("SetSetting", $ {
 		deluge::edits::clipArpSettingFor(*midi.clip, "arpeggiator/rate", Value::make_integer(12345));
 		const SettingAddress midiArp{SettingGroupId::CLIP_ARP, *deluge::bridge::clipAddressOf(*midi.clip, *midi.song)};
 		expect(recorded(*midi.song, midiArp, "arpeggiator/rate")).to_equal(std::string{"12345"});
-		expect(midi.clip->arpSettings.host_values[deluge::arp::param::kRate]).to_equal(12345);
+		expect(midi.clip->arpSettings.host_values[deluge::note_devices::arp::params::kRate]).to_equal(12345);
 		// The clip's arp set, which the arp plays, holds it too.
-		expect(midi.clip->paramManager.getArpParamSet()->word(deluge::arp::param::kRate)).to_equal(12345);
+		expect(midi.clip->paramManager.getArpParamSet()->word(deluge::note_devices::arp::params::kRate)).to_equal(12345);
 
 		spec::SongFixture synth = spec::make_synth_song();
-		const int32_t before = synth.clip->arpSettings.host_values[deluge::arp::param::kRate];
+		const int32_t before = synth.clip->arpSettings.host_values[deluge::note_devices::arp::params::kRate];
 		deluge::edits::clipArpSettingFor(*synth.clip, "arpeggiator/rate", Value::make_integer(12345));
 		const SettingAddress synthArp{SettingGroupId::CLIP_ARP, *deluge::bridge::clipAddressOf(*synth.clip, *synth.song)};
 		expect(deluge::project::holds_setting(synth.song->project, synthArp, "arpeggiator/rate")).to_be_false();
-		expect(synth.clip->arpSettings.host_values[deluge::arp::param::kRate]).to_equal(before);
+		expect(synth.clip->arpSettings.host_values[deluge::note_devices::arp::params::kRate]).to_equal(before);
 	});
 
 	it("turning a playing MIDI clip's arp on or off sends its notes off", _ {
@@ -597,7 +598,7 @@ describe song_settings_edit("SetSetting", $ {
 		const auto ctx = deluge::ui::scenes::spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		deluge::ui::scenes::menu::bindings::write(deluge::ui::scenes::menu::nodes::arp_rate_midi, ctx, 40);
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, *deluge::bridge::clipAddressOf(*f.clip, *f.song)};
-		expect(recorded(*f.song, arp, "arpeggiator/rate")).to_equal(std::to_string(f.clip->arpSettings.host_values[deluge::arp::param::kRate]));
+		expect(recorded(*f.song, arp, "arpeggiator/rate")).to_equal(std::to_string(f.clip->arpSettings.host_values[deluge::note_devices::arp::params::kRate]));
 		expect(deluge::project::holds_setting(f.song->project, arp, "arpeggiator/rate")).to_be_true();
 	});
 

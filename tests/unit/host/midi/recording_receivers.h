@@ -18,7 +18,6 @@
 #pragma once
 
 #include "base/function_ref.h"
-#include "control/midi_dispatch.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_settings.h"
@@ -31,7 +30,9 @@
 #include <variant>
 #include <vector>
 
-namespace deluge::control::test {
+import deluge.host.midi.control;
+
+namespace deluge::host::midi::control::test {
 
 /// @brief The name a recorded call gives @p command.
 [[nodiscard]] inline std::string_view name_of(project::GlobalCommand command) {
@@ -102,4 +103,4 @@ public:
 	}
 };
 
-} // namespace deluge::control::test
+} // namespace deluge::host::midi::control::test

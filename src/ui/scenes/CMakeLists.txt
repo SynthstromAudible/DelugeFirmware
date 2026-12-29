@@ -242,7 +242,7 @@ target_include_directories(deluge_ui_scenes PUBLIC
 # (services/param_names, effect_names, setting_names, error_messages, message_text) name the domain's values:
 # deluge_project (the settings, the device paths, the owners), deluge_plugin_types (params, settings, plugin ids),
 # deluge_effects (the effects' words and reverb presets), deluge_synth (the envelopes' modes),
-# deluge_instruments_classic, deluge_host_chains and deluge_arp (their params).
+# deluge_instruments_classic, deluge_host_chains and deluge_note_devices_arp (their params).
 # deluge_ui_scenes_bind: what a menu node edits, bound to the model's records and the engines' descriptors.
 if(NOT TARGET deluge_ui_scenes_bind)
   add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/bind ${CMAKE_CURRENT_BINARY_DIR}/bind)
@@ -251,7 +251,7 @@ target_link_libraries(deluge_ui_scenes PUBLIC deluge_ui_shell deluge_ui_scenes_b
                                               deluge_ui_views_grid deluge_base deluge_base_text deluge_base_numeric
                                               deluge_ui_l10n deluge_project deluge_plugin_types
                                               deluge_effects deluge_synth deluge_instruments_classic
-                                              deluge_host_chains deluge_arp)
+                                              deluge_host_chains deluge_note_devices_arp)
 target_compile_options(deluge_ui_scenes PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 # UI code, run at menu and input rate: built for size, as deluge_ui_scenes_bind is.
 include(${CMAKE_CURRENT_LIST_DIR}/../../../cmake/optimise_for_size.cmake)

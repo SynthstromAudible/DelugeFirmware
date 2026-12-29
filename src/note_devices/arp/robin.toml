@@ -1,0 +1,6 @@
+# The arpeggiator's public params (deluge.note_devices.arp.params): one table for every arp's owner, the values an arp
+# plays by, and its param element's names.
+[library.note_devices_arp]
+use = ["app_warnings", "library_warnings"]
+sources = ["params.cppm", "params/*.cppm"]
+deps = ["plugin_types", "numeric", "text"]

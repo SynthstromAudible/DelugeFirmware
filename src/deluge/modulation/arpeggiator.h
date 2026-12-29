@@ -18,8 +18,6 @@
 #pragma once
 
 import std.compat;
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "modulation/sync.h"
 #include "project/topology/ids.h"
@@ -28,6 +26,7 @@ import std.compat;
 #include "util/containers.h"
 #include "util/misc.h"
 import deluge.dsp.core;
+import deluge.note_devices.arp.params;
 
 class PostArpTriggerable;
 class ParamManagerForTimeline;
@@ -138,10 +137,12 @@ public:
 	// Temporary flags
 	bool flagForceArpRestart{false};
 
-	/// The arp's host values (rate, gate, rhythm, …: arp/params.h) as settings, for an owner whose host values are
-	/// settings (a MIDI or CV clip's arp, a MIDI or gate kit row's): what its file held or a setting edit wrote. They
-	/// seed the owner's arp set; what the arp plays each block is its arpeggiator's (ArpeggiatorBase::play_by()).
-	deluge::arp::Values host_values = deluge::arp::Values::defaults(deluge::arp::Owner::CLIP);
+	/// The arp's host values (rate, gate, rhythm, …: deluge.note_devices.arp.params) as settings, for an owner whose
+	/// host values are settings (a MIDI or CV clip's arp, a MIDI or gate kit row's): what its file held or a setting
+	/// edit wrote. They seed the owner's arp set; what the arp plays each block is its arpeggiator's
+	/// (ArpeggiatorBase::play_by()).
+	deluge::note_devices::arp::params::Values host_values =
+	    deluge::note_devices::arp::params::Values::defaults(deluge::note_devices::arp::params::Owner::Clip);
 };
 enum class ArpNoteStatus : uint8_t {
 	OFF,
@@ -260,9 +261,9 @@ public:
 	}
 	/// @brief [render] Play by @p values from now on: its owner's arp set's, as the owner resolves them for this
 	///        block. The arp keeps them until the owner gives it new ones.
-	void play_by(const deluge::arp::Values& values) { values_ = values; }
+	void play_by(const deluge::note_devices::arp::params::Values& values) { values_ = values; }
 	/// @brief The values the arp plays by (see play_by()).
-	[[nodiscard]] const deluge::arp::Values& values() const { return values_; }
+	[[nodiscard]] const deluge::note_devices::arp::params::Values& values() const { return values_; }
 	ArpNote active_note; // For the currently active note.
 
 	std::array<int16_t, ARP_MAX_INSTRUCTION_NOTES> glideNoteCodeCurrentlyOnPostArp{};
@@ -272,7 +273,8 @@ public:
 
 protected:
 	/// What the arp plays by: the render's, given each block by play_by().
-	deluge::arp::Values values_ = deluge::arp::Values::defaults(deluge::arp::Owner::CLIP);
+	deluge::note_devices::arp::params::Values values_ =
+	    deluge::note_devices::arp::params::Values::defaults(deluge::note_devices::arp::params::Owner::Clip);
 
 	void calculateNextNoteAndOrOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
 	void setInitialNoteAndOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);

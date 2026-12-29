@@ -4,10 +4,10 @@
 /// @brief Main's numbering of the arp's params, as this tree numbers them, for the specs whose records were taken from
 ///        main. Main keeps the arp's params in a sound's and a chain's unpatched sets: a sound's at runtime indices 11
 ///        to 25 (ids 101 to 115), a chain's the same plus its arp rate at index 30 (id 120); and a sound's arp rate is
-///        its patched param 54. Here they are the arp's own (arp/params.h), the patched row 54 is the matrix's arp-rate
-///        destination alone, and every unpatched param past them sits 15 lower (16 past a chain's arp rate).
+///        its patched param 54. Here they are the arp's own (deluge.note_devices.arp.params), the patched row 54 is the
+///        matrix's arp-rate destination alone, and every unpatched param past them sits 15 lower (16 past a chain's arp
+///        rate).
 
-#include "arp/params.h"
 #include "effects/words.h"
 #include "instruments/classic/params.h"
 #include "project/param_address.h"
@@ -17,6 +17,8 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
+
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::spec::main_numbering {
 
@@ -28,7 +30,7 @@ inline constexpr uint32_t kPatchedArpRate = 54;
 
 /// @brief The arp id of main's patched param @p id, or nullopt for one that is not an arp param.
 [[nodiscard]] constexpr std::optional<uint32_t> arp_id_of_patched(uint32_t id) {
-	return id == kPatchedArpRate ? std::optional<uint32_t>{arp::param::kRate.value} : std::nullopt;
+	return id == kPatchedArpRate ? std::optional<uint32_t>{note_devices::arp::params::kRate.value} : std::nullopt;
 }
 
 /// @brief This tree's runtime index of main's patched index @p index: main numbers a patched param by its id, which
@@ -45,7 +47,7 @@ inline constexpr uint32_t kPatchedArpRate = 54;
 	// Main's sound indices 11 to 25, in main's order, as the arp's ids.
 	constexpr std::array<uint32_t, 15> kArpIds{0, 2, 3, 4, 5, 6, 10, 7, 8, 9, 11, 12, 14, 15, 13};
 	if (chain && index == 30) {
-		return arp::param::kRate.value;
+		return note_devices::arp::params::kRate.value;
 	}
 	if (index >= 11 && index <= 25) {
 		return kArpIds[static_cast<std::size_t>(index - 11)];

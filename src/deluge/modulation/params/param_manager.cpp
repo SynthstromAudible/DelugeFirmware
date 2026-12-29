@@ -16,7 +16,6 @@
  */
 
 #include "modulation/params/param_manager.h"
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
@@ -37,6 +36,7 @@
 #include "util/played_automation.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 
@@ -51,7 +51,7 @@ ParamManager::ParamManager() {
 namespace {
 /// @brief Allocate an arp set for @p arp, or report that none is wanted.
 /// @return The memory (nullptr when @p arp is empty), or nullopt when memory ran out.
-std::optional<void*> arpMemoryFor(std::optional<deluge::arp::Owner> arp) {
+std::optional<void*> arpMemoryFor(std::optional<deluge::note_devices::arp::params::Owner> arp) {
 	if (!arp) {
 		return nullptr;
 	}
@@ -63,7 +63,8 @@ std::optional<void*> arpMemoryFor(std::optional<deluge::arp::Owner> arp) {
 }
 
 /// @brief Construct the arp set of @p owner in @p memory and give it its starting values.
-ArpParamSet* placeArpParamSet(void* memory, ParamCollectionSummary* summary, deluge::arp::Owner owner) {
+ArpParamSet* placeArpParamSet(void* memory, ParamCollectionSummary* summary,
+                              deluge::note_devices::arp::params::Owner owner) {
 	auto* set = new (memory) ArpParamSet(summary, owner);
 	set->set_to_defaults();
 	return set;
@@ -97,14 +98,15 @@ Error ParamManager::setupMIDI() {
 	summaries[2] = summaries[0];             // Shuffle the expression params over.
 	summaries[0].paramCollection = new (memory) MIDIParamCollection(&summaries[0]);
 	summaries[1] = {0};
-	summaries[1].paramCollection = placeArpParamSet(memoryArp, &summaries[1], deluge::arp::Owner::CLIP);
+	summaries[1].paramCollection =
+	    placeArpParamSet(memoryArp, &summaries[1], deluge::note_devices::arp::params::Owner::Clip);
 	summaries[3] = {0};
 	expressionParamSetOffset = 2;
 	arpParamSetOffset = 1;
 	return Error::NONE;
 }
 
-Error ParamManager::setupUnpatched(std::optional<deluge::arp::Owner> arp) {
+Error ParamManager::setupUnpatched(std::optional<deluge::note_devices::arp::params::Owner> arp) {
 	const std::optional<void*> memoryArp = arpMemoryFor(arp);
 	if (!memoryArp) {
 		return Error::INSUFFICIENT_RAM;
@@ -129,7 +131,7 @@ Error ParamManager::setupUnpatched(std::optional<deluge::arp::Owner> arp) {
 	return Error::NONE;
 }
 
-Error ParamManager::setupArpOnly(deluge::arp::Owner arp) {
+Error ParamManager::setupArpOnly(deluge::note_devices::arp::params::Owner arp) {
 	void* memoryArp = deluge::memory::alloc_external(sizeof(ArpParamSet), alignof(ArpParamSet));
 	if (memoryArp == nullptr) {
 		return Error::INSUFFICIENT_RAM;
@@ -176,7 +178,8 @@ ramError2:
 	summaries[1].paramCollection = new (memoryPatched) PatchedParamSet(&summaries[1]);
 	summaries[2].paramCollection = new (memoryPatchCables) PatchCableSet(&summaries[2]);
 	summaries[3] = {0};
-	summaries[3].paramCollection = placeArpParamSet(memoryArp, &summaries[3], deluge::arp::Owner::SOUND);
+	summaries[3].paramCollection =
+	    placeArpParamSet(memoryArp, &summaries[3], deluge::note_devices::arp::params::Owner::Sound);
 	summaries[5] = {0};
 	expressionParamSetOffset = 4;
 	arpParamSetOffset = 3;

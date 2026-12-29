@@ -1,4 +1,0 @@
-[specs.arp_specs]
-use = ["app_warnings"]
-sources = ["**/*_spec.cpp"]
-deps = ["arp", "instruments_classic", "host_chains", "plugin_types"]

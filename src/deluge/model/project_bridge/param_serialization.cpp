@@ -17,8 +17,6 @@
 
 #include "model/project_bridge/param_serialization.h"
 
-#include "arp/element_names.h"
-#include "arp/params.h"
 #include "base/error.h"
 #include "definitions_cxx.hpp"
 #include "instruments/classic/cable_codec.h"
@@ -56,6 +54,7 @@
 #include "synth/types/synth_mode.h"
 #include "util/functions.h" // sourceToString
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 
@@ -168,10 +167,12 @@ namespace {
 ///        starting values, which nothing plays.
 const DocParamSet& arpDefaultsForSave() {
 	static const DocParamSet defaults = [] {
-		DocParamSet doc{.first = ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
-		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
+		DocParamSet doc{.first = ParamId{0},
+		                .params = std::vector<DocAutoParam>(note_devices::arp::params::kParamCount)};
+		for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; ++i) {
 			deluge::project::set_base(doc.params[i], deluge::project::kUnownedBaseline,
-			                          arp::default_value(arp::Owner::KIT, arp::id_at(i)));
+			                          note_devices::arp::params::default_value(note_devices::arp::params::Owner::Kit,
+			                                                                   note_devices::arp::params::id_at(i)));
 		}
 		return doc;
 	}();
@@ -200,8 +201,8 @@ void serializeModControllableParamAttributes(const DocParamSet& unpatched, Seria
 	}
 	// The arp/probability/spread attrs are always written without the override; its rate is written by the owner.
 	const DocParamSet& arpParams = arp != nullptr ? *arp : arpDefaultsForSave();
-	for (const plugin::ParamElementName& row : arp::kElementNames) {
-		if (row.id != arp::param::kRate) {
+	for (const plugin::ParamElementName& row : note_devices::arp::params::kElementNames) {
+		if (row.id != note_devices::arp::params::kRate) {
 			writeDocParamAsAttribute(arpParams, row.name.data(), row.id, out, writeAutomation && arp != nullptr);
 		}
 	}
@@ -273,8 +274,8 @@ void serializeGlobalEffectableParamAttributes(const DocParamSet& unpatched, Seri
 	writeDocParamAsAttribute(unpatched, "lpfMorph", gp::kLpfMorph, out, writeAutomation, false, ovr);
 	writeDocParamAsAttribute(unpatched, "hpfMorph", gp::kHpfMorph, out, writeAutomation, false, ovr);
 	writeDocParamAsAttribute(unpatched, "tempo", gp::kTempo, out, writeAutomation, false, ovr);
-	writeDocParamAsAttribute(arp != nullptr ? *arp : arpDefaultsForSave(), "arpeggiatorRate", arp::param::kRate, out,
-	                         writeAutomation && arp != nullptr);
+	writeDocParamAsAttribute(arp != nullptr ? *arp : arpDefaultsForSave(), "arpeggiatorRate",
+	                         note_devices::arp::params::kRate, out, writeAutomation && arp != nullptr);
 }
 
 void serializeGlobalEffectableParamTags(const DocParamSet& unpatched, Serializer& out, bool writeAutomation,
@@ -410,8 +411,8 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 
 	patchedAttr("reverbAmount", ip::kReverbAmount);
 
-	writeDocParamAsAttribute(arp != nullptr ? *arp : arpDefaultsForSave(), "arpeggiatorRate", arp::param::kRate, out,
-	                         writeAutomation && arp != nullptr);
+	writeDocParamAsAttribute(arp != nullptr ? *arp : arpDefaultsForSave(), "arpeggiatorRate",
+	                         note_devices::arp::params::kRate, out, writeAutomation && arp != nullptr);
 
 	serializeModControllableParamAttributes(unpatched, out, writeAutomation, nullptr, arp);
 
@@ -682,9 +683,10 @@ bool readModControllableParamTag(Deserializer& in, char const* tagName, ParamSet
 	return readNamedParams(
 	           in, tagName, classic::kSharedEffectNames,
 	           [&](ParamId id) { readLiveParam(in, unpatched, unpatchedSummary, id, readAutomationUpToPos); })
-	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
-		           readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
-	           }));
+	       || (arp.set != nullptr
+	           && readNamedParams(in, tagName, note_devices::arp::params::kElementNames, [&](ParamId id) {
+		              readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
+	              }));
 }
 
 bool readGlobalEffectableParamTag(Deserializer& in, char const* tagName, ParamSet& unpatched,
@@ -693,9 +695,10 @@ bool readGlobalEffectableParamTag(Deserializer& in, char const* tagName, ParamSe
 	return readNamedParams(
 	           in, tagName, host::chains::kElementNames,
 	           [&](ParamId id) { readLiveParam(in, unpatched, unpatchedSummary, id, readAutomationUpToPos); })
-	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
-		           readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
-	           }));
+	       || (arp.set != nullptr
+	           && readNamedParams(in, tagName, note_devices::arp::params::kElementNames, [&](ParamId id) {
+		              readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
+	              }));
 }
 
 bool readSoundParamTag(Deserializer& in, char const* tagName, ParamSet& patched, ParamCollectionSummary& patchedSummary,
@@ -707,9 +710,10 @@ bool readSoundParamTag(Deserializer& in, char const* tagName, ParamSet& patched,
 							                 isPatched(id) ? patchedSummary : unpatchedSummary, id,
 							                 readAutomationUpToPos);
 	                       })
-	       || (arp.set != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
-		           readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
-	           }));
+	       || (arp.set != nullptr
+	           && readNamedParams(in, tagName, note_devices::arp::params::kElementNames, [&](ParamId id) {
+		              readLiveParam(in, *arp.set, *arp.summary, id, readAutomationUpToPos);
+	              }));
 }
 
 bool readExpressionParamTag(Deserializer& in, char const* tagName, ParamSet& expression,
@@ -742,18 +746,18 @@ bool readModControllableParamTagToDoc(Deserializer& in, char const* tagName, Doc
                                       int32_t readAutomationUpToPos, DocParamSet* arp) {
 	return readNamedParams(in, tagName, classic::kSharedEffectNames,
 	                       [&](ParamId id) { readDocParamLeaf(in, doc, id, readAutomationUpToPos); })
-	       || (arp != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
-		           readDocParamLeaf(in, *arp, id, readAutomationUpToPos);
-	           }));
+	       || (arp != nullptr
+	           && readNamedParams(in, tagName, note_devices::arp::params::kElementNames,
+	                              [&](ParamId id) { readDocParamLeaf(in, *arp, id, readAutomationUpToPos); }));
 }
 
 bool readGlobalEffectableParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& doc,
                                        int32_t readAutomationUpToPos, DocParamSet* arp) {
 	return readNamedParams(in, tagName, host::chains::kElementNames,
 	                       [&](ParamId id) { readDocParamLeaf(in, doc, id, readAutomationUpToPos); })
-	       || (arp != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
-		           readDocParamLeaf(in, *arp, id, readAutomationUpToPos);
-	           }));
+	       || (arp != nullptr
+	           && readNamedParams(in, tagName, note_devices::arp::params::kElementNames,
+	                              [&](ParamId id) { readDocParamLeaf(in, *arp, id, readAutomationUpToPos); }));
 }
 
 bool readSoundParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& patched, DocParamSet& unpatched,
@@ -762,9 +766,9 @@ bool readSoundParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& 
 	                       [&](ParamId id) {
 		                       readDocParamLeaf(in, isPatched(id) ? patched : unpatched, id, readAutomationUpToPos);
 	                       })
-	       || (arp != nullptr && readNamedParams(in, tagName, arp::kElementNames, [&](ParamId id) {
-		           readDocParamLeaf(in, *arp, id, readAutomationUpToPos);
-	           }));
+	       || (arp != nullptr
+	           && readNamedParams(in, tagName, note_devices::arp::params::kElementNames,
+	                              [&](ParamId id) { readDocParamLeaf(in, *arp, id, readAutomationUpToPos); }));
 }
 
 bool readExpressionParamTagToDoc(Deserializer& in, char const* tagName, DocParamSet& doc,
@@ -794,8 +798,9 @@ constexpr std::string_view kLayeredUnpatchedTag = "layeredUnpatchedParams";
 /// The arp's param #5425 names @p name, or null.
 const plugin::ParamInfo* arpParamNamed(std::string_view name) {
 	const auto row =
-	    std::ranges::find(arp::kParams, name, [](const arp::Param& param) { return param.info.file_name; });
-	return row != arp::kParams.end() ? &row->info : nullptr;
+	    std::ranges::find(note_devices::arp::params::kParams, name,
+		                  [](const note_devices::arp::params::Param& param) { return param.info.file_name; });
+	return row != note_devices::arp::params::kParams.end() ? &row->info : nullptr;
 }
 
 /// The lane @p name names among @p table's params (in @p patched where it is patched and @p patched is given) and
