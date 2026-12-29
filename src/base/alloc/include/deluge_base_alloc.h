@@ -63,7 +63,8 @@ size_t deluge_usable_size(DelugeHeap* heap, void* ptr) DELUGE_NOEXCEPT;
 
 /// Read-only heap-integrity walk for the MEM_GUARD periodic check. Returns true if
 /// the physical block chain's boundary tags are intact. Never allocates; reads only
-/// block headers. A NULL heap is vacuously ok. [task] [audio]
+/// block headers. A NULL heap is vacuously ok. Takes no section: the caller excludes
+/// every other context's heap step for the walk. [task] [audio]
 bool deluge_heap_check(DelugeHeap* heap) DELUGE_NOEXCEPT;
 
 /// Write `heap`'s occupancy: the bytes its pool spans (block headers and the end
