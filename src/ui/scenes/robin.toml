@@ -12,7 +12,7 @@ deps = [
     "base",
     "text",
     "numeric",
-    "arp",
+    "note_devices_arp",
     "containers",
     "contract",
     "dsp_core",

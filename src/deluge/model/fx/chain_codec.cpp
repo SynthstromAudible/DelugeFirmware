@@ -23,7 +23,6 @@
 #include "model/fx/effects_owner.h"
 #include "model/project_bridge/main_values.h"
 
-#include "arp/params.h"
 #include "effects/codec.h"
 #include "host/chains/params.h"
 #include "instruments/classic/engine_params.h"
@@ -56,6 +55,7 @@
 import std.compat;
 import deluge.serialization.schema;
 import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace deluge::model {
 
@@ -223,7 +223,8 @@ void writeMidiKnobs(Serializer& writer, EffectsOwner owner, ::Song* song,
 		const project::ParamTarget& param = std::get<project::OwnerParamTarget>(knob.target).param;
 		const auto writeDevice = [&] { bridge::write_reference(writer, "device", *knob.source.device); };
 		if (param.space == project::ParamSpace::ARP) { // an arp param, by the arp's file name
-			writeMidiKnob(writer, attributes, knob.relative, arp::row(param.id).info.file_name.data(), nullptr,
+			writeMidiKnob(writer, attributes, knob.relative,
+			              note_devices::arp::params::row(param.id).info.file_name.data(), nullptr,
 			              knob.source.device.has_value(), writeDevice);
 			continue;
 		}
@@ -241,7 +242,7 @@ Error readEffectTag(Deserializer& reader, const char* tagName, EffectsOwner owne
 		if (!paramManager->containsAnyMainParamCollections()) {
 			// An owner with an arp (a kit) holds its arp's set beside its own params.
 			const Error error = paramManager->setupUnpatched(
-			    arpSettings != nullptr ? std::optional{deluge::arp::Owner::KIT} : std::nullopt);
+			    arpSettings != nullptr ? std::optional{deluge::note_devices::arp::params::Owner::Kit} : std::nullopt);
 			if (error != Error::NONE) {
 				return error;
 			}

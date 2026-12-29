@@ -4,7 +4,6 @@
 /// @brief A param element (`soundParams`, `defaultParams`, `kitParams`, `songParams`, an audio clip's `params`, a MIDI
 /// clip's `midiParams`, `expressionData`) read into a store, with the names its owner's plugin publishes.
 
-#include "arp/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "project/automation_codec.h"
@@ -16,6 +15,7 @@
 import std.compat;
 import deluge.serialization.version;
 import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 
@@ -24,7 +24,7 @@ struct ParamRead {
 	/// The plugin whose names the element's engine params have; null: none (a MIDI or CV clip's store).
 	const plugin::ParamNaming* naming{nullptr};
 	/// The arp the element's arp attributes belong to; none: they are dropped.
-	std::optional<arp::Owner> arp;
+	std::optional<note_devices::arp::params::Owner> arp;
 	/// The automation bound in ticks: no node at or past it is read (0: none at all).
 	int32_t up_to{0};
 	/// The plugins, whose instrument codec reads a sound's cable depths; null: its cables are passed over.

@@ -39,7 +39,7 @@ enum class ParamKind : int32_t {
 	PatchCable,
 	/// Parameter connected to an MPE expression axis
 	Expression,
-	/// An arpeggiator's params (arp/params.h), whoever holds the arp
+	/// An arpeggiator's params (deluge.note_devices.arp.params), whoever holds the arp
 	Arp,
 };
 

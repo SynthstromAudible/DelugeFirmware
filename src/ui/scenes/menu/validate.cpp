@@ -64,7 +64,6 @@
 
 #include "ui/scenes/menu/validate.h"
 
-#include "arp/params.h"
 #include "plugin/types/param.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/target.h"
@@ -80,6 +79,7 @@ import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.base.containers.fixed_vector;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::menu {
 
@@ -158,7 +158,7 @@ bool param_in_range(const ParamRef& param) {
 		table = deluge::host::chains::kParams;
 	}
 	else if (param.table == deluge::ui::scenes::bind::ParamTable::ARP) {
-		table = deluge::arp::kParamInfos;
+		table = deluge::note_devices::arp::params::kParamInfos;
 	}
 	return param.id && deluge::plugin::find_param(table, *param.id) != nullptr;
 }

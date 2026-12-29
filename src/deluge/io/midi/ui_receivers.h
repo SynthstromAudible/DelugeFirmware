@@ -17,13 +17,13 @@
 
 #pragma once
 
-#include "control/midi_dispatch.h"
 #include "model/project_bridge/param_ids.h"
 #include "project/device_settings.h"
 #include "project/while_recording.h"
 
 import std.compat;
 import deluge.midi.device;
+import deluge.host.midi.control;
 
 /// @file
 /// @brief What of a received MIDI message is user input: the UI installs the receivers, and the app's receivers hand
@@ -35,7 +35,7 @@ namespace deluge::project {
 struct ParamAddress;
 }
 
-namespace deluge::control {
+namespace deluge::host::midi::control {
 
 /// @brief What MIDI follow asks of the screen: which clip the UI is holding or showing, whether SHIFT is held, and
 /// whether a written param is already on screen.
@@ -69,7 +69,7 @@ public:
 	/// @param from    The group it arrived on.
 	/// @param arrival The message.
 	/// @return Whether learn took it; nothing else then sees it.
-	virtual bool learn(midi::GroupRef from, const Arrival& arrival) = 0;
+	virtual bool learn(deluge::midi::GroupRef from, const Arrival& arrival) = 0;
 	/// @brief Press or let go a global command: the UI decides, from what is on screen and held, whether it acts, and
 	/// calls the engine's half when it does.
 	/// @param command The command.
@@ -111,4 +111,4 @@ UiReceivers* ui_receivers();
 /// @return Their answer; with none installed, Record: no UI holds SHIFT.
 [[nodiscard]] project::WhileRecording midi_while_recording();
 
-} // namespace deluge::control
+} // namespace deluge::host::midi::control

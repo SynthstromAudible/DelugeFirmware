@@ -31,5 +31,7 @@ deps = [
     "synth_voice",
     "synth_engine",
     "synth_source",
+    "note_devices_arp",
+    "host_midi",
 ]
 private_deps = ["test_paths", "scenes_fakes", "spec_main", "cppspec"]

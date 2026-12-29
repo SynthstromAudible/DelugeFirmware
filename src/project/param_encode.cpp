@@ -17,8 +17,6 @@
 
 #include "project/param_encode.h"
 
-#include "arp/element_names.h"
-#include "arp/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "plugin/types/set_layout.h"
@@ -31,6 +29,7 @@
 
 import std.compat;
 import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 
@@ -43,9 +42,12 @@ using Member = plugin::SetMember;
 /// @brief The arp lanes a set with no arp writes: a kit arp's starts, which nothing plays.
 const DocParamSet& kit_arp_starts() {
 	static const DocParamSet starts = [] {
-		DocParamSet set{.first = plugin::ParamId{0}, .params = std::vector<DocAutoParam>(arp::kParamCount)};
-		for (std::size_t i = 0; i < arp::kParamCount; ++i) {
-			set_base(set.params[i], kUnownedBaseline, arp::default_value(arp::Owner::KIT, arp::id_at(i)));
+		DocParamSet set{.first = plugin::ParamId{0},
+		                .params = std::vector<DocAutoParam>(note_devices::arp::params::kParamCount)};
+		for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; ++i) {
+			set_base(set.params[i], kUnownedBaseline,
+			         note_devices::arp::params::default_value(note_devices::arp::params::Owner::Kit,
+			                                                  note_devices::arp::params::id_at(i)));
 		}
 		return set;
 	}();
@@ -108,8 +110,8 @@ private:
 	void write_arp(bool rate) {
 		const DocParamSet& lanes = set_->arp ? *set_->arp : kit_arp_starts();
 		const bool with_nodes = how_->with_nodes && set_->arp.has_value();
-		for (const plugin::ParamElementName& row : arp::kElementNames) {
-			if ((row.id == arp::param::kRate) != rate) {
+		for (const plugin::ParamElementName& row : note_devices::arp::params::kElementNames) {
+			if ((row.id == note_devices::arp::params::kRate) != rate) {
 				continue;
 			}
 			if (const DocAutoParam* lane = lanes.find(row.id); lane != nullptr && held(*lane)) {

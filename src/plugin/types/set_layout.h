@@ -31,8 +31,8 @@ namespace deluge::plugin {
 /// `attack`), or where the element's arp lanes or cables go. Only a Param member has a group, a name and an id.
 struct SetMember {
 	/// @brief What the member is: one of the plugin's params, or where the element holds something the plugin does not
-	/// name. The arp's members are the arp's names (arp/element_names.h); a set with no arp writes a kit arp's starts
-	/// there, with no nodes.
+	/// name. The arp's members are the arp's names (deluge.note_devices.arp.params:names); a set with no arp writes a
+	/// kit arp's starts there, with no nodes.
 	enum class Space : uint8_t {
 		Param,   ///< one of the plugin's own params
 		ArpRows, ///< the arp's members but its rate, in the arp's order

@@ -21,7 +21,6 @@
 /// a legacy clipless set rebased over them, a kit's rows over their own; a string that is not version 1 leaves its
 /// param as it was, and a curve memory cannot hold fails the load.
 
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
 #include "instruments/classic/cables.h"
@@ -82,6 +81,8 @@
 #include "support/test_paths.h"
 
 #include "cppspec.hpp"
+
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
@@ -192,7 +193,7 @@ std::vector<std::tuple<int32_t, bool, int64_t>> nodes_of(const project::ParamNod
 
 /// The arp's row named @p name, or null.
 const plugin::ParamInfo* arp_param(std::string_view name) {
-	for (const deluge::arp::Param& row : deluge::arp::kParams) {
+	for (const deluge::note_devices::arp::params::Param& row : deluge::note_devices::arp::params::kParams) {
 		if (row.info.file_name == name) {
 			return &row.info;
 		}

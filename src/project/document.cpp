@@ -16,7 +16,6 @@
  */
 
 #include "project/document.h"
-#include "arp/params.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
@@ -69,6 +68,7 @@ import deluge.base.text.number_format;
 import deluge.serialization.version;
 import deluge.serialization.schema;
 import deluge.serialization.value;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;
 
@@ -273,7 +273,7 @@ DocParamManager read_set(const Value& element, const ParamRead& read, ParamsRead
 /// A sound's set read as @p params reads it, to @p up_to: the instrument's params, its arp, its cables.
 ParamRead sound_read(int32_t up_to, const ParamsRead& params) {
 	return {.naming = naming_of("sound", *params.plugins),
-	        .arp = arp::Owner::SOUND,
+	        .arp = note_devices::arp::params::Owner::Sound,
 	        .up_to = up_to,
 	        .plugins = params.plugins};
 }
@@ -308,7 +308,7 @@ void read_output_params(const NamedChild& output, uint32_t id, Document& documen
 	else if (output.name == "kit" || output.name == "audioTrack") {
 		const bool kit = output.name == "kit";
 		const ParamRead read{.naming = naming_of(output.name, *params.plugins),
-		                     .arp = kit ? std::optional{arp::Owner::KIT} : std::nullopt,
+		                     .arp = kit ? std::optional{note_devices::arp::params::Owner::Kit} : std::nullopt,
 		                     .up_to = kMaxSequenceLength,
 		                     .plugins = params.plugins};
 		if (defaults != nullptr) {
@@ -615,17 +615,18 @@ std::string_view output_element(const SongDocument& document, uint32_t track) {
 
 /// An arp set as a MIDI or CV clip's, or a MIDI or gate kit row's, plays it: each lane at the word @p record holds
 /// for it, else at its start for @p owner.
-DocParamManager arp_set(arp::Owner owner, const std::optional<ArpRecord>& record, const ParamsRead& params) {
+DocParamManager arp_set(note_devices::arp::params::Owner owner, const std::optional<ArpRecord>& record,
+                        const ParamsRead& params) {
 	DocParamManager store =
 	    new_store(ParamRead{.naming = nullptr, .arp = owner, .up_to = 0, .plugins = params.plugins});
 	if (!record || !store.arp) {
 		return store;
 	}
-	for (const arp::Param& row : arp::kParams) {
+	for (const note_devices::arp::params::Param& row : note_devices::arp::params::kParams) {
 		const std::optional<int32_t> field =
 		    host_value(*record, std::string{"arpeggiator/"} + std::string{row.setting_name});
 		if (DocAutoParam* lane = store.arp->find(row.info.id); field && lane != nullptr) {
-			set_base(*lane, kUnownedBaseline, arp::word_of_field(row.info.id, *field));
+			set_base(*lane, kUnownedBaseline, note_devices::arp::params::word_of_field(row.info.id, *field));
 		}
 	}
 	return store;
@@ -655,8 +656,9 @@ void read_row_params(const Value& rows, uint32_t kit, uint32_t clip, const DocCl
 		}
 		played.push_back(drum);
 		if (found->second.identity->drum_type != DrumType::SOUND) {
-			document.backed_params.put(BackedParamKey{.owner = OwnerId::drum(drum), .clip_id = clip},
-			                           arp_set(arp::Owner::ROW, found->second.arp.value(), params));
+			document.backed_params.put(
+			    BackedParamKey{.owner = OwnerId::drum(drum), .clip_id = clip},
+			    arp_set(note_devices::arp::params::Owner::Row, found->second.arp.value(), params));
 			continue;
 		}
 		const Value* sound_params = row->find("soundParams");
@@ -698,7 +700,7 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 	else if (element == "kit") {
 		if (const Value* own = clip.find("kitParams")) {
 			const ParamRead read{.naming = naming_of("kit", *params.plugins),
-			                     .arp = arp::Owner::KIT,
+			                     .arp = note_devices::arp::params::Owner::Kit,
 			                     .up_to = up_to,
 			                     .plugins = params.plugins};
 			document.backed_params.put(key, read_set(*own, read, params));
@@ -709,10 +711,11 @@ void read_clip_params(const Value& clip, const SongDocument::ClipEntry& entry, c
 	}
 	else if (element == "cvChannel") {
 		// A CV clip holds its arp's set alone
-		document.clip_params.put(entry.id, arp_set(arp::Owner::CLIP, record.fields.values.arp, params));
+		document.clip_params.put(entry.id,
+		                         arp_set(note_devices::arp::params::Owner::Clip, record.fields.values.arp, params));
 	}
 	else if (is_midi_output(element)) {
-		DocParamManager store = arp_set(arp::Owner::CLIP, record.fields.values.arp, params);
+		DocParamManager store = arp_set(note_devices::arp::params::Owner::Clip, record.fields.values.arp, params);
 		if (const Value* own = clip.find("midiParams")) {
 			params.note(decode_midi_params(*own, context.firmware, up_to, record.fields.loop_length, store));
 		}

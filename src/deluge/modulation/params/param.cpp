@@ -16,13 +16,13 @@
  */
 
 #include "modulation/params/param.h"
-#include "arp/params.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
 #include "util/misc.h"
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::modulation::params {
 
@@ -31,7 +31,9 @@ const plugin::ParamInfo* paramInfoFor(Kind kind, int32_t paramId) {
 		return nullptr;
 	}
 	if (kind == Kind::Arp) {
-		return static_cast<std::size_t>(paramId) < arp::kParamCount ? &arp::kParams[paramId].info : nullptr;
+		return static_cast<std::size_t>(paramId) < note_devices::arp::params::kParamCount
+		           ? &note_devices::arp::params::kParams[paramId].info
+				   : nullptr;
 	}
 	return instruments::classic::param_row_at(kind, static_cast<uint32_t>(paramId));
 }
@@ -46,7 +48,8 @@ bool isParamBipolar(Kind kind, int32_t paramID) {
 }
 
 bool isParamArpRhythm(Kind kind, int32_t paramID) {
-	return kind == Kind::Arp && paramID >= 0 && arp::is_rhythm(arp::id_at(static_cast<std::size_t>(paramID)));
+	return kind == Kind::Arp && paramID >= 0
+	       && note_devices::arp::params::is_rhythm(note_devices::arp::params::id_at(static_cast<std::size_t>(paramID)));
 }
 
 bool isParamStutter(Kind kind, int32_t paramID) {

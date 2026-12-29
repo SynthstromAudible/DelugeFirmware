@@ -189,8 +189,9 @@ void Drum::expressionEventPossiblyToRecord(ModelStackWithTimelineCounter* modelS
 			goto justSend;
 		}
 
-		bool success = noteRow->recordPolyphonicExpressionEvent(
-		    modelStackWithNoteRow, combinedValue, expressionDimension, true, deluge::control::midi_while_recording());
+		bool success =
+		    noteRow->recordPolyphonicExpressionEvent(modelStackWithNoteRow, combinedValue, expressionDimension, true,
+			                                         deluge::host::midi::control::midi_while_recording());
 		if (!success) {
 			goto justSend;
 		}

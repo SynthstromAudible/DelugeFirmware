@@ -16,7 +16,6 @@
  */
 
 #include "storage/storage_manager.h"
-#include "arp/params.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "io/file.hpp"
@@ -57,6 +56,7 @@ import std.compat;
 #include <string.h>
 
 import deluge.serialization.version;
+import deluge.note_devices.arp.params;
 
 using namespace deluge::log::literals;
 using deluge::storage::storage_log;
@@ -512,7 +512,7 @@ paramManagerSetupError:
 		// Kit
 		else {
 			if (paramManager) {
-				error = paramManager->setupUnpatched(deluge::arp::Owner::KIT);
+				error = paramManager->setupUnpatched(deluge::note_devices::arp::params::Owner::Kit);
 				if (error != Error::NONE) {
 					goto paramManagerSetupError;
 				}

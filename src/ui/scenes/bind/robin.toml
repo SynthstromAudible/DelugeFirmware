@@ -9,7 +9,7 @@ deps = [
     "controls",
     "instruments_classic",
     "host_chains",
-    "arp",
+    "note_devices_arp",
     "views_waveform",
     "midi",
     "contract",

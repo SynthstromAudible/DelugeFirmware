@@ -3,7 +3,6 @@
 ///        the target's entry onto the engine field that plays it (a learned knob plays from the table, through the
 ///        mapping index); a target whose owner the song does not hold is refused with the table as it was.
 
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
@@ -43,6 +42,8 @@
 #include "cppspec.hpp"
 
 #include "support/spec_main.h"
+
+import deluge.host.midi.control;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -309,7 +310,7 @@ describe mapping_edit("LearnMapping", $ {
 		const auto sectionHits = [&] {
 			int32_t hits = 0;
 			deluge::midi::mappingIndex().forEachCommand(deluge::test::group_of(MIDIDeviceManager::upstreamUSBMIDICable1),
-			                                            deluge::control::Control{.kind = deluge::control::ControlKind::Note,
+			                                            deluge::host::midi::control::Control{.kind = deluge::host::midi::control::ControlKind::Note,
 			                                                                     .channel = 2,
 			                                                                     .zone = std::nullopt,
 			                                                                     .number = 50},
