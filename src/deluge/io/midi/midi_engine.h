@@ -162,8 +162,8 @@ public:
 	/// The play-timeline stamp MIDI sent from now on goes out at (see libdeluge/timed_output.h). The render sets it to
 	/// where it is in its window; between renders it is the end of the last window. CV and gates have their own,
 	/// AudioEngine::cvGateStamp().
-	void setOutputStamp(uint32_t stamp) { outputStamp_ = stamp; }
-	[[nodiscard]] uint32_t outputStamp() const { return outputStamp_; }
+	void setOutputStamp(uint32_t stamp) { outputStamp_.store(stamp, std::memory_order_relaxed); }
+	[[nodiscard]] uint32_t outputStamp() const { return outputStamp_.load(std::memory_order_relaxed); }
 
 	// If bit "16" (actually bit 4) is 1, this is a program change. (Wait, still?)
 	LearnedMIDI globalMIDICommands[kNumGlobalMIDICommands]{};
@@ -205,7 +205,9 @@ private:
 	/// Top of the event stack. If this is equal to eventStack_.begin(), the stack is empty.
 	EventStackStorage::iterator eventStackTop_{};
 
-	uint32_t outputStamp_{DELUGE_STAMP_NOW}; ///< See setOutputStamp()
+	/// See setOutputStamp(). The render sets it at each window while the interaction tier's sends read it: one word
+	/// whose newest value is its meaning, so relaxed.
+	std::atomic<uint32_t> outputStamp_{DELUGE_STAMP_NOW};
 };
 
 /// @brief Whether the USB stack is open; `MidiEngine::checkIncomingUsbMidi` reads USB-MIDI only while it is.
