@@ -240,14 +240,14 @@ def device_cxx_env(root: Path, config: str, runtimes: str) -> dict[str, str]:
 def stage_artifacts(root: Path, config: str) -> int:
     """Copy the cargo-linked ELF into build/<config>/ and derive .hex/.nmdump.
 
-    cargo owns the real output path (the workspace's target/<triple>/<profile>/deluge-rust), but
+    cargo owns the real output path (<target dir>/<triple>/<profile>/deluge-rust), but
     dbt sizediff and the VS Code launch configs expect the
     build/<Config>/deluge.* layout. Staging keeps that contract without
     teaching every consumer about cargo's directory scheme.
     """
     profile = "release" if config in CARGO_RELEASE_CONFIGS else "debug"
     triple = Path(RUST_TARGET).stem  # armv7a-deluge-eabihf
-    src_elf = root / "target" / triple / profile / "deluge-rust"
+    src_elf = util.cargo_target_dir(root, os.environ) / triple / profile / "deluge-rust"
     if not src_elf.is_file():
         print(f"stage: no ELF at {src_elf}", file=sys.stderr)
         return 1

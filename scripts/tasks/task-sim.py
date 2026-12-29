@@ -20,8 +20,8 @@ import util
 test_builds = importlib.import_module("test_builds")
 
 RUST_BSP_DIR = Path("src/platform/device")
-# The device crate, built from the root workspace into its target dir.
-BINARY = Path("target") / "release" / "deluge-rust"
+# The device crate, built from the root workspace into its target dir (util.cargo_target_dir).
+BINARY = Path("release") / "deluge-rust"
 
 
 def argparser():
@@ -135,7 +135,7 @@ def main():
         rc = build(root)
         if rc != 0:
             return rc
-    binary = root / BINARY
+    binary = util.cargo_target_dir(root, os.environ) / BINARY
     if not binary.is_file():
         util.note(f"ERROR: the emulator is not built at {binary}. Drop --no-build.")
         return 1

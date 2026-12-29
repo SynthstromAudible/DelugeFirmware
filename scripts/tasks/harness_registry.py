@@ -116,6 +116,9 @@ LOCAL_ONLY = frozenset(
         "content-card",
         "rig",
         "deluge-usb",
+        # The test jobs run with DBT_NOENV and fetch no device toolchain: a test that builds the device image
+        # (device-image) is a local merge's check; CI's firmware job builds the image it ships.
+        "dbt-toolchain",
     }
 )
 
