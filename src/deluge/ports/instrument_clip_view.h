@@ -34,7 +34,6 @@ namespace deluge::storage {
 struct AcquireResult;
 }
 class InstrumentClip;
-class InstrumentClipMinder;
 
 /// @name The view itself
 /// @{
@@ -93,6 +92,4 @@ bool instrumentClipOpenNoteRowEditor(bool play_direction);
 /// @return Whether they were drawn.
 bool instrumentClipRenderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
                                  uint8_t occupancy[][kDisplayWidth + kSideBarWidth]);
-/// @brief The clip screen's minder, whose `InstrumentClipMinder::` members the shared code calls on the view.
-[[nodiscard]] InstrumentClipMinder& instrumentClipMinder();
 /// @}

@@ -7,7 +7,6 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/audition_holds.h"
 #include "model/instrument/kit.h"
@@ -23,6 +22,7 @@
 #include "ports/audition_voices.h"
 #include "ports/automation_view.h"
 #include "ports/board.h"
+#include "ports/clip_output.h"
 #include "ports/drum_selection.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/note_edit_seam.h"
@@ -175,11 +175,7 @@ public:
 		}
 	}
 
-	bool make_active(project::ClipAddress /*clip*/) override {
-		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
-		return InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(
-		    setupModelStackWithSong(memory, currentSong));
-	}
+	bool make_active(project::ClipAddress /*clip*/) override { return deluge::ports::make_current_clip_active(); }
 
 	[[nodiscard]] bind::AuditionTarget target(project::ClipAddress address, uint8_t y, bool active) const override {
 		::InstrumentClip* clip = clip_of(address);

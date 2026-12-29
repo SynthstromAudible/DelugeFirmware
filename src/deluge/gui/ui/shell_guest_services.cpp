@@ -27,7 +27,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/song_menus.h"
 #include "hid/button.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/param_names.h"
@@ -497,10 +496,15 @@ std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool 
 	if (on && engine) {
 		return ActionResult::DEALT_WITH;
 	}
-	const ActionResult result = instrumentClipMinder().InstrumentClipMinder::buttonAction(b, on);
-	menu.set_clip_affect_entire(static_cast<const InstrumentClip*>(clip)->affectEntire);
+	// A kit clip's affect-entire flips on a press from nothing held; the knobs then point at what it now affects.
+	auto* const instrument_clip = static_cast<InstrumentClip*>(getCurrentClip());
+	if (on && deluge::ports::view::none_held() && instrument_clip->output->type == OutputType::KIT) {
+		instrument_clip->affectEntire = !instrument_clip->affectEntire;
+		deluge::ports::focus_knobs_on(instrument_clip);
+	}
+	menu.set_clip_affect_entire(instrument_clip->affectEntire);
 	shellHostUI.refreshRootFacts();
-	return result;
+	return ActionResult::DEALT_WITH;
 }
 
 void readSoundMenuValueAgain() {

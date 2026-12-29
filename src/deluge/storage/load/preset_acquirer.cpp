@@ -42,7 +42,7 @@ deluge::base::notify::Replacement replacementOf(deluge::storage::PresetConsumer 
 	case PresetConsumer::ArrangerChangeType:
 	case PresetConsumer::SessionChangeType:
 	case PresetConsumer::SessionRowsChangeType:
-	case PresetConsumer::ViewChangeTypeMinder:
+	case PresetConsumer::ClipChangeType:
 	case PresetConsumer::KeyboardChangeType:
 		return Replacement::TypeChange;
 	case PresetConsumer::ArrangerNavigate:
@@ -101,7 +101,7 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		         .availability = Availability::INSTRUMENT_UNUSED,
 		         .dirPath = getInstrumentFolder(request.outputType)};
 		return true;
-	case PresetConsumer::ViewChangeTypeMinder:
+	case PresetConsumer::ClipChangeType:
 	case PresetConsumer::SessionRowsChangeType:
 	case PresetConsumer::KeyboardChangeType: {
 		alignas(ModelStackWithAutoParam) char modelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -161,10 +161,8 @@ bool PresetAcquirer::begin(const deluge::storage::PresetRequest& request, deluge
 		         .availability = Availability::INSTRUMENT_UNUSED,
 		         .dirPath = getInstrumentFolder(request.outputType)};
 		return true;
-	case PresetConsumer::MinderNewInstrument:
-	case PresetConsumer::ViewNewInstrument:
 	case PresetConsumer::KeyboardNewInstrument:
-		// InstrumentClipMinder::createNewInstrument(): a new blank Instrument, under a slot name no preset has.
+		// `ports::create_new_instrument`: a new blank Instrument, under a slot name no preset has.
 		*walk = {.walk = AcquireWalk::UnusedSlot,
 		         .outputType = request.outputType,
 		         .dirPath = getInstrumentFolder(request.outputType)};
@@ -199,12 +197,10 @@ void PresetAcquirer::runFollowUp(const deluge::storage::PresetRequest& request,
 	case PresetConsumer::ArrangerNewInstrument:
 	case PresetConsumer::ArrangerChangeType:
 	case PresetConsumer::ArrangerNavigate:
-	case PresetConsumer::MinderNewInstrument:
-	case PresetConsumer::ViewNewInstrument:
 	case PresetConsumer::KeyboardNewInstrument:
 		(void)run_follow_up(request, acquired);
 		break;
-	case PresetConsumer::ViewChangeTypeMinder:
+	case PresetConsumer::ClipChangeType:
 	case PresetConsumer::SessionRowsChangeType:
 	case PresetConsumer::KeyboardChangeType:
 		// The completion change_output_type's MIDI/CV arm runs too, so each caller's tail runs from one place.

@@ -155,8 +155,8 @@ UI_STACK_CALLS = (
 #   no-arguments free function and names no port type, and leaving it in scope is what keeps that
 #   true.
 # * `gui/ui/menu_entry.cpp` -- `openMenu`, the one door the fourteen entry points use.
-#   Its DECLARATION (`util/menu_entry.h`) is likewise not excluded, and must stay includable
-#   from `model/clip/instrument_clip_minder.cpp`, which is why it names no port type.
+#   Its DECLARATION (`util/menu_entry.h`) is likewise not excluded, and names no port type, so
+#   any port may include it.
 LEGACY_PORT_SEAMS = (
     "src/deluge/deluge.cpp",
     "src/deluge/gui/ui/shell_host_ui.h",
@@ -371,7 +371,6 @@ RULES = [
     ),
     (
         # No count in the baseline: a hit anywhere in NON_UI fails. `model-calls-ui` is the same for every file but
-        # `instrument_clip_minder.cpp` (the clip screen's own minder, which moves with the clip screens) and
         # `playback_handler.cpp`'s `setLedStates` (the transport LEDs the legacy panel and the MIDI learn flow still
         # read back).
         "model-calls-display",
@@ -386,7 +385,7 @@ RULES = [
         # something raises an outcome (`ViewFollowUp` for a step on a view); one that needs a UI fact is handed it by
         # the UI.
         "engines-no-view-names",
-        (NON_UI, "src/deluge/model/clip/instrument_clip_minder.{h,cpp}"),
+        NON_UI,
         "symbol",
         (
             r"\b(UI_MODE_\w+|isUIModeWithinRange\(|isNoUIModeActive\(|enterUIMode\(|exitUIMode\(|"

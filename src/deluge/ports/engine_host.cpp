@@ -22,7 +22,6 @@
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
@@ -33,6 +32,7 @@
 #include "playback/playback_handler.h"
 #include "ports/arranger_root.h"
 #include "ports/automation_view.h"
+#include "ports/clip_output.h"
 #include "ports/host_lister.h"
 #include "ports/indicators.h"
 #include "ports/instrument_clip_view.h"
@@ -257,20 +257,11 @@ void installPresetFollowUps() {
 	set_follow_up(PresetConsumer::ArrangerNavigate, [](const PresetRequest& request, const AcquireResult& acquired) {
 		complete_track_preset(request, acquired);
 	});
-	set_follow_up(PresetConsumer::MinderNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
-		// InstrumentClipMinder::completeNewInstrument() reads only its `clip` parameter and global Song state, never
-		// `this`, so the clip screen's minder runs it whichever view hosts the clip.
-		instrumentClipMinder().InstrumentClipMinder::completeNewInstrument(request.clip, request.outputType,
-		                                                                   request.isDx, acquired);
-	});
-	set_follow_up(PresetConsumer::ViewNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
-		(void)instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
-	});
 	set_follow_up(
 	    PresetConsumer::KeyboardNewInstrument, [](const PresetRequest& request, const AcquireResult& acquired) {
-		    // ViewNewInstrument's tail, plus the layout refresh the keyboard needs, only when the instrument
-		    // was made. The refresh writes the current clip's layout, so it runs only while request.clip is
-		    // still the current one: a clip changed since the dispatch must not take it.
+		    // The clip view's tail, plus the layout refresh the keyboard needs, only when the instrument was made.
+		    // The refresh writes the current clip's layout, so it runs only while request.clip is still the
+		    // current one: a clip changed since the dispatch must not take it.
 		    // A kit swap hands the current clip to a copy: the clip made is the one to compare.
 		    if (InstrumentClip* const made =
 			        instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);

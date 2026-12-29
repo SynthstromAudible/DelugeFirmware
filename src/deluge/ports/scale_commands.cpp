@@ -3,22 +3,40 @@
 
 #include "ports/scale_commands.h"
 
-#include "gui/ui/root_ui.h"
+#include "base/error.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/clip/scale_mode.h"
 #include "model/edits/change_scale.h"
 #include "model/edits/scale_change_request.h"
 #include "model/edits/set_clip_scale_mode.h"
 #include "model/song/song.h"
+#include "ui/scenes/services/clip_notices.h"
 import std.compat;
+import deluge.music.core;
 
 namespace deluge::ports::scale_commands {
 
+namespace {
+int16_t g_kept_root;
+} // namespace
+
 int32_t default_root() {
-	InstrumentClipMinder::defaultRootNote = static_cast<int16_t>(currentSong->project.scale.key.root);
-	return InstrumentClipMinder::defaultRootNote;
+	g_kept_root = static_cast<int16_t>(currentSong->project.scale.key.root);
+	return g_kept_root;
+}
+
+int32_t kept_root() {
+	return g_kept_root;
+}
+
+bool select(music::ScaleChoice scale) {
+	if (edits::change_scale(*currentSong, edits::scale::SetPresetScale{scale}) != Error::NONE) {
+		ui::scenes::services::show_cant_change_scale();
+		return false;
+	}
+	ui::scenes::services::show_scale_name(scale);
+	return true;
 }
 
 bool refused(const InstrumentClip& clip) {

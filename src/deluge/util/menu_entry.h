@@ -32,9 +32,9 @@
 ///
 /// @par Why the header is in `util/` and the implementation in `gui/ui/`
 ///
-/// One caller, `model/clip/instrument_clip_minder.cpp`, sits below the UI, and a header from `gui/ui/` in it would be
-/// an include of the UI from the model. So the declaration lives outside `gui/` and the implementation stays inside
-/// it, `util/notify.h`'s shape: a light header any layer may include, with the UI half in `gui/ui/`. The header
+/// The callers are the host's ports, which include no scene header. So the declaration lives outside `gui/` and the
+/// implementation stays inside it, `util/notify.h`'s shape: a light header any layer may include, with the UI half in
+/// `gui/ui/`. The header
 /// includes only `board_layout.hpp`, `deluge.ui.gfx.color` and `<cstdint>`, and forward-declares `class Clip`; every
 /// `src/ui/scenes` and `gui/` dependency stays in `gui/ui/menu_entry.cpp`.
 ///

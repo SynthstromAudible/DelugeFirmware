@@ -32,17 +32,16 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "base/notify/dirty_set.h"
-#include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
 #include "ports/automation_view.h"
+#include "ports/clip_output.h"
 #include "ports/drum_creator.h"
 #include "ports/host_ports.h"
 #include "ports/note_edit_seam.h"
@@ -72,7 +71,6 @@ using deluge::ui::scenes::instrument_clip::InstrumentClipScene;
 /// The drum creator's browser previews nothing: SHIFT was held as its pad was pressed.
 bool g_quiet_browser = false;
 /// The clip screen's minder.
-PLACE_SDRAM_BSS InstrumentClipMinder g_minder;
 
 using deluge::ui::scenes::timeline::TimelineState;
 
@@ -118,7 +116,7 @@ void instrumentClipNavigationRestored() {
 InstrumentClip* instrumentClipCompleteNewInstrument(InstrumentClip* asked, OutputType newOutputType, bool is_dx,
                                                     const deluge::storage::AcquireResult& acquired) {
 	// A kit on either side swaps the clip for a copy in its place: the drum creator opens on the copy
-	InstrumentClip* const clip = g_minder.createNewInstrument(asked, newOutputType, is_dx, acquired);
+	InstrumentClip* const clip = deluge::ports::create_new_instrument(asked, newOutputType, is_dx, acquired);
 	if (clip == nullptr) {
 		return nullptr;
 	}
@@ -227,8 +225,4 @@ bool instrumentClipRenderSidebar(uint32_t whichRows, Color image[][kDisplayWidth
 		}
 	}
 	return true;
-}
-
-InstrumentClipMinder& instrumentClipMinder() {
-	return g_minder;
 }

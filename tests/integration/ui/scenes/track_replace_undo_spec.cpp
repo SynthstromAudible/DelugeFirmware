@@ -10,7 +10,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/clip_edits.h"
 #include "model/edits/edit.h"
@@ -34,6 +33,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_output.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/lister.h"
 #include "ports/preset_load.h"
@@ -897,7 +897,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		const std::string before = ar::model_digest();
 		const int32_t steps = undo_steps();
 		InstrumentClip* const clip = session_clip_at(0);
-		expect(instrumentClipMinder().createNewInstrument(clip, OutputType::SYNTH, false, {.name = "SYNT099"})).not_().to_equal(static_cast<InstrumentClip*>(nullptr));
+		expect(deluge::ports::create_new_instrument(clip, OutputType::SYNTH, false, {.name = "SYNT099"})).not_().to_equal(static_cast<InstrumentClip*>(nullptr));
 		expect(currentSong->getOutputFromIndex(0)->name).to_equal(std::string{"SYNT099"});
 		expect(undo_steps()).to_equal(steps + 1);
 		expect(undo()).to_be_true();
@@ -910,7 +910,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
 		const std::string before = ar::model_digest();
 		const int32_t steps = undo_steps();
-		expect(instrumentClipMinder().createNewInstrument(session_clip_at(0), OutputType::KIT, false, {.name = "KIT099"})).to_equal(session_clip_at(0));
+		expect(deluge::ports::create_new_instrument(session_clip_at(0), OutputType::KIT, false, {.name = "KIT099"})).to_equal(session_clip_at(0));
 		expect(currentSong->getOutputFromIndex(0)->type).to_equal(OutputType::KIT);
 		expect(session_clip_at(0)->output->type).to_equal(OutputType::KIT);
 		expect(session_clip_at(0)->output->getActiveClip()).to_equal(static_cast<Clip*>(session_clip_at(0))); // the copy
@@ -924,7 +924,7 @@ describe track_replace_undo("a replaced track's state and its undo", ${
 		deluge::ui::scenes::spec::write_load_presets();
 		ar::Rig rig{ar::SongKind::BOOT};
 		seat_root(deluge::ui::scenes::root_kind::kArranger); // an undo step opens only on a root view
-		InstrumentClip* clip = instrumentClipMinder().createNewInstrument(session_clip_at(0), OutputType::SYNTH, false, {.name = "SYNT099"});
+		InstrumentClip* clip = deluge::ports::create_new_instrument(session_clip_at(0), OutputType::SYNTH, false, {.name = "SYNT099"});
 		expect(clip).not_().to_equal(static_cast<InstrumentClip*>(nullptr));
 		Output* const blank = clip->output;
 		const int32_t steps = undo_steps();

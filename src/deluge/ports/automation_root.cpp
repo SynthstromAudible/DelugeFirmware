@@ -26,7 +26,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/edits/cable_model.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_selection.h"

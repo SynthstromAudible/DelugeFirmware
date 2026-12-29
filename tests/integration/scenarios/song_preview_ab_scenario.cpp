@@ -59,9 +59,9 @@
 #include "gui/ui/root_ui.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/file_io.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
+#include "ports/clip_output.h"
 #include "ports/engine_host.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/view.h"
@@ -338,7 +338,7 @@ public:
 	/// above for why this goes through the gesture rather than InstrumentClip::changeOutputType directly.
 	static bool changeOutputType(InstrumentClip* clip, OutputType newOutputType) {
 		return deluge::model::output_swaps::change_output_type(newOutputType, *clip, true,
-		                                                       deluge::storage::PresetConsumer::ViewChangeTypeMinder,
+		                                                       deluge::storage::PresetConsumer::ClipChangeType,
 		                                                       /*from_song_view=*/false);
 	}
 
@@ -348,8 +348,8 @@ public:
 	/// gesture (handleInstrumentChange() -> createNewInstrument()) does -- no clip parameter, to keep
 	/// this a faithful call of the production entry point rather than a reimplementation of it.
 	static bool createNewInstrument(OutputType newOutputType, bool isDx) {
-		(void)instrumentClipMinder().beginNewInstrumentAcquisition(newOutputType, isDx,
-		                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+		(void)deluge::ports::begin_new_instrument(newOutputType, isDx,
+		                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 		return false;
 	}
 
@@ -1840,7 +1840,7 @@ void runAcquireTick() {
 	}
 	case AcquireStep::ViewChangeTypeSynth: {
 		// The Synth/Kit dispatch arm again, this time via changeOutputType() (CV -> SYNTH) rather than
-		// navigate -- proves PresetConsumer::ViewChangeTypeMinder's switch arm (preset_acquirer.cpp)
+		// navigate -- proves PresetConsumer::ClipChangeType's switch arm (preset_acquirer.cpp)
 		// is actually WIRED to deluge::model::output_swaps::complete_change_output_type_for(), asserted by the REAL
 		// outcome below (the clip really becomes SYNTH), not merely a nonzero dispatch count -- a dispatch-count-only
 		// check would pass identically with the switch arm still an empty `break;`.
@@ -1867,7 +1867,7 @@ void runAcquireTick() {
 		}
 		if (typeAfter != OutputType::SYNTH) {
 			g_report.fail("ACQUIRE clip did not actually become SYNTH -- "
-			              "ViewChangeTypeMinder's switch arm may not be wired");
+			              "ClipChangeType's switch arm may not be wired");
 		}
 		g_acquireStep = AcquireStep::SessionChangeTypeCV;
 		break;
@@ -2066,7 +2066,7 @@ void runAcquireTick() {
 		// The shift/FM new-instrument gesture: a DIFFERENT card read from every step above (the slot name's
 		// SlotNameScan, not the Unlaunched search). Deliberately LAST: it
 		// creates a genuinely new "SYNT<N>"-named Instrument and adds
-		// it to the live Song (createNewInstrument() -> currentSong->addOutput()), which earlier steps'
+		// it to the live Song (`ports::create_new_instrument` -> currentSong->addOutput()), which earlier steps'
 		// Unlaunched scans would otherwise pick up as an
 		// in-memory candidate (readFolder() merges card files with live Outputs)
 		// and land on instead of the fixture file they expect -- found by running this step earlier and
@@ -2075,7 +2075,7 @@ void runAcquireTick() {
 		// Reads getCurrentInstrumentClip() fresh, not g_viewClip: SessionNewTrackEnter above holds a
 		// DIFFERENT clip (beginHoldingClipPress() -> currentSong->setCurrentClip()), and this step
 		// means to drive the real gesture on whichever clip is actually current, exactly as
-		// createNewInstrument() itself does -- not to reach past it back to the boot clip. That clip is
+		// the gesture itself does -- not to reach past it back to the boot clip. That clip is
 		// SYNTH (created via SessionNewTrackEnter's own acquisition), so the clip-not-empty guard
 		// (KIT-only) does not apply and this reads the card unconditionally. ViewNewInstrumentCheck
 		// asserts a REAL outcome (the clip's Output actually became a NEW, unused-slot-named
@@ -2093,20 +2093,18 @@ void runAcquireTick() {
 		printf("SP-ACQUIRE view-newinstrument dispatches=%d before=%s after=%s\n", dispatched,
 		       g_acqViewNameBefore.c_str(), nameAfter.c_str());
 		if (dispatched != 1) {
-			g_report.fail("ACQUIRE InstrumentClipView::createNewInstrument()'s dispatch ran %d op(s), "
+			g_report.fail("ACQUIRE the new-instrument gesture's dispatch ran %d op(s), "
 			              "expected 1",
 			              dispatched);
 		}
 		// The real outcome: SlotNameScan names the new instrument from the slot before "SYNT:", which nothing in this
-		// fixture's SYNTHS folder collides with, so a working ViewNewInstrument arm MUST land on a freshly minted
-		// "SYNT"-prefixed name -- proving
-		// InstrumentClipMinder::createNewInstrument() actually ran the card read AND
-		// InstrumentClipView::completeNewInstrument() actually ran the swap, not merely that the op
-		// executed (a dispatch-count-only check would pass identically with the switch arm still an
-		// empty `break;`).
+		// fixture's SYNTHS folder collides with, so a working KeyboardNewInstrument arm MUST land on a freshly minted
+		// "SYNT"-prefixed name -- proving the acquisition ran the card read AND `ports::create_new_instrument` ran
+		// the swap, not merely that the op executed (a dispatch-count-only check would pass identically with the
+		// switch arm still an empty `break;`).
 		if (nameAfter == g_acqViewNameBefore || !nameAfter.starts_with("SYNT")) {
 			g_report.fail("ACQUIRE createNewInstrument did not create a new, unused-slot-named "
-			              "instrument -- ViewNewInstrument's switch arm may not be wired, or "
+			              "instrument -- KeyboardNewInstrument's switch arm may not be wired, or "
 			              "its slot name was never read");
 		}
 		g_acquireStep = AcquireStep::ArrangerAuditionPad;

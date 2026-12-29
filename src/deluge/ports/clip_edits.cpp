@@ -18,7 +18,6 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/clip/scale_mode.h"
 #include "model/drum/drum.h"
 #include "model/edits/change_scale.h"
@@ -42,6 +41,7 @@
 #include "ports/audition_voices.h"
 #include "ports/board.h"
 #include "ports/clip_lookup.h"
+#include "ports/clip_output.h"
 #include "ports/clip_screen.h"
 #include "ports/drum_creator.h"
 #include "ports/drum_selection.h"
@@ -347,23 +347,22 @@ public:
 		       && deluge::edits::change_scale(*currentSong, deluge::edits::scale::CycleScale{}) == Error::NONE;
 	}
 
-	bool set_scale(deluge::music::ScaleChoice scale) override { return instrumentClipMinder().setScale(scale); }
+	bool set_scale(deluge::music::ScaleChoice scale) override { return deluge::ports::scale_commands::select(scale); }
 
 	bool change_device(project::ClipAddress clip, project::TrackKind kind) override {
 		if (instrument_clip_at(clip) == nullptr) {
 			return false;
 		}
-		InstrumentClipMinder& minder = instrumentClipMinder();
 		const auto change = [&](OutputType type) {
 			// SHIFT makes a new instrument rather than changing the clip's, an FM synth with main's MOD7 held too (the
 			// seventh mod button, the board's Mod6). Either completes when the preset acquirer lands it.
 			const bool fm = type == OutputType::SYNTH && deluge::ports::board::held(deluge::ui::shell::ButtonId::Mod6);
 			if (fm || deluge::ports::board::shift()) {
-				(void)minder.beginNewInstrumentAcquisition(type, fm,
-				                                           deluge::storage::PresetConsumer::KeyboardNewInstrument);
+				(void)deluge::ports::begin_new_instrument(type, fm,
+				                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 				return false;
 			}
-			return minder.changeOutputType(type, deluge::storage::PresetConsumer::KeyboardChangeType);
+			return deluge::ports::change_output_type(type, deluge::storage::PresetConsumer::KeyboardChangeType);
 		};
 		switch (kind) {
 		case project::TrackKind::KIT:
@@ -371,9 +370,9 @@ public:
 		case project::TrackKind::SYNTH:
 			return change(OutputType::SYNTH);
 		case project::TrackKind::MIDI_OUT:
-			return minder.changeOutputType(OutputType::MIDI_OUT);
+			return deluge::ports::change_output_type(OutputType::MIDI_OUT);
 		case project::TrackKind::CV:
-			return minder.changeOutputType(OutputType::CV);
+			return deluge::ports::change_output_type(OutputType::CV);
 		case project::TrackKind::AUDIO:
 			return false;
 		}

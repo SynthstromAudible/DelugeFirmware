@@ -23,7 +23,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/non_audio_drum.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/row_stack.h"

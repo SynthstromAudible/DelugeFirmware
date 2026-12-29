@@ -75,7 +75,6 @@ using namespace deluge::site::literals;
 #include "memory/memory_report.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/favourite/favourite_manager.h"
 #include "model/mod_controllable/delay_arena_app.h"
 #include "model/output.h"

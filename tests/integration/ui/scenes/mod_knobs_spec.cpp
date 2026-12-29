@@ -106,7 +106,6 @@
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/edits/set_mod_knob_cc.h"
 #include "model/edits/set_mod_knob_mode.h"
 #include "model/instrument/kit.h"
@@ -122,6 +121,7 @@
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_screen.h"
 #include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -1470,10 +1470,10 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		auto& sink = *deluge::ports::host_ports().controls_sink;
 		expect(sink.midi_cc_select(focus, 1, true)).to_have_value();
 		deluge::ui::scenes::spec::hold(deluge::ui::shell::Gesture::SelectingMidiCc); // as the knobs report the select
-		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
+		expect(deluge::ports::midi_cc_knob()).to_equal(1);
 		// A select already running takes no second press.
 		expect(sink.midi_cc_select(focus, 0, true)).not_().to_have_value();
-		expect(InstrumentClipMinder::editingMIDICCForWhichModKnob).to_equal(1);
+		expect(deluge::ports::midi_cc_knob()).to_equal(1);
 		expect(sink.midi_cc_select(focus, 1, false)).not_().to_have_value();
 		deluge::ui::scenes::spec::let_go(deluge::ui::shell::Gesture::SelectingMidiCc); // the knobs end it on the release
 		// A release with no select running takes nothing.

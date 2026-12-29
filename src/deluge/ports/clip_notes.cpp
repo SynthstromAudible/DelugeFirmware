@@ -9,7 +9,6 @@
 
 #include "definitions_cxx.hpp"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/live_note.h"
 #include "model/instrument/melodic_instrument.h"
@@ -17,6 +16,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_output.h"
 #include "ports/instrument_clip_view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
@@ -83,7 +83,7 @@ public:
 		}
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 		ModelStack* stack = setupModelStackWithSong(memory, currentSong);
-		const bool active_on_instrument = InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(stack);
+		const bool active_on_instrument = deluge::ports::make_current_clip_active();
 		auto& instrument = *static_cast<Instrument*>(clip->output);
 
 		// SESSION alerts if another clip of the same instrument is playing.
@@ -139,8 +139,8 @@ public:
 		ModelStack* stack = setupModelStackWithSong(memory, currentSong);
 		// The pad's clip is the current one while the keyboard shows it; a note ended after the current clip moved on
 		// (`exitAuditionMode` under another clip) ends without making anything active or recording.
-		const bool active_on_instrument = currentSong->getCurrentClip() == clip
-		                                  && InstrumentClipMinder::makeCurrentClipActiveOnInstrumentIfPossible(stack);
+		const bool active_on_instrument =
+		    currentSong->getCurrentClip() == clip && deluge::ports::make_current_clip_active();
 		deluge::model::live_note::melodic_off(*stack->addTimelineCounter(instrument.getActiveClip()),
 		                                      static_cast<MelodicInstrument&>(instrument), note.note, kDefaultLiftValue,
 		                                      active_on_instrument && playbackHandler.shouldRecordNotesNow());

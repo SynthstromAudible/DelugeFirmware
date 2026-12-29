@@ -22,7 +22,6 @@
 #include "definitions_cxx.hpp"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/clear_note_row.h"
 #include "model/edits/edit.h"

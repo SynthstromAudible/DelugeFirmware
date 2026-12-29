@@ -705,7 +705,7 @@ Result AudioClipScene::button_action(const UiEvent& event, const UiContext& ctx)
 	}
 
 	// ---- everything else ----
-	// `ClipMinder::buttonAction` (`model/clip/clip_minder.cpp`) is `return NOT_DEALT_WITH;`
+	// `ClipMinder::buttonAction` (`origin/main:src/deluge/model/clip/clip_minder.cpp`) is `return NOT_DEALT_WITH;`
 	// and nothing else, so this reduces to `ClipView::buttonAction` -> (no override) ->
 	// `TimelineView::buttonAction`, whose only remaining arm is TRIPLETS.
 	if (b == ButtonId::Triplets && on) {

@@ -83,8 +83,8 @@ public:
 	}
 
 	void keyboard_focus() override {
-		// `InstrumentClipMinder::focusRegained`'s statements on the shared state; the KEYBOARD and minder LEDs, and
-		// the layout made valid for the clip, are the scene's.
+		// The knobs on the clip, and transpose's scale mode left when idle; the LEDs and the layout made valid for the
+		// clip are the scene's.
 		focus_knobs_on(getCurrentInstrumentClip());
 		gui::ui::exit_midi_transpose_scale_mode_if_idle();
 	}

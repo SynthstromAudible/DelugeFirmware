@@ -13,7 +13,7 @@
 #
 # Boot lands in `InstrumentClipView`, not the session view -- `boot.state` shows `led Clip on`
 # and `led Synth on`, and a `SoundEditor::setup` breakpoint on the SELECT press below stops with
-# `InstrumentClipMinder::buttonAction` one frame up (`model/clip/instrument_clip_minder.cpp`: its select-encoder arm
+# `InstrumentClipMinder::buttonAction` one frame up (`origin/main:src/deluge/model/clip/instrument_clip_minder.cpp`: its select-encoder arm
 # gates on `currentUIMode == UI_MODE_NONE` and calls `openMenu`). That is **site 6** of the
 # fourteen in `gui/ui/menu_entry.cpp`'s table, the site whose root is `soundEditorRootMenu` /
 # `MenuContext::Root::Sound`.

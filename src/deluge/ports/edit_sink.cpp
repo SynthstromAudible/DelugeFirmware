@@ -13,7 +13,6 @@
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/control_layer.h"
 #include "model/control_write.h"
 #include "model/drum/drum.h"
@@ -58,6 +57,7 @@
 #include "plugin/types/sync.h"
 #include "ports/automation_view.h"
 #include "ports/cc_names.h"
+#include "ports/clip_screen.h"
 #include "ports/control_facts.h"
 #include "ports/error_code.h"
 #include "ports/performance_root.h"
@@ -748,7 +748,7 @@ HostEditSink::midi_cc_select(const deluge::ui::controls::KnobFocus& focus, int32
 		const std::optional<bridge::LaneTarget> found = bridge::lane_following_take(*currentSong, *lane);
 		automated = found && found->auto_param != nullptr && !bridge::doc_of(*found)->nodes().empty();
 	}
-	InstrumentClipMinder::editingMIDICCForWhichModKnob = static_cast<uint8_t>(knob);
+	set_midi_cc_knob(static_cast<uint8_t>(knob));
 	// The CC as the current MIDI output's device names it, as a MIDI track's own CC names read
 	etl::string<30> name;
 	auto* const instrument = static_cast<MIDIInstrument*>(getCurrentOutput());

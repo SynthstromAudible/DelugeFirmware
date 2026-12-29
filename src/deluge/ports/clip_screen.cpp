@@ -1,7 +1,6 @@
 /// @file
-/// @brief The host's `ClipScreen`: the bodies of an instrument clip screen's arms, moved here from
-///        `InstrumentClipMinder::buttonAction` and `selectEncoderAction`, which call them too, so the keyboard scene
-///        and the legacy clip screens run one copy.
+/// @brief The host's `ClipScreen`: the bodies of an instrument clip screen's arms, and the mod knob whose MIDI CC
+///        the select encoder changes.
 
 #include "ports/clip_screen.h"
 #include "ports/cc_names.h"
@@ -14,12 +13,10 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/song_menus.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/edits/clear_clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/edits/edit.h"
@@ -60,6 +57,9 @@ using deluge::storage::load::instrumentLoad;
 namespace deluge::ports {
 
 namespace {
+
+/// The mod knob whose MIDI CC the select encoder changes (`set_midi_cc_knob`).
+uint8_t g_midi_cc_knob;
 
 static_assert(static_cast<uint8_t>(deluge::ui::scenes::bind::PatternPaste::NoOverwrite)
               == static_cast<uint8_t>(deluge::gui::ui::PatternPaste::NoOverwrite));
@@ -188,11 +188,11 @@ public:
 	}
 
 	MidiCcTurn turn_midi_cc(int8_t offset, bool select_held) override {
-		if (InstrumentClipMinder::editingMIDICCForWhichModKnob >= kNumPhysicalModKnobs) {
+		if (g_midi_cc_knob >= kNumPhysicalModKnobs) {
 			return std::nullopt;
 		}
 		auto* instrument = static_cast<MIDIInstrument*>(getCurrentOutput());
-		const uint8_t knob = InstrumentClipMinder::editingMIDICCForWhichModKnob;
+		const uint8_t knob = g_midi_cc_knob;
 		int32_t new_cc = 0;
 		if (!select_held) {
 			new_cc = instrument->changeControlNumberForModKnob(offset, knob, instrument->modKnobMode);
@@ -262,6 +262,14 @@ void redraw_clip_grid(uint32_t main_rows, uint32_t side_rows) {
 	if (side_rows != 0) {
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}
+}
+
+void set_midi_cc_knob(uint8_t knob) {
+	g_midi_cc_knob = knob;
+}
+
+uint8_t midi_cc_knob() {
+	return g_midi_cc_knob;
 }
 
 } // namespace deluge::ports

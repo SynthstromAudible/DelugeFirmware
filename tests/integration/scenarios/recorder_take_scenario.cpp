@@ -49,13 +49,13 @@
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/instrument.h"
 #include "model/output.h"
 #include "model/sample/sample.h"
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_output.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/take_actions.h"
 #include "processing/engines/audio_engine.h"
@@ -466,8 +466,8 @@ void stepRefuseStart() {
 		g_stage = Stage::Report;
 		return;
 	}
-	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
-	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+	(void)deluge::ports::begin_new_instrument(OutputType::SYNTH, false,
+	                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 	const bool loading = deluge::storage::load::instrumentLoad.inFlight();
 	// An undo-log entry the refusal must leave alone: the recorder's other opens wipe the log.
 	if (actionLogger.firstAction[BEFORE] == nullptr) {
@@ -601,8 +601,8 @@ void stepReplacedRun() {
 	static_cast<Instrument*>(g_outputBefore)->editedByUser = true;
 	deluge::storage::AcquireResult acquired;
 	acquired.name = "SYNT999";
-	(void)instrumentClipMinder().createNewInstrument(static_cast<InstrumentClip*>(g_clip), OutputType::SYNTH, false,
-	                                                 acquired);
+	(void)deluge::ports::create_new_instrument(static_cast<InstrumentClip*>(g_clip), OutputType::SYNTH, false,
+	                                           acquired);
 	if (guestTop(kRecorderSceneKind)) {
 		pressBack();
 	}

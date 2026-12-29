@@ -3,7 +3,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -15,6 +14,7 @@
 #include "ports/clip_facts.h"
 #include "ports/keyboard_root.h"
 #include "ports/note_edit_seam.h"
+#include "ports/scale_commands.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/keyboard_state.h"
@@ -79,7 +79,7 @@ deluge::ui::scenes::bind::ClipSidebarFact sidebar_of(InstrumentClip& clip) {
 		    .colour =
 		        pad_colour(clip.getMainColourFromY(pitch, row != nullptr ? row->getColourOffset(&clip) : int8_t{0})),
 		    .root_note = !kit && deluge::music::same_pitch_class(pitch, key.root),
-		    .default_root = !kit && deluge::music::same_pitch_class(pitch, InstrumentClipMinder::defaultRootNote),
+		    .default_root = !kit && deluge::music::same_pitch_class(pitch, scale_commands::kept_root()),
 		    .selected_drum = kit && drum != nullptr && drum == selected,
 		    .mute_learned = drum != nullptr && drum->muteMIDICommand.containsSomething(),
 		    .mute_learn_held = held.kind == LearnKind::NOTEROW_MUTE && drum_id.has_value()

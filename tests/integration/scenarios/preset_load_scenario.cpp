@@ -64,7 +64,6 @@
 #include "model/clip/clip.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/edits/setting_edit.h"
 #include "model/instrument/instrument.h"
@@ -74,6 +73,7 @@
 #include "model/output.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
+#include "ports/clip_output.h"
 #include "ports/clip_screen.h"
 #include "ports/host_lister.h"
 #include "ports/instance_lookup.h"
@@ -1936,8 +1936,8 @@ bool actAcquire() {
 		}
 		// shift+SYNTH on the clip view.
 		markSlotScan();
-		(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
-		                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+		(void)deluge::ports::begin_new_instrument(OutputType::SYNTH, false,
+		                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 		return true;
 	case Leg::AqChange:
 		if (!focusClip(g_aqClip)) {
@@ -2208,8 +2208,8 @@ bool actAcquire() {
 		g_aqNameBefore = g_aqClip->output->name;
 		deluge_file_directory_set_latency_ms(kStallHoldMs);
 		markSlotScan();
-		(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
-		                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+		(void)deluge::ports::begin_new_instrument(OutputType::SYNTH, false,
+		                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 		return true;
 	}
 	default:

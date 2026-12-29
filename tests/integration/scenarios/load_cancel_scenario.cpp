@@ -56,12 +56,12 @@
 #include "libdeluge/file_bytes.h" // deluge_file_bytes_set_latency_ms
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
-#include "model/clip/instrument_clip_minder.h"
 #include "model/drum/drum.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
 #include "model/output.h"
 #include "model/song/song.h"
+#include "ports/clip_output.h"
 #include "ports/instrument_clip_view.h"
 #include "scenarios/preset_fixture_loader.h"
 #include "storage/audio/audio_file.h"
@@ -662,8 +662,8 @@ void stepRefusedStart() {
 	change_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 	deluge::ui::scenes::spec::stage({});
 	mark();
-	(void)instrumentClipMinder().beginNewInstrumentAcquisition(OutputType::SYNTH, false,
-	                                                           deluge::storage::PresetConsumer::ViewNewInstrument);
+	(void)deluge::ports::begin_new_instrument(OutputType::SYNTH, false,
+	                                          deluge::storage::PresetConsumer::KeyboardNewInstrument);
 	const LoadTicket ticket = instrumentLoad.currentTicket();
 	const CancelResult result = instrumentLoad.cancel(ticket);
 	const bool stillInFlight =

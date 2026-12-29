@@ -1,10 +1,11 @@
 #pragma once
 
 /// @file
-/// @brief SCALE's commands on an instrument clip: the model's Edits with the device hooks they tell. Nothing is shown:
-///        the scenes show what each did, and the legacy view's members keep their own display lines.
+/// @brief SCALE's commands on an instrument clip: the model's Edits with the device hooks they tell. Only `select`
+///        shows anything (the scale's name); the scenes show what the others did.
 
 import std.compat;
+import deluge.music.core;
 
 class InstrumentClip;
 class Song;
@@ -13,6 +14,13 @@ namespace deluge::ports::scale_commands {
 
 /// @brief The root a default entry takes, the song's key root, kept where the SCALE button's flash reads it.
 int32_t default_root();
+
+/// @return The root `default_root` last kept, which the SCALE button's flash shows.
+[[nodiscard]] int32_t kept_root();
+
+/// @brief The song's scale set to @p scale, its name in a popup, or a popup that it cannot be.
+/// @return Whether the scale changed.
+bool select(music::ScaleChoice scale);
 
 /// @brief Whether @p clip refuses scale mode (a MIDI clip on the transpose channel under chromatic control).
 [[nodiscard]] bool refused(const InstrumentClip& clip);

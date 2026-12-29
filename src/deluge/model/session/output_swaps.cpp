@@ -420,7 +420,7 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	using storage::PresetConsumer;
 	// No default: a consumer added later fails to build until it is routed here.
 	switch (consumer) {
-	case PresetConsumer::ViewChangeTypeMinder: {
+	case PresetConsumer::ClipChangeType: {
 		// The clip screen's minder reached directly: its LEDs only, which the views declare from what is current.
 		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		if (success) {
@@ -456,8 +456,6 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	case PresetConsumer::SessionNewTrackClone:
 	case PresetConsumer::ViewNavigateClipPreset:
 	case PresetConsumer::BlankSongPreset:
-	case PresetConsumer::MinderNewInstrument:
-	case PresetConsumer::ViewNewInstrument:
 	case PresetConsumer::KeyboardNewInstrument:
 		// Not a type change's consumer: the swap alone, with no tail.
 		return complete_change_output_type(type, clip, do_blink, from_song_view, acquired);

@@ -443,15 +443,12 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/clip/clip.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/clip/clip.h" = "all"
 "src/deluge/model/clip/clip_array.h" = "all"
-"src/deluge/model/clip/clip_minder.h" = "all"
 "src/deluge/model/clip/clip_reconciler.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/clip/clip_reconciler.h" = "all"
 "src/deluge/model/clip/clip_writes.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/clip/clip_writes.h" = "all"
 "src/deluge/model/clip/instrument_clip.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/clip/instrument_clip.h" = "all"
-"src/deluge/model/clip/instrument_clip_minder.cpp" = "all"
-"src/deluge/model/clip/instrument_clip_minder.h" = "all"
 "src/deluge/model/clip/keyboard_columns_file.cpp" = ["clip-clone-roundtrip", "clip-lifetime", "document-save-channel", "drum-rebuild", "edit-substrate", "edit-undo-redo", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "main-keys", "model-decode-diff", "param-record-diff", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "scale-change", "serializer-check", "song-edit-roundtrip", "song-load-channel", "song-roundtrip", "song-save-channel", "song-settings", "startup-failsafe", "ui-scenes-spec", "upgrade-differential", "upgrade-differential-corpus", "upgrade-layered"]
 "src/deluge/model/clip/keyboard_columns_file.h" = { except = ["corpus-guard"] }
 "src/deluge/model/clip/new_colour.cpp" = ["audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-undo-redo", "playhead-moves", "preset-load", "sample-claim", "sample-load-tree", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
