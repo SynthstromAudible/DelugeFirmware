@@ -3211,6 +3211,7 @@ paths = ["CMakeLists.txt", "src/CMakeLists.txt", "src/deluge/CMakeLists.txt", "C
          "rust-toolchain.toml", "cmake/**", ".cargo/**", ".config/**", "toolchain/**", "lib/**", "third_party/**",
          "Makefile",
          "scripts/toolchain/**", "scripts/cmake/**", "scripts/tasks/task-test.py", "scripts/tasks/harness_registry.py",
-         "scripts/tasks/test_builds.py", "scripts/tasks/test_selection.py", "tests/registry.toml",
+         "scripts/tasks/test_builds.py", "scripts/tasks/configure_tree.py", "scripts/tasks/build_closure.py",
+         "scripts/tasks/test_selection.py", "tests/registry.toml",
          "tests/reach.toml",
          "tests/support/cmake/**", "src/deluge/sdram_sources.txt"]
