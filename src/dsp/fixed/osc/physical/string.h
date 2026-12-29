@@ -337,16 +337,17 @@ struct StiffLoop {
 	return std::clamp<uint32_t>(delay, 1, kCombMaxDelay);
 }
 
-/// A string struck or plucked along its length: each of @p n samples (rounded up to 4) of @p input, x, becomes
-/// (x − x @p delay samples before) · @p scale, in place. Striking at p of the way along takes out the harmonics with
-/// a node there, every 1/p-th; the scale keeps it about as loud (1/√2 for a bright excitation, the comb doubling the
-/// power on average).
+/// A string struck or plucked along its length: with x each of @p n samples (rounded up to 4) of @p input times
+/// @p strike, @p to is (x − x @p delay samples before) · @p scale. @p to may be @p input. Striking at p of the way
+/// along takes out the harmonics with a node there, every 1/p-th; the scale keeps it about as loud (1/√2 for a bright
+/// excitation, the comb doubling the power on average).
 ///
 /// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
 /// (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its history goes. The line can
 /// hold an old note's samples there. The comb runs while an excitation comes in, and for its delay after that
 /// (part.cpp's prepare_string_comb()). A string left ringing on its own costs nothing more
-inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, StringState& state) {
+inline void comb_excitation(const float* input, float strike, float* to, int32_t n, uint32_t delay, float scale,
+                            float* line, StringState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
 	const uint32_t history = state.write + kCombOffset;
@@ -354,13 +355,14 @@ inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale
 		zero_ring(line, ring_wrap(history - kCombMaxDelay), kCombMaxDelay);
 		state.comb.primed = true;
 	}
+	const Argon<float> strike_vector{strike};
 	const Argon<float> scale_vector{scale};
 	for (int32_t i = 0; i < n; i += 4) {
 		const uint32_t at = ring_wrap(history + static_cast<uint32_t>(i));
-		const Argon<float> x = Argon<float>::Load(input + i);
+		const Argon<float> x = Argon<float>::Load(input + i) * strike_vector;
 		store_ring(line, x, at); // first, so a delay under 4 reads lanes just stored
 		const Argon<float> before = Argon<float>::Load(line + ring_back(at, delay));
-		((x - before) * scale_vector).StoreTo(input + i);
+		((x - before) * scale_vector).StoreTo(to + i);
 	}
 }
 

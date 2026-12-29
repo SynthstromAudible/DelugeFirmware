@@ -921,7 +921,7 @@ describe physical_string(
 				        if (b == 0) {
 					        block[5] = 1.f;
 				        }
-				        engine::comb_excitation(block.data(), 37, kDelay, 0.70710678f, line, state);
+				        engine::comb_excitation(block.data(), 1.f, block.data(), 37, kDelay, 0.70710678f, line, state);
 				        got.insert(got.end(), block.begin(), block.begin() + 37);
 				        state.write = engine::ring_wrap(state.write + 37); // as a string loop moves it on
 			        }

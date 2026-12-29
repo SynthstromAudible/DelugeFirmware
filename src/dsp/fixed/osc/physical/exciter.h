@@ -18,6 +18,7 @@
 
 #include "dsp/fixed/osc/physical/common.h"
 #include "dsp/fixed/osc/physical/state.h"
+#include <algorithm>
 #include <argon.hpp> // NEON, or SIMDe's stand-in for it on a host
 #include <array>
 #include <bit>
@@ -29,42 +30,6 @@
 /// A strike or a pluck is over in a few milliseconds, after which it costs nothing: render() says there's nothing,
 /// and the resonator runs its loop with no input. Only the sustained exciters (state.h) go on for the whole note.
 namespace deluge::dsp::fixed::physical {
-
-/// An exciter's settings for a block, worked out from its params (exciter_coeffs())
-struct ExciterCoeffs {
-	Exciter type;
-	uint32_t length; ///< A strike's or pluck's length in samples
-	float step;      ///< 1 / length: how far through it each sample goes
-	/// Noise: a sample is let through when its random number's magnitude, Q31, is this or more. In bursts the test
-	/// is made once per hold, on the hold's first sample, and passes the length of the hold. 0 lets all through
-	uint32_t threshold;
-	float pole;  ///< The colour lowpass's pole (0 lets everything through)
-	float level; ///< The type's own level, so they come out about as loud as each other
-	/// How many of the note's harmonics it reaches (its colour lowpass's corner, or a strike's main lobe). Two things
-	/// read it. A string's comb takes it as how much of the comb's dip near 0 Hz it meets (part.cpp's comb_makeup()).
-	/// The modes take it for their input weights, as how much of each mode's power their make-up counts (modal.h's
-	/// modal_input_coeffs(), through part.cpp's update_modal_coeffs())
-	float bandwidth = 0.f;
-	uint32_t increment = 0; ///< A pitched exciter's phase step per sample, UQ32: the note's
-	/// How many steps a periodic exciter cuts its period into, crossfaded between two counts (pitched.h's steps_for())
-	pitched::Steps steps{};
-	float flip = 0.f; ///< The chance a pulse has its sign flipped
-	/// Noise: how far its hold clock steps each sample, UQ32. A hold begins each time it wraps: a new value is taken
-	/// and kept until the next, or in bursts the hold is let through or not. 0 takes a new value every sample,
-	/// holding nothing
-	uint32_t hold = 0;
-	/// Noise: the most a hold's clock step may differ from hold, either way. Each hold draws its own step, so the
-	/// holds vary in length. Under 2^31, under hold, and no more than what's left between hold and 2^32. 0 holds each
-	/// for the same time
-	uint32_t hold_jitter = 0;
-	/// Noise: whether threshold thins it a hold at a time, not a sample at a time. A hold that's let through is a
-	/// burst of noise, every sample ±1, and one that isn't is silent
-	bool bursts = false;
-	/// A periodic exciter: its make-up for its own resonator (part.cpp's sustain_makeup())
-	float sustain = 1.f;
-	/// What it's scaled by - its sustain make-up, and a pulse train's level for its rate
-	float after = 1.f;
-};
 
 namespace exciter_internal {
 
@@ -272,11 +237,24 @@ inline constexpr float kExciterCeiling = 1.f;
 [[gnu::always_inline]] inline void saturate(float* out, int32_t n, float ceiling) {
 	const exciter_internal::SoftClip clip{ceiling};
 	const Argon<float> over{clip.over};
-	for (int32_t i = 0; i < n; i += 8) {
-		const Argon<float> first = clip(Argon<float>::Load(out + i) * over);
-		const Argon<float> second = clip(Argon<float>::Load(out + i + 4) * over);
+	int32_t i = 0;
+	// Sixteen at a time, as four wait on themselves for longer than eight take to issue
+	for (; i + 16 <= n; i += 16) {
+		Argon<float> first = Argon<float>::Load(out + i);
+		Argon<float> second = Argon<float>::Load(out + i + 4);
+		Argon<float> third = Argon<float>::Load(out + i + 8);
+		Argon<float> fourth = Argon<float>::Load(out + i + 12);
+		first = clip(first * over);
+		second = clip(second * over);
+		third = clip(third * over);
+		fourth = clip(fourth * over);
 		first.StoreTo(out + i);
 		second.StoreTo(out + i + 4);
+		third.StoreTo(out + i + 8);
+		fourth.StoreTo(out + i + 12);
+	}
+	for (; i < n; i += 4) {
+		clip(Argon<float>::Load(out + i) * over).StoreTo(out + i);
 	}
 }
 
@@ -300,15 +278,38 @@ template <bool kMakeUp = kSaturateExciters>
 		return false;
 	}
 	if (coeffs.type == Exciter::STRIKE) {
-		// 16·(u(1 − u))², u = position / length: one smooth hump, 0 once u reaches 1
+		// 16·(u(1 − u))², u = position / length: one smooth hump, 0 once u reaches 1. As far as it goes, in whole
+		// eights, and silence after it
+		const auto left = static_cast<int32_t>(std::min(static_cast<uint32_t>(n), coeffs.length - state.position));
+		const int32_t whole_eights = (left + 7) & ~7;
 		Argon<float> u = (Argon<float>{0.f, 1.f, 2.f, 3.f} + static_cast<float>(state.position)) * coeffs.step;
 		const Argon<float> u_step{4.f * coeffs.step}; // (a vector: as a scalar it's loaded and duplicated every loop)
-		const int32_t whole_eights = (n + 7) & ~7;    // as saturate() reads
-		for (int32_t i = 0; i < whole_eights; i += 4) {
-			const Argon<float> clamped = u.Min(Argon<float>{1.f});
-			const Argon<float> hump = clamped.MultiplySubtract(clamped, clamped); // u − u²
-			((hump * hump) * (16.f * gain)).StoreTo(out + i);
-			u = u + u_step;
+		const Argon<float> one{1.f};
+		// Soft-clipped, it's c·w·(3 − w²)/2 with w the hump over 1.5c (SoftClip), which is never below 0
+		const SoftClip clip{ceiling};
+		const Argon<float> scale{16.f * gain * (kMakeUp ? clip.over : 1.f)};
+		const auto hump = [&](Argon<float> at) __attribute__((always_inline)) {
+			const Argon<float> clamped = at.Min(one);
+			const Argon<float> root = clamped * (one - clamped);
+			const Argon<float> w = (root * root) * scale;
+			if constexpr (!kMakeUp) {
+				return w;
+			}
+			const Argon<float> held = w.Min(one);
+			return (held * clip.out) * neon::reciprocal_sqrt_step(held, held);
+		};
+		for (int32_t i = 0; i < whole_eights; i += 8) {
+			const Argon<float> next = u + u_step;
+			const Argon<float> first = hump(u);
+			const Argon<float> second = hump(next);
+			u = next + u_step;
+			first.StoreTo(out + i);
+			second.StoreTo(out + i + 4);
+		}
+		const Argon<float> silence{0.f};
+		for (int32_t i = whole_eights; i < n; i += 8) {
+			silence.StoreTo(out + i);
+			silence.StoreTo(out + i + 4);
 		}
 	}
 	else {
@@ -331,7 +332,7 @@ template <bool kMakeUp = kSaturateExciters>
 		lowpass_in_place(n, coeffs.pole, kMakeUp ? gain * coeffs.after : gain, state, out);
 	}
 	if constexpr (kMakeUp) {
-		if (!goes_on) {
+		if (coeffs.type == Exciter::PLUCK) {
 			saturate(out, n, ceiling);
 		}
 	}

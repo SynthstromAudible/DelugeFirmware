@@ -817,8 +817,8 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 	                    structure, position, bandwidth, excited);
 }
 
-/// The modes, @p n samples, struck by @p block (floats, gain applied) and written back over it: the modes' own samples,
-/// before their level.
+/// The modes, @p n samples, struck by @p from (floats, gain applied) times @p strike, into @p to: the modes' own
+/// samples, before their level. @p to may be @p from.
 ///
 /// Every block plays through the one loop, so the modes cost the same struck or ringing. It always takes its input in:
 /// with no excitation the caller passes zeros, and then @p coeffs' b can be anything finite. The coefficients are read
@@ -829,8 +829,9 @@ modal_input_coeffs(Resonator family, const std::array<Argon<float>, 2>& ratios, 
 /// second pair filling the wait of the pair the next sample needs.
 ///
 /// The output's left to a loop of its own (common.h's add_output()), as this one has no registers to spare
-[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void
-render_modal(int32_t n, float* block, const CoefficientCache::Modal& coeffs, ModalState& state) {
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline void render_modal(int32_t n, const float* from, float* to, float strike,
+                                                                const CoefficientCache::Modal& coeffs,
+                                                                ModalState& state) {
 	Argon<float> y1a = Argon<float>::Load(&state.modes[0]);
 	Argon<float> y1b = Argon<float>::Load(&state.modes[4]);
 	Argon<float> y2a = Argon<float>::Load(&state.previous[0]);
@@ -839,8 +840,8 @@ render_modal(int32_t n, float* block, const CoefficientCache::Modal& coeffs, Mod
 	const Argon<float> a1b = Argon<float>::Load(&coeffs.a1[4]);
 	const Argon<float> ma2a = Argon<float>::Load(&coeffs.minus_a2[0]);
 	const Argon<float> ma2b = Argon<float>::Load(&coeffs.minus_a2[4]);
-	const Argon<float> ba = Argon<float>::Load(&coeffs.b[0]);
-	const Argon<float> bb = Argon<float>::Load(&coeffs.b[4]);
+	const Argon<float> ba = Argon<float>::Load(&coeffs.b[0]) * strike;
+	const Argon<float> bb = Argon<float>::Load(&coeffs.b[4]) * strike;
 
 	// Two samples, @p x their inputs. Returns the sums of the modes' last two before them: they're long since ready,
 	// where the ones just worked out would hold the A9 up. So the output is two samples late
@@ -870,17 +871,17 @@ render_modal(int32_t n, float* block, const CoefficientCache::Modal& coeffs, Mod
 	};
 
 	// (Two groups a loop: after two, every mode's back in the register it started in, with nothing copied)
-	const float* const end = block + n;
-	for (; block + 4 <= end; block += 4) {
-		two(ArgonHalf<float>::Load(block)).StoreTo(block);
-		two(ArgonHalf<float>::Load(block + 2)).StoreTo(block + 2);
+	const float* const end = from + n;
+	for (; from + 4 <= end; from += 4, to += 4) {
+		two(ArgonHalf<float>::Load(from)).StoreTo(to);
+		two(ArgonHalf<float>::Load(from + 2)).StoreTo(to + 2);
 	}
 	// The last few, one at a time: the modes must move on by exactly the block
-	for (; block < end; block++) {
-		const Argon<float> x{*block};
+	for (; from < end; from++, to++) {
+		const Argon<float> x{*from};
 		const Argon<float> sum = y2a + y2b;
 		ArgonHalf<float> half = sum.GetLow().PairwiseAdd(sum.GetHigh());
-		*block = half.PairwiseAdd(half).GetLane<0>();
+		*to = half.PairwiseAdd(half).GetLane<0>();
 		const Argon<float> next_a = (ba * x).MultiplyAdd(ma2a, y2a).MultiplyAdd(a1a, y1a);
 		const Argon<float> next_b = (bb * x).MultiplyAdd(ma2b, y2b).MultiplyAdd(a1b, y1b);
 		y2a = y1a;

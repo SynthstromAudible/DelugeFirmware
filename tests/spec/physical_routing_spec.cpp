@@ -115,6 +115,12 @@ float worst_rise(const std::vector<float>& stretch, size_t from) {
 	return rise;
 }
 
+/// Have everything @p v keeps about its exciter's settings and scales worked out afresh in its next block
+void forget_scales(Voice& v) {
+	v.state.exciter.kept.valid = false;
+	v.state.exciter.kept.cross_valid = false;
+}
+
 /// A bow, noise at the default osc volume, into nothing of its own (resonator 2 off), so it feeds resonator 1 in
 /// Parallel and also comes out as it is
 Voice bow() {
@@ -383,6 +389,89 @@ describe physical_routing(
 	        });
 
 	    it(
+	        "follows every setting that moves, as if it kept none of its scales", _ {
+		        // Each step moves one thing the kept settings and scales go by, a few blocks after the last
+		        using Move = void (*)(Voice&, Voice&);
+		        constexpr std::array<Move, 14> moves{
+		            [](Voice& a, Voice&) { a.setup.exciter_params.timbre = 0.4f; },
+		            [](Voice& a, Voice&) { a.setup.exciter_params.colour = -0.5f; },
+		            [](Voice&, Voice& b) { b.setup.exciter_params.timbre = -0.6f; },
+		            [](Voice& a, Voice&) { a.setup.exciter_params.shape = 0.7f; },
+		            [](Voice&, Voice& b) { b.setup.exciter_params.shape = 0.f; },
+		            [](Voice&, Voice& b) { b.setup.resonator_params.colour = 0.6f; },
+		            [](Voice&, Voice& b) { b.setup.resonator_params.shape = 0.9f; },
+		            [](Voice& a, Voice&) { a.setup.resonator_params.colour = 0.5f; },
+		            [](Voice&, Voice& b) { b.setup.ratio = 1.5f; },
+		            [](Voice& a, Voice&) { a.setup.ratio = 0.75f; },
+		            [](Voice& a, Voice& b) { a.setup.increment = b.setup.increment = increment_of(260.); },
+		            [](Voice&, Voice& b) { b.setup.exciter_params.shape = 0.4f; },
+		            [](Voice& a, Voice&) { a.setup.exciter = Exciter::PULSED; },
+		            [](Voice&, Voice& b) { b.state.retrigger(); },
+		        };
+		        using Pair = std::pair<Resonator, Resonator>;
+		        for (const auto& [first, second] :
+		             {Pair{Resonator::STRING, Resonator::BAR}, Pair{Resonator::BELL, Resonator::STRING},
+		              Pair{Resonator::STRING, Resonator::STRING}, Pair{Resonator::DRUM, Resonator::BAR}}) {
+			        for (const Exciter struck : {Exciter::STRIKE, Exciter::PLUCK}) {
+				        for (const Routing routing : {Routing::PARALLEL, Routing::CHAIN}) {
+					        Voice a{Exciter::PITCHED_NOISE, first, 220., 0.2f, 0.3f};
+					        a.setup.exciter_params.shape = 0.3f;
+					        Voice b{struck, second, 220., 0.3f, 0.5f, -0.5f};
+					        b.setup.exciter_params.shape = 0.5f;
+					        b.state = engine::SourceState::starting(9);
+					        b.state.retrigger();
+					        for (Voice* v : {&a, &b}) {
+						        v->setup.gain = {kTypicalGain, kTypicalGain};
+					        }
+					        const auto render = [&](Voice kept_a, Voice kept_b, bool forget) {
+						        return render_two_with(
+						            routing, &kept_a, &kept_b, 64 * 5 * (static_cast<int>(moves.size()) + 1), 64,
+						            [&](int done) {
+							            const int block = done / 64;
+							            if (block > 0 && block % 5 == 0) {
+								            // The strike goes again, so there are two feeding as each thing moves
+								            kept_b.state.retrigger();
+							            }
+							            if (block > 5 && block % 5 == 1) {
+								            moves[(block / 5) - 1](kept_a, kept_b);
+							            }
+							            if (forget) {
+								            forget_scales(kept_a);
+								            forget_scales(kept_b);
+							            }
+						            },
+						            [](const engine::Scratch&, int) {});
+					        };
+					        const std::vector<double> kept = render(a, b, false);
+					        expect(peak(kept)).to_be_greater_than(1e-3);
+					        expect(kept == render(a, b, true)).to_be_true();
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "works nothing out for a strike that's over", _ {
+		        // Once it's over it leaves the other exciter as it'd be alone: moving its settings changes nothing
+		        for (const Routing routing : {Routing::PARALLEL, Routing::CHAIN}) {
+			        Voice a{Exciter::PITCHED_NOISE, Resonator::STRING, 220., 0.2f, 0.3f};
+			        Voice b{Exciter::STRIKE, Resonator::BAR, 220., 0.3f, 0.5f};
+			        for (Voice* v : {&a, &b}) {
+				        v->setup.gain = {kTypicalGain, kTypicalGain};
+			        }
+			        render_two(routing, &a, &b, 1024);
+			        expect(b.state.exciter.position).to_equal(engine::ExciterState::kOver);
+			        Voice a_off{a};
+			        Voice b_off{b};
+			        b_off.setup.exciter_on = false;
+			        b.setup.exciter_params.timbre = 0.9f;
+			        const std::vector<double> over = render_two(routing, &a, &b, 1024);
+			        expect(peak(over)).to_be_greater_than(1e-3);
+			        expect(over == render_two(routing, &a_off, &b_off, 1024)).to_be_true();
+		        }
+	        });
+
+	    it(
 	        "doesn't use up an exciter that nothing sounds", _ {
 		        // Resonator 1 is a string with no line. Its exciter feeds nothing else when resonator 2 is left out
 		        // or off (Parallel), nor when resonator 2 hangs on resonator 1 (Chain), so it waits, as in Pairs
@@ -461,7 +550,7 @@ describe physical_routing(
 					    buffer.fill(0); // add_output() adds
 					    samples.fill(0.f);
 					    std::copy_n(feed.data() + done, n, samples.data());
-					    engine::render_modal(n, samples.data(), modes, body.state.resonator.modal);
+					    engine::render_modal(n, samples.data(), samples.data(), 1.f, modes, body.state.resonator.modal);
 					    engine::add_output(buffer.data(), n, kFullLevel, samples.data());
 					    for (int32_t i = 0; i < n; i++) {
 						    want.push_back(buffer[i] * 0x1p-31);
