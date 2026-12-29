@@ -127,10 +127,10 @@ public:
 		arp.syncType = SYNC_TYPE_EVEN;
 		LONGS_EQUAL(kStep, arp.getTicksPerPeriod());
 		if (clip->output->type == OutputType::SYNTH || clip->output->type == OutputType::KIT) {
-			unpatched(params::UNPATCHED_ARP_GATE).setCurrentValueBasicForSetup(kGate);
+			sequencer(params::SEQUENCER_ARP_GATE).setCurrentValueBasicForSetup(kGate);
 		}
 		else {
-			arp.nonAudioParam(params::UNPATCHED_ARP_GATE) = kGate;
+			arp.nonAudioParam(params::SEQUENCER_ARP_GATE) = kGate;
 		}
 	}
 	~Freezing() {
@@ -147,6 +147,7 @@ public:
 	Freezing& operator=(Freezing&&) = delete;
 
 	[[nodiscard]] AutoParam& unpatched(int32_t p) const { return clip->paramManager.getUnpatchedParamSet()->params[p]; }
+	[[nodiscard]] AutoParam& sequencer(int32_t p) const { return clip->paramManager.getSequencerParamSet()->params[p]; }
 
 	// A row of the synth (or MIDI or CV clip) at the pitch, with notes, and its own length and direction if given.
 	// NOLINTNEXTLINE(modernize-use-nodiscard): only some tests need the row
@@ -198,22 +199,23 @@ public:
 		}
 	}
 
-	// Automation of one of the clip's unpatched parameters: two nodes.
-	void automate(int32_t p) const {
+	// Automation of one of the clip's unpatched parameters, or of its sequencer parameters: two nodes.
+	void automate(int32_t p, params::Kind kind = params::Kind::UNPATCHED_SOUND) const {
 		std::array<char, MODEL_STACK_MAX_SIZE> memory{};
-		ModelStackWithAutoParam* lane =
-		    world.stack(memory)
-		        ->addTimelineCounter(clip)
-		        ->addOtherTwoThingsButNoNoteRow(clip->output->toModControllable(), &clip->paramManager)
-		        ->getUnpatchedAutoParamFromId(p);
+		ModelStackWithTimelineCounter* clip_stack = world.stack(memory)->addTimelineCounter(clip);
+		ModelStackWithThreeMainThings* stack =
+		    clip_stack->addOtherTwoThingsButNoNoteRow(clip->output->toModControllable(), &clip->paramManager);
+		ModelStackWithAutoParam* lane = kind == params::Kind::SEQUENCER ? stack->getSequencerAutoParamFromId(p)
+		                                                                : stack->getUnpatchedAutoParamFromId(p);
 		CHECK(lane->autoParam != nullptr);
 		CHECK(lane->autoParam->setNodeAtPos(0, 1 << 28, false) >= 0);
 		CHECK(lane->autoParam->setNodeAtPos(kBar / 2, -(1 << 28), false) >= 0);
-		clip->paramManager.getUnpatchedParamSet()->paramHasAutomationNow(
-		    clip->paramManager.getUnpatchedParamSetSummary(), p);
+		static_cast<ParamSet*>(lane->paramCollection)->paramHasAutomationNow(lane->summary, p);
 		CHECK(clip->paramManager.mightContainAutomation());
 	}
-	[[nodiscard]] bool automated(int32_t p) const { return unpatched(p).isAutomated(); }
+	[[nodiscard]] bool automated(int32_t p, params::Kind kind = params::Kind::UNPATCHED_SOUND) const {
+		return (kind == params::Kind::SEQUENCER ? sequencer(p) : unpatched(p)).isAutomated();
+	}
 
 	void chord(std::vector<int32_t> const& keys = {kC, kE, kG}) const {
 		for (int32_t key : keys) {
@@ -549,13 +551,13 @@ TEST(ArpFreezeTests, AutomationRefusesAFreezeWhichChangesTheLayoutAndIsKeptOther
 TEST(ArpFreezeTests, AutomatedNoteProbabilityIsRefused) {
 	Freezing song;
 	song.chord();
-	song.automate(params::UNPATCHED_NOTE_PROBABILITY);
+	song.automate(params::SEQUENCER_NOTE_PROBABILITY, params::Kind::SEQUENCER);
 	const Before before(song);
 
 	STRCMP_EQUAL("Can't freeze: automation in the way", song.freeze().c_str());
 
 	before.check(song);
-	CHECK(song.automated(params::UNPATCHED_NOTE_PROBABILITY));
+	CHECK(song.automated(params::SEQUENCER_NOTE_PROBABILITY, params::Kind::SEQUENCER));
 }
 
 // With the arp off, FREEZE shows that it is, and freezes nothing.
@@ -847,8 +849,8 @@ TEST(ArpFreezeTests, ChordNotesAbove127AreLeftOut) {
 	{
 		Freezing song;
 		song.clip->arpSettings.numOctaves = 1;
-		song.unpatched(params::UNPATCHED_ARP_CHORD_PROBABILITY).setCurrentValueBasicForSetup(INT32_MAX);
-		song.unpatched(params::UNPATCHED_ARP_CHORD_POLYPHONY).setCurrentValueBasicForSetup(INT32_MAX);
+		song.sequencer(params::SEQUENCER_ARP_CHORD_PROBABILITY).setCurrentValueBasicForSetup(INT32_MAX);
+		song.sequencer(params::SEQUENCER_ARP_CHORD_POLYPHONY).setCurrentValueBasicForSetup(INT32_MAX);
 		song.row(127, {{0, kBar}});
 
 		STRCMP_EQUAL(kFrozen, song.freeze().c_str());
@@ -858,8 +860,8 @@ TEST(ArpFreezeTests, ChordNotesAbove127AreLeftOut) {
 	}
 	Freezing song(midiClip);
 	song.clip->arpSettings.numOctaves = 1;
-	song.clip->arpSettings.setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_PROBABILITY, UINT32_MAX);
-	song.clip->arpSettings.setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_POLYPHONY, UINT32_MAX);
+	song.clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_ARP_CHORD_PROBABILITY, UINT32_MAX);
+	song.clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_ARP_CHORD_POLYPHONY, UINT32_MAX);
 	song.row(127, {{0, kBar}});
 
 	STRCMP_EQUAL(kFrozen, song.freeze().c_str());
@@ -918,7 +920,7 @@ TEST(ArpFreezeTests, GateAndGlideSetHowLongNotesLast) {
 	for (int32_t gate : {0x73333333, 0x7FFFFFFF}) {
 		Freezing song;
 		song.chord();
-		song.unpatched(params::UNPATCHED_ARP_GATE).setCurrentValueBasicForSetup(gate);
+		song.sequencer(params::SEQUENCER_ARP_GATE).setCurrentValueBasicForSetup(gate);
 
 		STRCMP_EQUAL(kFrozen, song.freeze().c_str());
 
@@ -927,7 +929,7 @@ TEST(ArpFreezeTests, GateAndGlideSetHowLongNotesLast) {
 	}
 	Freezing song;
 	song.chord();
-	song.unpatched(params::UNPATCHED_ARP_GLIDE_PROBABILITY).setCurrentValueBasicForSetup(INT32_MAX);
+	song.sequencer(params::SEQUENCER_ARP_GLIDE_PROBABILITY).setCurrentValueBasicForSetup(INT32_MAX);
 
 	STRCMP_EQUAL(kFrozen, song.freeze().c_str());
 
@@ -1105,7 +1107,7 @@ TEST(ArpFreezeTests, AnUnsyncedLockedRandomizerStartsAgainEachPass) {
 	std::ranges::copy(spreads, arp.lockedSpreadVelocityValues.begin());
 	// As the parameter is, so that the saved values apply
 	arp.lastLockedSpreadVelocityParameterValue = 0x80000000U;
-	song.unpatched(params::UNPATCHED_SPREAD_VELOCITY).setCurrentValueBasicForSetup(0);
+	song.sequencer(params::SEQUENCER_SPREAD_VELOCITY).setCurrentValueBasicForSetup(0);
 
 	STRCMP_EQUAL(kFrozen, song.freeze().c_str());
 
@@ -1144,5 +1146,5 @@ TEST(ArpFreezeTests, AnUnsyncedLockedRandomizerStartsAgainEachPass) {
 	for (size_t i = 0; i < played.size(); ++i) {
 		LONGS_EQUAL(cycle[i % 6], played[i].key);
 	}
-	LONGS_EQUAL(INT32_MIN, song.unpatched(params::UNPATCHED_SPREAD_VELOCITY).getCurrentValue());
+	LONGS_EQUAL(INT32_MIN, song.sequencer(params::SEQUENCER_SPREAD_VELOCITY).getCurrentValue());
 }

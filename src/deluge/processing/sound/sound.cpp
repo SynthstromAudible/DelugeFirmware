@@ -5625,8 +5625,17 @@ ModelStackWithAutoParam* Sound::getParamFromModEncoderDeeper(int32_t whichModEnc
 	if (knob->paramDescriptor.isJustAParam()) {
 		int32_t p = knob->paramDescriptor.getJustTheParam();
 
+		// Sequencer param
+		if (p >= params::SEQUENCER_START) {
+			paramId = p - params::SEQUENCER_START;
+			summary = paramManager->getSequencerParamSetSummary();
+			if (summary == nullptr) {
+				return modelStack->addParam(nullptr, nullptr, 0, nullptr); // "none"
+			}
+		}
+
 		// Unpatched param
-		if (p >= params::UNPATCHED_START) {
+		else if (p >= params::UNPATCHED_START) {
 			paramId = p - params::UNPATCHED_START;
 			summary = paramManager->getUnpatchedParamSetSummary();
 		}

@@ -26,11 +26,11 @@ public:
 	using RandomizerNonSoundInteger::RandomizerNonSoundInteger;
 	void readCurrentValue() override {
 		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->nonAudioParamUnsigned(
-		    deluge::modulation::params::UNPATCHED_SPREAD_VELOCITY)));
+		    deluge::modulation::params::SEQUENCER_SPREAD_VELOCITY)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->setNonAudioParamUnsigned(deluge::modulation::params::UNPATCHED_SPREAD_VELOCITY,
+		soundEditor.currentArpSettings->setNonAudioParamUnsigned(deluge::modulation::params::SEQUENCER_SPREAD_VELOCITY,
 		                                                         static_cast<uint32_t>(value));
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {

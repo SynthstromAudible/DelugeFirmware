@@ -116,6 +116,8 @@ private:
 		// Which fixed baselines are known: read from a song, or captured from the first clip bound to them.
 		std::bitset<deluge::modulation::params::kNumParams> patchedKnown;
 		std::bitset<deluge::modulation::params::kMaxNumUnpatchedParams> unpatchedKnown;
+		std::array<int32_t, deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS> sequencer{};
+		std::bitset<deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS> sequencerKnown;
 		bool hasPatchCables = false;
 	};
 	PresetValues* presets_ = nullptr;

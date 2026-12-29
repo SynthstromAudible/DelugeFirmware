@@ -38,17 +38,20 @@ int32_t UnpatchedParam::getControlValue() {
 	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory_storage{};
 	char* model_stack_memory = model_stack_memory_storage.data();
 	auto* model_stack = soundEditor.getCurrentModelStack(model_stack_memory);
-	auto* param_set = soundEditor.currentParamManager->getUnpatchedParamSet();
-	return param_set->getValueForControl(getP(), model_stack);
+	return getParamSet()->getValueForControl(getP(), model_stack);
 }
 
 void UnpatchedParam::readCurrentValue() {
 	this->setValue(computeCurrentValueForStandardMenuItem(getControlValue()));
 }
 
+ModelStackWithAutoParam* UnpatchedParam::getAutoParam(ModelStackWithThreeMainThings* modelStack) {
+	return isSequencerParam() ? modelStack->getSequencerAutoParamFromId(getP())
+	                          : modelStack->getUnpatchedAutoParamFromId(getP());
+}
+
 ModelStackWithAutoParam* UnpatchedParam::getModelStack(void* memory) {
-	ModelStackWithThreeMainThings* modelStack = soundEditor.getCurrentModelStack(memory);
-	return modelStack->getUnpatchedAutoParamFromId(getP());
+	return getAutoParam(soundEditor.getCurrentModelStack(memory));
 }
 
 void UnpatchedParam::writeCurrentValue() {
@@ -67,8 +70,7 @@ void UnpatchedParam::writeCurrentValue() {
 
 				char modelStackMemoryForSoundDrum[MODEL_STACK_MAX_SIZE];
 				ModelStackWithAutoParam* modelStackForSoundDrum =
-				    getModelStackFromSoundDrum(modelStackMemoryForSoundDrum, soundDrum)
-				        ->getUnpatchedAutoParamFromId(getP());
+				    getAutoParam(getModelStackFromSoundDrum(modelStackMemoryForSoundDrum, soundDrum));
 				modelStackForSoundDrum->paramCollection->setValueFromControl(value, modelStackForSoundDrum);
 			}
 		}
@@ -96,11 +98,16 @@ int32_t UnpatchedParam::getFinalValue() {
 
 ParamDescriptor UnpatchedParam::getLearningThing() {
 	ParamDescriptor paramDescriptor;
-	paramDescriptor.setToHaveParamOnly(getP() + deluge::modulation::params::UNPATCHED_START);
+	paramDescriptor.setToHaveParamOnly(getP()
+	                                   + (isSequencerParam() ? deluge::modulation::params::SEQUENCER_START
+	                                                         : deluge::modulation::params::UNPATCHED_START));
 	return paramDescriptor;
 }
 
 ParamSet* UnpatchedParam::getParamSet() {
+	if (isSequencerParam()) {
+		return soundEditor.currentParamManager->getSequencerParamSet();
+	}
 	return soundEditor.currentParamManager->getUnpatchedParamSet();
 }
 

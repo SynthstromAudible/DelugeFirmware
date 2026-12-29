@@ -22,10 +22,10 @@
 
 ConsequenceArpSettingsChange::ConsequenceArpSettingsChange(InstrumentClip* newClip)
     : clip(newClip), preset(newClip->arpSettings.preset), mode(newClip->arpSettings.mode),
-      noteProbability(newClip->arpSettings.nonAudioParam(deluge::modulation::params::UNPATCHED_NOTE_PROBABILITY)),
-      spreadVelocity(newClip->arpSettings.nonAudioParam(deluge::modulation::params::UNPATCHED_SPREAD_VELOCITY)),
+      noteProbability(newClip->arpSettings.nonAudioParam(deluge::modulation::params::SEQUENCER_NOTE_PROBABILITY)),
+      spreadVelocity(newClip->arpSettings.nonAudioParam(deluge::modulation::params::SEQUENCER_SPREAD_VELOCITY)),
       reverseProbability(
-          newClip->arpSettings.nonAudioParam(deluge::modulation::params::UNPATCHED_REVERSE_PROBABILITY)) {
+          newClip->arpSettings.nonAudioParam(deluge::modulation::params::SEQUENCER_REVERSE_PROBABILITY)) {
 }
 
 Error ConsequenceArpSettingsChange::revert(TimeType time, ModelStack* /*modelStack*/) {
@@ -33,10 +33,10 @@ Error ConsequenceArpSettingsChange::revert(TimeType time, ModelStack* /*modelSta
 
 	std::swap(preset, clip->arpSettings.preset);
 	std::swap(mode, clip->arpSettings.mode);
-	std::swap(noteProbability, clip->arpSettings.nonAudioParam(deluge::modulation::params::UNPATCHED_NOTE_PROBABILITY));
-	std::swap(spreadVelocity, clip->arpSettings.nonAudioParam(deluge::modulation::params::UNPATCHED_SPREAD_VELOCITY));
+	std::swap(noteProbability, clip->arpSettings.nonAudioParam(deluge::modulation::params::SEQUENCER_NOTE_PROBABILITY));
+	std::swap(spreadVelocity, clip->arpSettings.nonAudioParam(deluge::modulation::params::SEQUENCER_SPREAD_VELOCITY));
 	std::swap(reverseProbability,
-	          clip->arpSettings.nonAudioParam(deluge::modulation::params::UNPATCHED_REVERSE_PROBABILITY));
+	          clip->arpSettings.nonAudioParam(deluge::modulation::params::SEQUENCER_REVERSE_PROBABILITY));
 	clip->arpSettings.flagForceArpRestart = true;
 
 	// This is reverted last when redoing, after the frozen notes are back. When undoing it's reverted first, and the

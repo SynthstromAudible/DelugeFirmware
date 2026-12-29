@@ -47,13 +47,13 @@ enum class ArpType : uint8_t {
 	KIT,
 };
 
-/// The arp's automatable parameters, UNPATCHED_FIRST_ARP_PARAM to UNPATCHED_LAST_ARP_PARAM
-constexpr int32_t kNumArpParams =
-    deluge::modulation::params::UNPATCHED_LAST_ARP_PARAM - deluge::modulation::params::UNPATCHED_FIRST_ARP_PARAM;
+/// The arp's automatable parameters but a kit's rate: a sound's sequencer collection's, SEQUENCER_ARP_GATE to
+/// SEQUENCER_SPREAD_VELOCITY
+constexpr int32_t kNumArpParams = deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS;
 
 /// The arp's automatable parameters as an arpeggiator reads them when it takes a note or renders: a view of their
-/// signed values, UNPATCHED_FIRST_ARP_PARAM to UNPATCHED_LAST_ARP_PARAM. A sound's or a kit's are its parameter
-/// manager's render values (of()), so they're read where they're kept, current for that note or render; a MIDI or CV
+/// signed values in the order of the sequencer collection's. A sound's or a kit's are its sequencer collection's render
+/// values (of()), so they're read where they're kept, current for that note or render; a MIDI or CV
 /// arp's are its settings' own (ArpeggiatorSettings::ownParams()). Make one for each note or render, and don't keep it.
 class ArpParams {
 public:
@@ -63,45 +63,43 @@ public:
 	static ArpParams of(ParamManager& paramManager, bool forKit = false);
 
 	/// A parameter as the arpeggiator reads it: its value offset to 0 - 2^32-1
-	[[nodiscard]] uint32_t get(int32_t p) const {
-		return static_cast<uint32_t>(values_[p - deluge::modulation::params::UNPATCHED_FIRST_ARP_PARAM]) + 2147483648u;
-	}
-	[[nodiscard]] uint32_t gateThreshold() const { return get(deluge::modulation::params::UNPATCHED_ARP_GATE); }
-	[[nodiscard]] uint32_t rhythm() const { return get(deluge::modulation::params::UNPATCHED_ARP_RHYTHM); }
+	[[nodiscard]] uint32_t get(int32_t p) const { return static_cast<uint32_t>(values_[p]) + 2147483648u; }
+	[[nodiscard]] uint32_t gateThreshold() const { return get(deluge::modulation::params::SEQUENCER_ARP_GATE); }
+	[[nodiscard]] uint32_t rhythm() const { return get(deluge::modulation::params::SEQUENCER_ARP_RHYTHM); }
 	[[nodiscard]] uint32_t sequenceLength() const {
-		return get(deluge::modulation::params::UNPATCHED_ARP_SEQUENCE_LENGTH);
+		return get(deluge::modulation::params::SEQUENCER_ARP_SEQUENCE_LENGTH);
 	}
 	[[nodiscard]] uint32_t chordPolyphony() const {
-		return forKit_ ? 0 : get(deluge::modulation::params::UNPATCHED_ARP_CHORD_POLYPHONY);
+		return forKit_ ? 0 : get(deluge::modulation::params::SEQUENCER_ARP_CHORD_POLYPHONY);
 	}
 	[[nodiscard]] uint32_t ratchetAmount() const {
-		return get(deluge::modulation::params::UNPATCHED_ARP_RATCHET_AMOUNT);
+		return get(deluge::modulation::params::SEQUENCER_ARP_RATCHET_AMOUNT);
 	}
 	[[nodiscard]] uint32_t noteProbability() const {
-		return get(deluge::modulation::params::UNPATCHED_NOTE_PROBABILITY);
+		return get(deluge::modulation::params::SEQUENCER_NOTE_PROBABILITY);
 	}
 	[[nodiscard]] uint32_t bassProbability() const {
-		return get(deluge::modulation::params::UNPATCHED_ARP_BASS_PROBABILITY);
+		return get(deluge::modulation::params::SEQUENCER_ARP_BASS_PROBABILITY);
 	}
 	[[nodiscard]] uint32_t swapProbability() const {
-		return get(deluge::modulation::params::UNPATCHED_ARP_SWAP_PROBABILITY);
+		return get(deluge::modulation::params::SEQUENCER_ARP_SWAP_PROBABILITY);
 	}
 	[[nodiscard]] uint32_t glideProbability() const {
-		return get(deluge::modulation::params::UNPATCHED_ARP_GLIDE_PROBABILITY);
+		return get(deluge::modulation::params::SEQUENCER_ARP_GLIDE_PROBABILITY);
 	}
 	[[nodiscard]] uint32_t reverseProbability() const {
-		return get(deluge::modulation::params::UNPATCHED_REVERSE_PROBABILITY);
+		return get(deluge::modulation::params::SEQUENCER_REVERSE_PROBABILITY);
 	}
 	[[nodiscard]] uint32_t chordProbability() const {
-		return forKit_ ? 0 : get(deluge::modulation::params::UNPATCHED_ARP_CHORD_PROBABILITY);
+		return forKit_ ? 0 : get(deluge::modulation::params::SEQUENCER_ARP_CHORD_PROBABILITY);
 	}
 	[[nodiscard]] uint32_t ratchetProbability() const {
-		return get(deluge::modulation::params::UNPATCHED_ARP_RATCHET_PROBABILITY);
+		return get(deluge::modulation::params::SEQUENCER_ARP_RATCHET_PROBABILITY);
 	}
-	[[nodiscard]] uint32_t spreadVelocity() const { return get(deluge::modulation::params::UNPATCHED_SPREAD_VELOCITY); }
-	[[nodiscard]] uint32_t spreadGate() const { return get(deluge::modulation::params::UNPATCHED_ARP_SPREAD_GATE); }
+	[[nodiscard]] uint32_t spreadVelocity() const { return get(deluge::modulation::params::SEQUENCER_SPREAD_VELOCITY); }
+	[[nodiscard]] uint32_t spreadGate() const { return get(deluge::modulation::params::SEQUENCER_ARP_SPREAD_GATE); }
 	[[nodiscard]] uint32_t spreadOctave() const {
-		return forKit_ ? 0 : get(deluge::modulation::params::UNPATCHED_ARP_SPREAD_OCTAVE);
+		return forKit_ ? 0 : get(deluge::modulation::params::SEQUENCER_ARP_SPREAD_OCTAVE);
 	}
 
 private:
@@ -196,18 +194,15 @@ public:
 	// Automatable params. Only a MIDI or CV arp keeps them here: a sound's and a kit's are in its parameter manager,
 	// where its arpeggiator reads them (ArpParams::of())
 	int32_t rate{0}; // Default to 25 if not set in XML
-	/// A MIDI or CV arp's other parameters, as signed values in the order of UNPATCHED_FIRST_ARP_PARAM to
-	/// UNPATCHED_LAST_ARP_PARAM, so an ArpParams reads them as it reads a sound's
+	/// A MIDI or CV arp's other parameters, as signed values in the order of a sound's sequencer collection's, so an
+	/// ArpParams reads them as it reads a sound's
 	std::array<int32_t, kNumArpParams> nonAudioParams = defaultNonAudioParams();
 
 	/// A MIDI or CV arp's parameter, as stored: signed
-	[[nodiscard]] int32_t& nonAudioParam(int32_t p) {
-		return nonAudioParams[p - deluge::modulation::params::UNPATCHED_FIRST_ARP_PARAM];
-	}
+	[[nodiscard]] int32_t& nonAudioParam(int32_t p) { return nonAudioParams[p]; }
 	/// A MIDI or CV arp's parameter as its menus and files take it: offset to 0 - 2^32-1
 	[[nodiscard]] uint32_t nonAudioParamUnsigned(int32_t p) const {
-		return static_cast<uint32_t>(nonAudioParams[p - deluge::modulation::params::UNPATCHED_FIRST_ARP_PARAM])
-		       + 2147483648u;
+		return static_cast<uint32_t>(nonAudioParams[p]) + 2147483648u;
 	}
 	void setNonAudioParamUnsigned(int32_t p, uint32_t value) {
 		nonAudioParam(p) = static_cast<int32_t>(value - 2147483648u);
@@ -222,8 +217,8 @@ private:
 		std::array<int32_t, kNumArpParams> values{};
 		values.fill(INT32_MIN); // 0, offset
 		values[0] = 0;          // The gate: 50
-		values[deluge::modulation::params::UNPATCHED_NOTE_PROBABILITY
-		       - deluge::modulation::params::UNPATCHED_FIRST_ARP_PARAM] = INT32_MAX; // 4294967295, offset
+		// Note probability: 4294967295, offset
+		values[deluge::modulation::params::SEQUENCER_NOTE_PROBABILITY] = INT32_MAX;
 		return values;
 	}
 };

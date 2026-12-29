@@ -66,9 +66,11 @@ PLACE_SDRAM_TEXT void GlobalEffectable::initParams(ParamManager* paramManager) {
 	UnpatchedParamSet* unpatchedParams = paramManager->getUnpatchedParamSet();
 	unpatchedParams->kind = deluge::modulation::params::Kind::UNPATCHED_GLOBAL;
 
-	// Overwrite default arp Gate to 50 for Kit affect-entire arp
-	unpatchedParams->params[params::UNPATCHED_ARP_GATE].setCurrentValueBasicForSetup(2147483647);
-	unpatchedParams->params[params::UNPATCHED_ARP_RATE].setCurrentValueBasicForSetup(0);
+	// Overwrite default arp Gate to 50 for Kit affect-entire arp. An audio clip or the song has no arp.
+	if (SequencerParamSet* sequencerParams = paramManager->getSequencerParamSet()) {
+		sequencerParams->params[params::SEQUENCER_ARP_GATE].setCurrentValueBasicForSetup(2147483647);
+		sequencerParams->params[params::SEQUENCER_KIT_ARP_RATE].setCurrentValueBasicForSetup(0);
+	}
 
 	unpatchedParams->params[params::UNPATCHED_MOD_FX_RATE].setCurrentValueBasicForSetup(-536870912);
 	unpatchedParams->params[params::UNPATCHED_MOD_FX_FEEDBACK].setCurrentValueBasicForSetup(NEGATIVE_ONE_Q31);
@@ -873,8 +875,12 @@ void GlobalEffectable::writeParamAttributesToFile(Serializer& writer, ParamManag
 	unpatchedParams->writeParamAsAttribute(writer, "tempo", params::UNPATCHED_TEMPO, writeAutomation, false,
 	                                       valuesForOverride);
 
-	unpatchedParams->writeParamAsAttribute(writer, "arpeggiatorRate", params::UNPATCHED_ARP_RATE, writeAutomation,
-	                                       false, valuesForOverride);
+	// A kit's arp rate, in its sequencer collection. An audio clip or the song has no arp.
+	SequencerParamSet* sequencerParams = paramManager->getSequencerParamSet();
+	if (sequencerParams != nullptr && sequencerParams->getNumParams() > params::SEQUENCER_KIT_ARP_RATE) {
+		sequencerParams->writeParamAsAttribute(writer, "arpeggiatorRate", params::SEQUENCER_KIT_ARP_RATE,
+		                                       writeAutomation);
+	}
 }
 
 void GlobalEffectable::writeParamTagsToFile(Serializer& writer, ParamManager* paramManager, bool writeAutomation,
@@ -1061,7 +1067,14 @@ bool GlobalEffectable::readParamTagFromFile(Deserializer& reader, char const* ta
 	}
 
 	else if (!strcmp(tagName, "arpeggiatorRate")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_RATE, readAutomationUpToPos);
+		// A kit's, in its sequencer collection. An audio clip saved before had one too, which it skips.
+		ParamCollectionSummary* sequencerSummary = paramManager->getSequencerParamSetSummary();
+		if (sequencerSummary != nullptr
+		    && static_cast<ParamSet*>(sequencerSummary->paramCollection)->getNumParams()
+		           > params::SEQUENCER_KIT_ARP_RATE) {
+			static_cast<ParamSet*>(sequencerSummary->paramCollection)
+			    ->readParam(reader, sequencerSummary, params::SEQUENCER_KIT_ARP_RATE, readAutomationUpToPos);
+		}
 		reader.exitTag("arpeggiatorRate");
 	}
 

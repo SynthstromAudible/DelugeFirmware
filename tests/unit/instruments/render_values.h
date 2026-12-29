@@ -49,38 +49,38 @@ struct ClipRender : GlobalEffectableForClip {
 	using GlobalEffectableForClip::RenderAdjustments;
 };
 
-// An unpatched arp parameter as the arpeggiator reads it (ArpParams::of()), for each it reads there.
+// An arp parameter as the arpeggiator reads it (ArpParams::of()), for each it reads there.
 inline std::optional<int64_t> arp(ParamManager& params, int32_t p) {
 	namespace params_ = deluge::modulation::params;
 	ArpParams const values = ArpParams::of(params);
 	switch (p) {
-	case params_::UNPATCHED_ARP_RHYTHM:
+	case params_::SEQUENCER_ARP_RHYTHM:
 		return values.rhythm();
-	case params_::UNPATCHED_ARP_SEQUENCE_LENGTH:
+	case params_::SEQUENCER_ARP_SEQUENCE_LENGTH:
 		return values.sequenceLength();
-	case params_::UNPATCHED_ARP_CHORD_POLYPHONY:
+	case params_::SEQUENCER_ARP_CHORD_POLYPHONY:
 		return values.chordPolyphony();
-	case params_::UNPATCHED_ARP_RATCHET_AMOUNT:
+	case params_::SEQUENCER_ARP_RATCHET_AMOUNT:
 		return values.ratchetAmount();
-	case params_::UNPATCHED_NOTE_PROBABILITY:
+	case params_::SEQUENCER_NOTE_PROBABILITY:
 		return values.noteProbability();
-	case params_::UNPATCHED_ARP_BASS_PROBABILITY:
+	case params_::SEQUENCER_ARP_BASS_PROBABILITY:
 		return values.bassProbability();
-	case params_::UNPATCHED_ARP_SWAP_PROBABILITY:
+	case params_::SEQUENCER_ARP_SWAP_PROBABILITY:
 		return values.swapProbability();
-	case params_::UNPATCHED_ARP_GLIDE_PROBABILITY:
+	case params_::SEQUENCER_ARP_GLIDE_PROBABILITY:
 		return values.glideProbability();
-	case params_::UNPATCHED_REVERSE_PROBABILITY:
+	case params_::SEQUENCER_REVERSE_PROBABILITY:
 		return values.reverseProbability();
-	case params_::UNPATCHED_ARP_CHORD_PROBABILITY:
+	case params_::SEQUENCER_ARP_CHORD_PROBABILITY:
 		return values.chordProbability();
-	case params_::UNPATCHED_ARP_RATCHET_PROBABILITY:
+	case params_::SEQUENCER_ARP_RATCHET_PROBABILITY:
 		return values.ratchetProbability();
-	case params_::UNPATCHED_SPREAD_VELOCITY:
+	case params_::SEQUENCER_SPREAD_VELOCITY:
 		return values.spreadVelocity();
-	case params_::UNPATCHED_ARP_SPREAD_GATE:
+	case params_::SEQUENCER_ARP_SPREAD_GATE:
 		return values.spreadGate();
-	case params_::UNPATCHED_ARP_SPREAD_OCTAVE:
+	case params_::SEQUENCER_ARP_SPREAD_OCTAVE:
 		return values.spreadOctave();
 	default:
 		return std::nullopt;
@@ -121,7 +121,6 @@ inline std::optional<int64_t> filter(GlobalEffectable& effectable, ParamManager&
 
 // An unpatched parameter, as the sound engine reads it. Where rendering converts one through a function of its own,
 // it's read through that function:
-// - a sound's or a kit's arp parameters, as the arpeggiator reads them;
 // - a kit's or an audio output's volume and pitch, as its render does (GlobalEffectableForClip::RenderAdjustments);
 // - the delay's amount and rate of a kit, an audio output or the song, as its delay's working state has them
 //   (GlobalEffectable::createDelayWorkingState()). With no sound coming in, that's each converted, before the delay's
@@ -133,11 +132,6 @@ inline std::optional<int64_t> filter(GlobalEffectable& effectable, ParamManager&
 // clip's value layered on its baseline (ParamManager::getUnpatchedValueForRender()).
 inline int64_t unpatched(Owner owner, ModControllable& controls, ParamManager& params, int32_t p) {
 	namespace params_ = deluge::modulation::params;
-	if (owner == Owner::SOUND || owner == Owner::KIT) {
-		if (std::optional<int64_t> value = detail::arp(params, p)) {
-			return *value;
-		}
-	}
 	if (owner == Owner::KIT || owner == Owner::AUDIO_OUTPUT) {
 		detail::ClipRender::RenderAdjustments adjustments(static_cast<GlobalEffectableForClip&>(controls), params, 0,
 		                                                  false);
@@ -164,6 +158,15 @@ inline int64_t unpatched(Owner owner, ModControllable& controls, ParamManager& p
 		                                playbackHandler.getTimePerInternalTickInverse());
 	}
 	return params.getUnpatchedValueForRender(p);
+}
+
+// A sequencer parameter of a sound or a kit: an arp parameter the arpeggiator converts, as it reads it, and the rest
+// as rendering reads them, the clip's value layered on its baseline (ParamManager::sequencerRenderValues()).
+inline int64_t sequencer(ParamManager& params, int32_t p) {
+	if (std::optional<int64_t> value = detail::arp(params, p)) {
+		return *value;
+	}
+	return params.sequencerRenderValues().get(p);
 }
 
 // Which owns the unpatched parameter a model stack names: a sound's set is its own kind, the song's mod controls are
@@ -194,6 +197,8 @@ inline int64_t of(ModelStackWithAutoParam const* stack) {
 	case params::Kind::UNPATCHED_SOUND:
 	case params::Kind::UNPATCHED_GLOBAL:
 		return unpatched(ownerOf(stack), *stack->modControllable, *stack->paramManager, stack->paramId);
+	case params::Kind::SEQUENCER:
+		return sequencer(*stack->paramManager, stack->paramId);
 	default:
 		return stack->autoParam->getCurrentValue();
 	}

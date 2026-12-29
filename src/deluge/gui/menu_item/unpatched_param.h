@@ -22,6 +22,7 @@
 #include "param.h"
 
 class ModelStackWithAutoParam;
+class ModelStackWithThreeMainThings;
 
 namespace deluge::gui::menu_item {
 
@@ -73,8 +74,12 @@ public:
 protected:
 	int32_t getControlValue();
 	virtual int32_t getFinalValue();
+	/// Whether the parameter is the sequencer collection's (an arpeggiator's) rather than the unpatched one's
+	[[nodiscard]] virtual bool isSequencerParam() const { return false; }
 
 private:
+	ModelStackWithAutoParam* getAutoParam(ModelStackWithThreeMainThings* modelStack);
+
 	std::optional<RenderingStyle> number_style_{std::nullopt};
 };
 

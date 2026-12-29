@@ -15,18 +15,18 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "gui/menu_item/unpatched_param.h"
+#include "gui/menu_item/sequencer_param.h"
 #include "gui/ui/sound_editor.h"
 
 #include <util/comparison.h>
 
 namespace deluge::gui::menu_item::randomizer {
-class RandomizerUnpatchedParam : public UnpatchedParam {
+class RandomizerUnpatchedParam : public SequencerParam {
 public:
-	using UnpatchedParam::UnpatchedParam;
+	using SequencerParam::SequencerParam;
 
 	RandomizerUnpatchedParam(l10n::String newName, l10n::String title, int32_t newP, RenderingStyle style)
-	    : UnpatchedParam(newName, title, newP), style_(style) {}
+	    : SequencerParam(newName, title, newP), style_(style) {}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		if (soundEditor.editingCVOrMIDIClip() || soundEditor.editingNonAudioDrumRow()) {
@@ -34,9 +34,9 @@ public:
 		}
 
 		using namespace modulation::params;
-		const auto p = static_cast<UnpatchedShared>(getP());
+		const auto p = static_cast<Sequencer>(getP());
 		const bool isGlobal =
-		    util::one_of(p, {UNPATCHED_SPREAD_VELOCITY, UNPATCHED_NOTE_PROBABILITY, UNPATCHED_REVERSE_PROBABILITY});
+		    util::one_of(p, {SEQUENCER_SPREAD_VELOCITY, SEQUENCER_NOTE_PROBABILITY, SEQUENCER_REVERSE_PROBABILITY});
 
 		return isGlobal || soundEditor.currentArpSettings->mode != ArpMode::OFF;
 	}
@@ -51,9 +51,9 @@ private:
 	RenderingStyle style_ = KNOB;
 };
 
-class RandomizerSoundOnlyUnpatchedParam final : public UnpatchedParam {
+class RandomizerSoundOnlyUnpatchedParam final : public SequencerParam {
 public:
-	using UnpatchedParam::UnpatchedParam;
+	using SequencerParam::SequencerParam;
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return !soundEditor.editingCVOrMIDIClip() && !soundEditor.editingKitAffectEntire()
 		       && !soundEditor.editingNonAudioDrumRow() && soundEditor.currentArpSettings->mode != ArpMode::OFF;
@@ -63,12 +63,12 @@ public:
 	}
 };
 
-class RandomizerNonKitSoundUnpatchedParam final : public UnpatchedParam {
+class RandomizerNonKitSoundUnpatchedParam final : public SequencerParam {
 public:
-	using UnpatchedParam::UnpatchedParam;
+	using SequencerParam::SequencerParam;
 
 	RandomizerNonKitSoundUnpatchedParam(l10n::String newName, l10n::String title, int32_t newP, RenderingStyle style)
-	    : UnpatchedParam(newName, title, newP), style_(style) {}
+	    : SequencerParam(newName, title, newP), style_(style) {}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return !soundEditor.editingCVOrMIDIClip() && !soundEditor.editingKit()

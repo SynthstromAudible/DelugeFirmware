@@ -723,6 +723,9 @@ ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWit
 		else if (paramKind == deluge::modulation::params::Kind::UNPATCHED_SOUND) {
 			modelStackWithParam = modelStackWithThreeMainThings->getUnpatchedAutoParamFromId(paramID);
 		}
+		else if (paramKind == deluge::modulation::params::Kind::SEQUENCER) {
+			modelStackWithParam = modelStackWithThreeMainThings->getSequencerAutoParamFromId(paramID);
+		}
 
 		else if (paramKind == deluge::modulation::params::Kind::PATCH_CABLE) {
 			modelStackWithParam = modelStackWithThreeMainThings->getPatchCableAutoParamFromId(paramID, allowCreation);

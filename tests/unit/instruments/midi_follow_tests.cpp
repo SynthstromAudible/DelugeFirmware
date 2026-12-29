@@ -176,13 +176,14 @@ TEST(MidiFollowTests, MidiFollowsMappingFileLoadsBackEachSoundMappingAndTheKitsA
 		CHECK(trip.written);
 		addDifferences(differences, "CC to sound parameter", trip.sound, trip.read_sound);
 		addDifferences(differences, "sound parameter to CC", trip.sound_ccs, trip.read_sound_ccs);
-		const uint8_t rate_cc = trip.global_ccs[params::UNPATCHED_ARP_RATE];
+		constexpr int32_t kRate = MidiFollow::kGlobalSequencerStart + params::SEQUENCER_KIT_ARP_RATE;
+		const uint8_t rate_cc = trip.global_ccs[kRate];
 		CHECK(rate_cc != MIDI_CC_NONE);
-		if (trip.read_global_ccs[params::UNPATCHED_ARP_RATE] != rate_cc) {
-			differences += std::format("the kit's arp rate: was CC{}, read CC{}\n", rate_cc,
-			                           trip.read_global_ccs[params::UNPATCHED_ARP_RATE]);
+		if (trip.read_global_ccs[kRate] != rate_cc) {
+			differences +=
+			    std::format("the kit's arp rate: was CC{}, read CC{}\n", rate_cc, trip.read_global_ccs[kRate]);
 		}
-		if (trip.read_global[rate_cc] != params::UNPATCHED_ARP_RATE) {
+		if (trip.read_global[rate_cc] != kRate) {
 			differences += std::format("CC{}: read global parameter {}\n", rate_cc, trip.read_global[rate_cc]);
 		}
 	}

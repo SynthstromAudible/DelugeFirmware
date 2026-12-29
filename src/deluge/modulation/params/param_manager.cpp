@@ -79,8 +79,10 @@ constexpr uint32_t alignCollection(uint32_t size) {
 PLACE_SDRAM_TEXT Error ParamManager::setupMIDI() {
 	// The MIDI and sequencer collections share one allocation, as a sound's main collections do.
 	constexpr uint32_t sequencer_offset = alignCollection(sizeof(MIDIParamCollection));
-	auto* memory =
-	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(sequencer_offset + sizeof(SequencerParamSet)));
+	// A MIDI or CV clip's sequencer collection has no parameters yet.
+	constexpr int32_t num_sequencer_params = 0;
+	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
+	    sequencer_offset + SequencerParamSet::bytesFor(num_sequencer_params)));
 	if (!memory) {
 		return Error::INSUFFICIENT_RAM;
 	}
@@ -89,7 +91,8 @@ PLACE_SDRAM_TEXT Error ParamManager::setupMIDI() {
 	summaries[2] = summaries[0];             // Shuffle the expression params over.
 	summaries[0].paramCollection = new (memory) MIDIParamCollection(&summaries[0]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[1].paramCollection = new (memory + sequencer_offset) SequencerParamSet(&summaries[1]);
+	summaries[1].paramCollection =
+	    new (memory + sequencer_offset) SequencerParamSet(&summaries[1], num_sequencer_params);
 	expressionParamSetOffset = 2;
 	countParamCollections();
 	return Error::NONE;
@@ -108,7 +111,9 @@ PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched(bool withSequencer) {
 	// the 1 KB size class.
 	constexpr uint32_t sequencer_offset = alignCollection(sizeof(UnpatchedParamSet));
 	auto* memory_unpatched = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
-	    withSequencer ? sequencer_offset + sizeof(SequencerParamSet) : sizeof(UnpatchedParamSet)));
+	    withSequencer
+	        ? sequencer_offset + SequencerParamSet::bytesFor(deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS)
+	        : sizeof(UnpatchedParamSet)));
 	if (memory_unpatched == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
@@ -127,7 +132,8 @@ PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched(bool withSequencer) {
 	    new (memory_unpatched) UnpatchedParamSet(&summaries[0], static_cast<int32_t*>(memory_resolved));
 	if (withSequencer) {
 		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-		summaries[1].paramCollection = new (memory_unpatched + sequencer_offset) SequencerParamSet(&summaries[1]);
+		summaries[1].paramCollection = new (memory_unpatched + sequencer_offset)
+		    SequencerParamSet(&summaries[1], deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS);
 	}
 	expressionParamSetOffset = offset;
 	countParamCollections();
@@ -140,8 +146,8 @@ PLACE_SDRAM_TEXT Error ParamManager::setupWithPatching() {
 	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes);
 	constexpr uint32_t patch_cables_offset = patched_offset + alignCollection(sizeof(PatchedParamSet));
 	constexpr uint32_t sequencer_offset = patch_cables_offset + alignCollection(sizeof(PatchCableSet));
-	auto* memory =
-	    static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(sequencer_offset + sizeof(SequencerParamSet)));
+	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
+	    sequencer_offset + SequencerParamSet::bytesFor(deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS)));
 	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
@@ -160,7 +166,8 @@ PLACE_SDRAM_TEXT Error ParamManager::setupWithPatching() {
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[2].paramCollection = new (memory_patch_cables) PatchCableSet(&summaries[2]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[3].paramCollection = new (memory_sequencer) SequencerParamSet(&summaries[3]);
+	summaries[3].paramCollection =
+	    new (memory_sequencer) SequencerParamSet(&summaries[3], deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS);
 	expressionParamSetOffset = 4;
 	countParamCollections();
 	return Error::NONE;
@@ -1161,7 +1168,7 @@ PLACE_SDRAM_TEXT Error ParamManager::resetValuesToPreset(ModelStackWithThreeMain
 		auto kind = collection->getParamKind();
 		// Expression is not a preset parameter collection.
 		if (kind != Kind::PATCHED && kind != Kind::UNPATCHED_SOUND && kind != Kind::UNPATCHED_GLOBAL
-		    && kind != Kind::MIDI && kind != Kind::PATCH_CABLE) {
+		    && kind != Kind::SEQUENCER && kind != Kind::MIDI && kind != Kind::PATCH_CABLE) {
 			continue;
 		}
 		auto reset = [&](int32_t id, bool create) {

@@ -611,6 +611,45 @@ bool UnpatchedParamSet::shouldRecordUnautomatedParamChange(ModelStackWithParamId
 	return (modelStack->paramId != params::UNPATCHED_TEMPO);
 }
 
+// SequencerParamSet ------------------------------------------------------------------------------------------
+
+SequencerParamSet::SequencerParamSet(ParamCollectionSummary* summary, int32_t numParams)
+    : ParamSet(static_cast<int32_t>(bytesFor(numParams)), summary) {
+	numParams_ = numParams;
+	char* self = reinterpret_cast<char*>(this); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+	for (int32_t p = 0; p < numParams; p++) {
+		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+		new (self + paramsOffset() + sizeof(AutoParam) * p) AutoParam();
+		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+		new (self + clipValuesOffset(numParams) + sizeof(ClipParamValue) * p) ClipParamValue();
+	}
+	bindFollowingStorage();
+	std::fill_n(renderValues(), numParams, 0);
+}
+
+SequencerParamSet::~SequencerParamSet() {
+	for (int32_t p = 0; p < numParams_; p++) {
+		params[p].~AutoParam();
+	}
+}
+
+void SequencerParamSet::bindFollowingStorage() {
+	char* self = reinterpret_cast<char*>(this); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+	// NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+	params = reinterpret_cast<AutoParam*>(self + paramsOffset());
+	setValueStorage(reinterpret_cast<ClipParamValue*>(self + clipValuesOffset(numParams_)),
+	                reinterpret_cast<int32_t*>(self + renderValuesOffset(numParams_)));
+	// NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+	topUintToRepParams = numParams_ > 0 ? (numParams_ - 1) >> 5 : 0;
+	bindAutomationValues();
+}
+
+// An overdub's clone calls this at a loop point, so it stays in internal RAM.
+void SequencerParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
+	bindFollowingStorage();
+	ParamSet::beenCloned(copyAutomation, reverseDirectionWithLength);
+}
+
 // PatchedParamSet --------------------------------------------------------------------------------------------
 
 PatchedParamSet::PatchedParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(PatchedParamSet), summary) {

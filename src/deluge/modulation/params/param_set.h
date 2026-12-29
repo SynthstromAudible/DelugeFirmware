@@ -239,9 +239,38 @@ private:
 };
 
 /// Parameters which change what plays rather than how it sounds: the sequencer's and the arpeggiator's. An instrument
-/// clip's manager and a sound kit row's have one, last of their main collections. It has no parameters yet.
+/// clip's manager and a sound kit row's have one, last of their main collections: a sound's holds
+/// SEQUENCER_SOUND_NUM_PARAMS, a kit's SEQUENCER_KIT_NUM_PARAMS and a MIDI or CV clip's none yet. Its parameters, clip
+/// values and render values follow it in memory, so it takes only the room its owner needs.
 class SequencerParamSet final : public ParamSet {
 public:
-	explicit SequencerParamSet(ParamCollectionSummary* summary) : ParamSet(sizeof(SequencerParamSet), summary) {}
+	// The bytes a set of numParams takes, with what follows it.
+	static constexpr uint32_t bytesFor(int32_t numParams) {
+		return renderValuesOffset(numParams) + sizeof(int32_t) * static_cast<uint32_t>(numParams);
+	}
+
+	SequencerParamSet(ParamCollectionSummary* summary, int32_t numParams);
+	~SequencerParamSet() override;
+	SequencerParamSet(const SequencerParamSet&) = delete;
+	SequencerParamSet& operator=(const SequencerParamSet&) = delete;
+	SequencerParamSet(SequencerParamSet&&) = delete;
+	SequencerParamSet& operator=(SequencerParamSet&&) = delete;
+
+	void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::SEQUENCER; }
+
+private:
+	static constexpr uint32_t alignUp(uint32_t size, uint32_t alignment) {
+		return (size + alignment - 1) & ~(alignment - 1);
+	}
+	static constexpr uint32_t paramsOffset() { return alignUp(sizeof(SequencerParamSet), alignof(AutoParam)); }
+	static constexpr uint32_t clipValuesOffset(int32_t numParams) {
+		return alignUp(paramsOffset() + sizeof(AutoParam) * static_cast<uint32_t>(numParams), alignof(ClipParamValue));
+	}
+	static constexpr uint32_t renderValuesOffset(int32_t numParams) {
+		return alignUp(clipValuesOffset(numParams) + sizeof(ClipParamValue) * static_cast<uint32_t>(numParams),
+		               alignof(int32_t));
+	}
+	// Points the set at what follows it: on construction, and in a clone copied with it.
+	void bindFollowingStorage();
 };
