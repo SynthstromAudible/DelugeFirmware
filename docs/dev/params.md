@@ -390,7 +390,8 @@ anyway is a fault (`renderModelReads`): it finds nothing and changes nothing, ge
 (`deluge::modulation::renderFaultLane()`). A recording's commit holds the render off for its hand-over
 (`commitWorkingCopies()`), since the render writes the working copies the commit reads. Note vectors and rows (`Nodes`),
 the topology (`Topology`) and the records (`Records`: the owners' record stores, the baselines tables, the topology's
-track list) still hold it off: the render walks them in the model.
+track list) still hold it off: the render walks them in the model. The song's settings record (`Settings`, probe container
+`SETTINGS_RECORD`) does not: the render reads it only as the pass's batch published it.
 
 The render tier is what `deluge::memory::onRenderTier()` says: the audio tier, or a render block
 (`deluge::memory::RenderBlock`) for the tier that entered it: `deluge_app_render`'s, a host harness's, and each block of
