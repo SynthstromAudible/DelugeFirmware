@@ -4,6 +4,7 @@
 // and the param is back where it was when the stutter ends.
 
 #include "effects/state.h"
+#include "gui/ui/ui.h"
 #include "model/clip/instrument_clip.h"
 #include "model/fx/song_stutter.h"
 #include "model/fx/stutter_gesture.h"
@@ -146,6 +147,29 @@ describe stutter_automation("a quantized stutter's rate, with the stutter-rate p
 		deluge::test::make_current(saved);
 		expect(holding_save).to_equal(false, "SAVE held");
 		expect(idle).to_equal(true, "nothing held");
+	});
+
+	it("begins the next stutter as soon as the last ends, before the UI looks again", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		Song* const saved = currentSong;
+		deluge::test::make_current(f.song);
+		f.song->setCurrentClip(f.clip);
+		auto& sound = *static_cast<SoundInstrument*>(f.instrument);
+		deluge::ui::scenes::spec::stage({});
+		deluge::model::beginStutter(*sound.effectsOwner(), f.clip->paramManager);
+		const bool first = currentSong->live.stutter.active();
+		// The UI's decisions as its tick sends them while the stutter runs.
+		deluge::gui::ui::send_engine_decisions();
+		// A handover: one owner's stutter ends and the next begins in the same step, as the performance view makes it.
+		deluge::model::endStutter(&f.clip->paramManager);
+		const bool ended = !currentSong->live.stutter.active();
+		deluge::model::beginStutter(*sound.effectsOwner(), f.clip->paramManager);
+		const bool handed_over = currentSong->live.stutter.active();
+		deluge::model::endStutter(&f.clip->paramManager);
+		deluge::test::make_current(saved);
+		expect(first).to_be_true();
+		expect(ended).to_be_true();
+		expect(handed_over).to_be_true();
 	});
 });
 

@@ -145,10 +145,12 @@ void LedCompose::compose(widgets::core::LedFrame& out, std::span<Service* const>
 }
 
 bool led_send_needed(const LedSurface& s, size_t board_led) {
-	if (board_led >= widgets::core::LedFrame::kMaxEntries || !s.desired_declared[board_led]) {
+	if (board_led >= widgets::core::LedFrame::kMaxEntries) {
 		return false;
 	}
-	return !s.sent_once[board_led] || s.last_on[board_led] != s.desired_on[board_led];
+	// An LED never sent is dark, as the board starts them.
+	const bool last = s.sent_once[board_led] && s.last_on[board_led];
+	return last != s.desired_on[board_led];
 }
 
 } // namespace deluge::ui::shell

@@ -427,33 +427,28 @@ describe shell_flush("shell::Shell::flush", $ {
 		expect(r.fake.led_writes.size()).to_equal(size_t(1));
 	});
 
-	it("hands an LED back once when nothing declares it any more, and re-sends it when re-declared", _ {
+	it("turns an LED off once when nothing declares it any more, and lights it again when re-declared", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
 		r.shell.init({kBase, 0});
 
 		r.shell.tick(0);
-		expect(r.fake.led_writes.size()).to_equal(size_t(1));
-		expect(r.fake.led_releases.empty()).to_be_true();
+		expect(r.fake.led_writes).to_equal(std::vector<std::pair<uint8_t, bool>>{{kPlayBoardLed, true}});
 
 		r.base.declare_play = false;
 		r.shell.tick(10);
-		expect(r.fake.led_releases.size()).to_equal(size_t(1));
-		expect(r.fake.led_releases[0]).to_equal(kPlayBoardLed);
-		expect(r.fake.led_writes.size()).to_equal(size_t(1));
+		expect(r.fake.led_writes).to_equal(
+		    std::vector<std::pair<uint8_t, bool>>{{kPlayBoardLed, true}, {kPlayBoardLed, false}});
 		expect(r.fake.flushes).to_equal(2);
 
-		// Released once, not on every tick it stays undeclared.
+		// Off once, not on every tick it stays undeclared.
 		r.shell.tick(20);
-		expect(r.fake.led_releases.size()).to_equal(size_t(1));
+		expect(r.fake.led_writes.size()).to_equal(size_t(2));
 
-		// Its owner may have moved it meanwhile, so a re-declaration is sent even though it repeats
-		// the last state the shell sent.
 		r.base.declare_play = true;
 		r.shell.tick(30);
-		expect(r.fake.led_writes.size()).to_equal(size_t(2));
-		expect(r.fake.led_writes[1].first).to_equal(kPlayBoardLed);
-		expect(r.fake.led_writes[1].second).to_be_true();
+		expect(r.fake.led_writes).to_equal(std::vector<std::pair<uint8_t, bool>>{
+		    {kPlayBoardLed, true}, {kPlayBoardLed, false}, {kPlayBoardLed, true}});
 	});
 
 	it("mirror sees the main surface after a blit, throttled, and never drops a deferred frame", _ {
@@ -604,34 +599,78 @@ describe shell_flush("shell::Shell::flush", $ {
 		}
 	});
 
-	it("a greyout tween ramps the mask from half to full over its duration, replacing the static pass", _ {
+	it("fades the greyout in over legacy's 300 ms, then holds it at full strength", _ {
 		deluge::base::notify::dirty().drain();
 		Rig r;
-		// Grey every row (and therefore every pad, regardless of column) -- sidesteps
-		// `GreyoutMask`'s right-to-left column numbering (see `tests/unit/ui/shell/tick_spec.cpp`'s greyout test).
-		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
-		r.shell.init({kBase, 0});
 		Color colour{120, 90, 60};
 		r.base.colour = colour;
+		r.shell.init({kBase, 0});
 		r.shell.tick(0);
-		// Baseline: no tween is running, so the mask being in place (recomputed on this first,
-		// stack-changing tick) means the ordinary static pass already grades it at full strength.
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour);
+
+		// Grey every row (and therefore every pad, regardless of column) -- sidesteps `GreyoutMask`'s right-to-left
+		// column numbering (see `tests/unit/ui/shell/tick_spec.cpp`'s greyout test).
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
+		r.shell.tick(1000);
+		expect(r.shell.greyout_fading()).to_be_true();
+		const Color full_grey = colour.grey_out(kGreyoutAmountFull);
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour); // the fade's first step, at none
+
+		r.shell.tick(1150);
+		const Color midway = r.fake.grid().grid().at(0, 0);
+		expect(midway).not_().to_equal(colour);
+		expect(midway).not_().to_equal(full_grey);
+
+		r.shell.tick(1400);
+		expect(r.shell.greyout_fading()).to_be_false();
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(full_grey);
+	});
+
+	it("fades a greyout out over the mask it leaves, and changes from one greyout to another at once", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		Color colour{120, 90, 60};
+		r.base.colour = colour;
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+		r.shell.tick(500);
 		const Color full_grey = colour.grey_out(kGreyoutAmountFull);
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(full_grey);
 
-		r.shell.start_tween(ActiveTween{ActiveTween::Kind::GreyOut, 0, 200, kGreyoutAmountFull});
-		r.shell.tick(100); // halfway: t == 32768, proportion == kGreyoutAmountFull / 2
-
-		const Color half_grey = colour.grey_out(kGreyoutAmountFull / 2);
-		expect(r.fake.grid().grid().at(0, 0)).to_equal(half_grey);
-		// Not the static full-strength pass stacked underneath the ramp: if it were, this pad
-		// would already be at `full_grey` regardless of the ramp's own halfway proportion.
-		expect(r.fake.grid().grid().at(0, 0)).not_().to_equal(full_grey);
-
-		// Past the duration, the ramp settles back at full strength -- legacy's `amountDone > 1`
-		// snap (`timerRoutine` in `pad_leds.cpp`), matching the ordinary static pass that resumes right after.
-		r.shell.tick(250);
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0x0F};
+		r.shell.tick(600);
+		expect(r.shell.greyout_fading()).to_be_false();
+		expect(r.fake.grid().grid().at(0, 7)).to_equal(colour);
 		expect(r.fake.grid().grid().at(0, 0)).to_equal(full_grey);
+
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{};
+		r.shell.tick(700);
+		expect(r.shell.greyout_fading()).to_be_true();
+		r.shell.tick(850);
+		const Color midway = r.fake.grid().grid().at(0, 0);
+		expect(midway).not_().to_equal(colour);
+		expect(midway).not_().to_equal(full_grey);
+		expect(r.fake.grid().grid().at(0, 7)).to_equal(colour); // the rows the old mask left alone
+
+		r.shell.tick(1100);
+		expect(r.shell.greyout_fading()).to_be_false();
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour);
+	});
+
+	it("skips a greyout fade to its end when asked", _ {
+		deluge::base::notify::dirty().drain();
+		Rig r;
+		Color colour{120, 90, 60};
+		r.base.colour = colour;
+		r.shell.init({kBase, 0});
+		r.shell.tick(0);
+		r.base.mask = deluge::ui::widgets::grid::GreyoutMask{.cols = 0, .rows = 0xFF};
+		r.shell.tick(1000);
+		expect(r.shell.greyout_fading()).to_be_true();
+		r.shell.skip_greyout_fade();
+		r.shell.tick(1010);
+		expect(r.fake.grid().grid().at(0, 0)).to_equal(colour.grey_out(kGreyoutAmountFull));
 	});
 
 	it("next_wake sees a declared blink, so the phase moves with no input at all", _ {

@@ -7,17 +7,13 @@
 
 import deluge.ui.gfx.color;
 
-/// @brief Test doubles for the legacy HID globals `GuestSurfaceSet` writes through.
+/// @brief Test doubles for the legacy HID globals the guest's host code still links, and recorders for the board
+///        (`libdeluge/control_surface.h`) the shell writes.
 ///
 /// The host spec suite deliberately never builds legacy's `deluge_app` closure (see the long note in
 /// `tests/trees/host/CMakeLists.txt`), so `hid/display/oled.cpp`, `hid/led/pad_leds.cpp` and
-/// `hid/led/indicator_leds.cpp` are not linked here. What IS linked -- and what the guest actually talks to -- is the
-/// handful of symbols those files define, so `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` defines those symbols
-/// itself: the real `OLED::main` and `PadLEDs::image` buffer types, at their real sizes, with recorders standing in for
-/// the three functions that would drive hardware.
-///
-/// That makes the buffers a genuine sentinel: a spec writes colours through the shell's surface and
-/// reads them back out of the legacy buffer, which nothing in the shell can see or touch.
+/// `hid/led/indicator_leds.cpp` are not linked here: `tests/unit/deluge/gui/support/fake_legacy_hid.cpp` defines the
+/// handful of their symbols the guest names, and records what reaches the board.
 namespace fakelegacy {
 
 /// @brief One recorded `PadLEDs::sortLedsForCol` call.
@@ -25,7 +21,7 @@ struct ColumnSend {
 	int32_t x; ///< The column index legacy was asked to send (always even).
 };
 
-/// @brief One recorded `indicator_leds::setLedState` call.
+/// @brief One recorded `deluge_control_set_led` call.
 struct LedWrite {
 	uint8_t led; ///< `indicator_leds::LED`'s underlying value.
 	bool on;
@@ -49,8 +45,6 @@ struct IndicatorWrite {
 extern std::vector<ColumnSend> column_sends;
 extern std::vector<LedWrite> led_writes;
 extern std::vector<IndicatorWrite> indicator_writes;
-/// Which knob indicators the guest has handed over from legacy (`indicator_leds::handOverKnobIndicator`).
-extern std::array<bool, 2> indicator_handed_over;
 extern std::vector<std::pair<uint8_t, std::vector<deluge::ui::gfx::Color>>> raw_pad_column_writes;
 extern int control_flushes;
 /// Every pad flash, in order.

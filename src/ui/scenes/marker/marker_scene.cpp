@@ -12,6 +12,7 @@
 #include "serialization/tree.h"
 #include "serialization/value.h"
 #include "ui/scenes/bind/device_reader.h"
+#include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/pins.h"
@@ -1009,6 +1010,17 @@ void MarkerScene::render_oled(SurfaceRole role, deluge::ui::widgets::oled::OledF
 }
 
 void MarkerScene::render_grid(deluge::ui::widgets::grid::GridFrame& f) {
+	if (ctx_.root_view == menu::RootView::Keyboard && ctx_.ports.preset_load != nullptr) {
+		if (const std::optional<bind::ClipSidebar> sidebar = ctx_.ports.preset_load->clip_sidebar()) {
+			for (size_t y = 0; y < sidebar->size(); ++y) {
+				for (size_t x = 0; x < (*sidebar)[y].size(); ++x) {
+					const bind::SidebarPad& p = (*sidebar)[y][x];
+					(void)f.pad(static_cast<int32_t>(kMainCols + x), static_cast<int32_t>(y),
+					            gfx::Color{.r = p.r, .g = p.g, .b = p.b});
+				}
+			}
+		}
+	}
 	const std::optional<bind::WaveformInfo> info = waveform_info();
 	if (!info) {
 		// Nothing to slide or to play: a slide left running would hold every input refused.

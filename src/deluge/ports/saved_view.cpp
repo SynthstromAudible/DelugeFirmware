@@ -15,25 +15,53 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/ui/saved_view.h"
+#include "ports/saved_view.h"
+
+#include "gui/ui/shell_runtime.h"
 #include "ports/view.h"
 
-#include "board_layout.hpp"
-#include "hid/led/pad_leds.h"
+#include "board_config.h"
 #include "storage/save/view_record.h"
+#include "ui/scenes/save/save_scene.h"
+#include "ui/shell/surfaces.h"
 
 import std.compat;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace deluge::gui::ui {
 
 namespace {
 
+using Preview = decltype(storage::save::SavedView::preview);
+
+/// The pads as the save browser opened over them, and whether that has happened.
+PLACE_SDRAM_BSS Preview g_kept;
+PLACE_SDRAM_BSS bool g_kept_valid;
+
+/// @brief The pads as the shell last drew them, each row of the song's picture as wide as the board's grid allows.
+Preview pads_now() {
+	Preview out{};
+	deluge::ui::shell::GridSurface& surface = shellRuntime().surfaces().grid();
+	if (!surface.grid_storage.has_value()) {
+		return out;
+	}
+	const deluge::ui::gfx::grid::PadGrid& grid = surface.grid();
+	const size_t rows = std::min<size_t>(out.size(), grid.dims().rows);
+	const size_t cols = std::min<size_t>(out[0].size(), grid.dims().cols());
+	for (size_t y = 0; y < rows; y++) {
+		for (size_t x = 0; x < cols; x++) {
+			out[y][x] = grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+		}
+	}
+	return out;
+}
+
 /// @brief The view the user is in as a save asks for it: the arranger as the root, a clip view as the root, and the
 ///        picture `SaveSongUI` kept of the pads as the save browser opened.
 ///
 /// The root is the view under whatever lies over it (a menu, the save browser), so it is the same for a save made from
-/// the browser as for one made with nothing over the view. The picture is read now, not kept: the pads' image store
-/// holds it from the browser's opening to the save.
+/// the browser as for one made with nothing over the view. The picture is the one kept as the save browser opened,
+/// while it is up, and otherwise the pads as they stand.
 storage::save::SavedView saved_view_now() {
 	storage::save::SavedView view;
 	view.in_arrangement_view = deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kArranger);
@@ -41,11 +69,8 @@ storage::save::SavedView saved_view_now() {
 	if (deluge::ports::view::root_kind()) {
 		view.clip_view_root = deluge::ports::view::root().clip_minder;
 	}
-	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			view.preview[y][x] = PadLEDs::imageStore[y][x];
-		}
-	}
+	const bool browsing = g_kept_valid && deluge::ui::scenes::save::save_scene().is_open();
+	view.preview = browsing ? g_kept : pads_now();
 	return view;
 }
 
@@ -53,6 +78,11 @@ storage::save::SavedView saved_view_now() {
 
 void installSavedView() {
 	storage::save::set_saved_view_source(&saved_view_now);
+}
+
+void keepSavedPreview() {
+	g_kept = pads_now();
+	g_kept_valid = true;
 }
 
 } // namespace deluge::gui::ui

@@ -333,9 +333,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		};
 		auto& arranger = deluge::ui::scenes::arranger::arranger_scene();
 		land();
-		ss::g_digest_shell_blinks = true;
-		const std::string leds = ss::legacy_leds();
-		ss::g_digest_shell_blinks = false;
+		const std::string leds = ss::board_leds();
 		expect(leds).to_contain(led(ButtonId::Synth) + "* ");
 		expect(leds).not_().to_contain(led(ButtonId::Keyboard) + " ");
 		// The blink the view itself declares, not only the one the preset's load lit.

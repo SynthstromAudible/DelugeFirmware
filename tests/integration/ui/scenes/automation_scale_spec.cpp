@@ -8,7 +8,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -24,9 +23,11 @@
 #include "serialization/value.h"
 #include "support/automation_rig.h"
 #include "support/scene_steps.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/nodes/multi_range.h"
+#include "ui/shell/profile.h"
 #include "ui/widgets/core/metrics.h"
 
 #include <algorithm>
@@ -181,7 +182,8 @@ describe automation_scale("scenes/automation SCALE and the sidebar's facts aroun
 		RootRun run{K::SYNTH};
 		const auto* clip = static_cast<InstrumentClip*>(currentSong->getCurrentClip());
 		const auto lit = [] {
-			return bool{indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::SCALE_MODE)]};
+			deluge::ui::scenes::spec::tick_shell();
+			return deluge::ui::scenes::spec::led_lit(deluge::ui::shell::ButtonId::Scale);
 		};
 		const bool before = clip->in_scale_mode();
 		run.feed(Steps{}.tap(ButtonId::Scale));

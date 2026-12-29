@@ -36,6 +36,7 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/root_kinds.h"
@@ -801,15 +802,7 @@ public:
 			ui->renderOLED(deluge::hid::display::OLED::main);
 			(void)ui->timerCallback();
 		}
-		deluge::hid::display::OLED::clearMainImage();
-		if (shell_drawn(ui)) {
-			deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main);
-		}
-		else {
-			ui->renderOLED(deluge::hid::display::OLED::main);
-		}
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kInstrumentClip)
 		    && deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root()) {
 			// A scene over the clip view (the menu) draws its own pads on the shell; the frame holds the clip view's,
@@ -817,24 +810,15 @@ public:
 			deluge::ui::test::GridRig g;
 			g.begin_tick(deluge::gui::ui::shellRuntime().nowMs());
 			deluge::ui::scenes::instrument_clip::instrument_clip_scene().render_grid(g.frame);
-			for (uint8_t y = 0; y < kDisplayHeight; ++y) {
-				for (uint8_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-					PadLEDs::image[y][x] = g.grid.at(x, y);
+			for (uint8_t y = 0; y < diff::kPadRows; ++y) {
+				for (uint8_t x = 0; x < diff::kPadColumns; ++x) {
+					const gfx::Color c = g.grid.at(x, y);
+					out.pads[y][x] = {c.r, c.g, c.b};
 				}
 			}
 		}
-		else if (root != nullptr) {
-			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)root->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		}
-		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
+		else {
+			deluge::ui::scenes::spec::shell_pads(out.pads);
 		}
 		out.model = model_digest() + " | " + ui_digest();
 		if (rig_.record_store) {

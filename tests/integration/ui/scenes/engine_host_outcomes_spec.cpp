@@ -6,16 +6,19 @@
 #include "base/notify/outcome.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
-#include "hid/led/indicator_leds.h"
+#include "gui/ui/shell_runtime.h"
 #include "model/song/song.h"
 #include "ports/engine_host.h"
 #include "ports/view.h"
 #include "support/current_song.h"
 #include "support/held_gestures.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 
 #include "ui/shell/gesture.h"
+
+#include "ui/shell/profile.h"
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -33,39 +36,20 @@ void handle(OutcomeKind kind, notify::Payload payload = {}) {
 	return v ? 1 : 0;
 }
 
-/// Whether @p led is blinking.
-bool blinking(IndicatorLED led) {
-	return indicator_leds::getLedBlinkerIndex(led) != 255;
-}
-
-/// Stop @p led blinking, so the next case starts from a still LED.
-void still(IndicatorLED led) {
-	indicator_leds::setLedState(led, false);
-}
-
 } // namespace
 
 // clang-format off
 describe engine_host_outcomes("the engine host's arms", $ {
 	after_each([] {
 		deluge::ui::scenes::spec::stage({});
-		still(IndicatorLED::RECORD);
-		still(IndicatorLED::SYNC_SCALING);
 		(void)notify::dirty().drain();
 	});
 
-	it("blinks RECORD when the arrangement record arms, and not when it disarms", _ {
-		still(IndicatorLED::RECORD);
-		handle(OutcomeKind::RecordArmChanged, notify::FlagOutcome{false});
-		expect(blinking(IndicatorLED::RECORD)).to_be_false();
-		handle(OutcomeKind::RecordArmChanged, notify::FlagOutcome{true});
-		expect(blinking(IndicatorLED::RECORD)).to_be_true();
-	});
-
-	it("alerts on the sync-scaling LED when the scaling changes", _ {
-		still(IndicatorLED::SYNC_SCALING);
+	it("blinks SYNC SCALING on the shell's next tick when the sync-scaling clip refuses an edit", _ {
+		deluge::gui::ui::ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
 		handle(OutcomeKind::SyncScalingChanged);
-		expect(blinking(IndicatorLED::SYNC_SCALING)).to_be_true();
+		runtime.tick(runtime.nowMs(), runtime.currentHost());
+		expect(deluge::ui::scenes::spec::led_blinking(deluge::ui::shell::ButtonId::SyncScaling)).to_be_true();
 	});
 
 	it("closes the loading gate for an import and opens only its own mode again", _ {
@@ -111,13 +95,10 @@ describe engine_host_outcomes("the engine host's arms", $ {
 
 	it("does nothing with an outcome whose payload is not its kind's", _ {
 		deluge::ui::scenes::spec::stage({deluge::ui::shell::Gesture::Stuttering});
-		still(IndicatorLED::RECORD);
 		handle(OutcomeKind::GateChanged);
-		handle(OutcomeKind::RecordArmChanged);
 		handle(OutcomeKind::ViewFollowUp);
 		handle(OutcomeKind::OutputTypeBlink);
 		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Stuttering)).to_be_true();
-		expect(blinking(IndicatorLED::RECORD)).to_be_false();
 	});
 });
 // clang-format on

@@ -19,7 +19,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "libdeluge/control_surface.h"
 import std.compat;
 
 import deluge.ui.gfx.color;
@@ -62,13 +61,8 @@ void setTickSquares(const uint8_t* squares, const uint8_t* colours);
 
 void setGreyoutAmount(float newAmount);
 
-static inline void flashMainPad(int32_t x, int32_t y, int32_t colour = 0) {
-	auto idx = y + (x * kDisplayHeight);
-	if (colour > 0) {
-		deluge_control_flash_pad_colour(idx, colour);
-		return;
-	}
-	deluge_control_flash_pad(idx);
+/// @brief Nothing: the shell flashes the pads (`SurfaceSet::flash_pad`).
+static inline void flashMainPad(int32_t /*x*/, int32_t /*y*/, int32_t /*colour*/ = 0) {
 }
 
 void setTimerForSoon();

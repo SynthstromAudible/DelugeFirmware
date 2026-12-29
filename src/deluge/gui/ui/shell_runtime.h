@@ -17,14 +17,12 @@
 
 #pragma once
 
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp" // USE_DEFAULT_VELOCITY
 #include "gui/ui/shell_clock.h"
-#include "gui/ui/shell_guest_surfaces.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "project/while_recording.h"
+#include "ui/shell/board_surfaces.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
@@ -65,9 +63,9 @@ public:
 	/// @brief The shell; the input lowering, the services and the stack are reached through here.
 	[[nodiscard]] deluge::ui::shell::Shell& shell() { return shell_; }
 	/// @brief The surfaces the shell renders through.
-	[[nodiscard]] GuestSurfaceSet& surfaces() { return surfaces_; }
+	[[nodiscard]] deluge::ui::shell::BoardSurfaceSet& surfaces() { return surfaces_; }
 	/// @copydoc surfaces()
-	[[nodiscard]] const GuestSurfaceSet& surfaces() const { return surfaces_; }
+	[[nodiscard]] const deluge::ui::shell::BoardSurfaceSet& surfaces() const { return surfaces_; }
 	/// @brief The config the shell was built from; `edges_per_detent` is read back out of it.
 	[[nodiscard]] const deluge::ui::shell::ShellConfig& config() const { return config_; }
 
@@ -240,32 +238,19 @@ public:
 		return std::forward<Use>(use)(ctx);
 	}
 
-	/// @name Serving what the shell drew to legacy's renderers
-	/// @{
-	/// @brief Copy the shell's grid into @p image for columns @p x0 to @p x1 and the rows @p whichRows selects.
-	/// @param whichRows Bit `y` selects row `y`. @param image Legacy's pad image; null copies nothing.
-	/// @param x0 First column. @param x1 One past the last.
-	void copyGrid(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth], int32_t x0,
-	              int32_t x1);
-	/// @brief Copy the shell's main OLED page into @p canvas, when the two are the same shape.
-	/// @param canvas Legacy's main canvas.
-	/// @param only The rectangle to copy, in panel coordinates, leaving the rest of @p canvas as it is; the whole page
-	///             when none.
-	void copyOled(deluge::hid::display::oled_canvas::Canvas& canvas,
-	              std::optional<deluge::ui::gfx::oled::Rect> only = std::nullopt);
-	/// @}
-
 private:
 	/// @return Whether shift is held as legacy reads it (`Buttons::isShiftButtonPressed`).
 	[[nodiscard]] static bool legacy_shift_held();
+	/// @brief Log the boot's BOOT-FIRST-FRAME once the main panel has had its first frame.
+	void logFirstFrame();
+	bool first_frame_logged_ = false;
 
 	/// The milliseconds `nowMs()` counts from the audio-sample counter; a reading moves it on, hence `mutable`.
 	mutable SampleClockMs clock_;
 	/// Declared before `shell_`, which copies it.
 	deluge::ui::shell::ShellConfig config_{.lowering = {.edges_per_detent = deluge::ui::shell::kDelugeEdgesPerDetent},
-	                                       .greys_in_send_path = true,
 	                                       .frame_ms = deluge::ui::shell::kGraphicsRoutineMs};
-	GuestSurfaceSet surfaces_;
+	deluge::ui::shell::BoardSurfaceSet surfaces_;
 	deluge::ui::shell::Shell shell_;
 	bool ticking_ = false;
 	::UI* root_host_ = nullptr;

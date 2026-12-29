@@ -164,12 +164,11 @@ add_library(deluge_spec STATIC
   ${_tests}/support/mocks/mock_critical_section.cpp
   # The pad-grid crash pattern, against fault_pattern_spec.cpp's recording board.
   ${_src}/deluge/io/debug/fault_pattern.cpp
-  # The UI layers' code under test that is not in their own libraries: the guest's surfaces and host UI against fakes
+  # The UI layers' code under test that is not in their own libraries: the guest's host UI against fakes
   # of the legacy symbols they touch, the hid button decode, the menu node ids and validator (model-free) against fake
   # shortcuts and bindings, and the level-0 and level-3 harness writers and tables.
   ${_src}/deluge/hid/display/oled_canvas/canvas.cpp
   ${_src}/deluge/gui/ui/notify_drain_mapping.cpp
-  ${_src}/deluge/gui/ui/shell_guest_surfaces.cpp
   ${_tests}/unit/deluge/gui/support/fake_legacy_hid.cpp
   ${_src}/deluge/gui/ui/shell_host_ui.cpp
   ${_src}/deluge/gui/ui/shell_runtime.cpp

@@ -18,8 +18,6 @@
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
-#include "hid/display/oled.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -44,6 +42,7 @@
 #include "support/root_input.h"
 #include "support/scene_steps.h"
 #include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
@@ -544,24 +543,8 @@ public:
 			(void)deluge::gui::ui::shellRootView.timerCallback();
 		}
 		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main); // the shell's frame
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		// While a pad animation runs (SESSION's collapse) the animation owns the pads, as legacy's `renderMainPads`
-		// answered by drawing nothing then.
-		if (!deluge::ui::scenes::spec::transition_leaving()) {
-			(void)deluge::gui::ui::shellRootView.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-			(void)deluge::gui::ui::shellRootView.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		}
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
+		deluge::ui::scenes::spec::shell_pads(out.pads);
 		if (deluge::gui::ui::shellRuntime().currentHost() != deluge::gui::ui::shellRuntime().rootHost()) {
 			// A UI over the view (a menu, a browser) is the shared shell's guest on every side: its screen, and the
 			// greyout it lays on the pads, are the menu and browser specs', not this comparison's.

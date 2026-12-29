@@ -1180,12 +1180,13 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_is(f, ButtonId::Load, deluge::ui::widgets::core::LedState::Kind::Off)).to_be_true();
 		rig.press(ButtonId::Save, false, 26'005 + GlobalControls::kShortPressMs);
 
-		// `PlaybackHandler::setLedStates`: while recording to the arrangement the RECORD LED
-		// is not declared at all.
+		// While recording to the arrangement RECORD blinks fast (`blinkLed(RECORD, 255, 1)` as the recording arms).
 		playbackHandler.recording = RecordingMode::ARRANGEMENT;
 		deluge::ui::widgets::core::LedFrame f2;
 		rig.gc.leds(f2);
-		expect(led_state(f2, ButtonId::Record).has_value()).to_be_false();
+		expect(led_state(f2, ButtonId::Record).value_or(deluge::ui::widgets::core::LedState{}).rate)
+		    .to_equal(deluge::ui::widgets::core::BlinkRate::Fast);
+		expect(led_is(f2, ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::Shared)).to_be_true();
 		playbackHandler.recording = RecordingMode::OFF;
 
 		// Main's `setTimeBaseScaleLedState` (`origin/main:src/deluge/gui/views/view.cpp`):
@@ -1429,10 +1430,10 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_state(input_take, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
 	});
 
-	it("LEDs: RECORD is off again when an output recording ends under a recording to the arrangement", _ {
-		// `origin/main:src/deluge/gui/ui/audio_recorder.cpp` `slowRoutine` sets RECORD to whether the record mode is
-		// NORMAL when the recorder settles, which an arrangement recording is not; SHIFT with RECORD begins an output
-		// recording whatever the song is doing (`origin/main:src/deluge/hid/buttons.cpp`).
+	it("LEDs: RECORD blinks fast for a whole recording to the arrangement, an output recording's end under it too", _ {
+		// Main blinks RECORD fast as the arrangement recording arms; its recorder, settling under that recording, set
+		// the LED to the record mode and so put it out while the arrangement still recorded. The blink runs on.
+		using deluge::ui::widgets::core::BlinkRate;
 		using deluge::ui::widgets::core::LedFrame;
 		using deluge::ui::widgets::core::LedState;
 		GcRig rig;
@@ -1441,115 +1442,62 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		rig.ports.audio = &audio;
 		rig.ports.transport = &transport;
 		transport.mode = deluge::ui::scenes::bind::TransportRecording::ARRANGEMENT;
+		LedFrame armed;
+		rig.gc.leds(armed);
+		expect(led_state(armed, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Shared);
+		expect(armed.restart_requested(BlinkRate::Fast)).to_have_value(); // lit from the start, as `blinkLed` begins
+
 		audio.foreground = deluge::ui::scenes::bind::ForegroundRecording::INTERNAL;
-		LedFrame going;
-		rig.gc.leds(going);
-		expect(led_state(going, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Shared);
+		LedFrame both;
+		rig.gc.leds(both);
+		expect(led_state(both, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Shared);
 
 		audio.foreground = deluge::ui::scenes::bind::ForegroundRecording::NONE;
 		LedFrame settled;
 		rig.gc.leds(settled);
-		expect(static_cast<int32_t>(led_state(settled, ButtonId::Record).has_value())).to_equal(1);
-		expect(led_state(settled, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
+		const LedState still_blinking = led_state(settled, ButtonId::Record).value_or(LedState{});
+		expect(still_blinking.kind).to_equal(LedState::Kind::Shared);
+		expect(still_blinking.rate).to_equal(BlinkRate::Fast);
+		expect(static_cast<int32_t>(settled.restart_requested(BlinkRate::Fast).has_value())).to_equal(0);
 
-		// With none begun the arrangement's recording declares nothing.
-		LedFrame later;
-		rig.gc.leds(later);
-		expect(static_cast<int32_t>(led_state(later, ButtonId::Record).has_value())).to_equal(0);
+		transport.mode = deluge::ui::scenes::bind::TransportRecording::OFF;
+		LedFrame ended;
+		rig.gc.leds(ended);
+		expect(led_state(ended, ButtonId::Record).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
 	});
 
-	it("LEDs: SYNC_SCALING is back on its sync-scaling state at once when fill is let go", _ {
-		// `origin/main:src/deluge/model/song/song.cpp` `changeFillMode` writes the LED off at the release, so it
-		// showed a set sync-scaling clip as unset until the view was entered again; here the rule applies at once.
+	it("LEDs: SYNC_SCALING blinks fast for the alert a refused edit asks for, then shows its state again", _ {
+		// Main's `indicateAlertOnLed(IndicatorLED::SYNC_SCALING)` when the sync-scaling clip refuses an edit:
+		// `blinkLed(led, 3, 1)`, as long as `kAlertMs`, then the state the LED had.
+		using deluge::ui::widgets::core::BlinkRate;
 		using deluge::ui::widgets::core::LedFrame;
 		using deluge::ui::widgets::core::LedState;
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);
 		GcRig rig;
 		rig.gc.set_model(&fixture.song->project);
-		deluge::ui::scenes::bind::test::FakeTransport transport;
-		rig.ports.transport = &transport;
+		expect(reset_transport(100'000)).to_be_true();
 		{
-			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
-			fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
-		}
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
-		                           RuntimeFeatureStateSyncScalingAction::Fill);
-
-		transport.fill = true;
-		LedFrame held;
-		rig.gc.leds(held);
-		expect(led_state(held, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::On);
-
-		transport.fill = false;
-		LedFrame let_go;
-		rig.gc.leds(let_go);
-		expect(led_state(let_go, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::On);
-
-		{
-			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
-			fixture.song->setInputTickScaleClip(nullptr);
-		}
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
-		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-	});
-
-	it("LEDs: SYNC_SCALING shows fill held when the button's action is fill, and not otherwise", _ {
-		// `origin/main:src/deluge/model/song/song.cpp` `changeFillMode` sets the LED to the fill state, only with the
-		// button's community action set to Fill.
-		using deluge::ui::widgets::core::LedFrame;
-		using deluge::ui::widgets::core::LedState;
-		static spec::SongFixture fixture = spec::make_synth_song();
-		deluge::test::make_current(fixture.song);
-		GcRig rig;
-		rig.gc.set_model(&fixture.song->project);
-		deluge::ui::scenes::bind::test::FakeTransport transport;
-		rig.ports.transport = &transport;
-		{
-			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
+			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 			fixture.song->setInputTickScaleClip(nullptr);
 		}
 
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
-		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-		transport.fill = true;
-		LedFrame not_fill_action;
-		rig.gc.leds(not_fill_action);
-		expect(led_state(not_fill_action, ButtonId::SyncScaling).value_or(LedState{}).kind)
-		    .to_equal(LedState::Kind::Off);
+		rig.gc.request_sync_scaling_alert();
+		LedFrame asked;
+		rig.gc.leds(asked);
+		expect(led_state(asked, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
 
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
-		                           RuntimeFeatureStateSyncScalingAction::Fill);
-		LedFrame held;
-		rig.gc.leds(held);
-		expect(led_state(held, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::On);
+		rig.gc.tick(28'000, 0); // the alert starts on the tick after the request
+		LedFrame alerting;
+		rig.gc.leds(alerting);
+		const LedState blink = led_state(alerting, ButtonId::SyncScaling).value_or(LedState{});
+		expect(blink.kind).to_equal(LedState::Kind::Shared);
+		expect(blink.rate).to_equal(BlinkRate::Fast);
 
-		// Over the sync-scaling clip's own view, where the LED blinks, fill held still shows it lit steady.
-		{
-			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
-			fixture.song->setInputTickScaleClip(fixture.song->getCurrentClip());
-		}
-		rig.root.facts.clip_minder = true;
-		LedFrame over_sync_clip;
-		rig.gc.leds(over_sync_clip);
-		expect(led_state(over_sync_clip, ButtonId::SyncScaling).value_or(LedState{}).kind)
-		    .to_equal(LedState::Kind::On);
-
-		transport.fill = false;
-		LedFrame let_go;
-		rig.gc.leds(let_go);
-		expect(led_state(let_go, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::Shared);
-
-		{
-			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the spec's seed
-			fixture.song->setInputTickScaleClip(nullptr);
-		}
-		rig.root.facts = {};
-		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
-		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-		LedFrame after;
-		rig.gc.leds(after);
-		expect(led_state(after, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
+		rig.gc.tick(28'000 + GlobalControls::kAlertMs, GlobalControls::kAlertMs);
+		LedFrame over;
+		rig.gc.leds(over);
+		expect(led_state(over, ButtonId::SyncScaling).value_or(LedState{}).kind).to_equal(LedState::Kind::Off);
 	});
 
 	it("LEDs: blinks the CLIP_VIEW LED for the sync-scaling alert, then hands it back", _ {
@@ -1573,8 +1521,7 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(legacy_timeouts).to_equal(5);
 		expect(GlobalControls::kAlertMs)
 		    .to_equal(static_cast<uint32_t>(legacy_timeouts) * GlobalControls::kClipArmFlashMs);
-		// And it really did fold back to the state it was armed from (`updateBlinkingLedStates`' fold-back), which is
-		// the state the shell's hand-back restores once nothing declares the LED (`SurfaceSet::release_led`).
+		// And it really did fold back to the state it was armed from (`updateBlinkingLedStates`' fold-back).
 		expect(indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::CLIP_VIEW)]).to_be_false();
 
 		static spec::SongFixture fixture = spec::make_synth_song();
@@ -2111,13 +2058,13 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 		expect(led_is(f, ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::On)).to_be_true();
 		expect(led_is(f, ButtonId::TapTempo, deluge::ui::widgets::core::LedState::Kind::On)).to_be_true();
 
-		// An internal recording blinks it; the arrangement's own recording owns it, so the service declares none.
+		// An internal recording blinks it, and so does a recording to the arrangement.
 		host.audio.foreground = bind::ForegroundRecording::INTERNAL;
 		expect(led_is(frame(), ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::Shared)).to_equal(true);
 		host.audio.foreground = bind::ForegroundRecording::EXTERNAL;
 		expect(led_is(frame(), ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::On)).to_be_true();
 		host.transport.mode = bind::TransportRecording::ARRANGEMENT;
-		expect(led_state(frame(), ButtonId::Record).has_value()).to_be_false();
+		expect(led_is(frame(), ButtonId::Record, deluge::ui::widgets::core::LedState::Kind::Shared)).to_be_true();
 	});
 
 	it("on fakes: with no set installed, every press is handled as before and nothing is asked", _ {

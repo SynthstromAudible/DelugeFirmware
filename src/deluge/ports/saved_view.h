@@ -24,4 +24,8 @@ namespace deluge::gui::ui {
 ///        open.
 void installSavedView();
 
+/// @brief Keeps what the pads show now as the song's picture, for a save made from the save browser about to open
+///        over them (`SaveSongUI::opened`). A save with the browser closed takes the pads as they stand.
+void keepSavedPreview();
+
 } // namespace deluge::gui::ui

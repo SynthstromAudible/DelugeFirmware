@@ -15,7 +15,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/l10n/l10n.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
@@ -134,29 +133,6 @@ describe song_menus_body("gui::ui::openSongMenu", $ {
 		expect(shellHostUI.isOpen()).to_be_false();
 		stemExport.processStarted = false;
 		stemExport.renderOffline = false;
-	});
-
-	it("copies only the footprint's pixels over the page beneath, across page and panel edges", _ {
-		constexpr int32_t kW = 16;
-		constexpr int32_t kH = 16;
-		std::array<uint8_t, kW * kH / 8> src{};
-		std::array<uint8_t, kW * kH / 8> dest{};
-		src.fill(0xFF);
-		// Rows 6..9 (they cross the page boundary at 8), columns 14..17 (clipped at the panel's right edge, 16).
-		deluge::gui::ui::copyOledPage(src, dest, kW, kH, deluge::ui::gfx::oled::Rect{14, 6, 4, 4});
-		int32_t lit = 0;
-		bool outside = false;
-		for (int32_t y = 0; y < kH; y++) {
-			for (int32_t x = 0; x < kW; x++) {
-				const bool on = (dest[static_cast<std::size_t>((y >> 3) * kW + x)] >> (y & 7) & 1) != 0;
-				lit += on ? 1 : 0;
-				outside = outside || (on && (x < 14 || y < 6 || y > 9));
-			}
-		}
-		expect(lit).to_equal(8);
-		expect(outside).to_be_false();
-		deluge::gui::ui::copyOledPage(src, dest, kW, kH, std::nullopt);
-		expect(dest == src).to_equal(true);
 	});
 
 	it("changes the scale from the SCALE list as one undo step, which undoes", _ {

@@ -541,8 +541,6 @@ exclude = [
     "src/deluge/gui/ui/shell_runtime.cpp",
     "src/deluge/gui/ui/shell_root_view.h",
     "src/deluge/gui/ui/shell_root_view.cpp",
-    "src/deluge/gui/ui/shell_guest_surfaces.h",
-    "src/deluge/gui/ui/shell_guest_surfaces.cpp",
     "src/deluge/gui/ui/shell_guest_services.cpp",
     "src/deluge/gui/ui/shell_action_dispatch.cpp",
     "src/deluge/gui/ui/shell_pad_forward.cpp",

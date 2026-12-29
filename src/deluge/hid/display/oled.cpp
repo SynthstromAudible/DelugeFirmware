@@ -18,7 +18,6 @@
 #include "oled.h"
 #include "base/error.h"
 #include "board_config.h"
-#include "boot_log.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/error_messages.h"
@@ -409,15 +408,7 @@ void OLED::sendMainImage() {
 		}
 	}
 
-	// Boot timing (tools/device_check.py): when the app first hands the panel a frame.
-	static bool firstFrameSent = false;
-	if (!firstFrameSent) {
-		firstFrameSent = true;
-		using namespace deluge::log::literals;
-		deluge::boot_log::info("BOOT-FIRST-FRAME"_f);
-	}
-	deluge_display_blit_oled(oledCurrentImage[0], OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS);
-	HIDSysex::sendDisplayIfChanged();
+	// The shell sends the panel its frames.
 	needsSending = false;
 }
 

@@ -135,6 +135,9 @@ bool same_indicator(const widgets::core::KnobIndicator& a, const widgets::core::
 /// duplicate source of truth to keep in sync with a differently-spelled one.
 constexpr uint8_t kIndicatorCount = 2;
 
+/// @brief A knob indicator with every segment dark: what one nothing declares shows, and what one never sent shows.
+constexpr widgets::core::KnobIndicator kDarkIndicator{};
+
 /// @brief Legacy's "come back in a little while" retry interval for backpressured pad sends.
 ///
 /// `setTimerForSoon` (`hid/led/pad_leds.cpp`) re-arms `TimerName::MATRIX_DRIVER` at
@@ -179,9 +182,6 @@ uint32_t tween_cadence_ms(ActiveTween::Kind kind) {
 		// `vertical::renderScroll` (`origin/main:src/deluge/hid/led/pad_leds.cpp`) re-arms no timer of its own
 		// at all -- its caller drives each step directly. `UI_MS_PER_REFRESH` (50 ms) is this
 		// port's own choice for "how often to ask", not a legacy value; there is none to cite.
-		return 50;
-	case ActiveTween::Kind::GreyOut:
-		// The greyout ramp re-arms at `UI_MS_PER_REFRESH` too (`timerRoutine` in `pad_leds.cpp`; 50 ms).
 		return 50;
 	case ActiveTween::Kind::Painted:
 		// A painted tween names its own (`ActiveTween::cadence_ms`); this is the fallback.
@@ -659,7 +659,7 @@ void Shell::tick(uint32_t now_ms) {
 	// A stack that moved may have changed what is greyed and what is drawn over what, and
 	// `changed_since_last_query` is deliberately conservative, so re-query and invalidate together.
 	if (stack_.changed_since_last_query()) {
-		greyout_ = stack_.topmost_greyout();
+		set_greyout(stack_.topmost_greyout(), now_ms);
 		for (OledSurface& s : surfaces_.oled()) {
 			s.gate.request_repaint();
 		}
@@ -670,7 +670,7 @@ void Shell::tick(uint32_t now_ms) {
 	         now.cols != greyout_.cols || now.rows != greyout_.rows) {
 		// A scene whose mask follows its own state (the sample browser's, as its pads change) changes the greyout
 		// with no stack change.
-		greyout_ = now;
+		set_greyout(now, now_ms);
 		surfaces_.grid().gate.request_repaint();
 	}
 	rendered_this_tick_.clear();
@@ -1225,6 +1225,8 @@ bool Shell::tick_notices(uint32_t now_ms) {
 		return false;
 	}
 	render_notice_layer(*main, now_ms);
+	main->blit_pending = true;
+	flush(now_ms);
 	// The next full tick redraws everything over the stack as it then stands.
 	main->gate.request_repaint();
 	return true;
@@ -1294,25 +1296,14 @@ void Shell::render_grid(uint32_t now_ms) {
 		}
 	}
 
-	// A `GreyOut` tween ramps `greyout_`'s own mask in place -- legacy's ramp
-	// (`timerRoutine` in `pad_leds.cpp`) is the only thing that ever changes `greyProportion` gradually,
-	// and `prepareColour` applies whichever value is current to the same masked pads
-	// regardless of whether it is ramping or settled. So while that tween is running, it *replaces*
-	// this static full-strength pass rather than stacking underneath it; running both would grey
-	// the frame twice; the tween block below applies the masked `ui::widgets::grid::greyout` itself, at the
-	// ramped or (on completion) full proportion.
-	//
-	// A host that greys in its send path (`ShellConfig::greys_in_send_path`) gets an ungreyed grid
-	// from every one of the three passes: greying here as well would grey its pads twice.
-	const bool greyout_tween_active = g.tween.has_value() && g.tween->kind == ActiveTween::Kind::GreyOut;
-	const bool greys_here = !config_.greys_in_send_path && (greyout_.cols != 0 || greyout_.rows != 0);
-	if (!greyout_tween_active && greys_here) {
-		// Last, and once: `ui::widgets::grid::greyout` mutates the grid rather than tinting on the way out,
-		// so anything painted after it would escape the tint (`ui/widgets/grid/effects.h`'s warning).
-		// `InputMask::none()`: an effect pass paints, it does not consume input.
+	// The greyout, at full strength or part way through its fade: last, and once, since
+	// `ui::widgets::grid::greyout` mutates the grid rather than tinting on the way out, so anything painted after it
+	// would escape the tint (`ui/widgets/grid/effects.h`'s warning). `InputMask::none()`: an effect pass paints, it
+	// does not consume input.
+	if (const std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> grey = greyout_drawn(now_ms)) {
 		ui::widgets::grid::GridFrame frame =
 		    ui::widgets::grid::root_grid_frame(grid, lowering_.ctx(), widgets::core::InputMask::none());
-		ui::widgets::grid::greyout(frame, greyout_, kGreyoutAmountFull);
+		ui::widgets::grid::greyout(frame, grey->first, grey->second);
 	}
 
 	// A grid tween blends the whole composed frame above -- scenes and greyout alike
@@ -1329,17 +1320,8 @@ void Shell::render_grid(uint32_t now_ms) {
 			end_painted_tween(tw, grid, now_ms);
 		}
 		else if (elapsed >= tw.duration_ms) {
-			if (greyout_tween_active && greys_here) {
-				// The ramp has reached its target; settle at full strength once, matching legacy's
-				// `amountDone > 1` snap to `setGreyoutAmount(1)` (`timerRoutine` in `pad_leds.cpp`) -- the
-				// static pass above was skipped this tick precisely because this tween was still
-				// live when that check ran.
-				ui::widgets::grid::GridFrame frame =
-				    ui::widgets::grid::root_grid_frame(grid, lowering_.ctx(), widgets::core::InputMask::none());
-				ui::widgets::grid::greyout(frame, greyout_, kGreyoutAmountFull);
-			}
-			// Otherwise the live grid above is already the final frame; nothing left to blend. A fade chained after a
-			// painted tween ends it.
+			// The live grid above is already the final frame; nothing left to blend. A fade chained after a painted
+			// tween ends it.
 			TweenPainter* const painter = tw.kind == ActiveTween::Kind::Fade ? tw.painter : nullptr;
 			g.tween.reset();
 			tween_from_.reset();
@@ -1368,17 +1350,6 @@ void Shell::render_grid(uint32_t now_ms) {
 				const int32_t offset = static_cast<int32_t>((static_cast<int64_t>(tw.param) * t) / 65536);
 				ui::gfx::grid::scroll_vertical(*tween_from_, grid, offset, *tween_scratch_);
 				grid = *tween_scratch_;
-				break;
-			}
-			case ActiveTween::Kind::GreyOut: {
-				// Masked, not `ui::gfx::grid::grey_out`'s unconditional "every main column": see the
-				// class comment above on why this replaces the static pass rather than adding to it.
-				if (!config_.greys_in_send_path) {
-					const int32_t proportion = static_cast<int32_t>((static_cast<int64_t>(tw.param) * t) / 65536);
-					ui::widgets::grid::GridFrame frame =
-					    ui::widgets::grid::root_grid_frame(grid, lowering_.ctx(), widgets::core::InputMask::none());
-					ui::widgets::grid::greyout(frame, greyout_, proportion);
-				}
 				break;
 			}
 			case ActiveTween::Kind::Painted:
@@ -1485,6 +1456,62 @@ void Shell::derive_leds(uint32_t now_ms) {
 	}
 }
 
+namespace {
+/// @brief Legacy's greyout fade, `kGreyoutSpeed` (300 x 44 audio samples), in milliseconds of the 44.1 kHz clock.
+constexpr float kGreyoutFadeMs = (300.0f * 44.0f) / 44.1f;
+/// @brief How often a fading greyout steps: legacy's pad timer re-armed at `UI_MS_PER_REFRESH`.
+constexpr uint32_t kGreyoutStepMs = 50;
+
+[[nodiscard]] bool greys(const widgets::grid::GreyoutMask& m) {
+	return m.cols != 0 || m.rows != 0;
+}
+} // namespace
+
+void Shell::set_greyout(widgets::grid::GreyoutMask now, uint32_t now_ms) {
+	const widgets::grid::GreyoutMask before = greyout_;
+	if (now.cols == before.cols && now.rows == before.rows) {
+		return;
+	}
+	greyout_ = now;
+	// From one greyout to another, or where the scene asks (an overview over its own pads, the menu's SHIFT overlay
+	// over every column), the greyout changes at once; into or out of none, it fades, as `PadLEDs::reassessGreyout`.
+	const Scene& top = stack_.input_top();
+	const bool overlay = now.cols == 0xFFFFFFFFu && &top != stack_.root() && holds(top.pad_regions(), PadRegions::Main);
+	const Scene* const root = stack_.root();
+	const bool instant = (greys(before) && greys(now)) || overlay || top.greyout_changes_instantly()
+	                     || (root != nullptr && root->greyout_changes_instantly());
+	if (instant || (!greys(before) && !greys(now))) {
+		greyout_fade_.reset();
+		return;
+	}
+	greyout_fade_ = GreyoutFade{.mask = greys(now) ? now : before, .start_ms = now_ms, .in = greys(now)};
+	surfaces_.grid().gate.request_repaint();
+}
+
+std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> Shell::greyout_drawn(uint32_t now_ms) {
+	if (greyout_fade_.has_value()) {
+		const float done = static_cast<float>(now_ms - greyout_fade_->start_ms) / kGreyoutFadeMs;
+		if (done <= 1.0f) {
+			const float amount = greyout_fade_->in ? done : 1.0f - done;
+			surfaces_.grid().gate.request_repaint_after(kGreyoutStepMs, now_ms);
+			return std::pair{greyout_fade_->mask,
+			                 static_cast<int32_t>(amount * static_cast<float>(kGreyoutAmountFull))};
+		}
+		greyout_fade_.reset();
+	}
+	if (!greys(greyout_)) {
+		return std::nullopt;
+	}
+	return std::pair{greyout_, kGreyoutAmountFull};
+}
+
+void Shell::skip_greyout_fade() {
+	if (greyout_fade_.has_value()) {
+		greyout_fade_.reset();
+		surfaces_.grid().gate.request_repaint();
+	}
+}
+
 void Shell::start_tween(ActiveTween tw) {
 	GridSurface& g = surfaces_.grid();
 	if (!g.grid_storage.has_value()) {
@@ -1579,8 +1606,7 @@ void Shell::flush(uint32_t now_ms) {
 	// actually consults before pushing a panel is the pad-output gate in `doAnyPendingUIRendering`
 	// (`gui/ui/ui.cpp`, the `deluge_control_pad_output_space()` test), which guards the grid and the
 	// OLED render together. `oled_busy` is therefore whatever the backend's own
-	// pre-push condition is: `deluge_display_busy_n` for `BoardSurfaceSet`, that legacy gate for
-	// the guest (`gui/ui/shell_guest_surfaces.cpp`).
+	// pre-push condition is: `deluge_display_busy_n` for `BoardSurfaceSet`.
 	for (OledSurface& s : surfaces_.oled()) {
 		if (!s.blit_pending) {
 			continue;
@@ -1590,6 +1616,7 @@ void Shell::flush(uint32_t now_ms) {
 		}
 		surfaces_.blit(s.index, s.canvas.bytes(), s.geometry.width, s.geometry.height);
 		s.blit_pending = false;
+		s.frames_sent++;
 		any_sent = true;
 		// `HIDSysex` mirrors the one main panel, not every OLED a board might have
 		// (`sendMainImage` -> `HIDSysex::sendDisplayIfChanged`, `hid/display/oled.cpp`).
@@ -1655,23 +1682,12 @@ void Shell::flush(uint32_t now_ms) {
 	}
 	g.flashes.clear();
 
-	// LEDs: diff this tick's desired on/off (`Shell::derive_leds`) against what was last sent.
-	// `i` is `LedId`'s own underlying value -- the shadow-array index `derive_leds` and
-	// `led_send_needed` both use -- and the board profile maps that to the physical board LED
+	// LEDs: diff this tick's desired on/off (`Shell::derive_leds`) against what was last sent. The shell is the
+	// LEDs' only writer, so one nothing declares is off. `i` is `LedId`'s own underlying value -- the shadow-array
+	// index `derive_leds` and `led_send_needed` both use -- and the board profile maps that to the physical board LED
 	// `SurfaceSet::set_led` takes.
 	LedSurface& leds = surfaces_.leds();
 	for (size_t i = 0; i < widgets::core::LedFrame::kMaxEntries; i++) {
-		if (leds.sent_once[i] && !leds.desired_declared[i]) {
-			// Sent before and declared by nothing now: the LED goes back to its owner, once. Clearing
-			// `sent_once` makes a later declaration send even a state equal to `last_on`, since the
-			// owner may have moved the LED in between.
-			leds.sent_once[i] = false;
-			if (i < profile_.led_by_button.size() && profile_.led_by_button[i] >= 0) {
-				surfaces_.release_led(static_cast<uint8_t>(profile_.led_by_button[i]));
-				any_sent = true;
-			}
-			continue;
-		}
 		if (!led_send_needed(leds, i)) {
 			continue;
 		}
@@ -1698,16 +1714,15 @@ void Shell::flush(uint32_t now_ms) {
 		any_sent = true;
 	}
 
-	// Knob indicators: diff against `last_indicators`, only while declared this tick -- an
-	// indicator nothing declared is left exactly as it was, the same rule as an undeclared LED.
+	// Knob indicators: diff against `last_indicators`. One nothing declares is dark, as an undeclared LED is off; one
+	// never sent is taken as dark already.
 	for (uint8_t which = 0; which < kIndicatorCount; which++) {
-		const widgets::core::KnobIndicator* ind =
+		const widgets::core::KnobIndicator* declared_ind =
 		    leds.frame.indicator_or_null(static_cast<widgets::core::IndicatorId>(which));
-		if (ind == nullptr) {
-			continue;
-		}
-		if (leds.indicators_sent[which] && !surfaces_.indicator_overwritten(which)
-		    && same_indicator(*ind, leds.last_indicators[which])) {
+		const widgets::core::KnobIndicator* ind = declared_ind != nullptr ? declared_ind : &kDarkIndicator;
+		const widgets::core::KnobIndicator& last =
+		    leds.indicators_sent[which] ? leds.last_indicators[which] : kDarkIndicator;
+		if (same_indicator(*ind, last)) {
 			continue;
 		}
 		surfaces_.set_indicator(which, *ind);

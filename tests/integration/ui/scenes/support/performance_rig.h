@@ -7,7 +7,6 @@
 /// and the undo log's depth, never through either side.
 
 #include "board_config.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
@@ -29,6 +28,7 @@
 #include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
@@ -52,8 +52,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
-#include "hid/display/oled.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
 #include "model/action/action.h"
@@ -71,7 +69,6 @@
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "board_config.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/param_address.h"
@@ -426,21 +423,8 @@ public:
 			(void)deluge::gui::ui::shellRuntime().rootHost()->timerCallback();
 		}
 		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		deluge::gui::ui::shellRuntime().copyOled(
-		    deluge::hid::display::OLED::main); // the shell's frame, not a legacy render
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)deluge::gui::ui::shellRuntime().rootHost()->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)deluge::gui::ui::shellRuntime().rootHost()->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
+		deluge::ui::scenes::spec::shell_pads(out.pads);
 		out.model = model_digest();
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();

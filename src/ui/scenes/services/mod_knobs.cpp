@@ -37,6 +37,7 @@
 #include "project/param_address.h"
 #include "project/param_notices.h"
 #include "project/song.h"
+#include "project/track_kind.h"
 #include "synth/modulation/cable.h"
 #include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
@@ -856,7 +857,8 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	if (root_facts_of(stack_).automation_editor) {
 		return; // the automation editor's own display owns the columns
 	}
-	if (std::holds_alternative<std::monostate>(focus_.owner) || !bound()) {
+	// A focus the model forgot (a song swap) points at nothing, as legacy's knobs on no current song do.
+	if (std::holds_alternative<std::monostate>(focus_.owner) || !bound() || !focus_kept()) {
 		// `indicator_leds::clearKnobIndicatorLevels()`.
 		for (int32_t k = 0; k < board_.slots; k++) {
 			(void)frame.indicator(static_cast<deluge::ui::widgets::core::IndicatorId>(k),
@@ -935,6 +937,25 @@ void ModKnobs::leds(deluge::ui::widgets::core::LedFrame& frame) {
 			const deluge::ui::widgets::core::LedState blinking =
 			    f.session == bind::SessionLed::Blink ? kBlink : kFastBlink;
 			(void)frame.set(static_cast<LedId>(ButtonId::Session), f.session == bind::SessionLed::On ? kOn : blinking);
+		}
+	}
+
+	if (output_type_.has_value()) {
+		// The last type change's LEDs (`View::drawOutputNameFromDetails`); scenes over these declare their own.
+		using deluge::ui::widgets::core::LedId;
+		for (const auto& [kind, button] :
+		     {std::pair{project::TrackKind::SYNTH, ButtonId::Synth}, std::pair{project::TrackKind::KIT, ButtonId::Kit},
+		      std::pair{project::TrackKind::MIDI_OUT, ButtonId::Midi},
+		      std::pair{project::TrackKind::CV, ButtonId::Cv}}) {
+			const bool blinks = output_type_->blink == kind;
+			normal_blinks = normal_blinks || blinks;
+			(void)frame.set(static_cast<LedId>(button), blinks ? kBlink : kOff);
+		}
+		(void)frame.set(static_cast<LedId>(ButtonId::Keyboard), output_type_->keyboard ? kOn : kOff);
+		(void)frame.set(static_cast<LedId>(ButtonId::Scale), output_type_->scale ? kOn : kOff);
+		(void)frame.set(static_cast<LedId>(ButtonId::CrossScreen), output_type_->cross_screen ? kOn : kOff);
+		if (std::exchange(output_type_restart_, false) && output_type_->blink.has_value()) {
+			frame.restart(deluge::ui::widgets::core::BlinkRate::Normal, true);
 		}
 	}
 

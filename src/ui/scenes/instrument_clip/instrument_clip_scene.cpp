@@ -598,6 +598,15 @@ void InstrumentClipScene::render_oled(shell::SurfaceRole role, widgets::oled::Ol
 void InstrumentClipScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Keyboard),
 	                widgets::core::LedState{.kind = widgets::core::LedState::Kind::Off, .period_ms = 0, .until_ms = 0});
+	// The song's triplets view, read live so an undo that puts it back shows (`TimelineView::setTripletsLEDState`).
+	const std::optional<bind::ClipNavigation> navigation =
+	    ports_ != nullptr && ports_->clips != nullptr ? ports_->clips->clip_navigation() : std::nullopt;
+	(void)frame.set(static_cast<widgets::core::LedId>(ButtonId::Triplets),
+	                widgets::core::LedState{.kind = navigation.has_value() && navigation->triplets_on
+	                                                    ? widgets::core::LedState::Kind::On
+	                                                    : widgets::core::LedState::Kind::Off,
+	                                        .period_ms = 0,
+	                                        .until_ms = 0});
 	// The song button held from rest lights its LED for the hold
 	if (state_.session_held) {
 		(void)frame.set(

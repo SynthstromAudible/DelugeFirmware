@@ -16,9 +16,7 @@
  */
 
 #pragma once
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
@@ -27,7 +25,6 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/grid/effects.h"
 
 import std.compat;
 
@@ -38,11 +35,9 @@ namespace deluge::gui::ui {
 
 /// @brief The legacy `UI` that owns a whole `Shell` and renders it -- the *shell as guest*.
 ///
-/// `ShellHostUI` opens over the root view (`deluge::gui::ui::openGuest`), and
-/// inside it a `Shell` runs its own scene stack over a `GuestSurfaceSet`. Legacy's render hooks are
-/// served out of the shell's surfaces; legacy's input hooks feed the shell's `InputLowering`; and
-/// `timerCallback` is the shell's tick -- see `@par The tick` below, which is also where the LEDs
-/// come from.
+/// `ShellHostUI` opens over the root view (`deluge::gui::ui::openGuest`), and pushes its scenes onto the runtime's
+/// one `Shell`, which writes the board itself. Legacy's input hooks feed the shell's `InputLowering`, and
+/// `timerCallback` is the shell's tick -- see `@par The tick` below, which is also where the LEDs come from.
 ///
 /// @par Input is fed, not answered
 ///
@@ -101,35 +96,11 @@ namespace deluge::gui::ui {
 /// `opened()`/`focusRegained()` that follows, so asking from those two hooks is safe. The deadline's conversion into
 /// the scheduler's delay, and why its floor is 1 ms, are `app/rearm.h`'s.
 ///
-/// @par The LEDs: the ownership rule, in both directions
+/// @par The LEDs
 ///
-/// **There is no `LedSink`, and this class implements no LED sink.** The guest's `derive_leds` does
-/// not write through an `indicator_leds` `LedSink`: `derive_leds` is a private member of `Shell`
-/// rather than of the guest, and the writing is done by `Shell::flush`, not by `derive_leds`. The
-/// seam that actually exists is `SurfaceSet::set_led`/`set_indicator`, implemented for the guest by
-/// `GuestSurfaceSet`. What this class adds is the *tick* that makes any of it run.
-///
-///  - **An LED a scene declares is the guest's.** `Shell::flush`'s diff loop only ever calls
-///    `set_led` for an id with `desired_declared` set (`led_send_needed`), which
-///    `Shell::derive_leds` sets only from the composed `LedFrame`. The
-///    guest then takes the LED away from legacy's blinker for as long as it holds it:
-///    `GuestSurfaceSet::set_led` calls `indicator_leds::setLedState` with the default
-///    `allowContinuedBlinking = false`, whose first act is `stopLedBlinking(led)`
-///    (`hid/led/indicator_leds.cpp`) -- so legacy's `LED_BLINK` timeout stops
-///    writing it (`updateBlinkingLedStates`, which only touches `active` blinkers).
-///  - **An LED no scene declares is legacy's.** An undeclared id fails `led_send_needed`'s
-///    `desired_declared` test above, so no tick writes it. One the guest wrote and nothing declares
-///    any more is handed back once (`SurfaceSet::release_led`): `GuestSurfaceSet::release_led`
-///    restores the state legacy had it in when the guest took it. `opened()` starts each session
-///    with no LED held (`GuestSurfaceSet::begin_session`).
-///  - **The handover back is coherent for LEDs and for indicators.** `setLedState` writes
-///    legacy's `ledStates[]` shadow (`hid/led/indicator_leds.cpp`), so a legacy write after the
-///    guest closes is a write onto a true shadow. `GuestSurfaceSet::set_indicator` has no level to
-///    write into `knobIndicatorLevels[]` (`KnobIndicator` is already the four segment levels), so
-///    it marks the indicator handed over (`indicator_leds::handOverKnobIndicator`): legacy's next level
-///    is written whatever it is, and that write tells the shell (`indicator_overwritten`) to send its
-///    own indicator again the next time one is declared. `closeGuest()` clears both indicators before
-///    `guestClosed`; see that function.
+/// The shell is the board's only LED writer: `Shell::derive_leds` composes the stacked scenes' `LedFrame`s and
+/// `Shell::flush` writes each change through `SurfaceSet::set_led`/`set_indicator`. An LED or knob indicator no scene
+/// declares is off (`led_send_needed`). What this class adds is the *tick* that makes any of it run.
 ///
 /// @par The gold knobs are the scenes' `ModKnobs`
 ///
@@ -189,9 +160,7 @@ namespace deluge::gui::ui {
 class ShellHostUI final : public ::UI {
 public:
 	/// @brief Build the guest over @p runtime's shell.
-	/// @param runtime The shell, surfaces and clock the guest drives; the firmware's is `shellRuntime()`. A spec
-	///                builds its own, over its own board: `canOpen()`'s refusal is drivable only with a panel shape
-	///                `OLED::main` cannot hold.
+	/// @param runtime The shell, surfaces and clock the guest drives; the firmware's is `shellRuntime()`.
 	explicit ShellHostUI(ShellRuntime& runtime);
 
 	/// @name The scene the guest opens on
@@ -223,22 +192,9 @@ public:
 	/// @brief The shell this guest runs; the input lowering, the services and the tick are reached
 	///        through here.
 	deluge::ui::shell::Shell& shell() { return runtime_.shell(); }
-	/// @brief The surfaces the shell renders through.
-	GuestSurfaceSet& surfaces() { return runtime_.surfaces(); }
-
-	/// @brief Can this guest be opened at all?
-	///
-	/// False when the board profile's `SurfaceRole::Main` surface is a shape legacy's single
-	/// `OLED::main` cannot hold, in which case `blit()` would drop every frame silently
-	/// (`GuestSurfaceSet::canReachMainPanel`). A configuration error, answered before anything is
-	/// pushed rather than discovered as a blank screen.
-	bool canOpen() const { return runtime_.surfaces().canReachMainPanel(); }
 
 	// ---- the legacy hooks, in `gui/ui/ui.h` order --------------------------------------------
 
-	/// @brief Legacy's horizontal scroll, which the sample browser starts through the host, has ended: take the main
-	///        columns back (`SampleBrowser::scrollFinished`).
-	void scrollFinished() override;
 	ActionResult timerCallback() override;
 	/// @brief Arm a tick at once if the shell has model facts to drain and this guest is the current UI.
 	///
@@ -283,11 +239,6 @@ public:
 	void focusRegained() override;
 	void displayOrLanguageChanged() override;
 	bool canSeeViewUnderneath() override;
-	bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) override;
-	bool renderMainPads(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
-	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) override;
-	bool renderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
-	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override;
 	ActionResult exitUI() override;
 	void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) override;
 	UIType getUIType() override { return UIType::SHELL_HOST; }
@@ -295,24 +246,6 @@ public:
 private:
 	/// @brief The runtime's clock (`ShellRuntime::nowMs`).
 	uint32_t nowMs() const;
-
-	/// @brief Copy the shell's grid into legacy's pad image, for the columns \p x0 to \p x1 and the
-	///        rows \p whichRows selects, and report whether the guest owns \p region.
-	///
-	/// The one body behind `renderMainPads` and `renderSidebar`, which differ only in their column
-	/// span and in which of legacy's two send paths picks the result up.
-	/// @param whichRows Bit `y` selects row `y`; legacy's own convention
-	///                  (`PadGrid`'s row mask, matching what `renderMainPads(whichRows)` consumes).
-	/// @param image     Legacy's pad image, or null for the opacity-query form.
-	/// @param x0        First grid/image column to copy.
-	/// @param x1        One past the last.
-	/// @param region    The region those columns are.
-	/// @return Whether a stacked scene draws \p region (`GuestSurfaceSet::owned_regions`), which is legacy's "did I use
-	///         these rows up" (`UI::renderMainPads`). While it is false nothing is written: those pads are the UI
-	///         underneath's. `MenuScene` draws no region, so a menu alone answers false for both, as `SoundEditor` does
-	///         (`origin/main:src/deluge/gui/ui/sound_editor.cpp`).
-	bool serveGrid(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth], int32_t x0,
-	               int32_t x1, deluge::ui::shell::PadRegions region);
 
 	/// @brief The runtime's re-arm for this guest (`ShellRuntime::rearm`), from `timerCallback` and nowhere else.
 	/// @param nowMs The clock the tick just ran on.
@@ -322,13 +255,13 @@ private:
 	///        from outside a tick.
 	void armTickSoon();
 
-	/// @brief Hand the knob indicators back to legacy and close this guest (`guestClosed`).
+	/// @brief Close this guest (`guestClosed`).
 	///
 	/// The body both of the guest's close paths share: `exitUI()`'s long-press Back, and
 	/// `timerCallback()`'s "the shell's stack emptied during the tick", which is what a *short* Back
 	/// at the menu's root produces (`MenuScene`'s `Action::Kind::Remove`,
-	/// `MenuScene::handle_event`'s Back arm, `ui/scenes/menu/menu_scene.cpp`). Neither the indicator hand-back nor the
-	/// close may be skipped on either path; see the definition for why the order between them is fixed.
+	/// `MenuScene::handle_event`'s Back arm, `ui/scenes/menu/menu_scene.cpp`). The close may be skipped on neither
+	/// path.
 	///
 	/// Asks for no wake: `guestClosed` cancels the wake itself. Callers must not ask after it.
 	void closeGuest();
@@ -342,12 +275,6 @@ private:
 	void flushPendingInput();
 	/// @brief The shell's tick, with the facts every tick reads first.
 	void tickShell(uint32_t now);
-	/// @brief Where the guest paints the panel when every scene on its stack is OLED-transparent and can say where it
-	///        paints, so the view beneath is drawn and this is copied over it; nothing otherwise.
-	[[nodiscard]] std::optional<deluge::ui::gfx::oled::Rect> oledFootprint();
-	/// @brief Set `oledShowsUIUnderneath` from `oledFootprint`: legacy draws the view beneath first while the guest
-	///        paints only part of the panel.
-	void refreshOledUnderneath();
 	/// @brief Hand a horizontal (@p horizontal) or vertical turn to the root scene, when the input top passes the
 	///        scroll to the root.
 	/// @return `DEALT_WITH` once handed, or nothing when the turn stays with the guest.
@@ -362,44 +289,12 @@ private:
 	/// @brief `flushPendingInput`'s tick is running.
 	bool flushing_ = false;
 
-	/// @brief Hand each pad region between legacy and the guest when the stack changes who owns it,
-	///        and re-read the greyout when the stack changes it.
-	///
-	/// A region the stack comes to draw is taken (`GuestSurfaceSet::take_grid`); a region it stops
-	/// drawing is handed back by asking legacy to redraw just that half, and so is the sidebar when
-	/// the marker editor starts or stops answering for it (`answeredRegions`). Legacy re-reads the greyout
-	/// only when a UI opens or closes (`PadLEDs::reassessGreyout`), so the guest asks again when its
-	/// own stack moves.
-	void syncPads();
-
-	/// @brief The pad regions the guest answers `renderMainPads`/`renderSidebar` for itself.
-	///
-	/// The regions its stack draws, plus the sidebar while the marker editor is the input top and
-	/// the sidebar is not drawn: `renderSidebar` then answers through
-	/// `renderClipViewSidebarUnderMarker` rather than leaving it to the UI underneath.
-	/// @return The owned regions, with `Sidebar` added in the marker's case.
-	deluge::ui::shell::PadRegions answeredRegions();
-
-	/// @brief Ask legacy to redraw every row of @p regions, starting from this guest.
-	/// @param regions The regions whose answer changed; `None` asks nothing.
-	void handBack(deluge::ui::shell::PadRegions regions);
-
-	/// @brief The greyout the guest reports: the topmost non-empty mask on its stack
-	///        (`SceneStack::topmost_greyout`), whichever regions it draws. Legacy applies it once,
-	///        in its send path.
-	deluge::ui::widgets::grid::GreyoutMask greyoutMask();
-
 	/// The scene `opened()` pushes; `SceneKind::Null` until a caller sets one.
 	deluge::ui::shell::SceneId initial_{};
 	/// The hook `closeGuest()` runs; see `CloseHook`.
 	static inline CloseHook closeHook_ = nullptr;
 	/// The shell, its surfaces and its clock: shared with every other host of scenes.
 	ShellRuntime& runtime_;
-	/// The regions the guest owned, the regions it answered for (`answeredRegions`) and the greyout
-	/// it reported when `syncPads` last ran.
-	deluge::ui::shell::PadRegions padsOwned_ = deluge::ui::shell::PadRegions::All;
-	deluge::ui::shell::PadRegions padsAnswered_ = deluge::ui::shell::PadRegions::All;
-	deluge::ui::widgets::grid::GreyoutMask padsGreyout_{};
 };
 
 } // namespace deluge::gui::ui

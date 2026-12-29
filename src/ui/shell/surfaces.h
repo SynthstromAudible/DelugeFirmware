@@ -52,6 +52,8 @@ struct OledSurface {
 	SurfaceRole role = SurfaceRole::None;
 	uint8_t index = 0;
 	bool blit_pending = false;
+	/// How many frames `Shell::flush` has sent the panel.
+	uint32_t frames_sent = 0;
 	/// The surface's copy of the board profile's style (`SurfaceSet`'s own), made at build time so a render pass never
 	/// re-indexes the profile and `set_highlighting` and `set_rounded` can restyle it.
 	/// @warning The shell requires a style for every surface it renders. This is null for a
@@ -88,12 +90,11 @@ public:
 /// @brief A grid animation the surface is playing, driven by the shell's tick rather than by the
 ///        control surface's own smear.
 struct ActiveTween {
-	enum class Kind : uint8_t { Fade, ScrollH, ScrollV, GreyOut, Painted } kind;
+	enum class Kind : uint8_t { Fade, ScrollH, ScrollV, Painted } kind;
 	uint32_t start_ms;
 	uint32_t duration_ms;
 	/// Meaning depends on `kind`: unused for `Fade` and `Painted`; a target scroll offset in pads for
-	/// `ScrollH`/`ScrollV`; a target `Color::grey_out` proportion (the ~0..6500000 scale) for
-	/// `GreyOut`. See `Shell::start_tween`'s doc for the full per-kind table.
+	/// `ScrollH`/`ScrollV`. See `Shell::start_tween`'s doc for the full per-kind table.
 	int32_t param;
 	/// `Painted`'s painter; on a `Fade` chained after a painted tween, the painter told when the fade ends.
 	TweenPainter* painter = nullptr;
@@ -159,9 +160,8 @@ struct LedSurface {
 	/// Whether board LED `i` should be lit right now: `led_is_on()` evaluated against this tick's
 	/// clock, so the blink phase is resolved before the diff rather than inside it.
 	std::array<bool, widgets::core::LedFrame::kMaxEntries> desired_on{};
-	/// Whether anything declared board LED `i` at all this tick. An undeclared LED is not driven
-	/// off -- a board LED nothing in the stack mentions is not the shell's to turn off; one the shell
-	/// sent is handed back once through `SurfaceSet::release_led`.
+	/// Whether anything declared board LED `i` at all this tick. An undeclared LED is off: the shell is the LEDs'
+	/// only writer.
 	std::array<bool, widgets::core::LedFrame::kMaxEntries> desired_declared{};
 	std::array<bool, widgets::core::LedFrame::kMaxEntries> last_on{};
 	std::array<bool, widgets::core::LedFrame::kMaxEntries> sent_once{};
@@ -246,14 +246,6 @@ public:
 	/// @param board_led Board-defined LED index.
 	/// @param on Whether it should be lit.
 	virtual void set_led(uint8_t board_led, bool on) = 0;
-	/// @brief Hand one indicator LED back to its owner: the shell sent it and nothing declares it
-	///        any more.
-	///
-	/// The default does nothing, which leaves the LED as the shell last set it. A backend sharing
-	/// the LEDs with another owner restores that owner's state here.
-	/// @param board_led Board-defined LED index.
-	virtual void release_led(uint8_t board_led) { (void)board_led; }
-
 	/// @brief Light or put out an LED the board drives through a signal (`BoardProfile::signal_by_led`).
 	/// @param signal The board signal. @param on Lit.
 	virtual void set_signal_led(uint8_t signal, bool on) {
@@ -265,12 +257,6 @@ public:
 	///        this index -- see the ordering note on that enum).
 	/// @param indicator The levels to send.
 	virtual void set_indicator(uint8_t which, const widgets::core::KnobIndicator& indicator) = 0;
-	/// @return Whether another writer drew indicator @p which after `set_indicator` last did, so the shell sends its
-	///         indicator again even if unchanged. False by default: the shell is the only writer.
-	[[nodiscard]] virtual bool indicator_overwritten(uint8_t which) {
-		(void)which;
-		return false;
-	}
 	/// @brief Push everything queued by the calls above to the hardware.
 	virtual void flush() = 0;
 	/// @}

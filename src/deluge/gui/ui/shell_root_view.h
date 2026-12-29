@@ -22,7 +22,6 @@
 ///        feeds the scene, ticks the shell and serves what the shell drew to legacy's renderers.
 
 #include "base/notify/dirty_set.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
@@ -32,7 +31,6 @@
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/clip/clip_minder.h"
@@ -49,9 +47,7 @@
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/input.h"
-#include "ui/widgets/grid/effects.h"
 
-#include "board_layout.hpp"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 import std.compat;
@@ -68,9 +64,6 @@ struct RootViewTraits {
 	UIType type;
 	/// `supportsTriplets()`.
 	bool triplets = true;
-	/// Whether the view draws no pads while a clip collapses or implodes away from it: the pad driver draws that
-	/// animation from the transition store.
-	bool blank_while_leaving = false;
 };
 
 /// @return The constant answers of the root view of @p kind.
@@ -105,7 +98,6 @@ public:
 		// What the guest holds about the root (the menus' greyout arm, the global controls' view): this view now.
 		refreshShellRootFacts();
 		rt.shell().boot();
-		greyout_ = {};
 		focusRegained();
 		return true;
 	}
@@ -121,7 +113,6 @@ public:
 		rt.setRootHost(this);
 		send_play_target(); // what PLAY starts from follows the shell's root
 		refreshShellRootFacts();
-		greyout_ = {};
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 		ShellRuntime::armTickSoon();
@@ -150,10 +141,7 @@ public:
 
 	void focusRegained() override {
 		releaseStaleButtons();
-		// A SAVE, LOAD or LEARN gesture ends with the UI that took it; the first render draws the VU meter afresh.
-		for (const IndicatorLED led : {IndicatorLED::LOAD, IndicatorLED::SAVE, IndicatorLED::LEARN}) {
-			indicator_leds::setLedState(led, false);
-		}
+		// The first render draws the VU meter afresh.
 		root_knobs::reset_vu_cache();
 		rootScene().root_focus_regained();
 		ShellRuntime& rt = runtime_();
@@ -162,20 +150,8 @@ public:
 		if (rt.shell().stack().depth() > 0) {
 			rt.shell().stack().input_top().on_resume();
 		}
-		// Legacy has drawn the pads and LEDs since the scene last sent them (the view before, a UI over this one), so
-		// the next frame sends them all again.
-		rt.surfaces().begin_session();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-		ShellRuntime::armTickSoon();
-	}
-
-	/// @brief Legacy's horizontal scroll under the view (a row-length turn's) has ended, as
-	///        `TimelineView::scrollFinished` ends it: the scene's main pads written over the ones the scroll left
-	///        (`main` asks for the main pads alone, `uiNeedsRendering(root, 0xFFFFFFFF, 0)`).
-	void scrollFinished() override {
-		runtime_().surfaces().take_grid();
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		ShellRuntime::armTickSoon();
 	}
 
@@ -237,61 +213,13 @@ public:
 		const uint32_t now = rt.nowMs();
 		// The notices are this view's shell's while it is the current UI; one raised under a legacy UI over it waits.
 		rt.tick(now, this);
-		// A scene the view's own scene pushed over itself (a context menu) leaves the view's pads to legacy's walk, as
-		// a menu the host opens over the view does: what the scene redrew under it goes out through this view's
-		// renders.
-		using deluge::ui::shell::holds;
-		using deluge::ui::shell::PadRegions;
-		if (const PadRegions redrawn = rt.surfaces().take_root_redraws(); redrawn != PadRegions::None) {
-			uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
-			                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
-		}
 		// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 		deluge::ports::dispatchRootViewOpens();
 		if (legacyAnimating()) {
 			return ActionResult::DEALT_WITH; // SESSION's transition has begun
 		}
 		rt.rearm(now, this);
-		reassessGreyout();
 		return ActionResult::DEALT_WITH;
-	}
-
-	bool renderMainPads(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
-	                    uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) override {
-		(void)occupancyMask;
-		(void)drawUndefinedArea;
-		if (leaving()) {
-			return true;
-		}
-		runtime_().copyGrid(whichRows, image, 0, kDisplayWidth);
-		return true;
-	}
-
-	/// @brief The shell's sidebar.
-	bool renderSidebar(uint32_t whichRows, deluge::ui::gfx::Color image[][kDisplayWidth + kSideBarWidth],
-	                   uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) override {
-		if (image == nullptr || leaving()) {
-			return true;
-		}
-		runtime_().copyGrid(whichRows, image, kDisplayWidth, kDisplayWidth + kSideBarWidth);
-		if (occupancyMask != nullptr) {
-			for (int32_t y = 0; y < kDisplayHeight; y++) {
-				PadLEDs::refreshSidebarOccupancy(image[y], occupancyMask[y]);
-			}
-		}
-		return true;
-	}
-
-	/// @brief The root scene's greyout while this view is the current host (`ClipView::getGreyoutColsAndRows` asks
-	///        the same of main's current UI); false, "obey the UI under me", otherwise or when it greys nothing.
-	bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) override {
-		const deluge::ui::widgets::grid::GreyoutMask mask = greyoutMask();
-		if (mask.cols == 0 && mask.rows == 0) {
-			return false;
-		}
-		*cols = mask.cols;
-		*rows = mask.rows;
-		return true;
 	}
 
 	ClipMinder* toClipMinder() override { return rootScene().root_facts().clip_minder ? &minder_ : nullptr; }
@@ -337,7 +265,6 @@ public:
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 			ShellRuntime::armTickSoon();
 		}
-		runtime_().copyOled(canvas);
 	}
 
 	UIType getUIType() override { return traits().type; }
@@ -386,36 +313,8 @@ private:
 		       && !deluge::ui::scenes::services::clip_transition().running();
 	}
 
-	/// @return Whether a clip collapses or implodes away from this view while it draws nothing then: the pad driver's
-	///         animation, not one the shell plays over the view's own frame.
-	[[nodiscard]] bool leaving() const {
-		return traits().blank_while_leaving
-		       && (deluge::gui::clip_transition_hold() == deluge::gui::ClipTransitionHold::InstrumentClipCollapsing
-		           || deluge::gui::clip_transition_hold() == deluge::gui::ClipTransitionHold::Implode)
-		       && !deluge::ui::scenes::services::clip_transition().running();
-	}
-
 	/// @return Whether this view is the current UI (nothing open over it).
 	[[nodiscard]] bool current() const { return runtime_().currentHost() == this; }
-
-	/// @return While this view is current, the greyout of the topmost scene on its shell that greys (legacy's top-down
-	///        `getUIGreyoutColsAndRows`): a menu the guest pushed over the root, else the root scene's own; nothing
-	///        while a legacy UI is over the view (that UI answers).
-	[[nodiscard]] deluge::ui::widgets::grid::GreyoutMask greyoutMask() const {
-		return current() ? runtime_().shell().stack().topmost_greyout() : deluge::ui::widgets::grid::GreyoutMask{};
-	}
-
-	/// @brief Tell the pad driver when the greyout changed, as legacy's views do through `reassessGreyout`: at once
-	///        where the scene says so (an overview appearing), fading otherwise.
-	void reassessGreyout() {
-		const deluge::ui::widgets::grid::GreyoutMask now = greyoutMask();
-		if (now.cols == greyout_.cols && now.rows == greyout_.rows) {
-			return;
-		}
-		greyout_ = now;
-		const deluge::ui::shell::Scene* root = runtime_().shell().stack().root();
-		PadLEDs::reassessGreyout(root != nullptr && root->greyout_changes_instantly());
-	}
 
 	/// @brief @p event, which a UI names this view for, to the view's scene: through the shell's root while this view
 	///        is the root, else to the scene itself on the current clip, as `main`'s UIs drive a view by name whichever
@@ -450,8 +349,6 @@ private:
 	ClipMinder minder_;
 	/// A UI over the view draws its keys over the main pads, and has taken the tick squares off them.
 	bool keys_over_ = false;
-	/// The greyout the pad driver was last told of.
-	deluge::ui::widgets::grid::GreyoutMask greyout_{};
 };
 
 /// @brief The root view: up while the shell's stack has a root scene.

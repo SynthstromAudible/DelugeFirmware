@@ -26,7 +26,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
-#include "hid/led/pad_leds.h"
 #include "integration/scenarios/drivers/driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -40,6 +39,7 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/shell/surfaces.h"
 
 #include <array>
 #include <cstddef>
@@ -55,6 +55,7 @@
 #include "support/spec_main.h"
 
 import deluge.base.text.hex;
+import deluge.ui.gfx.grid.pad_grid;
 
 namespace {
 
@@ -144,20 +145,12 @@ std::string hex_of(const Picture& pic) {
 	return out;
 }
 
-/// @brief Puts @p pic where the pads' picture of the song is kept.
-void put_image_store(const Picture& pic) {
-	for (int32_t y = 0; y < kDisplayHeight; y++) {
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::imageStore[y][x] = pic[y][x];
-		}
-	}
-}
-
-/// @brief Puts @p pic on the pads.
+/// @brief Puts @p pic on the pads, as the shell's grid.
 void put_image(const Picture& pic) {
+	deluge::ui::gfx::grid::PadGrid& grid = deluge::gui::ui::shellRuntime().surfaces().grid().grid();
 	for (int32_t y = 0; y < kDisplayHeight; y++) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; x++) {
-			PadLEDs::image[y][x] = pic[y][x];
+			grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y)) = pic[y][x];
 		}
 	}
 }
@@ -277,7 +270,7 @@ describe saved_view_port("the song's saved view comes from the source the UI ins
 		session_rig::Rig r{session_rig::SongKind::EightClips};
 		use_current_clip();
 		save::set_saved_view_source(nullptr);
-		put_image_store(picture(3));
+		put_image(picture(3));
 		currentSong->runtimeView.inClipMinderViewOnLoad = true;
 		const Recorded saved = recorded();
 		expect(saved.arrangement).to_equal(false);
@@ -325,7 +318,7 @@ describe saved_view_ui("the UI reports the view the user is in", $ {
 		use_current_clip();
 		seat_root(deluge::ui::scenes::root_kind::kSession);
 		const Picture pic = picture(4);
-		put_image_store(pic);
+		put_image(pic);
 		expect(recorded().preview).to_equal(hex_of(pic));
 	});
 

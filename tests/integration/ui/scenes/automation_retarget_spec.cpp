@@ -230,9 +230,9 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		shellHostUI.refreshRootFacts();
 		expect(menu_scene().menu_context().root_greyout).to_equal(MenuContext::RootGreyout::Nothing);
 		expect(deluge::ui::scenes::root_facts_of(shellHostUI.shell().stack()).automation_editor).to_equal(true);
-		uint32_t cols = 0;
-		uint32_t rows = 0;
-		expect(shellHostUI.getGreyoutColsAndRows(&cols, &rows)).to_be_false(); // greys nothing
+		deluge::ui::test::root_input::tick();
+		expect(shellHostUI.shell().greyout().cols).to_equal(0u); // greys nothing
+		expect(shellHostUI.shell().greyout().rows).to_equal(0u);
 
 	});
 

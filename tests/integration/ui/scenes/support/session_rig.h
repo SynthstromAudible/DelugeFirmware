@@ -29,12 +29,12 @@
 #include "support/scene_steps.h"
 #include "support/session_song.h"
 #include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/shell_reach.h"
 #include "support/song_fixture.h"
 
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_host_ui.h"
 #include "ports/host_ports.h"
 #include "ports/root_views.h"
 #include "storage/load/instrument_load.h"
@@ -50,9 +50,7 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -70,7 +68,6 @@
 #include "ui/scenes/profile.h"
 #include "ui/shell/notices.h"
 #include "ui/shell/profile.h"
-#include "ui/widgets/core/led_frame.h"
 #include "unit/ui/gfx/support/pbm.h"
 
 #include "board_config.h"
@@ -169,16 +166,13 @@ inline std::string view_digest() {
 /// @brief Whether the digest names the LEDs too: legacy's indicators against the root view's, which writes them to the
 ///        same indicators on the shared shell (`ShimSide`). The scene's own shell drives a fake board instead.
 inline bool g_digest_leds = false;
-/// @brief Whether the LEDs read the shared shell's blinks too (the root view's side writes then).
-inline bool g_digest_shell_blinks = false;
-
-inline std::string legacy_leds();
+inline std::string board_leds();
 
 inline std::string model_digest() {
 	// Under a UI over the session the LEDs are the UI's, which legacy's side never ticks (the guest drives a menu's).
 	if (g_digest_leds && deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)
 	    && deluge::gui::ui::shellRuntime().shell().stack().depth() <= 1) {
-		return std::format("{} | {} | {} | leds={}", song_digest(), launch_log(), view_digest(), legacy_leds());
+		return std::format("{} | {} | {} | leds={}", song_digest(), launch_log(), view_digest(), board_leds());
 	}
 	return std::format("{} | {} | {}", song_digest(), launch_log(), view_digest());
 }
@@ -203,36 +197,23 @@ inline deluge::hid::Button legacy_button(ButtonId b) {
 	return deluge::hid::button::fromXY(x, y);
 }
 
-/// @brief Legacy's lit LEDs: each button's LED by `ButtonId`, then the mod LEDs, a blinking one marked `*`.
-inline std::string legacy_leds() {
+/// @brief The board's lit LEDs, as the shell sends them: each button's LED by `ButtonId`, then the mod LEDs, a
+///        blinking one marked `*`.
+inline std::string board_leds() {
 	std::string out;
-	auto add = [&](indicator_leds::LED led, std::string_view name, std::optional<ButtonId> button = std::nullopt) {
-		// A blink is legacy's blinker, or on the shared shell the root view's blink, which the shell drives by turning
-		// the indicator on and off. AFFECT ENTIRE, SESSION and CLIP blink on the shell under every root view the knobs
-		// declare them for, and legacy's UIs over it (`ModKnobs::leds`); a guest's are its own, which the digest leaves
-		// out.
-		const bool view_led =
-		    button && (*button == ButtonId::AffectEntire || *button == ButtonId::Session || *button == ButtonId::Clip)
-		    && !shellHostUI.isOpen();
-		const bool blinking = indicator_leds::getLedBlinkerIndex(led) != 255
-		                      || ((g_digest_shell_blinks || view_led) && button
-		                          && deluge::gui::ui::shellRuntime().shell().led_blinking(
-		                              static_cast<deluge::ui::widgets::core::LedId>(*button)));
-		if (indicator_leds::ledStates[static_cast<int32_t>(led)] || blinking) {
+	auto add = [&](ButtonId button, std::string_view name) {
+		const bool blinking = deluge::ui::scenes::spec::led_blinking(button);
+		if (deluge::ui::scenes::spec::led_lit(button) || blinking) {
 			out += std::format("{}{} ", name, blinking ? "*" : "");
 		}
 	};
 	for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Mod0); ++b) {
-		const auto [x, y] = matrix_xy(static_cast<ButtonId>(b));
-		if (x != 255) {
-			const auto xy = deluge::hid::button::toXY(legacy_button(static_cast<ButtonId>(b)));
-			add(static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y)), std::format("b{}", b),
-			    static_cast<ButtonId>(b));
+		if (matrix_xy(static_cast<ButtonId>(b)).first != 255) {
+			add(static_cast<ButtonId>(b), std::format("b{}", b));
 		}
 	}
-	for (int32_t m = 0; m < 8; ++m) {
-		add(indicator_leds::modLed[m], std::format("m{}", m),
-		    static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + m));
+	for (uint8_t m = 0; m < 8; ++m) {
+		add(static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + m), std::format("m{}", m));
 	}
 	return out;
 }
@@ -733,21 +714,8 @@ public:
 			(void)root.timerCallback();
 		}
 		diff::Frame out;
-		deluge::hid::display::OLED::clearMainImage();
-		deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main); // the shell's frame
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)root.renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-		(void)root.renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
+		deluge::ui::scenes::spec::shell_pads(out.pads);
 		if (stack.depth() > 1 || deluge::gui::ui::shellRuntime().currentHost() != &root) {
 			out.oled = kUiOverView;
 			out.pads = {};
@@ -756,9 +724,7 @@ public:
 			out.oled = kOtherRoot;
 			out.pads = {};
 		}
-		g_digest_shell_blinks = true;
 		out.model = model_digest();
-		g_digest_shell_blinks = false;
 		out.popups = diff::popups_text(popups_.events());
 		popups_.clear();
 		return out;

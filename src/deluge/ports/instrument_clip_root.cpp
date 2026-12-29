@@ -103,7 +103,6 @@ public:
 		PadLEDs::clearTickSquares(false);
 		focus_knobs_on(getCurrentInstrumentClip());
 		gui::ui::exit_midi_transpose_scale_mode_if_idle();
-		indicator_leds::setLedState(IndicatorLED::TRIPLETS, currentSong->persistentView.tripletsOn);
 		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		// The clip's own LEDs, as `main`'s `focusRegained` ends: there are none to show while no clip is current.
 		if (getCurrentInstrumentClip() != nullptr) {

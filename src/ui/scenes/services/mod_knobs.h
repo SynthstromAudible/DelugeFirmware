@@ -71,6 +71,7 @@
 #include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/scenes/bind/knob_focus.h"
+#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/guest_knob_presentation.h"
 #include "ui/scenes/services/knob_presentation.h"
@@ -156,6 +157,24 @@ public:
 	void rewrite_leds(std::optional<uint32_t> at_ms = std::nullopt) {
 		leds_rewritten_ = true;
 		leds_rewritten_at_ = at_ms;
+	}
+
+	/// @brief A track's type changed or was shown with a blink (main's `View::drawOutputNameFromDetails` with
+	///        `doBlink`): its type LED blinks, the other type LEDs go out, and KEYBOARD, SCALE and CROSS-SCREEN show
+	///        the clip. Declared from then on, under any scene that declares those LEDs itself, until a view's focus
+	///        puts the view LEDs out (@ref view_leds_out) or the next type change.
+	void show_output_type(const bind::OutputTypeLeds& leds) {
+		output_type_ = leds;
+		output_type_restart_ = true;
+	}
+	/// @brief A root view's focus puts out the view LEDs @p keyboard (KEYBOARD too) of the last type change: SCALE and
+	///        CROSS-SCREEN always (`SessionView::focusRegained`, `ArrangerView::focusRegained`).
+	void view_leds_out(bool keyboard) {
+		if (output_type_.has_value()) {
+			output_type_->scale = false;
+			output_type_->cross_screen = false;
+			output_type_->keyboard = output_type_->keyboard && !keyboard;
+		}
 	}
 
 	/// @brief Set the region automation is read and written at -- `View::setModRegion`. A held
@@ -432,6 +451,9 @@ private:
 	std::optional<uint32_t> published_drum_;
 	/// Whether these are the knobs the firmware shows, which publish (@ref set_publishing).
 	bool publishing_ = false;
+	/// The last type change's LEDs (@ref show_output_type), and whether its blink starts again from lit.
+	std::optional<bind::OutputTypeLeds> output_type_;
+	bool output_type_restart_ = false;
 	/// `rewrite_leds` was asked for since the last declaration, and when.
 	bool leds_rewritten_ = false;
 	std::optional<uint32_t> leds_rewritten_at_;

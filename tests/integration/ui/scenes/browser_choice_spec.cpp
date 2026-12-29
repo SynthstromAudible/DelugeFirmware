@@ -42,6 +42,7 @@
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
+#include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
@@ -1478,12 +1479,11 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 			deluge::ui::test::root_input::tick();
 		}
 		expect(browser::browser_scene().sliding()).to_be_true();
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
 		expect(deluge::ports::view::none_held()).to_be_true();
 		browser::browser_scene().finish_slide();
 		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
 		deluge::ui::test::root_input::tick();
-		const deluge::ui::gfx::grid::PadGrid& grid = shellHostUI.surfaces().grid().grid();
+		const deluge::ui::gfx::grid::PadGrid& grid = deluge::gui::ui::shellRuntime().surfaces().grid().grid();
 		int32_t lit = 0;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = 0; x < kDisplayWidth; x++) {
@@ -1491,7 +1491,6 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 			}
 		}
 		expect(lit).to_be_greater_than(0); // the waveform, whole
-		expect(shellHostUI.surfaces().main_columns_held()).to_be_false();
 		preview->sampleHolder.audioFile = nullptr;
 		deluge::ui::scenes::spec::stage({});
 	});

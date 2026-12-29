@@ -16,20 +16,18 @@
  */
 
 #include "gui/ui/ui.h"
+#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
-#include "model/song/song.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 import std.compat;
@@ -209,13 +207,6 @@ bool openGuest() {
 
 } // namespace deluge::gui::ui
 
-void refreshTripletsLed() {
-	if (deluge::ports::view::root_takes_input() && deluge::gui::ui::rootIsTimelineView()) {
-		indicator_leds::setLedState(IndicatorLED::TRIPLETS, deluge::gui::ui::shellRootView.supportsTriplets()
-		                                                        && currentSong->persistentView.tripletsOn);
-	}
-}
-
 bool doesOLEDNeedRendering = false;
 
 namespace {
@@ -256,9 +247,28 @@ void retryMainPadRendering(uint32_t whichRows) {
 	whichMainRowsNeedRefinement |= whichRows;
 }
 
+namespace {
+
+/// @brief The shell draws the pads: a request for rows is its grid fact for them, the main pads for @p whichMainRows
+///        and the sidebar for @p whichSideRows, and a tick soon to draw them.
+void repaintGrid(uint32_t whichMainRows, uint32_t whichSideRows) {
+	if (whichMainRows != 0) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	}
+	if (whichSideRows != 0) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	}
+	if (whichMainRows != 0 || whichSideRows != 0) {
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
+}
+
+} // namespace
+
 void renderingNeededRegardlessOfUI(uint32_t whichMainRows, uint32_t whichSideRows) {
 	whichMainRowsNeedRendering |= whichMainRows;
 	whichSideRowsNeedRendering |= whichSideRows;
+	repaintGrid(whichMainRows, whichSideRows);
 }
 
 void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
@@ -272,6 +282,7 @@ void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
 		if (ui == thisUI) {
 			whichMainRowsNeedRendering |= whichMainRows;
 			whichSideRowsNeedRendering |= whichSideRows;
+			repaintGrid(whichMainRows, whichSideRows);
 			break;
 		}
 

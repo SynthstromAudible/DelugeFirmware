@@ -24,8 +24,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "host/chains/params.h"
 #include "io/midi/midi_transpose.h"
@@ -81,6 +79,7 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/shell_reach.h"
 #include "support/slicer_host_open.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -290,18 +289,6 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(stack().top().kind()).to_equal(deluge::ui::scenes::audio_clip::kAudioClipSceneKind);
 	});
 
-	it("leaves the guest only the menu's pad regions while the menu is open, and the root's when it is not", _ {
-		Guard guard;
-		Rig r;
-		expect(open_root(r)).to_be_true();
-		const deluge::ui::shell::PadRegions root_only = shellRuntime().surfaces().owned_regions();
-		expect(root_only == audio_clip_scene().pad_regions()).to_equal(true);
-		expect(open_menu_over(r)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions() == deluge::ui::scenes::menu_scene().pad_regions()).to_equal(true);
-		shellHostUI.closeNow();
-		expect(shellRuntime().surfaces().owned_regions() == root_only).to_equal(true);
-	});
-
 	it("answers the legacy view's own traits: a clip screen with the clip's knobs, no triplets", _ {
 		Guard guard;
 		Rig r;
@@ -325,27 +312,21 @@ describe shell_root_view_spec_body("gui::ui::ShellRootView over the shared shell
 		expect(audio_clip_scene().clip() == shown).to_equal(true);
 	});
 
-	it("answers the root scene's greyout while it is the current UI, and leaves it to the menu over it", _ {
+	it("greys every column while the root scene's SHIFT overview shows, and nothing before it", _ {
 		Guard guard;
 		Rig r;
 		const uint32_t saved = runtimeFeatureSettings.get(RuntimeFeatureSettingType::ShortcutOverlay);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShortcutOverlay,
 		                           static_cast<uint32_t>(RuntimeFeatureStateShortcutOverlay::MenuAndClip));
 		expect(open_root(r)).to_be_true();
-		uint32_t cols = 0;
-		uint32_t rows = 0;
-		expect(deluge::gui::ui::shellRootView.getGreyoutColsAndRows(&cols, &rows)).to_be_false();
+		deluge::ui::test::root_input::tick();
+		expect(shellRuntime().shell().greyout().cols).to_equal(0u);
 		// SHIFT through the view's own feed: the overview greys every column.
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		deluge::ui::test::root_input::tick();
 		expect(audio_clip_scene().overview_shown()).to_be_true();
-		expect(deluge::gui::ui::shellRootView.getGreyoutColsAndRows(&cols, &rows)).to_be_true();
-		expect(cols).to_equal(0xFFFFFFFFu);
-		expect(rows).to_equal(0u);
-		// With the menu over it, the view is not the current UI and answers nothing.
-		expect(open_menu_over(r)).to_be_true();
-		expect(deluge::gui::ui::shellRootView.getGreyoutColsAndRows(&cols, &rows)).to_be_false();
-		shellHostUI.closeNow();
+		expect(shellRuntime().shell().greyout().cols).to_equal(0xFFFFFFFFu);
+		expect(shellRuntime().shell().greyout().rows).to_equal(0u);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		deluge::ui::test::root_input::tick();
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShortcutOverlay, saved);
@@ -459,19 +440,6 @@ describe shell_root_view_performance("gui::ui::ShellRootView over the performanc
 		shellHostUI.closeNow();
 		deluge::ui::test::root_input::tick();
 		expect(deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kPerformance)).to_be_true();
-	});
-
-	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
-		Guard guard;
-		Rig r;
-		LateLayouts layouts;
-		PerformancePorts ports{layouts};
-		expect(open_performance_root(r)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions() == performance_scene().pad_regions()).to_equal(true);
-		expect(open_menu_over(r)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions() == deluge::ui::scenes::menu_scene().pad_regions()).to_equal(true);
-		shellHostUI.closeNow();
-		expect(shellRuntime().surfaces().owned_regions() == performance_scene().pad_regions()).to_equal(true);
 	});
 
 	it("answers the performance view's own traits: the song's knobs, no clip screen, the view's type", _ {
@@ -707,17 +675,6 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(instrumentClipRenderSidebar(0xFFFFFFFF, image, occupancy)).to_equal(true);
 	});
 
-	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
-		Guard guard;
-		deluge::ui::test::keyboard::Rig r;
-		expect(open_keyboard_root(r)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions() == keyboard_scene().pad_regions()).to_equal(true);
-		expect(open_menu_over_keyboard(r)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions() == deluge::ui::scenes::menu_scene().pad_regions()).to_equal(true);
-		shellHostUI.closeNow();
-		expect(shellRuntime().surfaces().owned_regions() == keyboard_scene().pad_regions()).to_equal(true);
-	});
-
 	it("answers the keyboard view's own traits: a clip screen with the clip's knobs, an instrument clip's context", _ {
 		Guard guard;
 		deluge::ui::test::keyboard::Rig r;
@@ -757,14 +714,14 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		deluge::ui::test::root_input::tick();
 		expect(shellHostUI.isOpen()).to_be_true();
 		deluge::ui::test::root_input::tick();
-		// What the pads show under the menu: the menu owns none, so the root view's copy of the shell's grid.
-		Color before[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)deluge::gui::ui::shellRootView.renderMainPads(0xFF, before, occupancy, true);
+		// What the pads show under the menu: the menu owns none, so the keyboard's.
+		using Pads = std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight>;
+		Pads before{};
+		deluge::ui::scenes::spec::shell_pads(before);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		deluge::ui::test::root_input::tick();
-		Color shifted[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)shellHostUI.renderMainPads(0xFF, shifted, occupancy, true);
+		Pads shifted{};
+		deluge::ui::scenes::spec::shell_pads(shifted);
 		int32_t changed = 0;
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
 			for (int32_t x = 0; x < kDisplayWidth; ++x) {
@@ -776,8 +733,8 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, false);
 		deluge::ui::test::root_input::tick();
 		deluge::ui::test::root_input::tick();
-		Color after[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)deluge::gui::ui::shellRootView.renderMainPads(0xFF, after, occupancy, true);
+		Pads after{};
+		deluge::ui::scenes::spec::shell_pads(after);
 		int32_t still = 0;
 		for (int32_t y = 0; y < kDisplayHeight; ++y) {
 			for (int32_t x = 0; x < kDisplayWidth; ++x) {
@@ -951,7 +908,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		deluge::ui::test::keyboard::Rig r;
 		expect(open_keyboard_root(r)).to_be_true();
 		(void)deluge::base::notify::dirty().drain();
-		deluge::gui::ui::shellRootView.renderOLED(deluge::hid::display::OLED::main);
+		deluge::ui::scenes::spec::tick_shell();
 		expect(deluge::base::notify::dirty().drain().has(deluge::base::notify::Dirty::Oled)).to_be_false();
 	});
 });
@@ -1058,18 +1015,6 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 		// The song, keyboard and automation views come back here for the clip.
 		expect(r.f.clip->onKeyboardScreen).to_be_false();
 		expect(r.f.clip->onAutomationClipView).to_be_false();
-	});
-
-	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
-		Guard guard;
-		ClipHostGuard host;
-		deluge::ui::test::keyboard::Rig r;
-		expect(open_instrument_clip_root(r)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(instrument_clip_scene().pad_regions());
-		expect(open_menu_over_keyboard(r)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(deluge::ui::scenes::menu_scene().pad_regions());
-		shellHostUI.closeNow();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(instrument_clip_scene().pad_regions());
 	});
 
 	it("auditions a row at the press, and leaves the pads to the menu over it, not the live path", _ {
@@ -1194,18 +1139,7 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		shellHostUI.closeNow();
 	});
 
-	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
-		Guard guard;
-		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
-		expect(open_session_root()).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(session_scene().pad_regions());
-		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(deluge::ui::scenes::menu_scene().pad_regions());
-		shellHostUI.closeNow();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(session_scene().pad_regions());
-	});
-
-	it("asks legacy for its own redraw under a menu over it: a scroll the menu hands on moves the sidebar's pads", _ {
+	it("moves the sidebar's pads with a scroll the menu over the session hands on", _ {
 		Guard guard;
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		currentSong->persistentView.songViewYScroll = 0;
@@ -1213,10 +1147,10 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		deluge::ui::test::root_input::tick();
 		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, true, false)).to_be_true();
 		deluge::ui::test::root_input::tick();
-		// The status column as the root view draws it for legacy (`renderSidebar`), packed per row.
+		// The status column as the pads show it, packed per row.
 		const auto status_column = [] {
-			Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)deluge::gui::ui::shellRootView.renderSidebar(0xFFFFFFFFu, image, nullptr);
+			std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> image{};
+			deluge::ui::scenes::spec::shell_pads(image);
 			std::vector<uint32_t> column;
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				const Color c = image[y][kDisplayWidth];
@@ -1225,17 +1159,14 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 			return column;
 		};
 		const std::vector<uint32_t> before = status_column();
-		clearPendingUIRendering();
-		// Legacy's session view scrolled under the song menu and drew at once (`SessionView::verticalScrollOneSquare`
-		// -> `uiNeedsRendering(this)`): the rows move one clip up, so the column moves with them.
+		// The session view scrolled under the song menu (`SessionView::verticalScrollOneSquare`): the rows move one
+		// clip up, so the column moves with them.
 		deluge::ui::test::root_input::vertical(1);
 		deluge::ui::test::root_input::tick();
 		expect(currentSong->persistentView.songViewYScroll).to_equal(1);
-		expect(whichSideRowsNeedRendering).to_equal(0xFFFFFFFFu);
 		std::vector<uint32_t> moved(before.begin() + 1, before.end());
 		moved.push_back(status_column().back());
 		expect(status_column()).to_equal(moved);
-		clearPendingUIRendering();
 		shellHostUI.closeNow();
 	});
 
@@ -1299,7 +1230,10 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_be_true();
 		deluge::ui::test::root_input::tick();
-		const auto session_led = [] { return indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::SESSION_VIEW)]; };
+		const auto session_led = [] {
+			deluge::ui::scenes::spec::tick_shell();
+			return deluge::ui::scenes::spec::led_lit(ButtonId::Session);
+		};
 		expect(session_led()).to_be_true();
 		// `View::setModLedStates`: the knobs on the held clip put SESSION out
 		// (`origin/main:src/deluge/gui/views/view.cpp`),
@@ -1321,11 +1255,10 @@ describe shell_root_view_session("gui::ui::ShellRootView over the session scene"
 		currentSong->persistentView.sessionLayout = SessionLayoutType::SessionLayoutTypeGrid;
 		currentSong->setCurrentClip(currentSong->live.clips.session_clips[0]);
 		expect(open_session_root()).to_be_true();
-		// The main pads as the root view draws them for legacy, packed.
+		// The main pads as the root scene draws them, packed: the grid under a menu that leaves them.
 		const auto main_pads = [] {
-			Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)deluge::gui::ui::shellRootView.renderMainPads(0xFFFFFFFFu, image, occupancy, true);
+			std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> image{};
+			deluge::ui::scenes::spec::shell_pads(image);
 			std::vector<uint32_t> pads;
 			for (int32_t y = 0; y < kDisplayHeight; y++) {
 				for (int32_t x = 0; x < kDisplayWidth; x++) {
@@ -1590,10 +1523,10 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		}
 		return any;
 	};
-	/// The sidebar @p ui draws, each pad's colour in hex.
-	const auto sidebar_of = [](UI& ui) {
-		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)ui.renderSidebar(0xFFFFFFFFu, image, nullptr);
+	/// The sidebar the pads show, each pad's colour in hex.
+	const auto sidebar_shown = [] {
+		std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> image{};
+		deluge::ui::scenes::spec::shell_pads(image);
 		std::string pads;
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			for (int32_t x = kDisplayWidth; x < kDisplayWidth + kSideBarWidth; x++) {
@@ -1637,17 +1570,6 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 		expect(muted(1)).to_be_true("the menu took the pad");
 		deluge::ui::test::root_input::pad(kDisplayWidth, 1, 0);
 		shellHostUI.closeNow();
-	});
-
-	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
-		ar::Rig rig;
-		ar::ShimSide side{rig};
-		opened(side);
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(arranger_scene().pad_regions());
-		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(deluge::ui::scenes::menu_scene().pad_regions());
-		shellHostUI.closeNow();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(arranger_scene().pad_regions());
 	});
 
 	it("answers the arranger's own traits: the song's knobs, no clip screen, the arranger's type, no triplets", _ {
@@ -1791,7 +1713,7 @@ describe shell_root_view_arranger("gui::ui::ShellRootView over the arranger scen
 				ms = std::min(ms + 15, to);
 				ar::Rig::run_ticks_until(base + ms * kSamplesPerMs);
 				root_tick();
-				sidebars.push_back(sidebar_of(deluge::gui::ui::shellRootView));
+				sidebars.push_back(sidebar_shown());
 			}
 		};
 		const auto record = [&](bool on) {
@@ -2112,17 +2034,6 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		shellHostUI.closeNow();
 		expect(stack().depth()).to_equal(size_t{1});
 		expect(deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kAutomation)).to_be_true();
-	});
-
-	it("leaves the guest the scene's pad regions, and the menu's while the menu is open", _ {
-		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
-		opened(side);
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(automation_scene().pad_regions());
-		expect(deluge::gui::ui::openMenu(nullptr, 0, false, true, false, false)).to_be_true();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(deluge::ui::scenes::menu_scene().pad_regions());
-		shellHostUI.closeNow();
-		expect(shellRuntime().surfaces().owned_regions()).to_equal(automation_scene().pad_regions());
 	});
 
 	it("answers the automation view's own traits in each context: its type, the context's knobs and clip screen", _ {
@@ -2502,31 +2413,6 @@ describe shell_root_view_automation("gui::ui::ShellRootView over the automation 
 		expect(pad_flashes_at(t0 + 1540, 15, 1)).to_equal(0, "no restart at the fold");
 		(void)pad_flashes_at(t0 + 3200, 15, 1);
 		expect(pad_flashes_at(t0 + 3220, 15, 1)).to_equal(1, "the next cycle's flash on the old phase");
-	});
-
-	// `main`'s `TimelineView::scrollFinished` ends legacy's horizontal scroll (a row-length turn's, under an audition):
-	// the root view drawn again over the pads the scroll left.
-	it("takes the pads back as legacy's horizontal scroll under it ends, as main does", _ {
-		am::Rig rig{K::SYNTH};
-		am::ShimSide side{rig};
-		opened(side);
-		open_editor();
-		// What the scroll left on the main pads: another view's grid.
-		constexpr Color kLeft{1, 2, 3};
-		for (auto& row : PadLEDs::image) {
-			std::fill_n(row, kDisplayWidth, kLeft);
-		}
-		(void)deluge::base::notify::dirty().drain();
-		root().scrollFinished();
-		const deluge::base::notify::DirtySet asked = deluge::base::notify::dirty().drain();
-		expect(asked.has(deluge::base::notify::Dirty::GridMain)).to_be_true("the main pads asked for");
-		expect(asked.has(deluge::base::notify::Dirty::GridSidebar))
-		    .to_be_false("not the sidebar, as main's uiNeedsRendering(root, 0xFFFFFFFF, 0)");
-		size_t left = 0;
-		for (const auto& row : PadLEDs::image) {
-			left += static_cast<size_t>(std::count(row, row + kDisplayWidth, kLeft));
-		}
-		expect(left).to_equal(size_t{0}, "the scene's pads back on the grid");
 	});
 
 	// `main`'s Vertical turn in the note editor menu (`SoundEditor::verticalEncoderAction` →

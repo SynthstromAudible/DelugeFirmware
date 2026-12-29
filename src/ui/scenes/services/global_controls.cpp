@@ -881,27 +881,31 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `PlaybackHandler::setLedStates` (`playback/playback_handler.cpp`).
 	(void)frame.set(led(ButtonId::Play), playing() ? kOn : kOff);
 
-	// The device's own output being recorded blinks RECORD fast from the recording's start to the recorder's settling
-	// (`origin/main:src/deluge/gui/ui/audio_recorder.cpp`: `beginOutputRecording` blinks it, the settling sets it to
-	// the record mode), starting lit as each `blinkLed` does. Recording to the arrangement is the other owner: legacy
-	// declares nothing then, except that a recording begun and ended under it leaves the LED off, as the settling
-	// sets it to the record mode, which is not the arrangement's.
+	// SHIFT lights while it is held, where the Light Shift feature asks for it (`main`'s button handler lit it).
+	if (bind::read_device_flag(bind::port_of(ports_, &bind::Ports::device),
+	                           project::device_path::feature(project::Feature::LIGHT_SHIFT_LED))) {
+		(void)frame.set(led(ButtonId::Shift), lowering_.shift() ? kOn : kOff);
+	}
+
+	// RECORD blinks fast while the device's own output is recorded (`origin/main:src/deluge/gui/ui/audio_recorder.cpp`:
+	// `beginOutputRecording` blinks it) and while the arrangement records (`blinkLed(RECORD, 255, 1)` as it arms),
+	// starting lit as each `blinkLed` does; otherwise it shows the record mode (`PlaybackHandler::setLedStates`).
+	// Main's recorder, settling under an arrangement recording, set the LED to the record mode and so put it out while
+	// the arrangement still recorded; here it blinks until the arrangement recording ends.
 	const bind::TransportRecording mode = recording();
-	const bool recording_output = foreground() == bind::ForegroundRecording::INTERNAL;
-	if (recording_output) {
-		if (!last_recording_output_) {
+	const bool fast_record =
+	    foreground() == bind::ForegroundRecording::INTERNAL || mode == bind::TransportRecording::ARRANGEMENT;
+	if (fast_record) {
+		if (!last_fast_record_) {
 			frame.restart(deluge::ui::widgets::core::BlinkRate::Fast);
 		}
 		(void)frame.set(led(ButtonId::Record),
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
 	}
-	else if (mode != bind::TransportRecording::ARRANGEMENT) {
+	else {
 		(void)frame.set(led(ButtonId::Record), mode == bind::TransportRecording::NORMAL ? kOn : kOff);
 	}
-	else if (last_recording_output_) {
-		(void)frame.set(led(ButtonId::Record), kOff);
-	}
-	last_recording_output_ = recording_output;
+	last_fast_record_ = fast_record;
 	// The battery LED: blinking while low, lit on battery, out when charged.
 	if (const bind::UiFacts* const ui = bind::port_of(ports_, &bind::Ports::ui); ui != nullptr) {
 		const auto battery = static_cast<deluge::ui::widgets::core::LedId>(deluge::ui::shell::SignalLed::Battery);
@@ -941,7 +945,16 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 
 	// `View::setTimeBaseScaleLedState`, which is the whole of
 	// `View::setLedStates`.
-	if (fill_held_on_button()) {
+	const auto alerting = [this](const std::optional<uint32_t>& until) {
+		return until.has_value() && static_cast<int32_t>(now_ms_ - *until) < 0;
+	};
+	if (alerting(sync_scaling_alert_until_ms_)) {
+		// `indicateAlertOnLed(IndicatorLED::SYNC_SCALING)` when the sync-scaling clip refuses an edit, over the state
+		// the LED shows otherwise; see the CLIP alert below.
+		(void)frame.set(led(ButtonId::SyncScaling),
+		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
+	}
+	else if (fill_held_on_button()) {
 		// `Song::changeFillMode` in `origin/main:src/deluge/model/song/song.cpp` sets the LED to the fill state when
 		// the button's action is fill, over whatever the view showed.
 		(void)frame.set(led(ButtonId::SyncScaling), kOn);
@@ -978,13 +991,7 @@ void GlobalControls::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`): FIVE half-periods of
 	// `kFastFlashTime` -- see `kAlertMs`, and the spec pins it against legacy's own countdown --
 	// then `setLedState(led, returnToState)`, the state the LED had when the alert began.
-	// Declared only while alerting: once nothing declares it the shell hands the LED back
-	// (`SurfaceSet::release_led`), which under the guest restores legacy's state from before the
-	// alert -- lit over a clip view, as `SoundEditor::setLedStates` (`origin/main:src/deluge/gui/ui/sound_editor.cpp`)
-	// never touches it.
-	const auto alerting = [this](const std::optional<uint32_t>& until) {
-		return until.has_value() && static_cast<int32_t>(now_ms_ - *until) < 0;
-	};
+	// Declared only while alerting: then the LED shows whatever the scenes beneath declare (lit over a clip view).
 	if (alerting(clip_view_alert_until_ms_)) {
 		(void)frame.set(led(ButtonId::Clip),
 		                deluge::ui::widgets::core::LedState::shared(deluge::ui::widgets::core::BlinkRate::Fast));
@@ -1078,13 +1085,16 @@ void GlobalControls::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	}
 
 	for (std::optional<uint32_t>* until :
-	     {&clip_view_alert_until_ms_, &play_alert_until_ms_, &session_alert_until_ms_}) {
+	     {&clip_view_alert_until_ms_, &play_alert_until_ms_, &session_alert_until_ms_, &sync_scaling_alert_until_ms_}) {
 		if (until->has_value() && static_cast<int32_t>(now_ms - **until) >= 0) {
 			until->reset();
 		}
 	}
 	if (std::exchange(play_alert_requested_, false) && !play_alert_until_ms_.has_value()) {
 		alert_play(now_ms);
+	}
+	if (std::exchange(sync_scaling_alert_requested_, false)) {
+		sync_scaling_alert_until_ms_ = now_ms + kAlertMs;
 	}
 	if (std::exchange(count_in_changed_, false)) {
 		show_count_in();

@@ -15,6 +15,7 @@
 #include "ports/view.h"
 #include "support/held_gestures.h"
 #include "support/root_view_is.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
 #include "ui/scenes/services/clip_transition.h"
 
@@ -96,17 +97,10 @@ Triggers triggers(S start, bool back_on_release) {
 	return start == S::SESSION_GRID ? Triggers{3, 5 + release} : Triggers{1, 3 + release};
 }
 
-/// @brief What the pads show: the shell's grid while it plays a transition, else the root's frame as it renders it.
+/// @brief What the pads show: the shell's grid, a transition's frame while one plays.
 std::string pads_text() {
-	Color pads[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-	if (deluge::ui::scenes::services::clip_transition().running()) {
-		deluge::gui::ui::shellRuntime().copyGrid(0xFFFFFFFFu, pads, 0, kDisplayWidth + kSideBarWidth);
-	}
-	else if (::UI* const root = deluge::gui::ui::shellRuntime().rootHost(); root != nullptr) {
-		uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		(void)root->renderMainPads(0xFFFFFFFFu, pads, occupancy, true);
-		(void)root->renderSidebar(0xFFFFFFFFu, pads, occupancy);
-	}
+	std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> pads{};
+	deluge::ui::scenes::spec::shell_pads(pads);
 	std::string s;
 	for (int32_t y = kDisplayHeight - 1; y >= 0; --y) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {

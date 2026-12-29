@@ -174,13 +174,13 @@ deluge::ports::view::RootKind clip_view_root(ClipView view) {
 }
 
 MarginedImage shown_pads(uint8_t first_row, bool keyboard) {
-	Color pads[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-	deluge::gui::ui::shellRuntime().copyGrid(0xFFFFFFFFu, pads, 0, kDisplayWidth + kSideBarWidth);
+	const deluge::ui::gfx::grid::PadGrid& grid = deluge::gui::ui::shellRuntime().surfaces().grid().grid();
 	MarginedImage m;
 	for (int32_t y = 0; y < kDisplayHeight; ++y) {
 		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			m.pads[first_row + y][x] = pads[y][x];
-			m.occupancy[first_row + y][x] = (keyboard && x < kDisplayWidth) || pads[y][x] != Color{} ? 64 : 0;
+			const Color pad = grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
+			m.pads[first_row + y][x] = pad;
+			m.occupancy[first_row + y][x] = (keyboard && x < kDisplayWidth) || pad != Color{} ? 64 : 0;
 		}
 	}
 	return m;

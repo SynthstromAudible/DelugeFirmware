@@ -39,7 +39,6 @@ sources = [
     "../../src/deluge/io/debug/fault_pattern.cpp",
     "../../src/deluge/hid/display/oled_canvas/canvas.cpp",
     "../../src/deluge/gui/ui/notify_drain_mapping.cpp",
-    "../../src/deluge/gui/ui/shell_guest_surfaces.cpp",
     "../unit/deluge/gui/support/fake_legacy_hid.cpp",
     "../../src/deluge/gui/ui/shell_host_ui.cpp",
     "../../src/deluge/gui/ui/shell_runtime.cpp",

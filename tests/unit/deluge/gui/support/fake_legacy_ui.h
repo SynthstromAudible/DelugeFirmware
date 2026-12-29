@@ -168,11 +168,6 @@ extern int browser_answer_deliveries;
 ///        can record what had happened when the delivery ran. Empty by default; cleared by `reset()`.
 extern std::function<void()> on_browser_answer_delivery;
 
-/// How many times `deluge::gui::ui::renderClipViewSidebarUnderMarker()` was called. The real one
-/// reads the root view and draws `instrumentClipView`'s sidebar, neither of which this suite builds.
-extern int marker_sidebar_requests;
-/// What `renderClipViewSidebarUnderMarker()` answers: whether the root is the keyboard screen.
-extern bool marker_sidebar_answer;
 /// @}
 
 /// @name The menu's forwards and the guest's close steps

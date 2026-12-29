@@ -14,7 +14,7 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/saved_view.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -44,6 +44,7 @@
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
 #include "ports/note_edit_seam.h"
+#include "ports/saved_view.h"
 #include "ports/session_root.h"
 #include "ports/track_edits.h"
 #include "processing/stem_export/stem_export.h"
@@ -467,13 +468,8 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 		return;
 	}
 	case OutcomeKind::SyncScalingChanged:
-		indicator_leds::indicateAlertOnLed(IndicatorLED::SYNC_SCALING);
-		return;
-	case OutcomeKind::RecordArmChanged:
-		if (const auto* armed = base::notify::payload_of<base::notify::FlagOutcome>(outcome);
-		    armed != nullptr && armed->on) {
-			indicator_leds::blinkLed(IndicatorLED::RECORD, 255, 1);
-		}
+		deluge::gui::ui::requestSyncScalingAlert();
+		deluge::gui::ui::ShellRuntime::armTickSoon();
 		return;
 	case OutcomeKind::TempoShown:
 		if (const auto* tempo = base::notify::payload_of<base::notify::TempoOutcome>(outcome)) {

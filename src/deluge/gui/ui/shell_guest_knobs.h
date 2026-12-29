@@ -73,6 +73,10 @@ void learnCc(deluge::midi::DeviceId device, int32_t channel_or_zone, int32_t cc,
 /// @brief PLAY's alert for a culled voice, which the global controls start on their next tick.
 void requestPlayAlert();
 
+/// @brief SYNC SCALING's alert for an edit the sync-scaling clip refused, which the global controls start on their
+///        next tick.
+void requestSyncScalingAlert();
+
 /// @return Whether the global controls asked for stem export's DONE menu since the last call.
 [[nodiscard]] bool takeDoneStemExport();
 

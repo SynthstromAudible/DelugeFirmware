@@ -119,7 +119,4 @@ void install_knob_resolvers(deluge::ui::scenes::services::ModKnobs& knobs);
 ///        their phase over (`ModKnobs::rewrite_leds`).
 void rewrite_view_leds();
 
-/// @brief Send the knobs' LEDs again on the next frame, whatever the shell last sent: legacy may have set them since.
-void resend_view_leds();
-
 } // namespace deluge::ports

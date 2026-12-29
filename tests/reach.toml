@@ -135,8 +135,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/ports/sample_visit.cpp" = ["audio-load-ab", "recorder-take", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/ports/sample_visit.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/save_browsers.h" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/saved_view.cpp" = { except = ["corpus-guard"] }
-"src/deluge/gui/ui/saved_view.h" = { except = ["corpus-guard"] }
+"src/deluge/ports/saved_view.cpp" = { except = ["corpus-guard"] }
+"src/deluge/ports/saved_view.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_action_dispatch.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_action_dispatch.h" = "all"
 "src/deluge/gui/ui/shell_automation_glue.cpp" = ["audio-load-ab", "load-cancel", "param-target-check", "path-operations", "pattern-load", "preset-load", "recorder-take", "sample-claim", "song-load-channel", "song-preview-ab", "ui-scenes-spec", "ui-scripts"]
@@ -149,8 +149,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/shell_guest_note_session.h" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_guest_services.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_guest_services.h" = "all"
-"src/deluge/gui/ui/shell_guest_surfaces.cpp" = "all"
-"src/deluge/gui/ui/shell_guest_surfaces.h" = "all"
 "src/deluge/ports/arrangement_edits.cpp" = { except = ["corpus-guard"] }
 "src/deluge/ports/arrangement_edits.h" = { except = ["corpus-guard"] }
 "src/deluge/ports/arrangement_rows.cpp" = { except = ["corpus-guard"] }

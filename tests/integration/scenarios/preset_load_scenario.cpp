@@ -55,8 +55,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/load_browsers.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/ui.h"
-#include "hid/display/oled.h"
+#include "gui/ui/shell_runtime.h"
 #include "io/file.hpp"
 #include "libdeluge/audio_load.h"     // deluge_audio_load_set_latency_ms
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
@@ -106,6 +105,7 @@
 #include "ui/scenes/preset_load/preset_load_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
+#include "ui/shell/surfaces.h"
 #include "ui/widgets/core/input.h"
 #include "util/functions.h" // getInstrumentFolder
 
@@ -1860,11 +1860,15 @@ void checkNavWrapMachine() {
 	restoreNavWrapKits();
 }
 
-/// The OLED's main image, byte for byte.
+/// The main panel's frame as the shell last drew it, byte for byte.
 std::vector<uint8_t> oledMainImage() {
-	const auto& store = deluge::hid::display::OLED::main.hackGetImageStore();
-	const auto* bytes = &store[0][0];
-	return {bytes, bytes + sizeof(store)};
+	const deluge::ui::shell::OledSurface* main =
+	    deluge::gui::ui::shellRuntime().surfaces().oled(deluge::ui::shell::SurfaceRole::Main);
+	if (main == nullptr) {
+		return {};
+	}
+	const std::span<const uint8_t> bytes = main->canvas.bytes();
+	return {bytes.begin(), bytes.end()};
 }
 
 /// Check pile-wrapped-twice made by turns: the third turn was made behind the pile's walk, and the landing on the
@@ -1877,9 +1881,8 @@ void checkNavWrapTurned(const std::string& name) {
 	// The landing raised the output's change: a shell tick redraws the screen, which then stays as drawn, and the clip
 	// screen names the kit the clip stayed on, with no candidate of the walk left over.
 	deluge::harness::guestTick(1);
-	renderUIsForOled();
 	const std::vector<uint8_t> shown = oledMainImage();
-	renderUIsForOled();
+	deluge::harness::guestTick(1);
 	const std::string screen_name{
 	    deluge::ports::clip_screen().name(deluge::project::ClipAddress{.clip_id = g_aqClip->id()}).name};
 	const bool nameShown =

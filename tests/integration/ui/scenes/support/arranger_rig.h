@@ -37,6 +37,7 @@
 #include "support/session_rig.h"
 #include "support/session_song.h"
 #include "support/shell_drive.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 #include "support/transport_ticks.h"
 #include "ui/scenes/arranger/arranger_state.h"
@@ -53,7 +54,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
@@ -85,7 +85,6 @@
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node_id.h"
 #include "ui/scenes/menu/nodes/nodes.h"
-#include "ui/scenes/rename/rename_scene.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -720,44 +719,10 @@ public:
 			deluge::ui::test::root_input::tick();
 		}
 		diff::Frame out;
-		UI* const ui = deluge::gui::ui::shellRuntime().currentHost();
-		::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
-		if (shell_drawn(ui)
-		    || deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kPerformance)) {
-			deluge::hid::display::OLED::clearMainImage();
-			deluge::gui::ui::shellRuntime().copyOled(deluge::hid::display::OLED::main);
-		}
-		else {
-			// The panel as the device shows it: a view draws some screens straight into it (a held instance's or
-			// track's name), and asks for the rest, which the graphics routine draws.
-			::doAnyPendingOLEDRendering();
-		}
-		out.oled = page_major_to_pbm(deluge::hid::display::OLED::main.bytes().data(), 128, 48);
-		std::memset(PadLEDs::image, 0, sizeof(PadLEDs::image));
-		if (root != nullptr) {
-			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)root->renderMainPads(0xFFFFFFFFu, PadLEDs::image, occupancy, true);
-			(void)root->renderSidebar(0xFFFFFFFFu, PadLEDs::image, occupancy);
-		}
-		PadLEDs::skipGreyoutFade();
-		for (size_t y = 0; y < diff::kPadRows; ++y) {
-			for (size_t x = 0; x < diff::kPadColumns; ++x) {
-				const gfx::Color c =
-				    PadLEDs::prepareColour(static_cast<int32_t>(x), static_cast<int32_t>(y), PadLEDs::image[y][x]);
-				out.pads[y][x] = {c.r, c.g, c.b};
-			}
-		}
-		// The LEDs the scene declares blink on the shell, which turns the indicator on and off while it ticks: while
-		// the arranger's view is the current UI, or the rename over it, whose BACK and the renamed track's type
-		// blink as the arranger's blinkers do.
-		auto& stack = deluge::gui::ui::shellRuntime().shell().stack();
-		session::g_digest_shell_blinks =
-		    deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kArranger)
-		    || (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)
-		        && stack.has_input_scene() && stack.input_top().kind() == deluge::ui::scenes::rename::kRenameSceneKind);
-		out.model = std::format("{} | {} | {} | leds={}", model_digest(), view_digest(), ticks_digest(),
-		                        session::legacy_leds());
-		session::g_digest_shell_blinks = false;
+		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
+		deluge::ui::scenes::spec::shell_pads(out.pads);
+		out.model =
+		    std::format("{} | {} | {} | leds={}", model_digest(), view_digest(), ticks_digest(), session::board_leds());
 		if (record_store) {
 			out.model += "\n" + note_edit::store_digest();
 		}
@@ -797,10 +762,8 @@ private:
 	/// @brief The clock at @p at_ms, the transport's ticks due by then actioned.
 	void advance(uint32_t at_ms) const { Rig::run_ticks_until(base_samples_ + at_ms * kSamplesPerMs); }
 
-	/// @brief What runs after input on the device before the next frame: the guest's or a hosted root's tick, the root
-	///        opens a press asked for, and the scroll and zoom slides ended (`PadLEDs` ends them within a frame or two;
-	///        nothing here runs those frames, and legacy refuses input meanwhile): a scroll as its end runs it, through
-	///        the root's `scrollFinished`.
+	/// @brief What runs after input on the device before the next frame: the guest's or a hosted root's tick, and the
+	///        root opens a press asked for.
 	static void settle_ui() {
 		for (int32_t i = 0; i < 4; ++i) {
 			UI* const ui = deluge::gui::ui::shellRuntime().currentHost();

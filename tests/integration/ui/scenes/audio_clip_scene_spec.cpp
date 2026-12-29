@@ -358,11 +358,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		expect(main_pads_are_greyed(r, colours, lit)).to_be_true();
 		expect(lit).to_be_greater_than(0);
 
-		// Released, the view draws itself again, and the greyout goes.
+		// Released, the view draws itself again, and the greyout fades away (`PadLEDs::reassessGreyout`).
 		press_through_shell(r, ButtonId::Shift, false, 40);
 		expect(audio_clip_scene().overview_shown()).to_be_false();
 		expect(audio_clip_scene().greyout_mask().cols).to_equal(0u);
 		expect(audio_clip_scene().greyout_changes_instantly()).to_be_false();
+		expect(grid_text(r)).not_().to_equal(waveform); // still fading
+		r.tick(400);
 		expect(grid_text(r)).to_equal(waveform);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShortcutOverlay, saved);
 	});
@@ -382,12 +384,13 @@ describe audio_clip_scene_spec_body("scenes/audio_clip AudioClipScene", $ {
 		press_through_shell(r, ButtonId::YEnc, true, 40);
 		press_through_shell(r, ButtonId::YEnc, false, 60);
 		expect(audio_clip_scene().overview_shown()).to_be_false();
+		r.tick(460); // past the greyout's fade out
 		expect(grid_text(r)).to_equal(waveform);
 		// Released and pressed again, SHIFT starts it afresh.
-		press_through_shell(r, ButtonId::Shift, false, 80);
-		press_through_shell(r, ButtonId::Shift, true, 100);
+		press_through_shell(r, ButtonId::Shift, false, 480);
+		press_through_shell(r, ButtonId::Shift, true, 500);
 		expect(audio_clip_scene().overview_shown()).to_be_true();
-		press_through_shell(r, ButtonId::Shift, false, 120);
+		press_through_shell(r, ButtonId::Shift, false, 520);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShortcutOverlay, saved);
 	});
 

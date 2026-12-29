@@ -51,15 +51,6 @@ struct ShellConfig {
 	/// The seed the screensaver's animation is started from; passed through to the pushed
 	/// scene's `SceneId::arg` (see `Screensaver`).
 	uint32_t seed = 0;
-	/// @brief Is the greyout applied further down the send path, so the shell must not grey its
-	///        own grid?
-	///
-	/// A host that greys pads as it sends them -- the guest inside legacy, whose `prepareColour`
-	/// (`hid/led/pad_leds.cpp`) greys whatever `PadLEDs::image` holds by the mask
-	/// `getGreyoutColsAndRows` reports -- sets this, so the pads are greyed once, with legacy's own
-	/// proportion and fade. A shell that drives the pads itself leaves it false and greys in
-	/// `render_grid`, statically and through the `GreyOut` tween.
-	bool greys_in_send_path = false;
 	/// @brief The period, in milliseconds, at which a frame-driven scene is woken (`Scene::frame_driven`).
 	///
 	/// The board's frame rate for animations that redraw every frame rather than at a deadline. The Deluge's is its
@@ -276,7 +267,7 @@ public:
 	///        current (a song swap), when no scene may read the song; legacy's one display kept compositing its
 	///        popups over its last image then. `tick` takes over again once a view is current.
 	/// @param now_ms The wall clock.
-	/// @return True when the main panel was redrawn, its canvas then to be sent.
+	/// @return True when the main panel was redrawn and sent.
 	bool tick_notices(uint32_t now_ms);
 	/// @brief Whether `render_oled` draws the scenes the notices show (`Popup`, `Notification`, `Console`, `Working`)
 	///        and an application's popup-slot scene (the knob value popup); they stay stacked, timed and replaced
@@ -286,16 +277,6 @@ public:
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);
 		}
 		draws_notice_popups_ = draws;
-	}
-	/// @brief Send @p leds on the next tick, changed or not, over whatever wrote them outside the shell: the knobs' new
-	///        focus rewrites theirs, as main's `View::setModLedStates` did on each focus.
-	/// @param leds The LEDs to send again.
-	void resend_leds(std::span<const widgets::core::LedId> leds) {
-		for (const widgets::core::LedId led : leds) {
-			if (const auto i = static_cast<size_t>(led); i < surfaces_.leds().sent_once.size()) {
-				surfaces_.leds().sent_once[i] = false;
-			}
-		}
 	}
 	/// @brief Whether `render_oled` draws the notification banner, whatever `set_draws_notice_popups` says of the other
 	///        notice scenes; it stays stacked, timed and replaced either way. True unless the host says otherwise.
@@ -368,17 +349,11 @@ public:
 	///   target offset, in main columns (`scroll_horizontal`'s own `offset`).
 	/// - `ScrollV`: `ui::gfx::grid::scroll_vertical(from, live, param * t / 65536, live)`; `param` is the
 	///   target offset, in rows.
-	/// - `GreyOut`: `ui::widgets::grid::greyout(live, greyout_mask, param * t / 65536)`; `param` is the target
-	///   `Color::grey_out` proportion (the ~0..6500000 scale, e.g. `kGreyoutAmountFull`), reached at
-	///   `t == 65535`; ramps **in** only -- there is no ramp-out kind.
 	/// - `Painted`: `tw.painter->paint(t, live)` over the composed grid, needing no snapshot; at its end, with
 	///   `tw.then_fade_ms`, a `Fade` from `tw.painter->paint_end` toward the live grid, after which (or at once, with
 	///   none) `tw.painter->finished`.
 	///
 	/// Here `t` is `(now_ms - tw.start_ms) * 65536 / tw.duration_ms`, clamped to 0..65535.
-	/// `GreyOut` replaces (not stacks with) the tick's ordinary full-strength greyout pass while it
-	/// runs, and applies only inside the stack's greyout mask, matching legacy's ramp
-	/// (`PadLEDs::timerRoutine` in `pad_leds.cpp`) feeding the same masked `prepareColour`.
 	/// @param tw The tween to play; `tw.start_ms` is the clock it is measured from.
 	void start_tween(ActiveTween tw);
 	/// @brief End the playing tween where it is, its painter told nothing: the grid shows the live frame again.
@@ -557,6 +532,13 @@ public:
 	/// @brief The topmost non-empty `greyout_mask()` on the stack (`SceneStack::topmost_greyout`),
 	///        as re-queried on the last tick the stack changed.
 	widgets::grid::GreyoutMask greyout() const { return greyout_; }
+	/// @return Whether the greyout is fading in or out (`PadLEDs::reassessGreyout`'s fade), not yet at its strength.
+	[[nodiscard]] bool greyout_fading() const { return greyout_fade_.has_value(); }
+	/// @return The clock the last tick ran at: a tick there again draws what is current with no time passing.
+	[[nodiscard]] uint32_t last_tick_ms() const { return last_ms_; }
+	/// @brief The greyout fading in or out finished at once, as main's `PadLEDs::skipGreyoutFade`: a view swapped in
+	///        under a fade shows its greyout settled.
+	void skip_greyout_fade();
 	/// @brief How many LED declarations were dropped for naming a board LED past
 	///        `LedFrame::kMaxEntries`.
 	uint32_t leds_dropped() const { return leds_dropped_; }
@@ -782,6 +764,19 @@ private:
 
 	/// The stack's topmost non-empty `greyout_mask()`, re-queried whenever the stack changes.
 	widgets::grid::GreyoutMask greyout_{};
+	/// @brief A greyout fading in over its mask, or out over the mask it leaves.
+	struct GreyoutFade {
+		widgets::grid::GreyoutMask mask;
+		uint32_t start_ms;
+		bool in;
+	};
+	std::optional<GreyoutFade> greyout_fade_;
+	/// @brief The greyout is now @p now: at once from one greyout to another or where a scene asks, fading into or out
+	///        of none.
+	void set_greyout(widgets::grid::GreyoutMask now, uint32_t now_ms);
+	/// @return The mask and `Color::grey_out` proportion the grid is greyed by at @p now_ms; none when nothing greys.
+	///         A fade asks for its next step.
+	[[nodiscard]] std::optional<std::pair<widgets::grid::GreyoutMask, int32_t>> greyout_drawn(uint32_t now_ms);
 	/// The sysex/MIDI display mirror `flush` drives after a real blit of the `Main` surface.
 	Mirror mirror_;
 	/// @brief The painted tween @p ended's end, on this tick's composed @p grid: its fade begins from the painter's end

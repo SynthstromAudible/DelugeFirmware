@@ -1,10 +1,8 @@
 #include "fake_legacy_ui.h"
-#include "board_layout.hpp"
 #include "hid/button.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
@@ -57,8 +55,6 @@ std::function<void()> on_transition_dispatch{};
 int browser_host_polls = 0;
 int browser_answer_deliveries = 0;
 std::function<void()> on_browser_answer_delivery{};
-int marker_sidebar_requests = 0;
-bool marker_sidebar_answer = false;
 int menu_save_forwards = 0;
 std::optional<ActionResult> menu_save_answer{};
 int menu_view_forwards = 0;
@@ -101,8 +97,6 @@ void reset() {
 	browser_host_polls = 0;
 	browser_answer_deliveries = 0;
 	on_browser_answer_delivery = nullptr;
-	marker_sidebar_requests = 0;
-	marker_sidebar_answer = false;
 	menu_save_forwards = 0;
 	menu_save_answer = std::nullopt;
 	menu_view_forwards = 0;
@@ -473,14 +467,6 @@ void forgetShellDrumCreator() {
 void releaseShellSlicerBeforeClose() {
 	fakelegacyui::slicer_releases++;
 	fakelegacyui::slicer_release_saw_close = !fakelegacyui::closed.empty();
-}
-
-// The same file's root-UI question for the marker's sidebar: the real one reads the root view and
-// draws through `instrumentClipView`, neither of which this suite builds.
-bool renderClipViewSidebarUnderMarker(uint32_t, Color[][kDisplayWidth + kSideBarWidth],
-                                      uint8_t[][kDisplayWidth + kSideBarWidth]) {
-	fakelegacyui::marker_sidebar_requests++;
-	return fakelegacyui::marker_sidebar_answer;
 }
 
 bool hostInhibitsScreensaver() {

@@ -158,8 +158,6 @@ UI_STACK_CALLS = (
 # * `src/deluge/deluge.cpp` -- the three boot calls: `scenes::assigned_node_ids()` and the service
 #   install. `src/ui/scenes/registry.h`'s own note is the boot author's copy of this.
 # * `gui/ui/shell_host_ui.{h,cpp}` -- the guest itself, `ShellHostUI : UI`.
-# * `gui/ui/shell_guest_surfaces.{h,cpp}` -- `GuestSurfaceSet`, the `SurfaceSet` that copies into
-#   legacy's `OLED::main` and `PadLEDs::image`.
 # * `gui/ui/shell_guest_services.cpp` -- where the three `scenes::services::` singletons are built
 #   and handed to `Shell::set_services`. Its HEADER is deliberately NOT excluded: it
 #   names none of this, and leaving it in scope is what keeps that true.
@@ -180,8 +178,6 @@ LEGACY_PORT_SEAMS = (
     "src/deluge/gui/ui/shell_root_view.h",
     # The one root view's instance and its traits by root kind, which name the kinds the view hosts.
     "src/deluge/gui/ui/shell_root_view.cpp",
-    "src/deluge/gui/ui/shell_guest_surfaces.h",
-    "src/deluge/gui/ui/shell_guest_surfaces.cpp",
     "src/deluge/gui/ui/shell_guest_services.cpp",
     "src/deluge/gui/ui/shell_action_dispatch.cpp",
     # The pad half of the same seam. It names `keyboardScreen`,

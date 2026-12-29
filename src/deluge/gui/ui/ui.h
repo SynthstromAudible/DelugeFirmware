@@ -82,7 +82,6 @@ public:
 	/// @brief This UI as a root view, or null for a UI that is not one.
 	virtual RootUI* toRootUI() { return nullptr; }
 
-	virtual void scrollFinished() {}
 	virtual bool getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
 		return false;
 	} // Returning false means obey UI under me
@@ -101,8 +100,8 @@ public:
 	                           uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth] = nullptr) {
 		return false;
 	}
-	// called when back is held, used to exit menus or similar full screen views completely
-	/// returns whether a UI exited
+	/// @brief Back held: a menu or a similar full-screen view exits completely.
+	/// @return Whether a UI exited.
 	virtual ActionResult exitUI() { return ActionResult::DEALT_WITH; };
 
 	virtual void renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) = 0;
@@ -141,9 +140,6 @@ bool openGuest();
 ///        drawn again. The last step of the guest's close (`ShellHostUI::closeGuest`).
 void guestClosed(::UI& guest);
 } // namespace deluge::gui::ui
-/// @brief The TRIPLETS LED as the root view shows it, while it takes input and is one of `main`'s timeline views;
-///        nothing otherwise.
-void refreshTripletsLed();
 /// @brief Take every UI down, as a song load or a song clear does before the outgoing song goes.
 ///
 /// The installed teardown hook (`setUITeardownHook`) runs first, while the stack is still whole.

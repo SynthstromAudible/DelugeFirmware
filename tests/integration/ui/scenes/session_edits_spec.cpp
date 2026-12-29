@@ -9,11 +9,11 @@
 #include "support/outcome_capture.h"
 #include "support/popup_capture.h"
 #include "support/session_rig.h"
+#include "support/shell_frame.h"
 
 #include "base/notify/outcome.h"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
@@ -21,6 +21,7 @@
 #include "ports/session_edits.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/session_edits.h"
+#include "ui/shell/profile.h"
 #include "util/outcome.h"
 
 #include <cstdint>
@@ -144,17 +145,16 @@ describe session_edits("scenes/session the host's SessionEdits", $ {
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 			currentSong->setSyncScalingClipRaw(currentSong->live.clips.session_clips[3]);
 		}
-		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
 		expect(refusal_of(deluge::ports::session_edits().remove_clip(clip_at(3))))
 		    .to_equal(static_cast<int>(EditRefusal::SyncScalingClip));
 		uitest::present_outcomes();
 		expect(clip_count()).to_equal(8);
-		expect(indicator_leds::getLedBlinkerIndex(IndicatorLED::SYNC_SCALING)).not_().to_equal(255);
+		deluge::ui::scenes::spec::tick_shell();
+		expect(deluge::ui::scenes::spec::led_blinking(deluge::ui::shell::ButtonId::SyncScaling)).to_be_true();
 		{
 			const deluge::project::DefaultWriteScope seed{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
 			currentSong->setSyncScalingClipRaw(nullptr);
 		}
-		indicator_leds::setLedState(IndicatorLED::SYNC_SCALING, false);
 	});
 
 	it("turns an empty clip alone on its track into an audio clip, and refuses a track with another clip", _ {

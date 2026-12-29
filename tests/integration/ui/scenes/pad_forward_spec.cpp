@@ -17,7 +17,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/button.h"
-#include "hid/led/indicator_leds.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -28,6 +27,7 @@
 #include "processing/sound/sound_drum.h"
 #include "support/root_view_is.h"
 #include "support/shell_drive.h"
+#include "support/shell_frame.h"
 
 #include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
@@ -139,9 +139,10 @@ void shift_save() {
 	deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Save, false);
 }
 
-/// @brief Whether legacy's @p led is lit, as `setLedState` last set it.
-bool led_on(IndicatorLED led) {
-	return indicator_leds::ledStates[static_cast<uint8_t>(led)];
+/// @brief Whether @p button's LED is lit on the board once the shell has ticked.
+bool led_on(deluge::ui::shell::ButtonId button) {
+	deluge::ui::scenes::spec::tick_shell();
+	return deluge::ui::scenes::spec::led_lit(button);
 }
 
 /// The vibrato page's cable, LFO 1 onto pitch, in the automation view's numbering: the cable's descriptor word.
@@ -588,13 +589,13 @@ describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a
 		deluge::ui::scenes::spec::stage({});
 deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kKeyboard});
-		expect(led_on(IndicatorLED::KEYBOARD)).to_be_true();
+		expect(led_on(deluge::ui::shell::ButtonId::Keyboard)).to_be_true();
 		expect(std::to_underlying(menu_scene().menu_context().root_view)).to_equal(std::to_underlying(deluge::ui::scenes::menu::RootView::Keyboard)); // the root facts were re-read
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, false); // the release changes nothing
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kKeyboard});
 deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true);
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
-		expect(led_on(IndicatorLED::KEYBOARD)).to_be_false();
+		expect(led_on(deluge::ui::shell::ButtonId::Keyboard)).to_be_false();
 		expect(shellHostUI.shell().stack().depth()).to_be_greater_than(0u); // the menu stays open throughout
 	});
 
@@ -971,12 +972,16 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 			deluge::gui::ui::refreshShellRangeDisplay(); // and comes back
 			expect(whichSideRowsNeedRendering).not_().to_equal(0);
 			// `MenuItem::isRangeDependent` (`origin/main:src/deluge/gui/menu_item/menu_item.h`) is true for the
-			// transposes and the loop points only: the file selector and the recorder check the range on open but do
-			// not highlight it.
+			// transposes and the loop points only. The file selector and the recorder open their own scene over the
+			// menu, and the range shows while that scene is up, as the clip view's sidebar shows it under main's
+			// sample browser and audio recorder (`InstrumentClipView::renderSidebar`).
 			for (const Node* item : {&nodes::file0_selector, &nodes::sample0_recorder}) {
 				menu_scene().open(*item, ctx);
 				shellHostUI.shell().tick(1);
-				expect(deluge::gui::ui::rangeDependentMenuOpen()).to_be_false();
+				expect(&shellHostUI.shell().stack().input_top()).not_().to_equal(&menu_scene());
+				expect(deluge::gui::ui::rangeDependentMenuOpen()).to_be_true();
+				shellHostUI.shell().stack().pop();
+				expect(&shellHostUI.shell().stack().input_top()).to_equal(&menu_scene());
 			}
 			for (const Node* item : {&nodes::source0_transpose, &nodes::sample0_start, &nodes::sample0_end}) {
 				menu_scene().open(*item, ctx);
@@ -1035,9 +1040,8 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		expect(static_cast<int>(menu_scene().menu_context().range_index)).to_equal(2);
 		{
 			// `drawAuditionSquare`'s selecting-ranges arm: +30 on the audition squares whose notes are in the range.
-			Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			uint8_t occupancy[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-			(void)deluge::gui::ui::shellRootView.renderSidebar(0xFF, image, occupancy);
+			std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> image{};
+			deluge::ui::scenes::spec::shell_pads(image);
 			expect(image[3][kDisplayWidth + 1]).to_equal(Color{30, 30, 30}); // in range 2
 			expect(image[1][kDisplayWidth + 1]).to_equal(Color{0, 0, 0});    // in range 1
 		}

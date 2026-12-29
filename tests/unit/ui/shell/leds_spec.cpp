@@ -209,11 +209,11 @@ describe shell_leds("shell::LedCompose", $ {
 		expect(led_is_on(normal, 1220, dark)).to_be_false();
 	});
 
-	it("writes only changes to the sink", _ {
+	it("writes only changes to the sink, taking an LED never sent as dark", _ {
 		LedSurface s;
 		const size_t play = static_cast<size_t>(static_cast<uint8_t>(kPlay));
 
-		// Nothing declared it: not the shell's LED to drive.
+		// Dark and never sent: already as the board shows it.
 		expect(led_send_needed(s, play)).to_be_false();
 
 		s.desired_declared[play] = true;
@@ -226,6 +226,10 @@ describe shell_leds("shell::LedCompose", $ {
 
 		s.desired_on[play] = false;
 		expect(led_send_needed(s, play)).to_be_true(); // changed
+
+		// Undeclared again after it was lit: `derive_leds` leaves it off, and off is sent.
+		s.desired_declared[play] = false;
+		expect(led_send_needed(s, play)).to_be_true();
 
 		expect(led_send_needed(s, LedFrame::kMaxEntries)).to_be_false(); // out of range
 	});

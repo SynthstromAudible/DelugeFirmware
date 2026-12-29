@@ -3,7 +3,6 @@
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui_timer_manager.h"
-#include "hid/display/oled.h"
 #include "io/midi/midi_engine.h"
 #include "memory/heaps.h"
 #include "processing/engines/audio_engine.h"
@@ -16,6 +15,21 @@ deluge::midi::Device* midiDisplayCable = nullptr;
 int32_t midiDisplayUntil = 0;
 uint8_t* oledDeltaImage = nullptr;
 bool oledDeltaForce = true;
+
+namespace {
+/// The panel's bytes, as a sysex display frame is: 128 columns of six 8-pixel pages.
+constexpr size_t kFrameBytes = 768;
+/// The main panel's last frame, which the shell sent (`showFrame`); none before the first.
+PLACE_SDRAM_BSS const uint8_t* g_frame = nullptr;
+} // namespace
+
+void HIDSysex::showFrame(std::span<const uint8_t> bytes, uint16_t /*width*/, uint16_t /*height*/) {
+	if (bytes.size() < kFrameBytes) {
+		return;
+	}
+	g_frame = bytes.data();
+	sendDisplayIfChanged();
+}
 
 void HIDSysex::sysexReceived(deluge::midi::GroupRef from, uint8_t* data, int32_t len) {
 	if (len < 3) {
@@ -94,7 +108,10 @@ void HIDSysex::sendOLEDData(deluge::midi::Device& cable, bool rle) {
 		reply[8] = 0;                // nominally 32*data[8] is start pos for a delta //
 
 		const std::span<std::uint8_t> packedOut{reply + 9, max_packed_size};
-		const std::span<const std::uint8_t> image{deluge::hid::display::OLED::oledCurrentImage[0], data_size};
+		if (g_frame == nullptr) {
+			return;
+		}
+		const std::span<const std::uint8_t> image{g_frame, data_size};
 		const std::optional<std::size_t> packed =
 		    rle ? deluge::midi::seven_bit::pack_rle(packedOut, image) : deluge::midi::seven_bit::pack(packedOut, image);
 		if (!packed) {
@@ -110,7 +127,10 @@ void HIDSysex::sendOLEDDataDelta(deluge::midi::Device& cable, bool force) {
 	const int32_t data_size = 768;
 	const int32_t max_packed_size = 922;
 
-	uint8_t* current = deluge::hid::display::OLED::oledCurrentImage[0];
+	const uint8_t* current = g_frame;
+	if (current == nullptr) {
+		return;
+	}
 
 	// The copy of what was last sent, allocated when the mirror was asked for; if that allocation failed, try again,
 	// and send nothing while there is none (main #5385)
@@ -125,7 +145,7 @@ void HIDSysex::sendOLEDDataDelta(deluge::midi::Device& cable, bool force) {
 
 	int32_t first_change = 9000;
 	int32_t last_change = 0;
-	int32_t* blkdata_new = (int32_t*)current;
+	const int32_t* blkdata_new = reinterpret_cast<const int32_t*>(current);
 	int32_t* blkdata_old = (int32_t*)oledDeltaImage;
 
 	const int32_t word_size = data_size >> 2;

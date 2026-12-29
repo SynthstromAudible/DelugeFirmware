@@ -5,10 +5,9 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
+#include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -23,6 +22,7 @@
 #include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/root_kinds.h"
+#include "ui/scenes/services/mod_knobs.h"
 
 namespace deluge::ports {
 namespace {
@@ -32,11 +32,9 @@ public:
 	void session_focus(bool clip_held) override {
 		// `SessionView::opened` and `focusRegained`'s statements on the shared state
 		if (playbackHandler.playbackState != 0 && currentPlaybackMode == &arrangement) {
-			PadLEDs::skipGreyoutFade();
+			gui::ui::shellRuntime().shell().skip_greyout_fade();
 		}
-		for (const IndicatorLED led : {IndicatorLED::CROSS_SCREEN_EDIT, IndicatorLED::SCALE_MODE, IndicatorLED::BACK}) {
-			indicator_leds::setLedState(led, false);
-		}
+		deluge::gui::ui::sharedModKnobs().view_leds_out(/*keyboard=*/false);
 		if (!clip_held) {
 			focus_knobs_on(currentSong);
 		}
@@ -62,9 +60,7 @@ public:
 		if (!instance_held) {
 			focus_knobs_on(currentSong);
 		}
-		indicator_leds::setLedState(IndicatorLED::BACK, false);
-		indicator_leds::setLedState(IndicatorLED::SCALE_MODE, false);
-		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
+		deluge::gui::ui::sharedModKnobs().view_leds_out(/*keyboard=*/true);
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = 0;
 	}
 
@@ -102,13 +98,11 @@ public:
 	}
 
 	void audio_clip_focus() override {
-		// `AudioClipView::opened` and `focusRegained`'s statements on the shared state. TRIPLETS goes out: `main`'s
-		// `View::focusRegained` sets it only for a timeline view, and an audio clip is never in triplets view.
+		// `AudioClipView::opened` and `focusRegained`'s statements on the shared state.
 		::Clip* const clip = getCurrentClip();
 		if (clip != nullptr) {
 			clip->onAutomationClipView = false;
 		}
-		indicator_leds::setLedState(IndicatorLED::TRIPLETS, false);
 		focus_knobs_on(clip);
 	}
 

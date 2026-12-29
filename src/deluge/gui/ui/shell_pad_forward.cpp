@@ -21,9 +21,7 @@
 #include "gui/ui/shell_pad_forward.h"
 #include "ui/scenes/root_kinds.h"
 
-#include "board_layout.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "ports/instrument_clip_view.h"
 #include "ports/view.h"
 
 #include "ui/scenes/menu/menu_scene.h"
@@ -60,14 +58,6 @@ ShortcutPadGate shortcutPadGate(bool shift) {
 		return ShortcutPadGate::Swallow;
 	}
 	return shift ? ShortcutPadGate::Shift : ShortcutPadGate::Audition;
-}
-
-bool renderClipViewSidebarUnderMarker(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
-                                      uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
-	if (!deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		return false;
-	}
-	return instrumentClipRenderSidebar(whichRows, image, occupancyMask);
 }
 
 } // namespace deluge::gui::ui

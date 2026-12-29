@@ -186,6 +186,10 @@ void requestPlayAlert() {
 	sharedGlobalControls().request_play_alert();
 }
 
+void requestSyncScalingAlert() {
+	sharedGlobalControls().request_sync_scaling_alert();
+}
+
 bool takeDoneStemExport() {
 	return sharedGlobalControls().take_done_stem_export();
 }

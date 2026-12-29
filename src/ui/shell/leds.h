@@ -80,8 +80,8 @@ struct LedCompose {
 /// @brief Does board LED \p board_led's desired state differ from what was last sent?
 ///
 /// The predicate `Shell::flush` drives `SurfaceSet::set_led` from, factored out so
-/// specs can pin the diff without a flush to run. An LED nothing declared this tick is
-/// never sent: the shell drives the LEDs the stack asked for, not every LED the board has.
+/// specs can pin the diff without a flush to run. An LED nothing declares is off, and one never
+/// sent is taken as off, as the board starts them.
 /// @param s         The LED surface, with `desired_*` filled in by `Shell::derive_leds`.
 /// @param board_led The board LED index (`LedId`'s underlying value).
 /// @return True when \p board_led was declared this tick and either has never been sent or has

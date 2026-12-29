@@ -10,7 +10,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/song/song.h"
 #include "ports/audition_voices.h"
@@ -27,6 +26,7 @@
 #include "support/received_midi.h"
 #include "support/root_view_is.h"
 #include "support/scene_steps.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/automation/value_scale.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -36,6 +36,7 @@
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/scenes/services/note_readout.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/widgets/grid/frame.h"
 #include "unit/ui/widgets/support/frames.h"
@@ -137,7 +138,8 @@ bool affect_entire_lit(const std::string& model) {
 
 /// @brief Whether CROSS SCREEN's LED is lit, which the frame's model leaves out.
 bool cross_screen_lit() {
-	return indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::CROSS_SCREEN_EDIT)];
+	deluge::ui::scenes::spec::tick_shell();
+	return deluge::ui::scenes::spec::led_lit(deluge::ui::shell::ButtonId::CrossScreen);
 }
 
 using am::nodes_of;
@@ -1433,7 +1435,10 @@ describe automation_differential("scenes/automation the automation view against 
 	// `main`'s AFFECT ENTIRE LED in the note editor shows the fold: a kit under affect-entire opens folded, a synth
 	// unfolded.
 	it("lights AFFECT ENTIRE in the note editor for a kit under affect-entire, not an unfolded synth, as main does", _ {
-		const auto lit = [] { return indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::AFFECT_ENTIRE)]; };
+		const auto lit = [] {
+			deluge::ui::scenes::spec::tick_shell();
+			return deluge::ui::scenes::spec::led_lit(deluge::ui::shell::ButtonId::AffectEntire);
+		};
 		RootRun synth{K::SYNTH};
 		synth.feed(note_editor(K::SYNTH));
 		expect(synth.last.model).to_contain(std::string{" mode=n "});

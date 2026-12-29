@@ -18,18 +18,15 @@
 #include "gui/ui/shell_runtime.h"
 
 #include "board_config.h" // PLACE_SDRAM_BSS
-#include "board_layout.hpp"
+#include "boot_log.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h" // hostInhibitsScreensaver
 #include "gui/ui/shell_clock.h"
-#include "gui/ui/shell_guest_surfaces.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/display/oled.h"
-#include "hid/display/oled_canvas/canvas.h"
 #include "io/midi/device_registry.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
@@ -49,6 +46,8 @@
 #include "ui/shell/surfaces.h"
 
 import std.compat;
+
+import deluge.base.log;
 
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
@@ -79,8 +78,8 @@ void ask(int32_t in_ms) {
 ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, const DelugeBoard& board,
                            const deluge::ui::shell::BoardProfile& profile)
     : surfaces_(board, profile), shell_(surfaces_, profile, registry, deluge::ui::shell::Services{}, config_) {
-	// `Services{}` and a `ShellConfig` whose only set fields are board facts (`greys_in_send_path`, because legacy's
-	// `prepareColour` greys every pad a host sends; `frame_ms`) on purpose, and both stay that way.
+	// `Services{}` and a `ShellConfig` whose only set fields are board facts (the encoders' edges per detent,
+	// `frame_ms`) on purpose, and both stay that way.
 	//
 	// The services each take this shell's own `SceneStack&`, so they cannot exist before it. The `App` builds them
 	// over `shell()` (`app/app.h`) and installs them through `Shell::set_services` from `wireShellGuestServices()`,
@@ -88,7 +87,6 @@ ShellRuntime::ShellRuntime(const deluge::ui::shell::SceneRegistry& registry, con
 	// place a real service (or a real setting) can be reached from at all: `screensaver_idle_ms` is seated through
 	// `Shell::set_screensaver_idle_ms` from `Screensaver::settingsChanged()`, and `lowering.hold_time_ms` through
 	// `InputLowering::set_hold_time_ms` on every event a host feeds.
-	surfaces_.observe(shell_.stack());
 	// The scenes stacked are part of what the engine's decisions are made of (a menu's note editor, a pattern load,
 	// the scale list), so the engine hears each change of them.
 	shell_.stack().set_observer(&send_engine_decisions);
@@ -212,6 +210,20 @@ void ShellRuntime::tick(uint32_t now_ms, const ::UI* owner) {
 		shell_.tick(now_ms);
 	}
 	deluge::gui::clip_transition_after_tick();
+	logFirstFrame();
+}
+
+void ShellRuntime::logFirstFrame() {
+	if (first_frame_logged_) {
+		return;
+	}
+	const deluge::ui::shell::OledSurface* main = surfaces_.oled(deluge::ui::shell::SurfaceRole::Main);
+	if (main != nullptr && main->frames_sent > 0) {
+		first_frame_logged_ = true;
+		// Boot timing (tools/device_check.py): when the app first hands the panel a frame.
+		using namespace deluge::log::literals;
+		deluge::boot_log::info("BOOT-FIRST-FRAME"_f);
+	}
 }
 
 void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
@@ -242,12 +254,8 @@ void ShellRuntime::rearm(uint32_t now_ms, const ::UI* owner) {
 }
 
 void ShellRuntime::showNoticesWithNoUI() {
-	if (!surfaces_.canReachMainPanel() || !shell_.tick_notices(nowMs())) {
-		return;
-	}
-	copyOled(deluge::hid::display::OLED::main);
-	deluge::hid::display::OLED::markChanged();
-	deluge::hid::display::OLED::sendMainImage();
+	(void)shell_.tick_notices(nowMs());
+	logFirstFrame();
 }
 
 void ShellRuntime::armTickSoon() {
@@ -302,41 +310,6 @@ void syncHoldTime(deluge::ui::shell::Shell& shell) {
 void ShellRuntime::feed(const DelugeInputEvent& ev) {
 	syncHoldTime(shell_);
 	shell_.on_board_event(ev, nowMs());
-}
-
-void ShellRuntime::copyGrid(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1) {
-	if (image == nullptr) {
-		return;
-	}
-	const deluge::ui::gfx::grid::PadGrid& grid = surfaces_.grid().grid();
-	const deluge::ui::gfx::grid::GridDimensions dims = grid.dims();
-	const int32_t rows = std::min<int32_t>(dims.rows, kDisplayHeight);
-	const int32_t last = std::min<int32_t>(x1, dims.cols());
-	for (int32_t y = 0; y < rows; y++) {
-		if ((whichRows & (1u << y)) == 0) {
-			continue;
-		}
-		for (int32_t x = x0; x < last; x++) {
-			image[y][x] = grid.at(static_cast<uint8_t>(x), static_cast<uint8_t>(y));
-		}
-	}
-}
-
-void ShellRuntime::copyOled(deluge::hid::display::oled_canvas::Canvas& canvas,
-                            std::optional<deluge::ui::gfx::oled::Rect> only) {
-	if (!surfaces_.canReachMainPanel()) {
-		return;
-	}
-	const deluge::ui::shell::OledSurface* main = surfaces_.oled(deluge::ui::shell::SurfaceRole::Main);
-	if (main == nullptr) {
-		return;
-	}
-	const std::span<const uint8_t> src = main->canvas.bytes();
-	const std::span<uint8_t> dest = canvas.bytes();
-	if (src.size() != dest.size()) {
-		return;
-	}
-	copyOledPage(src, dest, canvas.geometry().width, canvas.geometry().height, only);
 }
 
 } // namespace deluge::gui::ui

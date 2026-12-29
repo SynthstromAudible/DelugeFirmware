@@ -20,7 +20,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui_timer_manager.h"
-#include "libdeluge/control_surface.h"
 #include "util/misc.h"
 import std.compat;
 
@@ -47,10 +46,7 @@ void setLedState(LED led, bool newState, bool allowContinuedBlinking) {
 		stopLedBlinking(led);
 	}
 
-	uint8_t l = static_cast<int32_t>(led);
-	ledStates[l] = newState;
-
-	deluge_control_set_led(l, newState);
+	ledStates[static_cast<int32_t>(led)] = newState;
 }
 
 void blinkLed(LED led, uint8_t numBlinks, uint8_t blinkingType, bool initialState) {
@@ -240,7 +236,7 @@ void actuallySetKnobIndicatorLevel(uint8_t whichKnob, uint8_t level, bool isBipo
 
 		indicator.at(i) = brightnessOutputValue;
 	}
-	deluge_control_set_indicator(whichKnob, indicator.data(), indicator.size());
+	(void)indicator; // the shell sends the knob indicators
 
 	knobIndicatorLevels[whichKnob] = level;
 	knobIndicatorBipolar[whichKnob] = isBipolar;
@@ -315,19 +311,6 @@ void blinkKnobIndicatorLevelTimeout() {
 
 bool isKnobIndicatorBlinking(int32_t whichKnob) {
 	return (levelIndicatorBlinksLeft && whichLevelIndicatorBlinking == whichKnob);
-}
-
-namespace {
-/// The shadow level of an indicator another writer drew: above any level (0-128), so no set matches it.
-constexpr uint8_t kHandedOverLevel = 255;
-} // namespace
-
-void handOverKnobIndicator(uint8_t whichKnob) {
-	knobIndicatorLevels[whichKnob] = kHandedOverLevel;
-}
-
-bool knobIndicatorOverwritten(uint8_t whichKnob) {
-	return knobIndicatorLevels[whichKnob] != kHandedOverLevel;
 }
 
 void clearKnobIndicatorLevels() {

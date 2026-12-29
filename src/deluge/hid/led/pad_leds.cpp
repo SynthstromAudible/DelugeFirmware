@@ -206,8 +206,7 @@ void sortLedsForCol(int32_t x) {
 	for (size_t y = 0; y < kDisplayHeight; y++) {
 		doubleColumn[total++] = prepareColour(x + 1, y, image[y][x + 1]);
 	}
-	deluge_control_set_pad_columns((x >> 1), reinterpret_cast<const DelugeColour*>(doubleColumn.data()),
-	                               doubleColumn.size());
+	(void)doubleColumn; // the shell sends the pads
 }
 
 const Color flashColours[3] = {

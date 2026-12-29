@@ -291,6 +291,9 @@ public:
 	/// @brief PLAY's alert, asked for outside a tick (the engine culled a voice): started on the next tick's clock,
 	///        unless PLAY's alert already runs.
 	void request_play_alert() { play_alert_requested_ = true; }
+	/// @brief SYNC SCALING's alert, asked for outside a tick (the sync-scaling clip refused an edit): started, or
+	///        started again, on the next tick's clock. See `kAlertMs`.
+	void request_sync_scaling_alert() { sync_scaling_alert_requested_ = true; }
 	/// @brief A one-slot outbox the host drains after the tick: stem export finished, and its DONE menu is to open.
 	/// @return Whether it was asked for since the last call.
 	[[nodiscard]] bool take_done_stem_export() { return std::exchange(done_stem_export_, false); }
@@ -567,9 +570,9 @@ private:
 	/// as
 	///        each `blinkLed` does.
 	uint16_t last_tap_presses_ = 0;
-	/// @brief Whether the last frame saw the device's own output being recorded: RECORD's blink starts again from lit
-	///        when it begins.
-	bool last_recording_output_ = false;
+	/// @brief Whether the last frame blinked RECORD fast (output or arrangement recording): the blink starts again
+	///        from lit when it begins.
+	bool last_fast_record_ = false;
 	/// `View::timeSaveButtonPressed` -- **one** member, shared by both arms exactly as legacy shares
 	/// it: `View::buttonAction`'s LOAD arm writes the same variable on a press that its SAVE arm
 	/// does. They can never both be held, because each arm's press branch requires `UI_MODE_NONE`.
@@ -593,16 +596,19 @@ private:
 	std::optional<uint32_t> play_alert_until_ms_;
 	/// SESSION's, likewise (`alert_session`).
 	std::optional<uint32_t> session_alert_until_ms_;
+	/// SYNC SCALING's, likewise (`request_sync_scaling_alert`).
+	std::optional<uint32_t> sync_scaling_alert_until_ms_;
 	/// @brief Show the transport's count-in digit when it changed since the last shown (a persistent popup), or
 	///        cancel the popup once it reaches zero.
 	void show_count_in();
 	/// @brief A running stem export's count over the root that started it: pushed while the audio port reports an
 	///        export and a root takes input, taken off once the report goes.
 	void show_stem_export();
-	bool play_alert_requested_ = false; ///< `request_play_alert` came: the next tick starts PLAY's alert
-	bool done_stem_export_ = false;     ///< `Dirty::StemExportFinished` came; `take_done_stem_export` answers it
-	bool count_in_changed_ = false;     ///< `Dirty::CountIn` came: the next tick looks at the count-in
-	int32_t shown_count_in_ = 0;        ///< the count-in digit last shown; 0 for none
+	bool play_alert_requested_ = false;         ///< `request_play_alert` came: the next tick starts PLAY's alert
+	bool sync_scaling_alert_requested_ = false; ///< `request_sync_scaling_alert` came: the next tick starts its alert
+	bool done_stem_export_ = false; ///< `Dirty::StemExportFinished` came; `take_done_stem_export` answers it
+	bool count_in_changed_ = false; ///< `Dirty::CountIn` came: the next tick looks at the count-in
+	int32_t shown_count_in_ = 0;    ///< the count-in digit last shown; 0 for none
 
 	/// The last clock `tick()` saw, for `leds()` and `next_timer()`, neither of which is given one.
 	uint32_t now_ms_ = 0;

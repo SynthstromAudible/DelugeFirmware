@@ -200,11 +200,10 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		r.guest.displayOrLanguageChanged();
 		expect(fakelegacyui::wake_asked_ms()).to_equal(int32_t(deluge::gui::ui::ShellRuntime::kMinRearmMs));
 
-		// And that tick really does repaint: legacy's buffer, blanked first, comes back non-blank.
-		OLED::main.clear();
-		(void)fakelegacy::consume_oled_frame();
+		// And that tick really does repaint: the panel is sent a frame.
+		const uint32_t before = r.frames_sent();
 		(void)run_quiet(r.guest, now, 1);
-		expect(any_ink(OLED::main.bytes())).to_be_true();
+		expect(r.frames_sent()).to_equal(before + 1);
 	});
 
 	it("arms on exitUI when the guest survives the pop, and not when it closes", _ {
@@ -284,49 +283,34 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		expect(nth_or(history, 4, !true)).to_be_true();
 	});
 
-	it("owns only the LEDs a scene declares, in both directions", _ {
+	it("writes only the LEDs a scene lights, and turns one off once when it stops being declared", _ {
 		Rig r;
 		const uint8_t back = static_cast<uint8_t>(IndicatorLED::BACK);
 		r.base.led_declared = true;
 		r.base.led_id = static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back);
 		r.base.led_state = deluge::ui::widgets::core::LedState{deluge::ui::widgets::core::LedState::Kind::Blink, 128, 0};
-		indicator_leds::ledStates[back] = true; // legacy's state for BACK before the guest takes it
 		expect(r.open()).to_be_true();
 
 		uint32_t now = 0;
 		(void)run_quiet(r.guest, now, 5);
 		expect(led_history(back).size()).to_equal(size_t(5));
 
-		// **Nothing else was touched.** Every other board LED is legacy's while the guest is open,
-		// and an undeclared id cannot pass `led_send_needed`'s `desired_declared` test however many
-		// ticks run. PLAY is the sharp one: legacy drives it from the
-		// transport all the way through a menu.
+		// An LED nothing declares is dark, as the board starts it, so it is never written: PLAY among them.
 		for (const fakelegacy::LedWrite& w : fakelegacy::led_writes) {
 			expect(w.led).to_equal(back);
 		}
 		expect(led_history(static_cast<uint8_t>(IndicatorLED::PLAY)).empty()).to_be_true();
 
-		// **And the other direction: an LED the scene stops declaring goes back to legacy**, in the
-		// state legacy had it in when the guest took it (`GuestSurfaceSet::release_led`). Only the
-		// declaration is varied -- same scene, same clock, same blink. The arm the fifth tick left
-		// standing is the blink's own next boundary (640 = 512 + 128), so the next tick lands exactly
-		// where a guest that still thought it owned the LED would write the flip. Nothing is re-armed
-		// by hand here: that the chain continues at all is part of what is being asserted.
+		// The fifth tick left BACK lit and armed the blink's next boundary (640 = 512 + 128). Undeclared, BACK is
+		// written off once on that tick, and with nothing declared the chain then ends.
 		const size_t before = fakelegacy::led_writes.size();
 		r.base.led_declared = false;
 		const std::vector<uint32_t> after = run_quiet(r.guest, now, 4);
-
-		// **Exactly ONE further tick runs, and that is the mechanism rather than a limitation.** With
-		// nothing declared the composed `LedFrame` is empty, so `compute_next_wake`'s blink loop
-		// has no source, `next_wake()` is `std::nullopt` and the chain
-		// ends -- which is itself the ownership rule showing through the wake computation. One tick
-		// is all this assertion needs: it is the tick on which the flip would have been written.
 		expect(after.size()).to_equal(size_t(1));
-		expect(nth_or(after, 0, uint32_t(0))).to_equal(uint32_t(640)); // 512 + 128, a phase boundary
-		// One write, the hand-back: legacy's own `true`, not the blink's next phase.
+		expect(nth_or(after, 0, uint32_t(0))).to_equal(uint32_t(640));
 		expect(fakelegacy::led_writes.size()).to_equal(before + 1);
 		expect(fakelegacy::led_writes.back().led).to_equal(back);
-		expect(fakelegacy::led_writes.back().on).to_be_true();
+		expect(fakelegacy::led_writes.back().on).to_be_false();
 	});
 
 	it("writes a knob indicator only when something declares one", _ {
@@ -338,27 +322,13 @@ describe shell_host_ui_tick("gui::ui::ShellHostUI: the tick: arming, its answer 
 		uint32_t now = 0;
 		(void)run_quiet(r.guest, now, 5);
 
-		// `Shell::flush` calls `set_indicator` only for an indicator declared this tick, and the
-		// only declarer in the tree is `ModKnobs`, which is a *service* -- and this guest is built
-		// with `Services{}`. So legacy's `knobIndicatorLevels[]` shadow, which
-		// `GuestSurfaceSet::set_indicator` cannot keep true, cannot go stale until that service is
-		// installed. This example is what makes that a measurement rather than a
-		// reading of the code: the LED writes above prove the tick ran.
+		// An indicator nothing declares is dark, as the board starts it, so the ticks above wrote none: the LED writes
+		// prove they ran.
 		expect(fakelegacy::indicator_writes.empty()).to_be_true();
 		expect(fakelegacy::led_writes.empty()).to_be_false();
 
-		// **And the other half, so the claim is about the declaration and not about the guest never
-		// writing indicators at all.** Installing a service that declares one -- which is exactly
-		// what the application does with `ModKnobs`, through `Shell::set_services` -- makes the very next tick write it. That write is the moment legacy's
-		// `knobIndicatorLevels[]` shadow starts diverging from the hardware, and
-		// `GuestSurfaceSet::set_indicator` cannot update it, so the guest's close path has to call
-		// `indicator_leds::clearKnobIndicatorLevels()`, which "hands the knob indicator rings back on the close path"
-		// in `shell_host_ui_lifecycle_spec.cpp` pins (`hid/led/indicator_leds.h`).
-		//
-		// This example cannot fail when the real installation changes -- it builds its own `Services`
-		// and the real installation happens in `src/deluge/deluge.cpp` -- so it is a demonstration of the
-		// mechanism and the hand-over, not a guard. The guard belongs in the spec of the real
-		// installation, and this is the shape it has to cover.
+		// A service that declares one (the application's `ModKnobs`, through `Shell::set_services`) has it written on
+		// the very next tick.
 		IndicatorService svc;
 		r.guest.shell().set_services(Services{.mod_knobs = &svc});
 		expect(run_quiet(r.guest, now, 1).size()).to_equal(size_t(1));

@@ -589,6 +589,8 @@ void ArrangerScene::leds(widgets::core::LedFrame& frame) {
 	constexpr LedState kOff{LedState::Kind::Off, 0, 0};
 	constexpr LedState kOn{LedState::Kind::On, 0, 0};
 	constexpr LedState kBlink = LedState::shared(widgets::core::BlinkRate::Normal);
+	// The arrangement has no triplets view (`ArrangerView::supportsTriplets`).
+	(void)frame.set(static_cast<LedId>(ButtonId::Triplets), kOff);
 	// The held track's type blinks (an audio track's none), the held instance's track's likewise; with nothing held the
 	// type LEDs are out and CROSS SCREEN shows the follow mode. A hold's name screen puts CROSS SCREEN, KEYBOARD and
 	// SCALE out, whatever the clip's own state.

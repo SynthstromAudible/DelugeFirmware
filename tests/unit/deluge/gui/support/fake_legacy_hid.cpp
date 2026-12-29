@@ -26,7 +26,6 @@ namespace fakelegacy {
 std::vector<ColumnSend> column_sends;
 std::vector<LedWrite> led_writes;
 std::vector<IndicatorWrite> indicator_writes;
-std::array<bool, 2> indicator_handed_over{};
 std::vector<std::pair<uint8_t, std::vector<Color>>> raw_pad_column_writes;
 int control_flushes = 0;
 std::vector<PadFlash> pad_flashes;
@@ -74,9 +73,7 @@ void OLED::stopScrollingAnimation() {
 namespace PadLEDs {
 
 Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth];
-// Defined but never written by anything under test: `GuestSurfaceSet::send_columns` and
-// `ShellHostUI::renderMainPads` both leave legacy's occupancy map alone, and a spec can only assert
-// that if the array exists to be looked at.
+// Defined for the legacy symbols the guest's host code links; nothing under test writes it.
 uint8_t occupancyMask[kDisplayHeight][kDisplayWidth + kSideBarWidth];
 
 // Stands in for `sortLedsForCol` (`hid/led/pad_leds.cpp`). The real one reads `image`
@@ -112,11 +109,10 @@ namespace indicator_leds {
 
 bool ledStates[NUM_LED_COLS * NUM_LED_ROWS];
 
-// Stands in for `setLedState` (`hid/led/indicator_leds.cpp`): records the call and keeps
-// `ledStates[]` as the real one does. The real one also stops any blinker on the LED.
+// Stands in for `setLedState` (`hid/led/indicator_leds.cpp`): keeps `ledStates[]` as the real one does. The real one
+// also stops any blinker on the LED.
 void setLedState(LED led, bool newState, bool allowContinuedBlinking) {
 	(void)allowContinuedBlinking;
-	fakelegacy::led_writes.push_back(fakelegacy::LedWrite{static_cast<uint8_t>(led), newState});
 	ledStates[static_cast<uint8_t>(led)] = newState;
 	fakelegacy::led_blinking[static_cast<uint8_t>(led)] = false;
 }
@@ -124,16 +120,6 @@ void setLedState(LED led, bool newState, bool allowContinuedBlinking) {
 // Stands in for `getLedBlinkerIndex` (`hid/led/indicator_leds.cpp`): 255 means no blinker.
 uint8_t getLedBlinkerIndex(LED led) {
 	return fakelegacy::led_blinking[static_cast<uint8_t>(led)] ? 0 : 255;
-}
-
-// Stands in for `handOverKnobIndicator` and `knobIndicatorOverwritten` (`hid/led/indicator_leds.cpp`): nothing here
-// sets a level, so a knob indicator handed over stays the guest's.
-void handOverKnobIndicator(uint8_t whichKnob) {
-	fakelegacy::indicator_handed_over.at(whichKnob) = true;
-}
-
-bool knobIndicatorOverwritten(uint8_t whichKnob) {
-	return !fakelegacy::indicator_handed_over.at(whichKnob);
 }
 
 } // namespace indicator_leds
@@ -167,13 +153,13 @@ void deluge_control_flush(void) DELUGE_NOEXCEPT {
 	fakelegacy::control_flushes++;
 }
 
-// The rest of `shell::BoardSurfaceSet`'s boundary, so its flash sink can be driven here. Nothing
-// in this suite asserts on these.
-void deluge_control_set_pad_columns(uint8_t /*idx*/, const DelugeColour* /*colours*/,
-                                    uint8_t /*count*/) DELUGE_NOEXCEPT {
+void deluge_control_set_led(uint8_t led, bool on) DELUGE_NOEXCEPT {
+	fakelegacy::led_writes.push_back(fakelegacy::LedWrite{led, on});
 }
 
-void deluge_control_set_led(uint8_t /*led*/, bool /*on*/) DELUGE_NOEXCEPT {
+// The rest of `shell::BoardSurfaceSet`'s boundary. Nothing in this suite asserts on these.
+void deluge_control_set_pad_columns(uint8_t /*idx*/, const DelugeColour* /*colours*/,
+                                    uint8_t /*count*/) DELUGE_NOEXCEPT {
 }
 
 void deluge_signal_write(DelugeSignal /*signal*/, bool /*on*/) DELUGE_NOEXCEPT {
@@ -201,7 +187,6 @@ void reset() {
 	std::memset(led_blinking, 0, sizeof(led_blinking));
 	std::memset(indicator_leds::ledStates, 0, sizeof(indicator_leds::ledStates));
 	indicator_writes.clear();
-	indicator_handed_over.fill(false);
 	raw_pad_column_writes.clear();
 	control_flushes = 0;
 	oled_frames_marked = 0;

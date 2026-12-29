@@ -18,7 +18,6 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
-#include "hid/button.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
@@ -31,6 +30,7 @@
 #include "support/popup_capture.h"
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -71,7 +71,6 @@
 #include "ui/scenes/registry.h"
 #include "ui/scenes/services/note_edit_session.h"
 #include "ui/shell/shell.h"
-#include "ui/widgets/core/led_frame.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -561,8 +560,7 @@ public:
 		if (root) {
 			v.mode = automation_in_note_editor() ? 'n' : automation_in_automation_editor() ? 'p' : 'o';
 		}
-		v.leds = shell_owned_leds(deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)
-		                          && !shell_over);
+		v.leds = board_owned_leds();
 		const char type = !root ? '-' : automation_in_note_editor() ? 'V' : 'P';
 		out.model = lane_digest(type) + " | " + ui_digest(v) + (root ? menu_root_text() : std::string{});
 		return out;
@@ -583,20 +581,13 @@ private:
 		return deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
 	}
 
-	/// @brief The owned LEDs on the shared shell: the indicators the root view writes, a blink legacy's blinker or,
-	///        while the view is the current UI, the shell's (a UI over it, the guest, drives its own, drawn as legacy's
-	///        indicators).
-	[[nodiscard]] static std::string shell_owned_leds(bool view_current) {
-		return owned_leds([view_current](ButtonId b) -> char {
-			const auto xy = deluge::hid::button::toXY(session::legacy_button(b));
-			const auto led = static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y));
-			if (indicator_leds::getLedBlinkerIndex(led) != 255
-			    || (view_current
-			        && deluge::gui::ui::shellRuntime().shell().led_blinking(
-			            static_cast<deluge::ui::widgets::core::LedId>(b)))) {
+	/// @brief The owned LEDs as the board shows them: `*` for a blink, `1` for lit.
+	[[nodiscard]] static std::string board_owned_leds() {
+		return owned_leds([](ButtonId b) -> char {
+			if (deluge::ui::scenes::spec::led_blinking(b)) {
 				return '*';
 			}
-			return indicator_leds::ledStates[static_cast<int32_t>(led)] ? '1' : 0;
+			return deluge::ui::scenes::spec::led_lit(b) ? '1' : 0;
 		});
 	}
 

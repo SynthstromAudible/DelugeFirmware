@@ -3,15 +3,15 @@
 
 #include "gui/ui/song_browsers.h"
 
-#include "hid/led/pad_leds.h"
 #include "ports/guest_scenes.h"
 #include "ports/host_ports.h"
+#include "ports/saved_view.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
 #include "ui/scenes/bind/ports/ports.h"
-#include "ui/scenes/menu/context.h"
+
 import std.compat;
 
 namespace deluge::gui::ui {
@@ -39,9 +39,8 @@ bool openSongBrowser(SongBrowser browser) {
 		scene = {.kind = deluge::ui::scenes::song_load::kSongLoadSceneKind, .arg = 0};
 	}
 	else {
-		// `SaveSongUI::opened`: what the pads show now, before the browser draws over them, is the preview the saved
-		// song carries (`Song::writeToFile` writes the image store).
-		std::memcpy(PadLEDs::imageStore, PadLEDs::image, sizeof(PadLEDs::image));
+		// What the pads show now, before the browser draws over them, is the preview the saved song carries.
+		keepSavedPreview();
 		deluge::ui::scenes::save::save_scene().open(ctx);
 		scene = {.kind = deluge::ui::scenes::save::kSaveSceneKind,
 		         .arg = std::to_underlying(deluge::ui::scenes::save::SaveTarget::Song)};

@@ -329,14 +329,7 @@ public:
 		                                               : repaint_digest(masks, out, before_);
 		grid_renders_ = renders;
 		before_ = out;
-		// Under the automation view the root's blinks are the shell's, which it drives by turning the indicator on and
-		// off, as legacy's blinkers did. A menu over the view on the shared shell blinks as the guest's menu did,
-		// read as the indicator's state.
-		deluge::ui::test::session::g_digest_shell_blinks =
-		    deluge::gui::ui::shellRuntime().currentHost() == deluge::gui::ui::shellRuntime().rootHost()
-		    && shell_drawn_root() && !deluge::gui::ui::shellRuntime().shell().stack().has_input_scene_above_root();
-		out.model += std::format(" | {} | leds={}", repaint, deluge::ui::test::session::legacy_leds());
-		deluge::ui::test::session::g_digest_shell_blinks = false;
+		out.model += std::format(" | {} | leds={}", repaint, deluge::ui::test::session::board_leds());
 		if (!undo_log_.empty()) {
 			out.model += "\n" + undo_log_;
 			undo_log_.clear();

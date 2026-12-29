@@ -24,9 +24,9 @@
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/service.h"
+#include "ui/shell/surfaces.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
-#include "ui/widgets/core/style.h"
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/frame.h"
 #include "ui/widgets/oled/frame.h"
@@ -147,10 +147,8 @@ public:
 	/// @brief Declare `led` for this frame, if `led_declared`.
 	///
 	/// The whole of the guest's LED story runs through here: `Shell::derive_leds` composes this
-	/// frame, `Shell::flush` diffs it and calls `SurfaceSet::set_led` only for an id it holds
-	/// (`led_send_needed`), and `GuestSurfaceSet::set_led` turns that into
-	/// `indicator_leds::setLedState`. Settable rather than fixed so one scene can be asked both
-	/// halves of the ownership rule -- declaring an LED, and then not.
+	/// frame, and `Shell::flush` diffs it and writes each change to the board (`led_send_needed`). Settable rather
+	/// than fixed so one scene can be asked both halves of the rule -- declaring an LED, and then not.
 	void leds(deluge::ui::widgets::core::LedFrame& frame) override {
 		if (led_declared) {
 			(void)frame.set(led_id, led_state);
@@ -216,28 +214,6 @@ private:
 	SceneKind kind_;
 };
 
-/// @brief The 64-row panel every drawing spec in this stack is also checked at.
-inline constexpr DelugeDisplayDesc kDisplays64[] = {{128, 64, 0}};
-
-inline DelugeBoard board_64() {
-	DelugeBoard b = kDelugeBoard;
-	b.display_height = 64;
-	b.display_count = 1;
-	b.displays = kDisplays64;
-	return b;
-}
-
-inline const BoardProfile& profile_64() {
-	static const BoardProfile p = [] {
-		static constexpr const deluge::ui::widgets::core::Style* kStyles[] = {
-		    &deluge::ui::widgets::core::kDelugeStyle64};
-		BoardProfile q = deluge_profile();
-		q.style_by_index = kStyles;
-		return q;
-	}();
-	return p;
-}
-
 /// @brief A `deluge::midi::Device` **address**, and deliberately nothing more.
 ///
 /// The two learn hooks take `deluge::midi::Device&` and this suite cannot build one: `deluge::midi::Device` is abstract
@@ -293,6 +269,12 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 
+	/// @return How many frames the shell has sent the main panel.
+	[[nodiscard]] uint32_t frames_sent() {
+		const deluge::ui::shell::OledSurface* main = runtime.surfaces().oled(deluge::ui::shell::SurfaceRole::Main);
+		return main != nullptr ? main->frames_sent : 0;
+	}
+
 	/// Fill the table and hand back the registry -- runs before `guest`'s constructor reads it,
 	/// which is why it is a member function call in the initialiser rather than a body statement.
 	const SceneRegistry& fill() {
@@ -330,27 +312,6 @@ struct Rig {
 		fakelegacyui::reset();
 	}
 };
-
-/// @brief A board whose pad grid is **taller and narrower** than legacy's, with legacy's own panel.
-///
-/// `SurfaceSet::build` sizes the grid from `DelugeBoard::pad_grid_width`/`pad_grid_height` and
-/// `BoardProfile::sidebar_cols` (`SurfaceSet::build`) and never consults legacy's numbers, so
-/// nothing but `serveGrid`'s own two `min`s keeps the copy inside
-/// `PadLEDs::image[kDisplayHeight][kDisplayWidth + kSideBarWidth]`. `canOpen()` cannot help: it is
-/// the *panel's* shape, which this board leaves alone.
-///
-/// One board exercises both clamps, in opposite directions:
-///   * **12 rows** (legacy has 8) — without `min(dims.rows, kDisplayHeight)` the copy writes four
-///     rows past the end of the image it was handed.
-///   * **8 main + 2 sidebar = 10 columns** (legacy has 18) — without `min(x1, dims.cols())` the copy
-///     reads `PadGrid::at(10..15, y)`, which is a precondition violation and halts
-///     (`deluge::contract::expects` in `PadGrid::at`).
-inline DelugeBoard board_tall_narrow_grid() {
-	DelugeBoard b = kDelugeBoard;
-	b.pad_grid_width = 8;
-	b.pad_grid_height = 12;
-	return b;
-}
 
 /// @brief A profile with **no** horizontal encoder, so the "role nothing carries" arm is drivable.
 inline const BoardProfile& profile_no_horizontal() {

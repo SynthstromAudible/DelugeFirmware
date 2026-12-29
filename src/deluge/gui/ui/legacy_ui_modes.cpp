@@ -38,8 +38,10 @@ constexpr Gestures kNoteRecordingGestures{Gesture::Auditioning};
 
 /// What a stutter begins while held: `stutterUIModes` of
 /// `origin/main:src/deluge/model/mod_controllable/mod_controllable_audio.cpp` `ModControllableAudio::beginStutter`.
-/// The count-in and the stem export are the engine's: it refuses a stutter during either itself.
-constexpr Gestures kStutterGestures{Gesture::ClipHeld, Gesture::ArrangementRowHeld, Gesture::Auditioning};
+/// The count-in, the stem export and a stutter already running are the engine's: it refuses a stutter during any of
+/// them itself, at the moment of the begin, so a stutter ended just before lets the next begin.
+constexpr Gestures kStutterGestures{Gesture::ClipHeld, Gesture::ArrangementRowHeld, Gesture::Auditioning,
+                                    Gesture::Stuttering};
 
 /// Whether the UI has no overlay up that an undo step is not meant for: it shows the root; or the note editor, the
 /// note-row editor, the pattern load or the scale list is up, whose edits are undoable. A song load has no root.

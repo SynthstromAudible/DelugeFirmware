@@ -1413,6 +1413,8 @@ void AudioClipScene::leds(deluge::ui::widgets::core::LedFrame& frame) {
 	constexpr LedState kOn{LedState::Kind::On, 0, 0};
 	// LED ids are button ids, by the board profile's contract.
 	(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Back), kOff);
+	// An audio clip has no triplets view (`AudioClipView::supportsTriplets`).
+	(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Triplets), kOff);
 	(void)frame.set(static_cast<deluge::ui::widgets::core::LedId>(ButtonId::Session),
 	                ui_mode_active(kUiModeHoldingSongButton) ? kOn : kOff);
 	// An undo that brings an instrument clip back under this screen (a conversion to an audio clip undone) leaves it

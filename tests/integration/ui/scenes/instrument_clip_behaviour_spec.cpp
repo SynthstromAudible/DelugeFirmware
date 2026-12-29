@@ -10,7 +10,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -20,6 +19,7 @@
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 #include "support/scene_steps.h"
+#include "support/shell_frame.h"
 
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -483,7 +483,10 @@ describe instrument_clip_behaviour_spec_body("scenes/instrument_clip behaviour",
 
 	it("lights TRIPLETS as the triplets view an undo puts back, as main's revert does", _ {
 		Run r{ic::SongKind::SYNTH};
-		const auto lit = [] { return bool{indicator_leds::ledStates[static_cast<int32_t>(IndicatorLED::TRIPLETS)]}; };
+		const auto lit = [] {
+			deluge::ui::scenes::spec::tick_shell();
+			return deluge::ui::scenes::spec::led_lit(deluge::ui::shell::ButtonId::Triplets);
+		};
 		actionLogger.deleteAllLogs();
 		r.play(cn::Steps{}.pad(0, r.rows.r0)); // a step, opened with the triplets view off
 		r.play(cn::Steps{}.tap(ButtonId::Triplets));

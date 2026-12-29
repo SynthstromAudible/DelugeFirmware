@@ -206,14 +206,15 @@ public:
 
 	/// @brief True: the waveform covers the main pads, and the sidebar beneath keeps showing.
 	///
-	/// `SampleMarkerEditor::renderMainPads` fills every main column; `renderSidebar`
-	/// returns false unless the root UI is the keyboard screen, in which case it delegates -- a root
-	/// UI read this layer may not make, so the sidebar is left to the host (`pad_regions()`).
+	/// `SampleMarkerEditor::renderMainPads` fills every main column; `renderSidebar` leaves the sidebar to the view
+	/// beneath, except over the keyboard screen, where it draws the clip view's sidebar.
 	bool is_grid_overlay() const override { return true; }
-	/// @brief `Main`: the waveform is drawn on the main pads. The sidebar is the view beneath's;
-	///        over the keyboard screen, where legacy draws `instrumentClipView`'s sidebar instead,
-	///        the host draws it (`renderClipViewSidebarUnderMarker`, `gui/ui/shell_pad_forward.h`).
-	deluge::ui::shell::PadRegions pad_regions() const override { return deluge::ui::shell::PadRegions::Main; }
+	/// @brief `Main`: the waveform is drawn on the main pads. The sidebar is the view beneath's, but over the keyboard
+	///        screen, whose sidebar is its layout's, the scene draws the clip's (`bind::PresetLoad::clip_sidebar`).
+	[[nodiscard]] deluge::ui::shell::PadRegions pad_regions() const override {
+		return ctx_.root_view == menu::RootView::Keyboard ? deluge::ui::shell::PadRegions::All
+		                                                  : deluge::ui::shell::PadRegions::Main;
+	}
 	/// @brief False: the sidebar underneath still needs to paint.
 	bool occludes_grid() const override { return false; }
 	/// @brief Every pad but the audition column, which `SampleMarkerEditor::padAction` hands to the instrument clip

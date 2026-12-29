@@ -1,13 +1,10 @@
 #include "definitions_cxx.hpp"
-#include "gui/support/fake_legacy_hid.h"
 #include "gui/support/fake_legacy_ui.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
-#include "libdeluge/board.h"
 #include "support/shell_host_ui_rig.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
-#include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include <cstddef>
 #include <cstdint>
@@ -25,7 +22,6 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 	it("opens by pushing the scene it was given, and refuses when it was given none", _ {
 		Rig r;
-		expect(r.guest.canOpen()).to_be_true();
 		expect(r.open()).to_be_true();
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(r.base.enters).to_equal(1);
@@ -72,51 +68,6 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.shell().stack().top().kind()).to_equal(kOver);
 		expect(r.base.resumes).to_equal(1);
 		expect(r.over.resumes).to_equal(0);
-	});
-
-	it("refuses to open at a panel geometry legacy's canvas cannot hold, and draws nothing there", _ {
-		Rig r{board_64(), profile_64()};
-		// 128x64 at 1bpp is 1024 bytes; `OLED::main` has 768 and no way to grow.
-		expect(r.guest.surfaces().oled()[0].geometry.height).to_equal(uint16_t(64));
-		expect(r.guest.canOpen()).to_be_false();
-		// The panel has to be the ONLY reason it refuses: `open()` gives it a scene that is really
-		// registered, so a guest that skipped the `canOpen()` check would push it and return true.
-		expect(r.open()).to_be_false();
-		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
-		expect(r.base.enters).to_equal(0);
-
-		// And `renderOLED` must leave the canvas legacy handed it exactly as it found it: a
-		// half-copied frame is worse than the stale one legacy would otherwise send.
-		OLED::main.clear();
-		r.guest.renderOLED(OLED::main);
-		expect(any_ink(OLED::main.bytes())).to_be_false();
-	});
-
-	it("refuses a panel that is the wrong SHAPE even when it is the right number of bytes", _ {
-		// 64x96 is 768 bytes, exactly what `OLED::main` holds, so a byte-count check would say yes
-		// and every frame would then be copied in garbled -- checked in the
-		// guest's own hook rather than in `blit`'s. This is the only board that separates the shape
-		// guard from the size guard, which is why it is here and not folded into the 64-row example.
-		static constexpr DelugeDisplayDesc kDisplays96[] = {{64, 96, 0}};
-		DelugeBoard b = kDelugeBoard;
-		b.display_width = 64;
-		b.display_height = 96;
-		b.display_count = 1;
-		b.displays = kDisplays96;
-		Rig r{b, deluge_profile()};
-
-		expect(r.guest.surfaces().oled()[0].canvas.bytes().size()).to_equal(OLED::main.bytes().size());
-		expect(r.guest.canOpen()).to_be_false();
-		expect(r.open()).to_be_false();
-
-		std::span<uint8_t> legacy = OLED::main.bytes();
-		for (size_t i = 0; i < legacy.size(); i++) {
-			legacy[i] = static_cast<uint8_t>(0x3C);
-		}
-		r.guest.renderOLED(OLED::main);
-		for (uint8_t byte : OLED::main.bytes()) {
-			expect(byte).to_equal(uint8_t(0x3C));
-		}
 	});
 
 	// ---- exitUI, both directions --------------------------------------------------------------
@@ -241,6 +192,26 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 	// ---- the hooks deliberately left to the base ----------------------------------------------
 
+	it("reports the view underneath as visible unless the top scene occludes the grid", _ {
+		Rig r;
+		expect(r.open()).to_be_true();
+
+		// `MenuScene::occludes_grid()` is false (`ui/scenes/menu/menu_scene.h`), and
+		// `SoundEditor::canSeeViewUnderneath()` is true (`origin/main:src/deluge/gui/ui/sound_editor.h`) -- the guest
+		// has to land on legacy's answer, because `UI::graphicsRoutine` runs the root view's
+		// animation only while it does (`gui/ui/ui.cpp`).
+		r.base.occludes = false;
+		expect(r.guest.canSeeViewUnderneath()).to_be_true();
+
+		r.base.occludes = true;
+		expect(r.guest.canSeeViewUnderneath()).to_be_false();
+
+		// It is emphatically not `oled_transparent(Main)`, which this scene never changes: legacy
+		// keeps OLED transparency in the `oledShowsUIUnderneath` member instead (`gui/ui/ui.h`),
+		// and `Slicer` holds the two at opposite values on one object (`origin/main:src/deluge/gui/ui/slicer.h`).
+		expect(r.guest.oledShowsUIUnderneath).to_be_false();
+	});
+
 	it("does not override graphicsRoutine, so the base's forward to the root view survives", _ {
 		Rig r;
 		r.base.occludes = false;
@@ -267,11 +238,10 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		Rig r;
 		expect(r.open()).to_be_true();
 		r.guest.shell().tick(0);
-		// A tick with nothing new leaves the gates shut, so nothing is blitted and legacy's dirty
-		// flag stays down.
-		(void)fakelegacy::consume_oled_frame();
+		// A tick with nothing new leaves the gates shut, so nothing is sent.
+		const uint32_t settled = r.frames_sent();
 		r.guest.shell().tick(1);
-		expect(fakelegacy::oled_marked()).to_be_false();
+		expect(r.frames_sent()).to_equal(settled);
 		fakelegacyui::reset();
 
 		r.guest.displayOrLanguageChanged();
@@ -281,7 +251,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		// And the shell will actually re-render on its next tick, rather than serving the frame it
 		// happens to be holding.
 		r.guest.shell().tick(2);
-		expect(fakelegacy::oled_marked()).to_be_true();
+		expect(r.frames_sent()).to_equal(settled + 1);
 	});
 
 	// ---- the close paths: what runs before guestClosed, and the services each open installs ---------
@@ -340,30 +310,6 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 		expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
 		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
 		r.over.passive = false;
-	});
-
-	it("hands the knob indicator rings back on the close path, and only on the close path", _ {
-		// `GuestSurfaceSet::set_indicator` writes the hardware without legacy's
-		// `knobIndicatorLevels[]` shadow, so `actuallySetKnobIndicatorLevel`'s early-out
-		// (`hid/led/indicator_leds.cpp`) would otherwise suppress the write that puts the
-		// rings right when the guest goes away. It matters because of `ModKnobs` -- the one
-		// `frame.indicator(...)` declarer in `src/ui/scenes` -- being installed in the guest.
-		Rig r;
-		expect(r.open(kBase)).to_be_true();
-		expect(r.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
-
-		// The survive path: a UI did not exit, so nothing is handed back.
-		expect(r.guest.exitUI()).to_equal(ActionResult::DEALT_WITH);
-		expect(fakelegacyui::knob_indicator_clears).to_equal(0);
-		expect(fakelegacyui::closed.empty()).to_be_true();
-
-		// The close path: cleared, exactly once, and **before** `close()` -- `guestClosed` hands focus
-		// to the UI beneath on the same call (`gui/ui/ui.cpp`) and that is what re-fills the
-		// rings, so a clear after it would blank rings nothing then refreshes.
-		expect(r.guest.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
-		expect(fakelegacyui::knob_indicator_clears).to_equal(1);
-		expect(fakelegacyui::closed.size()).to_equal(size_t(1));
-		expect(fakelegacyui::knob_clear_saw_close).to_be_false();
 	});
 
 	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before the "

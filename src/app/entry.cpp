@@ -13,12 +13,11 @@
 #include "gui/ui_timer_manager.h"
 #include "hid/buttons.h"
 #include "hid/display/screensaver.h"
-#include "hid/led/indicator_leds.h"
+#include "hid/hid_sysex.h"
 #include "hid/matrix/matrix_driver.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
 #include "libdeluge/control_surface.h"
 #include "libdeluge/tier.h"
-#include "model/settings/runtime_feature_settings.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"
@@ -111,7 +110,7 @@ std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& shell, uint32_t now_
 }
 
 /// @brief What legacy still reads of the board, kept as its input handlers kept it: the held buttons, pads and SHIFT
-///        (`Buttons`, `MatrixDriver`), a touch for the screensaver legacy runs under a root view, and SHIFT's LED.
+///        (`Buttons`, `MatrixDriver`), and a touch for the screensaver legacy runs under a root view.
 void observe_board(const DelugeInputEvent& event) {
 	if (event.kind != DELUGE_EVENT_NO_PRESSES) {
 		deluge::hid::display::Screensaver::noteActivity();
@@ -126,10 +125,6 @@ void observe_board(const DelugeInputEvent& event) {
 		matrixDriver.noteNoPresses();
 	}
 	Buttons::noteBoardEvent(event);
-	if (Buttons::shiftHasChanged()
-	    && runtimeFeatureSettings.get(RuntimeFeatureSettingType::LightShiftLed) == RuntimeFeatureStateToggle::On) {
-		indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
-	}
 }
 
 } // namespace
@@ -156,6 +151,8 @@ void register_ui_job() {
 	legacy_app().shell().set_reads_board(true);
 	legacy_app().knobs().set_root_presentation(&deluge::gui::ui::root_knobs::presentation());
 	legacy_app().shell().set_host_forwards(&deluge::gui::ui::guestForwards());
+	// The display mirror over MIDI sysex shows the frames the shell sends.
+	legacy_app().shell().set_mirror(&HIDSysex::showFrame);
 }
 
 std::optional<uint32_t> tick_ui() {

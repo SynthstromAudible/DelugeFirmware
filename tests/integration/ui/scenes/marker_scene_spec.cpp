@@ -38,6 +38,7 @@
 #include "support/held_gestures.h"
 #include "support/root_input.h"
 #include "ui/scenes/bind/ports/device_settings.h"
+#include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/marker/marker_scene.h"
@@ -95,6 +96,7 @@
 #include "integration/scenarios/slot_coherence.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/project_bridge/source_bridge.h"
+#include "support/fake_song_ports.h"
 #include "support/global_guest_menu.h"
 #include "support/marker_scene_fixtures.h"
 #include "support/menu_over_root.h"
@@ -515,10 +517,30 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 	it("draws the main pads only, leaving the sidebar to the view beneath", _ {
 		// `SampleMarkerEditor::renderMainPads` fills the main pads and `renderSidebar` defers to the
 		// root (`SampleMarkerEditor::renderSidebar`); `getGreyoutColsAndRows` is `0b10`.
+		Rig r;
+		r.open(SampleMarker::START);
 		const deluge::ui::shell::Scene& s = marker_scene();
 		expect(s.pad_regions()).to_equal(deluge::ui::shell::PadRegions::Main);
 		expect(static_cast<uint64_t>(s.greyout_mask().cols)).to_equal(uint64_t{0b10});
 		expect(static_cast<uint64_t>(s.greyout_mask().rows)).to_equal(uint64_t{0});
+	});
+
+	it("draws the clip's sidebar over the keyboard screen, whose own sidebar is its layout's", _ {
+		// `SampleMarkerEditor::renderSidebar`: over the keyboard, `instrumentClipView`'s sidebar.
+		Rig r;
+		deluge::ui::scenes::spec::FakePresetLoad clips;
+		bind::ClipSidebar sidebar{};
+		sidebar[2][1] = {.r = 10, .g = 20, .b = 30};
+		clips.sidebar = sidebar;
+		MenuContext c = r.ctx();
+		c.root_view = deluge::ui::scenes::menu::RootView::Keyboard;
+		c.ports.preset_load = &clips;
+		marker_scene().open(c);
+		r.shell.init(SceneId{kMarkerSceneKind, static_cast<uint16_t>(SampleMarker::START)});
+		r.tick(0);
+		expect(marker_scene().pad_regions()).to_equal(deluge::ui::shell::PadRegions::All);
+		expect(r.fake.grid().grid().at(17, 2)).to_equal(deluge::ui::gfx::Color{.r = 10, .g = 20, .b = 30});
+		expect(r.fake.grid().grid().at(16, 2)).to_equal(deluge::ui::gfx::Color{});
 	});
 
 	it("claims every pad but the audition column, which the host hands to the clip view", _ {

@@ -24,8 +24,8 @@
 #include "support/midi_live_group.h"
 #include "support/preset_card.h"
 #include "support/root_input.h"
+#include "support/shell_frame.h"
 
-#include "hid/display/oled.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -545,8 +545,8 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 			expect(automation_on_arranger_view()).to_be_true("the arranger context");
 			const int32_t tracks = currentSong->getNumOutputs();
 			const auto screen = [] {
-				doAnyPendingOLEDRendering();
-				const auto bytes = deluge::hid::display::OLED::main.bytes();
+				deluge::ui::scenes::spec::tick_shell();
+				const std::span<const uint8_t> bytes = deluge::ui::scenes::spec::shell_oled();
 				return std::vector<uint8_t>(bytes.begin(), bytes.end());
 			};
 			const std::vector<uint8_t> before = screen();

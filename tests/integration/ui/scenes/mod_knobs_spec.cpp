@@ -99,7 +99,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "hid/encoders.h"
-#include "hid/led/indicator_leds.h"
 #include "instruments/classic/params.h"
 #include "instruments/classic/sound_state.h"
 #include "io/midi/midi_engine.h"
@@ -305,16 +304,6 @@ void seed_params(ParamManager& pm, int32_t value) {
 	}
 }
 
-/// @brief The host BSP's shadow of the knob indicator columns.
-///
-/// `indicator_leds::clearKnobIndicatorLevels` is the one legacy writer left that the "clears both columns" example
-/// drives, and in the host BSP its sink keeps a shadow of what it was last handed (`record_ring` in
-/// `peripherals/ui_harness.rs`, called from `deluge_control_set_indicator` in `peripherals/control.rs`).
-///
-/// Declared rather than included: `tests/harness/level3/host_script.h` is not on this target's include path, and an
-/// `extern "C"` line is cheaper -- and more explicit about the dependency -- than another include directory.
-extern "C" const uint8_t* host_script_ring_shadow(uint8_t which);
-
 /// @brief One mod button's LED as the app declares it: lit or not, and whether it blinks.
 ///
 /// Two facts, because `LedState` distinguishes three cases and "lit" alone cannot tell a steady LED from a blinking
@@ -364,11 +353,6 @@ std::optional<ModLed> port_mod_led(const deluge::ui::widgets::core::LedFrame& fr
 /// @brief Which mod LEDs are lit, one bit per LED, after each mod button 0..7 is pressed: that button's LED alone,
 /// steady. Recorded from `View::setModLedStates` through the host BSP's LED shadow.
 inline constexpr std::array<uint8_t, 8> kRecordedModLeds = {0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80};
-
-/// @brief The four segment brightnesses `indicator_leds` last sent for knob @p which, or `nullptr`.
-const uint8_t* indicator_shadow(int32_t which) {
-	return host_script_ring_shadow(static_cast<uint8_t>(which));
-}
 
 /// @brief A `UiContext` for a directly-invoked `handle()` call: no lowering, no held buttons.
 struct DirectCtx {
@@ -3122,27 +3106,20 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 	});
 
 	it("clears both indicator columns when the knobs point at nothing, as clearKnobIndicatorLevels does", _ {
-		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`).
-		// `indicator_leds::clearKnobIndicatorLevels`
-		// (`hid/led/indicator_leds.cpp`) is `setKnobIndicatorLevel(i, 0)` for both, so the
-		// legacy side is driven through exactly that and read back from the same shadow.
+		// `View::setKnobIndicatorLevels` (`origin/main:src/deluge/gui/views/view.cpp`) ends in
+		// `indicator_leds::clearKnobIndicatorLevels` (`hid/led/indicator_leds.cpp`): both columns dark.
 		KnobRig rig;
 		expect(rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind})).to_be_true();
 		expect(std::holds_alternative<std::monostate>(rig.knobs.focus().owner)).to_be_true();
 
-		indicator_leds::clearKnobIndicatorLevels();
-
 		deluge::ui::widgets::core::LedFrame frame;
 		rig.knobs.leds(frame);
 		for (int32_t k = 0; k < 2; k++) {
-			const uint8_t* legacy = indicator_shadow(k);
-			const deluge::ui::widgets::core::KnobIndicator* port = frame.indicator_or_null(static_cast<deluge::ui::widgets::core::IndicatorId>(k));
-			expect(legacy).not_().to_be_null("the column's shadow");
+			const deluge::ui::widgets::core::KnobIndicator* port =
+			    frame.indicator_or_null(static_cast<deluge::ui::widgets::core::IndicatorId>(k));
 			expect(port).not_().to_be_null("the column's indicator");
-			if (legacy != nullptr && port != nullptr) {
-				for (int32_t seg = 0; seg < 4; seg++) {
-					expect(static_cast<int32_t>(port->levels[seg])).to_equal(static_cast<int32_t>(legacy[seg]));
-				}
+			if (port != nullptr) {
+				expect(std::to_array(port->levels)).to_equal(std::array<uint8_t, 4>{});
 			}
 		}
 	});

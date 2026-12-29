@@ -44,10 +44,10 @@ RootViewTraits root_view_traits(deluge::ui::shell::SceneKind kind) {
 		return {.type = UIType::AUDIO_CLIP, .triplets = false};
 	}
 	if (kind == kinds::kInstrumentClip) {
-		return {.type = UIType::INSTRUMENT_CLIP, .blank_while_leaving = true};
+		return {.type = UIType::INSTRUMENT_CLIP};
 	}
 	if (kind == kinds::kAutomation) {
-		return {.type = UIType::AUTOMATION, .blank_while_leaving = true};
+		return {.type = UIType::AUTOMATION};
 	}
 	return {.type = UIType::NONE};
 }

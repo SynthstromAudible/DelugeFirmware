@@ -37,13 +37,14 @@
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
 #include "support/held_gestures.h"
+#include "support/shell_frame.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/widgets/core/knob_indicator.h"
 
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
 #include "gui/l10n/l10n.h"
-#include "hid/led/indicator_leds.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "io/midi/learned_dispatch.h"
@@ -117,6 +118,8 @@
 #include <vector>
 
 #include "ui/shell/gesture.h"
+
+#include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
 
@@ -201,9 +204,14 @@ bool volumeAutomated(const spec::SongFixture& f) {
 	return param != nullptr && !param->nodes().empty();
 }
 
-/// @brief Knob @p knob's indicator column as the host's LEDs show it, four segment brightnesses.
+/// @brief Knob @p knob's indicator column as the board shows it after the shell's next frame, four segment
+///        brightnesses: dark if the shell never sent it, as the board starts it.
 std::array<uint8_t, 4> ring(uint8_t knob) {
+	deluge::ui::scenes::spec::tick_shell();
 	const uint8_t* shadow = host_script_ring_shadow(knob);
+	if (shadow == nullptr) {
+		return {};
+	}
 	return {shadow[0], shadow[1], shadow[2], shadow[3]};
 }
 
@@ -860,11 +868,14 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ports::focus_knobs_on(f.clip, false);
 		expect(deluge::ports::knobs_on_current_song()).to_be_true();
 
-		// A level on both columns that a clear would take away, then the current song changes under the knobs.
-		for (const uint8_t knob : {0, 1}) {
-			indicator_leds::setKnobIndicatorLevel(knob, 200, false);
-			expect(static_cast<int32_t>(host_script_ring_shadow(knob)[0])).not_().to_equal(0);
-		}
+		// The knobs' levels under a root view, which a clear would take away; then the current song changes under the
+		// knobs.
+		seat_root(deluge::ui::scenes::root_kind::kSession); // the indicators are a root view's
+		deluge::gui::ui::root_knobs::refresh_indicators();
+		std::array<uint8_t, 8> levels{};
+		std::ranges::copy(ring(0), levels.begin());
+		std::ranges::copy(ring(1), levels.begin() + 4);
+		expect(levels).not_().to_equal(std::array<uint8_t, 8>{});
 		const std::optional<int32_t> pan_before = panOn(f, f.clip->id());
 		const std::optional<int32_t> other_before = panOn(elsewhere, elsewhere.clip->id());
 		// The swap forgets what the knobs were on, before the next drain lets go of them.
@@ -872,12 +883,9 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::project::edit_keep_alive().forget_all();
 		expect(deluge::ports::knobs_on_current_song()).to_be_false();
 
-		seat_root(deluge::ui::scenes::root_kind::kSession); // the rings are a root view's
 		deluge::gui::ui::root_knobs::refresh_indicators();
 		for (const uint8_t knob : {0, 1}) {
-			for (int32_t segment = 0; segment < 4; segment++) {
-				expect(static_cast<int32_t>(host_script_ring_shadow(knob)[segment])).to_equal(0);
-			}
+			expect(ring(knob)).to_equal(std::array<uint8_t, 4>{});
 		}
 		deluge::gui::ui::root_knobs::turn(0, 5);
 		expect(panOn(elsewhere, elsewhere.clip->id())).to_equal(other_before);
@@ -1108,12 +1116,13 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::gui::ui::root_knobs::turn(1, 40);
 		}
-		const std::array<uint8_t, 4> top = ring(1);
-		indicator_leds::setKnobIndicatorLevel(1, 127, false);
-		const std::array<uint8_t, 4> below = ring(1);
-		indicator_leds::setKnobIndicatorLevel(1, 128, false);
-		expect(ring(1)).to_equal(top);
-		expect(below).not_().to_equal(top);
+		const auto shows = [](uint8_t level) {
+			const deluge::ui::widgets::core::KnobIndicator drawn =
+			    deluge::ui::widgets::core::knob_indicator_levels(level, false);
+			return std::to_array(drawn.levels);
+		};
+		expect(shows(127)).not_().to_equal(shows(128)); // the two levels draw apart
+		expect(ring(1)).to_equal(shows(128));
 		deluge::gui::ui::sharedModKnobs().set_comp({});
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);

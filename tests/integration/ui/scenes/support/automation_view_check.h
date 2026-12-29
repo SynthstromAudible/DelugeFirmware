@@ -15,7 +15,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
-#include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "model/song/song.h"
 #include "ports/automation_facts.h"
@@ -23,6 +22,7 @@
 #include "support/automation_rig.h"
 #include "support/knob_indicators.h"
 #include "support/scene_steps.h"
+#include "support/shell_frame.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/automation/context.h"
@@ -216,14 +216,20 @@ inline std::string rings_misrendered(const ShownLane& lane, const std::array<int
 	return wrong;
 }
 
+/// @brief Whether the panel shows pixel (@p column, @p row) lit, in the frame the shell last drew.
+inline bool shown_pixel(int32_t column, int32_t row) {
+	const std::span<const uint8_t> frame = deluge::ui::scenes::spec::shell_oled();
+	const size_t at = static_cast<size_t>((row >> 3) * OLED_MAIN_WIDTH_PIXELS + column);
+	return at < frame.size() && (frame[at] & (1 << (row & 7))) != 0;
+}
+
 /// @brief Whether the screen from row @p from down is @p expected's.
 inline bool screen_matches(hid::display::oled_canvas::Canvas& expected, int32_t from) {
-	auto& actual_image = hid::display::OLED::main.hackGetImageStore();
 	auto& expected_image = expected.hackGetImageStore();
 	for (int32_t row = from; row < OLED_MAIN_HEIGHT_PIXELS; ++row) {
 		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
-			const uint8_t bit = 1 << (row & 7);
-			if ((actual_image[row >> 3][column] & bit) != (expected_image[row >> 3][column] & bit)) {
+			const bool want = (expected_image[row >> 3][column] & (1 << (row & 7))) != 0;
+			if (shown_pixel(column, row) != want) {
 				return false;
 			}
 		}
@@ -287,12 +293,11 @@ inline std::string name_misrendered(const char* name) {
 	expected.clear();
 	const int32_t name_y = OLED_MAIN_TOPMOST_PIXEL + (OLED_MAIN_HEIGHT_PIXELS == 64 ? 12 : 3);
 	expected.drawStringCentredShrinkIfNecessary(name, name_y, kTextSpacingX, kTextSpacingY);
-	auto& actual_image = hid::display::OLED::main.hackGetImageStore();
 	auto& expected_image = expected.hackGetImageStore();
 	for (int32_t row = name_y; row < name_y + 12; ++row) {
 		for (int32_t column = 0; column < OLED_MAIN_WIDTH_PIXELS; ++column) {
-			const uint8_t bit = 1 << (row & 7);
-			if ((actual_image[row >> 3][column] & bit) != (expected_image[row >> 3][column] & bit)) {
+			const bool want = (expected_image[row >> 3][column] & (1 << (row & 7))) != 0;
+			if (shown_pixel(column, row) != want) {
 				return std::string("display not naming ") + name + "; ";
 			}
 		}

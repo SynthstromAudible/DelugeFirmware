@@ -11,6 +11,7 @@
 #include "ui/scenes/automation/context.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
+#include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/l10n_bridge.h"
@@ -195,6 +196,12 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	(void)frame.set(led(shell::ButtonId::Midi), instrument && source == bind::ParamSource::Midi ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Cv), instrument && source == bind::ParamSource::Cv ? kOn : kOff);
 	(void)frame.set(led(shell::ButtonId::Back), kOff);
+	// The song's triplets view on a clip, read live as an undo may put it back; the arrangement has none.
+	const std::optional<bind::ClipNavigation> navigation =
+	    context_.caps().timeline != Timeline::Arrangement && ports_ != nullptr && ports_->clips != nullptr
+	        ? ports_->clips->clip_navigation()
+	        : std::nullopt;
+	(void)frame.set(led(shell::ButtonId::Triplets), navigation.has_value() && navigation->triplets_on ? kOn : kOff);
 	// An instrument clip's scale mode, as the clip screens light it; a kit has none.
 	if (const std::optional<bind::KeyboardClip> clip =
 	        instrument && ports_ != nullptr && ports_->keyboard != nullptr ? ports_->keyboard->current() : std::nullopt;
@@ -237,9 +244,14 @@ void AutomationScene::leds(widgets::core::LedFrame& frame) {
 	}
 	if (const std::optional<bind::KnobIndicators> indicators = std::exchange(pending_indicators_, std::nullopt)) {
 		indicators_shown_ = indicators;
-		for (size_t k = 0; k < indicators->levels.size(); ++k) {
-			(void)frame.indicator(static_cast<widgets::core::IndicatorId>(k),
-			                      widgets::core::knob_indicator_levels(indicators->levels[k], indicators->bipolar));
+	}
+	// The param editor owns the knobs' columns (`ModKnobs` leaves them to it): the levels a gesture last set stay
+	// declared, as legacy's `setKnobIndicatorLevel` left them drawn.
+	if (indicators_shown_.has_value() && f != nullptr && f->param_editor_selected()) {
+		for (size_t k = 0; k < indicators_shown_->levels.size(); ++k) {
+			(void)frame.indicator(
+			    static_cast<widgets::core::IndicatorId>(k),
+			    widgets::core::knob_indicator_levels(indicators_shown_->levels[k], indicators_shown_->bipolar));
 		}
 	}
 	// A named MIDI or gate drum's flash, over the type LEDs above.

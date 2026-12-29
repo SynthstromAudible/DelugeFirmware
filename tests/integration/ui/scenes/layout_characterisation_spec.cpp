@@ -35,7 +35,6 @@
 #include "processing/players/playing_value.h"
 #include "project/lane_write_scope.h"
 
-#include "hid/led/indicator_leds.h"
 #include "instruments/classic/naming.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
@@ -75,6 +74,7 @@
 #include "support/printers/controller_mapping_printer.h"
 #include "support/printers/knob_pair_printer.h"
 #include "support/root_input.h"
+#include "support/shell_frame.h"
 #include "support/song_fixture.h"
 
 #include <array>
@@ -354,9 +354,14 @@ std::vector<int32_t> param_snapshot(ParamManager* pm) {
 	return out;
 }
 
-/// @brief Knob @p knob's indicator column as the host's LEDs show it, four segment brightnesses.
+/// @brief Knob @p knob's indicator column as the board shows it after the shell's next frame, four segment
+///        brightnesses: dark if the shell never sent it, as the board starts it.
 std::array<uint8_t, 4> ring(uint8_t knob) {
+	deluge::ui::scenes::spec::tick_shell();
 	const uint8_t* shadow = host_script_ring_shadow(knob);
+	if (shadow == nullptr) {
+		return {};
+	}
 	return {shadow[0], shadow[1], shadow[2], shadow[3]};
 }
 
@@ -373,9 +378,6 @@ void expect_no_knobs(auto& self, spec::SongFixture& f, ParamManager* row_params)
 	deluge::ui::scenes::spec::PopupCapture popups;
 	deluge::ui::scenes::spec::make_current(f.song);
 	deluge::ui::test::root_input::open();
-	// Lit first, so zero is what the knobs' owner leaves them at.
-	indicator_leds::setKnobIndicatorLevel(0, 100, false);
-	indicator_leds::setKnobIndicatorLevel(1, 100, false);
 	deluge::ports::focus_knobs_on(f.clip, false);
 	(void)deluge::edits::modKnobModeFor(project::TrackAddress{*f.instrument->id()}, 3);
 	const int32_t mode = record_mode(*f.song, *f.instrument);

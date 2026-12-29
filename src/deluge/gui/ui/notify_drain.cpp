@@ -45,13 +45,6 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	if (d.has(Dirty::FillMode) && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 		rootNeedsRendering(0xFFFFFFFF, 0);
 	}
-	// The view LEDs are set again (`ModKnobs` restarts their blink on the shell's side of the fact), and TRIPLETS from
-	// the song's triplets view, which an undo puts back (`TimelineView::setTripletsLEDState`: a timeline root's,
-	// nothing over it).
-	if (d.has(Dirty::ViewLeds)) {
-		deluge::ports::resend_view_leds();
-		refreshTripletsLed();
-	}
 }
 
 void drain_notifications() {

@@ -510,6 +510,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		r.shell.init({kBase, 0});
 		expect(r.shell.stack().push({kOverlay, 0})).to_be_true();
 		r.shell.tick(0);
+		r.shell.tick(400); // past the greyout's fade in
 
 		expect(r.shell.greyout().cols).to_equal(uint32_t(1u << 17));
 		Color base = kBaseColour;
@@ -537,6 +538,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.shell.stack().push({kOverlay, 0})).to_be_true();
 		expect(r.shell.stack().push({kUpper, 0})).to_be_true();
 		r.shell.tick(0);
+		r.shell.tick(400); // past the greyout's fade in
 
 		expect(r.shell.greyout().cols).to_equal(uint32_t(0b10));
 		const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
@@ -546,42 +548,6 @@ describe shell_tick("shell::Shell::tick", $ {
 				expect(g.at(x, y) != Color{100, 100, 100}).to_equal(x == 16);
 			}
 		}
-	});
-
-	it("greys_in_send_path leaves the composed grid ungreyed", _ {
-		deluge::base::notify::dirty().drain();
-		Rig r{ShellConfig{.greys_in_send_path = true}};
-		r.base.colour = Color{100, 100, 100};
-		r.overlay.paints = false;
-		r.overlay.mask = deluge::ui::widgets::grid::GreyoutMask{0xFFFFFFFEu, 0};
-		r.upper.paints = false;
-		r.upper.mask = deluge::ui::widgets::grid::GreyoutMask{0b10u, 0};
-		r.shell.init({kBase, 0});
-		expect(r.shell.stack().push({kOverlay, 0})).to_be_true();
-		expect(r.shell.stack().push({kUpper, 0})).to_be_true();
-		r.shell.tick(0);
-
-		// The host still reads the mask; it is only the shell's own pass that is skipped.
-		expect(r.shell.greyout().cols).to_equal(uint32_t(0b10));
-		const deluge::ui::gfx::grid::PadGrid& g = r.fake.grid().grid();
-		const auto ungreyed = [&g] {
-			for (uint8_t y = 0; y < g.dims().rows; y++) {
-				for (uint8_t x = 0; x < g.dims().cols(); x++) {
-					if (g.at(x, y) != Color{100, 100, 100}) {
-						return false;
-					}
-				}
-			}
-			return true;
-		};
-		expect(ungreyed()).to_be_true();
-
-		// Nor does the greyout ramp grey it, midway or settled.
-		r.shell.start_tween(ActiveTween{ActiveTween::Kind::GreyOut, 0, 200, kGreyoutAmountFull});
-		r.shell.tick(100);
-		expect(ungreyed()).to_be_true();
-		r.shell.tick(250);
-		expect(ungreyed()).to_be_true();
 	});
 
 	it("occludes_grid stops ticking scenes beneath", _ {

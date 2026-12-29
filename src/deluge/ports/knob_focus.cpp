@@ -1,6 +1,5 @@
 #include "ports/knob_focus.h"
 #include "base/notify/outcome.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
 
@@ -38,10 +37,7 @@
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/shell/gesture.h"
-#include "ui/shell/profile.h"
-#include "ui/widgets/core/led_frame.h"
 
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "project/clip_address.h"
 #include "project/fx_chain.h"
@@ -224,20 +220,6 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 
 void rewrite_view_leds() {
 	deluge::gui::ui::sharedModKnobs().rewrite_leds(deluge::gui::ui::shellRuntime().nowMs());
-	resend_view_leds();
-}
-
-void resend_view_leds() {
-	using deluge::ui::shell::ButtonId;
-	using deluge::ui::widgets::core::LedId;
-	// The LEDs `setModLedStates` writes: AFFECT ENTIRE, CLIP, SESSION and the mod LEDs.
-	std::array<LedId, 3 + kNumModButtons> leds{static_cast<LedId>(ButtonId::AffectEntire),
-	                                           static_cast<LedId>(ButtonId::Clip),
-	                                           static_cast<LedId>(ButtonId::Session)};
-	for (int32_t i = 0; i < kNumModButtons; ++i) {
-		leds[3 + i] = static_cast<LedId>(static_cast<uint8_t>(ButtonId::Mod0) + i);
-	}
-	deluge::gui::ui::shellRuntime().shell().resend_leds(leds);
 }
 
 void focus_knobs_on(TimelineCounter* counter, bool send_midi_feedback) {

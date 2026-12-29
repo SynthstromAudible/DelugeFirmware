@@ -18,7 +18,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h" // IWYU pragma: keep — host: static_cast from 'RootUI *' to 'const ::UI *', which are not related by inheritance, is not allowed
@@ -34,17 +33,13 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_pad_forward.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/browser_host.h"
 #include "ports/view.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
-#include "ui/scenes/marker/marker_scene.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/host_forwards.h"
@@ -95,13 +90,6 @@ ShellHostUI::ShellHostUI(ShellRuntime& runtime) : runtime_(runtime) {
 
 bool ShellHostUI::opened() {
 	runtime_.setGuest(this);
-	// A profile whose Main surface legacy's single `OLED::main` cannot hold has nowhere to put its
-	// bytes: `GuestSurfaceSet::blit` would drop every frame and the user would see the last thing
-	// legacy drew, forever. Refusing here is what `canReachMainPanel()` was built for, and `openGuest` acts on the
-	// refusal: it puts the open flag back, re-assesses the greyout and resumes whatever was current.
-	if (!canOpen()) {
-		return false;
-	}
 	// A pad held from an earlier visit was released to legacy once that visit closed; this visit starts with none.
 	shell().lowering().forget_held_pads();
 	// Nor any input an earlier visit was fed and closed before a tick routed: a turn just before a direct close is the
@@ -118,8 +106,6 @@ bool ShellHostUI::opened() {
 	// `SoundEditor::opened` calling `beginScreen()`, which
 	// begins a menu session rather than resuming one. A root view whose body is a scene keeps it: the menu goes on top.
 	clearToRoot();
-	// Legacy has owned the LEDs since the last session closed.
-	surfaces().begin_session();
 
 	// **Seed the sticky-shift setting from flash, every time the guest opens.**
 	//
@@ -165,7 +151,6 @@ bool ShellHostUI::opened() {
 	if (shell().stack().depth() <= before) {
 		return false;
 	}
-	refreshOledUnderneath();
 
 	// **Install the services, and re-seed everything they borrow from legacy.** They are the `App`'s
 	// (`app/app.h`), installed into the shell this guest shows, over its `SceneStack` and `InputLowering`. Called here
@@ -180,17 +165,6 @@ bool ShellHostUI::opened() {
 	// writes to this object's own state and reading flash twice is cheaper than the reader having
 	// to check where the boundary is.
 	wireShellGuestServices();
-
-	// `SoundEditor::opened` asks for the root's pads: while the guest
-	// owns none they are the UI underneath's, greyed by the mask `openGuest` read before the scene was
-	// on the stack -- so the greyout is read again now.
-	using deluge::ui::shell::PadRegions;
-	using deluge::ui::shell::regions_without;
-	padsOwned_ = surfaces().owned_regions();
-	padsAnswered_ = answeredRegions();
-	padsGreyout_ = greyoutMask();
-	handBack(regions_without(PadRegions::Main, padsOwned_) | regions_without(padsAnswered_, padsOwned_));
-	PadLEDs::reassessGreyout();
 
 	// **The first tick, and the only reason anything inside the guest ever runs.** Nothing above
 	// armed a deadline: `Shell::init` is a bare `push` and `Shell::boot` calls `request_repaint()`,
@@ -281,172 +255,16 @@ bool ShellHostUI::canSeeViewUnderneath() {
 	return !shell().stack().top().occludes_grid();
 }
 
-bool ShellHostUI::getGreyoutColsAndRows(uint32_t* cols, uint32_t* rows) {
-	// `getUIGreyoutColsAndRows` walks the open UIs top down and takes the first one that returns
-	// true (`getUIGreyoutColsAndRows`); false means "obey the UI under me" (`UI::getGreyoutColsAndRows`).
-	//
-	// The port spells `doGreyout == false` as an **all-zero mask**, deliberately and at the code:
-	// `MenuScene::greyout_mask` returns `{}` for the arms where
-	// `SoundEditor::getGreyoutColsAndRows` sets `doGreyout = false` (`menu::greyout_mask`, `ui/scenes/menu/pads.cpp`,
-	// against `origin/main:src/deluge/gui/ui/sound_editor.cpp`). Every arm of legacy's switch that leaves
-	// `doGreyout` true also writes a non-zero `*cols`, so
-	// "non-zero mask" and "doGreyout" are the same predicate on the shipped tree, and this is the
-	// one place that equivalence is turned back into legacy's two-out-parameters-plus-bool shape.
-	//
-	// Legacy greys once, in the *send* path: `prepareColour` (`hid/led/pad_leds.cpp`) reads
-	// the `greyoutCols`/`greyoutRows` that `reassessGreyout` fills from this function, and greys
-	// whatever `PadLEDs::image` holds -- the root view's pixels and the guest's alike. The guest's
-	// shell greys nothing itself (`ShellConfig::greys_in_send_path`), so every pad is greyed once.
-	const deluge::ui::widgets::grid::GreyoutMask mask = greyoutMask();
-	if (mask.cols == 0 && mask.rows == 0) {
-		return false;
-	}
-	// Written only on the true path. Legacy's callers pass in accumulators they have already
-	// zeroed (`getUIGreyoutColsAndRows`) and a UI that returns false must leave them alone, because the
-	// next UI down is about to be asked the same question with the same two pointers.
-	*cols = mask.cols;
-	*rows = mask.rows;
-	return true;
-}
-
-deluge::ui::widgets::grid::GreyoutMask ShellHostUI::greyoutMask() {
-	// The stack's own top-down walk, the guest's half of `getUIGreyoutColsAndRows`: a popup over
-	// the menu leaves the menu's greyout standing, and a keyboard over it replaces it.
-	return shell().stack().topmost_greyout();
-}
-
-deluge::ui::shell::PadRegions ShellHostUI::answeredRegions() {
-	using deluge::ui::shell::PadRegions;
-	const PadRegions owned = surfaces().owned_regions();
-	if (!deluge::ui::shell::holds(owned, PadRegions::Sidebar)
-	    && shell().stack().input_top().kind() == deluge::ui::scenes::marker::kMarkerSceneKind) {
-		return owned | PadRegions::Sidebar;
-	}
-	return owned;
-}
-
-void ShellHostUI::handBack(deluge::ui::shell::PadRegions regions) {
-	using deluge::ui::shell::holds;
-	using deluge::ui::shell::PadRegions;
-	if (regions == PadRegions::None) {
-		return;
-	}
-	uiNeedsRendering(this, holds(regions, PadRegions::Main) ? 0xFFFFFFFF : 0,
-	                 holds(regions, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
-}
-
 void ShellHostUI::refreshRootFacts() {
 	refreshShellRootFacts();
-	syncPads();
-}
-
-void ShellHostUI::syncPads() {
-	using deluge::ui::shell::PadRegions;
-	using deluge::ui::shell::regions_without;
-	const PadRegions owned = surfaces().owned_regions();
-	const PadRegions answered = answeredRegions();
-	const deluge::ui::widgets::grid::GreyoutMask mask = greyoutMask();
-	const bool ownerChanged = owned != padsOwned_;
-	const bool greyoutChanged = mask.cols != padsGreyout_.cols || mask.rows != padsGreyout_.rows;
-	const PadRegions gained = regions_without(owned, padsOwned_);
-	// Every region whose answer changed hands, less those the guest now draws itself: a region
-	// handed back, and the sidebar a marker starts or stops answering for, as
-	// `SampleMarkerEditor::opened` re-asks for it (`origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`).
-	const PadRegions moved = regions_without(answered | padsAnswered_, answered & padsAnswered_);
-	padsOwned_ = owned;
-	padsAnswered_ = answered;
-	padsGreyout_ = mask;
-	if (gained != PadRegions::None) {
-		surfaces().take_grid();
-	}
-	handBack(regions_without(moved, owned));
-	if (ownerChanged || greyoutChanged) {
-		// A scene that takes the main pads and greys every column is the menu's SHIFT overlay, whose greyout
-		// `renderMainShortcutsOnly` applies at once (`PadLEDs::doGreyoutInstantly()`) rather than fading it in.
-		const bool overlay = deluge::ui::shell::holds(gained, PadRegions::Main) && mask.cols == 0xFFFFFFFFu;
-		PadLEDs::reassessGreyout(overlay || shell().stack().input_top().greyout_changes_instantly());
-	}
 }
 
 // ---------------------------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------------------------
 
-void ShellHostUI::renderOLED(deluge::hid::display::oled_canvas::Canvas& canvas) {
-	runtime_.copyOled(canvas, oledFootprint());
-}
-
-std::optional<deluge::ui::gfx::oled::Rect> ShellHostUI::oledFootprint() {
-	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
-	if (scenes.empty()) {
-		return std::nullopt;
-	}
-	const deluge::ui::gfx::oled::Size panel{OLED_MAIN_WIDTH_PIXELS, OLED_MAIN_HEIGHT_PIXELS};
-	std::optional<deluge::ui::gfx::oled::Rect> all;
-	for (const deluge::ui::shell::Scene* scene : scenes) {
-		if (!scene->oled_transparent(deluge::ui::shell::SurfaceRole::Main)) {
-			return std::nullopt;
-		}
-		const std::optional<deluge::ui::gfx::oled::Rect> mine =
-		    scene->oled_footprint(deluge::ui::shell::SurfaceRole::Main, panel);
-		if (!mine.has_value()) {
-			return std::nullopt;
-		}
-		if (!all.has_value()) {
-			all = mine;
-			continue;
-		}
-		const int32_t x = std::min(all->x, mine->x);
-		const int32_t y = std::min(all->y, mine->y);
-		all = deluge::ui::gfx::oled::Rect{x, y, std::max(all->right(), mine->right()) - x,
-		                                  std::max(all->bottom(), mine->bottom()) - y};
-	}
-	return all;
-}
-
-void ShellHostUI::refreshOledUnderneath() {
-	const std::optional<deluge::ui::gfx::oled::Rect> footprint = oledFootprint();
-	oledShowsUIUnderneath = footprint.has_value();
-	runtime_.surfaces().setOledFootprint(footprint);
-}
-
-bool ShellHostUI::serveGrid(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth], int32_t x0, int32_t x1,
-                            deluge::ui::shell::PadRegions region) {
-	const bool isOpaque = deluge::ui::shell::holds(surfaces().owned_regions(), region);
-	// The query form. `UI`'s own contract: "These *must* check whether image has been supplied - if
-	// not, just return, saying whether opaque or not" (`UI::renderMainPads`). It is asked that
-	// way in two places -- `uiNeedsRendering`'s walk down the hosts and `guestClosed`'s "does anything
-	// need redrawing after this close" pass (both in `gui/ui/ui.cpp`).
-	if (image == nullptr || !isOpaque) {
-		return isOpaque;
-	}
-
-	runtime_.copyGrid(whichRows, image, x0, x1);
-	return isOpaque;
-}
-
-bool ShellHostUI::renderMainPads(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
-                                 uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth], bool drawUndefinedArea) {
-	(void)occupancyMask;
-	// `drawUndefinedArea` is a timeline concept -- how far past a clip's end to paint -- and the
-	// shell has no notion of one. `SoundEditor` ignores it by not overriding this hook at all.
-	(void)drawUndefinedArea;
-	return serveGrid(whichRows, image, 0, kDisplayWidth, deluge::ui::shell::PadRegions::Main);
-}
-
-bool ShellHostUI::renderSidebar(uint32_t whichRows, Color image[][kDisplayWidth + kSideBarWidth],
-                                uint8_t occupancyMask[][kDisplayWidth + kSideBarWidth]) {
-	if (deluge::ui::shell::holds(surfaces().owned_regions(), deluge::ui::shell::PadRegions::Sidebar)) {
-		return serveGrid(whichRows, image, kDisplayWidth, kDisplayWidth + kSideBarWidth,
-		                 deluge::ui::shell::PadRegions::Sidebar);
-	}
-	// `SampleMarkerEditor::renderSidebar` answers for the sidebar it does not draw only over the
-	// keyboard screen (`SampleMarkerEditor::renderSidebar`); the marker scene cannot read the
-	// root UI, so the guest asks on its behalf.
-	if (shell().stack().input_top().kind() == deluge::ui::scenes::marker::kMarkerSceneKind) {
-		return renderClipViewSidebarUnderMarker(whichRows, image, occupancyMask);
-	}
-	return false;
+void ShellHostUI::renderOLED(deluge::hid::display::oled_canvas::Canvas& /*canvas*/) {
+	// The shell sends its own frames.
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -519,8 +337,6 @@ ActionResult ShellHostUI::timerCallback() {
 		closeGuest();
 		return ActionResult::DEALT_WITH;
 	}
-
-	syncPads();
 
 	// The drains above handed scenes their answers after `Shell::tick` computed its wake (a preview settling changes
 	// the browser's pads, and its timer asks for the repaint).
@@ -595,11 +411,6 @@ void ShellHostUI::armTickSoon() {
 
 uint32_t ShellHostUI::nowMs() const {
 	return runtime_.nowMs();
-}
-
-void ShellHostUI::scrollFinished() {
-	surfaces().hold_main_columns(false);
-	surfaces().take_grid();
 }
 
 std::optional<ActionResult> ShellHostUI::forwardRootScroll(bool horizontal, int32_t offset) {
@@ -721,17 +532,6 @@ std::optional<deluge::hid::Button> ShellHostUI::hidButtonOf(deluge::ui::shell::B
 
 void ShellHostUI::tickShell(uint32_t now) {
 	runtime_.tick(now, this);
-	refreshOledUnderneath();
-	// The root scene under the menu redrew pads the menu leaves: the root view's, drawn the way a legacy root view drew
-	// itself under `SoundEditor`, through legacy's walk down from the top (which this UI answers "not mine" for them).
-	using deluge::ui::shell::holds;
-	using deluge::ui::shell::PadRegions;
-	// A root scene a legacy root view has since replaced is left at the bottom unhosted: its pads are no one's.
-	if (const PadRegions redrawn = surfaces().take_root_redraws();
-	    redrawn != PadRegions::None && runtime_.rootHost() != nullptr) {
-		uiNeedsRendering(this, holds(redrawn, PadRegions::Main) ? 0xFFFFFFFF : 0,
-		                 holds(redrawn, PadRegions::Sidebar) ? 0xFFFFFFFF : 0);
-	}
 }
 
 void ShellHostUI::uisTakenDown() {
@@ -766,8 +566,6 @@ void ShellHostUI::uisTakenDown() {
 	deluge::ports::deliverShellBrowserAnswers();
 	shell().notices().disarm_working();
 	shell().discard_pending_input();
-	padsOwned_ = deluge::ui::shell::PadRegions::None;
-	padsAnswered_ = deluge::ui::shell::PadRegions::None;
 	visitWithoutEditor_ = false;
 	refreshShellSamplePreviewSounds();
 }
@@ -913,21 +711,8 @@ void ShellHostUI::closeGuest() {
 	// host; an action a press in it filed is performed in it, as main performed a press before whatever closed the
 	// menu.
 	flushPendingInput();
-	// **Hand the two knob indicators back to legacy.** An indicator the guest drew marks legacy's shadow as handed over
-	// (`GuestSurfaceSet::set_indicator`), so `clearKnobIndicatorLevels()` writes both indicators dark whatever the
-	// shadow held. It must run **before** `guestClosed`, which hands focus to the root on the same call, and that is
-	// what fills the indicators again -- every root view's `focusRegained`
-	// reaches `deluge::ports::focus_knobs_on(...)`, whose tail is `setKnobIndicatorLevels()`. Clearing after
-	// the close would blank indicators nothing then refreshes.
-	//
-	// **One residual, main's own.** The session's root view skips that refresh while a clip's pad is held, and the
-	// arranger's while an instance's is, so a guest closed during either leaves the indicators dark until the next
-	// thing that sets levels.
-	//
 	// This function is the body of both of the guest's own close paths -- `exitUI`'s long-press Back and
 	// `timerCallback`'s close once nothing stacked takes input.
-	indicator_leds::clearKnobIndicatorLevels();
-
 	// `SoundEditor::exitCompletely`'s note arms are the menu's own, run as it leaves the stack (`MenuScene::on_exit`):
 	// before this close, so before the root view's `focusRegained` reads the note selection. Its settings arm:
 	// A visit with no editor open (a song menu, the browser or recorder a view opened) closes as main's UIs do there,
@@ -944,19 +729,12 @@ void ShellHostUI::closeGuest() {
 	if (closeHook_ != nullptr) {
 		closeHook_(nowMs(), rootKeepsPopups());
 	}
-	// `guestClosed` asks the guest whether it drew the pads, and its emptied stack answers no, so the regions it
-	// answered for are handed back here, while it is still open for `uiNeedsRendering` to find. They are the regions
-	// `syncPads` last recorded, not the stack's: on the short-Back path the tick has already emptied it.
-	const deluge::ui::shell::PadRegions answered = padsAnswered_;
 	clearToRoot();
 	// The exits just run may have asked the browser host for something (the sample browser stops its preview), and the
 	// answer it held would otherwise wait for a tick this guest no longer has.
 	deluge::ports::deliverShellBrowserAnswers();
 	// Anything still pending after the flush was for the scenes just emptied.
 	shell().discard_pending_input();
-	padsOwned_ = deluge::ui::shell::PadRegions::None;
-	padsAnswered_ = deluge::ui::shell::PadRegions::None;
-	handBack(answered);
 	refreshShellSamplePreviewSounds(); // the emptied stack: no preview sounds when the guest next opens
 
 	// No ask on the close path: `guestClosed` cancels the wake itself before handing focus to the root. Asking here

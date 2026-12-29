@@ -70,8 +70,8 @@ static constexpr std::array<int8_t, kSignalLedCount> kSignalByLed{
     DELUGE_SIGNAL_BATTERY_LED, // Battery
 };
 
-// Encoder order from encoder_input.cpp's interpretEncoders: 0=scrollY 1=scrollX 2=tempo 3=select 4=mod1(upper)
-// 5=mod0(lower). 4=mod1=upper gold; 5=mod0=lower gold (encoders.h's mod0/mod1).
+// Encoders in the order the board reports their edges: 0=scrollY 1=scrollX 2=tempo 3=select 4=upper gold
+// 5=lower gold.
 static constexpr widgets::core::EncoderRole kEncoders[] = {
     widgets::core::EncoderRole::Vertical,   // 0
     widgets::core::EncoderRole::Horizontal, // 1

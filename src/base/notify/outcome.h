@@ -52,7 +52,6 @@ enum class OutcomeKind : uint8_t {
 	SessionEditRefused, ///< RefusalOutcome (why = the port's EditRefusal value)
 	SessionEditNoted,   ///< RefusalOutcome (why = Refusal::SwitchingToTrackFailed / Refusal::Copied)
 	SyncScalingChanged, ///< the sync-scaling clip refused an edit (no payload)
-	RecordArmChanged,   ///< FlagOutcome
 	// Readouts of the song
 	TempoShown, ///< TempoOutcome: the tempo was set or asked for; the screen on top shows it, or a popup does
 	ScaleShown, ///< ScaleOutcome: the song's key was asked for or may have moved; the screen on top shows it, or a
