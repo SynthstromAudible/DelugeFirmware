@@ -1384,16 +1384,19 @@ constexpr float kLongestSettled = 650.f;
 		string_energy_before(string, setup.line, start, n, coeffs.period);
 	}
 	const OutputLevel level = ramp_level(resonator.output_level, setup.level, n);
+	// Only a periodic exciter's sustain make-up is left to the loop: a comb has put its input's gain in already, and
+	// two exciters' are in their sum
+	const bool gained = !is_bits(excitation.input.scale, 1.f);
+	const auto wide = gained ? render_string_wide<true> : render_string_wide<false>;
+	const auto narrow = gained ? render_string_narrow<true> : render_string_narrow<false>;
 	// One run of the block, its taps stepping from from's to to's. Its output level takes up the block's where the run
 	// starts, on a multiple of 8
 	const auto play = [&](int32_t offset, int32_t length, const StringCoeffs& to, const StringCoeffs& from) {
 		const OutputLevel run_level{.start = level.start + (level.step * static_cast<float>(offset / 4)),
 		                            .step = level.step};
-		return to.period >= kMinWideStringPeriod
-		           ? render_string_wide(out + offset, length, run_level, excitation.input.samples + offset,
-		                                excitation.input.scale, to, from, setup.line, string)
-		           : render_string_narrow(out + offset, length, run_level, excitation.input.samples + offset,
-		                                  excitation.input.scale, to, from, setup.line, string);
+		return (to.period >= kMinWideStringPeriod ? wide : narrow)(
+		    out + offset, length, run_level, excitation.input.samples + offset, excitation.input.scale, to, from,
+		    setup.line, string);
 	};
 	float loudest = 0.f; // its peak says when it's quiet
 	if (glides == 0) {
