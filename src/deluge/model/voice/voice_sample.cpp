@@ -661,6 +661,20 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, int32_t* __restrict__ outpu
 		timeStretcher->olderPartReader.prefetchPlayData(prefetchBytes, playDirection);
 	}
 
+	// Under load, samples are only linearly interpolated, which mustn't get written to a cache. If it's this one's turn
+	// to write anyway, that has to be done properly.
+	auto mayWriteCache = [&]() {
+		if (interpolationBufferSize == kInterpolationMaxNumSamples) {
+			return true;
+		}
+		if (desiredInterpolationMode != InterpolationMode::SMOOTH || !AudioEngine::claimCacheWriteUnderLoad()) {
+			return false;
+		}
+		interpolationBufferSize = kInterpolationMaxNumSamples;
+		return true;
+	};
+	bool mustStopWriting = cache && writingToCache && phaseIncrement != kMaxSampleValue && !mayWriteCache();
+
 	// If there's a cache, check some stuff. Do this first, cos this can cause us to return
 	// unlikely - if there is a cache this render will be fast, if not we definitely don't want to waste time looking
 	if (cache) [[unlikely]] {
@@ -669,8 +683,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, int32_t* __restrict__ outpu
 		// described
 		if (phaseIncrement != cache->phaseIncrement || timeStretchRatio != cache->timeStretchRatio
 		    || (phaseIncrement != kMaxSampleValue
-		        && (desiredInterpolationMode != InterpolationMode::SMOOTH
-		            || (interpolationBufferSize <= 2 && writingToCache)))) {
+		        && (desiredInterpolationMode != InterpolationMode::SMOOTH || mustStopWriting))) {
 
 			bool needToAvoidClick = (!writingToCache && cache->timeStretchRatio != kMaxSampleValue);
 			SampleCache* oldCache = cache;
@@ -742,9 +755,7 @@ bool VoiceSample::render(SamplePlaybackGuide* guide, int32_t* __restrict__ outpu
 					// Check that all that setting up didn't steal any of our cache to the left of where we are now - in
 					// which case we can't continue to write to it, and there's nothing else we want it for, so forget
 					// about it. Also can't continue to write if doing linear interpolation now
-					if (cache->writeBytePos < cacheBytePos
-					    || (phaseIncrement != kMaxSampleValue
-					        && interpolationBufferSize != kInterpolationMaxNumSamples)) {
+					if (cache->writeBytePos < cacheBytePos || (phaseIncrement != kMaxSampleValue && !mayWriteCache())) {
 						cache = nullptr;
 					}
 
@@ -908,7 +919,7 @@ readCachedWindow:
 			}
 
 			// If linear interpolation, no cache writing (or anything) allowed
-			if (interpolationBufferSize != kInterpolationMaxNumSamples) {
+			if (!mayWriteCache()) {
 				cache = nullptr;
 			}
 
@@ -2050,7 +2061,8 @@ bool VoiceSample::possiblySetUpCache(SampleControls* sampleControls, SamplePlayb
 		return true;
 	}
 
-	bool mayCreate = (sampleControls->getInterpolationBufferSize(phaseIncrement) == kInterpolationMaxNumSamples);
+	bool underLoad = (sampleControls->getInterpolationBufferSize(phaseIncrement) != kInterpolationMaxNumSamples);
+	bool mayCreate = !underLoad || AudioEngine::mayStartCacheWriteUnderLoad();
 	cache = ((Sample*)(guide->audioFileHolder->audioFile))
 	            ->getOrCreateCache((SampleHolder*)guide->audioFileHolder, phaseIncrement, timeStretchRatio,
 	                               guide->playDirection == -1, mayCreate, &writingToCache);

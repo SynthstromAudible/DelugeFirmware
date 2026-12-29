@@ -138,6 +138,12 @@ bool speakerOn;
 bool lineOutPluggedIn;
 InputMonitoringMode inputMonitoringMode = InputMonitoringMode::SMART;
 uint8_t numHopsEndedThisRoutineCall;
+bool mayStartCacheWriteUnderLoad() {
+	return false;
+}
+bool claimCacheWriteUnderLoad() {
+	return false;
+}
 // Every Sound joins this list when it's made and leaves when it's destroyed.
 deluge::fast_vector<Sound*> sounds;
 RenderHeadroom renderHeadroom{.renders = 0, .minQueued = SSI_TX_BUFFER_NUM_SAMPLES, .nearMisses = 0, .underruns = 0};
