@@ -7,7 +7,6 @@
 
 #include "project/capture_stores.h"
 #include "project/captured_versions.h"
-#include "project/record_store.h"
 #include "project/shared.h"
 #include "project/unrecorded.h"
 
@@ -61,8 +60,7 @@ private:
 };
 
 /// @brief Where a write's record changes are noted. Made from a transaction (which converts to one) or from
-/// kUnrecorded;
-///        a write to any model but the transaction's is noted nowhere.
+///        kUnrecorded; a write to any model but the transaction's is noted nowhere.
 class Recorder {
 public:
 	/// @brief Notes nowhere.
@@ -89,23 +87,10 @@ public:
 		return recorder;
 	}
 
-	/// @brief Notes each write into the hook its store has installed (S::on_noted), as a write given no recorder does.
-	DELUGE_UNNOTED_ENTRY [[nodiscard]] static Recorder installed() noexcept {
-		Recorder recorder{kUnrecorded};
-		recorder.installed_ = true;
-		return recorder;
-	}
-
 	/// @return What a write of store @p S to @p target notes into: none (the store's notes-nothing value) where
 	///         @p target is not the model this recorder notes.
 	template <capture_store S>
 	[[nodiscard]] S::Noted sink(const Song& target) const noexcept {
-		if (installed_) {
-			auto& song = const_cast<Song&>(target); // NOLINT(cppcoreguidelines-pro-type-const-cast): read, put back
-			const typename S::Noted hook = S::on_noted(song, typename S::Noted{});
-			(void)S::on_noted(song, hook);
-			return hook;
-		}
 		if (model_ != &target) {
 			return typename S::Noted{};
 		}
@@ -131,7 +116,6 @@ private:
 	const Sinks* sinks_{nullptr};
 	const Song* model_{nullptr};
 	StoreSet quiet_;
-	bool installed_{false};
 };
 
 } // namespace deluge::project

@@ -48,10 +48,6 @@ Shared<Track> Topology::track_version(TrackId id) const {
 	return found == tracks_.end() ? Shared<Track>{} : found->version();
 }
 
-std::optional<RecordWriter<Track>> Topology::write_track(TrackId id) {
-	return write_track(id, noted_.hook);
-}
-
 std::optional<RecordWriter<Track>> Topology::write_track(TrackId id, const TrackNoted& by) {
 	const auto found = find_track(tracks_, id);
 	if (found == tracks_.end()) {
@@ -59,10 +55,6 @@ std::optional<RecordWriter<Track>> Topology::write_track(TrackId id, const Track
 	}
 	note(id, found->version(), by);
 	return std::optional<RecordWriter<Track>>{found->write()};
-}
-
-void Topology::restore_track(TrackId id, Shared<Track> version) {
-	restore_track(id, std::move(version), noted_.hook);
 }
 
 void Topology::restore_track(TrackId id, Shared<Track> version, const TrackNoted& by) {
@@ -85,10 +77,6 @@ void Topology::restore_track(TrackId id, Shared<Track> version, const TrackNoted
 		}
 	}
 	write_order_unnoted(); // the order names every track; the order's own restore puts them in place
-}
-
-void Topology::restore_order(Shared<TrackOrder> version) {
-	restore_order(std::move(version), order_noted_.hook);
 }
 
 void Topology::restore_order(Shared<TrackOrder> version, const OrderNoted& by) {
@@ -134,10 +122,6 @@ void Topology::write_order_unnoted() {
 	}
 }
 
-RecordWriter<Track> Topology::add_track(Track track, std::size_t place) {
-	return add_track(std::move(track), place, noted_.hook, order_noted_.hook);
-}
-
 RecordWriter<Track> Topology::add_track(Track track, std::size_t place, const TrackNoted& by,
                                         const OrderNoted& order_by) {
 	note(track.id, Shared<Track>{}, by);
@@ -157,10 +141,6 @@ RecordWriter<Track> Topology::add_track(Track track, std::size_t place, const Tr
 	return added->write();
 }
 
-void Topology::remove_track(TrackId id) {
-	remove_track(id, noted_.hook, order_noted_.hook);
-}
-
 void Topology::remove_track(TrackId id, const TrackNoted& by, const OrderNoted& order_by) {
 	const auto found = find_track(tracks_, id);
 	if (found == tracks_.end()) {
@@ -172,10 +152,6 @@ void Topology::remove_track(TrackId id, const TrackNoted& by, const OrderNoted& 
 	order->erase(std::ranges::find(*order, id));
 	const EditGuard guard{ModelEdit::Records};
 	tracks_.erase(found);
-}
-
-void Topology::move_track(TrackId id, std::size_t place) {
-	move_track(id, place, order_noted_.hook);
 }
 
 void Topology::move_track(TrackId id, std::size_t place, const OrderNoted& order_by) {

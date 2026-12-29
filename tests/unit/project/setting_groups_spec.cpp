@@ -13,6 +13,7 @@
 #include "project/song.h"
 #include "project/structure_codec.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/song_settings_printer.h"
@@ -83,8 +84,7 @@ std::string round_trip(Song& song, SettingGroupId group, const SettingOwner& own
 			continue; // derived from the arp's fields: "custom" reads back as the preset they make
 		}
 		for (const std::string& value : legal_values(row)) {
-			if (!write_setting(song, address, row.path, Value::make_text(value),
-			                   deluge::project::Recorder::installed())) {
+			if (!write_setting(song, address, row.path, Value::make_text(value), deluge::project::kUnrecorded)) {
 				return std::string{row.path} + "=" + value + " refused";
 			}
 			const std::optional<Value> back = read_setting(song, address, row.path);
@@ -109,22 +109,22 @@ describe setting_groups_song("the song settings group", $ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
 		const ReverbSettings before = song.settings.get()->reverb;
-		expect(write_setting(song, address, "reverb/model", Value::make_text("9"), deluge::project::Recorder::installed())).to_be_false();
-		expect(write_setting(song, address, "no/such/path", Value::make_text("1"), deluge::project::Recorder::installed())).to_be_false();
+		expect(write_setting(song, address, "reverb/model", Value::make_text("9"), deluge::project::kUnrecorded)).to_be_false();
+		expect(write_setting(song, address, "no/such/path", Value::make_text("1"), deluge::project::kUnrecorded)).to_be_false();
 		expect(song.settings.get()->reverb).to_equal(before);
 	});
 
 	it("keeps the reverb model in the record", _ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
-		expect(write_setting(song, address, "reverb/model", Value::make_text("1"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, address, "reverb/model", Value::make_text("1"), deluge::project::kUnrecorded)).to_be_true();
 		expect(static_cast<int>(song.settings.get()->reverb.model)).to_equal(1);
 	});
 
 	it("disables one preset scale per path, leaving the others", _ {
 		Song song;
 		const SettingAddress address{SettingGroupId::SONG, SongAddress{}};
-		expect(write_setting(song, address, "scales/disabled/3", Value::make_text("1"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, address, "scales/disabled/3", Value::make_text("1"), deluge::project::kUnrecorded)).to_be_true();
 		expect(song.settings.get()->disabled_scales.contains(deluge::test::preset_at(3))).to_be_true();
 		expect(std::popcount(deluge::music::built_in_scales().bits_of(song.settings.get()->disabled_scales))).to_equal(1);
 	});
@@ -133,9 +133,9 @@ describe setting_groups_song("the song settings group", $ {
 describe setting_groups_owners("the owner setting groups", $ {
 	it("reads through a const song as through a mutable one", _ {
 		Song song;
-		(void)(*song.output_structure.write(7));
+		(void)(*song.output_structure.write(7, deluge::project::kUnrecorded));
 		const SettingAddress track{SettingGroupId::TRACK, TrackAddress{.output_id = 7}};
-		expect(write_setting(song, track, "name", Value::make_text("KEYS"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, track, "name", Value::make_text("KEYS"), deluge::project::kUnrecorded)).to_be_true();
 		const SettingAddress reverb{SettingGroupId::SONG, SongAddress{}};
 		const Song& held = song;
 		for (const auto& [address, path] : {std::pair{track, std::string_view{"name"}},
@@ -167,13 +167,13 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("refuses an owner that does not resolve, reading and writing", _ {
 		Song song;
 		const SettingAddress missing{SettingGroupId::TRACK, TrackAddress{.output_id = 999}};
-		expect(write_setting(song, missing, "name", Value::make_text("X"), deluge::project::Recorder::installed())).to_be_false();
+		expect(write_setting(song, missing, "name", Value::make_text("X"), deluge::project::kUnrecorded)).to_be_false();
 		expect(read_setting(song, missing, "name").has_value()).to_be_false();
 	});
 
 	it("round-trips the track and instrument-device groups through an output's record", _ {
 		Song song;
-		(void)(*song.output_structure.write(7));
+		(void)(*song.output_structure.write(7, deluge::project::kUnrecorded));
 		expect(round_trip(song, SettingGroupId::TRACK, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::INSTRUMENT_DEVICE, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::AUDIO_INPUT, TrackAddress{.output_id = 7})).to_equal(std::string{});
@@ -181,14 +181,14 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("round-trips the lane group through a drum's record", _ {
 		Song song;
-		(void)(*song.drum_structure.write(5));
+		(void)(*song.drum_structure.write(5, deluge::project::kUnrecorded));
 		expect(round_trip(song, SettingGroupId::LANE, LaneAddress{.kit_id = 7, .drum_id = 5})).to_equal(std::string{});
 	});
 
 	it("round-trips the sound routing group through a synth track's and a sound kit row's instrument", _ {
 		Song song;
-		(*song.output_structure.write(7)).instrument.write().emplace();
-		(*song.drum_structure.write(5)).instrument.write().emplace();
+		(*song.output_structure.write(7, deluge::project::kUnrecorded)).instrument.write().emplace();
+		(*song.drum_structure.write(5, deluge::project::kUnrecorded)).instrument.write().emplace();
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, TrackAddress{.output_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}))
 		    .to_equal(std::string{});
@@ -196,37 +196,37 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("reads a new sound's routing as no send, no channel and no note (each 255), and keeps none in the record", _ {
 		Song song;
-		DocDrum& drum = (*song.drum_structure.write(5));
+		DocDrum& drum = (*song.drum_structure.write(5, deluge::project::kUnrecorded));
 		drum.instrument.write().emplace();
 		const SettingAddress lane{SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}};
 		expect(read_setting(song, lane, "sideChainSend")->str()).to_equal(std::string{"0"});
 		expect(read_setting(song, lane, "midiOutput/channel")->str()).to_equal(std::string{"255"});
 		expect(read_setting(song, lane, "midiOutput/noteForDrum")->str()).to_equal(std::string{"255"});
-		expect(write_setting(song, lane, "midiOutput/channel", Value::make_text("3"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, lane, "midiOutput/channel", Value::make_text("3"), deluge::project::kUnrecorded)).to_be_true();
 		expect(drum.instrument->routing.midi_channel).to_equal(std::optional<uint8_t>{3});
-		expect(write_setting(song, lane, "midiOutput/channel", Value::make_text("255"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, lane, "midiOutput/channel", Value::make_text("255"), deluge::project::kUnrecorded)).to_be_true();
 		expect(drum.instrument->routing.midi_channel.has_value()).to_be_false();
-		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::make_text("72"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::make_text("72"), deluge::project::kUnrecorded)).to_be_true();
 		expect(drum.instrument->routing.midi_note).to_equal(std::optional<uint8_t>{72});
 		expect(sound_routing(std::as_const(song), lane.owner)).to_equal(&drum.instrument->routing);
 	});
 
 	it("puts a routing back whole, an unset note included, as a refused write leaves it", _ {
 		Song song;
-		DocDrum& drum = (*song.drum_structure.write(5));
+		DocDrum& drum = (*song.drum_structure.write(5, deluge::project::kUnrecorded));
 		drum.instrument.write().emplace();
 		const SettingAddress lane{SettingGroupId::SOUND_ROUTING, LaneAddress{.kit_id = 7, .drum_id = 5}};
-		const SettingRecordSnapshot before = snapshot_setting_record(song, lane, deluge::project::Recorder::installed());
-		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::make_text("72"), deluge::project::Recorder::installed())).to_be_true();
-		expect(restore_setting_record(song, lane, before, deluge::project::Recorder::installed())).to_be_true();
+		const SettingRecordSnapshot before = snapshot_setting_record(song, lane, deluge::project::kUnrecorded);
+		expect(write_setting(song, lane, "midiOutput/noteForDrum", Value::make_text("72"), deluge::project::kUnrecorded)).to_be_true();
+		expect(restore_setting_record(song, lane, before, deluge::project::kUnrecorded)).to_be_true();
 		expect(drum.instrument->routing.midi_note.has_value()).to_be_false();
 	});
 
 	it("refuses a track or row that plays no instrument", _ {
 		Song song;
-		(void)(*song.output_structure.write(7));
+		(void)(*song.output_structure.write(7, deluge::project::kUnrecorded));
 		const SettingAddress track{SettingGroupId::SOUND_ROUTING, TrackAddress{.output_id = 7}};
-		expect(write_setting(song, track, "sideChainSend", Value::make_text("1"), deluge::project::Recorder::installed())).to_be_false();
+		expect(write_setting(song, track, "sideChainSend", Value::make_text("1"), deluge::project::kUnrecorded)).to_be_false();
 		expect(read_setting(song, track, "sideChainSend").has_value()).to_be_false();
 		expect(sound_routing(song, track.owner)).to_be_null();
 	});
@@ -276,7 +276,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 	it("round-trips a clip's arp and a kit row's arp through their records", _ {
 		Song song;
 		(void)song.clip_structure.getOrCreate(7);
-		(void)(*song.drum_structure.write(5));
+		(void)(*song.drum_structure.write(5, deluge::project::kUnrecorded));
 		expect(round_trip(song, SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7})).to_equal(std::string{});
 		expect(round_trip(song, SettingGroupId::LANE_ARP, LaneAddress{.kit_id = 3, .drum_id = 5})).to_equal(std::string{});
 	});
@@ -286,14 +286,14 @@ describe setting_groups_owners("the owner setting groups", $ {
 		(void)song.clip_structure.getOrCreate(7);
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7}};
 		expect(read_setting(song, arp, "arpeggiator/preset")->str()).to_equal(std::string{"off"});
-		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("down"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("down"), deluge::project::kUnrecorded)).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/arpMode")->str()).to_equal(std::string{"arp"});
 		expect(read_setting(song, arp, "arpeggiator/octaveMode")->str()).to_equal(std::string{"down"});
 		expect(read_setting(song, arp, "arpeggiator/noteMode")->str()).to_equal(std::string{"down"});
 		expect(read_setting(song, arp, "arpeggiator/preset")->str()).to_equal(std::string{"down"});
-		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::make_text("random"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::make_text("random"), deluge::project::kUnrecorded)).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/preset")->str()).to_equal(std::string{"custom"});
-		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("off"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("off"), deluge::project::kUnrecorded)).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/arpMode")->str()).to_equal(std::string{"off"});
 		expect(read_setting(song, arp, "arpeggiator/noteMode")->str()).to_equal(std::string{"random"});
 	});
@@ -302,8 +302,8 @@ describe setting_groups_owners("the owner setting groups", $ {
 		Song song;
 		(void)song.clip_structure.getOrCreate(7);
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7}};
-		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::make_text("walk3"), deluge::project::Recorder::installed())).to_be_true();
-		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("custom"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/noteMode", Value::make_text("walk3"), deluge::project::kUnrecorded)).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/preset", Value::make_text("custom"), deluge::project::kUnrecorded)).to_be_true();
 		expect(read_setting(song, arp, "arpeggiator/arpMode")->str()).to_equal(std::string{"arp"});
 		expect(read_setting(song, arp, "arpeggiator/noteMode")->str()).to_equal(std::string{"up"});
 	});
@@ -314,7 +314,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 		const SettingAddress arp{SettingGroupId::CLIP_ARP, ClipAddress{.clip_id = 7}};
 		expect(read_setting(song, arp, "arpeggiator/noteProbability")->str()).to_equal(std::string{"-1"});
 		expect(holds_setting(song, arp, "arpeggiator/rate")).to_be_false();
-		expect(write_setting(song, arp, "arpeggiator/rate", Value::make_text("12"), deluge::project::Recorder::installed())).to_be_true();
+		expect(write_setting(song, arp, "arpeggiator/rate", Value::make_text("12"), deluge::project::kUnrecorded)).to_be_true();
 		expect(holds_setting(song, arp, "arpeggiator/rate")).to_be_true();
 		expect(host_value(*song.clip_structure.find(7)->fields.values.arp, "arpeggiator/rate")).to_equal(std::optional<int32_t>{12});
 	});
@@ -383,7 +383,7 @@ describe setting_groups_owners("the owner setting groups", $ {
 
 	it("round-trips the audio clip group through a clip's descriptor", _ {
 		Song song;
-		(void)song.audio_clip_structure.write(12);
+		(void)song.audio_clip_structure.write(12, deluge::project::kUnrecorded);
 		expect(round_trip(song, SettingGroupId::AUDIO_CLIP, ClipAddress{.clip_id = 12})).to_equal(std::string{});
 	});
 

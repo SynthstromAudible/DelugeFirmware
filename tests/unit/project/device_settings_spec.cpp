@@ -3,6 +3,7 @@
 #include "project/features.h"
 #include "project/setting_group.h"
 #include "project/song.h"
+#include "project/unrecorded.h"
 #include "support/scale_presets.h"
 
 #include <cstddef>
@@ -216,7 +217,7 @@ describe device_settings("the DEVICE setting group", ${
 		Song song;
 		const SettingAddress device{SettingGroupId::DEVICE, DeviceAddress{}};
 		expect(read_setting(song, device, device_path::kCpuIndicator).has_value()).to_be_false();
-		expect(write_setting(song, device, device_path::kCpuIndicator, deluge::serialization::Value::make_integer(0), deluge::project::Recorder::installed()))
+		expect(write_setting(song, device, device_path::kCpuIndicator, deluge::serialization::Value::make_integer(0), deluge::project::kUnrecorded))
 		    .to_be_false();
 		expect(holds_setting(song, device, device_path::kCpuIndicator)).to_be_false();
 	});

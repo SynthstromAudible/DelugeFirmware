@@ -38,26 +38,19 @@ struct AudioClipStructure {
 	/// @return The clip's record, to read, or nullptr when it has none. Valid until the record's next write.
 	[[nodiscard]] const DocAudioClip* find(uint32_t id) const { return by_id.find(id); }
 	/// @return The clip's record, to write: made when absent, copied while anything else holds it.
-	DELUGE_UNNOTED_ENTRY [[nodiscard]] RecordWriter<DocAudioClip> write(uint32_t id) {
-		return by_id.write(id, by_id.installed());
-	}
-	/// @brief As write() above, the version it replaces noted first by @p by.
+	/// The version it replaces is noted first by @p by.
 	[[nodiscard]] RecordWriter<DocAudioClip> write(uint32_t id, const Noted& by) { return by_id.write(id, by); }
 	/// @return The clip's record version, shared, or none.
 	[[nodiscard]] Shared<DocAudioClip> version(uint32_t id) const { return by_id.version(id); }
 	/// @return Whether something besides the store holds @p id's version.
 	[[nodiscard]] bool held(uint32_t id) const { return by_id.held(id); }
 	/// @brief The clip's record holds @p version (none erases it).
-	DELUGE_UNNOTED_ENTRY void restore(uint32_t id, Shared<DocAudioClip> version) {
-		by_id.restore(id, std::move(version), by_id.installed());
-	}
-	/// @brief As restore() above, the version it replaces noted first by @p by.
+	/// The version it replaces is noted first by @p by.
 	void restore(uint32_t id, Shared<DocAudioClip> version, const Noted& by) {
 		by_id.restore(id, std::move(version), by);
 	}
 	/// @brief Drop the clip's record (on clip destruction).
-	DELUGE_UNNOTED_ENTRY void remove(uint32_t id) { by_id.erase(id, by_id.installed()); }
-	/// @brief As remove() above, the version it replaces noted first by @p by.
+	/// The version it replaces is noted first by @p by.
 	void remove(uint32_t id, const Noted& by) { by_id.erase(id, by); }
 };
 

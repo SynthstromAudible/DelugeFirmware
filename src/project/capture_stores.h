@@ -17,7 +17,8 @@
 #pragma once
 /// @file
 /// @brief The record stores an undo step holds versions of. A store declares itself once, as a traits struct (its key,
-/// its record, how a capture frame reaches it); the capture (version_capture.h) and the step's pairs walk the list.
+/// its record, the sink a write of it notes into); a transaction (transaction.cppm) and the step's pairs walk the
+/// list.
 
 #include "project/backed_params.h"
 #include "project/baselines.h"
@@ -47,14 +48,13 @@ namespace deluge::project {
 
 class Song;
 
-/// @brief A store an undo step holds versions of: its records' key and type, its live version of a key, a restore,
-///        and the hook a capture frame swaps in to see each record's version before a write.
+/// @brief A store an undo step holds versions of: its records' key and type, its live version of a key, a restore
+///        that notes what it replaces into what it is given, and the sink a write of it notes into (Noted).
 template <class S>
 concept capture_store =
     requires(Song& song, const Song& read, const S::Key& key, Shared<typename S::Record> version, S::Noted noted) {
 	    { S::live(read, key) } -> std::same_as<Shared<typename S::Record>>;
 	    S::restore(song, key, std::move(version), noted);
-	    { S::on_noted(song, noted) } -> std::same_as<typename S::Noted>;
     };
 
 /// @brief The stores a capture walks, in the order a step restores them.
@@ -68,7 +68,6 @@ struct OutputRecords {
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief Each owner's baselines.
@@ -78,7 +77,6 @@ struct BaselineRecords {
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief The topology's tracks.
@@ -88,7 +86,6 @@ struct TrackRecords {
 	using Noted = Topology::TrackNoted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief The topology's track order. It has no parts: a change behind the step is a clash.
@@ -98,7 +95,6 @@ struct TrackOrderRecord {
 	using Noted = Topology::OrderNoted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief The kit rows' drum records, by drum id.
@@ -108,7 +104,6 @@ struct DrumRecords {
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief Each instrument clip's mode, by clip id.
@@ -118,7 +113,6 @@ struct ClipModeRecords {
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief Each audio clip's descriptor record (its sample and settings), by clip id.
@@ -128,7 +122,6 @@ struct AudioClipRecords {
 	using Noted = RecordStore<Key, Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief Each clip's own fields (DocClip::fields), by clip id. A version is a copy, and a restore copies one into the
@@ -141,7 +134,6 @@ struct ClipFieldRecords {
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	/// @brief The clip's fields take @p version's values in place; a gone clip, or no version, changes nothing.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief Each note row, by its clip and id: its fields part by part and its notes note by note (doc_note_row.h). A
@@ -155,7 +147,6 @@ struct NoteRowRecords {
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	/// @brief The row takes @p version's fields and notes, made first where the clip lacks it; no version drops it.
 	static void restore(Song& song, const Key& key, const Shared<Record>& version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 	/// @return Whether @p a and @p b are the same version of a row: its fields and its notes.
 	[[nodiscard]] static bool same(const Record& a, const Record& b) { return a.same_as(b); }
 };
@@ -167,7 +158,6 @@ struct ClipParamRecords {
 	using Noted = ParamStoreMap<Key>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief Each instrument's and drum's param managers: its clipless one, and one per clip of it.
@@ -177,7 +167,6 @@ struct BackedParamRecords {
 	using Noted = ParamStoreMap<Key>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief Each param lane, by its address exactly (never following a take): its clip offset, absolute flag and nodes
@@ -199,7 +188,6 @@ struct ParamLaneRecords {
 	[[nodiscard]] static bool plays_as_absent(const Record& lane) {
 		return lane.nodes().empty() && lane.clip_offset == 0;
 	}
-	static Noted on_noted(Song& song, Noted noted);
 	/// @return Whether @p a and @p b are the same version of a lane: its value and its node-state id, which a pair
 	///         judges the lane by; a rewrite to the same nodes is a change.
 	[[nodiscard]] static bool same(const Record& a, const Record& b) {
@@ -214,7 +202,6 @@ struct MasterChainRecord {
 	using Noted = NotedRecord<Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief The song's own settings, as one record of parts (song_settings.h).
@@ -224,7 +211,6 @@ struct SongSettingsRecord {
 	using Noted = NotedRecord<Record>::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief The song's MIDI-learned mappings, as one list. It has no parts: a change behind the step is a clash.
@@ -234,7 +220,6 @@ struct MappingRecords {
 	using Noted = MappingTable::Noted;
 	[[nodiscard]] static Shared<Record> live(const Song& song, const Key& key);
 	static void restore(Song& song, const Key& key, Shared<Record> version, const Noted& by);
-	static Noted on_noted(Song& song, Noted noted);
 };
 
 /// @brief The stores a song's undo steps hold versions of. The order restores after the tracks, which it names, the

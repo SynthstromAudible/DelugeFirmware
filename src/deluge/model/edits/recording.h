@@ -59,8 +59,8 @@ private:
 
 /// @brief For its life, the interaction tier's writes are noted into @p transaction: those of a recorded write
 ///        (LaneWrite::Edit or LaneWrite::RecordingCommit) to its model. Opened while another is open, it must be over
-///        the same transaction (a nested apply passes its outer one on); a frame that keeps its own versions inside
-///        another opens nested().
+///        the same transaction (a nested apply passes its outer one on); a transaction that keeps its own versions
+///        inside another opens nested().
 class RecordInto : recording_detail::SlotScope {
 public:
 	explicit RecordInto(project::Transaction& transaction);

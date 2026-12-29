@@ -64,7 +64,6 @@
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/version_capture.h"
 
 namespace deluge::edits {
 

@@ -58,7 +58,7 @@ namespace {
 	if (!id) {
 		return nullptr;
 	}
-	// The writer ends here, the capture frame holding the version it replaced: the record read through the pointer is
+	// The writer ends here, the transaction holding the version it replaced: the record read through the pointer is
 	// the live one, valid until its next write
 	if (std::optional<project::RecordWriter<project::Track>> track = ctx.model.topology.write_track(
 	        project::TrackId{*id}, deluge::edits::sink<deluge::project::TrackRecords>(ctx.model))) {
@@ -67,7 +67,7 @@ namespace {
 	(void)ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}},
 	                                   deluge::edits::sink<deluge::project::TrackRecords>(ctx.model),
 	                                   deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
-	// Written once more, so a capture frame holds the empty track its undo goes back to
+	// Written once more, so the transaction holds the empty track its undo goes back to
 	return &**ctx.model.topology.write_track(project::TrackId{*id},
 	                                         deluge::edits::sink<deluge::project::TrackRecords>(ctx.model));
 }

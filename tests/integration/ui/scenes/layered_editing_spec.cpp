@@ -54,7 +54,6 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
-#include "project/version_capture.h"
 #include "storage/document_format.h"
 #include "support/lane_stacks.h"
 #include "ui/controls/facts.h"

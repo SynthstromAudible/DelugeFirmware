@@ -44,7 +44,7 @@ namespace {
 } // namespace
 
 RecordInto::RecordInto(project::Transaction& transaction) : RecordInto{transaction, Nested{}} {
-	// a nested apply passes its outer transaction on; a frame of its own opens nested()
+	// a nested apply passes its outer transaction on; a transaction of its own opens nested()
 	deluge::contract::check(outer().transaction == nullptr || outer().transaction == &transaction, "RcIn"_f);
 }
 
@@ -68,7 +68,7 @@ project::Recorder recorder() noexcept {
 	}
 	const recording_detail::Slot& held = recording_detail::slot();
 	if (held.model == nullptr) {
-		return project::Recorder::installed();
+		return project::kUnrecorded; // no step's transaction or shield open: a load's write, or an edit no step holds
 	}
 	if (held.transaction == nullptr) {
 		return project::Recorder::shielding(*held.model, held.quiet);

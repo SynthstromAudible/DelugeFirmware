@@ -2065,7 +2065,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/transaction.cppm" = { except = ["corpus-guard"] }
 "src/project/transport.h" = "all"
 "src/project/unrecorded.h" = "all"
-"src/project/version_capture.h" = "all"
 "src/project/while_recording.h" = "all"
 "src/serialization/json.cppm" = "all"
 "src/serialization/json/codec.cppm" = "all"

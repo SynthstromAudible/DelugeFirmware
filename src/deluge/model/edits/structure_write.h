@@ -36,11 +36,11 @@ struct StructureWrite {
 };
 
 /// @brief Runs @p write, a structure write that notes each lane it makes, moves or drops before it writes it, so the
-///        step holds what it replaced as record pairs. Inside an edit under way (a frame keeping lanes is open) that
-///        frame notes the lanes and, past the shield a plain Edit puts on them, the param managers, so the edit's step
-///        holds the list and its lanes as one frame's pairs: its lane record stands older than the managers' pairs,
-///        so undo puts the list back before the lanes onto it; on redo a cable it made comes back with its depth in
-///        its manager's version (the lane pair, judged first, finds no cable and leaves it). With no edit under way,
+///        step holds what it replaced as record pairs. Inside an edit under way (its transaction is open) that
+///        transaction notes the lanes and, past the shield a plain Edit puts on them, the param managers, so the edit's
+///        step holds the list and its lanes as one transaction's pairs: its lane record stands older than the managers'
+///        pairs, so undo puts the list back before the lanes onto it; on redo a cable it made comes back with its depth
+///        in its manager's version (the lane pair, judged first, finds no cable and leaves it). With no edit under way,
 ///        its own frame notes them, and they go to structure_step(), newer than what it holds. Either way, a write that
 ///        changed something makes sure a step is open for it; with none (steps off) nothing is recorded, and the
 ///        history stays.

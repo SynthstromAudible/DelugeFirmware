@@ -34,7 +34,6 @@
 #include "project/param_automation.h"
 #include "project/shared.h"
 #include "project/song.h"
-#include "project/version_capture.h"
 
 #include <cstddef>
 #include <cstdint>
