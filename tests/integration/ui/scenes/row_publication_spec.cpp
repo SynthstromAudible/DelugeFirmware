@@ -12,8 +12,10 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
@@ -39,6 +41,7 @@
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "util/render_model_writes.h"
+#include "util/structural_edit_probe.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -46,6 +49,7 @@
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -768,6 +772,27 @@ describe row_publication("an instrument clip's rows, published to the render one
 		expect(deluge::model::batch_parts_declined() - declined).to_equal(0u);
 		expect(b.song->live.rows.check(*b.song)).to_equal(0);
 		deluge::test::make_current(nullptr);
+	});
+	it("quantizes a row whose notes wrap without holding the render", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(192);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 13);
+		add_note(*row, 190);
+		settled(f);
+		const uint32_t held = deluge::heldStructuralEdits(deluge::StructuralContainer::ORDERED_POS_VECTOR);
+		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *f.song, *f.clip, *row);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			static_cast<void>(row->quantize(stack, 24, 10, 0));
+		}
+		std::vector<int32_t> positions;
+		for (const Note& note : row->notes()) {
+			positions.push_back(note.pos);
+		}
+		expect(deluge::heldStructuralEdits(deluge::StructuralContainer::ORDERED_POS_VECTOR) - held).to_equal(0u);
+		expect(positions).to_equal(std::vector<int32_t>{0, 24});
 	});
 });
 // clang-format on
