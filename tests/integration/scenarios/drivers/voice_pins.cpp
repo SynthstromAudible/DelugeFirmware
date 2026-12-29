@@ -464,6 +464,9 @@ int voice_pins_main(int /*argc*/, char** /*argv*/, Io io) {
 		}
 		song->addOutput(synth.sound);
 	}
+	// The adds' snapshot and table reach the render with the pass's batch, as the pass end and the next block's top
+	// hand them over
+	song->live.rows.settle(*song);
 
 	cullCase("kill", &AudioEngine::killOneVoice, 6);
 	cullCase("terminate", &AudioEngine::terminateOneVoice, 8);

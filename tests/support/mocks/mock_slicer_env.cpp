@@ -463,7 +463,7 @@ DELUGE_STUB_FN(stub_soundNoteDestroyedWithLiveVoices, "_ZN5Sound27noteDestroyedW
 DELUGE_STUB_FN(stub_voiceHostUnassign, "_ZNK14SoundVoiceHost8unassignER10SoundVoiceP24ModelStackWithSoundFlags")
 DELUGE_STUB_FN(stub_voiceHostRelease, "_ZNK14SoundVoiceHost7releaseER10SoundVoice")
 DELUGE_STUB_FN(stub_voiceHostNoteEdit, "_ZN14SoundVoiceHost9note_editEv")
-DELUGE_STUB_FN(stub_audioEngineRetireDrum, "_ZN11AudioEngine6retireEP9SoundDrum")
+DELUGE_STUB_FN(stub_audioEngineRetireDrum, "_ZN11AudioEngine6retireEP4Drum")
 DELUGE_STUB_FN(
     stub_canvasDrawString,
     "_ZN6deluge3hid7display11oled_canvas6Canvas10drawStringESt17basic_string_viewIcSt11char_traitsIcEEiiiiiib")

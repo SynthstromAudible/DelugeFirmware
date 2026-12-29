@@ -388,6 +388,9 @@ void check_topology(const char* when) {
 		return;
 	}
 	check_all_bound(when);
+	// The pass's batch handed over and taken, as the pass end and the next block would: the checks below read what the
+	// render reads
+	currentSong->live.rows.settle(*currentSong);
 	if (const std::string what = deluge::harness::topology_incoherence(*currentSong); !what.empty()) {
 		std::fprintf(io.err, "TOPOLOGY FAIL after %s: %s\n", when, what.c_str());
 		failures++;
@@ -3546,6 +3549,8 @@ void earlyNotesRenderTarget(Song* song) {
 	(void)deluge::model::live_note::melodic_on(*stack, *static_cast<MelodicInstrument*>(clip->output), pitch, on, true);
 	const TakeState before = take_state(clip);
 	AudioEngine::audioSampleTimer += 2000;
+	// The pass end hands the take's clip over and the block's top takes it, before the block reads it
+	song->live.rows.settle(*song);
 	const RenderWrites render_before;
 	bool new_output = false;
 	deluge::memory::noteRenderBlock(true);
