@@ -30,7 +30,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -164,7 +163,7 @@ void sessionEditNumRepeatsTilLaunch(int32_t offset) {
 	const int32_t wanted = session.numRepeatsTilLaunch + offset;
 	deluge::ports::launch_actions().next_section_command(static_cast<int8_t>(offset));
 	if (wanted >= 1 && wanted <= 9999) {
-		renderUIsForOled();
+		deluge::ports::view::redraw_screen();
 	}
 }
 

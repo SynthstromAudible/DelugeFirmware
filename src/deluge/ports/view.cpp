@@ -103,6 +103,19 @@ void redraw_grid(bool main_pads, bool sidebar) {
 	}
 }
 
+namespace {
+/// Set by `redraw_screen`, spent by `take_screen_redraw`.
+bool g_screen_redraw;
+} // namespace
+
+void redraw_screen() {
+	g_screen_redraw = true;
+}
+
+bool take_screen_redraw() {
+	return std::exchange(g_screen_redraw, false);
+}
+
 bool between_songs() {
 	deluge::ui::shell::SceneStack* const s = installed();
 	if (s == nullptr) {

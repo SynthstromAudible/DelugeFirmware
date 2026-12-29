@@ -1,7 +1,8 @@
 /// @file
 /// @brief The application's notices: the shell is their one consumer, and draws them in its own scenes.
 ///
-/// Legacy's `drain_notifications` (`gui/ui/ui.cpp`) leaves the notice queue alone; the shell's `Notices::drain`
+/// The host's `drain_notifications` (`gui/ui/notify_drain.cpp`) leaves the notice queue alone; the shell's
+/// `Notices::drain`
 /// (`Shell::tick`) pops it and draws every kind itself.
 ///
 /// This lives in the scenes spec rather than `tests/unit/deluge/gui/` because that suite does not build

@@ -185,9 +185,8 @@ public:
 	}
 	[[nodiscard]] bool refuses_record_toggle() const { return rootScene().refuses_record_toggle(); }
 
-	/// @brief Legacy's whole-screen render (`renderUIsForOled`: a UI over the view closed, a popup ended, a mod
-	///        encoder's push): a scene whose legacy view drew its own screen afresh there is told, and redraws on the
-	///        next frame.
+	/// @brief A whole-screen redraw (`ports::view::redraw_screen`: a UI over the view closed, a popup ended, a mod
+	///        encoder's push): the root scene is told, and redraws on the next frame when its screen changed for it.
 	void wholeScreenRendered() {
 		if (rootScene().whole_screen_rendered(runtime_().nowMs())) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::Oled);

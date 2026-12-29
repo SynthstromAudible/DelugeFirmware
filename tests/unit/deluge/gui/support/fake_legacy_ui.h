@@ -37,8 +37,6 @@ namespace fakelegacyui {
 /// @{
 /// How many times `guestClosed` was called.
 extern int closed;
-/// How many times `renderUIsForOled()` was asked for a redraw.
-extern int oled_redraws;
 /// @}
 
 /// @name The shell's wake

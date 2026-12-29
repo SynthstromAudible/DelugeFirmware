@@ -1,7 +1,6 @@
 #include "ui/scenes/bind/ports/transport_actions.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/ui.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
@@ -11,6 +10,7 @@
 #include "ports/clip_facts.h"
 #include "ports/session_root.h"
 #include "ports/transport_actions.h"
+#include "ports/view.h"
 #include "processing/recording/foreground_recording.h"
 #include "project/clip_address.h"
 
@@ -82,7 +82,7 @@ public:
 		}
 		else if (offset < 0 && playbackHandler.stopOutputRecordingAtLoopEnd) {
 			playbackHandler.stopOutputRecordingAtLoopEnd = false;
-			renderUIsForOled(); // the screen's resampling notice goes
+			deluge::ports::view::redraw_screen(); // the screen's resampling notice goes
 		}
 	}
 	void fill(bool on) override {

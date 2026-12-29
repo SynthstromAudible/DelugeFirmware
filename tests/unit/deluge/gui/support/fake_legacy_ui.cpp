@@ -35,7 +35,6 @@ uint32_t audioSampleTimer = 0;
 namespace fakelegacyui {
 
 int closed = 0;
-int oled_redraws = 0;
 double system_time_s = 0.0;
 bool sd_routine_active = false;
 int service_wirings = 0;
@@ -67,7 +66,6 @@ int32_t wake_asked_ms() {
 
 void reset() {
 	closed = 0;
-	oled_redraws = 0;
 	system_time_s = 0.0;
 	AudioEngine::audioSampleTimer = 0;
 	sd_routine_active = false;
@@ -119,7 +117,7 @@ extern "C" bool isSDRoutineActive(void) {
 }
 
 // ---------------------------------------------------------------------------
-// gui/ui/ui.cpp's share: `guestClosed` and `renderUIsForOled`.
+// gui/ui/ui.cpp's share: `guestClosed`.
 // ---------------------------------------------------------------------------
 
 // No root view in this suite to hand focus to: the guest's last close step is counted.
@@ -144,10 +142,6 @@ bool held_within(deluge::ui::shell::Gestures /*allowed*/) {
 	return true;
 }
 } // namespace deluge::ports::view
-
-void renderUIsForOled() {
-	fakelegacyui::oled_redraws++;
-}
 
 // ---------------------------------------------------------------------------
 // src/ui/scenes/registry.cpp's and profile.cpp's share: an empty table and the shell's own profile (no l10n hook), so

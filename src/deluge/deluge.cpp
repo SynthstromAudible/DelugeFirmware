@@ -23,7 +23,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/song_browsers.h"
-#include "gui/ui/ui.h"
 #include "hid/display/halt_hook.h"
 #include "hid/display/seven_segment_tombstone.h"
 #include "io/debug/event_drain.h"
@@ -383,7 +382,7 @@ void registerJobs() {
 	// Lends the delays' arena a region when a tape the render took has used its margin, and returns the regions it no
 	// longer needs. Runs when the render takes or gives back a tape.
 	deluge::model::registerDelayArenaJob();
-	appLoop.add("pending UI", &doAnyPendingUIRendering, us(0.02), 0);
+	deluge::app::register_pending_ui_job();
 	// The MIDI debug cable's read of the event ring, when a host has turned it on; nothing to do otherwise.
 	appLoop.add("event drain", [] { deluge::debug::drainEvents(); }, us(0.02), 0);
 	// Logs heap and stack occupancy on a run whose debugger painted the stack (tools/device_check.py); a plain run

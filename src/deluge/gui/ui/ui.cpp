@@ -16,21 +16,15 @@
  */
 
 #include "gui/ui/ui.h"
-#include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/notify_drain.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
-#include "libdeluge/control_surface.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 import std.compat;
-import deluge.base.profile;
 import deluge.midi.device;
-
-using namespace deluge::site::literals;
 
 namespace {
 
@@ -64,7 +58,7 @@ bool change_root(deluge::ports::view::RootKind kind) {
 	// What PLAY starts from follows the shell's root, which the view's opening moved.
 	deluge::gui::ui::send_play_target();
 
-	renderUIsForOled();
+	deluge::ports::view::redraw_screen();
 	return true;
 }
 
@@ -102,7 +96,7 @@ void guestClosed() {
 
 	ShellRuntime::cancelWake();
 	shellRootView.focusRegained();
-	renderUIsForOled();
+	deluge::ports::view::redraw_screen();
 }
 
 void tickCurrentHost() {
@@ -143,13 +137,11 @@ bool openGuest() {
 			shellRootView.focusRegained();
 		}
 	}
-	renderUIsForOled();
+	deluge::ports::view::redraw_screen();
 	return success;
 }
 
 } // namespace deluge::gui::ui
-
-bool doesOLEDNeedRendering = false;
 
 namespace {
 UITeardownHook uiTeardownHook = nullptr;
@@ -169,42 +161,5 @@ void nullifyUIs() {
 	deluge::gui::ui::send_play_target();
 	give_up_root_surface();
 	deluge::gui::ui::send_engine_decisions();
-	doesOLEDNeedRendering = false;
-}
-
-void renderUIsForOled() {
-	doesOLEDNeedRendering = true;
-}
-
-void doAnyPendingOLEDRendering() {
-	if (doesOLEDNeedRendering) {
-		const auto profiled = deluge::profile::ui::span("oled"_f);
-		// The shell draws and sends the panel's frames; a whole-screen render is news only to the root scene, which
-		// drops what its legacy view's own render would have (`whole_screen_rendered`).
-		if (deluge::gui::ui::shellRuntime().currentHost() == deluge::gui::ui::Host::Root) {
-			deluge::gui::ui::shellRootView.wholeScreenRendered();
-		}
-		doesOLEDNeedRendering = false;
-	}
-}
-
-bool pendingUIRenderingLock = false;
-
-void doAnyPendingUIRendering() {
-	if (pendingUIRenderingLock) {
-		return; // There's no point going in here multiple times inside each other
-	}
-
-	ReentryLockHold hold{pendingUIRenderingLock};
-
-	// Before the pad-output-space gate, not after: notices and playback-hook edges (count-in, the cull-alert LED
-	// blink) must never be starved by pad TX back-pressure, and the drain's ring is only 16 deep, so a notice delayed
-	// long enough is overwritten, not merely late. Under the lock, so a render the drain triggers cannot re-enter
-	// this function and drain a second time in the same pass.
-	drain_notifications();
-
-	if (deluge_control_pad_output_space() > (kNumBytesInMainPadRedraw + kNumBytesInSidebarRedraw) * 2) {
-		// Trialling the *2 to fix flickering when flicking through presets very fast
-		doAnyPendingOLEDRendering();
-	}
+	(void)deluge::ports::view::take_screen_redraw(); // nothing is up to redraw
 }

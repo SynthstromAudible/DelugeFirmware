@@ -6,9 +6,11 @@
 #include "app/remote_display.h"
 #include "board_config.h"      // PLACE_SDRAM_DATA
 #include "definitions_cxx.hpp" // kNumBytesInColUpdateMessage
+#include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_clock.h" // SampleClockMs
 #include "gui/ui/shell_host_ui.h"
+#include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
@@ -133,6 +135,30 @@ void register_ui_job() {
 	legacy_app().shell().set_mirror(&remote_display::show_frame);
 	midiEngine.set_hid_handler(&remote_display::received);
 	remote_display::register_job();
+}
+
+void tell_screen_redraw() {
+	if (deluge::ports::view::take_screen_redraw()
+	    && deluge::gui::ui::shellRuntime().currentHost() == deluge::gui::ui::Host::Root) {
+		deluge::gui::ui::shellRootView.wholeScreenRendered();
+	}
+}
+
+void register_pending_ui_job() {
+	constexpr deluge::runtime::Micros kPeriodUs = 20'000;
+	deluge::runtime::appLoop.add(
+	    "pending UI",
+	    [] {
+		    // Before the pads' room is asked about: notices and playback edges (the count-in, the cull alert) are never
+		    // held back by pad output, and the drain's ring is 16 deep, so a notice held long enough is lost.
+		    drain_notifications();
+		    // Room for two whole redraws, so a preset browsed fast does not flicker.
+		    constexpr int32_t kRoom = (kNumBytesInMainPadRedraw + kNumBytesInSidebarRedraw) * 2;
+		    if (deluge_control_pad_output_space() > kRoom) {
+			    tell_screen_redraw();
+		    }
+	    },
+	    kPeriodUs, 0);
 }
 
 std::optional<uint32_t> tick_ui() {

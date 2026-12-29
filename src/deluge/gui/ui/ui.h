@@ -27,22 +27,6 @@ namespace deluge::gui::ui {
 void send_engine_decisions();
 } // namespace deluge::gui::ui
 
-/// Set while pad and OLED rendering (or a session-view scroll setup) is running, so a nested render or a
-/// horizontal-encoder action arriving inside it is refused rather than re-entering.
-extern bool pendingUIRenderingLock;
-
-/// Holds a re-entry lock for its lifetime: sets the flag on construction and clears it on every exit path.
-class ReentryLockHold {
-public:
-	explicit ReentryLockHold(bool& lock) : lock_{lock} { lock_ = true; }
-	~ReentryLockHold() { lock_ = false; }
-	ReentryLockHold(const ReentryLockHold&) = delete;
-	ReentryLockHold& operator=(const ReentryLockHold&) = delete;
-
-private:
-	bool& lock_;
-};
-
 namespace deluge::gui::ui {
 /// @brief Open the guest (`shellHostUI`) over the root view.
 /// @return Whether it opened; on a refusal whatever was current before takes focus again.
@@ -65,7 +49,3 @@ void nullifyUIs();
 using UITeardownHook = void (*)();
 /// @brief Install @p hook, or none (null).
 void setUITeardownHook(UITeardownHook hook);
-
-void doAnyPendingUIRendering();
-
-void renderUIsForOled();

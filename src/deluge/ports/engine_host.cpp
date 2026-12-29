@@ -246,7 +246,7 @@ void installPresetFollowUps() {
 		}
 		// The screen drew the default synth's name before the preset arrived: show the preset's, as a song that
 		// starts on it does.
-		renderUIsForOled();
+		deluge::ports::view::redraw_screen();
 	});
 	set_follow_up(
 	    PresetConsumer::ArrangerNewInstrument,

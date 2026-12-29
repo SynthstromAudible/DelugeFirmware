@@ -59,21 +59,18 @@ A popup type (`base/notify/popup_type.h`'s `PopupType`) travels as its bare valu
 
 ## The drain
 
-`drain_notifications()` (`src/deluge/gui/ui/notify_drain.cpp`) runs in task context, inside
-`doAnyPendingUIRendering()`. It's gated by the same re-entrancy lock and render-budget early-out
-as grid/OLED rendering (a skipped drain is picked up on the next pass), but once past those it's
-the first thing done under `pendingUIRenderingLock` — before grid/OLED rendering — so a render
-the drain itself triggers can't re-enter this function and drain a second time within the same
-pass. Besides draining `DirtySet` and `NoticeQueue`, every pass it also:
+`drain_notifications()` (`src/deluge/gui/ui/notify_drain.cpp`) runs in task context, from the app's
+"pending UI" job (`src/app/entry.cpp`, every 20 ms), before that job asks whether the pads' output has room: a notice
+is never held back by pad output, and the drain's ring is 16 deep, so one held long enough would be lost. Besides
+draining the legacy consumer's `DirtySet` and applying the facts only the host acts on (a kit's MIDI-selected row, the
+row colours' device hook, the fill peek), every pass it:
 
+- runs the song actions the song menu left pending and opens stem export's DONE window when one was asked for;
+- asks for a whole-screen redraw when a drained fact changes the OLED (`ports::view::redraw_screen`);
 - hands `AudioEngine::cull_alert_pending` to `GlobalControls::request_play_alert` and arms the shell's tick — the flag
   has no `Dirty` bit, so the drain checks it unconditionally;
-- re-dispatches the legacy `RootUI::notifyPlaybackBegun()`/`playbackEnded()` hooks on the
-  playback-state edge (guarded exactly as the legacy call site was: only when the root UI is on
-  screen, or the sound editor's note/note-row editor is open), because those overrides mutate
-  state beyond a redraw and a bare `Dirty::PlaybackState` can't reproduce that;
-- for `Dirty::ClipContent`, folds the fact into both main and sidebar rows (the audio clip view's scene takes the fact
-  itself through the shell's own consumer, scroll-back included).
+- between songs, shows the notices with no scene up;
+- wakes the shell for facts, notices or outcomes it has not yet taken.
 
 A text `Notice` with `persistent` set stays until something removes it (legacy's `numFlashes 0`) instead of timing
 out. A popup raised with `notice_popup` carries a `PopupToken`: its owner asks `popup_up(token)` whether that popup is

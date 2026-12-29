@@ -3138,7 +3138,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/track_reconciler_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/track_replace_undo_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/track_undo_spec.cpp" = ["ui-scenes-spec"]
-"tests/integration/ui/scenes/ui_render_profile_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/undo_navigation_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/unlisted_clips_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/upstream_5425_midi_spec.cpp" = ["ui-scenes-spec"]

@@ -63,6 +63,13 @@ void redraw_if_root(RootKind kind);
 ///        @p sidebar. For a change the scenes cannot see as a model fact.
 void redraw_grid(bool main_pads = true, bool sidebar = true);
 
+/// @brief The whole screen asked to draw afresh (a UI over the root closed, the root changed, a notice ended): the
+///        root view hears it at the next pending-UI pass (`RootScene::whole_screen_rendered`).
+void redraw_screen();
+
+/// @return Whether `redraw_screen` was asked since the last take; the ask is spent.
+[[nodiscard]] bool take_screen_redraw();
+
 /// @return Whether the root view takes input: nothing that takes input is open over it.
 [[nodiscard]] bool root_takes_input();
 

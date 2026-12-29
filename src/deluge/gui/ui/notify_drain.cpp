@@ -10,7 +10,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
-#include "gui/ui/ui.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -58,7 +57,7 @@ void drain_notifications() {
 	// The pads are the shell's, which takes the facts that redraw them from its own copy: asking it here would raise
 	// them again for this drain, every pass.
 	if (d.any() && legacy_redraw_for(d).oled) {
-		renderUIsForOled();
+		deluge::ports::view::redraw_screen();
 	}
 
 	// Voice culling asked for PLAY's alert; the global controls start it on their next tick. exchange(false), not a

@@ -26,6 +26,16 @@ namespace deluge::app {
 ///        to the shell: the root views' claims and knob presentation run in its routing.
 void register_ui_job();
 
+/// @brief Add the "pending UI" job to the app loop, every 20 ms: the notices and facts the engines raised, drained,
+/// then
+///        a whole-screen redraw asked for (`ports::view::redraw_screen`) told to the root view, while the pads' output
+///        has room for two whole redraws.
+void register_pending_ui_job();
+
+/// @brief A whole-screen redraw asked for (`ports::view::redraw_screen`), told to the root view while it is the current
+///        host; the ask is spent either way.
+void tell_screen_redraw();
+
 /// @brief Add the "ui tick" job to the app loop, after the jobs that settle what a tick reads of the input it follows:
 ///        each run serves the UI timers that are due, then the shell's wake, then the graphics routine, as legacy's
 ///        timer job did, so a run woken for any one serves all that are due.

@@ -375,7 +375,7 @@ public:
 		                             : deluge::ui::shell::GridPadClaim::All;
 	}
 	/// @brief True: `Slicer()` sets `oledShowsUIUnderneath = true` (`origin/main:src/deluge/gui/ui/slicer.h`), so
-	///        `doAnyPendingOLEDRendering` (`gui/ui/ui.cpp`) walks past it to the UI below
+	///        `doAnyPendingOLEDRendering` (`origin/main:src/deluge/gui/ui/ui.cpp`) walks past it to the UI below
 	///        and this page composites over what that drew.
 	bool oled_transparent(deluge::ui::shell::SurfaceRole) const override { return true; }
 

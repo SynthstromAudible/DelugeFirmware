@@ -6,7 +6,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/ui/ui.h"
 #include "gui/ui/undo_record.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -460,7 +459,7 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 			// The view whose clip changed under it takes it up, as its focus coming back does.
 			deluge::gui::ui::shellRootView.focusRegained();
 			// if changing clips, the section / clip name may need to be refreshed on the display
-			renderUIsForOled();
+			deluge::ports::view::redraw_screen();
 			// The view stays but its clip changed under it: the pads redraw for the clip now current
 			deluge::ports::view::redraw_grid();
 		}

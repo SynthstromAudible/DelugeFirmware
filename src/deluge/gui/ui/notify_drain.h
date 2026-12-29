@@ -20,5 +20,5 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d);
 /// @brief Bridge onto the legacy renderers: drains the global DirtySet and dispatches it to the legacy redraw calls.
 ///        Notices are the shell's: it shows them while one of its hosts is the current UI.
 ///
-/// Called at the top of doAnyPendingUIRendering(). [task]
+/// Run by the app's "pending UI" job (`deluge::app::register_pending_ui_job`). [task]
 void drain_notifications();

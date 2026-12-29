@@ -9,6 +9,7 @@
 /// transport. A frame's model adds the view (which root, which UI, the animation under way), the tick squares the
 /// view last sent beside the frame, and the LEDs.
 
+#include "app/entry.h"
 #include "base/error.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -110,10 +111,6 @@ import deluge.ui.gfx.color;
 
 /// @brief The input a new audio track takes, which the last input chosen sets (`model/song/song.cpp`, no header).
 extern AudioInputChannel defaultAudioOutputInputChannel;
-
-/// @brief The graphics routine's OLED step: the UIs' screens drawn into the panel when one asked (`gui/ui/ui.cpp`, no
-///        header).
-void doAnyPendingOLEDRendering();
 
 namespace deluge::ui::test::arranger {
 
@@ -648,8 +645,8 @@ public:
 			if (deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kArranger)) {
 				// A slide ends at once, so a frame reads the settled view.
 				deluge::ui::scenes::arranger::arranger_scene().finish_slides();
-				// The graphics routine's whole-screen render, which the view's root hears of.
-				::doAnyPendingOLEDRendering();
+				// The pending-UI job's whole-screen redraw, which the root view hears of.
+				deluge::app::tell_screen_redraw();
 				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
 			}
 		}
