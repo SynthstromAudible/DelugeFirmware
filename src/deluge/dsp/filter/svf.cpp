@@ -27,9 +27,9 @@ namespace deluge::dsp::filter {
 //   band = tanh((1 - k * k - k * q) * band + k * (u - low)), with the low from before
 // With the high in the output that would take more multiplies than it saves waiting, so that goes straight down.
 struct SVFilter::Coeffs {
-	// The band's kept as the tanh table gives it, 32 times too loud, and the sum that goes into the tanh at half
+	// The band's kept as the tanh table gives it, 32 times too loud, and the sum that goes into the tanh at a 32nd
 	static constexpr float kBand = 0x1p32f / 32;
-	static constexpr float kSum = 0x1p32f / 2;
+	static constexpr float kSum = 0x1p32f / 32;
 	// The output's added up at an eighth. It's 1.5 times the average of two steps, to match the ladders
 	static constexpr float kOut = 0x1p32f / 8 * 1.5f;
 
@@ -49,7 +49,7 @@ struct SVFilter::Coeffs {
 		lowFromBand = toFixed(k, kBand);
 		highFromBand = toFixed(-damping, kBand);
 		sumFromHigh = toFixed(k, kSum);
-		sumFromBand = toFixed(1.f - k * (k + damping), kBand / 2);
+		sumFromBand = toFixed(1.f - k * (k + damping), kBand / 32);
 		outFromLow = toFixed(static_cast<float>(f.c_low) * 0x1p-31f, kOut);
 		outFromBand = toFixed(static_cast<float>(f.c_band) * 0x1p-31f, kOut);
 		outFromHigh = toFixed(static_cast<float>(f.c_high) * 0x1p-31f, kOut);
@@ -62,30 +62,56 @@ struct SVFilter::Channel {
 	static constexpr bool kHasHigh = kOutput != Output::LOW && kOutput != Output::LOW_AND_BAND;
 	q31_t low;
 	q31_t band;
+	q31_t u = 0;
+	q31_t high = 0;
+	q31_t sum = 0;
+	TanhFromLines<> saturated{};
+	q31_t firstLow = 0;
+	q31_t firstBand = 0;
+	q31_t firstHigh = 0;
 
-	[[gnu::always_inline]] q31_t run(q31_t input, const Coeffs& c) {
-		const q31_t u = multiply_32x32_rshift32(input, c.input);
-		q31_t high = 0;
-		q31_t sum;
-		auto step = [&]() [[gnu::always_inline]] {
-			const q31_t lowBefore = low;
-			low = multiply_accumulate_32x32_rshift32_rounded(low, band, c.lowFromBand);
-			if constexpr (kHasHigh) {
+	/// The five parts of a step, the first of which can go before the last of the one before. In stereo, each part's
+	/// done on both channels before the next one
+	template <int kPart>
+	[[gnu::always_inline]] void step(const Coeffs& c, const int32_t* lines) {
+		if constexpr (kPart == 3) {
+			// Less the 1 that the lines add: the band goes round and round through here, so with the cutoff near 0 that
+			// would build up to an offset
+			saturated = {lines, sum - 1};
+		}
+		else if constexpr (kPart == 4) {
+			band = saturated;
+		}
+		else if constexpr (kHasHigh) {
+			if constexpr (kPart == 0) {
+				low = multiply_accumulate_32x32_rshift32_rounded(low, band, c.lowFromBand);
+			}
+			else if constexpr (kPart == 1) {
 				high = multiply_accumulate_32x32_rshift32_rounded(u - low, band, c.highFromBand);
-				sum = multiply_accumulate_32x32_rshift32_rounded(band >> 6, high, c.sumFromHigh);
 			}
 			else {
-				sum = multiply_32x32_rshift32_rounded(u - lowBefore, c.sumFromHigh);
+				sum = multiply_accumulate_32x32_rshift32_rounded(band >> 10, high, c.sumFromHigh);
+			}
+		}
+		else {
+			if constexpr (kPart == 0) {
+				sum = multiply_32x32_rshift32_rounded(u - low, c.sumFromHigh);
+			}
+			else if constexpr (kPart == 1) {
 				sum = multiply_accumulate_32x32_rshift32_rounded(sum, band, c.sumFromBand);
 			}
-			band = tanhShifted<3 + 1>(sum);
-		};
-		step();
-		const q31_t firstLow = low;
-		const q31_t firstHigh = high;
-		const q31_t firstBand = band;
-		step();
-
+			else {
+				low = multiply_accumulate_32x32_rshift32_rounded(low, band, c.lowFromBand);
+			}
+		}
+	}
+	[[gnu::always_inline]] void start(q31_t input, const Coeffs& c) { u = multiply_32x32_rshift32(input, c.input); }
+	[[gnu::always_inline]] void between() {
+		firstLow = low;
+		firstHigh = high;
+		firstBand = band;
+	}
+	[[gnu::always_inline]] q31_t output(const Coeffs& c) const {
 		q31_t out;
 		if constexpr (kHasHigh) {
 			out = multiply_32x32_rshift32_rounded(firstHigh + high, c.outFromHigh);
@@ -98,7 +124,7 @@ struct SVFilter::Channel {
 		}
 		if constexpr (kOutput == Output::LOW_AND_BAND || kOutput == Output::HIGH_AND_BAND) {
 			// The second band goes out as it was before its tanh
-			out = multiply_accumulate_32x32_rshift32_rounded(out, (firstBand >> 5) + (sum << 1), c.outFromBand);
+			out = multiply_accumulate_32x32_rshift32_rounded(out, (firstBand >> 5) + (sum << 5), c.outFromBand);
 		}
 		return out << 3;
 	}
@@ -136,21 +162,68 @@ struct SVFilter::Channel {
 }
 
 template <SVFilter::Output kOutput, bool kStereo>
-void SVFilter::render(q31_t* sample, q31_t* end, int32_t increment, const Coeffs& coeffs) {
+[[gnu::noinline, FILTER_NO_REORDER]] void SVFilter::render(q31_t* sample, q31_t* end, int32_t increment,
+                                                           const Coeffs& coeffs) {
 	const Coeffs c = coeffs; // A copy, as storing a sample could otherwise be changing it
+	const int32_t* const lines = tanhLines();
 	Channel<kOutput> left{l.low, l.band};
-	if constexpr (kStereo) {
-		Channel<kOutput> right{r.low, r.band};
-		for (; sample < end; sample += 2) {
-			sample[0] = left.run(sample[0], c);
-			sample[1] = right.run(sample[1], c);
+	Channel<kOutput> right{r.low, r.band};
+	auto both = [&](auto part) __attribute__((always_inline)) {
+		part(left);
+		if constexpr (kStereo) {
+			part(right);
 		}
-		r = {right.low, right.band};
+	};
+	auto run = [&]<int... kParts>() __attribute__((always_inline)) {
+		(both([&](auto& channel) __attribute__((always_inline)) { channel.template step<kParts>(c, lines); }), ...);
+	};
+	auto start = [&](const q31_t* from) __attribute__((always_inline)) {
+		left.start(from[0], c);
+		if constexpr (kStereo) {
+			right.start(from[1], c);
+		}
+	};
+	/// Both steps of a sample, the first part of the first having been done, and the first part of the next one's
+	auto runSample = [&]<bool kLast>() __attribute__((always_inline)) {
+		constexpr bool kHasHigh = Channel<kOutput>::kHasHigh;
+		run.template operator()<1, 2, 3>();
+		if constexpr (kHasHigh) {
+			run.template operator()<4>();
+			both([](auto& channel) __attribute__((always_inline)) { channel.between(); });
+			run.template operator()<0, 1, 2, 3>();
+		}
+		else {
+			// The second step's first part doesn't need the first one's band
+			both([](auto& channel) __attribute__((always_inline)) { channel.firstLow = channel.low; });
+			run.template operator()<0, 4>();
+			both([](auto& channel) __attribute__((always_inline)) { channel.firstBand = channel.band; });
+			run.template operator()<1, 2, 3>();
+		}
+		if constexpr (!kLast) {
+			start(sample + increment);
+		}
+		run.template operator()<4>();
+		const q31_t onLeft = left.output(c);
+		const q31_t onRight = kStereo ? right.output(c) : 0;
+		if constexpr (!kLast) {
+			run.template operator()<0>();
+		}
+		sample[0] = onLeft;
+		if constexpr (kStereo) {
+			sample[1] = onRight;
+		}
+	};
+	if (sample >= end) {
+		return;
 	}
-	else {
-		for (; sample < end; sample += increment) {
-			*sample = left.run(*sample, c);
-		}
+	start(sample);
+	run.template operator()<0>();
+	for (; sample + increment < end; sample += increment) {
+		runSample.template operator()<false>();
+	}
+	runSample.template operator()<true>();
+	if constexpr (kStereo) {
+		r = {right.low, right.band};
 	}
 	l = {left.low, left.band};
 }

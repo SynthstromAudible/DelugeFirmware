@@ -85,14 +85,14 @@ void HpLadderFilter::settle(::StereoSample offset, ::StereoSample output) {
 /// The antialiased tanh starts from what the last sample was going into it. Without saturation that's what came out,
 /// before the normalization
 void HpLadderFilter::rememberOutput(HPLadderState& state, q31_t output) const {
-	const float a = static_cast<float>(output) * 0x1p25f / static_cast<float>(hpfDivideByProcessedResonance);
-	state.hpfLastWorkingValue = (uint32_t)lshiftAndSaturate<2>(static_cast<q31_t>(a)) + 2147483648u;
+	const float a = static_cast<float>(output) * 0x1p18f / static_cast<float>(hpfDivideByProcessedResonance);
+	state.hpfLastWorkingValue = signed_saturate<24>(static_cast<q31_t>(a));
 }
 
 // How doFilter() and doFilterStereo() run the ladder. See the notes in lpladder.cpp, which does the same:
 //  - Up to a resonance of about 19 of 50 nothing saturates, so FourStep works out four samples at once.
 //  - Above it, renderSaturated() works out what the last two stages will feed back next sample while they run.
-//  - With FM (morph) the cutoff moves every sample, which rules out both, so doFMSample() goes straight down.
+//  - With FM (morph) the cutoff moves every sample, which rules out both, so renderFM() goes straight down.
 //
 // In what follows `a` is the ladder's middle, what goes into the last two stages:
 //   first = input - lowpass(input),  a = saturate(drive * (first + fed back)),  output = a * normalization
@@ -188,102 +188,91 @@ template <bool kStereo>
 	}
 }
 
-/// One channel of the ladder without FM
+/// The way from the sum of the first stage's output and what's fed back to `a`
+/// @tparam kSaturation 0 for none (which without FM only a buffer too short for renderLinear() has), 1 for a tanh, 2
+/// for an antialiased one
 template <int kSaturation>
-struct HpLadderFilter::Saturated {
-	struct Weights {
-		static constexpr float kSum = 0x1p32f / 16; // The sum that makes a is added up at a 16th
-		q31_t moves;
-		q31_t in;
-		// What the last two stages feed back, now and next sample
-		q31_t hpf3;
-		q31_t lpf1;
-		q31_t next;
-		q31_t nextHPF3;
-		q31_t nextLPF1;
-		q31_t normalize;
+struct HpLadderFilter::Saturation {
+	// The sum's added up at the tanh's scale. The antialiased one is twice as loud, and takes twice as much
+	static constexpr int32_t kDown = kSaturation == 2 ? 7 : 6;
+	static constexpr float kSum = 0x1p32f / (1 << kDown);
+	q31_t last;
 
-		explicit Weights(const HpLadderFilter& f) {
-			const float m = static_cast<float>(std::max(f.fc, (q31_t)0)) * 0x1p-31f;
-			const float keep = 1.f - m;
-			const float held = 1.f - 2 * m;
-			const float drive = f.driveGain();
-			const float fromHPF3 = drive * f.hpf3Gain();
-			const float fromLPF1 = drive * f.lpf1Gain();
-			moves = toFixed(m, 0x1p31f);
-			in = toFixed(drive, kSum);
-			hpf3 = toFixed(fromHPF3, kSum);
-			lpf1 = toFixed(fromLPF1, kSum);
-			next = toFixed(2 * m * (fromHPF3 + keep * fromLPF1), kSum);
-			nextHPF3 = toFixed(held * fromHPF3 - 2 * m * keep * fromLPF1, kSum);
-			nextLPF1 = toFixed(held * fromLPF1, kSum);
-			normalize = f.hpfDivideByProcessedResonance;
-		}
-	};
-
-	q31_t hpf1;
-	q31_t hpf3;
-	q31_t lpf1;
-	uint32_t lastWorkingValue;
-	q31_t fedBack;
-	q31_t sum = 0;
-
-	[[gnu::always_inline]] Saturated(const HPLadderState& state, const Weights& w)
-	    : hpf1(state.hpfHPF1.memory), hpf3(state.hpfHPF3.memory), lpf1(state.hpfLPF1.memory),
-	      lastWorkingValue(state.hpfLastWorkingValue),
-	      fedBack(multiply_accumulate_32x32_rshift32_rounded(multiply_32x32_rshift32_rounded(hpf3, w.hpf3), lpf1,
-	                                                         w.lpf1)) {}
-
-	/// What goes into the last two stages
-	[[gnu::always_inline]] q31_t middle(q31_t input, const Weights& w) {
-		const q31_t first = input - runStage(hpf1, input, w.moves);
-		sum = multiply_accumulate_32x32_rshift32_rounded(fedBack, first, w.in);
+	[[gnu::always_inline]] explicit Saturation(const HPLadderState& state) : last(state.hpfLastWorkingValue) {}
+	[[gnu::always_inline]] q31_t operator()(const int32_t* lines, q31_t sum) {
 		if constexpr (kSaturation == 2) {
-			return tanhAntialiased<4>(sum, lastWorkingValue);
+			return AntialiasedTanhFromLines{lines, sum, last}.half() >> 2;
 		}
-		return kSaturation == 1 ? tanhShifted<4 + 2>(sum) >> 4 : sum << 4;
+		last = sum;
+		return kSaturation == 1 ? TanhFromLines<>{lines, sum} >> 4 : signed_saturate<32 - kDown>(sum) << kDown;
 	}
-	/// Has to come before both the last two stages' run on the same `a` and the next sample's middle()
-	[[gnu::always_inline]] void feedBack(q31_t a, const Weights& w) {
-		fedBack = multiply_accumulate_32x32_rshift32_rounded(multiply_32x32_rshift32_rounded(hpf3, w.nextHPF3), lpf1,
-		                                                     w.nextLPF1);
-		fedBack = multiply_accumulate_32x32_rshift32_rounded(fedBack, a, w.next);
-	}
-	[[gnu::always_inline]] q31_t lastStages(q31_t a, const Weights& w) {
-		runStage(lpf1, a - runStage(hpf3, a, w.moves), w.moves);
-		return multiply_32x32_rshift32_rounded(a, w.normalize) << 7;
-	}
-
+	/// At the antialiased tanh's scale, whichever it was
 	[[gnu::always_inline]] void finish(HPLadderState& state) const {
-		state.hpfHPF1.memory = hpf1;
-		state.hpfHPF3.memory = hpf3;
-		state.hpfLPF1.memory = lpf1;
-		state.hpfLastWorkingValue =
-		    kSaturation == 2 ? lastWorkingValue : (uint32_t)lshiftAndSaturate<4 + 2>(sum) + 2147483648u;
+		state.hpfLastWorkingValue = kSaturation == 2 ? last : signed_saturate<24>(last >> 1);
 	}
 };
 
-/// @tparam kSaturation 0 for none (which only a buffer too short for renderLinear() has here), 1 for a tanh, 2 for an
-/// antialiased one
+/// The ladder without FM, in the order it runs in (FILTER_NO_REORDER): one sample's last two stages next to the next
+/// one's first stage and tanh. The stages' outputs and states are at half scale (halvingStage())
 template <int kSaturation, bool kStereo>
-[[gnu::always_inline]] inline void HpLadderFilter::renderSaturated(q31_t* sample, size_t numFrames) {
-	using Channel = Saturated<kSaturation>;
-	const typename Channel::Weights weights{*this};
+[[gnu::noinline, FILTER_NO_REORDER]] void HpLadderFilter::renderSaturated(q31_t* sample, size_t numFrames) {
+	constexpr auto multiply = multiply_32x32_rshift32_rounded;
+	constexpr auto accumulate = multiply_accumulate_32x32_rshift32_rounded;
 	constexpr size_t kIncrement = kStereo ? 2 : 1;
-	auto renderChannel = [&](q31_t* start, HPLadderState& state) [[gnu::always_inline]] {
-		const typename Channel::Weights w = weights;
-		Channel channel{state, w};
-		q31_t* const last = start + (numFrames - 1) * kIncrement;
-		q31_t a = channel.middle(*start, w);
-		for (; start != last; start += kIncrement) {
-			// One sample's last stages run next to the next one's tanh
-			channel.feedBack(a, w);
-			q31_t nextA = channel.middle(start[kIncrement], w);
-			*start = channel.lastStages(a, w);
-			a = nextA;
+	constexpr float kSum = Saturation<kSaturation>::kSum;
+
+	const float m = static_cast<float>(std::max(fc, (q31_t)0)) * 0x1p-31f;
+	const float keep = 1.f - m;
+	const float held = 1.f - 2 * m;
+	const float drive = driveGain();
+	const float fromHPF3 = drive * hpf3Gain();
+	const float fromLPF1 = drive * lpf1Gain();
+	const q31_t moves = toFixed(m, 0x1p31f);
+	const q31_t in = toFixed(drive, kSum);
+	// What the last two stages feed back next sample
+	const q31_t next = toFixed(2 * m * (fromHPF3 + keep * fromLPF1), kSum);
+	const q31_t nextHPF3 = toFixed(held * fromHPF3 - 2 * m * keep * fromLPF1, kSum * 2);
+	const q31_t nextLPF1 = toFixed(held * fromLPF1, kSum * 2);
+	const q31_t normalize = hpfDivideByProcessedResonance;
+	const int32_t* const lines = tanhLines();
+
+	auto renderChannel = [&](q31_t* sample, HPLadderState& state) __attribute__((always_inline)) {
+		q31_t hpf1 = state.hpfHPF1.memory >> 1;
+		q31_t hpf3 = state.hpfHPF3.memory >> 1;
+		q31_t lpf1 = state.hpfLPF1.memory >> 1;
+		Saturation<kSaturation> saturate{state};
+
+		auto firstStage = [&](q31_t input) __attribute__((always_inline)) {
+			const q31_t low = halvingStage(hpf1, input, moves);
+			hpf1 = halvingStageNext(hpf1, low);
+			return input - (low << 1);
+		};
+
+		q31_t fedBack = multiply(hpf3, toFixed(fromHPF3, kSum * 2));
+		fedBack = accumulate(fedBack, lpf1, toFixed(fromLPF1, kSum * 2));
+		q31_t a = saturate(lines, accumulate(fedBack, firstStage(*sample), in));
+		for (q31_t* const last = sample + (numFrames - 1) * kIncrement; sample != last; sample += kIncrement) {
+			const q31_t input = sample[kIncrement];
+			fedBack = multiply(hpf3, nextHPF3);
+			const q31_t third = halvingStage(hpf3, a, moves);
+			fedBack = accumulate(fedBack, lpf1, nextLPF1);
+			const q31_t first = firstStage(input);
+			fedBack = accumulate(fedBack, a, next);
+			const q31_t fourth = halvingStage(lpf1, a - (third << 1), moves);
+			hpf3 = halvingStageNext(hpf3, third);
+			const q31_t sum = accumulate(fedBack, first, in);
+			const q31_t out = multiply(a, normalize);
+			lpf1 = halvingStageNext(lpf1, fourth);
+			a = saturate(lines, sum);
+			*sample = out << 7;
 		}
-		*start = channel.lastStages(a, w);
-		channel.finish(state);
+		const q31_t third = halvingStage(hpf3, a, moves);
+		const q31_t fourth = halvingStage(lpf1, a - (third << 1), moves);
+		*sample = multiply(a, normalize) << 7;
+		state.hpfHPF1.memory = hpf1 << 1;
+		state.hpfHPF3.memory = halvingStageNext(hpf3, third) << 1;
+		state.hpfLPF1.memory = halvingStageNext(lpf1, fourth) << 1;
+		saturate.finish(state);
 	};
 	renderChannel(sample, l);
 	if constexpr (kStereo) {
@@ -291,64 +280,93 @@ template <int kSaturation, bool kStereo>
 	}
 }
 
-template <int kSaturation, bool kStereo>
-[[gnu::always_inline]] inline void HpLadderFilter::renderFM(q31_t* sample, size_t numFrames) {
-	// Local copies, as storing a sample could otherwise be changing any of the members
-	const Coeffs c = getCoeffs();
-	HPLadderState left = l;
-	q31_t* const end = sample + numFrames * (kStereo ? 2 : 1);
-	if constexpr (kStereo) {
-		HPLadderState right = r;
-		for (; sample != end; sample += 2) {
-			sample[0] = doFMSample<kSaturation>(sample[0], left, c);
-			sample[1] = doFMSample<kSaturation>(sample[1], right, c);
-		}
-		r = right;
-	}
-	else {
-		for (; sample != end; sample++) {
-			*sample = doFMSample<kSaturation>(*sample, left, c);
-		}
-	}
-	l = left;
-}
-
 template <int kSaturation>
-[[gnu::always_inline]] inline q31_t HpLadderFilter::doFMSample(q31_t input, HPLadderState& state, const Coeffs& c) {
-	// The FM can't take the cutoff below 0. A negative cutoff makes the one-pole stages unstable and they grow away
-	// from their input instead of following it. With the frequency knob low there's too little positive cutoff in the
-	// rest of the cycle to bring them back, and the output runs off to a large negative offset which clips everything
-	// after it.
-	q31_t constexpr lower_limit = 0;
-	q31_t temp_fc = std::max(multiply_accumulate_32x32_rshift32_rounded(c.fc, input << 4, c.morph), lower_limit);
-
-	q31_t firstHPFOutput = input - state.hpfHPF1.doFilter(input, temp_fc);
-
-	q31_t feedbacksValue =
-	    state.hpfHPF3.getFeedbackOutput(c.hpfHPF3Feedback) + state.hpfLPF1.getFeedbackOutput(c.hpfLPF1Feedback);
-
-	q31_t a = lshiftAndSaturate<4 + 1>(
-	    multiply_32x32_rshift32_rounded(c.divideByTotalMoveability, firstHPFOutput + feedbacksValue));
-
-	// Only saturate / anti-alias if lots of resonance
-	if constexpr (kSaturation == 2) {
-		a = tanhAntialiased<0>(a, state.hpfLastWorkingValue);
+struct HpLadderFilter::FMWeights {
+	q31_t fc;
+	q31_t morph;
+	q31_t in;
+	q31_t hpf3;
+	q31_t lpf1;
+	q31_t normalize;
+	explicit FMWeights(const HpLadderFilter& f) {
+		constexpr float kSum = Saturation<kSaturation>::kSum;
+		fc = f.fc;
+		morph = f.morph_;
+		in = toFixed(f.driveGain(), kSum);
+		hpf3 = toFixed(f.driveGain() * f.hpf3Gain(), kSum * 2);
+		lpf1 = toFixed(f.driveGain() * f.lpf1Gain(), kSum * 2);
+		normalize = f.hpfDivideByProcessedResonance;
 	}
-	else {
-		state.hpfLastWorkingValue = (uint32_t)lshiftAndSaturate<2>(a) + 2147483648u;
-		if constexpr (kSaturation == 1) {
-			a = tanhShifted<2>(a) >> 4;
+};
+
+/// One channel with FM. As in renderSaturated(), its stages are at half scale
+template <int kSaturation>
+struct HpLadderFilter::FMChannel {
+	Saturation<kSaturation> saturate;
+	q31_t hpf1;
+	q31_t hpf3;
+	q31_t lpf1;
+	q31_t dc;
+
+	[[gnu::always_inline]] explicit FMChannel(const HPLadderState& state)
+	    : saturate(state), hpf1(state.hpfHPF1.memory >> 1), hpf3(state.hpfHPF3.memory >> 1),
+	      lpf1(state.hpfLPF1.memory >> 1), dc(state.dcBlocker.memory >> 1) {}
+
+	[[gnu::always_inline]] q31_t run(q31_t input, const FMWeights<kSaturation>& w, const int32_t* lines) {
+		constexpr auto multiply = multiply_32x32_rshift32_rounded;
+		constexpr auto accumulate = multiply_accumulate_32x32_rshift32_rounded;
+		// The FM can't take the cutoff below 0. A negative cutoff makes the one-pole stages unstable and they grow
+		// away from their input instead of following it. With the frequency knob low there's too little positive
+		// cutoff in the rest of the cycle to bring them back, and the output runs off to a large negative offset
+		// which clips everything after it.
+		const q31_t moves = std::max(accumulate(w.fc, input << 4, w.morph), q31_t{0});
+		q31_t sum = multiply(hpf3, w.hpf3);
+		const q31_t first = halvingStage(hpf1, input, moves);
+		sum = accumulate(sum, lpf1, w.lpf1);
+		sum = accumulate(sum, input - (first << 1), w.in);
+		hpf1 = halvingStageNext(hpf1, first);
+		const q31_t a = saturate(lines, sum);
+		const q31_t third = halvingStage(hpf3, a, moves);
+		q31_t out = multiply(a, w.normalize);
+		hpf3 = halvingStageNext(hpf3, third);
+		const q31_t fourth = halvingStage(lpf1, a - (third << 1), moves);
+		out <<= 7;
+		lpf1 = halvingStageNext(lpf1, fourth);
+		// The FM opens the cutoff on one half of the wave only, so the stages follow that half's peaks and the
+		// output sits off centre by about as much. Take that out with a fixed highpass well below the audible
+		// range.
+		q31_t constexpr dc_blocker_fc = 1530000; // tan(pi * 10Hz / 44100Hz), q31
+		const q31_t offset = halvingStage(dc, out, dc_blocker_fc);
+		dc = halvingStageNext(dc, offset);
+		return out - (offset << 1);
+	}
+
+	[[gnu::always_inline]] void finish(HPLadderState& state) const {
+		saturate.finish(state);
+		state.hpfHPF1.memory = hpf1 << 1;
+		state.hpfHPF3.memory = hpf3 << 1;
+		state.hpfLPF1.memory = lpf1 << 1;
+		state.dcBlocker.memory = dc << 1;
+	}
+};
+
+template <int kSaturation, bool kStereo>
+[[gnu::noinline, FILTER_NO_REORDER]] void HpLadderFilter::renderFM(q31_t* sample, size_t numFrames) {
+	// Local copies, as storing a sample could otherwise be changing any of the members
+	const FMWeights<kSaturation> weights{*this};
+	const int32_t* const lines = tanhLines();
+	constexpr size_t kIncrement = kStereo ? 2 : 1;
+	// One side after the other, as there aren't the registers for both
+	auto renderChannel = [&](q31_t* sample, HPLadderState& state) __attribute__((always_inline)) {
+		FMChannel<kSaturation> channel{state};
+		for (q31_t* const end = sample + numFrames * kIncrement; sample != end; sample += kIncrement) {
+			*sample = channel.run(*sample, weights, lines);
 		}
+		channel.finish(state);
+	};
+	renderChannel(sample, l);
+	if constexpr (kStereo) {
+		renderChannel(sample + 1, r);
 	}
-
-	state.hpfLPF1.doFilter(a - state.hpfHPF3.doFilter(a, temp_fc), temp_fc);
-
-	// Normalization
-	a = multiply_32x32_rshift32_rounded(a, c.hpfDivideByProcessedResonance) << (8 - 1);
-
-	// The FM opens the cutoff on one half of the wave only, so the stages follow that half's peaks and the output sits
-	// off centre by about as much. Take that out with a fixed highpass well below the audible range.
-	q31_t constexpr dc_blocker_fc = 1530000; // tan(pi * 10Hz / 44100Hz), q31
-	return a - state.dcBlocker.doFilter(a, dc_blocker_fc);
 }
 } // namespace deluge::dsp::filter

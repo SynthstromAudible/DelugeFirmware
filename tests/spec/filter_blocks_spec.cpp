@@ -110,24 +110,41 @@ describe filter_blocks("the filters' building blocks", $ {
 		expect(worstError<4>(2)).to_be_less_than(1e-5);
 	});
 
-	it("has short tanhs the same as getTanHUnknown()", _ {
-		int32_t different = 0;
-		for (q31_t x : noise(20000)) {
-			different += (tanhShifted<2>(x << 3) >> 4) != getTanHUnknown(x << 3, 2);
-			different += (tanhShifted<3>(x) >> 5) != getTanHUnknown(x, 3);
-			different += (tanhShifted<10>(x >> 6) >> 12) != getTanHUnknown(x >> 6, 10);
-		}
-		expect(different).to_equal(0);
-	});
-	it("has a short getTanHAntialiased(), the same, to rounding", _ {
-		uint32_t last = 2147483648u;
-		uint32_t lastOld = last;
+	it("has a tanh from lines that's getTanHUnknown(), to rounding", _ {
+		const int32_t* const lines = tanhLines();
 		int32_t worst = 0;
 		for (q31_t x : noise(20000)) {
-			worst = std::max(worst, std::abs(tanhAntialiased<0>(x << 2, last) - getTanHAntialiased(x << 2, &lastOld, 1)));
+			// Once most of the way across, and once saturating most of the time
+			worst = std::max(worst, std::abs((TanhFromLines<>{lines, x >> 6} >> 2) - getTanHUnknown(x << 2, 0)));
+			worst = std::max(worst, std::abs((TanhFromLines<2>{lines, x >> 6} >> 4) - getTanHUnknown(x << 2, 2)));
+			worst = std::max(worst, std::abs((TanhFromLines<-3>{lines, x >> 3} >> 2) - getTanHUnknown(x << 2, 0)));
 		}
-		expect(last).to_equal(lastOld);
-		expect(worst).to_be_less_than(1 << 13); // Of 2^28
+		expect(worst).to_be_less_than(1 << 14); // Of 2^29
+	});
+	it("saturates at the ends of the lines", _ {
+		const int32_t* const lines = tanhLines();
+		expect(static_cast<q31_t>(TanhFromLines<>{lines, 2147483647})).to_equal(32767 * 65536);
+		expect(static_cast<q31_t>(TanhFromLines<>{lines, -2147483647 - 1})).to_equal(-32767 * 65536);
+		expect(static_cast<q31_t>(TanhFromLines<>{lines, 0})).to_be_less_than(2048);
+	});
+	it("averages the tanh over the way from the last input", _ {
+		const int32_t* const lines = tanhLines();
+		// The mean of tanh(4x) is the difference of log(cosh(4x)) / 4 over the way. These are up to a quarter of full scale
+		// apart, which is where it's meant to be close
+		q31_t last = 0;
+		double worst = 0;
+		for (q31_t x : noise(20000)) {
+			const double from = last / 8388608.0;
+			const q31_t input = std::clamp(last + (x >> 7), -8388608, 8388607);
+			const double to = input / 8388608.0;
+			const double average = AntialiasedTanhFromLines{lines, input, last}.half() / 1073741824.0;
+			expect(last).to_equal(input);
+			if (std::abs(to - from) > 1e-3) {
+				const double mean = (std::log(std::cosh(4 * to)) - std::log(std::cosh(4 * from))) / (4 * (to - from));
+				worst = std::max(worst, std::abs(average - mean));
+			}
+		}
+		expect(worst).to_be_less_than(0.02);
 	});
 });
 // clang-format on

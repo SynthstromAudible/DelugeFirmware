@@ -54,37 +54,27 @@ private:
 		BasicFilterComponent hpfLPF1;
 		BasicFilterComponent hpfHPF3;
 		BasicFilterComponent dcBlocker; // only run with FM (morph)
-		uint32_t hpfLastWorkingValue;
+		/// What last went into the antialiased tanh, at its scale (AntialiasedTanhFromLines)
+		q31_t hpfLastWorkingValue = 0;
 		void reset() {
 			hpfHPF1.reset();
 			hpfLPF1.reset();
 			hpfHPF3.reset();
 			dcBlocker.reset();
+			hpfLastWorkingValue = 0;
 		}
 	};
-	// Per-buffer copy of the coefficients. The loops work on locals so stores to the q31_t sample buffer can't force
-	// the compiler to reload the q31_t members and store the state back every sample.
-	struct Coeffs {
-		q31_t fc;
-		q31_t morph;
-		q31_t hpfHPF3Feedback;
-		q31_t hpfLPF1Feedback;
-		q31_t divideByTotalMoveability;
-		q31_t hpfDivideByProcessedResonance;
-	};
-	[[gnu::always_inline]] Coeffs getCoeffs() const {
-		return Coeffs{
-		    fc, morph_, hpfHPF3Feedback, hpfLPF1Feedback, divideByTotalMoveability, hpfDivideByProcessedResonance};
-	}
 	// kSaturation: 0 none, 1 tanh, 2 antialiased tanh, going by hpfProcessedResonance
 	template <int kSaturation>
-	[[gnu::always_inline]] static inline q31_t doFMSample(q31_t input, HPLadderState& state, const Coeffs& c);
+	struct Saturation;
+	template <int kSaturation>
+	struct FMWeights;
+	template <int kSaturation>
+	struct FMChannel;
 	template <bool kStereo>
 	void render(q31_t* sample, size_t numFrames);
 	template <bool kStereo>
 	void renderLinear(q31_t* sample, size_t numFrames);
-	template <int kSaturation>
-	struct Saturated;
 	template <int kSaturation, bool kStereo>
 	void renderSaturated(q31_t* sample, size_t numFrames);
 	template <int kSaturation, bool kStereo>
