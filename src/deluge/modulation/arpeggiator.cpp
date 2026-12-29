@@ -858,11 +858,13 @@ void ArpeggiatorForDrum::switchNoteOn(ArpeggiatorSettings* settings, ArpReturnIn
 			note = noteForDrum;
 		}
 		else if (shouldPlayRandomStep) {
-			// Random step
-			note = noteForDrum
-			       + chordTypeSemitoneOffsets[settings->chordTypeIndex]
-			                                 [(getRandom255() % numActiveNotes) % MAX_CHORD_NOTES]
-			       + (int16_t)(getRandom255() % settings->numOctaves) * 12;
+			// Random step. Its chord note is drawn before its octave, in statements of their own: drawn within one
+			// expression, which comes first would be the compiler's choice
+			const uint8_t chordNoteDraw = getRandom255();
+			const uint8_t octaveDraw = getRandom255();
+			const int16_t chordNote =
+			    chordTypeSemitoneOffsets[settings->chordTypeIndex][(chordNoteDraw % numActiveNotes) % MAX_CHORD_NOTES];
+			note = noteForDrum + chordNote + (int16_t)(octaveDraw % settings->numOctaves) * 12;
 		}
 		else {
 			// Normal pattern step
