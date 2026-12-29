@@ -486,7 +486,7 @@ constexpr std::array<LFOParams, LFO_COUNT> kLFOParams{{
 } // namespace
 
 PLACE_SDRAM_TEXT std::array<double, LFO_COUNT> Sound::legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
-                                                                         uint32_t tickInverse) {
+                                                                         uint32_t tickInverse) const {
 	std::array<double, LFO_COUNT> scales{};
 	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
 		if ((legacyWarbles & (1 << lfo)) == 0) {
@@ -507,7 +507,8 @@ PLACE_SDRAM_TEXT std::array<double, LFO_COUNT> Sound::legacyWarbleScales(std::sp
 
 PLACE_SDRAM_TEXT void Sound::convertLegacyWarbles(ParamManager& paramManager, uint32_t tickInverse,
                                                   int32_t effectiveLength) {
-	// All the scales before any scaling, which can move another LFO's rate knob
+	// All the scales before any scaling, which can move another LFO's rate knob. An automated rate counts at its value
+	// when loaded
 	std::array<int32_t, LFO_COUNT> rateKnobs{};
 	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
 		rateKnobs[lfo] = paramManager.getPatchedParamSet()->params[kLFOParams[lfo].rate].getCurrentValue();

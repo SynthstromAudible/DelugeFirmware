@@ -432,7 +432,7 @@ public:
 	/// How much to scale the depths of each LFO's cables by: 1.0 for an LFO not in legacyWarbles
 	/// @param rateKnobs each LFO's rate param, by LFO_ID
 	std::array<double, LFO_COUNT> legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
-	                                                 uint32_t tickInverse);
+	                                                 uint32_t tickInverse) const;
 	/// Scales the depths of the legacyWarbles' cables in one ParamManager, which must not be bound to the preset
 	/// baselines, as those get scaled too. Leaves legacyWarbles set, for this sound's other ParamManagers
 	/// @param effectiveLength the loop length the automation wraps at

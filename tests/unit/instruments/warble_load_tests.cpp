@@ -582,3 +582,25 @@ TEST(WarbleLoadTests, APresetIsScaled) {
 	CHECK_EQUAL(kDepth, presetDepth(*world.synth));
 	CHECK_EQUAL(1 << LFO1_ID, world.synth->legacyWarbles);
 }
+
+// A new song's first clip is in the song, without an output yet, as its preset loads
+// (Song::ensureAtLeastOneSessionClip()).
+TEST(WarbleLoadTests, APresetIsScaledWhileAClipHasNoOutput) {
+	Instruments world;
+	SoundInstrument* preset = addSynthWithoutAClip(world);
+	preset->legacyWarbles = 1 << LFO1_ID;
+	auto* clip = create<InstrumentClip>(world.song);
+	const int32_t index = world.song->sessionClips.getNumElements();
+	CHECK(world.song->sessionClips.insertClipAtIndex(clip, index) == Error::NONE);
+	POINTERS_EQUAL(nullptr, clip->output);
+
+	world.song->resolveLoadedWarbles(preset);
+	ParamManager* backup = world.song->getBackedUpParamManagerPreferablyWithClip(preset, nullptr);
+	CHECK(backup != nullptr);
+	LONGS_EQUAL(scaledDepth(kIncrement30), depth(*backup));
+	CHECK_EQUAL(0, preset->legacyWarbles);
+
+	world.song->sessionClips.deleteAtIndex(index);
+	clip->~InstrumentClip();
+	delugeDealloc(clip);
+}

@@ -4082,18 +4082,23 @@ PLACE_SDRAM_TEXT void visitSounds(Song& song, ModControllableAudio* only, Visit 
 }
 
 /// Calls visit(sound, paramManager, effectiveLength) for every ParamManager of each sound visitSounds() visits which
-/// has old warbles: the backed up ones, each Clip's and each kit row's
+/// has old warbles: the backed up ones, and without only each Clip's and each kit row's
 template <typename Visit>
 PLACE_SDRAM_TEXT void visitLegacyWarbleParams(Song& song, ModControllableAudio* only, Visit const& visit) {
 	auto visitIfLegacy = [&](Sound* sound, ParamManager& paramManager, int32_t effectiveLength) {
-		if (sound != nullptr && sound->legacyWarbles != 0 && (only == nullptr || sound == only)
-		    && paramManager.containsAnyMainParamCollections()) {
+		if (sound != nullptr && sound->legacyWarbles != 0 && paramManager.containsAnyMainParamCollections()) {
 			visit(*sound, paramManager, effectiveLength);
 		}
 	};
 	for (int32_t i = 0; i < song.backedUpParamManagers.getNumElements(); i++) {
 		auto* backedUp = static_cast<BackedUpParamManager*>(song.backedUpParamManagers.getElementAddress(i));
-		visitIfLegacy(backedUp->modControllable->asSound(), backedUp->paramManager, kMaxSequenceLength);
+		if (only == nullptr || backedUp->modControllable == only) {
+			visitIfLegacy(backedUp->modControllable->asSound(), backedUp->paramManager, kMaxSequenceLength);
+		}
+	}
+	// A preset just read has only backed up ones, and the Clip it's for may have no output yet
+	if (only != nullptr) {
+		return;
 	}
 	for (InstrumentClip* clip : InstrumentClips::everywhere(&song)) {
 		if (clip->output->type == OutputType::SYNTH) {
