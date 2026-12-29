@@ -145,8 +145,8 @@ TEST(ParamManagerTests, RepeatedSetupPreservesExpressionAndReleasesOldCollection
 	setupValue(expression, 77);
 	manager.getExpressionParamSetSummary()->whichParamsAreAutomated[0] = 1;
 	CHECK(manager.setupUnpatched() == Error::NONE);
-	// The unpatched set, its resolved values' block and the expression set.
-	CHECK_EQUAL(3, held());
+	// The unpatched set, its resolved values after it, and the expression set.
+	CHECK_EQUAL(2, held());
 	CHECK_EQUAL(1, manager.getExpressionParamSetOffset());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
 	CHECK(manager.setupWithPatching() == Error::NONE);
@@ -229,8 +229,8 @@ TEST(ParamManagerTests, CloneReplacesDestinationMainCollectionsButRetainsExpress
 	CHECK(destination.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
 	POINTERS_EQUAL(expression, destination.getExpressionParamSet());
 	CHECK_EQUAL(55, destination.getUnpatchedParamSet()->params[0].getCurrentValue());
-	// Each manager's unpatched set, its resolved values' block and its expression set.
-	CHECK_EQUAL(6, held());
+	// Each manager's unpatched set, its resolved values after it, and its expression set.
+	CHECK_EQUAL(4, held());
 	CHECK_EQUAL(1, destination.getExpressionParamSetOffset());
 	for (int i = 2; i < PARAM_COLLECTIONS_STORAGE_NUM; ++i) {
 		POINTERS_EQUAL(nullptr, destination.summaries[i].paramCollection);
@@ -320,29 +320,46 @@ TEST(ParamManagerTests, SetupFailurePreservesExistingCollections) {
 	CHECK(manager.setupWithPatching() == Error::INSUFFICIENT_RAM);
 	POINTERS_EQUAL(main, manager.getUnpatchedParamSet());
 	POINTERS_EQUAL(expression, manager.getExpressionParamSet());
-	CHECK_EQUAL(3, held());
+	CHECK_EQUAL(2, held());
 	CHECK_EQUAL(0, freeCount());
 }
 
-// Alone, an unpatched set's resolved render values take a block of their own, keeping the set in the allocator's 1 KB
-// class. A clone gets its own block, before anything else, so failing to get it allocates nothing.
-TEST(ParamManagerTests, AStandaloneUnpatchedSetsCloneHasItsOwnResolvedValues) {
+// A kit's sequencer collection's clip values take a block of their own, keeping its collections in the allocator's 1 KB
+// class. Setting up fails, freeing what it got, without memory for them. A clone gets a copy of them in a block of its
+// own, before anything else, so failing to get it allocates nothing.
+TEST(ParamManagerTests, AKitsSequencerClipValuesTakeABlockOfTheirOwn) {
+	using deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS;
+	ParamManager failed_setup;
+	failAllocationAfter(1);
+	CHECK(failed_setup.setupUnpatchedWithSequencer() == Error::INSUFFICIENT_RAM);
+	CHECK_EQUAL(0, held());
+	CHECK_FALSE(failed_setup.containsAnyMainParamCollections());
+	resetAllocator();
+
 	ParamManager source;
-	CHECK(source.setupUnpatched() == Error::NONE);
-	setupValue(source.getUnpatchedParamSet(), 55);
-	auto* set = source.getUnpatchedParamSet();
-	CHECK_EQUAL(UnpatchedParamSet::kResolvedBytes, set->separateStorageSize());
-	CHECK_EQUAL(sizeof(UnpatchedParamSet), static_cast<size_t>(set->objectSize));
+	CHECK(source.setupUnpatchedWithSequencer() == Error::NONE);
+	CHECK_EQUAL(2, held());
+	SequencerParamSet* sequencer = source.getSequencerParamSet();
+	CHECK_EQUAL(0, source.getUnpatchedParamSet()->separateStorageSize());
+	CHECK_EQUAL(SequencerParamSet::clipValuesBytesFor(SEQUENCER_KIT_NUM_PARAMS), sequencer->separateStorageSize());
+	CHECK(ownsBlock(sequencer->getClipValueStorage(0)));
+	setupValue(sequencer, 55);
+	addNode(sequencer->params[1], 66);
+
 	ParamManager clone;
 	CHECK(clone.cloneParamCollectionsFrom(&source, true, true) == Error::NONE);
-	CHECK_EQUAL(55, clone.getUnpatchedParamSet()->params[0].getCurrentValue());
-	CHECK_EQUAL(4, held());
+	SequencerParamSet* copy = clone.getSequencerParamSet();
+	CHECK(copy->getClipValueStorage(0) != sequencer->getClipValueStorage(0));
+	CHECK(ownsBlock(copy->getClipValueStorage(0)));
+	CHECK_EQUAL(55, copy->getClipValue(0));
+	CHECK_EQUAL(66, firstNodeValue(copy->params[1]));
+	size_t held_with_clone = held();
 	ParamManager failed;
 	size_t attempts = allocationAttempts();
 	failAllocationAfter(0);
 	CHECK(failed.cloneParamCollectionsFrom(&source, true, true) == Error::INSUFFICIENT_RAM);
 	CHECK_EQUAL(attempts + 1, allocationAttempts());
-	CHECK_EQUAL(4, held());
+	CHECK_EQUAL(held_with_clone, held());
 	resetAllocator();
 	CHECK_FALSE(failed.containsAnyMainParamCollections());
 }
