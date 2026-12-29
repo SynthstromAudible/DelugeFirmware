@@ -19,6 +19,7 @@
 
 #include "project/param_automation.h" // DocParamManager
 #include "project/param_store_map.h"
+#include "project/record_store.h"
 #include "project/shared.h"
 
 import std.compat;
@@ -42,23 +43,27 @@ struct ClipParams {
 	[[nodiscard]] const DocParamManager* find(uint32_t id) const { return by_id.find(id); }
 	/// @return The clip's manager, to write (copied first while anything else holds it), or nullptr when the clip has
 	/// none.
-	[[nodiscard]] DocParamManager* writable(uint32_t id) { return by_id.writable(id); }
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] DocParamManager* writable(uint32_t id) {
+		return by_id.writable(id, by_id.installed());
+	}
 	/// @brief As writable() above, the version it replaces noted first by @p by.
 	[[nodiscard]] DocParamManager* writable(uint32_t id, const Noted& by) { return by_id.writable(id, by); }
 	/// @return The clip's manager, to write: an empty one made when the clip has none.
-	[[nodiscard]] DocParamManager& write(uint32_t id) { return *by_id.write(id); }
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] DocParamManager& write(uint32_t id) {
+		return *by_id.write(id, by_id.installed());
+	}
 	/// @brief As write() above, the version it replaces noted first by @p by.
 	[[nodiscard]] DocParamManager& write(uint32_t id, const Noted& by) { return *by_id.write(id, by); }
 	/// @brief The clip's manager becomes @p manager.
-	void put(uint32_t id, DocParamManager manager) {
-		by_id.restore(id, Shared<DocParamManager>::make(std::move(manager)));
+	DELUGE_UNNOTED_ENTRY void put(uint32_t id, DocParamManager manager) {
+		by_id.restore(id, Shared<DocParamManager>::make(std::move(manager)), by_id.installed());
 	}
 	/// @brief As put() above, the version it replaces noted first by @p by.
 	void put(uint32_t id, DocParamManager manager, const Noted& by) {
 		by_id.restore(id, Shared<DocParamManager>::make(std::move(manager)), by);
 	}
 	/// @brief Drop the clip's manager (on clip destruction).
-	void remove(uint32_t id) { by_id.erase(id); }
+	DELUGE_UNNOTED_ENTRY void remove(uint32_t id) { by_id.erase(id, by_id.installed()); }
 	/// @brief As remove() above, the version it replaces noted first by @p by.
 	void remove(uint32_t id, const Noted& by) { by_id.erase(id, by); }
 

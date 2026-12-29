@@ -50,10 +50,12 @@
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
 #include "model/edits/edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/model_stack.h"
 #include "modulation/action/action_type.h"
 #include "modulation/params/param.h"
 #include "plugin/types/param.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/device_settings.h"
 #include "project/lane_write_scope.h"
@@ -217,7 +219,8 @@ struct SectionSlot {
 		return deluge::bridge::sectionCommand(song.project.mappings, index);
 	}
 	void set(const deluge::project::MidiCommand& command) const {
-		deluge::bridge::setSectionCommand(song.project.mappings, index, command);
+		deluge::bridge::setSectionCommand(song.project.mappings, index, command,
+		                                  deluge::edits::sink<deluge::project::MappingRecords>(song.project));
 	}
 	[[nodiscard]] ::LearnedMIDI learned() const { return deluge::bridge::learned_of(record()); }
 	void clear() const { set(deluge::project::MidiCommand{}); }

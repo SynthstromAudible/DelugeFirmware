@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/project_bridge/lane_access.h"
+#include "model/edits/write_recorder.h"
 
 #include "model/edits/midi_cc_model.h"
 #include "model/project_bridge/lane_target.h"
@@ -54,7 +55,7 @@ project::DocAutoParam* write_lane(project::Song& song, const project::ParamAddre
 		return nullptr;
 	}
 	if (address.owner.kind != project::OwnerId::Kind::NOTE_ROW) {
-		if (project::DocAutoParam* lane = song.resolveParam(address)) {
+		if (project::DocAutoParam* lane = song.resolve_param(address, deluge::edits::recorder())) {
 			return lane;
 		}
 	}

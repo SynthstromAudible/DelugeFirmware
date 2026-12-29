@@ -17,6 +17,7 @@
 
 #include "model/project_bridge/baseline_codec.h"
 #include "definitions_cxx.hpp"
+#include "model/edits/write_recorder.h"
 #include "plugin/types/param_naming.h"
 #include "project/baselines.h"
 #include "project/containers.h"
@@ -35,6 +36,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baseline_names.h"
+#include "project/capture_stores.h"
 #include "project/param_address.h"
 #include "project/param_codec.h"
 #include "project/param_encode.h"
@@ -80,7 +82,8 @@ void install(::Song& song, LayeredRead& read, const void* key, std::optional<pro
 	if (found == read.by_holder.end()) {
 		return;
 	}
-	*song.project.baselines.by_owner.write(*owner) = std::move(found->second);
+	*song.project.baselines.by_owner.write(
+	    *owner, deluge::edits::sink<deluge::project::BaselineRecords>(song.project)) = std::move(found->second);
 	read.by_holder.erase(found);
 }
 

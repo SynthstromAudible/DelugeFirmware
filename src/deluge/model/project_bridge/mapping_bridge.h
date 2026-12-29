@@ -252,8 +252,9 @@ void recordLoadedMappings(::Song& song);
 /// @param mappings The song's bindings.
 /// @param section  The section's number.
 /// @param command  The command.
+/// @param by       What notes the table's write.
 void setSectionCommand(deluge::project::MappingTable& mappings, uint8_t section,
-                       const deluge::project::MidiCommand& command);
+                       const deluge::project::MidiCommand& command, const deluge::project::MappingTable::Noted& by);
 
 /// @brief Make the engine field that plays @p target what @p song's table holds for it: a clip's or a kit row's mute
 /// command, a track's or a kit row's input. A section's command and an owner's learned knobs live in the table alone

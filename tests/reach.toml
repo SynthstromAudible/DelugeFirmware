@@ -692,6 +692,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/track_edits.h" = "all"
 "src/deluge/model/edits/version_visit.cpp" = ["recorder-take", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/version_visit.h" = "all"
+"src/deluge/model/edits/write_recorder.h" = "all"
 "src/deluge/model/favourite/favourite_manager.cpp" = "all"
 "src/deluge/model/favourite/favourite_manager.h" = "all"
 "src/deluge/model/favourite/favourites_policy.cpp" = ["audio-load-ab", "favourites-channel", "load-cancel", "pattern-load", "preset-load", "sample-claim", "song-load-channel", "ui-scenes-spec", "ui-scripts"]

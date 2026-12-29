@@ -7,6 +7,7 @@
 ///        to note into; src/project's writers take that explicitly. The slot goes when the engine's writers are
 ///        handed their transaction by their callers.
 
+#include "model/edits/write_recorder.h"
 #include "project/capture_stores.h"
 #include "project/recorder.h"
 
@@ -135,17 +136,6 @@ public:
 	PastShields(PastShields&&) = delete;
 	PastShields& operator=(PastShields&&) = delete;
 };
-
-/// @return What a write made now notes into: the slot's transaction, its shielded stores quieted, under a recorded
-///         write; every store quieted outside one while a transaction is open; nothing on the render tier, or where
-///         no scope is open.
-[[nodiscard]] project::Recorder recorder() noexcept;
-
-/// @return What a write of store @p S to @p model made now notes into (recorder()).
-template <project::capture_store S>
-[[nodiscard]] S::Noted sink(const project::Song& model) noexcept {
-	return recorder().sink<S>(model);
-}
 
 /// @return The slot's transaction, its shields ignored: none outside a recorded write, or on the render tier.
 [[nodiscard]] project::Transaction* recording_past_shields() noexcept;

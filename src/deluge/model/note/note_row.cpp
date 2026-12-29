@@ -34,6 +34,7 @@
 #include "model/edits/record_expression_value.h"
 #include "model/edits/set_param_value.h"
 #include "model/edits/setting_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/instrument/kit.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
@@ -157,7 +158,7 @@ void NoteRow::note_write() const {
 		deluge::note_model_write(deluge::ModelWriteSite::NOTE_ROW);
 		return;
 	}
-	model->note_row(*docNoteRow_);
+	model->note_row(*docNoteRow_, deluge::edits::recorder());
 }
 
 void NoteRow::grow_take_length(int32_t by) {

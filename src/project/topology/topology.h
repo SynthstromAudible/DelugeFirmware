@@ -143,7 +143,7 @@ public:
 	/// @brief The track @p id, to write: copied first while a version of it is held elsewhere.
 	/// @param id A track's id.
 	/// @return The track's writer, or nullopt when the topology has none with that id.
-	[[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id);
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id);
 	/// @brief As write_track() above, the version it replaces noted first by @p by.
 	[[nodiscard]] std::optional<RecordWriter<Track>> write_track(TrackId id, const TrackNoted& by);
 
@@ -152,7 +152,7 @@ public:
 	///        puts every track in place.
 	/// @param id A track's id.
 	/// @param version The version to hold, or none.
-	void restore_track(TrackId id, Shared<Track> version);
+	DELUGE_UNNOTED_ENTRY void restore_track(TrackId id, Shared<Track> version);
 	/// @brief As restore_track() above, the version it replaces noted first by @p by.
 	void restore_track(TrackId id, Shared<Track> version, const TrackNoted& by);
 
@@ -163,7 +163,7 @@ public:
 	/// @brief The order record holds @p version, and the tracks are sorted to it. A track the version omits keeps its
 	///        place among the others, after every track it names.
 	/// @param version The order to hold; every id it names is a track of the topology.
-	void restore_order(Shared<TrackOrder> version);
+	DELUGE_UNNOTED_ENTRY void restore_order(Shared<TrackOrder> version);
 	/// @brief As restore_order() above, the version it replaces noted first by @p by.
 	void restore_order(Shared<TrackOrder> version, const OrderNoted& by);
 
@@ -171,12 +171,14 @@ public:
 	/// @param track The track; no other track of the topology has its id.
 	/// @param place Its index in order; past the end puts it last.
 	/// @return The new track's writer.
-	RecordWriter<Track> add_track(Track track, std::size_t place);
+	DELUGE_UNNOTED_ENTRY RecordWriter<Track> add_track(Track track, std::size_t place);
 	/// @brief As add_track() above, the track noted by @p by and the order by @p order_by.
 	RecordWriter<Track> add_track(Track track, std::size_t place, const TrackNoted& by, const OrderNoted& order_by);
 
 	/// @brief Appends @p track, last in order (add_track(track, track_count())).
-	RecordWriter<Track> add_track(Track track) { return add_track(std::move(track), track_count()); }
+	DELUGE_UNNOTED_ENTRY RecordWriter<Track> add_track(Track track) {
+		return add_track(std::move(track), track_count(), noted_.hook, order_noted_.hook);
+	}
 	/// @brief As add_track(track) above, the track noted by @p by and the order by @p order_by.
 	RecordWriter<Track> add_track(Track track, const TrackNoted& by, const OrderNoted& order_by) {
 		return add_track(std::move(track), track_count(), by, order_by);
@@ -184,7 +186,7 @@ public:
 
 	/// @brief Erases the track @p id and its place in order, noting both; nothing when the topology has no such track.
 	/// @param id A track's id.
-	void remove_track(TrackId id);
+	DELUGE_UNNOTED_ENTRY void remove_track(TrackId id);
 	/// @brief As remove_track() above, the track noted by @p by and the order by @p order_by.
 	void remove_track(TrackId id, const TrackNoted& by, const OrderNoted& order_by);
 
@@ -192,7 +194,7 @@ public:
 	///        track.
 	/// @param id A track's id.
 	/// @param place Its new index in order; past the end puts it last.
-	void move_track(TrackId id, std::size_t place);
+	DELUGE_UNNOTED_ENTRY void move_track(TrackId id, std::size_t place);
 	/// @brief As move_track() above, the order noted by @p order_by.
 	void move_track(TrackId id, std::size_t place, const OrderNoted& order_by);
 

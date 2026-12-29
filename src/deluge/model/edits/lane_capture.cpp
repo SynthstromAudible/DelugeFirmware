@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/edits/lane_capture.h"
+#include "model/edits/write_recorder.h"
 
 #include "model/action/action_logger.h"
 #include "model/edits/reversible_edit.h"
@@ -55,7 +56,7 @@ void LaneCapture::note(const bridge::LaneTarget& lane) {
 		return;
 	}
 	if (const project::DocAutoParam* doc = bridge::doc_of(lane)) {
-		song_.project.note_lane(*address, *doc);
+		song_.project.note_lane(*address, *doc, deluge::edits::recorder());
 	}
 }
 

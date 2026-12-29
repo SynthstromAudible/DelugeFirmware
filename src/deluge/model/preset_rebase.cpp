@@ -19,6 +19,7 @@
 #include "base/error.h"
 #include "model/consequence/consequence.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_tree.h"
 #include "plugin/types/param.h"
 #include "project/backed_params.h"
@@ -35,6 +36,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
+#include "project/capture_stores.h"
 #include "project/owner_key.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
@@ -139,8 +141,10 @@ std::vector<project::OwnerKey> kept_sets(::Song& song, const save::WrittenValues
 
 /// @brief The set of @p model @p key names: a backed set, or a clip's own.
 project::DocParamManager* set_of(project::Song& model, const project::OwnerKey& key) {
-	return key.owner.kind == project::OwnerId::Kind::CLIP ? model.clip_params.writable(key.owner.id)
-	                                                      : model.backed_params.writable(key.owner, key.clip_id);
+	return key.owner.kind == project::OwnerId::Kind::CLIP
+	           ? model.clip_params.writable(key.owner.id, deluge::edits::sink<deluge::project::ClipParamRecords>(model))
+			   : model.backed_params.writable(key.owner, key.clip_id,
+			                                  deluge::edits::sink<deluge::project::BackedParamRecords>(model));
 }
 
 /// @brief What an edit's undo or redo record holds of each kept set takes the set's move (a reset's restore holds the

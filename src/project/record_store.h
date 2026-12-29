@@ -12,6 +12,12 @@
 
 import std.compat;
 
+/// @brief Marks a write entry that notes into the hook its store has installed: the census build sets it to
+///        [[deprecated]] to find each caller left.
+#ifndef DELUGE_UNNOTED_ENTRY
+#define DELUGE_UNNOTED_ENTRY
+#endif
+
 namespace deluge::project {
 
 /// @brief Count a write made outside any lane-write scope, for a record guarded by @p kKind. The param stores
@@ -143,14 +149,14 @@ public:
 	[[nodiscard]] bool held() const { return record_.held(); }
 
 	/// @brief The payload, to write (Record::write).
-	[[nodiscard]] RecordWriter<T> write() { return write(noted_.hook); }
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] RecordWriter<T> write() { return write(noted_.hook); }
 	/// @brief The payload, to write (Record::write), its version noted first by @p by.
 	[[nodiscard]] RecordWriter<T> write(const Noted& by) {
 		note(by);
 		return record_.write();
 	}
 	/// @brief The record holds @p version (Record::restore).
-	void restore(Shared<T> version) { restore(std::move(version), noted_.hook); }
+	DELUGE_UNNOTED_ENTRY void restore(Shared<T> version) { restore(std::move(version), noted_.hook); }
 	/// @brief The record holds @p version (Record::restore), the version it held noted first by @p by.
 	void restore(Shared<T> version, const Noted& by) {
 		note(by);
@@ -242,7 +248,7 @@ public:
 
 	/// @brief @p key's record, to write: made empty when absent, copied while anything else holds it.
 	/// @throws The model's out-of-memory exception when the record cannot be made; the store is then unchanged.
-	[[nodiscard]] RecordWriter<T> write(const Key& key) { return write(key, noted_.hook); }
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] RecordWriter<T> write(const Key& key) { return write(key, noted_.hook); }
 	/// @brief @p key's record, to write (write(key)), its version noted first by @p by.
 	[[nodiscard]] RecordWriter<T> write(const Key& key, const Noted& by) {
 		auto it = records_.find(key);
@@ -270,7 +276,7 @@ public:
 	/// @brief @p key's record, to write, copied first while anything else holds it; nullptr when the store has none
 	/// (it makes none).
 	/// @throws The model's out-of-memory exception when the record cannot be copied; the store is then unchanged.
-	[[nodiscard]] T* writable(const Key& key) { return writable(key, noted_.hook); }
+	DELUGE_UNNOTED_ENTRY [[nodiscard]] T* writable(const Key& key) { return writable(key, noted_.hook); }
 	/// @brief @p key's record, to write (writable(key)), its version noted first by @p by.
 	[[nodiscard]] T* writable(const Key& key, const Noted& by) {
 		const auto it = records_.find(key);
@@ -286,7 +292,9 @@ public:
 	}
 
 	/// @brief @p key's record holds @p version; an empty version erases the record.
-	void restore(const Key& key, Shared<T> version) { restore(key, std::move(version), noted_.hook); }
+	DELUGE_UNNOTED_ENTRY void restore(const Key& key, Shared<T> version) {
+		restore(key, std::move(version), noted_.hook);
+	}
 	/// @brief @p key's record holds @p version (restore(key, version)), the version it held noted first by @p by.
 	void restore(const Key& key, Shared<T> version, const Noted& by) {
 		if (!version) {
@@ -305,7 +313,7 @@ public:
 	}
 
 	/// @brief Drop @p key's record; its version is freed when nothing else holds it.
-	void erase(const Key& key) { erase(key, noted_.hook); }
+	DELUGE_UNNOTED_ENTRY void erase(const Key& key) { erase(key, noted_.hook); }
 	/// @brief Drop @p key's record (erase(key)), the version it held noted first by @p by.
 	void erase(const Key& key, const Noted& by) {
 		const auto it = records_.find(key);
@@ -332,6 +340,8 @@ public:
 	/// @brief @p noted runs before each write, restore and erase.
 	/// @return The hook it replaces.
 	Noted on_noted(Noted noted) noexcept { return std::exchange(noted_.hook, noted); }
+	/// @return The hook on_noted() installed.
+	[[nodiscard]] const Noted& installed() const noexcept { return noted_.hook; }
 
 	/// @brief Reads the records in key order as (key, payload) pairs.
 	class Iterator {

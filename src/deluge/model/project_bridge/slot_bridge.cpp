@@ -22,6 +22,7 @@
 #include "libdeluge/system.h"
 #include "model/edits/edit.h"
 #include "model/edits/set_source_ranges.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/controls_bridge.h"
 #include "model/project_bridge/setting_apply.h"
 #include "model/project_bridge/source_bridge.h"
@@ -71,7 +72,7 @@ void adoptSoundState(::Sound& sound, deluge::project::SlotAddress address, ::Son
 		return; // the sound plays this slot's state already
 	}
 	{
-		std::optional<deluge::project::SlotWriter> slot = song.project.writeSlot(address);
+		std::optional<deluge::project::SlotWriter> slot = song.project.write_slot(address, deluge::edits::recorder());
 		if (!slot) {
 			return;
 		}

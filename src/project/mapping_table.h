@@ -99,7 +99,7 @@ public:
 	/// decide; that caller finds the knob itself and uses relearn().
 	/// @param mapping The binding to learn.
 	/// @return The entry that now holds it.
-	Mapping& learn(Mapping mapping) { return learn(std::move(mapping), entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY Mapping& learn(Mapping mapping) { return learn(std::move(mapping), entries_.installed()); }
 	/// @brief As above, the entries' version noted first by @p by.
 	Mapping& learn(Mapping mapping, const Noted& by);
 	/// @return Whether learn(@p mapping) would change nothing: the table holds it already, as learn() would leave it.
@@ -107,7 +107,7 @@ public:
 	/// @brief Append @p mapping as it is, after the last: for a reader restoring a table it wrote, whose entries are
 	/// already what learning made them.
 	/// @param mapping The mapping.
-	void restore(Mapping mapping) { restore(std::move(mapping), entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void restore(Mapping mapping) { restore(std::move(mapping), entries_.installed()); }
 	/// @brief As above, the entries' version noted first by @p by.
 	void restore(Mapping mapping, const Noted& by);
 	/// @brief Learn @p mapping, a OwnerParamTarget, in place of the entry for the same target whose source is
@@ -117,7 +117,7 @@ public:
 	/// @param old_source The source of the knob it replaces.
 	/// @param mapping    The binding to learn.
 	/// @return The entry that now holds it.
-	Mapping& relearn(const MidiCommand& old_source, Mapping mapping) {
+	DELUGE_UNNOTED_ENTRY Mapping& relearn(const MidiCommand& old_source, Mapping mapping) {
 		return relearn(old_source, std::move(mapping), entries_.installed());
 	}
 	/// @brief As above, the entries' version noted first by @p by.
@@ -125,7 +125,7 @@ public:
 	/// @brief Remove every entry for @p target (for a OwnerParamTarget: every knob on that param of that owner).
 	/// @param target What to unlearn.
 	/// @return How many entries were removed.
-	size_t unlearn(const MappingTarget& target) { return unlearn(target, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY size_t unlearn(const MappingTarget& target) { return unlearn(target, entries_.installed()); }
 	/// @brief As above, the entries' version noted first by @p by.
 	size_t unlearn(const MappingTarget& target, const Noted& by);
 	/// @brief The entry @p target has: for a OwnerParamTarget, the first such knob; for any other kind, its only one.
@@ -136,19 +136,23 @@ public:
 	/// entries are dropped first.
 	/// @param from The output whose entries move.
 	/// @param to The output that takes them.
-	void retarget_output(uint32_t from, uint32_t to) { retarget_output(from, to, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void retarget_output(uint32_t from, uint32_t to) {
+		retarget_output(from, to, entries_.installed());
+	}
 	/// @brief As above, the entries' version noted first by @p by.
 	void retarget_output(uint32_t from, uint32_t to, const Noted& by);
 	/// @brief Make output @p to's param entries copies of output @p from's: @p to's own are dropped first.
 	/// @param from The source output.
 	/// @param to The output that gets copies.
-	void copy_params(uint32_t from, uint32_t to) { copy_params(from, to, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void copy_params(uint32_t from, uint32_t to) { copy_params(from, to, entries_.installed()); }
 	/// @brief As above, the entries' version noted first by @p by.
 	void copy_params(uint32_t from, uint32_t to, const Noted& by);
 	/// @brief Make clip @p to's mute entry a copy of clip @p from's, or none when @p from has none.
 	/// @param from The source clip.
 	/// @param to The clip that gets the copy.
-	void copy_clip_mute(uint32_t from, uint32_t to) { copy_clip_mute(from, to, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void copy_clip_mute(uint32_t from, uint32_t to) {
+		copy_clip_mute(from, to, entries_.installed());
+	}
 	/// @brief As above, the entries' version noted first by @p by.
 	void copy_clip_mute(uint32_t from, uint32_t to, const Noted& by);
 	/// @brief Make @p owner's knobs @p knobs, in that order: they take the place of the owner's first knob, or go at
@@ -156,7 +160,7 @@ public:
 	/// is.
 	/// @param owner Whose knobs these are.
 	/// @param knobs The owner's knobs; each must be a OwnerParamTarget of @p owner.
-	void set_params(ControlsAddress owner, std::span<const Mapping> knobs) {
+	DELUGE_UNNOTED_ENTRY void set_params(ControlsAddress owner, std::span<const Mapping> knobs) {
 		set_params(owner, knobs, entries_.installed());
 	}
 	/// @brief As above, the entries' version noted first by @p by.
@@ -166,15 +170,15 @@ public:
 	/// @return Copies of its OwnerParamTarget entries.
 	[[nodiscard]] std::vector<Mapping> params_of(ControlsAddress owner) const;
 	/// @brief Drop every entry that targets clip @p clip_id.
-	void forget_clip(uint32_t clip_id) { forget_clip(clip_id, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void forget_clip(uint32_t clip_id) { forget_clip(clip_id, entries_.installed()); }
 	/// @brief As above, the entries' version noted first by @p by.
 	void forget_clip(uint32_t clip_id, const Noted& by);
 	/// @brief Drop every entry that targets drum @p drum_id (its mute, its input, its params).
-	void forget_drum(uint32_t drum_id) { forget_drum(drum_id, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void forget_drum(uint32_t drum_id) { forget_drum(drum_id, entries_.installed()); }
 	/// @brief As above, the entries' version noted first by @p by.
 	void forget_drum(uint32_t drum_id, const Noted& by);
 	/// @brief Drop every entry that targets output @p output_id (its params, its input).
-	void forget_output(uint32_t output_id) { forget_output(output_id, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void forget_output(uint32_t output_id) { forget_output(output_id, entries_.installed()); }
 	/// @brief As above, the entries' version noted first by @p by.
 	void forget_output(uint32_t output_id, const Noted& by);
 
@@ -182,7 +186,9 @@ public:
 	/// relative. The table's one in-place write: it changes no source or target, so it keeps one source per target.
 	/// @param index    The knob's place in entries().
 	/// @param relative The flag.
-	void set_relative(size_t index, bool relative) { set_relative(index, relative, entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void set_relative(size_t index, bool relative) {
+		set_relative(index, relative, entries_.installed());
+	}
 	/// @brief As above, the entries' version noted first by @p by.
 	void set_relative(size_t index, bool relative, const Noted& by);
 
@@ -195,7 +201,9 @@ public:
 
 	/// @brief The table holds @p entries from now on.
 	/// @param entries A version of a table's entries (version()); an empty one empties the table.
-	void restore_version(Shared<Entries> entries) { restore_version(std::move(entries), entries_.installed()); }
+	DELUGE_UNNOTED_ENTRY void restore_version(Shared<Entries> entries) {
+		restore_version(std::move(entries), entries_.installed());
+	}
 	/// @brief As above, the entries' version noted first by @p by.
 	void restore_version(Shared<Entries> entries, const Noted& by);
 

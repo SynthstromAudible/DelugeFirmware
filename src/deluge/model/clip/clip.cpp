@@ -33,6 +33,7 @@
 #include "model/clip/clip_writes.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/clip_address_for.h"
+#include "model/edits/write_recorder.h"
 #include "model/lane_owner.h"
 #include "model/model_stack.h"
 #include "model/output.h"
@@ -229,7 +230,7 @@ deluge::project::DocClipFields& Clip::write_fields() {
 		deluge::note_model_write(deluge::ModelWriteSite::CLIP_FIELDS);
 	}
 	else if (model_ != nullptr) {
-		model_->note_clip_fields(deluge::project::ClipId{id_});
+		model_->note_clip_fields(deluge::project::ClipId{id_}, deluge::edits::recorder());
 	}
 	return docClip_->fields;
 }

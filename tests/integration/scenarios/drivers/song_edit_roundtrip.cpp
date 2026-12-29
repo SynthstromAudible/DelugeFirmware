@@ -74,6 +74,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "model/edits/write_recorder.h"
 #include "model/mod_controllable/filters/filter_config.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -81,6 +82,7 @@
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "project/capture_stores.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "scenarios/drivers/tree_load.h"
@@ -970,7 +972,8 @@ int song_edit_roundtrip_main(int argc, char** argv, Io driverIo) {
 	    .channel_or_zone = 2,
 	    .note_or_cc = 60,
 	    .device = deluge::bridge::reference_of(MIDIDeviceManager::dinMIDIPorts)};
-	deluge::bridge::setSectionCommand(song->project.mappings, 3, sectionCommand);
+	deluge::bridge::setSectionCommand(song->project.mappings, 3, sectionCommand,
+	                                  deluge::edits::sink<deluge::project::MappingRecords>(song->project));
 
 	// 3. Save.
 	long n1 = deluge::scenarios::driver::saveSongCapture(*song, gen1, kCap);

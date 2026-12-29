@@ -15,6 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "model/edits/edit_cable.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "base/function_ref.h"
@@ -58,10 +59,11 @@ std::optional<CableEdit> cableEditInStep(::Song& song, const project::ParamAddre
 	(void)in_structure_step(song, [&] {
 		const auto held = cables::records_of(cables::list_at(song, owner));
 		for (const deluge::instruments::classic::patch::CableRecord& cable : held.records()) {
-			song.project.note_lane_as_is(depth_at(owner, cable.source, cable.target));
+			song.project.note_lane_as_is(depth_at(owner, cable.source, cable.target), deluge::edits::recorder());
 		}
 		if (arriving) {
-			song.project.note_lane_as_is(depth_at(owner, arriving->source, arriving->target));
+			song.project.note_lane_as_is(depth_at(owner, arriving->source, arriving->target),
+			                             deluge::edits::recorder());
 		}
 		done = write();
 		return StructureWrite{.changed = done.has_value()};

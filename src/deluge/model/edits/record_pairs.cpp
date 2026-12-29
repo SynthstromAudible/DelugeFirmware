@@ -18,6 +18,7 @@
 #include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/containers.h"
 #include "project/doc_audio_clip.h"
 #include "project/doc_note_row.h"
@@ -34,6 +35,7 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
+#include "project/unrecorded.h"
 #include "project/version_capture.h"
 #include "util/exceptions.h"
 
@@ -460,7 +462,7 @@ void RecordPairs::end_baselines(const project::Baselines& from, project::Baselin
 		const project::Shared<project::DocBaselines> now =
 		    into.by_owner.contains(pair.key) ? into.by_owner.version(pair.key) : from.by_owner.version(pair.key);
 		if (std::optional<project::Shared<project::DocBaselines>> back = outcome(pair.before, pair.after, now)) {
-			into.by_owner.restore(pair.key, std::move(*back));
+			into.by_owner.restore(pair.key, std::move(*back), project::kUnrecorded);
 		}
 	}
 }

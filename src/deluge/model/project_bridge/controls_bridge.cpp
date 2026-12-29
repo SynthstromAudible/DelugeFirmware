@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/controls_bridge.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "base/function_ref.h"
@@ -54,6 +55,7 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
@@ -202,7 +204,9 @@ void refreshControls(::Song& song) {
 				auto& sound = *static_cast<SoundDrum*>(drum);
 				if (song.project.drum_structure.find(*drum->id()) != nullptr) {
 					auto controls = controlsOf(sound);
-					song.project.drum_structure.write(*drum->id())->controls.write() = std::move(controls);
+					song.project.drum_structure
+					    .write(*drum->id(), deluge::edits::sink<deluge::project::DrumRecords>(song.project))
+					    ->controls.write() = std::move(controls);
 				}
 			}
 			break;

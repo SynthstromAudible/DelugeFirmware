@@ -16,6 +16,7 @@
  */
 
 #include "model/project_bridge/chain_bridge.h"
+#include "model/edits/write_recorder.h"
 
 #include "model/project_bridge/clean_entries.h"
 
@@ -184,7 +185,7 @@ void adoptChainState(deluge::model::EffectsOwner owner, deluge::project::Song& m
 		return;
 	}
 	{
-		std::optional<deluge::project::ChainWriter> writer = model.writeChain(address);
+		std::optional<deluge::project::ChainWriter> writer = model.write_chain(address, deluge::edits::recorder());
 		if (!writer) {
 			return;
 		}

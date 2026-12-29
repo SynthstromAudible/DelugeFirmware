@@ -1,4 +1,5 @@
 #include "model/edits/instance_edits.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "libdeluge/system.h"
@@ -10,6 +11,7 @@
 #include "model/song/song.h"
 #include "model/topology/track_table.h"
 #include "modulation/params/lane_publication.h"
+#include "project/capture_stores.h"
 #include "project/containers.h"
 #include "project/shared.h"
 #include "project/song.h"
@@ -58,13 +60,16 @@ namespace {
 	}
 	// The writer ends here, the capture frame holding the version it replaced: the record read through the pointer is
 	// the live one, valid until its next write
-	if (std::optional<project::RecordWriter<project::Track>> track =
-	        ctx.model.topology.write_track(project::TrackId{*id})) {
+	if (std::optional<project::RecordWriter<project::Track>> track = ctx.model.topology.write_track(
+	        project::TrackId{*id}, deluge::edits::sink<deluge::project::TrackRecords>(ctx.model))) {
 		return &**track;
 	}
-	(void)ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}});
+	(void)ctx.model.topology.add_track(project::Track{.id = project::TrackId{*id}, .device = {}, .instances = {}},
+	                                   deluge::edits::sink<deluge::project::TrackRecords>(ctx.model),
+	                                   deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
 	// Written once more, so a capture frame holds the empty track its undo goes back to
-	return &**ctx.model.topology.write_track(project::TrackId{*id});
+	return &**ctx.model.topology.write_track(project::TrackId{*id},
+	                                         deluge::edits::sink<deluge::project::TrackRecords>(ctx.model));
 }
 
 /// @return The index of the instance @p id in @p record, or nullopt.
