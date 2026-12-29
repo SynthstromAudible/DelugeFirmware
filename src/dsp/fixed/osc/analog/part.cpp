@@ -79,23 +79,11 @@ template <OscillatorCore C>
 	                       __attribute__((always_inline)) { write_unit<C>(out, n, setup, per_n, onto, source); };
 	switch (warper.state != nullptr ? warper.type : WarpType::OFF) {
 	case WarpType::OFF:
-		with_core(setup.model, [&]<class C>() {
-			if constexpr (kSmoothCore<C>) {
-				// A smooth core (a sine) has the one loop, FM'd or not: on its own it reads zeros for offsets. On the
-				// plain ramp it'd be a loop of its own that's no quicker (llvm-mca)
-				write.template operator()<C>(StoredOffsets{kNoOffsets.data()});
-			}
-			else {
-				write.template operator()<C>(PlainRamp{});
-			}
-		});
+		with_core(setup.model, [&]<class C>() { write.template operator()<C>(PlainRamp{}); });
 		return;
 	case WarpType::FM: {
-		const FmWarp::Core::Coeffs sine = FmWarp::Core::coeffs(warper.params);
 		const uint32_t increment = FmWarp::increment(setup.increment, warper.ratio);
-		const Argon<float> depths = FmWarp::depths(warper.params);
-		FmWarp::render(sine, scalar_lane<0>(depths), scalar_lane<1>(depths), increment, n, per_n, *warper.state,
-		               scratch.offsets.data());
+		FmWarp::render(warper.params, increment, n, per_n, *warper.state, scratch.offsets.data());
 		with_core(setup.model, [&]<class C>() {
 			if constexpr (kSmoothCore<C>) {
 				write.template operator()<C>(StoredOffsets{scratch.offsets.data()});

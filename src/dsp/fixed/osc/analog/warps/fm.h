@@ -43,26 +43,20 @@ struct FmWarp {
 		return ratio_increment(pitch, ratio.start);
 	}
 
-	/// Renders the sine (@p state, at @p increment) over an @p n sample block straight into @p offsets, the phase
-	/// offsets it makes in its oscillator (room for n rounded up to 4), which the oscillator's own pass then reads
-	/// (StoredOffsets). The sine itself is never stored. A loop of its own rather than one with the oscillator's: both
-	/// cores in one loop need more than NEON's 16 registers, and the spills cost more than the offsets' store and load
-	/// (llvm-mca, per 8 samples: a saw about 210 cycles against 290, a sine 275 against 345). One sample late, as
-	/// every unit.
-	/// @param coeffs Core::coeffs() of the warper's params
-	/// @param depth_start depths(params)' lane 0, and @p depth_end its lane 1. Worked out by the caller, and passed as
-	/// floats: worked out here, or passed as the vector, GCC orders this loop's multiplies differently, which costs it
-	/// about 20 cycles per 8 samples (llvm-mca)
+	/// Renders the sine (@p state, at @p increment) over an @p n sample block into @p offsets, the phase offsets it
+	/// makes in its oscillator (room for n rounded up to 4), which the oscillator's own pass then reads
+	/// (StoredOffsets or RecordedOffsets). One sample late, as every unit.
 	/// @param per_n 1 / @p n
-	[[gnu::noinline]] static void render(const Core::Coeffs& coeffs, float depth_start, float depth_end,
-	                                     uint32_t increment, int32_t n, float per_n, UnitState& state,
-	                                     uint32_t* offsets) {
+	[[gnu::noinline]] static void render(const BlockParams& params, uint32_t increment, int32_t n, float per_n,
+	                                     UnitState& state, uint32_t* offsets) {
+		const Core::Coeffs coeffs = Core::coeffs(params);
 		// The depth across the block, in cycles of swing per unit of sine: colour's ramp
-		StreamedRamp depth{depth_start, depth_end, per_n};
+		StreamedRamp depth{depths(params), per_n};
 		PlainRamp ramp;
-		state.held = stream_unit<Core>(coeffs, n, increment, ramp, state, [&]<class V>(int32_t i, V samples) {
-			phase_of(samples * depth.template next<V>()).StoreTo(offsets + i);
-		});
+		state.held = stream_unit<Core>(coeffs, n, increment, ramp, state,
+		                               [&]<class V>(int32_t i, V samples) __attribute__((always_inline)) {
+			                               phase_of(samples * depth.template next<V>()).StoreTo(offsets + i);
+		                               });
 	}
 
 	/// The depth at the block's start and its end (lanes 0 and 1), in cycles of swing per unit of sine: |colour| ·
