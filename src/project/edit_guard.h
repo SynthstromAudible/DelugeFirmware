@@ -52,7 +52,6 @@ enum class ModelEdit : uint8_t {
 	              ///< between them
 	NodesAtIndex, ///< an insert or erase at an index on an automation node vector: the index was worked out before
 	              ///< the op, so the op belongs inside a compound edit (NodeKernel) that spans both
-	Topology,     ///< one op on a vector of the song's topology (an output's clip instances)
 	LaneNodes,    ///< one op on an automation lane's node vector
 	Records,      ///< a record store's map (the owners' records, the baselines tables), a baselines table written in
 	              ///< place, or the topology's track list

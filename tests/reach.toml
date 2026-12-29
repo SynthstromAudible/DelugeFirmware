@@ -3073,6 +3073,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/gesture_sink_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/global_controls_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/halt_screen_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/heap_walk_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/heaps_sram_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/host_lister_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/instrument_clip_behaviour_spec.cpp" = ["ui-scenes-spec"]

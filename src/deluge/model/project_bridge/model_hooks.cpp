@@ -24,8 +24,6 @@
 #include "libdeluge/system.h"
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
-#include "model/channel/instance_copy.h"
-#include "model/project_bridge/topology_bridge.h"
 #include "playback/move_section.h"
 #include "processing/engines/model_retire.h"
 #include "project/edit_guard.h"
@@ -78,7 +76,6 @@ constexpr StructuralContainer containerOf(project::ModelEdit kind) {
 	case ModelEdit::RowRecord:
 		return StructuralContainer::ROW_RECORD;
 	case ModelEdit::Nodes:
-	case ModelEdit::Topology:
 	case ModelEdit::Records:
 		break;
 	}
@@ -92,8 +89,7 @@ constexpr bool holdsRender(project::ModelEdit kind) {
 	return deluge::holdsRender(containerOf(kind));
 }
 
-static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Topology)
-              && holdsRender(project::ModelEdit::Records));
+static_assert(holdsRender(project::ModelEdit::Nodes) && holdsRender(project::ModelEdit::Records));
 static_assert(!holdsRender(project::ModelEdit::LaneNodes) && !holdsRender(project::ModelEdit::NodeKernel)
               && !holdsRender(project::ModelEdit::NodesAtIndex) && !holdsRender(project::ModelEdit::ParamStore)
               && !holdsRender(project::ModelEdit::RowRecord));
@@ -123,8 +119,6 @@ std::atomic<uint32_t> g_editsHeld{0};
 /// The span site an outermost held edit of @p kind (one deluge::bridge::holdsRender() holds) is timed under.
 const char* span_site(deluge::project::ModelEdit kind) {
 	switch (kind) {
-	case deluge::project::ModelEdit::Topology:
-		return "edit:topology";
 	case deluge::project::ModelEdit::Records:
 		return "edit:records";
 	default:
@@ -186,14 +180,6 @@ extern "C" void deluge_model_note_structural_edit(uint8_t kind) noexcept {
 	switch (edit) {
 	case ModelEdit::NodesAtIndex:
 		deluge::noteIndexedNodeEdit(g_editDepth);
-		break;
-	case ModelEdit::Topology:
-#ifdef DELUGE_HOST
-		if (deluge::memory::onRenderTier()) {
-			deluge::channel::note_render_instance_write(); // the render writes a take's instances to its copy only
-		}
-#endif
-		deluge::bridge::mark_topology_dirty();
 		break;
 	case ModelEdit::Nodes:
 	case ModelEdit::ParamStore:

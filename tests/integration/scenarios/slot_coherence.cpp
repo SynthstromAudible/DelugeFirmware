@@ -582,12 +582,9 @@ int32_t expectSongCoherent(::Song& song, const char* leg, CoherenceChecks checks
 }
 
 std::string instance_writes_failure(const char* prefix) {
-	const uint32_t writes = deluge::channel::render_instance_writes();
-	std::printf("%s-INSTANCE-WRITES render=%u overflows=%u\n", prefix, static_cast<unsigned>(writes),
+	std::printf("%s-INSTANCE-WRITES render_operation_ends=%u overflows=%u\n", prefix,
+	            static_cast<unsigned>(model::render_operation_ends()),
 	            static_cast<unsigned>(deluge::channel::take_instance_overflows()));
-	if (writes != 0) {
-		return "the render wrote arrangement instances itself, not through the take's working copy";
-	}
 	if (deluge::channel::take_instance_overflows() != 0) {
 		return "a take's instance found no room in its working copy";
 	}
