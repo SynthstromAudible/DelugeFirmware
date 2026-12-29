@@ -21,7 +21,6 @@ module;
 #include "plugin/plugin.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 /// @file
 /// @brief The modern instrument's state as a value: `{"layers": [{"engine": <row name>, <row name>: <its sound>,
@@ -33,6 +32,7 @@ export module deluge.instruments.modern.codec:state;
 
 import std.compat;
 import deluge.instruments.modern.state;
+import deluge.serialization.value;
 import :rows;
 import :matrix;
 

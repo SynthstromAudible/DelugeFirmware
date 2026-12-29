@@ -44,7 +44,6 @@
 #include "project/audio_input.h"
 #include "project/doc_output.h" // complete DocOutput type for the identity record
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
 #include "storage/audio/audio_file.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -55,6 +54,7 @@
 #include "util/misc.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 #include <cstddef>

@@ -21,10 +21,10 @@
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
-#include "serialization/value.h"
 #include "synth/sources/source_state.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 /// @file
 /// @brief A sound's settings in the file's flat layout, inside the library: the codec's parse form (a file's keys

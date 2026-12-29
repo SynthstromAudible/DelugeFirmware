@@ -40,7 +40,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
-#include "serialization/firmware_version.h"
 #include "storage/audio/audio_file_manager.h"
 #include "storage/document_format.h"
 #include "storage/tree_document.h"
@@ -56,6 +55,7 @@ import std.compat;
 #include "storage/storage_log.h"
 #include <string.h>
 
+import deluge.serialization.version;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::log::literals;

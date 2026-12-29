@@ -37,9 +37,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "serialization/firmware_version.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "synth/engines/engine_state.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/modulation/lfo_state.h"
@@ -49,6 +47,8 @@
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 namespace deluge::instruments::classic {
 

@@ -95,7 +95,6 @@
 #include "project/note_address.h"
 #include "project/note_params.h"
 #include "project/topology/ids.h"
-#include "serialization/value.h"
 #include <optional>
 #include <span>
 #include <variant>
@@ -103,6 +102,7 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 import deluge.base.containers.fixed_vector;
+import deluge.serialization.value;
 
 using deluge::project::Iterance;
 

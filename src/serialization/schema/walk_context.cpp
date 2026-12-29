@@ -1,7 +1,6 @@
-#include "serialization/schema/walk_context.h"
+module deluge.serialization.schema;
 
 import std.compat;
-
 import deluge.base.text.number_format;
 
 namespace deluge::serialization::schema {

@@ -10,12 +10,9 @@
 #include "plugin/types/setting.h"
 #include "project/arp_record.h"
 #include "project/boxed.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/hex_bytes.h"
-#include "serialization/schema/typed_ops.h"
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

@@ -15,6 +15,7 @@ deps = [
     "dsp_vector",
     "dsp_fixed",
     "dsp_fp",
+    "serialization",
 ]
 private_deps = ["neon"]
 
@@ -23,5 +24,5 @@ file = "deluge-fx.clap"
 use = ["app_warnings"]
 only = ["clap"]
 sources = ["fx_entry.cpp"]
-deps = ["effects", "numeric", "text"]
+deps = ["effects", "numeric", "text", "serialization"]
 private_deps = ["neon"]

@@ -58,16 +58,16 @@
 #include "project/timeline_limits.h"
 #include "project/topology/ids.h"
 #include "project/transport.h"
-#include "serialization/firmware_version.h"
-#include "serialization/schema/extras.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.contract;
 import deluge.base.text.number_format;
+import deluge.serialization.version;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;

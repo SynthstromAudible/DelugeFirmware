@@ -1,4 +1,3 @@
-#include "serialization/value.h"
 #include "storage/value_tree_deserializer.h"
 #include <cstddef>
 #include <cstdint>
@@ -7,6 +6,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 // clang-format off
 describe value_tree_deserializer("ValueTreeDeserializer", ${

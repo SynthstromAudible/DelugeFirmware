@@ -988,8 +988,12 @@ class RealTable(unittest.TestCase):
         )
 
     def test_the_plugin_api_may_use_the_document_tree_but_not_the_model(self):
+        self.repo.plant(
+            "src/serialization/value.cppm",
+            "export module deluge.serialization.value;\n",
+        )
         self.assertEqual(
-            self.library_found("plugin", '#include "serialization/value.h"\n'), []
+            self.library_found("plugin", "import deluge.serialization.value;\n"), []
         )
         self.assertEqual(
             len(self.library_found("plugin", '#include "project/song.h"\n')),

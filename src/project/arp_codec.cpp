@@ -5,11 +5,11 @@
 #include "project/boxed.h"
 
 #include "plugin/types/sync.h"
-#include "serialization/schema/hex_bytes.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

@@ -18,8 +18,8 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
-#include "serialization/value.h"
 import std;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

@@ -19,13 +19,14 @@
 
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include <cstdint>
 #include <functional>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+
+import deluge.serialization.value;
 
 class Song;
 class Sound;

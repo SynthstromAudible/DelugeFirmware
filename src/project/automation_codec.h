@@ -7,9 +7,9 @@
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/param_node.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 // Transitional, removed by B: automation values read from and written to Value leaves, for the legacy load.
 

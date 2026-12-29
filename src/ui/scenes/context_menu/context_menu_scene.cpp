@@ -23,7 +23,6 @@
 #include "instruments/classic/sound_state.h"
 #include "project/launch_style.h"
 #include "project/owner_key.h"
-#include "serialization/value.h"
 #include "ui/scenes/context_menu/present_window.h"
 
 #include "project/song.h"
@@ -65,6 +64,7 @@ import deluge.ui.l10n.id;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.geometry;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::context_menu {
 

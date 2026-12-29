@@ -13,7 +13,6 @@
 #include "plugin/events.h"
 #include "plugin/instrument.h"
 #include "plugin/types/activate.h"
-#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
@@ -32,6 +31,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 namespace {
 

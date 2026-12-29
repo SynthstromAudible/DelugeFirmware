@@ -23,9 +23,9 @@
 #include "project/param_address.h"
 #include "project/record_store.h"
 #include "project/shared.h"
-#include "serialization/schema/extras.h"
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project {
 

@@ -4,7 +4,6 @@
 
 #include "filter_amp_matchers.h"
 #include "plugin/types/mod_space.h"
-#include "serialization/value.h"
 
 #include <algorithm>
 #include <array>
@@ -30,6 +29,7 @@ import deluge.instruments.modern.audio.pool;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
+import deluge.serialization.value;
 
 namespace {
 

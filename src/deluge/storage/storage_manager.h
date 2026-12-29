@@ -21,17 +21,14 @@
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "modulation/sync.h"
-#include "serialization/firmware_version.h"
 #include "storage/document_format.h"
 
 #include <cstddef>
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 extern void deleteOldSongBeforeLoadingNew();
-
-namespace deluge::serialization {
-class Value;
-}
 
 class Instrument;
 class PlaybackMode;

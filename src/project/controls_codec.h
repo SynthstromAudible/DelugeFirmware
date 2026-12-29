@@ -19,9 +19,9 @@
 
 #include "plugin/types/param_naming.h"
 #include "project/controller_mapping.h"
-#include "serialization/value.h"
 
 import std;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

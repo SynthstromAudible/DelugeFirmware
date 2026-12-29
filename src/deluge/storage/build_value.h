@@ -17,8 +17,9 @@
 
 #pragma once
 
-#include "serialization/value.h"
 #include "storage/deserializer.h"
+
+import deluge.serialization.value;
 
 namespace deluge::storage {
 

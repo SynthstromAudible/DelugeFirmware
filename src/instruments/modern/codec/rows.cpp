@@ -18,7 +18,6 @@
 module;
 
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 module deluge.instruments.modern.codec;
 
@@ -26,6 +25,7 @@ import std.compat;
 import deluge.dsp.fp.warp;
 import deluge.instruments.modern.audio.pool;
 import deluge.instruments.modern.audio.rows;
+import deluge.serialization.value;
 
 namespace deluge::instruments::modern::codec {
 

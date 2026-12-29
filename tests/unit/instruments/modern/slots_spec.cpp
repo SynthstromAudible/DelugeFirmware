@@ -11,7 +11,6 @@
 #include "plugin/instrument.h"
 #include "plugin/types/float_param.h"
 #include "plugin/types/param.h"
-#include "serialization/value.h"
 #include "test_host.h"
 
 #include <algorithm>
@@ -39,6 +38,7 @@ import deluge.instruments.modern.audio.pool;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.instrument;
 import deluge.instruments.modern.state;
+import deluge.serialization.value;
 
 namespace {
 

@@ -49,7 +49,6 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/midi_settings_snapshot.h"
 #include "serialization/parse_json.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 
 #include <algorithm>
@@ -70,6 +69,7 @@
 #include <variant>
 #include <vector>
 
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 namespace {

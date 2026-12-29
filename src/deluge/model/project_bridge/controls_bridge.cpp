@@ -57,11 +57,11 @@
 #include "project/controller_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "serialization/firmware_version.h"
-#include "serialization/value.h"
 #include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;

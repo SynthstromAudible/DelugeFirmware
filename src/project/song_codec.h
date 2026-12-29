@@ -22,10 +22,10 @@
 #include "project/reverb_settings.h"
 #include "project/scale_settings.h"
 #include "project/transport.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.music.core;
+import deluge.serialization.value;
 
 // Transitional, removed by B: the song records' codecs on Value subtrees, for today's legacy load and save.
 

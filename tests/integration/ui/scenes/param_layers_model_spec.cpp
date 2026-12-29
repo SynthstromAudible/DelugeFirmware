@@ -59,7 +59,6 @@
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 
-#include "serialization/value.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
@@ -77,6 +76,8 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;

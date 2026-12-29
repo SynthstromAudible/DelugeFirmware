@@ -28,6 +28,7 @@
 #include "util/render_model_writes.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 class Song;
 class ParamManagerForTimeline;
@@ -43,10 +44,6 @@ class Deserializer;
 namespace deluge::project {
 class Song;
 } // namespace deluge::project
-
-namespace deluge::serialization {
-class Value;
-}
 
 class Clip : public TimelineCounter {
 

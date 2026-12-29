@@ -35,7 +35,6 @@
 #include "project/midi_settings.h"
 #include "project/midi_settings_codec.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
 #include "ui/controls/follow.h"
 
 #include <cstddef>
@@ -48,6 +47,7 @@
 
 import deluge.midi.device;
 import deluge.midi.protocol;
+import deluge.serialization.value;
 import deluge.host.midi.control;
 
 namespace deluge::scenarios::midi_settings {

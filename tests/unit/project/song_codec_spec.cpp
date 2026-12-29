@@ -7,7 +7,6 @@
 #include "project/song_codec.h"
 #include "project/transport.h"
 #include "serialization/parse_json.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/printers/groove_printer.h"
 #include "support/printers/project_result_printer.h"
@@ -18,6 +17,8 @@
 import deluge.music.core;
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::project::test::both_shapes;

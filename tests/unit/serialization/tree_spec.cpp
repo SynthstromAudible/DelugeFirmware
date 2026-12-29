@@ -1,11 +1,12 @@
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 #include <string>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::serialization;
 

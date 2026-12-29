@@ -38,6 +38,8 @@ import std.compat;
 #include "storage/storage_manager.h"
 #include "util/render_model_writes.h"
 
+import deluge.serialization.value;
+
 #define SQUARE_NEW_NOTE 1
 #define SQUARE_NOTE_HEAD 2
 #define SQUARE_NOTE_TAIL_UNMODIFIED 3
@@ -61,10 +63,6 @@ class Sound;
 namespace deluge::project {
 class Song;
 } // namespace deluge::project
-
-namespace deluge::serialization {
-class Value;
-}
 
 class ModelStackWithTimelineCounter;
 class ModelStackWithNoteRow;

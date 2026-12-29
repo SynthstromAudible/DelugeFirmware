@@ -18,10 +18,10 @@
 #pragma once
 
 #include "base/error.h"
-#include "serialization/value.h"
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::storage {
 

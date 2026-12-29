@@ -20,11 +20,11 @@
 #include "base/error.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 // Transitional, removed by B: songs and presets open as a parsed Value tree (main's XML and next's JSON) until B.
 

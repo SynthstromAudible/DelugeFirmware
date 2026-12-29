@@ -19,10 +19,10 @@
 
 #include "project/midi_device_ref.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
 import deluge.base.text.hex;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

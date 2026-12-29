@@ -47,7 +47,6 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/voice_pins_records.h"
 #include "scenarios/support/render_block.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 #include "support/current_song.h"
@@ -69,6 +68,7 @@
 #include <vector>
 
 import deluge.synth.voice;
+import deluge.serialization.value;
 
 namespace {
 

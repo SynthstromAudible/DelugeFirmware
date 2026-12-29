@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "serialization/schema/extras.h"
+import deluge.serialization.schema;
 import std.compat;
 
 namespace deluge::project {

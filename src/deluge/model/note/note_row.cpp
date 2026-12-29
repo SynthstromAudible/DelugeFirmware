@@ -73,7 +73,6 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/container/ordered_pos_vector.h"
@@ -86,6 +85,7 @@ import std.compat;
 import deluge.base.text.hex;
 import deluge.base.text.ascii;
 import deluge.base.contract;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 using namespace deluge::site::literals;

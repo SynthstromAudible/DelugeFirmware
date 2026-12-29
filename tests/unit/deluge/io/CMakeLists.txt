@@ -31,4 +31,6 @@ deluge_specs_driver(io_specs TREES host
     ${DELUGE_REPO_ROOT}/src                  # definitions_cxx.hpp (storage/storage_manager.h's transitive include)
     # mock_file_io.h
     ${DELUGE_REPO_ROOT}/tests/support/mocks
+  # The document tree (storage/storage_manager.h imports it).
+  LIBRARIES deluge_serialization
 )

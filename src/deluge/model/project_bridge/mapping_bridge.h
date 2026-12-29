@@ -27,9 +27,9 @@
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 class Drum;
 class Kit;

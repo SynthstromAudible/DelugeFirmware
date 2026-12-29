@@ -25,9 +25,9 @@
 #include "project/midi_command_codec.h"
 #include "project/param_address.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 
 import std.compat;
+import deluge.serialization.value;
 import deluge.note_devices.arp.params;
 
 namespace deluge::project {

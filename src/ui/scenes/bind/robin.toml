@@ -19,4 +19,5 @@ deps = [
     "dsp_fixed",
     "deluge_ui_l10n",
     "text",
+    "serialization",
 ]

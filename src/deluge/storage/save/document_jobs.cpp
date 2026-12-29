@@ -11,7 +11,6 @@
 #include "modulation/params/param_manager.h"
 #include "processing/sound/sound_drum.h"
 #include "project/lane_write_scope.h"
-#include "serialization/value.h"
 #include "storage/load/pattern_io.h"
 #include "storage/save_dispatch.h"
 #include "storage/storage_manager.h"
@@ -19,6 +18,7 @@
 
 import std;
 import deluge.base.text.ascii;
+import deluge.serialization.value;
 namespace deluge::storage::save {
 
 namespace {

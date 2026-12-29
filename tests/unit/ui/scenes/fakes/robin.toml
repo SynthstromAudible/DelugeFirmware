@@ -25,5 +25,6 @@ deps = [
     "deluge_ui_l10n",
     "synth_voice",
     "note_devices_arp",
+    "serialization",
 ]
 link_whole = ["scenes"]

@@ -17,11 +17,10 @@
 
 #pragma once
 
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-
 #include <ostream>
 #include <string_view>
+
+import deluge.serialization.schema;
 
 /// @file
 /// @brief Prints the schema's tokens, load notes, reports and errors in a failed CppSpec comparison.

@@ -2,7 +2,6 @@
 #include "plugin/state_handle.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
-#include "serialization/value.h"
 #include "support/printers/plugin_id_printer.h"
 #include "support/printers/state_handle_printer.h"
 
@@ -11,6 +10,8 @@
 #include <utility>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 namespace {
 struct CounterState {

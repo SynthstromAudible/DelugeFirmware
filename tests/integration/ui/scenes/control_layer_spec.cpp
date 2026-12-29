@@ -15,7 +15,6 @@
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
-#include "serialization/value.h"
 
 #include "support/layered_songs.h"
 #include "support/song_fixture.h"
@@ -23,6 +22,8 @@
 #include <cstdint>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

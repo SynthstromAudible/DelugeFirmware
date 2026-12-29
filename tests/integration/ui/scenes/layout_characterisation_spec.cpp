@@ -64,7 +64,6 @@
 #include "project/controller_mapping.h"
 #include "project/controls_codec.h"
 #include "project/setting_group.h"
-#include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
 #include "synth/modulation/cable.h"
@@ -88,6 +87,8 @@
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included
 /// because `host_script.h` is not on this target's include path.

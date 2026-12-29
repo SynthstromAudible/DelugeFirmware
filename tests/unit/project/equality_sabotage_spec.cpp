@@ -11,7 +11,6 @@
 #include "project/param_automation.h"
 #include "project/song_codec.h"
 #include "serialization/parse_xml.h"
-#include "serialization/value.h"
 #include "serialization/write_json.h"
 #include "support/record_state.h"
 
@@ -25,6 +24,8 @@
 #include "support/test_paths.h"
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::project;
 

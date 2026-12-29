@@ -33,7 +33,6 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "serialization/value.h"
 #include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 
@@ -48,6 +47,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;

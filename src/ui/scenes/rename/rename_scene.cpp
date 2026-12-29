@@ -20,7 +20,6 @@
 
 #include "ui/scenes/rename/rename_scene.h"
 
-#include "serialization/value.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -49,6 +48,7 @@
 import std.compat;
 import deluge.base.text.ascii;
 import deluge.ui.l10n.id;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::rename {
 

@@ -23,16 +23,11 @@
 
 #include "plugin/plugin.h"
 #include "plugin/types/sync.h"
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/typed_ops.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
 
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.serialization.schema;
 
 namespace deluge::plugin {
 namespace detail {

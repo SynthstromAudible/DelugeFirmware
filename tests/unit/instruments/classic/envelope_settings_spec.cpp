@@ -7,7 +7,6 @@
 #include "serialization/parse_xml.h"
 
 #include "instruments/classic/state_access.h"
-#include "serialization/value.h"
 #include "support/record_state.h"
 #include "synth/modulation/envelope_state.h"
 #include "synth/voice/sound_config.h"
@@ -16,6 +15,8 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

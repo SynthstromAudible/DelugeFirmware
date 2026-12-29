@@ -15,20 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "serialization/schema/descriptor.h"
-#include "serialization/schema/function_ref.h"
-#include "serialization/schema/reader.h"
-#include "serialization/schema/report.h"
-#include "serialization/schema/scalars.h"
-#include "serialization/schema/typed_ops.h"
-
-#include "serialization/schema/codec.h"
-#include "serialization/schema/extras.h"
-#include "serialization/schema/fields.h"
-#include "serialization/schema/plugin_node.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/schema/writer.h"
-#include "serialization/value.h"
+#include "serialization/schema/value_codec.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 
@@ -50,6 +37,9 @@
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace {
 

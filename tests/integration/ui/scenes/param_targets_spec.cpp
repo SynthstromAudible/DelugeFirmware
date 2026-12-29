@@ -4,7 +4,6 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "processing/sound/sound.h"
-#include "serialization/value.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/nodes/sound_arp.h"
@@ -21,6 +20,8 @@
 #include "support/menu_context.h"
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

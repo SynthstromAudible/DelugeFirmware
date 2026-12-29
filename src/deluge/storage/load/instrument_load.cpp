@@ -35,7 +35,6 @@
 #include "modulation/automation/auto_param.h"
 #include "processing/engines/audio_engine.h"
 #include "runtime/app_loop.h"
-#include "serialization/value.h"
 #include "storage/directory_open.h"
 #include "storage/load/preset_acquirer.h"
 #include "storage/load/preset_load_session.h"
@@ -45,6 +44,7 @@
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.serialization.value;
 
 // Transitional, removed by B: an instrument's preset reads from its Value tree, as the legacy load does, until B.
 using deluge::storage::load::PresetAcquirer;

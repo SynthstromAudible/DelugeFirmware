@@ -23,11 +23,8 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "serialization/schema/report.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
-#include "serialization/schema/walk_context.h"
-#include "serialization/value.h"
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/printers/value_printer.h"
@@ -51,6 +48,8 @@
 #include <cppspec.hpp>
 import deluge.dsp.core;
 import deluge.dsp.fixed.pitch_shift;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace {
 
