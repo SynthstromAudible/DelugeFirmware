@@ -246,7 +246,7 @@ TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
 		}
 	};
 
-	for (int32_t patch = 0; patch < 300; patch++) {
+	for (int32_t patch = 0; patch < 1500; patch++) {
 		randomizePatch(random, cables, manager);
 		CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
 		for (int32_t c = 0; c < cables.numUsablePatchCables; c++) {
@@ -270,8 +270,13 @@ TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
 			// Between renders, an edit can change a cable's polarity or strength without setting up patching again
 			if (cables.numUsablePatchCables > 0 && random.below(3) == 0) {
 				PatchCable& cable = cables.patchCables[random.below(cables.numUsablePatchCables)];
-				cable.polarity = random.polarity();
-				cable.param.setCurrentValueBasicForSetup(random.strength());
+				const int32_t edit = random.below(3); // Its polarity, its strength, or both
+				if (edit != 1) {
+					cable.polarity = random.polarity();
+				}
+				if (edit != 0) {
+					cable.param.setCurrentValueBasicForSetup(random.strength());
+				}
 				changed |= 1U << util::to_underlying(cable.from);
 			}
 			for (int32_t s = 0; s < kNumPatchSources; s++) {
@@ -314,7 +319,7 @@ TEST(PatcherTests, VoicesSharingPatchingMatchThePlainVersion) {
 	int32_t shared_values = 0;
 	int32_t locked = 0;
 
-	for (int32_t patch = 0; patch < 300; patch++) {
+	for (int32_t patch = 0; patch < 1500; patch++) {
 		randomizePatch(random, cables, manager);
 		CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
 		const int32_t locked_voice = random.below(6); // Sometimes none
@@ -402,4 +407,46 @@ TEST(PatcherTests, VoicesKeepTheirOwnCableDepths) {
 		delugeDealloc(voice);
 	}
 	LONGS_EQUAL(before, after);
+}
+
+// Many cables pushing a param the same way hold it at that end of its range. A total which wrapped would throw it to
+// the other.
+TEST(PatcherTests, ExpTotalsSaturate) {
+	Instruments world;
+	Sound& sound = *world.synth;
+	ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+	PatchCableSet& cables = *manager.getPatchCableSet();
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack =
+	    world.stack(memory)->addTimelineCounter(world.synth_clip)->addOtherTwoThingsButNoNoteRow(world.synth, &manager);
+	auto* voice = create<Voice>(sound);
+	constexpr std::array<PatchSource, 10> kSources = {
+	    PatchSource::LFO_GLOBAL_1, PatchSource::LFO_GLOBAL_2, PatchSource::ENVELOPE_0,  PatchSource::ENVELOPE_1,
+	    PatchSource::ENVELOPE_2,   PatchSource::ENVELOPE_3,   PatchSource::LFO_LOCAL_1, PatchSource::LFO_LOCAL_2,
+	    PatchSource::VELOCITY,     PatchSource::NOTE};
+	for (int32_t p :
+	     {static_cast<int32_t>(params::LOCAL_LPF_FREQ), static_cast<int32_t>(params::LOCAL_OSC_A_WAVE_INDEX)}) {
+		for (Polarity polarity : {Polarity::BIPOLAR, Polarity::UNIPOLAR}) {
+			for (int32_t sign : {1, -1}) {
+				manager.getPatchedParamSet()->params[p].setCurrentValueBasicForSetup(sign > 0 ? kMax : kMin);
+				voice->sourceValues.fill(kMax);
+				cables.numPatchCables = 0;
+				int32_t last = 0;
+				for (PatchSource source : kSources) {
+					PatchCable& cable = cables.patchCables[cables.numPatchCables++];
+					cable.setup(source, p, sign * 1073741824);
+					cable.polarity = polarity;
+					CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
+					voice->patcher.performInitialPatching(sound, manager);
+					const int32_t value = voice->paramFinalValues[p];
+					LONGS_EQUAL((PlainPatcher{cables, manager, voice->sourceValues}).finalValue(p), value);
+					// Another cable the same way never brings it back
+					CHECK(cables.numPatchCables == 1 || (sign > 0 ? value >= last : value <= last));
+					last = value;
+				}
+			}
+		}
+	}
+	voice->~Voice();
+	delugeDealloc(voice);
 }

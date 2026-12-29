@@ -35,6 +35,10 @@ constexpr uint8_t kNeutralRangeSlot = 0;
 /// A cable's polarity. Rendering keeps routes worked out from it, so writing it marks those out of date.
 class CablePolarity {
 public:
+	CablePolarity() = default;
+	CablePolarity(const CablePolarity&) = default;
+	~CablePolarity() = default;
+	CablePolarity& operator=(const CablePolarity& other) { return *this = other.value_; }
 	CablePolarity& operator=(Polarity polarity) {
 		value_ = polarity;
 		parameterValuesChanged();

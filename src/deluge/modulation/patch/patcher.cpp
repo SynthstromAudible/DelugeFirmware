@@ -227,7 +227,7 @@ template <bool kLocks>
 	constexpr uint32_t kLocalSources = ~((uint32_t{1} << std::to_underlying(kFirstLocalSource)) - 1);
 	const int32_t* source_values = source_values_.data();
 	const Config config = this->config; // A copy, which storing the values can't change
-	int32_t* final_values = param_final_values_.data() - config.firstParam;
+	int32_t* final_values = param_final_values_.data();
 	for (; destination->sources != 0; destination++) {
 		if ((destination->sources & sources_changed) == 0) {
 			continue;
@@ -236,7 +236,7 @@ template <bool kLocks>
 		// (A Destination's sources include those controlling the depths of its cables)
 		const bool sharing = shared != nullptr && (destination->sources & kLocalSources) == 0;
 		if (sharing && shared->has(param)) {
-			final_values[param] = shared->get(param);
+			final_values[param - config.firstParam] = shared->get(param);
 			continue;
 		}
 		const int32_t knob = multiply_32x32_rshift32(presetValue<kLocks>(param, sound, values), paramRanges[param]);
@@ -244,7 +244,7 @@ template <bool kLocks>
 		                                ? combineCablesLinear(*destination, cables, source_values, knob, param)
 		                                : combineCablesExp(*destination, cables, source_values, knob, param);
 		const int32_t value = finalValue(config, param, combination);
-		final_values[param] = value;
+		final_values[param - config.firstParam] = value;
 		if (sharing) {
 			shared->set(param, value);
 		}

@@ -168,7 +168,17 @@ public:
 		return std::clamp(resolvedStrengths_[c], -PatchCable::kMaxStrength, PatchCable::kMaxStrength);
 	}
 	// Likewise the cable's route
-	[[gnu::always_inline]] [[nodiscard]] CableRoute resolvedRoute(int32_t c) const { return resolvedRoutes_[c]; }
+	[[gnu::always_inline]] [[nodiscard]] CableRoute resolvedRoute(int32_t c) const {
+#ifdef PARAMETER_RESOLVED_VERIFY
+		CableRoute const& route = resolvedRoutes_[c];
+		PatchCable const& cable = patchCables[c];
+		if (route.source != cable.from || route.form != cable.sourceForm() || route.rangeSlot != cable.rangeSlot) {
+			parameterVerifyMismatches = parameterVerifyMismatches + 1;
+			parameterVerifyLastMismatch = 0x80000000U | static_cast<uint32_t>(c);
+		}
+#endif
+		return resolvedRoutes_[c];
+	}
 	// Likewise, a bit per cable: whether it's PatchCable::isAdditiveUnipolar(), and whether another controls its depth
 	[[nodiscard]] uint32_t resolvedAdditiveUnipolar() const { return resolvedAdditiveUnipolar_; }
 	[[nodiscard]] uint32_t resolvedDepthControlled() const { return resolvedDepthControlled_; }

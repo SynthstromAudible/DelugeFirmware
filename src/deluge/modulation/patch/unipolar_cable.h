@@ -40,7 +40,7 @@ constexpr int32_t kOne = 1 << 29;
 /// the knob's whole span.
 /// @param source the source value, 0 to 2^31-1
 /// @param strength the cable's amount, -2^30 to 2^30
-/// @param rangeAdjustment the cable's depth, as PatchCable::applyRangeAdjustment uses it: 2^29 is neutral
+/// @param rangeAdjustment the cable's depth: 2^29 is neutral
 [[gnu::always_inline]] inline int32_t offset(int32_t source, int32_t strength, int32_t rangeAdjustment,
                                              int32_t paramRange) {
 	int32_t scaled = multiply_32x32_rshift32(source, strength);

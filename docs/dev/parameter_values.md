@@ -714,12 +714,14 @@ Emulator A/B/C inspection uses layout offsets compiled from each revision, not a
 
 Rendering reads resolved values rather than the layers. Each fixed parameter set keeps one int32 per parameter, and
 each patch cable set one unclamped strength per cable slot, holding the value its parameter resolves to through
-the automation summary.
+the automation summary. A patch cable set also keeps the rest of what rendering needs of each cable, 4 bytes a slot
+(`CableRoute`): its source, how its polarity converts the source, and where its depth is.
 
 - A second global version, `parameter_value_epoch`, advances whenever any parameter value may have changed:
   - every baseline change;
   - every curve or standalone value change;
   - gaining or losing a curve, or an automation summary bit;
+  - setting a cable's polarity (`CablePolarity`);
   - `setupPatching()`.
 - A render read whose collection was resolved at an older version first resolves the whole collection again.
   Otherwise a render read is one load.
@@ -1470,8 +1472,9 @@ not an AutoParam pointer.
 ### Render API
 
 Audio rendering uses a separate read-only API, reading the resolved values described under
-[Resolved render values](#resolved-render-values). Patching reads cable strengths with
-`PatchCableSet::getStrengthForRender`.
+[Resolved render values](#resolved-render-values). Patching calls
+`PatchCableSet::resolveForRender` once, then reads each cable with `resolvedStrength` and `resolvedRoute`.
+`getStrengthForRender` does both for an isolated read.
 
 | Route | For | Cost |
 | --- | --- | --- |
