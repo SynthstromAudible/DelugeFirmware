@@ -39,8 +39,8 @@
 ///     lit LED from a blinking one caught in its on phase.
 ///   - `indicator lower|upper …` uses the meaning of `which` at the boundary: 0 = mod encoder 0 =
 ///     the lower gold knob (`origin/main:src/deluge/gui/views/view.cpp` -> `actuallySetKnobIndicatorLevel`
-///     (`indicator_leds.cpp`), with `hid/encoders.h`'s `mod0`/`mod1` for which knob `mod0` is). The new shell's
-///     `IndicatorId` is numbered
+///     (`indicator_leds.cpp`), with `origin/main:src/deluge/hid/encoders.h`'s `mod0`/`mod1` for which knob `mod0` is).
+///     The new shell's `IndicatorId` is numbered
 ///     `{Lower = 0, Upper = 1}` to match, so both levels name the same physical knob the same way.
 ///   - no `lock` / `notice` lines: neither fact reaches the BSP.
 
@@ -72,9 +72,9 @@
 
 /// Quadrature edges per detent click: every edge of one quadrature cycle, as the BSP counts them.
 ///
-/// `DetentedEncoder::applyEdges` (`hid/encoders.cpp`) turns edges into clicks with hysteresis --
+/// The shell's lowering turns edges into clicks with hysteresis (`InputLowering`'s `edges_per_detent`) --
 /// 3 for the first click, 4 for another in the same direction, 2 on a reversal -- which nets one
-/// click per 4 edges either way; the gold `ContinuousEncoder`s take the same edges raw.
+/// click per 4 edges either way; the gold knobs take the same edges raw.
 #define HOST_SCRIPT_EDGES_PER_DETENT 4
 
 // ===========================================================================

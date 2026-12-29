@@ -95,7 +95,7 @@ public:
 	/// `mod_knobs` is the port of `View`, and legacy never dispatches to `view` directly for
 	/// either of these two event shapes. `interpretEncoders` calls
 	/// `getCurrentUI()->modEncoderAction(e, offset_accelerated)`
-	/// (`deluge::hid::encoders::interpretEncoders`, `origin/main:src/deluge/hid/encoder_input.cpp`) and
+	/// (`origin/main:src/deluge/hid/encoder_input.cpp`) and
 	/// `Buttons::buttonAction`'s
 	/// mod-button loop calls `getCurrentUI()->modButtonAction(i, on)` (`origin/main:src/deluge/hid/buttons.cpp`).
 	/// main's `UI::modEncoderAction` and `UI::modButtonAction` (`origin/main:src/deluge/gui/ui/ui.cpp`) are the

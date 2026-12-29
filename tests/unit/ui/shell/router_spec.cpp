@@ -254,7 +254,7 @@ describe shell_router("shell::Router", $ {
 	// The two examples below prove the chain consults the top scene BEFORE `mod_knobs`. Legacy is
 	// unambiguous about the order.
 	// `interpretEncoders` calls `getCurrentUI()->modEncoderAction(e, offset_accelerated)`
-	// (`deluge::hid::encoders::interpretEncoders`, `origin/main:src/deluge/hid/encoder_input.cpp`) and
+	// (`origin/main:src/deluge/hid/encoder_input.cpp`) and
 	// `Buttons::buttonAction`'s
 	// mod-button loop calls `getCurrentUI()->modButtonAction(i, on)` (`origin/main:src/deluge/hid/buttons.cpp`);
 	// `UI::modEncoderAction` and `UI::modButtonAction` (`origin/main:src/deluge/gui/ui/ui.cpp`) are the BASE-class

@@ -153,9 +153,6 @@ struct UiEvent {
 	/// `Encoder`: when the board decoded the turn, on `getSystemTime()`'s clock in microseconds; 0 when the host gave
 	/// no time.
 	uint64_t time_us = 0;
-	/// `Encoder`: @ref delta is a host's already-lowered turn (`Shell::route_lowered_turn`), filtered and accelerated,
-	/// which its consumer applies as it is.
-	bool lowered = false;
 	/// The MIDI kinds: the channel; for a note-on or CC, the MPE zone `channelOrZone` mapped it to. Never a
 	/// `+ IS_A_CC`/`+ IS_A_PC` composite -- that encoding is `LearnedMIDI`'s and the learner applies it.
 	uint8_t channel = 0;

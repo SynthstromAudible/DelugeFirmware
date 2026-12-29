@@ -1254,7 +1254,7 @@ describe shell_tick("shell::Shell::tick", $ {
 		expect(r.shell.lowering().sd_busy()).to_be_true();
 		r.base.wait_on_event = false;
 		r.shell.on_board_event(button_ev(7, 1, true), 15); // Back
-		r.shell.on_encoder_edges(2, 2, 16);               // Tempo
+		r.shell.on_encoder_edges(3, 2, 16);               // Select
 		r.shell.tick(20);
 		expect(r.base.events).to_equal(1);
 

@@ -54,7 +54,6 @@
 #include "ui/scenes/bind/page_sources.h"
 #include "ui/scenes/bind/param_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
-#include "ui/scenes/bind/ports/knob_holds.h"
 #include "ui/scenes/bind/ports/midi_feedback.h"
 #include "ui/scenes/bind/ports/played_automation.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -143,9 +142,6 @@ bool ModKnobs::owner_stutter_quantized() const {
 
 void ModKnobs::release_centres() {
 	centre_holds_ = {};
-	if (bind::KnobHolds* const holds = port_of(ports_, &Ports::knob_holds)) {
-		holds->release_centres();
-	}
 }
 
 void ModKnobs::set_focus(const bind::KnobFocus& focus, bool send_midi_feedback) {
@@ -360,7 +356,7 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 	const std::optional<ui::controls::Logical> slot =
 	    ui::controls::map_input(board_, {.kind = ui::controls::Physical::Kind::SlotEncoder, .index = physical});
 	int8_t delta = event.delta;
-	if (!event.lowered && slot && slot->index < centre_holds_.size() && centre_holds_[slot->index]) {
+	if (slot && slot->index < centre_holds_.size() && centre_holds_[slot->index]) {
 		// `ContinuousEncoder::take` (`origin/main:src/deluge/hid/encoders.h`): leaving a centre the knob was held at
 		// spends one physical edge, before acceleration, which starts again from rest.
 		centre_holds_[slot->index] = false;
@@ -368,12 +364,10 @@ Result ModKnobs::handle(const deluge::ui::shell::UiEvent& event, const deluge::u
 		delta = static_cast<int8_t>(delta + (delta > 0 ? -1 : 1));
 	}
 	if (slot && delta != 0) {
-		// `ContinuousEncoder::scaledOffset` (`origin/main:src/deluge/hid/encoders.cpp`), truncated toward zero. A
-		// host's lowered turn is accelerated already.
-		const double speed =
-		    event.lowered ? 1.0 : lowering_.calc_next_knob_speed(event.encoder, delta, ctx.acceleration_clock_ms);
+		// `ContinuousEncoder::scaledOffset` (`origin/main:src/deluge/hid/encoders.cpp`), truncated toward zero.
+		const double speed = lowering_.calc_next_knob_speed(event.encoder, delta, ctx.acceleration_clock_ms);
 		if (ready()) {
-			turning_raw_ = !event.lowered;
+			turning_raw_ = true;
 			turn(slot->index, static_cast<int8_t>(static_cast<double>(delta) * speed), ctx.now_ms, out);
 			turning_raw_ = false;
 			if (over_root) {
@@ -552,12 +546,9 @@ void ModKnobs::potentially_make_it_harder_to_turn_knob(int32_t which_encoder, co
 		// spends an edge leaving the middle (`ContinuousEncoder::holdAtCenter`).
 		// Starting it ends the other knob's, which shows its level again.
 		blink_ = IndicatorBlink{.knob = which_encoder, .bipolar = bind::is_bipolar(turn.param), .start_ms = now_ms_};
-		// A raw turn's hold is spent here; a lowered turn's by the board's encoder, held through the port below
+		// A knob turned by the board holds there; a turn from elsewhere (a learned MIDI knob) leaves no hold.
 		if (turning_raw_ && static_cast<size_t>(which_encoder) < centre_holds_.size()) {
 			centre_holds_[static_cast<size_t>(which_encoder)] = true;
-		}
-		if (bind::KnobHolds* const holds = port_of(ports_, &Ports::knob_holds)) {
-			holds->hold_at_centre(which_encoder);
 		}
 	}
 	else {

@@ -185,7 +185,7 @@ describe shell_input_lowering("shell::InputLowering", $ {
 		expect(e.delta).to_equal(int8_t(1));
 		expect(in.snapshot().turn).to_equal(int8_t(1));
 
-		// Index 4 is mod1, the upper gold knob (`encoders.h`'s `modEncoderAt`,
+		// Index 4 is mod1, the upper gold knob (`origin/main:src/deluge/hid/encoders.h`'s `modEncoderAt`,
 		// `origin/main:src/deluge/hid/encoder_input.cpp`'s `interpretEncoders`).
 		in.begin_tick(6);
 		in.on_encoder_edges(4, 3, 6);                     // gold knob: raw edges through

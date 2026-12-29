@@ -74,9 +74,7 @@ namespace deluge::gui::ui {
 /// reach the same service through `gui/ui/root_knobs`, and the service and `View` keep one focus
 /// (`View::knobFocus()`), so what the knobs point at is the same either side of an open guest.
 ///
-///  - **A turn arrives lowered.** `interpretEncoders` has accelerated it (`ContinuousEncoder::actionTurns`) before
-///    it calls `modEncoderAction`, so the turn goes to `Shell::route_lowered_turn`, not into the lowering, where
-///    `ModKnobs` would accelerate it a second time.
+///  - **A turn arrives as the board's edges.** The lowering hands it to `ModKnobs`, which accelerates it once.
 ///  - **In the automation view's editor the knobs are the view's.** A turn and a push go to
 ///    `automationView` (`forwardAutomationGoldTurn`, `forwardAutomationGoldPush`), which edits its selected
 ///    param, as `SoundEditor::modEncoderAction` hands them to the view; the push takes `modEncoderButtonAction`'s
@@ -137,7 +135,7 @@ public:
 	ActionResult timerCallback();
 	/// @brief Arm a tick at once if the shell has model facts to drain and this guest is the current UI.
 	///
-	/// A fact raised between ticks -- by a legacy callback, or through `Shell::route_lowered_turn`
+	/// A fact raised between ticks -- by a legacy callback, or through `Shell::route_midi`
 	/// -- reaches the shell's slot of the dirty set however the legacy drain runs, but a guest with no
 	/// deadline is asleep until something arms its timer. Called by `drain_notifications` on every
 	/// pass of the app loop.

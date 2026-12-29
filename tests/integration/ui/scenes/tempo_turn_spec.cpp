@@ -4,6 +4,7 @@
 ///        command `origin/main:src/deluge/playback/playback_handler.cpp`'s `tempoEncoderAction` ran, with its
 ///        arguments.
 
+#include "libdeluge/control_surface.h"
 #include "support/browser_behaviour.h"
 #include "support/fake_song_ports.h"
 
@@ -87,7 +88,6 @@ struct TurnRig {
 		UiEvent e{UiEvent::Kind::Encoder};
 		e.encoder = deluge::ui::widgets::core::EncoderRole::Tempo;
 		e.delta = delta;
-		e.lowered = true;
 		const UiContext ctx{held, lowering.held_pads(), shift, sticky, 1'000, lowering.profile(), &lowering};
 		return gc.handle(e, ctx).handled ? "taken" : "declined";
 	}
@@ -133,7 +133,9 @@ describe tempo_turn_overlay("a UI over the root does not take the tempo encoder"
 		PatternBrowserRig r;
 		(void)r.host.device.write(deluge::project::device_path::feature(deluge::project::Feature::FINE_TEMPO_KNOB), 0);
 		expect(r.shell.stack().has_input_scene_above_root()).to_equal(true);
-		(void)r.shell.route_tempo_turn(1, r.now);
+		// One detent of the tempo encoder (the board's encoder 2; a detent is two edges).
+		r.shell.on_board_event(DelugeInputEvent{DELUGE_EVENT_ENCODER, 2, 0, 2}, r.now);
+		r.run(20);
 		expect(r.calls()).to_equal(std::vector<Call>{{.kind = K::TURN_TEMPO, .flag = false, .fine = false, .offset = 1}});
 	});
 });

@@ -75,8 +75,7 @@ The input lock is one global bool with no owner. A scene removed by anything but
 cannot release it from `on_exit`, and the device goes deaf, so a scene that wants to ignore input
 swallows it in `handle()` instead.
 
-`Shell::route_midi` (MIDI learn) and `Shell::route_lowered_turn` (a gold turn the host already
-debounced and accelerated) route synchronously, outside the lowering and its window.
+`Shell::route_midi` (MIDI learn) routes synchronously, outside the lowering and its window.
 
 **Live pads.** A root scene's note pads (`Scene::claims_live_pad`) go to it at the press through
 `Shell::route_live_pad`, as legacy's `padAction` sounded a note, not at the next tick a busy render
@@ -274,7 +273,7 @@ deleted.
 |---|---|
 | `tick` | `timerCallback`, re-arming `UI_SPECIFIC` from `next_wake()` with a 1 ms floor |
 | `on_board_event`, `on_encoder_edges` | `padAction`, `buttonAction`, the select/horizontal/vertical encoders |
-| `route_lowered_turn`, `route_midi` | `modEncoderAction`; the MIDI-learn hooks |
+| `route_midi` | the MIDI-learn hooks |
 | `set_services` | the real services (`gui/ui/shell_guest_services.h`) |
 | `Scene::grid_pad_claim` | unclaimed pads go to the root scene (`gui/ui/shell_pad_forward.cpp`) |
 

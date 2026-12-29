@@ -19,7 +19,8 @@ namespace deluge::ui::scenes::services {
 /// (`GuestKnobPresentation`); the root views through the legacy display and LEDs (`gui/ui/root_knobs`).
 class KnobPresentation {
 public:
-	/// @brief The most gold knobs a presentation keeps state for: the Deluge's two (`hid/encoders.h` `mod0`/`mod1`: 0
+	/// @brief The most gold knobs a presentation keeps state for: the Deluge's two
+	/// (`origin/main:src/deluge/hid/encoders.h` `mod0`/`mod1`: 0
 	///        the lower, 1 the upper). `ModKnobs` refuses a board with more slots than this.
 	static constexpr int32_t kKnobCount = 2;
 

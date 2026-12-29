@@ -46,8 +46,8 @@
 /// @par Acceleration
 ///
 /// The turn's acceleration is `InputLowering::calc_next_knob_speed`: legacy's `EncoderAcceleration`, one ramp per gold
-/// knob as legacy keeps one per `ContinuousEncoder` (`hid/encoders.h`). Legacy's clock is sub-millisecond; the
-/// port's is whole milliseconds.
+/// knob as legacy keeps one per `ContinuousEncoder` (`origin/main:src/deluge/hid/encoders.h`). Legacy's clock is
+/// sub-millisecond; the port's is whole milliseconds.
 ///
 /// @par The view LEDs
 ///
@@ -476,11 +476,10 @@ private:
 	std::optional<uint32_t> leds_rewritten_at_;
 	/// A MIDI track's knob (@ref selecting_knob_) is choosing its CC, which the next mod button ends.
 	bool selecting_cc_ = false;
-	/// The knobs a turn left held at a centred param's middle: the next raw turn spends its first edge there (a
-	/// lowered turn's encoder holds it; `bind::KnobHolds`).
+	/// The knobs a board turn left held at a centred param's middle: the next turn spends its first edge there.
 	std::array<bool, KnobPresentation::kKnobCount> centre_holds_{};
-	/// Whether the turn being made came raw (a host's input): its centre hold is kept in centre_holds_, where a lowered
-	/// turn's is the board encoder's.
+	/// Whether the turn being made came from the board's encoder, which holds at a centre; a learned MIDI knob's does
+	/// not.
 	bool turning_raw_{false};
 	int32_t selecting_knob_ = 0;
 	/// The last clock `tick()` or `handle()` saw.

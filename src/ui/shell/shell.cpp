@@ -467,26 +467,6 @@ bool Shell::route_midi(const UiEvent& event, uint32_t now_ms) {
 	return router_.route(event, make_context(now_ms));
 }
 
-bool Shell::route_lowered_turn(widgets::core::EncoderRole role, int8_t offset, uint32_t now_ms) {
-	// A user touched the box, as the board feeds note.
-	screensaver_.note_activity(now_ms);
-	UiEvent e{UiEvent::Kind::Encoder};
-	e.encoder = role;
-	e.delta = offset;
-	e.lowered = true;
-	return router_.route(e, make_context(now_ms));
-}
-
-bool Shell::route_tempo_turn(int8_t offset, uint32_t now_ms) {
-	if (!stack_.has_input_scene_above_root()) {
-		return route_lowered_turn(widgets::core::EncoderRole::Tempo, offset, now_ms);
-	}
-	screensaver_.note_activity(now_ms);
-	const UiEvent e{
-	    .kind = UiEvent::Kind::Encoder, .encoder = widgets::core::EncoderRole::Tempo, .delta = offset, .lowered = true};
-	return router_.route_to_global_controls(e, make_context(now_ms));
-}
-
 bool Shell::route_to_root(const UiEvent& event, uint32_t now_ms) {
 	Scene* const root = stack_.root();
 	if (root == nullptr || !root->is_root()) {

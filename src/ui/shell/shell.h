@@ -402,21 +402,6 @@ public:
 	/// @return True if the top scene or a service reported `handled`, which the caller should
 	///         return to legacy so its `else` does not also run.
 	bool route_midi(const UiEvent& event, uint32_t now_ms);
-	/// @brief Route a gold-knob turn a host has already lowered -- its acceleration applied --
-	///        as an `Encoder` event marked `lowered`, which the knobs' service applies as it is. Like `route_midi`, it
-	///        does not enter the lowering or open its tick window.
-	/// @param role   The gold knob: `GoldLower` or `GoldUpper`.
-	/// @param offset The turn, as the host's knob path hands it over.
-	/// @param now_ms The wall clock, for the `UiContext` and the screensaver.
-	/// @return True if the top scene or a service reported `handled`.
-	bool route_lowered_turn(widgets::core::EncoderRole role, int8_t offset, uint32_t now_ms);
-	/// @brief Route a tempo encoder turn the host has already lowered: with no scene over the root, the chain (the root
-	///        scene's quantize first); with one over it, the global controls alone, as no UI over the root takes the
-	///        tempo encoder (`origin/main:src/deluge/hid/encoder_input.cpp` gives the turn to the playback handler
-	///        whatever the current UI, but for the clip view's and the automation note editor's quantize).
-	/// @param offset The turn in detents. @param now_ms The wall clock.
-	/// @return True if the root scene or the global controls took it.
-	bool route_tempo_turn(int8_t offset, uint32_t now_ms);
 	/// @brief Hand @p event to the stack's root scene alone, applying its result: the input a host above the root
 	///        passed down because none of its own scenes takes it (a pad outside the menu's regions). Like
 	///        `route_midi`, it queues nothing in the lowering and opens no tick window; a button or pad is recorded

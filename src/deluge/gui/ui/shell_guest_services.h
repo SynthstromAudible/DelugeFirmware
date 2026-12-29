@@ -90,13 +90,6 @@ void forgetShellServicesSong();
 ///        `currentSong` moves between events, with no menu open to re-read it.
 void refreshKnobsForRoot();
 
-/// @brief A tempo encoder turn, at once: the shell's current scene first (the clip view's quantize), then the global
-///        controls, which decide the gesture from what is held. The screen it is on is read now, as a held arranger
-///        row changes it between ticks.
-/// @param offset The turn in detents.
-/// @return Whether the shell took it.
-[[nodiscard]] bool routeTempoTurn(int8_t offset);
-
 /// @brief Whether the root is one of `main`'s timeline views: the instrument clip, automation, audio clip or arranger
 ///        view, each hosted by the shell.
 [[nodiscard]] bool rootIsTimelineView();

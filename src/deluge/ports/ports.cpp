@@ -27,7 +27,6 @@
 #include "ports/instrument_clip_root.h"
 #include "ports/keyboard_columns.h"
 #include "ports/keyboard_facts.h"
-#include "ports/knob_holds.h"
 #include "ports/launch_actions.h"
 #include "ports/learn_sink.h"
 #include "ports/lister.h"
@@ -124,7 +123,6 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .waveforms = &deluge::ports::waveforms(),
 	    .take_actions = &deluge::ports::take_actions(),
 	    .indicators = &deluge::ports::indicators(),
-	    .knob_holds = &deluge::ports::knob_holds(),
 	    .view_actions = &deluge::ports::view_actions(),
 	    .view_leds = &deluge::ports::view_leds(),
 	    .root_views = &deluge::ports::root_views(),

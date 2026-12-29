@@ -248,11 +248,6 @@ void refreshShellRootFacts() {
 	send_play_target();
 }
 
-bool routeTempoTurn(int8_t offset) {
-	ShellRuntime& runtime = deluge::gui::ui::shellRuntime();
-	return runtime.shell().route_tempo_turn(offset, runtime.nowMs());
-}
-
 bool menuCurrent() {
 	return shellHostUI.isOpen()
 	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &deluge::ui::scenes::menu_scene();

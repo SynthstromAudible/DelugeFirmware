@@ -43,9 +43,8 @@
 900    snapshot menu-scrolled
 
 # One edit gesture, and the popup it raises. `GoldUpper` is encoder index 4 = mod1 = the UPPER gold
-# knob (`tests/harness/level3/host_script_tables.c`'s `k_encoder_roles`). `ShellHostUI::modEncoderAction`
-# routes the lowered turn to `services::ModKnobs` (`Shell::route_lowered_turn`), as `main`'s
-# `SoundEditor::modEncoderAction` hands it to `View::modEncoderAction`.
+# knob (`tests/harness/level3/host_script_tables.c`'s `k_encoder_roles`). The shell routes the turn to
+# `services::ModKnobs`, as `main`'s `SoundEditor::modEncoderAction` hands it to `View::modEncoderAction`.
 1000   encoder GoldUpper +2
 1200   snapshot gold-turn
 

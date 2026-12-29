@@ -16,7 +16,6 @@
 #include <utility>
 #include <vector>
 
-#include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/core/style.h"
 
@@ -133,18 +132,6 @@ public:
 
 private:
 	std::vector<std::string>* order_;
-};
-
-/// @brief A knobs' service that keeps every event the router hands it, and takes it.
-class KnobRecorder final : public Service {
-public:
-	std::vector<UiEvent> seen;
-	Result handle(const UiEvent& event, const UiContext&) override {
-		seen.push_back(event);
-		Result result;
-		result.handled = true;
-		return result;
-	}
 };
 
 /// A `DELUGE_EVENT_BUTTON` at matrix (x, y), the same shorthand `tests/unit/ui/shell/router_spec.cpp` uses.
@@ -405,24 +392,6 @@ describe shell_services("shell::Shell::set_services", $ {
 		expect(installed.ticks).to_equal(1);
 	});
 
-	it("routes a lowered turn to the knobs' service as it is, the first after a pause included", _ {
-		deluge::base::notify::dirty().drain();
-		Rig r;
-		r.shell.init({kBase, 0});
-		r.shell.tick(0);
-		KnobRecorder knobs;
-		r.shell.set_services(Services{.mod_knobs = &knobs});
-		expect(r.shell.route_lowered_turn(deluge::ui::widgets::core::EncoderRole::GoldUpper, 3, 1000)).to_be_true();
-		expect(r.shell.route_lowered_turn(deluge::ui::widgets::core::EncoderRole::GoldUpper, 3, 5000)).to_be_true();
-		expect(knobs.seen.size()).to_equal(size_t(2));
-		for (const UiEvent& e : knobs.seen) {
-			expect(e.kind).to_equal(UiEvent::Kind::Encoder);
-			expect(e.encoder).to_equal(deluge::ui::widgets::core::EncoderRole::GoldUpper);
-			expect(e.delta).to_equal(3);
-			expect(e.lowered).to_be_true();
-		}
-		r.shell.set_services(Services{});
-	});
 });
 // clang-format on
 

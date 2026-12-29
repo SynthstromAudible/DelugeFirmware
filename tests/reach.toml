@@ -216,8 +216,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/ports/keyboard_facts.h" = { except = ["corpus-guard"] }
 "src/deluge/ports/knob_focus.cpp" = { except = ["corpus-guard"] }
 "src/deluge/ports/knob_focus.h" = "all"
-"src/deluge/ports/knob_holds.cpp" = { except = ["corpus-guard"] }
-"src/deluge/ports/knob_holds.h" = { except = ["corpus-guard"] }
 "src/deluge/ports/launch_actions.cpp" = { except = ["corpus-guard"] }
 "src/deluge/ports/launch_actions.h" = { except = ["corpus-guard"] }
 "src/deluge/ports/learn_sink.cpp" = { except = ["corpus-guard"] }
@@ -364,7 +362,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/hid/display/screensaver.h" = "all"
 "src/deluge/hid/display/seven_segment_tombstone.h" = { except = ["corpus-guard"] }
 "src/deluge/hid/encoders.cpp" = ["stale-ui", "ui-scenes-spec", "ui-scripts"]
-"src/deluge/hid/encoders.h" = { except = ["corpus-guard"] }
 "src/deluge/hid/hid_log.h" = "all"
 "src/deluge/hid/led/indicator_leds.cpp" = { except = ["corpus-guard"] }
 "src/deluge/hid/led/indicator_leds.h" = "all"
@@ -2081,7 +2078,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/ui/scenes/bind/ports/indicators.h" = "all"
 "src/ui/scenes/bind/ports/keyboard_columns.h" = "all"
 "src/ui/scenes/bind/ports/keyboard_facts.h" = "all"
-"src/ui/scenes/bind/ports/knob_holds.h" = "all"
 "src/ui/scenes/bind/ports/launch_actions.h" = "all"
 "src/ui/scenes/bind/ports/learn_sink.h" = "all"
 "src/ui/scenes/bind/ports/lister.cpp" = ["audio-load-ab", "clear-song-undo", "golden-synth", "load-cancel", "param-dump", "path-operations", "pattern-load", "preset-load", "recorder-take", "sample-claim", "sample-load-tree", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
