@@ -17,7 +17,6 @@
 
 #include "ui/scenes/services/param_names.h"
 
-#include "arp/params.h"
 #include "effects/words.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -28,6 +27,7 @@
 
 import deluge.ui.l10n.id;
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::services {
 
@@ -398,40 +398,40 @@ bool is_hpf_morph(plugin::ParamKind kind, plugin::ParamId id) {
 	       || (kind == plugin::ParamKind::UnpatchedGlobal && id == host::chains::param::kHpfMorph);
 }
 
-/// @brief An arp param's name (arp/params.h), whoever holds the arp.
+/// @brief An arp param's name (deluge.note_devices.arp.params), whoever holds the arp.
 std::optional<TextId> arp_name(plugin::ParamId id) {
 	switch (id.value) {
-	case arp::param::kRate.value:
+	case note_devices::arp::params::kRate.value:
 		return TextId::ArpRateMenuTitle;
-	case arp::param::kGate.value:
+	case note_devices::arp::params::kGate.value:
 		return TextId::ArpGateMenuTitle;
-	case arp::param::kRhythm.value:
+	case note_devices::arp::params::kRhythm.value:
 		return TextId::ArpRhythmMenuTitle;
-	case arp::param::kSequenceLength.value:
+	case note_devices::arp::params::kSequenceLength.value:
 		return TextId::ArpSequenceLengthMenuTitle;
-	case arp::param::kChordPolyphony.value:
+	case note_devices::arp::params::kChordPolyphony.value:
 		return TextId::ArpChordPolyphonyMenuTitle;
-	case arp::param::kRatchetAmount.value:
+	case note_devices::arp::params::kRatchetAmount.value:
 		return TextId::ArpRatchetsMenuTitle;
-	case arp::param::kNoteProbability.value:
+	case note_devices::arp::params::kNoteProbability.value:
 		return TextId::NoteProbabilityMenuTitle;
-	case arp::param::kReverseProbability.value:
+	case note_devices::arp::params::kReverseProbability.value:
 		return TextId::ReverseProbabilityMenuTitle;
-	case arp::param::kBassProbability.value:
+	case note_devices::arp::params::kBassProbability.value:
 		return TextId::ArpBassProbabilityMenuTitle;
-	case arp::param::kSwapProbability.value:
+	case note_devices::arp::params::kSwapProbability.value:
 		return TextId::ArpSwapProbabilityMenuTitle;
-	case arp::param::kGlideProbability.value:
+	case note_devices::arp::params::kGlideProbability.value:
 		return TextId::ArpGlideProbabilityMenuTitle;
-	case arp::param::kChordProbability.value:
+	case note_devices::arp::params::kChordProbability.value:
 		return TextId::ArpChordProbabilityMenuTitle;
-	case arp::param::kRatchetProbability.value:
+	case note_devices::arp::params::kRatchetProbability.value:
 		return TextId::ArpRatchetProbabilityMenuTitle;
-	case arp::param::kSpreadGate.value:
+	case note_devices::arp::params::kSpreadGate.value:
 		return TextId::ArpSpreadGateMenuTitle;
-	case arp::param::kSpreadOctave.value:
+	case note_devices::arp::params::kSpreadOctave.value:
 		return TextId::ArpSpreadOctaveMenuTitle;
-	case arp::param::kSpreadVelocity.value:
+	case note_devices::arp::params::kSpreadVelocity.value:
 		return TextId::SpreadVelocityMenuTitle;
 	}
 	return std::nullopt;

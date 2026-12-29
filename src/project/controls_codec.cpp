@@ -16,7 +16,6 @@
  */
 
 #include "project/controls_codec.h"
-#include "arp/params.h"
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
 #include "plugin/types/remote_controls.h"
@@ -27,6 +26,7 @@
 #include "serialization/value.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::project {
 
@@ -70,7 +70,8 @@ std::vector<ControllerMapping> decode_controls(const Value& element, const delug
 				targets[at] = engine_target(id->value);
 			}
 			else if (const std::optional<deluge::plugin::ParamId> arp =
-			             ref.source.empty() ? deluge::arp::find_by_file_name(ref.param) : std::nullopt) {
+			             ref.source.empty() ? deluge::note_devices::arp::params::find_by_file_name(ref.param)
+			                                : std::nullopt) {
 				targets[at] = ParamTarget{.space = ParamSpace::ARP, .id = *arp};
 			}
 		}
@@ -100,9 +101,12 @@ void encode_controls(const std::vector<ControllerMapping>& controls, const delug
 			empty.set("modKnob", Value::make_map());
 			modKnobs.append(std::move(empty));
 		}
-		set_ref(knob, mapping.target.space == ParamSpace::ARP
-		                  ? deluge::plugin::ParamRef{.param = deluge::arp::row(mapping.target.id).info.file_name}
-						  : naming.ref_of(mapping.target.id));
+		set_ref(
+		    knob,
+		    mapping.target.space == ParamSpace::ARP
+		        ? deluge::plugin::ParamRef{.param =
+				                               deluge::note_devices::arp::params::row(mapping.target.id).info.file_name}
+				: naming.ref_of(mapping.target.id));
 		Value box = Value::make_map();
 		box.set("modKnob", std::move(knob));
 		modKnobs.append(std::move(box));

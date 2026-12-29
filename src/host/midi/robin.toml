@@ -1,0 +1,5 @@
+# The host's MIDI runtime. deluge.host.midi.control: what a received control does.
+[library.host_midi]
+use = ["app_warnings", "library_warnings"]
+sources = ["control.cppm", "control.cpp"]
+deps = ["midi", "project", "base", "contract", "numeric", "text"]

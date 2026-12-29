@@ -17,7 +17,6 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "base/notify/notice_queue.h"
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_host/knob_focus.h"
@@ -117,6 +116,7 @@ import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.wire;
 import deluge.ui.l10n;
+import deluge.host.midi.control;
 
 using deluge::storage::load::songLoader;
 
@@ -749,15 +749,15 @@ deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
 namespace deluge::gui::ui {
 namespace {
 
-using deluge::control::Arrival;
-using deluge::control::Control;
-using deluge::control::Edge;
-using deluge::control::Target;
+using deluge::host::midi::control::Arrival;
+using deluge::host::midi::control::Control;
+using deluge::host::midi::control::Edge;
+using deluge::host::midi::control::Target;
 using deluge::midi::Kind;
 using deluge::project::GlobalCommand;
 
 /// What MIDI follow reads of the screen, as the song, arranger, performance and automation views show it.
-class HostFollowView final : public deluge::control::FollowView {
+class HostFollowView final : public deluge::host::midi::control::FollowView {
 public:
 	Clip* selected_clip() override {
 		RootUI* rootUI = getRootUI();
@@ -820,7 +820,7 @@ public:
 
 /// What of a received MIDI message is the user's input: MIDI learn goes to the current UI, which routes it through the
 /// shell's scenes and falls back to legacy's own learn; a global command goes to the shell's `GlobalControls`.
-class HostUiReceivers final : public deluge::control::UiReceivers {
+class HostUiReceivers final : public deluge::host::midi::control::UiReceivers {
 public:
 	bool learn(deluge::midi::GroupRef from, const Arrival& arrival) override {
 		const deluge::midi::Message& m = arrival.message;
@@ -853,7 +853,7 @@ public:
 		}
 	}
 
-	deluge::control::FollowView& follow_view() override { return follow_; }
+	deluge::host::midi::control::FollowView& follow_view() override { return follow_; }
 
 	deluge::project::WhileRecording while_recording() override { return userWriteWhileRecording(); }
 
@@ -882,7 +882,7 @@ private:
 void installUiReceivers() {
 	static HostUiReceivers receivers;
 	sharedGlobalControls().set_ports(&deluge::gui::shell_host::host_ports());
-	deluge::control::set_ui_receivers(&receivers);
+	deluge::host::midi::control::set_ui_receivers(&receivers);
 }
 
 } // namespace deluge::gui::ui

@@ -14,14 +14,14 @@ add_subdirectory(serialization) # deluge_serialization: the document tree and it
 add_subdirectory(plugin) # deluge_plugin: the host–plugin contract's interface
 add_subdirectory(plugin/resources) # deluge_resources: the shared resource provider and the desktop seams (not the device)
 add_subdirectory(effects) # deluge_effects: the effects' words, state and codec
-add_subdirectory(arp) # deluge_arp: the arpeggiator's param table and the values an arp plays by
+add_subdirectory(note_devices/arp) # deluge_note_devices_arp: the arpeggiator's params (deluge.note_devices.arp.params)
 add_subdirectory(instruments/classic) # deluge_instruments_classic: the Deluge instrument's state, words and codec
 add_subdirectory(host/chains) # deluge_host_chains: the host chain's param table and pages
 add_subdirectory(host/memory) # deluge_host_memory: the host's render-tier memory
 add_subdirectory(music) # deluge_music: note sets, scales, keys and scale mapping
 add_subdirectory(midi)       # deluge_midi: pure MIDI protocol library (app + tests)
 add_subdirectory(project) # deluge_project: the project model (deluge::project::Song)
-add_subdirectory(control) # deluge_control: what a received control does (the MIDI dispatcher)
+add_subdirectory(host/midi) # deluge_host_midi: the host's MIDI runtime (deluge.host.midi.control, the dispatcher)
 add_subdirectory(synth)      # deluge_synth: the synth library (sources, modulation core)
 add_subdirectory(instruments/modern) # the modern instrument: its state, its render tier and its glue
 add_subdirectory(ui)         # deluge_ui_*: gfx, widgets, controls, shell, the waveform view and the scenes (src/ui/CMakeLists.txt)
