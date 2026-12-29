@@ -15,7 +15,6 @@
 #include "support/fake_legacy_ui.h"
 
 #include "gui/ui/shell_host_ui.h"
-#include "hid/button.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 
@@ -113,10 +112,12 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 	/// @brief Press (@p on) or release @p b on the board: the shell takes it at its next tick, as the ui pass feeds it.
-	void button(deluge::hid::Button b, bool on) {
-		const Cartesian xy = deluge::hid::button::toXY(b);
-		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(xy.x), static_cast<uint8_t>(xy.y),
-		                              static_cast<int16_t>(on ? 1 : 0)});
+	void button(deluge::ui::shell::ButtonId b, bool on) {
+		const deluge::ui::shell::BoardProfile& p = runtime.shell().lowering().profile();
+		const auto at = std::ranges::find(p.button_by_matrix, b);
+		const auto i = static_cast<size_t>(std::distance(p.button_by_matrix.begin(), at));
+		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(i % p.button_cols),
+		                              static_cast<uint8_t>(i / p.button_cols), static_cast<int16_t>(on ? 1 : 0)});
 	}
 	~Rig() {
 		// The callback below captures this rig by reference and the fake that holds it outlives
@@ -196,7 +197,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		// Fed, not actioned: the guest's input hooks only queue, and `Shell::pump_input` -- which
 		// only `Shell::tick` calls -- is what routes. So at this point the
 		// scene has seen nothing.
-		r.button(deluge::hid::button::BACK, true);
+		r.button(deluge::ui::shell::ButtonId::Back, true);
 		expect(r.base.events).to_equal(0);
 		expect(r.base.after_renders).to_equal(0);
 
@@ -219,7 +220,7 @@ describe shell_tick_polls("ShellHostUI -- the menu transition poll in the tick",
 		expect(r.open()).to_be_true();
 		r.base.remove_self_on_event = true;
 
-		r.button(deluge::hid::button::BACK, true);
+		r.button(deluge::ui::shell::ButtonId::Back, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 
 		// Reset AFTER the press and before the tick, so both counts below are about the tick alone:

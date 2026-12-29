@@ -20,10 +20,9 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "base/notify/dirty_set.h"
-#include "definitions_cxx.hpp"
-#include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "processing/sound/sound_drum.h"
+#include "ui/shell/profile.h"
 
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -59,7 +58,7 @@ using deluge::ui::shell::SceneId;
 using deluge::ui::shell::SceneKind;
 using deluge::ui::widgets::core::EncoderRole;
 namespace nodes = deluge::ui::scenes::menu::nodes;
-namespace button = deluge::hid::button;
+using deluge::ui::shell::ButtonId;
 namespace guest = deluge::gui::ui;
 using deluge::ui::scenes::services::EditPress;
 namespace root_input = deluge::ui::test::root_input;
@@ -86,22 +85,22 @@ using Root = MenuContext::Root;
 constexpr std::array kOtherRoots{Root::Sound,     Root::Drum,        Root::MidiOrCv, Root::MidiDrum,    Root::GateDrum,
                                  Root::AudioClip, Root::Performance, Root::Song,     Root::KitGlobalFx, Root::Settings};
 
-/// @brief Every button `hid/button.h` names.
+/// @brief Every button legacy named, its seventh mod button the board's Mod6.
 constexpr std::array kAllButtons{
-    button::AFFECT_ENTIRE, button::SESSION_VIEW, button::CLIP_VIEW, button::SYNTH,         button::KIT,
-    button::MIDI,          button::CV,           button::KEYBOARD,  button::SCALE_MODE,    button::CROSS_SCREEN_EDIT,
-    button::BACK,          button::LOAD,         button::SAVE,      button::LEARN,         button::TAP_TEMPO,
-    button::SYNC_SCALING,  button::TRIPLETS,     button::PLAY,      button::RECORD,        button::SHIFT,
-    button::MOD7,          button::X_ENC,        button::Y_ENC,     button::MOD_ENCODER_0, button::MOD_ENCODER_1,
-    button::SELECT_ENC,    button::TEMPO_ENC,
+    ButtonId::AffectEntire, ButtonId::Session,  ButtonId::Clip,     ButtonId::Synth,   ButtonId::Kit,
+    ButtonId::Midi,         ButtonId::Cv,       ButtonId::Keyboard, ButtonId::Scale,   ButtonId::CrossScreen,
+    ButtonId::Back,         ButtonId::Load,     ButtonId::Save,     ButtonId::Learn,   ButtonId::TapTempo,
+    ButtonId::SyncScaling,  ButtonId::Triplets, ButtonId::Play,     ButtonId::Record,  ButtonId::Shift,
+    ButtonId::Mod6,         ButtonId::XEnc,     ButtonId::YEnc,     ButtonId::ModEnc0, ButtonId::ModEnc1,
+    ButtonId::SelectEnc,    ButtonId::TempoEnc,
 };
 
 /// @brief The buttons the menu's own chain takes first in either note mode: Select, Back, Save, Learn, the views,
 ///        the column focus (Synth, Kit, Midi, CV), Play, Shift and the gold-knob pushes.
 constexpr std::array kMenuKeeps{
-    button::SELECT_ENC,   button::BACK,  button::SAVE,          button::LEARN,         button::KEYBOARD,
-    button::SESSION_VIEW, button::SYNTH, button::KIT,           button::MIDI,          button::CV,
-    button::PLAY,         button::SHIFT, button::MOD_ENCODER_0, button::MOD_ENCODER_1,
+    ButtonId::SelectEnc, ButtonId::Back,  ButtonId::Save,    ButtonId::Learn,   ButtonId::Keyboard,
+    ButtonId::Session,   ButtonId::Synth, ButtonId::Kit,     ButtonId::Midi,    ButtonId::Cv,
+    ButtonId::Play,      ButtonId::Shift, ButtonId::ModEnc0, ButtonId::ModEnc1,
 };
 
 deluge::ui::shell::Scene* clip_scene() {
@@ -114,14 +113,8 @@ deluge::ui::shell::Scene* handed_to(const deluge::ui::shell::UiEvent& event) {
 }
 
 /// @brief The scene the menu hands a press (@p on) or release of @p b on to, mapped as the guest maps it.
-deluge::ui::shell::Scene* button_handed_to(deluge::hid::Button b, bool on) {
-	const Cartesian xy = button::toXY(b);
-	const deluge::ui::shell::BoardProfile& p = deluge::app::legacy_app().shell().lowering().profile();
-	const auto i = (static_cast<size_t>(xy.y) * p.button_cols) + static_cast<size_t>(xy.x);
-	return handed_to(
-	    {.kind = deluge::ui::shell::UiEvent::Kind::Button,
-		 .on = on,
-		 .button = i < p.button_by_matrix.size() ? p.button_by_matrix[i] : deluge::ui::shell::ButtonId::None});
+deluge::ui::shell::Scene* button_handed_to(ButtonId b, bool on) {
+	return handed_to({.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = on, .button = b});
 }
 
 /// @brief The scene the menu hands a turn of @p role by @p delta on to.
@@ -217,7 +210,7 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		deluge::ui::scenes::spec::SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(open_menu_on_global_guest_at(fx, Root::Sound)).to_be_true();
 
-		for (deluge::hid::Button b : kAllButtons) {
+		for (ButtonId b : kAllButtons) {
 			expect(button_handed_to(b, true)).to_be_null();
 		}
 	});
@@ -229,7 +222,7 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
 			GlobalGuestGuard::empty_guest_stack();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : kMenuKeeps) {
+			for (ButtonId b : kMenuKeeps) {
 				expect(button_handed_to(b, true)).to_be_null();
 				expect(button_handed_to(b, false)).to_be_null();
 			}
@@ -242,7 +235,7 @@ describe note_mode_buttons("MenuScene::hand_on -- the buttons the note editors l
 		for (Root root : {Root::NoteEditor, Root::NoteRowEditor}) {
 			GlobalGuestGuard::empty_guest_stack();
 			expect(open_menu_on_global_guest_at(fx, root)).to_be_true();
-			for (deluge::hid::Button b : kAllButtons) {
+			for (ButtonId b : kAllButtons) {
 				if (std::ranges::find(kMenuKeeps, b) != kMenuKeeps.end()) {
 					continue;
 				}

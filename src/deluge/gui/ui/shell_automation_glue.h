@@ -29,10 +29,10 @@
 /// forwarded ahead of the menu. `src/ui/scenes` may not name the view; this file may.
 
 #include "definitions_cxx.hpp" // ActionResult
-#include "hid/button.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "synth/types/synth_mode.h"
+#include "ui/shell/profile.h"
 
 import std.compat;
 
@@ -49,7 +49,7 @@ void dispatchMenuTransitions();
 /// @param b  The button.
 /// @param on Its press (true) or release.
 /// @return What legacy's handler answers when one of these takes the button; nullopt when none does, for the menu.
-std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool on);
+std::optional<ActionResult> forwardAutomationButton(deluge::ui::shell::ButtonId b, bool on);
 
 /// @brief `SoundEditor::buttonAction`'s KEYBOARD, SESSION_VIEW and Fill arms under the menu, which none of
 ///        them gates on the menu's root.
@@ -64,7 +64,7 @@ std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool 
 /// @param on Its press (true) or release.
 /// @return `DEALT_WITH` for KEYBOARD and SESSION_VIEW under the menu whatever they did, and for SYNC_SCALING under
 ///         Fill; nullopt for any other button, or when a scene over the menu takes input.
-std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on);
+std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId b, bool on);
 
 /// @brief Whether the gold knobs' turns and pushes go to the automation view rather than the menu's knobs: it is the
 ///        root and in its editor (`SoundEditor::modEncoderAction` hands them to the view whenever it is the root; on
@@ -129,13 +129,13 @@ bool recorderTakesRecord(bool on);
 /// @param b The button.
 /// @param on Whether this is the press.
 /// @return Whether the recorder scene is the input top and the release is one the root view is to see.
-bool recorderPassesFillRelease(deluge::hid::Button b, bool on);
+bool recorderPassesFillRelease(deluge::ui::shell::ButtonId b, bool on);
 
 /// @brief A button the guest passes on, to the root scene alone, through its own claims.
 /// @param b The button.
 /// @param on Whether this is the press.
 /// @return `DEALT_WITH`: the root scene has it, as a root under a UI takes what that UI hands it.
-ActionResult rootViewButtonAction(deluge::hid::Button b, bool on);
+ActionResult rootViewButtonAction(deluge::ui::shell::ButtonId b, bool on);
 
 /// @brief The selected lane's address and the knob position its indicators show.
 struct SelectedIndicators {

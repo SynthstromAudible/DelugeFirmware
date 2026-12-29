@@ -114,7 +114,6 @@
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/l10n.h"
-#include "hid/button.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_engine.h"
 #include "memory/heaps.h"
@@ -138,6 +137,7 @@
 #include "storage/multi_range/multisample_range.h"
 #include "support/spec_device.h"
 #include "ui/scenes/keyboard/keyboard_scene.h" // IWYU pragma: keep — defines KeyboardScene, whose members the spec reaches through the root scene
+#include "ui/shell/profile.h"
 
 #include "support/card_access.h"
 #include "support/feature_setting.h"
@@ -1161,7 +1161,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		root_input::open();
 		expect(entry::openMenuAtShortcut(kit.clip, 8, 7, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().takes_affect_entire()).to_be_true();
-		expect(entry::forwardMenuAffectEntire(deluge::hid::button::AFFECT_ENTIRE, true).has_value()).to_be_true();
+		expect(entry::forwardMenuAffectEntire(deluge::ui::shell::ButtonId::AffectEntire, true).has_value()).to_be_true();
 		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::AffectEntireHeld)).to_be_true();
 
 		expect(shellHostUI.exitUI()).to_equal(ActionResult::ACTIONED_AND_CAUSED_CHANGE);
@@ -1177,7 +1177,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		root_input::open();
 		expect(entry::openMenuAtShortcut(kit.clip, 8, 7, false, false, false, /*kitGlobalFx=*/false)).to_be_true();
 		expect(static_cast<int32_t>(deluge::ui::scenes::menu_scene().state().depth)).to_equal(0);
-		expect(entry::forwardMenuAffectEntire(deluge::hid::button::AFFECT_ENTIRE, true).has_value()).to_be_true();
+		expect(entry::forwardMenuAffectEntire(deluge::ui::shell::ButtonId::AffectEntire, true).has_value()).to_be_true();
 
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, true);
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Back, false);

@@ -17,7 +17,6 @@
 #include "gui/ui/shell_pad_forward.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/button.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -30,6 +29,7 @@
 #include "support/root_view_is.h"
 #include "support/shell_drive.h"
 #include "support/shell_frame.h"
+#include "ui/shell/profile.h"
 
 #include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
@@ -673,7 +673,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
 		                           RuntimeFeatureStateSyncScalingAction::SyncScaling);
-		expect(deluge::gui::ui::forwardMenuViewButton(deluge::hid::button::SYNC_SCALING, true).has_value()).to_be_false();
+		expect(deluge::gui::ui::forwardMenuViewButton(deluge::ui::shell::ButtonId::SyncScaling, true).has_value()).to_be_false();
 		expect(fx.song->runtimeView.fillModeActive).to_be_false();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::SyncScalingAction,
@@ -694,8 +694,8 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		spec::SongFixture fx = spec::make_synth_song();
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
 		deluge::ui::scenes::spec::stage({});
-		expect(deluge::gui::ui::forwardMenuViewButton(deluge::hid::button::KEYBOARD, true).has_value()).to_be_false();
-		expect(deluge::gui::ui::forwardMenuViewButton(deluge::hid::button::SESSION_VIEW, true).has_value()).to_be_false();
+		expect(deluge::gui::ui::forwardMenuViewButton(deluge::ui::shell::ButtonId::Keyboard, true).has_value()).to_be_false();
+		expect(deluge::gui::ui::forwardMenuViewButton(deluge::ui::shell::ButtonId::Session, true).has_value()).to_be_false();
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 	});
 

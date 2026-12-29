@@ -29,7 +29,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
-#include "hid/button.h"
 #include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -110,14 +109,8 @@ void rootTurn(EncoderRole role, int32_t offset) {
 }
 
 /// @brief A press (@p on) or release of @p b to the root scene.
-void rootButton(deluge::hid::Button b, bool on) {
-	const Cartesian xy = deluge::hid::button::toXY(b);
-	const deluge::ui::shell::BoardProfile& p = shellRuntime().shell().lowering().profile();
-	const auto i = static_cast<size_t>(xy.y) * p.button_cols + static_cast<size_t>(xy.x);
-	const deluge::ui::shell::ButtonId id = xy.x >= 0 && xy.y >= 0 && i < p.button_by_matrix.size()
-	                                           ? p.button_by_matrix[i]
-	                                           : deluge::ui::shell::ButtonId::None;
-	toRoot(UiEvent{.kind = UiEvent::Kind::Button, .on = on, .button = id});
+void rootButton(deluge::ui::shell::ButtonId b, bool on) {
+	toRoot(UiEvent{.kind = UiEvent::Kind::Button, .on = on, .button = b});
 }
 
 /// @return The root scene, which the stack always holds under a UI that hands it input.
@@ -263,9 +256,9 @@ void dispatchMenuTransitions() {
 	}
 }
 
-std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool on) {
-	using namespace deluge::hid::button;
-	if (b != CLIP_VIEW && b != X_ENC) {
+std::optional<ActionResult> forwardAutomationButton(deluge::ui::shell::ButtonId b, bool on) {
+	using deluge::ui::shell::ButtonId;
+	if (b != ButtonId::Clip && b != ButtonId::XEnc) {
 		return std::nullopt;
 	}
 	// CLIP and X_ENC are the param item's own (`Automation::buttonAction`); on a horizontal page, its focused column's.
@@ -274,7 +267,7 @@ std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool 
 	if (!param || !automationButtonsAct(clipMinder)) {
 		return std::nullopt;
 	}
-	if (b == CLIP_VIEW) {
+	if (b == ButtonId::Clip) {
 		if (on) {
 			clipOnParam(*param, clipMinder);
 			shellHostUI.refreshRootFacts();
@@ -289,9 +282,9 @@ std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button b, bool 
 	return ActionResult::DEALT_WITH;
 }
 
-std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on) {
-	using namespace deluge::hid::button;
-	if (b != KEYBOARD && b != SESSION_VIEW && b != SYNC_SCALING) {
+std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId b, bool on) {
+	using deluge::ui::shell::ButtonId;
+	if (b != ButtonId::Keyboard && b != ButtonId::Session && b != ButtonId::SyncScaling) {
 		return std::nullopt;
 	}
 	if (!menuTakesInput()) {
@@ -299,7 +292,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 	}
 	// Both arms act from no mode, which a record count-in or a stem export was in `main`.
 	const bool engine = deluge::gui::ui::engine_mode_active();
-	if (b == KEYBOARD) {
+	if (b == ButtonId::Keyboard) {
 		Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;
 		if (on && deluge::ports::view::none_held() && !engine && clip != nullptr
 		    && clip->type == ClipType::INSTRUMENT) {
@@ -323,7 +316,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 		}
 		return ActionResult::DEALT_WITH;
 	}
-	if (b == SESSION_VIEW) {
+	if (b == ButtonId::Session) {
 		// The note-row editor holds its row auditioning while open; closing the editor ends that audition.
 		const bool rowEditorAuditioning = deluge::ports::note_edit::note_row_editor_open()
 		                                  && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning);
@@ -429,13 +422,14 @@ bool recorderTakesRecord(bool on) {
 	return on && &deluge::gui::ui::shellRuntime().shell().stack().input_top() == &recorder && recorder.recording();
 }
 
-bool recorderPassesFillRelease(deluge::hid::Button b, bool on) {
-	return !on && b == deluge::hid::button::SYNC_SCALING && currentSong != nullptr && currentSong->isFillModeActive()
+bool recorderPassesFillRelease(deluge::ui::shell::ButtonId b, bool on) {
+	return !on && b == deluge::ui::shell::ButtonId::SyncScaling && currentSong != nullptr
+	       && currentSong->isFillModeActive()
 	       && &deluge::gui::ui::shellRuntime().shell().stack().input_top()
 	              == &deluge::ui::scenes::recorder::recorder_scene();
 }
 
-ActionResult rootViewButtonAction(deluge::hid::Button b, bool on) {
+ActionResult rootViewButtonAction(deluge::ui::shell::ButtonId b, bool on) {
 	rootButton(b, on);
 	return ActionResult::DEALT_WITH;
 }

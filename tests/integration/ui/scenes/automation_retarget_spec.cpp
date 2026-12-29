@@ -16,7 +16,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h" // currentUIMode
-#include "hid/button.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
 #include "model/edits/clip_address_for.h"
@@ -431,7 +430,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Keyboard, true
 		spec::SongFixture fx = spec::make_synth_song();
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 8, 7)).to_be_true();
 		deluge::ui::scenes::spec::stage({});
-		expect(deluge::gui::ui::forwardAutomationButton(deluge::hid::button::KEYBOARD, true).has_value()).to_be_false();
+		expect(deluge::gui::ui::forwardAutomationButton(deluge::ui::shell::ButtonId::Keyboard, true).has_value()).to_be_false();
 		expect(deluge::ui::scenes::spec::app_root_kind()).to_equal(std::optional{deluge::ui::scenes::root_kind::kInstrumentClip});
 	});
 

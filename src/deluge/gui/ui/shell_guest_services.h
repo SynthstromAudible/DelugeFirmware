@@ -18,7 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
-#include "hid/button.h"
+#include "ui/shell/profile.h"
 
 import std.compat;
 import deluge.midi.device;
@@ -125,7 +125,7 @@ void endShellRecorderTakeForTeardown();
 /// @param b  The button.
 /// @param on Its press (true) or release.
 /// @return `DEALT_WITH` for SAVE under the menu, whatever it did; nullopt for any other button or with no menu up.
-std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on);
+std::optional<ActionResult> forwardMenuSaveButton(deluge::ui::shell::ButtonId b, bool on);
 
 /// @brief AFFECT ENTIRE while the menu is frontmost, as `SoundEditor::buttonAction`'s AFFECT_ENTIRE arm takes it
 ///        over an instrument clip's view outside the note modes: in a kit row's menu on an item that uses it, the hold
@@ -133,7 +133,7 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 ///        the clip minder's own arm, which toggles a kit clip's affect-entire.
 /// @return The clip minder's answer, or `DEALT_WITH` for the hold; nullopt for any other button, with no menu up, or
 ///         off an instrument clip's view.
-std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool on);
+std::optional<ActionResult> forwardMenuAffectEntire(deluge::ui::shell::ButtonId b, bool on);
 
 /// @brief Whether a scene of kind @p kind frontmost on the guest stands for one of the three UIs under which
 ///        a drum selection (`deluge::ports::select_drum`) keeps the kit's selection: the sample browser, the sample

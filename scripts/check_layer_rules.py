@@ -167,6 +167,9 @@ LEGACY_PORT_SEAMS = (
     # The one root view's instance and its traits by root kind, which name the kinds the view hosts.
     "src/deluge/gui/ui/shell_root_view.cpp",
     "src/deluge/gui/ui/shell_guest_services.cpp",
+    # The guest's forwards take the shell's input as it is: a button by its `ButtonId`.
+    "src/deluge/gui/ui/shell_guest_services.h",
+    "src/deluge/gui/ui/shell_automation_glue.h",
     "src/deluge/gui/ui/shell_action_dispatch.cpp",
     # The pad half of the same seam. It names `keyboardScreen`,
     # `instrumentClipView` and `performanceView` -- the legacy views the pad grid forwards to: this is the side of

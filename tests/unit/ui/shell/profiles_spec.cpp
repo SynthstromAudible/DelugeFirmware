@@ -17,7 +17,7 @@ describe shell_profiles("shell::board profiles", $ {
 	it("maps every legacy KnownButton coordinate to the expected ButtonId", _ {
 		const BoardProfile& profile = deluge_profile();
 		// Table-driven: every button coordinate from the `*ButtonCoord` constants (`definitions_cxx.hpp`) and
-		// `ZmodButtonX` (`button.h`).
+		// `ZmodButtonX` (`origin/main:src/deluge/hid/button.h`).
 		const struct {
 			int x, y;
 			ButtonId expected;

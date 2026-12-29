@@ -1,5 +1,5 @@
 #include "fake_legacy_ui.h"
-#include "hid/button.h"
+#include "ui/shell/profile.h"
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
@@ -236,21 +236,21 @@ bool menuLearnMode() {
 	return false;
 }
 
-std::optional<ActionResult> forwardAutomationButton(deluge::hid::Button, bool) {
+std::optional<ActionResult> forwardAutomationButton(deluge::ui::shell::ButtonId, bool) {
 	return std::nullopt;
 }
 
-std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button, bool) {
+std::optional<ActionResult> forwardMenuSaveButton(deluge::ui::shell::ButtonId, bool) {
 	fakelegacyui::menu_save_forwards++;
 	return fakelegacyui::menu_save_answer;
 }
 
-std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button, bool) {
+std::optional<ActionResult> forwardMenuViewButton(deluge::ui::shell::ButtonId, bool) {
 	fakelegacyui::menu_view_forwards++;
 	return fakelegacyui::menu_view_answer;
 }
 
-std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button, bool) {
+std::optional<ActionResult> forwardMenuAffectEntire(deluge::ui::shell::ButtonId, bool) {
 	fakelegacyui::menu_affect_entire_forwards++;
 	return fakelegacyui::menu_affect_entire_answer;
 }
@@ -293,13 +293,13 @@ bool recorderTakesRecord(bool on) {
 	return false;
 }
 
-bool recorderPassesFillRelease(deluge::hid::Button b, bool on) {
+bool recorderPassesFillRelease(deluge::ui::shell::ButtonId b, bool on) {
 	(void)b;
 	(void)on;
 	return false;
 }
 
-ActionResult rootViewButtonAction(deluge::hid::Button b, bool on) {
+ActionResult rootViewButtonAction(deluge::ui::shell::ButtonId b, bool on) {
 	(void)b;
 	(void)on;
 	return ActionResult::NOT_DEALT_WITH;

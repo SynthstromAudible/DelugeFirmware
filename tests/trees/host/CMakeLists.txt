@@ -171,7 +171,6 @@ add_library(deluge_spec STATIC
   ${_src}/deluge/gui/ui/shell_runtime.cpp
   ${_tests}/unit/deluge/gui/support/fake_device_registry.cpp
   ${_tests}/unit/deluge/gui/support/fake_legacy_ui.cpp
-  ${_src}/deluge/hid/button.cpp
   ${_src}/ui/scenes/menu/node_id.cpp
   ${_src}/ui/scenes/menu/validate.cpp
   ${_tests}/unit/ui/scenes/menu/support/fake_shortcuts.cpp

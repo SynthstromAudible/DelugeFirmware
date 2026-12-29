@@ -1,6 +1,5 @@
 #include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_encoders_spec' [-Werror,-Wmissing-prototypes]
 #include "gui/support/fake_legacy_ui.h"
-#include "hid/button.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_encoders_spec' [-Werror,-Wmissing-prototypes]
 #include "support/shell_host_ui_rig.h"
 
 #include "ui/shell/profile.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_encoders_spec' [-Werror,-Wmissing-prototypes]

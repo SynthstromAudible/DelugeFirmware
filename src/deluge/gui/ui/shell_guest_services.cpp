@@ -26,7 +26,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/song_menus.h"
-#include "hid/button.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/param_names.h"
@@ -35,6 +34,7 @@
 #include "processing/stem_export/stem_export.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
+#include "ui/shell/profile.h"
 #include "util/notify.h"
 
 #include "board_config.h"
@@ -451,8 +451,8 @@ bool samplePreviewUIOpen() {
 	return shellHostUI.isOpen() && guestPreviewSounds.load(std::memory_order_relaxed);
 }
 
-std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on) {
-	if (b != deluge::hid::button::SAVE || !soundMenuOpen()) {
+std::optional<ActionResult> forwardMenuSaveButton(deluge::ui::shell::ButtonId b, bool on) {
+	if (b != deluge::ui::shell::ButtonId::Save || !soundMenuOpen()) {
 		return std::nullopt;
 	}
 	// `SoundEditor::buttonAction`'s SAVE arm; `soundMenuOpen` is its `!inSettingsMenu()`.
@@ -469,8 +469,8 @@ std::optional<ActionResult> forwardMenuSaveButton(deluge::hid::Button b, bool on
 	return ActionResult::DEALT_WITH;
 }
 
-std::optional<ActionResult> forwardMenuAffectEntire(deluge::hid::Button b, bool on) {
-	if (b != deluge::hid::button::AFFECT_ENTIRE || !menuCurrent()) {
+std::optional<ActionResult> forwardMenuAffectEntire(deluge::ui::shell::ButtonId b, bool on) {
+	if (b != deluge::ui::shell::ButtonId::AffectEntire || !menuCurrent()) {
 		return std::nullopt;
 	}
 	const Clip* clip = deluge::ports::view::root().clip_minder ? getCurrentClip() : nullptr;

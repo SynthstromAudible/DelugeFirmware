@@ -18,9 +18,7 @@
 #pragma once
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
-#include "hid/button.h"
 #include "ui/shell/host_forwards.h"
-#include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
 #include "ui/shell/shell.h"
 
@@ -213,8 +211,6 @@ private:
 	///        scroll to the root.
 	/// @return `DEALT_WITH` once handed, or nothing when the turn stays with the guest.
 	std::optional<ActionResult> forwardRootScroll(bool horizontal, int32_t offset);
-	/// @brief The legacy button at @p id's place in the profile's matrix, if it has one.
-	[[nodiscard]] std::optional<deluge::hid::Button> hidButtonOf(deluge::ui::shell::ButtonId id) const;
 
 	/// @brief Whether the visit now open is one legacy runs with no editor (`markVisitWithoutEditor`).
 	bool visitWithoutEditor_ = false;

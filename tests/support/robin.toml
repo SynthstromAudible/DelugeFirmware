@@ -41,7 +41,6 @@ sources = [
     "../../src/deluge/gui/ui/shell_runtime.cpp",
     "../unit/deluge/gui/support/fake_device_registry.cpp",
     "../unit/deluge/gui/support/fake_legacy_ui.cpp",
-    "../../src/deluge/hid/button.cpp",
     "../../src/ui/scenes/menu/node_id.cpp",
     "../../src/ui/scenes/menu/validate.cpp",
     "../unit/ui/scenes/menu/support/fake_shortcuts.cpp",

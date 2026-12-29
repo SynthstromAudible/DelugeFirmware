@@ -9,7 +9,8 @@ import std.compat;
 namespace deluge::ui::shell {
 
 // Button matrix: 4 rows × 9 columns, row-major order (y * 9 + x).
-// Coordinates from the `*ButtonCoord` constants (`definitions_cxx.hpp`) and `ZmodButtonX`/`ZmodButtonY` (`button.h`).
+// Coordinates from the `*ButtonCoord` constants (`definitions_cxx.hpp`) and `ZmodButtonX`/`ZmodButtonY`
+// (`origin/main:src/deluge/hid/button.h`).
 // clang-format off
 static constexpr ButtonId kMatrix[] = {
     // x:  0                  1               2               3                       4                    5                6                      7                      8

@@ -1,7 +1,6 @@
 #include "definitions_cxx.hpp" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "gui/support/fake_legacy_ui.h"
 #include "gui/ui/shell_runtime.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
-#include "hid/button.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]
 #include "io/midi/device_registry.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "storage/flash_storage.h" // IWYU pragma: keep — host: no previous prototype for function 'shell_host_ui_buttons_spec' [-Werror,-Wmissing-prototypes]

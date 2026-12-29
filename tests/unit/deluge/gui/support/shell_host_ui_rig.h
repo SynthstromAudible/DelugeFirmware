@@ -4,14 +4,12 @@
 /// @brief What every `ShellHostUI` spec builds on: a guest over a scene table, with the legacy fakes reset, the
 ///        boards and profiles the drawing examples are checked at, and the helpers that read legacy's side back.
 
-#include "definitions_cxx.hpp"
 #include "fake_legacy_hid.h"
 #include "fake_legacy_ui.h"
 
 #include "base/notify/dirty_set.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "hid/button.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "ui/scenes/context_menu/context_menu_scene.h"
@@ -286,10 +284,12 @@ struct Rig {
 	}
 
 	/// @brief Press (@p on) or release @p b on the board: the shell takes it at its next tick, as the ui pass feeds it.
-	void button(deluge::hid::Button b, bool on) {
-		const Cartesian xy = deluge::hid::button::toXY(b);
-		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(xy.x), static_cast<uint8_t>(xy.y),
-		                              static_cast<int16_t>(on ? 1 : 0)});
+	void button(deluge::ui::shell::ButtonId b, bool on) {
+		const deluge::ui::shell::BoardProfile& p = runtime.shell().lowering().profile();
+		const auto at = std::ranges::find(p.button_by_matrix, b);
+		const auto i = static_cast<size_t>(std::distance(p.button_by_matrix.begin(), at));
+		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(i % p.button_cols),
+		                              static_cast<uint8_t>(i / p.button_cols), static_cast<int16_t>(on ? 1 : 0)});
 	}
 	/// @brief Strike the pad at (@p x, @p y) at @p velocity on the board, 0 letting it go.
 	void pad(uint8_t x, uint8_t y, int32_t velocity) {

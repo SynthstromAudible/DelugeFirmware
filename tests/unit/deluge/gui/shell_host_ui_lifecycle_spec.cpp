@@ -1,7 +1,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/support/fake_legacy_ui.h"
-#include "hid/button.h"
 #include "support/shell_host_ui_rig.h"
+#include "ui/shell/profile.h"
 
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/shell/scene.h"
@@ -151,7 +151,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 
 		// The button is fed, not actioned: routing happens in `Shell::tick`, which only
 		// `timerCallback` calls. So nothing has closed yet at this point...
-		r.button(deluge::hid::button::BACK, true);
+		r.button(deluge::ui::shell::ButtonId::Back, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(fakelegacyui::closed).to_equal(0);
 
@@ -274,7 +274,7 @@ describe shell_host_ui_lifecycle("gui::ui::ShellHostUI: opening, closing and exi
 			Rig r;
 			expect(r.open()).to_be_true();
 			r.base.remove_self_on_event = true;
-			r.button(deluge::hid::button::BACK, true);
+			r.button(deluge::ui::shell::ButtonId::Back, true);
 			fakelegacyui::reset();
 			expect(fakelegacyui::settings_saves).to_equal(0);
 

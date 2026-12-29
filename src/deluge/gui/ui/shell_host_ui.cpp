@@ -32,7 +32,6 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_drum_creator.h"
 #include "gui/ui/shell_guest_services.h"
-#include "hid/button.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "ports/browser_host.h"
 #include "ports/view.h"
@@ -361,25 +360,25 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 		// The encoders' pushes (X and Y, SELECT, the tempo encoder's) are buttons to the forwards, as to legacy.
 		case UiEvent::Kind::Button:
 		case UiEvent::Kind::EncoderButton: {
-			const std::optional<deluge::hid::Button> b = hidButtonOf(event.button);
-			if (!b) {
+			const ButtonId b = event.button;
+			if (b == ButtonId::None) {
 				return Taken::No;
 			}
 			for (const auto forward :
 			     {&forwardAutomationButton, &forwardMenuSaveButton, &forwardMenuViewButton, &forwardMenuAffectEntire}) {
-				if (const std::optional<ActionResult> result = forward(*b, event.on)) {
+				if (const std::optional<ActionResult> result = forward(b, event.on)) {
 					return answered(*result);
 				}
 			}
 			// Fed to the scene, and the transport's tail kept off it: RECORD a browser or the recorder takes, PLAY the
 			// pattern browser takes.
-			if ((*b == deluge::hid::button::RECORD && (browserTakesRecord() || recorderTakesRecord(event.on)))
-			    || (*b == deluge::hid::button::PLAY && patternBrowserTakesPlay())) {
+			if ((b == ButtonId::Record && (browserTakesRecord() || recorderTakesRecord(event.on)))
+			    || (b == ButtonId::Play && patternBrowserTakesPlay())) {
 				return Taken::SceneOnly;
 			}
 			// The recorder's fill release: fed to the scene, then the root view's.
-			if (recorderPassesFillRelease(*b, event.on)) {
-				return rootViewButtonAction(*b, event.on) == ActionResult::DEALT_WITH ? Taken::SceneOnly : Taken::No;
+			if (recorderPassesFillRelease(b, event.on)) {
+				return rootViewButtonAction(b, event.on) == ActionResult::DEALT_WITH ? Taken::SceneOnly : Taken::No;
 			}
 			return Taken::No;
 		}
@@ -421,17 +420,6 @@ deluge::ui::shell::HostForwards::Taken ShellHostUI::takeForwarded(const deluge::
 		armTickSoon();
 	}
 	return taken;
-}
-
-std::optional<deluge::hid::Button> ShellHostUI::hidButtonOf(deluge::ui::shell::ButtonId id) const {
-	const deluge::ui::shell::BoardProfile& p = runtime_.shell().lowering().profile();
-	for (size_t i = 0; i < p.button_by_matrix.size(); ++i) {
-		if (p.button_by_matrix[i] == id && id != deluge::ui::shell::ButtonId::None) {
-			return deluge::hid::button::fromXY(static_cast<int32_t>(i % p.button_cols),
-			                                   static_cast<int32_t>(i / p.button_cols));
-		}
-	}
-	return std::nullopt;
 }
 
 // ---------------------------------------------------------------------------------------------
