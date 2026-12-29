@@ -284,3 +284,41 @@ TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
 	voice->~Voice();
 	delugeDealloc(voice);
 }
+
+// Note patched to the filter, its depth controlled by Y, and envelope 2 patched to the filter too. As the envelope
+// moves, each voice's cutoff keeps the depth its own Y gives, not the last voice's.
+TEST(PatcherTests, VoicesKeepTheirOwnCableDepths) {
+	Instruments world;
+	Sound& sound = *world.synth;
+	ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+	PatchCableSet& cables = *manager.getPatchCableSet();
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack =
+	    world.stack(memory)->addTimelineCounter(world.synth_clip)->addOtherTwoThingsButNoNoteRow(world.synth, &manager);
+	manager.getPatchedParamSet()->params[params::LOCAL_LPF_FREQ].setCurrentValueBasicForSetup(0);
+	cables.numPatchCables = 0;
+	cables.patchCables[cables.numPatchCables++].setup(PatchSource::NOTE, params::LOCAL_LPF_FREQ, 0x20000000);
+	cables.patchCables[cables.numPatchCables++].setup(PatchSource::ENVELOPE_1, params::LOCAL_LPF_FREQ, 0x10000000);
+	PatchCable& depth = cables.patchCables[cables.numPatchCables++];
+	depth.setup(PatchSource::Y, params::LOCAL_LPF_FREQ, 0x30000000);
+	depth.destinationParamDescriptor.setToHaveParamAndSource(params::LOCAL_LPF_FREQ, PatchSource::NOTE);
+	CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
+
+	std::array<Voice*, 2> voices{create<Voice>(sound), create<Voice>(sound)};
+	for (auto* voice : voices) {
+		voice->sourceValues.fill(0);
+		voice->sourceValues[util::to_underlying(PatchSource::NOTE)] = 0x60000000;
+		voice->sourceValues[util::to_underlying(PatchSource::Y)] = (voice == voices[0]) ? 0x70000000 : -0x70000000;
+		voice->patcher.performInitialPatching(sound, manager);
+	}
+	const int32_t before = voices[0]->paramFinalValues[params::LOCAL_LPF_FREQ];
+	CHECK(before != voices[1]->paramFinalValues[params::LOCAL_LPF_FREQ]);
+	// The envelope is patched again, at the value it had
+	voices[0]->patcher.performPatching(1 << util::to_underlying(PatchSource::ENVELOPE_1), sound, manager);
+	const int32_t after = voices[0]->paramFinalValues[params::LOCAL_LPF_FREQ];
+	for (auto* voice : voices) {
+		voice->~Voice();
+		delugeDealloc(voice);
+	}
+	LONGS_EQUAL(before, after);
+}

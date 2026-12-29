@@ -541,14 +541,22 @@ goAgainWithoutIncrement:
 					thatDestination->sources |= destination->sources;
 				}
 
-				// And, any time the cable whose range we're adjusting recomputes, we need to also recompute its range
-				// so that that value is handy.
-				// TODO: if we ever wanted to allow another level of range-adjustment, this would probably need
-				// expanding.
-				destination->sources |=
-				    1 << util::to_underlying(destination->destinationParamDescriptor.getBottomLevelSource());
-
 				i++;
+			}
+
+			// And, any time that param recomputes, whichever of its cables' sources changed, we need to also recompute
+			// the range, as the values are shared: another voice or sound may have written its own there since. Done
+			// once the params' sources are complete, as several ranges can lead to one param.
+			// TODO: if we ever wanted to allow another level of range-adjustment, this would probably need expanding.
+			Destination* const firstParamDestination = destination;
+			for (destination = destinations[globality]; destination < firstParamDestination; destination++) {
+				ParamDescriptor cableDestination = destination->destinationParamDescriptor.getDestination();
+				for (Destination* target = firstParamDestination; target->sources != 0; target++) {
+					if (target->destinationParamDescriptor == cableDestination) {
+						destination->sources |= target->sources;
+						break;
+					}
+				}
 			}
 		}
 	}
