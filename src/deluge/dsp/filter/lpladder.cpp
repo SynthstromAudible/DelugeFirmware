@@ -16,6 +16,7 @@
  */
 #include "dsp/filter/lpladder.h"
 #include "dsp/filter/four_step.h"
+#include "dsp/filter/four_step_saturated.h"
 #include "dsp/filter/ladder_components.h"
 #include "processing/engines/audio_engine.h"
 #include <argon.hpp>
@@ -178,13 +179,15 @@ q31_t LpLadderFilter::setConfig(q31_t lpfFrequency, q31_t lpfResonance, FilterMo
 //
 // Straight down, a sample of the ladder is one long chain: the feedback waits for the last stage, the input for the
 // feedback, the tanh for the input, and each stage for the one before it. Most of the time went on waiting, not on
-// arithmetic. There are two ways round that here, picked once per buffer:
+// arithmetic. There are three ways round that here, picked once per buffer:
 //  - With no saturation (morph 0, resonance up to about 6 of 50, the cold ladders) the ladder is linear, so FourStep
 //    works out four samples at once.
 //  - With it, renderSaturated() and renderDrive() look ahead. What the stages will feed back next sample is a weighted
 //    sum of their states now and of the sample going in (see Lookahead), so it's worked out next to the stages instead
 //    of after them. It's the same ladder, to rounding.
-// Both need the cutoff to hold still for a while. Its noise is lowpassed at 55Hz, so that's stepped once per render, by
+//  - In stereo with it, FourStepSaturated does four samples at once on NEON, bar the saturation itself. It takes both
+//    sides to keep NEON busy.
+// They need the cutoff to hold still for a while. Its noise is lowpassed at 55Hz, so that's stepped once per render, by
 // as much as it would have moved in it (nextMoveability()), rather than every sample.
 [[gnu::hot]] void LpLadderFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
 	if (sampleIncrement == 1) {
@@ -580,6 +583,104 @@ template <size_t kStages, bool kFeedback>
 	return (kStages == 4 ? runStage(stages[3], last, moves) : 2 * last - x) << 1;
 }
 
+/// For FourStepSaturated: the cold ladders' tanh, of the input less what's fed back
+struct ColdSaturation {
+	static constexpr bool kInputInSum = true;
+	static constexpr bool kOversample = false;
+	const int32_t* lines;
+	Argon<float> input;
+	[[gnu::always_inline]] void operator()(q31_t& left, q31_t& right, const q31_t*) const {
+		const TanhFromLines<> saturatedL{lines, left};
+		const TanhFromLines<> saturatedR{lines, right};
+		left = saturatedL;
+		right = saturatedR;
+	}
+};
+
+/// And the drive ladder's, which has a tanh on what's fed back and with kSaturate another one after adding the input
+template <bool kSaturate, bool kTwice>
+struct DriveSaturation {
+	static constexpr bool kInputInSum = false;
+	static constexpr bool kOversample = kTwice;
+	const int32_t* lines;
+	q31_t input;
+	q31_t resonance;
+	[[gnu::always_inline]] void operator()(q31_t& left, q31_t& right, const q31_t* sample) const {
+		const q31_t inL = multiply_32x32_rshift32_rounded(sample[0], input);
+		const q31_t inR = multiply_32x32_rshift32_rounded(sample[1], input);
+		const TanhFromLines<5> backL{lines, left};
+		const TanhFromLines<5> backR{lines, right};
+		left = multiply_accumulate_32x32_rshift32_rounded(inL, backL, resonance);
+		right = multiply_accumulate_32x32_rshift32_rounded(inR, backR, resonance);
+		if constexpr (kSaturate) {
+			// Less the 1 that the lines add, as in renderDrive()
+			const TanhFromLines<> saturatedL{lines, left - 1};
+			const TanhFromLines<> saturatedR{lines, right - 1};
+			left = saturatedL;
+			right = saturatedR;
+		}
+		else {
+			left <<= 2;
+			right <<= 2;
+		}
+	}
+};
+
+template <size_t kStages>
+[[gnu::always_inline]] inline void LpLadderFilter::renderSaturatedStereo(q31_t* sample, size_t numFrames, float m) {
+	// The stages take the tanh at a 16th, and the tanh the sum at a 64th
+	const float gain = inputGain();
+	std::array<float, 4> fedBack{};
+	std::ranges::copy(feedbacks<kStages>(gain * resonanceGain() / -64), fedBack.begin());
+	const float in = (gain + static_cast<float>(morph) * 0x1p-31f) / 64;
+	for (LpLadderState* state : {&l, &r}) {
+		for (q31_t& stage : state->stages) {
+			stage = std::clamp<q31_t>(stage, -(1 << 29), 1 << 29);
+		}
+	}
+	const FourStepSaturated<kStages, ColdSaturation> block{
+	    oneStep<kStages>(m, 1.f / 16, {}), Argon<float>::Load(fedBack.data()), {tanhLines(), Argon<float>{in}}};
+	block.render(sample, numFrames, l.stages, r.stages);
+}
+
+template <bool kSaturate, bool kOversample>
+[[gnu::always_inline]] inline void LpLadderFilter::renderDriveStereo(q31_t* sample, size_t numFrames, float m) {
+	const float gain = inputGain();
+	const std::array<float, 4> fedBack = feedbacks<4>(1.f / 64);
+	// See renderDrive()
+	constexpr float kIn = kSaturate ? 0x1p26f : 0x1p30f;
+	const q31_t in = toFixed(gain + (kSaturate ? static_cast<float>(morph) * 0x1p-31f : 0.f), kIn);
+	const q31_t resonance = toFixed(-gain * resonanceGain(), kIn / 16 / 32);
+	const int32_t* const lines = tanhLines();
+	auto one = oneStep<4>(m, kSaturate ? 1.f / 16 : 1.f, {});
+	// The tanh on the way out
+	one.outFromState = one.outFromState * (1.f / 16);
+	one.outFromInput /= 16;
+	const FourStepSaturated<4, DriveSaturation<kSaturate, kOversample>> block{
+	    one, Argon<float>::Load(fedBack.data()), {lines, in, resonance}};
+	block.render(sample, numFrames, l.stages, r.stages);
+	saturateOutput(sample, sample + numFrames * 2);
+}
+
+/// The drive ladder's tanh on the way out, four samples at a time so that they don't wait for each other
+[[gnu::noinline, FILTER_NO_REORDER]] void LpLadderFilter::saturateOutput(q31_t* sample, const q31_t* end) {
+	const int32_t* const lines = tanhLines();
+	for (; sample != end; sample += 4) {
+		const q31_t in0 = sample[0];
+		const q31_t in1 = sample[1];
+		const q31_t in2 = sample[2];
+		const q31_t in3 = sample[3];
+		const TanhFromLines<> out0{lines, in0};
+		const TanhFromLines<> out1{lines, in1};
+		const TanhFromLines<> out2{lines, in2};
+		const TanhFromLines<> out3{lines, in3};
+		sample[0] = out0 >> 6;
+		sample[1] = out1 >> 6;
+		sample[2] = out2 >> 6;
+		sample[3] = out3 >> 6;
+	}
+}
+
 template <bool kStereo>
 [[gnu::hot]] void LpLadderFilter::render(q31_t* sample, size_t numFrames) {
 	if (numFrames == 0) {
@@ -588,27 +689,47 @@ template <bool kStereo>
 	const bool saturate = morph > 0 || processedResonance > 510000000;
 	// The same for both sides, so that they can share their weights
 	const float m = nextMoveability(numFrames);
-	// The rest take one channel at a time. There's nothing left to gain from interleaving them
+	// The rest take one channel at a time
 	auto eachChannel = [&](auto renderChannel) {
+		if (numFrames == 0) {
+			return;
+		}
 		constexpr size_t kIncrement = kStereo ? 2 : 1;
 		renderChannel.template operator()<kIncrement>(sample, l);
 		if constexpr (kStereo) {
 			renderChannel.template operator()<kIncrement>(sample + 1, r);
 		}
 	};
+	// In stereo four steps at a time are quicker. What's left over goes to eachChannel()
+	auto inFours = [&]<size_t kStepsPerFrame>(auto renderStereo) {
+		if constexpr (kStereo) {
+			const size_t numInFours = numFrames & ~3;
+			if (numInFours * kStepsPerFrame >= FourStepSaturated<4, ColdSaturation>::kWorthwhile) {
+				renderStereo(numInFours);
+				sample += numInFours * 2;
+				numFrames -= numInFours;
+			}
+		}
+	};
 	if (lpfMode == FilterMode::TRANSISTOR_24DB_DRIVE) {
 		// Only oversampled with a lot of resonance, which saturates
 		if (doOversampling && saturate) {
+			inFours.template operator()<2>(
+			    [&](size_t numInFours) { renderDriveStereo<true, true>(sample, numInFours, m); });
 			eachChannel([&]<size_t kIncrement>(q31_t* start, LpLadderState& state) {
 				renderDrive<true, true, kIncrement>(start, numFrames, state, m);
 			});
 		}
 		else if (saturate) {
+			inFours.template operator()<1>(
+			    [&](size_t numInFours) { renderDriveStereo<true, false>(sample, numInFours, m); });
 			eachChannel([&]<size_t kIncrement>(q31_t* start, LpLadderState& state) {
 				renderDrive<true, false, kIncrement>(start, numFrames, state, m);
 			});
 		}
 		else {
+			inFours.template operator()<1>(
+			    [&](size_t numInFours) { renderDriveStereo<false, false>(sample, numInFours, m); });
 			eachChannel([&]<size_t kIncrement>(q31_t* start, LpLadderState& state) {
 				renderDrive<false, false, kIncrement>(start, numFrames, state, m);
 			});
@@ -616,6 +737,7 @@ template <bool kStereo>
 	}
 	else if (lpfMode == FilterMode::TRANSISTOR_24DB) {
 		if (saturate) {
+			inFours.template operator()<1>([&](size_t numInFours) { renderSaturatedStereo<4>(sample, numInFours, m); });
 			eachChannel([&]<size_t kIncrement>(q31_t* start, LpLadderState& state) {
 				renderSaturated<4, kIncrement>(start, numFrames, state, m);
 			});
@@ -626,6 +748,7 @@ template <bool kStereo>
 	}
 	else if (lpfMode == FilterMode::TRANSISTOR_12DB) {
 		if (saturate) {
+			inFours.template operator()<1>([&](size_t numInFours) { renderSaturatedStereo<3>(sample, numInFours, m); });
 			eachChannel([&]<size_t kIncrement>(q31_t* start, LpLadderState& state) {
 				renderSaturated<3, kIncrement>(start, numFrames, state, m);
 			});

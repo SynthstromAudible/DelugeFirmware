@@ -32,8 +32,12 @@ namespace deluge::dsp::filter {
 /// function can't be inlined, as it would then go by its caller's settings
 #if defined(__GNUC__) && !defined(__clang__)
 #define FILTER_NO_REORDER gnu::optimize("no-schedule-insns", "no-schedule-insns2", "no-tree-ter")
+/// The same for NEON, where copying a sum to another register has to wait for it: this leaves out most of the copies
+#define FILTER_NO_REORDER_NEON                                                                                         \
+	gnu::optimize("no-schedule-insns", "no-schedule-insns2", "no-tree-ter", "rename-registers")
 #else
 #define FILTER_NO_REORDER
+#define FILTER_NO_REORDER_NEON
 #endif
 
 /// A stage: returns its output

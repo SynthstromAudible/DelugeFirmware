@@ -1,4 +1,5 @@
 #include "dsp/filter/four_step.h"
+#include "dsp/filter/four_step_saturated.h"
 #include "dsp/filter/ladder_components.h"
 #include "util/functions.h"
 
@@ -9,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <utility>
 #include <vector>
 
 // What the filters' loops are built from: four samples at once against the same filter a sample at a time, and the
@@ -97,6 +99,51 @@ double worstError(size_t channels) {
 	return worst / (1 << 28);
 }
 
+/// A saturation with corners, so that a sample that's out shows
+template <bool kInSum, bool kTwice>
+struct Clip {
+	static constexpr bool kInputInSum = kInSum;
+	static constexpr bool kOversample = kTwice;
+	static constexpr q31_t kMost = 1 << 27;
+	Argon<float> input{0.5f};
+	static double clip(double x) { return std::clamp<double>(x, -kMost, kMost); }
+	void operator()(q31_t& left, q31_t& right, const q31_t* sample) const {
+		for (auto [x, in] : {std::pair{&left, sample[0]}, std::pair{&right, sample[1]}}) {
+			*x = std::clamp(*x + (kInSum ? 0 : in / 2), -kMost, kMost);
+		}
+	}
+};
+
+/// The same for a filter with a saturation in its loop, which is always stereo
+template <size_t kStates, bool kInSum, bool kTwice>
+double worstSaturatedError() {
+	const std::array<float, 4> fedBack{-0.7f, 0.4f, kStates > 2 ? -0.3f : 0.f, kStates > 3 ? 0.5f : 0.f};
+	const Direct<kStates> direct;
+	const FourStepSaturated<kStates, Clip<kInSum, kTwice>> block{
+	    direct.oneStep(), Argon<float>::Load(fedBack.data()), {}};
+	const std::vector<q31_t> in = noise(48 * 2);
+	std::vector<q31_t> out = in;
+	std::array<std::array<q31_t, 4>, 2> states{};
+	block.render(&out[0], 4, states[0], states[1]);
+	block.render(&out[4 * 2], 44, states[0], states[1]);
+	double worst = 0;
+	for (size_t channel = 0; channel < 2; channel++) {
+		std::array<double, 4> state{};
+		for (size_t i = channel; i < in.size(); i += 2) {
+			double expected = 0;
+			for (int step = 0; step < (kTwice ? 2 : 1); step++) {
+				double sum = in[i] / 2.0;
+				for (size_t from = 0; from < 4; from++) {
+					sum += fedBack[from] * state[from];
+				}
+				expected = direct.run(Clip<kInSum, kTwice>::clip(sum), state);
+			}
+			worst = std::max(worst, std::abs(expected - out[i]));
+		}
+	}
+	return worst / (1 << 28);
+}
+
 // clang-format off
 describe filter_blocks("the filters' building blocks", $ {
 	it("runs four samples at once as the filter it was given, whatever its number of states", _ {
@@ -108,6 +155,14 @@ describe filter_blocks("the filters' building blocks", $ {
 	it("keeps the two sides of a stereo buffer apart", _ {
 		expect(worstError<3>(2)).to_be_less_than(1e-5);
 		expect(worstError<4>(2)).to_be_less_than(1e-5);
+	});
+	it("runs four samples at once around a saturation", _ {
+		expect(worstSaturatedError<3, true, false>()).to_be_less_than(1e-5);
+		expect(worstSaturatedError<4, true, false>()).to_be_less_than(1e-5);
+		expect(worstSaturatedError<4, false, false>()).to_be_less_than(1e-5);
+	});
+	it("and twice for each sample when oversampling", _ {
+		expect(worstSaturatedError<4, false, true>()).to_be_less_than(1e-5);
 	});
 
 	it("has a tanh from lines that's getTanHUnknown(), to rounding", _ {

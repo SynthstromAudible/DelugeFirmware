@@ -17,10 +17,12 @@
 
 #pragma once
 
+#include "dsp/filter/ladder_components.h"
 #include "util/fixedpoint.h"
 #include <argon.hpp>
 #include <array>
 #include <cstddef>
+#include <utility>
 
 namespace deluge::dsp::filter {
 
@@ -36,6 +38,8 @@ template <size_t kStates>
 class FourStep {
 	template <size_t>
 	friend class FourStep;
+	template <size_t, typename>
+	friend class FourStepSaturated;
 	static_assert(kStates >= 1 && kStates <= 4);
 
 public:
@@ -93,23 +97,92 @@ public:
 	}
 
 	/// Filters an interleaved stereo buffer in place.
+	///
+	/// The loop's instructions stay in the order written. A multiply-accumulate takes 2 cycles, but the next one to the
+	/// same sum waits about 8 for it, so left and right and their outputs and states are taken in turn. The weights,
+	/// which don't all fit in registers, are read in order and well before they're used
 	/// @param numFrames A multiple of 4, and not 0
-	[[gnu::always_inline]] void renderStereo(q31_t* sample, size_t numFrames, std::array<q31_t, 4>& stateL,
-	                                         std::array<q31_t, 4>& stateR) const {
-		const Weights weights{outX_, outS_, stateX_, stateS_};
-		const q31_t* const last = sample + (numFrames - 4) * 2;
-		auto [firstL, firstR] = Argon<int32_t>::LoadInterleaved<2>(sample);
-		Channel left{weights, stateL, firstL};
-		Channel right{weights, stateR, firstR};
-		for (; sample != last; sample += 8) {
-			auto [nextL, nextR] = Argon<int32_t>::LoadInterleaved<2>(sample + 8);
-			const Argon<int32_t> outL = left.advance(weights, nextL);
-			argon::store_interleaved(sample, outL, right.advance(weights, nextR));
+	[[gnu::noinline, FILTER_NO_REORDER]] void
+	renderStereo(q31_t* sample, size_t numFrames, std::array<q31_t, 4>& stateL, std::array<q31_t, 4>& stateR) const {
+		// The input's weights, then the state's, each for the next state and then for the output
+		constexpr size_t kInputs = 4;
+		constexpr size_t kWeights = (kInputs + kStates) * 2;
+		alignas(16) std::array<float, kWeights * 4> weights;
+#pragma GCC unroll 4
+		for (size_t i = 0; i < kInputs; i++) {
+			stateX_[i].StoreTo(&weights[i * 8]);
+			outX_[i].StoreTo(&weights[i * 8 + 4]);
 		}
-		const Argon<int32_t> outL = left.advance(weights, Argon<int32_t>{0});
-		argon::store_interleaved(sample, outL, right.advance(weights, Argon<int32_t>{0}));
-		left.finish(stateL);
-		right.finish(stateR);
+#pragma GCC unroll 4
+		for (size_t i = 0; i < kStates; i++) {
+			stateS_[i].StoreTo(&weights[(kInputs + i) * 8]);
+			outS_[i].StoreTo(&weights[(kInputs + i) * 8 + 4]);
+		}
+
+		struct Side {
+			Vec s;    ///< The state before these four samples
+			Vec x;    ///< The samples
+			Vec out;  ///< What they come out as
+			Vec next; ///< The state after them
+		};
+		auto [firstL, firstR] = Argon<int32_t>::LoadInterleaved<2>(sample);
+		Side left{Argon<int32_t>::Load(stateL.data()).template ConvertTo<float>(), firstL.template ConvertTo<float>()};
+		Side right{Argon<int32_t>::Load(stateR.data()).template ConvertTo<float>(), firstR.template ConvertTo<float>()};
+
+		auto add = [&]<size_t kWeight>(Side& side, Vec weight) __attribute__((always_inline)) {
+			constexpr size_t kLane = kWeight / 2 % 4;
+			Vec& sum = kWeight % 2 == 0 ? side.next : side.out;
+			if constexpr (kWeight < 2) {
+				sum = weight.Multiply(side.x.template GetLane<kLane>());
+			}
+			else if constexpr (kWeight < kInputs * 2) {
+				sum = sum.MultiplyAdd(weight, side.x.template GetLane<kLane>());
+			}
+			else {
+				sum = sum.MultiplyAdd(weight, side.s.template GetLane<kLane>());
+			}
+		};
+		auto fourFrames = [&]<bool kLast>() __attribute__((always_inline)) {
+			const float* from = weights.data();
+#if defined(__arm__)
+			asm(""
+			    : "+r"(
+			        from)); // Or GCC reads them all before the loop, and then again from the stack where they're used
+#endif
+			Vec weight = Vec::Load(from);
+			Vec following = Vec::Load(from + 4);
+			[&]<size_t... kWeight>(std::index_sequence<kWeight...>) __attribute__((always_inline)) {
+				(
+				    [&]() __attribute__((always_inline)) {
+					    Vec afterThat = following;
+					    if constexpr (kWeight + 2 < kWeights) {
+						    afterThat = Vec::Load(from + (kWeight + 2) * 4);
+					    }
+					    add.template operator()<kWeight>(left, weight);
+					    add.template operator()<kWeight>(right, weight);
+					    if constexpr (!kLast && kWeight == kInputs * 2 + 1) {
+						    // The samples have been used, so the next ones can come in
+						    auto [l, r] = Argon<int32_t>::LoadInterleaved<2>(sample + 8);
+						    left.x = l.template ConvertTo<float>();
+						    right.x = r.template ConvertTo<float>();
+					    }
+					    weight = following;
+					    following = afterThat;
+				    }(),
+				    ...);
+			}(std::make_index_sequence<kWeights>{});
+			left.s = left.next;
+			right.s = right.next;
+			const Argon<int32_t> l = left.out.template ConvertTo<int32_t>();
+			argon::store_interleaved(sample, l, right.out.template ConvertTo<int32_t>());
+			sample += 8;
+		};
+		for (const q31_t* const last = sample + (numFrames - 4) * 2; sample != last;) {
+			fourFrames.template operator()<false>();
+		}
+		fourFrames.template operator()<true>();
+		left.s.template ConvertTo<int32_t>().StoreTo(stateL.data());
+		right.s.template ConvertTo<int32_t>().StoreTo(stateR.data());
 	}
 
 private:

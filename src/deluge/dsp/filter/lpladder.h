@@ -59,6 +59,11 @@ private:
 	void render(q31_t* sample, size_t numFrames);
 	template <size_t kStages, bool kStereo>
 	void renderLinear(q31_t* sample, size_t numFrames, float m);
+	template <size_t kStages>
+	void renderSaturatedStereo(q31_t* sample, size_t numFrames, float m);
+	template <bool kSaturate, bool kOversample>
+	void renderDriveStereo(q31_t* sample, size_t numFrames, float m);
+	static void saturateOutput(q31_t* sample, const q31_t* end);
 	/// Whether there's any resonance. With the knob at the bottom setConfig() leaves nothing of it
 	[[nodiscard]] bool feedsBack() const {
 		return processedResonance != 0 || divideByTotalMoveabilityAndProcessedResonance != (1 << 30);
