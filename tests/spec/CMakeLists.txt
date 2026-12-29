@@ -15,6 +15,7 @@ add_library(deluge_spec STATIC
 ../../src/deluge/hid/display/starfield.cpp
 ../../src/deluge/hid/display/rainfall.cpp
 ../../src/deluge/dsp/compressor/glue_compressor.cpp
+../../src/deluge/dsp/interpolate/interpolate.cpp
 ../../src/deluge/dsp/limiter/brickwall_limiter.cpp
 ../../src/deluge/dsp/master_bus.cpp
 ../../src/deluge/dsp/reverb/freeverb/freeverb.cpp
