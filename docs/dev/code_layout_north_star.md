@@ -114,7 +114,11 @@ Rules inside the layers:
 
 - **`synth/` names no backend.** Its contracts are templates (`BasicSource<B>`, `BasicEngine<B>`, the voice, the
   matrix evaluator); `Fixed` belongs to `instruments/classic`, the float backend to `instruments/modern`. `synth/`
-  includes only `dsp/`, `base/` and `plugin/types/`.
+  includes only `dsp/`, `base/`, `plugin/types/` and the classic instrument's public modules
+  (`deluge.instruments.classic.types`, `.state`, `.patch`), its words until its code moves into the instrument.
+- **Classic's public modules name no runtime.** `deluge.instruments.classic.types`, `.state`, `.params` and `.patch`,
+  which the host, the UI and the save format import, name only the plugin types, the effects' param rows and the dsp
+  core's numbers; the runtime's collection rows over them live in `host/params/`.
 - **Only instruments include `synth/`, and no instrument includes another.** Shared pieces move down into `synth/` or
   `dsp/`; they are never borrowed sideways.
 - **The host sees plugins through `plugin/` and each plugin's public headers only**, never `synth/`, `dsp/` or a
@@ -199,7 +203,7 @@ The legacy tree's destinations:
 | `storage/` | `storage/files/`, `serialization/` |
 | `util/`, `memory/` | `base/` |
 | `io/` | `midi/`, `host/midi/`, `base/` (debug log) |
-| `modulation/` | `plugin/types/` (param vocabulary), `synth/` (patcher), `host/` (automation), `note_devices/` (arpeggiator) |
+| `modulation/` | `plugin/types/` and `deluge.instruments.classic.params` / `.patch` (param vocabulary), `host/params/` (the runtime's param rows), `synth/` (patcher), `host/` (automation), `note_devices/` (arpeggiator) |
 | `processing/` | `instruments/classic/` (`Sound`), `host/` (mixing, live input, metronome, stem export) |
 | `playback/`, `sequence/`, `sync/`, `runtime/` | `host/sequencer/` |
 | `hid/` | `ui/shell/` (input lowering), `ui/gfx/` |
@@ -318,7 +322,7 @@ its owner.
 | includer | upward lines | they reach | the work that cuts them |
 |---|---|---|---|
 | vocabulary: `util/`, `memory/`, `io/debug` | 21, in eight files | the display, l10n, colour, the audio engine, the card's cluster | consumer-owned interfaces (a debug sink, a string sink); `util/functions.cpp`'s policy moves up to its callers |
-| param vocabulary: `modulation/params` | 77, plus includes of `project/`, `synth/`, `instruments/` and `host/chains/` | clips, songs, the players, the bridge | splitting it into `plugin/types/` (the vocabulary) and `host/` (the runtime) |
+| param vocabulary: `modulation/params` | 77, plus includes of `project/`, `synth/`, `instruments/` and `host/chains/` | clips, songs, the players, the bridge | splitting it into `plugin/types/` and `deluge.instruments.classic.params` (the vocabulary and the typed ids), `host/params/` (the collection rows) and `host/` (the runtime) |
 | audio: `processing/sound`, `processing/engines`, `model/fx`, `model/voice`, `modulation/patch` and their neighbours | 226 | the bridge, the players, samples, songs, the views | synth Track A, up to the L3 adapter (step 6) |
 | model: `model/edits`, `model/project_bridge`, `model/action`, `model/consequence`, `model/note`, `model/topology` | 379 | clips, songs, instruments, playback | P5 and ModelStack stage 2 |
 | runtime to UI: `model/clip`, `playback/`, `storage/`, `io/midi` and others | 184 | `gui/views`, the display, l10n, LEDs | the notify queue (`base/notify`): a display call becomes a notice the UI reads |

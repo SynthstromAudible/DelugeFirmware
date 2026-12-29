@@ -36,7 +36,9 @@ src/deluge/storage/startup_song.cpp	model-includes-ui	1
 src/dsp	library-readme	0
 src/effects	library-readme	0
 src/host/chains	library-readme	0
+src/host/params	library-readme	0
 src/instruments/classic	library-readme	0
+src/instruments/classic/state/source.cppm	classic-public-no-runtime	1
 src/instruments/modern	library-readme	0
 src/music/core	library-readme	0
 src/music/key_change	library-readme	0

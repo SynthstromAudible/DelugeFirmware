@@ -764,6 +764,29 @@ pattern = '^definitions_cxx\.hpp$'
 transitive = true
 reason = "the synth's words are the instrument's public modules (deluge.instruments.classic.types, deluge.instruments.classic.patch); definitions_cxx.hpp re-exports them to the app"
 
+[[rule]]
+name = "classic-public-no-runtime"
+files = [
+    "src/instruments/classic/types.cppm",
+    "src/instruments/classic/types/**",
+    "src/instruments/classic/state.cppm",
+    "src/instruments/classic/state/**",
+    "src/instruments/classic/params.cppm",
+    "src/instruments/classic/patch.cppm",
+    "src/instruments/classic/patch/**",
+]
+# What each file names directly: the plugin types, the effects' param rows, the modules' own partitions and the dsp
+# core's numbers. Modules are judged as their directories (X.cppm as X/X.cppm).
+pattern = '^(?!plugin/types/|effects/param_row\.h$|effects/params\.h$|effects/param_fragment\.h$|instruments/classic/(types|state|params|patch)/|dsp/core/)'
+transitive = false
+reason = "classic's public modules, which the host, the UI and the save format import, name no runtime: only the plugin types and the effects' param rows"
+
+[[rule]]
+name = "no-legacy-param-numbering"
+files = ["src/ui/**", "src/project/**", "src/host/**", "src/instruments/**"]
+pattern = '^modulation/params/param\.h$'
+reason = "the legacy runtime's param numbering stays in the legacy runtime; the rest names params by classic's typed ids"
+
 # Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace (or the
 # entry's `namespace`, where a path component is a C++ keyword), so scripts/tasks/placement.py turns each entry into
 # mangled-name linker patterns in src/platform/device/linker/sdram_sections.x's placement blocks, and

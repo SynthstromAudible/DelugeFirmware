@@ -2,7 +2,7 @@
 
 The Deluge synth as an instrument plugin (L3), on the fixed-point (q31) backend: its state composed of its
 components' states (`composed_state.h`, `sound_state.h`, `flat_sound_state.h`), its params, setting rows and pages
-(`params.h`, `engine_params.h`, `setting_rows.h`, `pages.h`), its cables and mod matrix (`cables.h`,
+(`params.cppm`, `engine_params.h`, `setting_rows.h`, `pages.h`), its cables and mod matrix (`cables.h`,
 `cable_acceptance.h`, `mod_matrix.h` — the `deluge.mod_matrix/1` extension), its file codec and the names files use
 (`codec.h`, `cable_codec.h`, `naming.h`, `element_names.h`, `route_key.h`, `set_layout.h`, `schema/`), the edits to a
 sound's record (`record_edit.h`), what its voices read each block (`block_facts.h`) and its voice pool
@@ -27,6 +27,9 @@ sound's record (`record_edit.h`), what its voices read each block (`block_facts.
   (`:source`), and a cable's target, polarity and record (`:cable`).
 
 Rules:
+- The public modules name no runtime: only `plugin/types/`, the effects' param rows (`effects/param_row.h`,
+  `effects/params.h`, `effects/param_fragment.h`), their own partitions and `deluge.dsp.core` (the
+  `classic-public-no-runtime` rule in `scripts/layers.toml`).
 - Include only `plugin/`, `effects/`, `serialization/`, `base/panic.h`, `base/numeric/`, the `synth/` and `dsp/`
   headers its `scripts/layers.toml` row names one by one, and the standard library.
 - Only instruments include `synth/`, and no instrument includes another: a piece both instruments need moves down
