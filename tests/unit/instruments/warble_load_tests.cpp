@@ -1,6 +1,6 @@
 // A warble LFO saves with a version, so a sound knows which of its warbles were saved before versions
-// (Sound::legacyWarbles). The depths of an old warble's cables are scaled down (PatchCableSet::scaleWarbleDepths())
-// once the file is read (Song::resolveLoadedWarbles()).
+// (ModControllableAudio::legacyConversions). The depths of an old warble's cables are scaled down
+// (PatchCableSet::scaleWarbleDepths()) once the file is read (Song::convertLegacyParams()).
 #include "CppUTest/TestHarness.h"
 #include "instruments.h"
 #include "modulation/patch/unipolar_cable.h"
@@ -298,9 +298,9 @@ TEST(WarbleLoadTests, OnlyAWarbleWithoutAVersionIsOld) {
 		                  R"(<lfo3 type="sine" /><lfo4 type="warbler" /></sound>)";
 		XmlInMemory reader(xml);
 		CHECK(reader.openXMLFile(nullptr, "sound") == Error::NONE);
-		world.synth->legacyWarbles = 0b0110;
+		world.synth->legacyConversions = 0b0110;
 		readSound(world, reader);
-		CHECK_EQUAL(0b1001, world.synth->legacyWarbles);
+		CHECK_EQUAL(0b1001, world.synth->legacyConversions);
 	}
 	{
 		std::string json = R"({"lfo1":{"type":"warbler"},"lfo2":{"warbleVersion":2,"type":"warbler"},)"
@@ -308,9 +308,9 @@ TEST(WarbleLoadTests, OnlyAWarbleWithoutAVersionIsOld) {
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		JsonDeserializer reader(reinterpret_cast<uint8_t*>(json.data()), json.size());
 		CHECK(reader.match('{'));
-		world.synth->legacyWarbles = 0b0110;
+		world.synth->legacyConversions = 0b0110;
 		readSound(world, reader);
-		CHECK_EQUAL(0b1001, world.synth->legacyWarbles);
+		CHECK_EQUAL(0b1001, world.synth->legacyConversions);
 	}
 }
 
@@ -469,7 +469,7 @@ TEST(WarbleLoadTests, AnOldWarbleIsScaledOnce) {
 	addWarble(*world.synth, world.synth_clip->paramManager);
 	const Loaded loaded(saveOld(*world.song));
 	LONGS_EQUAL(scaledDepth(kIncrement30), depth(loaded.synthParams()));
-	CHECK_EQUAL(0, loaded.synth()->legacyWarbles);
+	CHECK_EQUAL(0, loaded.synth()->legacyConversions);
 
 	const std::string text = loaded.saveAgain();
 	CHECK_EQUAL(1, occurrences(text, R"(warbleVersion="2")"));
@@ -520,9 +520,9 @@ TEST(WarbleLoadTests, AControlledDepthIsLeftAloneInThePresetToo) {
 	addWarble(sound, manager, Polarity::UNIPOLAR);
 	turnPreset(sound, manager, kLpf, 20);
 	patchPreset(sound, manager, PatchSource::AFTERTOUCH, toDepthOf(kLfo1, kLpf));
-	sound.legacyWarbles = 1 << LFO1_ID;
+	sound.legacyConversions = 1 << LFO1_ID;
 
-	world.song->resolveLoadedWarbles();
+	world.song->convertLegacyParams();
 	CHECK_EQUAL(kDepth, presetDepth(sound));
 	CHECK_EQUAL(kDepth, depth(manager));
 	CHECK_EQUAL(0, cable(manager, kLfo1, kLpf).clipValue.getOffset());
@@ -542,9 +542,9 @@ TEST(WarbleLoadTests, ADeletedCablesBaselineDoesntControlADepth) {
 	turnPreset(sound, manager, kLpf, 20);
 	const int32_t deleted = PatchCableSet::getParamId(toDepthOf(kLfo1, kLpf), PatchSource::AFTERTOUCH);
 	CHECK_EQUAL(0, *sound.getPresetValueStorage(params::Kind::PATCH_CABLE, deleted));
-	sound.legacyWarbles = 1 << LFO1_ID;
+	sound.legacyConversions = 1 << LFO1_ID;
 
-	world.song->resolveLoadedWarbles();
+	world.song->convertLegacyParams();
 	CHECK(depth(manager) < kDepth);
 	CHECK_EQUAL(depth(manager), presetDepth(sound));
 	CHECK_EQUAL(0, cable(manager, kLfo1, kLpf).clipValue.getOffset());
@@ -558,7 +558,7 @@ TEST(WarbleLoadTests, AKitRowIsScaled) {
 	auto* drum = static_cast<SoundDrum*>(loaded.row()->drum);
 	LONGS_EQUAL(scaledDepth(kIncrement30), depth(loaded.row()->paramManager));
 	CHECK_EQUAL(depth(loaded.row()->paramManager), presetDepth(*drum));
-	CHECK_EQUAL(0, drum->legacyWarbles);
+	CHECK_EQUAL(0, drum->legacyConversions);
 }
 
 // The knob takes the depth's curve, which ramps from its last node back to its first at the end of the row, not of the
@@ -600,7 +600,7 @@ TEST(WarbleLoadTests, ASoundWithoutAClipIsScaled) {
 			++found;
 			LONGS_EQUAL(scaledDepth(kIncrement30), depth(backup->paramManager));
 			CHECK_EQUAL(depth(backup->paramManager), presetDepth(*sound));
-			CHECK_EQUAL(0, sound->legacyWarbles);
+			CHECK_EQUAL(0, sound->legacyConversions);
 		}
 	}
 	CHECK_EQUAL(1, found);
@@ -663,23 +663,23 @@ TEST(WarbleLoadTests, AMovedKnobSurvivesSaveAndReload) {
 TEST(WarbleLoadTests, APresetIsScaled) {
 	Instruments world;
 	addWarble(*world.synth, world.synth_clip->paramManager);
-	world.synth->legacyWarbles = 1 << LFO1_ID;
+	world.synth->legacyConversions = 1 << LFO1_ID;
 	SoundInstrument* preset = addSynthWithoutAClip(world);
-	preset->legacyWarbles = 1 << LFO1_ID;
+	preset->legacyConversions = 1 << LFO1_ID;
 	// Its own rate, so it can't get its depth from the baseline
 	ParamManager* backup = world.song->getBackedUpParamManagerPreferablyWithClip(preset, nullptr);
 	CHECK(backup != nullptr);
 	turn(*backup, params::GLOBAL_LFO_FREQ_1, 25);
 
-	world.song->resolveLoadedWarbles(preset);
+	world.song->convertLegacyParams(preset);
 	LONGS_EQUAL(scaledDepth(kIncrement25), depth(*backup));
 	LONGS_EQUAL(scaledDepth(kIncrement30), presetDepth(*preset));
 	CHECK(preset->isBoundToPresetValues(backup));
-	CHECK_EQUAL(0, preset->legacyWarbles);
+	CHECK_EQUAL(0, preset->legacyConversions);
 
 	CHECK_EQUAL(kDepth, depth(world.synth_clip->paramManager));
 	CHECK_EQUAL(kDepth, presetDepth(*world.synth));
-	CHECK_EQUAL(1 << LFO1_ID, world.synth->legacyWarbles);
+	CHECK_EQUAL(1 << LFO1_ID, world.synth->legacyConversions);
 }
 
 // A new song's first clip is in the song, without an output yet, as its preset loads
@@ -687,17 +687,17 @@ TEST(WarbleLoadTests, APresetIsScaled) {
 TEST(WarbleLoadTests, APresetIsScaledWhileAClipHasNoOutput) {
 	Instruments world;
 	SoundInstrument* preset = addSynthWithoutAClip(world);
-	preset->legacyWarbles = 1 << LFO1_ID;
+	preset->legacyConversions = 1 << LFO1_ID;
 	auto* clip = create<InstrumentClip>(world.song);
 	const int32_t index = world.song->sessionClips.getNumElements();
 	CHECK(world.song->sessionClips.insertClipAtIndex(clip, index) == Error::NONE);
 	POINTERS_EQUAL(nullptr, clip->output);
 
-	world.song->resolveLoadedWarbles(preset);
+	world.song->convertLegacyParams(preset);
 	ParamManager* backup = world.song->getBackedUpParamManagerPreferablyWithClip(preset, nullptr);
 	CHECK(backup != nullptr);
 	LONGS_EQUAL(scaledDepth(kIncrement30), depth(*backup));
-	CHECK_EQUAL(0, preset->legacyWarbles);
+	CHECK_EQUAL(0, preset->legacyConversions);
 
 	world.song->sessionClips.deleteAtIndex(index);
 	clip->~InstrumentClip();

@@ -195,6 +195,16 @@ public:
 	/// After reading a file, once for each ParamManager that goes with this: if the file didn't say which mode and
 	/// any of saturation, bitcrush or decimation is in use (on, automated or MIDI learned), LEGACY
 	void resolveLoadedDistortionMode(ParamManager* paramManager);
+	/// What of this was read from an old file and isn't converted yet (Song::convertLegacyParams()): bit 1 << LFO_ID
+	/// for a warble LFO
+	uint8_t legacyConversions{0};
+	/// Converts what legacyConversions says in one ParamManager, which must not be bound to the preset baselines, as
+	/// those convert too. Leaves legacyConversions set, for this one's other ParamManagers
+	/// @param tickInverse the song's tempo, as Song::divideByTimePerTimerTick
+	/// @param effectiveLength the loop length the automation wraps at
+	virtual void convertLegacyParams(ParamManager& paramManager, uint32_t tickInverse, int32_t effectiveLength) {}
+	/// convertLegacyParams() for the preset baselines. Call once, with no ParamManager bound to them
+	virtual void convertLegacyPresets(uint32_t tickInverse) {}
 	/// Whether any of the legacy saturation, bitcrush or decimation is in use here, with this ParamManager (or none)
 	bool usesLegacyDistortion(ParamManager* paramManager);
 	/// The smooth saturation's drive as it ramps from one render to the next. A Sound's voices share their Sound's
