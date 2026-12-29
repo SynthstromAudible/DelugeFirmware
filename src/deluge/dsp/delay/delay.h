@@ -89,5 +89,9 @@ public:
 
 private:
 	void prepareToBeginWriting();
+	void processUpToBufferSwap(std::span<StereoSample> buffer, const State& delayWorkingState);
+	[[nodiscard]] size_t samplesUntilBufferSwap(int32_t userDelayRate, size_t maxSamples) const;
+	[[nodiscard]] int32_t limitRateWhileSwapping(int32_t userDelayRate) const;
+	[[nodiscard]] bool secondaryWillReplacePrimaryBeforeRead() const;
 	[[nodiscard]] constexpr int32_t getAmountToWriteBeforeReadingBegins() const { return secondaryBuffer.size(); }
 };
