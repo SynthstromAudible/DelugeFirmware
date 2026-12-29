@@ -300,7 +300,8 @@ class Builds:
 
 
 # The lock every build of one test tree takes: the gates run side by side, and a corpus gate's script builds its
-# target in the tree a ctest gate builds, so two links would race over the same archives.
+# target in the tree a ctest gate builds, so two links would race over the same archives. A cargo test that links the
+# tree's archives holds it shared (tree_hold): a link deletes an archive before it writes it again.
 TREE_BUILD_LOCK = ".build.lock"
 
 
@@ -311,13 +312,35 @@ def tree_build(tree: Path, argv: list[str]) -> list[str]:
     return ["flock", str(tree / TREE_BUILD_LOCK), *argv]
 
 
+def tree_hold(tree: Path, argv: list[str]) -> list[str]:
+    """`argv`, which reads `tree`'s built archives, holding the tree's build lock shared: it waits for a build in
+    progress and keeps builds off while it runs, beside any other reader (none where there is no flock: macOS)."""
+    if shutil.which("flock") is None:
+        return argv
+    return ["flock", "-s", str(tree / TREE_BUILD_LOCK), *argv]
+
+
+def linked_trees(h: hr.Harness, env: dict[str, str]) -> list[Path]:
+    """The C++ test trees `h` links from: the one DELUGE_CPP_TREE names to a cargo test, whose build scripts read its
+    archives (link_test_closure). A script names its own trees, and may build in one."""
+    tree = env.get("DELUGE_CPP_TREE")
+    return [Path(tree)] if h.runner == "cargo" and tree else []
+
+
 def _steps(
-    root: Path, h: hr.Harness, passthrough: list[str], junit_dir: Path | None
+    root: Path,
+    h: hr.Harness,
+    passthrough: list[str],
+    junit_dir: Path | None,
+    env: dict[str, str] | None = None,
 ) -> list[tuple[str, list[str]]]:
-    """The commands that build and run `h`, as (phase, argv) pairs."""
+    """The commands that build and run `h` in `env`, as (phase, argv) pairs."""
     if h.runner != "ctest":
         steps = [("build", h.build)] if h.build else []
-        return steps + [("run", h.run)]
+        steps.append(("run", h.run))
+        for tree in linked_trees(h, env or {}):
+            steps = [(phase, tree_hold(tree, argv)) for phase, argv in steps]
+        return steps
 
     tree = root / h.tree
     steps = []
@@ -390,7 +413,7 @@ def _run_one(
             print(f"test: '{h.name}' failed", file=sys.stderr)
         return passed
     workdir = _workdir(root, h)
-    for phase, argv in _steps(root, h, passthrough, junit_dir):
+    for phase, argv in _steps(root, h, passthrough, junit_dir, env):
         if build_only and phase == "run":
             break
         print(

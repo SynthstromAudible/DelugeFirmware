@@ -15,6 +15,7 @@ Gate registry-selftest:
 import ast
 import contextlib
 import dataclasses
+import fcntl
 import hashlib
 import importlib.util
 import io
@@ -2156,6 +2157,89 @@ class CtestStepsTest(unittest.TestCase):
         run = dict(tt._steps(root, h, [], None))["run"]
         self.assertIn("--parallel", run)
         self.assertEqual(run[run.index("--parallel") + 1], str(os.cpu_count()))
+
+
+class LinkedTreeLockTest(unittest.TestCase):
+    """A cargo test that links a C++ test tree holds the tree's build lock shared while it builds and runs, so a build
+    of the tree (which holds it exclusively) never rewrites an archive under it."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def steps(self, name: str) -> dict[str, list[str]]:
+        h = next(h for h in hr.load_registry(self.ROOT) if h.name == name)
+        products = tb.products(self.ROOT)
+        env = tt._environment(self.ROOT, h, products)
+        with mock.patch.object(tt.shutil, "which", return_value="/usr/bin/flock"):
+            return dict(tt._steps(self.ROOT, h, [], None, env))
+
+    def held(self, tree: Path) -> list[str]:
+        return ["flock", "-s", str(tree / tt.TREE_BUILD_LOCK)]
+
+    def test_every_cargo_gate_linking_a_test_tree_holds_its_lock_shared(self):
+        products = tb.products(self.ROOT)
+        linking = [
+            h
+            for h in hr.load_registry(self.ROOT)
+            if h.runner == "cargo"
+            and any(
+                "DELUGE_CPP_TREE" in products[name].test_env
+                for name in tb.order(h.builds, products)
+            )
+        ]
+        self.assertIn("crates", [h.name for h in linking])
+        for h in linking:
+            tree = Path(tt._environment(self.ROOT, h, products)["DELUGE_CPP_TREE"])
+            for phase, argv in self.steps(h.name).items():
+                self.assertEqual(argv[:3], self.held(tree), f"{h.name} {phase}")
+
+    def test_crates_holds_the_host_test_tree(self):
+        run = self.steps("crates")["run"]
+        self.assertEqual(run[:3], self.held(self.ROOT / tb.TEST_HOST_TREE))
+        self.assertEqual(run[3:5], ["cargo", "nextest"])
+
+    def test_a_gate_s_build_step_holds_it_too(self):
+        build = self.steps("region-fill-differential")["build"]
+        self.assertEqual(build[:3], self.held(self.ROOT / tb.TEST_HOST_TREE))
+
+    def test_a_cargo_gate_linking_no_tree_holds_nothing(self):
+        for phase, argv in self.steps("bsp-host").items():
+            self.assertNotIn("flock", argv, phase)
+
+    def test_a_script_gate_holds_nothing(self):
+        # A script names its own trees; one may build in the tree it reads.
+        h = entry("s")
+        env = {"DELUGE_CPP_TREE": "/t"}
+        with mock.patch.object(tt.shutil, "which", return_value="/usr/bin/flock"):
+            self.assertEqual(
+                tt._steps(Path("/r"), h, [], None, env), [("run", ["true"])]
+            )
+
+    def test_without_flock_the_command_runs_bare(self):
+        h = dataclasses.replace(entry("c"), runner="cargo", run=["cargo", "test"])
+        env = {"DELUGE_CPP_TREE": "/t"}
+        with mock.patch.object(tt.shutil, "which", return_value=None):
+            self.assertEqual(
+                tt._steps(Path("/r"), h, [], None, env), [("run", ["cargo", "test"])]
+            )
+
+    @unittest.skipUnless(tt.shutil.which("flock"), "needs flock")
+    def test_the_held_command_waits_for_a_build_and_runs_beside_another_reader(self):
+        tree = Path(tempfile.mkdtemp())
+        argv = tt.tree_hold(tree, ["true"])
+        with (tree / tt.TREE_BUILD_LOCK).open("a") as lock:
+            # A build in progress: the reader waits for it.
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            reader = subprocess.Popen(argv)
+            with self.assertRaises(subprocess.TimeoutExpired):
+                reader.wait(timeout=0.5)
+            fcntl.flock(lock, fcntl.LOCK_UN)
+            self.assertEqual(reader.wait(timeout=10), 0)
+            # Another reader: both hold it at once.
+            fcntl.flock(lock, fcntl.LOCK_SH)
+            self.assertEqual(
+                subprocess.run(argv, timeout=10, check=False).returncode, 0
+            )
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 class NeedsConfigureTest(unittest.TestCase):
