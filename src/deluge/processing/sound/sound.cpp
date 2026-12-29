@@ -2846,6 +2846,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 		    [[likely]] {
 			volumesOn = kVolumesKnown | (patchedOn / VOLUMES_ON & kVolumeBits);
 		}
+		SharedPatching shared_patching;
+		SharedPatching* shared = (voices_.size() > 1) ? &shared_patching : nullptr;
 		for (auto it = voices_.begin(); it != voices_.end();) {
 			ActiveVoice& voice = *it;
 
@@ -2860,7 +2862,7 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 			bool stillGoing = voice->render(modelStackWithSoundFlags, sound_voices.data(), sound_voices.size(),
 			                                voice_rendered_in_stereo, applyingPanAtVoiceLevel, sourcesChanged, voiceLPF,
-			                                voiceHPF, pitchAdjust);
+			                                voiceHPF, pitchAdjust, shared);
 			if (!stillGoing) {
 				this->checkVoiceExists(voice, "E201");
 				this->freeActiveVoice(voice, modelStackWithSoundFlags, false);

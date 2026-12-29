@@ -223,7 +223,8 @@ std::array<int32_t, kMaxNumPatchCables + 1> range_values = {unipolar::kOne};
 template <bool kLocks>
 [[gnu::always_inline]] inline void Patcher::patchParams(Destination const* destination, uint32_t sources_changed,
                                                         Sound& sound, PatchCableSet const& cables,
-                                                        const ParamRenderValues& values) {
+                                                        const ParamRenderValues& values, SharedPatching* shared) {
+	constexpr uint32_t kLocalSources = ~((uint32_t{1} << std::to_underlying(kFirstLocalSource)) - 1);
 	const int32_t* source_values = source_values_.data();
 	const Config config = this->config; // A copy, which storing the values can't change
 	int32_t* final_values = param_final_values_.data() - config.firstParam;
@@ -232,11 +233,21 @@ template <bool kLocks>
 			continue;
 		}
 		const int32_t param = destination->destinationParamDescriptor.getJustTheParam();
+		// (A Destination's sources include those controlling the depths of its cables)
+		const bool sharing = shared != nullptr && (destination->sources & kLocalSources) == 0;
+		if (sharing && shared->has(param)) {
+			final_values[param] = shared->get(param);
+			continue;
+		}
 		const int32_t knob = multiply_32x32_rshift32(presetValue<kLocks>(param, sound, values), paramRanges[param]);
 		const int32_t combination = (param < config.firstHybridParam)
 		                                ? combineCablesLinear(*destination, cables, source_values, knob, param)
 		                                : combineCablesExp(*destination, cables, source_values, knob, param);
-		final_values[param] = finalValue(config, param, combination);
+		const int32_t value = finalValue(config, param, combination);
+		final_values[param] = value;
+		if (sharing) {
+			shared->set(param, value);
+		}
 	}
 }
 
@@ -258,7 +269,8 @@ void Patcher::recalculateFinalValueForParamWithNoCablesImpl(int32_t p, Sound& so
 
 // You may as well check sourcesChanged before calling this.
 template <bool kLocks>
-void Patcher::performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager) {
+void Patcher::performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager,
+                                  SharedPatching* shared) {
 	PatchCableSet const& cables = *param_manager.getPatchCableSet();
 	Destination const* destination = cables.destinations[config.globality];
 	if (destination == nullptr) {
@@ -271,7 +283,7 @@ void Patcher::performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamM
 
 	cables.resolveForRender();
 	destination = patchRanges(destination, cables, source_values_.data(), sources_changed);
-	patchParams<kLocks>(destination, sources_changed, sound, cables, param_manager.patchedRenderValues());
+	patchParams<kLocks>(destination, sources_changed, sound, cables, param_manager.patchedRenderValues(), shared);
 }
 
 // NOTE: parameter preset values can't be bigger than 536870912, otherwise overflowing will occur
@@ -291,14 +303,14 @@ void Patcher::performInitialPatchingImpl(Sound& sound, ParamManager& param_manag
 		constexpr uint32_t kAllSources = 0xFFFFFFFF;
 		cables.resolveForRender();
 		destination = patchRanges(destination, cables, source_values_.data(), kAllSources);
-		patchParams<kLocks>(destination, kAllSources, sound, cables, values);
+		patchParams<kLocks>(destination, kAllSources, sound, cables, values, nullptr);
 	}
 }
 
 // The entry points in patcher.h call these from other files
 template void Patcher::performInitialPatchingImpl<false>(Sound&, ParamManager&);
 template void Patcher::performInitialPatchingImpl<true>(Sound&, ParamManager&);
-template void Patcher::performPatchingImpl<false>(uint32_t, Sound&, ParamManagerForTimeline&);
-template void Patcher::performPatchingImpl<true>(uint32_t, Sound&, ParamManagerForTimeline&);
+template void Patcher::performPatchingImpl<false>(uint32_t, Sound&, ParamManagerForTimeline&, SharedPatching*);
+template void Patcher::performPatchingImpl<true>(uint32_t, Sound&, ParamManagerForTimeline&, SharedPatching*);
 template void Patcher::recalculateFinalValueForParamWithNoCablesImpl<false>(int32_t, Sound&, ParamManagerForTimeline&);
 template void Patcher::recalculateFinalValueForParamWithNoCablesImpl<true>(int32_t, Sound&, ParamManagerForTimeline&);

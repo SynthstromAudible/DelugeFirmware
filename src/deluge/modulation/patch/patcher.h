@@ -19,6 +19,8 @@
 
 #include "definitions_cxx.hpp"
 #include "model/note/note_locks.h"
+#include "modulation/params/param.h"
+#include <array>
 #include <cstdint>
 #include <span>
 
@@ -34,6 +36,25 @@ class ParamRenderValues;
 enum Globality {
 	GLOBALITY_LOCAL = 0,
 	GLOBALITY_GLOBAL = 1,
+};
+
+/// Values of params which only global sources are patched to, which come out the same for each voice of a sound that's
+/// rendered with the same sources changed: the first voice works them out, and the rest take them from here. Lasts for
+/// one render of a sound's voices.
+class SharedPatching {
+public:
+	[[nodiscard]] bool has(int32_t param) const { return ((known_ >> param) & 1) != 0; }
+	[[nodiscard]] int32_t get(int32_t param) const { return values_[param]; }
+	void set(int32_t param, int32_t value) {
+		values_[param] = value;
+		known_ |= uint64_t{1} << param;
+	}
+
+private:
+	static constexpr size_t kNumLocalParams = deluge::modulation::params::FIRST_GLOBAL;
+	static_assert(kNumLocalParams <= 64);
+	uint64_t known_ = 0;
+	std::array<int32_t, kNumLocalParams> values_; // Only read once known, so not initialized
 };
 
 class Patcher {
@@ -58,9 +79,13 @@ public:
 		hasLocks() ? performInitialPatchingImpl<true>(sound, param_manager)
 		           : performInitialPatchingImpl<false>(sound, param_manager);
 	}
-	void performPatching(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager) {
-		hasLocks() ? performPatchingImpl<true>(sources_changed, sound, param_manager)
-		           : performPatchingImpl<false>(sources_changed, sound, param_manager);
+	/// `shared`: for a Voice, what the sound's voices rendered before it worked out, or nullptr to share nothing. Every
+	/// voice given the same one has to have the same global source values and global sources changed. A voice with
+	/// locks doesn't take part, as its preset values are its own.
+	void performPatching(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager,
+	                     SharedPatching* shared = nullptr) {
+		hasLocks() ? performPatchingImpl<true>(sources_changed, sound, param_manager, nullptr)
+		           : performPatchingImpl<false>(sources_changed, sound, param_manager, shared);
 	}
 	void recalculateFinalValueForParamWithNoCables(int32_t param, Sound& sound,
 	                                               ParamManagerForTimeline& param_manager) {
@@ -73,7 +98,8 @@ private:
 	template <bool kLocks>
 	void performInitialPatchingImpl(Sound& sound, ParamManager& param_manager);
 	template <bool kLocks>
-	void performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager);
+	void performPatchingImpl(uint32_t sources_changed, Sound& sound, ParamManagerForTimeline& param_manager,
+	                         SharedPatching* shared);
 	template <bool kLocks>
 	void recalculateFinalValueForParamWithNoCablesImpl(int32_t param, Sound& sound,
 	                                                   ParamManagerForTimeline& param_manager);
@@ -84,7 +110,7 @@ private:
 	int32_t unpatchedFinalValue(int32_t param, Sound& sound, const ParamRenderValues& values) const;
 	template <bool kLocks>
 	void patchParams(Destination const* destination, uint32_t sources_changed, Sound& sound,
-	                 PatchCableSet const& cables, const ParamRenderValues& values);
+	                 PatchCableSet const& cables, const ParamRenderValues& values, SharedPatching* shared);
 	static int32_t finalValue(const Config& config, int32_t param, int32_t combination);
 
 	const Config& config;

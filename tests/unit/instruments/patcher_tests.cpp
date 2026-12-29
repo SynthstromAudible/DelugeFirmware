@@ -68,6 +68,11 @@ struct PlainPatcher {
 	PatchCableSet& cables;
 	ParamManager& params;
 	std::span<const int32_t> sources;
+	const deluge::note_locks::LockSet* locks = nullptr;
+
+	int32_t preset(int32_t p) const {
+		return (locks != nullptr && locks->has(p)) ? *locks->get(p) : params.getPatchedValueForRender(p);
+	}
 
 	// The depth of a cable from the cables controlling it, or neutral
 	int32_t depth(PatchCable const& controlled) const {
@@ -90,7 +95,7 @@ struct PlainPatcher {
 	int32_t finalValue(int32_t p, bool linear, bool volume, bool hybrid) const {
 		ParamDescriptor descriptor;
 		descriptor.setToHaveParamOnly(p);
-		const int32_t knob = multiply_32x32_rshift32(params.getPatchedValueForRender(p), paramRanges[p]);
+		const int32_t knob = multiply_32x32_rshift32(preset(p), paramRanges[p]);
 		int32_t unipolar_sum = 0;
 		auto for_each = [&](bool additive, auto&& visit) {
 			for (int32_t c = 0; c < cables.numUsablePatchCables; c++) {
@@ -165,6 +170,41 @@ public:
 private:
 	std::mt19937 engine_{20261226};
 };
+// Give the set random cables, few enough destinations that many cables share one, and random preset values.
+// setupPatching() still has to be called.
+void randomizePatch(Random& random, PatchCableSet& cables, ParamManager& manager) {
+	cables.numPatchCables = 0;
+	const int32_t count = 1 + random.below(kMaxNumPatchCables);
+	// Few destinations, so many cables share one
+	const int32_t num_params = 1 + random.below(params::kNumParams);
+	while (cables.numPatchCables < count) {
+		PatchCable& cable = cables.patchCables[cables.numPatchCables];
+		ParamDescriptor destination;
+		destination.setToHaveParamOnly(random.below(num_params));
+		PatchSource from = random.source();
+		if (cables.numPatchCables > 0 && random.below(4) == 0) {
+			// Control the depth of a cable that goes to a param
+			PatchCable const& controlled = cables.patchCables[random.below(cables.numPatchCables)];
+			if (controlled.destinationParamDescriptor.isJustAParam()) {
+				destination = controlled.destinationParamDescriptor;
+				destination.addSource(controlled.from);
+			}
+		}
+		if (cables.getPatchCableIndex(from, destination) != 255) {
+			if (random.below(20) == 0) {
+				break;
+			}
+			continue;
+		}
+		cable.setup(from, 0, random.strength());
+		cable.destinationParamDescriptor = destination;
+		cable.polarity = random.polarity();
+		cables.numPatchCables++;
+	}
+	for (int32_t p = 0; p < params::kNumParams; p++) {
+		manager.getPatchedParamSet()->params[p].setCurrentValueBasicForSetup(random.value());
+	}
+}
 } // namespace
 
 TEST_GROUP(PatcherTests){};
@@ -207,37 +247,7 @@ TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
 	};
 
 	for (int32_t patch = 0; patch < 300; patch++) {
-		cables.numPatchCables = 0;
-		const int32_t count = 1 + random.below(kMaxNumPatchCables);
-		// Few destinations, so many cables share one
-		const int32_t num_params = 1 + random.below(params::kNumParams);
-		while (cables.numPatchCables < count) {
-			PatchCable& cable = cables.patchCables[cables.numPatchCables];
-			ParamDescriptor destination;
-			destination.setToHaveParamOnly(random.below(num_params));
-			PatchSource from = random.source();
-			if (cables.numPatchCables > 0 && random.below(4) == 0) {
-				// Control the depth of a cable that goes to a param
-				PatchCable const& controlled = cables.patchCables[random.below(cables.numPatchCables)];
-				if (controlled.destinationParamDescriptor.isJustAParam()) {
-					destination = controlled.destinationParamDescriptor;
-					destination.addSource(controlled.from);
-				}
-			}
-			if (cables.getPatchCableIndex(from, destination) != 255) {
-				if (random.below(20) == 0) {
-					break;
-				}
-				continue;
-			}
-			cable.setup(from, 0, random.strength());
-			cable.destinationParamDescriptor = destination;
-			cable.polarity = random.polarity();
-			cables.numPatchCables++;
-		}
-		for (int32_t p = 0; p < params::kNumParams; p++) {
-			manager.getPatchedParamSet()->params[p].setCurrentValueBasicForSetup(random.value());
-		}
+		randomizePatch(random, cables, manager);
 		CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
 		for (int32_t c = 0; c < cables.numUsablePatchCables; c++) {
 			ranged += !cables.patchCables[c].destinationParamDescriptor.isJustAParam();
@@ -283,6 +293,77 @@ TEST(PatcherTests, RandomPatchesMatchThePlainVersion) {
 	CHECK(unipolar_cables > 100);
 	voice->~Voice();
 	delugeDealloc(voice);
+}
+
+// The voices of a sound, given one SharedPatching for each render as Sound::render() does, each with its own local
+// sources, and one of them with a locked note. Values the first voice shares have to be right for the others.
+TEST(PatcherTests, VoicesSharingPatchingMatchThePlainVersion) {
+	constexpr int32_t kNumGlobalSources = util::to_underlying(kFirstLocalSource);
+	Instruments world;
+	Random random;
+	Sound& sound = *world.synth;
+	ParamManagerForTimeline& manager = world.synth_clip->paramManager;
+	PatchCableSet& cables = *manager.getPatchCableSet();
+	std::array<char, MODEL_STACK_MAX_SIZE> memory{};
+	auto* stack =
+	    world.stack(memory)->addTimelineCounter(world.synth_clip)->addOtherTwoThingsButNoNoteRow(world.synth, &manager);
+	std::array<Voice*, 4> voices{};
+	for (auto*& voice : voices) {
+		voice = create<Voice>(sound);
+	}
+	int32_t shared_values = 0;
+	int32_t locked = 0;
+
+	for (int32_t patch = 0; patch < 300; patch++) {
+		randomizePatch(random, cables, manager);
+		CHECK(cables.setupPatching(stack->addParamCollection(&cables, manager.getPatchCableSetSummary())));
+		const int32_t locked_voice = random.below(6); // Sometimes none
+		for (int32_t v = 0; v < std::ssize(voices); v++) {
+			Voice& voice = *voices.at(v);
+			voice.noteLocks.clear();
+			for (int32_t i = 0; v == locked_voice && i < 4; i++) {
+				locked += voice.noteLocks.set(random.below(params::FIRST_GLOBAL), random.value());
+			}
+			for (int32_t s = 0; s < kNumPatchSources; s++) {
+				voice.sourceValues[s] = (s < kNumGlobalSources) ? voices[0]->sourceValues[s] : random.value();
+			}
+			voice.patcher.performInitialPatching(sound, manager);
+		}
+		for (int32_t render = 0; render < 6; render++) {
+			uint32_t changed = 0;
+			std::array<int32_t, kNumGlobalSources> global{};
+			for (int32_t s = 0; s < kNumGlobalSources; s++) {
+				bool change = random.below(2) == 0;
+				global.at(s) = change ? random.value() : voices[0]->sourceValues[s];
+				changed |= static_cast<uint32_t>(change) << s;
+			}
+			SharedPatching shared;
+			for (auto* voice : voices) {
+				uint32_t voice_changed = changed;
+				std::copy(global.begin(), global.end(), voice->sourceValues.begin());
+				for (int32_t s = kNumGlobalSources; s < kNumPatchSources; s++) {
+					if (random.below(3) == 0) {
+						voice->sourceValues[s] = random.value();
+						voice_changed |= 1U << s;
+					}
+				}
+				voice->patcher.performPatching(voice_changed, sound, manager, &shared);
+				PlainPatcher plain{cables, manager, voice->sourceValues, &voice->noteLocks};
+				for (int32_t p = 0; p < params::FIRST_GLOBAL; p++) {
+					LONGS_EQUAL(plain.finalValue(p), voice->paramFinalValues[p]);
+				}
+			}
+			for (int32_t p = 0; p < params::FIRST_GLOBAL; p++) {
+				shared_values += shared.has(p);
+			}
+		}
+	}
+	CHECK(shared_values > 100);
+	CHECK(locked > 100);
+	for (auto* voice : voices) {
+		voice->~Voice();
+		delugeDealloc(voice);
+	}
 }
 
 // Note patched to the filter, its depth controlled by Y, and envelope 2 patched to the filter too. As the envelope
