@@ -49,6 +49,8 @@ public:
 		return (bits_ & (1U << capture_detail::IndexOf<S, CapturedStores>::value)) != 0;
 	}
 	[[nodiscard]] constexpr StoreSet operator|(StoreSet other) const noexcept { return StoreSet{bits_ | other.bits_}; }
+	/// @return The set without the stores of @p other.
+	[[nodiscard]] constexpr StoreSet without(StoreSet other) const noexcept { return StoreSet{bits_ & ~other.bits_}; }
 	[[nodiscard]] constexpr bool operator==(const StoreSet&) const noexcept = default;
 
 private:
