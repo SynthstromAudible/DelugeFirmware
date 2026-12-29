@@ -41,7 +41,7 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "storage/audio/audio_file_manager.h"
 #include "storage/document_format.h"
 #include "storage/tree_document.h"

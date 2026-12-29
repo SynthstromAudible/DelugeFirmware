@@ -57,7 +57,7 @@
 #include "project/controller_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 

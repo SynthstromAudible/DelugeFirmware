@@ -44,7 +44,7 @@
 #include "project/song_codec.h"
 #include "project/song_settings.h"
 #include "project/transport.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/tree.h"
 #include "storage/storage_manager.h" // Serializer / Deserializer
 #include "storage/value_tree_deserializer.h"

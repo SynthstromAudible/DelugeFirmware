@@ -6,7 +6,7 @@
 
 #include "project/note.h"
 #include "project/note_sequence.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.value;
 
 import std.compat;

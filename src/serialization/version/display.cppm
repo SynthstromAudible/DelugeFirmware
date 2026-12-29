@@ -1,9 +1,9 @@
-module;
+/// @file
+/// @brief The firmware version string the UI shows, held without the heap.
+export module deluge.serialization.version:display;
 
-#include "serialization/semver.h"
-
-export module deluge.serialization.display_version;
 import std.compat;
+import :semver;
 
 export namespace deluge::serialization {
 

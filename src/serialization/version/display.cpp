@@ -1,8 +1,4 @@
-module;
-
-#include "serialization/semver.h"
-
-module deluge.serialization.display_version;
+module deluge.serialization.version;
 
 import std.compat;
 

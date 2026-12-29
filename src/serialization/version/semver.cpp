@@ -1,4 +1,5 @@
-#include "serialization/semver.h"
+module deluge.serialization.version;
+
 import std.compat;
 
 std::strong_ordering SemVer::operator<=>(const SemVer& other) const {

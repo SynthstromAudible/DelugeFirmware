@@ -102,7 +102,7 @@
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
-import deluge.serialization.display_version;
+import deluge.serialization.version;
 
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"

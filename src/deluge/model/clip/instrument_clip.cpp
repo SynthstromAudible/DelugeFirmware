@@ -103,7 +103,7 @@
 #include "project/param_node.h"
 #include "project/schema/values_schema.h"
 #include "project/topology/ids.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.value;
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"

@@ -12,7 +12,7 @@
 #include "project/baselines.h"
 #include "project/controller_mapping.h" // CodecPlugins
 #include "project/param_automation.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.value;
 
 import std.compat;

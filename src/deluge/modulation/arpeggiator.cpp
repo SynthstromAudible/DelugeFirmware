@@ -30,7 +30,7 @@
 #include "plugin/types/sync.h"
 #include "project/arp_record.h"
 #include "project/topology/ids.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "storage/flash_storage.h"
 #include "storage/storage_manager.h"
 #include "synth/matrix/param_format.h"

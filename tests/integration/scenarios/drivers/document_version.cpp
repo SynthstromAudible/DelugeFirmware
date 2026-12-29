@@ -25,7 +25,7 @@
 
 #include "definitions_cxx.hpp"
 #include "scenarios/drivers/driver.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 

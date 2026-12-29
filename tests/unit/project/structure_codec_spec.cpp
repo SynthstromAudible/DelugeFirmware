@@ -20,7 +20,7 @@
 #include "project/sequence_direction.h"
 #include "project/structure_codec.h"
 #include "project/topology/ids.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/parse_xml.h"
 import deluge.serialization.value;
 #include "support/printers/doc_clip_printer.h"

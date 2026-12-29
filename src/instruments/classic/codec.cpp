@@ -37,7 +37,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
 #include "plugin/types/voice_priority.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 #include "synth/engines/engine_state.h"

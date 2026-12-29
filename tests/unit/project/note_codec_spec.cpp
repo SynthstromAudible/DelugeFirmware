@@ -2,7 +2,7 @@
 #include "project/note.h"
 #include "project/note_codec.h"
 #include "project/note_probability.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
 import deluge.serialization.value;

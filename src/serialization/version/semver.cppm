@@ -1,11 +1,13 @@
-#pragma once
+/// @file
+/// @brief A semantic version ("4.3.7-beta"), compared as semver orders pre-releases, and its parser.
+export module deluge.serialization.version:semver;
 
 import std.compat;
 
 /**
  * @brief Represents a simple Semantic Version number such as "4.3.7-beta"
  */
-struct SemVer {
+export struct SemVer {
 	/// Major version
 	uint8_t major{};
 
@@ -51,7 +53,7 @@ struct SemVer {
 		};
 
 		/// Create a new parser with the given string
-		Parser(std::string_view input) : input_(input) {};
+		constexpr explicit Parser(std::string_view input) : input_(input) {};
 
 		/// Execute the parser, returning either the well-formed @ref SemVer or a @ref Parser::Error
 		std::expected<SemVer, Error> parse();
@@ -107,5 +109,7 @@ struct SemVer {
 	 * @return std::expected<SemVer, Parser::Error> Either the successfully parsed SemVer, or the Error that arose
 	 * during parsing.
 	 */
-	static std::expected<SemVer, Parser::Error> parse(std::string_view input) { return Parser{input}.parse(); }
+	static constexpr std::expected<SemVer, Parser::Error> parse(std::string_view input) {
+		return Parser{input}.parse();
+	}
 };

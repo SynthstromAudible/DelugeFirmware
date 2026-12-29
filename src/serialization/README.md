@@ -3,7 +3,7 @@
 Documents as values: the format-agnostic `Value` tree (`value.h`, `tree.h`), JSON and Deluge-XML parsing
 (`parse_json.h`, `parse_xml.h`), JSON writing and escaping (`write_json.h`, `json_escape.h`), streaming sources and
 sinks (`source.h`, `sink.h`), firmware versions (`firmware_version.h`, `semver.h`,
-`deluge.serialization.display_version`), and `schema/`: records written and read through descriptors, over a Value tree
+`deluge.serialization.version`), and `schema/`: records written and read through descriptors, over a Value tree
 or streamed JSON, with the schema dumped as data for the schema lock.
 
 Rules:

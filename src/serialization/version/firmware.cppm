@@ -1,10 +1,12 @@
-#pragma once
-#include "serialization/semver.h"
+/// @file
+/// @brief The firmware version a document records: official or community, and its semantic version.
+export module deluge.serialization.version:firmware;
 
 import std.compat;
+import :semver;
 
 /// @brief A Deluge firmware version, as a document records the firmware that wrote it.
-struct FirmwareVersion {
+export struct FirmwareVersion {
 	/// @brief The type of firmware (e.g. Official vs Community); its values are the byte the flash settings store.
 	enum class Type : uint8_t {
 		Official = 0,

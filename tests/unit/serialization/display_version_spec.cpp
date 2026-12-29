@@ -1,6 +1,6 @@
 #include <string>
 
-import deluge.serialization.display_version;
+import deluge.serialization.version;
 
 #include <cppspec.hpp>
 

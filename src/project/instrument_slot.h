@@ -20,7 +20,7 @@
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.schema;
 import deluge.serialization.value;
 

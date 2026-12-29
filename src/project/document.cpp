@@ -59,7 +59,7 @@
 #include "project/timeline_limits.h"
 #include "project/topology/ids.h"
 #include "project/transport.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.schema;
 #include "serialization/tree.h"
 import deluge.serialization.value;

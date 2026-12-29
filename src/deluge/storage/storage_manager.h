@@ -21,7 +21,7 @@
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "modulation/sync.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "storage/document_format.h"
 
 #include <cstddef>

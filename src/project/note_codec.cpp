@@ -6,7 +6,7 @@
 #include "project/note_probability.h"
 #include "project/note_sequence.h"
 #include "project/timeline_limits.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

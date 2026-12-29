@@ -13,7 +13,7 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

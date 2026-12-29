@@ -14,7 +14,7 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/timeline_limits.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/parse_xml.h"
 import deluge.serialization.value;
 

@@ -14,7 +14,7 @@
 #include "project/automation_codec.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.schema;
 #include "serialization/tree.h"
 import deluge.serialization.value;

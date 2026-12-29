@@ -1,4 +1,4 @@
-#include "serialization/semver.h"
+import deluge.serialization.version;
 #include "support/printers/semver_printer.h"
 
 #include <expected>

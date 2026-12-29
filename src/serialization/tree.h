@@ -1,6 +1,6 @@
 #pragma once
 
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.value;
 
 import std.compat;

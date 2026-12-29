@@ -1,4 +1,4 @@
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 
 #include <string_view>
 

@@ -17,7 +17,7 @@
 
 #pragma once
 
-#include "serialization/semver.h"
+import deluge.serialization.version;
 #include "support/printers/expected_printer.h"
 
 #include <expected>

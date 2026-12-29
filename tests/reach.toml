@@ -2039,10 +2039,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/transport.h" = "all"
 "src/project/version_capture.h" = "all"
 "src/project/while_recording.h" = "all"
-"src/serialization/display_version.cpp" = "all"
-"src/serialization/display_version.cppm" = "all"
-"src/serialization/firmware_version.cpp" = "all"
-"src/serialization/firmware_version.h" = "all"
 "src/serialization/json.cppm" = "all"
 "src/serialization/json/codec.cppm" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/json/escape.cpp" = ["offset-io", "path-operations", "ui-scenes-spec"]
@@ -2077,14 +2073,19 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/serialization/schema/walk_context.cpp" = ["ui-scenes-spec", "ui-scripts"]
 "src/serialization/schema/walk_context.cppm" = "all"
 "src/serialization/schema/writer.cppm" = "all"
-"src/serialization/semver.cpp" = "all"
-"src/serialization/semver.h" = "all"
 "src/serialization/tree.h" = "all"
 "src/serialization/value.cppm" = "all"
 "src/serialization/value/sink.cppm" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/serialization/value/source.cppm" = { except = ["corpus-guard"] }
 "src/serialization/value/tree.cpp" = ["drum-rebuild", "edit-undo-redo", "host-effect-settings", "json-roundtrip", "midi-settings-roundtrip", "model-decode-diff", "settings-channel", "song-edit-roundtrip", "song-roundtrip", "song-settings", "ui-scenes-spec", "upgrade-layered"]
 "src/serialization/value/tree.cppm" = "all"
+"src/serialization/version.cppm" = "all"
+"src/serialization/version/display.cpp" = "all"
+"src/serialization/version/display.cppm" = "all"
+"src/serialization/version/firmware.cpp" = "all"
+"src/serialization/version/firmware.cppm" = "all"
+"src/serialization/version/semver.cpp" = "all"
+"src/serialization/version/semver.cppm" = "all"
 "src/serialization/write_json.cpp" = ["json-roundtrip", "midi-converter-reference", "midi-settings-roundtrip", "ui-scenes-spec"]
 "src/serialization/write_json.h" = ["instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "midi-converter-reference", "midi-settings-roundtrip", "ui-scenes-spec"]
 "src/storage/files/name_order.cpp" = ["audio-load-ab", "load-cancel", "path-operations", "preset-load", "recorder-take", "sample-claim", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]

@@ -1,5 +1,5 @@
-#include "serialization/firmware_version.h"
-#include "serialization/semver.h"
+module deluge.serialization.version;
+
 import std;
 
 FirmwareVersion FirmwareVersion::parse(std::string_view version_string) {

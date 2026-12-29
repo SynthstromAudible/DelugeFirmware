@@ -18,7 +18,7 @@
 #include "storage/value_tree_deserializer.h"
 
 #include "base/error.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/release_version.h"
 
 import std.compat;

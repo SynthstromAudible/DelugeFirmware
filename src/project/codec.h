@@ -18,7 +18,7 @@
 #pragma once
 
 #include "plugin/types/sync.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 #include "serialization/tree.h"
 import deluge.serialization.value;
 

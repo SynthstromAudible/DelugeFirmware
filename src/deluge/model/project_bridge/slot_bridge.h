@@ -22,7 +22,7 @@
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
 #include "project/instrument_slot.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.value;
 
 import std.compat;

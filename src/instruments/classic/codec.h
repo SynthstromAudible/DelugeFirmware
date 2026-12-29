@@ -21,7 +21,7 @@
 #include "plugin/plugin.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
-#include "serialization/firmware_version.h"
+import deluge.serialization.version;
 import deluge.serialization.value;
 
 import std.compat;
