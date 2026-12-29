@@ -153,13 +153,18 @@ storage does not, since the interaction tier reserves on every pass.
 
 The render's view of the topology is `model::TopologySnapshot` (`src/deluge/model/topology/`): the tracks in order,
 each with its runtime output, plus both clip lists, all as runtime pointers. It holds no drums: a kit's drums are the
-track table's (below). It is built from the records on the interaction tier (`build_topology_snapshot`) and published
-at the outermost end of every `model::RecordOperation` (`bridge::publish_topology_at_operation_end`), which refreshes
-the records from the runtime lists and rebases the lanes before it publishes; `Song::addOutput` is such an operation.
-The publish is an atomic swap, with the old snapshot handed to the engine's retire list so it outlives every block that
-read it. A publish that fails is tried again at the next publish point. Every `AudioEngine::retire` of a song, output,
-clip or drum withdraws the published snapshot first, so no snapshot outlives an object it names. The next publish
-point then publishes again.
+track table's (below). It is built from the records on the interaction tier (`build_topology_snapshot`) at the
+outermost end of every `model::RecordOperation` (`bridge::stage_topology_at_operation_end`), which refreshes the
+records from the runtime lists and rebases the lanes first, and at the pass end's refresh
+(`bridge::refresh_topology_if_dirty`); `Song::addOutput` is such an operation. The snapshot built is held, not
+published: the pass end stages it beside the pass's row batch, and the render takes the two together at the top of a
+block (see "One batch per operation", below). Readers off the render read the newest snapshot (`model::newest_topology`:
+held, else staged, else published) at once; the render reads the published one. An operation that ends on the render
+builds nothing: it notes the change for the next pass (`render_operation_ends()` counts it in host builds). A displaced
+snapshot goes to the engine's retire list so it outlives every block that read it. A build that fails is tried again at
+the next publish point. Every `AudioEngine::retire` of a song, output, clip or drum takes the waiting batch first, then
+withdraws or republishes the published snapshot without the object, so no snapshot outlives an object it names; a held
+snapshot that names the object goes, one that does not stays the newest.
 
 A song made current is published before the render sees it. Its loader, or the blank song's setup, builds the snapshot
 and the track table into incoming slots (`bridge::publish_incoming`); the swap that makes the song current
@@ -193,12 +198,14 @@ block was compared, or on a long run of stale blocks. The golden harness fails a
 
 The instances and each kit's rows are published apart from the snapshot, as `model::TrackTable`
 (`model/topology/track_table.h`): each output's instances with their clips resolved, and each kit's drums in its rows'
-order. Every write to the instances or to a kit's rows runs in a `model::RecordOperation`, which holds the render off
-and, at its outermost end, makes each kit's drums follow its rows (below) and publishes the table before the render
-resumes, so the table is never behind the store; an operation spans the write only, never a clip's or output's
-deletion (whose retire may wait on the render). A retire of a clip or output republishes it, as does a drum's when the
-table names the drum; a song's withdraws it; the job-end refresh republishes it for the outputs the list gained or
-lost. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
+order, beside each row's `KitRowId` (`TrackEntry::row_ids`; `TrackEntry::drum_of` finds a row's drum by its id).
+Every write to the instances or to a kit's rows runs in a `model::RecordOperation`, which holds the render off and, at
+its outermost end, makes each kit's drums follow its rows (below) and builds the table, held for the pass's batch as
+the snapshot is: the render plays the table it took with the last batch, and readers off the render read the newest
+(`model::newest_tracks`). An operation spans the write only, never a clip's or output's deletion (whose retire may
+wait on the render). A retire of a clip or output republishes the table at once, as does a drum's when the table names
+the drum; a song's withdraws it; the pass end's refresh rebuilds it for the outputs the list gained or lost. Every
+drum a table may name, of any kind, leaves through `AudioEngine::retire`, so no table outlives a drum it names. The kit's render and its MIDI lookups (`Kit::getGateDrumForChannel`, `receivedPitchBendForKit`) read the rows
 through `model::kit_rows_of`: on the render, the published table's (`model::published_rows`; a kit the table does not
 hold has no rows there, counted by `kit_rows_missing`), on the interaction tier the kit's rows and pool.
 
@@ -526,9 +533,25 @@ The render plays a clip's note rows only as the clip last published them, as it 
 row's record or its notes marks the row (`song.live.rows.mark`, `model::RowPublishing`); a clip whose row list changes,
 a clone and every clip handed in are marked whole. At the end of each pass, after the lanes, the marked clips' rows
 are published as one batch: per clip, a table of its rows' records, each a version that shares its notes' chunks with
-the model. The render takes the waiting batch at the start of its next window, before it applies the window's record
-events, and binds each row to its entry (`NoteRow::played_`); the table the batch displaced is retired on the
-interaction tier. An incoming song publishes and takes its rows before it is swapped in (`RowPublishing::settle`).
+the model. The render takes the waiting batch at the top of its next block, before anything the block plays reads it,
+and binds each row to its entry (`NoteRow::played_`); the table the batch displaced is retired on the interaction
+tier. An incoming song publishes and takes its rows before it is swapped in (`RowPublishing::settle`).
+
+### One batch per operation (P5-5 plan B-iii-b-ii-b-i)
+
+The batch carries the pass's topology snapshot and track table too, when the pass or an operation in it changed them
+(`RowBatch::topology_generation`, `RowBatch::tracks`). Both are staged in their own publication slots just before the
+batch, and only the batch's take (`RowPublishing::take`, at the block top after `renderRetirementStep`, in the live
+routine and in each of the stem export's offline blocks) moves them to current: a block sees an operation's rows, lists
+and tracks together, or none of them. A part the take cannot install is counted (`batch_parts_declined()`, reported as
+`BATCH-TAKE declined=` per scene, failing it) and noted as a change for the next pass to rebuild.
+
+A pass whose last batch the render has not taken yet holds its changes back for the next pass (`passes_held_back()`),
+as does a pass while another song's incoming snapshot or table waits for its swap. A direct publisher (a retire's
+republish, a song's clear, a song swap's incoming stage, a table build that ran out of memory) first takes the waiting
+batch with the render held off (`RowPublishing::settle_staged`), so nothing older than what it installs can be taken
+after it. In host builds the shadow checks at a block's top skip while a newer part is held or staged
+(`topology_behind_newest`, `tracks_behind_newest`).
 
 Code both tiers run reads a row as its tier hears it (`NoteRow::heard_*`): the published record on the render, the
 model's on the interaction tier. A read of a row's model record on the render is a counted fault

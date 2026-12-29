@@ -21,6 +21,8 @@
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
+#include "model/topology/topology_publication.h"
+#include "model/topology/track_table.h"
 #include "playback/playback_handler.h"
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
@@ -71,6 +73,12 @@ void RowPublishing::take(::Song& song) noexcept {
 		return;
 	}
 	const RowBatch* batch = batch_.current();
+	if (batch->topology_generation) {
+		take_staged_topology(song, *batch->topology_generation);
+	}
+	if (batch->tracks) {
+		take_staged_tracks(song);
+	}
 	for (std::size_t i = 0; i < batch->entries.size(); ++i) {
 		const RowBatch::Entry& entry = batch->entries[i];
 		batch->took(i, entry.clip->played_rows.exchange(entry.rows, std::memory_order_acq_rel));

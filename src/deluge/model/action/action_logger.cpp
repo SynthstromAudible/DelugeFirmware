@@ -537,9 +537,11 @@ void ActionLogger::revertAction(Action* action, bool updateVisually, bool doNavi
 	}
 
 #ifdef DELUGE_HOST
-	deluge::model::revert_probe::note_reversion_done(deluge::model::published_topology() != nullptr
-	                                                 && deluge::model::published_generation()
-	                                                        == deluge::model::topology_generation());
+	// The playback mode re-reads the song on the interaction tier: from the newest snapshot, which the render takes
+	// with the pass's batch
+	deluge::model::revert_probe::note_reversion_done(
+	    currentSong != nullptr && deluge::model::newest_topology(*currentSong) != nullptr
+	    && deluge::model::newest_generation(*currentSong) == deluge::model::topology_generation());
 #endif
 	if (playbackHandler.isEitherClockActive()) {
 		currentPlaybackMode->reversionDone(); // Re-gets automation and stuff
