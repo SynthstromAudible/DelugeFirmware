@@ -14,9 +14,7 @@
 #include "project/param_edit.h"
 #include "project/param_layers.h"
 #include "project/timeline_limits.h"
-import deluge.serialization.version;
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 
 #include <cstdint>
 #include <cstdlib>
@@ -24,6 +22,9 @@ import deluge.serialization.value;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::serialization::Value;

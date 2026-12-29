@@ -19,9 +19,9 @@
 
 #include "effects/chain.h"
 #include "plugin/plugin.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::effects::schema {
 

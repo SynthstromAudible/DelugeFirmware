@@ -26,7 +26,6 @@
 #include "model/song/song.h"
 #include "project/doc_audio_clip.h"
 #include "scenarios/drivers/tree_load.h"
-import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -41,6 +40,8 @@ import deluge.serialization.value;
 
 #include "scenarios/drivers/driver.h"
 #include "support/current_song.h"
+
+import deluge.serialization.value;
 
 namespace {
 

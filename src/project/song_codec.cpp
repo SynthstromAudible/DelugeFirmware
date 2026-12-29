@@ -24,10 +24,10 @@
 #include "project/scale_settings.h"
 #include "project/transport.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
 import deluge.music.core;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

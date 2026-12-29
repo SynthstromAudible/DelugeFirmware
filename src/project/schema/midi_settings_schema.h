@@ -23,9 +23,9 @@
 #include "project/midi_settings.h"
 #include "project/schema/mapping_schema.h"
 #include "project/schema/param_target_schema.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

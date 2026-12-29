@@ -61,7 +61,6 @@
 #include "project/mapping_table.h"
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 #include "storage/save/view_record.h"
 #include "storage/storage_manager.h"
 #include "util/functions.h"
@@ -70,6 +69,7 @@ import deluge.serialization.value;
 #include "util/render_model_writes.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

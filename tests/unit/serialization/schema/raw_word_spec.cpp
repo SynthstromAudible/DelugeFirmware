@@ -1,7 +1,5 @@
-import deluge.serialization.schema;
 
 #include "serialization/schema/value_codec.h"
-import deluge.serialization.value;
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 
@@ -12,6 +10,8 @@ import deluge.serialization.value;
 
 #include <cppspec.hpp>
 import deluge.dsp.core;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace {
 

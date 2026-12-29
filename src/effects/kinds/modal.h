@@ -28,10 +28,10 @@
 #include "plugin/types/param.h"
 #include "plugin/types/placement.h"
 #include "plugin/types/plugin_id.h"
-import deluge.serialization.value;
 
 import std.compat;
 import deluge.dsp.fp.physical;
+import deluge.serialization.value;
 
 /// @file
 /// @brief deluge.fx.modal: a 64-mode fp::ModalResonator as a slot kind, excited by the mono sum of its input, its pitch

@@ -18,9 +18,9 @@
 #pragma once
 
 #include "plugin/types/plugin_id.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::plugin {
 

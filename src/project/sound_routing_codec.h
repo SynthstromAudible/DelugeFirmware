@@ -6,6 +6,7 @@
 /// write them.
 
 #include "project/instrument_slot.h"
+
 import deluge.serialization.value;
 
 namespace deluge::project {

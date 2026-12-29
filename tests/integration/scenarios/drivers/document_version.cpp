@@ -25,7 +25,6 @@
 
 #include "definitions_cxx.hpp"
 #include "scenarios/drivers/driver.h"
-import deluge.serialization.version;
 #include "storage/storage_manager.h"
 #include "storage/tree_document.h"
 
@@ -33,6 +32,8 @@ import deluge.serialization.version;
 #include <cstdio>
 #include <span>
 #include <string_view>
+
+import deluge.serialization.version;
 
 namespace {
 

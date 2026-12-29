@@ -24,9 +24,9 @@
 
 #include "plugin/state_handle.h"
 #include "project/fx_chain.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::bridge {
 

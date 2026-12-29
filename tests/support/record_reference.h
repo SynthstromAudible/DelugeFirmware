@@ -38,7 +38,6 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/sound_matrix.h"
@@ -54,6 +53,8 @@ import deluge.serialization.value;
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief What the instrument answers about one sound, as text per family of questions: its readers, each rule, each

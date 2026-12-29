@@ -249,8 +249,6 @@
 #include "project/while_recording.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/slot_coherence.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 #include "support/current_song.h"
 #include "support/lane_values.h"
 #include "synth/modulation/cable.h"
@@ -267,6 +265,8 @@ import deluge.serialization.value;
 #include <variant>
 
 import deluge.music.core;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 /// @return @p output's arrangement instances in the current song, as every reader reads them.
 [[nodiscard]] static deluge::model::InstanceList arranged(const Output& output) {

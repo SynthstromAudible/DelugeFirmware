@@ -19,9 +19,9 @@
 
 #include "plugin/types/setting.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.value;
 
 namespace deluge::plugin {
 

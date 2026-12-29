@@ -30,10 +30,10 @@
 #include "plugin/sync_codec.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-import deluge.serialization.schema;
 
 import std.compat;
 import deluge.dsp.core;
+import deluge.serialization.schema;
 
 namespace deluge::effects::schema {
 namespace detail {

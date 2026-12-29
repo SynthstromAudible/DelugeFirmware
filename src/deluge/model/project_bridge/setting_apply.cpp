@@ -45,9 +45,9 @@
 #include "processing/sound/sound_instrument.h"
 #include "processing/sound/source_resources.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 #include "storage/multi_range/multi_wave_table_range.h"
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::bridge {
 

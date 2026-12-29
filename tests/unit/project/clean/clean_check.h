@@ -5,7 +5,6 @@
 /// load clamped, and so does every output of it as a preset.
 
 #include "project/document.h"
-import deluge.serialization.value;
 
 #include <cstddef>
 #include <expected>
@@ -13,6 +12,8 @@ import deluge.serialization.value;
 #include <string>
 #include <string_view>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace deluge::project {
 

@@ -44,11 +44,11 @@
 #include "project/sequence_direction.h"
 #include "project/topology/ids.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

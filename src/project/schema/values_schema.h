@@ -6,9 +6,9 @@
 #include "project/clip_values.h"
 #include "project/instrument_slot.h"
 #include "project/schema/arp_schema.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

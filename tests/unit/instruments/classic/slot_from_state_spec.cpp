@@ -6,12 +6,13 @@
 #include "serialization/parse_xml.h"
 #include "serialization/tree.h"
 
-import deluge.serialization.value;
 #include "support/record_state.h"
 #include <string>
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

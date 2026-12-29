@@ -18,9 +18,9 @@
 #pragma once
 
 #include "project/midi_device_ref.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

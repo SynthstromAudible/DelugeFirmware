@@ -4,8 +4,8 @@
 #include "model/edits/edit.h"
 #include "model/project_bridge/setting_projection.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 import std;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

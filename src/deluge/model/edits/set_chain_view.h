@@ -3,9 +3,9 @@
 #include "base/error.h"
 #include "model/edits/edit.h"
 #include "project/fx_chain.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

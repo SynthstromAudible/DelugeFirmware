@@ -1,4 +1,3 @@
-import deluge.serialization.value;
 
 #include <string>
 #include <string_view>
@@ -7,6 +6,8 @@ import deluge.serialization.value;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using deluge::serialization::StringSink;
 using deluge::serialization::TextSource;

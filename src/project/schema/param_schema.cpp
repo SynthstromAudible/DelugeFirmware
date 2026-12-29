@@ -23,12 +23,12 @@
 #include "project/schema/output_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/topology/ids.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project::schema {
 

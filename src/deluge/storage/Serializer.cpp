@@ -23,12 +23,12 @@
 #include "plugin/types/sync.h"
 #include "processing/engines/audio_engine.h"
 #include "serialization/release_version.h"
-import deluge.serialization.value;
 #include "storage/storage_manager.h"
 import std.compat;
 import deluge.base.text.hex;
 import deluge.base.contract;
 import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 #include <string.h>

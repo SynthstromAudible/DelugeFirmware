@@ -59,16 +59,16 @@
 #include "project/timeline_limits.h"
 #include "project/topology/ids.h"
 #include "project/transport.h"
-import deluge.serialization.version;
-import deluge.serialization.schema;
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
 import deluge.base.text.ascii;
 import deluge.music.core;
 import deluge.base.contract;
 import deluge.base.text.number_format;
+import deluge.serialization.version;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

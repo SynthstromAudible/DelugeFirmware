@@ -1,10 +1,11 @@
 #include "serialization/parse_json.h"
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <string_view>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using deluge::serialization::parse_json;
 using deluge::serialization::Value;

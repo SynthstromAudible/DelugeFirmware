@@ -45,11 +45,11 @@
 #include "project/note_address.h"
 #include "project/setting_group.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 /// @file
 /// @brief An editor's change of a sound's or an effect owner's setting, as an Edit when the owner is bound in the

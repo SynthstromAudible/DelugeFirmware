@@ -4,9 +4,9 @@
 #include "plugin/types/setting.h"
 #include "project/device_settings.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind {
 

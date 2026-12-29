@@ -17,13 +17,13 @@
 
 #include "project/clean_header.h"
 
-import deluge.serialization.schema;
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

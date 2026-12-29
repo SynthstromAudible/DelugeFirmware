@@ -22,9 +22,9 @@
 /// says (a choice as its word, an integer within the row's range, a bool as true or false).
 
 #include "plugin/types/setting.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::plugin {
 

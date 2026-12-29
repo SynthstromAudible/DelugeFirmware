@@ -1,4 +1,3 @@
-import deluge.serialization.value;
 #include "support/schema/generator.h"
 #include "support/schema/round_trip.h"
 #include "test_schemas.h"
@@ -10,6 +9,8 @@ import deluge.serialization.value;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using deluge::serialization::Value;
 using namespace deluge::serialization::schema;

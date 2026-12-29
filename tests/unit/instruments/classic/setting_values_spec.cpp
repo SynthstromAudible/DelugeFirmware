@@ -3,7 +3,6 @@
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
-import deluge.serialization.value;
 #include "support/record_state.h"
 #include "synth/sources/source_state.h"
 
@@ -13,6 +12,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::SettingKind;

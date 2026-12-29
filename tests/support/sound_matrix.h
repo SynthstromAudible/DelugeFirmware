@@ -27,7 +27,6 @@
 #include "instruments/classic/words.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-import deluge.serialization.value;
 #include "support/record_state.h"
 
 #include <cstdint>
@@ -39,6 +38,8 @@ import deluge.serialization.value;
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief The sounds the synth state's specs run over, built through the record: every engine with every pair of

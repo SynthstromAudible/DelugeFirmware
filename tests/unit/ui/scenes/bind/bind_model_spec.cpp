@@ -1,7 +1,6 @@
 #include "plugin/types/setting.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "support/model_fixture.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/setting_context.h"
@@ -17,6 +16,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes::bind;
 using deluge::plugin::SettingContext;

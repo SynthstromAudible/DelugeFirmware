@@ -9,7 +9,6 @@
 #include "model/drum/midi_drum.h"
 #include "project/clip_address.h"
 #include "project/doc_clip.h"
-import deluge.serialization.value;
 #include "ui/scenes/browser/browser_scene.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -49,6 +48,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

@@ -18,11 +18,11 @@
 #include "storage/value_tree_deserializer.h"
 
 #include "base/error.h"
-import deluge.serialization.version;
 #include "serialization/release_version.h"
 
 import std.compat;
 import deluge.base.text.hex;
+import deluge.serialization.version;
 
 // Defined in storage_manager.cpp; forward-declared here to keep this lean adapter free of the
 // FatFS-heavy storage_manager.h. tryReadingFirmwareTagFromFile sets it, exactly as XMLDeserializer does.

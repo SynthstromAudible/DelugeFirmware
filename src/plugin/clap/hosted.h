@@ -23,7 +23,6 @@
 #include "plugin/events.h"
 #include "plugin/plugin.h"
 #include "plugin/types/param.h"
-import deluge.serialization.value;
 
 import std.compat;
 #include <clap/audio-buffer.h>
@@ -31,6 +30,8 @@ import std.compat;
 #include <clap/ext/params.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief The host's handle on any instrument across CLAP's ABI: a clap_plugin_t with the extensions the Deluge

@@ -21,11 +21,11 @@
 #include "project/midi_settings.h"
 #include "project/midi_settings_store.h"
 #include "project/schema/midi_settings_schema.h"
-import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 namespace {

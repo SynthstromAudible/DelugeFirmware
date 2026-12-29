@@ -38,7 +38,6 @@
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/clip_address.h"
-import deluge.serialization.value;
 #include "support/current_song.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include <cstddef>
@@ -49,6 +48,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 namespace {
 

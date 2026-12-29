@@ -19,9 +19,9 @@
 
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::instruments::classic::schema {
 

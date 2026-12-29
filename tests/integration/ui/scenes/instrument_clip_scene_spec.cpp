@@ -11,7 +11,6 @@
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-import deluge.serialization.value;
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/audition_voices.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -56,6 +55,7 @@ import deluge.serialization.value;
 
 import deluge.ui.gfx.color;
 import deluge.ui.l10n;
+import deluge.serialization.value;
 
 using deluge::ui::gfx::Color;
 

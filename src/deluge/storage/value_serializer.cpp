@@ -18,9 +18,9 @@
 #include "storage/value_serializer.h"
 
 #include "serialization/parse_json.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 // Transitional, removed by B: the legacy save writes a document as a Value tree until B.
 

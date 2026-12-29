@@ -38,13 +38,13 @@
 #include "project/param_address.h"
 #include "project/param_codec.h"
 #include "project/param_encode.h"
-import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 #include "util/functions.h" // sourceToString, stringToSource
 
 import std;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

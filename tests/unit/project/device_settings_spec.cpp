@@ -3,7 +3,6 @@
 #include "project/features.h"
 #include "project/setting_group.h"
 #include "project/song.h"
-import deluge.serialization.value;
 #include "support/scale_presets.h"
 
 #include <cstddef>
@@ -22,6 +21,8 @@ import deluge.serialization.value;
 import deluge.music.core;
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::plugin::SettingInfo;

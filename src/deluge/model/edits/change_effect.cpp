@@ -32,11 +32,11 @@
 #include "processing/sound/sound.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
-import deluge.serialization.value;
 #include "util/functions.h"
 
 import std;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

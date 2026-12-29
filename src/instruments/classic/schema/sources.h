@@ -29,7 +29,6 @@
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-import deluge.serialization.schema;
 #include "synth/engines/engine_state.h"
 #include "synth/engines/engine_table.h"
 #include "synth/modulation/envelope_state.h"
@@ -40,6 +39,7 @@ import deluge.serialization.schema;
 import deluge.base.numeric.fixed_point;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::instruments::classic::schema::detail {
 

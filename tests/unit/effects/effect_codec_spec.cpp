@@ -5,12 +5,13 @@
 #include "plugin/plugin.h"
 #include "plugin/types/sync.h"
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 
 #include <string>
 #include <utility>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::effects;
 using deluge::serialization::Value;

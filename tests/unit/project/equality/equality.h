@@ -18,12 +18,13 @@
 #pragma once
 
 #include "project/document.h"
-import deluge.serialization.value;
 
 #include <expected>
 #include <functional>
 #include <string>
 #include <string_view>
+
+import deluge.serialization.value;
 
 namespace deluge::project {
 

@@ -102,8 +102,6 @@
 #include "support/current_song.h"
 #include "support/menu_context.h"
 
-import deluge.serialization.version;
-
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
@@ -112,6 +110,7 @@ import deluge.serialization.version;
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.l10n;
+import deluge.serialization.version;
 
 using deluge::ui::gfx::Color;
 

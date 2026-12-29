@@ -12,9 +12,6 @@
 #include "project/preset_document.h"
 #include "project/song_codec.h"
 #include "serialization/parse_json.h"
-import deluge.serialization.json;
-import deluge.serialization.schema;
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <algorithm>
@@ -28,6 +25,10 @@ import deluge.serialization.value;
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.json;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 namespace {

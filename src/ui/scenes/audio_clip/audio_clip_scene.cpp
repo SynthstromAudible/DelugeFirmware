@@ -22,7 +22,6 @@
 #include "ui/scenes/audio_clip/audio_clip_scene.h"
 #include "base/notify/dirty_set.h"
 #include "project/clip_address.h"
-import deluge.serialization.value;
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
@@ -77,6 +76,7 @@ import deluge.ui.l10n.id;
 import deluge.base.numeric.bits;
 import deluge.music.core;
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::audio_clip {
 

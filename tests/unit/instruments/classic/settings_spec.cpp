@@ -12,7 +12,6 @@
 #include "plugin/types/setting_units.h"
 #include "plugin/types/voice_priority.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 #include "support/printers/plugin_result_printer.h"
 #include "support/printers/value_printer.h"
 #include "support/record_state.h"
@@ -29,6 +28,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::plugin::DisplayMappingKind;

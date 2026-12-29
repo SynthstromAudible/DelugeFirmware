@@ -16,7 +16,6 @@
 #include "plugin/types/placement.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 #include <algorithm>
 #include <clap/ext/params.h>
@@ -38,6 +37,8 @@ import deluge.serialization.value;
 #include <tuple>
 #include <variant>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace spec_clap {
 

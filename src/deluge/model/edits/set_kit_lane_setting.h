@@ -2,9 +2,9 @@
 
 #include "base/error.h"
 #include "model/edits/edit.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

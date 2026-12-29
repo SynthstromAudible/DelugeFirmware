@@ -22,10 +22,8 @@
 #include "effects/state.h"
 #include "plugin/plugin.h"
 #include "plugin/types/sync.h"
-import deluge.serialization.schema;
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
-import deluge.serialization.value;
 #include "support/printers/chain_view_printer.h"
 #include "support/printers/effect_sections_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -40,6 +38,9 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace {
 

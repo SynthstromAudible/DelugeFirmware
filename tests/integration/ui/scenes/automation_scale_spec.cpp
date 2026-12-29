@@ -21,7 +21,6 @@
 #include "playback/playback_handler.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
-import deluge.serialization.value;
 #include "support/automation_rig.h"
 #include "support/scene_steps.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -46,6 +45,8 @@ import deluge.music.core;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::test::automation_steps;
 

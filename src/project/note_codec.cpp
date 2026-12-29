@@ -6,11 +6,11 @@
 #include "project/note_probability.h"
 #include "project/note_sequence.h"
 #include "project/timeline_limits.h"
-import deluge.serialization.version;
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 namespace deluge::project {
 namespace {

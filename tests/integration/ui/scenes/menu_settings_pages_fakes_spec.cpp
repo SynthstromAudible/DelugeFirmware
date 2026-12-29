@@ -13,7 +13,6 @@
 #include "project/instrument_slot.h"
 #include "project/midi_command.h"
 #include "project/song.h"
-import deluge.serialization.value;
 #include "support/fake_host_rig.h"
 #include "support/fake_menu_shell.h"
 #include "support/mocks/fake_surfaces.h"
@@ -59,6 +58,7 @@ import deluge.music.core;
 
 import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n;
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::LearnedBinding;

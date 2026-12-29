@@ -123,7 +123,6 @@
 #include "project/param_node.h"
 #include "project/topology/ids.h"
 #include "project/while_recording.h"
-import deluge.serialization.value;
 #include "storage/load/song_actions.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
@@ -151,6 +150,7 @@ import deluge.serialization.value;
 #include <utility>
 #include <vector>
 import deluge.dsp.core;
+import deluge.serialization.value;
 
 extern void setUIForLoadedSong(Song* song);
 

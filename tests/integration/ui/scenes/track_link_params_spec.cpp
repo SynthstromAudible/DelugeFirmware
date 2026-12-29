@@ -28,7 +28,6 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/param_node.h"
-import deluge.serialization.value;
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -46,6 +45,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;

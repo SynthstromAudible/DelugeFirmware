@@ -18,9 +18,9 @@
 #pragma once
 
 #include "instruments/classic/codec.h"
+import std;
 import deluge.serialization.schema;
 import deluge.serialization.value;
-import std;
 
 /// @file
 /// @brief Main's values of keys next reads with a fallback (project/main_keys.h's ValueOf rows): a sound's `mode`

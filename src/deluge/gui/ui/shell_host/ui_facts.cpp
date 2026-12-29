@@ -12,10 +12,9 @@
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/shell/scene.h"
 
-import deluge.serialization.version;
 #include "ui/scenes/bind/ports/ui_facts.h"
 import std.compat;
-
+import deluge.serialization.version;
 import deluge.serialization.version;
 
 // The battery's voltage, which the main loop sets (src/deluge/deluge.cpp). Declared at global scope: a namespaced

@@ -41,7 +41,6 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/lane_write_scope.h"
-import deluge.serialization.version;
 #include "storage/audio/audio_file_manager.h"
 #include "storage/document_format.h"
 #include "storage/tree_document.h"
@@ -56,6 +55,8 @@ import deluge.serialization.version;
 import std.compat;
 #include "storage/storage_log.h"
 #include <string.h>
+
+import deluge.serialization.version;
 
 using namespace deluge::log::literals;
 using deluge::storage::storage_log;

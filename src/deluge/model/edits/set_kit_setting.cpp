@@ -15,8 +15,8 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "project/instrument_slot.h"
-import deluge.serialization.value;
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

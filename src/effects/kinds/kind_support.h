@@ -24,9 +24,9 @@
 #include "plugin/types/float_param.h"
 #include "plugin/types/mod_space.h"
 #include "plugin/types/param.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 /// @file
 /// @brief What every slot kind shares: its param values (the host keeps them, so a kind's state holds only its code

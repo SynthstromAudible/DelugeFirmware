@@ -15,13 +15,13 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-import deluge.serialization.json;
-
 #include <cstddef>
 #include <string>
 #include <string_view>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.json;
 
 using deluge::serialization::json_escaped;
 

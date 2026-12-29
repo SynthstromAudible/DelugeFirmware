@@ -11,7 +11,6 @@
 #include "plugin/types/param.h"
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
-import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
@@ -53,6 +52,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::Target;

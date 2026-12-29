@@ -10,11 +10,11 @@
 #include "project/scale_settings.h"
 #include "project/song_codec.h"
 #include "project/transport.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 
 import std.compat;
 import deluge.music.core;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project::schema {
 

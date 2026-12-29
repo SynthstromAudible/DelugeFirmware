@@ -22,9 +22,7 @@
 #include "project/param_address.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/parse_json.h"
-import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/mapping_printer.h"
 #include "support/printers/midi_settings_printer.h"
@@ -39,6 +37,9 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

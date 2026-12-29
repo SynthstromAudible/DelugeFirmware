@@ -1,7 +1,5 @@
 #include "schema/test_schemas.h"
 #include "serialization/parse_json.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/json_reference_parser.h"
 #include "support/printers/optional_printer.h"
@@ -20,6 +18,9 @@ import deluge.serialization.value;
 #include "support/test_paths.h"
 
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace {
 /// Every committed JSON fixture's text, under tests/golden and tests/unit.

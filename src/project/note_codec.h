@@ -6,10 +6,10 @@
 
 #include "project/note.h"
 #include "project/note_sequence.h"
-import deluge.serialization.version;
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

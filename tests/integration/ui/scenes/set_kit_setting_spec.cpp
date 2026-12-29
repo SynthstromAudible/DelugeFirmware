@@ -12,7 +12,6 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
-import deluge.serialization.value;
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 
 #include "support/song_fixture.h"
@@ -25,6 +24,8 @@ import deluge.serialization.value;
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

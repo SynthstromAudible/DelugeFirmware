@@ -22,9 +22,9 @@
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/values_schema.h"
 #include "project/structure_codec.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::serialization::schema {
 

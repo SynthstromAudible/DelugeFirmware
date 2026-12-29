@@ -6,10 +6,10 @@
 #include "model/output.h"
 #include "processing/audio_output.h"
 #include "project/audio_input.h"
-import deluge.serialization.value;
 #include "util/misc.h"
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

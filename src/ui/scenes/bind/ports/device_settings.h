@@ -4,9 +4,9 @@
 /// @brief The device's own settings, by DEVICE row: what a scene reads and writes of them.
 
 #include "plugin/types/setting.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::project {
 class DevicePath;

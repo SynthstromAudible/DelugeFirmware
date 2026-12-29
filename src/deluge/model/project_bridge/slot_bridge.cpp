@@ -45,11 +45,11 @@
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/slot_writer.h"
-import deluge.serialization.version;
 #include "serialization/tree.h"
 #include "storage/storage_manager.h"
 
 import std.compat;
+import deluge.serialization.version;
 
 namespace deluge::bridge {
 

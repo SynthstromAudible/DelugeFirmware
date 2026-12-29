@@ -22,10 +22,10 @@
 #include "instruments/classic/sound_state.h"
 #include "plugin/plugin.h"
 #include "project/instrument_slot.h"
-import deluge.serialization.version;
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 class Kit;
 class Output;

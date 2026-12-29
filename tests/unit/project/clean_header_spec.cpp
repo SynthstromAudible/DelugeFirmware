@@ -4,10 +4,7 @@
 #include "project/midi_settings_codec.h"
 #include "project/schema/midi_settings_schema.h"
 #include "serialization/parse_json.h"
-import deluge.serialization.schema;
-import deluge.serialization.json;
 #include "serialization/schema/value_codec.h"
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/midi_settings_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -21,6 +18,10 @@ import deluge.serialization.value;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.json;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::serialization::StringSink;

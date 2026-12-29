@@ -1,10 +1,11 @@
-import deluge.serialization.value;
 #include "storage/value_tree_deserializer.h"
 #include <cstdint>
 #include <string>
 #include <utility>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 // Coarse mechanics guard for ValueTreeDeserializer's XML replay mode (SourceFormat::Xml) over a
 // hand-built, all-ordered-maps tree of the kind parse_xml() produces. Ground-truth fidelity against

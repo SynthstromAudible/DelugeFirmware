@@ -1,9 +1,9 @@
 #include "serialization/parse_json.h"
+
+import std.compat;
 import deluge.serialization.json;
 import deluge.serialization.schema;
 import deluge.serialization.value;
-
-import std.compat;
 
 namespace deluge::serialization {
 

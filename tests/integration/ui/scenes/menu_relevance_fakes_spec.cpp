@@ -14,7 +14,6 @@
 #include "instruments/classic/sound_state.h"
 #include "project/device_settings.h"
 #include "project/features.h"
-import deluge.serialization.value;
 
 #include "support/fake_host_rig.h"
 #include "support/fake_menu_shell.h"
@@ -27,6 +26,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::project::Feature;

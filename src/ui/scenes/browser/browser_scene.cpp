@@ -30,7 +30,6 @@
 #include "project/doc_audio_clip.h"
 #include "project/setting_group.h"
 #include "project/song.h"
-import deluge.serialization.value;
 #include "ui/scenes/bind/device_reader.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/card_actions.h"
@@ -71,6 +70,7 @@ import deluge.ui.l10n.id;
 import deluge.ui.gfx.grid.pad_grid;
 import deluge.ui.gfx.oled.icons;
 import deluge.base.numeric.int_limits;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::browser {
 

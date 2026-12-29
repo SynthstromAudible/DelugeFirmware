@@ -11,9 +11,10 @@
 #include "project/instrument_slot.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 
 #include <utility>
+
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind::test {
 

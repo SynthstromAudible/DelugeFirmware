@@ -29,7 +29,6 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/track_kind.h"
-import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/track_edits.h"
@@ -49,6 +48,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 namespace ss = deluge::ui::test::session;
 namespace ar = deluge::ui::test::arranger;

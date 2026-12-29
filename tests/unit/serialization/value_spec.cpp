@@ -1,4 +1,3 @@
-import deluge.serialization.value;
 
 #include "support/printers/value_printer.h"
 #include <cstddef>
@@ -8,6 +7,8 @@ import deluge.serialization.value;
 #include <optional>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 // clang-format off
 describe value("deluge::serialization::Value", ${

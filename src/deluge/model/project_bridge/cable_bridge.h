@@ -19,9 +19,9 @@
 
 #include "base/error.h"
 #include "project/param_automation.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 class PatchCableSet;
 

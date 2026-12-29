@@ -17,11 +17,12 @@
 
 #pragma once
 
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <ostream>
 #include <string>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief Prints a document node in a failed CppSpec comparison, alone or as a field of a record that holds one.

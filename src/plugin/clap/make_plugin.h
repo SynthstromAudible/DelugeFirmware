@@ -30,7 +30,6 @@
 #include "plugin/types/param_mapping.h"
 #include "serialization/parse_json.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 
 #include <clap/events.h>
@@ -49,6 +48,7 @@ import deluge.serialization.value;
 import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 /// @file
 /// @brief The one adapter between a plugin and CLAP's ABI: any instrument (plugin/instrument.h) or effect

@@ -1,13 +1,14 @@
 #include "plugin/plugin.h"
 #include "plugin/types/plugin_id.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 #include "support/printers/plugin_result_printer.h"
 
 #include <cstdint>
 #include <expected>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 namespace {
 struct TestState {

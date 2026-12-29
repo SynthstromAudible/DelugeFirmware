@@ -21,7 +21,6 @@
 #include "libdeluge/control_surface.h"
 #include "project/lane_write_scope.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "ui/scenes/context_menu/context_menu_scene.h"
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/menu/menu_scene.h"
@@ -68,6 +67,7 @@ import deluge.serialization.value;
 #include "unit/ui/gfx/support/golden.h"
 
 import deluge.ui.l10n.id;
+import deluge.serialization.value;
 
 /// `defaultAudioOutputInputChannel`, defined in `model/song/song.cpp`. Both sides write it
 /// (`AudioInputSelector::selectEncoderAction`), so an example that drives either half has to put it back.

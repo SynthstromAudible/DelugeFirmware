@@ -110,7 +110,6 @@
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-import deluge.serialization.value;
 #include "storage/load/song_actions.h"
 #include "ui/scenes/bind/ports/clip_screen.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -129,6 +128,8 @@ import deluge.serialization.value;
 #include <tuple>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.

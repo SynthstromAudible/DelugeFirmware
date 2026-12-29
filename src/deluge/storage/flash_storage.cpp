@@ -32,7 +32,6 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
-import deluge.serialization.version;
 #include "serialization/release_version.h"
 #include "storage/settings_log.h"
 #include "util/functions.h"
@@ -44,6 +43,7 @@ import std.compat;
 import deluge.base.log;
 
 import deluge.music.core;
+import deluge.serialization.version;
 
 using namespace deluge;
 

@@ -1,8 +1,9 @@
-import deluge.serialization.version;
 
 #include <string_view>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.version;
 
 // clang-format off
 describe firmware_version("a document's firmware version", ${

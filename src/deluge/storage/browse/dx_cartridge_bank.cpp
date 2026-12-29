@@ -28,11 +28,11 @@
 #include "model/song/song.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_instrument.h"
-import deluge.serialization.value;
 #include "storage/DX7Cartridge.h"
 #include "util/functions.h"
 #include "util/outcome.h"
 import std.compat;
+import deluge.serialization.value;
 
 namespace {
 

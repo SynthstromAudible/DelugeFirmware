@@ -28,7 +28,6 @@
 #include "project/param_automation.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
-import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "synth/modulation/cable.h"
 
@@ -38,6 +37,8 @@ import deluge.serialization.value;
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace {
 

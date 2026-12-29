@@ -20,9 +20,9 @@
 #include "effects/words.h"
 #include "plugin/types/param.h"
 #include "plugin/types/sync.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::effects {
 

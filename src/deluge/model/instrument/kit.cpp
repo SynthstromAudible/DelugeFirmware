@@ -81,7 +81,6 @@
 #include "project/param_address.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-import deluge.serialization.value;
 #include "storage/audio/audio_file_manager.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/storage_manager.h"
@@ -93,6 +92,7 @@ import std.compat;
 import deluge.base.text.ascii;
 import deluge.midi.protocol;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 #include "model/model_log.h"

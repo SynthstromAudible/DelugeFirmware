@@ -17,9 +17,9 @@
 #include "model/song/clip_iterators.h"
 #include "modulation/arpeggiator.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;

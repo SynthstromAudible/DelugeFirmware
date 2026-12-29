@@ -33,7 +33,6 @@
 #include "project/note_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 #include "storage/multi_range/multi_range.h"
 #include "support/preset_card.h"
 #include "support/resident_sample.h"
@@ -51,6 +50,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using deluge::gui::ui::TakeVisitEnd;
 using deluge::project::SlotAddress;

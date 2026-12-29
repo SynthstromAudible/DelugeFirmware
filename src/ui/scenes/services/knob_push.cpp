@@ -22,7 +22,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
@@ -46,6 +45,7 @@ import std.compat;
 import deluge.music.note_length;
 import deluge.base.text.number_format;
 import deluge.ui.l10n;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::services {
 

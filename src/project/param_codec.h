@@ -12,10 +12,10 @@
 #include "project/baselines.h"
 #include "project/controller_mapping.h" // CodecPlugins
 #include "project/param_automation.h"
-import deluge.serialization.version;
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

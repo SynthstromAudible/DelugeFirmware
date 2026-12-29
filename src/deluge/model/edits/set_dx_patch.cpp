@@ -12,9 +12,9 @@
 #include "plugin/plugin.h"
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

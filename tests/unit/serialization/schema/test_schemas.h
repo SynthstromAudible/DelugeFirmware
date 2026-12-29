@@ -3,9 +3,7 @@
 /// @file
 /// @brief Records covering every shape a schema has, for the generic walk's specs.
 
-import deluge.serialization.schema;
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 #include <array>
 #include <cstdint>
@@ -16,6 +14,9 @@ import deluge.serialization.value;
 #include <utility>
 #include <variant>
 #include <vector>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::serialization::schema::test {
 

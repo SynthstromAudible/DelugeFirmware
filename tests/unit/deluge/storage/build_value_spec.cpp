@@ -1,4 +1,3 @@
-import deluge.serialization.value;
 #include "storage/build_value.h"
 #include "storage/value_tree_deserializer.h"
 #include <cstddef>
@@ -6,6 +5,8 @@ import deluge.serialization.value;
 #include <utility>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 // clang-format off
 describe build_value("deluge::storage::buildValue", ${

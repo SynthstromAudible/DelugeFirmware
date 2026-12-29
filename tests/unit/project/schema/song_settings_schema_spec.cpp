@@ -4,7 +4,6 @@
 #include "project/schema/song_settings_schema.h"
 #include "project/transport.h"
 #include "serialization/parse_json.h"
-import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 #include "support/printers/groove_printer.h"
@@ -23,6 +22,8 @@ import deluge.serialization.schema;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

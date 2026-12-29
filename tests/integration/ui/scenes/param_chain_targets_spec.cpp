@@ -4,7 +4,6 @@
 
 #include "gui/ui/menu_view_of.h"
 #include "processing/players/playing_value.h"
-import deluge.serialization.value;
 #include "support/lane_stacks.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -33,6 +32,8 @@ import deluge.serialization.value;
 #include <optional>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;

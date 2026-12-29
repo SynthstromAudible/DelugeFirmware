@@ -103,8 +103,6 @@
 #include "project/param_node.h"
 #include "project/schema/values_schema.h"
 #include "project/topology/ids.h"
-import deluge.serialization.version;
-import deluge.serialization.value;
 #include "storage/flash_storage.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
@@ -132,6 +130,8 @@ import deluge.music.key_change;
 import deluge.ui.gfx.color;
 import deluge.base.contract;
 import deluge.base.numeric.divide;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 

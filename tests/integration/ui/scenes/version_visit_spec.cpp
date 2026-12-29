@@ -22,7 +22,6 @@
 #include "processing/sound/sound_drum.h"
 #include "project/instrument_slot.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 
 #include <cstddef>
 #include <cstdint>
@@ -37,6 +36,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 namespace spec = deluge::ui::scenes::spec;
 using deluge::edits::VersionVisit;

@@ -14,15 +14,16 @@
 #include "project/automation_codec.h"
 #include "project/instrument_slot.h"
 #include "project/param_automation.h"
-import deluge.serialization.version;
-import deluge.serialization.schema;
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 #include <cstdint>
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.version;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project::test {
 

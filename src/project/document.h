@@ -36,10 +36,10 @@
 #include "project/song_codec.h"
 #include "project/topology/ids.h"
 #include "project/transport.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 // Transitional, removed by B: the song read from and written to a Value tree, for today's legacy load and save.
 

@@ -25,7 +25,6 @@
 #include "project/while_recording.h"
 
 #include "project/song_settings.h"
-import deluge.serialization.value;
 #include "support/card_access.h"
 #include "support/session_rig.h"
 #include "support/session_song.h"
@@ -52,6 +51,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::playback::ClockTiming;

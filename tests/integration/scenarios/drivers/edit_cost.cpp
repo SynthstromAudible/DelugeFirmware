@@ -36,7 +36,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/instrument_slot.h"
 #include "scenarios/drivers/driver.h"
-import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "support/current_song.h"
 
@@ -49,6 +48,8 @@ import deluge.serialization.value;
 #include <string>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 namespace {
 

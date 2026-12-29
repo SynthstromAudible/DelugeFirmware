@@ -19,9 +19,9 @@
 
 #include "model/fx/effects_owner.h"
 #include "model/lane_owner.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.value;
 
 class Song;
 

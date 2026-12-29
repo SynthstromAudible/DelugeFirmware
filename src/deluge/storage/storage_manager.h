@@ -21,11 +21,11 @@
 #include "io/file.hpp"
 #include "io/stall_bound.h"
 #include "modulation/sync.h"
-import deluge.serialization.version;
 #include "storage/document_format.h"
 
 #include <cstddef>
 import std.compat;
+import deluge.serialization.version;
 import deluge.serialization.value;
 
 extern void deleteOldSongBeforeLoadingNew();

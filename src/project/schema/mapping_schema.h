@@ -10,11 +10,11 @@
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "project/schema/param_target_schema.h"
-import deluge.serialization.schema;
 
 import std.compat;
 
 import deluge.base.text.hex;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

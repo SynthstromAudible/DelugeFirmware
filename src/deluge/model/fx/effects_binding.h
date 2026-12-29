@@ -20,8 +20,8 @@
 #include "definitions_cxx.hpp"
 #include "effects/chain_core.h"
 #include "effects/state.h"
-import deluge.serialization.schema;
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::model {
 

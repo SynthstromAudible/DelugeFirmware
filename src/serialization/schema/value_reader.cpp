@@ -1,8 +1,8 @@
 #include "serialization/schema/value_reader.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::serialization::schema {
 namespace {

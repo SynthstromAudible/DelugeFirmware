@@ -19,11 +19,12 @@
 
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 
 #include <optional>
 #include <string_view>
 #include <utility>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief The tree of a document in either text format, for specs and drivers that read both: parse_json() says where

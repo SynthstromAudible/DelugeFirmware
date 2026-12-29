@@ -21,12 +21,12 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/words.h"
 #include "project/main_keys.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 
 import std;
 
 import deluge.base.text.number_format;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::bridge {
 

@@ -37,7 +37,6 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
-import deluge.serialization.value;
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 #include "support/session_song.h"
@@ -56,6 +55,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;

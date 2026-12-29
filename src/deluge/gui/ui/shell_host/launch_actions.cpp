@@ -39,8 +39,8 @@
 #include "project/arrangement.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::gui::shell_host {
 

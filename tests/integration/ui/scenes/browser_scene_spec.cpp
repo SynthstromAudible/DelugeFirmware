@@ -90,7 +90,6 @@
 #include "processing/sound/sound_instrument.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 #include "storage/audio/audio_file_manager.h"
 #include "storage/cluster/cluster.h"
 #include "storage/flash_storage.h"
@@ -148,6 +147,7 @@ import deluge.ui.gfx.color;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.l10n;
+import deluge.serialization.value;
 
 using deluge::ui::gfx::Color;
 

@@ -20,9 +20,7 @@
 #include "project/sequence_direction.h"
 #include "project/structure_codec.h"
 #include "project/topology/ids.h"
-import deluge.serialization.version;
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 #include "support/printers/doc_clip_printer.h"
 #include "support/printers/doc_output_printer.h"
 #include "support/printers/project_result_printer.h"
@@ -31,6 +29,9 @@ import deluge.serialization.value;
 #include <utility>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::project::test::both_shapes;

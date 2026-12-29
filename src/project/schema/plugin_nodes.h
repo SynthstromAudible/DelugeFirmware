@@ -7,9 +7,9 @@
 #include "project/controller_mapping.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

@@ -25,7 +25,6 @@
 #include "processing/metronome/metronome.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/features.h"
-import deluge.serialization.value;
 #include "storage/flash_storage.h"
 #include "ui/scenes/bind/ports/device_settings.h"
 #include "util/value_scaling.h"
@@ -36,6 +35,7 @@ import deluge.serialization.value;
 import std.compat;
 
 import deluge.music.core;
+import deluge.serialization.value;
 
 using namespace deluge::log::literals;
 using deluge::gui::ui_log;

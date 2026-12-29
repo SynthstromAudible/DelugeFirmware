@@ -3,7 +3,6 @@
 
 #include "plugin/events.h"
 #include "plugin/types/resource.h"
-import deluge.serialization.value;
 
 #include "test_host.h"
 
@@ -29,6 +28,7 @@ import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.instrument;
 import deluge.instruments.modern.state;
+import deluge.serialization.value;
 
 namespace {
 

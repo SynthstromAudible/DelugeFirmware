@@ -21,9 +21,9 @@
 #include "instruments/classic/params.h"
 #include "plugin/types/param.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::instruments::classic {
 

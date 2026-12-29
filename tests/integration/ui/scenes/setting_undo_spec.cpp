@@ -38,7 +38,6 @@
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
 #include "project/version_capture.h"
-import deluge.serialization.value;
 #include "synth/sources/source_state.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -61,6 +60,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;

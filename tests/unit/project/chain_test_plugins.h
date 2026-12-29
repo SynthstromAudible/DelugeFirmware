@@ -10,12 +10,13 @@
 #include "plugin/state_handle.h"
 #include "plugin/types/sync.h"
 #include "project/fx_chain.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project::test {
 

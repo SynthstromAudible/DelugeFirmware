@@ -18,7 +18,6 @@
 #pragma once
 
 import std.compat;
-import deluge.serialization.value;
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -38,6 +37,8 @@ import deluge.serialization.value;
 #include "storage/deserializer.h"
 #include "storage/storage_manager.h"
 #include "util/render_model_writes.h"
+
+import deluge.serialization.value;
 
 #define SQUARE_NEW_NOTE 1
 #define SQUARE_NOTE_HEAD 2

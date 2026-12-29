@@ -5,9 +5,9 @@
 #include "model/edits/edit.h"
 #include "plugin/plugin.h"
 #include "project/instrument_slot.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.value;
 
 class Song;
 class Sound;

@@ -18,8 +18,6 @@
 // A row sound's tone in its saved state: nothing written for the defaults, every kind and path round trips, and a
 // missing key or an unknown word keeps the default. And each row's sound reads back every choice it saves.
 
-import deluge.serialization.value;
-
 #include <string>
 
 #include <cppspec.hpp>
@@ -28,6 +26,7 @@ import deluge.dsp.fp.warp;
 import deluge.instruments.modern.audio.pool;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
+import deluge.serialization.value;
 
 namespace {
 using namespace deluge::instruments::modern::audio::rows;

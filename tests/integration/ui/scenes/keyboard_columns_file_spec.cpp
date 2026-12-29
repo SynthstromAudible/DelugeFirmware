@@ -6,7 +6,6 @@
 #include "project/keyboard_state.h"
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
 
@@ -19,6 +18,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 namespace {
 

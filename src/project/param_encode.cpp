@@ -28,9 +28,9 @@
 #include "project/expression_names.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

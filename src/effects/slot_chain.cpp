@@ -26,13 +26,14 @@
 #include "plugin/plugin.h"
 #include "plugin/types/activate.h"
 #include "plugin/types/param.h"
-import deluge.serialization.value;
 
 import std.compat;
 #include <clap/ext/params.h>
 #include <clap/host.h>
 #include <clap/plugin.h>
 #include <clap/process.h>
+
+import deluge.serialization.value;
 
 namespace deluge::effects {
 

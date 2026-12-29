@@ -143,7 +143,6 @@
 #include "project/controller_mapping.h"
 #include "project/device_settings.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 #include "synth/modulation/cable.h"
 #include "util/misc.h"
 #include <cstdint>
@@ -154,6 +153,8 @@ import deluge.serialization.value;
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.serialization.value;
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.

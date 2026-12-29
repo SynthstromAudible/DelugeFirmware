@@ -10,11 +10,11 @@
 #include "project/note_probability.h"
 #include "project/note_sequence.h"
 #include "project/timeline_limits.h"
-import deluge.serialization.schema;
 
 import std.compat;
 
 import deluge.music.key_change;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

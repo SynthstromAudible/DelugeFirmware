@@ -20,7 +20,6 @@
 
 #include "ui/scenes/menu/nodes/output_items.h"
 
-import deluge.serialization.value;
 #include "ui/scenes/bind/ports/track_facts.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -48,6 +47,7 @@ import std.compat;
 
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::menu::nodes {
 

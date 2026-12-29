@@ -12,9 +12,9 @@
 #include "project/schema/param_schema.h"
 #include "project/schema/plugin_nodes.h"
 #include "project/schema/song_settings_schema.h"
-import deluge.serialization.schema;
 
 import std;
+import deluge.serialization.schema;
 
 namespace deluge::project::schema {
 

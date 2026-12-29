@@ -147,7 +147,6 @@
 #include "project/while_recording.h"
 #include "serialization/release_version.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 #include "storage/audio/audio_load_context.h"
 #include "storage/audio/blocking_sample_load.h"
 #include "storage/audio/sample_load_walk.h"
@@ -173,6 +172,7 @@ import deluge.base.text.number_format;
 import deluge.base.text.hex;
 import deluge.base.text.ascii;
 import deluge.dsp.core;
+import deluge.serialization.value;
 
 extern "C" {}
 

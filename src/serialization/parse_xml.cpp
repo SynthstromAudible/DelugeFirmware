@@ -1,7 +1,7 @@
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::serialization {
 

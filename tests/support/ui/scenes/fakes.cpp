@@ -17,7 +17,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "synth/sources/source_state.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -50,6 +49,7 @@ import deluge.serialization.value;
 #include <vector>
 
 import deluge.midi.device_id;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind::test {
 

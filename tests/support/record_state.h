@@ -27,7 +27,6 @@
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/state_rules.h"
-import deluge.serialization.value;
 
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +34,8 @@ import deluge.serialization.value;
 #include <string>
 #include <string_view>
 #include <utility>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief Building a sound's record in a spec or fixture through the instrument's own surface: a settings row by its

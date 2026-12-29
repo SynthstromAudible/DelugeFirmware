@@ -1,9 +1,10 @@
-import deluge.serialization.version;
 #include "serialization/release_version.h"
 
 #include <string>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.version;
 
 using namespace deluge::serialization;
 

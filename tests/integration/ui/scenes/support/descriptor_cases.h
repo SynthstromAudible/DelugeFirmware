@@ -31,7 +31,6 @@
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "ui/scenes/menu/context.h"
 #include "ui/scenes/services/setting_names.h"
 
@@ -60,6 +59,7 @@ import deluge.serialization.value;
 #include "cppspec.hpp"
 
 import deluge.ui.l10n;
+import deluge.serialization.value;
 
 namespace spec = deluge::ui::scenes::spec;
 

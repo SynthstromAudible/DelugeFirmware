@@ -1,9 +1,10 @@
-import deluge.serialization.version;
 #include "support/printers/semver_printer.h"
 
 #include <expected>
 
 #include "cppspec.hpp"
+
+import deluge.serialization.version;
 
 // clang-format off
 describe semver("SemVer", $ {

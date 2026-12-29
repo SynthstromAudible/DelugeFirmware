@@ -1,9 +1,7 @@
 #include "project/arp_record.h"
 #include "project/schema/arp_schema.h"
 #include "serialization/parse_json.h"
-import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
-import deluge.serialization.value;
 #include "serialization/write_json.h"
 #include "support/printers/arp_record_printer.h"
 #include "support/printers/schema_report_printer.h"
@@ -19,6 +17,9 @@ import deluge.serialization.value;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

@@ -23,7 +23,6 @@
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
-import deluge.serialization.value;
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
 
@@ -43,6 +42,7 @@ import deluge.serialization.value;
 #include "support/spec_main.h"
 
 import deluge.midi.device;
+import deluge.serialization.value;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;

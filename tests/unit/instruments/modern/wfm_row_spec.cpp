@@ -19,7 +19,6 @@
 // SVF's and the amplifier's blocks, a bank's lanes one part each; every control guarded; its sound saved and read.
 
 #include "filter_amp_matchers.h"
-import deluge.serialization.value;
 
 #include <algorithm>
 #include <array>
@@ -45,6 +44,7 @@ import deluge.instruments.modern.audio.pool;
 import deluge.instruments.modern.audio.rows;
 import deluge.instruments.modern.codec;
 import deluge.instruments.modern.state;
+import deluge.serialization.value;
 
 namespace {
 

@@ -30,14 +30,14 @@
 #include "project/song.h"
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
-import deluge.serialization.schema;
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
 import deluge.music.core;
 import deluge.base.numeric.int_limits;
 import deluge.base.text.number_format;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

@@ -30,7 +30,6 @@
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 #include "support/printers/mapping_printer.h"
 
 #include <cstddef>
@@ -39,6 +38,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::instruments::classic::PatchSource;

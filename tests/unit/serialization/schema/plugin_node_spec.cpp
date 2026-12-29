@@ -16,12 +16,10 @@
  */
 
 #include "allocation_count.h"
-import deluge.serialization.schema;
 
 #include "serialization/parse_json.h"
 #include "serialization/schema/value_reader.h"
 #include "serialization/schema/value_writer.h"
-import deluge.serialization.value;
 #include "support/printers/schema_report_printer.h"
 #include "support/printers/value_printer.h"
 
@@ -36,6 +34,9 @@ import deluge.serialization.value;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using deluge::serialization::test::allocations;
 

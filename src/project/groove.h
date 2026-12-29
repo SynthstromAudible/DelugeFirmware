@@ -18,9 +18,9 @@
 #pragma once
 
 #include "plugin/types/sync.h"
-import deluge.serialization.schema;
 
 import std.compat;
+import deluge.serialization.schema;
 
 namespace deluge::project {
 

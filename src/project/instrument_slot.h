@@ -20,12 +20,12 @@
 #include "plugin/state_handle.h"
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
-import deluge.serialization.version;
-import deluge.serialization.schema;
-import deluge.serialization.value;
 
 import std.compat;
 import deluge.base.numeric.int_limits;
+import deluge.serialization.version;
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

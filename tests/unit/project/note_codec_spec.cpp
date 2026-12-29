@@ -2,10 +2,8 @@
 #include "project/note.h"
 #include "project/note_codec.h"
 #include "project/note_probability.h"
-import deluge.serialization.version;
 #include "serialization/parse_json.h"
 #include "serialization/parse_xml.h"
-import deluge.serialization.value;
 #include "support/printers/note_printer.h"
 
 #include <cstdint>
@@ -17,6 +15,9 @@ import deluge.serialization.value;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::serialization::Value;

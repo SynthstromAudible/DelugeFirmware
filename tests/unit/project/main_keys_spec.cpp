@@ -1,7 +1,5 @@
 #include "project/main_keys.h"
 #include "serialization/parse_xml.h"
-import deluge.serialization.schema;
-import deluge.serialization.value;
 
 #include <initializer_list>
 #include <set>
@@ -11,6 +9,9 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
+import deluge.serialization.value;
 
 using namespace deluge::project;
 using deluge::serialization::Value;

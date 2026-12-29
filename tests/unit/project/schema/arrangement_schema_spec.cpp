@@ -1,7 +1,6 @@
 #include "project/arrangement.h"
 #include "project/schema/arrangement_schema.h"
 #include "serialization/parse_json.h"
-import deluge.serialization.schema;
 #include "serialization/schema/value_codec.h"
 #include "serialization/write_json.h"
 #include "support/printers/schema_report_printer.h"
@@ -17,6 +16,8 @@ import deluge.serialization.schema;
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.schema;
 
 using namespace deluge::project;
 using namespace deluge::project::schema;

@@ -13,13 +13,13 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
-import deluge.serialization.value;
 #include "storage/audio/audio_file_holder.h"
 #include "storage/audio/audio_file_manager.h"
 
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 namespace deluge::edits {
 

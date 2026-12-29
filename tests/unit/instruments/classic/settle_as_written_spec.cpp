@@ -2,13 +2,14 @@
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/state_access.h"
-import deluge.serialization.version;
 #include "serialization/parse_xml.h"
 
 #include <cstdlib>
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>
+
+import deluge.serialization.version;
 
 using namespace deluge::instruments::classic;
 using deluge::effects::HpfMode;

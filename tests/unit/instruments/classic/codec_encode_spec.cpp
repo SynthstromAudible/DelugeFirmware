@@ -7,7 +7,6 @@
 #include "instruments/classic/state_rules.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/sync.h"
-import deluge.serialization.value;
 #include "support/record_state.h"
 #include <cstdint>
 #include <optional>
@@ -16,6 +15,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge::instruments::classic;
 using deluge::serialization::Value;

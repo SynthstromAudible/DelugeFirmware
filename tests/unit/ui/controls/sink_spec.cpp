@@ -9,7 +9,6 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "ui/controls/facts.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/sink.h"
@@ -26,6 +25,8 @@ import deluge.serialization.value;
 #include <vector>
 
 #include <cppspec.hpp>
+
+import deluge.serialization.value;
 
 using namespace deluge;
 using namespace deluge::ui::controls;

@@ -23,7 +23,6 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 #include "synth/sources/source_state.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
@@ -83,6 +82,7 @@ import deluge.serialization.value;
 
 import deluge.midi.device_id;
 import deluge.music.core;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::bind::test {
 

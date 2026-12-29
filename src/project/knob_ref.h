@@ -23,9 +23,9 @@
 
 #include "plugin/types/param_naming.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std;
+import deluge.serialization.value;
 
 namespace deluge::project::detail {
 

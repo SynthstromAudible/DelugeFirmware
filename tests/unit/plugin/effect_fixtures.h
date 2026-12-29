@@ -29,7 +29,6 @@
 #include "plugin/types/plugin_id.h"
 #include "plugin/types/resource.h"
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 #include <algorithm>
 #include <array>
@@ -45,6 +44,8 @@ import deluge.serialization.value;
 #include <string_view>
 #include <utility>
 #include <variant>
+
+import deluge.serialization.value;
 
 /// @file
 /// @brief Two small effects the effect specs drive: a gliding gain and a ringing echo that takes its line from the

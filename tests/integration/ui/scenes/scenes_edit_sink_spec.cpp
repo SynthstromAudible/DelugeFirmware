@@ -18,7 +18,6 @@
 #include "project/instrument_slot.h"
 #include "project/param_address.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/dispatch.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -85,6 +84,8 @@ import deluge.serialization.value;
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.serialization.value;
 
 using namespace deluge::ui::scenes;
 using deluge::serialization::Value;

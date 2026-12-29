@@ -20,9 +20,9 @@
 #include "project/arrangement.h"
 #include "project/codec.h"
 #include "project/mapping_table.h"
-import deluge.serialization.value;
 
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::project {
 

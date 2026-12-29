@@ -38,7 +38,6 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "scenarios/slot_coherence.h"
-import deluge.serialization.value;
 #include "storage/document_format.h"
 #include "storage/storage_manager.h"
 #include "storage/value_tree_deserializer.h"
@@ -55,6 +54,7 @@ import deluge.serialization.value;
 #include <utility>
 #include <vector>
 import deluge.dsp.core;
+import deluge.serialization.value;
 
 using deluge::effects::LpfMode;
 

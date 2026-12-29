@@ -107,7 +107,6 @@
 #include "project/instrument_slot.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
-import deluge.serialization.version;
 #include "support/current_song.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/clip_facts.h"
@@ -131,9 +130,10 @@ import deluge.serialization.version;
 
 import deluge.midi.device_id;
 import deluge.music.core;
-import deluge.serialization.version;
 import deluge.ui.gfx.color;
 import deluge.dsp.core;
+import deluge.serialization.version;
+import deluge.serialization.version;
 
 using deluge::ui::gfx::Color;
 

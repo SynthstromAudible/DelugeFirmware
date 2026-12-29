@@ -54,13 +54,13 @@
 #include "project/next_free_channel.h"
 #include "project/play_request.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 #include "storage/preset_acquisition.h"
 #include "ui/scenes/bind/ports/arrangement_edits.h"
 #include "util/outcome.h"
 
 import std.compat;
 import deluge.base.text.number_format;
+import deluge.serialization.value;
 
 namespace deluge::model::session_model {
 

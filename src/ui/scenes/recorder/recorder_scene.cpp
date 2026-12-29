@@ -5,7 +5,6 @@
 #include "base/error.h"
 #include "base/notify/notice_queue.h"
 #include "project/setting_group.h"
-import deluge.serialization.value;
 #include "ui/scenes/bind/ports/audio_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/take_actions.h"
@@ -26,6 +25,7 @@ import std.compat;
 import deluge.base.numeric.int_limits;
 import deluge.base.text.number_format;
 import deluge.ui.l10n.id;
+import deluge.serialization.value;
 
 namespace deluge::ui::scenes::recorder {
 

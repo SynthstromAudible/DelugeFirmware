@@ -13,12 +13,12 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "project/param_layers.h"
-import deluge.serialization.version;
 #include "serialization/tree.h"
-import deluge.serialization.value;
 
 import std.compat;
 import deluge.base.text.ascii;
+import deluge.serialization.version;
+import deluge.serialization.value;
 
 namespace deluge::project {
 namespace {

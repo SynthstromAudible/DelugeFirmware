@@ -33,7 +33,6 @@
 #include "project/next_free_channel.h"
 #include "project/topology/ids.h"
 #include "project/track_kind.h"
-import deluge.serialization.value;
 #include "storage/load/preset_acquirer.h"
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
@@ -41,6 +40,7 @@ import deluge.serialization.value;
 
 import std.compat;
 import deluge.base.contract;
+import deluge.serialization.value;
 
 using namespace deluge::site::literals;
 using deluge::storage::load::presetAcquirer;

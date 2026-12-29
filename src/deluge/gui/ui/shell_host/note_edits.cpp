@@ -44,9 +44,9 @@
 
 #include "base/error.h"
 #include "project/topology/ids.h"
-import deluge.serialization.value;
 #include "ui/scenes/bind/ports/note_edits.h"
 import std.compat;
+import deluge.serialization.value;
 
 namespace deluge::gui::shell_host {
 namespace {
