@@ -164,6 +164,20 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_ENV_1_RELEASE]            = "Env2 rel",
 	    [LOCAL_ENV_2_RELEASE]            = "Env3 rel",
 	    [LOCAL_ENV_3_RELEASE]            = "Env4 rel",
+	    [LOCAL_KEOS_SHAPE_A]             = "Keos shape",
+	    [LOCAL_KEOS_LEVEL_A]             = "Keos level",
+	    [LOCAL_KEOS_SUB_LEVEL]           = "Keos sub lvl",
+	    [LOCAL_KEOS_SUB_OCTAVE]          = "Keos sub oct",
+	    [LOCAL_KEOS_FILTER_TYPE]         = "Keos filter",
+	    [LOCAL_KEOS_AIR_AMOUNT]          = "Keos air amt",
+	    [LOCAL_KEOS_AIR_TONE]            = "Keos air tone",
+	    [LOCAL_KEOS_FOLD_A]              = "Keos fold",
+	    [LOCAL_KEOS_DRIVE_A]             = "Keos drive",
+	    [LOCAL_KEOS_CUTOFF]              = "Keos cutoff",
+	    [LOCAL_KEOS_RESONANCE]           = "Keos reso",
+	    [LOCAL_KEOS_UNISON_MIX]          = "Keos unison",
+	    [LOCAL_KEOS_UNISON_DETUNE]       = "Keos unis det",
+	    [LOCAL_KEOS_UNISON_HAAS]         = "Keos unis dly",
 	    [GLOBAL_VOLUME_POST_FX]          = "POSTFXLVL",
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = "Side level",
 	    [GLOBAL_REVERB_AMOUNT]           = "Reverb amt",
@@ -174,6 +188,7 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [GLOBAL_LFO_FREQ_1]                = "LFO1 rate",
 	    [GLOBAL_LFO_FREQ_2]                = "LFO3 rate",
 	    [GLOBAL_ARP_RATE]                = "Arp. rate",
+	    [GLOBAL_KEOS_LIMITER]            = "Keos limiter",
 	};
 	// clang-format on
 
@@ -324,6 +339,20 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_ENV_1_RELEASE] = STRING_FOR_PARAM_LOCAL_ENV_1_RELEASE,
 	    [LOCAL_ENV_2_RELEASE] = STRING_FOR_PARAM_LOCAL_ENV_2_RELEASE,
 	    [LOCAL_ENV_3_RELEASE] = STRING_FOR_PARAM_LOCAL_ENV_3_RELEASE,
+	    [LOCAL_KEOS_SHAPE_A] = STRING_FOR_PARAM_LOCAL_KEOS_SHAPE_A,
+	    [LOCAL_KEOS_LEVEL_A] = STRING_FOR_PARAM_LOCAL_KEOS_LEVEL_A,
+	    [LOCAL_KEOS_SUB_LEVEL] = STRING_FOR_PARAM_LOCAL_KEOS_SUB_LEVEL,
+	    [LOCAL_KEOS_SUB_OCTAVE] = STRING_FOR_PARAM_LOCAL_KEOS_SUB_OCTAVE,
+	    [LOCAL_KEOS_FILTER_TYPE] = STRING_FOR_PARAM_LOCAL_KEOS_FILTER_TYPE,
+	    [LOCAL_KEOS_AIR_AMOUNT] = STRING_FOR_PARAM_LOCAL_KEOS_AIR_AMOUNT,
+	    [LOCAL_KEOS_AIR_TONE] = STRING_FOR_PARAM_LOCAL_KEOS_AIR_TONE,
+	    [LOCAL_KEOS_FOLD_A] = STRING_FOR_PARAM_LOCAL_KEOS_FOLD_A,
+	    [LOCAL_KEOS_DRIVE_A] = STRING_FOR_PARAM_LOCAL_KEOS_DRIVE_A,
+	    [LOCAL_KEOS_CUTOFF] = STRING_FOR_PARAM_LOCAL_KEOS_CUTOFF,
+	    [LOCAL_KEOS_RESONANCE] = STRING_FOR_PARAM_LOCAL_KEOS_RESONANCE,
+	    [LOCAL_KEOS_UNISON_MIX] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_MIX,
+	    [LOCAL_KEOS_UNISON_DETUNE] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_DETUNE,
+	    [LOCAL_KEOS_UNISON_HAAS] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS,
 	    [GLOBAL_VOLUME_POST_FX] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_FX,
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_REVERB_SEND,
 	    [GLOBAL_REVERB_AMOUNT] = STRING_FOR_PARAM_GLOBAL_REVERB_AMOUNT,
@@ -334,6 +363,7 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [GLOBAL_LFO_FREQ_1] = STRING_FOR_PARAM_GLOBAL_LFO_FREQ_1,
 	    [GLOBAL_LFO_FREQ_2] = STRING_FOR_PARAM_GLOBAL_LFO_FREQ_2,
 	    [GLOBAL_ARP_RATE] = STRING_FOR_PARAM_GLOBAL_ARP_RATE,
+	    [GLOBAL_KEOS_LIMITER] = STRING_FOR_PARAM_GLOBAL_KEOS_LIMITER,
 	};
 
 	if (p < GLOBAL_NONE) {
@@ -703,6 +733,9 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 		case GLOBAL_ARP_RATE:
 			return "arpRate";
 
+		case GLOBAL_KEOS_LIMITER:
+			return "keosLimiter";
+
 		case GLOBAL_NONE:
 		    // Intentionally not handled
 		    ;
@@ -839,6 +872,35 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 
 		case LOCAL_FOLD:
 			return "waveFold";
+
+		case LOCAL_KEOS_SHAPE_A:
+			return "keosShapeA";
+		case LOCAL_KEOS_LEVEL_A:
+			return "keosLevelA";
+		case LOCAL_KEOS_UNISON_MIX:
+			return "keosUnisonMix";
+		case LOCAL_KEOS_UNISON_DETUNE:
+			return "keosUnisonDetune";
+		case LOCAL_KEOS_UNISON_HAAS:
+			return "keosUnisonHaas";
+		case LOCAL_KEOS_SUB_LEVEL:
+			return "keosSubLevel";
+		case LOCAL_KEOS_SUB_OCTAVE:
+			return "keosSubOctave";
+		case LOCAL_KEOS_FILTER_TYPE:
+			return "keosFilterType";
+		case LOCAL_KEOS_AIR_AMOUNT:
+			return "keosAirAmount";
+		case LOCAL_KEOS_AIR_TONE:
+			return "keosAirTone";
+		case LOCAL_KEOS_FOLD_A:
+			return "keosFoldA";
+		case LOCAL_KEOS_DRIVE_A:
+			return "keosDriveA";
+		case LOCAL_KEOS_CUTOFF:
+			return "keosCutoff";
+		case LOCAL_KEOS_RESONANCE:
+			return "keosResonance";
 
 		case LOCAL_LAST:
 		    // Intentionally not handled

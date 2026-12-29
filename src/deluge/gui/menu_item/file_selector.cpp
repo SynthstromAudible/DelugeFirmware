@@ -60,6 +60,9 @@ bool FileSelector::isRelevant(ModControllableAudio* modControllable, int32_t whi
 	}
 
 	const auto sound = static_cast<Sound*>(modControllable);
+	if (synth_mode::usesKeosModels(sound->synthMode)) {
+		return false; // Keos generates its own wavetables; browsing SD-card files does nothing here
+	}
 	const Source& source = sound->sources[sourceId_];
 
 	// Browsing can load a sample even when the oscillator currently uses a synth waveform.

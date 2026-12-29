@@ -1,0 +1,307 @@
+// Host tests for the Keos engine port (src/dsp/keos) — the wavetable ladder, the render path, and that each kept
+// feature (sub, noise, fold, filter, the AIR exciter, the pseudo-unison) actually changes the sound. The engine is
+// pure float C++ with no Deluge dependencies, so these build and run on any host, alongside the other unit tests.
+#include "CppUTest/TestHarness.h"
+#include "dsp/keos/keos_engine.h"
+#include <cmath>
+#include <cstdint>
+#include <vector>
+
+namespace {
+
+constexpr int kRate = 44100;
+constexpr int kBlock = 128;
+
+// A neutral patch: one sine osc, open flat filter, fast envelope, no extras.
+keos::KeosParams neutral() {
+	keos::KeosParams p{};
+	p.o1_shape = 0; // sine
+	p.o1_octave = 0;
+	p.o1_level = 100;
+	p.o1_phase = 0;
+	p.o1_pan = 64;
+	p.sub_lvl = 0;
+	p.sub_oct = 0;
+	p.sub_shape = 0;
+	p.noise_lvl = 0;
+	p.filt_type = 0;     // LP12
+	p.filt_cutoff = 127; // open
+	p.filt_reso = 0;
+	p.filt_env = 64; // none
+	p.filt_key = 0;
+	p.exc_amt = 0;
+	p.exc_tone = 0;
+	p.aenv_a = 4; // fast attack (~ms)
+	p.aenv_d = 60;
+	p.aenv_s = 127; // full sustain
+	p.aenv_r = 60;
+	p.fenv_a = 4;
+	p.fenv_d = 60;
+	p.fenv_s = 127;
+	p.fenv_r = 60;
+	p.volume = 100;
+	return p;
+}
+
+// Render `blocks` blocks of a note, returning peak absolute output and filling the channels.
+float renderNote(const keos::KeosParams& p, int note, int vel, int blocks, std::vector<float>* outL,
+                 std::vector<float>* outR, bool noteOffEarly = false, int offAfterBlocks = -1) {
+	keos::KeosVoice v{};
+	keos::noteOn(&v, p, note, vel);
+	int total = blocks * kBlock;
+	std::vector<float> l(total, 0.0f), r(total, 0.0f);
+	float peak = 0.0f;
+	for (int b = 0; b < blocks; b++) {
+		if (noteOffEarly && b == offAfterBlocks)
+			keos::noteOff(&v);
+		keos::render(&v, p, kBlock, l.data() + b * kBlock, r.data() + b * kBlock);
+		for (int i = 0; i < kBlock; i++) {
+			float a = std::fabs(l[b * kBlock + i]);
+			float c = std::fabs(r[b * kBlock + i]);
+			if (a > peak)
+				peak = a;
+			if (c > peak)
+				peak = c;
+		}
+	}
+	if (outL)
+		*outL = std::move(l);
+	if (outR)
+		*outR = std::move(r);
+	return peak;
+}
+
+double energy(const std::vector<float>& x) {
+	double s = 0;
+	for (float v : x)
+		s += (double)v * v;
+	return s;
+}
+
+// A brightness proxy: the mean absolute first difference (high-frequency content).
+double brightness(const std::vector<float>& x) {
+	double s = 0;
+	for (size_t i = 1; i < x.size(); i++)
+		s += std::fabs((double)x[i] - x[i - 1]);
+	return s / (double)x.size();
+}
+
+double meanAbsDiff(const std::vector<float>& a, const std::vector<float>& b) {
+	double s = 0;
+	for (size_t i = 0; i < a.size(); i++)
+		s += std::fabs((double)a[i] - b[i]);
+	return s / (double)a.size();
+}
+
+double rms(const std::vector<float>& x) {
+	return std::sqrt(energy(x) / (double)x.size());
+}
+
+} // namespace
+
+TEST_GROUP(KeosEngine){};
+
+TEST(KeosEngine, sineLadderHitsTheQuarterPoints) {
+	keos::init(kRate);
+	// shape 0 is the pure sine: quarter-phase points hit +-1 and 0.
+	DOUBLES_EQUAL(1.0, keos::wtRead(0, 0.25f), 0.02);
+	DOUBLES_EQUAL(0.0, keos::wtRead(0, 0.5f), 0.02);
+	DOUBLES_EQUAL(-1.0, keos::wtRead(0, 0.75f), 0.02);
+}
+
+TEST(KeosEngine, everyShapeStaysWithinFullScale) {
+	keos::init(kRate);
+	// every shape, every phase stays within +-1 (the tables clamp before storing)
+	for (int s = 0; s < 32; s++)
+		for (int i = 0; i < 256; i += 7) {
+			float x = keos::wtRead((uint8_t)s, i / 256.0f);
+			CHECK(x <= 1.0001f && x >= -1.0001f);
+		}
+	// periodicity: phase 0 and phase ~1 agree (the tables wrap)
+	DOUBLES_EQUAL(keos::wtRead(5, 0.0f), keos::wtRead(5, 255.0f / 256.0f), 0.05);
+}
+
+TEST(KeosEngine, aNoteIsAudibleAndBounded) {
+	keos::init(kRate);
+	keos::KeosParams p = neutral();
+	std::vector<float> l, r;
+	float peak = renderNote(p, 60, 100, 8, &l, &r);
+	CHECK(peak > 0.02f);
+	CHECK(peak <= 1.0f);
+	// left and right are equal (pan centre)
+	for (size_t i = 0; i < l.size(); i += 13)
+		CHECK(std::fabs(l[i] - r[i]) <= 1e-5f);
+}
+
+TEST(KeosEngine, theEnvelopeReleasesToSilence) {
+	keos::init(kRate);
+	keos::KeosParams p = neutral();
+	p.aenv_r = 4; // fast release
+	std::vector<float> l, r;
+	renderNote(p, 60, 100, 16, &l, &r, true, 2); // note off after 2 blocks
+	// the tail (after the release) should be silent
+	float tailPeak = 0.0f;
+	for (size_t i = 6 * kBlock; i < l.size(); i++)
+		if (std::fabs(l[i]) > tailPeak)
+			tailPeak = std::fabs(l[i]);
+	CHECK(tailPeak < 0.001f);
+}
+
+TEST(KeosEngine, theAirExciterAddsEnergyAndBrightness) {
+	// The exciter taps the signal's top end above a crossover set by TONE (84..120 semitones), saturates it, and
+	// mixes it back. On a bright patch (a high saw whose harmonics sit well above the crossover) the air is
+	// unmistakable; on a mid note near the crossover the 2nd-order HP's phase shift can even cancel the added
+	// component, so the test uses a patch where AIR must add energy and brightness.
+	keos::init(kRate);
+	keos::KeosParams dry = neutral();
+	dry.o1_shape = 2; // saw (rich in harmonics) so the exciter has content to tap
+	dry.o1_level = 127;
+	dry.volume = 127;
+	keos::KeosParams wet = dry;
+	wet.exc_amt = 127;
+	wet.exc_tone = 0; // crossover at 84 semitones (~988 Hz): the saw's harmonics 4+ are all above it
+	std::vector<float> ld, rd, lw, rw;
+	renderNote(dry, 84, 127, 8, &ld, &rd);
+	renderNote(wet, 84, 127, 8, &lw, &rw);
+	CHECK(energy(lw) > energy(ld));
+	CHECK(brightness(lw) > brightness(ld) * 1.02);
+	// and it does not blow up
+	float peak = 0;
+	for (float x : lw)
+		peak = std::fmax(peak, std::fabs(x));
+	CHECK(peak <= 1.0f);
+}
+
+TEST(KeosEngine, aLowCutoffAttenuatesMoreThanAnOpenFilter) {
+	keos::init(kRate);
+	keos::KeosParams open = neutral();
+	open.o1_shape = 2; // saw
+	open.filt_cutoff = 127;
+	keos::KeosParams closed = open;
+	closed.filt_cutoff = 10; // near-minimum cutoff
+	std::vector<float> lo, ro, lc, rc;
+	renderNote(open, 60, 100, 8, &lo, &ro);
+	renderNote(closed, 60, 100, 8, &lc, &rc);
+	// a low-pass at cutoff 10 on a saw removes most energy vs. the open filter
+	CHECK(rms(lc) < rms(lo));
+}
+
+TEST(KeosEngine, theSubOscillatorChangesTheOutput) {
+	keos::init(kRate);
+	keos::KeosParams nosub = neutral();
+	nosub.o1_shape = 0;
+	keos::KeosParams sub = nosub;
+	sub.sub_lvl = 100;
+	sub.sub_oct = -1;
+	sub.sub_shape = 0;
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(nosub, 60, 100, 8, &l0, &r0);
+	renderNote(sub, 60, 100, 8, &l1, &r1);
+	CHECK(meanAbsDiff(l0, l1) > 0.01);
+}
+
+TEST(KeosEngine, theNoiseChangesTheOutputAndStaysBounded) {
+	keos::init(kRate);
+	keos::KeosParams nonoise = neutral();
+	keos::KeosParams noise = nonoise;
+	noise.noise_lvl = 100;
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(nonoise, 60, 100, 8, &l0, &r0);
+	renderNote(noise, 60, 100, 8, &l1, &r1);
+	CHECK(meanAbsDiff(l0, l1) > 0.01);
+	float peak = 0;
+	for (float x : l1)
+		peak = std::fmax(peak, std::fabs(x));
+	CHECK(peak <= 1.0f);
+}
+
+TEST(KeosEngine, theWavefolderChangesTheOutput) {
+	keos::init(kRate);
+	keos::KeosParams plain = neutral();
+	plain.o1_shape = 0;
+	plain.o1_level = 120;
+	keos::KeosParams folded = plain;
+	folded.o1_fold = 127;
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(plain, 60, 100, 8, &l0, &r0);
+	renderNote(folded, 60, 100, 8, &l1, &r1);
+	CHECK(meanAbsDiff(l0, l1) > 0.005);
+}
+
+TEST(KeosEngine, bothALowAndAHighNoteAreAudible) {
+	keos::init(kRate);
+	keos::KeosParams p = neutral();
+	p.o1_shape = 0;
+	// a low note and a high note should both be audible (pitch tracks the note)
+	float peakLow = renderNote(p, 36, 100, 8, nullptr, nullptr);
+	float peakHigh = renderNote(p, 84, 100, 8, nullptr, nullptr);
+	CHECK(peakLow > 0.02f);
+	CHECK(peakHigh > 0.02f);
+}
+
+TEST(KeosEngine, thePseudoUnisonThickensTheSoundWhenOn) {
+	keos::init(kRate);
+	keos::KeosParams dry = neutral();
+	dry.o1_shape = 2; // saw: the copy has harmonics to thicken
+	keos::KeosParams wet = dry;
+	wet.uni_mix = 127;
+	wet.uni_detune = 64; // ~12 cents
+	wet.uni_haas = 64;   // ~0.5 ms
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(dry, 60, 100, 8, &l0, &r0);
+	renderNote(wet, 60, 100, 8, &l1, &r1);
+	CHECK(meanAbsDiff(l0, l1) > 0.01); // the copy is audible
+	CHECK(energy(l1) > energy(l0));    // and it adds energy: thicker
+	float peak = 0;
+	for (float x : l1)
+		peak = std::fmax(peak, std::fabs(x));
+	CHECK(peak <= 1.0f); // stays bounded
+}
+
+TEST(KeosEngine, thePseudoUnisonKnobsEachDoSomething) {
+	keos::init(kRate);
+	keos::KeosParams base = neutral();
+	base.o1_shape = 2;
+	base.uni_mix = 127;
+
+	// DETUNE: with the delay off, a detuned copy differs from an in-tune one
+	keos::KeosParams flat = base;
+	flat.uni_detune = 0;
+	flat.uni_haas = 0;
+	keos::KeosParams det = base;
+	det.uni_detune = 127;
+	det.uni_haas = 0;
+	std::vector<float> lf, rf, ld, rd;
+	renderNote(flat, 60, 100, 8, &lf, &rf);
+	renderNote(det, 60, 100, 8, &ld, &rd);
+	CHECK(meanAbsDiff(lf, ld) > 0.005);
+
+	// HAAS: an undelayed copy sums in phase with o1 (its energy quadruples vs. the dry note); the ~1 ms delayed
+	// copy sums partially instead — so the two differ, and the undelayed one is the louder
+	keos::KeosParams d0 = base;
+	d0.uni_detune = 0;
+	d0.uni_haas = 0;
+	keos::KeosParams d1 = base;
+	d1.uni_detune = 0;
+	d1.uni_haas = 127;
+	std::vector<float> l0, r0, l2, r2;
+	renderNote(d0, 60, 100, 8, &l0, &r0);
+	renderNote(d1, 60, 100, 8, &l2, &r2);
+	CHECK(meanAbsDiff(l0, l2) > 0.005);
+	CHECK(energy(l0) > energy(l2));
+
+	// MIX 0 is the off switch: the detune and Haas bytes are ignored, bit-identical to a zeroed patch
+	keos::KeosParams off = base;
+	off.uni_mix = 0;
+	keos::KeosParams zeroed = base;
+	zeroed.uni_mix = 0;
+	zeroed.uni_detune = 0;
+	zeroed.uni_haas = 0;
+	std::vector<float> lo, ro, lz, rz;
+	renderNote(off, 60, 100, 8, &lo, &ro);
+	renderNote(zeroed, 60, 100, 8, &lz, &rz);
+	bool identical = lo.size() == lz.size();
+	for (size_t i = 0; identical && i < lo.size(); i++)
+		identical = lo[i] == lz[i];
+	CHECK(identical);
+}

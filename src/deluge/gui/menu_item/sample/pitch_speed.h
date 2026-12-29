@@ -22,6 +22,7 @@
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
 #include "processing/sound/sound_drum.h"
+#include "processing/sound/synth_mode_traits.h"
 
 #include <gui/context_menu/sample_browser/kit.h>
 
@@ -33,6 +34,10 @@ public:
 	bool usesAffectEntire() override { return true; }
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
+		const auto sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesKeosModels(sound->synthMode)) {
+			return false; // Keos plays no samples, so pitch/speed linking has nothing to act on
+		}
 		return getCurrentAudioClip() != nullptr || isSampleModeSample(modControllable, source_id_);
 	}
 

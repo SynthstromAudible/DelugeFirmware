@@ -25,10 +25,15 @@ namespace params = deluge::modulation::params;
 
 namespace deluge::note_locks {
 
-static_assert(params::FIRST_GLOBAL <= 64, "LockSet::mask() needs a bit per local param");
+// The lock mask is one bit per *lockable* param. kMaxLockableParams (64) is the mask's width in bits, so every
+// lockable param has a bit; a param at index 64+ (any KEOS param past the budget) is not lockable, which is what
+// keeps the mask from overflowing now that the local params fill it. Global params are never lockable either —
+// they have no per-voice final value for a note's locks to modulate — so the check is against both bounds: the
+// mask's width and FIRST_GLOBAL (whichever is smaller; with KEOS's params the local space is now under 64).
+static_assert(kMaxLockableParams <= 8 * sizeof(uint64_t), "the note-lock mask must hold a bit per lockable param");
 
 bool isLockableParam(int32_t param) {
-	return param >= 0 && param < params::FIRST_GLOBAL;
+	return param >= 0 && param < kMaxLockableParams && param < params::FIRST_GLOBAL;
 }
 
 // LockSet -----------------------------------------------------------------------------------------------------------

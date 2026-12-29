@@ -195,6 +195,38 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 		patchedValue = -patchedValue;
 	}
 
+	// SynthMode::KEOS's params (src/dsp/keos). An unpatched LOCAL param arrives as patchedValue in +-2^29 — the menu's
+	// bipolar +-2^31 scaled by the paramRanges' 2^30 (AGENTS.md §3.1) — so these map that range onto the engine's raw
+	// bytes. The unipolar ones span 0..2^30 over the whole knob (knob 0 = off, 25 = half, 50 = full); voice_keos.cpp
+	// then scales 2^30 down to the engine's 0..127 (or 0..255 for shape), so no half of the knob is dead
+	switch (p) {
+	case params::LOCAL_KEOS_SHAPE_A:
+	case params::LOCAL_KEOS_LEVEL_A:
+	case params::LOCAL_KEOS_SUB_LEVEL:
+	case params::LOCAL_KEOS_AIR_AMOUNT:
+	case params::LOCAL_KEOS_AIR_TONE:
+	case params::LOCAL_KEOS_FOLD_A:
+	case params::LOCAL_KEOS_DRIVE_A:
+	case params::LOCAL_KEOS_CUTOFF:
+	case params::LOCAL_KEOS_RESONANCE:
+	case params::LOCAL_KEOS_UNISON_MIX:
+	case params::LOCAL_KEOS_UNISON_DETUNE:
+	case params::LOCAL_KEOS_UNISON_HAAS:
+	case params::GLOBAL_KEOS_LIMITER: // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
+		return std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824);
+
+	case params::LOCAL_KEOS_SUB_OCTAVE: {
+		int32_t pos = patchedValue + 536870912;                 // 0..2^30
+		return pos < 357913942 ? -2 : pos < 715827883 ? -1 : 0; // even thirds of the knob
+	}
+
+	case params::LOCAL_KEOS_FILTER_TYPE:
+		return std::clamp<int32_t>((patchedValue + 536870912) >> 28, 0, 3); // LP12, LP24, BP, HP, in knob quarters
+
+	default:
+		break;
+	}
+
 	return getFinalParameterValueExp(paramNeutralValue, patchedValue);
 }
 
@@ -735,6 +767,9 @@ char const* synthModeToString(SynthMode synthMode) {
 	case SynthMode::VIRTUAL_ANALOG:
 		return "va";
 
+	case SynthMode::KEOS:
+		return "keos";
+
 	case SynthMode::PHYSICAL:
 		return "physical";
 	}
@@ -750,6 +785,9 @@ SynthMode stringToSynthMode(char const* string) {
 	}
 	else if (!strcmp(string, "va")) {
 		return SynthMode::VIRTUAL_ANALOG;
+	}
+	else if (!strcmp(string, "keos")) {
+		return SynthMode::KEOS;
 	}
 	else if (!strcmp(string, "physical")) {
 		return SynthMode::PHYSICAL;

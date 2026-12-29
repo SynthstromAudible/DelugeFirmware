@@ -387,6 +387,12 @@ public:
 	virtual ArpeggiatorBase* getArp() = 0;
 	void possiblySetupDefaultExpressionPatching(ParamManager* paramManager);
 
+	/// KEOS's fast peak limiter (run in render(), after the voices sum and before the FX): one gain per channel,
+	/// Q30 with 1<<30 = unity. The exciter and — above all — summing a chord push the synth past full scale, and
+	/// that hard clip is the harshness; the limiter pulls the gain down fast when a peak would pass the ceiling and
+	/// lets it recover slowly. Only runs in KEOS mode, so no other mode pays for it or changes.
+	int32_t keosLimiterGainL = 1 << 30;
+	int32_t keosLimiterGainR = 1 << 30;
 	int32_t getShiftAmountForSaturation() const { return (clippingAmount >= 2) ? (clippingAmount - 2) : 0; }
 
 	///	clipping amount must be greater than 0! Check before calling

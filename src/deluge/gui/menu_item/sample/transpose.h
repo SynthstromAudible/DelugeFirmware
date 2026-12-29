@@ -120,6 +120,9 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesKeosModels(sound->synthMode)) {
+			return false; // Keos ignores per-oscillator pitch; shape pitch with SUB_OCTAVE / FM ratio instead
+		}
 		Source& source = sound->sources[source_id_];
 		if (source.oscType == OscType::SAMPLE) {
 			if (!source.hasAtLeastOneAudioFileLoaded()) {

@@ -37,6 +37,7 @@ constexpr bool hasModulators(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -53,6 +54,7 @@ constexpr bool allowsModulatorRouting(SynthMode mode) {
 		return false;
 	case SynthMode::FM:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -67,6 +69,7 @@ constexpr bool hasCarrierFeedback(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -80,6 +83,7 @@ constexpr bool oscTypeApplies(SynthMode mode) {
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -97,6 +101,7 @@ constexpr bool mayHaveResourceOscillators(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return false;
 	}
 	return true; // not a SynthMode: answer as the compare this replaced did
@@ -112,6 +117,7 @@ constexpr bool allowsSampleOscillators(SynthMode mode) {
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return false;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -126,6 +132,7 @@ constexpr bool limitsToRingmoddableOscTypes(SynthMode mode) {
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	}
 	return false; // not a SynthMode: answer as the compare this replaced did
@@ -139,6 +146,7 @@ constexpr bool sourceVolumeApplies(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	case SynthMode::RINGMOD:
 		return false;
@@ -153,6 +161,7 @@ constexpr bool requiresBothSources(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return false;
 	case SynthMode::RINGMOD:
 		return true;
@@ -167,6 +176,7 @@ constexpr bool hasNoise(SynthMode mode) {
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -183,6 +193,7 @@ constexpr bool allowsOscSync(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return false;
 	}
 	return true; // not a SynthMode: answer as the compare this replaced did
@@ -196,6 +207,7 @@ constexpr bool appliesOverallAmplitudeAfterFilter(SynthMode mode) {
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -210,6 +222,7 @@ constexpr bool allowsFilterCycling(SynthMode mode) {
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	case SynthMode::FM:
 		return false;
@@ -225,6 +238,7 @@ constexpr bool usesAnalogOscillators(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return false;
 	case SynthMode::VIRTUAL_ANALOG:
 		return true;
@@ -244,6 +258,7 @@ constexpr bool hasPairedSources(SynthMode mode) {
 		return false;
 	case SynthMode::VIRTUAL_ANALOG:
 	case SynthMode::PHYSICAL:
+	case SynthMode::KEOS:
 		return true;
 	}
 	return false;
@@ -257,8 +272,26 @@ constexpr bool usesPhysicalModels(SynthMode mode) {
 	case SynthMode::FM:
 	case SynthMode::RINGMOD:
 	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::KEOS:
 		return false;
 	case SynthMode::PHYSICAL:
+		return true;
+	}
+	return false;
+}
+
+/// The sources are the Keos engine's wavetable oscillators (src/dsp/keos), whose state a voice keeps apart from its
+/// unison parts (Voice::keos_): two wavetable oscillators with an FM pair, a sub, noise, per-osc character, an SVF
+/// filter and the AIR exciter.
+constexpr bool usesKeosModels(SynthMode mode) {
+	switch (mode) {
+	case SynthMode::SUBTRACTIVE:
+	case SynthMode::FM:
+	case SynthMode::RINGMOD:
+	case SynthMode::VIRTUAL_ANALOG:
+	case SynthMode::PHYSICAL:
+		return false;
+	case SynthMode::KEOS:
 		return true;
 	}
 	return false;
@@ -271,6 +304,7 @@ constexpr SynthMode F = SynthMode::FM;
 constexpr SynthMode R = SynthMode::RINGMOD;
 constexpr SynthMode V = SynthMode::VIRTUAL_ANALOG;
 constexpr SynthMode P = SynthMode::PHYSICAL;
+constexpr SynthMode K = SynthMode::KEOS;
 // The physical mode answers every predicate the virtual analog mode's way but its engine's own, and its routing
 constexpr bool samePairs =
     hasModulators(P) == hasModulators(V) && hasCarrierFeedback(P) == hasCarrierFeedback(V)
@@ -282,6 +316,18 @@ constexpr bool samePairs =
     && appliesOverallAmplitudeAfterFilter(P) == appliesOverallAmplitudeAfterFilter(V)
     && allowsFilterCycling(P) == allowsFilterCycling(V);
 static_assert(samePairs);
+// The Keos mode answers every predicate the physical mode's way but its engine's own
+constexpr bool keosSameAsPhysical =
+    hasModulators(K) == hasModulators(P) && hasCarrierFeedback(K) == hasCarrierFeedback(P)
+    && oscTypeApplies(K) == oscTypeApplies(P) && mayHaveResourceOscillators(K) == mayHaveResourceOscillators(P)
+    && allowsSampleOscillators(K) == allowsSampleOscillators(P)
+    && limitsToRingmoddableOscTypes(K) == limitsToRingmoddableOscTypes(P)
+    && sourceVolumeApplies(K) == sourceVolumeApplies(P) && requiresBothSources(K) == requiresBothSources(P)
+    && hasNoise(K) == hasNoise(P) && allowsOscSync(K) == allowsOscSync(P)
+    && appliesOverallAmplitudeAfterFilter(K) == appliesOverallAmplitudeAfterFilter(P)
+    && allowsFilterCycling(K) == allowsFilterCycling(P) && hasPairedSources(K) == hasPairedSources(P)
+    && !usesAnalogOscillators(K) && !usesPhysicalModels(K) && usesKeosModels(K);
+static_assert(keosSameAsPhysical);
 static_assert(!hasModulators(S) && hasModulators(F) && !hasModulators(R) && hasModulators(V));
 static_assert(!allowsModulatorRouting(S) && allowsModulatorRouting(F) && !allowsModulatorRouting(R)
               && !allowsModulatorRouting(V) && allowsModulatorRouting(P));
@@ -306,6 +352,8 @@ static_assert(!hasPairedSources(S) && !hasPairedSources(F) && !hasPairedSources(
               && hasPairedSources(P));
 static_assert(!usesPhysicalModels(S) && !usesPhysicalModels(F) && !usesPhysicalModels(R) && !usesPhysicalModels(V)
               && usesPhysicalModels(P));
+static_assert(!usesKeosModels(S) && !usesKeosModels(F) && !usesKeosModels(R) && !usesKeosModels(V) && !usesKeosModels(P)
+              && usesKeosModels(K));
 } // namespace pinned
 
 } // namespace synth_mode

@@ -251,6 +251,29 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	patchedParams->params[params::LOCAL_OSC_B_PITCH_ADJUST].setCurrentValueBasicForSetup(0);       // Don't change
 	patchedParams->params[params::LOCAL_MODULATOR_0_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
 	patchedParams->params[params::LOCAL_MODULATOR_1_PITCH_ADJUST].setCurrentValueBasicForSetup(0); // Don't change
+
+	// SynthMode::KEOS (src/dsp/keos). Set explicitly so an unset param reads as knob 0, not knob-mid (AGENTS.md
+	// §3.2): a clean starting patch — a mid-ladder shape at a moderate level through an open filter, everything
+	// else off. These are harmless in the other modes, which don't read them
+	auto keosDefault = [patchedParams](params::ParamType p, int8_t userValue) {
+		patchedParams->params[p].setCurrentValueBasicForSetup(getParamFromUserValue(p, userValue));
+	};
+	keosDefault(params::LOCAL_KEOS_SHAPE_A, 25);
+	keosDefault(params::LOCAL_KEOS_LEVEL_A, 40);
+	keosDefault(params::LOCAL_KEOS_SUB_LEVEL, 0);
+	keosDefault(params::LOCAL_KEOS_SUB_OCTAVE, 0);
+	keosDefault(params::LOCAL_KEOS_FILTER_TYPE, 0);
+	keosDefault(params::LOCAL_KEOS_AIR_AMOUNT, 0);
+	keosDefault(params::LOCAL_KEOS_AIR_TONE, 0);
+	keosDefault(params::LOCAL_KEOS_FOLD_A, 0);
+	keosDefault(params::LOCAL_KEOS_DRIVE_A, 0);
+	keosDefault(params::LOCAL_KEOS_CUTOFF, 50); // open
+	keosDefault(params::LOCAL_KEOS_RESONANCE, 0);
+	keosDefault(params::LOCAL_KEOS_UNISON_MIX, 0);    // the pseudo-unison starts off: existing patches unchanged
+	keosDefault(params::LOCAL_KEOS_UNISON_DETUNE, 0); // (and with MIX 0 the engine skips the module entirely)
+	keosDefault(params::LOCAL_KEOS_UNISON_HAAS, 0);
+	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
+	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
 }
 
 void Sound::setupSampleRowModes() {
@@ -468,6 +491,38 @@ int32_t envelopeSettingsTagIndex(char const* tagName) {
 		}
 	}
 	return -1;
+}
+
+/// SynthMode::KEOS's params and their file tag names — the single source of truth shared by the two read sites
+/// (readKeosParamTagFromFile below, for sound files and for clip/preset params) and the write loop in
+/// writeParamsToFile(), so a tag name and its param id can't drift apart. Tag names match paramNameForFile().
+struct KeosTagParam {
+	char const* tag;
+	int32_t param;
+};
+constexpr KeosTagParam kKeosTagParams[] = {
+    {"keosShapeA", params::LOCAL_KEOS_SHAPE_A},         {"keosLevelA", params::LOCAL_KEOS_LEVEL_A},
+    {"keosUnisonMix", params::LOCAL_KEOS_UNISON_MIX},   {"keosUnisonDetune", params::LOCAL_KEOS_UNISON_DETUNE},
+    {"keosUnisonHaas", params::LOCAL_KEOS_UNISON_HAAS}, {"keosSubLevel", params::LOCAL_KEOS_SUB_LEVEL},
+    {"keosSubOctave", params::LOCAL_KEOS_SUB_OCTAVE},   {"keosFilterType", params::LOCAL_KEOS_FILTER_TYPE},
+    {"keosAirAmount", params::LOCAL_KEOS_AIR_AMOUNT},   {"keosAirTone", params::LOCAL_KEOS_AIR_TONE},
+    {"keosFoldA", params::LOCAL_KEOS_FOLD_A},           {"keosDriveA", params::LOCAL_KEOS_DRIVE_A},
+    {"keosCutoff", params::LOCAL_KEOS_CUTOFF},          {"keosResonance", params::LOCAL_KEOS_RESONANCE},
+    {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
+};
+
+/// Reads one of SynthMode::KEOS's params from its flat tag, dispatching on the table above. Returns false (having
+/// consumed nothing) if tagName isn't one of them, so the caller treats the tag as unused.
+bool readKeosParamTagFromFile(Deserializer& reader, char const* tagName, PatchedParamSet* patchedParams,
+                              ParamCollectionSummary* patchedParamsSummary, int32_t readAutomationUpToPos) {
+	for (auto& kp : kKeosTagParams) {
+		if (!strcmp(tagName, kp.tag)) {
+			patchedParams->readParam(reader, patchedParamsSummary, kp.param, readAutomationUpToPos);
+			reader.exitTag(kp.tag);
+			return true;
+		}
+	}
+	return false;
 }
 } // namespace
 
@@ -755,6 +810,12 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		ENSURE_PARAM_MANAGER_EXISTS
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_NOISE_VOLUME, readAutomationUpToPos);
 		reader.exitTag("noiseVolume");
+	}
+	else if (!strncmp(tagName, "keos", 4)) { // SynthMode::KEOS's params, dispatched from the shared tag/param table
+		ENSURE_PARAM_MANAGER_EXISTS
+		if (!readKeosParamTagFromFile(reader, tagName, patchedParams, patchedParamsSummary, readAutomationUpToPos)) {
+			return Error::RESULT_TAG_UNUSED;
+		}
 	}
 
 	else if (!strcmp(tagName,
@@ -2726,6 +2787,8 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 
 	if (skippingRendering) {
 		compressor.gainReduction = 0;
+		keosLimiterGainL = 1 << 30;
+		keosLimiterGainR = 1 << 30;
 		return;
 	}
 
@@ -2988,6 +3051,51 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	else {
 		if (!delayWorkingState.doDelay) {
 			reassessRenderSkippingStatus(modelStackWithSoundFlags);
+		}
+	}
+
+	// KEOS's fast peak limiter — after the synth voices have summed, before the FX. The exciter and — above all —
+	// summing a chord push this past full scale, and that hard clip is the harshness. Per channel: apply the gain,
+	// pull it down fast when the output would pass the ceiling, and let it creep back up slowly. The gain is Q30
+	// (1<<30 = unity) and the multiply goes through int64 so a near-unity gain can't overflow. The ceiling is the
+	// Limiter knob (GLOBAL_KEOS_LIMITER, 0..2^30 unipolar): knob 0 bypasses the limiter entirely, above that it
+	// sweeps -1..-25 dBFS. The range is deliberately deep: the engine's volume param caps its output near -18 dBFS
+	// (headroom for the 8-voice sum), so a -0.5..-12 sweep sat above everything KEOS produces and the knob did
+	// nothing — this range straddles the signal, chords included. The -6 dB default (knob 11) leaves headroom for
+	// the FX. KEOS only — no other mode pays for it or changes.
+	if (synth_mode::usesKeosModels(synthMode)) {
+		int32_t limiterParam = paramFinalValues[params::GLOBAL_KEOS_LIMITER - params::FIRST_GLOBAL];
+		if (limiterParam > 0) {
+			// 0..2^30 → -1..-25 dBFS, linear in dB; one powf per block, not per sample
+			float db = -(1.0f + (float)limiterParam * (24.0f / 1073741824.0f));
+			int32_t ceiling = (int32_t)(2147483648.0f * powf(10.0f, db * 0.05f)); // 10^(db/20) of full scale
+			for (StereoSample& s : sound_stereo) {
+				int32_t yl = (int32_t)(((int64_t)s.l * keosLimiterGainL) >> 30);
+				if ((yl < 0 ? -yl : yl) > ceiling) {
+					keosLimiterGainL -= keosLimiterGainL >> 2; // fast attack: -25% per sample over the ceiling
+				}
+				else {
+					keosLimiterGainL += (keosLimiterGainL >> 8) + 1; // slow release back toward unity
+					if (keosLimiterGainL > (1 << 30))
+						keosLimiterGainL = 1 << 30;
+				}
+				s.l = yl;
+
+				int32_t yr = (int32_t)(((int64_t)s.r * keosLimiterGainR) >> 30);
+				if ((yr < 0 ? -yr : yr) > ceiling) {
+					keosLimiterGainR -= keosLimiterGainR >> 2;
+				}
+				else {
+					keosLimiterGainR += (keosLimiterGainR >> 8) + 1;
+					if (keosLimiterGainR > (1 << 30))
+						keosLimiterGainR = 1 << 30;
+				}
+				s.r = yr;
+			}
+		}
+		else {
+			keosLimiterGainL = 1 << 30; // knob 0: the limiter is out of the path
+			keosLimiterGainR = 1 << 30;
 		}
 	}
 
@@ -3896,6 +4004,15 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 				hpfMode = FilterMode::HPLADDER;
 			}
 			break;
+		case SynthMode::KEOS:
+			// the mode switches the filters off entering it (the engine has its own): switch them back on
+			if (lpfMode == FilterMode::OFF) {
+				lpfMode = FilterMode::TRANSISTOR_24DB;
+			}
+			if (hpfMode == FilterMode::OFF) {
+				hpfMode = FilterMode::HPLADDER;
+			}
+			break;
 		case SynthMode::SUBTRACTIVE:
 		case SynthMode::RINGMOD:
 		case SynthMode::VIRTUAL_ANALOG: // keeps the mod knobs and filters as they are
@@ -3950,6 +4067,14 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			// No unison yet: a physical voice's parts cost far more than a subtractive one's (the voices are killed)
+			setNumUnison(1, nullptr);
+			break;
+		case SynthMode::KEOS:
+			// The engine owns its own oscillators, filter and envelopes: the Deluge's filters switch off so the sound
+			// passes only through the engine's SVF (the LPF knobs stand in for its cutoff and resonance until the
+			// mode's own params land), and unison pins to 1 — the engine's voice is one note's state
+			lpfMode = FilterMode::OFF;
+			hpfMode = FilterMode::OFF;
 			setNumUnison(1, nullptr);
 			break;
 		case SynthMode::SUBTRACTIVE:
@@ -4881,6 +5006,11 @@ bool Sound::readParamTagFromFile(Deserializer& reader, char const* tagName, Para
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_NOISE_VOLUME, readAutomationUpToPos);
 		reader.exitTag("noiseVolume");
 	}
+	else if (!strncmp(tagName, "keos", 4)) { // SynthMode::KEOS's params, dispatched from the shared tag/param table
+		if (!readKeosParamTagFromFile(reader, tagName, patchedParams, patchedParamsSummary, readAutomationUpToPos)) {
+			return false;
+		}
+	}
 	else if (!strcmp(tagName, "oscAVolume")) {
 		patchedParams->readParam(reader, patchedParamsSummary, params::LOCAL_OSC_A_VOLUME, readAutomationUpToPos);
 		reader.exitTag("oscAVolume");
@@ -5239,6 +5369,11 @@ void Sound::writeParamsToFile(Serializer& writer, ParamManager* paramManager, bo
 	patchedParams->writeParamAsAttribute(writer, "hpfMorph", params::LOCAL_HPF_MORPH, writeAutomation);
 
 	patchedParams->writeParamAsAttribute(writer, "waveFold", params::LOCAL_FOLD, writeAutomation);
+
+	// SynthMode::KEOS's params (src/dsp/keos), written from the same tag/param table the read sites dispatch on
+	for (auto& kp : kKeosTagParams) {
+		patchedParams->writeParamAsAttribute(writer, kp.tag, kp.param, writeAutomation);
+	}
 
 	writer.writeOpeningTagEnd();
 

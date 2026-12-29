@@ -1,0 +1,564 @@
+/* The Keos engine's implementation — ported and simplified from the Keos synth's engine.c (the user's own
+ * code). See keos_engine.h for what is kept and what is cut. Float32, no libm, no Deluge dependencies. */
+#include "keos_engine.h"
+#include "fastmath.h"
+#include <string.h>
+
+namespace {
+
+constexpr float SEMHI = 136.0f;  // the cutoff table's top, in MIDI-note semitones (~21 kHz): tan stays valid
+constexpr int NHARM = 16;        // wavetable harmonics
+constexpr float EXC_K = 0.7071f; // the exciter's high-pass damping: Butterworth Q 0.707, a smooth air band
+
+enum { ST_OFF, ST_ATT, ST_DEC, ST_SUS, ST_REL, ST_HOLD };
+
+// ------------------------------------------------------------------ the shared tables ---
+uint32_t g_fs = 44100;
+float g_a4 = 440.0f;
+float g_freq[128]; // MIDI note -> Hz
+float g_gtab[257]; // semitones 0..SEMHI -> g = tan(pi f/fs), linear between
+// The wavetable ladder, int16-quantized at +-30000 but stored as float (32 KB): the read is the engine's hottest
+// op (2-3 per sample), and holding it as float skips four int->float conversions per read. Same values as int16.
+float g_wt[32][256];
+
+void buildFreq() {
+	for (int n = 0; n < 128; n++)
+		g_freq[n] = g_a4 * fm_exp2f(((float)n - 69.0f) * (1.0f / 12.0f));
+}
+
+void buildGtab() {
+	for (int i = 0; i <= 256; i++) {
+		float semis = (float)i * (SEMHI / 256.0f);
+		float f = g_a4 * fm_exp2f((semis - 69.0f) * (1.0f / 12.0f));
+		g_gtab[i] = fm_tanf(FM_PI * f / (float)g_fs);
+	}
+}
+
+/* harmonic n (1..NHARM) of wavetable shape s: additive, integer ratios only, so every table is periodic
+ * and the wrap never clicks. The ladder interleaves: an even table is one of the sixteen original recipes
+ * (harmOld, s 0..15 builds table 2s), an odd one a bridge between its neighbours (harmNew, s 0..15 builds
+ * table 2s+1). */
+float harmOld(int s, int n) {
+	float x = (float)n;
+	switch (s) {
+	case 0:
+		return n == 1 ? 1.0f : 0.0f; /* sine */
+	case 1:
+		return (n & 1) ? ((((n - 1) >> 1) & 1) ? -0.8106f : 0.8106f) / (x * x) : 0.0f; /* triangle */
+	case 2:
+		return (n & 1) ? 0.6366f / x : -0.6366f / x; /* saw */
+	case 3:
+		return (n & 1) ? ((n & 2) ? -1.2732f : 1.2732f) / x : 0.0f; /* square */
+	case 4:
+		return 1.2732f * fm_sinf(FM_PI * x * 0.25f) / x; /* pulse 25% */
+	case 5:
+		return 1.2732f * fm_sinf(FM_PI * x * 0.125f) / x; /* pulse 12.5% */
+	case 6: {                                             /* saw + triangle */
+		float a = (n & 1) ? 0.6366f / x : -0.6366f / x;
+		float t = (n & 1) ? ((((n - 1) >> 1) & 1) ? -0.8106f : 0.8106f) / (x * x) : 0.0f;
+		return 0.6f * a + 0.6f * t;
+	}
+	case 7: { /* square + pulse 25 */
+		float sq = (n & 1) ? ((n & 2) ? -1.2732f : 1.2732f) / x : 0.0f;
+		return sq + 0.7f * 1.2732f * fm_sinf(FM_PI * x * 0.25f) / x;
+	}
+	case 8: { /* sine + saw (clarinet-ish) */
+		float w = (n & 1) ? 0.6366f / x : -0.6366f / x;
+		return (n == 1 ? 1.0f : 0.0f) + 0.4f * w;
+	}
+	case 9:
+		return (n & 1) ? 1.0f / x : 0.0f; /* organ stack */
+	case 10:
+		return n <= 8 ? 1.0f : 0.6f; /* buzzy, flat-ish */
+	case 11: {                       /* prime-harmonic metal */
+		static const int pr[6] = {2, 3, 5, 7, 11, 13};
+		static const float pa[6] = {0.8f, 0.7f, 0.6f, 0.5f, 0.4f, 0.3f};
+		for (int j = 0; j < 6; j++)
+			if (pr[j] == n)
+				return pa[j];
+		return 0.0f;
+	}
+	case 12:
+		return fm_powf(x, -1.3f); /* mellow, fat */
+	case 13:
+		return (0.6366f / x) * (n <= 2 ? 1.6f : 1.0f); /* saw with a bass boost */
+	case 14: {                                         /* hollow: square + triangle */
+		float sq = (n & 1) ? ((n & 2) ? -1.2732f : 1.2732f) / x : 0.0f;
+		float t = (n & 1) ? ((((n - 1) >> 1) & 1) ? -0.8106f : 0.8106f) / (x * x) : 0.0f;
+		return sq + 0.6f * t;
+	}
+	case 15: { /* hybrid: saw + pulse + sine */
+		float w = (n & 1) ? 0.6366f / x : -0.6366f / x;
+		float p = 1.2732f * fm_sinf(FM_PI * x * 0.25f) / x;
+		return 0.5f * w + 0.7f * p + (n == 1 ? 0.3f : 0.0f);
+	}
+	default:
+		return 0.0f;
+	}
+}
+
+/* the sixteen bridges: s 0..15 builds the odd table 2s+1, each one standing between two consecutive old
+ * tables in timbral space. Additive, integer ratios only, like harmOld; the ones that overshoot +-1 clamp
+ * in buildWt like the old recipes' Gibbs ringing always did. */
+float harmNew(int s, int n) {
+	float x = (float)n;
+	float saw = (n & 1) ? 0.6366f / x : -0.6366f / x;
+	float sq = (n & 1) ? ((n & 2) ? -1.2732f : 1.2732f) / x : 0.0f;
+	float tri = (n & 1) ? ((((n - 1) >> 1) & 1) ? -0.8106f : 0.8106f) / (x * x) : 0.0f;
+	float p25 = 1.2732f * fm_sinf(FM_PI * x * 0.25f) / x;
+	float p12 = 1.2732f * fm_sinf(FM_PI * x * 0.125f) / x;
+	switch (s) {
+	case 0:
+		return (n == 1 ? 1.0f : 0.0f) + 0.4f * tri; /* warm: sine <-> triangle */
+	case 1:
+		return 0.8f * saw + 0.4f * tri; /* soft saw: triangle <-> saw */
+	case 2:
+		return saw + 0.8f * sq; /* motor: saw <-> square */
+	case 3:
+		return p25 + 0.6f * tri; /* hollow pulse: square <-> pulse 25 */
+	case 4:
+		return 1.2732f * fm_sinf(FM_PI * x * (1.0f / 3.0f)) / x; /* pulse 33% */
+	case 5:
+		return (n == 1 ? 1.0f : 0.0f) + 0.5f * sq; /* reed: sine + square */
+	case 6:
+		return saw + 0.6f * ((n & 1) ? 1.0f / x : 0.0f); /* saw + organ */
+	case 7:
+		return ((n & 1) && n <= 13) ? 0.9f / fm_powf(x, 0.7f) : 0.0f; /* chime: sparse odd, slow decay */
+	case 8:
+		return (n & 1) ? 1.0f / x + 0.5f * tri : 0.0f; /* organ + triangle */
+	case 9:
+		return n <= 6 ? 1.0f : 6.0f / fm_powf(x, 1.5f); /* buzzy soft: flat low, steep decay */
+	case 10:
+		return !(n & 1) ? 0.8f / fm_powf(x, 0.8f) : 0.0f; /* even stack: even harmonics only */
+	case 11:
+		return (n & 1) ? (1.2732f / x) / (1.0f + x * x / 36.0f) : 0.0f; /* trapezoid */
+	case 12:
+		return n <= 6 ? saw : 0.0f; /* half saw: the saw's low six */
+	case 13:
+		return 0.5f * saw + 0.5f * sq + 0.4f * tri; /* fat stack */
+	case 14:
+		return 0.5f * saw + 0.7f * p12 + (n == 1 ? 0.3f : 0.0f); /* hybrid 2: saw + pulse 12.5 + sine */
+	case 15:                                                     /* glass: hybrid <-> sine (the wrap) */
+		return (n == 1 ? 0.25f : 0.0f) + ((n >= 7 && n <= 13 && (n & 1)) ? 0.5f : 0.0f);
+	default:
+		return 0.0f;
+	}
+}
+
+float harm(int s, int n) {
+	return (s & 1) ? harmNew(s >> 1, n) : harmOld(s >> 1, n);
+}
+
+void buildWt() {
+	for (int s = 0; s < 32; s++) {
+		for (int i = 0; i < 256; i++) {
+			float th = (float)i * (FM_TWO_PI / 256.0f);
+			float v = 0.0f;
+			for (int n = 1; n <= NHARM; n++)
+				v += harm(s, n) * fm_sinf((float)n * th);
+			if (v > 1.0f)
+				v = 1.0f;
+			if (v < -1.0f)
+				v = -1.0f;
+			g_wt[s][i] = (float)(int16_t)(v * 30000.0f); // int16-quantized as before, held as float for the read
+		}
+	}
+}
+
+/* The shape split, hoisted per block: the shape (sh) is fixed within a block — only the phase moves per sample —
+ * so wtSetup computes the two tables and the lerp weight once, and wtReadW does just the per-sample read. The
+ * ladder is int16-quantized but held as float, so the read carries no int->float conversions. */
+struct WtSetup {
+	const float* w0;
+	const float* w1;
+	float fr;
+};
+
+inline WtSetup wtSetup(float sh) {
+	int b = (int)sh >> 3; // sh is the ladder's float position 0..255; a table is 8 steps
+	return {g_wt[b], g_wt[(b + 1) & 31], (sh - (float)(b << 3)) * (1.0f / 8.0f)};
+}
+
+/* one wavetable read with a hoisted shape split: ph is 0..1, the result is +-1 (the tables are +-30000) */
+inline float wtReadW(const WtSetup& s, float ph) {
+	float pos = ph * 256.0f;
+	if (pos < 0.0f)
+		pos += 256.0f; // a phase that dipped below 0 wraps a full cycle — the tables are periodic
+	int i0 = (int)pos;
+	float fp = pos - (float)i0;
+	int i1 = (i0 + 1) & 255;
+	float a0 = s.w0[i0] + (s.w0[i1] - s.w0[i0]) * fp;
+	float a1 = s.w1[i0] + (s.w1[i1] - s.w1[i0]) * fp;
+	return (a0 + (a1 - a0) * s.fr) * (1.0f / 30000.0f);
+}
+
+/* one wavetable read from scratch (the public wtRead and any one-off caller): sh is the ladder position 0..255 */
+float wtSample(float sh, float ph) {
+	return wtReadW(wtSetup(sh), ph);
+}
+
+/* one sample of the TPT state-variable filter, in the verified trapezoidal form: g prewarps the cutoff
+ * (tan(pi fc/fs)), k damps (1/Q), den = 1 + g(g + k);
+ *     s1 = ((1 - g*g - g*k) S1 + g(u + u_prev) - 2g S2) / den
+ *     s2 = S2 + g (s1 + S1)          HP = u - k s1 - s2,  BP = s1,  LP = s2
+ * mode picks the output: 0 LP, 1 BP, 2 HP. The caller hoists ca = (1 - g g - g k)/den and c2 = g/den (the one
+ * divide): with the filter env off they are constant for the whole block, so this is the per-sample form with no
+ * multiply chain and no divide. g and k are still passed for the s2 integrator and the HP output. */
+inline float svfStep(float* S1, float* S2, float* UP, float u, float ca, float c2, float g, float k, int mode) {
+	float s1 = ca * *S1 + c2 * (u + *UP) - 2.0f * c2 * *S2;
+	float s2 = *S2 + g * (s1 + *S1);
+	*UP = u;
+	*S1 = s1;
+	*S2 = s2;
+	if (mode == 1)
+		return s1;
+	if (mode == 2)
+		return u - k * s1 - s2;
+	return s2;
+}
+
+/* one sample of an ADSR; returns 1 when the stage ran to its end (for the amp env: the voice is free) */
+int envStep(float* val, int* stage, float ra, float rd, float rr, float sus) {
+	switch (*stage) {
+	case ST_ATT:
+		*val += ra;
+		if (*val >= 1.0f) {
+			*val = 1.0f;
+			*stage = ST_DEC;
+		}
+		break;
+	case ST_DEC:
+		*val -= rd;
+		if (*val <= sus) {
+			*val = sus;
+			*stage = ST_SUS;
+		}
+		break;
+	case ST_REL:
+		*val -= rr;
+		if (*val <= 0.0f) {
+			*val = 0.0f;
+			*stage = ST_OFF;
+			return 1;
+		}
+		break;
+	default:
+		break; // SUS and HOLD hold their level
+	}
+	return 0;
+}
+
+/* the wavefolder: piecewise-linear reflections, amount 0..1 (0 passes straight through). The signal is
+ * amplified by g = 1+3f, folded by reflecting off +-1, then crossfaded back to dry by f. */
+inline float fold1(float x, float f) {
+	float g = 1.0f + 3.0f * f;
+	float r = x * g;
+	if (r > 1.0f) {
+		r = 2.0f - r;
+		if (r < -1.0f)
+			r = -2.0f - r;
+	}
+	else if (r < -1.0f) {
+		r = -2.0f - r;
+		if (r > 1.0f)
+			r = 2.0f - r;
+	}
+	return x + f * (r - x);
+}
+
+/* 0.5 ms .. 8 s for A/D, 1 ms .. 16 s for R, log in the knob */
+float adsrTime(uint8_t p, int rel) {
+	return fm_exp2f((float)p * (14.0f / 127.0f) - (rel ? 10.0f : 11.0f));
+}
+
+inline int clampNote(int n) {
+	return n < 0 ? 0 : n > 127 ? 127 : n;
+}
+inline int clampI(int v, int lo, int hi) {
+	return v < lo ? lo : v > hi ? hi : v;
+}
+
+} // namespace
+
+namespace keos {
+
+void init(uint32_t sampleRate) {
+	g_fs = sampleRate ? sampleRate : 44100u;
+	g_a4 = 440.0f;
+	buildFreq();
+	buildGtab();
+	buildWt();
+}
+
+float wtRead(uint8_t shape, float phase) {
+	if (phase >= 1.0f)
+		phase -= 1.0f;
+	else if (phase < 0.0f)
+		phase += 1.0f;
+	return wtSample((float)shape, phase);
+}
+
+void noteOn(KeosVoice* v, const KeosParams& p, int note, int vel) {
+	v->active = 1;
+	v->note = clampNote(note);
+	v->vel = vel < 1 ? 1 : vel > 127 ? 127 : vel;
+	v->stage = ST_ATT;
+	v->fstage = ST_ATT;
+	v->val = 0.0f;
+	v->fval = 0.0f;
+	// the phases start where the patch says; the sub and ring start empty
+	float ph1 = (float)p.o1_phase * (1.0f / 256.0f);
+	if (ph1 >= 1.0f)
+		ph1 -= 1.0f;
+	v->ph1 = ph1;
+	v->phs = 0.0f;
+	v->phr1 = 0.0f;
+	v->lfsr = (uint32_t)v->note * 2654435761u + 0x1234ABCDu; // nonzero: the xorshift never sticks at zero
+	if (v->lfsr == 0)
+		v->lfsr = 1u;
+	// the filters and the exciter start empty: a re-struck note must not click through stale state
+	v->s1 = v->s2 = v->up = 0.0f;
+	v->t1 = v->t2 = v->tup = 0.0f;
+	v->ex1 = v->ex2 = v->exup = 0.0f;
+	// the pseudo-unison's copy starts in step with o1, its drift LFO and Haas ring empty
+	v->phU = ph1;
+	v->uniLfo = 0.0f;
+	v->uniDlyIdx = 0;
+	memset(v->uniDly, 0, sizeof(v->uniDly));
+}
+
+void noteOff(KeosVoice* v) {
+	if (v->stage != ST_OFF && v->stage != ST_REL)
+		v->stage = ST_REL;
+	if (v->fstage != ST_REL && v->fstage != ST_OFF)
+		v->fstage = ST_REL;
+}
+
+/* The sample loop, templated on the output width so the Deluge's mono path and the (test-facing) stereo path share
+ * one body. kStereo writes outA/outR with the two pan gains; mono writes outA with the averaged gain (gl+gr)/2 —
+ * exactly what the Deluge's (L+R)/2 collapse produces, with the osc centre-panned. Both accumulate (+=), so the
+ * caller zeroes the buffer first (a voice that ends mid-block leaves the tail silent). */
+template <bool kStereo>
+static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float* outA, float* outB) {
+	if (!v->active || v->stage == ST_OFF)
+		return;
+	// A voice decayed to silence and held or sustained renders nothing: skip it (its state is frozen, and
+	// noteOn resets it). ST_REL is never skipped — a releasing voice must render to reach ST_OFF.
+	if (v->val <= 0.0f && (v->stage == ST_SUS || v->stage == ST_HOLD))
+		return;
+
+	const float fsf = (float)g_fs;
+	const int ftype = p.filt_type;
+	const int fmode = ftype == 2 ? 1 : ftype == 3 ? 2 : 0; // BP, HP, else LP
+
+	// ---- per-block setup: everything the sample loop reads, computed once ----
+	const float f0 = g_freq[clampNote(v->note)];
+	const float inc1 = f0 * fm_exp2f((float)p.o1_octave) / fsf;
+	const float sh1 = fm_clampf((float)p.o1_shape, 0.0f, 255.0f);
+	const WtSetup ws1 = wtSetup(sh1); // the shape is fixed for the block: hoist the table pair + lerp weight
+
+	// the character
+	const float fc1 = (float)p.o1_fold * (1.0f / 127.0f);
+	const float fd1 = p.o1_drive ? 1.0f + (float)p.o1_drive * (3.0f / 127.0f) : 0.0f;
+	const float ra1 = fm_clampf((float)p.o1_ring_am * (1.0f / 127.0f), 0.0f, 1.0f);
+	const float ri1 = ra1 > 0.0f ? 0.5f * fm_exp2f((float)p.o1_ring_rt * (11.97f / 127.0f)) / fsf : 0.0f;
+
+	// the sub and the noise
+	const int so = clampI((int)p.sub_oct, -2, 0);
+	const float subInc = p.sub_lvl ? f0 * fm_exp2f((float)so) / fsf : 0.0f;
+	const float subGain = (float)p.sub_lvl * (0.5f / 127.0f);
+	const float subShp = 16.0f * (float)p.sub_shape;
+	const WtSetup wss = wtSetup(subShp);
+	const float nz = (float)p.noise_lvl * (0.5f / 127.0f);
+
+	// the levels and the output gain
+	const float lvl1 = (float)p.o1_level * (0.5f / 127.0f);
+	const float baseAmp = ((float)v->vel * (1.0f / 127.0f)) * ((float)p.volume * (0.25f / 127.0f));
+
+	// the filter's per-block constants
+	const float q = 0.5f + (float)p.filt_reso * (15.5f / 127.0f);
+	const float k = 1.0f / q;
+	const float famt = ((float)p.filt_env - 64.0f) * (72.0f / 63.0f);
+	const float cut0 = 12.0f + (float)p.filt_cutoff * ((SEMHI - 12.0f) / 127.0f);
+	const float ksems = (float)p.filt_key * (36.0f / 127.0f);
+
+	// The filter env is the only thing that moves the cutoff between samples. With it off (famt == 0 — always in
+	// the Deluge's patch), the cutoff, and so the filter's g and its 1/den, are constant for the whole block:
+	// hoist the table lookup and its divide out of the sample loop.
+	const bool fenvCutoffOn = famt != 0.0f;
+	float ggBase = 0.0f, ginvBase = 0.0f, caBase = 0.0f, c2Base = 0.0f;
+	if (!fenvCutoffOn) {
+		float semis = fm_clampf(cut0 + ksems, 2.0f, SEMHI);
+		float t = semis * (256.0f / SEMHI);
+		int gi = (int)t;
+		if (gi > 255)
+			gi = 255;
+		ggBase = g_gtab[gi] + (g_gtab[gi + 1] - g_gtab[gi]) * (t - (float)gi);
+		ginvBase = 1.0f / (1.0f + ggBase * (ggBase + k));
+		caBase = (1.0f - ggBase * ggBase - ggBase * k) * ginvBase; // hoist the per-sample coefficient chain
+		c2Base = ggBase * ginvBase;
+	}
+
+	// the envelope rates: constant within a block, the values step per sample
+	const float sus = (float)p.aenv_s * (1.0f / 127.0f);
+	const float ra = 1.0f / (adsrTime(p.aenv_a, 0) * fsf);
+	const float rd = (1.0f - sus) / (adsrTime(p.aenv_d, 0) * fsf);
+	const float rr = 1.0f / (adsrTime(p.aenv_r, 1) * fsf);
+	const float fsus = (float)p.fenv_s * (1.0f / 127.0f);
+	const float fra = 1.0f / (adsrTime(p.fenv_a, 0) * fsf);
+	const float frd = (1.0f - fsus) / (adsrTime(p.fenv_d, 0) * fsf);
+	const float frr = 1.0f / (adsrTime(p.fenv_r, 1) * fsf);
+
+	// the exciter's per-block constants: a high-pass taps the signal's top end (the crossover at TONE's
+	// height, 84..120 semitones), the tap is saturated by DRIVE and mixed back at AMT. Both bytes zero, the
+	// stage is off entirely.
+	const bool exOn = p.exc_amt > 0;
+	float exG = 0.0f, exInv = 0.0f, exMix = 0.0f, exDrv = 0.0f, exCa = 0.0f, exC2 = 0.0f;
+	if (exOn) {
+		float semis = 84.0f + (float)p.exc_tone * (36.0f / 127.0f);
+		float t = semis * (256.0f / SEMHI);
+		int gi = (int)t;
+		if (gi > 255)
+			gi = 255;
+		exG = g_gtab[gi] + (g_gtab[gi + 1] - g_gtab[gi]) * (t - (float)gi);
+		exInv = 1.0f / (1.0f + exG * (exG + EXC_K));
+		exCa = (1.0f - exG * exG - exG * EXC_K) * exInv; // the exciter's crossover is fixed for the block
+		exC2 = exG * exInv;
+		exMix = (float)p.exc_amt * (0.4f / 127.0f);
+		exDrv = 1.0f + (float)p.exc_amt * (7.0f / 127.0f);
+	}
+
+	// The pseudo-unison: one detuned, slowly drifting, Haas-delayed copy of osc 1, mixed into uin before the
+	// filter (so it is filtered and limited identically, for free). A clean parallel path — no character — which
+	// is what makes the mix read as an ensemble. MIX 0 skips the whole module: zero cost, bit-identical output.
+	const bool uniOn = p.uni_mix > 0;
+	const float uniInc = inc1 * fm_exp2f((float)p.uni_detune * (50.0f / 127.0f) * (1.0f / 1200.0f)); // 0..50 cents
+	const float uniGain = (float)p.uni_mix * (1.5f / 127.0f) * lvl1; // the copy up to 1.5x o1's level
+	const int uniDlyN = uniOn ? clampI((int)(fsf * (float)p.uni_haas * (0.001f / 127.0f)), 0, 47) : 0; // 0..1 ms
+	const float driftInc = 0.8f / fsf; // the drift LFO's rate, ~0.8 Hz: fast enough to hear it move
+
+	// the pan (the filter is mono)
+	float panBase = ((float)p.o1_pan - 64.0f) * (1.0f / 63.0f);
+	float ang = (panBase + 1.0f) * (FM_PI * 0.25f);
+	const float gl = fm_cosf(ang);
+	const float gr = fm_sinf(ang);
+	[[maybe_unused]] const float gsum =
+	    (gl + gr) * 0.5f; // the mono output gain: what the Deluge's (L+R)/2 collapse yields
+
+	// ---- the sample loop ----
+	for (int i = 0; i < numSamples; i++) {
+		if (envStep(&v->val, &v->stage, ra, rd, rr, sus)) {
+			v->active = 0; // the voice is free for the next note
+			break;
+		}
+		// the filter env only matters if it moves the cutoff; with it off (the Deluge's neutral patch) fval is
+		// dead, so don't step it
+		if (fenvCutoffOn)
+			envStep(&v->fval, &v->fstage, fra, frd, frr, fsus);
+
+		// with the filter env off the cutoff can't move within the block: use the hoisted coefficients, no
+		// per-sample table lookup, divide, or coefficient chain
+		float gg = ggBase, ca = caBase, c2 = c2Base;
+		if (fenvCutoffOn) {
+			// this sample's cutoff in semitones: patch + key follow + the filter env. fval is 0..1, so the env's
+			// swing is famt * (fval - 0.5) semitones.
+			float semis = fm_clampf(cut0 + ksems + famt * (v->fval - 0.5f), 2.0f, SEMHI);
+			float t = semis * (256.0f / SEMHI);
+			int gi = (int)t;
+			if (gi > 255)
+				gi = 255;
+			gg = g_gtab[gi] + (g_gtab[gi + 1] - g_gtab[gi]) * (t - (float)gi);
+			float ginv = 1.0f / (1.0f + gg * (gg + k));
+			ca = (1.0f - gg * gg - gg * k) * ginv;
+			c2 = gg * ginv;
+		}
+		const float amp = v->val * baseAmp;
+
+		// the phase
+		float ph = v->ph1 + inc1;
+		if (ph >= 1.0f)
+			ph -= fm_floorf(ph);
+		v->ph1 = ph;
+
+		float o1 = wtReadW(ws1, ph);
+
+		// the character, gated
+		if (fc1 > 0.0f)
+			o1 = fold1(o1, fc1);
+		if (fd1 > 0.0f)
+			o1 = fm_tanhf(o1 * fd1) * 1.3f;
+		if (ra1 > 0.0f) {
+			float pr = v->phr1 + ri1;
+			if (pr >= 1.0f)
+				pr -= fm_floorf(pr);
+			v->phr1 = pr;
+			o1 *= 1.0f - ra1 + ra1 * fm_sin_turns(pr);
+		}
+
+		float uin = o1 * lvl1;
+		if (p.sub_lvl) {
+			float phs = v->phs + subInc;
+			if (phs >= 1.0f)
+				phs -= fm_floorf(phs);
+			v->phs = phs;
+			uin += wtReadW(wss, phs) * subGain;
+		}
+		if (uniOn) {
+			// the copy: o1's waveform (character excluded), detuned, drifting on the slow LFO, and Haas-delayed
+			// through the ring. Write-then-read makes uniDlyN == 0 transparent (the just-written sample is the
+			// output).
+			v->uniLfo += driftInc;
+			if (v->uniLfo >= 1.0f)
+				v->uniLfo -= 1.0f;
+			float pu = v->phU + uniInc * (1.0f + 0.004f * fm_sin_turns(v->uniLfo));
+			pu -= fm_floorf(pu);
+			v->phU = pu;
+			float su = wtReadW(ws1, pu);
+			v->uniDly[v->uniDlyIdx] = su;
+			uin += v->uniDly[(v->uniDlyIdx + 48 - uniDlyN) % 48] * uniGain;
+			v->uniDlyIdx = (uint8_t)((v->uniDlyIdx + 1) % 48);
+		}
+		if (p.noise_lvl) {
+			uint32_t r = v->lfsr;
+			r ^= r << 13;
+			r ^= r >> 17;
+			r ^= r << 5;
+			v->lfsr = r;
+			// noise: squared amp, a fast-dying thump (computed here, not per sample: noise is usually off)
+			uin += ((float)(r & 0xFFFFu) * (1.0f / 32768.0f) - 1.0f) * ((v->val * v->val) * nz);
+		}
+
+		float out;
+		if (ftype == 1) { // LP24: two stages in series
+			float a = svfStep(&v->s1, &v->s2, &v->up, uin, ca, c2, gg, k, 0);
+			out = svfStep(&v->t1, &v->t2, &v->tup, a, ca, c2, gg, k, 0);
+		}
+		else {
+			out = svfStep(&v->s1, &v->s2, &v->up, uin, ca, c2, gg, k, fmode);
+		}
+		out *= amp;
+
+		if (exOn) { // the exciter: tap the top end, saturate, mix back — the "air"
+			float hp = svfStep(&v->ex1, &v->ex2, &v->exup, out, exCa, exC2, exG, EXC_K, 2);
+			out += fm_tanhf(hp * exDrv) * exMix;
+		}
+
+		if constexpr (kStereo) {
+			outA[i] += out * gl;
+			outB[i] += out * gr;
+		}
+		else {
+			outA[i] += out * gsum;
+		}
+	}
+}
+
+void render(KeosVoice* v, const KeosParams& p, int numSamples, float* outL, float* outR) {
+	renderImpl<true>(v, p, numSamples, outL, outR);
+}
+
+void renderMono(KeosVoice* v, const KeosParams& p, int numSamples, float* out) {
+	renderImpl<false>(v, p, numSamples, out, nullptr);
+}
+
+} // namespace keos

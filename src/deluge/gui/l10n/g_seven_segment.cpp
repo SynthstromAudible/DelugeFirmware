@@ -20,6 +20,7 @@ Language seven_segment{
         {STRING_FOR_TIMBRE, "TIMB"},
         {STRING_FOR_COLOUR, "COLR"},
         {STRING_FOR_PHYSICAL, "PHYS"},
+        {STRING_FOR_KEOS, "KEOS"},
         {STRING_FOR_PLUCK, "PLUC"},
         {STRING_FOR_STRIKE, "STRK"},
         {STRING_FOR_NOISE, "NOIS"},

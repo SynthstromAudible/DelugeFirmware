@@ -157,6 +157,135 @@ for i in range(2):
         ),
     ]
 
+    # KEOS synth mode (src/dsp/keos): its params live in the OSC 1 menu the way PHYSICAL mode's do — no separate
+    # menu. IntegerKeos::isRelevant gates each item to KEOS, so they're hidden in every other mode. (KEOS has a
+    # single oscillator: osc 2 / the FM pair were cut for CPU, so OSC 2 carries no KEOS items.)
+    if i == 0:
+        byOsc[i] += [
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosShapeAMenu",
+                ["{name}", "params::LOCAL_KEOS_SHAPE_A"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_SHAPE_A",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosLevelAMenu",
+                ["{name}", "params::LOCAL_KEOS_LEVEL_A"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_LEVEL_A",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosFoldAMenu",
+                ["{name}", "params::LOCAL_KEOS_FOLD_A"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_FOLD_A",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosDriveAMenu",
+                ["{name}", "params::LOCAL_KEOS_DRIVE_A"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_DRIVE_A",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosSubLevelMenu",
+                ["{name}", "params::LOCAL_KEOS_SUB_LEVEL"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_SUB_LEVEL",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosSubOctaveMenu",
+                ["{name}", "params::LOCAL_KEOS_SUB_OCTAVE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_SUB_OCTAVE",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosAirAmountMenu",
+                ["{name}", "params::LOCAL_KEOS_AIR_AMOUNT"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_AIR_AMOUNT",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosAirToneMenu",
+                ["{name}", "params::LOCAL_KEOS_AIR_TONE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_AIR_TONE",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosFilterTypeMenu",
+                ["{name}", "params::LOCAL_KEOS_FILTER_TYPE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_FILTER_TYPE",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosCutoffMenu",
+                ["{name}", "params::LOCAL_KEOS_CUTOFF"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_CUTOFF",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosResonanceMenu",
+                ["{name}", "params::LOCAL_KEOS_RESONANCE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_RESONANCE",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosUnisonMixMenu",
+                ["{name}", "params::LOCAL_KEOS_UNISON_MIX"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_MIX",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosUnisonDetuneMenu",
+                ["{name}", "params::LOCAL_KEOS_UNISON_DETUNE"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_DETUNE",
+                available_when="Synth mode is KEOS",
+            ),
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosUnisonHaasMenu",
+                ["{name}", "params::LOCAL_KEOS_UNISON_HAAS"],
+                None,
+                name="STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS",
+                available_when="Synth mode is KEOS",
+            ),
+            # The fast peak limiter's ceiling — a GLOBAL param (the limiter runs after the voices sum), but it's a
+            # KEOS-mode control, so it lives here with the rest: 0 bypasses, -0.5..-12 dBFS above that
+            Menu(
+                "patched_param::IntegerKeos",
+                "keosLimiterMenu",
+                ["{name}", "params::GLOBAL_KEOS_LIMITER"],
+                None,
+                name="STRING_FOR_PARAM_GLOBAL_KEOS_LIMITER",
+                available_when="Synth mode is KEOS",
+            ),
+        ]
+
     volumes.append(
         Menu(
             "osc::source::Volume",

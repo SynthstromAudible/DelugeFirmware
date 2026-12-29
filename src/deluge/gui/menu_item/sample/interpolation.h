@@ -60,10 +60,13 @@ public:
 	}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t) const override {
+		const auto sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesKeosModels(sound->synthMode)) {
+			return false; // Keos plays no samples, so interpolation mode has nothing to act on
+		}
 		if (getCurrentAudioClip() != nullptr) {
 			return true;
 		}
-		const auto sound = static_cast<Sound*>(modControllable);
 		Source& source = sound->sources[source_id_];
 		return synth_mode::allowsSampleOscillators(sound->synthMode)
 		       && ((source.oscType == OscType::SAMPLE && source.hasAtLeastOneAudioFileLoaded())

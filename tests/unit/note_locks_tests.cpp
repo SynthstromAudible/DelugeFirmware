@@ -48,12 +48,13 @@ TEST(NoteLockSet, setReplacesAnExistingLock) {
 	CHECK_EQUAL(-7, set.get(params::LOCAL_PAN).value());
 }
 
-TEST(NoteLockSet, onlyLocalParamsCanBeLocked) {
+TEST(NoteLockSet, onlyParamsWithinTheLockMaskCanBeLocked) {
 	LockSet set;
-	CHECK(!set.set(params::FIRST_GLOBAL, 1));
-	CHECK(!set.set(-1, 1));
+	CHECK(!set.set(params::FIRST_GLOBAL, 1)); // global params are never lockable
+	CHECK(!set.set(-1, 1));                   // negative params are never lockable
 	CHECK(set.empty());
-	CHECK(set.set(params::FIRST_GLOBAL - 1, 1));
+	CHECK(set.set(params::FIRST_GLOBAL - 1, 1)); // the last local param is lockable
+	CHECK(!set.set(kMaxLockableParams, 1));      // a param past the 64-bit mask isn't
 }
 
 TEST(NoteLockSet, aFullSetOnlyTakesReplacements) {

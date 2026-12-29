@@ -46,6 +46,11 @@ namespace deluge::note_locks {
 /// Max locks on one note
 constexpr int32_t kMaxLocksPerNote = 8;
 
+/// The lock mask (LockSet::mask_) is one bit per param, so only the first this-many local params can be locked. A
+/// local param at or beyond this index — any KEOS addition past the budget — is simply not
+/// note-lockable: isLockableParam() excludes it, so the mask never sets its bit and has()/get() stay in range.
+constexpr int32_t kMaxLockableParams = 64;
+
 /// True if `param` can be locked: a local patched param (deluge::modulation::params::Local, below FIRST_GLOBAL),
 /// i.e. one with a per-voice final value.
 bool isLockableParam(int32_t param);
@@ -70,7 +75,9 @@ public:
 
 	/// Bit p set if param p is locked
 	[[nodiscard]] uint64_t mask() const { return mask_; }
-	[[nodiscard]] bool has(int32_t param) const { return ((mask_ >> param) & 1) != 0; }
+	[[nodiscard]] bool has(int32_t param) const {
+		return param >= 0 && param < kMaxLockableParams && ((mask_ >> param) & 1) != 0;
+	}
 	[[nodiscard]] bool hasAnyOf(uint64_t paramMask) const { return (mask_ & paramMask) != 0; }
 
 	/// The locked value of `param`, if it's locked

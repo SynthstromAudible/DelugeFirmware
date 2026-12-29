@@ -151,7 +151,22 @@ sample::PitchSpeed sample0PitchSpeedMenu{STRING_FOR_PITCH_SPEED, 0};
 sample::Interpolation sample0InterpolationMenu{STRING_FOR_INTERPOLATION, STRING_FOR_SAMP_INTERP_MENU_TITLE, 0};
 sample::Start sample0StartMenu{STRING_FOR_START_POINT, 0};
 sample::End sample0EndMenu{STRING_FOR_END_POINT, 0};
-std::array<MenuItem*, 16> child11 = {
+patched_param::IntegerKeos keosShapeAMenu{STRING_FOR_PARAM_LOCAL_KEOS_SHAPE_A, params::LOCAL_KEOS_SHAPE_A};
+patched_param::IntegerKeos keosLevelAMenu{STRING_FOR_PARAM_LOCAL_KEOS_LEVEL_A, params::LOCAL_KEOS_LEVEL_A};
+patched_param::IntegerKeos keosFoldAMenu{STRING_FOR_PARAM_LOCAL_KEOS_FOLD_A, params::LOCAL_KEOS_FOLD_A};
+patched_param::IntegerKeos keosDriveAMenu{STRING_FOR_PARAM_LOCAL_KEOS_DRIVE_A, params::LOCAL_KEOS_DRIVE_A};
+patched_param::IntegerKeos keosSubLevelMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_LEVEL, params::LOCAL_KEOS_SUB_LEVEL};
+patched_param::IntegerKeos keosSubOctaveMenu{STRING_FOR_PARAM_LOCAL_KEOS_SUB_OCTAVE, params::LOCAL_KEOS_SUB_OCTAVE};
+patched_param::IntegerKeos keosAirAmountMenu{STRING_FOR_PARAM_LOCAL_KEOS_AIR_AMOUNT, params::LOCAL_KEOS_AIR_AMOUNT};
+patched_param::IntegerKeos keosAirToneMenu{STRING_FOR_PARAM_LOCAL_KEOS_AIR_TONE, params::LOCAL_KEOS_AIR_TONE};
+patched_param::IntegerKeos keosFilterTypeMenu{STRING_FOR_PARAM_LOCAL_KEOS_FILTER_TYPE, params::LOCAL_KEOS_FILTER_TYPE};
+patched_param::IntegerKeos keosCutoffMenu{STRING_FOR_PARAM_LOCAL_KEOS_CUTOFF, params::LOCAL_KEOS_CUTOFF};
+patched_param::IntegerKeos keosResonanceMenu{STRING_FOR_PARAM_LOCAL_KEOS_RESONANCE, params::LOCAL_KEOS_RESONANCE};
+patched_param::IntegerKeos keosUnisonMixMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNISON_MIX, params::LOCAL_KEOS_UNISON_MIX};
+patched_param::IntegerKeos keosUnisonDetuneMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNISON_DETUNE, params::LOCAL_KEOS_UNISON_DETUNE};
+patched_param::IntegerKeos keosUnisonHaasMenu{STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS, params::LOCAL_KEOS_UNISON_HAAS};
+patched_param::IntegerKeos keosLimiterMenu{STRING_FOR_PARAM_GLOBAL_KEOS_LIMITER, params::GLOBAL_KEOS_LIMITER};
+std::array<MenuItem*, 31> child11 = {
     &osc0TypeMenu,
     &deluge::gui::menu_item::file0SelectorMenu,
     &sample0RoundRobinMenu,
@@ -168,6 +183,21 @@ std::array<MenuItem*, 16> child11 = {
     &sample0InterpolationMenu,
     &sample0StartMenu,
     &sample0EndMenu,
+    &keosShapeAMenu,
+    &keosLevelAMenu,
+    &keosFoldAMenu,
+    &keosDriveAMenu,
+    &keosSubLevelMenu,
+    &keosSubOctaveMenu,
+    &keosAirAmountMenu,
+    &keosAirToneMenu,
+    &keosFilterTypeMenu,
+    &keosCutoffMenu,
+    &keosResonanceMenu,
+    &keosUnisonMixMenu,
+    &keosUnisonDetuneMenu,
+    &keosUnisonHaasMenu,
+    &keosLimiterMenu,
 };
 submenu::ActualSource source0Menu{STRING_FOR_OSCILLATOR_1, child11, 0};
 osc::Type osc1TypeMenu{STRING_FOR_TYPE, STRING_FOR_OSC_TYPE_MENU_TITLE, 1};

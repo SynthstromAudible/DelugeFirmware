@@ -76,6 +76,9 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		const auto sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesKeosModels(sound->synthMode)) {
+			return false; // Keos morphs its own wavetable shape; the wave index does nothing here
+		}
 		auto& source = sound->sources[source_id_];
 		if (!synth_mode::oscTypeApplies(sound->synthMode)) {
 			return false;

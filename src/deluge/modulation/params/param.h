@@ -124,6 +124,27 @@ enum Local : ParamType {
 	LOCAL_ENV_2_RELEASE,
 	LOCAL_ENV_3_RELEASE,
 
+	// SynthMode::KEOS's own params (src/dsp/keos). Exp class, like the rest of this section; their final-value
+	// mappings are the custom branches in getFinalParameterValueExpWithDumbEnvelopeHack() (functions.cpp), written
+	// against the +-2^29 patched range an unpatched LOCAL param arrives as (AGENTS.md §3.1)
+	LOCAL_KEOS_SHAPE_A,     ///< The oscillator's wavetable morph position, 0..255
+	LOCAL_KEOS_LEVEL_A,     ///< The oscillator's level, 0..127
+	LOCAL_KEOS_SUB_LEVEL,   ///< The sub oscillator's level, 0..127 (0 off)
+	LOCAL_KEOS_SUB_OCTAVE,  ///< The sub's octave below the note, -2 .. 0
+	LOCAL_KEOS_FILTER_TYPE, ///< The engine's filter: 0 LP12, 1 LP24, 2 BP, 3 HP
+	LOCAL_KEOS_AIR_AMOUNT,  ///< The exciter's "air", 0..127 (0 off)
+	LOCAL_KEOS_AIR_TONE,    ///< The exciter's crossover height, 0..127
+	LOCAL_KEOS_FOLD_A,      ///< The wavefolder, 0..127 (0 off)
+	LOCAL_KEOS_DRIVE_A,     ///< The drive, 0..127 (0 off)
+	LOCAL_KEOS_CUTOFF,      ///< The engine's filter cutoff, 0..127. Its own param, not LOCAL_LPF_FREQ: that one's
+	                        ///< final value is exponential (getExp) while the engine's cutoff is linear in semitones,
+	                        ///< so reusing it would give a compressed, dead-feeling knob (AGENTS.md §3.1)
+	LOCAL_KEOS_RESONANCE,   ///< The engine's filter resonance peak, 0..127
+	LOCAL_KEOS_UNISON_MIX,  ///< The pseudo-unison: a detuned, drifting, Haas-delayed copy of the oscillator mixed in
+	                        ///< before the filter. Its level, 0..127 (0 off — the module is skipped entirely, zero CPU)
+	LOCAL_KEOS_UNISON_DETUNE, ///< The copy's static detune, 0..127 mapping to 0..50 cents
+	LOCAL_KEOS_UNISON_HAAS,   ///< The copy's Haas delay, 0..127 mapping to 0..1 ms
+
 	/// Special value used to chain in to the Global params.
 	LOCAL_LAST,
 };
@@ -155,7 +176,11 @@ enum Global : ParamType {
 	GLOBAL_LFO_FREQ_1,
 	GLOBAL_LFO_FREQ_2,
 	GLOBAL_ARP_RATE,
-
+	GLOBAL_KEOS_LIMITER, ///< SynthMode::KEOS's fast peak limiter's ceiling (src/dsp/keos's output, sound.cpp's render).
+	                     ///< Global, not local: the limiter runs after the voices sum, so it's one value per sound,
+	                     ///< not one per voice. 0..2^30 unipolar (functions.cpp): knob 0 bypasses the limiter,
+	                     ///< above that the ceiling sweeps -1..-25 dBFS; the default (-6 dB) leaves headroom
+	                     ///< for the FX
 	GLOBAL_NONE,
 };
 

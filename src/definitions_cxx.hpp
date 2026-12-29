@@ -427,7 +427,8 @@ enum class SynthMode : uint8_t {
 	FM,
 	RINGMOD,
 	VIRTUAL_ANALOG, ///< Two oscillators, each with a warper (src/dsp/fixed/osc/analog)
-	PHYSICAL,       ///< Two exciters, each driving a resonator (src/dsp/fixed/osc/physical)
+	KEOS,           ///< The spectral hybrid engine (src/dsp/keos): two wavetable oscillators, FM, sub, noise, AIR
+	PHYSICAL,       ///< Two exciters, each driving a resonator (src/dsp/fixed/osc/physical); gated, so it stays last
 };
 constexpr int kNumSynthModes = util::to_underlying(::SynthMode::PHYSICAL) + 1;
 
@@ -1053,7 +1054,10 @@ enum class IndependentNoteRowLengthIncrease {
 // From FatFS - we need access to this:
 constexpr int32_t DIR_FileSize = 28 /* File size (DWORD) */;
 
-constexpr int32_t kMaxNumUnsignedIntegerstoRepAllParams = 2;
+// The automation/interpolation bitsets, one bit per param (kNumParams of them). Must be >= ceil(kNumParams / 32):
+// the Keos params took kNumParams past 64, so this is 3 (96 bits). Bump it whenever kNumParams crosses a multiple
+// of 32 — writing past the end crashes on playback (AGENTS.md §3.3)
+constexpr int32_t kMaxNumUnsignedIntegerstoRepAllParams = 3;
 
 constexpr int32_t kDefaultCalculateRootNote = std::numeric_limits<int32_t>::max();
 

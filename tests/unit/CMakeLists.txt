@@ -79,6 +79,8 @@ file(GLOB_RECURSE deluge_SOURCES
         ../../src/deluge/model/iterance/iterance_migration.cpp
         # For waveform peak math tests
         ../../src/deluge/gui/waveform/waveform_peak_math.cpp
+        # For the Keos engine tests
+        ../../src/dsp/keos/keos_engine.cpp
         # For MIDI message / queue tests
         ../../src/deluge/model/midi/message.cpp
         ../../src/deluge/io/midi/midi_queue.cpp
@@ -148,6 +150,7 @@ add_executable(UnitTests
         warble_compat_tests.cpp
         arrangement_meter_tests.cpp
         arranger_loop_tests.cpp
+        keos_engine_tests.cpp
 )
 add_test(NAME UnitTests
         COMMAND UnitTests)
@@ -157,6 +160,7 @@ target_include_directories(UnitTests PRIVATE
         mocks
         ../../src
         ../../src/deluge
+        ../../src/dsp
 )
 
 set_target_properties(UnitTests

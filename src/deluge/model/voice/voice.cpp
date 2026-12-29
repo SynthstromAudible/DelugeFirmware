@@ -444,6 +444,12 @@ activenessDetermined:
 		}
 	}
 
+	// The Keos engine's voice: re-arm it for this note, master transpose and all. The engine's own envelopes run
+	// neutral (the Deluge's envelope 0 gates the amplitude), so there's no note-off hook to match yet
+	if (synth_mode::usesKeosModels(sound.synthMode)) {
+		keosNoteOn(newNoteCodeAfterArpeggiation + sound.transpose, velocity);
+	}
+
 	// The virtual analog units, from the phases worked out above: a fresh voice's start clean, a reused one's run on
 	// unless retriggered
 	if (synth_mode::usesAnalogOscillators(sound.synthMode)) {
@@ -1797,6 +1803,14 @@ skipUnisonPart: { } break; }
 		}
 		renderPhysical(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
 		               sourceAmplitudesNow, sourceAmplitudes);
+		break;
+
+	case SynthMode::KEOS:
+		if (stereoUnison) {
+			didStereoTempBuffer = true; // oscBuffer is always a stereo temp buffer
+		}
+		renderKeos(sound, oscBuffer, numSamples, stereoUnison, overwriteOscBuffer, overallPitchAdjust,
+		           sourceAmplitudesNow, sourceAmplitudes);
 		break;
 	}
 

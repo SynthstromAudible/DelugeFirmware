@@ -47,6 +47,9 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesKeosModels(sound->synthMode)) {
+			return false; // Keos has no FM pair (osc 2 was cut for CPU)
+		}
 		if (synth_mode::usesPhysicalModels(sound->synthMode)) {
 			// Every exciter's position (voice_physical.cpp), but in Chain only the one that strikes a resonator: the
 			// first's while resonator 1 is on, as it feeds resonator 2 from itself alone, and the second's while it's

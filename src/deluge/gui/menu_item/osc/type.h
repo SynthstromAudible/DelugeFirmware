@@ -164,6 +164,9 @@ public:
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		Sound* sound = static_cast<Sound*>(modControllable);
+		if (synth_mode::usesKeosModels(sound->synthMode)) {
+			return false; // Keos morphs its own wavetable shape; the Deluge osc type does nothing here
+		}
 		return synth_mode::oscTypeApplies(sound->synthMode);
 	}
 

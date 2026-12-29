@@ -19,6 +19,7 @@
 
 #include "definitions_cxx.hpp"
 #include "dsp/filter/filter_set.h"
+#include "dsp/keos/keos_engine.h"
 #include "model/voice/paired_source_controls.h"
 #include "model/voice/physical_memory.h"
 #include "model/voice/voice_note_locks.h"
@@ -86,6 +87,9 @@ public:
 	PairedSourceControls virtualAnalogLastTime;
 	/// SynthMode::PHYSICAL: the exciters' and resonators' state
 	PhysicalVoiceMemory physical_;
+	/// SynthMode::KEOS: the Keos engine's per-voice state (its one note). Zero-initialised: keosNoteOn() re-arms it
+	/// per note, but a voice that never took a note must not render on garbage
+	keos::KeosVoice keos_{};
 
 	int32_t filterGainLastTime;
 	bool doneFirstRender;
@@ -190,6 +194,16 @@ private:
 	[[gnu::noinline]] void renderPhysical(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
 	                                      bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
 	                                      const int32_t* amplitudesAtEnd);
+
+	/// SynthMode::KEOS: render the Keos engine's voice into @p oscBuffer, as renderPhysical() does its exciters. In
+	/// voice_keos.cpp
+	[[gnu::noinline]] void renderKeos(const Sound& sound, int32_t* oscBuffer, int32_t numSamples, bool stereoUnison,
+	                                  bool overwrite, int32_t overallPitchAdjust, const int32_t* amplitudes,
+	                                  const int32_t* amplitudesAtEnd);
+
+	/// SynthMode::KEOS: re-arm the engine's voice for a new note — its envelopes, phases, filters and exciter start
+	/// clean. In voice_keos.cpp
+	[[gnu::noinline]] void keosNoteOn(int32_t note, uint8_t velocity);
 
 	void renderSineWaveWithFeedback(int32_t* thisSample, int32_t numSamples, uint32_t* phase, int32_t amplitude,
 	                                uint32_t phaseIncrement, int32_t feedbackAmount, int32_t* lastFeedbackValue,
