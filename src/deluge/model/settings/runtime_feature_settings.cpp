@@ -78,6 +78,28 @@ static void SetupSyncScalingActionSetting(RuntimeFeatureSetting& setting, deluge
 	};
 }
 
+static void SetupTripletsButtonSetting(RuntimeFeatureSetting& setting, deluge::l10n::String displayName,
+                                       std::string_view xmlName, RuntimeFeatureStateTripletsButton def) {
+	setting.displayName = displayName;
+	setting.xmlName = xmlName;
+	setting.value = static_cast<uint32_t>(def);
+
+	setting.options = {
+	    {
+	        .displayName = display->haveOLED() ? "Triplets" : "TRIP",
+	        .value = static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::Triplets),
+	    },
+	    {
+	        .displayName = display->haveOLED() ? "Triplets + Latch" : "TR-L",
+	        .value = static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::TripletsThenLatch),
+	    },
+	    {
+	        .displayName = display->haveOLED() ? "Latch + Triplets" : "L-TR",
+	        .value = static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::LatchThenTriplets),
+	    },
+	};
+}
+
 static void SetupEmulatedDisplaySetting(RuntimeFeatureSetting& setting, deluge::l10n::String displayName,
                                         std::string_view xmlName, RuntimeFeatureStateEmulatedDisplay def) {
 	setting.displayName = displayName;
@@ -225,6 +247,11 @@ void RuntimeFeatureSettings::init() {
 	// Master limiter: brickwall limiter at the end of the render
 	SetupOnOffSetting(settings[RuntimeFeatureSettingType::MasterLimiter], STRING_FOR_COMMUNITY_FEATURE_MASTER_LIMITER,
 	                  "masterLimiter", RuntimeFeatureStateToggle::Off);
+
+	// Triplets button: triplets view, or also latching the current synth's sustain
+	SetupTripletsButtonSetting(settings[RuntimeFeatureSettingType::TripletsButtonAction],
+	                           STRING_FOR_COMMUNITY_FEATURE_TRIPLETS_BUTTON, "tripletsButtonAction",
+	                           RuntimeFeatureStateTripletsButton::Triplets);
 
 	// Shortcut Overlay
 	auto& overlay = settings[RuntimeFeatureSettingType::ShortcutOverlay];

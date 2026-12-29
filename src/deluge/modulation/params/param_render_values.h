@@ -91,6 +91,9 @@ public:
 #endif
 		return {values_, count};
 	}
+	// The render values from parameter p on, for a view that reads a run of them (ArpParams). The verify build
+	// doesn't check reads through it.
+	[[nodiscard]] int32_t const* from(int32_t p) const { return values_ + p; }
 
 private:
 	friend class ParamManager;

@@ -155,7 +155,8 @@ them back into range, and ramps that stall or wrap.
 ### Manager ownership
 
 **Intent.** A `ParamManager` owns its collections in one shared allocation, with expression parameters allocated
-separately. These tests check setup, cloning, ownership transfer ("stealing") and destruction.
+separately. A sound's are its unpatched, patched and patch cable collections and the sequencer's, a MIDI clip's its CCs
+and the sequencer's; with expression, a sound uses all five slots, so nothing relies on an empty one after the last. These tests check setup, cloning, ownership transfer ("stealing") and destruction.
 
 **Detects.** Collections which overlap or are misaligned in the shared block; leaks or double frees of collections,
 automation nodes and patch destination tables; a clone sharing nodes with its source; a shallow copy not repaired by
@@ -167,7 +168,7 @@ changed, and leaks under memory pressure.
 
 | Test | Group | What it checks |
 | --- | --- | --- |
-| `PatchedSetupUsesOneAlignedAllocation` | ParamManagerTests | Patched setup uses one aligned allocation. |
+| `PatchedSetupUsesOneAlignedAllocation` | ParamManagerTests | Patched setup uses one aligned allocation, with the sequencer's collection after the patch cables. |
 | `DestructionReleasesAllCollectionsAndSharedBlock` | ParamManagerTests | Destruction releases all collections and shared block. |
 | `RepeatedSetupPreservesExpressionAndReleasesOldCollections` | ParamManagerTests | Repeated setup preserves expression and releases old collections. |
 | `RemovingMainCollectionsRetainsExpression` | ParamManagerTests | Removing main collections retains expression. |
@@ -179,13 +180,15 @@ changed, and leaks under memory pressure.
 | `StealDiscardsSourceExpressionWhenDestinationAlreadyHasOne` | ParamManagerTests | Steal discards source expression when destination already has one. |
 | `SelfStealDoesNothing` | ParamManagerTests | Self steal does nothing. |
 | `SetupFailurePreservesExistingCollections` | ParamManagerTests | Setup failure preserves existing collections. |
-| `AStandaloneUnpatchedSetsCloneHasItsOwnResolvedValues` | ParamManagerTests | Alone, an unpatched set's resolved render values take a block of their own, keeping the set in the allocator's 1 KB class. A clone gets its own block, before anything else, so failing to get it allocates nothing. |
+| `AKitsSequencerClipValuesTakeABlockOfTheirOwn` | ParamManagerTests | A kit's sequencer collection's clip values take a block of their own, keeping its collections in the allocator's 1 KB class. Setting up fails, freeing what it got, without memory for them. A clone gets a copy of them in a block of its own, before anything else, so failing to get it allocates nothing. |
 | `ASoundsUnpatchedSetKeepsItsResolvedValuesInTheSharedBlock` | ParamManagerTests | With patched parameters and cables, the unpatched set's resolved values follow it in their shared block. |
+| `EachOwnersCollectionsTakeTheBlocksTheyFit` | ParamManagerTests | Each owner's collections take no more of the allocator's blocks than they fit, as on the Deluge, whose pointers are 4 bytes: an audio clip's or the song's unpatched set and its resolved values one 1 KB block; a kit's those and its sequencer collection, whose clip values take a 256-byte block of their own, as main's kit's resolved values did; and a sound's collections one 4 KB block. |
 | `ExpressionAllocationFailureLeavesMainCollectionsIntact` | ParamManagerTests | Expression allocation failure leaves main collections intact. |
 | `CloneAllocationFailuresPreserveSourceAndDestination` | ParamManagerTests | Clone allocation failures preserve source and destination. |
 | `BeenClonedRepairsShallowCopyWithoutFreeingOriginal` | ParamManagerTests | Been cloned repairs shallow copy without freeing original. |
 | `FailedBeenClonedClearsBorrowedPointers` | ParamManagerTests | Failed been cloned clears borrowed pointers. |
-| `MIDISetupReplacesPatchedBlockAndPreservesExpression` | ParamManagerTests | MIDI setup replaces patched block and preserves expression. |
+| `MIDISetupReplacesPatchedBlockAndPreservesExpression` | ParamManagerTests | MIDI setup replaces patched block and preserves expression. The sequencer's collection shares the MIDI collection's block. |
+| `ASoundWithExpressionFillsEverySlot` | ParamManagerTests | A sound with expression has five collections, every slot. A clone has its own five, of the same kinds; stealing it moves all five; destroying both frees everything. |
 | `EmptyAndExpressionOnlyManagersCanBeCloned` | ParamManagerTests | Empty and expression only managers can be cloned. |
 | `CloneWithoutAutomationKeepsValuesButDoesNotShareNodes` | ParamManagerTests | Clone without automation keeps values but does not share nodes. |
 | `CloneKeepsAnUnautomatedParameterSaturatedOffset` | ParamManagerTests | Clone keeps an unautomated parameter saturated offset. |

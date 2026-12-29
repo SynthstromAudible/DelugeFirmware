@@ -169,7 +169,8 @@ void MidiFollow::initDefaultMappings() {
 	clearMappings();
 
 	// SOUND PARAMS
-	// NOTE: when adding an UNPATCHED param, make sure you add params::UNPATCHED_START to it for the indexes
+	// NOTE: when adding an UNPATCHED param, make sure you add params::UNPATCHED_START to it for the indexes, and
+	// params::SEQUENCER_START to a SEQUENCER one (kGlobalSequencerStart for the global params)
 
 	ccToSoundParam[3] = params::LOCAL_PITCH_ADJUST;
 	soundParamToCC[params::LOCAL_PITCH_ADJUST] = 3;
@@ -215,34 +216,34 @@ void MidiFollow::initDefaultMappings() {
 	soundParamToCC[params::LOCAL_CARRIER_1_FEEDBACK] = 29;
 	ccToSoundParam[30] = params::LOCAL_OSC_B_WAVE_INDEX;
 	soundParamToCC[params::LOCAL_OSC_B_WAVE_INDEX] = 30;
-	ccToSoundParam[36] = params::UNPATCHED_START + params::UNPATCHED_REVERSE_PROBABILITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_REVERSE_PROBABILITY] = 36;
-	ccToSoundParam[37] = params::UNPATCHED_START + params::UNPATCHED_SPREAD_VELOCITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_SPREAD_VELOCITY] = 37;
-	ccToSoundParam[39] = params::UNPATCHED_START + params::UNPATCHED_ARP_SPREAD_OCTAVE;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_SPREAD_OCTAVE] = 39;
-	ccToSoundParam[40] = params::UNPATCHED_START + params::UNPATCHED_ARP_SPREAD_GATE;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_SPREAD_GATE] = 40;
+	ccToSoundParam[36] = params::SEQUENCER_START + params::SEQUENCER_REVERSE_PROBABILITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_REVERSE_PROBABILITY] = 36;
+	ccToSoundParam[37] = params::SEQUENCER_START + params::SEQUENCER_SPREAD_VELOCITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_SPREAD_VELOCITY] = 37;
+	ccToSoundParam[39] = params::SEQUENCER_START + params::SEQUENCER_ARP_SPREAD_OCTAVE;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_SPREAD_OCTAVE] = 39;
+	ccToSoundParam[40] = params::SEQUENCER_START + params::SEQUENCER_ARP_SPREAD_GATE;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_SPREAD_GATE] = 40;
 	ccToSoundParam[41] = params::LOCAL_NOISE_VOLUME;
 	soundParamToCC[params::LOCAL_NOISE_VOLUME] = 41;
-	ccToSoundParam[42] = params::UNPATCHED_START + params::UNPATCHED_ARP_RHYTHM;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_RHYTHM] = 42;
-	ccToSoundParam[43] = params::UNPATCHED_START + params::UNPATCHED_ARP_SEQUENCE_LENGTH;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_SEQUENCE_LENGTH] = 43;
-	ccToSoundParam[44] = params::UNPATCHED_START + params::UNPATCHED_ARP_CHORD_POLYPHONY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_CHORD_POLYPHONY] = 44;
-	ccToSoundParam[45] = params::UNPATCHED_START + params::UNPATCHED_ARP_RATCHET_AMOUNT;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_RATCHET_AMOUNT] = 45;
-	ccToSoundParam[46] = params::UNPATCHED_START + params::UNPATCHED_NOTE_PROBABILITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_NOTE_PROBABILITY] = 46;
-	ccToSoundParam[47] = params::UNPATCHED_START + params::UNPATCHED_ARP_BASS_PROBABILITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_BASS_PROBABILITY] = 47;
-	ccToSoundParam[48] = params::UNPATCHED_START + params::UNPATCHED_ARP_CHORD_PROBABILITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_CHORD_PROBABILITY] = 48;
-	ccToSoundParam[49] = params::UNPATCHED_START + params::UNPATCHED_ARP_RATCHET_PROBABILITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_RATCHET_PROBABILITY] = 49;
-	ccToSoundParam[50] = params::UNPATCHED_START + params::UNPATCHED_ARP_GATE;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_GATE] = 50;
+	ccToSoundParam[42] = params::SEQUENCER_START + params::SEQUENCER_ARP_RHYTHM;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_RHYTHM] = 42;
+	ccToSoundParam[43] = params::SEQUENCER_START + params::SEQUENCER_ARP_SEQUENCE_LENGTH;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_SEQUENCE_LENGTH] = 43;
+	ccToSoundParam[44] = params::SEQUENCER_START + params::SEQUENCER_ARP_CHORD_POLYPHONY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_CHORD_POLYPHONY] = 44;
+	ccToSoundParam[45] = params::SEQUENCER_START + params::SEQUENCER_ARP_RATCHET_AMOUNT;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_RATCHET_AMOUNT] = 45;
+	ccToSoundParam[46] = params::SEQUENCER_START + params::SEQUENCER_NOTE_PROBABILITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_NOTE_PROBABILITY] = 46;
+	ccToSoundParam[47] = params::SEQUENCER_START + params::SEQUENCER_ARP_BASS_PROBABILITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_BASS_PROBABILITY] = 47;
+	ccToSoundParam[48] = params::SEQUENCER_START + params::SEQUENCER_ARP_CHORD_PROBABILITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_CHORD_PROBABILITY] = 48;
+	ccToSoundParam[49] = params::SEQUENCER_START + params::SEQUENCER_ARP_RATCHET_PROBABILITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_RATCHET_PROBABILITY] = 49;
+	ccToSoundParam[50] = params::SEQUENCER_START + params::SEQUENCER_ARP_GATE;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_GATE] = 50;
 	ccToSoundParam[51] = params::GLOBAL_ARP_RATE;
 	soundParamToCC[params::GLOBAL_ARP_RATE] = 51;
 	ccToSoundParam[52] = params::GLOBAL_DELAY_FEEDBACK;
@@ -330,10 +331,10 @@ void MidiFollow::initDefaultMappings() {
 	soundParamToCC[params::GLOBAL_LFO_FREQ_2] = 110;
 	ccToSoundParam[111] = params::LOCAL_LFO_LOCAL_FREQ_2;
 	soundParamToCC[params::LOCAL_LFO_LOCAL_FREQ_2] = 111;
-	ccToSoundParam[112] = params::UNPATCHED_START + params::UNPATCHED_ARP_SWAP_PROBABILITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_SWAP_PROBABILITY] = 112;
-	ccToSoundParam[113] = params::UNPATCHED_START + params::UNPATCHED_ARP_GLIDE_PROBABILITY;
-	soundParamToCC[params::UNPATCHED_START + params::UNPATCHED_ARP_GLIDE_PROBABILITY] = 113;
+	ccToSoundParam[112] = params::SEQUENCER_START + params::SEQUENCER_ARP_SWAP_PROBABILITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_SWAP_PROBABILITY] = 112;
+	ccToSoundParam[113] = params::SEQUENCER_START + params::SEQUENCER_ARP_GLIDE_PROBABILITY;
+	soundParamToCC[params::SEQUENCER_START + params::SEQUENCER_ARP_GLIDE_PROBABILITY] = 113;
 
 	// GLOBAL PARAMS
 	// NOTE: Here you add the global param, assigning the same CC as its relative sound param
@@ -352,8 +353,36 @@ void MidiFollow::initDefaultMappings() {
 	globalParamToCC[params::UNPATCHED_MOD_FX_OFFSET] = 18;
 	ccToGlobalParam[20] = params::UNPATCHED_STUTTER_RATE;
 	globalParamToCC[params::UNPATCHED_STUTTER_RATE] = 20;
-	ccToGlobalParam[51] = params::UNPATCHED_ARP_RATE;
-	globalParamToCC[params::UNPATCHED_ARP_RATE] = 51;
+	ccToGlobalParam[27] = params::UNPATCHED_COMPRESSOR_THRESHOLD;
+	globalParamToCC[params::UNPATCHED_COMPRESSOR_THRESHOLD] = 27;
+	ccToGlobalParam[36] = kGlobalSequencerStart + params::SEQUENCER_REVERSE_PROBABILITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_REVERSE_PROBABILITY] = 36;
+	ccToGlobalParam[37] = kGlobalSequencerStart + params::SEQUENCER_SPREAD_VELOCITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_SPREAD_VELOCITY] = 37;
+	ccToGlobalParam[39] = kGlobalSequencerStart + params::SEQUENCER_ARP_SPREAD_OCTAVE;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_SPREAD_OCTAVE] = 39;
+	ccToGlobalParam[40] = kGlobalSequencerStart + params::SEQUENCER_ARP_SPREAD_GATE;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_SPREAD_GATE] = 40;
+	ccToGlobalParam[42] = kGlobalSequencerStart + params::SEQUENCER_ARP_RHYTHM;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_RHYTHM] = 42;
+	ccToGlobalParam[43] = kGlobalSequencerStart + params::SEQUENCER_ARP_SEQUENCE_LENGTH;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_SEQUENCE_LENGTH] = 43;
+	ccToGlobalParam[44] = kGlobalSequencerStart + params::SEQUENCER_ARP_CHORD_POLYPHONY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_CHORD_POLYPHONY] = 44;
+	ccToGlobalParam[45] = kGlobalSequencerStart + params::SEQUENCER_ARP_RATCHET_AMOUNT;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_RATCHET_AMOUNT] = 45;
+	ccToGlobalParam[46] = kGlobalSequencerStart + params::SEQUENCER_NOTE_PROBABILITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_NOTE_PROBABILITY] = 46;
+	ccToGlobalParam[47] = kGlobalSequencerStart + params::SEQUENCER_ARP_BASS_PROBABILITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_BASS_PROBABILITY] = 47;
+	ccToGlobalParam[48] = kGlobalSequencerStart + params::SEQUENCER_ARP_CHORD_PROBABILITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_CHORD_PROBABILITY] = 48;
+	ccToGlobalParam[49] = kGlobalSequencerStart + params::SEQUENCER_ARP_RATCHET_PROBABILITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_RATCHET_PROBABILITY] = 49;
+	ccToGlobalParam[50] = kGlobalSequencerStart + params::SEQUENCER_ARP_GATE;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_GATE] = 50;
+	ccToGlobalParam[51] = kGlobalSequencerStart + params::SEQUENCER_KIT_ARP_RATE;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_KIT_ARP_RATE] = 51;
 	ccToGlobalParam[52] = params::UNPATCHED_DELAY_AMOUNT;
 	globalParamToCC[params::UNPATCHED_DELAY_AMOUNT] = 52;
 	ccToGlobalParam[53] = params::UNPATCHED_DELAY_RATE;
@@ -379,17 +408,21 @@ void MidiFollow::initDefaultMappings() {
 	ccToGlobalParam[83] = params::UNPATCHED_HPF_MORPH;
 	globalParamToCC[params::UNPATCHED_HPF_MORPH] = 83;
 	ccToGlobalParam[84] = params::UNPATCHED_BASS_FREQ;
-	globalParamToCC[params::UNPATCHED_BASS_FREQ] = 74;
+	globalParamToCC[params::UNPATCHED_BASS_FREQ] = 84;
 	ccToGlobalParam[85] = params::UNPATCHED_TREBLE_FREQ;
-	globalParamToCC[params::UNPATCHED_TREBLE_FREQ] = 81;
+	globalParamToCC[params::UNPATCHED_TREBLE_FREQ] = 85;
 	ccToGlobalParam[86] = params::UNPATCHED_BASS;
-	globalParamToCC[params::UNPATCHED_BASS] = 71;
+	globalParamToCC[params::UNPATCHED_BASS] = 86;
 	ccToGlobalParam[87] = params::UNPATCHED_TREBLE;
-	globalParamToCC[params::UNPATCHED_TREBLE] = 82;
+	globalParamToCC[params::UNPATCHED_TREBLE] = 87;
 	ccToGlobalParam[91] = params::UNPATCHED_REVERB_SEND_AMOUNT;
 	globalParamToCC[params::UNPATCHED_REVERB_SEND_AMOUNT] = 91;
 	ccToGlobalParam[93] = params::UNPATCHED_MOD_FX_DEPTH;
 	globalParamToCC[params::UNPATCHED_MOD_FX_DEPTH] = 93;
+	ccToGlobalParam[112] = kGlobalSequencerStart + params::SEQUENCER_ARP_SWAP_PROBABILITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_SWAP_PROBABILITY] = 112;
+	ccToGlobalParam[113] = kGlobalSequencerStart + params::SEQUENCER_ARP_GLIDE_PROBABILITY;
+	globalParamToCC[kGlobalSequencerStart + params::SEQUENCER_ARP_GLIDE_PROBABILITY] = 113;
 }
 
 /// checks to see if there is an active clip for the current context
@@ -511,6 +544,33 @@ bool MidiFollow::anyTrackChannelMatches(MIDICable& cable, int32_t channel) {
 	return false;
 }
 
+namespace {
+// The kind and ID of the parameter a sound table entry names, by the IDs patched, unpatched and sequencer ones share
+std::pair<params::Kind, int32_t> soundParamFromId(int32_t soundParamId) {
+	if (soundParamId == PARAM_ID_NONE) {
+		return {params::Kind::NONE, PARAM_ID_NONE};
+	}
+	if (soundParamId < params::UNPATCHED_START) {
+		return {params::Kind::PATCHED, soundParamId};
+	}
+	if (soundParamId < params::SEQUENCER_START) {
+		return {params::Kind::UNPATCHED_SOUND, soundParamId - params::UNPATCHED_START};
+	}
+	return {params::Kind::SEQUENCER, soundParamId - params::SEQUENCER_START};
+}
+
+// The kind and ID of the parameter a global table entry names: unpatched, or after them a sequencer one
+std::pair<params::Kind, int32_t> globalParamFromId(int32_t globalParamId) {
+	if (globalParamId == PARAM_ID_NONE) {
+		return {params::Kind::NONE, PARAM_ID_NONE};
+	}
+	if (globalParamId < MidiFollow::kGlobalSequencerStart) {
+		return {params::Kind::UNPATCHED_GLOBAL, globalParamId};
+	}
+	return {params::Kind::SEQUENCER, globalParamId - MidiFollow::kGlobalSequencerStart};
+}
+} // namespace
+
 /// based on the current context, as determined by clip returned from the getSelectedClip function
 /// obtain the modelStackWithParam for that context and return it so it can be used by midi follow
 ModelStackWithAutoParam*
@@ -565,17 +625,7 @@ ModelStackWithAutoParam*
 MidiFollow::getModelStackWithParamForSynthClip(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, Clip* clip,
                                                int32_t soundParamId, int32_t globalParamId) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	params::Kind paramKind = params::Kind::NONE;
-	int32_t paramID = PARAM_ID_NONE;
-
-	if (soundParamId != PARAM_ID_NONE && soundParamId < params::UNPATCHED_START) {
-		paramKind = params::Kind::PATCHED;
-		paramID = soundParamId;
-	}
-	else if (soundParamId != PARAM_ID_NONE && soundParamId >= params::UNPATCHED_START) {
-		paramKind = params::Kind::UNPATCHED_SOUND;
-		paramID = soundParamId - params::UNPATCHED_START;
-	}
+	auto [paramKind, paramID] = soundParamFromId(soundParamId);
 	if ((paramKind != params::Kind::NONE) && (paramID != PARAM_ID_NONE)) {
 		// Note: useMenuContext parameter will always be false for MidiFollow
 		modelStackWithParam =
@@ -594,23 +644,15 @@ MidiFollow::getModelStackWithParamForKitClip(ModelStackWithTimelineCounter* mode
 	InstrumentClip* instrumentClip = (InstrumentClip*)clip;
 
 	if (!instrumentClip->affectEntire) {
-		if (soundParamId != PARAM_ID_NONE && soundParamId < params::UNPATCHED_START) {
-			paramKind = params::Kind::PATCHED;
-			paramID = soundParamId;
-		}
-		else if (soundParamId != PARAM_ID_NONE && soundParamId >= params::UNPATCHED_START) {
-			// don't allow control of Portamento in Kit's
-			if (soundParamId - params::UNPATCHED_START != params::UNPATCHED_PORTAMENTO) {
-				paramKind = params::Kind::UNPATCHED_SOUND;
-				paramID = soundParamId - params::UNPATCHED_START;
-			}
+		std::tie(paramKind, paramID) = soundParamFromId(soundParamId);
+		// don't allow control of Portamento in Kit's
+		if (paramKind == params::Kind::UNPATCHED_SOUND && paramID == params::UNPATCHED_PORTAMENTO) {
+			paramKind = params::Kind::NONE;
+			paramID = PARAM_ID_NONE;
 		}
 	}
 	else {
-		if (globalParamId != PARAM_ID_NONE) {
-			paramKind = params::Kind::UNPATCHED_GLOBAL;
-			paramID = globalParamId;
-		}
+		std::tie(paramKind, paramID) = globalParamFromId(globalParamId);
 	}
 
 	if ((paramKind != params::Kind::NONE) && (paramID != PARAM_ID_NONE)) {
@@ -626,10 +668,10 @@ ModelStackWithAutoParam*
 MidiFollow::getModelStackWithParamForAudioClip(ModelStackWithTimelineCounter* modelStackWithTimelineCounter, Clip* clip,
                                                int32_t soundParamId, int32_t globalParamId) {
 	ModelStackWithAutoParam* modelStackWithParam = nullptr;
-	params::Kind paramKind = params::Kind::UNPATCHED_GLOBAL;
-	int32_t paramID = globalParamId;
+	auto [paramKind, paramID] = globalParamFromId(globalParamId);
 
-	if (paramID != PARAM_ID_NONE) {
+	// An audio clip has no arp, so no sequencer collection
+	if (paramKind == params::Kind::UNPATCHED_GLOBAL) {
 		// Note: useMenuContext parameter will always be false for MidiFollow
 		modelStackWithParam =
 		    clip->output->getModelStackWithParam(modelStackWithTimelineCounter, clip, paramID, paramKind, true, false);
@@ -639,21 +681,8 @@ MidiFollow::getModelStackWithParamForAudioClip(ModelStackWithTimelineCounter* mo
 }
 
 void MidiFollow::displayParamControlError(int32_t soundParamId, int32_t globalParamId) {
-	params::Kind paramKind = params::Kind::NONE;
-	int32_t paramID = PARAM_ID_NONE;
-
-	if (soundParamId != PARAM_ID_NONE && soundParamId < params::UNPATCHED_START) {
-		paramKind = params::Kind::PATCHED;
-		paramID = soundParamId;
-	}
-	else if (soundParamId != PARAM_ID_NONE && soundParamId >= params::UNPATCHED_START) {
-		paramKind = params::Kind::UNPATCHED_SOUND;
-		paramID = soundParamId - params::UNPATCHED_START;
-	}
-	else if (globalParamId != PARAM_ID_NONE) {
-		paramKind = params::Kind::UNPATCHED_GLOBAL;
-		paramID = globalParamId;
-	}
+	auto [paramKind, paramID] =
+	    soundParamId != PARAM_ID_NONE ? soundParamFromId(soundParamId) : globalParamFromId(globalParamId);
 
 	if (paramID != PARAM_ID_NONE) {
 		if (display->haveOLED()) {
@@ -682,6 +711,9 @@ int32_t MidiFollow::getCCFromParam(params::Kind paramKind, int32_t paramID) {
 		if (paramKind == params::Kind::UNPATCHED_GLOBAL) {
 			return globalParamToCC[paramID];
 		}
+		if (paramKind == params::Kind::SEQUENCER && paramID < params::SEQUENCER_KIT_NUM_PARAMS) {
+			return globalParamToCC[kGlobalSequencerStart + paramID];
+		}
 	}
 	// synth clip or kit row
 	else {
@@ -690,6 +722,9 @@ int32_t MidiFollow::getCCFromParam(params::Kind paramKind, int32_t paramID) {
 		}
 		else if (paramKind == params::Kind::UNPATCHED_SOUND) {
 			return soundParamToCC[params::UNPATCHED_START + paramID];
+		}
+		else if (paramKind == params::Kind::SEQUENCER && paramID < params::SEQUENCER_SOUND_NUM_PARAMS) {
+			return soundParamToCC[params::SEQUENCER_START + paramID];
 		}
 	}
 	return MIDI_CC_NONE;
@@ -1759,8 +1794,10 @@ void MidiFollow::writeDefaultMappingsToFile(Serializer& writer) {
 		}
 		else {
 			if (globalParamId != PARAM_ID_NONE) {
-				paramNameGlobal = params::paramNameForFile(params::Kind::UNPATCHED_GLOBAL,
-				                                           params::UNPATCHED_START + globalParamId, true);
+				auto [kind, id] = globalParamFromId(globalParamId);
+				const int32_t start =
+				    kind == params::Kind::SEQUENCER ? params::SEQUENCER_START : params::UNPATCHED_START;
+				paramNameGlobal = params::paramNameForFile(kind, start + id, true);
 				// Reaching here means no sound param claimed this CC (paramNameSound is still null), so the global
 				// mapping should be written. Only compare names when a sound name actually exists, to avoid passing a
 				// null pointer to strcmp.
@@ -1989,6 +2026,19 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 				}
 			}
 		}
+		if (!foundParam) {
+			// Loop through sequencer sound params (if not found before)
+			for (uint8_t paramId = 0; paramId < params::SEQUENCER_SOUND_NUM_PARAMS; paramId++) {
+				if (!strcmp(tag_name, params::paramNameForFile(params::Kind::SEQUENCER,
+				                                               params::SEQUENCER_START + paramId, true))) {
+					soundParamToCC[params::SEQUENCER_START + paramId] = value;
+					if (validCC) {
+						ccToSoundParam[value] = params::SEQUENCER_START + paramId;
+					}
+					break;
+				}
+			}
+		}
 		// Loop through global params
 		for (uint8_t paramId = 0; paramId < params::UNPATCHED_GLOBAL_MAX_NUM; paramId++) {
 			if (!strcmp(tag_name, params::paramNameForFile(params::Kind::UNPATCHED_GLOBAL,
@@ -1996,6 +2046,17 @@ void MidiFollow::readDefaultMappingsFromFile(Deserializer& reader) {
 				globalParamToCC[paramId] = value;
 				if (validCC) {
 					ccToGlobalParam[value] = paramId;
+				}
+				break;
+			}
+		}
+		// Loop through global sequencer params
+		for (uint8_t paramId = 0; paramId < params::SEQUENCER_KIT_NUM_PARAMS; paramId++) {
+			if (!strcmp(tag_name,
+			            params::paramNameForFile(params::Kind::SEQUENCER, params::SEQUENCER_START + paramId, true))) {
+				globalParamToCC[kGlobalSequencerStart + paramId] = value;
+				if (validCC) {
+					ccToGlobalParam[value] = kGlobalSequencerStart + paramId;
 				}
 				break;
 			}

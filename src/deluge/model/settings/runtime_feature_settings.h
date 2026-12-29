@@ -43,6 +43,9 @@ enum RuntimeFeatureStateEmulatedDisplay : uint32_t { Hardware = 0, Toggle = 1, O
 
 // Keep the former On value as MenuOnly to preserve existing settings.
 enum class RuntimeFeatureStateShortcutOverlay : uint32_t { Off = 0, MenuOnly = 1, MenuAndClip = 2 };
+// What the triplets button does: triplets view only, as it always has, or triplets view and latching the current
+// synth's sustain (as a sustain pedal does), the second of the two with Shift held.
+enum class RuntimeFeatureStateTripletsButton : uint32_t { Triplets = 0, TripletsThenLatch = 1, LatchThenTriplets = 2 };
 
 /// Every setting needs to be declared in here
 enum RuntimeFeatureSettingType : uint32_t {
@@ -77,6 +80,7 @@ enum RuntimeFeatureSettingType : uint32_t {
 	EnablePhysicalEngine,
 	MasterGlue,
 	MasterLimiter,
+	TripletsButtonAction,
 	MaxElement // Keep as boundary
 };
 

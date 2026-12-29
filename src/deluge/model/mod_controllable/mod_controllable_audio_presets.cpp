@@ -145,12 +145,20 @@ PLACE_SDRAM_TEXT void bindFixedPresets(ParamSet* set, int32_t* baseline, std::bi
 	set->bindPresetValues(baseline);
 }
 
+// The unpatched baselines' tag also holds the sequencer collection's, which were unpatched parameters once.
+using SequencerPresetValues = std::array<int32_t, params::SEQUENCER_KIT_NUM_PARAMS>;
+using SequencerPresetKnown = std::bitset<params::SEQUENCER_KIT_NUM_PARAMS>;
+
 template <size_t N>
 void readPresetParams(Deserializer& reader, const char* tag, params::Kind kind, std::array<int32_t, N>* values,
-                      std::bitset<N>* known) {
+                      std::bitset<N>* known, SequencerPresetValues* sequencerValues = nullptr,
+                      SequencerPresetKnown* sequencerKnown = nullptr) {
 	params::ParamType first = kind == params::Kind::PATCHED ? 0 : params::UNPATCHED_START;
 	if (known != nullptr) {
 		known->reset();
+	}
+	if (sequencerKnown != nullptr) {
+		sequencerKnown->reset();
 	}
 	readNamedParameterObject(reader, tag, [&](char const* name, Deserializer& value) {
 		params::ParamType id = params::fileKeyToParam(kind, name);
@@ -160,14 +168,24 @@ void readPresetParams(Deserializer& reader, const char* tag, params::Kind kind, 
 			(*values)[p] = value.readTagOrAttributeValueInt();
 			known->set(p);
 		}
+		else if (sequencerKnown != nullptr && id == util::to_underlying(params::GLOBAL_NONE)
+		         && value.valueIsInteger()) {
+			id = params::fileKeyToParam(params::Kind::SEQUENCER, name);
+			p = static_cast<size_t>(id - params::SEQUENCER_START);
+			if (id != util::to_underlying(params::GLOBAL_NONE) && p < sequencerValues->size()) {
+				(*sequencerValues)[p] = value.readTagOrAttributeValueInt();
+				sequencerKnown->set(p);
+			}
+		}
 	});
 }
 
 // A song writes an output's baselines keyed by name, in decimal. Each fixed parameter has one.
 template <size_t N>
 void writePresetParams(Serializer& writer, const char* tag, params::Kind kind, const std::array<int32_t, N>& values,
-                       const std::bitset<N>& known) {
-	if (known.none()) {
+                       const std::bitset<N>& known, const SequencerPresetValues* sequencerValues = nullptr,
+                       const SequencerPresetKnown* sequencerKnown = nullptr) {
+	if (known.none() && (sequencerKnown == nullptr || sequencerKnown->none())) {
 		return;
 	}
 	params::ParamType first = kind == params::Kind::PATCHED ? 0 : params::UNPATCHED_START;
@@ -176,6 +194,12 @@ void writePresetParams(Serializer& writer, const char* tag, params::Kind kind, c
 		char const* name = params::paramKeyForFile(kind, first + p);
 		if (known.test(p) && strcmp(name, "none") != 0) {
 			writer.writeAttribute(name, values.at(p));
+		}
+	}
+	for (size_t p = 0; sequencerKnown != nullptr && p < sequencerValues->size(); ++p) {
+		if (sequencerKnown->test(p)) {
+			writer.writeAttribute(params::paramKeyForFile(params::Kind::SEQUENCER, params::SEQUENCER_START + p),
+			                      sequencerValues->at(p));
 		}
 	}
 	writer.closeTag();
@@ -247,7 +271,7 @@ bool ModControllableAudio::isBoundToPresetValues(ParamManager* manager) {
 	if (presets_ == nullptr) {
 		return true;
 	}
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
 		bool patched = kind == params::Kind::PATCHED;
 		if (patched || kind == params::Kind::UNPATCHED_SOUND || kind == params::Kind::UNPATCHED_GLOBAL) {
@@ -264,10 +288,10 @@ bool ModControllableAudio::isBoundToPresetValues(ParamManager* manager) {
 }
 
 PLACE_SDRAM_TEXT void ModControllableAudio::detachPresetValues(ParamManager* manager) {
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
 		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
-		    || kind == params::Kind::UNPATCHED_GLOBAL) {
+		    || kind == params::Kind::UNPATCHED_GLOBAL || kind == params::Kind::SEQUENCER) {
 			static_cast<ParamSet*>(summary->paramCollection)->bindPresetValues(nullptr);
 		}
 		else if (kind == params::Kind::PATCH_CABLE) {
@@ -285,7 +309,7 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::bindPresetValues(ParamManager* manag
 		presets_late_ = true;
 		return false;
 	}
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		auto kind = collection->getParamKind();
 		if (kind == params::Kind::PATCH_CABLE) {
@@ -297,6 +321,9 @@ PLACE_SDRAM_TEXT bool ModControllableAudio::bindPresetValues(ParamManager* manag
 		}
 		else if (kind == params::Kind::UNPATCHED_SOUND || kind == params::Kind::UNPATCHED_GLOBAL) {
 			bindFixedPresets(static_cast<ParamSet*>(collection), presets->unpatched.data(), presets->unpatchedKnown);
+		}
+		else if (kind == params::Kind::SEQUENCER) {
+			bindFixedPresets(static_cast<ParamSet*>(collection), presets->sequencer.data(), presets->sequencerKnown);
 		}
 	}
 	return true;
@@ -350,6 +377,9 @@ int32_t ModControllableAudio::getPresetValue(params::Kind kind, int32_t id) cons
 	    && id < static_cast<int32_t>(presets_->unpatched.size())) {
 		return presets_->unpatched[id];
 	}
+	if (kind == params::Kind::SEQUENCER && id >= 0 && id < static_cast<int32_t>(presets_->sequencer.size())) {
+		return presets_->sequencer[id];
+	}
 	return 0;
 }
 
@@ -364,6 +394,9 @@ PLACE_SDRAM_TEXT int32_t* ModControllableAudio::getPresetValueStorage(params::Ki
 	if ((kind == params::Kind::UNPATCHED_SOUND || kind == params::Kind::UNPATCHED_GLOBAL) && id >= 0
 	    && id < static_cast<int32_t>(presets->unpatched.size())) {
 		return &presets->unpatched[id];
+	}
+	if (kind == params::Kind::SEQUENCER && id >= 0 && id < static_cast<int32_t>(presets->sequencer.size())) {
+		return &presets->sequencer[id];
 	}
 	if (kind == params::Kind::PATCH_CABLE) {
 		for (int32_t c = 0; c < presets->patchCables.count; ++c) {
@@ -393,7 +426,7 @@ PLACE_SDRAM_TEXT int32_t* ModControllableAudio::reuseZeroPresetPatchCable(Song* 
 		return nullptr;
 	}
 	auto detach = [&](ParamManager& manager) {
-		for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+		for (auto* summary = manager.summaries; summary != manager.paramCollectionsEnd(); ++summary) {
 			if (summary->paramCollection->getParamKind() == params::Kind::PATCH_CABLE) {
 				static_cast<PatchCableSet*>(summary->paramCollection)->detachPresetSlot(slot);
 			}
@@ -495,7 +528,7 @@ PLACE_SDRAM_TEXT void ModControllableAudio::writePresetValuesToFile(Serializer& 
 	}
 	writePresetParams(writer, "presetPatchedParams", params::Kind::PATCHED, presets_->patched, presets_->patchedKnown);
 	writePresetParams(writer, "presetUnpatchedParams", unpatchedParamKind_, presets_->unpatched,
-	                  presets_->unpatchedKnown);
+	                  presets_->unpatchedKnown, &presets_->sequencer, &presets_->sequencerKnown);
 }
 
 PLACE_SDRAM_TEXT Error ModControllableAudio::readPresetValuesTag(Deserializer& reader, char const* tagName) {
@@ -533,9 +566,10 @@ PLACE_SDRAM_TEXT Error ModControllableAudio::readPresetValuesTag(Deserializer& r
 		                 presets != nullptr ? &presets->patchedKnown : nullptr);
 	}
 	else {
-		readPresetParams(reader, "presetUnpatchedParams", unpatchedParamKind_,
-		                 presets != nullptr ? &presets->unpatched : nullptr,
-		                 presets != nullptr ? &presets->unpatchedKnown : nullptr);
+		readPresetParams(
+		    reader, "presetUnpatchedParams", unpatchedParamKind_, presets != nullptr ? &presets->unpatched : nullptr,
+		    presets != nullptr ? &presets->unpatchedKnown : nullptr, presets != nullptr ? &presets->sequencer : nullptr,
+		    presets != nullptr ? &presets->sequencerKnown : nullptr);
 	}
 	parameterBaselinesChanged();
 	// Loading without the baselines would lose them, so the load fails.

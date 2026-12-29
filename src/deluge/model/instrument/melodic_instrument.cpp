@@ -205,19 +205,8 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 			if (notesAuditioned.contains(note)) {
 				if (noteRow) {
 					// If we get here, we know there is a Clip
-					if (shouldRecordNotes
-					    && ((playbackHandler.recording == RecordingMode::ARRANGEMENT
-					         && instrumentClip->isArrangementOnlyClip())
-					        || currentSong->isClipActive(instrumentClip))) {
-
-						if (playbackHandler.recording == RecordingMode::ARRANGEMENT
-						    && !instrumentClip->isArrangementOnlyClip()) {}
-						else {
-							instrumentClip->recordNoteOff(modelStackWithNoteRow, velocity);
-							if (getRootUI()) {
-								getRootUI()->noteRowChanged(instrumentClip, noteRow);
-							}
-						}
+					if (recordsNotesInto(instrumentClip, shouldRecordNotes)) {
+						recordNoteOff(modelStackWithNoteRow, velocity);
 					}
 
 					instrumentClipView.reportNoteOffForMPEEditing(modelStackWithNoteRow);
@@ -244,6 +233,37 @@ void MelodicInstrument::receivedNote(ModelStackWithTimelineCounter* modelStack, 
 	if (highlightNoteValue != -1) {
 		keyboardScreen.highlightedNotes[note] = highlightNoteValue;
 		keyboardScreen.requestRendering();
+	}
+}
+
+bool MelodicInstrument::recordsNotesInto(InstrumentClip* clip, bool shouldRecordNotes) {
+	if (!shouldRecordNotes) {
+		return false;
+	}
+	// Recording the arrangement, notes go into an arrangement-only clip, made for it, whether or not it plays
+	if (playbackHandler.recording == RecordingMode::ARRANGEMENT) {
+		return clip->isArrangementOnlyClip();
+	}
+	return currentSong->isClipActive(clip);
+}
+
+void MelodicInstrument::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t velocity) {
+	auto* clip = static_cast<InstrumentClip*>(modelStack->getTimelineCounter());
+	clip->recordNoteOff(modelStack, velocity);
+	if (getRootUI()) {
+		getRootUI()->noteRowChanged(clip, modelStack->getNoteRow());
+	}
+}
+
+void MelodicInstrument::recordNoteOffIntoActiveClip(ModelStackWithTimelineCounter* modelStack, int32_t note,
+                                                    int32_t velocity, bool shouldRecordNotes) {
+	auto* clip = static_cast<InstrumentClip*>(activeClip);
+	if (clip == nullptr || modelStack->getTimelineCounter() != clip || !recordsNotesInto(clip, shouldRecordNotes)) {
+		return;
+	}
+	ModelStackWithNoteRow* modelStackWithNoteRow = clip->getNoteRowForYNote(note, modelStack);
+	if (modelStackWithNoteRow->getNoteRowAllowNull() != nullptr) {
+		recordNoteOff(modelStackWithNoteRow, velocity);
 	}
 }
 
@@ -721,6 +741,9 @@ ModelStackWithAutoParam* MelodicInstrument::getModelStackWithParam(ModelStackWit
 
 		else if (paramKind == deluge::modulation::params::Kind::UNPATCHED_SOUND) {
 			modelStackWithParam = modelStackWithThreeMainThings->getUnpatchedAutoParamFromId(paramID);
+		}
+		else if (paramKind == deluge::modulation::params::Kind::SEQUENCER) {
+			modelStackWithParam = modelStackWithThreeMainThings->getSequencerAutoParamFromId(paramID);
 		}
 
 		else if (paramKind == deluge::modulation::params::Kind::PATCH_CABLE) {

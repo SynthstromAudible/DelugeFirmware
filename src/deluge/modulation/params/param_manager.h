@@ -34,6 +34,7 @@ class ModelStackWithAutoParam;
 class ModelStackWithThreeMainThings;
 class ModelStackWithParamCollection;
 class ExpressionParamSet;
+class SequencerParamSet;
 class PatchCableSet;
 class MIDIParamCollection;
 class PatchedParamSet;
@@ -53,8 +54,13 @@ public:
 
 	inline bool containsAnyParamCollectionsIncludingExpression() { return summaries[0].paramCollection; }
 
+	// A sound's collections: unpatched, patched, patch cables and the sequencer's
 	Error setupWithPatching();
+	// Just an unpatched collection: an audio clip's or the song's
 	Error setupUnpatched();
+	// An unpatched collection and the sequencer's: a kit's
+	Error setupUnpatchedWithSequencer();
+	// MIDI CCs and the sequencer's collection
 	Error setupMIDI();
 	// Restore clip scalars to their baselines, keeping automation nodes, the current automation offset
 	// and interpolation state. Unautomated zero-strength routes absent from the preset are removed, and
@@ -82,6 +88,12 @@ public:
 
 	inline int32_t getExpressionParamSetOffset() { return expressionParamSetOffset; }
 
+	/// How many collections are in use: the main ones, then expression if it exists. Every slot after them is empty,
+	/// but a full array has none after them, so walk the collections to paramCollectionsEnd(), not to an empty slot.
+	[[nodiscard]] int32_t numParamCollections() const { return numParamCollections_; }
+	[[nodiscard]] ParamCollectionSummary* paramCollectionsEnd() { return &summaries[numParamCollections_]; }
+	[[nodiscard]] ParamCollectionSummary const* paramCollectionsEnd() const { return &summaries[numParamCollections_]; }
+
 	ExpressionParamSet* getOrCreateExpressionParamSet(bool forDrum = false); // Will return NULL if can't create
 
 	inline ParamCollectionSummary* getExpressionParamSetSummary() { // Will return one containing NULL if didn't exist
@@ -91,6 +103,10 @@ public:
 	inline ExpressionParamSet* getExpressionParamSet() { // Will return NULL if didn't exist
 		return (ExpressionParamSet*)getExpressionParamSetSummary()->paramCollection;
 	}
+
+	// The sequencer's collection, last of the main ones, or null if there's none
+	ParamCollectionSummary* getSequencerParamSetSummary();
+	SequencerParamSet* getSequencerParamSet();
 
 	inline MIDIParamCollection* getMIDIParamCollection() {
 		if (!summaries[0].paramCollection) {
@@ -135,6 +151,11 @@ public:
 	}
 	int32_t getPatchedValueForRender(int32_t p) { return patchedRenderValues().get(p); }
 	int32_t getUnpatchedValueForRender(int32_t p) { return unpatchedRenderValues().get(p); }
+	/// The sequencer collection's, for a manager that has one: a sound's or a kit's, which have an arp. It's the last
+	/// of their main collections.
+	[[nodiscard]] ParamRenderValues sequencerRenderValues() {
+		return ParamRenderValues(summaries[expressionParamSetOffset - 1]);
+	}
 
 	inline ParamCollectionSummary* getPatchedParamSetSummary() {
 		if (!summaries[1].paramCollection) {
@@ -174,8 +195,20 @@ public:
 	bool resonanceBackwardsCompatibilityProcessed;
 	uint8_t expressionParamSetOffset;
 
-	// This list should be terminated by an object whose values are all zero. Yes, all of them must be zero, because if
-	// we know this, we can check for stuff faster.
+private:
+	Error setupUnpatched(bool withSequencer);
+	// Counts the collections again, after a change to them: the main ones, then expression if it exists
+	void countParamCollections() {
+		numParamCollections_ =
+		    expressionParamSetOffset + (summaries[expressionParamSetOffset].paramCollection != nullptr ? 1 : 0);
+	}
+
+	// numParamCollections(), kept in what would otherwise be padding, so walking the collections reads one byte
+	uint8_t numParamCollections_ = 0;
+
+public:
+	// The main collections, then any expression params. Every slot after them is all zero - pointer and flags - but
+	// there may be none: the main collections can fill all but the last slot, and expression the last.
 	ParamCollectionSummary summaries[PARAM_COLLECTIONS_STORAGE_NUM];
 };
 

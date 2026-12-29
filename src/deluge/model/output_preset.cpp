@@ -208,7 +208,7 @@ PLACE_SDRAM_TEXT void Output::deleteEmptyBackedUpRoutes(Song* song, ModControlla
 PLACE_SDRAM_TEXT void Output::shiftPresetOffsets(Song* song, Kind kind, int32_t id, const int32_t* preset,
                                                  int64_t shift) {
 	auto shift_manager = [&](ParamManager& manager) {
-		for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+		for (auto* summary = manager.summaries; summary != manager.paramCollectionsEnd(); ++summary) {
 			auto* collection = summary->paramCollection;
 			if (collection->getParamKind() == kind) {
 				auto* scalar = collection->getClipValueStorage(id);
@@ -296,7 +296,7 @@ PLACE_SDRAM_TEXT Error Output::rebasePresetParameter(Song* song, ModControllable
 	}
 	// The saved manager keeps the values it saved. Every other clip, note row and backup keeps its
 	// offset and relative curve, so moves with the baseline.
-	for (auto* summary = saved->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = saved->summaries; summary != saved->paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		auto* scalar = collection->getParamKind() == kind ? collection->getClipValueStorage(id) : nullptr;
 		if (scalar != nullptr) {
@@ -338,7 +338,7 @@ bool savedAtZero(PresetSaveValues& saved, const ParamCollection* cables, int32_t
 PLACE_SDRAM_TEXT Error clearUnsavedPatchCables(Output* output, Song* song, ModControllable* owner,
                                                ParamManager* manager, PresetSaveValues& saved) {
 	const ParamCollection* cables = nullptr;
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		if (summary->paramCollection->getParamKind() == Kind::PATCH_CABLE) {
 			cables = summary->paramCollection;
 		}
@@ -450,7 +450,7 @@ PLACE_SDRAM_TEXT Error captureSavedManager(Output* output, Song* song, ModContro
 			return error;
 		}
 	}
-	for (auto* summary = manager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager->summaries; summary != manager->paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		Kind kind = collection->getParamKind();
 		if (kind == Kind::EXPRESSION) {

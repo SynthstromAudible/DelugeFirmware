@@ -515,8 +515,13 @@ public:
 	/// How this render's voices saturate, worked out once a render by render() (with saturationRamp, for SMOOTH)
 	enum class VoiceSaturation : uint8_t { OFF, LEGACY, SMOOTH };
 	VoiceSaturation voiceSaturation = VoiceSaturation::OFF;
-	// Transient CC64 controller state; intentionally not an automatable parameter.
-	bool sustainPedalDown{false};
+	// Transient CC64 controller state; not itself automated: MIDI > Latch > Mode's Record Automation records it as the
+	// latch parameter's automation, which holds notes on beside it (latchAutomationOn).
+	bool sustainPedalDown : 1 {false};
+	/// A synth's latch parameter's automation is on as its clip plays, holding notes on as the pedal does
+	bool latchAutomationOn : 1 {false};
+	/// Whether the pedal or the latch's automation is holding notes on past their note-offs
+	[[nodiscard]] bool sustaining() const { return sustainPedalDown || latchAutomationOn; }
 
 	/// Bit 1 << LFO_ID is set while that LFO is a warble read from an old file and not yet converted
 	uint8_t legacyWarbles{0};

@@ -25,11 +25,13 @@ class RatchetAmount final : public RandomizerNonSoundInteger {
 public:
 	using RandomizerNonSoundInteger::RandomizerNonSoundInteger;
 	void readCurrentValue() override {
-		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->ratchetAmount));
+		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->nonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_RATCHET_AMOUNT)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->ratchetAmount = value;
+		soundEditor.currentArpSettings->setNonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_RATCHET_AMOUNT, static_cast<uint32_t>(value));
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return BAR; }
 };

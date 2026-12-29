@@ -131,6 +131,7 @@ public:
 	bool midiFollowFeedbackFilter;
 	MIDITakeoverMode midiTakeover;
 	bool midiSelectKitRow;
+	MIDILatchMode midiLatchMode;
 	TaskID routine_task_id;
 
 	// shared buffer for formatting sysex messages.

@@ -388,7 +388,7 @@ deleteInstrumentAndGetOut:
 		// paramManager to be created when we read the Kit just now. So, just make one.
 		if (song_firmware_version < FirmwareVersion::official({2, 2, 0, "beta"}) && outputType == OutputType::KIT) {
 			ParamManagerForTimeline paramManager;
-			error = paramManager.setupUnpatched();
+			error = paramManager.setupUnpatchedWithSequencer();
 			if (error != Error::NONE) {
 				goto deleteInstrumentAndGetOut;
 			}
@@ -674,7 +674,7 @@ paramManagerSetupError:
 	// Kit
 	else {
 		if (paramManager) {
-			error = paramManager->setupUnpatched();
+			error = paramManager->setupUnpatchedWithSequencer();
 			if (error != Error::NONE) {
 				goto paramManagerSetupError;
 			}

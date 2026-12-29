@@ -21,6 +21,7 @@
 #include "definitions_cxx.hpp"
 #include "model/note/note_lock_playback.h"
 #include "model/sync.h"
+#include "modulation/params/param.h"
 #include "storage/storage_manager.h"
 #include "util/container/array/ordered_resizeable_array.h"
 #include "util/container/array/resizeable_array.h"
@@ -46,11 +47,69 @@ enum class ArpType : uint8_t {
 	KIT,
 };
 
+/// The arp's automatable parameters but a kit's rate: a sound's sequencer collection's, SEQUENCER_ARP_GATE to
+/// SEQUENCER_SPREAD_VELOCITY
+constexpr int32_t kNumArpParams = deluge::modulation::params::SEQUENCER_ARP_NUM_PARAMS;
+
+/// The arp's automatable parameters as an arpeggiator reads them when it takes a note or renders: a view of their
+/// signed values in the order of the sequencer collection's. A sound's or a kit's are its sequencer collection's render
+/// values (of()), so they're read where they're kept, current for that note or render; a MIDI or CV
+/// arp's are its settings' own (ArpeggiatorSettings::ownParams()). Make one for each note or render, and don't keep it.
+class ArpParams {
+public:
+	/// forKit: the kit's arp, which plays no chords and no octave spread (Midi Follow may still set those parameters)
+	explicit ArpParams(int32_t const* values, bool forKit = false) : values_(values), forKit_(forKit) {}
+	/// A sound's or a kit's, from its parameter manager's render values (brought up to date if stale)
+	static ArpParams of(ParamManager& paramManager, bool forKit = false);
+
+	/// A parameter as the arpeggiator reads it: its value offset to 0 - 2^32-1
+	[[nodiscard]] uint32_t get(int32_t p) const { return static_cast<uint32_t>(values_[p]) + 2147483648u; }
+	[[nodiscard]] uint32_t gateThreshold() const { return get(deluge::modulation::params::SEQUENCER_ARP_GATE); }
+	[[nodiscard]] uint32_t rhythm() const { return get(deluge::modulation::params::SEQUENCER_ARP_RHYTHM); }
+	[[nodiscard]] uint32_t sequenceLength() const {
+		return get(deluge::modulation::params::SEQUENCER_ARP_SEQUENCE_LENGTH);
+	}
+	[[nodiscard]] uint32_t chordPolyphony() const {
+		return forKit_ ? 0 : get(deluge::modulation::params::SEQUENCER_ARP_CHORD_POLYPHONY);
+	}
+	[[nodiscard]] uint32_t ratchetAmount() const {
+		return get(deluge::modulation::params::SEQUENCER_ARP_RATCHET_AMOUNT);
+	}
+	[[nodiscard]] uint32_t noteProbability() const {
+		return get(deluge::modulation::params::SEQUENCER_NOTE_PROBABILITY);
+	}
+	[[nodiscard]] uint32_t bassProbability() const {
+		return get(deluge::modulation::params::SEQUENCER_ARP_BASS_PROBABILITY);
+	}
+	[[nodiscard]] uint32_t swapProbability() const {
+		return get(deluge::modulation::params::SEQUENCER_ARP_SWAP_PROBABILITY);
+	}
+	[[nodiscard]] uint32_t glideProbability() const {
+		return get(deluge::modulation::params::SEQUENCER_ARP_GLIDE_PROBABILITY);
+	}
+	[[nodiscard]] uint32_t reverseProbability() const {
+		return get(deluge::modulation::params::SEQUENCER_REVERSE_PROBABILITY);
+	}
+	[[nodiscard]] uint32_t chordProbability() const {
+		return forKit_ ? 0 : get(deluge::modulation::params::SEQUENCER_ARP_CHORD_PROBABILITY);
+	}
+	[[nodiscard]] uint32_t ratchetProbability() const {
+		return get(deluge::modulation::params::SEQUENCER_ARP_RATCHET_PROBABILITY);
+	}
+	[[nodiscard]] uint32_t spreadVelocity() const { return get(deluge::modulation::params::SEQUENCER_SPREAD_VELOCITY); }
+	[[nodiscard]] uint32_t spreadGate() const { return get(deluge::modulation::params::SEQUENCER_ARP_SPREAD_GATE); }
+	[[nodiscard]] uint32_t spreadOctave() const {
+		return forKit_ ? 0 : get(deluge::modulation::params::SEQUENCER_ARP_SPREAD_OCTAVE);
+	}
+
+private:
+	int32_t const* values_;
+	bool forKit_;
+};
+
 class ArpeggiatorSettings {
 public:
 	ArpeggiatorSettings();
-
-	void updateParamsFromParamManager(ParamManager* param_manager);
 
 	void cloneFrom(ArpeggiatorSettings const* other);
 
@@ -132,23 +191,36 @@ public:
 	// Temporary flags
 	bool flagForceArpRestart{false};
 
-	// Automatable params
+	// Automatable params. Only a MIDI or CV arp keeps them here: a sound's and a kit's are in its parameter manager,
+	// where its arpeggiator reads them (ArpParams::of())
 	int32_t rate{0}; // Default to 25 if not set in XML
-	int32_t gate{0}; // Default to 25 if not set in XML
-	uint32_t rhythm{0};
-	uint32_t sequenceLength{0};
-	uint32_t chordPolyphony{0};
-	uint32_t ratchetAmount{0};
-	uint32_t noteProbability{4294967295u}; // Default to 25 if not set in XML
-	uint32_t bassProbability{0};
-	uint32_t swapProbability{0};
-	uint32_t glideProbability{0};
-	uint32_t reverseProbability{0};
-	uint32_t chordProbability{0};
-	uint32_t ratchetProbability{0};
-	uint32_t spreadVelocity{0};
-	uint32_t spreadGate{0};
-	uint32_t spreadOctave{0};
+	/// A MIDI or CV arp's other parameters, as signed values in the order of a sound's sequencer collection's, so an
+	/// ArpParams reads them as it reads a sound's
+	std::array<int32_t, kNumArpParams> nonAudioParams = defaultNonAudioParams();
+
+	/// A MIDI or CV arp's parameter, as stored: signed
+	[[nodiscard]] int32_t& nonAudioParam(int32_t p) { return nonAudioParams[p]; }
+	/// A MIDI or CV arp's parameter as its menus and files take it: offset to 0 - 2^32-1
+	[[nodiscard]] uint32_t nonAudioParamUnsigned(int32_t p) const {
+		return static_cast<uint32_t>(nonAudioParams[p]) + 2147483648u;
+	}
+	void setNonAudioParamUnsigned(int32_t p, uint32_t value) {
+		nonAudioParam(p) = static_cast<int32_t>(value - 2147483648u);
+	}
+	/// What a MIDI or CV arpeggiator reads
+	[[nodiscard]] ArpParams ownParams() const { return ArpParams(nonAudioParams.data()); }
+	/// The same, or the defaults with no settings
+	static ArpParams ownParamsOf(ArpeggiatorSettings const* settings);
+
+private:
+	static constexpr std::array<int32_t, kNumArpParams> defaultNonAudioParams() {
+		std::array<int32_t, kNumArpParams> values{};
+		values.fill(INT32_MIN); // 0, offset
+		values[0] = 0;          // The gate: 50
+		// Note probability: 4294967295, offset
+		values[deluge::modulation::params::SEQUENCER_NOTE_PROBABILITY] = INT32_MAX;
+		return values;
+	}
 };
 enum class ArpNoteStatus : uint8_t {
 	OFF,
@@ -228,7 +300,7 @@ public:
 		outputMIDIChannelForGlideNoteCurrentlyOnPostArp.fill(0);
 	}
 
-	virtual void noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_t velocity,
+	virtual void noteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams, int32_t noteCode, int32_t velocity,
 	                    ArpReturnInstruction* instruction, int32_t fromMIDIChannel, int16_t const* mpeValues) = 0;
 	virtual void noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp, ArpReturnInstruction* instruction) = 0;
 	/// With the arp switched off, hands back one held note it had been arpeggiating, to be played as a plain note:
@@ -236,11 +308,11 @@ public:
 	virtual bool takeNoteHeldThroughArpOff(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction) {
 		return false;
 	}
-	void render(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, int32_t numSamples,
-	            uint32_t gateThreshold, uint32_t phaseIncrement);
-	int32_t doTickForward(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, uint32_t ClipCurrentPos,
-	                      bool currentlyPlayingReversed);
-	void calculateRandomizerAmounts(ArpeggiatorSettings* settings);
+	void render(ArpeggiatorSettings* settings, ArpParams const& arpParams, ArpReturnInstruction* instruction,
+	            int32_t numSamples, uint32_t gateThreshold, uint32_t phaseIncrement);
+	int32_t doTickForward(ArpeggiatorSettings* settings, ArpParams const& arpParams, ArpReturnInstruction* instruction,
+	                      uint32_t ClipCurrentPos, bool currentlyPlayingReversed);
+	void calculateRandomizerAmounts(ArpeggiatorSettings* settings, ArpParams const& arpParams);
 	virtual bool hasAnyInputNotesActive() = 0;
 	virtual void reset() = 0;
 	virtual ArpType getArpType() = 0;
@@ -265,13 +337,13 @@ protected:
 	void setInitialNoteAndOctave(ArpeggiatorSettings* settings, uint8_t numActiveNotes);
 	void resetBase();
 	void resetRatchet();
-	void executeArpStep(ArpeggiatorSettings* settings, uint8_t numActiveNotes, bool isRatchet,
-	                    uint32_t maxSequenceLength, uint32_t rhythm, bool* shouldCarryOnRhythmNote,
+	void executeArpStep(ArpeggiatorSettings* settings, ArpParams const& arpParams, uint8_t numActiveNotes,
+	                    bool isRatchet, uint32_t maxSequenceLength, uint32_t rhythm, bool* shouldCarryOnRhythmNote,
 	                    bool* shouldPlayNote, bool* shouldPlayBassNote, bool* shouldPlayRandomStep,
 	                    bool* shouldPlayReverseNote, bool* shouldPlayChordNote);
 	void increasePatternIndexes(uint8_t numStepRepeats);
 	void increaseSequenceIndexes(uint32_t maxSequenceLength, uint32_t rhythm);
-	void maybeSetupNewRatchet(ArpeggiatorSettings* settings);
+	void maybeSetupNewRatchet(ArpeggiatorSettings* settings, ArpParams const& arpParams);
 	bool evaluateRhythm(uint32_t rhythm, bool isRatchet);
 	bool evaluateNoteProbability(bool isRatchet);
 	bool evaluateBassProbability(bool isRatchet);
@@ -280,7 +352,8 @@ protected:
 	bool evaluateChordProbability(bool isRatchet);
 	uint32_t calculateSpreadVelocity(uint8_t velocity, int32_t spreadVelocityForCurrentStep);
 	int32_t getOctaveDirection(ArpeggiatorSettings* settings);
-	virtual void switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, bool isRatchet) = 0;
+	virtual void switchNoteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams,
+	                          ArpReturnInstruction* instruction, bool isRatchet) = 0;
 	void switchAnyNoteOff(ArpReturnInstruction* instruction);
 	/// Hands every note the arp has sounding to the instruction's note-offs and forgets them: the glide notes waiting
 	/// for their offs and, if its gate is open, the active note
@@ -359,8 +432,8 @@ class ArpeggiatorForDrum : public ArpeggiatorBase {
 public:
 	~ArpeggiatorForDrum() override = default;
 	ArpeggiatorForDrum();
-	void noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_t velocity, ArpReturnInstruction* instruction,
-	            int32_t fromMIDIChannel, int16_t const* mpeValues) override;
+	void noteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams, int32_t noteCode, int32_t velocity,
+	            ArpReturnInstruction* instruction, int32_t fromMIDIChannel, int16_t const* mpeValues) override;
 	void noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp, ArpReturnInstruction* instruction) override;
 	void reset() override;
 	ArpType getArpType() override { return ArpType::DRUM; }
@@ -369,7 +442,8 @@ public:
 	bool invertReversedFromKitArp{false};
 
 protected:
-	void switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, bool isRatchet) override;
+	void switchNoteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams, ArpReturnInstruction* instruction,
+	                  bool isRatchet) override;
 	bool hasAnyInputNotesActive() override;
 };
 
@@ -381,8 +455,8 @@ public:
 	void reset() override;
 	ArpType getArpType() override { return ArpType::SYNTH; }
 
-	void noteOn(ArpeggiatorSettings* settings, int32_t noteCode, int32_t velocity, ArpReturnInstruction* instruction,
-	            int32_t fromMIDIChannel, int16_t const* mpeValues) override;
+	void noteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams, int32_t noteCode, int32_t velocity,
+	            ArpReturnInstruction* instruction, int32_t fromMIDIChannel, int16_t const* mpeValues) override;
 	void noteOff(ArpeggiatorSettings* settings, int32_t noteCodePreArp, ArpReturnInstruction* instruction) override;
 	bool takeNoteHeldThroughArpOff(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction) override;
 	bool hasAnyInputNotesActive() override;
@@ -396,7 +470,8 @@ public:
 protected:
 	void rearrangePatterntArpNotes(ArpeggiatorSettings* settings);
 	void rebuildNotesByPatternIfStale();
-	void switchNoteOn(ArpeggiatorSettings* settings, ArpReturnInstruction* instruction, bool isRatchet) override;
+	void switchNoteOn(ArpeggiatorSettings* settings, ArpParams const& arpParams, ArpReturnInstruction* instruction,
+	                  bool isRatchet) override;
 	bool anyArpeggiated{false}; ///< Some note in `notes` may be ArpNoteStatus::ARPEGGIATED
 	// notesByPattern is only read by switchNoteOn() in PATTERN note mode, so rearrangePatterntArpNotes() just marks it
 	// stale and switchNoteOn() rebuilds it when it needs it. Rebuilding is one insert per held note, and it used to

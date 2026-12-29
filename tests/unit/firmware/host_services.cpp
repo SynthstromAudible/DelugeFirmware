@@ -63,10 +63,9 @@ public:
 	// Changing a clip's output type removes the working animation it may have shown
 	// (InstrumentClip::changeOutputType()).
 	void removeWorkingAnimation() override {}
-	void displayLoadingAnimationText(char const* /*text*/, bool /*delayed*/, bool /*transparent*/) override {
-		unexpectedDisplay("displayLoadingAnimationText");
-	}
-	void removeLoadingAnimation() override { unexpectedDisplay("removeLoadingAnimation"); }
+	// Loading a preset from the card shows a loading animation while it loads (InstrumentClip::changeOutputType()).
+	void displayLoadingAnimationText(char const* /*text*/, bool /*delayed*/, bool /*transparent*/) override {}
+	void removeLoadingAnimation() override {}
 	bool hasPopup() override { return popup.has_value(); }
 	bool hasPopupOfType(PopupType type) override { return popup == type; }
 	void consoleText(char const* text) override { console = text; }
@@ -112,4 +111,8 @@ std::string& firmware_host::popupTextShown() {
 bool& firmware_host::usbMultitrackSession() {
 	static bool multitrack = false;
 	return multitrack;
+}
+bool& firmware_host::voicesStart() {
+	static bool start = false;
+	return start;
 }

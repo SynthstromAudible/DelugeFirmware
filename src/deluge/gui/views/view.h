@@ -65,6 +65,18 @@ public:
 	void setTimeBaseScaleLedState();
 	void setLedStates();
 
+	// The triplets button's latch of the shown synth's sustain, as the Triplets button community setting can have it
+	/// Whether the triplets button's press or release goes to sustainLatchButtonAction(), not triplets view: it
+	/// latches as it's pressed now, or it's being released from latching.
+	bool tripletsButtonLatches(bool on);
+	/// The triplets button latching the shown synth's sustain, as its sustain pedal (CC 64) does, as sticky shift
+	/// works: a short press latches, or lets go if latched, and a long press latches only while it's held.
+	void sustainLatchButtonAction(bool on);
+	/// Whether the triplets button's LED shows the latch, not triplets view.
+	bool tripletsLEDShowsLatch();
+	/// Shows the latch on the triplets button's LED, if it shows the latch.
+	void setSustainLatchLEDState();
+
 	void clipStatusMidiLearnPadPressed(bool on, Clip* whichLoopable);
 	void noteRowMuteMidiLearnPadPressed(bool on, NoteRow* whichNoteRow);
 	void endMidiLearnPressSession(MidiLearn newThingPressed = MidiLearn::NONE);
@@ -158,6 +170,12 @@ public:
 	bool pendingParamAutomationUpdatesModLevels;
 
 private:
+	// The triplets button's press latching sustain, until its release: when it was pressed, and whether it was latched
+	// before
+	bool sustainLatchPressed_ = false;
+	bool sustainLatchedBeforePress_ = false;
+	uint32_t timeSustainLatchPressed_ = 0;
+
 	static constexpr uint8_t kParamNoticeActive = 1;
 	static constexpr uint8_t kParamNoticeSoundEditor = 2;
 	static constexpr uint8_t kParamNoticeModLevels = 4;

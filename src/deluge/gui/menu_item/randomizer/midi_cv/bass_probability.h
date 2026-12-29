@@ -26,11 +26,13 @@ class BassProbability final : public RandomizerNonSoundInteger {
 public:
 	using RandomizerNonSoundInteger::RandomizerNonSoundInteger;
 	void readCurrentValue() override {
-		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->bassProbability));
+		this->setValue(computeCurrentValueForUnsignedMenuItem(soundEditor.currentArpSettings->nonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_BASS_PROBABILITY)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->bassProbability = value;
+		soundEditor.currentArpSettings->setNonAudioParamUnsigned(
+		    deluge::modulation::params::SEQUENCER_ARP_BASS_PROBABILITY, static_cast<uint32_t>(value));
 	}
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return (soundEditor.editingCVOrMIDIClip() || soundEditor.editingMidiDrumRow())

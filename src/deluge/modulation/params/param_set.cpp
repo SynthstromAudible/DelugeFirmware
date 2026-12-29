@@ -37,6 +37,7 @@
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
+#include "processing/sound/sound_instrument.h"
 #include "storage/flash_storage.h"
 #include "storage/preset_save_values.h"
 #include "storage/storage_manager.h"
@@ -183,7 +184,7 @@ inline void ParamSet::checkWhetherParamHasInterpolationNow(ModelStackWithParamCo
 }
 
 void ParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t posIncrement, bool reversed,
-                                 bool didPingpong, bool mayInterpolate) {
+                                 bool didPingpong, bool mayInterpolate, int32_t paramAtEveryNode) {
 
 	ticksTilNextEvent -= posIncrement;
 
@@ -197,8 +198,8 @@ void ParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int3
 		AutoParam* param = &params[p];
 		ModelStackWithAutoParam* modelStackWithAutoParam = modelStack->addAutoParam(p, param);
 		ParameterPlaybackScope scope(param->data(), resolvedSlot(p));
-		int32_t ticksTilNextEventThisParam =
-		    param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong, mayInterpolate);
+		int32_t ticksTilNextEventThisParam = param->processCurrentPos(modelStackWithAutoParam, reversed, didPingpong,
+		                                                              mayInterpolate, p == paramAtEveryNode);
 		ticksTilNextEvent = std::min(ticksTilNextEvent, ticksTilNextEventThisParam);
 
 		checkWhetherParamHasInterpolationNow(modelStack, p);
@@ -514,35 +515,21 @@ void ParamSet::notifyPingpongOccurred(ModelStackWithParamCollection* modelStack)
 
 // UnpatchedParamSet --------------------------------------------------------------------------------------------
 
-UnpatchedParamSet::UnpatchedParamSet(ParamCollectionSummary* summary, int32_t* separate_resolved)
-    : ParamSet(static_cast<int32_t>(sizeof(UnpatchedParamSet) + (separate_resolved != nullptr ? 0 : kResolvedBytes)),
-               summary),
-      resolved_(separate_resolved), owns_resolved_(separate_resolved != nullptr) {
-	if (!owns_resolved_) {
-		resolved_ = followingResolved();
-	}
-	std::fill_n(resolved_, params_.size(), 0);
+UnpatchedParamSet::UnpatchedParamSet(ParamCollectionSummary* summary)
+    : ParamSet(static_cast<int32_t>(sizeof(UnpatchedParamSet) + kResolvedBytes), summary) {
+	std::fill_n(followingResolved(), params_.size(), 0);
 	params = params_.data();
-	setValueStorage(clipValues_.data(), resolved_);
+	setValueStorage(clipValues_.data(), followingResolved());
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
 }
 
-UnpatchedParamSet::~UnpatchedParamSet() {
-	if (owns_resolved_) {
-		delugeDealloc(resolved_);
-	}
-}
-
 // An overdub's clone calls this at a loop point, so it stays in internal RAM.
 void UnpatchedParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
-	// A clone sharing a block has its values after it, copied with it. One owning them was given its own block.
-	if (!owns_resolved_) {
-		resolved_ = followingResolved();
-	}
+	// Its values are after it, copied with it.
 	params = params_.data();
-	setValueStorage(clipValues_.data(), resolved_);
+	setValueStorage(clipValues_.data(), followingResolved());
 	numParams_ = static_cast<int32_t>(params_.size());
 	topUintToRepParams = (numParams_ - 1) >> 5;
 	bindAutomationValues();
@@ -609,6 +596,108 @@ int32_t UnpatchedParamSet::knobPosToParamValue(int32_t knobPos, ModelStackWithAu
 
 bool UnpatchedParamSet::shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) {
 	return (modelStack->paramId != params::UNPATCHED_TEMPO);
+}
+
+// SequencerParamSet ------------------------------------------------------------------------------------------
+
+SequencerParamSet::SequencerParamSet(ParamCollectionSummary* summary, int32_t numParams, void* separate_clip_values)
+    : ParamSet(static_cast<int32_t>(separate_clip_values != nullptr ? bytesWithoutClipValuesFor(numParams)
+                                                                    : bytesFor(numParams)),
+               summary),
+      owns_clip_values_(separate_clip_values != nullptr) {
+	numParams_ = numParams;
+	char* self = reinterpret_cast<char*>(this); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+	auto* clipValues = owns_clip_values_ ? static_cast<ClipParamValue*>(separate_clip_values) : followingClipValues();
+	for (int32_t p = 0; p < numParams; p++) {
+		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+		new (self + paramsOffset() + sizeof(AutoParam) * p) AutoParam();
+		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
+		new (&clipValues[p]) ClipParamValue();
+	}
+	bindStorage(clipValues);
+	std::fill_n(renderValues(), numParams, 0);
+}
+
+SequencerParamSet::~SequencerParamSet() {
+	for (int32_t p = 0; p < numParams_; p++) {
+		params[p].~AutoParam();
+	}
+	if (owns_clip_values_) {
+		delugeDealloc(getClipValueStorage(0));
+	}
+}
+
+ClipParamValue* SequencerParamSet::followingClipValues() {
+	// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
+	return reinterpret_cast<ClipParamValue*>(reinterpret_cast<char*>(this) + clipValuesOffset(numParams_));
+}
+
+void SequencerParamSet::bindStorage(ClipParamValue* clipValues) {
+	char* self = reinterpret_cast<char*>(this); // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+	// NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+	params = reinterpret_cast<AutoParam*>(self + paramsOffset());
+	setValueStorage(clipValues, reinterpret_cast<int32_t*>(self + renderValuesOffset(numParams_)));
+	// NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
+	topUintToRepParams = numParams_ > 0 ? (numParams_ - 1) >> 5 : 0;
+	bindAutomationValues();
+}
+
+void SequencerParamSet::processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped,
+                                          bool reversed, bool didPingpong, bool mayInterpolate) {
+	// The latch is a switch: its hold changes at the node where the pedal moved as it was recorded, though recording
+	// left it a ramp
+	ParamSet::processCurrentPos(modelStack, ticksSkipped, reversed, didPingpong, mayInterpolate,
+	                            params::SEQUENCER_LATCH);
+}
+
+void SequencerParamSet::notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue,
+                                                 int32_t newValue, bool automationChanged, bool automatedBefore,
+                                                 bool automatedNow) {
+	ParamSet::notifyParamValueModified(modelStack, oldValue, newValue, automationChanged, automatedBefore,
+	                                   automatedNow);
+	if (modelStack->paramId != params::SEQUENCER_LATCH) {
+		return;
+	}
+	SoundInstrument* synth = latchsSynth(modelStack);
+	auto* clip = static_cast<Clip*>(modelStack->getTimelineCounterAllowNull());
+	if (synth == nullptr || !clip->isActiveOnOutput()) {
+		return;
+	}
+	// Its automation holds notes on only as its clip plays: not as values are taken with playback stopped, as the
+	// clip view takes a held step's
+	synth->setLatchAutomationOn(automatedNow && newValue >= 0 && playbackHandler.isEitherClockActive()
+	                                && clip->isPlayingAutomationNow(),
+	                            modelStack);
+}
+
+void SequencerParamSet::playbackHasEnded(ModelStackWithParamCollection* modelStack) {
+	ParamSet::playbackHasEnded(modelStack);
+	// The clip may no longer be its synth's active one: its hold ends anyway
+	if (SoundInstrument* synth = latchsSynth(modelStack)) {
+		synth->setLatchAutomationOn(false, modelStack);
+	}
+}
+
+SoundInstrument* SequencerParamSet::latchsSynth(ModelStackWithThreeMainThings const* modelStack) {
+	if (!modelStack->timelineCounterIsSet()) {
+		return nullptr;
+	}
+	Output* output = static_cast<Clip*>(modelStack->getTimelineCounter())->output;
+	return output->type == OutputType::SYNTH ? static_cast<SoundInstrument*>(output) : nullptr;
+}
+
+// A clone, copied from the set it's cloned from, still points at that set's clip values: it takes a copy of them.
+void SequencerParamSet::adoptSeparateStorage(void* storage) {
+	memcpy(storage, getClipValueStorage(0), clipValuesBytesFor(numParams_));
+	setValueStorage(static_cast<ClipParamValue*>(storage), renderValues());
+}
+
+// An overdub's clone calls this at a loop point, so it stays in internal RAM.
+void SequencerParamSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) {
+	// A clone sharing a block has its clip values after it, copied with it. One owning them was given a copy of its
+	// own.
+	bindStorage(owns_clip_values_ ? getClipValueStorage(0) : followingClipValues());
+	ParamSet::beenCloned(copyAutomation, reverseDirectionWithLength);
 }
 
 // PatchedParamSet --------------------------------------------------------------------------------------------

@@ -2789,7 +2789,7 @@ createNewParamManager:
 
 		else if (!strcmp(tagName, "kitParams")) {
 			outputTypeWhileLoading = OutputType::KIT;
-			error = paramManager.setupUnpatched();
+			error = paramManager.setupUnpatchedWithSequencer();
 			if (error != Error::NONE) {
 				goto someError;
 			}
@@ -2947,7 +2947,7 @@ doReadBendRange:
 					// in 1.0?). Just create one now.
 					if (!instrumentWasLoadedByReferenceFromClip && output->type == OutputType::KIT) {
 
-						error = paramManager.setupUnpatched();
+						error = paramManager.setupUnpatchedWithSequencer();
 						if (error != Error::NONE) {
 							goto someError;
 						}
@@ -3500,10 +3500,11 @@ bool InstrumentClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ParamCollectionSummary* summary = paramManager.summaries;
+		ParamCollectionSummary* const summariesEnd = paramManager.paramCollectionsEnd();
 
 		int32_t i = 0;
 
-		while (summary->paramCollection) {
+		while (summary != summariesEnd) {
 
 			ModelStackWithParamCollection* modelStackWithParamCollection =
 			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);
@@ -4485,6 +4486,11 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 
 	NoteRow* noteRow = modelStack->getNoteRow();
 
+	// Struck again while a synth's sustain pedal holds the note recorded on this row before, that note ends here
+	if (output->type == OutputType::SYNTH) [[likely]] {
+		static_cast<SoundInstrument*>(output)->recordHeldBackNoteOff(modelStack);
+	}
+
 	// Rounded position in sequencer ticks of the note-on event.
 	int32_t quantizedPos = 0;
 
@@ -4751,7 +4757,15 @@ doHomogenize:
 }
 
 void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t velocity) {
+	// A synth's sustain pedal holds the note on past its pad's release, so the note ends as the pedal is released
+	if (output->type == OutputType::SYNTH
+	    && static_cast<SoundInstrument*>(output)->holdBackRecordedNoteOff(modelStack->getNoteRow()->y, velocity)) {
+		return;
+	}
+	recordNoteOffNow(modelStack, velocity);
+}
 
+void InstrumentClip::recordNoteOffNow(ModelStackWithNoteRow* modelStack, int32_t velocity) {
 	if (!allowNoteTails(modelStack)) {
 		return;
 	}

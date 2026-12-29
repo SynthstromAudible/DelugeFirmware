@@ -19,12 +19,15 @@
 #include "definitions_cxx.hpp"
 #include "dsp/stereo_sample.h"
 #include "gui/views/view.h"
+#include "io/midi/midi_engine.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "model/voice/voice.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -33,6 +36,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
 #include "util/misc.h"
+#include <limits>
 
 namespace params = deluge::modulation::params;
 
@@ -87,11 +91,14 @@ Error SoundInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip
 
 void SoundInstrument::cutAllSound() {
 	sustainPedalDown = false;
+	latchAutomationOn = false;
+	heldBackNoteOffs_.clear();
 	Sound::killAllVoices();
 }
 
 // The input MIDI handler is already called by MelodicInstrument only for matching channels.
-// Do not write an AutoParam here: CC64 only changes the runtime pedal state.
+// CC 64 changes the pedal's state. Only at MIDI > Latch > Mode's Record Automation, while automation records, is it
+// also recorded as the latch parameter's automation.
 void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
                                                      ModelStackWithTimelineCounter* modelStack) {
 	if (cc != 64) {
@@ -103,20 +110,96 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 		return;
 	}
 	sustainPedalDown = down;
-	if (down || !modelStack || !modelStack->song) {
+	view.setSustainLatchLEDState(); // The triplets button's LED can show the pedal as its latch
+	if (midiEngine.midiLatchMode == MIDILatchMode::RECORD_AUTOMATION) {
+		recordLatch(modelStack, down);
+	}
+	if (down) {
 		return;
+	}
+
+	// The notes being recorded which the pedal held on past their keys' release end now, if still recording
+	if (!heldBackNoteOffs_.empty()) {
+		if (modelStack && modelStack->song) {
+			const bool shouldRecordNotes =
+			    playbackHandler.shouldRecordNotesNow() && modelStack->song->isOutputActiveInArrangement(this);
+			for (auto [note, info] : heldBackNoteOffs_) {
+				recordNoteOffIntoActiveClip(modelStack, note, info.velocity, shouldRecordNotes);
+			}
+		}
+		heldBackNoteOffs_.clear();
+	}
+
+	if (!modelStack || !modelStack->song || latchAutomationOn) {
+		return; // The latch's automation still holds the notes on
 	}
 
 	ParamManager* paramManager = getParamManager(modelStack->song);
 	if (!paramManager) {
 		return;
 	}
-	auto* soundStack = modelStack->addOtherTwoThingsButNoNoteRow(this, paramManager)->addSoundFlags();
+	releaseSustainedVoices(modelStack->addOtherTwoThingsButNoNoteRow(this, paramManager));
+}
+
+void SoundInstrument::setLatchAutomationOn(bool on, ModelStackWithThreeMainThings const* modelStack) {
+	if (latchAutomationOn == on) {
+		return;
+	}
+	latchAutomationOn = on;
+	if (!sustaining()) {
+		releaseSustainedVoices(modelStack);
+	}
+}
+
+void SoundInstrument::releaseSustainedVoices(ModelStackWithThreeMainThings const* modelStack) {
+	// Sound flags go where a deeper stack keeps its parameter: they're added to a copy
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	copyModelStack(modelStackMemory, modelStack, sizeof(ModelStackWithThreeMainThings));
+	auto* soundStack = reinterpret_cast<ModelStackWithThreeMainThings*>(modelStackMemory)->addSoundFlags();
 	for (const auto& voice : voices()) {
 		if (voice->sustainDeferredNoteOff) {
 			voice->noteOff(soundStack); // Normal envelope release, not a forced voice kill
 		}
 	}
+}
+
+void SoundInstrument::recordLatch(ModelStackWithTimelineCounter* modelStack, bool down) {
+	if (!modelStack || !modelStack->song || !modelStack->timelineCounterIsSet()
+	    || !ParamCollection::recordsAutomation(modelStack->getTimelineCounter())) {
+		return; // Left alone, so a song isn't saved with the pedal as it happened to be
+	}
+	modelStack->getTimelineCounter()->possiblyCloneForArrangementRecording(modelStack);
+	ParamManager* paramManager = getParamManager(modelStack->song);
+	if (!paramManager) {
+		return;
+	}
+	ModelStackWithAutoParam* withLatch = modelStack->addOtherTwoThingsButNoNoteRow(this, paramManager)
+	                                         ->getSequencerAutoParamFromId(params::SEQUENCER_LATCH);
+	if (withLatch->autoParam) {
+		withLatch->autoParam->setValueForLiveInput(
+		    down ? std::numeric_limits<int32_t>::max() : std::numeric_limits<int32_t>::min(), withLatch);
+	}
+}
+
+bool SoundInstrument::holdBackRecordedNoteOff(int32_t note, int32_t velocity) {
+	// Only MIDI > Latch > Mode's Hold Note Off has the sustain hold recorded notes on. Record Automation records the
+	// pedal as the latch parameter's automation instead, which holds the notes on as it plays (setLatchAutomationOn()).
+	if (!sustainPedalDown || midiEngine.midiLatchMode != MIDILatchMode::HOLD_NOTE_OFF) {
+		return false;
+	}
+	heldBackNoteOffs_[static_cast<int16_t>(note)] = {.velocity = static_cast<uint8_t>(velocity)};
+	return true;
+}
+
+void SoundInstrument::recordHeldBackNoteOff(ModelStackWithNoteRow* modelStack) {
+	auto held = heldBackNoteOffs_.find(static_cast<int16_t>(modelStack->getNoteRow()->y));
+	if (held == heldBackNoteOffs_.end()) {
+		return;
+	}
+	const int32_t velocity = held->second.velocity;
+	heldBackNoteOffs_.erase(held);
+	// The pedal is still down, so not through recordNoteOff(), which would hold it back again
+	static_cast<InstrumentClip*>(modelStack->getTimelineCounter())->recordNoteOffNow(modelStack, velocity);
 }
 
 void SoundInstrument::renderOutput(ModelStack* modelStack, std::span<StereoSample> output, int32_t* reverbBuffer,
@@ -193,7 +276,7 @@ yesTickParamManagerForClip:
 
 			// No time to call the proper function and do error checking, sorry.
 			ParamCollectionSummary* expressionParamsSummary =
-			    &modelStackWithThreeMainThings->paramManager->summaries[3];
+			    modelStackWithThreeMainThings->paramManager->getExpressionParamSetSummary();
 			if constexpr (kNumExpressionDimensions > 32) {
 				if (expressionParamsSummary->whichParamsAreInterpolating[0]
 				    || expressionParamsSummary->whichParamsAreInterpolating[1]) {
@@ -450,12 +533,12 @@ int32_t SoundInstrument::doTickForwardForArp(ModelStack* modelStack, int32_t cur
 	        ->addOtherTwoThingsButNoNoteRow(this, getParamManager(modelStack->song));
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-	arpSettings->updateParamsFromParamManager(modelStackWithThreeMainThings->paramManager);
 
 	ArpReturnInstruction instruction;
 
 	int32_t ticksTilNextArpEvent =
-	    arpeggiator.doTickForward(arpSettings, &instruction, currentPos, activeClip->currentlyPlayingReversed);
+	    arpeggiator.doTickForward(arpSettings, ArpParams::of(*modelStackWithThreeMainThings->paramManager),
+	                              &instruction, currentPos, activeClip->currentlyPlayingReversed);
 
 	ModelStackWithSoundFlags* modelStackWithSoundFlags = modelStackWithThreeMainThings->addSoundFlags();
 

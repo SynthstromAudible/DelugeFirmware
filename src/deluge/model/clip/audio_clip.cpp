@@ -1152,6 +1152,9 @@ void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 	if (lastSelectedParamID != params::kNoParamID) {
 		writer.writeAttribute("lastSelectedParamID", lastSelectedParamID);
 		writer.writeAttribute("lastSelectedParamKind", util::to_underlying(lastSelectedParamKind));
+		if (char const* name = params::selectionNameForFile(lastSelectedParamKind, lastSelectedParamID)) {
+			writer.writeAttribute("lastSelectedParamName", name);
+		}
 		writer.writeAttribute("lastSelectedParamShortcutX", lastSelectedParamShortcutX);
 		writer.writeAttribute("lastSelectedParamShortcutY", lastSelectedParamShortcutY);
 		writer.writeAttribute("lastSelectedParamArrayPosition", lastSelectedParamArrayPosition);
@@ -1173,6 +1176,9 @@ void AudioClip::writeDataToFile(Serializer& writer, Song* song) {
 Error AudioClip::readFromFile(Deserializer& reader, Song* song) {
 
 	Error error;
+	// The automation selection's param by name (params::selectionFromFile()), and whether the file had one
+	String lastSelectedParamName;
+	bool lastSelectedParamNamed = false;
 
 	if (false) {
 ramError:
@@ -1261,6 +1267,10 @@ someError:
 			lastSelectedParamKind = static_cast<params::Kind>(reader.readTagOrAttributeValueInt());
 		}
 
+		else if (!strcmp(tagName, "lastSelectedParamName")) {
+			lastSelectedParamNamed = lastSelectedParamName.set(reader.readTagOrAttributeValue()) == Error::NONE;
+		}
+
 		else if (!strcmp(tagName, "lastSelectedParamShortcutX")) {
 			lastSelectedParamShortcutX = reader.readTagOrAttributeValueInt();
 		}
@@ -1279,6 +1289,10 @@ someError:
 
 		reader.exitTag();
 	}
+
+	// Numbered as now, whatever firmware saved it
+	lastSelectedParamID = params::selectionFromFile(lastSelectedParamKind, lastSelectedParamID,
+	                                                lastSelectedParamNamed ? lastSelectedParamName.get() : nullptr);
 
 	return Error::NONE;
 }
@@ -1424,10 +1438,11 @@ bool AudioClip::shiftHorizontally(ModelStackWithTimelineCounter* modelStack, int
 
 	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
 		ParamCollectionSummary* summary = paramManager.summaries;
+		ParamCollectionSummary* const summariesEnd = paramManager.paramCollectionsEnd();
 
 		int32_t i = 0;
 
-		while (summary->paramCollection) {
+		while (summary != summariesEnd) {
 
 			ModelStackWithParamCollection* modelStackWithParamCollection =
 			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);

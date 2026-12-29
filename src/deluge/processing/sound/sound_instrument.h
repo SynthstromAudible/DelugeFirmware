@@ -86,4 +86,28 @@ public:
 	const char* getName() override { return name.get(); }
 
 	ArpeggiatorSettings defaultArpSettings;
+
+	/// For a pad or key released while a note is recorded on its row (InstrumentClip::recordNoteOff()): whether its
+	/// note-off is to wait, as the sustain pedal is holding the note on and MIDI > Latch > Mode is Hold Note Off. It's
+	/// recorded as the pedal is released (ccReceivedFromInputMIDIChannel()), or as the note is struck again
+	/// (recordHeldBackNoteOff()).
+	bool holdBackRecordedNoteOff(int32_t note, int32_t velocity);
+	/// For the synth's latch parameter as its active clip plays: whether its automation is on, holding notes on as the
+	/// pedal does. Turned off, with the pedal up, it releases the notes held on.
+	void setLatchAutomationOn(bool on, ModelStackWithThreeMainThings const* modelStack);
+	/// For a note being recorded on modelStack's row (InstrumentClip::recordNoteOn()): records the note-off the pedal
+	/// was holding back for the row's note before, if there is one, as striking the note again ends the note it held.
+	void recordHeldBackNoteOff(ModelStackWithNoteRow* modelStack);
+
+private:
+	/// The notes being recorded whose keys were released with the sustain pedal down, and their release velocities:
+	/// they end as the pedal is released (ccReceivedFromInputMIDIChannel()), or as their key is struck again. The map
+	/// is the type of earlyNotes's, so it shares that's code.
+	deluge::fast_map<int16_t, EarlyNoteInfo> heldBackNoteOffs_;
+
+	/// At MIDI > Latch > Mode's Record Automation, records the pedal's move as the latch parameter's automation, if
+	/// automation records.
+	void recordLatch(ModelStackWithTimelineCounter* modelStack, bool down);
+	/// Releases the voices the pedal or the latch's automation held on past their note-offs
+	void releaseSustainedVoices(ModelStackWithThreeMainThings const* modelStack);
 };

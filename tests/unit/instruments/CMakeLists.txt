@@ -4,6 +4,9 @@
 add_executable(InstrumentTests
   RunAllTests.cpp
   arp_freeze_tests.cpp
+  arp_param_tests.cpp
+  sound_editor_setup_tests.cpp
+  midi_follow_tests.cpp
   arp_note_off_tests.cpp
   arranger_view_tests.cpp
   automation_editor.cpp
@@ -15,13 +18,18 @@ add_executable(InstrumentTests
   note_recording_tests.cpp
   patcher_tests.cpp
   oled_popup_tests.cpp
+  param_contents.cpp
   song_files.cpp
   song_round_trip_tests.cpp
   sound_render_tests.cpp
+  sustain_pedal_tests.cpp
+  triplets_button_tests.cpp
   voice_note_off_tests.cpp
   warper_controls_tests.cpp
   warble_load_tests.cpp
-  odd_meter_grid_tests.cpp)
+  odd_meter_grid_tests.cpp
+  param_collection_tests.cpp
+  preset_file_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(InstrumentTests PRIVATE FirmwareHost)
 # The values the value tests check against, recorded from the firmware (recording.h). Re-record a deliberate change by

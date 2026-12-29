@@ -132,21 +132,25 @@ PLACE_SDRAM_TEXT void ModControllableAudio::initParams(ParamManager* paramManage
 	unpatchedParams->params[params::UNPATCHED_BASS_FREQ].setCurrentValueBasicForSetup(0);
 	unpatchedParams->params[params::UNPATCHED_TREBLE_FREQ].setCurrentValueBasicForSetup(0);
 
-	unpatchedParams->params[params::UNPATCHED_ARP_GATE].setCurrentValueBasicForSetup(0);
-	unpatchedParams->params[params::UNPATCHED_NOTE_PROBABILITY].setCurrentValueBasicForSetup(2147483647);
-	unpatchedParams->params[params::UNPATCHED_ARP_BASS_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_SWAP_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_GLIDE_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_REVERSE_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_CHORD_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_RATCHET_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_RATCHET_AMOUNT].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_SEQUENCE_LENGTH].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_CHORD_POLYPHONY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_RHYTHM].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_SPREAD_VELOCITY].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_SPREAD_GATE].setCurrentValueBasicForSetup(-2147483648);
-	unpatchedParams->params[params::UNPATCHED_ARP_SPREAD_OCTAVE].setCurrentValueBasicForSetup(-2147483648);
+	// The arpeggiator's and the latch, in its owner's sequencer collection: an audio clip has none
+	if (SequencerParamSet* sequencerParams = paramManager->getSequencerParamSet()) {
+		sequencerParams->params[params::SEQUENCER_ARP_GATE].setCurrentValueBasicForSetup(0);
+		sequencerParams->params[params::SEQUENCER_NOTE_PROBABILITY].setCurrentValueBasicForSetup(2147483647);
+		sequencerParams->params[params::SEQUENCER_ARP_BASS_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_SWAP_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_GLIDE_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_REVERSE_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_CHORD_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_RATCHET_PROBABILITY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_RATCHET_AMOUNT].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_SEQUENCE_LENGTH].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_CHORD_POLYPHONY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_RHYTHM].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_SPREAD_VELOCITY].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_SPREAD_GATE].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_ARP_SPREAD_OCTAVE].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_LATCH].setCurrentValueBasicForSetup(-2147483648);
+	}
 
 	Stutterer::initParams(paramManager);
 
@@ -761,65 +765,81 @@ void ModControllableAudio::writeParamAttributesToFile(Serializer& writer, ParamM
 	unpatchedParams->writeParamAsAttribute(writer, "saturation", params::UNPATCHED_SATURATION, writeAutomation, false,
 	                                       valuesForOverride);
 
-	unpatchedParams->writeParamAsAttribute(writer, "arpeggiatorGate", params::UNPATCHED_ARP_GATE, writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "noteProbability", params::UNPATCHED_NOTE_PROBABILITY,
+	// The arpeggiator's, in the sequencer collection: an audio clip has none
+	SequencerParamSet* sequencerParams = paramManager->getSequencerParamSet();
+	if (sequencerParams == nullptr) {
+		return;
+	}
+	sequencerParams->writeParamAsAttribute(writer, "arpeggiatorGate", params::SEQUENCER_ARP_GATE, writeAutomation);
+	sequencerParams->writeParamAsAttribute(writer, "noteProbability", params::SEQUENCER_NOTE_PROBABILITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "bassProbability", params::UNPATCHED_ARP_BASS_PROBABILITY,
+	sequencerParams->writeParamAsAttribute(writer, "bassProbability", params::SEQUENCER_ARP_BASS_PROBABILITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "swapProbability", params::UNPATCHED_ARP_SWAP_PROBABILITY,
+	sequencerParams->writeParamAsAttribute(writer, "swapProbability", params::SEQUENCER_ARP_SWAP_PROBABILITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "glideProbability", params::UNPATCHED_ARP_GLIDE_PROBABILITY,
+	sequencerParams->writeParamAsAttribute(writer, "glideProbability", params::SEQUENCER_ARP_GLIDE_PROBABILITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "reverseProbability", params::UNPATCHED_REVERSE_PROBABILITY,
+	sequencerParams->writeParamAsAttribute(writer, "reverseProbability", params::SEQUENCER_REVERSE_PROBABILITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "chordProbability", params::UNPATCHED_ARP_CHORD_PROBABILITY,
+	sequencerParams->writeParamAsAttribute(writer, "chordProbability", params::SEQUENCER_ARP_CHORD_PROBABILITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "ratchetProbability", params::UNPATCHED_ARP_RATCHET_PROBABILITY,
+	sequencerParams->writeParamAsAttribute(writer, "ratchetProbability", params::SEQUENCER_ARP_RATCHET_PROBABILITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "ratchetAmount", params::UNPATCHED_ARP_RATCHET_AMOUNT,
+	sequencerParams->writeParamAsAttribute(writer, "ratchetAmount", params::SEQUENCER_ARP_RATCHET_AMOUNT,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "sequenceLength", params::UNPATCHED_ARP_SEQUENCE_LENGTH,
+	sequencerParams->writeParamAsAttribute(writer, "sequenceLength", params::SEQUENCER_ARP_SEQUENCE_LENGTH,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "chordPolyphony", params::UNPATCHED_ARP_CHORD_POLYPHONY,
+	sequencerParams->writeParamAsAttribute(writer, "chordPolyphony", params::SEQUENCER_ARP_CHORD_POLYPHONY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "rhythm", params::UNPATCHED_ARP_RHYTHM, writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "spreadVelocity", params::UNPATCHED_SPREAD_VELOCITY,
+	sequencerParams->writeParamAsAttribute(writer, "rhythm", params::SEQUENCER_ARP_RHYTHM, writeAutomation);
+	sequencerParams->writeParamAsAttribute(writer, "spreadVelocity", params::SEQUENCER_SPREAD_VELOCITY,
 	                                       writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "spreadGate", params::UNPATCHED_ARP_SPREAD_GATE, writeAutomation);
-	unpatchedParams->writeParamAsAttribute(writer, "spreadOctave", params::UNPATCHED_ARP_SPREAD_OCTAVE,
+	sequencerParams->writeParamAsAttribute(writer, "spreadGate", params::SEQUENCER_ARP_SPREAD_GATE, writeAutomation);
+	sequencerParams->writeParamAsAttribute(writer, "spreadOctave", params::SEQUENCER_ARP_SPREAD_OCTAVE,
 	                                       writeAutomation);
 }
 
-// A song holds a fixed collection's parameters in one tag, keyed by name. Each one's string holds its whole state.
+namespace {
+// Writes a set's parameters into the tag open, each keyed by name, its string holding its whole state.
+void writeLayeredParams(Serializer& writer, ParamSet* set, params::Kind kind, params::ParamType first) {
+	for (int32_t p = 0; p < set->getNumParams(); ++p) {
+		char const* name = params::paramKeyForFile(kind, first + p);
+		if (strcmp(name, "none") == 0) {
+			continue;
+		}
+		// Copy each parameter just before writing it: writing can run playback and MIDI input, which may change it.
+		AutoParamSnapshot copy;
+		if (!copy.take(set->params[p], set->getClipValueStorage(p))) {
+			// The copy then has no curve. Fail the save.
+			writer.reportError(Error::INSUFFICIENT_RAM);
+		}
+		writer.insertCommaIfNeeded();
+		writer.write("\n");
+		writer.printIndents();
+		writer.writeTagNameAndSeperator(name);
+		writer.write("\"");
+		copy.param().writeLayeredToFile(writer);
+		writer.write("\"");
+	}
+}
+} // namespace
+
+// A song holds a fixed collection's parameters in one tag, keyed by name. Each one's string holds its whole state. The
+// sequencer collection's go in the unpatched tag, as they once were unpatched parameters.
 void ModControllableAudio::writeLayeredParamTags(Serializer& writer, ParamManager* paramManager) {
-	for (auto* summary = paramManager->summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = paramManager->summaries; summary != paramManager->paramCollectionsEnd(); ++summary) {
 		auto kind = summary->paramCollection->getParamKind();
 		bool patched = kind == params::Kind::PATCHED;
 		if (!patched && kind != params::Kind::UNPATCHED_SOUND && kind != params::Kind::UNPATCHED_GLOBAL) {
 			continue;
 		}
-		auto* set = static_cast<ParamSet*>(summary->paramCollection);
-		params::ParamType first = patched ? 0 : params::UNPATCHED_START;
 		writer.writeOpeningTagBeginning(patched ? "layeredPatchedParams" : "layeredUnpatchedParams");
-		for (int32_t p = 0; p < set->getNumParams(); ++p) {
-			char const* name = params::paramKeyForFile(kind, first + p);
-			if (strcmp(name, "none") == 0) {
-				continue;
+		writeLayeredParams(writer, static_cast<ParamSet*>(summary->paramCollection), kind,
+		                   patched ? 0 : params::UNPATCHED_START);
+		if (!patched) {
+			if (SequencerParamSet* sequencer = paramManager->getSequencerParamSet()) {
+				writeLayeredParams(writer, sequencer, params::Kind::SEQUENCER, params::SEQUENCER_START);
 			}
-			// Copy each parameter just before writing it: writing can run playback and MIDI input, which may change
-			// it.
-			AutoParamSnapshot copy;
-			if (!copy.take(set->params[p], set->getClipValueStorage(p))) {
-				// The copy then has no curve. Fail the save.
-				writer.reportError(Error::INSUFFICIENT_RAM);
-			}
-			writer.insertCommaIfNeeded();
-			writer.write("\n");
-			writer.printIndents();
-			writer.writeTagNameAndSeperator(name);
-			writer.write("\"");
-			copy.param().writeLayeredToFile(writer);
-			writer.write("\"");
 		}
 		writer.closeTag();
 	}
@@ -838,6 +858,19 @@ bool ModControllableAudio::readLayeredParamTag(Deserializer& reader, char const*
 		    paramManager->getExpressionParamSetOffset() >= 3 ? paramManager->getPatchedParamSetSummary() : nullptr;
 	}
 	auto* set = (summary != nullptr) ? static_cast<ParamSet*>(summary->paramCollection) : nullptr;
+	// The unpatched tag also holds the sequencer collection's, which were unpatched parameters once.
+	ParamCollectionSummary* sequencer_summary = patched ? nullptr : paramManager->getSequencerParamSetSummary();
+	auto readSequencerParam = [&](char const* name, Deserializer& value) {
+		if (sequencer_summary == nullptr || !value.valueIsString()) {
+			return;
+		}
+		auto* sequencer = static_cast<ParamSet*>(sequencer_summary->paramCollection);
+		params::ParamType id = params::fileKeyToParam(params::Kind::SEQUENCER, name);
+		int32_t p = id - params::SEQUENCER_START;
+		if (id != util::to_underlying(params::GLOBAL_NONE) && p < sequencer->getNumParams()) {
+			sequencer->readLayeredParam(value, sequencer_summary, p, readAutomationUpToPos);
+		}
+	};
 	readNamedParameterObject(reader, patched ? "layeredPatchedParams" : "layeredUnpatchedParams",
 	                         [&](char const* name, Deserializer& value) {
 		                         if (set == nullptr) {
@@ -860,6 +893,9 @@ bool ModControllableAudio::readLayeredParamTag(Deserializer& reader, char const*
 		                         if (id != util::to_underlying(params::GLOBAL_NONE) && p >= 0 && p < set->getNumParams()
 		                             && value.valueIsString()) {
 			                         set->readLayeredParam(value, summary, p, readAutomationUpToPos);
+		                         }
+		                         else if (id == util::to_underlying(params::GLOBAL_NONE)) {
+			                         readSequencerParam(name, value);
 		                         }
 	                         });
 	return true;
@@ -889,6 +925,14 @@ bool ModControllableAudio::readParamTagFromFile(Deserializer& reader, char const
                                                 ParamManagerForTimeline* paramManager, int32_t readAutomationUpToPos) {
 	ParamCollectionSummary* unpatchedParamsSummary = paramManager->getUnpatchedParamSetSummary();
 	UnpatchedParamSet* unpatchedParams = (UnpatchedParamSet*)unpatchedParamsSummary->paramCollection;
+	// The arpeggiator's, read into the sequencer collection: a file's names haven't changed. A manager without one, an
+	// audio clip's, skips them.
+	auto readSequencerParam = [&](int32_t p) {
+		ParamCollectionSummary* summary = paramManager->getSequencerParamSetSummary();
+		if (summary != nullptr && p < static_cast<ParamSet*>(summary->paramCollection)->getNumParams()) {
+			static_cast<ParamSet*>(summary->paramCollection)->readParam(reader, summary, p, readAutomationUpToPos);
+		}
+	};
 
 	if (readLayeredParamTag(reader, tagName, paramManager, readAutomationUpToPos)) {
 		return true;
@@ -966,90 +1010,77 @@ bool ModControllableAudio::readParamTagFromFile(Deserializer& reader, char const
 	// Arpeggiator stuff
 
 	else if (!strcmp(tagName, "arpeggiatorGate")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_GATE, readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_GATE);
 		reader.exitTag("arpeggiatorGate");
 	}
 
 	else if (!strcmp(tagName, "ratchetAmount")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_RATCHET_AMOUNT,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_RATCHET_AMOUNT);
 		reader.exitTag("ratchetAmount");
 	}
 
 	else if (!strcmp(tagName, "ratchetProbability")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_RATCHET_PROBABILITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_RATCHET_PROBABILITY);
 		reader.exitTag("ratchetProbability");
 	}
 
 	else if (!strcmp(tagName, "chordPolyphony")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_CHORD_POLYPHONY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_CHORD_POLYPHONY);
 		reader.exitTag("chordPolyphony");
 	}
 
 	else if (!strcmp(tagName, "chordProbability")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_CHORD_PROBABILITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_CHORD_PROBABILITY);
 		reader.exitTag("chordProbability");
 	}
 
 	else if (!strcmp(tagName, "reverseProbability")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_REVERSE_PROBABILITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_REVERSE_PROBABILITY);
 		reader.exitTag("reverseProbability");
 	}
 
 	else if (!strcmp(tagName, "bassProbability")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_BASS_PROBABILITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_BASS_PROBABILITY);
 		reader.exitTag("bassProbability");
 	}
 
 	else if (!strcmp(tagName, "swapProbability")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_SWAP_PROBABILITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_SWAP_PROBABILITY);
 		reader.exitTag("swapProbability");
 	}
 
 	else if (!strcmp(tagName, "glideProbability")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_GLIDE_PROBABILITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_GLIDE_PROBABILITY);
 		reader.exitTag("glideProbability");
 	}
 
 	else if (!strcmp(tagName, "noteProbability")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_NOTE_PROBABILITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_NOTE_PROBABILITY);
 		reader.exitTag("noteProbability");
 	}
 
 	else if (!strcmp(tagName, "sequenceLength")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_SEQUENCE_LENGTH,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_SEQUENCE_LENGTH);
 		reader.exitTag("sequenceLength");
 	}
 
 	else if (!strcmp(tagName, "rhythm")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_RHYTHM, readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_RHYTHM);
 		reader.exitTag("rhythm");
 	}
 
 	else if (!strcmp(tagName, "spreadVelocity")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_SPREAD_VELOCITY,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_SPREAD_VELOCITY);
 		reader.exitTag("spreadVelocity");
 	}
 
 	else if (!strcmp(tagName, "spreadGate")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_SPREAD_GATE,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_SPREAD_GATE);
 		reader.exitTag("spreadGate");
 	}
 
 	else if (!strcmp(tagName, "spreadOctave")) {
-		unpatchedParams->readParam(reader, unpatchedParamsSummary, params::UNPATCHED_ARP_SPREAD_OCTAVE,
-		                           readAutomationUpToPos);
+		readSequencerParam(params::SEQUENCER_ARP_SPREAD_OCTAVE);
 		reader.exitTag("spreadOctave");
 	}
 

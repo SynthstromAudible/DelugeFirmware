@@ -56,6 +56,8 @@ enum class Kind : int32_t {
 	PATCH_CABLE,
 	/// Parameter connected to an MPE expression axis
 	EXPRESSION,
+	/// Parameters which change what plays rather than how it sounds: the sequencer's and the arpeggiator's
+	SEQUENCER,
 };
 
 /// Integer type used for all Param enumerations.
@@ -191,26 +193,8 @@ enum UnpatchedShared : ParamType {
 	/// The smooth saturation's drive (DistortionMode::SMOOTH). The legacy saturation is ModControllableAudio's
 	/// clippingAmount, not a param
 	UNPATCHED_SATURATION,
-	// Arp
-	UNPATCHED_FIRST_ARP_PARAM,
-	UNPATCHED_ARP_GATE = UNPATCHED_FIRST_ARP_PARAM,
-	UNPATCHED_ARP_RHYTHM,
-	UNPATCHED_ARP_SEQUENCE_LENGTH,
-	UNPATCHED_ARP_CHORD_POLYPHONY,
-	UNPATCHED_ARP_RATCHET_AMOUNT,
-	UNPATCHED_NOTE_PROBABILITY,
-	UNPATCHED_REVERSE_PROBABILITY,
-	UNPATCHED_ARP_BASS_PROBABILITY,
-	UNPATCHED_ARP_SWAP_PROBABILITY,
-	UNPATCHED_ARP_GLIDE_PROBABILITY,
-	UNPATCHED_ARP_CHORD_PROBABILITY,
-	UNPATCHED_ARP_RATCHET_PROBABILITY,
-	UNPATCHED_ARP_SPREAD_GATE,
-	UNPATCHED_ARP_SPREAD_OCTAVE,
-	UNPATCHED_SPREAD_VELOCITY,
-	UNPATCHED_LAST_ARP_PARAM,
-	/// Special value for chaining the UNPATCHED_* params
-	UNPATCHED_NUM_SHARED = UNPATCHED_LAST_ARP_PARAM,
+	/// Special value for chaining the UNPATCHED_* params. The arpeggiator's are the sequencer collection's
+	UNPATCHED_NUM_SHARED,
 };
 
 /// Unpatched params which are only used for Sounds
@@ -225,7 +209,6 @@ enum UnpatchedGlobal : ParamType {
 	UNPATCHED_MOD_FX_DEPTH,
 	UNPATCHED_DELAY_RATE,
 	UNPATCHED_DELAY_AMOUNT,
-	UNPATCHED_ARP_RATE,
 	UNPATCHED_PAN,
 	UNPATCHED_LPF_FREQ,
 	UNPATCHED_LPF_RES,
@@ -266,6 +249,43 @@ constexpr ParamType kUnpatchedAndPatchedMaximum = kMaxNumUnpatchedParams + UNPAT
 
 static_assert(kMaxNumUnpatchedParams < STATIC_START, "Error: Too many UNPATCHED parameters, (collision with STATIC)");
 
+/// The sequencer collection's parameters (Kind::SEQUENCER), which change what plays rather than how it sounds: the
+/// arpeggiator's, and a synth's sustain latch. A sound's collection has all but the last, the kit's arp rate: a sound's
+/// own is patched (GLOBAL_ARP_RATE).
+enum Sequencer : ParamType {
+	SEQUENCER_ARP_GATE,
+	SEQUENCER_ARP_RHYTHM,
+	SEQUENCER_ARP_SEQUENCE_LENGTH,
+	SEQUENCER_ARP_CHORD_POLYPHONY,
+	SEQUENCER_ARP_RATCHET_AMOUNT,
+	SEQUENCER_NOTE_PROBABILITY,
+	SEQUENCER_REVERSE_PROBABILITY,
+	SEQUENCER_ARP_BASS_PROBABILITY,
+	SEQUENCER_ARP_SWAP_PROBABILITY,
+	SEQUENCER_ARP_GLIDE_PROBABILITY,
+	SEQUENCER_ARP_CHORD_PROBABILITY,
+	SEQUENCER_ARP_RATCHET_PROBABILITY,
+	SEQUENCER_ARP_SPREAD_GATE,
+	SEQUENCER_ARP_SPREAD_OCTAVE,
+	SEQUENCER_SPREAD_VELOCITY,
+	/// The number of the arpeggiator's
+	SEQUENCER_ARP_NUM_PARAMS,
+	/// A synth's sustain latch: on while the sustain pedal (CC 64) or the triplets button's latch holds its notes on. A
+	/// drum's and a kit's collections have it too, unused: they take no pedal.
+	SEQUENCER_LATCH = SEQUENCER_ARP_NUM_PARAMS,
+	/// The number a sound's collection has
+	SEQUENCER_SOUND_NUM_PARAMS,
+	/// A kit's arp rate, which only a kit's collection has
+	SEQUENCER_KIT_ARP_RATE = SEQUENCER_SOUND_NUM_PARAMS,
+	/// The number a kit's collection has
+	SEQUENCER_KIT_NUM_PARAMS,
+};
+
+/// Where sequencer params start in the IDs patched and unpatched ones share (a learned knob's, MIDI Follow's): just
+/// after the unpatched ones.
+constexpr ParamType SEQUENCER_START = kUnpatchedAndPatchedMaximum;
+static_assert(SEQUENCER_START + SEQUENCER_KIT_NUM_PARAMS <= STATIC_START, "SEQUENCER params collide with STATIC");
+
 bool isParamBipolar(Kind kind, int32_t paramID);
 bool isParamPan(Kind kind, int32_t paramID);
 bool isParamPitch(Kind kind, int32_t paramID);
@@ -305,15 +325,17 @@ char const* paramNameForFile(Kind kind, ParamType param, bool forMidiFollowFile 
 /// As with paramNameForFile, the returned ParamType is offset by UNPATCHED_START for unpatched params.
 ParamType fileStringToParam(Kind kind, char const* name, bool allowPatched);
 
-/// The file name to save beside an automation selection (a clip's lastSelectedParamID) of kind @p kind and id @p id:
-/// its patched param's, for a patched param or a route (whose descriptor's low byte is its param), else null. Saved by
-/// name as well as number so that a param inserted later doesn't move it (selectionFromFile())
+/// The file name to save beside an automation selection (a clip's or the song's lastSelectedParamID) of kind @p kind
+/// and id @p id: its patched param's, for a patched param or a route (whose descriptor's low byte is its param), or its
+/// unpatched or sequencer param's, else null. Saved by name as well as number so that a param inserted or moved later
+/// doesn't move it (selectionFromFile())
 char const* selectionNameForFile(Kind kind, int32_t id);
 
-/// An automation selection of kind @p kind read from a file as @p id, numbered as now. @p name is the name saved
-/// beside it (selectionNameForFile()), null if the file has none: one saved before the modulators' pulse widths went
-/// in just before LOCAL_PAN, which numbered every patched param from there on 2 lower
-int32_t selectionFromFile(Kind kind, int32_t id, char const* name);
+/// An automation selection of kind @p kind read from a file as @p id, numbered as now; @p kind changes where the param
+/// is now another kind's. @p name is the name saved beside it (selectionNameForFile()), null if the file has none: one
+/// saved before the modulators' pulse widths went in just before LOCAL_PAN, which numbered every patched param from
+/// there on 2 lower, and before the arpeggiator's params went from the unpatched collection to the sequencer one
+int32_t selectionFromFile(Kind& kind, int32_t id, char const* name);
 
 /// The name a song keys parameter p of a collection of this kind by, with unpatched params offset by UNPATCHED_START.
 /// It's paramNameForFile(), which also names the song's tempo, and "none" for a parameter the collection doesn't use.
@@ -382,13 +404,25 @@ const uint32_t unpatchedNonGlobalParamShortcuts[kDisplayWidth][kDisplayHeight] =
     {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, kNoParamID                , kNoParamID                     , kNoParamID           , kNoParamID},
     {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, kNoParamID                , kNoParamID                     , kNoParamID           , kNoParamID},
     {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, UNPATCHED_SIDECHAIN_SHAPE , kNoParamID                     , UNPATCHED_BASS       , UNPATCHED_BASS_FREQ},
-    {kNoParamID          , kNoParamID, UNPATCHED_ARP_GATE, kNoParamID, kNoParamID                , kNoParamID                     , UNPATCHED_TREBLE     , UNPATCHED_TREBLE_FREQ},
+    {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, kNoParamID                , kNoParamID                     , UNPATCHED_TREBLE     , UNPATCHED_TREBLE_FREQ},
     {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, UNPATCHED_MOD_FX_OFFSET   , UNPATCHED_MOD_FX_FEEDBACK      , kNoParamID           , kNoParamID},
     {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, kNoParamID                , kNoParamID                     , kNoParamID           , kNoParamID},
     {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, kNoParamID                , kNoParamID                     , kNoParamID           , kNoParamID},
-    {kNoParamID          , UNPATCHED_SPREAD_VELOCITY, kNoParamID        , kNoParamID, kNoParamID                , kNoParamID                     , kNoParamID           , kNoParamID}
+    {kNoParamID          , kNoParamID, kNoParamID        , kNoParamID, kNoParamID                , kNoParamID                     , kNoParamID           , kNoParamID}
 };
 // clang-format on
+
+/// The sequencer collection's parameters on the automation view's grid: a sound's, or with forKit a kit's (whose arp
+/// rate is one of them). The parameter at pad (x, y), or kNoParamID.
+constexpr uint32_t sequencerParamShortcut(bool forKit, int32_t x, int32_t y) {
+	if (x == 11 && y == 2) {
+		return SEQUENCER_ARP_GATE;
+	}
+	if (forKit) {
+		return (x == 11 && y == 0) ? SEQUENCER_KIT_ARP_RATE : kNoParamID;
+	}
+	return (x == 15 && y == 1) ? SEQUENCER_SPREAD_VELOCITY : kNoParamID;
+}
 
 /// Grid sized array (unpatched, global) to assign automatable parameters to the grid
 /// used in automation view and in midi follow
@@ -405,7 +439,7 @@ const uint32_t unpatchedGlobalParamShortcuts[kDisplayWidth][kDisplayHeight] = {
     {kNoParamID          , kNoParamID            , kNoParamID                , kNoParamID                  , UNPATCHED_LPF_MORPH	   , kNoParamID						, UNPATCHED_LPF_RES     , UNPATCHED_LPF_FREQ},
     {kNoParamID          , kNoParamID            , kNoParamID                , kNoParamID                  , UNPATCHED_HPF_MORPH	   , kNoParamID						, UNPATCHED_HPF_RES     , UNPATCHED_HPF_FREQ},
     {kNoParamID          , kNoParamID            , UNPATCHED_SIDECHAIN_VOLUME, kNoParamID                  , UNPATCHED_SIDECHAIN_SHAPE , kNoParamID			   			, UNPATCHED_BASS        , UNPATCHED_BASS_FREQ},
-    {UNPATCHED_ARP_RATE  , kNoParamID            , UNPATCHED_ARP_GATE        , kNoParamID                  , kNoParamID				   , kNoParamID			   		 	, UNPATCHED_TREBLE      , UNPATCHED_TREBLE_FREQ},
+    {kNoParamID          , kNoParamID            , kNoParamID                , kNoParamID                  , kNoParamID				   , kNoParamID			   		 	, UNPATCHED_TREBLE      , UNPATCHED_TREBLE_FREQ},
     {kNoParamID          , kNoParamID            , kNoParamID                , kNoParamID                  , UNPATCHED_MOD_FX_OFFSET   , UNPATCHED_MOD_FX_FEEDBACK		, UNPATCHED_MOD_FX_DEPTH, UNPATCHED_MOD_FX_RATE},
     {kNoParamID          , kNoParamID            , kNoParamID                , UNPATCHED_REVERB_SEND_AMOUNT, kNoParamID				   , kNoParamID			   		 	, kNoParamID            , kNoParamID},
     {UNPATCHED_DELAY_RATE, kNoParamID            , kNoParamID                , UNPATCHED_DELAY_AMOUNT      , kNoParamID				   , kNoParamID			  		 	, kNoParamID            , kNoParamID},

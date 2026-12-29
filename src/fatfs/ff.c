@@ -614,7 +614,10 @@ static const BYTE DbcTbl[] = MKCVTBL(TBL_DC, FF_CODE_PAGE);
 static WORD ld_word (const BYTE* ptr)	/*	 Load a 2-byte little-endian word */
 {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-	return *(WORD*)ptr; // Simplified by Rohan; relies on us having a little-endian system
+	// Simplified by Rohan; relies on us having a little-endian system. Copied, as ptr needn't be aligned.
+	WORD rv;
+	memcpy(&rv, ptr, sizeof(rv));
+	return rv;
 #else
 	WORD rv;
 
@@ -628,7 +631,10 @@ static WORD ld_word (const BYTE* ptr)	/*	 Load a 2-byte little-endian word */
 DWORD ld_dword (const BYTE* ptr)	/* Load a 4-byte little-endian word */
 {
 #if __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__
-	return *(DWORD*)ptr; // Simplified by Rohan; relies on us having a little-endian system
+	// Simplified by Rohan; relies on us having a little-endian system. Copied, as ptr needn't be aligned.
+	DWORD rv;
+	memcpy(&rv, ptr, sizeof(rv));
+	return rv;
 #else
 	DWORD rv;
 

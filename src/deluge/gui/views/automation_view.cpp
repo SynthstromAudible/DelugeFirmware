@@ -227,21 +227,21 @@ const std::array<std::pair<params::Kind, ParamType>, kNumNonGlobalParamsForAutom
     // Arp Rate, Gate, Rhythm, Chord Polyphony, Sequence Length, Ratchet Amount, Note Prob, Bass Prob, Chord Prob,
     // Ratchet Prob, Spread Gate, Spread Octave, Spread Velocity
     {params::Kind::PATCHED, params::GLOBAL_ARP_RATE},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_GATE},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_SPREAD_GATE},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_SPREAD_OCTAVE},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_SPREAD_VELOCITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_RATCHET_AMOUNT},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_RATCHET_PROBABILITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_CHORD_POLYPHONY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_CHORD_PROBABILITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_NOTE_PROBABILITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_BASS_PROBABILITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_SWAP_PROBABILITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_GLIDE_PROBABILITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_REVERSE_PROBABILITY},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_RHYTHM},
-    {params::Kind::UNPATCHED_SOUND, params::UNPATCHED_ARP_SEQUENCE_LENGTH},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_GATE},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_SPREAD_GATE},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_SPREAD_OCTAVE},
+    {params::Kind::SEQUENCER, params::SEQUENCER_SPREAD_VELOCITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_RATCHET_AMOUNT},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_RATCHET_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_CHORD_POLYPHONY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_CHORD_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_NOTE_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_BASS_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_SWAP_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_GLIDE_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_REVERSE_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_RHYTHM},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_SEQUENCE_LENGTH},
     // Noise
     {params::Kind::PATCHED, params::LOCAL_NOISE_VOLUME},
     // Portamento
@@ -302,19 +302,19 @@ const std::array<std::pair<params::Kind, ParamType>, kNumGlobalParamsForAutomati
     {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_COMPRESSOR_THRESHOLD},
     // Arp Rate, Gate, Rhythm, Chord Polyphony, Sequence Length, Ratchet Amount, Note Prob, Bass Prob, Chord Prob,
     // Ratchet Prob, Spread Gate, Spread Octave, Spread Velocity
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_RATE},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_GATE},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_SPREAD_GATE},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_SPREAD_VELOCITY},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_RATCHET_AMOUNT},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_RATCHET_PROBABILITY},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_NOTE_PROBABILITY},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_BASS_PROBABILITY},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_SWAP_PROBABILITY},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_GLIDE_PROBABILITY},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_REVERSE_PROBABILITY},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_RHYTHM},
-    {params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_ARP_SEQUENCE_LENGTH},
+    {params::Kind::SEQUENCER, params::SEQUENCER_KIT_ARP_RATE},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_GATE},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_SPREAD_GATE},
+    {params::Kind::SEQUENCER, params::SEQUENCER_SPREAD_VELOCITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_RATCHET_AMOUNT},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_RATCHET_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_NOTE_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_BASS_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_SWAP_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_GLIDE_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_REVERSE_PROBABILITY},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_RHYTHM},
+    {params::Kind::SEQUENCER, params::SEQUENCER_ARP_SEQUENCE_LENGTH},
 }};
 
 // shortcuts for toggling interpolation and pad selection mode
@@ -382,6 +382,12 @@ void AutomationView::initMIDICCShortcutsForAutomation() {
 					if (ccNumber == MIDI_CC_NONE) {
 						ccNumber = midiFollow.globalParamToCC[paramId];
 					}
+				}
+			}
+			if (ccNumber == MIDI_CC_NONE) {
+				paramId = params::sequencerParamShortcut(false, x, y);
+				if (paramId != kNoParamID) {
+					ccNumber = midiFollow.soundParamToCC[params::SEQUENCER_START + paramId];
 				}
 			}
 			if (ccNumber != MIDI_CC_NONE) {
@@ -834,6 +840,12 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 					    params::Kind::UNPATCHED_SOUND, false);
 				}
 
+				else if (params::sequencerParamShortcut(false, xDisplay, yDisplay) != kNoParamID) {
+					modelStackWithParam = getModelStackWithParamForClip(
+					    modelStackWithTimelineCounter, clip, params::sequencerParamShortcut(false, xDisplay, yDisplay),
+					    params::Kind::SEQUENCER, false);
+				}
+
 				else if (params::isPatchCableShortcut(xDisplay, yDisplay)) {
 					ParamDescriptor paramDescriptor;
 					params::getPatchCableFromShortcut(xDisplay, yDisplay, &paramDescriptor);
@@ -871,16 +883,20 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 
 			else if ((onArrangerView || (outputType == OutputType::AUDIO) || affectEntireKit)) {
 				int32_t paramID = unpatchedGlobalParamShortcuts[xDisplay][yDisplay];
-				if (paramID != kNoParamID) {
+				// A kit's arp, in its sequencer collection
+				if (affectEntireKit && params::sequencerParamShortcut(true, xDisplay, yDisplay) != kNoParamID) {
+					modelStackWithParam = getModelStackWithParamForClip(
+					    modelStackWithTimelineCounter, clip, params::sequencerParamShortcut(true, xDisplay, yDisplay),
+					    params::Kind::SEQUENCER, false);
+				}
+				else if (paramID != kNoParamID) {
 					if (onArrangerView) {
 						// don't make pitch adjust or sidechain available for automation in arranger
 						if ((paramID == params::UNPATCHED_PITCH_ADJUST)
 						    || (paramID == params::UNPATCHED_SIDECHAIN_SHAPE)
 						    || (paramID == params::UNPATCHED_SIDECHAIN_VOLUME)
-						    || (paramID == params::UNPATCHED_SATURATION) // the song doesn't saturate
-						    || (paramID >= params::UNPATCHED_FIRST_ARP_PARAM
-						        && paramID <= params::UNPATCHED_LAST_ARP_PARAM)
-						    || (paramID == params::UNPATCHED_ARP_RATE)) {
+						    // the song doesn't saturate
+						    || (paramID == params::UNPATCHED_SATURATION)) {
 							pixel = colours::black; // erase pad
 							continue;
 						}
@@ -888,13 +904,6 @@ void AutomationView::renderAutomationOverview(ModelStackWithTimelineCounter* mod
 						    currentSong->getModelStackWithParam(modelStackWithThreeMainThings, paramID);
 					}
 					else {
-						if (outputType == OutputType::AUDIO
-						    && ((paramID >= params::UNPATCHED_FIRST_ARP_PARAM
-						         && paramID <= params::UNPATCHED_LAST_ARP_PARAM)
-						        || paramID == params::UNPATCHED_ARP_RATE)) {
-							pixel = colours::black; // erase pad
-							continue;
-						}
 						modelStackWithParam = getModelStackWithParamForClip(
 						    modelStackWithTimelineCounter, clip, paramID, params::Kind::UNPATCHED_GLOBAL, false);
 					}
@@ -2068,6 +2077,11 @@ bool AutomationView::shortcutPadAction(ModelStackWithAutoParam* modelStackWithPa
 // overview or by using a grid shortcut combo
 void AutomationView::handleParameterSelection(Clip* clip, Output* output, OutputType outputType, int32_t xDisplay,
                                               int32_t yDisplay) {
+	// A kit's own arp parameter, in its sequencer collection
+	uint32_t kitArpParamID = (outputType == OutputType::KIT && !onArrangerView)
+	                             ? params::sequencerParamShortcut(true, xDisplay, yDisplay)
+	                             : kNoParamID;
+
 	// potentially select a regular automatable parameter
 	if (!onArrangerView
 	    && (outputType == OutputType::SYNTH
@@ -2075,6 +2089,7 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 	            && ((Kit*)output)->selectedDrum->type == DrumType::SOUND))
 	    && ((patchedParamShortcuts[xDisplay][yDisplay] != kNoParamID)
 	        || (unpatchedNonGlobalParamShortcuts[xDisplay][yDisplay] != kNoParamID)
+	        || (params::sequencerParamShortcut(false, xDisplay, yDisplay) != kNoParamID)
 	        || params::isPatchCableShortcut(xDisplay, yDisplay))) {
 		// don't allow automation of portamento in kit's
 		if ((outputType == OutputType::KIT)
@@ -2092,6 +2107,10 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 			clip->lastSelectedParamKind = params::Kind::UNPATCHED_SOUND;
 			clip->lastSelectedParamID = unpatchedNonGlobalParamShortcuts[xDisplay][yDisplay];
 		}
+		else if (params::sequencerParamShortcut(false, xDisplay, yDisplay) != kNoParamID) {
+			clip->lastSelectedParamKind = params::Kind::SEQUENCER;
+			clip->lastSelectedParamID = params::sequencerParamShortcut(false, xDisplay, yDisplay);
+		}
 		else if (params::isPatchCableShortcut(xDisplay, yDisplay)) {
 			ParamDescriptor paramDescriptor;
 			params::getPatchCableFromShortcut(xDisplay, yDisplay, &paramDescriptor);
@@ -2108,22 +2127,19 @@ void AutomationView::handleParameterSelection(Clip* clip, Output* output, Output
 	// if you are in arranger, an audio clip, or a kit clip with affect entire enabled
 	else if ((onArrangerView || (outputType == OutputType::AUDIO)
 	          || (outputType == OutputType::KIT && getAffectEntire()))
-	         && (unpatchedGlobalParamShortcuts[xDisplay][yDisplay] != kNoParamID)) {
+	         && ((unpatchedGlobalParamShortcuts[xDisplay][yDisplay] != kNoParamID) || kitArpParamID != kNoParamID)) {
 
 		params::Kind paramKind = params::Kind::UNPATCHED_GLOBAL;
 		int32_t paramID = unpatchedGlobalParamShortcuts[xDisplay][yDisplay];
+		if (kitArpParamID != kNoParamID) {
+			paramKind = params::Kind::SEQUENCER;
+			paramID = kitArpParamID;
+		}
 
 		// don't allow automation of pitch adjust, or sidechain in arranger
 		if (onArrangerView
 		    && ((paramID == params::UNPATCHED_PITCH_ADJUST) || (paramID == params::UNPATCHED_SIDECHAIN_SHAPE)
-		        || (paramID == params::UNPATCHED_SIDECHAIN_VOLUME) || (paramID == params::UNPATCHED_SATURATION)
-		        || (paramID >= params::UNPATCHED_FIRST_ARP_PARAM && paramID <= params::UNPATCHED_LAST_ARP_PARAM)
-		        || (paramID == params::UNPATCHED_ARP_RATE))) {
-			return; // no parameter selected, don't re-render grid;
-		}
-		else if (outputType == OutputType::AUDIO
-		         && ((paramID >= params::UNPATCHED_FIRST_ARP_PARAM && paramID <= params::UNPATCHED_LAST_ARP_PARAM)
-		             || paramID == params::UNPATCHED_ARP_RATE)) {
+		        || (paramID == params::UNPATCHED_SIDECHAIN_VOLUME) || (paramID == params::UNPATCHED_SATURATION))) {
 			return; // no parameter selected, don't re-render grid;
 		}
 
@@ -2914,11 +2930,10 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 		                                             kNumGlobalParamsForAutomation);
 		auto [kind, id] = globalParamsForAutomation[idx];
 		{
-			while ((id == params::UNPATCHED_PITCH_ADJUST || id == params::UNPATCHED_SIDECHAIN_SHAPE
-			        || id == params::UNPATCHED_SIDECHAIN_VOLUME || id == params::UNPATCHED_COMPRESSOR_THRESHOLD
-			        || id == params::UNPATCHED_SATURATION
-			        || (id >= params::UNPATCHED_FIRST_ARP_PARAM && id <= params::UNPATCHED_LAST_ARP_PARAM)
-			        || id == params::UNPATCHED_ARP_RATE)) {
+			while (kind == params::Kind::SEQUENCER
+			       || (id == params::UNPATCHED_PITCH_ADJUST || id == params::UNPATCHED_SIDECHAIN_SHAPE
+			           || id == params::UNPATCHED_SIDECHAIN_VOLUME || id == params::UNPATCHED_COMPRESSOR_THRESHOLD
+			           || id == params::UNPATCHED_SATURATION)) {
 
 				if (offset < 0) {
 					offset -= 1;
@@ -2928,7 +2943,7 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 				}
 				idx = getNextSelectedParamArrayPosition(offset, currentSong->lastSelectedParamArrayPosition,
 				                                        kNumGlobalParamsForAutomation);
-				id = globalParamsForAutomation[idx].second;
+				std::tie(kind, id) = globalParamsForAutomation[idx];
 			}
 		}
 		currentSong->lastSelectedParamID = id;
@@ -2940,8 +2955,7 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 		                                             kNumGlobalParamsForAutomation);
 		auto [kind, id] = globalParamsForAutomation[idx];
 		{
-			while ((id >= params::UNPATCHED_FIRST_ARP_PARAM && id <= params::UNPATCHED_LAST_ARP_PARAM)
-			       || id == params::UNPATCHED_ARP_RATE) {
+			while (kind == params::Kind::SEQUENCER) {
 
 				if (offset < 0) {
 					offset -= 1;
@@ -2951,7 +2965,7 @@ void AutomationView::selectGlobalParam(int32_t offset, Clip* clip) {
 				}
 				idx = getNextSelectedParamArrayPosition(offset, clip->lastSelectedParamArrayPosition,
 				                                        kNumGlobalParamsForAutomation);
-				id = globalParamsForAutomation[idx].second;
+				std::tie(kind, id) = globalParamsForAutomation[idx];
 			}
 		}
 		clip->lastSelectedParamID = id;
@@ -3154,6 +3168,7 @@ int32_t AutomationView::getNextSelectedParamArrayPosition(int32_t offset, int32_
 // used with Select Encoder action to get the X, Y grid shortcut coordinates of the parameter selected
 void AutomationView::getLastSelectedParamShortcut(Clip* clip) {
 	bool paramShortcutFound = false;
+	bool kitAffectEntire = !onArrangerView && clip->output->type == OutputType::KIT && getAffectEntire();
 	for (int32_t x = 0; x < kDisplayWidth; x++) {
 		for (int32_t y = 0; y < kDisplayHeight; y++) {
 			if (onArrangerView) {
@@ -3179,6 +3194,8 @@ void AutomationView::getLastSelectedParamShortcut(Clip* clip) {
 				        && unpatchedNonGlobalParamShortcuts[x][y] == clip->lastSelectedParamID)
 				    || (clip->lastSelectedParamKind == params::Kind::UNPATCHED_GLOBAL
 				        && unpatchedGlobalParamShortcuts[x][y] == clip->lastSelectedParamID)
+				    || (clip->lastSelectedParamKind == params::Kind::SEQUENCER
+				        && params::sequencerParamShortcut(kitAffectEntire, x, y) == clip->lastSelectedParamID)
 				    || (clip->lastSelectedParamKind == params::Kind::EXPRESSION
 				        && params::expressionParamFromShortcut(x, y) == clip->lastSelectedParamID)) {
 					clip->lastSelectedParamShortcutX = x;

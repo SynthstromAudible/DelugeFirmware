@@ -1274,6 +1274,9 @@ weAreInArrangementEditorOrInClipInstance:
 	if (lastSelectedParamID != params::kNoParamID) {
 		writer.writeAttribute("lastSelectedParamID", lastSelectedParamID);
 		writer.writeAttribute("lastSelectedParamKind", util::to_underlying(lastSelectedParamKind));
+		if (char const* name = params::selectionNameForFile(lastSelectedParamKind, lastSelectedParamID)) {
+			writer.writeAttribute("lastSelectedParamName", name);
+		}
 		writer.writeAttribute("lastSelectedParamShortcutX", lastSelectedParamShortcutX);
 		writer.writeAttribute("lastSelectedParamShortcutY", lastSelectedParamShortcutY);
 		writer.writeAttribute("lastSelectedParamArrayPosition", lastSelectedParamArrayPosition);
@@ -1489,6 +1492,9 @@ Error Song::readFromFile(Deserializer& reader) {
 	D_PRINTLN("loading song!!!!!!!!!!!!!!");
 
 	char const* tagName;
+	// The automation selection's param by name (params::selectionFromFile()), and whether the file had one
+	String lastSelectedParamName;
+	bool lastSelectedParamNamed = false;
 
 	for (int32_t s = 0; s < kMaxNumSections; s++) {
 		sections[s].num_repetitions = 0;
@@ -1809,6 +1815,11 @@ unknownTag:
 			else if (!strcmp(tagName, "lastSelectedParamKind")) {
 				lastSelectedParamKind = static_cast<params::Kind>(reader.readTagOrAttributeValueInt());
 				reader.exitTag("lastSelectedParamKind");
+			}
+
+			else if (!strcmp(tagName, "lastSelectedParamName")) {
+				lastSelectedParamNamed = lastSelectedParamName.set(reader.readTagOrAttributeValue()) == Error::NONE;
+				reader.exitTag("lastSelectedParamName");
 			}
 
 			else if (!strcmp(tagName, "lastSelectedParamShortcutX")) {
@@ -2224,6 +2235,10 @@ loadOutput:
 		swingInterval = convertSyncLevelFromFileValueToInternalValue(swingInterval);
 	}
 	swingInterval = std::min(swingInterval, (uint8_t)9);
+
+	// Numbered as now, whatever firmware saved it
+	lastSelectedParamID = params::selectionFromFile(lastSelectedParamKind, lastSelectedParamID,
+	                                                lastSelectedParamNamed ? lastSelectedParamName.get() : nullptr);
 
 	// A song loads into session playback, which plays the song's own values, so reading leaves no automation offset.
 	// Arrangement playback sets the offsets from the curves. The tempo then follows the clock the file saved.
@@ -4409,11 +4424,11 @@ void Song::deleteBackedUpParamManagersForModControllable(ModControllableAudio* m
 namespace {
 // Whether any of a manager's parameters is bound to one of an owner's baselines.
 PLACE_SDRAM_TEXT bool boundToBaselinesOf(ParamManager& manager, const ModControllableAudio& owner) {
-	for (auto* summary = manager.summaries; summary->paramCollection != nullptr; ++summary) {
+	for (auto* summary = manager.summaries; summary != manager.paramCollectionsEnd(); ++summary) {
 		auto* collection = summary->paramCollection;
 		auto kind = collection->getParamKind();
 		if (kind == params::Kind::PATCHED || kind == params::Kind::UNPATCHED_SOUND
-		    || kind == params::Kind::UNPATCHED_GLOBAL) {
+		    || kind == params::Kind::UNPATCHED_GLOBAL || kind == params::Kind::SEQUENCER) {
 			auto* set = static_cast<ParamSet*>(collection);
 			for (int32_t p = 0; p < set->getNumParams(); ++p) {
 				ClipParamValue* value = set->getClipValueStorage(p);

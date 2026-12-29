@@ -1732,9 +1732,6 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 	}
 
 	ArpeggiatorSettings* arpSettings = getArpSettings();
-	if (arpSettings != nullptr) {
-		arpSettings->updateParamsFromParamManager(paramManager);
-	}
 
 	getArpBackInTimeAfterSkippingRendering(arpSettings); // Have to do this before telling the arp to noteOn()
 
@@ -1745,7 +1742,8 @@ void Sound::noteOn(ModelStackWithThreeMainThings* modelStack, ArpeggiatorBase* a
 	// need to keep track of all sounding notes, even one-shot ones, and the "arpeggiator" is where this is stored.
 	// These will get left here even after the note has long gone (for sequenced notes anyway), but I can't actually
 	// find any negative consequence of this, or need to ever remove them en masse.
-	arpeggiator->noteOn(arpSettings, noteCodePreArp, velocity, &instruction, fromMIDIChannel, mpeValues);
+	arpeggiator->noteOn(arpSettings, ArpParams::of(*paramManager), noteCodePreArp, velocity, &instruction,
+	                    fromMIDIChannel, mpeValues);
 
 	bool atLeastOneNoteOn = false;
 	if (instruction.arpNoteOn != nullptr) {
@@ -1833,6 +1831,17 @@ void Sound::noteOnPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t 
 	const ActiveVoice* voiceForLegato = nullptr;
 
 	auto* paramManager = static_cast<ParamManagerForTimeline*>(modelStack->paramManager);
+
+	// A note the sustain pedal is holding past its note-off ends as it's played again, as it would have ended without
+	// the pedal, so a row's notes sequenced apart, or its audition pad pressed over them, don't stack voices of one
+	// note
+	if (sustaining()) [[unlikely]] {
+		for (const ActiveVoice& voice : voices_) {
+			if (voice->sustainDeferredNoteOff && voice->noteCodeAfterArpeggiation == noteCodePostArp) {
+				voice->noteOff(modelStack); // Its release, as the pedal's release would give it
+			}
+		}
+	}
 
 	// If not polyphonic, stop any notes which are releasing, now
 	if (!voices_.empty() && polyphonic != PolyphonyMode::POLY) [[unlikely]] {
@@ -2113,7 +2122,7 @@ void Sound::noteOffPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t
 
 			// MIDI sustain applies only to internal synth voices. ALL_NOTES_OFF (transport stop / panic)
 			// must still release voices, even while the pedal is held.
-			if (!isDrum() && sustainPedalDown && noteCode != ALL_NOTES_OFF) {
+			if (!isDrum() && sustaining() && noteCode != ALL_NOTES_OFF) {
 				voice->sustainDeferredNoteOff = true;
 				continue;
 			}
@@ -2787,16 +2796,12 @@ void Sound::render(ModelStackWithThreeMainThings* modelStack, std::span<StereoSa
 	ArpeggiatorSettings* arpSettings = getArpSettings();
 	if (arpSettings != nullptr && arpSettings->mode != ArpMode::OFF) {
 		ArpReturnInstruction instruction;
-		// Only the arp reads these here. With it off, noteOn() refreshes them before it uses them, so don't touch
-		// them (cold memory) every render
-		arpSettings->updateParamsFromParamManager(paramManager);
-		uint32_t gate_threshold =
-		    static_cast<uint32_t>(paramManager->getUnpatchedValueForRender(params::UNPATCHED_ARP_GATE)) + 2147483648;
+		ArpParams const arpParams = ArpParams::of(*paramManager);
 		uint32_t phaseIncrement =
 		    arpSettings->getPhaseIncrement(paramFinalValues[params::GLOBAL_ARP_RATE - params::FIRST_GLOBAL]);
 
-		getArp()->render(arpSettings, &instruction, static_cast<int32_t>(output.size()), gate_threshold,
-		                 phaseIncrement);
+		getArp()->render(arpSettings, arpParams, &instruction, static_cast<int32_t>(output.size()),
+		                 arpParams.gateThreshold(), phaseIncrement);
 
 		bool atLeastOneOff = false;
 		for (int32_t n = 0; n < ARP_MAX_INSTRUCTION_NOTES; n++) {
@@ -5587,8 +5592,17 @@ ModelStackWithAutoParam* Sound::getParamFromModEncoderDeeper(int32_t whichModEnc
 	if (knob->paramDescriptor.isJustAParam()) {
 		int32_t p = knob->paramDescriptor.getJustTheParam();
 
+		// Sequencer param
+		if (p >= params::SEQUENCER_START) {
+			paramId = p - params::SEQUENCER_START;
+			summary = paramManager->getSequencerParamSetSummary();
+			if (summary == nullptr) {
+				return modelStack->addParam(nullptr, nullptr, 0, nullptr); // "none"
+			}
+		}
+
 		// Unpatched param
-		if (p >= params::UNPATCHED_START) {
+		else if (p >= params::UNPATCHED_START) {
 			paramId = p - params::UNPATCHED_START;
 			summary = paramManager->getUnpatchedParamSetSummary();
 		}

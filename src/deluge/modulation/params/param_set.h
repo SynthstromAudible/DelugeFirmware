@@ -27,6 +27,7 @@
 #include <array>
 
 class Sound;
+class SoundInstrument;
 class ParamManagerForTimeline;
 class TimelineCounter;
 class ModelStackWithParamCollection;
@@ -38,6 +39,10 @@ class ModelStackWithThreeMainThings;
 
 class ParamSet : public ParamCollection {
 protected:
+	// Playback's processCurrentPos(), announcing paramAtEveryNode's value at each node it reaches, a ramp's end too,
+	// which it's already at, as a switch's value must be
+	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
+	                       bool didPingpong, bool mayInterpolate, int32_t paramAtEveryNode);
 	/// Number of parameters in the params array
 	int32_t numParams_;
 
@@ -84,7 +89,9 @@ public:
 	void bindAutomationValues() const;
 	int32_t getValueAtPos(int32_t p, uint32_t pos, TimelineCounter* playPositionCounter);
 	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) final;
+	                       bool didPingpong, bool mayInterpolate) override {
+		processCurrentPos(modelStack, ticksSkipped, reversed, didPingpong, mayInterpolate, -1);
+	}
 	void writeParamAsAttribute(Serializer& writer, char const* name, int32_t p, bool writeAutomation,
 	                           bool onlyIfContainsSomething = false, int32_t* valuesForOverride = nullptr);
 	void readParam(Deserializer& reader, ParamCollectionSummary* summary, int32_t p, int32_t readAutomationUpToPos);
@@ -94,7 +101,7 @@ public:
 	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) final;
 	void tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) final;
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) final;
-	void playbackHasEnded(ModelStackWithParamCollection* modelStack) final;
+	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override;
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) final;
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) final;
@@ -144,22 +151,17 @@ private:
 	void checkWhetherParamHasInterpolationNow(ModelStackWithParamCollection const* modelStack, int32_t p);
 };
 
-// Its resolved render values follow it in memory when it shares a block with patched parameters and cables. Alone, as
-// for an audio clip, a kit or the song, they're a block of their own, so the set fits the allocator's 1 KB class
-// rather than its 2 KB one.
+// Its resolved render values follow it in memory.
 class UnpatchedParamSet final : public ParamSet {
 public:
 	static constexpr uint32_t kResolvedBytes = sizeof(int32_t) * deluge::modulation::params::kMaxNumUnpatchedParams;
-	// separate_resolved: the block of kResolvedBytes it then owns, or nullptr for the values to follow it.
-	UnpatchedParamSet(ParamCollectionSummary* summary, int32_t* separate_resolved);
-	~UnpatchedParamSet() override;
+	explicit UnpatchedParamSet(ParamCollectionSummary* summary);
+	~UnpatchedParamSet() override = default;
 	UnpatchedParamSet(const UnpatchedParamSet&) = delete;
 	UnpatchedParamSet& operator=(const UnpatchedParamSet&) = delete;
 	UnpatchedParamSet(UnpatchedParamSet&&) = delete;
 	UnpatchedParamSet& operator=(UnpatchedParamSet&&) = delete;
 	void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) override;
-	[[nodiscard]] uint32_t separateStorageSize() const override { return owns_resolved_ ? kResolvedBytes : 0; }
-	void adoptSeparateStorage(void* storage) override { resolved_ = static_cast<int32_t*>(storage); }
 	bool shouldInterpolateWithFloat(ModelStackWithParamId const* modelStack) override;
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override;
 	bool shouldRecordUnautomatedParamChange(ModelStackWithParamId const* modelStack) override;
@@ -172,20 +174,18 @@ public:
 	deluge::modulation::params::Kind kind = deluge::modulation::params::Kind::NONE;
 
 private:
-	// The resolved render values just after the set, when it doesn't own them.
+	// The resolved render values, just after the set.
 	[[nodiscard]] int32_t* followingResolved() {
 		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		return reinterpret_cast<int32_t*>(reinterpret_cast<char*>(this) + sizeof(UnpatchedParamSet));
 	}
 	std::array<AutoParam, deluge::modulation::params::kMaxNumUnpatchedParams> params_;
 	std::array<ClipParamValue, deluge::modulation::params::kMaxNumUnpatchedParams> clipValues_;
-	int32_t* resolved_;
-	bool owns_resolved_;
 };
 
 // The 1 KB class holds 1,016 bytes after the allocator's header.
-static_assert(sizeof(void*) != 4 || sizeof(UnpatchedParamSet) <= 1016,
-              "UnpatchedParamSet must fit a 1 KB block on ARM");
+static_assert(sizeof(void*) != 4 || sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes <= 1016,
+              "UnpatchedParamSet and its resolved values must fit a 1 KB block on ARM");
 
 class PatchedParamSet final : public ParamSet {
 public:
@@ -236,4 +236,64 @@ private:
 	std::array<AutoParam, kNumExpressionDimensions> params_;
 	std::array<ClipParamValue, kNumExpressionDimensions> clipValues_;
 	std::array<int32_t, kNumExpressionDimensions> resolvedValues_{};
+};
+
+/// Parameters which change what plays rather than how it sounds: the sequencer's and the arpeggiator's. An instrument
+/// clip's manager and a sound kit row's have one, last of their main collections: a sound's holds
+/// SEQUENCER_SOUND_NUM_PARAMS, a kit's SEQUENCER_KIT_NUM_PARAMS and a MIDI or CV clip's none yet. Its parameters,
+/// render values and clip values follow it in memory, so it takes only the room its owner needs. Its clip values can
+/// take a block of their own instead: a kit's do, so its unpatched set and this one fit the allocator's 1 KB class.
+class SequencerParamSet final : public ParamSet {
+public:
+	// The bytes a set of numParams takes, with its clip values following it.
+	static constexpr uint32_t bytesFor(int32_t numParams) {
+		return clipValuesOffset(numParams) + clipValuesBytesFor(numParams);
+	}
+	// The bytes a set of numParams takes, its clip values in a block of their own.
+	static constexpr uint32_t bytesWithoutClipValuesFor(int32_t numParams) { return clipValuesOffset(numParams); }
+	// The bytes of a set of numParams's clip values.
+	static constexpr uint32_t clipValuesBytesFor(int32_t numParams) {
+		return sizeof(ClipParamValue) * static_cast<uint32_t>(numParams);
+	}
+
+	// separate_clip_values: the block of clipValuesBytesFor(numParams) it then owns, or nullptr for them to follow it.
+	SequencerParamSet(ParamCollectionSummary* summary, int32_t numParams, void* separate_clip_values = nullptr);
+	~SequencerParamSet() override;
+	SequencerParamSet(const SequencerParamSet&) = delete;
+	SequencerParamSet& operator=(const SequencerParamSet&) = delete;
+	SequencerParamSet(SequencerParamSet&&) = delete;
+	SequencerParamSet& operator=(SequencerParamSet&&) = delete;
+
+	void beenCloned(bool copyAutomation, int32_t reverseDirectionWithLength) override;
+	[[nodiscard]] uint32_t separateStorageSize() const override {
+		return owns_clip_values_ ? clipValuesBytesFor(numParams_) : 0;
+	}
+	void adoptSeparateStorage(void* storage) override;
+	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::SEQUENCER; }
+	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
+	                       bool didPingpong, bool mayInterpolate) override;
+	void notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue, int32_t newValue,
+	                              bool automationChanged, bool automatedBefore, bool automatedNow) override;
+	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override;
+
+private:
+	// The synth whose latch parameter this is, or nullptr: a kit's and its drums' collections have it unused
+	static SoundInstrument* latchsSynth(ModelStackWithThreeMainThings const* modelStack);
+	static constexpr uint32_t alignUp(uint32_t size, uint32_t alignment) {
+		return (size + alignment - 1) & ~(alignment - 1);
+	}
+	static constexpr uint32_t paramsOffset() { return alignUp(sizeof(SequencerParamSet), alignof(AutoParam)); }
+	static constexpr uint32_t renderValuesOffset(int32_t numParams) {
+		return alignUp(paramsOffset() + sizeof(AutoParam) * static_cast<uint32_t>(numParams), alignof(int32_t));
+	}
+	static constexpr uint32_t clipValuesOffset(int32_t numParams) {
+		return alignUp(renderValuesOffset(numParams) + sizeof(int32_t) * static_cast<uint32_t>(numParams),
+		               alignof(ClipParamValue));
+	}
+	// The clip values following the set, when it doesn't own them.
+	[[nodiscard]] ClipParamValue* followingClipValues();
+	// Points the set at what follows it and at clipValues: on construction, and in a clone.
+	void bindStorage(ClipParamValue* clipValues);
+
+	bool owns_clip_values_;
 };

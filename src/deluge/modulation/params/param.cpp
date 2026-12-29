@@ -42,7 +42,7 @@ bool isParamPan(Kind kind, int32_t paramID) {
 }
 
 bool isParamArpRhythm(Kind kind, int32_t paramID) {
-	return (kind == Kind::UNPATCHED_SOUND && paramID == UNPATCHED_ARP_RHYTHM);
+	return (kind == Kind::SEQUENCER && paramID == SEQUENCER_ARP_RHYTHM);
 }
 
 bool isParamPitch(Kind kind, int32_t paramID) {
@@ -365,21 +365,29 @@ char const* getParamDisplayName(Kind kind, int32_t p) {
 		    [UNPATCHED_SIDECHAIN_SHAPE] = STRING_FOR_SIDECHAIN_SHAPE,
 		    [UNPATCHED_COMPRESSOR_THRESHOLD] = STRING_FOR_THRESHOLD,
 		    [UNPATCHED_SATURATION] = STRING_FOR_SATURATION,
-		    [UNPATCHED_ARP_GATE] = STRING_FOR_ARP_GATE_MENU_TITLE,
-		    [UNPATCHED_ARP_RHYTHM] = STRING_FOR_ARP_RHYTHM_MENU_TITLE,
-		    [UNPATCHED_ARP_SEQUENCE_LENGTH] = STRING_FOR_ARP_SEQUENCE_LENGTH_MENU_TITLE,
-		    [UNPATCHED_ARP_CHORD_POLYPHONY] = STRING_FOR_ARP_CHORD_POLYPHONY_MENU_TITLE,
-		    [UNPATCHED_ARP_RATCHET_AMOUNT] = STRING_FOR_ARP_RATCHETS_MENU_TITLE,
-		    [UNPATCHED_NOTE_PROBABILITY] = STRING_FOR_NOTE_PROBABILITY_MENU_TITLE,
-		    [UNPATCHED_REVERSE_PROBABILITY] = STRING_FOR_REVERSE_PROBABILITY_MENU_TITLE,
-		    [UNPATCHED_ARP_BASS_PROBABILITY] = STRING_FOR_ARP_BASS_PROBABILITY_MENU_TITLE,
-		    [UNPATCHED_ARP_SWAP_PROBABILITY] = STRING_FOR_ARP_SWAP_PROBABILITY_MENU_TITLE,
-		    [UNPATCHED_ARP_GLIDE_PROBABILITY] = STRING_FOR_ARP_GLIDE_PROBABILITY_MENU_TITLE,
-		    [UNPATCHED_ARP_CHORD_PROBABILITY] = STRING_FOR_ARP_CHORD_PROBABILITY_MENU_TITLE,
-		    [UNPATCHED_ARP_RATCHET_PROBABILITY] = STRING_FOR_ARP_RATCHET_PROBABILITY_MENU_TITLE,
-		    [UNPATCHED_ARP_SPREAD_GATE] = STRING_FOR_ARP_SPREAD_GATE_MENU_TITLE,
-		    [UNPATCHED_ARP_SPREAD_OCTAVE] = STRING_FOR_ARP_SPREAD_OCTAVE_MENU_TITLE,
-		    [UNPATCHED_SPREAD_VELOCITY] = STRING_FOR_SPREAD_VELOCITY_MENU_TITLE,
+		};
+		return l10n::get(NAMES[p]);
+	}
+
+	if (kind == Kind::SEQUENCER && p >= 0 && p < SEQUENCER_KIT_NUM_PARAMS) {
+		static l10n::String const NAMES[SEQUENCER_KIT_NUM_PARAMS] = {
+		    [SEQUENCER_ARP_GATE] = STRING_FOR_ARP_GATE_MENU_TITLE,
+		    [SEQUENCER_ARP_RHYTHM] = STRING_FOR_ARP_RHYTHM_MENU_TITLE,
+		    [SEQUENCER_ARP_SEQUENCE_LENGTH] = STRING_FOR_ARP_SEQUENCE_LENGTH_MENU_TITLE,
+		    [SEQUENCER_ARP_CHORD_POLYPHONY] = STRING_FOR_ARP_CHORD_POLYPHONY_MENU_TITLE,
+		    [SEQUENCER_ARP_RATCHET_AMOUNT] = STRING_FOR_ARP_RATCHETS_MENU_TITLE,
+		    [SEQUENCER_NOTE_PROBABILITY] = STRING_FOR_NOTE_PROBABILITY_MENU_TITLE,
+		    [SEQUENCER_REVERSE_PROBABILITY] = STRING_FOR_REVERSE_PROBABILITY_MENU_TITLE,
+		    [SEQUENCER_ARP_BASS_PROBABILITY] = STRING_FOR_ARP_BASS_PROBABILITY_MENU_TITLE,
+		    [SEQUENCER_ARP_SWAP_PROBABILITY] = STRING_FOR_ARP_SWAP_PROBABILITY_MENU_TITLE,
+		    [SEQUENCER_ARP_GLIDE_PROBABILITY] = STRING_FOR_ARP_GLIDE_PROBABILITY_MENU_TITLE,
+		    [SEQUENCER_ARP_CHORD_PROBABILITY] = STRING_FOR_ARP_CHORD_PROBABILITY_MENU_TITLE,
+		    [SEQUENCER_ARP_RATCHET_PROBABILITY] = STRING_FOR_ARP_RATCHET_PROBABILITY_MENU_TITLE,
+		    [SEQUENCER_ARP_SPREAD_GATE] = STRING_FOR_ARP_SPREAD_GATE_MENU_TITLE,
+		    [SEQUENCER_ARP_SPREAD_OCTAVE] = STRING_FOR_ARP_SPREAD_OCTAVE_MENU_TITLE,
+		    [SEQUENCER_SPREAD_VELOCITY] = STRING_FOR_SPREAD_VELOCITY_MENU_TITLE,
+		    [SEQUENCER_LATCH] = STRING_FOR_LATCH,
+		    [SEQUENCER_KIT_ARP_RATE] = STRING_FOR_ARP_RATE_MENU_TITLE,
 		};
 		return l10n::get(NAMES[p]);
 	}
@@ -411,7 +419,6 @@ char const* getParamDisplayName(Kind kind, int32_t p) {
 		    [UNPATCHED_MOD_FX_DEPTH - unc] = STRING_FOR_MOD_FX_DEPTH,
 		    [UNPATCHED_DELAY_RATE - unc] = STRING_FOR_DELAY_RATE,
 		    [UNPATCHED_DELAY_AMOUNT - unc] = STRING_FOR_DELAY_AMOUNT,
-		    [UNPATCHED_ARP_RATE - unc] = STRING_FOR_ARP_RATE_MENU_TITLE,
 		    [UNPATCHED_PAN - unc] = STRING_FOR_PAN,
 		    [UNPATCHED_LPF_FREQ - unc] = STRING_FOR_LPF_FREQUENCY,
 		    [UNPATCHED_LPF_RES - unc] = STRING_FOR_LPF_RESONANCE,
@@ -511,6 +518,66 @@ bool paramNeedsLPF(ParamType p, bool fromAutomation) {
 
 constexpr char const* paramNameForFileConst(Kind const kind, ParamType const param, bool forMidiFollowFile = false) {
 	using enum Kind;
+	// The sequencer collection's params, whichever kind of owner names them (a learned knob's, MIDI Follow's).
+	if (param >= SEQUENCER_START && param < SEQUENCER_START + SEQUENCER_KIT_NUM_PARAMS) {
+		switch (static_cast<Sequencer>(param - SEQUENCER_START)) {
+		case SEQUENCER_ARP_GATE:
+			return "arpGate";
+
+		case SEQUENCER_NOTE_PROBABILITY:
+			return "noteProbability";
+
+		case SEQUENCER_ARP_BASS_PROBABILITY:
+			return "bassProbability";
+
+		case SEQUENCER_ARP_SWAP_PROBABILITY:
+			return "swapProbability";
+
+		case SEQUENCER_ARP_GLIDE_PROBABILITY:
+			return "glideProbability";
+
+		case SEQUENCER_REVERSE_PROBABILITY:
+			return "reverseProbability";
+
+		case SEQUENCER_ARP_CHORD_POLYPHONY:
+			return "chordPolyphony";
+
+		case SEQUENCER_ARP_CHORD_PROBABILITY:
+			return "chordProbability";
+
+		case SEQUENCER_ARP_RATCHET_PROBABILITY:
+			return "ratchetProbability";
+
+		case SEQUENCER_ARP_RATCHET_AMOUNT:
+			return "ratchetAmount";
+
+		case SEQUENCER_ARP_SEQUENCE_LENGTH:
+			return "sequenceLength";
+
+		case SEQUENCER_ARP_RHYTHM:
+			return "rhythm";
+
+		case SEQUENCER_ARP_SPREAD_GATE:
+			return "spreadGate";
+
+		case SEQUENCER_ARP_SPREAD_OCTAVE:
+			return "spreadOctave";
+
+		case SEQUENCER_SPREAD_VELOCITY:
+			return "spreadVelocity";
+
+		case SEQUENCER_LATCH:
+			return "latch";
+
+		case SEQUENCER_KIT_ARP_RATE:
+			return "arpRate";
+
+		case SEQUENCER_KIT_NUM_PARAMS:
+		    // Intentionally not handled
+		    ;
+		}
+		return "none";
+	}
 	if (kind == UNPATCHED_SOUND && param >= UNPATCHED_START + UNPATCHED_NUM_SHARED) {
 		// Unpatched params just for Sounds
 		switch (static_cast<UnpatchedSound>(param - UNPATCHED_START)) {
@@ -536,9 +603,6 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 
 		case UNPATCHED_DELAY_AMOUNT:
 			return "delayFeedback";
-
-		case UNPATCHED_ARP_RATE:
-			return "arpRate";
 
 		case UNPATCHED_PAN:
 			return "pan";
@@ -618,51 +682,6 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 
 		case UNPATCHED_SATURATION:
 			return "saturation";
-
-		case UNPATCHED_ARP_GATE:
-			return "arpGate";
-
-		case UNPATCHED_NOTE_PROBABILITY:
-			return "noteProbability";
-
-		case UNPATCHED_ARP_BASS_PROBABILITY:
-			return "bassProbability";
-
-		case UNPATCHED_ARP_SWAP_PROBABILITY:
-			return "swapProbability";
-
-		case UNPATCHED_ARP_GLIDE_PROBABILITY:
-			return "glideProbability";
-
-		case UNPATCHED_REVERSE_PROBABILITY:
-			return "reverseProbability";
-
-		case UNPATCHED_ARP_CHORD_POLYPHONY:
-			return "chordPolyphony";
-
-		case UNPATCHED_ARP_CHORD_PROBABILITY:
-			return "chordProbability";
-
-		case UNPATCHED_ARP_RATCHET_PROBABILITY:
-			return "ratchetProbability";
-
-		case UNPATCHED_ARP_RATCHET_AMOUNT:
-			return "ratchetAmount";
-
-		case UNPATCHED_ARP_SEQUENCE_LENGTH:
-			return "sequenceLength";
-
-		case UNPATCHED_ARP_RHYTHM:
-			return "rhythm";
-
-		case UNPATCHED_ARP_SPREAD_GATE:
-			return "spreadGate";
-
-		case UNPATCHED_ARP_SPREAD_OCTAVE:
-			return "spreadOctave";
-
-		case UNPATCHED_SPREAD_VELOCITY:
-			return "spreadVelocity";
 
 		case UNPATCHED_NUM_SHARED:
 		    // Intentionally not handled
@@ -853,7 +872,7 @@ char const* paramNameForFile(Kind const kind, ParamType const param, bool forMid
 }
 constexpr ParamType fileStringToParamConst(Kind kind, char const* name, bool allowPatched) {
 	int32_t start = allowPatched ? 0 : UNPATCHED_START;
-	for (int32_t p = start; p < kUnpatchedAndPatchedMaximum; ++p) {
+	for (int32_t p = start; p < SEQUENCER_START + SEQUENCER_KIT_NUM_PARAMS; ++p) {
 		if (std::string_view(name) == paramNameForFileConst(kind, p)) {
 			return p;
 		}
@@ -873,7 +892,31 @@ constexpr bool selectsPatchedParam(Kind kind, int32_t id) {
 }
 } // namespace
 
+namespace {
+constexpr bool selectsUnpatchedParam(Kind kind) {
+	return kind == Kind::UNPATCHED_SOUND || kind == Kind::UNPATCHED_GLOBAL;
+}
+
+// Where a selection's id starts in the IDs patched and unpatched ones share.
+constexpr int32_t selectionOffset(Kind kind) {
+	return kind == Kind::SEQUENCER ? SEQUENCER_START : UNPATCHED_START;
+}
+
+// The unpatched numbering before the arpeggiator's params went to the sequencer collection: they were the shared ones
+// from 12, a sound's portamento and a kit's or song's own came after them, and the kit's arp rate among its own.
+constexpr ParamType kOldFirstArpParam = UNPATCHED_NUM_SHARED;
+constexpr ParamType kOldNumShared = kOldFirstArpParam + SEQUENCER_ARP_NUM_PARAMS;
+constexpr ParamType kOldArpRate = kOldNumShared + (ParamType{UNPATCHED_DELAY_AMOUNT} - UNPATCHED_NUM_SHARED) + 1;
+} // namespace
+
 char const* selectionNameForFile(Kind kind, int32_t id) {
+	if (selectsUnpatchedParam(kind) || kind == Kind::SEQUENCER) {
+		if (id < 0 || id >= STATIC_START) {
+			return nullptr;
+		}
+		char const* name = paramKeyForFile(kind, static_cast<ParamType>(selectionOffset(kind) + id));
+		return std::string_view(name) != "none" ? name : nullptr;
+	}
 	if (!selectsPatchedParam(kind, id)) {
 		return nullptr;
 	}
@@ -881,7 +924,26 @@ char const* selectionNameForFile(Kind kind, int32_t id) {
 	return param < kNumParams ? paramNameForFile(Kind::PATCHED, param) : nullptr;
 }
 
-int32_t selectionFromFile(Kind kind, int32_t id, char const* name) {
+int32_t selectionFromFile(Kind& kind, int32_t id, char const* name) {
+	if (selectsUnpatchedParam(kind) || kind == Kind::SEQUENCER) {
+		if (name != nullptr) {
+			ParamType named = fileKeyToParam(kind, name);
+			return named != util::to_underlying(GLOBAL_NONE) ? named - selectionOffset(kind) : id;
+		}
+		// Saved before the arpeggiator's params went to the sequencer collection.
+		if (!selectsUnpatchedParam(kind) || id < kOldFirstArpParam) {
+			return id;
+		}
+		if (id < kOldNumShared) {
+			kind = Kind::SEQUENCER;
+			return id - kOldFirstArpParam;
+		}
+		if (kind == Kind::UNPATCHED_GLOBAL && id == kOldArpRate) {
+			kind = Kind::SEQUENCER;
+			return SEQUENCER_KIT_ARP_RATE;
+		}
+		return id - SEQUENCER_ARP_NUM_PARAMS - (kind == Kind::UNPATCHED_GLOBAL && id > kOldArpRate ? 1 : 0);
+	}
 	if (!selectsPatchedParam(kind, id)) {
 		return id;
 	}
@@ -911,6 +973,9 @@ constexpr ParamType kSongTempo = UNPATCHED_START + UNPATCHED_TEMPO;
 constexpr std::pair<ParamType, ParamType> keyedParams(Kind kind) {
 	if (kind == Kind::PATCHED) {
 		return {0, kNumParams};
+	}
+	if (kind == Kind::SEQUENCER) {
+		return {SEQUENCER_START, SEQUENCER_START + SEQUENCER_KIT_NUM_PARAMS};
 	}
 	return {UNPATCHED_START, UNPATCHED_START
 	                             + (kind == Kind::UNPATCHED_SOUND ? util::to_underlying(UNPATCHED_SOUND_MAX_NUM)
@@ -947,6 +1012,7 @@ constexpr bool keysIdentifyParams(Kind kind) {
 static_assert(keysIdentifyParams(Kind::PATCHED));
 static_assert(keysIdentifyParams(Kind::UNPATCHED_SOUND));
 static_assert(keysIdentifyParams(Kind::UNPATCHED_GLOBAL));
+static_assert(keysIdentifyParams(Kind::SEQUENCER));
 } // namespace
 
 char const* paramKeyForFile(Kind kind, ParamType param) {

@@ -3,14 +3,21 @@
 // recordNoteOff(), NoteRow::recordNoteOff()), and what doubling the clip then makes of the row's notes.
 #include "CppUTest/TestHarness.h"
 #include "firmware_host.h"
+#include "gui/menu_item/midi/latch.h"
 #include "gui/ui/keyboard/keyboard_screen.h"
 #include "gui/ui/ui.h"
 #include "gui/views/instrument_clip_view.h"
+#include "gui/views/view.h"
+#include "heard_notes.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/pad_leds.h"
 #include "instruments.h"
+#include "io/midi/midi_engine.h"
 #include "model/note/note.h"
+#include "model/settings/runtime_feature_settings.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_set.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 #include <algorithm>
@@ -1205,4 +1212,269 @@ TEST(NoteRecordingTests, APressOverANotePlayingPingpongSoundsInsteadOfIt) {
 		CHECK(press.press_sounded);
 		CHECK(!press.row_still_playing);
 	}
+}
+
+namespace {
+// What happens next to the synth's note from MIDI input, or to its sustain pedal (CC 64), on the synth's channel.
+// LATCH presses the triplets button, which latches the synth's sustain as Latch + Triplets has it.
+enum class Input64 : uint8_t { PRESS, RELEASE, PEDAL_DOWN, PEDAL_UP, LATCH };
+
+// Notes recorded into the synth from the input, MIDI unless said, playing its clip forward from the step at 12: each
+// event comes so many ticks after the one before. The synth's row's notes, once they're all done. MIDI > Latch > Mode
+// is Hold Note Off, unless said, while they're recorded.
+Notes recordedWithThePedal(Instruments& world, std::initializer_list<std::pair<int32_t, Input64>> events,
+                           Input from = Input::MIDI, MIDILatchMode mode = MIDILatchMode::HOLD_NOTE_OFF) {
+	const MIDILatchMode saved_mode = midiEngine.midiLatchMode;
+	midiEngine.midiLatchMode = mode;
+	InstrumentClip* clip = world.synth_clip;
+	world.song->setCurrentClip(clip);
+	world.song->xZoom[NAVIGATION_CLIP] = 6;
+	world.song->xScroll[NAVIGATION_CLIP] = 0;
+	deluge::gui::changeRootUI(from == Input::KEYBOARD ? static_cast<RootUI*>(&keyboardScreen)
+	                                                  : static_cast<RootUI*>(&instrumentClipView));
+	Notes notes;
+	{
+		Recording recording(world, clip);
+		Recording::play(1);
+		for (int32_t ticks = 0; static_cast<int32_t>(clip->getLivePos() % 96) != 12 && ticks < 300; ++ticks) {
+			Recording::play(1);
+		}
+		for (auto [ticks, input] : events) {
+			Recording::play(ticks);
+			if (input == Input64::PRESS || input == Input64::RELEASE) {
+				pressInput(world, from, false, input == Input64::PRESS);
+				continue;
+			}
+			if (input == Input64::LATCH) {
+				Buttons::buttonAction(deluge::hid::button::TRIPLETS, true, false);
+				Buttons::buttonAction(deluge::hid::button::TRIPLETS, false, false);
+				continue;
+			}
+			bool thru = false;
+			std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+			world.synth->receivedCC(world.stack(stack_memory)->addTimelineCounter(clip), world.cable,
+			                        MIDIMatchType::CHANNEL, 0, 64, input == Input64::PEDAL_DOWN ? 127 : 0, &thru);
+		}
+		for (int32_t i = 0; i < clip->noteRows.getNumElements(); ++i) {
+			if (clip->noteRows.getElement(i)->notes.getNumElements() != 0) {
+				notes = notesOf(*clip->noteRows.getElement(i));
+			}
+		}
+	}
+	world.song->setCurrentClip(nullptr);
+	firmware_host::showNoUI();
+	midiEngine.midiLatchMode = saved_mode;
+	return notes;
+}
+// The synth's latch parameter, as its clip holds it.
+AutoParam& latchOf(Instruments& world) {
+	return world.synth_clip->paramManager.getSequencerParamSet()->params[params::SEQUENCER_LATCH];
+}
+} // namespace
+
+// The MIDI menu's item, which menus.cpp defines without declaring.
+namespace deluge::gui {
+// NOLINTNEXTLINE(readability-identifier-naming,cppcoreguidelines-avoid-non-const-global-variables)
+extern menu_item::midi::LatchMode midi_latch_mode_menu;
+} // namespace deluge::gui
+
+// A note recorded from MIDI input into a synth while its sustain pedal is down lasts until the pedal's release, as it
+// sounds, not just as long as its key was held: before, the key's release ended it, and only the sound went on. A note
+// whose key is released after the pedal, or with no pedal, lasts as long as its key was held, as before.
+TEST(NoteRecordingTests, ANoteRecordedWhileTheSustainPedalIsDownLastsUntilThePedalsRelease) {
+	using enum Input64;
+	{
+		Instruments world;
+		CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}})
+		       == Notes{{12, 30}}));
+	}
+	{
+		Instruments world;
+		CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {20, PEDAL_UP}, {10, RELEASE}})
+		       == Notes{{12, 30}}));
+	}
+	{
+		Instruments world;
+		CHECK((recordedWithThePedal(world, {{0, PRESS}, {10, RELEASE}, {20, PEDAL_DOWN}, {10, PEDAL_UP}})
+		       == Notes{{12, 10}}));
+	}
+}
+
+// A key struck again while the sustain pedal holds its note ends that note there, as re-striking a held key does, and
+// the new note lasts until the pedal's release.
+TEST(NoteRecordingTests, ANoteStruckAgainWhileTheSustainPedalHoldsItEndsThere) {
+	using enum Input64;
+	Instruments world;
+	CHECK((recordedWithThePedal(world,
+	                            {{0, PEDAL_DOWN}, {0, PRESS}, {6, RELEASE}, {18, PRESS}, {6, RELEASE}, {18, PEDAL_UP}})
+	       == Notes{{12, 24}, {36, 24}}));
+}
+
+// The same for notes played on the clip view's audition pads and in the keyboard view: the pedal holds their notes on
+// past their pads' release, and the recording takes the note-off from the pedal's release, or from the pad struck
+// again.
+TEST(NoteRecordingTests, ANoteRecordedFromThePadsWhileTheSustainPedalIsDownLastsUntilThePedalsRelease) {
+	using enum Input64;
+	for (Input from : {Input::CLIP_VIEW, Input::KEYBOARD}) {
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}}, from)
+			       == Notes{{12, 30}}));
+		}
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, PRESS}, {10, RELEASE}, {20, PEDAL_DOWN}, {10, PEDAL_UP}}, from)
+			       == Notes{{12, 10}}));
+		}
+		{
+			Instruments world;
+			CHECK((
+			    recordedWithThePedal(
+			        world, {{0, PEDAL_DOWN}, {0, PRESS}, {6, RELEASE}, {18, PRESS}, {6, RELEASE}, {18, PEDAL_UP}}, from)
+			    == Notes{{12, 24}, {36, 24}}));
+		}
+	}
+}
+
+// The triplets button latching the synth's sustain (Latch + Triplets) holds a recorded note until it lets go, as the
+// pedal does, whether it's played from MIDI input, the audition pads or the keyboard view.
+TEST(NoteRecordingTests, ANoteRecordedWhileTheTripletsButtonLatchesSustainLastsUntilItLetsGo) {
+	using enum Input64;
+	const uint32_t action = runtimeFeatureSettings.get(RuntimeFeatureSettingType::TripletsButtonAction);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction,
+	                           static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::LatchThenTriplets));
+	for (Input from : {Input::MIDI, Input::CLIP_VIEW, Input::KEYBOARD}) {
+		Instruments world;
+		const Notes notes = recordedWithThePedal(world, {{0, LATCH}, {0, PRESS}, {10, RELEASE}, {20, LATCH}}, from);
+		CHECK((notes == Notes{{12, 30}}));
+		CHECK_FALSE(world.synth->sustainPedalDown);
+	}
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
+}
+
+// With MIDI > Latch > Mode at Record Automation, for now, a note recorded while the sustain pedal, or the triplets
+// button's latch, holds it on is as long as its key was held, as before there was a mode: only Hold Note Off has it
+// last until the sustain lets go.
+TEST(NoteRecordingTests, AtRecordAutomationANoteRecordedWhileTheSustainIsDownIsAsLongAsItsKey) {
+	using enum Input64;
+	const uint32_t action = runtimeFeatureSettings.get(RuntimeFeatureSettingType::TripletsButtonAction);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction,
+	                           static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::LatchThenTriplets));
+	for (Input from : {Input::MIDI, Input::CLIP_VIEW, Input::KEYBOARD}) {
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}}, from,
+			                            MIDILatchMode::RECORD_AUTOMATION)
+			       == Notes{{12, 10}}));
+		}
+		{
+			Instruments world;
+			CHECK((recordedWithThePedal(world, {{0, LATCH}, {0, PRESS}, {10, RELEASE}, {20, LATCH}}, from,
+			                            MIDILatchMode::RECORD_AUTOMATION)
+			       == Notes{{12, 10}}));
+		}
+	}
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
+}
+
+// At Hold Note Off the sustain pedal holds the recorded notes on, and records nothing else: none of the clip's
+// parameters gets automation from it.
+TEST(NoteRecordingTests, AtHoldNoteOffThePedalRecordsNoAutomation) {
+	using enum Input64;
+	Instruments world;
+	CHECK(
+	    (recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}}) == Notes{{12, 30}}));
+	ParamManager& params = world.synth_clip->paramManager;
+	for (auto* summary = params.summaries; summary != params.paramCollectionsEnd(); ++summary) {
+		CHECK_FALSE(summary->containsAutomation());
+	}
+}
+
+// At Record Automation, the sustain pedal, or the triplets button's latch, is recorded into the synth's clip as its
+// latch parameter's automation: on from the pedal's press until its release, and off around it.
+TEST(NoteRecordingTests, AtRecordAutomationThePedalIsRecordedAsTheLatchsAutomation) {
+	using enum Input64;
+	const uint32_t action = runtimeFeatureSettings.get(RuntimeFeatureSettingType::TripletsButtonAction);
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction,
+	                           static_cast<uint32_t>(RuntimeFeatureStateTripletsButton::LatchThenTriplets));
+	for (auto [down, up] : {std::pair{PEDAL_DOWN, PEDAL_UP}, {LATCH, LATCH}}) {
+		Instruments world;
+		recordedWithThePedal(world, {{0, down}, {20, up}}, Input::MIDI, MIDILatchMode::RECORD_AUTOMATION);
+		AutoParam& latch = latchOf(world);
+		const int32_t length = world.synth_clip->loopLength;
+		CHECK(latch.isAutomated());
+		LONGS_EQUAL(-2147483648, latch.getValueAtPos(6, length));
+		LONGS_EQUAL(2147483647, latch.getValueAtPos(12, length));
+		LONGS_EQUAL(2147483647, latch.getValueAtPos(31, length));
+		LONGS_EQUAL(-2147483648, latch.getValueAtPos(32, length));
+		LONGS_EQUAL(-2147483648, latch.getValueAtPos(40, length));
+	}
+	runtimeFeatureSettings.set(RuntimeFeatureSettingType::TripletsButtonAction, action);
+}
+
+// Not recording, the pedal holds the synth's notes on and leaves its latch parameter alone, so a song saved while it's
+// down doesn't keep it on.
+TEST(NoteRecordingTests, AtRecordAutomationThePedalLeavesTheLatchAloneWhenNotRecording) {
+	Instruments world;
+	const MIDILatchMode saved_mode = midiEngine.midiLatchMode;
+	midiEngine.midiLatchMode = MIDILatchMode::RECORD_AUTOMATION;
+	bool thru = false;
+	std::array<char, MODEL_STACK_MAX_SIZE> stack_memory{};
+	world.synth->receivedCC(world.stack(stack_memory)->addTimelineCounter(world.synth_clip), world.cable,
+	                        MIDIMatchType::CHANNEL, 0, 64, 127, &thru);
+	CHECK_TRUE(world.synth->sustainPedalDown);
+	CHECK_FALSE(latchOf(world).isAutomated());
+	LONGS_EQUAL(-2147483648, latchOf(world).getCurrentValue());
+	midiEngine.midiLatchMode = saved_mode;
+}
+
+// What each mode records the pedal as plays back the same: Hold Note Off lengthens the recorded note to the pedal's
+// release, while Record Automation keeps the note as it was played and records the pedal as the latch parameter's
+// automation, which holds the note on until the same point. The latch's automation plays whichever mode is set then.
+TEST(NoteRecordingTests, EachLatchModesRecordingOfThePedalPlaysBackTheSame) {
+	using enum Input64;
+	std::vector<double> offs;
+	for (MIDILatchMode mode : {MIDILatchMode::HOLD_NOTE_OFF, MIDILatchMode::RECORD_AUTOMATION}) {
+		Instruments world;
+		const Notes notes = recordedWithThePedal(world, {{0, PEDAL_DOWN}, {0, PRESS}, {10, RELEASE}, {20, PEDAL_UP}},
+		                                         Input::MIDI, mode);
+		CHECK((notes == (mode == MIDILatchMode::HOLD_NOTE_OFF ? Notes{{12, 30}} : Notes{{12, 10}})));
+		heard_notes::Listener listener({{"", world.synth}});
+		world.song->setCurrentClip(world.synth_clip);
+		deluge::gui::view.setActiveModControllableTimelineCounter(world.synth_clip);
+		{
+			heard_notes::Playing playing(world, world.synth_clip, listener);
+			playing.play(60);
+		}
+		deluge::gui::view.setActiveModControllableTimelineCounter(nullptr);
+		world.song->setCurrentClip(nullptr);
+		LONGS_EQUAL(1, listener.heard.size());
+		DOUBLES_EQUAL(12, listener.heard[0].on, 0.5);
+		offs.push_back(listener.heard[0].off);
+	}
+	DOUBLES_EQUAL(42, offs[0], 0.5);
+	DOUBLES_EQUAL(offs[0], offs[1], 0.5);
+}
+
+// MIDI > Latch > Mode shows the latch mode, offers Record Automation (AUTO) and Hold Note Off (HOLD), and sets the mode
+// it's turned to.
+TEST(NoteRecordingTests, TheMIDILatchMenusModeSetsTheLatchMode) {
+	using deluge::gui::midi_latch_mode_menu;
+	using OptType = deluge::gui::menu_item::Selection::OptType;
+	const MIDILatchMode saved_mode = midiEngine.midiLatchMode;
+	auto options = midi_latch_mode_menu.getOptions(OptType::FULL);
+	CHECK_EQUAL(2, options.size());
+	CHECK(options[0] == "Record Automation");
+	CHECK(options[1] == "Hold Note Off");
+	options = midi_latch_mode_menu.getOptions(OptType::SHORT);
+	CHECK(options[0] == "AUTO");
+	CHECK(options[1] == "HOLD");
+
+	midiEngine.midiLatchMode = MIDILatchMode::HOLD_NOTE_OFF;
+	midi_latch_mode_menu.readCurrentValue();
+	CHECK(midi_latch_mode_menu.getValue<MIDILatchMode>() == MIDILatchMode::HOLD_NOTE_OFF);
+	midi_latch_mode_menu.setValue(MIDILatchMode::RECORD_AUTOMATION);
+	midi_latch_mode_menu.writeCurrentValue();
+	CHECK(midiEngine.midiLatchMode == MIDILatchMode::RECORD_AUTOMATION);
+	midiEngine.midiLatchMode = saved_mode;
 }

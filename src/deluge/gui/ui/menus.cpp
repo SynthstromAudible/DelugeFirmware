@@ -116,6 +116,7 @@
 #include "gui/menu_item/midi/follow/follow_feedback_automation.h"
 #include "gui/menu_item/midi/follow/follow_feedback_channel_type.h"
 #include "gui/menu_item/midi/follow/follow_kit_root_note.h"
+#include "gui/menu_item/midi/latch.h"
 #include "gui/menu_item/midi/learn_list.h"
 #include "gui/menu_item/midi/mpe_to_mono.h"
 #include "gui/menu_item/midi/pgm.h"
@@ -359,7 +360,7 @@ arpeggiator::PresetMode arpPresetModeMenu{STRING_FOR_PRESET, STRING_FOR_ARP_PRES
 arpeggiator::Mode arpModeMenu{STRING_FOR_ENABLED, STRING_FOR_ARP_MODE_MENU_TITLE};
 arpeggiator::Sync arpSyncMenu{STRING_FOR_SYNC, STRING_FOR_ARP_SYNC_MENU_TITLE};
 arpeggiator::Rate arpRateMenu{STRING_FOR_RATE, STRING_FOR_ARP_RATE_MENU_TITLE, params::GLOBAL_ARP_RATE};
-arpeggiator::KitRate arpKitRateMenu{STRING_FOR_RATE, STRING_FOR_ARP_RATE_MENU_TITLE, params::UNPATCHED_ARP_RATE};
+arpeggiator::KitRate arpKitRateMenu{STRING_FOR_RATE, STRING_FOR_ARP_RATE_MENU_TITLE, params::SEQUENCER_KIT_ARP_RATE};
 arpeggiator::midi_cv::Rate arpRateMenuMIDIOrCV{STRING_FOR_RATE, STRING_FOR_ARP_RATE_MENU_TITLE};
 // Pattern
 arpeggiator::Octaves arpOctavesMenu{STRING_FOR_NUMBER_OF_OCTAVES, STRING_FOR_ARP_OCTAVES_MENU_TITLE};
@@ -377,14 +378,14 @@ arpeggiator::NoteModeFromOctaveModeForDrums arpeggiator::arpNoteModeFromOctaveMo
 arpeggiator::ChordType arpChordSimulatorMenuKit{STRING_FOR_CHORD_SIMULATOR, STRING_FOR_ARP_CHORD_SIMULATOR_MENU_TITLE};
 arpeggiator::StepRepeat arpStepRepeatMenu{STRING_FOR_STEP_REPEAT, STRING_FOR_ARP_STEP_REPEAT_MENU_TITLE};
 // Note and rhythm settings
-arpeggiator::ArpUnpatchedParam arpGateMenu{STRING_FOR_GATE, STRING_FOR_ARP_GATE_MENU_TITLE, params::UNPATCHED_ARP_GATE,
+arpeggiator::ArpUnpatchedParam arpGateMenu{STRING_FOR_GATE, STRING_FOR_ARP_GATE_MENU_TITLE, params::SEQUENCER_ARP_GATE,
                                            RenderingStyle::LENGTH_SLIDER};
 arpeggiator::midi_cv::Gate arpGateMenuMIDIOrCV{STRING_FOR_GATE, STRING_FOR_ARP_GATE_MENU_TITLE};
-arpeggiator::Rhythm arpRhythmMenu{STRING_FOR_RHYTHM, STRING_FOR_ARP_RHYTHM_MENU_TITLE, params::UNPATCHED_ARP_RHYTHM};
+arpeggiator::Rhythm arpRhythmMenu{STRING_FOR_RHYTHM, STRING_FOR_ARP_RHYTHM_MENU_TITLE, params::SEQUENCER_ARP_RHYTHM};
 arpeggiator::midi_cv::Rhythm arpRhythmMenuMIDIOrCV{STRING_FOR_RHYTHM, STRING_FOR_ARP_RHYTHM_MENU_TITLE};
 
 arpeggiator::SequenceLength arpSequenceLengthMenu{STRING_FOR_SEQUENCE_LENGTH, STRING_FOR_ARP_SEQUENCE_LENGTH_MENU_TITLE,
-                                                  params::UNPATCHED_ARP_SEQUENCE_LENGTH};
+                                                  params::SEQUENCER_ARP_SEQUENCE_LENGTH};
 arpeggiator::midi_cv::SequenceLength arpSequenceLengthMenuMIDIOrCV{STRING_FOR_SEQUENCE_LENGTH,
                                                                    STRING_FOR_ARP_SEQUENCE_LENGTH_MENU_TITLE};
 
@@ -393,57 +394,57 @@ arpeggiator::IncludeInKitArp arpIncludeInKitArpMenu{STRING_FOR_INCLUDE_IN_KIT_AR
 // Randomizer ---------------------------------
 randomizer::RandomizerLock randomizerLockMenu{STRING_FOR_RANDOMIZER_LOCK, STRING_FOR_ARP_RANDOMIZER_LOCK_TITLE};
 randomizer::RandomizerUnpatchedParam spreadGateMenu{STRING_FOR_SPREAD_GATE, STRING_FOR_ARP_SPREAD_GATE_MENU_TITLE,
-                                                    params::UNPATCHED_ARP_SPREAD_GATE, BAR};
+                                                    params::SEQUENCER_ARP_SPREAD_GATE, BAR};
 randomizer::midi_cv::SpreadGate spreadGateMenuMIDIOrCV{STRING_FOR_SPREAD_GATE, STRING_FOR_ARP_SPREAD_GATE_MENU_TITLE};
 randomizer::RandomizerSoundOnlyUnpatchedParam spreadOctaveMenu{
-    STRING_FOR_SPREAD_OCTAVE, STRING_FOR_ARP_SPREAD_OCTAVE_MENU_TITLE, params::UNPATCHED_ARP_SPREAD_OCTAVE, BAR};
+    STRING_FOR_SPREAD_OCTAVE, STRING_FOR_ARP_SPREAD_OCTAVE_MENU_TITLE, params::SEQUENCER_ARP_SPREAD_OCTAVE, BAR};
 randomizer::midi_cv::SpreadOctave spreadOctaveMenuMIDIOrCV{STRING_FOR_SPREAD_OCTAVE,
                                                            STRING_FOR_ARP_SPREAD_OCTAVE_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam spreadVelocityMenu{
-    STRING_FOR_SPREAD_VELOCITY, STRING_FOR_SPREAD_VELOCITY_MENU_TITLE, params::UNPATCHED_SPREAD_VELOCITY, BAR};
+    STRING_FOR_SPREAD_VELOCITY, STRING_FOR_SPREAD_VELOCITY_MENU_TITLE, params::SEQUENCER_SPREAD_VELOCITY, BAR};
 randomizer::midi_cv::SpreadVelocity spreadVelocityMenuMIDIOrCV{STRING_FOR_SPREAD_VELOCITY,
                                                                STRING_FOR_SPREAD_VELOCITY_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam ratchetAmountMenu{
-    STRING_FOR_NUMBER_OF_RATCHETS, STRING_FOR_ARP_RATCHETS_MENU_TITLE, params::UNPATCHED_ARP_RATCHET_AMOUNT, BAR};
+    STRING_FOR_NUMBER_OF_RATCHETS, STRING_FOR_ARP_RATCHETS_MENU_TITLE, params::SEQUENCER_ARP_RATCHET_AMOUNT, BAR};
 randomizer::midi_cv::RatchetAmount ratchetAmountMenuMIDIOrCV{STRING_FOR_NUMBER_OF_RATCHETS,
                                                              STRING_FOR_ARP_RATCHETS_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam ratchetProbabilityMenu{STRING_FOR_RATCHET_PROBABILITY,
                                                             STRING_FOR_ARP_RATCHET_PROBABILITY_MENU_TITLE,
-                                                            params::UNPATCHED_ARP_RATCHET_PROBABILITY, PERCENT};
+                                                            params::SEQUENCER_ARP_RATCHET_PROBABILITY, PERCENT};
 randomizer::midi_cv::RatchetProbability ratchetProbabilityMenuMIDIOrCV{STRING_FOR_RATCHET_PROBABILITY,
                                                                        STRING_FOR_ARP_RATCHET_PROBABILITY_MENU_TITLE};
 randomizer::RandomizerNonKitSoundUnpatchedParam chordPolyphonyMenu{
-    STRING_FOR_CHORD_POLYPHONY, STRING_FOR_ARP_CHORD_POLYPHONY_MENU_TITLE, params::UNPATCHED_ARP_CHORD_POLYPHONY, BAR};
+    STRING_FOR_CHORD_POLYPHONY, STRING_FOR_ARP_CHORD_POLYPHONY_MENU_TITLE, params::SEQUENCER_ARP_CHORD_POLYPHONY, BAR};
 randomizer::midi_cv::ChordPolyphony chordPolyphonyMenuMIDIOrCV{STRING_FOR_CHORD_POLYPHONY,
                                                                STRING_FOR_ARP_CHORD_POLYPHONY_MENU_TITLE};
 randomizer::RandomizerNonKitSoundUnpatchedParam chordProbabilityMenu{STRING_FOR_CHORD_PROBABILITY,
                                                                      STRING_FOR_ARP_CHORD_PROBABILITY_MENU_TITLE,
-                                                                     params::UNPATCHED_ARP_CHORD_PROBABILITY, PERCENT};
+                                                                     params::SEQUENCER_ARP_CHORD_PROBABILITY, PERCENT};
 randomizer::midi_cv::ChordProbability chordProbabilityMenuMIDIOrCV{STRING_FOR_CHORD_PROBABILITY,
                                                                    STRING_FOR_ARP_CHORD_PROBABILITY_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam randomizerNoteProbabilityMenu{
-    STRING_FOR_NOTE_PROBABILITY, STRING_FOR_NOTE_PROBABILITY_MENU_TITLE, params::UNPATCHED_NOTE_PROBABILITY, PERCENT};
+    STRING_FOR_NOTE_PROBABILITY, STRING_FOR_NOTE_PROBABILITY_MENU_TITLE, params::SEQUENCER_NOTE_PROBABILITY, PERCENT};
 randomizer::midi_cv::NoteProbability randomizerNoteProbabilityMenuMIDIOrCV{STRING_FOR_NOTE_PROBABILITY,
                                                                            STRING_FOR_NOTE_PROBABILITY_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam swapProbabilityMenu{STRING_FOR_SWAP_PROBABILITY,
                                                          STRING_FOR_ARP_SWAP_PROBABILITY_MENU_TITLE,
-                                                         params::UNPATCHED_ARP_SWAP_PROBABILITY, PERCENT};
+                                                         params::SEQUENCER_ARP_SWAP_PROBABILITY, PERCENT};
 randomizer::midi_cv::SwapProbability swapProbabilityMenuMIDIOrCV{STRING_FOR_SWAP_PROBABILITY,
                                                                  STRING_FOR_ARP_SWAP_PROBABILITY_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam bassProbabilityMenu{STRING_FOR_BASS_PROBABILITY,
                                                          STRING_FOR_ARP_BASS_PROBABILITY_MENU_TITLE,
-                                                         params::UNPATCHED_ARP_BASS_PROBABILITY, PERCENT};
+                                                         params::SEQUENCER_ARP_BASS_PROBABILITY, PERCENT};
 randomizer::midi_cv::BassProbability bassProbabilityMenuMIDIOrCV{STRING_FOR_BASS_PROBABILITY,
                                                                  STRING_FOR_ARP_BASS_PROBABILITY_MENU_TITLE};
 
 randomizer::RandomizerUnpatchedParam glideProbabilityMenu{STRING_FOR_GLIDE_PROBABILITY,
                                                           STRING_FOR_ARP_GLIDE_PROBABILITY_MENU_TITLE,
-                                                          params::UNPATCHED_ARP_GLIDE_PROBABILITY, PERCENT};
+                                                          params::SEQUENCER_ARP_GLIDE_PROBABILITY, PERCENT};
 randomizer::midi_cv::GlideProbability glideProbabilityMenuMIDIOrCV{STRING_FOR_GLIDE_PROBABILITY,
                                                                    STRING_FOR_ARP_GLIDE_PROBABILITY_MENU_TITLE};
 randomizer::RandomizerUnpatchedParam reverseProbabilityMenu{STRING_FOR_REVERSE_PROBABILITY,
                                                             STRING_FOR_REVERSE_PROBABILITY_MENU_TITLE,
-                                                            params::UNPATCHED_REVERSE_PROBABILITY, PERCENT};
+                                                            params::SEQUENCER_REVERSE_PROBABILITY, PERCENT};
 
 HorizontalMenu randomizerMenu{STRING_FOR_RANDOMIZER,
                               {// Lock
@@ -1353,6 +1354,16 @@ Submenu midiTransposeSubmenu{
     },
 };
 
+// MIDI latch: what a synth's sustain does to the notes recorded while it holds them on
+midi::LatchMode midi_latch_mode_menu{STRING_FOR_MODE};
+Submenu midiLatchSubmenu{
+    STRING_FOR_LATCH,
+    STRING_FOR_LATCH,
+    {
+        &midi_latch_mode_menu,
+    },
+};
+
 // MIDI commands submenu
 midi::Command playbackRestartMidiCommand{STRING_FOR_RESTART, GlobalMIDICommand::PLAYBACK_RESTART};
 midi::Command playMidiCommand{STRING_FOR_PLAY, GlobalMIDICommand::PLAY};
@@ -1424,6 +1435,7 @@ Submenu midiMenu{
     {
         &midiClockMenu,
         &midi_learn_settings_menu,
+        &midiLatchSubmenu,
         &midiSelectKitRowMenu,
         &midiThruMenu,
         &midiTakeoverMenu,
