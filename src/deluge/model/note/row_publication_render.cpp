@@ -90,7 +90,7 @@ void RowPublishing::take(::Song& song) noexcept {
 													   : nullptr);
 		if (entry.expect) {
 			// The clip's next events, found again from its new rows: an edit asked, before they reached the render
-			entry.clip->ticksTilNextNoteRowEvent = 0;
+			entry.clip->player().expect_rows();
 			playbackHandler.expectEventRendered();
 		}
 	}

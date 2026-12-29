@@ -35,15 +35,18 @@
 #include "modulation/params/param_set.h"
 #include "playback/playback_handler.h"
 #include "processing/players/binding.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
 #include "processing/players/player_block.h"
 #include "processing/players/player_commands.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/row_player.h"
 #include "processing/players/set_kind.h"
 #include "processing/players/unplayed_reactions.h"
 #include "project/lane_play.h"
 #include "project/param_address.h"
+#include "project/topology/ids.h"
 import std.compat;
 import deluge.note_devices.arp.params;
 
@@ -108,14 +111,24 @@ void forEachRowSet(InstrumentClip& clip, Visit visit) {
 
 ActiveClipSets::~ActiveClipSets() {
 	unbind();
+	if (observation_ != nullptr) {
+		std::destroy_at(observation_);
+		memory::dealloc(observation_);
+	}
 }
 
 bool ActiveClipSets::reserve_rows(int32_t rows) {
 	if (rows <= row_capacity()) {
 		return false;
 	}
+	using Observed = base::concurrency::Observation<ClipPlayView>;
+	Observed* observation =
+	    observation_ == nullptr ? static_cast<Observed*>(memory::alloc_sdram(sizeof(Observed))) : nullptr;
 	// Room is made off the render: the render may be stepping the blocks already there, which do not move
 	AudioExcludedSection section;
+	if (observation != nullptr) {
+		observation_ = std::construct_at(observation);
+	}
 	rows_.reserve(static_cast<std::size_t>(rows));
 	while (row_capacity() < rows) {
 		auto block = std::make_unique<RowBlock>();
@@ -124,6 +137,44 @@ bool ActiveClipSets::reserve_rows(int32_t rows) {
 		rows_.push_back(std::move(block));
 	}
 	return true;
+}
+
+void ActiveClipSets::observe(const ClipPlayer& player) noexcept {
+	if (observation_ == nullptr || clip_ == nullptr || &player.clip() != clip_) {
+		return;
+	}
+	if (!memory::onRenderTier() && deluge_audio_excluded_depth() == 0 && player.reachable()) {
+		return; // the render is the writer
+	}
+	ClipPlayView view{.clip = clip_, .rows_ticks_behind = player.rows_ticks_behind()};
+	for (const RowPlayer& row : player.row_players()) {
+		if (view.count == kObservedRows) {
+			break;
+		}
+		view.rows[view.count++] = row.view();
+	}
+	observation_->publish(view);
+}
+
+std::optional<RowPlayView> ActiveClipSets::observed(const InstrumentClip& clip, project::NoteRowId id) noexcept {
+	if (observation_ == nullptr || clip_ != &clip) {
+		return std::nullopt;
+	}
+	const ClipPlayView& view = observation_->latest_ref();
+	if (view.clip != &clip) {
+		return std::nullopt;
+	}
+	const auto rows = std::span{view.rows}.first(view.count);
+	const auto it = std::ranges::find(rows, id, &RowPlayView::id);
+	return it != rows.end() ? std::optional{*it} : std::nullopt;
+}
+
+std::optional<int32_t> ActiveClipSets::observed_rows_ticks_behind(const InstrumentClip& clip) noexcept {
+	if (observation_ == nullptr || clip_ != &clip) {
+		return std::nullopt;
+	}
+	const ClipPlayView& view = observation_->latest_ref();
+	return view.clip == &clip ? std::optional{view.rows_ticks_behind} : std::nullopt;
 }
 
 void ActiveClipSets::bind_block(Block& block, const BlockKind& kind, ParamCollection& collection, NoteRow* row) {

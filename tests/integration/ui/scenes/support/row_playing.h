@@ -4,6 +4,7 @@
 /// @brief A song played block by block as the render plays it, each block taking the waiting row batch first, and the
 ///        notes its MIDI out sent: the rig of the row publication and row player specs.
 
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
 #include "model/model_stack.h"
@@ -12,6 +13,8 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/row_player.h"
 #include "project/lane_write_scope.h"
 #include "project/note.h"
 #include "support/card_access.h"
@@ -31,6 +34,12 @@ inline NoteRow* row_of(SongFixture& f, InstrumentClip& clip, int32_t y) {
 	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &clip);
 	return clip.getOrCreateNoteRowForYNote(y, stack)->getNoteRow();
+}
+
+/// @return @p row's player in @p clip, made where it has none, for a spec to write as a held edit does.
+inline deluge::players::RowPlayer& player_of(InstrumentClip& clip, const NoteRow& row) {
+	const AudioExcludedSection held;
+	return *deluge::players::row_player_to_write(clip, row);
 }
 
 /// Adds a note at @p pos to @p row, @p length ticks long, as a user's edit no step holds.

@@ -22,6 +22,7 @@
 import std.compat;
 
 class Drum;
+class InstrumentClip;
 
 namespace deluge::project {
 struct DocNoteRow;
@@ -29,20 +30,97 @@ struct DocNoteRow;
 
 namespace deluge::players {
 
+/// @brief One row's play state as the interaction tier observes it (ClipPlayView).
+struct RowPlayView {
+	project::NoteRowId id{};
+	int32_t pos{0};
+	int32_t repeat_count{0};
+	bool reversed{false};
+	bool sounding{false};
+};
+
+/// The most rows of a clip its observation carries: a reader of a row past them reads the row's player itself.
+inline constexpr std::size_t kObservedRows = 64;
+
+/// @brief A clip's rows' play state, as the render last published it for the interaction tier to read unheld.
+struct ClipPlayView {
+	const InstrumentClip* clip{nullptr};
+	int32_t rows_ticks_behind{0};
+	uint32_t count{0};
+	std::array<RowPlayView, kObservedRows> rows{};
+};
+
 /// @brief One published row of a clip, as its clip player plays it: the row's record as the render last took it, the
 ///        kit row's drum, and where the row stands. Keyed by the row's id, so it keeps its state across a reorder of
 ///        the rows around it.
-struct RowPlayer {
+///
+///        Tiers: the render writes the play state; off the render it is written only with the render held, through
+///        ClipPlayer::claim() (which counts an unheld one: rowPlayWritesUnheld()). Each field is read and written whole
+///        (relaxed atomics), so an unheld read is never torn; a reader wanting the rows together reads its clip's
+///        observation.
+class RowPlayer {
+public:
 	project::NoteRowId id{};
-	/// The record the render plays the row from (the clip's published table's), set at the take.
+	/// The record the render plays the row from (the clip's published table's), set at the take; null for a row made
+	/// since the last table the render took.
 	const project::DocNoteRow* record{nullptr};
 	/// The row's entry in the clip's published table: where ClipPlayer::model_row_of() looks first.
 	std::size_t index{0};
 	/// A kit row's drum, as the published track table names it by the row's kit row; null for any other row.
 	Drum* drum{nullptr};
+	/// Made off the render for a row no table the render took holds yet: kept at a take until a table built after it
+	/// was made leaves it out.
+	bool pending{false};
+	/// For a pending player: the newest table handed over for its clip when it was made (null: none yet).
+	const void* made_after{nullptr};
 
 	/// @brief The row starts afresh as @p row: nothing played yet.
-	void reset(project::NoteRowId row) noexcept { *this = RowPlayer{.id = row}; }
+	void reset(project::NoteRowId row) noexcept;
+	/// @brief [interaction] Takes @p other's play state, as a clone's row starts where its source's stands. Only for
+	///        a player the render cannot reach yet: it counts no write.
+	void copy_play_state(const RowPlayer& other) noexcept;
+
+	/// The row's own play position, where it has one (NoteRow::hasIndependentPlayPos()).
+	[[nodiscard]] int32_t pos() const noexcept { return load(pos_); }
+	void set_pos(int32_t pos) noexcept { store(pos_, pos); }
+	[[nodiscard]] int32_t repeat_count() const noexcept { return load(repeat_count_); }
+	void set_repeat_count(int32_t count) noexcept { store(repeat_count_, count); }
+	[[nodiscard]] bool reversed() const noexcept { return load(reversed_); }
+	void set_reversed(bool reversed) noexcept { store(reversed_, reversed); }
+	/// Whether the sequencer sounds a note of the row now.
+	[[nodiscard]] bool sounding() const noexcept { return load(sounding_); }
+	void set_sounding(bool sounding) noexcept { store(sounding_, sounding); }
+	/// The forward position before which the row's note-ons are ignored: a note quantized later than it was played
+	/// sounds once. 0 for none.
+	[[nodiscard]] uint32_t ignore_note_ons_before() const noexcept { return load(ignore_note_ons_before_); }
+	void set_ignore_note_ons_before(uint32_t pos) noexcept { store(ignore_note_ons_before_, pos); }
+	/// @return The view the interaction tier observes.
+	[[nodiscard]] RowPlayView view() const noexcept {
+		return {.id = id, .pos = pos(), .repeat_count = repeat_count(), .reversed = reversed(), .sounding = sounding()};
+	}
+
+private:
+	template <class T>
+	[[nodiscard]] static T load(const T& field) noexcept {
+		return std::atomic_ref{const_cast<T&>(field)}.load(std::memory_order_relaxed);
+	}
+	template <class T>
+	static void store(T& field, T value) noexcept {
+		std::atomic_ref{field}.store(value, std::memory_order_relaxed);
+	}
+
+	alignas(std::atomic_ref<int32_t>::required_alignment) int32_t pos_{0};
+	alignas(std::atomic_ref<int32_t>::required_alignment) int32_t repeat_count_{0};
+	alignas(std::atomic_ref<uint32_t>::required_alignment) uint32_t ignore_note_ons_before_{0};
+	alignas(std::atomic_ref<bool>::required_alignment) bool reversed_{false};
+	alignas(std::atomic_ref<bool>::required_alignment) bool sounding_{false};
 };
+
+/// @return Host builds: the claims of a row player to write off the render with the render not held, since boot.
+[[nodiscard]] uint32_t rowPlayWritesUnheld() noexcept;
+#ifdef DELUGE_HOST
+/// Counts a claim to write off the render with the render not held.
+void note_unheld_row_play_write() noexcept;
+#endif
 
 } // namespace deluge::players

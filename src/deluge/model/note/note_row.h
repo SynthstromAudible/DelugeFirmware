@@ -340,12 +340,6 @@ public:
 	/// @brief [interaction] Writes the length a take row grew to on the render into its record; the render plays on to
 	///        it until it takes the batch carrying the record.
 	void land_take_length();
-	int32_t lastProcessedPosIfIndependent{};
-	int32_t repeatCountIfIndependent{};
-
-	// Valid only if not obeying parent, or if obeyed parent is pingponging and we have independent length
-	bool currentlyPlayingReversedIfIndependent{};
-
 	// The public setSequenceDirectionMode(ModelStack*, ...) below routes its field write through
 	// setSequenceDirectionModeRaw.
 	SequenceDirection sequenceDirectionMode() const {
@@ -567,17 +561,6 @@ public:
 		}
 	}
 
-	// External classes aren't really supposed to set this to OFF. Call something like cancelAutitioning() instead -
-	// which calls Clip::expectEvent(), which is needed
-	bool sequenced;
-
-	/// Time before which all note events should be ignored during live playback. 0 means all notes should play (i.e. a
-	/// note event at the time stored here should be allowed to sound). When doing quantized recording, we might have
-	/// quantized the note to a later point in time so this is used to inhibit re-sounding of the quantized note.
-	///
-	/// This is always stored in "forward time", so even when playback is reversed this can only be meaningfully be
-	/// compared with the time since this NoteRow started (i.e., time from the end during reversed playback).
-	uint32_t ignoreNoteOnsBefore_;
 	/// Both tiers read and write it: only through mark_lengthen_at_finish() and take_lengthen_at_finish().
 	bool lengthen_at_finish_ = false;
 	/// @brief [audio] [interaction] Notes whether its take finished while it was still auditioned: the finish's notes
@@ -731,6 +714,4 @@ private:
 	bool noteRowMayMakeSound(bool);
 	void drawTail(int32_t startTail, int32_t endTail, uint8_t squareColour[], bool overwriteExisting,
 	              uint8_t image[][3], uint8_t occupancyMask[]);
-	int32_t ignoreUntil{0};
-	int32_t ignoredTicks{0};
 };

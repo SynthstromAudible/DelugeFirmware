@@ -54,8 +54,10 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"
+#include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/doc_note_row.h"
@@ -92,7 +94,19 @@ using namespace deluge::site::literals;
 
 using deluge::model::model_log;
 
+using deluge::players::RowPlayer;
 using deluge::project::Iterance;
+
+namespace {
+
+/// @return The player of @p row in its clip @p timeline, claimed off the render and found on it; else @p scratch,
+///         fresh, whose state goes with it.
+RowPlayer& player_of(TimelineCounter* timeline, const NoteRow& row, RowPlayer& scratch) {
+	RowPlayer* player = deluge::players::row_player_to_write(*static_cast<InstrumentClip*>(timeline), row);
+	return player != nullptr ? *player : scratch;
+}
+
+} // namespace
 
 uint32_t NoteRow::nextSerial() {
 	// Rows are made on the interaction tier and by loads on the storage tasks
@@ -104,8 +118,6 @@ NoteRow::NoteRow(int16_t newY) {
 	y_ = newY; // a new row takes its colour when it joins a clip (InstrumentClip::colour_new_row)
 	drum = nullptr;
 	firstOldDrumName = nullptr;
-	sequenced = false;
-	ignoreNoteOnsBefore_ = 0;
 	exportStem = false;
 }
 
@@ -117,19 +129,16 @@ NoteRow::NoteRow(int16_t newY) {
 //  - docNoteRow_: not copied — a copy starts unbound
 //  - drum: pointer shared by design (the clone points at the same Drum)
 //  - firstOldDrumName: NOT copied — a clone starts with no owned drum-name list
-//  - ignoreNoteOnsBefore_ / ignoreUntil / ignoredTicks: transient playback state, reset
+//  - play state: none here; the row's player is its clip's (processing/players/clip_player.h)
 NoteRow::NoteRow(NoteRow const& other)
-    : y_(other.y()), mutedBeforeStemExport(other.mutedBeforeStemExport), exportStem(other.exportStem),
-      lastProcessedPosIfIndependent(other.lastProcessedPosIfIndependent),
-      repeatCountIfIndependent(other.repeatCountIfIndependent),
-      currentlyPlayingReversedIfIndependent(other.currentlyPlayingReversedIfIndependent), drum(other.drum),
-      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput), sequenced(other.sequenced),
-      ignoreNoteOnsBefore_(0), own_{.loop_length_if_independent = other.loopLengthIfIndependent(),
-	                                .colour_offset = other.colourOffset(),
-	                                .sequence_direction = other.sequenceDirectionMode(),
-	                                .muted = other.muted(),
-	                                .note_defaults = other.note_defaults(),
-	                                .notes = other.docNoteRow_ == nullptr ? other.own_.notes : NoteVector{}},
+    : y_(other.y()), mutedBeforeStemExport(other.mutedBeforeStemExport), exportStem(other.exportStem), drum(other.drum),
+      muteMIDICommand(other.muteMIDICommand), midiInput(other.midiInput),
+      own_{.loop_length_if_independent = other.loopLengthIfIndependent(),
+	       .colour_offset = other.colourOffset(),
+	       .sequence_direction = other.sequenceDirectionMode(),
+	       .muted = other.muted(),
+	       .note_defaults = other.note_defaults(),
+	       .notes = other.docNoteRow_ == nullptr ? other.own_.notes : NoteVector{}},
       loaded_notes_fingerprint_(other.loaded_notes_fingerprint_) {
 	played_ = other.played(); // plays what its source played until its own clip's batch is taken
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
@@ -1667,13 +1676,15 @@ void NoteRow::deleteNoteByIndex(int32_t index) {
 
 // note is usually supplied as NULL, and that means you don't get the lift-velocity
 void NoteRow::stopCurrentlyPlayingNote(ModelStackWithNoteRow* modelStack, bool actuallySoundChange, const Note* note) {
-	if (!sequenced) {
+	RowPlayer scratch;
+	RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
+	if (!player.sounding()) {
 		return;
 	}
 	if (actuallySoundChange) {
 		playNote(false, modelStack, note);
 	}
-	sequenced = false;
+	player.set_sounding(false);
 }
 
 SequenceDirection NoteRow::getEffectiveSequenceDirectionMode(ModelStackWithNoteRow const* modelStack) {
@@ -1690,6 +1701,8 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
                                    PendingNoteOnList* pendingNoteOnList) {
 
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
+	RowPlayer scratch;
+	RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
 
 	int32_t effectiveLength = modelStack->getLoopLength();
 	bool playingReversedNow = modelStack->isCurrentlyPlayingReversed();
@@ -1698,14 +1711,13 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 	// If we have an independent play-pos, we need to check if we've reached the end (right of left) of this NoteRow.
 	if (hasIndependentPlayPos()) {
 
-		// Remember, lastProcessedPosIfIndependent has already been incremented during call to Clip::incrementPos().
+		// Remember, the row's position has already been incremented during call to Clip::incrementPos().
 
 		// Deal with recording from session to arrangement.
 		if (heard_loop_length() // Only if independent *length* - which isn't always the case when we have
 		                        // independent play pos.
 		    && playbackHandler.recording == RecordingMode::ARRANGEMENT
-		    && lastProcessedPosIfIndependent
-		           == (playingReversedNow ? 0 : effectiveLength) // If reached end (or start) of row length.
+		    && player.pos() == (playingReversedNow ? 0 : effectiveLength) // If reached end (or start) of row length.
 		    && clip->isArrangementOnlyClip()) {
 
 			alignas(ModelStackWithAutoParam) char otherModelStackMemory[MODEL_STACK_MAX_SIZE];
@@ -1737,43 +1749,44 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 
 			// If actually got left of zero, it's time to loop, and normally this wouldn't happen if pingponging
 			// because direction changes right when we hit zero.
-			if (lastProcessedPosIfIndependent < 0) {
-				lastProcessedPosIfIndependent += effectiveLength;
-				// repeatCountIfIndependent++;
+			if (player.pos() < 0) {
+				player.set_pos(player.pos() + effectiveLength);
 			}
 
 			// Normally we do the pingpong when we hit pos 0, so the direction will change and we'll start going
 			// right again now, in time for NoteRows and stuff to know the direction as they're processed and
 			// predict what notes we're going to hit next etc.
-			if (!lastProcessedPosIfIndependent) { // Possibly only just became the case
-				repeatCountIfIndependent++;
+			if (!player.pos()) { // Possibly only just became the case
+				player.set_repeat_count(player.repeat_count() + 1);
 				if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
-					lastProcessedPosIfIndependent = -lastProcessedPosIfIndependent; // In case it did get left of zero.
-					currentlyPlayingReversedIfIndependent = playingReversedNow = !playingReversedNow;
+					player.set_pos(-player.pos()); // In case it did get left of zero.
+					playingReversedNow = !playingReversedNow;
+					player.set_reversed(playingReversedNow);
 					didPingpong = true;
 				}
 			}
 		}
 		else {
 
-			int32_t ticksTilEnd = effectiveLength - lastProcessedPosIfIndependent;
+			int32_t ticksTilEnd = effectiveLength - player.pos();
 			if (ticksTilEnd <= 0) { // Yes, note it might not always arrive directly at the end. When (Audio)
 			                        // Clip length is shortened,
 				// the lastProcessedPos is altered, but it could be that many swung ticks have actually passed
 				// since we last processed, so there might be a big jump forward and we end up past the loop
 				// point.
 
-				lastProcessedPosIfIndependent -= effectiveLength;
-				repeatCountIfIndependent++;
+				player.set_pos(player.pos() - effectiveLength);
+				player.set_repeat_count(player.repeat_count() + 1);
 
 				if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
 					// Normally we'll have hit the exact loop point, meaning lastProcessedPos will have wrapped
 					// to 0, above. But just in case we went further, and need to wrap back to somewhere nearish
 					// the right-hand edge of the Clip...
-					if (lastProcessedPosIfIndependent > 0) {
-						lastProcessedPosIfIndependent = effectiveLength - lastProcessedPosIfIndependent;
+					if (player.pos() > 0) {
+						player.set_pos(effectiveLength - player.pos());
 					}
-					currentlyPlayingReversedIfIndependent = playingReversedNow = !playingReversedNow;
+					playingReversedNow = !playingReversedNow;
+					player.set_reversed(playingReversedNow);
 					didPingpong = true;
 				}
 			}
@@ -1820,10 +1833,10 @@ int32_t NoteRow::processCurrentPos(ModelStackWithNoteRow* modelStack, int32_t ti
 	    playingReversedNow ? (effectiveLength - effectiveCurrentPos - 1) : effectiveCurrentPos;
 
 	// If we've "arrived" at a note we actually just recorded, reset the ignore state
-	if (effectiveForwardPos >= ignoreNoteOnsBefore_
+	if (effectiveForwardPos >= player.ignore_note_ons_before()
 	    || (effectiveForwardPos < ticksSinceLast
-	        && (effectiveForwardPos + effectiveLength - ticksSinceLast) >= ignoreNoteOnsBefore_)) {
-		ignoreNoteOnsBefore_ = 0;
+	        && (effectiveForwardPos + effectiveLength - ticksSinceLast) >= player.ignore_note_ons_before())) {
+		player.set_ignore_note_ons_before(0);
 	}
 
 	if (heard_muted()) {
@@ -1852,7 +1865,7 @@ noFurtherNotes:
 
 			// If they've also just recorded a note and it was quantized later, we do need to keep an eye out
 			// for it, despite the fact that we're auditioning.
-			if (effectiveForwardPos < ignoreNoteOnsBefore_) {
+			if (effectiveForwardPos < player.ignore_note_ons_before()) {
 				goto currentlyOff;
 			}
 
@@ -1861,7 +1874,7 @@ noFurtherNotes:
 		}
 
 		// If a note is currently playing, all we can do is see if it's stopped yet.
-		if (sequenced) {
+		if (player.sounding()) {
 
 			if (played == 0) {
 stopNote:
@@ -1948,7 +1961,7 @@ stopNote:
 						}
 
 						justStoppedConstantNote = true;
-						sequenced = false;
+						player.set_sounding(false);
 					}
 
 					// Or normal case - just stop sounding the Note.
@@ -1960,7 +1973,7 @@ stopNote:
 		}
 
 		// Now, if no note is playing (even if that only became the case just now as one ended, above)...
-		if (!sequenced) {
+		if (!player.sounding()) {
 currentlyOff:
 			ticksTilNextNoteEvent = 2147483647; // Do it again
 
@@ -2048,7 +2061,7 @@ gotValidNoteIndex:
 
 				// If we've arrived at a Note right now...
 				if (newTicksTil <= 0) {
-					if (effectiveForwardPos >= ignoreNoteOnsBefore_) {
+					if (effectiveForwardPos >= player.ignore_note_ons_before()) {
 						playNote(true, modelStack, nextNote, 0, 0, justStoppedConstantNote, pendingNoteOnList);
 					}
 
@@ -2070,8 +2083,7 @@ gotValidNoteIndex:
 		}
 	}
 
-	ignoreUntil = std::min(ticksTilNextNoteEvent, ticksTilNextParamManagerEvent);
-	return ignoreUntil;
+	return std::min(ticksTilNextNoteEvent, ticksTilNextParamManagerEvent);
 }
 
 bool NoteRow::isAuditioning(ModelStackWithNoteRow* modelStack) {
@@ -2310,7 +2322,8 @@ storePendingNoteOn:
 	// And for all cases of a note-on, remember that that's what's happening, for later.
 	if (on) {
 		if (clip->allowNoteTails(modelStack)) {
-			sequenced = true;
+			RowPlayer scratch;
+			player_of(modelStack->getTimelineCounter(), *this, scratch).set_sounding(true);
 		}
 	}
 }
@@ -2334,12 +2347,13 @@ void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength,
 	if (playbackHandler.isEitherClockActive() && modelStack->song->isClipActive(clip)) {
 		deluge::playback::MoveSection section{"NoteRow::setLength"};
 		deluge::playback::notePositionWrite();
-		lastProcessedPosIfIndependent = oldPos;
-		currentlyPlayingReversedIfIndependent =
-		    playingReversedBefore; // Will have no effect if is/was in fact obeying parent Clip
+		RowPlayer scratch;
+		RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
+		player.set_pos(oldPos);
+		player.set_reversed(playingReversedBefore); // Will have no effect if is/was in fact obeying parent Clip
 
 		if (!hadIndependentPlayPosBefore) {
-			repeatCountIfIndependent = clip->repeatCount;
+			player.set_repeat_count(clip->repeatCount);
 		}
 
 		if (shouldResumePlaybackOnNoteRowLengthSet) {
@@ -2782,7 +2796,9 @@ void NoteRow::maybeStartLateNote(ModelStackWithNoteRow* modelStack, int32_t effe
 }
 // Attempts (possibly late) start of any note at or overlapping the currentPos
 void NoteRow::resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMakeSound) {
-	if (noteRowMayMakeSound(clipMayMakeSound) && !sequenced && !isAuditioning(modelStack)) {
+	RowPlayer scratch;
+	RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
+	if (noteRowMayMakeSound(clipMayMakeSound) && !player.sounding() && !isAuditioning(modelStack)) {
 
 		if (heard_notes().empty()) {
 			return;
@@ -2795,7 +2811,7 @@ void NoteRow::resumePlayback(ModelStackWithNoteRow* modelStack, bool clipMayMake
 		}
 	}
 
-	ignoreNoteOnsBefore_ = 0;
+	player.set_ignore_note_ons_before(0);
 }
 
 // TODO: make this compatible with reverse playback
@@ -2821,7 +2837,8 @@ void NoteRow::silentlyResumePlayback(ModelStackWithNoteRow* modelStack) {
 	}
 
 	if (noteEnd > effectiveCurrentPos) {
-		sequenced = true;
+		RowPlayer scratch;
+		player_of(modelStack->getTimelineCounter(), *this, scratch).set_sounding(true);
 	}
 }
 
@@ -3710,7 +3727,9 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 void NoteRow::resumeOriginalNoteRowFromThisClone(ModelStackWithNoteRow* modelStackOriginal,
                                                  ModelStackWithNoteRow* modelStackClone) {
 
-	bool wasSounding = (!muted() && sequenced);
+	const RowPlayer* clone_player =
+	    deluge::players::row_player_of(*static_cast<InstrumentClip*>(modelStackClone->getTimelineCounter()), *this);
+	bool wasSounding = (!muted() && clone_player != nullptr && clone_player->sounding());
 
 	NoteRow* originalNoteRow =
 	    modelStackOriginal->getNoteRowAllowNull(); // It might be NULL - we'll check for that below.
@@ -3719,7 +3738,13 @@ void NoteRow::resumeOriginalNoteRowFromThisClone(ModelStackWithNoteRow* modelSta
 		originalNoteRow->silentlyResumePlayback(modelStackOriginal);
 	}
 
-	bool stillSounding = (originalNoteRow && !originalNoteRow->muted() && originalNoteRow->sequenced);
+	const RowPlayer* original_player =
+	    originalNoteRow != nullptr
+	        ? deluge::players::row_player_of(*static_cast<InstrumentClip*>(modelStackOriginal->getTimelineCounter()),
+	                                         *originalNoteRow)
+	        : nullptr;
+	bool stillSounding =
+	    (originalNoteRow && !originalNoteRow->muted() && original_player != nullptr && original_player->sounding());
 
 	bool shouldSoundNoteOffNow = (wasSounding && !stillSounding);
 
@@ -3742,10 +3767,11 @@ uint32_t NoteRow::getLivePos(ModelStackWithNoteRow const* modelStack) {
 		return clip->getLivePos();
 	}
 
-	int32_t effectiveLastProcessedPos = lastProcessedPosIfIndependent; // We established this, above
+	const deluge::players::RowPlayView view = deluge::players::row_play_view(*clip, *this);
+	int32_t effectiveLastProcessedPos = view.pos; // We established this, above
 
 	int32_t numSwungTicksInSinceLastActioned =
-	    playbackHandler.getNumSwungTicksInSinceLastActionedSwungTick() + clip->noteRowsNumTicksBehindClip;
+	    playbackHandler.getNumSwungTicksInSinceLastActionedSwungTick() + deluge::players::rows_ticks_behind_view(*clip);
 
 	if (modelStack->isCurrentlyPlayingReversed()) {
 		numSwungTicksInSinceLastActioned = -numSwungTicksInSinceLastActioned;
@@ -3836,7 +3862,9 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
                                               deluge::project::WhileRecording whileRecording) {
 
 	uint32_t livePos = modelStack->getLivePos();
-	if (livePos < ignoreNoteOnsBefore_) {
+	const RowPlayer* player =
+	    deluge::players::row_player_of(*static_cast<InstrumentClip*>(modelStack->getTimelineCounter()), *this);
+	if (player != nullptr && livePos < player->ignore_note_ons_before()) {
 		return false;
 	}
 
@@ -3887,22 +3915,23 @@ void NoteRow::setSequenceDirectionMode(ModelStackWithNoteRow* modelStack, Sequen
 	bool reversedBefore = modelStack->isCurrentlyPlayingReversed();
 	setSequenceDirectionModeRaw(newMode);
 	deluge::playback::notePositionWrite();
-	lastProcessedPosIfIndependent = lastProcessedPosBefore; // We might change this, below.
+	RowPlayer scratch;
+	RowPlayer& player = player_of(modelStack->getTimelineCounter(), *this, scratch);
+	player.set_pos(lastProcessedPosBefore); // We might change this, below.
 
 	// If now pingponging...
 	if (getEffectiveSequenceDirectionMode(modelStack) == SequenceDirection::PINGPONG) {
-		currentlyPlayingReversedIfIndependent = reversedBefore;
+		player.set_reversed(reversedBefore);
 	}
 
 	// Or if now *not* pingponging...
 	else {
 		// Won't necessarily have an effect - if we're now set to obey-parent.
-		currentlyPlayingReversedIfIndependent = (newMode == SequenceDirection::REVERSE);
+		player.set_reversed(newMode == SequenceDirection::REVERSE);
 
 		// If we just changed direction...
 		if (reversedBefore != modelStack->isCurrentlyPlayingReversed()) {
-			lastProcessedPosIfIndependent =
-			    modelStack->getLoopLength() - lastProcessedPosIfIndependent; // Again, might have no effect.
+			player.set_pos(modelStack->getLoopLength() - player.pos()); // Again, might have no effect.
 			if (!muted() && playbackHandler.isEitherClockActive()
 			    && modelStack->song->isClipActive((Clip*)modelStack->getTimelineCounter())) {
 				resumePlayback(modelStack, true);

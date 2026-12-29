@@ -24,6 +24,7 @@
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_engine.h"
+#include "libdeluge/system.h"
 #include "memory/general_memory_allocator.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -79,8 +80,10 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/players/active_clip_sets.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
+#include "processing/players/row_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
@@ -144,14 +147,23 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
+/// A pending note-on its probability, iterance or fill turned down: its row sounds nothing.
+void stop_pending_row(InstrumentClip& clip, const NoteRow& row) {
+	if (deluge::players::RowPlayer* player = deluge::players::row_player_of(clip, row)) {
+		player->set_sounding(false);
+	}
+}
+
 /// @brief A note struck just before @p clip's take began, for @p row at the take's start: the drain adds it, in the
 ///        take's step (the render writes no record). A row no record holds yet (between its insert and its bind) is
 ///        named by @p y, its pitch or, in a kit, its index, and the drain adds the note unrecorded.
-void note_early_note(const InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velocity, bool still_active) {
+void note_early_note(InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velocity, bool still_active) {
 	if (!still_active) {
 		// The note sounded from its strike: the row ignores note-ons until tick 1, so the take's start does not play it
 		// again
-		row.ignoreNoteOnsBefore_ = 1;
+		if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(clip, row)) {
+			player->set_ignore_note_ons_before(1);
+		}
 	}
 	Note early;
 	early.pos = 0;
@@ -399,6 +411,10 @@ deleteClipAndGetOut:
 		}
 	}
 
+	// A clone's rows start where its source's stand, as a row's copy did when it held its play state
+	(void)newClip->player_.reserve_rows(static_cast<int32_t>(std::ssize(newClip->noteRows)));
+	newClip->player_.copy_rows_from(player_);
+
 	modelStack->setTimelineCounter(newClip);
 	deluge::bridge::bind_clip_to_tree(modelStack->song->project, *newClip);
 
@@ -599,7 +615,7 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
                             bool useActualPosForParamManagers) {
 	Clip::setPos(modelStack, newPos, useActualPosForParamManagers); // This will also call our own virtual expectEvent()
 
-	noteRowsNumTicksBehindClip = 0;
+	player_.rows_ticks_behind() = 0;
 
 	Clip::setPosForParamManagers(
 	    modelStack,
@@ -627,32 +643,35 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 			    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
 			int32_t effectiveLoopLength = modelStackWithNoteRow->getLoopLength();
 
+			deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, *thisNoteRow);
+			if (player == nullptr) {
+				continue; // a row with no player plays from nothing
+			}
+
 			// The below basically mirrors the code / logic in Clip::setPos()
-			thisNoteRow->repeatCountIfIndependent = (uint32_t)newPos / (uint32_t)effectiveLoopLength;
+			player->set_repeat_count(static_cast<int32_t>((uint32_t)newPos / (uint32_t)effectiveLoopLength));
 
 			SequenceDirection effectiveSequenceDirectionMode =
 			    thisNoteRow->getEffectiveSequenceDirectionMode(modelStackWithNoteRow);
 
 			// Syncing pingponging with repeatCount is particularly important for when resuming after
 			// recording a clone of this Clip from session to arranger.
-			thisNoteRow->currentlyPlayingReversedIfIndependent =
-			    (effectiveSequenceDirectionMode == SequenceDirection::REVERSE
-			     || (effectiveSequenceDirectionMode == SequenceDirection::PINGPONG
-			         && (thisNoteRow->repeatCountIfIndependent & 1)));
+			player->set_reversed(
+			    effectiveSequenceDirectionMode == SequenceDirection::REVERSE
+			    || (effectiveSequenceDirectionMode == SequenceDirection::PINGPONG && (player->repeat_count() & 1)));
 
-			thisNoteRow->lastProcessedPosIfIndependent =
-			    newPos - thisNoteRow->repeatCountIfIndependent * effectiveLoopLength;
-			if (thisNoteRow->currentlyPlayingReversedIfIndependent) {
-				if (thisNoteRow->lastProcessedPosIfIndependent) {
-					thisNoteRow->lastProcessedPosIfIndependent =
-					    effectiveLoopLength - thisNoteRow->lastProcessedPosIfIndependent;
+			player->set_pos(newPos - player->repeat_count() * effectiveLoopLength);
+			if (player->reversed()) {
+				if (player->pos()) {
+					player->set_pos(effectiveLoopLength - player->pos());
 				}
 				else {
-					thisNoteRow->repeatCountIfIndependent--;
+					player->set_repeat_count(player->repeat_count() - 1);
 				}
 			}
 		}
 	}
+	player_.observe();
 }
 
 Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelStack, int32_t buttonPressLatency) {
@@ -965,19 +984,19 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 		return; // Is this in case it's created a new Clip or something?
 	}
 
-	// We already incremented / decremented noteRowsNumTicksBehindClip and ticksTilNextNoteRowEvent, in the call to
-	// incrementPos().
+	// We already incremented / decremented player_.rows_ticks_behind() and player_.ticks_til_next_row_event(), in the
+	// call to incrementPos().
 
-	if (ticksTilNextNoteRowEvent <= 0) {
+	if (player_.ticks_til_next_row_event() <= 0) {
 
 		// Ok, time to do some ticks
 
 		// We need to at least come back when the Clip wraps
 		if (lastProcessedPos && currentlyPlayingReversed) {
-			ticksTilNextNoteRowEvent = lastProcessedPos;
+			player_.ticks_til_next_row_event() = lastProcessedPos;
 		}
 		else {
-			ticksTilNextNoteRowEvent = loopLength() - lastProcessedPos;
+			player_.ticks_til_next_row_event() = loopLength() - lastProcessedPos;
 		}
 
 		// see if it's starting or ending - might be needed for iterance
@@ -993,13 +1012,13 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 			    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
 
 			int32_t noteRowTicksTilNextEvent =
-			    thisNoteRow->processCurrentPos(modelStackWithNoteRow, noteRowsNumTicksBehindClip, &pendingNoteOnList);
-			if (noteRowTicksTilNextEvent < ticksTilNextNoteRowEvent) {
-				ticksTilNextNoteRowEvent = noteRowTicksTilNextEvent;
+			    thisNoteRow->processCurrentPos(modelStackWithNoteRow, player_.rows_ticks_behind(), &pendingNoteOnList);
+			if (noteRowTicksTilNextEvent < player_.ticks_til_next_row_event()) {
+				player_.ticks_til_next_row_event() = noteRowTicksTilNextEvent;
 			}
 		}
 
-		noteRowsNumTicksBehindClip = 0;
+		player_.rows_ticks_behind() = 0;
 
 		// Count up how many of each probability there are
 		uint8_t probabilityCount[deluge::project::kProbabilityValueCount];
@@ -1052,18 +1071,18 @@ void InstrumentClip::processCurrentPos(ModelStackWithTimelineCounter* modelStack
 
 				probabilitySumSecondPass += probability;
 
-				lastProbabiltyPos[probability] = lastProcessedPos;
+				player_.probability_memory().pos[probability] = lastProcessedPos;
 
 				if (!foundWinner && probabilitySumSecondPass > probabilityValueForSummers) {
 					winningI = i;
-					lastProbabilities[probability] = true;
+					player_.probability_memory().last[probability] = true;
 
 					foundWinner = true;
 				}
 
 				else {
 					// Mark down this "loser"
-					lastProbabilities[probability] = false;
+					player_.probability_memory().last[probability] = false;
 				}
 			}
 		}
@@ -1089,11 +1108,12 @@ skipDoingSumTo100:
 
 					// Check that that previous probability value is still valid. It normally should be, unless the
 					// user has changed the probability of that "previous" note
-					if (lastProbabiltyPos[probability] == -1 || lastProbabiltyPos[probability] == lastProcessedPos) {
+					if (player_.probability_memory().pos[probability] == -1
+					    || player_.probability_memory().pos[probability] == lastProcessedPos) {
 						goto doNewProbability;
 					}
 
-					conditionPassed = lastProbabilities[probability];
+					conditionPassed = player_.probability_memory().last[probability];
 				}
 
 				// Or if not based on a previous probability...
@@ -1119,11 +1139,13 @@ doNewProbability:
 							    ((uint32_t)getRandom255() * deluge::project::kProbabilityValueCount) >> 8;
 							conditionPassed = (probabilityValue < probability);
 
-							lastProbabilities[deluge::project::kProbabilityValueCount - probability] = !conditionPassed;
-							lastProbabiltyPos[deluge::project::kProbabilityValueCount - probability] = lastProcessedPos;
+							player_.probability_memory().last[deluge::project::kProbabilityValueCount - probability] =
+							    !conditionPassed;
+							player_.probability_memory().pos[deluge::project::kProbabilityValueCount - probability] =
+							    lastProcessedPos;
 
-							lastProbabilities[probability] = conditionPassed;
-							lastProbabiltyPos[probability] = lastProcessedPos;
+							player_.probability_memory().last[probability] = conditionPassed;
+							player_.probability_memory().pos[probability] = lastProcessedPos;
 
 							// Store the outcome, for any neighbouring notes
 							probabilityCount[probability - 1] = conditionPassed ? 255 : 254;
@@ -1167,17 +1189,18 @@ doNewProbability:
 					sendPendingNoteOn(modelStack, &pendingNoteOnList.pendingNoteOns[i]);
 				}
 				else {
-					pendingNoteOnList.pendingNoteOns[i].noteRow->sequenced = false;
+					stop_pending_row(*this, *pendingNoteOnList.pendingNoteOns[i].noteRow);
 				}
 			}
 			else {
-				pendingNoteOnList.pendingNoteOns[i].noteRow->sequenced = false;
+				stop_pending_row(*this, *pendingNoteOnList.pendingNoteOns[i].noteRow);
 			}
 		}
+		player_.observe(); // the rows moved on: the interaction tier reads where they stand now
 	}
 
-	if (ticksTilNextNoteRowEvent < playbackHandler.swungTicksTilNextEvent) {
-		playbackHandler.swungTicksTilNextEvent = ticksTilNextNoteRowEvent;
+	if (player_.ticks_til_next_row_event() < playbackHandler.swungTicksTilNextEvent) {
+		playbackHandler.swungTicksTilNextEvent = player_.ticks_til_next_row_event();
 	}
 }
 
@@ -1383,6 +1406,7 @@ void InstrumentClip::resumePlayback(ModelStackWithTimelineCounter* modelStack, b
 			thisNoteRow->resumePlayback(modelStackWithNoteRow, mayMakeSound);
 		}
 	}
+	player_.observe();
 	expectEvent();
 }
 
@@ -1420,12 +1444,15 @@ void InstrumentClip::expectNoFurtherTicks(Song* song, bool actuallySoundChange) 
 // Stops currently-playing notes by actually sending a note-off right now.
 // Check that we're allowed to make sound before you call this (nowhere does, is that bad?)
 void InstrumentClip::stopAllNotesPlaying(ModelStackWithTimelineCounter* modelStack, bool actuallySoundChange) {
+	// The rows' play state is the render's: a stop off it holds the render while it ends their notes
+	const AudioExcludedSection held;
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
 		ModelStackWithNoteRow* modelStackWithNoteRow =
 		    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
 		thisNoteRow->stopCurrentlyPlayingNote(modelStackWithNoteRow, actuallySoundChange);
 	}
+	player_.observe();
 }
 
 void InstrumentClip::reserveRowRoom(int32_t rows) {
@@ -4529,7 +4556,10 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 	// step (finish_take_notes()); the arrangement's takes, with no undo. A finish off the render lands at once.
 	const int32_t length = loopLength();
 	for (NoteRow& row : noteRows) {
-		row.ignoreNoteOnsBefore_ = 0; // all notes should be recorded
+		deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
+		if (player != nullptr) {
+			player->set_ignore_note_ons_before(0); // all notes should be recorded
+		}
 		const bool held = static_cast<Instrument*>(output)->isNoteRowStillAuditioningAsLinearRecordingEnded(&row);
 		row.mark_lengthen_at_finish(held);
 		if (held && std::ssize(row.heard_notes()) == 1 && row.heard_notes()[0].pos < length) {
@@ -4537,7 +4567,9 @@ void InstrumentClip::finishLinearRecording(ModelStackWithTimelineCounter* modelS
 			lengthened.length = length - lengthened.pos;
 			if (deluge::project::is_drone(lengthened, length)) {
 				// A drone note: the sequencer sustains it, so auditioning and MIDI may stop
-				row.sequenced = true;
+				if (player != nullptr) {
+					player->set_sounding(true);
+				}
 			}
 		}
 	}
@@ -4712,7 +4744,7 @@ ActiveModOwner InstrumentClip::getActiveModOwner(bool song_or_arranger_root) {
 }
 
 void InstrumentClip::expectEvent() {
-	ticksTilNextNoteRowEvent = 0;
+	player_.ticks_til_next_row_event() = 0;
 	if (!deluge::memory::onRenderTier() && currentSong != nullptr) {
 		currentSong->live.rows.expect(deluge::project::ClipId{id()}); // an edit's rows reach the render with its batch
 	}
@@ -4747,8 +4779,11 @@ void InstrumentClip::recordNoteOn(ModelStackWithNoteRow* modelStack, int32_t vel
 	bool reversed = modelStack->isCurrentlyPlayingReversed();
 	int32_t effectiveLength = modelStack->getLoopLength();
 
+	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, *noteRow);
 	if (forcePos0) {
-		noteRow->ignoreNoteOnsBefore_ = 1;
+		if (player != nullptr) {
+			player->set_ignore_note_ons_before(1);
+		}
 	}
 	else {
 		uint32_t unquantizedPos = modelStack->getLivePos();
@@ -4870,7 +4905,9 @@ doNormal: // Wrap it back to the start.
 
 		// If we quantized later, make sure that that note doesn't get played really soon when the play-pos reaches it
 		if (quantizedLater || playbackHandler.ticksLeftInCountIn) {
-			noteRow->ignoreNoteOnsBefore_ = quantizedPos + 1;
+			if (player != nullptr) {
+				player->set_ignore_note_ons_before(static_cast<uint32_t>(quantizedPos + 1));
+			}
 			expectEvent();
 		}
 	}
@@ -4979,15 +5016,18 @@ void InstrumentClip::recordNoteOff(ModelStackWithNoteRow* modelStack, int32_t ve
 
 	NoteRow& row = *modelStack->getNoteRow();
 	const uint32_t off = getLivePos();
+	deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, row);
 	// Just about to pass the recorded note itself, or nothing to end: not ended here
-	if (off < row.ignoreNoteOnsBefore_ || row.notes().empty()) {
+	if ((player != nullptr && off < player->ignore_note_ons_before()) || row.notes().empty()) {
 		return;
 	}
 	{
 		if (const std::optional<RecordedNoteEnd> end = row.recorded_note_end(off, modelStack)) {
 			deluge::edits::record_note_end(*modelStack->song, *this, row, *end, static_cast<uint8_t>(velocity));
 		}
-		row.ignoreNoteOnsBefore_ = 0;
+		if (player != nullptr) {
+			player->set_ignore_note_ons_before(0);
+		}
 	}
 	expectEvent();
 }
@@ -5041,22 +5081,24 @@ bool InstrumentClip::hasAnyPitchExpressionAutomationOnNoteRows() {
 void InstrumentClip::incrementPos(ModelStackWithTimelineCounter* modelStack, int32_t numTicks) {
 	Clip::incrementPos(modelStack, numTicks);
 
-	ticksTilNextNoteRowEvent -= numTicks; // We're one tick closer to the next event...
-	noteRowsNumTicksBehindClip += numTicks;
+	player_.ticks_til_next_row_event() -= numTicks; // We're one tick closer to the next event...
+	player_.rows_ticks_behind() += numTicks;
 
-	if (ticksTilNextNoteRowEvent <= 0) {
+	if (player_.ticks_til_next_row_event() <= 0) {
 
 		for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 			NoteRow* thisNoteRow = &noteRows[i];
 			if (thisNoteRow->hasIndependentPlayPos()) {
-				int32_t movement = noteRowsNumTicksBehindClip;
+				int32_t movement = player_.rows_ticks_behind();
 
 				ModelStackWithNoteRow* modelStackWithNoteRow =
 				    modelStack->addNoteRow(getNoteRowId(thisNoteRow, i), thisNoteRow);
 				if (modelStackWithNoteRow->isCurrentlyPlayingReversed()) {
 					movement = -movement;
 				}
-				thisNoteRow->lastProcessedPosIfIndependent += movement;
+				if (deluge::players::RowPlayer* player = deluge::players::row_player_to_write(*this, *thisNoteRow)) {
+					player->set_pos(player->pos() + movement);
+				}
 			}
 		}
 	}

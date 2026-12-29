@@ -21,11 +21,13 @@
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
+#include "model/instrument/instrument.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
 #include "model/output.h"
 #include "model/topology/track_table.h"
 #include "playback/playback_handler.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/row_player.h"
 #include "project/doc_note_row.h"
 #include "project/topology/ids.h"
@@ -35,6 +37,7 @@ namespace deluge::players {
 
 #ifdef DELUGE_HOST
 uint32_t rowPlayerRoomMisses = 0;
+uint32_t unobservedRowReads = 0;
 #endif
 
 bool ClipPlayer::reserve_rows(int32_t rows) {
@@ -86,11 +89,104 @@ void ClipPlayer::take_rows(const model::ClipRows* rows, const model::TrackEntry*
 		RowPlayer& player = rows_[i];
 		player.record = entry.record.get();
 		player.index = i;
+		player.pending = false;
+		player.made_after = nullptr;
 		player.drum = tracks != nullptr && player.record->kit_row ? tracks->drum_of(*player.record->kit_row) : nullptr;
 		++taken;
 	}
-	// The rows after are gone from the table
-	rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(taken), rows_.end());
+	// The rows after are gone from the table, but a pending row made since the table was built
+	std::size_t kept = taken;
+	for (std::size_t j = taken; j < rows_.size(); ++j) {
+		if (rows_[j].pending && rows_[j].made_after == rows) {
+			if (j != kept) {
+				rows_[kept] = rows_[j];
+			}
+			++kept;
+		}
+	}
+	rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(kept), rows_.end());
+}
+
+std::size_t ClipPlayer::place_of(const NoteRow& row) const noexcept {
+	const NoteRowVector& rows = clip_.noteRows;
+	const NoteRow* first = rows.size() != 0 ? std::to_address(rows.begin()) : nullptr;
+	return first != nullptr && &row >= first && &row < first + rows.size() ? static_cast<std::size_t>(&row - first)
+	                                                                       : rows_.size();
+}
+
+RowPlayer* ClipPlayer::find(const NoteRow& row) noexcept {
+	return const_cast<RowPlayer*>(std::as_const(*this).find(row));
+}
+
+const RowPlayer* ClipPlayer::find(const NoteRow& row) const noexcept {
+	const std::optional<project::NoteRowId> id = row.heard_row_id();
+	if (!id) {
+		return nullptr;
+	}
+	// A row made or dropped above this one moves it by one
+	const std::size_t at = place_of(row);
+	for (const std::size_t hint : {at, at + 1, at - 1}) {
+		if (hint < rows_.size() && rows_[hint].id == *id) {
+			return &rows_[hint];
+		}
+	}
+	return row_player(*id);
+}
+
+RowPlayer* ClipPlayer::claim(const NoteRow& row) noexcept {
+	RowPlayer* player = find(row);
+	if (memory::onRenderTier()) {
+		return player;
+	}
+	const bool unheld = reachable() && deluge_audio_excluded_depth() == 0;
+#ifdef DELUGE_HOST
+	if (unheld) {
+		note_unheld_row_play_write();
+	}
+#endif
+	if (player != nullptr) {
+		return player;
+	}
+	const std::optional<project::NoteRowId> id = row.heard_row_id();
+	if (!id || unheld) {
+		return nullptr; // unbound; or the render may be walking the players, which a new one would move
+	}
+	if (rows_.size() == rows_.capacity()) {
+#ifdef DELUGE_HOST
+		rowPlayerRoomMisses++;
+#endif
+		return nullptr;
+	}
+	RowPlayer& made = rows_.emplace_back();
+	made.reset(*id);
+	made.pending = true;
+	made.made_after = clip_.newest_rows;
+	return &made;
+}
+
+void ClipPlayer::copy_rows_from(const ClipPlayer& source) noexcept {
+	const NoteRowVector& rows = clip_.noteRows;
+	const NoteRowVector& from = source.clip_.noteRows;
+	for (std::size_t i = 0; i < rows.size() && i < from.size(); ++i) {
+		const RowPlayer* had = source.find(from[i]);
+		RowPlayer* player = had != nullptr ? claim(rows[i]) : nullptr;
+		if (player != nullptr) {
+			player->copy_play_state(*had);
+		}
+	}
+	ticks_til_next_row_event_ = source.ticks_til_next_row_event_;
+	rows_ticks_behind_ = source.rows_ticks_behind_;
+	probability_ = source.probability_;
+}
+
+void ClipPlayer::observe() const noexcept {
+	if (clip_.output != nullptr && clip_.output->type != OutputType::AUDIO) {
+		static_cast<Instrument*>(clip_.output)->active_sets().observe(*this);
+	}
+}
+
+bool ClipPlayer::reachable() const noexcept {
+	return clip_.newest_rows != nullptr || clip_.played_rows.load(std::memory_order_relaxed) != nullptr;
 }
 
 RowPlayer* ClipPlayer::row_player(project::NoteRowId id) noexcept {
@@ -119,14 +215,92 @@ NoteRow* ClipPlayer::model_row_of(const RowPlayer& row) noexcept {
 	return nullptr;
 }
 
+void RowPlayer::reset(project::NoteRowId row) noexcept {
+	*this = RowPlayer{};
+	id = row;
+}
+
+void RowPlayer::copy_play_state(const RowPlayer& other) noexcept {
+	pos_ = other.pos();
+	repeat_count_ = other.repeat_count();
+	reversed_ = other.reversed();
+	sounding_ = other.sounding();
+	ignore_note_ons_before_ = other.ignore_note_ons_before();
+}
+
+namespace {
+#ifdef DELUGE_HOST
+std::atomic<uint32_t> unheld_writes{0};
+#endif
+} // namespace
+
+#ifdef DELUGE_HOST
+void note_unheld_row_play_write() noexcept {
+	unheld_writes.fetch_add(1, std::memory_order_relaxed);
+}
+#endif
+
+uint32_t rowPlayWritesUnheld() noexcept {
+#ifdef DELUGE_HOST
+	return unheld_writes.load(std::memory_order_relaxed);
+#else
+	return 0;
+#endif
+}
+
 bool render_walks_rows(const InstrumentClip& clip) {
 	return (clip.output != nullptr && clip.output->type == OutputType::KIT) || clip.beingRecordedFromClip != nullptr
 	       || (clip.isArrangementOnlyClip() && playbackHandler.recording == RecordingMode::ARRANGEMENT);
 }
 
 RowPlayer* row_player_of(InstrumentClip& clip, const NoteRow& row) noexcept {
-	const std::optional<project::NoteRowId> id = row.heard_row_id();
-	return id ? clip.player().row_player(*id) : nullptr;
+	return clip.player().find(row);
+}
+
+const RowPlayer* row_player_of(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	return clip.player().find(row);
+}
+
+namespace {
+/// Whether a reader off the render must read the observation: the render may be writing the players.
+bool reads_observed(const InstrumentClip& clip) {
+	return !memory::onRenderTier() && deluge_audio_excluded_depth() == 0 && clip.player().reachable();
+}
+} // namespace
+
+RowPlayView row_play_view(const InstrumentClip& clip, const NoteRow& row) noexcept {
+	const RowPlayer* player = clip.player().find(row);
+	if (player == nullptr) {
+		return {};
+	}
+	if (!reads_observed(clip) || clip.output == nullptr || clip.output->type == OutputType::AUDIO) {
+		return player->view();
+	}
+	ActiveClipSets& sets = static_cast<Instrument*>(clip.output)->active_sets();
+	if (sets.clip() != &clip) {
+		return player->view(); // a clip its instrument does not play: the render seeks it only with the render held
+	}
+	if (const std::optional<RowPlayView> view = sets.observed(clip, player->id)) {
+		return *view;
+	}
+#ifdef DELUGE_HOST
+	unobservedRowReads++;
+#endif
+	return player->view();
+}
+
+int32_t rows_ticks_behind_view(const InstrumentClip& clip) noexcept {
+	if (reads_observed(clip) && clip.output != nullptr && clip.output->type != OutputType::AUDIO) {
+		if (const std::optional<int32_t> behind =
+		        static_cast<Instrument*>(clip.output)->active_sets().observed_rows_ticks_behind(clip)) {
+			return *behind;
+		}
+	}
+	return clip.player().rows_ticks_behind();
+}
+
+RowPlayer* row_player_to_write(InstrumentClip& clip, const NoteRow& row) noexcept {
+	return clip.player().claim(row);
 }
 
 } // namespace deluge::players

@@ -63,6 +63,14 @@ public:
 		return buffers_[front_];
 	}
 
+	/// @brief [task] The newest published value, taking it if it is new, read in place: valid until the reader's next
+	///        take (by `take_new`, `latest` or this).
+	/// @return It; a default @p T before anything is published.
+	[[nodiscard]] const T& latest_ref() noexcept {
+		swap_in();
+		return buffers_[front_];
+	}
+
 	/// @brief [any] How many values have been published (wraps at 2³²); a reader compares it to its last to tell
 	///        whether anything moved.
 	[[nodiscard]] std::uint32_t sequence() const noexcept { return sequence_.load(std::memory_order_relaxed); }

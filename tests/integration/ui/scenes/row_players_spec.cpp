@@ -1,15 +1,19 @@
 // A clip's rows as the render plays them through its clip player: one row player per row of the clip's published
 // table, keyed by the row's id, taken with the table.
 
+#include "definitions_cxx.hpp"
 #include "memory/heaps.h"
 #include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
+#include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "processing/players/clip_player.h"
 #include "processing/players/row_player.h"
+#include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "util/render_model_writes.h"
 
@@ -19,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <tuple>
 #include <vector>
 
 #include "cppspec.hpp"
@@ -48,6 +53,17 @@ std::vector<NoteRowId> played_ids(const InstrumentClip& clip) {
 		ids.push_back(row.id);
 	}
 	return ids;
+}
+
+/// @return A clone of @p f's clip, made as a take's is and held by the caller: in no list and noted nowhere.
+InstrumentClip* clone_of(spec::SongFixture& f) {
+	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
+	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, f.clip);
+	const deluge::project::LaneWriteScope fresh{deluge::project::LaneWrite::Fresh};
+	if (f.clip->clone(stack, false) != Error::NONE) {
+		return nullptr;
+	}
+	return static_cast<InstrumentClip*>(stack->getTimelineCounter());
 }
 
 /// @return @p f's second session clip (spec::add_session_synth()'s).
@@ -128,6 +144,61 @@ describe row_players("players::ClipPlayer: a clip's row players, bound by row id
 		settled(f);
 		const deluge::players::RowPlayer* row = f.clip->player().row_player(*f.clip->noteRows[0].heard_row_id());
 		expect(row->drum).to_equal(static_cast<Drum*>(drum));
+	});
+
+	it("reads a row's play position from its player", ${
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(384);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24);
+		row->setLoopLengthIfIndependent(96);
+		settled(f);
+		const Playing playing{f};
+		play_until(130);
+		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *f.song, *f.clip, *row);
+		const deluge::players::RowPlayer* player = deluge::players::row_player_of(*f.clip, *row);
+		expect(stack->getLastProcessedPos()).to_equal(player->pos());
+		expect(player->pos()).to_equal(f.clip->lastProcessedPos % 96);
+	});
+
+	it("shows an unheld reader a playing row's state as the render last observed it", ${
+		spec::SongFixture f = spec::make_midi_song();
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 48);
+		settled(f);
+		const Playing playing{f};
+		play_until(40);
+		const deluge::players::RowPlayView view = deluge::players::row_play_view(*f.clip, *row);
+		expect(view.sounding).to_be_true();
+		expect(view.id).to_equal(*row->heard_row_id());
+	});
+
+	it("writes no row play state off the render unheld while a clip plays", ${
+		spec::SongFixture f = spec::make_midi_song();
+		add_note(*row_of(f, *f.clip, 60), 24, 48);
+		add_note(*row_of(f, *f.clip, 62), 0, 12);
+		settled(f);
+		const uint32_t unheld = deluge::players::rowPlayWritesUnheld();
+		const Playing playing{f};
+		play_until(200);
+		expect(deluge::players::rowPlayWritesUnheld() - unheld).to_equal(0u);
+	});
+
+	it("starts a clone's row where its source's row stands", ${
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(384);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 24, 200);
+		row->setLoopLengthIfIndependent(96);
+		settled(f);
+		const Playing playing{f};
+		play_until(130);
+		InstrumentClip* clone = clone_of(f);
+		const deluge::players::RowPlayer* source = deluge::players::row_player_of(*f.clip, *row);
+		const deluge::players::RowPlayer* copied = deluge::players::row_player_of(*clone, clone->noteRows[0]);
+		const std::tuple want{source->pos(), source->repeat_count(), source->sounding()};
+		expect(std::tuple{copied->pos(), copied->repeat_count(), copied->sounding()}).to_equal(want);
 	});
 
 	it("counts a render reach into a melodic clip's row list", _ {

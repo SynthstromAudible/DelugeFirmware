@@ -29,7 +29,6 @@
 #include "processing/players/clip_player.h"
 #include "project/doc_note_row.h"
 #include "project/keyboard_state.h"
-#include "project/note_probability.h"
 #include "project/topology/ids.h"
 
 import std.compat;
@@ -189,9 +188,6 @@ public:
 
 	// TODO: Unscope this once namespacing is done
 	deluge::project::KeyboardState keyboardState;
-
-	int32_t ticksTilNextNoteRowEvent{};
-	int32_t noteRowsNumTicksBehindClip{};
 
 	LearnedMIDI soundMidiCommand; // This is now handled by the Instrument, but for loading old songs, we need to
 	                              // capture and store this
@@ -449,7 +445,5 @@ private:
 	/// @return The erased record, holding no notes, or none when the row had none.
 	std::optional<deluge::project::DocNoteRow> unbindNoteRowStructure(NoteRow& nr);
 
-	bool lastProbabilities[deluge::project::kProbabilityValueCount]{};
-	int32_t lastProbabiltyPos[deluge::project::kProbabilityValueCount]{};
 	bool currentlyRecordingLinearly;
 };

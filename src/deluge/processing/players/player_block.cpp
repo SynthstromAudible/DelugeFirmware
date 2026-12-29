@@ -36,8 +36,10 @@
 #include "processing/engines/audio_engine.h"
 #include "processing/players/active_clip_sets.h"
 #include "processing/players/binding.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/played_set.h"
+#include "processing/players/row_player.h"
 #include "processing/players/sound_player.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
@@ -158,9 +160,8 @@ Position positionOf(Clip* clip, NoteRow* row) {
 	}
 	if (row != nullptr && row->hasIndependentPlayPos()) {
 		const int32_t length = row->heard_loop_length();
-		return {.pos = row->lastProcessedPosIfIndependent,
-		        .length = length != 0 ? length : clip->loopLength(),
-		        .reversed = row->currentlyPlayingReversedIfIndependent};
+		const RowPlayView view = row_play_view(*static_cast<InstrumentClip*>(clip), *row);
+		return {.pos = view.pos, .length = length != 0 ? length : clip->loopLength(), .reversed = view.reversed};
 	}
 	return {.pos = clip->lastProcessedPos, .length = clip->loopLength(), .reversed = clip->currentlyPlayingReversed};
 }
@@ -305,8 +306,10 @@ void reserveExpressionRoom(::Song& song) {
 		if (clip->type != ClipType::INSTRUMENT || clip->output == nullptr) {
 			continue;
 		}
-		const int32_t room = rowRoomFor(clip->output->type,
-		                                static_cast<int32_t>(std::ssize(static_cast<InstrumentClip*>(clip)->noteRows)));
+		auto& instrument_clip = *static_cast<InstrumentClip*>(clip);
+		const auto rows = static_cast<int32_t>(std::ssize(instrument_clip.noteRows));
+		(void)instrument_clip.player().reserve_rows(rows);
+		const int32_t room = rowRoomFor(clip->output->type, rows);
 		if (room > 0) {
 			grew = static_cast<Instrument*>(clip->output)->active_sets().reserve_rows(room) || grew;
 		}

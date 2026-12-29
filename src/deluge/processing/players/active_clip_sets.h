@@ -23,9 +23,12 @@ import std.compat;
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
 #include "processing/players/played_set.h"
+#include "processing/players/row_player.h"
 #include "processing/players/set_kind.h"
 #include "project/lane_play.h"
+#include "project/topology/ids.h"
 
+import deluge.base.concurrency.observation;
 import deluge.note_devices.arp.params;
 
 class Instrument;
@@ -35,6 +38,7 @@ class NoteRow;
 namespace deluge::players {
 
 class ActiveClipSets;
+class ClipPlayer;
 
 /// @brief What a clip player's block plays and how it reacts, as data: its set kind, the keys of its slots for a
 ///        collection, and its reaction to a change it plays (the clip's or row's receiver, a CC send, ...).
@@ -101,6 +105,14 @@ public:
 	///        manager lists them.
 	/// @return The ticks to the earliest next event among them, if any is automated.
 	std::optional<int32_t> advance_of(const NoteRow* row, const Advance& advance);
+	/// @brief [render], or [interaction] held: publishes @p player's rows' play state for the interaction tier, where
+	///        it is the player of the clip this plays (nothing otherwise, or before any room was made).
+	void observe(const ClipPlayer& player) noexcept;
+	/// @brief [interaction] @p id's play state in @p clip as last observed, where this plays @p clip and the row is
+	///        among those observed.
+	[[nodiscard]] std::optional<RowPlayView> observed(const InstrumentClip& clip, project::NoteRowId id) noexcept;
+	/// @brief [interaction] The ticks @p clip's rows were behind it as last observed, where this plays @p clip.
+	[[nodiscard]] std::optional<int32_t> observed_rows_ticks_behind(const InstrumentClip& clip) noexcept;
 	/// @brief Whether the set played from @p collection has followed every publish of it.
 	[[nodiscard]] bool current(const ParamCollection& collection) const;
 
@@ -175,6 +187,8 @@ private:
 	uint32_t pointed_{~0u}; ///< the announcement count the row pointers were last checked at
 	/// Where the last row's blocks began (for_each_of's scan starts there): a hint, read and written on either tier.
 	std::atomic<int32_t> row_hint_{0};
+	/// The bound clip's rows' play state for the interaction tier: made in SDRAM with the first row room.
+	base::concurrency::Observation<ClipPlayView>* observation_{nullptr};
 };
 
 /// @brief The row room an instrument of @p type needs for @p rows rows: a kit's row may give two sets (a MIDI or gate

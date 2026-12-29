@@ -68,6 +68,7 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/clip_player.h"
 #include "processing/players/param_reads.h"
 #include "processing/players/player_block.h"
 #include "processing/sound/sound_drum.h"
@@ -1329,7 +1330,9 @@ int32_t Kit::doTickForwardForArp(ModelStack* modelStack, int32_t currentPos) {
 
 			bool shouldUseIndependentPlayPos = (clipIsActive && thisNoteRow->hasIndependentPlayPos());
 			int32_t currentPosThisRow =
-			    shouldUseIndependentPlayPos ? thisNoteRow->lastProcessedPosIfIndependent : currentPos;
+			    shouldUseIndependentPlayPos
+			        ? deluge::players::row_play_view(*static_cast<InstrumentClip*>(activeClip), *thisNoteRow).pos
+			        : currentPos;
 
 			bool reversed = (clipIsActive && modelStackWithNoteRow->isCurrentlyPlayingReversed());
 
@@ -1962,7 +1965,8 @@ void Kit::audition_on(Song& song, InstrumentClip* clip, deluge::project::KitRowI
 
 	// don't audition this note row if there is a drone note that is currently sounding
 	if (noteRow != nullptr) {
-		if (noteRow->isDroning(stack->getLoopLength()) && noteRow->sequenced) {
+		if (noteRow->isDroning(stack->getLoopLength())
+		    && deluge::players::row_sounding(*static_cast<InstrumentClip*>(stack->getTimelineCounter()), *noteRow)) {
 			return;
 		}
 		deluge::contract::check(
@@ -1997,7 +2001,8 @@ void Kit::audition_off(Song& song, InstrumentClip* clip, deluge::project::KitRow
 
 	// here we check if this note row has a drone note that is currently sounding
 	// in which case we don't want to stop it from sounding
-	if (noteRow != nullptr && noteRow->isDroning(stack->getLoopLength()) && noteRow->sequenced) {
+	if (noteRow != nullptr && noteRow->isDroning(stack->getLoopLength())
+	    && deluge::players::row_sounding(*static_cast<InstrumentClip*>(stack->getTimelineCounter()), *noteRow)) {
 		return;
 	}
 
