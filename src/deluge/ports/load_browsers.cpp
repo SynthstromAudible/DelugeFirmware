@@ -42,6 +42,7 @@ namespace br = deluge::ui::scenes::browser;
 bool open_browser() {
 	deluge::ui::scenes::menu::MenuContext ctx{};
 	ctx.ports = deluge::ports::host_ports();
+	ctx.root_view = deluge::gui::menuRootView();
 	pl::preset_load_scene().open(ctx);
 	if (!deluge::ports::open_guest_scene({.kind = pl::kPresetLoadSceneKind, .arg = 0})) {
 		pl::preset_load_scene().cancel_open();

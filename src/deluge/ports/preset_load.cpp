@@ -16,7 +16,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "hid/led/pad_leds.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/keyboard_root.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -103,9 +102,6 @@ public:
 	void begin() override {
 		outcome_.reset();
 		presetLoadSession.setHooks({.nameListed = &listed, .instrumentGone = &forget, .revertPath = &revertPath});
-		if (deluge::ports::view::root_is(deluge::ui::scenes::keyboard::kKeyboardSceneKind)) {
-			PadLEDs::skipGreyoutFade();
-		}
 		presetLoadSession.begin(
 		    deluge::gui::ui::root_is_session_view()); // backs the clip's preset slot up: no navigation stores it
 	}
