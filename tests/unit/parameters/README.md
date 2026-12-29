@@ -180,8 +180,9 @@ changed, and leaks under memory pressure.
 | `StealDiscardsSourceExpressionWhenDestinationAlreadyHasOne` | ParamManagerTests | Steal discards source expression when destination already has one. |
 | `SelfStealDoesNothing` | ParamManagerTests | Self steal does nothing. |
 | `SetupFailurePreservesExistingCollections` | ParamManagerTests | Setup failure preserves existing collections. |
-| `AStandaloneUnpatchedSetsCloneHasItsOwnResolvedValues` | ParamManagerTests | Alone, an unpatched set's resolved render values take a block of their own, keeping the set in the allocator's 1 KB class. A clone gets its own block, before anything else, so failing to get it allocates nothing. |
+| `AKitsSequencerClipValuesTakeABlockOfTheirOwn` | ParamManagerTests | A kit's sequencer collection's clip values take a block of their own, keeping its collections in the allocator's 1 KB class. Setting up fails, freeing what it got, without memory for them. A clone gets a copy of them in a block of its own, before anything else, so failing to get it allocates nothing. |
 | `ASoundsUnpatchedSetKeepsItsResolvedValuesInTheSharedBlock` | ParamManagerTests | With patched parameters and cables, the unpatched set's resolved values follow it in their shared block. |
+| `EachOwnersCollectionsTakeTheBlocksTheyFit` | ParamManagerTests | Each owner's collections take no more of the allocator's blocks than they fit, as on the Deluge, whose pointers are 4 bytes: an audio clip's or the song's unpatched set and its resolved values one 1 KB block; a kit's those and its sequencer collection, whose clip values take a 256-byte block of their own, as main's kit's resolved values did; and a sound's collections one 4 KB block. |
 | `ExpressionAllocationFailureLeavesMainCollectionsIntact` | ParamManagerTests | Expression allocation failure leaves main collections intact. |
 | `CloneAllocationFailuresPreserveSourceAndDestination` | ParamManagerTests | Clone allocation failures preserve source and destination. |
 | `BeenClonedRepairsShallowCopyWithoutFreeingOriginal` | ParamManagerTests | Been cloned repairs shallow copy without freeing original. |

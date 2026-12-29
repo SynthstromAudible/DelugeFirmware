@@ -72,6 +72,22 @@ namespace {
 constexpr uint32_t alignCollection(uint32_t size) {
 	return (size + alignof(std::max_align_t) - 1) & ~(alignof(std::max_align_t) - 1);
 }
+
+// Whether a block of size bytes fits the allocator's class of classBytes, which holds 8 bytes fewer after its header
+// (MemoryRegion::padSize()). The sizes are the Deluge's, whose pointers are 4 bytes: a 64-bit build's are bigger.
+constexpr bool fitsClass(uint32_t size, uint32_t classBytes) {
+	return sizeof(void*) != 4 || size + 8 <= classBytes;
+}
+
+constexpr int32_t kKitSequencerParams = deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS;
+// An unpatched set with its resolved values following it
+constexpr uint32_t kUnpatchedBytes = sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes;
+constexpr uint32_t kUnpatchedSequencerOffset = alignCollection(kUnpatchedBytes);
+static_assert(fitsClass(kUnpatchedSequencerOffset + SequencerParamSet::bytesWithoutClipValuesFor(kKitSequencerParams),
+                        1024),
+              "A kit's unpatched and sequencer collections must fit a 1 KB block");
+static_assert(fitsClass(SequencerParamSet::clipValuesBytesFor(kKitSequencerParams), 256),
+              "A kit's sequencer clip values must fit a 256-byte block");
 } // namespace
 
 // The setups run only when something is loaded or made (from the card, a UI action or start-up), never while rendering,
@@ -107,20 +123,22 @@ PLACE_SDRAM_TEXT Error ParamManager::setupUnpatchedWithSequencer() {
 }
 
 PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched(bool withSequencer) {
-	// The set's resolved values take a block of their own, keeping the set, with any sequencer collection after it, in
-	// the 1 KB size class.
-	constexpr uint32_t sequencer_offset = alignCollection(sizeof(UnpatchedParamSet));
-	auto* memory_unpatched = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
-	    withSequencer
-	        ? sequencer_offset + SequencerParamSet::bytesFor(deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS)
-	        : sizeof(UnpatchedParamSet)));
-	if (memory_unpatched == nullptr) {
+	// The set's resolved values follow it, and any sequencer collection follows them, in a block in the 1 KB class. The
+	// sequencer collection's clip values take a block of their own, in the 256-byte class.
+	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
+	    withSequencer ? kUnpatchedSequencerOffset + SequencerParamSet::bytesWithoutClipValuesFor(kKitSequencerParams)
+	                  : kUnpatchedBytes));
+	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
-	void* memory_resolved = GeneralMemoryAllocator::get().allocMaxSpeed(UnpatchedParamSet::kResolvedBytes);
-	if (memory_resolved == nullptr) {
-		delugeDealloc(memory_unpatched);
-		return Error::INSUFFICIENT_RAM;
+	void* clip_values = nullptr;
+	if (withSequencer) {
+		clip_values =
+		    GeneralMemoryAllocator::get().allocMaxSpeed(SequencerParamSet::clipValuesBytesFor(kKitSequencerParams));
+		if (clip_values == nullptr) {
+			delugeDealloc(memory);
+			return Error::INSUFFICIENT_RAM;
+		}
 	}
 
 	destructAndForgetMainParamCollections(); // Don't leak a previous setup. Leaves any expression params in slot 0
@@ -128,12 +146,11 @@ PLACE_SDRAM_TEXT Error ParamManager::setupUnpatched(bool withSequencer) {
 	summaries[offset] = summaries[0]; // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[0].paramCollection =
-	    new (memory_unpatched) UnpatchedParamSet(&summaries[0], static_cast<int32_t*>(memory_resolved));
+	summaries[0].paramCollection = new (memory) UnpatchedParamSet(&summaries[0]);
 	if (withSequencer) {
 		// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-		summaries[1].paramCollection = new (memory_unpatched + sequencer_offset)
-		    SequencerParamSet(&summaries[1], deluge::modulation::params::SEQUENCER_KIT_NUM_PARAMS);
+		summaries[1].paramCollection =
+		    new (memory + kUnpatchedSequencerOffset) SequencerParamSet(&summaries[1], kKitSequencerParams, clip_values);
 	}
 	expressionParamSetOffset = offset;
 	countParamCollections();
@@ -146,8 +163,10 @@ PLACE_SDRAM_TEXT Error ParamManager::setupWithPatching() {
 	constexpr uint32_t patched_offset = alignCollection(sizeof(UnpatchedParamSet) + UnpatchedParamSet::kResolvedBytes);
 	constexpr uint32_t patch_cables_offset = patched_offset + alignCollection(sizeof(PatchedParamSet));
 	constexpr uint32_t sequencer_offset = patch_cables_offset + alignCollection(sizeof(PatchCableSet));
-	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(
-	    sequencer_offset + SequencerParamSet::bytesFor(deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS)));
+	constexpr uint32_t size =
+	    sequencer_offset + SequencerParamSet::bytesFor(deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS);
+	static_assert(fitsClass(size, 4096), "A sound's collections must fit a 4 KB block");
+	auto* memory = static_cast<char*>(GeneralMemoryAllocator::get().allocMaxSpeed(size));
 	if (memory == nullptr) {
 		return Error::INSUFFICIENT_RAM;
 	}
@@ -160,7 +179,7 @@ PLACE_SDRAM_TEXT Error ParamManager::setupWithPatching() {
 	summaries[4] = summaries[0];             // Shuffle the expression params over, rather than overwriting them
 	// ParamManager owns these placement-constructed collections and destroys them before deallocation.
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
-	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0], nullptr);
+	summaries[0].paramCollection = new (memory_unpatched) UnpatchedParamSet(&summaries[0]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
 	summaries[1].paramCollection = new (memory_patched) PatchedParamSet(&summaries[1]);
 	// NOLINTNEXTLINE(cppcoreguidelines-owning-memory)
