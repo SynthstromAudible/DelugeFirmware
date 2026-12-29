@@ -55,6 +55,10 @@ void redraw_if_root(RootKind kind);
 ///         load's own window.
 [[nodiscard]] bool between_songs();
 
+/// @brief The pads are drawn again on the shell's next tick: the main pads for @p main_pads, the sidebar for
+///        @p sidebar. For a change the scenes cannot see as a model fact.
+void redraw_grid(bool main_pads = true, bool sidebar = true);
+
 /// @return Whether the root view takes input: nothing that takes input is open over it.
 [[nodiscard]] bool root_takes_input();
 

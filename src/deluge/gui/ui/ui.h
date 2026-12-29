@@ -151,18 +151,6 @@ using UITeardownHook = void (*)();
 void setUITeardownHook(UITeardownHook hook);
 std::pair<uint32_t, uint32_t> getUIGreyoutColsAndRows();
 
-void uiNeedsRendering(UI* ui, uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-/// @brief The root view's rows, as much of them as nothing over it draws; nothing with no root view up.
-void rootNeedsRendering(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-/// @brief The rows of whichever of the guest and the root view is on top.
-void topNeedsRendering(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-void renderingNeededRegardlessOfUI(uint32_t whichMainRows = 0xFFFFFFFF, uint32_t whichSideRows = 0xFFFFFFFF);
-void clearPendingUIRendering();
-
-// During rendering to PadLEDs::image, retry these rows without invalidating the frame just drawn.
-// Only use when the current row is safe to display (e.g. a waveform awaiting more sample data).
-void retryMainPadRendering(uint32_t whichRows);
-
 void doAnyPendingUIRendering();
 
 void renderUIsForOled();

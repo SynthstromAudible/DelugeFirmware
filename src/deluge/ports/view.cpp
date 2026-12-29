@@ -90,6 +90,18 @@ bool root_refuses_reversion() {
 	return root != nullptr && root->refuses_reversion();
 }
 
+void redraw_grid(bool main_pads, bool sidebar) {
+	if (main_pads) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
+	}
+	if (sidebar) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+	}
+	if (main_pads || sidebar) {
+		deluge::gui::ui::ShellRuntime::armTickSoon();
+	}
+}
+
 bool between_songs() {
 	deluge::ui::shell::SceneStack* const s = installed();
 	if (s == nullptr) {

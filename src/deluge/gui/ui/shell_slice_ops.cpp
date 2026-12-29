@@ -21,11 +21,11 @@
 #include "gui/ui/root_ui.h"
 #include "ports/audition_voices.h"
 
-#include "gui/ui/ui.h"
 #include "model/instrument/slice_core.h"
 #include "model/instrument/sound_target.h"
 #include "model/sample/sample.h"
 #include "ports/browser_host.h"
+#include "ports/view.h"
 #include "ports/waveforms.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
@@ -143,7 +143,9 @@ public:
 			if (end->landed) {
 				// `doSlice`'s `exitAndNeverDeleteDrum` closes the menu and the browser with the slicer.
 				deluge::ui::scenes::browser::browser_scene().long_press_done(true);
-				uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kInstrumentClip));
+				if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
+					deluge::ports::view::redraw_grid();
+				}
 			}
 			else if (end->error != Error::NONE) {
 				deluge::base::notify::notice(end->error);

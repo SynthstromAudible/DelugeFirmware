@@ -8,7 +8,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
@@ -130,7 +129,7 @@ void transition_arrived() {
 	}
 	(void)change_root(playing.arrival.root);
 	if (playing.arrival.zooms && deluge::ports::clip_arrival_zoom(true)) {
-		rootNeedsRendering(0, 0xFFFFFFFF);
+		deluge::ports::view::redraw_grid(false, true);
 	}
 	if (playing.fades && playing.arrival.no_fade_if_following && shared_arrangement_follow().following()) {
 		g_hold = ClipTransitionHold::None;

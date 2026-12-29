@@ -40,8 +40,6 @@ namespace fakelegacyui {
 std::vector<UI*> closed;
 int oled_redraws = 0;
 int graphics_routines = 0;
-std::vector<RenderRequest> render_requests;
-std::vector<UiCall> ui_calls;
 double system_time_s = 0.0;
 bool sd_routine_active = false;
 bool shift_button_pressed = false;
@@ -81,8 +79,6 @@ void reset() {
 	closed.clear();
 	oled_redraws = 0;
 	graphics_routines = 0;
-	render_requests.clear();
-	ui_calls.clear();
 	system_time_s = 0.0;
 	AudioEngine::audioSampleTimer = 0;
 	sd_routine_active = false;
@@ -212,10 +208,9 @@ void UI::displayOrLanguageChanged() {
 	renderUIsForOled();
 }
 
-// No root view in this suite to hand focus to: the guest's last close step is recorded, in order with the renders.
+// No root view in this suite to hand focus to: the guest's last close step is recorded.
 void deluge::gui::ui::guestClosed(::UI& guest) {
 	fakelegacyui::closed.push_back(&guest);
-	fakelegacyui::ui_calls.push_back(fakelegacyui::UiCall::Close);
 }
 
 // `gui/ui/legacy_ui_modes.cpp`'s: this suite links no engine to tell, and no engine runs a count-in or a stem
@@ -238,11 +233,6 @@ bool held_within(deluge::ui::shell::Gestures /*allowed*/) {
 
 void renderUIsForOled() {
 	fakelegacyui::oled_redraws++;
-}
-
-void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
-	fakelegacyui::render_requests.push_back(fakelegacyui::RenderRequest{ui, whichMainRows, whichSideRows});
-	fakelegacyui::ui_calls.push_back(fakelegacyui::UiCall::Render);
 }
 
 // ---------------------------------------------------------------------------

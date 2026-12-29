@@ -164,6 +164,19 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::base::notify::notices().size()).to_equal(size_t{0});
 	});
 
+	it("legacy's drain asks the shell to draw no pads: the shell takes the facts that redraw them itself", _ {
+		using deluge::base::notify::Dirty;
+		using deluge::base::notify::DirtyConsumer;
+		(void)deluge::base::notify::dirty().drain();
+		deluge::base::notify::raise(Dirty::GridMain);
+		deluge::base::notify::raise(Dirty::GridSidebar);
+		deluge::base::notify::raise(Dirty::ClipContent);
+		(void)deluge::base::notify::dirty().drain(DirtyConsumer::Shell); // the shell's tick took its own
+		drain_notifications();
+		constexpr uint32_t kGrid = (1u << std::to_underlying(Dirty::GridMain)) | (1u << std::to_underlying(Dirty::GridSidebar));
+		expect(deluge::base::notify::dirty().pending_bits(DirtyConsumer::Shell) & kGrid).to_equal(0u);
+	});
+
 	it("a popup the shell shows outlives the guest's close, over the root, with the time it had left", _ {
 		// A browser that cannot list closes, and the menu under it goes up and out; `main`'s refused browser leaves its
 		// editor the same way, and its error popup outlives both, because legacy has one display. The root view shares

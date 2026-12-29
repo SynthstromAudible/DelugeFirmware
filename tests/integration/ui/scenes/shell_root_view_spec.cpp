@@ -1083,7 +1083,6 @@ describe shell_root_view_instrument_clip("gui::ui::ShellRootView over the instru
 // clang-format on
 
 /// @brief The side rows legacy has yet to draw (`uiNeedsRendering`, `gui/ui/ui.cpp`).
-extern uint32_t whichSideRowsNeedRendering;
 
 namespace {
 

@@ -50,6 +50,23 @@ describe dirty_set("notify::DirtySet", $ {
 		expect(s.pending(DirtyConsumer::Legacy)).to_be_false();
 	});
 
+	it("takes one plain fact from one consumer and leaves the rest", _ {
+		DirtySet s;
+		s.raise(Dirty::GridMain);
+		s.raise(Dirty::Oled);
+		expect(s.take_one(DirtyConsumer::Shell, Dirty::GridMain)).to_be_true();
+		expect(s.take_one(DirtyConsumer::Shell, Dirty::GridMain)).to_be_false(); // taken once
+		expect(s.pending_bits(DirtyConsumer::Shell)).to_equal(1u << std::to_underlying(Dirty::Oled));
+		expect(s.drain(DirtyConsumer::Legacy).has(Dirty::GridMain)).to_be_true(); // the other consumer's copy stays
+	});
+
+	it("takes no clip fact one at a time, whose clip bits go with it", _ {
+		DirtySet s;
+		s.raise_clip(Dirty::ClipContent, 3);
+		expect(s.take_one(DirtyConsumer::Shell, Dirty::ClipContent)).to_be_false();
+		expect(s.drain(DirtyConsumer::Shell).clips(Dirty::ClipContent).test(3)).to_be_true();
+	});
+
 	it("carries clip bits for ClipContent and NoteRows only", _ {
 		DirtySet s;
 		s.raise_clip(Dirty::ClipContent, 3);

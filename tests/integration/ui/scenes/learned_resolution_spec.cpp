@@ -99,8 +99,6 @@ using Resolve = deluge::edits::SetParamValue::Resolve;
 using Kind = ControlsAddress::Kind;
 using namespace deluge::ui::scenes::spec::learned;
 
-extern uint32_t whichMainRowsNeedRendering; // ui.cpp: the main pad rows marked for rendering
-
 namespace {
 
 constexpr uint8_t kChannel = 0;
@@ -459,7 +457,6 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 				deluge::ui::scenes::automation::automation_scene().open(
 				    deluge::edits::clipAddressFor(*f.song->getCurrentClip()), &f.song->project);
 			}
-			whichMainRowsNeedRendering = 0;
 			(void)deluge::base::notify::dirty().drain(deluge::base::notify::DirtyConsumer::Legacy);
 			const uint32_t drawn = deluge::hid::display::OLED::getMainImageGeneration();
 			const auto fx_before = fx_shown();
@@ -467,7 +464,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 			const bool repainted = deluge::base::notify::dirty()
 			                           .drain(deluge::base::notify::DirtyConsumer::Legacy)
 			                           .has(deluge::base::notify::Dirty::GridMain);
-			const Seen seen{whichMainRowsNeedRendering != 0 || repainted,
+			const Seen seen{repainted,
 			                deluge::hid::display::OLED::getMainImageGeneration() != drawn || fx_shown() != fx_before};
 			nullifyUIs();
 			return seen;

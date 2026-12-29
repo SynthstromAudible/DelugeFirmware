@@ -38,7 +38,6 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
@@ -218,7 +217,7 @@ void automation_leave_menu_view() {
 	else {
 		seat_root_beneath(*previous);
 	}
-	rootNeedsRendering();
+	deluge::ports::view::redraw_grid();
 	deluge::gui::ui::root_knobs::refresh_indicators();
 }
 

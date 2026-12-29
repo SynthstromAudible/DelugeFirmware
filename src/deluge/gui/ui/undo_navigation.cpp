@@ -462,7 +462,7 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 			// if changing clips, the section / clip name may need to be refreshed on the display
 			renderUIsForOled();
 			// The view stays but its clip changed under it: the pads redraw for the clip now current
-			renderingNeededRegardlessOfUI();
+			deluge::ports::view::redraw_grid();
 		}
 		break;
 	case Animation::CLIP_MINDER_TO_ARRANGEMENT:

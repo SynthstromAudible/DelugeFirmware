@@ -16,7 +16,6 @@ import std;
 import deluge.base.log;
 
 /// @brief The graphics routine's pad and OLED steps (`gui/ui/ui.cpp`, no header).
-void doAnyPendingGridRendering();
 void doAnyPendingOLEDRendering();
 
 namespace {
@@ -51,7 +50,6 @@ std::vector<std::string> ui_spans(const log::Capture& logs) {
 describe ui_render_profile_spec_body("the graphics routine's passes, as spans on the ui channel", $ {
 
 	before_each([] {
-		clearPendingUIRendering();
 		doAnyPendingOLEDRendering(); // settles any request an earlier example left
 	});
 
@@ -70,26 +68,9 @@ describe ui_render_profile_spec_body("the graphics routine's passes, as spans on
 		expect(ui_spans(logs)).to_equal(std::vector<std::string>{});
 	});
 
-	it("spans the pad pass rows asked for", _ {
-		const UiTraced traced;
-		renderingNeededRegardlessOfUI();
-		const log::Capture logs;
-		doAnyPendingGridRendering();
-		expect(ui_spans(logs)).to_equal(std::vector<std::string>{"grid", ""});
-	});
-
-	it("records no pad span when no row asked for a render", _ {
-		const UiTraced traced;
-		const log::Capture logs;
-		doAnyPendingGridRendering();
-		expect(ui_spans(logs)).to_equal(std::vector<std::string>{});
-	});
-
 	it("records nothing while the ui channel is at its default level", _ {
 		renderUIsForOled();
-		renderingNeededRegardlessOfUI();
 		const log::Capture logs;
-		doAnyPendingGridRendering();
 		doAnyPendingOLEDRendering();
 		expect(ui_spans(logs)).to_equal(std::vector<std::string>{});
 	});

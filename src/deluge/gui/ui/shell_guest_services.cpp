@@ -398,17 +398,17 @@ void refreshShellRangeDisplay() {
 	// clip view's sidebar keeps the highlight it had.
 	if (edges_only) {
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-			rootNeedsRendering(0xFFFFFFFF, 0);
+			deluge::ports::view::redraw_grid(true, false);
 		}
 		return;
 	}
 	// `SoundEditor::possibleChangeToCurrentRangeDisplay`.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		rootNeedsRendering(0xFFFFFFFF, 0);
+		deluge::ports::view::redraw_grid(true, false);
 	}
 	else if (deluge::ports::view::root_kind()
 	         && deluge::ports::ui_context_type(deluge::ports::view::root().view) == UIType::INSTRUMENT_CLIP) {
-		rootNeedsRendering(0, 0xFFFFFFFF);
+		deluge::ports::view::redraw_grid(false, true);
 	}
 }
 
@@ -428,7 +428,7 @@ void refreshShellDxColumn() {
 	lastFlashRow = row;
 	// `blinkSideColumn`'s `uiNeedsRendering(&keyboardScreen, 0, 0xFFFFFFFF)`: the sidebar alone.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		rootNeedsRendering(0, 0xFFFFFFFF);
+		deluge::ports::view::redraw_grid(false, true);
 	}
 }
 

@@ -36,6 +36,7 @@
 #include "project/song_settings.h"
 #include "project/topology/ids.h"
 #include "storage/load/song_loader.h"
+#include "support/grid_redraws.h"
 #include "support/held_gestures.h"
 #include "support/shell_frame.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -138,8 +139,6 @@ using namespace deluge;
 extern "C" const uint8_t* host_script_ring_shadow(uint8_t which);
 /// The rows `uiNeedsRendering` has asked for since `clearPendingUIRendering`; `gui/ui/ui.cpp`'s, which no header
 /// declares.
-extern uint32_t whichMainRowsNeedRendering;
-extern uint32_t whichSideRowsNeedRendering;
 
 namespace {
 
@@ -1269,9 +1268,9 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 			set_value(params::LOCAL_ENV_0_RELEASE, std::numeric_limits<int32_t>::min());
 			int32_t repaints = 0;
 			for (int32_t i = 0; i < 60; i++) {
-				clearPendingUIRendering();
+				(void)deluge::ui::scenes::spec::take_grid_redraws();
 				deluge::gui::ui::root_knobs::turn(0, 1);
-				repaints += whichMainRowsNeedRendering == 0xFFFFFFFF ? 1 : 0;
+				repaints += deluge::ui::scenes::spec::take_grid_redraws().main_pads ? 1 : 0;
 			}
 			return repaints;
 		};
@@ -1284,7 +1283,6 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		expect(turn_past_decay()).to_equal(1);
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
 		expect(turn_past_decay()).to_equal(0);
-		clearPendingUIRendering();
 		nullifyUIs();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);

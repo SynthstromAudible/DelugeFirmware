@@ -16,7 +16,6 @@
  */
 
 #include "gui/ui/ui.h"
-#include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/notify_drain.h"
@@ -26,7 +25,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
@@ -116,7 +114,6 @@ bool change_root(deluge::ports::view::RootKind kind) {
 	deluge::gui::ui::send_engine_decisions();
 
 	deluge::gui::ui::ShellRuntime::cancelWake();
-	PadLEDs::reassessGreyout();
 	(void)deluge::gui::ui::shellRootView.open(kind);
 	// What PLAY starts from follows the shell's root, which the view's opening moved.
 	deluge::gui::ui::send_play_target();
@@ -135,7 +132,6 @@ void seat_root(deluge::ports::view::RootKind kind) {
 	shellHostUI.setOpen(false);
 	deluge::gui::ui::send_engine_decisions();
 	deluge::gui::ui::send_play_target();
-	PadLEDs::reassessGreyout();
 }
 
 void seat_root_beneath(deluge::ports::view::RootKind kind) {
@@ -156,31 +152,12 @@ void guestClosed(::UI& guest) {
 	if (!shellHostUI.isOpen() || root == nullptr) {
 		return;
 	}
-	bool redrawMainPads = guest.renderMainPads();
-	bool redrawSidebar = guest.renderSidebar();
-
 	shellHostUI.setOpen(false);
 	send_engine_decisions();
 
 	ShellRuntime::cancelWake();
-	PadLEDs::reassessGreyout();
 	root->focusRegained();
 	renderUIsForOled();
-
-	const bool redrawMainPadsOrig = redrawMainPads;
-	const bool redrawSidebarOrig = redrawSidebar;
-	if (redrawMainPads) {
-		redrawMainPads = !root->renderMainPads(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
-	}
-	if (redrawSidebar) {
-		redrawSidebar = !root->renderSidebar(0xFFFFFFFF, PadLEDs::image, PadLEDs::occupancyMask);
-	}
-	if (redrawMainPadsOrig) {
-		PadLEDs::sendOutMainPadColours();
-	}
-	if (redrawSidebarOrig) {
-		PadLEDs::sendOutSidebarColours();
-	}
 }
 
 // The guest is open while it opens, as what it wakes reads it current.
@@ -190,13 +167,11 @@ bool openGuest() {
 	send_engine_decisions();
 
 	ShellRuntime::cancelWake();
-	PadLEDs::reassessGreyout();
 	const bool success = shellHostUI.opened();
 
 	if (!success) {
 		shellHostUI.setOpen(wasOpen);
 		send_engine_decisions();
-		PadLEDs::reassessGreyout();
 		if (::UI* const current = shellRuntime().currentHost(); current != nullptr) {
 			current->focusRegained();
 		}
@@ -232,134 +207,6 @@ void nullifyUIs() {
 
 void renderUIsForOled() {
 	doesOLEDNeedRendering = true;
-}
-
-uint32_t whichMainRowsNeedRendering = 0;
-uint32_t whichSideRowsNeedRendering = 0;
-static uint32_t whichMainRowsNeedRefinement = 0;
-
-void clearPendingUIRendering() {
-	whichMainRowsNeedRendering = whichSideRowsNeedRendering = 0;
-	whichMainRowsNeedRefinement = 0;
-}
-
-void retryMainPadRendering(uint32_t whichRows) {
-	whichMainRowsNeedRefinement |= whichRows;
-}
-
-namespace {
-
-/// @brief The shell draws the pads: a request for rows is its grid fact for them, the main pads for @p whichMainRows
-///        and the sidebar for @p whichSideRows, and a tick soon to draw them.
-void repaintGrid(uint32_t whichMainRows, uint32_t whichSideRows) {
-	if (whichMainRows != 0) {
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridMain);
-	}
-	if (whichSideRows != 0) {
-		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-	}
-	if (whichMainRows != 0 || whichSideRows != 0) {
-		deluge::gui::ui::ShellRuntime::armTickSoon();
-	}
-}
-
-} // namespace
-
-void renderingNeededRegardlessOfUI(uint32_t whichMainRows, uint32_t whichSideRows) {
-	whichMainRowsNeedRendering |= whichMainRows;
-	whichSideRowsNeedRendering |= whichSideRows;
-	repaintGrid(whichMainRows, whichSideRows);
-}
-
-void uiNeedsRendering(UI* ui, uint32_t whichMainRows, uint32_t whichSideRows) {
-
-	// We might be in the middle of an audio routine or something, so just see whether the selected bit of the UI is
-	// visible
-
-	const Layers l = layers();
-	for (int32_t u = l.n - 1; u >= 0; u--) {
-		UI* thisUI = l.at[u];
-		if (ui == thisUI) {
-			whichMainRowsNeedRendering |= whichMainRows;
-			whichSideRowsNeedRendering |= whichSideRows;
-			repaintGrid(whichMainRows, whichSideRows);
-			break;
-		}
-
-		if (whichMainRows && thisUI->renderMainPads()) {
-			whichMainRows = 0;
-		}
-		if (whichSideRows && thisUI->renderSidebar()) {
-			whichSideRows = 0;
-		}
-
-		if (!whichMainRows && !whichSideRows) {
-			break;
-		}
-	}
-}
-
-void rootNeedsRendering(uint32_t whichMainRows, uint32_t whichSideRows) {
-	if (::UI* const root = deluge::gui::ui::shellRuntime().rootHost(); root != nullptr) {
-		uiNeedsRendering(root, whichMainRows, whichSideRows);
-	}
-}
-
-void topNeedsRendering(uint32_t whichMainRows, uint32_t whichSideRows) {
-	if (::UI* const top = deluge::gui::ui::shellRuntime().currentHost(); top != nullptr) {
-		uiNeedsRendering(top, whichMainRows, whichSideRows);
-	}
-}
-
-void doAnyPendingGridRendering() {
-
-	if (!whichMainRowsNeedRendering && !whichSideRowsNeedRendering && !whichMainRowsNeedRefinement) {
-		return;
-	}
-
-	// Make a local copy of our instructions
-	uint32_t mainRowsNow = whichMainRowsNeedRendering | whichMainRowsNeedRefinement;
-	uint32_t sideRowsNow = whichSideRowsNeedRendering;
-
-	// Clear only the requests being handled, so renders can enqueue more work.
-	whichMainRowsNeedRendering &= ~mainRowsNow;
-	whichMainRowsNeedRefinement &= ~mainRowsNow;
-	whichSideRowsNeedRendering = 0;
-	if (!mainRowsNow && !sideRowsNow) {
-		return; // a timeline scroll holds the main pads, and the sidebar asked for nothing
-	}
-
-	const auto profiled = deluge::profile::ui::span("grid"_f);
-	const Layers l = layers();
-	for (int32_t u = l.n - 1; u >= 0; u--) {
-
-		if (!mainRowsNow && !sideRowsNow) {
-			break;
-		}
-
-		UI* thisUI = l.at[u];
-
-		if (mainRowsNow) {
-			bool usedUp = thisUI->renderMainPads(mainRowsNow, PadLEDs::image, PadLEDs::occupancyMask);
-			if (usedUp) {
-				// Refinement requests leave a usable frame. Ordinary redraw requests still invalidate it.
-				if (!whichMainRowsNeedRendering) {
-					PadLEDs::sendOutMainPadColours();
-				}
-				mainRowsNow = 0;
-			}
-		}
-
-		if (sideRowsNow) {
-			bool usedUp = thisUI->renderSidebar(sideRowsNow, PadLEDs::image, PadLEDs::occupancyMask);
-			if (usedUp) {
-				if (!whichSideRowsNeedRendering) {
-					PadLEDs::sendOutSidebarColours();
-				}
-				sideRowsNow = 0;
-			}
-		}
-	}
 }
 
 void doAnyPendingOLEDRendering() {
@@ -403,7 +250,6 @@ void doAnyPendingUIRendering() {
 
 	if (deluge_control_pad_output_space() > (kNumBytesInMainPadRedraw + kNumBytesInSidebarRedraw) * 2) {
 		// Trialling the *2 to fix flickering when flicking through presets very fast
-		doAnyPendingGridRendering();
 		doAnyPendingOLEDRendering();
 	}
 }

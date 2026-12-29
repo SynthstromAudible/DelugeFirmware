@@ -48,21 +48,6 @@ extern std::vector<UI*> closed;
 /// How many times `renderUIsForOled()` was asked for a redraw.
 extern int oled_redraws;
 extern int graphics_routines;
-/// @brief One recorded `uiNeedsRendering` call.
-struct RenderRequest {
-	UI* ui;
-	uint32_t main_rows;
-	uint32_t side_rows;
-};
-/// Every `uiNeedsRendering(ui, main, side)` call, in order.
-extern std::vector<RenderRequest> render_requests;
-/// @brief Which of the two hand-off calls a `ui_calls` entry records.
-enum class UiCall : uint8_t {
-	Render, ///< A `uiNeedsRendering` call.
-	Close,  ///< A `guestClosed` call.
-};
-/// Every `uiNeedsRendering` and `guestClosed` call, in one sequence, so a spec can pin their order.
-extern std::vector<UiCall> ui_calls;
 /// @}
 
 /// @brief One recorded `UITimerManager::setTimer` call.

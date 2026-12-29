@@ -15,7 +15,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/keyboard_root.h"
 #include "ui/scenes/bind/ports/lister.h"
@@ -116,7 +115,7 @@ public:
 		presetLoadSession.setCurrentError(has_selection ? Error::NONE : Error::UNSPECIFIED);
 		if (deluge::ports::root_shows_audition_pads()) {
 			deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
+			deluge::ports::view::redraw_grid(false, true);
 		}
 	}
 

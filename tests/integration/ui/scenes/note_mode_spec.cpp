@@ -51,8 +51,6 @@
 
 // `gui/ui/ui.cpp`: the pending-grid-render accumulators `uiNeedsRendering` writes, which
 // `ui.h` does not export, declared here.
-extern uint32_t whichMainRowsNeedRendering;
-extern uint32_t whichSideRowsNeedRendering;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;

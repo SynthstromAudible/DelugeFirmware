@@ -8,6 +8,7 @@
 #include "io/midi/learned_midi.h"
 #include "libdeluge/midi_io.h"
 #include "model/edits/scale_change_request.h"
+#include "ports/view.h"
 #include "project/note_params.h"
 #include "support/clip_note_rig.h"
 #include "support/held_gestures.h"
@@ -18,7 +19,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/notify_drain.h"
-#include "gui/ui/ui.h"
 #include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/usb_endpoints.h"
@@ -37,7 +37,6 @@
 #include <cstdint>
 #include <optional>
 
-#include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
@@ -204,7 +203,7 @@ describe row_colour_drain("gui/ui row colours, the model's fact and the hook tha
 		const diff::Frame undone = play(cn::Steps{}.back().idle(500));
 		// The same rows drawn again from colours worked out afresh.
 		deluge::base::notify::raise(deluge::base::notify::Dirty::RowColours);
-		uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kInstrumentClip));
+		deluge::ports::view::redraw_grid();
 		const diff::Frame fresh = play(cn::Steps{}.idle(100));
 		expect(diff::describe_pads(undone)).to_equal(diff::describe_pads(fresh));
 	});

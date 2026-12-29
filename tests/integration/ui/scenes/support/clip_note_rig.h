@@ -12,8 +12,8 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_runtime.h"
-#include "ports/automation_view.h"
 #include "ports/instrument_clip_view.h"
+#include "ports/view.h"
 #include "project/lane_write_scope.h"
 #include "support/note_edit_rig.h"
 #include "support/root_view_is.h"
@@ -23,7 +23,6 @@
 #include "base/notify/dirty_set.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/ui.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -46,9 +45,6 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-
-extern uint32_t whichMainRowsNeedRendering; // `gui/ui/ui.cpp`: the main rows a render is pending for
-extern uint32_t whichSideRowsNeedRendering; // `gui/ui/ui.cpp`: the sidebar rows a render is pending for
 
 namespace deluge::ui::test::clip_note {
 
@@ -221,10 +217,10 @@ inline const diff::Step kUndoWalk = diff::Step::turn(EncoderRole::Count, 1);
 	return drained;
 }
 
-/// @brief The rows the views asked to repaint since the last call (`uiNeedsRendering`'s masks, main and sidebar, one
-///        bit a row from the bottom), taken as a render pass takes them. The pass first drains the legacy consumer's
-///        dirty facts (`drain_notifications`): an undo's or a note write's raise asks for the whole grid there
-///        (`legacy_redraw_for`), so those rows are asked for too.
+/// @brief The pads the views asked to redraw since the last call, main and sidebar, each all rows or none, taken as
+///        the legacy pass takes them: the legacy consumer's dirty facts drained (`drain_notifications`), a redraw
+///        request's grid facts among them, and an undo's or a note write's raise asking for the whole grid
+///        (`legacy_redraw_for`). None with no root view up.
 /// @param drained_before Facts the pass drained before it rendered (`drain_pending_facts`), asking for their rows as
 ///                       well.
 [[nodiscard]] inline std::pair<uint32_t, uint32_t>
@@ -234,13 +230,10 @@ take_repaint_masks(const deluge::base::notify::DirtySet& drained_before = {}) {
 	const LegacyRedraw earlier = legacy_redraw_for(drained_before);
 	const LegacyRedraw redraw{.main_rows = now.main_rows || earlier.main_rows,
 	                          .sidebar_rows = now.sidebar_rows || earlier.sidebar_rows};
-	if (::UI* const root = deluge::gui::ui::shellRuntime().rootHost();
-	    root != nullptr && (redraw.main_rows || redraw.sidebar_rows)) {
-		uiNeedsRendering(root, redraw.main_rows ? 0xFFFFFFFF : 0, redraw.sidebar_rows ? 0xFFFFFFFF : 0);
+	if (deluge::gui::ui::shellRuntime().rootHost() == nullptr) {
+		return {0, 0};
 	}
-	const std::pair<uint32_t, uint32_t> masks{whichMainRowsNeedRendering, whichSideRowsNeedRendering};
-	clearPendingUIRendering();
-	return masks;
+	return {redraw.main_rows ? 0xFFFFFFFFu : 0u, redraw.sidebar_rows ? 0xFFFFFFFFu : 0u};
 }
 
 /// @brief The repaint digest: the rows the step asked to repaint (@p masks) and, against the frame before (@p before,
@@ -316,7 +309,7 @@ public:
 		const auto& after = currentSong->persistentView;
 		if (before != std::pair<uint32_t, int32_t>{after.xZoom[NAVIGATION_CLIP], after.xScroll[NAVIGATION_CLIP]}
 		    && deluge::gui::ui::shellRuntime().rootHost() != nullptr) {
-			uiNeedsRendering(deluge::gui::ui::shellRuntime().rootHost(), 0xFFFFFFFF, 0);
+			deluge::ports::view::redraw_grid(true, false);
 		}
 	}
 

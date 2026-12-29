@@ -99,6 +99,12 @@ public:
 	/// @return True if a fact was raised since @p who last drained.
 	bool pending(DirtyConsumer who) const { return pending_bits(who) != 0; }
 
+	/// @brief Take the plain fact @p d from @p who's pending facts, leaving the rest and every other consumer's.
+	/// @param who The consumer.
+	/// @param d The fact; never `ClipContent` or `NoteRows`, whose clip bits are taken only with a drain.
+	/// @return Whether @p d was pending for @p who; false for a clip fact, which stays pending.
+	bool take_one(DirtyConsumer who, Dirty d);
+
 	/// @brief The facts pending for @p who, one bit per `Dirty` value: compared before and after a step, what the step
 	///        raised.
 	/// @param who The consumer.

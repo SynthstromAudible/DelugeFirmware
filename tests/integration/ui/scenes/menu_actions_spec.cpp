@@ -32,6 +32,7 @@
 #include "modulation/action/action_type.h"
 #include "ports/host_ports.h"
 #include "project/lane_write_scope.h"
+#include "support/grid_redraws.h"
 #include "support/held_gestures.h"
 #include "support/root_input.h"
 #include "support/root_view_is.h"
@@ -146,7 +147,6 @@ using deluge::ui::shell::ShellConfig;
 /// The harness's record of every pad colour the app sent, column-major, eight rows of RGB
 /// (`src/platform/device/src/peripherals/ui_harness.rs`).
 extern "C" const uint8_t* host_script_pad_shadow();
-extern uint32_t whichMainRowsNeedRendering; // `gui/ui/ui.cpp`: the main rows a render is pending for
 
 namespace {
 
@@ -1729,10 +1729,10 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		expect(static_cast<int32_t>(FlashStorage::flashCursor)).to_equal(int32_t{FLASH_CURSOR_OFF});
 
 		// `Colour::writeCurrentValue`: every pad re-renders, whatever the UI.
-		whichMainRowsNeedRendering = 0;
+		(void)deluge::ui::scenes::spec::take_grid_redraws();
 		menu::bindings::write(nodes::pad_colour_active, on_device, 3);
 		expect(static_cast<int>(FlashStorage::padColours[0])).to_equal(3);
-		expect(whichMainRowsNeedRendering).to_equal(0xFFFFFFFFu);
+		expect(deluge::ui::scenes::spec::take_grid_redraws().main_pads).to_be_true();
 
 		// Nothing waits in the menu for a dispatcher.
 		expect(scene().state().walk.pending_action.engaged()).to_be_false();

@@ -31,7 +31,6 @@
 #include "gui/ui/shell_guest_follow.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -205,7 +204,7 @@ ActionResult unhosted_audition_pad(int32_t y, int32_t velocity) {
 	    [&](const auto& ctx) { return scene.performance_sidebar_pad(x, static_cast<uint8_t>(y), velocity != 0, ctx); });
 	scene.performance_x_button(false);
 	held_track_changed(held_before);
-	rootNeedsRendering(0, 0xFFFFFFFF);
+	deluge::ports::view::redraw_grid(false, true);
 	return ActionResult::DEALT_WITH;
 }
 
@@ -229,7 +228,7 @@ void arrangerFrameUnderAnotherRoot() {
 	arranger_scene().frame_following(deluge::ports::view::held_within(kFollowGestures));
 	// The follow moved the arrangement under the root drawing it, which draws its pads again.
 	if (currentSong->persistentView.xScroll[NAVIGATION_ARRANGEMENT] != scroll) {
-		topNeedsRendering(0xFFFFFFFF, 0);
+		deluge::ports::view::redraw_grid(true, false);
 	}
 }
 
@@ -324,7 +323,9 @@ void arrangerTracksChanged() {
 	const std::optional<deluge::project::TrackId> held_before = held_track_now();
 	arranger_scene().on_model_changed({});
 	held_track_changed(held_before);
-	uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation), 0, 0xFFFFFFFF);
+	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
+		deluge::ports::view::redraw_grid(false, true);
+	}
 }
 
 bool arrangerInitiateXScroll(int32_t scroll) {

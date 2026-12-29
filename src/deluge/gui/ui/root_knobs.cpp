@@ -33,7 +33,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "ports/automation_view.h"
@@ -106,7 +105,7 @@ public:
 			sessionRequestRendering(0xFFFFFFFF, 0); // the rows draw the clips' notes too
 		}
 		else if (rootIsTimelineView()) {
-			rootNeedsRendering(0xFFFFFFFF, 0);
+			deluge::ports::view::redraw_grid(true, false);
 		}
 	}
 

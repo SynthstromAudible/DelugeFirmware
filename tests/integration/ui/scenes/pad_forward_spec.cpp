@@ -26,6 +26,7 @@
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 #include "processing/sound/sound_drum.h"
+#include "support/grid_redraws.h"
 #include "support/root_view_is.h"
 #include "support/shell_drive.h"
 #include "support/shell_frame.h"
@@ -251,9 +252,6 @@ constexpr Node param_node = menu::param(
     deluge::ui::scenes::menu::sound_param(deluge::plugin::ParamId{static_cast<uint32_t>(params::LOCAL_LPF_FREQ)}));
 
 } // namespace
-
-extern uint32_t whichMainRowsNeedRendering; // `gui/ui/ui.cpp`: the main rows a render is pending for
-extern uint32_t whichSideRowsNeedRendering; // `gui/ui/ui.cpp`: the sidebar rows a render is pending for
 
 // clang-format off
 describe pad_forward("MenuScene::hand_on -- where SoundEditor::padAction sends a pad the menu leaves", $ {
@@ -912,13 +910,13 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 2, 0)).to_be_true();
 		deluge::ui::test::root_input::tick();
 		deluge::gui::ui::refreshShellRangeDisplay();
-		whichSideRowsNeedRendering = 0;
+		(void)deluge::ui::scenes::spec::take_grid_redraws();
 		deluge::gui::ui::refreshShellRangeDisplay(); // the same screen: nothing
-		expect(whichSideRowsNeedRendering).to_equal(0u);
+		expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_false();
 		menu_scene().open(nodes::sound_root, menu_scene().menu_context());
 		deluge::ui::test::root_input::tick();
 		deluge::gui::ui::refreshShellRangeDisplay(); // a new screen: the sidebar
-		expect(whichSideRowsNeedRendering).not_().to_equal(0);
+		expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_true();
 	});
 
 	it("selects the played note's range under the picker, highlights the range's notes, and re-renders the root", _ {
@@ -947,12 +945,12 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		expect(deluge::gui::ui::rangeDependentMenuOpen()).to_be_true();
 		expect(static_cast<int>(menu_scene().menu_context().range_index)).to_equal(1);
 		deluge::ui::scenes::spec::stage({});
-		whichSideRowsNeedRendering = 0;
+		(void)deluge::ui::scenes::spec::take_grid_redraws();
 		deluge::gui::ui::refreshShellRangeDisplay(); // the range is new to the root: a sidebar render
-		expect(whichSideRowsNeedRendering).not_().to_equal(0);
-		whichSideRowsNeedRendering = 0;
+		expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_true();
+		(void)deluge::ui::scenes::spec::take_grid_redraws();
 		deluge::gui::ui::refreshShellRangeDisplay(); // unchanged: none
-		expect(whichSideRowsNeedRendering).to_equal(0u);
+		expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_false();
 		{
 			// The same range, on the oscillator's page, which is not range-dependent: the highlight goes.
 			const deluge::ui::scenes::menu::MenuContext ctx = menu_scene().menu_context();
@@ -960,12 +958,12 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 			deluge::app::legacy_app().shell().tick(1);
 			expect(deluge::gui::ui::rangeDependentMenuOpen()).to_be_false();
 			deluge::gui::ui::refreshShellRangeDisplay();
-			expect(whichSideRowsNeedRendering).not_().to_equal(0);
-			whichSideRowsNeedRendering = 0;
+			expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_true();
+			(void)deluge::ui::scenes::spec::take_grid_redraws();
 			menu_scene().open(nodes::multi_range, ctx);
 			deluge::app::legacy_app().shell().tick(1);
 			deluge::gui::ui::refreshShellRangeDisplay(); // and comes back
-			expect(whichSideRowsNeedRendering).not_().to_equal(0);
+			expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_true();
 			// `MenuItem::isRangeDependent` (`origin/main:src/deluge/gui/menu_item/menu_item.h`) is true for the
 			// transposes and the loop points only. The file selector and the recorder open their own scene over the
 			// menu, and the range shows while that scene is up, as the clip view's sidebar shows it under main's
@@ -986,25 +984,25 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 			menu_scene().open(nodes::multi_range, ctx);
 			deluge::app::legacy_app().shell().tick(1);
 			deluge::gui::ui::refreshShellRangeDisplay();
-			whichSideRowsNeedRendering = 0;
+			(void)deluge::ui::scenes::spec::take_grid_redraws();
 		}
 		{
 			// A range deleted under the same index: the root re-renders, as `deletePress` has it do.
-			whichSideRowsNeedRendering = 0;
+			(void)deluge::ui::scenes::spec::take_grid_redraws();
 			deluge::gui::ui::refreshShellRangeDisplay();
-			expect(whichSideRowsNeedRendering).to_equal(0u);
+			expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_false();
 			const int32_t before = menu_scene().menu_context().range_index;
 			sound->deleteMultiRange(0, 2);
 			deluge::edits::recordRanges(*sound, 0);
 			expect(static_cast<int32_t>(menu_scene().menu_context().range_index)).to_equal(before);
 			deluge::gui::ui::refreshShellRangeDisplay();
-			expect(whichSideRowsNeedRendering).not_().to_equal(0);
+			expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_true();
 			(void)sound->sourceResources[0].ranges.insertMultiRange(2);
 			sound->sourceResources[0].ranges.getElement(1)->topNote = static_cast<int16_t>(row0 + 3);
 			sound->sourceResources[0].ranges.getElement(2)->topNote = 32767;
 			deluge::edits::recordRanges(*sound, 0);
 			deluge::gui::ui::refreshShellRangeDisplay();
-			whichSideRowsNeedRendering = 0;
+			(void)deluge::ui::scenes::spec::take_grid_redraws();
 		}
 		{
 			// An edge moved under the same range and count: `MultiRange::selectEncoderAction`'s edge arm re-renders the
@@ -1013,11 +1011,11 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 			sound->sourceResources[0].ranges.getElement(1)->topNote = static_cast<int16_t>(top + 1);
 			deluge::edits::recordRanges(*sound, 0);
 			deluge::gui::ui::refreshShellRangeDisplay();
-			expect(whichSideRowsNeedRendering).to_equal(0u);
+			expect(deluge::ui::scenes::spec::take_grid_redraws().sidebar).to_be_false();
 			sound->sourceResources[0].ranges.getElement(1)->topNote = static_cast<int16_t>(top);
 			deluge::edits::recordRanges(*sound, 0);
 			deluge::gui::ui::refreshShellRangeDisplay();
-			whichSideRowsNeedRendering = 0;
+			(void)deluge::ui::scenes::spec::take_grid_redraws();
 		}
 
 		// The clip view's own audition pad, as the menu hands it on.
@@ -1113,11 +1111,11 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 
 		// An edge moved: `MultiRange::selectEncoderAction`'s edge arm re-renders the keyboard.
 		deluge::gui::ui::refreshShellRangeDisplay();
-		whichMainRowsNeedRendering = 0;
+		(void)deluge::ui::scenes::spec::take_grid_redraws();
 		sound->sourceResources[0].ranges.getElement(0)->topNote = 60;
 		deluge::edits::recordRanges(*sound, 0);
 		deluge::gui::ui::refreshShellRangeDisplay();
-		expect(whichMainRowsNeedRendering).not_().to_equal(0);
+		expect(deluge::ui::scenes::spec::take_grid_redraws().main_pads).to_be_true();
 	});
 });
 // clang-format on

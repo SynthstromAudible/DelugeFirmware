@@ -29,7 +29,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h" // root_view_if, uiNeedsRendering
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "instruments/classic/engine_params.h"
@@ -188,7 +187,9 @@ void selectInView(const AutomationParam& param, bool clipMinder) {
 	}
 	else {
 		automation_select_param({.plugin = param.plugin, .target = param.target}, clipMinder);
-		uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation));
+		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
+			deluge::ports::view::redraw_grid();
+		}
 	}
 	deluge::ports::rewrite_view_leds();
 }
@@ -222,7 +223,9 @@ void runTransition(const MenuTransition& t) {
 			}
 			else {
 				automation_show_overview();
-				uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation));
+				if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
+					deluge::ports::view::redraw_grid();
+				}
 			}
 		}
 		break;
@@ -463,7 +466,7 @@ std::optional<ActionResult> forwardMarkerVertical(int32_t offset) {
 	}
 	instrumentClipVertical(offset);
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)) {
-		uiNeedsRendering(&shellHostUI, 0, 0xFFFFFFFF);
+		deluge::ports::view::redraw_grid(false, true);
 	}
 	return ActionResult::DEALT_WITH;
 }

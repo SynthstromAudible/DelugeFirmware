@@ -3,7 +3,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_action_dispatch.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "hid/display/screensaver.h"
 #include "hid/led/pad_leds.h"
 #include "instruments/classic/cables.h"
@@ -19,6 +18,7 @@
 #include "plugin/types/setting.h"
 #include "ports/board.h"
 #include "ports/device_settings.h"
+#include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/cv_engine.h"
 #include "processing/metronome/metronome.h"
@@ -354,7 +354,7 @@ std::optional<DeviceWrite> store_homed(std::string_view path, int32_t stored) {
 		// `Colour::writeCurrentValue` (`origin/main:src/deluge/gui/menu_item/colour.h`): every pad re-renders,
 		// whatever the UI.
 		FlashStorage::padColours[home->slot] = static_cast<uint8_t>(stored);
-		renderingNeededRegardlessOfUI();
+		deluge::ports::view::redraw_grid();
 		return DeviceWrite::STORED;
 	}
 	if (const ByteHome* home = home_of(kByteHomes, path)) {

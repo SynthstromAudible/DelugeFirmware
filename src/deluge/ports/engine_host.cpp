@@ -173,7 +173,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)
 		    || deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			base::notify::raise(base::notify::Dirty::RowColours);
-			rootNeedsRendering();
+			deluge::ports::view::redraw_grid();
 		}
 		return;
 	case FollowUp::ClearWorkingNow:
@@ -193,7 +193,7 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		return;
 	case FollowUp::PadsIfClipRoot:
 		if (root_shows_audition_pads()) {
-			renderingNeededRegardlessOfUI(0, 0xFFFFFFFF);
+			deluge::ports::view::redraw_grid(false, true);
 		}
 		return;
 	case FollowUp::KnobsOnSong:

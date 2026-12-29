@@ -42,7 +42,7 @@ void apply_drained_facts(const deluge::base::notify::DirtySet& d) {
 	}
 	// The clip view peeks fill notes while fill is held.
 	if (d.has(Dirty::FillMode) && deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
-		rootNeedsRendering(0xFFFFFFFF, 0);
+		deluge::ports::view::redraw_grid(true, false);
 	}
 }
 
@@ -57,14 +57,10 @@ void drain_notifications() {
 	}
 	const DirtySet d = dirty().drain(DirtyConsumer::Legacy);
 	apply_drained_facts(d);
-	if (d.any()) {
-		const LegacyRedraw r = legacy_redraw_for(d);
-		if (r.main_rows || r.sidebar_rows) {
-			rootNeedsRendering(r.main_rows ? 0xFFFFFFFF : 0, r.sidebar_rows ? 0xFFFFFFFF : 0);
-		}
-		if (r.oled) {
-			renderUIsForOled();
-		}
+	// The pads are the shell's, which takes the facts that redraw them from its own copy: asking it here would raise
+	// them again for this drain, every pass.
+	if (d.any() && legacy_redraw_for(d).oled) {
+		renderUIsForOled();
 	}
 
 	// Voice culling asked for PLAY's alert; the global controls start it on their next tick. exchange(false), not a

@@ -5,7 +5,6 @@
 #include "base/error.h"
 
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/ui.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/pattern_load.h"
 #include "ports/view.h"
@@ -114,7 +113,7 @@ void HostPatternLoad::ended(Error error, bool previewOnly) {
 		outcome.error = static_cast<int16_t>(error);
 	}
 	else {
-		renderingNeededRegardlessOfUI();
+		deluge::ports::view::redraw_grid();
 	}
 	host_pattern_load().outcome_ = outcome;
 }
