@@ -433,7 +433,7 @@ public:
 	/// @param rateKnobs each LFO's rate param, by LFO_ID
 	std::array<double, LFO_COUNT> legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
 	                                                 uint32_t tickInverse) const;
-	/// Scales the depths of the old warbles' cables
+	/// Scales the depths of the old warbles' cables too
 	void convertLegacyParams(ParamManager& paramManager, uint32_t tickInverse, int32_t effectiveLength) final;
 	void convertLegacyPresets(uint32_t tickInverse) final;
 

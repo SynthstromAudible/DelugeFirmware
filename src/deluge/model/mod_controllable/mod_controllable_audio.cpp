@@ -47,6 +47,7 @@
 #include "processing/sound/sound.h"
 #include "storage/parameter_value_io.h"
 #include "storage/storage_manager.h"
+#include "util/comparison.h"
 #include "util/fast_divide.h"
 #include <algorithm>
 #include <arm_neon.h>
@@ -423,6 +424,37 @@ bool isDistortionParam(int32_t unpatchedParam) {
 
 } // namespace
 
+PLACE_SDRAM_TEXT ModFXType ModControllableAudio::readModFXType(Deserializer& reader) {
+	const ModFXType type = stringToFXType(reader.readTagOrAttributeValue());
+	if (util::one_of(type, {ModFXType::WARBLE, ModFXType::DIMENSION})) {
+		legacyConversions |= kLegacyModFXLevel;
+	}
+	else {
+		legacyConversions &= ~kLegacyModFXLevel;
+	}
+	return type;
+}
+
+PLACE_SDRAM_TEXT void ModControllableAudio::convertLegacyParams(ParamManager& paramManager, uint32_t /*tickInverse*/,
+                                                                int32_t /*effectiveLength*/) {
+	if ((legacyConversions & kLegacyModFXLevel) == 0) {
+		return;
+	}
+	UnpatchedParamSet& unpatched = *paramManager.getUnpatchedParamSet();
+	if (auto off = modFXOffParam(); off.has_value() && !unpatched.params[*off].containsSomething(-2147483648)) {
+		return;
+	}
+	// Automated feedback counts at its value when loaded
+	const float gain =
+	    modfx::legacyLevelDB(modFXType_, unpatched.params[params::UNPATCHED_MOD_FX_FEEDBACK].getCurrentValue());
+	if (asSound() != nullptr) {
+		paramManager.getPatchedParamSet()->shiftParamVolumeByDB(params::GLOBAL_VOLUME_POST_FX, gain);
+	}
+	else {
+		unpatched.shiftParamVolumeByDB(params::UNPATCHED_VOLUME, gain);
+	}
+}
+
 void ModControllableAudio::resolveLoadedDistortionMode(ParamManager* paramManager) {
 	if (distortionModeInFile || distortionMode == DistortionMode::LEGACY) {
 		return;
@@ -649,6 +681,9 @@ void ModControllableAudio::processSRRAndBitcrushing(std::span<q31_t> buffer, int
 
 void ModControllableAudio::writeAttributesToFile(Serializer& writer) {
 	writer.writeAttribute("modFXType", (char*)fxTypeToString(modFXType_));
+	if (util::one_of(modFXType_, {ModFXType::WARBLE, ModFXType::DIMENSION})) {
+		writer.writeAttribute("modFXVersion", kModFXVersion);
+	}
 	writer.writeAttribute("lpfMode", (char*)lpfTypeToString(lpfMode));
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	writer.writeAttribute("hpfMode", (char*)lpfTypeToString(hpfMode));
@@ -1088,6 +1123,13 @@ Error ModControllableAudio::readTagFromFile(Deserializer& reader, char const* ta
 	else if (!strcmp(tagName, "filterRoute")) {
 		filterRoute = stringToFilterRoute(reader.readTagOrAttributeValue());
 		reader.exitTag("filterRoute");
+	}
+
+	else if (!strcmp(tagName, "modFXVersion")) {
+		if (reader.readTagOrAttributeValueInt() >= kModFXVersion) {
+			legacyConversions &= ~kLegacyModFXLevel;
+		}
+		reader.exitTag("modFXVersion");
 	}
 
 	else if (!strcmp(tagName, "clippingAmount")) {

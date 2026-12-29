@@ -58,6 +58,10 @@ enum class DistortionMode : uint8_t {
 	SMOOTH,
 };
 
+/// The version a warble or dimension mod FX saves with (modFXVersion). One read with less, or none, was saved while
+/// they played louder than the other types.
+constexpr int32_t kModFXVersion = 2;
+
 class ModControllableAudio : public ModControllable {
 public:
 	// What every render of a sound reads, kept together as each cache line of it can be a wait for memory
@@ -196,15 +200,19 @@ public:
 	/// any of saturation, bitcrush or decimation is in use (on, automated or MIDI learned), LEGACY
 	void resolveLoadedDistortionMode(ParamManager* paramManager);
 	/// What of this was read from an old file and isn't converted yet (Song::convertLegacyParams()): bit 1 << LFO_ID
-	/// for a warble LFO
+	/// for a warble LFO, or kLegacyModFXLevel
 	uint8_t legacyConversions{0};
+	/// A mod FX from before kModFXVersion, whose level the volume has to make up for
+	static constexpr uint8_t kLegacyModFXLevel = 1 << LFO_COUNT;
 	/// Converts what legacyConversions says in one ParamManager, which must not be bound to the preset baselines, as
 	/// those convert too. Leaves legacyConversions set, for this one's other ParamManagers
 	/// @param tickInverse the song's tempo, as Song::divideByTimePerTimerTick
 	/// @param effectiveLength the loop length the automation wraps at
-	virtual void convertLegacyParams(ParamManager& paramManager, uint32_t tickInverse, int32_t effectiveLength) {}
+	virtual void convertLegacyParams(ParamManager& paramManager, uint32_t tickInverse, int32_t effectiveLength);
 	/// convertLegacyParams() for the preset baselines. Call once, with no ParamManager bound to them
-	virtual void convertLegacyPresets(uint32_t tickInverse) {}
+	virtual void convertLegacyPresets(uint32_t tickInverse);
+	/// The unpatched param which turns the mod FX off while it's at its minimum, if one does
+	[[nodiscard]] virtual std::optional<int32_t> modFXOffParam() const { return std::nullopt; }
 	/// Whether any of the legacy saturation, bitcrush or decimation is in use here, with this ParamManager (or none)
 	bool usesLegacyDistortion(ParamManager* paramManager);
 	/// The smooth saturation's drive as it ramps from one render to the next. A Sound's voices share their Sound's
@@ -236,6 +244,9 @@ public:
 	static bool isSRREnabled(int32_t value) { return value != INT32_MIN; }
 
 protected:
+	/// Reads a mod FX type, and notes in legacyConversions whether it's one whose level has changed. A modFXVersion,
+	/// which a file has after the type, then says if it was saved since
+	ModFXType readModFXType(Deserializer& reader);
 	/// Mod FX, EQ then delay, each if it's on
 	void processFX(std::span<StereoSample> buffer, ModFXType modFXType, int32_t modFXRate, int32_t modFXDepth,
 	               const Delay::State& delayWorkingState, int32_t* postFXVolume, ParamManager* paramManager,

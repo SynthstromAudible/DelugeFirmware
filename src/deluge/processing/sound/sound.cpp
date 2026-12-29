@@ -520,6 +520,7 @@ PLACE_SDRAM_TEXT void Sound::convertLegacyParams(ParamManager& paramManager, uin
 			                                                   effectiveLength);
 		}
 	}
+	ModControllableAudio::convertLegacyParams(paramManager, tickInverse, effectiveLength);
 }
 
 PLACE_SDRAM_TEXT void Sound::convertLegacyPresets(uint32_t tickInverse) {
@@ -533,6 +534,7 @@ PLACE_SDRAM_TEXT void Sound::convertLegacyPresets(uint32_t tickInverse) {
 			scalePresetWarbleDepths(kLFOParams[lfo].source, scales[lfo]);
 		}
 	}
+	ModControllableAudio::convertLegacyPresets(tickInverse);
 }
 
 PLACE_SDRAM_TEXT void Sound::markLegacyWarble(LFO_ID lfoId, int32_t warbleVersion) {
@@ -993,8 +995,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 	}
 
 	else if (!strcmp(tagName, "modFXType")) {
-		bool result =
-		    setModFXType(stringToFXType(reader.readTagOrAttributeValue())); // This might not work if not enough RAM
+		bool result = setModFXType(readModFXType(reader)); // This might not work if not enough RAM
 		if (!result) {
 			display->displayError(Error::INSUFFICIENT_RAM);
 		}
@@ -1005,8 +1006,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 
 			if (!strcmp(tagName, "type")) {
-				bool result = setModFXType(
-				    stringToFXType(reader.readTagOrAttributeValue())); // This might not work if not enough RAM
+				bool result = setModFXType(readModFXType(reader)); // This might not work if not enough RAM
 				if (!result) {
 					display->displayError(Error::INSUFFICIENT_RAM);
 				}
