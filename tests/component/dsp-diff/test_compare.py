@@ -2,7 +2,12 @@
 #
 # This file is part of The Synthstrom Audible Deluge Firmware.
 # Licensed under the GNU General Public License v3 or later; see LICENSE.
-"""Tests for compare.py: dsp-diff's comparison of the outputs the host and ARM test trees' ctests write."""
+"""Tests for compare.py: dsp-diff's comparison of the outputs the host and ARM test trees' ctests write.
+
+Gate dsp-diff-selftest:
+    dsp-diff's comparison reports an output that differs, or that one tree lacks, and passes matching outputs; each
+    tree's dsp_diff ctests run holding its build lock shared
+"""
 
 from __future__ import annotations
 

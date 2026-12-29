@@ -58,6 +58,7 @@ builds only `golden-vt-render`.
 | device-events-contract | unit | script | unit | gate | every event the tools read is a site, or a Rust log message, with the fields the tools read | tooling, libraries | pr | tooling | ~1s |
 | elf-build-id | unit | script | unit | gate | CI files each firmware ELF under the GNU build id its event stream's heartbeat names | tooling | pr | tooling | ~1s |
 | log-round-trip-selftest | unit | script | unit | gate | the log round trip's comparison: a record's text, fields or call line that differs is a difference | platform | pr | tooling | ~1s |
+| dsp-diff-selftest | unit | script | unit | gate | dsp-diff's comparison: an output that differs, or that one tree lacks, is a difference, and each tree's ctests run holding its build lock shared | dsp | pr | tooling | ~1s |
 | corpus-guard | integration | script | property | gate | golden_vt_render refuses, with exit 2, a run that asks for the corpus fixture's card without declaring the song corpus | host-app | pr | unit | ~1s |
 | embassy-layout-invariance | integration | script | property | gate | the Embassy host's cordae MIXDOWN must not depend on any allocation address | all | nightly | unit | ~45s |
 | save-roundtrip | integration | scenario | property | gate | a song saved through the real song saver, as the save browser's ENTER starts it, round-trips byte-identically through save, load and overwrite | platform, host-app, storage, model, synth, effects | nightly | model | ~5m |
