@@ -370,6 +370,164 @@ TEST(SongRoundTripTests, AnOldSongsAutomationSelectionIsRenumbered) {
 
 namespace {
 
+// Where an automation selection is kept: the clip of one of the outputs, or the song
+enum class Selector { SYNTH, KIT, AUDIO, SONG };
+
+char const* nameOf(Selector where) {
+	switch (where) {
+	case Selector::SYNTH:
+		return "synth";
+	case Selector::KIT:
+		return "kit";
+	case Selector::AUDIO:
+		return "audio";
+	case Selector::SONG:
+		return "song";
+	}
+	return "";
+}
+
+OutputType outputTypeOf(Selector where) {
+	switch (where) {
+	case Selector::KIT:
+		return OutputType::KIT;
+	case Selector::AUDIO:
+		return OutputType::AUDIO;
+	default:
+		return OutputType::SYNTH;
+	}
+}
+
+void select(Song& song, Selector where, params::Kind kind, int32_t id) {
+	if (where == Selector::SONG) {
+		song.lastSelectedParamKind = kind;
+		song.lastSelectedParamID = id;
+		return;
+	}
+	Clip* clip = clipFor(song, outputTypeOf(where));
+	clip->lastSelectedParamKind = kind;
+	clip->lastSelectedParamID = id;
+}
+
+// A selection's param, as its name in a song file and the collection it's in
+std::string describeSelection(params::Kind kind, int32_t id) {
+	int32_t in_file = id;
+	switch (kind) {
+	case params::Kind::UNPATCHED_SOUND:
+	case params::Kind::UNPATCHED_GLOBAL:
+		in_file = params::UNPATCHED_START + id;
+		break;
+	case params::Kind::SEQUENCER:
+		in_file = params::SEQUENCER_START + id;
+		break;
+	default:
+		break;
+	}
+	return std::format("{} (kind {})", params::paramNameForFile(kind, in_file), static_cast<int32_t>(kind));
+}
+
+std::string selectionIn(Song& song, Selector where) {
+	if (where == Selector::SONG) {
+		return describeSelection(song.lastSelectedParamKind, song.lastSelectedParamID);
+	}
+	Clip* clip = clipFor(song, outputTypeOf(where));
+	return describeSelection(clip->lastSelectedParamKind, clip->lastSelectedParamID);
+}
+
+// The automation selection where it's kept, after a save and load of @p world's song with @p edit applied to the saved
+// text between them
+template <class Edit>
+std::string selectionAfterLoad(Instruments& world, Selector where, Edit edit) {
+	std::string text = save(*world.song);
+	edit(text);
+	Song* loaded = load(text);
+	std::string selection = selectionIn(*loaded, where);
+	loaded->~Song();
+	delugeDealloc(loaded);
+	return selection;
+}
+
+// Takes the attribute @p name, if there's one, out of @p text
+void eraseAttribute(std::string& text, std::string const& name) {
+	const size_t at = text.find(name + "=\"");
+	if (at == std::string::npos) {
+		return;
+	}
+	const size_t end = text.find('"', at + name.size() + 2);
+	CHECK_TRUE(end != std::string::npos);
+	text.erase(at, end + 1 - at);
+	CHECK_EQUAL(std::string::npos, text.find(name + "=\""));
+}
+
+} // namespace
+
+// A clip's and the song's automation selection of an unpatched or a sequencer param loads back as saved: a sound's
+// portamento and arp gate, a kit's arp rate, an audio clip's volume and the song's LPF frequency
+TEST(SongRoundTripTests, AnUnpatchedOrSequencerAutomationSelectionLoadsBackAsSaved) {
+	struct Case {
+		Selector where;
+		params::Kind kind;
+		int32_t id;
+	};
+	std::string expected;
+	std::string loaded;
+	for (const Case c : {Case{Selector::SYNTH, params::Kind::UNPATCHED_SOUND, params::UNPATCHED_PORTAMENTO},
+	                     Case{Selector::SYNTH, params::Kind::SEQUENCER, params::SEQUENCER_ARP_GATE},
+	                     Case{Selector::KIT, params::Kind::SEQUENCER, params::SEQUENCER_KIT_ARP_RATE},
+	                     Case{Selector::AUDIO, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_VOLUME},
+	                     Case{Selector::SONG, params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_LPF_FREQ}}) {
+		Instruments world;
+		select(*world.song, c.where, c.kind, c.id);
+		expected += std::format("{}: {}\n", nameOf(c.where), describeSelection(c.kind, c.id));
+		loaded += std::format("{}: {}\n", nameOf(c.where), selectionAfterLoad(world, c.where, [](std::string&) {}));
+	}
+	STRCMP_EQUAL(expected.c_str(), loaded.c_str());
+}
+
+// A song saved before the arpeggiator's params moved from the unpatched collections to the sequencer one numbers the
+// unpatched params as they were then, and saves no name with a selection of one: it loads as the param it was saved on,
+// in the collection it's kept in now
+TEST(SongRoundTripTests, AnOldSongsUnpatchedAutomationSelectionIsRenumbered) {
+	struct Case {
+		Selector where;
+		params::Kind old_kind;
+		int32_t old_id; // as an old song numbered it
+		params::Kind kind;
+		int32_t id; // as numbered now
+	};
+	// The unpatched params as numbered then: the 12 shared before the arpeggiator's, its 15 from 12, then a sound's
+	// portamento at 27 and a global collection's own from 27, among them the arp rate at 31, the LPF frequency at 33
+	// and the volume at 40
+	const params::Kind sound = params::Kind::UNPATCHED_SOUND;
+	const params::Kind global = params::Kind::UNPATCHED_GLOBAL;
+	const params::Kind sequencer = params::Kind::SEQUENCER;
+	std::string expected;
+	std::string loaded;
+	for (const Case c : {Case{Selector::SYNTH, sound, 5, sound, params::UNPATCHED_SAMPLE_RATE_REDUCTION},
+	                     Case{Selector::SYNTH, sound, 12, sequencer, params::SEQUENCER_ARP_GATE},
+	                     Case{Selector::SYNTH, sound, 26, sequencer, params::SEQUENCER_SPREAD_VELOCITY},
+	                     Case{Selector::SYNTH, sound, 27, sound, params::UNPATCHED_PORTAMENTO},
+	                     Case{Selector::KIT, global, 17, sequencer, params::SEQUENCER_NOTE_PROBABILITY},
+	                     Case{Selector::KIT, global, 31, sequencer, params::SEQUENCER_KIT_ARP_RATE},
+	                     Case{Selector::AUDIO, global, 40, global, params::UNPATCHED_VOLUME},
+	                     Case{Selector::SONG, global, 33, global, params::UNPATCHED_LPF_FREQ}}) {
+		Instruments world;
+		select(*world.song, c.where, c.kind, c.id);
+		expected += std::format("{} {}: {}\n", nameOf(c.where), c.old_id, describeSelection(c.kind, c.id));
+		loaded += std::format(
+		    "{} {}: {}\n", nameOf(c.where), c.old_id, selectionAfterLoad(world, c.where, [&](std::string& text) {
+			    eraseAttribute(text, "lastSelectedParamName");
+			    replaceOnce(text, std::format("lastSelectedParamKind=\"{}\"", static_cast<int32_t>(c.kind)),
+			                std::format("lastSelectedParamKind=\"{}\"", static_cast<int32_t>(c.old_kind)));
+			    replaceOnce(text, std::format("lastSelectedParamID=\"{}\"", c.id),
+			                std::format("lastSelectedParamID=\"{}\"", c.old_id));
+		    }));
+	}
+	STRCMP_EQUAL(expected.c_str(), loaded.c_str());
+}
+
+namespace {
+
 // The synth's routing after a save and load of @p world's song, with @p edit applied to the saved text between them
 template <class Edit>
 PhysicalRouting routingAfterLoad(Instruments& world, Edit edit) {
