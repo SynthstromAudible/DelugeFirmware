@@ -268,6 +268,38 @@ constexpr ParamType kUnpatchedAndPatchedMaximum = kMaxNumUnpatchedParams + UNPAT
 
 static_assert(kMaxNumUnpatchedParams < STATIC_START, "Error: Too many UNPATCHED parameters, (collision with STATIC)");
 
+/// The sequencer collection's parameters (Kind::SEQUENCER): the arpeggiator's, which change what plays rather than how
+/// it sounds. A sound's collection has all but the last, the kit's arp rate: a sound's own is patched
+/// (GLOBAL_ARP_RATE).
+enum Sequencer : ParamType {
+	SEQUENCER_ARP_GATE,
+	SEQUENCER_ARP_RHYTHM,
+	SEQUENCER_ARP_SEQUENCE_LENGTH,
+	SEQUENCER_ARP_CHORD_POLYPHONY,
+	SEQUENCER_ARP_RATCHET_AMOUNT,
+	SEQUENCER_NOTE_PROBABILITY,
+	SEQUENCER_REVERSE_PROBABILITY,
+	SEQUENCER_ARP_BASS_PROBABILITY,
+	SEQUENCER_ARP_SWAP_PROBABILITY,
+	SEQUENCER_ARP_GLIDE_PROBABILITY,
+	SEQUENCER_ARP_CHORD_PROBABILITY,
+	SEQUENCER_ARP_RATCHET_PROBABILITY,
+	SEQUENCER_ARP_SPREAD_GATE,
+	SEQUENCER_ARP_SPREAD_OCTAVE,
+	SEQUENCER_SPREAD_VELOCITY,
+	/// The number a sound's collection has
+	SEQUENCER_SOUND_NUM_PARAMS,
+	/// A kit's arp rate, which only a kit's collection has
+	SEQUENCER_KIT_ARP_RATE = SEQUENCER_SOUND_NUM_PARAMS,
+	/// The number a kit's collection has
+	SEQUENCER_KIT_NUM_PARAMS,
+};
+
+/// Where sequencer params start in the IDs patched and unpatched ones share (a learned knob's, MIDI Follow's): just
+/// after the unpatched ones.
+constexpr ParamType SEQUENCER_START = kUnpatchedAndPatchedMaximum;
+static_assert(SEQUENCER_START + SEQUENCER_KIT_NUM_PARAMS <= STATIC_START, "SEQUENCER params collide with STATIC");
+
 bool isParamBipolar(Kind kind, int32_t paramID);
 bool isParamPan(Kind kind, int32_t paramID);
 bool isParamPitch(Kind kind, int32_t paramID);

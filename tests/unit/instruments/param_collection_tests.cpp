@@ -54,6 +54,8 @@ std::optional<int32_t> laneIdFor(Kind kind) {
 		return 2; // Z, a controller's pressure
 	case Kind::MIDI:
 		return 74;
+	case Kind::SEQUENCER:
+		return params::SEQUENCER_NOTE_PROBABILITY;
 	default:
 		return std::nullopt;
 	}
@@ -367,11 +369,14 @@ TEST(ParamCollectionTests, EveryCollectionTakesAutomation) {
 	STRCMP_EQUAL("synth unpatched sound\n"
 	             "synth patched\n"
 	             "synth patch cables\n"
+	             "synth sequencer\n"
 	             "synth expression\n"
 	             "kit unpatched global\n"
+	             "kit sequencer\n"
 	             "kit row unpatched sound\n"
 	             "kit row patched\n"
 	             "kit row patch cables\n"
+	             "kit row sequencer\n"
 	             "kit row expression\n"
 	             "audio unpatched global\n"
 	             "MIDI MIDI CCs\n"
@@ -650,27 +655,87 @@ TEST(ParamCollectionTests, ChangingAClipsTypeAndBackRestoresEveryCollection) {
 	std::vector<Subject> subjects = world.subjects();
 	world.automate(*std::ranges::find(subjects, clip, &Subject::clip), [](size_t i) { return i == 0; });
 	change(world.world.synth);
-	STRCMP_EQUAL(("synth unpatched sound:" + automated + "\nsynth patched:" + automated
-	              + "\nsynth patch cables:" + automated + "\nsynth expression:" + automated + "\n")
+	STRCMP_EQUAL(("synth unpatched sound:" + automated + "\nsynth patched:" + automated + "\nsynth patch cables:"
+	              + automated + "\nsynth sequencer:" + automated + "\nsynth expression:" + automated + "\n")
 	                 .c_str(),
 	             listing().c_str());
 	change(midi);
 	STRCMP_EQUAL(("MIDI MIDI CCs:" + automated + "\nMIDI expression:" + automated + "\n").c_str(), listing().c_str());
 }
 
-// Each instrument clip, and each kit row with a sound, has a sequencer collection, empty for now, after its other main
-// collections and before any expression. A sound with expression then uses every slot its manager has.
-TEST(ParamCollectionTests, EachInstrumentClipAndSoundKitRowHasAnEmptySequencerCollection) {
+// Each instrument clip, and each kit row with a sound, has a sequencer collection after its other main collections and
+// before any expression, holding its arpeggiator's parameters: a sound's 15, and a kit's those and its own arp rate. A
+// MIDI clip's is empty: its arpeggiator's parameters stay with its arp settings for now. A sound with expression then
+// uses every slot its manager has.
+TEST(ParamCollectionTests, EachInstrumentClipAndSoundKitRowsSequencerCollectionHoldsItsArpsParameters) {
 	Collections world;
 	STRCMP_EQUAL(kLayouts, layoutsOf(world.song()).c_str());
+	std::string counts;
 	for (Subject const& subject : world.subjects()) {
 		ParamSet* sequencer = sequencerOf(*subject.manager);
 		if (sequencer != nullptr) {
-			CHECK_EQUAL_TEXT(0, sequencer->getNumParams(), subject.name.c_str());
+			counts += std::format("{}: {}\n", subject.name, sequencer->getNumParams());
 		}
 	}
+	STRCMP_EQUAL(std::format("synth: {0}\nkit: {1}\nkit row: {0}\nMIDI: 0\n",
+	                         static_cast<int32_t>(params::SEQUENCER_SOUND_NUM_PARAMS),
+	                         static_cast<int32_t>(params::SEQUENCER_KIT_NUM_PARAMS))
+	                 .c_str(),
+	             counts.c_str());
 	CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, world.world.synth_clip->paramManager.numParamCollections());
 	CHECK_EQUAL(PARAM_COLLECTIONS_STORAGE_NUM, world.world.row->paramManager.numParamCollections());
+}
+
+// The arpeggiator's parameters start in the sequencer collection where they started in the unpatched one: the gate at
+// its middle for a sound and at its most for a kit's arp (affect-entire), note probability at its most, the kit's arp
+// rate at its middle, and the rest at their least.
+TEST(ParamCollectionTests, TheArpsParametersStartInTheSequencerCollectionAtTheirDefaults) {
+	Collections world;
+	std::string values;
+	std::string expected;
+	for (Subject const& subject : world.subjects()) {
+		ParamSet* sequencer = sequencerOf(*subject.manager);
+		if (sequencer == nullptr || subject.name == "MIDI") {
+			continue;
+		}
+		const bool kit = subject.name == "kit";
+		const int32_t num_params = kit ? params::SEQUENCER_KIT_NUM_PARAMS : params::SEQUENCER_SOUND_NUM_PARAMS;
+		CHECK_EQUAL_TEXT(num_params, sequencer->getNumParams(), subject.name.c_str());
+		for (int32_t p = 0; p < num_params; ++p) {
+			values += std::format("{} {}: {}\n", subject.name, p, sequencer->params[p].getCurrentValue());
+			int32_t wanted = INT32_MIN;
+			if (p == params::SEQUENCER_ARP_GATE) {
+				wanted = kit ? INT32_MAX : 0;
+			}
+			else if (p == params::SEQUENCER_NOTE_PROBABILITY) {
+				wanted = INT32_MAX;
+			}
+			else if (p == params::SEQUENCER_KIT_ARP_RATE) {
+				wanted = 0;
+			}
+			expected += std::format("{} {}: {}\n", subject.name, p, wanted);
+		}
+	}
+	STRCMP_EQUAL(expected.c_str(), values.c_str());
+}
+
+// With the arpeggiator's parameters in the sequencer collection, an unpatched collection keeps no room for them: a
+// kit's, an audio output's and the song's have their 28 parameters, and a sound's, which shares the size, its 13.
+TEST(ParamCollectionTests, AnUnpatchedCollectionKeepsNoRoomForTheArpsParameters) {
+	Collections world;
+	std::string sizes;
+	auto size_of = [&](std::string const& name, ParamManager& manager) {
+		if (UnpatchedParamSet* unpatched = manager.getUnpatchedParamSet(); unpatched != nullptr) {
+			sizes += std::format("{}: {}\n", name, unpatched->getNumParams());
+		}
+	};
+	for (Subject const& subject : world.subjects()) {
+		if (subject.name != "MIDI" && subject.name != "CV") {
+			size_of(subject.name, *subject.manager);
+		}
+	}
+	size_of("song", world.song().paramManager);
+	STRCMP_EQUAL("synth: 28\nkit: 28\nkit row: 28\naudio: 28\nsong: 28\n", sizes.c_str());
 }
 
 // A clone of each clip has its own sequencer collection, in the same place as the original's.

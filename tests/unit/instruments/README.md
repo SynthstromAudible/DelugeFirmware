@@ -12,7 +12,7 @@ instrument tests, by file:
 | File | Covers |
 | --- | --- |
 | `instrument_input_tests.cpp` | How each instrument passes a message on, and MIDI Follow's way to a parameter through `Output::getModelStackWithParam()` |
-| `knob_value_tests.cpp`, `song_round_trip_tests.cpp` | The values a parameter of each kind takes from the firmware's own controls and files |
+| `knob_value_tests.cpp`, `song_round_trip_tests.cpp` | The values a parameter of each kind takes from the firmware's own controls and files, and the automation view's selection a song keeps: an old song's, numbered before a move of parameters, loads as the parameter it was saved on |
 | `automation_region_tests.cpp` | Automation written over a region of a clip, as the automation editor writes a pad's |
 | `automation_view_tests.cpp` | The automation view as its documentation describes it |
 | `note_recording_tests.cpp` | Notes recorded from the clip view's audition pads, MIDI input and the keyboard view during playback (forward, in reverse and ping-pong), notes played over the notes a row plays, and doubling the clip they're in |
@@ -319,7 +319,9 @@ parameters, is passed over.
 | `ChangingAClipsTypeAndBackRestoresEveryCollection` | A synth clip changed to MIDI and back gets back its collections from the song's backups, and the MIDI clip's CCs from the clip's; expression stays with the clip |
 | `EveryCollectionsAutomationLoadsBack` | A saved song loads back with every collection's automation |
 | `EveryCollectionsAutomationLoadsBackFromACard` | The same, saved to a card and loaded from it as the song save and load screens do |
-| `EachInstrumentClipAndSoundKitRowHasAnEmptySequencerCollection` | Each synth, kit and MIDI clip and each sound kit row has one sequencer collection, with no parameters, last of its main collections and before expression; a CV clip, an audio clip and the song have none. A sound with expression then uses all five of its manager's slots |
+| `EachInstrumentClipAndSoundKitRowsSequencerCollectionHoldsItsArpsParameters` | Each synth, kit and MIDI clip and each sound kit row has one sequencer collection, last of its main collections and before expression, holding its arpeggiator's parameters: a sound's 15, and a kit's those and its arp rate. A MIDI clip's is empty, its arp's parameters kept with its arp settings for now; a CV clip, an audio clip and the song have none. A sound with expression then uses all five of its manager's slots |
+| `TheArpsParametersStartInTheSequencerCollectionAtTheirDefaults` | The arp's parameters start in the sequencer collection as they did in the unpatched one: the gate at its middle for a sound and its most for a kit, note probability at its most, the kit's arp rate at its middle, the rest at their least |
+| `AnUnpatchedCollectionKeepsNoRoomForTheArpsParameters` | With the arp's parameters moved out, every unpatched collection has room for 28 parameters, not 16 more |
 | `ACloneHasItsOwnSequencerCollection` | A clone of each clip has its own sequencer collection, where the original has one |
 | `ChangingAClipsTypeAndBackKeepsOneSequencerCollection` | A synth clip changed to MIDI, back, and to MIDI again has each output's collections, with one sequencer collection each time |
 | `ASavedSongLoadsBackWithItsSequencerCollections` | A song saved to memory, and to a card, loads back with each sequencer collection |
@@ -340,6 +342,8 @@ is read where the firmware sends it, the MIDI DIN port's buffer (`midi_out.h`).
 | `EachMidiFollowCCRendersAsRecorded` | Each CC MIDI Follow maps by default, sent on its channel to a synth, a kit's drum, a kit with affect-entire and an audio output, reaches its parameter there and renders as recorded at CC 0, 1, 64, 126 and 127. The kit and audio output reach their own arp parameters on the same CCs as a sound's, and their arp rate on its own |
 | `MidiFollowFeedbackSendsEachParameterOnItsCC` | Each parameter MIDI Follow maps, set by its CC, is sent back on it at its value as recorded, all of them when feedback resends everything, then only an automated one's, the arp gate's or, globally, the arp rate's, as automation's feedback sends |
 | `EachArpMenuEditsItsParameterAndUndoes` | Each arp menu shown for each owner edits its parameter, renders as recorded, sends MIDI Follow's feedback on its CC, and undoes to what it was |
+| `EachArpMenuEditsItsParameterInTheSequencerCollection` | Each arp menu shown for each owner edits its parameter in the sequencer collection, and learns a knob to it there |
+| `MidiFollowsArpCCsReachTheSequencerCollection` | MIDI Follow's arp CCs reach the synth's, the kit drum's and the kit's parameters in the sequencer collection, the kit's arp rate on CC 51; an audio output, which has no arp, reaches nothing on them |
 | `EachArpParametersAutomationPlaysIntoTheArpeggiator` | Each arp parameter automated from the loop's start and half way renders as recorded at each, where playback is put (`ParamManager::setPlayPos()`) |
 | `KnobsLearnedFromTheArpsMenusLoadBackWithTheSong` | A CC learned from each arp menu, as holding learn and turning a controller's knob learns one, reaches its parameter, and for a sound a gold knob learned from each too; the song saved and loaded back, each knob reaches the same parameter. The song names each by the parameter's name, which a load looks up |
 | `ASongWritesItsArpParametersAsRecorded` | Each line a song writes naming an arp parameter, as recorded, keyed by its owner (the song, each output and kit drum, each clip after its output, and each kit row after its drum) and its place among that owner's lines: each owner's set apart, the gate automated, and the knobs above learned. A move of where they're kept writes the same file, which firmware from before the move reads |

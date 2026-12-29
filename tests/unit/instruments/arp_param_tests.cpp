@@ -90,6 +90,8 @@ std::string nameOf(ModelStackWithAutoParam const* stack) {
 	case params::Kind::UNPATCHED_SOUND:
 	case params::Kind::UNPATCHED_GLOBAL:
 		return params::paramNameForFile(kind, params::UNPATCHED_START + stack->paramId);
+	case params::Kind::SEQUENCER:
+		return params::paramNameForFile(kind, params::SEQUENCER_START + stack->paramId);
 	default:
 		return std::format("kind {} param {}", static_cast<int32_t>(kind), stack->paramId);
 	}
@@ -382,6 +384,61 @@ TEST(ArpParamTests, EachArpMenuEditsItsParameterAndUndoes) {
 		}
 	}
 	recording.finish();
+}
+
+// Each arp menu shown for a synth, a kit's drum and a kit edits its parameter in the sequencer collection, and learns
+// a knob to it there: a param numbered from SEQUENCER_START.
+TEST(ArpParamTests, EachArpMenuEditsItsParameterInTheSequencerCollection) {
+	std::string wrong;
+	for (Where where : kArpOwners) {
+		ArpWorld arp;
+		for (UnpatchedParam* menu : arp.menusFor(where)) {
+			CHECK(arp.open(where, menu));
+			Memory memory{};
+			ModelStackWithAutoParam* stack = menu->getModelStack(memory.data());
+			const params::Kind kind = stack->paramCollection->getParamKind();
+			const int32_t learned = menu->getLearningThing().getJustTheParam();
+			if (kind != params::Kind::SEQUENCER || learned < params::SEQUENCER_START
+			    || learned >= params::SEQUENCER_START + params::SEQUENCER_KIT_NUM_PARAMS) {
+				wrong += std::format("{} {}: kind {}, learns {}\n", nameOf(where), ArpWorld::nameOf(menu),
+				                     static_cast<int32_t>(kind), learned);
+			}
+		}
+	}
+	STRCMP_EQUAL("", wrong.c_str());
+}
+
+// MIDI Follow's CCs for the arpeggiator reach its parameters in the sequencer collection: a synth's, a kit's drum's and
+// the kit's, and the kit's arp rate on CC 51. An audio output has no arpeggiator, so they reach nothing there.
+TEST(ArpParamTests, MidiFollowsArpCCsReachTheSequencerCollection) {
+	constexpr std::array<uint8_t, 15> kArpCCs{36, 37, 39, 40, 42, 43, 44, 45, 46, 47, 48, 49, 50, 112, 113};
+	constexpr uint8_t kKitArpRateCC = 51;
+	ArpWorld arp;
+	std::string wrong;
+	for (Where where : kFollowed) {
+		arp.show(where);
+		std::vector<uint8_t> ccs(kArpCCs.begin(), kArpCCs.end());
+		if (where == Where::KIT || where == Where::AUDIO) {
+			ccs.push_back(kKitArpRateCC);
+		}
+		for (uint8_t cc : ccs) {
+			Memory memory{};
+			ModelStackWithAutoParam* stack = arp.followed(memory, where, cc);
+			if (where == Where::AUDIO) {
+				if (stack != nullptr) {
+					wrong += std::format("audio CC{}: reaches {}\n", cc, nameOf(stack));
+				}
+			}
+			else if (stack == nullptr) {
+				wrong += std::format("{} CC{}: reaches nothing\n", nameOf(where), cc);
+			}
+			else if (stack->paramCollection->getParamKind() != params::Kind::SEQUENCER) {
+				wrong += std::format("{} CC{}: reaches {}, kind {}\n", nameOf(where), cc, nameOf(stack),
+				                     static_cast<int32_t>(stack->paramCollection->getParamKind()));
+			}
+		}
+	}
+	STRCMP_EQUAL("", wrong.c_str());
 }
 
 // Each arp parameter's automation plays into the arpeggiator: a node at the loop's start and another half way, each
