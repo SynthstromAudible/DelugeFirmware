@@ -107,14 +107,14 @@ double cents_off(std::span<const double> x, double hz) {
 float wide_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
                 const engine::StringCoeffs& from, float* line, engine::StringState& state) {
 	std::fill_n(out, (n + 7) & ~7, 0);
-	return engine::render_string_wide(out, n, kFullLevel, input, to, from, line, state);
+	return engine::render_string_wide<false>(out, n, kFullLevel, input, 1.f, to, from, line, state);
 }
 
 /// The same through the four-wide loop
 float narrow_over(int32_t* out, int n, const float* input, const engine::StringCoeffs& to,
                   const engine::StringCoeffs& from, float* line, engine::StringState& state) {
 	std::fill_n(out, (n + 7) & ~7, 0);
-	return engine::render_string_narrow(out, n, kFullLevel, input, to, from, line, state);
+	return engine::render_string_narrow<false>(out, n, kFullLevel, input, 1.f, to, from, line, state);
 }
 
 /// Whether the @p n samples of @p a and @p b are the same to a rounding, a millionth of full scale. The wide loop adds
@@ -641,10 +641,11 @@ describe physical_string(
 							        float* narrow_ring = narrow_line.data() + engine::kStringFront;
 							        float* wide_ring = wide_line.data() + engine::kStringFront;
 							        const float a =
-							            engine::render_string_narrow(narrow.data(), n, kFullLevel, input.data(), end,
-							                                         start, narrow_ring, narrow_state);
-							        const float b = engine::render_string_wide(wide.data(), n, kFullLevel, input.data(),
-							                                                   end, start, wide_ring, wide_state);
+							            engine::render_string_narrow<false>(narrow.data(), n, kFullLevel, input.data(),
+							                                                1.f, end, start, narrow_ring, narrow_state);
+							        const float b =
+							            engine::render_string_wide<false>(wide.data(), n, kFullLevel, input.data(), 1.f,
+							                                              end, start, wide_ring, wide_state);
 							        const auto apart = [&](float u, float v) {
 								        worst = std::max(worst, std::abs(static_cast<double>(u) - v));
 							        };
@@ -667,6 +668,41 @@ describe physical_string(
 				        }
 			        }
 		        }
+	        });
+
+	    it(
+	        "scales its input by its gain as if it came in scaled", _ {
+		        constexpr float kGain = 0.37f;
+		        const engine::StringCoeffs coeffs = engine::string_coeffs(100.3f, 0.7f, 0.4f);
+		        const auto matches = [&](const auto& gained, const auto& plain) {
+			        // Blocks that end part way through a loop too, which work back what they keep from their input
+			        for (const int n : {8, 13, 20, 64, 101}) {
+				        engine::StringState gained_state{};
+				        engine::StringState plain_state{};
+				        std::vector<float> gained_line(engine::kStringStorage, 0.f);
+				        std::vector<float> plain_line(engine::kStringStorage, 0.f);
+				        bool heard = false;
+				        for (int block = 0; block < 24; block++) {
+					        alignas(16) std::array<float, engine::kMaxBlock> input{};
+					        alignas(16) std::array<float, engine::kMaxBlock> scaled{};
+					        alignas(16) std::array<int32_t, engine::kMaxBlock> a{};
+					        alignas(16) std::array<int32_t, engine::kMaxBlock> b{};
+					        for (int i = 0; i < n; i++) {
+						        input[i] = std::sin(static_cast<float>((block * n) + i) * 0.37f) * 0.2f;
+						        scaled[i] = input[i] * kGain;
+					        }
+					        const float loudest = gained(a.data(), n, kFullLevel, input.data(), kGain, coeffs, coeffs,
+					                                     gained_line.data() + engine::kStringFront, gained_state);
+					        plain(b.data(), n, kFullLevel, scaled.data(), 1.f, coeffs, coeffs,
+					              plain_line.data() + engine::kStringFront, plain_state);
+					        expect(alike(a.data(), b.data(), n)).to_be_true();
+					        heard = heard || loudest > 0.01f;
+				        }
+				        expect(heard).to_be_true();
+			        }
+		        };
+		        matches(engine::render_string_wide<true>, engine::render_string_wide<false>);
+		        matches(engine::render_string_narrow<true>, engine::render_string_narrow<false>);
 	        });
 
 	    it(
@@ -921,7 +957,7 @@ describe physical_string(
 				        if (b == 0) {
 					        block[5] = 1.f;
 				        }
-				        engine::comb_excitation(block.data(), 37, kDelay, 0.70710678f, line, state);
+				        engine::comb_excitation(block.data(), 1.f, block.data(), 37, kDelay, line, state);
 				        got.insert(got.end(), block.begin(), block.begin() + 37);
 				        state.write = engine::ring_wrap(state.write + 37); // as a string loop moves it on
 			        }
@@ -934,7 +970,7 @@ describe physical_string(
 			        expect(comb(start, 0.f) == got).to_be_true();
 			        double worst = 0.;
 			        for (size_t i = 0; i < got.size(); i++) {
-				        const double want = i == 5 ? 0.70710678 : i == 5 + kDelay ? -0.70710678 : 0.;
+				        const double want = i == 5 ? 1. : i == 5 + kDelay ? -1. : 0.;
 				        worst = std::max(worst, std::abs(got[i] - want));
 			        }
 			        expect(worst).to_be_less_than(1e-6);

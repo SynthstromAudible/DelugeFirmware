@@ -115,6 +115,12 @@ float worst_rise(const std::vector<float>& stretch, size_t from) {
 	return rise;
 }
 
+/// Have everything @p v keeps about its exciter's settings and scales worked out afresh in its next block
+void forget_scales(Voice& v) {
+	v.state.exciter.kept_valid = false;
+	v.state.exciter.kept.gains = {};
+}
+
 /// A bow, noise at the default osc volume, into nothing of its own (resonator 2 off), so it feeds resonator 1 in
 /// Parallel and also comes out as it is
 Voice bow() {
@@ -166,8 +172,8 @@ describe physical_routing(
 
 	    it(
 	        "scales a strike for each resonator it feeds", _ {
-		        // The strike's rendered for its own string, and scaled into the bar by 28·step as the bar's own would
-		        // be. The string's struck along its length, so its comb runs, but not on what the bar takes in
+		        // The strike goes into its own string as it is, and into the bar scaled by 28·step as the bar's own
+		        // would be. The string's struck along its length, so its comb runs, but not on what the bar takes in
 		        Voice a{Exciter::STRIKE, Resonator::STRING, 220., 0.2f, 0.3f, 0.5f};
 		        a.setup.exciter_params.shape = 0.3f;
 		        Voice b{Exciter::STRIKE, Resonator::BAR, 220., 0.3f, 0.5f};
@@ -293,7 +299,7 @@ describe physical_routing(
 
 	    it(
 	        "makes up a cross-fed periodic exciter for its target resonator", _ {
-		        // Exciter 1 is rendered for its own string, heavily damped, whose sustain make-up is far less than a
+		        // Exciter 1 feeds its own string, heavily damped, whose sustain make-up is far less than a
 		        // lightly damped bar's: it goes into the bar at the bar's make-up over the string's, as the bar's own
 		        // would. Resonator 1's level is 0, so only the bar is heard
 		        constexpr int kSamples = 88200;
@@ -337,13 +343,12 @@ describe physical_routing(
 	        });
 
 	    it(
-	        "keeps the comb's scale for its run while the other exciter feeds it", _ {
-		        // Noise into a string struck near its end runs the comb on, at the scale its colour set at the run's
-		        // start. Exciter 2's tone then comes in. Whether or not the noise has gone dull by then, the tone
-		        // is scaled against the comb's held scale, so it comes out alike. Each tone is the whole less the noise
-		        // on its own: the noise comes in every block either way. Resonator 2 is off, so the tone also comes out
-		        // as it is. A tone, not a pluck, which would stiffen the string the noise has loosened, and so change
-		        // how the noise rings
+	        "makes up each exciter for the comb on its own", _ {
+		        // Noise into a string struck near its end runs the comb on, made up for its colour. Exciter 2's tone
+		        // then comes in. Whether or not the noise has gone dull by then, the tone comes out alike, as its own
+		        // make-up doesn't go by the noise's. Each tone is the whole less the noise on its own: the noise comes
+		        // in every block either way. Resonator 2 is off, so the tone also comes out as it is. A tone, not a
+		        // pluck, which would stiffen the string the noise has loosened, and so change how the noise rings
 		        constexpr int kBlock = 128;
 		        constexpr int kSamples = 22050;
 		        const auto play = [&](bool tone, bool dull) {
@@ -380,6 +385,89 @@ describe physical_routing(
 		        const std::vector<double> none(bright.size(), 0.);
 		        expect(peak(bright)).to_be_greater_than(1e-3);
 		        expect(furthest_from_sum(dull, bright, none)).to_be_less_than(1e-4 * peak(bright));
+	        });
+
+	    it(
+	        "follows every setting that moves, as if it kept none of its scales", _ {
+		        // Each step moves one thing the kept settings and scales go by, a few blocks after the last
+		        using Move = void (*)(Voice&, Voice&);
+		        constexpr std::array<Move, 14> moves{
+		            [](Voice& a, Voice&) { a.setup.exciter_params.timbre = 0.4f; },
+		            [](Voice& a, Voice&) { a.setup.exciter_params.colour = -0.5f; },
+		            [](Voice&, Voice& b) { b.setup.exciter_params.timbre = -0.6f; },
+		            [](Voice& a, Voice&) { a.setup.exciter_params.shape = 0.7f; },
+		            [](Voice&, Voice& b) { b.setup.exciter_params.shape = 0.f; },
+		            [](Voice&, Voice& b) { b.setup.resonator_params.colour = 0.6f; },
+		            [](Voice&, Voice& b) { b.setup.resonator_params.shape = 0.9f; },
+		            [](Voice& a, Voice&) { a.setup.resonator_params.colour = 0.5f; },
+		            [](Voice&, Voice& b) { b.setup.ratio = 1.5f; },
+		            [](Voice& a, Voice&) { a.setup.ratio = 0.75f; },
+		            [](Voice& a, Voice& b) { a.setup.increment = b.setup.increment = increment_of(260.); },
+		            [](Voice&, Voice& b) { b.setup.exciter_params.shape = 0.4f; },
+		            [](Voice& a, Voice&) { a.setup.exciter = Exciter::PULSED; },
+		            [](Voice&, Voice& b) { b.state.retrigger(); },
+		        };
+		        using Pair = std::pair<Resonator, Resonator>;
+		        for (const auto& [first, second] :
+		             {Pair{Resonator::STRING, Resonator::BAR}, Pair{Resonator::BELL, Resonator::STRING},
+		              Pair{Resonator::STRING, Resonator::STRING}, Pair{Resonator::DRUM, Resonator::BAR}}) {
+			        for (const Exciter struck : {Exciter::STRIKE, Exciter::PLUCK}) {
+				        for (const Routing routing : {Routing::PARALLEL, Routing::CHAIN}) {
+					        Voice a{Exciter::PITCHED_NOISE, first, 220., 0.2f, 0.3f};
+					        a.setup.exciter_params.shape = 0.3f;
+					        Voice b{struck, second, 220., 0.3f, 0.5f, -0.5f};
+					        b.setup.exciter_params.shape = 0.5f;
+					        b.state = engine::SourceState::starting(9);
+					        b.state.retrigger();
+					        for (Voice* v : {&a, &b}) {
+						        v->setup.gain = {kTypicalGain, kTypicalGain};
+					        }
+					        const auto render = [&](Voice kept_a, Voice kept_b, bool forget) {
+						        return render_two_with(
+						            routing, &kept_a, &kept_b, 64 * 5 * (static_cast<int>(moves.size()) + 1), 64,
+						            [&](int done) {
+							            const int block = done / 64;
+							            if (block > 0 && block % 5 == 0) {
+								            // The strike goes again, so there are two feeding as each thing moves
+								            kept_b.state.retrigger();
+							            }
+							            if (block > 5 && block % 5 == 1) {
+								            moves[(block / 5) - 1](kept_a, kept_b);
+							            }
+							            if (forget) {
+								            forget_scales(kept_a);
+								            forget_scales(kept_b);
+							            }
+						            },
+						            [](const engine::Scratch&, int) {});
+					        };
+					        const std::vector<double> kept = render(a, b, false);
+					        expect(peak(kept)).to_be_greater_than(1e-3);
+					        expect(kept == render(a, b, true)).to_be_true();
+				        }
+			        }
+		        }
+	        });
+
+	    it(
+	        "works nothing out for a strike that's over", _ {
+		        // Once it's over it leaves the other exciter as it'd be alone: moving its settings changes nothing
+		        for (const Routing routing : {Routing::PARALLEL, Routing::CHAIN}) {
+			        Voice a{Exciter::PITCHED_NOISE, Resonator::STRING, 220., 0.2f, 0.3f};
+			        Voice b{Exciter::STRIKE, Resonator::BAR, 220., 0.3f, 0.5f};
+			        for (Voice* v : {&a, &b}) {
+				        v->setup.gain = {kTypicalGain, kTypicalGain};
+			        }
+			        render_two(routing, &a, &b, 1024);
+			        expect(b.state.exciter.position).to_equal(engine::ExciterState::kOver);
+			        Voice a_off{a};
+			        Voice b_off{b};
+			        b_off.setup.exciter_on = false;
+			        b.setup.exciter_params.timbre = 0.9f;
+			        const std::vector<double> over = render_two(routing, &a, &b, 1024);
+			        expect(peak(over)).to_be_greater_than(1e-3);
+			        expect(over == render_two(routing, &a_off, &b_off, 1024)).to_be_true();
+		        }
 	        });
 
 	    it(
@@ -448,7 +536,7 @@ describe physical_routing(
 				    const std::vector<double> own = play(1.f, silent, same_feed);
 				    const engine::ModalCoeffs coeffs = engine::modal_coeffs(
 				        Resonator::BAR, deluge::dsp::fixed::analog::ratio_increment(b.setup.increment, 1.f), 0.3f, 0.5f,
-				        0.f, 0.f, true);
+				        0.f, true);
 				    engine::CoefficientCache::Modal modes{};
 				    std::ranges::copy(unpack(coeffs.a1), modes.a1);
 				    std::ranges::copy(unpack(coeffs.minus_a2), modes.minus_a2);
@@ -461,7 +549,7 @@ describe physical_routing(
 					    buffer.fill(0); // add_output() adds
 					    samples.fill(0.f);
 					    std::copy_n(feed.data() + done, n, samples.data());
-					    engine::render_modal(n, samples.data(), modes, body.state.resonator.modal);
+					    engine::render_modal(n, samples.data(), samples.data(), 1.f, modes, body.state.resonator.modal);
 					    engine::add_output(buffer.data(), n, kFullLevel, samples.data());
 					    for (int32_t i = 0; i < n; i++) {
 						    want.push_back(buffer[i] * 0x1p-31);
@@ -751,46 +839,35 @@ context(
 context(
     "physical_position_makeup: a modal resonator's make-up at a position", _ {
 	    it(
-	        "agrees with the make-up the input coefficients fold in", _ {
+	        "brings modes struck at a position back to the power they'd have at an end", _ {
 		        namespace mi = engine::modal_internal;
-		        constexpr auto increment = static_cast<uint32_t>(220. / 44100. * 4294967296.);
 		        constexpr float kStructure = 0.5f;
+		        const std::array<Argon<float>, 2> ones{Argon<float>{1.f}, Argon<float>{1.f}};
 		        bool agrees = true;
 		        for (const Resonator family : {Resonator::BAR, Resonator::BELL, Resonator::DRUM}) {
 			        const std::array<Argon<float>, 2> ratios =
 			            mi::modal_ratios(family, mi::family_bends(family, kStructure));
-			        const float half_angle = mi::modal_half_angle(increment);
-			        const std::array<Argon<float>, 2> sine{mi::modal_sine(ratios[0], half_angle),
-			                                               mi::modal_sine(ratios[1], half_angle)};
+			        const std::array<float, 8> ratio = unpack(ratios);
+			        const std::array<float, 8> end =
+			            unpack(mi::modal_input_coeffs(family, ratios, ones, kStructure, 0.f));
 			        expect(mi::position_makeup(family, ratios, kStructure, 0.f, 16.f)).to_equal(1.f);
 			        for (const float position : {0.1f, 0.3f, 0.5f}) {
+				        const std::array<float, 8> struck =
+				            unpack(mi::modal_input_coeffs(family, ratios, ones, kStructure, position));
 				        for (const float bandwidth : {2.f, 16.f, 64.f}) {
-					        const std::array<float, 8> made =
-					            unpack(mi::modal_input_coeffs(family, ratios, sine, kStructure, position, bandwidth));
-					        // The same weights as struck at the position, not made up
-					        const mi::Family& modes = mi::family_of(family);
-					        const float blend = mi::structure_blend(kStructure);
-					        Argon<float> power{0.f};
-					        Argon<float> struck{0.f};
-					        std::array<Argon<float>, 2> plain;
-					        for (size_t h = 0; h < 2; h++) {
-						        const Argon<float> w0 = Argon<float>::Load(&modes.weights[0][4 * h]);
-						        Argon<float> weights =
-						            w0.MultiplyAdd(Argon<float>::Load(&modes.weights[1][4 * h]) - w0, blend)
-						            * mi::kInputLevel;
-						        weights = mi::modal_input_weights(ratios[h], weights, position, 1.f / bandwidth, power,
-						                                          struck);
-						        plain[h] = sine[h] * weights;
-					        }
-					        const std::array<float, 8> unmade = unpack(plain);
-					        const float makeup = mi::position_makeup(family, ratios, kStructure, position, bandwidth);
-					        agrees = agrees && makeup >= 1.f && makeup <= 8.f;
+					        double power = 0.;
+					        double struck_power = 0.;
 					        for (size_t i = 0; i < 8; i++) {
-						        const double want = static_cast<double>(unmade[i]) * makeup;
-						        agrees =
-						            agrees
-						            && std::abs(static_cast<double>(made[i]) - want) <= 1e-6 * std::abs(want) + 1e-30;
+						        // What it takes in at a node there's none of
+						        const double want = std::abs(end[i] * std::sin(kTau / 2. * ratio[i] * position));
+						        agrees = agrees && std::abs(std::abs(struck[i]) - want) <= 1e-5 * std::abs(end[i]);
+						        const double reached = 1. / (1. + std::pow(ratio[i] / bandwidth, 2.));
+						        power += reached * end[i] * end[i];
+						        struck_power += reached * want * want;
 					        }
+					        const double makeup = std::min(std::sqrt(power / struck_power), 8.);
+					        const float got = mi::position_makeup(family, ratios, kStructure, position, bandwidth);
+					        agrees = agrees && got >= 1.f && std::abs(got - makeup) <= 1e-3 * makeup;
 				        }
 			        }
 		        }

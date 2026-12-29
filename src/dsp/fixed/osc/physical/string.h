@@ -337,16 +337,17 @@ struct StiffLoop {
 	return std::clamp<uint32_t>(delay, 1, kCombMaxDelay);
 }
 
-/// A string struck or plucked along its length: each of @p n samples (rounded up to 4) of @p input, x, becomes
-/// (x − x @p delay samples before) · @p scale, in place. Striking at p of the way along takes out the harmonics with
-/// a node there, every 1/p-th; the scale keeps it about as loud (1/√2 for a bright excitation, the comb doubling the
-/// power on average).
+/// A string struck or plucked along its length: with x each of @p n samples (rounded up to 4) of @p input times
+/// @p gain, @p to is x − x @p delay samples before. @p to may be @p input. Striking at p of the way
+/// along takes out the harmonics with a node there, every 1/p-th. The gain has the make-up that keeps it about as loud
+/// (part.cpp's comb_makeup()): on the way in, so what's kept comes back out at the gain it went in at.
 ///
 /// The samples it needs from earlier blocks are kept in @p line, kCombOffset ahead of where the string writes
 /// (state.h). An unprimed comb first clears the kCombMaxDelay samples just before where its history goes. The line can
 /// hold an old note's samples there. The comb runs while an excitation comes in, and for its delay after that
-/// (part.cpp's prepare_string_comb()). A string left ringing on its own costs nothing more
-inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale, float* line, StringState& state) {
+/// (part.cpp's string_input()). A string left ringing on its own costs nothing more
+inline void comb_excitation(const float* input, float gain, float* to, int32_t n, uint32_t delay, float* line,
+                            StringState& state) {
 	// Sample i of the block's kept at history + i, wrapped: below kStringLength + kCombOffset + kMaxBlock, so under
 	// 2·kStringLength, as ring_wrap() needs
 	const uint32_t history = state.write + kCombOffset;
@@ -354,13 +355,13 @@ inline void comb_excitation(float* input, int32_t n, uint32_t delay, float scale
 		zero_ring(line, ring_wrap(history - kCombMaxDelay), kCombMaxDelay);
 		state.comb.primed = true;
 	}
-	const Argon<float> scale_vector{scale};
+	const Argon<float> gain_vector{gain};
 	for (int32_t i = 0; i < n; i += 4) {
 		const uint32_t at = ring_wrap(history + static_cast<uint32_t>(i));
-		const Argon<float> x = Argon<float>::Load(input + i);
+		const Argon<float> x = Argon<float>::Load(input + i) * gain_vector;
 		store_ring(line, x, at); // first, so a delay under 4 reads lanes just stored
 		const Argon<float> before = Argon<float>::Load(line + ring_back(at, delay));
-		((x - before) * scale_vector).StoreTo(input + i);
+		(x - before).StoreTo(to + i);
 	}
 }
 
@@ -466,16 +467,18 @@ template <size_t kHeld>
 /// in order, so one chain on its own leaves it waiting. Every tap of the second vector must be far enough back not to
 /// need the first, and kMinWideStringPeriod is where that starts.
 ///
-/// Every string plays through the one loop, so a string costs the same however it's set. The loop always does all
-/// that the fullest string needs:
+/// Every string plays through the one loop, so but for its input's gain, a string costs the same however it's set. The
+/// loop always does all that the fullest string needs:
 /// - It adds to @p out. A caller with nothing there yet clears it first.
 /// - It adds @p input in, less its running average (StringState::average). With no excitation, the caller passes zeros.
 /// - Its taps step from @p from's to @p to's. With no glide they step by exactly 0.
 /// - It runs through @p to's allpass.
 ///
+/// @tparam kGain Whether the input's scaled by @p gain. Most needn't be, and skip the multiply.
 /// @param level What the output's scaled by (common.h's OutputLevel): a step every four samples, from the first four
 ///        on. Only the output is: the line, and the loudest sample returned, are the string's own.
-/// @param input The excitation: floats, gain applied, or zeros for none.
+/// @param input The excitation: floats, or zeros for none.
+/// @param gain What the input's scaled by as it goes in. Not read unless @p kGain.
 /// @param to The block's coefficients. Its taps are those for the block's last four samples.
 /// @param from The taps as they were just before the block. Pass @p to itself for no glide.
 /// @param line The string's delay line, kStringFront floats into its kStringStorage.
@@ -489,10 +492,10 @@ template <size_t kHeld>
 /// moves smoothly, not a block at a time. Both sets of taps must sit on the same whole period (string_coeffs_on()).
 /// Each step's taps are a mix of two filters whose gain is never above 1, so the mix's gain is never above 1 either.
 /// When @p from is @p to, the step is exactly 0 and the taps stay as they are.
-[[gnu::noinline, PHYSICAL_NO_REORDER]] inline float render_string_wide(int32_t* out, int32_t n,
-                                                                       const OutputLevel& level, const float* input,
-                                                                       const StringCoeffs& to, const StringCoeffs& from,
-                                                                       float* line, StringState& state) {
+template <bool kGain>
+[[gnu::noinline, PHYSICAL_NO_REORDER]] inline float
+render_string_wide(int32_t* out, int32_t n, const OutputLevel& level, const float* input, float gain,
+                   const StringCoeffs& to, const StringCoeffs& from, float* line, StringState& state) {
 	// (not const: GetLane() needs it so)
 	Argon<float> taps = Argon<float>::Load(from.taps.data());
 	const Argon<float> glide = string_glide(n, to, from);
@@ -504,7 +507,17 @@ template <size_t kHeld>
 	Argon<float> q = Argon<float>::Load(state.allpass.data());
 	// The input's average, taken off it
 	const float towards = average_step(to);
-	const ArgonHalf<float> average_steps{towards};
+	// (the input's gain with it, as there's no register to spare)
+	const ArgonHalf<float> input_steps = kGain ? ArgonHalf<float>{towards, gain} : ArgonHalf<float>{towards};
+	const auto input_at = [&](const float* at) __attribute__((always_inline)) {
+		const Argon<float> x = Argon<float>::Load(at);
+		if constexpr (kGain) {
+			return multiply_lane<1>(x, input_steps);
+		}
+		else {
+			return x;
+		}
+	};
 	Argon<float> average = Argon<float>::Load(state.average.data());
 	Loudest loudest;
 	uint32_t write = state.write;
@@ -525,7 +538,7 @@ template <size_t kHeld>
 		const Argon<float> second_out = multiply_lane<1>(second, scale);
 		scale = scale + scale_step;
 		Argon<float> first_taps = taps + glide;
-		const Argon<float> x1 = Argon<float>::Load(input) - average;
+		const Argon<float> x1 = input_at(input) - average;
 		Argon<float> far1 = multiply_lane<0>(Argon<float>::Load(tap - 2), first_taps.GetHigh());
 		taps = first_taps + glide;
 		Argon<float> far2 = multiply_lane<0>(Argon<float>::Load(tap + 2), taps.GetHigh());
@@ -535,7 +548,7 @@ template <size_t kHeld>
 		Argon<float> near2 = multiply_lane<0>(Argon<float>::Load(tap + 4), taps.GetLow());
 		// Both fours' taps by turns, so each multiply-accumulate has the other's to issue behind. (GCC copies near2, at
 		// the cost of a long wait, if far2's comes before near1's)
-		average = multiply_add_lane<0>(average, x1, average_steps);
+		average = multiply_add_lane<0>(average, x1, input_steps);
 		far1 = multiply_add_lane<1>(far1, Argon<float>::Load(tap - 3), first_taps.GetHigh());
 		near1 = multiply_add_lane<1>(near1, Argon<float>::Load(tap - 1), first_taps.GetLow());
 		far2 = multiply_add_lane<1>(far2, Argon<float>::Load(tap + 1), taps.GetHigh());
@@ -544,12 +557,12 @@ template <size_t kHeld>
 		// (what the last loop worked out goes out while that finishes)
 		Argon<int32_t>::Load(o).AddSaturate(first_sample).StoreTo(o);
 		// Through the allpass, and the input added
-		const Argon<float> x2 = Argon<float>::Load(input + 4) - average;
+		const Argon<float> x2 = input_at(input + 4) - average;
 		const Argon<float> q1 = near1 + far1;
 		first = q + x1;
 		far2 = multiply_add_lane<1>(far2, q1, bend);
 		first = multiply_add_lane<0>(first, q1, bend);
-		average = multiply_add_lane<0>(average, x2, average_steps);
+		average = multiply_add_lane<0>(average, x2, input_steps);
 		Argon<int32_t>::Load(o + 4).AddSaturate(second_sample).StoreTo(o + 4);
 		q = near2 + far2;
 		second = q1 + x2;
@@ -576,8 +589,8 @@ template <size_t kHeld>
 		// The averages and the q before the last, worked back from the last eight: average = average₋₄ + s·x, with x
 		// the input less average₋₄, and y = x + q₋₄ + a·q. Carried round the loop instead, they'd be spilled
 		const Argon<float> undo{reciprocal_lane(1.f - towards)};
-		const Argon<float> in1 = Argon<float>::Load(input - 8);
-		const Argon<float> in2 = Argon<float>::Load(input - 4);
+		const Argon<float> in1 = input_at(input - 8);
+		const Argon<float> in2 = input_at(input - 4);
 		const Argon<float> average1 = (average - (in2 * towards)) * undo;
 		const Argon<float> average0 = (average1 - (in1 * towards)) * undo;
 		const Argon<float> middle = multiply_add_lane<1>(second - (in2 - average1), q, bend);
@@ -594,8 +607,9 @@ template <size_t kHeld>
 /// Those are notes above 3.4 kHz. It takes what render_string_wide() takes and does the same sums, the allpass's
 /// feedback added last, so the two agree but for rounding. It also plays loops too short for an allpass (stiff_loop()).
 /// The loudest sample it returns takes in the up to 3 samples past @p n that its last loop works out.
+template <bool kGain>
 [[gnu::noinline]] inline float render_string_narrow(int32_t* out, int32_t n, const OutputLevel& level,
-                                                    const float* input, const StringCoeffs& to,
+                                                    const float* input, float gain, const StringCoeffs& to,
                                                     const StringCoeffs& from, float* line, StringState& state) {
 	// (not const: GetLane() needs it so)
 	Argon<float> taps = Argon<float>::Load(from.taps.data());
@@ -629,7 +643,11 @@ template <size_t kHeld>
 		far = far.MultiplyAdd(Argon<float>::Load(tap - 3), taps.GetLane<3>());
 		before = q;
 		q = multiply_add_lane<0>(near + far, before, feedback);
-		const Argon<float> x = Argon<float>::Load(input + i) - average;
+		Argon<float> x = Argon<float>::Load(input + i);
+		if constexpr (kGain) {
+			x = x * gain;
+		}
+		x = x - average;
 		average_before = average;
 		average = average.MultiplyAdd(x, towards);
 		Argon<float> y = multiply_add_lane<1>(x, before, weights);
