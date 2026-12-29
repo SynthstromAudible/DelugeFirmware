@@ -145,6 +145,20 @@ Binding preserves the clip value, and recalculates its offset against the new ow
   show it for a rate it took from its synth.
 - Where the source converted a rate the clip's settings wouldn't have, the clip keeps the converted rate, which only
   an unsynced arpeggiator plays.
+- A conversion which depends on the whole owner, such as an old `WARBLE` LFO's depth or the level of an old `WARBLE` or
+  `DIMENSION` mod FX, waits until the file is read. Reading sets a bit in `ModControllableAudio::legacyConversions`,
+  and clears it if the file has the version written since (`modFXVersion`). `Song::convertLegacyParams()` then takes
+  every owner with a bit set, and:
+  1. detaches all its clips' and backed-up parameters from the baseline, so each holds full values again;
+  2. converts each with `convertLegacyParams()`, and the baseline with `convertLegacyPresets()`;
+  3. binds them to the converted baseline again, and clears the bits.
+- The song's own effects convert the same way, but their baseline is only bound at the end of
+  `Song::readFromFile()`, so there's nothing to detach.
+- Converting the baseline alone, and leaving the clips' offsets to follow it, isn't enough for a volume. Its knob is
+  square-law, so the same offset is a different number of dB at another volume: a clip quieter than the baseline would
+  be raised too far, and a fade would no longer reach silence. So `shiftParamVolumeByDB()` moves the clip's value and
+  each node by the same dB. A clip also converts by its own feedback, as the old level depended on it.
+- To add another conversion, take the next bit, set it while reading, and handle it in the same two functions.
 
 ## Editing values
 
