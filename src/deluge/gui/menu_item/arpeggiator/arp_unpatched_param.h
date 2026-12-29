@@ -15,16 +15,16 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "gui/menu_item/unpatched_param.h"
+#include "gui/menu_item/sequencer_param.h"
 #include "gui/ui/sound_editor.h"
 
 namespace deluge::gui::menu_item::arpeggiator {
-class ArpUnpatchedParam : public UnpatchedParam {
+class ArpUnpatchedParam : public SequencerParam {
 public:
-	using UnpatchedParam::UnpatchedParam;
+	using SequencerParam::SequencerParam;
 
 	ArpUnpatchedParam(l10n::String newName, l10n::String title, int32_t newP, RenderingStyle style)
-	    : UnpatchedParam(newName, title, newP), style_(style) {}
+	    : SequencerParam(newName, title, newP), style_(style) {}
 
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return !soundEditor.editingCVOrMIDIClip() && !soundEditor.editingNonAudioDrumRow();

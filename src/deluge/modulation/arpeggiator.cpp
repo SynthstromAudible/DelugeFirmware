@@ -1819,62 +1819,62 @@ bool ArpeggiatorSettings::readNonAudioTagsFromFile(Deserializer& reader, char co
 		rate = reader.readTagOrAttributeValueInt();
 	}
 	else if (!strcmp(tagName, "gate")) {
-		nonAudioParam(params::UNPATCHED_ARP_GATE) = reader.readTagOrAttributeValueInt();
+		nonAudioParam(params::SEQUENCER_ARP_GATE) = reader.readTagOrAttributeValueInt();
 	}
 	else if (!strcmp(tagName, "noteProbability")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_NOTE_PROBABILITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_NOTE_PROBABILITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "bassProbability")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_BASS_PROBABILITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_BASS_PROBABILITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "swapProbability")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SWAP_PROBABILITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_SWAP_PROBABILITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "glideProbability")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_GLIDE_PROBABILITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_GLIDE_PROBABILITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "reverseProbability")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_REVERSE_PROBABILITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_REVERSE_PROBABILITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "chordProbability")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_PROBABILITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_CHORD_PROBABILITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "ratchetProbability")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_PROBABILITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_RATCHET_PROBABILITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "ratchetAmount")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_AMOUNT,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_RATCHET_AMOUNT,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "sequenceLength")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SEQUENCE_LENGTH,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_SEQUENCE_LENGTH,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "chordPolyphony")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_POLYPHONY,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_CHORD_POLYPHONY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "rhythm")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_RHYTHM,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_RHYTHM,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "spreadVelocity")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_SPREAD_VELOCITY,
+		setNonAudioParamUnsigned(params::SEQUENCER_SPREAD_VELOCITY,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "spreadGate")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_GATE,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_SPREAD_GATE,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else if (!strcmp(tagName, "spreadOctave")) {
-		setNonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_OCTAVE,
+		setNonAudioParamUnsigned(params::SEQUENCER_ARP_SPREAD_OCTAVE,
 		                         static_cast<uint32_t>(reader.readTagOrAttributeValueInt()));
 	}
 	else {
@@ -1956,36 +1956,36 @@ void ArpeggiatorSettings::writeCommonParamsToFile(Serializer& writer, Song* song
 }
 
 void ArpeggiatorSettings::writeNonAudioParamsToFile(Serializer& writer) {
-	writer.writeAttribute("gate", nonAudioParam(params::UNPATCHED_ARP_GATE));
+	writer.writeAttribute("gate", nonAudioParam(params::SEQUENCER_ARP_GATE));
 	writer.writeAttribute("rate", rate);
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent
 	// tag)
 	writer.writeAttribute("noteProbability",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_NOTE_PROBABILITY)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_NOTE_PROBABILITY)));
 	writer.writeAttribute("bassProbability",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_BASS_PROBABILITY)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_BASS_PROBABILITY)));
 	writer.writeAttribute("swapProbability",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SWAP_PROBABILITY)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_SWAP_PROBABILITY)));
 	writer.writeAttribute("glideProbability",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_GLIDE_PROBABILITY)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_GLIDE_PROBABILITY)));
 	writer.writeAttribute("reverseProbability",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_REVERSE_PROBABILITY)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_REVERSE_PROBABILITY)));
 	writer.writeAttribute("chordProbability",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_PROBABILITY)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_CHORD_PROBABILITY)));
 	writer.writeAttribute("ratchetProbability",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_PROBABILITY)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_RATCHET_PROBABILITY)));
 	writer.writeAttribute("ratchetAmount",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_RATCHET_AMOUNT)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_RATCHET_AMOUNT)));
 	writer.writeAttribute("sequenceLength",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SEQUENCE_LENGTH)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_SEQUENCE_LENGTH)));
 	writer.writeAttribute("chordPolyphony",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_CHORD_POLYPHONY)));
-	writer.writeAttribute("rhythm", static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_RHYTHM)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_CHORD_POLYPHONY)));
+	writer.writeAttribute("rhythm", static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_RHYTHM)));
 	writer.writeAttribute("spreadVelocity",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_SPREAD_VELOCITY)));
-	writer.writeAttribute("spreadGate", static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_GATE)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_SPREAD_VELOCITY)));
+	writer.writeAttribute("spreadGate", static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_SPREAD_GATE)));
 	writer.writeAttribute("spreadOctave",
-	                      static_cast<int32_t>(nonAudioParamUnsigned(params::UNPATCHED_ARP_SPREAD_OCTAVE)));
+	                      static_cast<int32_t>(nonAudioParamUnsigned(params::SEQUENCER_ARP_SPREAD_OCTAVE)));
 }
 
 void ArpeggiatorSettings::generateNewNotePattern() {
@@ -2024,13 +2024,13 @@ ArpParams ArpeggiatorSettings::ownParamsOf(ArpeggiatorSettings const* settings) 
 }
 
 ArpParams ArpParams::of(ParamManager& paramManager, bool forKit) {
-	ParamRenderValues values = paramManager.unpatchedRenderValues();
+	ParamRenderValues values = paramManager.sequencerRenderValues();
 #ifdef PARAMETER_RESOLVED_VERIFY
-	for (int32_t p = params::UNPATCHED_FIRST_ARP_PARAM; p < params::UNPATCHED_LAST_ARP_PARAM; ++p) {
+	for (int32_t p = 0; p < kNumArpParams; ++p) {
 		(void)values.get(p);
 	}
 #endif
-	return ArpParams(values.from(params::UNPATCHED_FIRST_ARP_PARAM), forKit);
+	return ArpParams(values.from(0), forKit);
 }
 
 void ArpeggiatorSettings::updateSettingsFromCurrentPreset() {

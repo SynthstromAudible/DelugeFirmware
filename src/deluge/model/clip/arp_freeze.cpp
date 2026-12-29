@@ -568,11 +568,11 @@ Result render(InstrumentClip* clip, deluge::vector<bool> const& rowsWithArpInput
 	OutputType type = clip->output->type;
 	if (type == OutputType::SYNTH || type == OutputType::KIT) {
 		ParamManagerForTimeline* param_manager = &clip->paramManager;
-		ParamRenderValues values = param_manager->unpatchedRenderValues();
+		ParamRenderValues values = param_manager->sequencerRenderValues();
 		for (int32_t i = 0; i < kNumArpParams; ++i) {
-			param_values[i] = values.get(params::UNPATCHED_FIRST_ARP_PARAM + i);
+			param_values[i] = values.get(i);
 		}
-		gate_threshold = (uint32_t)param_manager->getUnpatchedValueForRender(params::UNPATCHED_ARP_GATE) + 2147483648;
+		gate_threshold = (uint32_t)values.get(params::SEQUENCER_ARP_GATE) + 2147483648;
 		if (type == OutputType::SYNTH) {
 			// The clip's own value, without modulation, as the patcher makes it with no patch cables
 			rate = getFinalParameterValueExp(
@@ -580,14 +580,13 @@ Result render(InstrumentClip* clip, deluge::vector<bool> const& rowsWithArpInput
 			    cableToExpParamShortcut(param_manager->getPatchedValueForRender(params::GLOBAL_ARP_RATE)));
 		}
 		else {
-			rate = getFinalParameterValueExp(
-			    paramNeutralValues[params::GLOBAL_ARP_RATE],
-			    cableToExpParamShortcut(param_manager->getUnpatchedValueForRender(params::UNPATCHED_ARP_RATE)));
+			rate = getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_ARP_RATE],
+			                                 cableToExpParamShortcut(values.get(params::SEQUENCER_KIT_ARP_RATE)));
 			for_kit = true; // Which plays no chords and no octave spread
 		}
 	}
 	else {
-		gate_threshold = (uint32_t)settings.nonAudioParam(params::UNPATCHED_ARP_GATE) + 2147483648;
+		gate_threshold = (uint32_t)settings.nonAudioParam(params::SEQUENCER_ARP_GATE) + 2147483648;
 		rate = getFinalParameterValueExp(paramNeutralValues[params::GLOBAL_ARP_RATE],
 		                                 cableToExpParamShortcut(settings.rate));
 	}
@@ -802,9 +801,9 @@ struct NeutralValue {
 	int32_t value;
 };
 constexpr std::array<NeutralValue, 3> kRandomizerNeutralValues{{
-    {.param = params::UNPATCHED_NOTE_PROBABILITY, .value = std::numeric_limits<int32_t>::max()},
-    {.param = params::UNPATCHED_SPREAD_VELOCITY, .value = std::numeric_limits<int32_t>::min()},
-    {.param = params::UNPATCHED_REVERSE_PROBABILITY, .value = std::numeric_limits<int32_t>::min()},
+    {.param = params::SEQUENCER_NOTE_PROBABILITY, .value = std::numeric_limits<int32_t>::max()},
+    {.param = params::SEQUENCER_SPREAD_VELOCITY, .value = std::numeric_limits<int32_t>::min()},
+    {.param = params::SEQUENCER_REVERSE_PROBABILITY, .value = std::numeric_limits<int32_t>::min()},
 }};
 
 bool hasRandomizerParams(InstrumentClip* clip) {
@@ -825,7 +824,7 @@ bool isRandomizerAutomated(InstrumentClip* clip) {
 	std::array<char, MODEL_STACK_MAX_SIZE> model_stack_memory{};
 	ModelStackWithThreeMainThings* model_stack = setupRandomizerModelStack(model_stack_memory.data(), clip);
 	return std::ranges::any_of(kRandomizerNeutralValues, [&](NeutralValue const& neutral) {
-		ModelStackWithAutoParam* model_stack_with_param = model_stack->getUnpatchedAutoParamFromId(neutral.param);
+		ModelStackWithAutoParam* model_stack_with_param = model_stack->getSequencerAutoParamFromId(neutral.param);
 		return model_stack_with_param != nullptr && model_stack_with_param->autoParam != nullptr
 		       && model_stack_with_param->autoParam->isAutomated();
 	});
@@ -915,7 +914,7 @@ bool prepareRandomizerReset(InstrumentClip* clip, PreparedChange& prepared) {
 	ModelStackWithThreeMainThings* model_stack = setupRandomizerModelStack(model_stack_memory.data(), clip);
 	for (size_t i = 0; i < kRandomizerNeutralValues.size(); i++) {
 		ModelStackWithAutoParam* model_stack_with_param =
-		    model_stack->getUnpatchedAutoParamFromId(kRandomizerNeutralValues[i].param);
+		    model_stack->getSequencerAutoParamFromId(kRandomizerNeutralValues[i].param);
 		if (model_stack_with_param == nullptr || model_stack_with_param->autoParam == nullptr
 		    || model_stack_with_param->autoParam->getCurrentValue() == kRandomizerNeutralValues[i].value) {
 			continue;
@@ -933,10 +932,10 @@ bool prepareRandomizerReset(InstrumentClip* clip, PreparedChange& prepared) {
 /// automated, see isRandomizerAutomated()), recorded by prepareRandomizerReset(); for MIDI and CV clips they're in its
 /// arp settings (recorded by ConsequenceArpSettingsChange).
 void resetRandomizer(InstrumentClip* clip, PreparedChange& prepared, Action* action) {
-	clip->arpSettings.setNonAudioParamUnsigned(params::UNPATCHED_NOTE_PROBABILITY,
+	clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_NOTE_PROBABILITY,
 	                                           std::numeric_limits<uint32_t>::max());
-	clip->arpSettings.setNonAudioParamUnsigned(params::UNPATCHED_SPREAD_VELOCITY, 0);
-	clip->arpSettings.setNonAudioParamUnsigned(params::UNPATCHED_REVERSE_PROBABILITY, 0);
+	clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_SPREAD_VELOCITY, 0);
+	clip->arpSettings.setNonAudioParamUnsigned(params::SEQUENCER_REVERSE_PROBABILITY, 0);
 	if (!hasRandomizerParams(clip)) {
 		return;
 	}
@@ -949,7 +948,7 @@ void resetRandomizer(InstrumentClip* clip, PreparedChange& prepared, Action* act
 		}
 		addTo(action, prepared.randomizer[i]);
 		ModelStackWithAutoParam* model_stack_with_param =
-		    model_stack->getUnpatchedAutoParamFromId(kRandomizerNeutralValues[i].param);
+		    model_stack->getSequencerAutoParamFromId(kRandomizerNeutralValues[i].param);
 		model_stack_with_param->autoParam->setCurrentValueWithNoReversionOrRecording(model_stack_with_param,
 		                                                                             kRandomizerNeutralValues[i].value);
 	}

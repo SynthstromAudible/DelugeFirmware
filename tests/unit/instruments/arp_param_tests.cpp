@@ -73,11 +73,9 @@ std::vector<UnpatchedParam*> arpMenus() {
 // The arp parameters' names in a song file, which stay when parameters move or are renumbered.
 std::vector<std::string> arpNames() {
 	std::vector<std::string> names;
-	for (int32_t p = params::UNPATCHED_FIRST_ARP_PARAM; p < params::UNPATCHED_LAST_ARP_PARAM; ++p) {
-		names.emplace_back(params::paramNameForFile(params::Kind::UNPATCHED_SOUND, params::UNPATCHED_START + p));
+	for (int32_t p = 0; p < params::SEQUENCER_KIT_NUM_PARAMS; ++p) {
+		names.emplace_back(params::paramNameForFile(params::Kind::SEQUENCER, params::SEQUENCER_START + p));
 	}
-	names.emplace_back(
-	    params::paramNameForFile(params::Kind::UNPATCHED_GLOBAL, params::UNPATCHED_START + params::UNPATCHED_ARP_RATE));
 	return names;
 }
 
@@ -324,8 +322,9 @@ TEST(ArpParamTests, EachMidiFollowCCRendersAsRecorded) {
 }
 
 // MIDI Follow's feedback sends each parameter it maps back on its CC at the value it's at
-// (MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback()): each set by its CC, the CCs sent back as recorded; then
-// only an automated one's, the arp gate's or, globally, the arp rate's, as automation's feedback sends.
+// (MidiFollow::sendCCWithoutModelStackForMidiFollowFeedback()): each set by its CC, the CCs sent back as recorded;
+// then, where there's an arp (not an audio output), only an automated one's, the arp gate's or, globally, the arp
+// rate's, as automation's feedback sends.
 TEST(ArpParamTests, MidiFollowFeedbackSendsEachParameterOnItsCC) {
 	Recording recording("midi_follow_feedback.txt");
 	for (Where where : kFollowed) {
@@ -341,9 +340,12 @@ TEST(ArpParamTests, MidiFollowFeedbackSendsEachParameterOnItsCC) {
 		SentMidi sent;
 		midiFollow.sendCCWithoutModelStackForMidiFollowFeedback(false);
 		recording.check(std::format("{} all", nameOf(where)), followedCCs(sent.ccs()));
+		if (where == Where::AUDIO) {
+			continue;
+		}
 
-		// The arp's gate, or a global context's arp rate, automated.
-		const uint8_t automated_cc = where == Where::KIT || where == Where::AUDIO ? 51 : 50;
+		// The arp's gate, or the kit's arp rate, automated.
+		const uint8_t automated_cc = where == Where::KIT ? 51 : 50;
 		Memory memory{};
 		ModelStackWithAutoParam* stack = arp.followed(memory, where, automated_cc);
 		CHECK(stack != nullptr);
@@ -724,9 +726,10 @@ private:
 
 // What a song writes for the arp's parameters: each line of the file naming one, as recorded, with each parameter of
 // the synth's, the kit drum's, the kit's, the audio output's and the song's set apart, the arp gate automated, and a CC
-// and gold knob learned from each arp menu. A move of where the parameters are kept leaves the file as it was, which
-// firmware before the move reads. Each line is keyed by its owner and its place among that owner's (SongFileOwners), so
-// a change to one owner's lines leaves the others' keys as they were.
+// and gold knob learned from each arp menu. A move of where the parameters are kept leaves each arp's values in the
+// file as they were, by the same names, which firmware before the move reads. An audio output and the song, which have
+// no arp, write none. Each line is keyed by its owner and its place among that owner's (SongFileOwners), so a change to
+// one owner's lines leaves the others' keys as they were.
 TEST(ArpParamTests, ASongWritesItsArpParametersAsRecorded) {
 	Recording recording("arp_song_file.txt");
 	ArpWorld arp;

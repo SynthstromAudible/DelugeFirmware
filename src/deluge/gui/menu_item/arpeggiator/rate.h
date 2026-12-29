@@ -16,7 +16,7 @@
  */
 #pragma once
 #include "gui/menu_item/patched_param/integer.h"
-#include "gui/menu_item/unpatched_param.h"
+#include "gui/menu_item/sequencer_param.h"
 #include "gui/ui/sound_editor.h"
 
 namespace deluge::gui::menu_item::arpeggiator {
@@ -29,9 +29,9 @@ public:
 	}
 };
 
-class KitRate final : public UnpatchedParam {
+class KitRate final : public SequencerParam {
 public:
-	using UnpatchedParam::UnpatchedParam;
+	using SequencerParam::SequencerParam;
 	bool isRelevant(ModControllableAudio* modControllable, int32_t whichThing) const override {
 		return soundEditor.editingKitAffectEntire();
 	}

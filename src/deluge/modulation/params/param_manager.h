@@ -151,6 +151,11 @@ public:
 	}
 	int32_t getPatchedValueForRender(int32_t p) { return patchedRenderValues().get(p); }
 	int32_t getUnpatchedValueForRender(int32_t p) { return unpatchedRenderValues().get(p); }
+	/// The sequencer collection's, for a manager that has one: a sound's or a kit's, which have an arp. It's the last
+	/// of their main collections.
+	[[nodiscard]] ParamRenderValues sequencerRenderValues() {
+		return ParamRenderValues(summaries[expressionParamSetOffset - 1]);
+	}
 
 	inline ParamCollectionSummary* getPatchedParamSetSummary() {
 		if (!summaries[1].paramCollection) {

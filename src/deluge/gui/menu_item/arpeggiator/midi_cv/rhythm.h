@@ -32,11 +32,11 @@ public:
 	using ArpNonSoundInteger::ArpNonSoundInteger;
 	void readCurrentValue() override {
 		this->setValue(computeCurrentValueForUnsignedMenuItem(
-		    soundEditor.currentArpSettings->nonAudioParamUnsigned(deluge::modulation::params::UNPATCHED_ARP_RHYTHM)));
+		    soundEditor.currentArpSettings->nonAudioParamUnsigned(deluge::modulation::params::SEQUENCER_ARP_RHYTHM)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForUnsignedMenuItem(this->getValue());
-		soundEditor.currentArpSettings->setNonAudioParamUnsigned(deluge::modulation::params::UNPATCHED_ARP_RHYTHM,
+		soundEditor.currentArpSettings->setNonAudioParamUnsigned(deluge::modulation::params::SEQUENCER_ARP_RHYTHM,
 		                                                         static_cast<uint32_t>(value));
 	}
 

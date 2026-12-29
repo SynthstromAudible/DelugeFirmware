@@ -721,7 +721,7 @@ void Kit::setupAndRenderArpPreOutput(ModelStackWithTimelineCounter* modelStackWi
 		ArpParams const arpParams = ArpParams::of(*paramManager, true);
 		uint32_t phase_increment = arpSettings->getPhaseIncrement(getFinalParameterValueExp(
 		    paramNeutralValues[deluge::modulation::params::GLOBAL_ARP_RATE],
-		    cableToExpParamShortcut(paramManager->getUnpatchedValueForRender(params::UNPATCHED_ARP_RATE))));
+		    cableToExpParamShortcut(paramManager->sequencerRenderValues().get(params::SEQUENCER_KIT_ARP_RATE))));
 
 		ArpReturnInstruction kitInstruction;
 		arpeggiator.render(arpSettings, arpParams, &kitInstruction, static_cast<int32_t>(output.size()),
@@ -2020,7 +2020,7 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKit(ModelStackWithTimelin
                                                            int32_t paramID, params::Kind paramKind, bool useMenuStack) {
 	// Only the kit's own parameters. A drum's, still selected as Affect Entire is turned on, has an id meaning nothing
 	// here: a route's is a negative index, outside them.
-	if (paramKind != params::Kind::UNPATCHED_GLOBAL) {
+	if (paramKind != params::Kind::UNPATCHED_GLOBAL && paramKind != params::Kind::SEQUENCER) {
 		return nullptr;
 	}
 
@@ -2038,7 +2038,9 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKit(ModelStackWithTimelin
 	}
 
 	if (modelStackWithThreeMainThings) {
-		modelStackWithParam = modelStackWithThreeMainThings->getUnpatchedAutoParamFromId(paramID);
+		modelStackWithParam = paramKind == params::Kind::SEQUENCER
+		                          ? modelStackWithThreeMainThings->getSequencerAutoParamFromId(paramID)
+		                          : modelStackWithThreeMainThings->getUnpatchedAutoParamFromId(paramID);
 	}
 
 	return modelStackWithParam;
@@ -2073,6 +2075,9 @@ ModelStackWithAutoParam* Kit::getModelStackWithParamForKitRow(ModelStackWithTime
 
 				else if (paramKind == deluge::modulation::params::Kind::UNPATCHED_SOUND) {
 					modelStackWithParam = modelStackWithThreeMainThings->getUnpatchedAutoParamFromId(paramID);
+				}
+				else if (paramKind == params::Kind::SEQUENCER) {
+					modelStackWithParam = modelStackWithThreeMainThings->getSequencerAutoParamFromId(paramID);
 				}
 
 				else if (paramKind == deluge::modulation::params::Kind::PATCH_CABLE) {

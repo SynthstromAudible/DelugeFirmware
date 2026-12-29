@@ -83,7 +83,7 @@ public:
 // the same tick (as a sequenced chord ends): the bass note is switched off, not left on.
 TEST(ArpNoteOffTests, ABassStepsNoteReleasedBeforeTheLastIsSwitchedOff) {
 	Played played;
-	played.settings.setNonAudioParamUnsigned(deluge::modulation::params::UNPATCHED_ARP_BASS_PROBABILITY,
+	played.settings.setNonAudioParamUnsigned(deluge::modulation::params::SEQUENCER_ARP_BASS_PROBABILITY,
 	                                         std::numeric_limits<uint32_t>::max());
 	Arpeggiator arp;
 	played.on(arp, kC);

@@ -29,11 +29,11 @@ public:
 	using ArpNonSoundInteger::ArpNonSoundInteger;
 	void readCurrentValue() override {
 		this->setValue(computeCurrentValueForStandardMenuItem(
-		    soundEditor.currentArpSettings->nonAudioParam(deluge::modulation::params::UNPATCHED_ARP_GATE)));
+		    soundEditor.currentArpSettings->nonAudioParam(deluge::modulation::params::SEQUENCER_ARP_GATE)));
 	}
 	void writeCurrentValue() override {
 		int32_t value = computeFinalValueForStandardMenuItem(this->getValue());
-		soundEditor.currentArpSettings->nonAudioParam(deluge::modulation::params::UNPATCHED_ARP_GATE) = value;
+		soundEditor.currentArpSettings->nonAudioParam(deluge::modulation::params::SEQUENCER_ARP_GATE) = value;
 	}
 	[[nodiscard]] RenderingStyle getRenderingStyle() const override { return LENGTH_SLIDER; }
 };

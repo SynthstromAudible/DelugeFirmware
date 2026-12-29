@@ -15,7 +15,7 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #pragma once
-#include "gui/menu_item/unpatched_param.h"
+#include "gui/menu_item/sequencer_param.h"
 #include "gui/ui/sound_editor.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -26,9 +26,9 @@ namespace deluge::gui::menu_item::arpeggiator {
 
 using namespace hid::display;
 
-class Rhythm final : public UnpatchedParam {
+class Rhythm final : public SequencerParam {
 public:
-	using UnpatchedParam::UnpatchedParam;
+	using SequencerParam::SequencerParam;
 
 	[[nodiscard]] int32_t getMinValue() const override { return 0; }
 	[[nodiscard]] int32_t getMaxValue() const override { return kMaxPresetArpRhythm; }
