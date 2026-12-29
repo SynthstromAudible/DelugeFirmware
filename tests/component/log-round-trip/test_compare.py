@@ -7,10 +7,12 @@
 Gate log-round-trip-selftest:
     the round trip's comparison keeps a decoded stream's log events only, and reports no records, a count unlike the
     fixture's calls, or a record whose channel, level, text or fields differ from the host's, or that is located
-    anywhere but its fixture call's line
+    anywhere but its fixture call's line; its host half builds the host test tree holding the tree's build lock, and
+    runs it holding the lock shared
 """
 
 import unittest
+from unittest import mock
 
 import compare
 
@@ -78,3 +80,25 @@ class Compare(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RunCtests(unittest.TestCase):
+    def commands(self, flock: str | None) -> list[list[str]]:
+        with (
+            mock.patch.object(compare.shutil, "which", return_value=flock),
+            mock.patch.object(compare.subprocess, "run") as run,
+        ):
+            compare.run_ctests()
+        return [c.args[0] for c in run.call_args_list]
+
+    def test_the_host_tree_s_build_holds_its_lock_and_its_ctest_holds_it_shared(self):
+        lock = str(compare.HOST_TREE / ".build.lock")
+        build, host, device = self.commands("/usr/bin/flock")
+        self.assertEqual(build[:4], ["flock", lock, "cmake", "--build"])
+        self.assertEqual(host[:4], ["flock", "-s", lock, "ctest"])
+        self.assertEqual(device[0], "ctest")
+
+    def test_without_flock_they_run_bare(self):
+        build, host, _ = self.commands(None)
+        self.assertEqual(build[:2], ["cmake", "--build"])
+        self.assertEqual(host[0], "ctest")
