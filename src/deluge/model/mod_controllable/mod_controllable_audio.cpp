@@ -132,7 +132,7 @@ PLACE_SDRAM_TEXT void ModControllableAudio::initParams(ParamManager* paramManage
 	unpatchedParams->params[params::UNPATCHED_BASS_FREQ].setCurrentValueBasicForSetup(0);
 	unpatchedParams->params[params::UNPATCHED_TREBLE_FREQ].setCurrentValueBasicForSetup(0);
 
-	// The arpeggiator's, in its owner's sequencer collection: an audio clip has none
+	// The arpeggiator's and the latch, in its owner's sequencer collection: an audio clip has none
 	if (SequencerParamSet* sequencerParams = paramManager->getSequencerParamSet()) {
 		sequencerParams->params[params::SEQUENCER_ARP_GATE].setCurrentValueBasicForSetup(0);
 		sequencerParams->params[params::SEQUENCER_NOTE_PROBABILITY].setCurrentValueBasicForSetup(2147483647);
@@ -149,6 +149,7 @@ PLACE_SDRAM_TEXT void ModControllableAudio::initParams(ParamManager* paramManage
 		sequencerParams->params[params::SEQUENCER_SPREAD_VELOCITY].setCurrentValueBasicForSetup(-2147483648);
 		sequencerParams->params[params::SEQUENCER_ARP_SPREAD_GATE].setCurrentValueBasicForSetup(-2147483648);
 		sequencerParams->params[params::SEQUENCER_ARP_SPREAD_OCTAVE].setCurrentValueBasicForSetup(-2147483648);
+		sequencerParams->params[params::SEQUENCER_LATCH].setCurrentValueBasicForSetup(-2147483648);
 	}
 
 	Stutterer::initParams(paramManager);

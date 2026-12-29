@@ -249,9 +249,9 @@ constexpr ParamType kUnpatchedAndPatchedMaximum = kMaxNumUnpatchedParams + UNPAT
 
 static_assert(kMaxNumUnpatchedParams < STATIC_START, "Error: Too many UNPATCHED parameters, (collision with STATIC)");
 
-/// The sequencer collection's parameters (Kind::SEQUENCER): the arpeggiator's, which change what plays rather than how
-/// it sounds. A sound's collection has all but the last, the kit's arp rate: a sound's own is patched
-/// (GLOBAL_ARP_RATE).
+/// The sequencer collection's parameters (Kind::SEQUENCER), which change what plays rather than how it sounds: the
+/// arpeggiator's, and a synth's sustain latch. A sound's collection has all but the last, the kit's arp rate: a sound's
+/// own is patched (GLOBAL_ARP_RATE).
 enum Sequencer : ParamType {
 	SEQUENCER_ARP_GATE,
 	SEQUENCER_ARP_RHYTHM,
@@ -268,6 +268,11 @@ enum Sequencer : ParamType {
 	SEQUENCER_ARP_SPREAD_GATE,
 	SEQUENCER_ARP_SPREAD_OCTAVE,
 	SEQUENCER_SPREAD_VELOCITY,
+	/// The number of the arpeggiator's
+	SEQUENCER_ARP_NUM_PARAMS,
+	/// A synth's sustain latch: on while the sustain pedal (CC 64) or the triplets button's latch holds its notes on. A
+	/// drum's and a kit's collections have it too, unused: they take no pedal.
+	SEQUENCER_LATCH = SEQUENCER_ARP_NUM_PARAMS,
 	/// The number a sound's collection has
 	SEQUENCER_SOUND_NUM_PARAMS,
 	/// A kit's arp rate, which only a kit's collection has

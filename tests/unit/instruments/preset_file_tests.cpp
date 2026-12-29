@@ -8,6 +8,7 @@
 #include "modulation/midi/midi_param.h"
 #include "modulation/midi/midi_param_collection.h"
 #include "modulation/params/param_descriptor.h"
+#include "modulation/params/param_set.h"
 #include "param_contents.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/file_item.h"
@@ -236,6 +237,13 @@ ParamManager& backedUp(Song* song, ModControllableAudio* owner) {
 	return *manager;
 }
 
+// A preset doesn't hold a synth's latch, which only a song's automation of it sets: it's left off.
+void latchOff(ParamManager& manager) {
+	if (SequencerParamSet* sequencer = manager.getSequencerParamSet()) {
+		sequencer->params[params::SEQUENCER_LATCH].setCurrentValueBasicForSetup(-2147483648);
+	}
+}
+
 void addRoutes(ParamManager& manager) {
 	param_contents::addRoute(manager, PatchSource::LFO_GLOBAL_1, params::LOCAL_PITCH_ADJUST);
 	param_contents::addRoute(manager, PatchSource::ENVELOPE_1, params::LOCAL_LPF_FREQ);
@@ -253,6 +261,7 @@ TEST(PresetFileTests, EverySynthParameterLoadsBackFromItsPreset) {
 	addRoutes(manager);
 	uint32_t next = 0;
 	param_contents::setAll(manager, next);
+	latchOff(manager);
 	const std::vector<std::string> saved = presetContents("synth", manager);
 
 	savePresetAsTheSaveScreenDoes(world.song, world.synth, world.synth_clip, "SYNTHS", "EVERY", "\n</sound>\n");
@@ -276,6 +285,8 @@ TEST(PresetFileTests, EveryKitParameterLoadsBackFromItsPreset) {
 	uint32_t next = 0;
 	param_contents::setAll(world.kit_clip->paramManager, next);
 	param_contents::setAll(world.row->paramManager, next);
+	latchOff(world.kit_clip->paramManager);
+	latchOff(world.row->paramManager);
 	auto kitContents = [](ParamManager& kit, ParamManager& drum) {
 		std::vector<std::string> lines = presetContents("kit", kit);
 		std::ranges::copy(presetContents("drum", drum), std::back_inserter(lines));
@@ -309,6 +320,7 @@ TEST(PresetFileTests, EveryDrumParameterLoadsBackFromItsKitRowPreset) {
 	addRoutes(manager);
 	uint32_t next = 0;
 	param_contents::setAll(manager, next);
+	latchOff(manager);
 	const std::vector<std::string> saved = presetContents("drum", manager);
 
 	{

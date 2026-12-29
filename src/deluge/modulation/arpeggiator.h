@@ -49,7 +49,7 @@ enum class ArpType : uint8_t {
 
 /// The arp's automatable parameters but a kit's rate: a sound's sequencer collection's, SEQUENCER_ARP_GATE to
 /// SEQUENCER_SPREAD_VELOCITY
-constexpr int32_t kNumArpParams = deluge::modulation::params::SEQUENCER_SOUND_NUM_PARAMS;
+constexpr int32_t kNumArpParams = deluge::modulation::params::SEQUENCER_ARP_NUM_PARAMS;
 
 /// The arp's automatable parameters as an arpeggiator reads them when it takes a note or renders: a view of their
 /// signed values in the order of the sequencer collection's. A sound's or a kit's are its sequencer collection's render

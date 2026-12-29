@@ -386,6 +386,7 @@ char const* getParamDisplayName(Kind kind, int32_t p) {
 		    [SEQUENCER_ARP_SPREAD_GATE] = STRING_FOR_ARP_SPREAD_GATE_MENU_TITLE,
 		    [SEQUENCER_ARP_SPREAD_OCTAVE] = STRING_FOR_ARP_SPREAD_OCTAVE_MENU_TITLE,
 		    [SEQUENCER_SPREAD_VELOCITY] = STRING_FOR_SPREAD_VELOCITY_MENU_TITLE,
+		    [SEQUENCER_LATCH] = STRING_FOR_LATCH,
 		    [SEQUENCER_KIT_ARP_RATE] = STRING_FOR_ARP_RATE_MENU_TITLE,
 		};
 		return l10n::get(NAMES[p]);
@@ -564,6 +565,9 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 
 		case SEQUENCER_SPREAD_VELOCITY:
 			return "spreadVelocity";
+
+		case SEQUENCER_LATCH:
+			return "latch";
 
 		case SEQUENCER_KIT_ARP_RATE:
 			return "arpRate";
@@ -901,7 +905,7 @@ constexpr int32_t selectionOffset(Kind kind) {
 // The unpatched numbering before the arpeggiator's params went to the sequencer collection: they were the shared ones
 // from 12, a sound's portamento and a kit's or song's own came after them, and the kit's arp rate among its own.
 constexpr ParamType kOldFirstArpParam = UNPATCHED_NUM_SHARED;
-constexpr ParamType kOldNumShared = kOldFirstArpParam + SEQUENCER_SOUND_NUM_PARAMS;
+constexpr ParamType kOldNumShared = kOldFirstArpParam + SEQUENCER_ARP_NUM_PARAMS;
 constexpr ParamType kOldArpRate = kOldNumShared + (ParamType{UNPATCHED_DELAY_AMOUNT} - UNPATCHED_NUM_SHARED) + 1;
 } // namespace
 
@@ -938,7 +942,7 @@ int32_t selectionFromFile(Kind& kind, int32_t id, char const* name) {
 			kind = Kind::SEQUENCER;
 			return SEQUENCER_KIT_ARP_RATE;
 		}
-		return id - SEQUENCER_SOUND_NUM_PARAMS - (kind == Kind::UNPATCHED_GLOBAL && id > kOldArpRate ? 1 : 0);
+		return id - SEQUENCER_ARP_NUM_PARAMS - (kind == Kind::UNPATCHED_GLOBAL && id > kOldArpRate ? 1 : 0);
 	}
 	if (!selectsPatchedParam(kind, id)) {
 		return id;
