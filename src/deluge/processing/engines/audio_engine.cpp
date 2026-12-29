@@ -325,7 +325,8 @@ uint8_t numHopsEndedThisRoutineCall;
 
 // Writing a repitched cache costs a few times what linear interpolation does, but only once. After that the sample is
 // cheaper to play than either. So under load, just a few at a time get written.
-constexpr uint8_t kMaxCacheWritesUnderLoad = 2;
+// Tuned on glitchy 2. 8 at once takes it very close to underrunning so backed off to 4
+constexpr uint8_t kMaxCacheWritesUnderLoad = 4;
 uint8_t numCacheWritesThisRender = 0;
 uint8_t numCacheWritesLastRender = 0;
 
