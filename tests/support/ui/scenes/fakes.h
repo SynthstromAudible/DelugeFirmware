@@ -230,12 +230,14 @@ public:
 	std::map<uint32_t, bool> note_tails; ///< by slot id; a sound absent here can hold tails
 	/// The value each param plays, by its address; a param absent here the song does not hold.
 	std::vector<std::pair<project::ParamAddress, int32_t>> param_values;
-	bool alternative_delay{false}; ///< what `alt_delay` answers: the alternative delay knobs are on
-	bool stuttering{false};        ///< what `stutter_active` answers: a stutter is held
+	bool alternative_delay{false};         ///< what `alt_delay` answers: the alternative delay knobs are on
+	bool stuttering{false};                ///< what `stutter_active` answers: a stutter is held
+	std::optional<uint8_t> gain_reduction; ///< what `compressor_meter` answers: the song compressor's meter
 	[[nodiscard]] bool allows_note_tails(project::SlotAddress slot,
 	                                     std::optional<project::ClipAddress> clip) const override;
 	[[nodiscard]] std::optional<int32_t> param_value(const project::ParamAddress& address) const override;
 	[[nodiscard]] bool stutter_active() const override { return stuttering; }
+	[[nodiscard]] std::optional<uint8_t> compressor_meter() const override { return gain_reduction; }
 	[[nodiscard]] bool alt_delay() const override { return alternative_delay; }
 	[[nodiscard]] std::span<const ui::controls::PlayingOutput> playing_outputs() const override { return {}; }
 	[[nodiscard]] std::span<const ui::controls::KitRow> sound_rows(uint32_t /*clip_id*/) const override { return {}; }

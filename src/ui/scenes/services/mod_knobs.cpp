@@ -408,6 +408,9 @@ void ModKnobs::turn(int32_t knob, int32_t offset, uint32_t now_ms, KnobPresentat
 }
 
 void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms, KnobPresentation& out) {
+	if (which_encoder == kMeterKnob) {
+		hold_meter(); // the turn sets the knob's own level, which holds the meter off
+	}
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 	ui::controls::Sink* const sink = port_of(ports_, &Ports::controls_sink);
 	const bind::KnobAssignment assignment =
@@ -639,7 +642,8 @@ void ModKnobs::section_button(int32_t which_button, bool on, KnobPresentation& o
 		out.popup_text(text);
 	}
 	rewrite_leds();
-	blink_.reset(); // both indicators re-level, which ends a blink
+	blink_.reset(); // both indicators re-level, which ends a blink and holds the meter off
+	hold_meter();
 	out.mode_changed();
 }
 
@@ -698,8 +702,10 @@ void ModKnobs::push(int32_t which_encoder, bool on, const PushContext& ctx, Knob
 	if (&stack_.input_top() == static_cast<const deluge::ui::shell::Scene*>(&menu_scene())) {
 		menu_scene().read_value_again();
 	}
-	// Both indicators re-level, which ends a blink (`indicator_leds`' `actuallySetKnobIndicatorLevel` stops it).
+	// Both indicators re-level, which ends a blink (`indicator_leds`' `actuallySetKnobIndicatorLevel` stops it) and
+	// holds the meter off.
 	blink_.reset();
+	hold_meter();
 	out.indicators_changed();
 }
 
@@ -873,6 +879,11 @@ void ModKnobs::declare_indicators(deluge::ui::widgets::core::LedFrame& frame) {
 	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
 	const bool stuttering = facts != nullptr && facts->stutter_active();
 	for (int32_t k = 0; k < board_.slots; k++) {
+		if (k == kMeterKnob && meter_.has_value() && metering()) {
+			(void)frame.indicator(static_cast<deluge::ui::widgets::core::IndicatorId>(k),
+			                      deluge::ui::widgets::core::knob_indicator_levels(*meter_, false));
+			continue;
+		}
 		if (blink_.has_value() && blink_->knob == k && indicator_blinking(k)) {
 			// A blinking knob is driven by its blink's phase.
 			(void)frame.indicator(
@@ -1004,6 +1015,7 @@ void ModKnobs::send_midi_follow_feedback(const std::optional<TurnedParam>& param
 
 void ModKnobs::tick(uint32_t now_ms, uint32_t /*dt_ms*/) {
 	now_ms_ = now_ms;
+	read_meter();
 
 	// The fact that brought the write repaints this frame, which draws the popup.
 	if (const std::optional<project::FollowedWrite> write = std::exchange(followed_, std::nullopt)) {
@@ -1053,6 +1065,36 @@ void ModKnobs::take_played_automation(uint32_t now_ms) {
 	}
 }
 
+bool ModKnobs::metering() const {
+	return !is_clip_context(focus_) && focus_.comp.editing && mode() == kCompressorMode;
+}
+
+void ModKnobs::hold_meter() {
+	meter_held_until_ms_ = now_ms_ + kMeterHoldMs;
+	meter_.reset();
+}
+
+void ModKnobs::read_meter() {
+	// `SessionView::potentiallyUpdateCompressorLEDs`: every fifth graphics routine while the meter runs.
+	if (!metering()) {
+		meter_.reset();
+		meter_due_ms_.reset();
+		return;
+	}
+	if (meter_due_ms_.has_value() && static_cast<int32_t>(now_ms_ - *meter_due_ms_) < 0) {
+		return;
+	}
+	meter_due_ms_ = now_ms_ + kMeterReadMs;
+	if (meter_held_until_ms_.has_value() && static_cast<int32_t>(now_ms_ - *meter_held_until_ms_) < 0) {
+		return; // `setMeterLevel` writes nothing while the knob's own level holds
+	}
+	meter_held_until_ms_.reset();
+	const ui::controls::Facts* const facts = port_of(ports_, &Ports::controls);
+	if (const std::optional<uint8_t> level = facts != nullptr ? facts->compressor_meter() : std::nullopt) {
+		meter_ = *level;
+	}
+}
+
 std::optional<uint32_t> ModKnobs::next_timer() const {
 	std::optional<uint32_t> next;
 	const auto consider = [&](const std::optional<uint32_t>& deadline) {
@@ -1067,6 +1109,7 @@ std::optional<uint32_t> ModKnobs::next_timer() const {
 	};
 	consider(automation_display_ms_);
 	consider(automation_feedback_ms_);
+	consider(metering() ? std::optional{meter_due_ms_.value_or(now_ms_)} : std::nullopt);
 	// A blinking indicator needs a frame every half-period, and one more when the flash ends and
 	// the ordinary level comes back (`indicator_leds::blinkKnobIndicatorLevelTimeout`'s 20 ms re-arm).
 	if (blink_.has_value() && indicator_blinking(blink_->knob)) {

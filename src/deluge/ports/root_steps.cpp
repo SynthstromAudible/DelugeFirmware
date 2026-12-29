@@ -16,7 +16,6 @@
 #include "ports/arranger_root.h"
 #include "ports/automation_view.h"
 #include "ports/knob_focus.h"
-#include "ports/root_views.h"
 #include "ports/view.h"
 #include "ui/scenes/bind/ports/root_steps.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -43,7 +42,6 @@ public:
 	}
 
 	void session_frame() override {
-		updateCompressorLeds();
 		// `displayPotentialTempoChange`: the screen redrawn when the tempo it shows has moved.
 		if (const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
 		    tempo != shown_tempo_) {
@@ -72,7 +70,6 @@ public:
 			}
 			arranger_tempo_ = tempo;
 		}
-		updateCompressorLeds();
 	}
 
 	void arranger_tempo_readout(bool holding_instance_alone) override {

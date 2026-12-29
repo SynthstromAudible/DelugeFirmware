@@ -78,6 +78,7 @@
 #include "ui/scenes/services/mod_target.h"
 
 #include "ui/shell/gesture.h"
+#include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
 #include "ui/widgets/core/led_frame.h"
 
@@ -359,6 +360,17 @@ public:
 	/// @brief Is knob @p which_encoder inside its centre blink's flash? At most one knob blinks at a time
 	///        (`indicator_leds::isKnobIndicatorBlinking`).
 	bool indicator_blinking(int32_t which_encoder) const;
+	/// @brief Whether the song compressor's meter runs: the song's knobs on the compressor mode, its view editing.
+	[[nodiscard]] bool metering() const;
+	/// @brief A level set on the metered knob: the meter holds off for @ref kMeterHoldMs and shows the knob's level.
+	void hold_meter();
+	/// @brief Each tick: the meter read when due, as the song views' graphics routine reads it.
+	void read_meter();
+	/// The knob the meter shows on, the knob mode it runs in, how often it reads and how long a set level holds it.
+	static constexpr int32_t kMeterKnob = 1;
+	static constexpr int32_t kCompressorMode = 4;
+	static constexpr uint32_t kMeterReadMs = 5 * deluge::ui::shell::kGraphicsRoutineMs;
+	static constexpr uint32_t kMeterHoldMs = 500;
 	/// @brief Is a show of what played automation moved owed (`bind::PlayedAutomation::show`)?
 	bool automation_display_pending() const { return automation_display_ms_.has_value(); }
 	/// @brief Would that show also re-level the knobs' indicators?
@@ -451,6 +463,11 @@ private:
 		uint32_t start_ms = 0;
 	};
 	std::optional<IndicatorBlink> blink_;
+	/// The song compressor's meter on the upper knob's indicator (`indicator_leds::setMeterLevel`): the level it last
+	/// read, when it reads next, and until when a level set on that knob holds it off (`METER_INDICATOR_BLINK`).
+	std::optional<uint8_t> meter_;
+	std::optional<uint32_t> meter_due_ms_;
+	std::optional<uint32_t> meter_held_until_ms_;
 	/// The last type change's LEDs (@ref show_output_type), and whether its blink starts again from lit.
 	std::optional<bind::OutputTypeLeds> output_type_;
 	bool output_type_restart_ = false;

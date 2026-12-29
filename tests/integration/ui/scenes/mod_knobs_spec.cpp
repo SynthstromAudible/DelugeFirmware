@@ -164,6 +164,7 @@
 #include "support/menu_context.h"
 #include "ui/shell/service.h"
 #include "ui/widgets/core/input.h"
+#include "ui/widgets/core/knob_indicator.h"
 #include "ui/widgets/core/led_frame.h"
 
 #include "cppspec.hpp"
@@ -1120,6 +1121,97 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 			expect(recorded->compressor.release.raw()).to_equal(167772160);
 		}
 		deluge::test::make_current(nullptr);
+	});
+
+	// `SessionView::potentiallyUpdateCompressorLEDs`, which the song view, the arrangement and the performance view run
+	// each graphics routine: every fifth, the song compressor's gain reduction on the upper knob's indicator
+	// (`indicator_leds::setMeterLevel(1, gr)`), while the knobs are on the compressor mode and it is being edited.
+	context("the song compressor's meter", _ {
+		/// The song's knobs on the compressor mode, the compressor's view open, over a controls fact that meters
+		/// @p level.
+		struct MeterRig {
+			deluge::ui::scenes::spec::PopupCapture popups;
+			spec::SongFixture song = spec::make_synth_song();
+			bind::test::FakeControlFacts meter;
+			KnobRig rig;
+			uint32_t now = 1000;
+
+			explicit MeterRig(uint8_t level) {
+				deluge::test::make_current(song.song);
+				song.song->persistentView.affectEntire = true;
+				(void)deluge::edits::modKnobModeFor(deluge::project::SongAddress{}, 4);
+				rig.set_song(song.song);
+				rig.set_target_with_timeline(song.song, false);
+				rig.knobs.set_mod_region();
+				meter.gain_reduction = level;
+				rig.ports.controls = &meter;
+				// A scene on the stack: with none, as with no root UI, the knobs declare no indicator.
+				(void)rig.stack.push({deluge::ui::scenes::overlay::kParamPopupSceneKind});
+				rig.knobs.set_comp({.editing = true});
+				rig.knobs.tick(now, 0);
+			}
+			~MeterRig() { deluge::test::make_current(nullptr); }
+			MeterRig(const MeterRig&) = delete;
+			MeterRig& operator=(const MeterRig&) = delete;
+
+			/// @brief Graphics routines for @p ms, ticked one at a time.
+			void run(uint32_t ms) {
+				for (uint32_t t = 0; t < ms; t += deluge::ui::shell::kGraphicsRoutineMs) {
+					now += deluge::ui::shell::kGraphicsRoutineMs;
+					rig.knobs.tick(now, deluge::ui::shell::kGraphicsRoutineMs);
+				}
+			}
+			/// @brief The upper indicator's four segments as the knobs declare them now; none if undeclared.
+			[[nodiscard]] std::optional<std::array<uint8_t, 4>> upper() {
+				deluge::ui::widgets::core::LedFrame frame;
+				rig.knobs.leds(frame);
+				const deluge::ui::widgets::core::KnobIndicator* port =
+				    frame.indicator_or_null(deluge::ui::widgets::core::IndicatorId::Upper);
+				if (port == nullptr) {
+					return std::nullopt;
+				}
+				return std::array<uint8_t, 4>{port->levels[0], port->levels[1], port->levels[2], port->levels[3]};
+			}
+		};
+		const auto meter_of = [](uint8_t level) {
+			const deluge::ui::widgets::core::KnobIndicator shown =
+			    deluge::ui::widgets::core::knob_indicator_levels(level, false);
+			return std::optional{std::array<uint8_t, 4>{shown.levels[0], shown.levels[1], shown.levels[2],
+			                                            shown.levels[3]}};
+		};
+
+		it("shows the gain reduction on the upper indicator while the compressor is edited", _ {
+			MeterRig m{77};
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			expect(m.upper()).to_equal(meter_of(77));
+		});
+
+		it("asks the shell for the next reading, so the meter moves while nothing else does", _ {
+			MeterRig m{77};
+			expect(m.rig.knobs.next_timer().has_value()).to_be_true();
+		});
+
+		it("shows the knob's own level again once the compressor's view closes", _ {
+			MeterRig m{77};
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			m.rig.knobs.set_comp({});
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			expect(m.upper()).not_().to_equal(meter_of(77));
+		});
+
+		// `indicator_leds::setKnobIndicatorLevel` on the metered knob sets `METER_INDICATOR_BLINK` for 500 ms, and
+		// `setMeterLevel` writes nothing while it runs.
+		it("holds a turned upper knob's own level over the meter for half a second", _ {
+			MeterRig m{77};
+			m.run(5 * deluge::ui::shell::kGraphicsRoutineMs);
+			DirectCtx c{m.now};
+			(void)m.rig.knobs.handle(gold_turn(EncoderRole::GoldUpper, 1), c.ctx);
+			m.run(450);
+			const std::optional<std::array<uint8_t, 4>> held = m.upper();
+			m.run(150);
+			expect(held).not_().to_equal(meter_of(77));
+			expect(m.upper()).to_equal(meter_of(77));
+		});
 	});
 
 	it("does nothing on a CV track, whose knobs have no modes, as the recorded view does", _ {

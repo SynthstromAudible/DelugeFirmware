@@ -1,8 +1,10 @@
 #include "ports/control_facts.h"
+#include "gui/ui/legacy_ui_modes.h"
 #include "model/project_bridge/lane_target.h"
 #include "plugin/types/param.h"
 #include "plugin/types/plugin_id.h"
 #include "ports/knob_focus.h"
+#include "ports/view.h"
 #include "processing/players/playing_value.h"
 
 #include "definitions_cxx.hpp"
@@ -94,6 +96,14 @@ public:
 	}
 	[[nodiscard]] bool stutter_active() const override {
 		return currentSong != nullptr && currentSong->live.stutter.active();
+	}
+	[[nodiscard]] std::optional<uint8_t> compressor_meter() const override {
+		// `potentiallyUpdateCompressorLEDs` meters only with `currentUIMode == UI_MODE_NONE`: a record count-in or a
+		// running stem export held that mode too.
+		if (currentSong == nullptr || !deluge::ports::view::none_held() || deluge::gui::ui::engine_mode_active()) {
+			return std::nullopt;
+		}
+		return currentSong->live.master_channel.core().compressor().dsp().gain_reduction();
 	}
 	[[nodiscard]] bool alt_delay() const override {
 		return runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::AltGoldenKnobDelayParams);

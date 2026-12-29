@@ -74,12 +74,11 @@ public:
 		grid_pad_ = {x, y, on};
 	}
 
-	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs and the sidebar's VU meter, unless a track is
+	/// @brief `PerformanceView::graphicsRoutine`: the sidebar's VU meter, unless a track is
 	///        held in the arranger beneath. The view draws the meter into its frame (`sidebar_vu_meter`), as legacy's
 	///        sidebar render drew it into the image it sent: the sidebar is drawn again when the meter shows, goes or
 	///        moves a pad. The session or arranger beneath shows its launch countdown and playhead itself.
 	void frame() override {
-		updateCompressorLeds();
 		vu_levels_.reset();
 		if (in_arranger() && deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
 			return;

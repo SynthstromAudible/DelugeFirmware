@@ -1,12 +1,10 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
-#include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -43,7 +41,6 @@
 #include "definitions_cxx.hpp"
 #include "processing/stem_export/stem_export.h"
 #include "project/setting_group.h"
-#include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/target.h"
@@ -227,22 +224,6 @@ void sessionToClipView(std::optional<deluge::project::ClipAddress> address) {
 	}
 	else if (::Clip* clip = currentSong->clipForId(address->clip_id); clip != nullptr) {
 		sessionTransitionToViewForClip(clip);
-	}
-}
-
-void updateCompressorLeds() {
-	static int counter = 0;
-	// A record count-in or a running stem export held the UI mode `main` reads here as busy.
-	if (!deluge::ports::view::none_held() || deluge::gui::ui::engine_mode_active()) {
-		return;
-	}
-	// The compressor view is the song's: the meter is the master compressor's.
-	if (deluge::ports::knob_mode() == 4 && deluge::ports::knob_comp().editing) { // upper
-		counter = (counter + 1) % 5;
-		if (counter == 0) {
-			indicator_leds::setMeterLevel(1,
-			                              currentSong->live.master_channel.core().compressor().dsp().gain_reduction());
-		}
 	}
 }
 
