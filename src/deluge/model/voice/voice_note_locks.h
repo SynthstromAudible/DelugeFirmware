@@ -67,7 +67,7 @@ public:
 	/// The FM modulator's volume is above -inf, from a lock if there is one, else its knob value
 	[[nodiscard]] inline bool modulatorActive(Sound& sound, int32_t m, ParamManagerForTimeline* paramManager) const;
 	/// The noise volume is ever above -inf, from its knob / automation or a lock
-	[[nodiscard]] inline bool noiseEverActive(ParamManager* paramManager) const;
+	[[nodiscard]] inline bool noiseEverActive(const Sound& sound, ParamManager* paramManager) const;
 
 	// Some per-voice params are also gated at Sound level on the knob value (is the filter on, is pan applied per
 	// voice): locks on these have to open the gate for their voice (Sound::render).

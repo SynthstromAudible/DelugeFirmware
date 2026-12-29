@@ -123,6 +123,10 @@ private:
 	void readSamplesLinear(int32_t* __restrict__& oscBufferPos, int32_t const* oscBufferEnd, int32_t jumpAmount,
 	                       int32_t byteDepth, int32_t phaseIncrement, int32_t& amplitude, int32_t amplitudeIncrement,
 	                       bool skipFirstJump);
+	bool readSamplesSinc(int32_t** oscBufferPos, int32_t numSamples, int32_t byteDepth, int32_t jumpAmount,
+	                     int32_t numChannels, int32_t numChannelsAfterCondensing, int32_t phaseIncrement,
+	                     int32_t* amplitude, int32_t amplitudeIncrement, char** cacheWritePos, bool* doneAnySamplesYet,
+	                     int32_t whichKernel);
 	bool assignClusters(SamplePlaybackGuide* guide, Sample* sample, int32_t clusterIndex, int32_t priorityRating);
 	bool fillInterpolationBufferForward(SamplePlaybackGuide* guide, Sample* sample, int32_t interpolationBufferSize,
 	                                    bool loopingAtLowLevel, int32_t numSpacesToFill, int32_t priorityRating);

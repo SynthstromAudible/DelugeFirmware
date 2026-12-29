@@ -13,12 +13,15 @@ add_executable(InstrumentTests
   instrument_input_tests.cpp
   knob_value_tests.cpp
   note_recording_tests.cpp
+  patcher_tests.cpp
   oled_popup_tests.cpp
   song_files.cpp
   song_round_trip_tests.cpp
+  sound_render_tests.cpp
   specific_midi_device_tests.cpp
   voice_note_off_tests.cpp
   warper_controls_tests.cpp
+  warble_load_tests.cpp
   odd_meter_grid_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(InstrumentTests PRIVATE FirmwareHost)

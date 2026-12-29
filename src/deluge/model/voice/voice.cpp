@@ -24,6 +24,7 @@
 #include "dsp/stereo_pan.h"
 #include "dsp/timestretch/time_stretcher.h"
 #include "dsp/util.hpp"
+#include "dsp/voice_output.h"
 #include "gui/waveform/waveform_renderer.h"
 #include "io/debug/log.h"
 #include "memory/general_memory_allocator.h"
@@ -55,8 +56,10 @@
 #include "dsp/oscillators/basic_waves.h"
 #include "dsp/oscillators/oscillator.h"
 #include "util/misc.h"
+#include <algorithm>
 #include <cstring>
 #include <new>
+#include <utility>
 
 extern "C" {
 #include "RZA1/mtu/mtu.h"
@@ -274,7 +277,7 @@ bool Voice::noteOn(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBefo
 	for (int32_t s = 0; s < util::to_underlying(kFirstLocalSource); s++) {
 		sourceValues[s] = sound.globalSourceValues[s];
 	}
-	patcher.performInitialPatching(sound, *paramManager);
+	patcher.performInitialPatching(sound, *paramManager, &sound.unpatchedVoiceValues);
 
 	// Setup and render envelopes - again. Because they're local params (since mid-late 2017), we really need to render
 	// them *after* initial patching is performed.
@@ -842,7 +845,7 @@ bool Voice::sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, M
 	}
 
 	// If none of this source still active, and no noise, see if the other source still has any...
-	if (!anyStillActive && !noteLocks.noiseEverActive(paramManager)) {
+	if (!anyStillActive && !noteLocks.noiseEverActive(sound, paramManager)) {
 
 		s = 1 - s;
 
@@ -870,18 +873,43 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 	return sound.getSyncedLFOPhaseIncrement(config);
 }
 
+bool Voice::lpfIsOpen() const {
+	constexpr int32_t kMaxResonance = 268435456; // Its knob at 25 of 50
+	static int32_t openFrequency = 0;            // What the frequency knob's top comes to, worked out once
+	if (openFrequency == 0) [[unlikely]] {
+		openFrequency =
+		    getFinalParameterValueExp(paramNeutralValues[params::LOCAL_LPF_FREQ],
+		                              multiply_32x32_rshift32(0x7FFFFFD2, paramRanges[params::LOCAL_LPF_FREQ]));
+	}
+	return paramFinalValues[params::LOCAL_LPF_MORPH] <= 0
+	       && paramFinalValues[params::LOCAL_LPF_RESONANCE] <= kMaxResonance
+	       && paramFinalValues[params::LOCAL_LPF_FREQ] >= openFrequency;
+}
+
+bool Voice::hpfIsOpen() const {
+	static int32_t openFrequency = -1; // What the frequency knob's bottom comes to, worked out once
+	if (openFrequency < 0) [[unlikely]] {
+		openFrequency = getFinalParameterValueExp(
+		    paramNeutralValues[params::LOCAL_HPF_FREQ],
+		    multiply_32x32_rshift32(std::numeric_limits<q31_t>::min(), paramRanges[params::LOCAL_HPF_FREQ]));
+	}
+	return paramFinalValues[params::LOCAL_HPF_MORPH] == 0 && paramFinalValues[params::LOCAL_HPF_FREQ] <= openFrequency;
+}
+
 // Before calling this, you must set the filterSetConfig's doLPF and doHPF to default values
 
 // Returns false if became inactive and needs unassigning
 [[gnu::hot]] bool Voice::render(ModelStackWithSoundFlags* modelStack, int32_t* soundBuffer, int32_t numSamples,
                                 bool soundRenderingInStereo, bool applyingPanAtVoiceLevel, uint32_t sourcesChanged,
-                                bool doLPF, bool doHPF, int32_t externalPitchAdjust) {
+                                bool doLPF, bool doHPF, int32_t externalPitchAdjust, SharedPatching* shared) {
 	// we spread out over a render cycle - allocating and starting the voice takes more time than rendering it so this
 	// avoids the cpu spike at note on
 	if (justCreated == false) {
 		justCreated = true;
+		sourcesMissed = sourcesChanged;
 		return true;
 	}
+	sourcesChanged |= std::exchange(sourcesMissed, 0);
 	GeneralMemoryAllocator::get().checkStack("Voice::render");
 
 	ParamManagerForTimeline* paramManager = (ParamManagerForTimeline*)modelStack->paramManager;
@@ -979,7 +1007,7 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 		for (int32_t s = 0; s < util::to_underlying(kFirstLocalSource); s++) {
 			sourceValues[s] = sound.globalSourceValues[s];
 		}
-		patcher.performPatching(sourcesChanged, sound, *paramManager);
+		patcher.performPatching(sourcesChanged, sound, *paramManager, shared);
 	}
 
 	// Sort out pitch
@@ -1032,7 +1060,7 @@ uint32_t Voice::getLocalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::para
 	// If not already releasing and some release is set, and no noise-source...
 	//@todo - cache this, it never changes
 	if (synth_mode::mayHaveResourceOscillators(sound.synthMode) && envelopes[0].state < EnvelopeStage::RELEASE
-	    && hasReleaseStage() && !noteLocks.noiseEverActive(paramManager)) {
+	    && hasReleaseStage() && !noteLocks.noiseEverActive(sound, paramManager)) {
 
 		uint32_t whichSourcesNeedAttention = 0;
 
@@ -1163,14 +1191,19 @@ skipAutoRelease: {}
 	// Checking if filters should run now happens within the filterset
 	FilterMode lpfMode = doLPF ? sound.lpfMode : FilterMode::OFF;
 	FilterMode hpfMode = doHPF ? sound.hpfMode : FilterMode::OFF;
+	const SynthMode synthMode = sound.getSynthMode();
+	// Switched on during a note, a low-pass has to fade in where nothing makes up for its gain, so it has to run
+	const bool lpfFadesIn =
+	    doneFirstRender && !filterSet.isLPFOn() && !synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
+	const bool lpfIsColdLadder = lpfMode == FilterMode::TRANSISTOR_12DB || lpfMode == FilterMode::TRANSISTOR_24DB;
 	filterGain = filterSet.setConfig(
 	    paramFinalValues[params::LOCAL_LPF_FREQ], paramFinalValues[params::LOCAL_LPF_RESONANCE], lpfMode,
 	    paramFinalValues[params::LOCAL_LPF_MORPH], paramFinalValues[params::LOCAL_HPF_FREQ],
 	    (paramFinalValues[params::LOCAL_HPF_RESONANCE]), // >> StorageManager::devVarA) << StorageManager::devVarA,
 	    hpfMode, paramFinalValues[params::LOCAL_HPF_MORPH], sound.volumeNeutralValueForUnison << 1, sound.filterRoute,
-	    false, nullptr); // Level adjustment for unison now happens *before* the filter!
-
-	SynthMode synthMode = sound.getSynthMode();
+	    false, nullptr, lpfIsColdLadder && filterSet.mayPassLPFOpen() && !lpfFadesIn && lpfIsOpen(),
+	    hpfMode != FilterMode::OFF && filterSet.mayPassHPFOpen()
+	        && hpfIsOpen()); // Level adjustment for unison now happens *before* the filter!
 
 	// A lowpass gate in the LPF slot (dsp/filter/lpg.h) is lit by the level above, the one the voice would play at, and
 	// is the VCA: from here on overallOscAmplitude is the gate's level for the end of this block (the light's, the
@@ -1758,6 +1791,23 @@ skipUnisonPart: { } break; }
 	}
 
 	const Sound::VoiceSaturation saturation = sound.voiceSaturation;
+
+	// The level that goes on after the filters, ramped over the block. A low-pass that's wide open is only a gain,
+	// which goes on here too rather than in a pass of its own, if the level has room for it (with no resonance the gain
+	// is 2, so that's up to half of full scale)
+	int32_t levelFrom = 0;
+	int32_t levelIncrement = 0;
+	if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
+		levelFrom = overallOscAmplitudeLastTime;
+		levelIncrement = overallOscillatorAmplitudeIncrement;
+		const float gain = filterSet.leaveOutLPFGain(std::max(overallOscAmplitudeLastTime, overallOscAmplitude));
+		if (gain != 1.f) {
+			levelFrom = static_cast<int32_t>(static_cast<float>(overallOscAmplitudeLastTime) * gain);
+			levelIncrement = deluge::divideBySmall(
+			    static_cast<int32_t>(static_cast<float>(overallOscAmplitude) * gain) - levelFrom, numSamples);
+		}
+	}
+
 	if (didStereoTempBuffer) {
 		int32_t* const oscBufferEnd = oscBuffer + (numSamples << 1);
 		// fold
@@ -1773,8 +1823,8 @@ skipUnisonPart: { } break; }
 		if (lpgOn) [[unlikely]] {
 			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
 			if (saturation == Sound::VoiceSaturation::OFF) {
-				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
-				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
+				int32_t level = levelFromLPG ? levelFrom : dsp::filter::lpg::kOne;
+				int32_t increment = levelFromLPG ? levelIncrement : 0;
 				renderLPGStereo(oscBuffer, oscBufferEnd, reinterpret_cast<StereoSample*>(soundBuffer), lpg, level,
 				                increment, doPanning, amplitudeL, amplitudeR);
 				lpgDone = true;
@@ -1791,20 +1841,19 @@ skipUnisonPart: { } break; }
 		else if (saturation != Sound::VoiceSaturation::LEGACY) {
 			bool applyAmplitude = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
 			if (saturation == Sound::VoiceSaturation::SMOOTH) {
-				saturateSmoothly(sound, oscBuffer, numSamples, 2, applyAmplitude, overallOscAmplitudeLastTime,
-				                 overallOscillatorAmplitudeIncrement);
+				saturateSmoothly(sound, oscBuffer, numSamples, 2, applyAmplitude, levelFrom, levelIncrement);
 				applyAmplitude = false;
 			}
 
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			StereoSample* __restrict__ outputSample = (StereoSample*)soundBuffer;
-			int32_t overallOscAmplitudeNow = overallOscAmplitudeLastTime;
+			int32_t overallOscAmplitudeNow = levelFrom;
 
 			do {
 				int32_t outputSampleL = *(oscBufferPos++);
 				int32_t outputSampleR = *(oscBufferPos++);
 
-				overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
+				overallOscAmplitudeNow += levelIncrement;
 				if (applyAmplitude) {
 					outputSampleL = multiply_32x32_rshift32_rounded(outputSampleL, overallOscAmplitudeNow) << 1;
 					outputSampleR = multiply_32x32_rshift32_rounded(outputSampleR, overallOscAmplitudeNow) << 1;
@@ -1827,14 +1876,14 @@ skipUnisonPart: { } break; }
 
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			StereoSample* __restrict__ outputSample = (StereoSample*)soundBuffer;
-			int32_t overallOscAmplitudeNow = overallOscAmplitudeLastTime;
+			int32_t overallOscAmplitudeNow = levelFrom;
 			int32_t shiftAmount = sound.getShiftAmountForSaturation();
 
 			do {
 				int32_t outputSampleL = *(oscBufferPos++);
 				int32_t outputSampleR = *(oscBufferPos++);
 
-				overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
+				overallOscAmplitudeNow += levelIncrement;
 				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
 					outputSampleL = multiply_32x32_rshift32_rounded(outputSampleL, overallOscAmplitudeNow) << 1;
 					outputSampleR = multiply_32x32_rshift32_rounded(outputSampleR, overallOscAmplitudeNow) << 1;
@@ -1883,8 +1932,8 @@ skipUnisonPart: { } break; }
 		if (lpgOn) [[unlikely]] {
 			dsp::filter::lpg::Running lpg = filterSet.lpg().begin(numSamples);
 			if (saturation == Sound::VoiceSaturation::OFF) {
-				int32_t level = levelFromLPG ? overallOscAmplitudeLastTime : dsp::filter::lpg::kOne;
-				int32_t increment = levelFromLPG ? overallOscillatorAmplitudeIncrement : 0;
+				int32_t level = levelFromLPG ? levelFrom : dsp::filter::lpg::kOne;
+				int32_t increment = levelFromLPG ? levelIncrement : 0;
 				renderLPGMono(oscBuffer, oscBufferEnd, soundBuffer, lpg, level, increment, soundRenderingInStereo,
 				              doPanning, amplitudeL, amplitudeR);
 				lpgDone = true;
@@ -1901,51 +1950,56 @@ skipUnisonPart: { } break; }
 		else if (saturation != Sound::VoiceSaturation::LEGACY) {
 			bool applyAmplitude = synth_mode::appliesOverallAmplitudeAfterFilter(synthMode);
 			if (saturation == Sound::VoiceSaturation::SMOOTH) {
-				saturateSmoothly(sound, oscBuffer, numSamples, 1, applyAmplitude, overallOscAmplitudeLastTime,
-				                 overallOscillatorAmplitudeIncrement);
+				saturateSmoothly(sound, oscBuffer, numSamples, 1, applyAmplitude, levelFrom, levelIncrement);
 				applyAmplitude = false;
 			}
 
-			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
-			int32_t* __restrict__ outputSample = soundBuffer;
-			int32_t overallOscAmplitudeNow = overallOscAmplitudeLastTime;
+			// The usual case: one channel at the voice's level
+			if (applyAmplitude && !soundRenderingInStereo) {
+				dsp::addVoice(oscBuffer, {soundBuffer, static_cast<size_t>(numSamples)}, levelFrom, levelIncrement);
+			}
+			else {
+				int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
+				int32_t* __restrict__ outputSample = soundBuffer;
+				int32_t overallOscAmplitudeNow = levelFrom;
 
-			do {
-				int32_t output = *oscBufferPos;
+				do {
+					int32_t output = *oscBufferPos;
 
-				if (applyAmplitude) {
-					overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
-					output = multiply_32x32_rshift32_rounded(output, overallOscAmplitudeNow) << 1;
-				}
+					if (applyAmplitude) {
+						overallOscAmplitudeNow += levelIncrement;
+						output = multiply_32x32_rshift32_rounded(output, overallOscAmplitudeNow) << 1;
+					}
 
-				if (soundRenderingInStereo) {
-					if (doPanning) {
-						((StereoSample*)outputSample)->addPannedMono(output, amplitudeL, amplitudeR);
+					if (soundRenderingInStereo) {
+						if (doPanning) {
+							((StereoSample*)outputSample)->addPannedMono(output, amplitudeL, amplitudeR);
+						}
+						else {
+							((StereoSample*)outputSample)->addMono(output);
+						}
+						outputSample += 2;
 					}
 					else {
-						((StereoSample*)outputSample)->addMono(output);
+						*outputSample += output;
+						outputSample++;
 					}
-					outputSample += 2;
-				}
-				else {
-					*outputSample += output;
-					outputSample++;
-				}
-			} while (++oscBufferPos != oscBufferEnd);
+				} while (++oscBufferPos != oscBufferEnd);
+			}
 		}
 
 		// Yes clipping
 		else {
 			int32_t const* __restrict__ oscBufferPos = oscBuffer; // For traversal
 			int32_t* __restrict__ outputSample = soundBuffer;
-			int32_t overallOscAmplitudeNow = overallOscAmplitudeLastTime;
+			int32_t overallOscAmplitudeNow = levelFrom;
 
 			auto clippingAmount = sound.getShiftAmountForSaturation();
 			do {
 				int32_t output = *oscBufferPos;
 
 				if (synth_mode::appliesOverallAmplitudeAfterFilter(synthMode)) {
-					overallOscAmplitudeNow += overallOscillatorAmplitudeIncrement;
+					overallOscAmplitudeNow += levelIncrement;
 					output = multiply_32x32_rshift32_rounded(output, overallOscAmplitudeNow) << 1;
 				}
 
@@ -1984,7 +2038,7 @@ renderingDone:
 
 bool Voice::areAllUnisonPartsInactive(ModelStackWithSoundFlags& modelStack) const {
 	// If no noise-source, then it might be time to unassign the voice...
-	if (!noteLocks.noiseEverActive(modelStack.paramManager)) {
+	if (!noteLocks.noiseEverActive(sound, modelStack.paramManager)) {
 
 		// See if all unison parts are now inactive
 		for (int32_t s = 0; s < kNumSources; s++) {

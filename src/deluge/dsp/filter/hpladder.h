@@ -19,6 +19,7 @@
 
 #include "dsp/filter/filter.h"
 #include "dsp/filter/ladder_components.h"
+#include "dsp/stereo_sample.h"
 #include "util/fixedpoint.h"
 
 namespace deluge::dsp::filter {
@@ -35,7 +36,19 @@ public:
 		r.reset();
 	}
 
+	/// Whether there's little enough resonance that nothing saturates
+	[[nodiscard]] bool isLinear() const { return hpfProcessedResonance <= kSaturatesAbove; }
+	/// How much louder what's well above the cutoff comes out, without saturation
+	[[nodiscard]] float passbandGain() const {
+		return static_cast<float>(divideByTotalMoveability) * static_cast<float>(hpfDivideByProcessedResonance)
+		       * 0x1p-52f;
+	}
+	/// Leaves the ladder about as it would be, had it been running with its cutoff at the bottom: `offset` is what the
+	/// input is off centre by, `output` the last sample that came out
+	void settle(::StereoSample offset, ::StereoSample output);
+
 private:
+	static constexpr q31_t kSaturatesAbove = 750000000;
 	struct HPLadderState {
 		BasicFilterComponent hpfHPF1;
 		BasicFilterComponent hpfLPF1;

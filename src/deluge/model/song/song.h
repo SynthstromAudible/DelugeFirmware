@@ -209,6 +209,9 @@ public:
 	/// that goes with each: each Clip's, each kit row's and the backed up ones. With only, just that one: a preset
 	/// just read, whose ParamManagers are all backed up
 	void resolveLoadedDistortionModes(ModControllableAudio* only = nullptr);
+	/// After reading a file, scales down the depths of the cables from each old warble LFO (Sound::legacyWarbles) in
+	/// the same ParamManagers, and in the sounds' preset baselines. With only, just that one's
+	void resolveLoadedWarbles(ModControllableAudio* only = nullptr);
 	void replaceInstrument(Instrument* oldInstrument, Instrument* newInstrument, bool keepNoteRowsWithMIDIInput = true);
 	void stopAllMIDIAndGateNotesPlaying();
 	void stopAllAuditioning();

@@ -66,6 +66,20 @@ q31_t HpLadderFilter::setConfig(q31_t hpfFrequency, q31_t hpfResonance, FilterMo
 
 	return filterGain;
 }
+
+void HpLadderFilter::settle(::StereoSample offset, ::StereoSample output) {
+	auto settleOne = [&](HPLadderState& state, q31_t offset, q31_t output) {
+		state.reset();
+		state.hpfHPF1.memory = offset;
+		// The antialiased tanh starts from what the last sample was before the normalization at the end of doHPF()
+		const float a = static_cast<float>(output) * 0x1p25f / static_cast<float>(hpfDivideByProcessedResonance);
+		state.hpfLastWorkingValue = (uint32_t)lshiftAndSaturate<2>(static_cast<q31_t>(a)) + 2147483648u;
+	};
+	settleOne(l, offset.l, output.l);
+	settleOne(r, offset.r, output.r);
+	dryFade = 0;
+}
+
 // Performance notes for doFilter()/doFilterStereo(). Same approach as LpLadderFilter, see the notes in lpladder.cpp.
 //
 // Design: the per-sample loops are doFilterT()/doFilterStereoT(), templated on two loop-invariant conditions picked
@@ -92,7 +106,7 @@ template <typename F>
 	if (hpfProcessedResonance > 900000000) { // 890551738
 		morph ? f.template operator()<2, true>() : f.template operator()<2, false>();
 	}
-	else if (hpfProcessedResonance > 750000000) { // 400551738
+	else if (!isLinear()) { // 400551738
 		morph ? f.template operator()<1, true>() : f.template operator()<1, false>();
 	}
 	else {

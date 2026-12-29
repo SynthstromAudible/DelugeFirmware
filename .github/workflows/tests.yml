@@ -120,7 +120,7 @@ jobs:
         run: cmake -B build -S tests -G Ninja ${{ matrix.option }}
 
       - name: Run build
-        run: cmake --build build --target $(for test in ${{ matrix.tests }}; do basename "$test"; done)
+        run: basename -a ${{ matrix.tests }} | xargs cmake --build build --target
 
       - name: Run tests
         run: |
@@ -132,7 +132,7 @@ jobs:
   # reports under its unexpanded name, so a PR that changes no firmware would otherwise wait on it forever. This job
   # always runs: it passes when every checked test passed, or when they were skipped because no firmware changed.
   test-build-x86-checked-result:
-    name: Run tests (x86, UBSan)
+    name: Checked tests result
     needs: [changes, test-build-x86-checked]
     if: always()
     runs-on: ubuntu-latest
@@ -157,6 +157,22 @@ jobs:
           fi
           echo "::error::Checked tests did not pass"
           exit 1
+
+  # The result above under its old name, which the branch rules still require. Once they require "Checked tests result"
+  # instead, delete this job.
+  test-build-x86-checked-result-old-name:
+    name: Run tests (x86, UBSan)
+    needs: test-build-x86-checked-result
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check result
+        env:
+          RESULT: ${{ needs.test-build-x86-checked-result.result }}
+        run: |
+          echo "Checked tests result: $RESULT"
+          [ "$RESULT" = "success" ]
 
   test-build-qemu:
     name: Run tests for ARMv7 via QEMU

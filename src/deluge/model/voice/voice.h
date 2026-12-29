@@ -101,6 +101,8 @@ public:
 	int32_t overrideAmplitudeEnvelopeReleaseRate;
 
 	bool justCreated{false};
+	/// The sources changed in the render the voice sat out when created, still to be patched
+	uint32_t sourcesMissed{0};
 
 	/// Parameter locks of the note this voice is playing. Read by `patcher`.
 	VoiceNoteLocks noteLocks;
@@ -109,7 +111,7 @@ public:
 	void setAsUnassigned(ModelStackWithSoundFlags* modelStack, bool deletingSong = false);
 	bool render(ModelStackWithSoundFlags* modelStack, int32_t* soundBuffer, int32_t numSamples,
 	            bool soundRenderingInStereo, bool applyingPanAtVoiceLevel, uint32_t sourcesChanged, bool doLPF,
-	            bool doHPF, int32_t externalPitchAdjust);
+	            bool doHPF, int32_t externalPitchAdjust, SharedPatching* shared);
 
 	void calculatePhaseIncrements(ModelStackWithSoundFlags* modelStack);
 	bool sampleZoneChanged(ModelStackWithSoundFlags* modelStack, int32_t s, MarkerType markerType);
@@ -122,6 +124,11 @@ public:
 	void randomizeOscPhases(const Sound& sound);
 	void changeNoteCode(ModelStackWithSoundFlags* modelStack, int32_t newNoteCodeBeforeArpeggiation,
 	                    int32_t newNoteCodeAfterArpeggiation, int32_t newInputMIDIChannel, const int16_t* newMPEValues);
+	/// Whether a 12dB or 24dB ladder low-pass is so far open, with so little resonance, that its gain can stand in for
+	/// it
+	[[nodiscard]] bool lpfIsOpen() const;
+	/// Whether the high-pass's cutoff is at its bottom, with no morph
+	[[nodiscard]] bool hpfIsOpen() const;
 	bool hasReleaseStage();
 	void unassignStuff(bool deletingSong);
 	[[nodiscard]] uint32_t getPriorityRating() const;

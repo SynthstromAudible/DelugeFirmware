@@ -160,6 +160,13 @@ public:
 	virtual int32_t* resolvedValueSlot(int32_t /*paramId*/) { return nullptr; }
 	virtual deluge::modulation::params::Kind getParamKind() = 0;
 
+	// Something worked out from the render values, kept here so that a render needn't read them (cold memory) to know
+	// it, e.g. which of a sound's effects its params have on. Zero when there's none: a value changing forgets it.
+	// Playback changes automated parameters without that, so it mustn't be used while one it depends on is automated.
+	// Changes that only move the epoch forget it when the render values are next brought up to date, so do that first.
+	[[nodiscard]] uint8_t valuesNote() const { return valuesNote_; }
+	void noteValues(uint8_t note) const { valuesNote_ = note; }
+
 	const int32_t objectSize;
 	int32_t ticksTilNextEvent;
 
@@ -167,6 +174,7 @@ protected:
 	void setRenderValues(int32_t* values) {
 		renderValues_ = values;
 		renderVersion_ = 0;
+		valuesNote_ = 0;
 	}
 	[[nodiscard]] int32_t* renderValues() const { return renderValues_; }
 	[[nodiscard]] uint32_t* renderVersionStorage() const { return &renderVersion_; }
@@ -210,5 +218,6 @@ private:
 	// renderValues_. Allocated when the collection first has automation; a clone allocates its own.
 	int32_t* rampSteps_ = nullptr;
 	bool rampStepsFailed_ = false;
+	mutable uint8_t valuesNote_ = 0;
 	[[gnu::noinline]] int32_t* allocateRampSteps(int32_t count);
 };

@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection.h"
 #include "modulation/patch/patch_cable.h"
+#include "modulation/warble_compat.h"
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -42,6 +43,37 @@ struct Destination {
 	uint8_t firstCable;
 	uint8_t endCable;
 };
+
+/// What rendering needs of a cable besides its strength, packed so that eight cables share a cache line.
+struct CableRoute {
+	PatchSource source;
+	SourceForm form;
+	uint8_t rangeSlot;
+	uint8_t unused;
+};
+
+/// For some params, we square the cable strength, to make it slope up more slowly at first, so we have access to small
+/// effects as well as big
+[[gnu::always_inline]] constexpr bool hasSquaredCableStrength(int32_t p) {
+	namespace params = deluge::modulation::params;
+	return (p >= params::LOCAL_PITCH_ADJUST && p <= params::LOCAL_MODULATOR_1_PITCH_ADJUST)
+	       || p == params::GLOBAL_DELAY_RATE;
+}
+
+/// A cable's strength to a param hasSquaredCableStrength() is true of
+[[gnu::always_inline]] inline int32_t squaredCableStrength(int32_t amount, int32_t p, PatchSource from) {
+	int32_t output = (amount >> 15) * (amount >> 16);
+	if (amount < 0) {
+		output = -output;
+	}
+	if (p == deluge::modulation::params::LOCAL_PITCH_ADJUST) {
+		// If patching to master pitch, adjust range so that, on max range, the velocity-editing steps correspond with
+		// whole semitones. Otherwise, divide by square root of 2, which gives us 3 octaves of shifting rather than 4.
+		output = multiply_32x32_rshift32_rounded(output, (from == PatchSource::VELOCITY) ? 1431655765 : 1518500250)
+		         << 1;
+	}
+	return output;
+}
 
 class PatchCableSet;
 
@@ -112,12 +144,16 @@ public:
 	// False if the route is still there, without memory to rebuild the patching.
 	bool deleteRoute(ModelStackWithParamCollection const* modelStack, int32_t paramId);
 	bool patchCableIsUsable(uint8_t c, ModelStackWithThreeMainThings const* modelStack);
-	int32_t getModifiedPatchCableAmount(int32_t c, int32_t p);
-	// The strength rendering uses: one load while no value has changed outside playback.
-	[[nodiscard]] int32_t getStrengthForRender(int32_t c) const {
+	int32_t getModifiedPatchCableAmount(int32_t c, int32_t p) const;
+	// Bring the strengths and routes rendering uses up to date: one compare while no value has changed outside
+	// playback.
+	[[gnu::always_inline]] void resolveForRender() const {
 		if (resolvedVersion_ != parameter_value_epoch) [[unlikely]] {
 			refreshResolved();
 		}
+	}
+	// The strength rendering uses. Call resolveForRender() first.
+	[[gnu::always_inline]] [[nodiscard]] int32_t resolvedStrength(int32_t c) const {
 #ifdef PARAMETER_RESOLVED_VERIFY
 		parameterVerifyReads = parameterVerifyReads + 1;
 		// A held ramp is left held, as in verifyRenderValue().
@@ -132,10 +168,29 @@ public:
 #endif
 		return std::clamp(resolvedStrengths_[c], -PatchCable::kMaxStrength, PatchCable::kMaxStrength);
 	}
+	// Likewise the cable's route
+	[[gnu::always_inline]] [[nodiscard]] CableRoute resolvedRoute(int32_t c) const {
+#ifdef PARAMETER_RESOLVED_VERIFY
+		CableRoute const& route = resolvedRoutes_[c];
+		PatchCable const& cable = patchCables[c];
+		if (route.source != cable.from || route.form != cable.sourceForm() || route.rangeSlot != cable.rangeSlot) {
+			parameterVerifyMismatches = parameterVerifyMismatches + 1;
+			parameterVerifyLastMismatch = 0x80000000U | static_cast<uint32_t>(c);
+		}
+#endif
+		return resolvedRoutes_[c];
+	}
+	// Likewise, a bit per cable: whether it's PatchCable::isAdditiveUnipolar(), and whether another controls its depth
+	[[nodiscard]] uint32_t resolvedAdditiveUnipolar() const { return resolvedAdditiveUnipolar_; }
+	[[nodiscard]] uint32_t resolvedDepthControlled() const { return resolvedDepthControlled_; }
+	[[nodiscard]] int32_t getStrengthForRender(int32_t c) const {
+		resolveForRender();
+		return resolvedStrength(c);
+	}
 	void removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p);
 	bool isSourcePatchedToSomething(PatchSource s);
 	bool isSourcePatchedToSomethingManuallyCheckCables(PatchSource s);
-	bool doesParamHaveSomethingPatchedToIt(int32_t p);
+	bool doesParamHaveSomethingPatchedToIt(int32_t p) const { return ((patchedParams_ >> p) & 1) != 0; }
 
 	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) override;
 	void clipValueChanged(ModelStackWithAutoParam const* modelStack) override;
@@ -166,11 +221,24 @@ public:
 	void convertLegacyUnipolarCables(ParamManager& paramManager, int32_t effectiveLength);
 	/// Whether a unipolar cable adds to param p, so it can rise above its knob: a param whose knob is at its minimum
 	/// can still be heard. Counts every cable, usable or not and whatever its amount, so it can decide usability.
-	bool hasAdditiveUnipolarCableTo(int32_t p) const;
+	/// Voices ask every render about whatever is turned off.
+	[[nodiscard]] bool hasAdditiveUnipolarCableTo(int32_t p) const {
+		resolveForRender();
+		return ((resolvedAdditiveUnipolarParams_ >> p) & 1) != 0;
+	}
 	/// A legacy unipolar cable's amount to param p, converted, for a knob at knobValue (ignoring automation)
 	static int32_t convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue);
 	/// Marks unipolar cables from firstCable on as legacy, for default cables whose amounts are in the old maths.
 	void markUnipolarAsLegacy(int32_t firstCable);
+	/// The amount of a cable from an old warble LFO, scaled so its effect is, and how far its destination's knob moves
+	/// to make up for it. A unipolar cable to a destination without a knob is left as it was.
+	static deluge::modulation::warble::Rescaled rescaledWarbleDepth(ParamDescriptor destination, Polarity polarity,
+	                                                                int32_t amount, double scale);
+	/// Scales the depth of every cable from source, an old warble LFO, moving the knobs its unipolar cables go to. A
+	/// unipolar cable whose depth another controls is left as it was, as its centre moves with that depth.
+	/// Call once, after convertLegacyUnipolarCables().
+	/// @param effectiveLength the loop length the automation wraps at
+	void scaleWarbleDepths(PatchSource source, double scale, ParamManager& paramManager, int32_t effectiveLength);
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) override;
@@ -201,12 +269,14 @@ public:
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::PATCH_CABLE; }
 
 	uint32_t sourcesPatchedToAnything[2]; // Only valid after setupPatching()
+	uint64_t patchedParams_ = 0; // A bit for each param in destinations, not counting cables to another's depth
 
-	PatchCable patchCables[kMaxNumPatchCables]; // TODO: store these in dynamic memory.
-	uint8_t numUsablePatchCables;
+	uint8_t numUsablePatchCables; // Ahead of the cables, with what else is read every render
 	uint8_t numPatchCables;
 
 	Destination* destinations[2];
+
+	PatchCable patchCables[kMaxNumPatchCables]; // TODO: store these in dynamic memory.
 
 	bool shouldParamIndicateMiddleValue(ModelStackWithParamId const* modelStack) override { return true; };
 
@@ -221,6 +291,12 @@ private:
 	// Unclamped cable strengths, refreshed whenever the value version moves; playback
 	// loops keep the cables they advance up to date.
 	mutable std::array<int32_t, kMaxNumPatchCables> resolvedStrengths_{};
+	// What else rendering needs of each cable, refreshed along with the strengths.
+	mutable std::array<CableRoute, kMaxNumPatchCables> resolvedRoutes_{};
+	static_assert(kMaxNumPatchCables <= 32);
+	mutable uint32_t resolvedAdditiveUnipolar_ = 0;
+	mutable uint32_t resolvedDepthControlled_ = 0;
+	mutable uint64_t resolvedAdditiveUnipolarParams_ = 0; // A bit for each param one goes to, not another's depth
 	mutable uint32_t resolvedVersion_ = 0;
 	uint32_t tickedBaselineEpoch_ = 0;
 	const PatchCablePresetValues* presetValues_ = nullptr;

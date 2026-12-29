@@ -6,7 +6,8 @@
  * The random shapes keep the firmware's rules: Sample & Hold takes a new value each cycle; Random
  * Walk starts within ±5 % and each cycle steps by up to ±5 %, less a sixteenth of where it is;
  * Warbler, at twice the rate, heads for a new random target each of its cycles, accelerating
- * toward it once per audio block (128 samples), so how far it gets depends on the rate.
+ * toward it, so how far it gets depends on the rate. A target over full scale away wraps round, so
+ * it accelerates the other way, often into a limit.
  */
 
 export type ShapeId =
@@ -68,11 +69,11 @@ export function rateHz(knob: number): number {
       : knob <= 0
         ? -2147483648
         : knob * 85899345 - 2 ** 31
-  return (121739 * 2 ** (word / 4 / 2 ** 26 + 2) * 44100) / 2 ** 32
+  return (121739 * 2 ** (word / 4 / 2 ** 26) * 44100) / 2 ** 32
 }
 
 const SAMPLE_RATE = 44100
-const BLOCK = 128 // SSI_TX_BUFFER_NUM_SAMPLES
+const BLOCK = 4 // samples per update: short, for a smooth curve
 
 /** A repeatable random source, 0..1 (mulberry32). */
 export function seeded(seed: number): () => number {
@@ -90,7 +91,7 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v))
 
 /**
  * An LFO's output, `perCycle` values per cycle, from note on (or playback start). `rate` (the knob,
- * 0..50) matters only to the Warbler, whose glide is worked out per audio block.
+ * 0..50) matters only to the Warbler, whose glide is worked out every BLOCK samples.
  */
 export class LfoStream {
   private i = 0
@@ -144,7 +145,7 @@ export class LfoStream {
     return value
   }
 
-  /** Run the Warbler's audio blocks up to `phase`: it runs at twice the rate. */
+  /** Run the Warbler's updates up to `phase`: it runs at twice the rate. */
   private warble(phase: number) {
     const step = 1 / this.blocksPerCycle
     const perWarble = this.blocksPerCycle / 2
@@ -155,12 +156,14 @@ export class LfoStream {
         this.target = this.random() * 2 - 1
         this.speed = 0
       }
-      this.speed += (this.target - this.hold) / (256 * perWarble)
-      this.hold = clamp(this.hold + this.speed)
+      // the firmware's 32-bit difference, which wraps at full scale
+      const distance = ((((this.target - this.hold + 1) % 2) + 2) % 2) - 1
+      this.speed += distance / (256 * perWarble)
+      this.hold = clamp(this.hold + this.speed * BLOCK)
       this.blockPhase += step
     }
   }
 }
 
-/** The rate the figure's Warbler runs at: slow enough that it reaches, and swings past, its targets. */
-export const WARBLER_RATE = 10
+/** The rate the figure's Warbler runs at: slow enough that it gets to its targets and swings past them. */
+export const WARBLER_RATE = 38

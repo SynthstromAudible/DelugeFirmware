@@ -423,10 +423,12 @@ paramManagersMissing:
 	// A preset from before the distortion modes runs the legacy distortions if it uses them
 	if (outputType == OutputType::SYNTH || outputType == OutputType::KIT) {
 		song->resolveLoadedDistortionModes(static_cast<ModControllableAudio*>(newInstrument->toModControllable()));
+		song->resolveLoadedWarbles(static_cast<ModControllableAudio*>(newInstrument->toModControllable()));
 		if (outputType == OutputType::KIT) {
 			for (Drum* thisDrum = ((Kit*)newInstrument)->firstDrum; thisDrum; thisDrum = thisDrum->next) {
 				if (thisDrum->type == DrumType::SOUND) {
 					song->resolveLoadedDistortionModes((SoundDrum*)thisDrum);
+					song->resolveLoadedWarbles((SoundDrum*)thisDrum);
 				}
 			}
 		}
@@ -616,6 +618,7 @@ deleteDrumAndGetOut:
 		return error;
 	}
 	song->resolveLoadedDistortionModes(newDrum); // A preset from before the distortion modes
+	song->resolveLoadedWarbles(newDrum);
 
 	// The caller owns whatever drum this replaces - it may still be referenced by NoteRows in several Clips, so it's up
 	// to the caller to move those over before deleting it

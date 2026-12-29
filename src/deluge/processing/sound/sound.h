@@ -34,12 +34,15 @@
 #include "modulation/patch/polarity.h"
 #include "modulation/sidechain/sidechain.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/effects_plan.h"
 #include "processing/sound/sound_template.h"
 #include "processing/source.h"
 #include "util/misc.h"
+#include <array>
 #include <bitset>
 #include <memory>
 #include <optional>
+#include <span>
 
 struct CableGroup;
 class StereoSample;
@@ -75,6 +78,10 @@ struct ParamLPF {
  * Drum - one of the many items in a Kit, normally associated with a row of notes.
  */
 
+/// The version a warble LFO saves with (warbleVersion). One read with less, or none, was saved before the warble got
+/// stronger.
+constexpr int32_t kWarbleVersion = 2;
+
 /// The default volume every Sound gets from Sound::initParams(), as a user value (0-50).
 constexpr int32_t kDefaultSoundVolumeUserValue = 40;
 /// The depth of the VELOCITY -> LOCAL_VOLUME patch cable that Sound::setupAsSample() installs, as a user value.
@@ -96,8 +103,7 @@ public:
 	Sound& operator=(const Sound&) = delete;
 
 	Patcher patcher;
-
-	ParamLPF paramLPF{};
+	UnpatchedValues unpatchedVoiceValues; // Only looked at when a voice starts
 
 	Source sources[kNumSources];
 
@@ -106,12 +112,6 @@ public:
 	std::array<int32_t, deluge::modulation::params::kNumParams - deluge::modulation::params::FIRST_GLOBAL>
 	    paramFinalValues{};
 	std::array<int32_t, util::to_underlying(kFirstLocalSource)> globalSourceValues{};
-
-	uint32_t sourcesChanged{}; // Applies from first source up to FIRST_UNCHANGEABLE_SOURCE
-
-	/// Set when a voice starts with parameter locks; render() clears it once no voice has any. Lets render() skip
-	/// looking at voices' locks entirely in the usual case.
-	bool voicesMayHaveNoteLocks{false};
 
 	/// Sets one parameter lock on the voices started from a held pad's live (uncommitted) lock edits (those with
 	/// that VoiceNoteLocks::liveEditTag) and re-patches them, so the edit is heard while the note sounds. UI context
@@ -142,16 +142,13 @@ public:
 
 	int32_t sideChainSendLevel = 0;
 
-	PolyphonyMode polyphonic = PolyphonyMode::POLY;
 	uint8_t maxVoiceCount = 8;
 
 	int16_t transpose = 0;
 	int8_t cents = 0;
 	PhaseIncrementFineTuner fineTuner;
 
-	uint8_t numUnison = 1;
 	int8_t unisonDetune = kDefaultUnisonDetune;
-	uint8_t unisonStereoSpread = 0;
 
 	// For sending MIDI notes for SoundDrums
 	uint8_t outputMidiChannel = MIDI_CHANNEL_NONE;
@@ -171,8 +168,6 @@ public:
 	                                                 1073741823, 1073741823, 1073741823, 1073741823};
 	static_assert(kMaxNumVoicesUnison == 8, "update the unison amplitude initialisers");
 
-	/// Written only through writeSynthMode() (by setSynthMode() and reading), which counts the physical ones
-	SynthMode synthMode = SynthMode::SUBTRACTIVE;
 	bool modulator1ToModulator0 = false;
 	/// SynthMode::VIRTUAL_ANALOG: what each modulator's warper does. SynthMode::PHYSICAL: each modulator's resonator
 	std::array<AnalogWarpType, kNumModulators> analogWarpTypes{AnalogWarpType::FM, AnalogWarpType::FM};
@@ -185,22 +180,9 @@ public:
 	/// SynthMode::VIRTUAL_ANALOG and PHYSICAL: the paired-source controls shared by voices this block
 	PairedSourceBlock pairedSourceBlock{};
 
-	int32_t volumeNeutralValueForUnison{0};
-
 	int32_t lastNoteCode = std::numeric_limits<int32_t>::min();
 
-	bool oscillatorSync = false;
-
 	VoicePriority voicePriority = VoicePriority::MEDIUM;
-
-	bool skippingRendering = true;
-
-	std::bitset<kNumExpressionDimensions> expressionSourcesChangedAtSynthLevel{0};
-
-	// I really didn't want to store these here, since they're stored in the ParamManager, but.... complications! Always
-	// 0 for Drums - that was part of the problem - a Drum's main ParamManager's expression data has been sent to the
-	// "polyphonic" bit, and we don't want it to get referred to twice. These get manually refreshed in setActiveClip().
-	std::array<int32_t, kNumExpressionDimensions> monophonicExpressionValues{};
 
 	std::array<uint32_t, kNumSources> oscRetriggerPhase{}; // 4294967295 means "off"
 	std::array<uint32_t, kNumModulators> modulatorRetriggerPhase{};
@@ -208,8 +190,6 @@ public:
 	uint32_t timeStartedSkippingRenderingModFX{0};
 	uint32_t timeStartedSkippingRenderingLFO{0};
 	uint32_t timeStartedSkippingRenderingArp{0};
-	uint32_t startSkippingRenderingAtTime = 0; // Valid when not 0. Allows a wait-time before render skipping starts,
-	                                           // for if mod fx are on
 
 	virtual ArpeggiatorSettings* getArpSettings(InstrumentClip* clip = nullptr) = 0;
 	virtual void setSkippingRendering(bool newSkipping);
@@ -217,6 +197,7 @@ public:
 	ModFXType getModFXType() override;
 	bool setModFXType(ModFXType newType) final;
 	[[nodiscard]] bool offersLowpassGate() const final { return true; } // its voices run it
+	Sound* asSound() final { return this; }
 
 	void patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* modelStack, int32_t oldValue,
 	                                    int32_t newValue);
@@ -256,7 +237,25 @@ public:
 	void voiceUnassigned(ModelStackWithSoundFlags* modelStack);
 	/// Whether param p (a level, feedback or sustain) is ever above its minimum: its knob or automation, or a unipolar
 	/// cable adding to it (which lifts it even with the knob at its minimum)
-	static bool paramEverAboveMinimum(int32_t p, ParamManager* paramManager);
+	bool paramEverAboveMinimum(int32_t p, ParamManager* paramManager) const;
+	/// The same, but for a cable that would raise it
+	[[gnu::always_inline]] bool valueEverAboveMinimum(int32_t p, ParamManager* paramManager) const {
+		if (volumesOn != 0 && volumeBit(p) != 0) [[likely]] {
+			return (volumesOn & volumeBit(p)) != 0;
+		}
+		return paramManager->getPatchedParamSet()->params[p].containsSomething(-2147483648);
+	}
+
+	static constexpr uint8_t kVolumeBits = 0b111;
+	static constexpr uint8_t kVolumesKnown = 0b1000;
+	static constexpr uint8_t volumeBit(int32_t p) {
+		namespace params = deluge::modulation::params;
+		return p == params::LOCAL_OSC_A_VOLUME   ? 1
+		       : p == params::LOCAL_OSC_B_VOLUME ? 2
+		       : p == params::LOCAL_NOISE_VOLUME ? 4
+		                                         : 0;
+	}
+
 	/// As paramEverAboveMinimum(), but for the knob's current value
 	bool paramCurrentlyAboveMinimum(int32_t p, ParamManagerForTimeline* paramManager);
 	bool isSourceActiveCurrently(int32_t s, ParamManagerForTimeline* paramManager);
@@ -385,10 +384,6 @@ public:
 	virtual ArpeggiatorBase* getArp() = 0;
 	void possiblySetupDefaultExpressionPatching(ParamManager* paramManager);
 
-	/// How this render's voices saturate, worked out once a render by render() (with saturationRamp, for SMOOTH)
-	enum class VoiceSaturation : uint8_t { OFF, LEGACY, SMOOTH };
-	VoiceSaturation voiceSaturation = VoiceSaturation::OFF;
-
 	int32_t getShiftAmountForSaturation() const { return (clippingAmount >= 2) ? (clippingAmount - 2) : 0; }
 
 	///	clipping amount must be greater than 0! Check before calling
@@ -399,6 +394,9 @@ public:
 		*data = getTanHAntialiased(*data, workingValue, 5 + clippingAmount) << (shiftAmount);
 	}
 	uint32_t getSyncedLFOPhaseIncrement(const LFOConfig& config);
+	/// getSyncedLFOPhaseIncrement() at another tempo than the one playing
+	/// @param tickInverse the tempo, as Song::divideByTimePerTimerTick
+	static uint32_t syncedLFOPhaseIncrement(const LFOConfig& config, uint32_t tickInverse);
 
 	/// @brief Does this sound have any active voices?
 	[[nodiscard]] bool hasActiveVoices() const override { return !voices_.empty(); }
@@ -431,8 +429,16 @@ public:
 
 	virtual const char* getName() { return nullptr; }
 
-	// Transient CC64 controller state; intentionally not an automatable parameter.
-	bool sustainPedalDown{false};
+	/// How much to scale the depths of each LFO's cables by: 1.0 for an LFO not in legacyWarbles
+	/// @param rateKnobs each LFO's rate param, by LFO_ID
+	std::array<double, LFO_COUNT> legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
+	                                                 uint32_t tickInverse) const;
+	/// Scales the depths of the legacyWarbles' cables in one ParamManager, which must not be bound to the preset
+	/// baselines, as those get scaled too. Leaves legacyWarbles set, for this sound's other ParamManagers
+	/// @param effectiveLength the loop length the automation wraps at
+	void convertLegacyWarbles(ParamManager& paramManager, uint32_t tickInverse, int32_t effectiveLength);
+	/// convertLegacyWarbles() for the preset baselines. Call once, with no ParamManager bound to them
+	void convertLegacyWarblePresets(uint32_t tickInverse);
 
 private:
 	/// A cable to modulator @p modulator's control @p control: only to what the modulator does, and waiting for its
@@ -448,6 +454,10 @@ private:
 	Error readTagFromFileOrError(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                             int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
 
+	/// Sets or clears the LFO's bit of legacyWarbles, from its type and the warbleVersion read for it
+	void markLegacyWarble(LFO_ID lfoId, int32_t warbleVersion);
+	/// The warbleVersion attribute, if the LFO is a warble
+	void writeWarbleVersion(Serializer& writer, LFO_ID lfoId);
 	void writeSourceToFile(Serializer& writer, int32_t s, char const* tagName);
 	Error readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerForTimeline* paramManager,
 	                         int32_t readAutomationUpToPos);
@@ -468,6 +478,50 @@ private:
 	                                                      ModelStackWithThreeMainThings* modelStack,
 	                                                      bool allowCreation = true);
 
+public:
+	// What every render reads of the sound itself, kept together (with voices_) as each cache line of it can be a wait
+	// for memory. What effects are on is in ModControllableAudio
+	ParamLPF paramLPF{};
+	uint32_t sourcesChanged{}; // Applies from first source up to FIRST_UNCHANGEABLE_SOURCE
+	int32_t volumeNeutralValueForUnison{0};
+	uint32_t startSkippingRenderingAtTime = 0; // Valid when not 0. Allows a wait-time before render skipping starts,
+	                                           // for if mod fx are on
+	std::bitset<kNumExpressionDimensions> expressionSourcesChangedAtSynthLevel{0};
+	// I really didn't want to store these here, since they're stored in the ParamManager, but.... complications! Always
+	// 0 for Drums - that was part of the problem - a Drum's main ParamManager's expression data has been sent to the
+	// "polyphonic" bit, and we don't want it to get referred to twice. These get manually refreshed in setActiveClip().
+	std::array<int32_t, kNumExpressionDimensions> monophonicExpressionValues{};
+	/// Written only through writeSynthMode() (by setSynthMode() and reading), which counts the physical ones
+	SynthMode synthMode = SynthMode::SUBTRACTIVE;
+	bool oscillatorSync = false;
+	PolyphonyMode polyphonic = PolyphonyMode::POLY;
+	uint8_t numUnison = 1;
+	uint8_t unisonStereoSpread = 0;
+	bool skippingRendering = true;
+	/// Set when a voice starts with parameter locks; render() clears it once no voice has any. Lets render() skip
+	/// looking at voices' locks entirely in the usual case.
+	bool voicesMayHaveNoteLocks{false};
+	/// The effects the last render had on. One that isn't on now is put away once, rather than every render, and
+	/// needn't be looked at. The compressor's threshold can come from a file, so to begin with that has to be too
+	EffectStages effectsLastTime = [] {
+		EffectStages stages;
+		stages.set(EffectStage::COMPRESSOR);
+		return stages;
+	}();
+	/// Which of the oscillators' and the noise's volumes are above their minimum (volumeBit()), with kVolumesKnown.
+	/// Only while render() has its voices render, as each of them asks several times, and only if none is automated:
+	/// 0 otherwise
+	uint8_t volumesOn = 0;
+	/// How this render's voices saturate, worked out once a render by render() (with saturationRamp, for SMOOTH)
+	enum class VoiceSaturation : uint8_t { OFF, LEGACY, SMOOTH };
+	VoiceSaturation voiceSaturation = VoiceSaturation::OFF;
+	// Transient CC64 controller state; intentionally not an automatable parameter.
+	bool sustainPedalDown{false};
+
+	/// Bit 1 << LFO_ID is set while that LFO is a warble read from an old file and not yet converted
+	uint8_t legacyWarbles{0};
+
+private:
 	/// @brief the list of active voices for this sound
 	// O(n) lookup is fine when most of the time we're iterating over all voices anyways.
 	// Went with a vector instead of a list so that we don't need to always allocate if

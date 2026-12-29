@@ -48,6 +48,7 @@
 
 namespace params = deluge::modulation::params;
 namespace unipolar = deluge::modulation::unipolar;
+namespace warble = deluge::modulation::warble;
 
 void flagCable(uint32_t* flags, int32_t c) {
 	int32_t idx;
@@ -71,7 +72,10 @@ void unflagCable(uint32_t* flags, int32_t c) {
 	flags[idx] &= ~((uint32_t)1 << (c & 31));
 }
 
+static_assert(params::kNumParams <= 64, "patchedParams_ has a bit for each");
+
 inline void PatchCableSet::freeDestinationMemory(bool destructing) {
+	patchedParams_ = 0;
 	for (int32_t g = 0; g < 2; g++) {
 		if (destinations[g]) {
 			delugeDealloc(destinations[g]);
@@ -108,10 +112,6 @@ bool PatchCableSet::isSourcePatchedToSomethingManuallyCheckCables(PatchSource s)
 	}
 
 	return false;
-}
-
-bool PatchCableSet::doesParamHaveSomethingPatchedToIt(int32_t p) {
-	return getDestinationForParam(p);
 }
 
 void PatchCableSet::storeHeldRamps() {
@@ -153,9 +153,6 @@ Destination* PatchCableSet::getDestinationForParam(int32_t p) {
 	return nullptr;
 }
 
-const int32_t neutralRangeAdjustmentValue = 536870912;
-extern int32_t rangeFinalValues[];
-
 void PatchCableSet::clipValueChanged(ModelStackWithAutoParam const* modelStack) {
 	modelStack->autoParam->clipValueChangedLocally(resolvedValueSlot(modelStack->paramId));
 }
@@ -169,10 +166,25 @@ int32_t* PatchCableSet::resolvedValueSlot(int32_t paramId) {
 }
 
 void PatchCableSet::refreshResolved() const {
+	uint32_t additive_unipolar = 0;
+	uint32_t depth_controlled = 0;
+	uint64_t additive_unipolar_params = 0;
 	// The set's cables only: a slot past them holds nothing rendering reads.
 	for (int32_t c = 0; std::cmp_less(c, numPatchCables); ++c) {
-		resolvedStrengths_[c] = patchCables[c].param.getValueForRender();
+		PatchCable const& cable = patchCables[c];
+		resolvedStrengths_[c] = cable.param.getValueForRender();
+		resolvedRoutes_[c] = {
+		    .source = cable.from, .form = cable.sourceForm(), .rangeSlot = cable.rangeSlot, .unused = 0};
+		additive_unipolar |= static_cast<uint32_t>(cable.isAdditiveUnipolar()) << c;
+		depth_controlled |= static_cast<uint32_t>(cable.rangeSlot != kNeutralRangeSlot) << c;
+		const ParamDescriptor destination = cable.destinationParamDescriptor;
+		if (cable.isAdditiveUnipolar() && destination.isJustAParam() && !destination.isNull()) {
+			additive_unipolar_params |= uint64_t{1} << destination.getJustTheParam();
+		}
 	}
+	resolvedAdditiveUnipolar_ = additive_unipolar;
+	resolvedDepthControlled_ = depth_controlled;
+	resolvedAdditiveUnipolarParams_ = additive_unipolar_params;
 	resolvedVersion_ = parameter_value_epoch;
 #ifdef PARAMETER_RESOLVED_VERIFY
 	parameterVerifyRefreshes = parameterVerifyRefreshes + 1;
@@ -390,7 +402,7 @@ goAgainWithoutIncrement:
 		ParamDescriptor* ourDescriptor = &patchCables[c].destinationParamDescriptor;
 
 		// Initialize this other stuff at the same time:
-		patchCables[c].rangeAdjustmentPointer = &neutralRangeAdjustmentValue;
+		patchCables[c].rangeSlot = kNeutralRangeSlot;
 
 		// If range-adjust*ing*...
 		if (!ourDescriptor->isJustAParam()) {
@@ -416,6 +428,7 @@ goAgainWithoutIncrement:
 	numDestinations[GLOBALITY_GLOBAL] = 0;
 	sourcesPatchedToAnything[GLOBALITY_LOCAL] = 0;
 	sourcesPatchedToAnything[GLOBALITY_GLOBAL] = 0;
+	patchedParams_ = 0;
 
 	// Group cables by destination and create Destination objects
 	for (int32_t c = 0; c < numUsablePatchCables;) {
@@ -451,6 +464,9 @@ goAgainWithoutIncrement:
 		destinations[globality][numDestinations[globality]].endCable = c;
 		destinations[globality][numDestinations[globality]].sources = sources;
 		sourcesPatchedToAnything[globality] |= sources; // Collect this info
+		if (destinationParamDescriptor.isJustAParam()) {
+			patchedParams_ |= uint64_t{1} << p;
+		}
 		numDestinations[globality]++;
 	}
 
@@ -507,7 +523,7 @@ goAgainWithoutIncrement:
 				int32_t c = getPatchCableIndex(destination->destinationParamDescriptor.getBottomLevelSource(),
 				                               cableDestination);
 				if (c != 255) {
-					patchCables[c].rangeAdjustmentPointer = &rangeFinalValues[i];
+					patchCables[c].rangeSlot = kNeutralRangeSlot + 1 + i;
 				}
 
 				// Ensure that any changes to the range/depth (because of sources patched to the range/depth, i.e. the
@@ -532,17 +548,28 @@ goAgainWithoutIncrement:
 					thatDestination->sources |= destination->sources;
 				}
 
-				// And, any time the cable whose range we're adjusting recomputes, we need to also recompute its range
-				// so that that value is handy.
-				// TODO: if we ever wanted to allow another level of range-adjustment, this would probably need
-				// expanding.
-				destination->sources |=
-				    1 << util::to_underlying(destination->destinationParamDescriptor.getBottomLevelSource());
-
 				i++;
+			}
+
+			// And, any time that param recomputes, whichever of its cables' sources changed, we need to also recompute
+			// the range, as the values are shared: another voice or sound may have written its own there since. Done
+			// once the params' sources are complete, as several ranges can lead to one param.
+			// TODO: if we ever wanted to allow another level of range-adjustment, this would probably need expanding.
+			Destination* const firstParamDestination = destination;
+			for (destination = destinations[globality]; destination < firstParamDestination; destination++) {
+				ParamDescriptor cableDestination = destination->destinationParamDescriptor.getDestination();
+				for (Destination* target = firstParamDestination; target->sources != 0; target++) {
+					if (target->destinationParamDescriptor == cableDestination) {
+						destination->sources |= target->sources;
+						break;
+					}
+				}
 			}
 		}
 	}
+
+	// The routes rendering uses follow the new order, even if something read them while it was changing
+	resolvedVersion_ = 0;
 
 	// Also, as we've just re-arranged patched cables, we need to check again whether any have interpolation active, or
 	// are even automated.
@@ -807,20 +834,6 @@ bool isLinearParam(int32_t p) {
 	return p < params::FIRST_LOCAL__HYBRID || (p >= params::FIRST_GLOBAL && p < params::FIRST_GLOBAL_HYBRID);
 }
 
-bool hasSquaredCableAmount(int32_t p) {
-	switch (p) {
-	case params::LOCAL_PITCH_ADJUST:
-	case params::LOCAL_OSC_A_PITCH_ADJUST:
-	case params::LOCAL_OSC_B_PITCH_ADJUST:
-	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
-	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
-	case params::GLOBAL_DELAY_RATE:
-		return true; // see getModifiedPatchCableAmount()
-	default:
-		return false;
-	}
-}
-
 void copyNodes(AutoParam& param, deluge::vector<unipolar::Node>& out) {
 	out.clear();
 	for (int32_t i = 0; i < param.nodeCount(); i++) {
@@ -833,7 +846,7 @@ void copyNodes(AutoParam& param, deluge::vector<unipolar::Node>& out) {
 namespace {
 double legacyExpFactorForParam(int32_t p) {
 	bool doubled = p == params::LOCAL_OSC_A_WAVE_INDEX || p == params::LOCAL_OSC_B_WAVE_INDEX;
-	return unipolar::legacyExpFactor(paramRanges[p], doubled, hasSquaredCableAmount(p));
+	return unipolar::legacyExpFactor(paramRanges[p], doubled, hasSquaredCableStrength(p));
 }
 } // namespace
 
@@ -842,16 +855,6 @@ int32_t PatchCableSet::convertLegacyUnipolarAmount(int32_t p, int32_t amount, in
 		return unipolar::legacyLinearAmount(amount, knobValue, paramRanges[p]);
 	}
 	return static_cast<int32_t>(std::lround(amount * legacyExpFactorForParam(p)));
-}
-
-bool PatchCableSet::hasAdditiveUnipolarCableTo(int32_t p) const {
-	for (int32_t c = 0; c < numPatchCables; c++) {
-		PatchCable const& cable = patchCables[c];
-		if (cable.isAdditiveUnipolar() && cable.destinationParamDescriptor.isSetToParamWithNoSource(p)) {
-			return true;
-		}
-	}
-	return false;
 }
 
 void PatchCableSet::markUnipolarAsLegacy(int32_t firstCable) {
@@ -915,40 +918,107 @@ void PatchCableSet::convertLegacyUnipolarCables(ParamManager& paramManager, int3
 	}
 }
 
-int32_t PatchCableSet::getModifiedPatchCableAmount(int32_t c, int32_t p) {
-	// For some params, we square the cable strength, to make it slope up more slowly at first, so we have access
-	// to small effects as well as big
-	int32_t output;
-	int32_t amount = getStrengthForRender(c);
-	switch (p) {
-	case params::LOCAL_PITCH_ADJUST:
-	case params::LOCAL_OSC_A_PITCH_ADJUST:
-	case params::LOCAL_OSC_B_PITCH_ADJUST:
-	case params::LOCAL_MODULATOR_0_PITCH_ADJUST:
-	case params::LOCAL_MODULATOR_1_PITCH_ADJUST:
-	case params::GLOBAL_DELAY_RATE:
-		output = (amount >> 15) * (amount >> 16);
-		if (amount < 0) {
-			output = -output;
-		}
+namespace {
+/// Whether a cable's destination has a knob which can make up for a change to the cable's centre. Another cable's depth
+/// has none. LOCAL_VOLUME's value isn't saved, and setupPatching() resets a pitch param's to 0 unless a knob is learned
+/// to it.
+PLACE_SDRAM_TEXT bool hasKnob(ParamDescriptor destination) {
+	int32_t p = destination.getJustTheParam();
+	return destination.isJustAParam() && p < params::kNumParams && p != params::LOCAL_VOLUME
+	       && (!hasSquaredCableStrength(p) || p == params::GLOBAL_DELAY_RATE);
+}
 
-		if (p == params::LOCAL_PITCH_ADJUST) {
-			// If patching to master pitch, adjust range so that, on max range, the velocity-editing steps correspond
-			// with whole semitones
-			if (patchCables[c].from == PatchSource::VELOCITY) {
-				// output = (output / 3 << 1);
-				output = multiply_32x32_rshift32_rounded(output, 1431655765) << 1;
-			}
-			else {
-				output = multiply_32x32_rshift32_rounded(output, 1518500250)
-				         << 1; // Divides by square root of 2. Gives us 3 octaves of shifting rather than 4
-			}
+/// Whether another cable controls this one's depth. One at 0 does nothing.
+PLACE_SDRAM_TEXT bool depthIsControlled(PatchCableSet& set, PatchCable const& cable) {
+	ParamDescriptor depth = cable.destinationParamDescriptor;
+	depth.addSource(cable.from);
+	for (int32_t c = 0; c < set.numPatchCables; c++) {
+		PatchCable& other = set.patchCables[c];
+		if (other.destinationParamDescriptor == depth && other.param.containsSomething(0)) {
+			return true;
 		}
-
-		return output;
-	default:
-		return amount;
 	}
+	return false;
+}
+} // namespace
+
+PLACE_SDRAM_TEXT warble::Rescaled PatchCableSet::rescaledWarbleDepth(ParamDescriptor destination, Polarity polarity,
+                                                                     int32_t amount, double scale) {
+	bool isUnipolar = polarity == Polarity::UNIPOLAR;
+	if (isUnipolar && !hasKnob(destination)) {
+		return {amount, 0};
+	}
+	bool squared = destination.isJustAParam() && hasSquaredCableStrength(destination.getJustTheParam());
+	return warble::rescale(amount, scale, squared, isUnipolar);
+}
+
+PLACE_SDRAM_TEXT void PatchCableSet::scaleWarbleDepths(PatchSource source, double scale, ParamManager& paramManager,
+                                                       int32_t effectiveLength) {
+	if (effectiveLength <= 0) {
+		effectiveLength = kMaxSequenceLength;
+	}
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		PatchCable& cable = patchCables[c];
+		if (cable.from != source || (cable.polarity == Polarity::UNIPOLAR && depthIsControlled(*this, cable))) {
+			continue;
+		}
+		ParamDescriptor destination = cable.destinationParamDescriptor;
+		auto rescaled = [&](int32_t amount) { return rescaledWarbleDepth(destination, cable.polarity, amount, scale); };
+
+		// Nodes hold offsets from the clip value, so everything is read before any of it is written
+		AutoParam& depth = cable.param;
+		deluge::vector<unipolar::Node> depthNodes;
+		copyNodes(depth, depthNodes);
+		int32_t depthCurrent = depth.getCurrentValue();
+		int32_t depthClip = depth.getClipValue();
+		depth.setClipValueKeepingCurve(rescaled(depthClip).amount);
+		depth.setCurrentValueBasicForSetup(rescaled(depthCurrent).amount);
+		for (unipolar::Node const& node : depthNodes) {
+			depth.setNodeAtPos(node.pos, rescaled(node.value).amount, node.interpolated);
+		}
+
+		if (cable.polarity != Polarity::UNIPOLAR || !hasKnob(destination)) {
+			continue;
+		}
+		int32_t p = destination.getJustTheParam();
+		PatchedParamSet& patched = *paramManager.getPatchedParamSet();
+		AutoParam& knob = patched.params[p];
+		if (depthNodes.empty()) {
+			knob.shiftValues(rescaled(depthCurrent).knobShift);
+			continue;
+		}
+
+		// The shift follows the depth, so the knob gets automation wherever either has nodes
+		deluge::vector<unipolar::Node> knobNodes;
+		copyNodes(knob, knobNodes);
+		int32_t knobCurrent = knob.getCurrentValue();
+		auto shifted = [&](int32_t knobValue, int32_t depthValue) {
+			return ClipParamValue::resolve(int64_t{knobValue} + rescaled(depthValue).knobShift);
+		};
+		auto setNode = [&](int32_t pos) {
+			knob.setNodeAtPos(pos,
+			                  shifted(unipolar::valueAt(knobNodes, knobCurrent, pos, effectiveLength),
+			                          unipolar::valueAt(depthNodes, depthCurrent, pos, effectiveLength)),
+			                  unipolar::interpolatedAt(knobNodes, depthNodes, pos));
+		};
+		knob.setClipValueKeepingCurve(shifted(knob.getClipValue(), depthClip));
+		for (unipolar::Node const& node : knobNodes) {
+			setNode(node.pos);
+		}
+		for (unipolar::Node const& node : depthNodes) {
+			setNode(node.pos);
+		}
+		// Only now: without nodes, this would set the clip value
+		if (knob.isAutomated()) {
+			knob.setCurrentValueBasicForSetup(shifted(knobCurrent, depthCurrent));
+			patched.paramHasAutomationNow(paramManager.getPatchedParamSetSummary(), p);
+		}
+	}
+}
+
+int32_t PatchCableSet::getModifiedPatchCableAmount(int32_t c, int32_t p) const {
+	int32_t amount = getStrengthForRender(c);
+	return hasSquaredCableStrength(p) ? squaredCableStrength(amount, p, patchCables[c].from) : amount;
 }
 
 // No need to supply Sound if you don't need setupPatching() to be called now (cos you're gonna call it later)
@@ -1258,6 +1328,12 @@ void PatchCableSet::beenCloned(bool copyAutomation, int32_t reverseDirectionWith
 done:
 	destinations[GLOBALITY_LOCAL] = newDestinations[GLOBALITY_LOCAL];
 	destinations[GLOBALITY_GLOBAL] = newDestinations[GLOBALITY_GLOBAL];
+	if (destinations[GLOBALITY_LOCAL] == nullptr) {
+		patchedParams_ &= ~uint64_t{0} << params::FIRST_GLOBAL;
+	}
+	if (destinations[GLOBALITY_GLOBAL] == nullptr) {
+		patchedParams_ &= (uint64_t{1} << params::FIRST_GLOBAL) - 1;
+	}
 
 	// After the destination tables, which the clone can't patch without.
 	for (c = 0; std::cmp_less(c, numPatchCables); c++) {

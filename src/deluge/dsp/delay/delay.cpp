@@ -93,9 +93,7 @@ void Delay::prepareToBeginWriting() {
 void Delay::setupWorkingState(Delay::State& workingState, uint32_t timePerInternalTickInverse, bool anySoundComingIn) {
 
 	// Set some stuff up that we need before we make some decisions
-	// BUG: we want to be able to reduce the 256 to 1, but for some reason, the
-	// patching engine spits out 112 even when this should be 0...
-	bool mightDoDelay = (workingState.delayFeedbackAmount >= 256 && (anySoundComingIn || repeatsUntilAbandon));
+	bool mightDoDelay = (isOnAtFeedback(workingState.delayFeedbackAmount) && (anySoundComingIn || repeatsUntilAbandon));
 
 	if (mightDoDelay) {
 
@@ -222,11 +220,75 @@ void Delay::initializeSecondaryBuffer(int32_t newNativeRate, bool makeNativeRate
 	sizeLeftUntilBufferSwap = secondaryBuffer.size() + 5;
 }
 
+// The most samples a buffer can move on by for each sample rendered. DelayBuffer::advance() counts them in a uint8_t
+constexpr uint32_t kMaxMovePerSample = 255;
+
+// How far past the swap a window may go on reading from the primary buffer, in samples of whichever buffer has the
+// lower native rate. Enough for the longest window at 8x
+constexpr uint32_t kMaxMovePastSwap = 8 * SSI_TX_BUFFER_NUM_SAMPLES;
+
+size_t Delay::samplesUntilBufferSwap(int32_t userDelayRate, size_t maxSamples) const {
+	if (!primaryBuffer.isActive() || !secondaryBuffer.isActive() || userDelayRate <= 0) {
+		return maxSamples;
+	}
+	uint64_t rate = limitRateWhileSwapping(userDelayRate);
+	uint64_t distance = (uint64_t)std::max<int32_t>(sizeLeftUntilBufferSwap + 1, 0) * secondaryBuffer.nativeRate();
+	uint64_t allowance =
+	    (uint64_t)kMaxMovePastSwap * std::min(primaryBuffer.nativeRate(), secondaryBuffer.nativeRate());
+	if (maxSamples * rate <= distance + allowance) {
+		return maxSamples;
+	}
+	// One too many at most, and never 0
+	return std::min<uint64_t>(distance / rate + 1, maxSamples);
+}
+
+// While there are two buffers they have to keep in step, so neither can be allowed to reach the limit on its own
+int32_t Delay::limitRateWhileSwapping(int32_t userDelayRate) const {
+	if (!primaryBuffer.isActive() || !secondaryBuffer.isActive()) {
+		return userDelayRate;
+	}
+	uint64_t limit = (uint64_t)std::min(primaryBuffer.nativeRate(), secondaryBuffer.nativeRate()) * kMaxMovePerSample;
+	return std::min<uint64_t>(userDelayRate, limit);
+}
+
+// Both buffers go round once per delay time, and limitRateWhileSwapping() keeps that so whatever the rate does in the
+// meantime. So once the secondary buffer is far enough along, anything written to the primary would only be reached
+// after the secondary has taken over. This relies on process() not reading on far from the primary past the swap
+bool Delay::secondaryWillReplacePrimaryBeforeRead() const {
+	if (!secondaryBuffer.isActive()) {
+		return false;
+	}
+	// A move of one sample takes a buffer time in proportion to its native rate. Allow for the width of a resampled
+	// write at up to 8x and the rounding of the rates, and then for a few samples rendered at the fastest rate there
+	// might be by then: that covers the wider writes beyond 8x, and stopping one sample after the swap was due.
+	// Lastly, allow for the rest of the window it's due in
+	constexpr uint64_t kMargin = 32;
+	constexpr uint64_t kMarginAtFastestRate = 4 * kMaxMovePerSample;
+	uint64_t primaryRate = primaryBuffer.nativeRate();
+	uint64_t secondaryRate = secondaryBuffer.nativeRate();
+	uint64_t margin = kMargin * (primaryRate + secondaryRate)
+	                  + (kMarginAtFastestRate + kMaxMovePastSwap) * std::min(primaryRate, secondaryRate);
+	uint64_t timeUntilSwap = std::max<int32_t>(sizeLeftUntilBufferSwap, 0) * secondaryRate;
+	uint64_t timeUntilRead = primaryBuffer.size() * primaryRate;
+	return timeUntilSwap + margin < timeUntilRead;
+}
+
 void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingState) {
 	if (!delayWorkingState.doDelay) {
 		return;
 	}
 
+	// The secondary buffer takes over at the end of the window it's ready in. But if the rate's so fast that the
+	// primary, which may not have been written to for a while, would run out by then, stop where it's ready and carry
+	// on from there
+	while (!buffer.empty() && isActive()) { // The delay may be abandoned on the way
+		size_t numSamples = samplesUntilBufferSwap(delayWorkingState.userDelayRate, buffer.size());
+		processUpToBufferSwap(buffer.first(numSamples), delayWorkingState);
+		buffer = buffer.subspan(numSamples);
+	}
+}
+
+void Delay::processUpToBufferSwap(std::span<StereoSample> buffer, const State& delayWorkingState) {
 	if (delayWorkingState.userDelayRate != userRateLastTime) {
 		userRateLastTime = delayWorkingState.userDelayRate;
 		countCyclesWithoutChange = 0;
@@ -261,12 +323,14 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 		}
 	}
 
+	int32_t rate = limitRateWhileSwapping(delayWorkingState.userDelayRate);
+
 	// Figure some stuff out for the primary buffer
-	primaryBuffer.setupForRender(delayWorkingState.userDelayRate);
+	primaryBuffer.setupForRender(rate);
 
 	// Figure some stuff out for the secondary buffer - only if it's active
 	if (secondaryBuffer.isActive()) {
-		secondaryBuffer.setupForRender(delayWorkingState.userDelayRate);
+		secondaryBuffer.setupForRender(rate);
 	}
 
 	bool wrapped = false;
@@ -299,28 +363,7 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 		// Or, resampling read
 		else {
 
-			for (StereoSample& sample : working_buffer) {
-				// Move forward, and clear buffer as we go
-				int32_t primaryStrength2 = primaryBuffer.advance([&] {
-					wrapped = primaryBuffer.clearAndMoveOn() || wrapped; //<
-				});
-
-				int32_t primaryStrength1 = 65536 - primaryStrength2;
-
-				StereoSample* nextPos = &primaryBuffer.current() + 1;
-				if (nextPos == primaryBuffer.end()) {
-					nextPos = primaryBuffer.begin();
-				}
-				StereoSample fromDelay1 = primaryBuffer.current();
-				StereoSample fromDelay2 = *nextPos;
-
-				sample.l = (multiply_32x32_rshift32(fromDelay1.l, primaryStrength1 << 14)
-				            + multiply_32x32_rshift32(fromDelay2.l, primaryStrength2 << 14))
-				           << 2;
-				sample.r = (multiply_32x32_rshift32(fromDelay1.r, primaryStrength1 << 14)
-				            + multiply_32x32_rshift32(fromDelay2.r, primaryStrength2 << 14))
-				           << 2;
-			}
+			wrapped = primaryBuffer.clearAndReadResampled(working_buffer);
 		}
 	}
 
@@ -428,7 +471,7 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 	}
 
 	// And actually feedback being applied back into the actual delay primary buffer, if that wasn't done above...
-	if (primaryBuffer.isActive() && !writePrimaryNow) {
+	if (primaryBuffer.isActive() && !writePrimaryNow && !secondaryWillReplacePrimaryBeforeRead()) {
 
 		// Native
 		if (primaryBuffer.isNative()) {
@@ -448,15 +491,7 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 			primaryBuffer.longPos = primaryBufferOldLongPos;
 			primaryBuffer.lastShortPos = primaryBufferOldLastShortPos;
 
-			for (StereoSample sample : working_buffer) {
-				// Move forward
-				int32_t primaryStrength2 = primaryBuffer.advance([&] {
-					primaryBuffer.moveOn(); //<
-				});
-				int32_t primaryStrength1 = 65536 - primaryStrength2;
-
-				primaryBuffer.writeResampled(sample, primaryStrength1, primaryStrength2);
-			}
+			primaryBuffer.writeResampledBlock(working_buffer, false);
 		}
 	}
 
@@ -480,19 +515,9 @@ void Delay::process(std::span<StereoSample> buffer, const State& delayWorkingSta
 
 		// Resampled
 		else {
-
-			for (StereoSample sample : working_buffer) {
-				// Move forward, and clear buffer as we go
-				int32_t secondaryStrength2 = secondaryBuffer.advance([&] {
-					wrapped = secondaryBuffer.clearAndMoveOn() || wrapped; //<
-					sizeLeftUntilBufferSwap--;
-				});
-
-				int32_t secondaryStrength1 = 65536 - secondaryStrength2;
-
-				// Write to secondary buffer
-				secondaryBuffer.writeResampled(sample, secondaryStrength1, secondaryStrength2);
-			}
+			auto written = secondaryBuffer.writeResampledBlock(working_buffer, true);
+			wrapped = written.wrapped;
+			sizeLeftUntilBufferSwap -= written.samplesMovedOn;
 		}
 
 		if (sizeLeftUntilBufferSwap < 0) {

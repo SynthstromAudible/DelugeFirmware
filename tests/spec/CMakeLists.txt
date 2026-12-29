@@ -15,10 +15,13 @@ add_library(deluge_spec STATIC
 ../../src/deluge/hid/display/starfield.cpp
 ../../src/deluge/hid/display/rainfall.cpp
 ../../src/deluge/dsp/compressor/glue_compressor.cpp
+../../src/deluge/dsp/interpolate/interpolate.cpp
 ../../src/deluge/dsp/limiter/brickwall_limiter.cpp
 ../../src/deluge/dsp/master_bus.cpp
 ../../src/deluge/dsp/reverb/freeverb/freeverb.cpp
 ../../src/dsp/fixed/osc/analog/part.cpp
+../../src/deluge/dsp/delay/delay.cpp
+../../src/deluge/dsp/delay/delay_buffer.cpp
 ../../src/deluge/dsp/trio/trio_fx.cpp
 ../../src/dsp/fixed/osc/physical/part.cpp
 ../32bit_unit_tests/mocks/mock_display.cpp
@@ -27,6 +30,11 @@ add_library(deluge_spec STATIC
 target_link_libraries(deluge_spec PUBLIC eyalroz_printf argon)
 
 target_include_directories(deluge_spec PUBLIC ../../src/deluge ../../src ../32bit_unit_test/mocks/ ${simde_SOURCE_DIR}/simde)
+
+# The delay checks the stack through the memory allocator, which needs far too much of the app to link here
+set_source_files_properties(../../src/deluge/dsp/delay/delay.cpp PROPERTIES
+  INCLUDE_DIRECTORIES ${CMAKE_CURRENT_LIST_DIR}/mocks
+)
 
 # Turns every DelayLine read outside its own reserved region into a hard failure.
 # Compiled out of the firmware; see dsp/reverb/fx_engine.hpp.

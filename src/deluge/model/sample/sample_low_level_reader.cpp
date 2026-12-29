@@ -18,6 +18,7 @@
 #include "model/sample/sample_low_level_reader.h"
 #include "definitions_cxx.hpp"
 #include "dsp/interpolate/interpolate.h"
+#include "dsp/sample_reading.h"
 #include "dsp/stereo_sample.h"
 #include "dsp/timestretch/time_stretcher.h"
 #include "hid/display/display.h"
@@ -1021,8 +1022,108 @@ done:
 	oscBufferPos = out;
 }
 
+namespace {
+namespace sample_reading = deluge::dsp::sample_reading;
+
+constexpr int32_t kMaxFramesInterpolatedAtOnce = 64;
+
+/// A sample format as constants, to be passed as an argument and used in template parameters
+/// Reversed means whether it's playing forwards or reversed
+template <int32_t byteDepth_, int32_t channels_, int32_t channelsOut_, bool reversed_>
+struct Format {
+	static constexpr int32_t byteDepth = byteDepth_;
+	static constexpr int32_t channels = channels_;
+	static constexpr int32_t channelsOut = channelsOut_;
+	static constexpr bool reversed = reversed_;
+};
+
+template <int32_t byteDepth, int32_t channels, int32_t channelsOut, typename Body>
+[[gnu::always_inline]] inline void withDirection(int32_t jumpAmount, Body& body) {
+	if (jumpAmount > 0) {
+		body(Format<byteDepth, channels, channelsOut, false>{});
+	}
+	else {
+		body(Format<byteDepth, channels, channelsOut, true>{});
+	}
+}
+
+template <int32_t byteDepth, typename Body>
+[[gnu::always_inline]] inline bool withChannels(int32_t numChannels, int32_t numChannelsOut, int32_t jumpAmount,
+                                                Body& body) {
+	if (numChannels == 1) {
+		if (numChannelsOut != 1) {
+			return false; // never currently happens, mono always read as mono and later panned
+		}
+		withDirection<byteDepth, 1, 1>(jumpAmount, body);
+	}
+	else if (numChannelsOut == 1) {
+		withDirection<byteDepth, 2, 1>(jumpAmount, body);
+	}
+	else {
+		withDirection<byteDepth, 2, 2>(jumpAmount, body);
+	}
+	return true;
+}
+
+/// Calls body with the Format that matches. Returns false and does nothing if there's no fast version (currently never)
+/// This produces the correct case for all combinations of depths, layouts, and directions without runtime switching
+template <typename Body>
+[[gnu::always_inline]] inline bool withFormat(int32_t byteDepth, int32_t numChannels, int32_t numChannelsOut,
+                                              int32_t jumpAmount, Body body) {
+	switch (byteDepth) {
+	case 2:
+		return withChannels<2>(numChannels, numChannelsOut, jumpAmount, body);
+	case 3:
+		return withChannels<3>(numChannels, numChannelsOut, jumpAmount, body);
+	case 4:
+		return withChannels<4>(numChannels, numChannelsOut, jumpAmount, body);
+	default:
+		return false;
+	}
+}
+} // namespace
+
 constexpr static size_t numBitsInTableSize = 8;
 constexpr static size_t rshiftAmount = ((24 + kInterpolationMaxNumSamplesMagnitude) - 16 - numBitsInTableSize + 1);
+
+/// The usual case for sinc interpolation. Returns false, having done nothing, if it's not that.
+[[gnu::noinline]] bool SampleLowLevelReader::readSamplesSinc(int32_t** oscBufferPos, int32_t numSamples,
+                                                             int32_t byteDepth, int32_t jumpAmount, int32_t numChannels,
+                                                             int32_t numChannelsAfterCondensing, int32_t phaseIncrement,
+                                                             int32_t* amplitude, int32_t amplitudeIncrement,
+                                                             char** cacheWritePos, bool* doneAnySamplesYet,
+                                                             int32_t whichKernel) {
+	if (clusters[0] == nullptr || static_cast<uint32_t>(phaseIncrement) >= (kInterpolationMaxNumSamples << 24)) {
+		return false;
+	}
+	bool jumpFirst = *doneAnySamplesYet;
+	sample_reading::ResampleState state{currentPlayPos, oscPos};
+	bool done = withFormat(
+	    byteDepth, numChannels, numChannelsAfterCondensing, jumpAmount,
+	    [&](auto format) __attribute__((always_inline)) {
+		    while (numSamples > 0) {
+			    alignas(16) int32_t results[(kMaxFramesInterpolatedAtOnce + 3) * format.channels];
+			    int32_t frames = sample_reading::readSinc<format.byteDepth, format.channels, format.reversed>(
+			        state, interpolator_, results, std::min(numSamples, kMaxFramesInterpolatedAtOnce), phaseIncrement,
+			        jumpFirst, whichKernel);
+			    if (cacheWritePos != nullptr) {
+				    *cacheWritePos = sample_reading::writeToCache(*cacheWritePos, results, frames * format.channels);
+			    }
+			    sample_reading::addResults<format.channels, format.channelsOut>(results, *oscBufferPos, frames,
+			                                                                    *amplitude, amplitudeIncrement);
+			    *amplitude += amplitudeIncrement * frames;
+			    *oscBufferPos += frames * format.channelsOut;
+			    numSamples -= frames;
+			    jumpFirst = true;
+		    }
+	    });
+	if (done) {
+		currentPlayPos = state.pos;
+		oscPos = state.phase;
+		*doneAnySamplesYet = true;
+	}
+	return done;
+}
 
 // This stuff is in its own function here rather than in Voice because for some reason it's faster
 void SampleLowLevelReader::readSamplesResampled(int32_t** __restrict__ oscBufferPos, int32_t numSamplesTotal,
@@ -1044,6 +1145,14 @@ void SampleLowLevelReader::readSamplesResampled(int32_t** __restrict__ oscBuffer
 	char* __restrict__ cacheWritePosNow = cacheWritePos ? (char*)*cacheWritePos : nullptr;
 
 	int32_t const* const oscBufferEnd = oscBufferPosNow + numSamplesTotal * numChannelsAfterCondensing;
+
+	// The rest of this is for linear interpolation, while there's no Cluster to read, and rarer formats
+	if (interpolationBufferSize > 2
+	    && readSamplesSinc(oscBufferPos, numSamplesTotal, byteDepth, jumpAmount, numChannels,
+	                       numChannelsAfterCondensing, phaseIncrement, amplitude, amplitudeIncrement,
+	                       writingCache ? cacheWritePos : nullptr, doneAnySamplesYet, whichKernel)) {
+		return;
+	}
 
 	// Windowed sinc interpolation
 	if (interpolationBufferSize > 2) {
@@ -1219,6 +1328,17 @@ void SampleLowLevelReader::readSamplesNative(int32_t** __restrict__ bufferPos, i
                                              int32_t numChannelsAfterCondensing, int32_t* __restrict__ amplitude,
                                              int32_t amplitudeIncrement, TimeStretcher* timeStretcher,
                                              bool bufferingToTimeStretcher) {
+
+	bool done = withFormat(sample->byteDepth, numChannels, numChannelsAfterCondensing, jumpAmount, [&](auto format) {
+		currentPlayPos =
+		    sample_reading::readNative<format.byteDepth, format.channels, format.channelsOut, format.reversed>(
+		        currentPlayPos, *bufferPos, numSamplesTotal, *amplitude, amplitudeIncrement);
+	});
+	if (done) {
+		*amplitude += amplitudeIncrement * numSamplesTotal;
+		*bufferPos += numSamplesTotal * numChannelsAfterCondensing;
+		return;
+	}
 
 	char* __restrict__ currentPlayPosNow = currentPlayPos;
 	int32_t* __restrict__ bufferPosNow = *bufferPos;
