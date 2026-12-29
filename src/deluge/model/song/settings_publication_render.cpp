@@ -53,6 +53,8 @@ void take_staged_settings(const ::Song& song) noexcept {
 }
 
 void promote_incoming_settings(const ::Song& song) noexcept {
+	// With no incoming part (none could be built at the arm) or a declined take, the render plays the outgoing song's
+	// reverb until the incoming song's first pass publishes its part
 	static_cast<void>(take(song));
 }
 

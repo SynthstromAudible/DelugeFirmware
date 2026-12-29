@@ -157,6 +157,24 @@ describe song_settings_edit("SetSetting", $ {
 		}
 	});
 
+	it("reports the engine's reverb as the render plays it, not as its pass staged it", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		static_cast<void>(f.song->live.rows.publish(*f.song));
+		{
+			const deluge::memory::RenderBlock block;
+			f.song->live.rows.take(*f.song);
+		}
+		const std::string before = projected(*f.song, kSong, "reverb/pan");
+		deluge::edits::songSettingFor("reverb/pan", Value::make_integer(before == "7" ? 8 : 7));
+		static_cast<void>(f.song->live.rows.publish(*f.song));
+		expect(projected(*f.song, kSong, "reverb/pan")).to_equal(before);
+		{
+			const deluge::memory::RenderBlock block;
+			f.song->live.rows.take(*f.song);
+		}
+		expect(projected(*f.song, kSong, "reverb/pan")).to_equal(recorded(*f.song, kSong, "reverb/pan"));
+	});
+
 	it("saves the reverb model from the record", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::edits::songSettingFor("reverb/model", Value::make_integer(2));

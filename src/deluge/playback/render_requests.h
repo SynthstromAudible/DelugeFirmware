@@ -50,9 +50,9 @@ struct SwapTempo {
 /// the render preempted sees everything still naming @p outgoing, which stays alive until the interaction tier hands it
 /// to AudioEngine::retire(Song*) -- which applies the requests first.
 /// @param outgoing the song swapped out, or nullptr when there was none (it was already retired)
-/// @param tempo the tempo the swap kept playing, which the incoming song's record takes on the interaction side; none
-///        when the swap played the incoming song's own
-void songSwappedOut(Song* outgoing, std::optional<SwapTempo> tempo = std::nullopt);
+/// @param incoming the song the swap made current, whose record takes @p tempo on the interaction side
+/// @param tempo the tempo the swap kept playing; none when the swap played the incoming song's own
+void songSwappedOut(Song* outgoing, Song* incoming = nullptr, std::optional<SwapTempo> tempo = std::nullopt);
 
 /// @brief [render] or [interaction] A repeat of the armed launch has passed and more remain: show how many
 ///        (Session::showLaunchRepeatsRemaining()) -- at once on the interaction tier, by request on the render.

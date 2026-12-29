@@ -43,17 +43,11 @@ struct SettingsPart {
 	plugin::SyncType reverb_sidechain_sync_type{plugin::SyncType::Even};
 	/// The song it was built from: compared, never read.
 	const ::Song* song{nullptr};
-
-	/// @return Whether @p other holds the same version and the same derived values.
-	[[nodiscard]] bool same_as(const SettingsPart& other) const noexcept {
-		return settings.get() == other.settings.get() && input_tick_scale == other.input_tick_scale
-		       && sync_clip_id == other.sync_clip_id && reverb_sidechain_sync_type == other.reverb_sidechain_sync_type
-		       && song == other.song;
-	}
 };
 
-/// @brief [interaction] Holds a part of @p song for the pass's batch when it differs from the newest one held, else
-///        the published one. Out of memory, nothing is held: the next pass tries again.
+/// @brief [interaction] Holds a part of @p song for the pass's batch when the model differs from the newest one held,
+///        else the published one: compared in place, so a pass that changed nothing allocates nothing. Out of memory,
+///        nothing is held: the next pass tries again.
 void hold_settings(::Song& song) noexcept;
 
 /// @return [interaction] Whether a part of @p song waits for its pass's batch.

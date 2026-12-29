@@ -163,6 +163,7 @@
 #include "util/misc.h"
 #include "util/notify.h"
 #include "util/outcome.h"
+#include "util/render_model_writes.h"
 
 #include <cstring>
 #include <etl/string.h>
@@ -956,6 +957,17 @@ bool Song::areAllClipsInSectionPlaying(int32_t section) {
 	}
 
 	return true;
+}
+
+const deluge::project::SongSettings& Song::settings() const {
+	if (deluge::note_settings_record_read()) [[unlikely]] {
+		return deluge::model::played_settings_record(*this);
+	}
+	return *project.settings.get();
+}
+
+const deluge::project::SongSettings& Song::settings_as_played() const {
+	return deluge::memory::onRenderTier() ? deluge::model::played_settings_record(*this) : *project.settings.get();
 }
 
 uint32_t Song::getInputTickScale() {

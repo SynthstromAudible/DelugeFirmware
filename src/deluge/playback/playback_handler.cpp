@@ -1662,7 +1662,7 @@ void PlaybackHandler::doSongSwap(bool preservePlayPosition) {
 
 	// What the swap changes that only the interaction tier writes -- the knobs, MIDI follow's stored clips, the load's
 	// mode and animation: done at once on the interaction tier, asked for on the render (an armed launch).
-	deluge::playback::songSwappedOut(outgoing, kept);
+	deluge::playback::songSwappedOut(outgoing, currentSong, kept);
 }
 
 void PlaybackHandler::analogClockRisingEdge(uint32_t time) {

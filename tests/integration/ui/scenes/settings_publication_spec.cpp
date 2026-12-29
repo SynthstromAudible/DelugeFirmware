@@ -2,13 +2,23 @@
 /// @brief The song's settings reach the render as a part of the pass's batch, taken whole at the top of a block; a
 /// swap's incoming part is promoted at the swap.
 
+#include "definitions_cxx.hpp"
+#include "effects/reverb.h"
+#include "libdeluge/system.h"
 #include "memory/heaps.h"
 #include "model/clip/instrument_clip.h"
+#include "model/lane_owner.h"
+#include "model/model_stack.h"
 #include "model/note/row_publication.h"
+#include "model/project_bridge/lane_target.h"
 #include "model/song/settings_publication.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
+#include "modulation/automation/lane_ops.h"
+#include "modulation/params/lane_publication.h"
+#include "modulation/params/param.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/sound/sound_instrument.h"
 #include "project/edit_guard.h"
 #include "project/lane_write_scope.h"
 #include "project/song_settings.h"
@@ -161,8 +171,53 @@ describe settings_publication_spec_body("the song's settings as a part of the pa
 		expect(AudioEngine::played_reverb_pan()).to_equal(pan);
 	});
 
-	it("keeps the auto sidechain's rates when a part arrives", _ {
+	it("holds a knob change taken while the reverb's model changes until the change commits", _ {
 		Song& song = *fresh().song;
+		pass(song);
+		take(song);
+		const float old = AudioEngine::reverb.settings().room_size;
+		const float room = old == 0.25f ? 0.5f : 0.25f;
+		{
+			const AudioExcludedSection section;
+			AudioEngine::reverb.begin_change();
+		}
+		write(song, [room](deluge::project::SongSettings& s) { s.reverb.room_size = room; });
+		pass(song);
+		take(song);
+		expect(AudioEngine::reverb.settings().room_size).to_equal(old);
+		AudioEngine::reverb.prepare(AudioEngine::reverb.model());
+		{
+			const AudioExcludedSection section;
+			AudioEngine::reverb.commit();
+		}
+		{
+			const deluge::memory::RenderBlock block;
+			AudioEngine::playPendingReverbKnobs();
+		}
+		expect(AudioEngine::reverb.settings().room_size).to_equal(room);
+	});
+
+	it("keeps the auto sidechain's rates when a part arrives", _ {
+		spec::SongFixture& f = fresh();
+		Song& song = *f.song;
+		// The synth sends the most reverb, so on auto the sidechain takes its rates
+		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithTimelineCounter* clip_stack = setupModelStackWithTimelineCounter(memory, &song, f.clip);
+		static_cast<void>(f.instrument->setActiveClip(clip_stack, PgmChangeSend::NEVER));
+		ModelStackWithAutoParam* reverb_send =
+		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, &song, deluge::model::owner_of(*f.instrument), f.clip,
+		                                                   &f.clip->paramManager)
+		        ->getPatchedAutoParamFromId(deluge::modulation::params::GLOBAL_REVERB_AMOUNT);
+		deluge::automation::set_current_value_no_reversion(deluge::bridge::target_of(*reverb_send, std::nullopt),
+		                                                   std::numeric_limits<int32_t>::max());
+		deluge::modulation::publishDirtyLanes(true);
+		const int32_t sound_attack = static_cast<SoundInstrument*>(f.instrument)->renderEffects().sidechain.attack;
+		write(song, [sound_attack](deluge::project::SongSettings& s) {
+			s.reverb.sidechain_volume = 0;
+			s.reverb.sidechain_attack = sound_attack + 2000;
+		});
+		pass(song);
+		take(song);
 		write(song, [](deluge::project::SongSettings& s) { s.reverb.sidechain_volume = -1; });
 		pass(song);
 		take(song);
@@ -170,6 +225,7 @@ describe settings_publication_spec_body("the song's settings as a part of the pa
 		AudioEngine::updateReverbParams();
 		deluge::memory::noteRenderBlock(false);
 		const int32_t candidate_attack = AudioEngine::played_reverb_sidechain().attack;
+		expect(candidate_attack).to_equal(sound_attack);
 		write(song, [candidate_attack](deluge::project::SongSettings& s) { s.reverb.sidechain_attack = candidate_attack + 1000; });
 		pass(song);
 		take(song);

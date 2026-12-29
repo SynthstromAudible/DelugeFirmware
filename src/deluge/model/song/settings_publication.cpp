@@ -45,18 +45,26 @@ std::unique_ptr<SettingsPart> g_held;
 	return part;
 }
 
+/// @return [interaction] Whether @p part holds @p song's settings as the model has them now: compared in place, with
+///         nothing built.
+[[nodiscard]] bool holds_now(const SettingsPart& part, ::Song& song) {
+	const ::Clip* sync = song.getSyncScalingClip();
+	const std::optional<uint32_t> sync_id = sync != nullptr ? std::optional<uint32_t>{sync->id()} : std::nullopt;
+	return part.song == &song && part.settings.get() == song.project.settings.get()
+	       && part.input_tick_scale == song.getInputTickScale() && part.sync_clip_id == sync_id
+	       && part.reverb_sidechain_sync_type == AudioEngine::reverbSidechainSyncType;
+}
+
 } // namespace
 
 void hold_settings(::Song& song) noexcept {
+	// A part staged for this song with no batch to take it (a take that declined it) is staged again
+	const SettingsPart* newest = held_settings_for(song) ? g_held.get() : settings_slot().current();
+	if (newest != nullptr && holds_now(*newest, song)) {
+		return; // nothing changed: a pass builds nothing
+	}
 	try {
-		std::unique_ptr<SettingsPart> part = build(song);
-		// A part staged for this song with no batch to take it (a take that declined it) is staged again
-		const SettingsPart* newest =
-		    g_held != nullptr && g_held->song == &song ? g_held.get() : settings_slot().current();
-		if (newest != nullptr && newest->same_as(*part)) {
-			return;
-		}
-		g_held = std::move(part);
+		g_held = build(song);
 	} catch (...) {
 		// No room: the next pass builds it again
 	}

@@ -341,13 +341,22 @@ extern deluge::effects::Reverb reverb;
 void setReverbModel(deluge::effects::ReverbModel model);
 /// @brief [audio], or [interaction] with the render held off: plays @p settings' reverb from the next reverb block, as
 ///        the song's settings part has it (its knobs, pan, and the sidechain's; on auto, the sidechain's rates stay the
-///        candidate's), with the sidechain's @p sync_type. The model is setReverbModel()'s.
+///        candidate's), with the sidechain's @p sync_type. The model is setReverbModel()'s. While a model change is
+///        under way (its prepare reads the knobs last published), the knobs wait for its commit.
 void playReverbSettings(const deluge::project::ReverbSettings& settings, deluge::plugin::SyncType sync_type);
-#if defined(DELUGE_HOST)
-/// @return [task] The reverb pan the render plays.
+/// @brief [audio] Plays the reverb knobs a take held back while the reverb's model was changing, once the change has
+///        committed: the render's reverb block calls it.
+void playPendingReverbKnobs();
+/// @return [interaction] with the render held off, or [audio]: the reverb pan the render plays.
 int32_t played_reverb_pan() noexcept;
-/// @return [task] The reverb sidechain's settings the render plays.
+/// @return [interaction] with the render held off, or [audio]: the reverb sidechain's settings the render plays.
 deluge::effects::SidechainState played_reverb_sidechain() noexcept;
+/// @return [interaction] with the render held off, or [audio]: the reverb sidechain's volume word the render plays
+///         (below 0 on auto).
+int32_t played_reverb_sidechain_volume() noexcept;
+/// @return [interaction] with the render held off, or [audio]: the reverb sidechain's shape word the render plays.
+int32_t played_reverb_sidechain_shape() noexcept;
+#if defined(DELUGE_HOST)
 #endif
 /// The next tick of the clock every voice's envelope stamps are taken from.
 extern uint32_t nextVoiceState;

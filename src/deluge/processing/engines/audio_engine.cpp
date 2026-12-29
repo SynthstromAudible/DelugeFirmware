@@ -497,6 +497,8 @@ deluge::effects::SidechainState reverbSidechainSettings = deluge::modulation::de
 int32_t reverbSidechainVolume;
 int32_t reverbSidechainShape;
 int32_t reverbPan = 0;
+// [audio] Knobs a take played while the reverb's model was changing, for the first reverb block after its commit.
+std::optional<deluge::effects::Reverb::Settings> pendingReverbKnobs;
 } // namespace
 
 deluge::plugin::SyncType reverbSidechainSyncType = deluge::modulation::default_sidechain_state().sync_type;
@@ -1511,6 +1513,7 @@ void renderReverb(size_t numSamples) {
 	std::span renderingBuffer{renderingMemory.data(), numSamples};
 	std::span reverbBuffer{reverbMemory.data(), numSamples};
 
+	playPendingReverbKnobs();
 	if (currentSong && mustUpdateReverbParamsBeforeNextRender.exchange(false, std::memory_order_acq_rel)) {
 		updateReverbParams();
 	}
@@ -2159,8 +2162,16 @@ void playReverbSettings(const deluge::project::ReverbSettings& settings, deluge:
 	                                              .width = settings.width,
 	                                              .hpf = settings.hpf,
 	                                              .lpf = settings.lpf};
-	if (knobs != reverb.settings()) {
-		reverb.publish(knobs); // the render's own: it configures from them at its next reverb block
+	if (reverb.changing()) {
+		// The changing tier's prepare configures from the knobs last published, with the render live: they stay as
+		// they are until its commit, and the render's reverb block plays these then (playPendingReverbKnobs)
+		pendingReverbKnobs = knobs != reverb.settings() ? std::optional{knobs} : std::nullopt;
+	}
+	else {
+		pendingReverbKnobs.reset();
+		if (knobs != reverb.settings()) {
+			reverb.publish(knobs); // the render's own: it configures from them at its next reverb block
+		}
 	}
 	reverbPan = settings.pan;
 	reverbSidechainVolume = settings.sidechain_volume;
@@ -2175,7 +2186,13 @@ void playReverbSettings(const deluge::project::ReverbSettings& settings, deluge:
 	mustUpdateReverbParamsBeforeNextRender.store(true, std::memory_order_release);
 }
 
-#if defined(DELUGE_HOST)
+void playPendingReverbKnobs() {
+	if (pendingReverbKnobs.has_value() && !reverb.changing()) {
+		reverb.publish(*pendingReverbKnobs);
+		pendingReverbKnobs.reset();
+	}
+}
+
 int32_t played_reverb_pan() noexcept {
 	return reverbPan;
 }
@@ -2183,7 +2200,14 @@ int32_t played_reverb_pan() noexcept {
 deluge::effects::SidechainState played_reverb_sidechain() noexcept {
 	return reverbSidechainSettings;
 }
-#endif
+
+int32_t played_reverb_sidechain_volume() noexcept {
+	return reverbSidechainVolume;
+}
+
+int32_t played_reverb_sidechain_shape() noexcept {
+	return reverbSidechainShape;
+}
 
 VoiceSample* solicitVoiceSample() {
 	try {

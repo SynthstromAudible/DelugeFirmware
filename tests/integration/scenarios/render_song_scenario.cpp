@@ -597,13 +597,13 @@ void readReverbSwitches() {
 	}
 }
 
-/// Apply @p switched to the current song's reverb as its menu does, at render block @p block.
 /// @brief The render plays @p knobs from its next block, as the take of the write's settings part makes it play them.
 void play_knobs(const deluge::project::ReverbSettings& knobs) {
 	AudioExcludedSection section;
 	AudioEngine::playReverbSettings(knobs, AudioEngine::reverbSidechainSyncType);
 }
 
+/// Apply @p switched to the current song's reverb as its menu does, at render block @p block.
 void switchReverb(uint64_t block, const ReverbSwitch& switched) {
 	// The record written as the menu's SetSetting writes it; the engine takes it below, as the menu's projection does
 	const deluge::project::RecordWriter<deluge::project::SongSettings> settings = currentSong->project.settings.write();

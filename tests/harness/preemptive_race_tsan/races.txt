@@ -98,7 +98,8 @@ open	src/deluge/processing/engines/audio_engine.cpp	^AudioEngine::setDireness\(\
 #     Sound::renderingVoicesInStereo, deluge::model::hostFxInputs, inputRoutine, deluge::recording::beginOutputRecording, PlaybackHandler::doSongSwap,
 #     deluge::sample::advance_peak_scan, AudioEngine::setDireness
 #   Reverb: none open (P5-5 plan W5: the render's working copies are set only at the take of the song's settings part,
-#     and the rescan request is an atomic the render exchanges; the model reaches the render through
+#     and knobs it takes while a model change is under way wait for its commit; the rescan request is an atomic the
+#     render exchanges; the model reaches the render through
 #     begin_change/commit inside AudioExcludedSections, and a song swap at a launch rebuilds it on the audio tier.)
 #   The current song (currentSong, songLoader): renderAudio, deleteOldSongBeforeLoadingNew, SongLoader::isLoadingSong; playbackHandler: setupPlayback, setupPlaybackUsingInternalClock;
 #     Output::setActiveClip
