@@ -15,62 +15,144 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 #include "dsp/filter/svf.h"
+#include "dsp/filter/ladder_components.h"
 
 namespace deluge::dsp::filter {
-// Performance notes for doFilter()/doFilterStereo(). Same approach as LpLadderFilter, see the notes in lpladder.cpp.
+// How the filter runs
 //
-// Design: the per-sample loops are doFilterT()/doFilterStereoT(), templated on band_mode (whether the band output is
-// mixed in), picked once per buffer here. They work on local copies of the coefficients and the filter state, written
-// back once per buffer. Stores through the q31_t* sample buffer could otherwise alias the q31_t members, so GCC
-// reloaded all of them and stored the state back on every sample.
-//
-// The gain is smaller than for the ladders: the two tanh table lookups and 7 multiplies per sample are most of the
-// cost, and they're the algorithm, so can't go without changing the sound.
-//
-// Alternatives considered:
-//  - Skipping the c_high multiply-accumulate when morph is 0 (c_high == 0 adds exactly 0 with smmlar). Bit-exact, but
-//    one instruction per sample for another set of variants; not done.
-//  - One tanh per sample instead of two. Changes the sound; not done.
-[[gnu::hot]] void SVFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
-	if (band_mode) {
-		doFilterT<true>(startSample, endSample, sampleIncrement);
+// A sample is two of these steps, with u the scaled input, k the cutoff and q the damping:
+//   low += k * band,  high = u - low - q * band,  band = tanh(band + k * high)
+// Straight down, each step's tanh waits for the band to get through low and high first. When the output has no high in
+// it, that's put into the band's sum, which then only waits for one multiply:
+//   band = tanh((1 - k * k - k * q) * band + k * (u - low)), with the low from before
+// With the high in the output that would take more multiplies than it saves waiting, so that goes straight down.
+struct SVFilter::Coeffs {
+	// The band's kept as the tanh table gives it, 32 times too loud, and the sum that goes into the tanh at half
+	static constexpr float kBand = 0x1p32f / 32;
+	static constexpr float kSum = 0x1p32f / 2;
+	// The output's added up at an eighth. It's 1.5 times the average of two steps, to match the ladders
+	static constexpr float kOut = 0x1p32f / 8 * 1.5f;
+
+	q31_t input;
+	q31_t lowFromBand;
+	q31_t highFromBand;
+	q31_t sumFromHigh; // Or from what high is without the band
+	q31_t sumFromBand; // Including by way of low and high
+	q31_t outFromLow;
+	q31_t outFromBand;
+	q31_t outFromHigh;
+
+	explicit Coeffs(const SVFilter& f) {
+		const float k = static_cast<float>(f.fc) * 0x1p-31f;
+		const float damping = static_cast<float>(f.q) * 0x1p-31f;
+		input = f.in;
+		lowFromBand = toFixed(k, kBand);
+		highFromBand = toFixed(-damping, kBand);
+		sumFromHigh = toFixed(k, kSum);
+		sumFromBand = toFixed(1.f - k * (k + damping), kBand / 2);
+		outFromLow = toFixed(static_cast<float>(f.c_low) * 0x1p-31f, kOut);
+		outFromBand = toFixed(static_cast<float>(f.c_band) * 0x1p-31f, kOut);
+		outFromHigh = toFixed(static_cast<float>(f.c_high) * 0x1p-31f, kOut);
 	}
-	else {
-		doFilterT<false>(startSample, endSample, sampleIncrement);
+};
+
+/// One channel
+template <SVFilter::Output kOutput>
+struct SVFilter::Channel {
+	static constexpr bool kHasHigh = kOutput != Output::LOW && kOutput != Output::LOW_AND_BAND;
+	q31_t low;
+	q31_t band;
+
+	[[gnu::always_inline]] q31_t run(q31_t input, const Coeffs& c) {
+		const q31_t u = multiply_32x32_rshift32(input, c.input);
+		q31_t high = 0;
+		q31_t sum;
+		auto step = [&]() [[gnu::always_inline]] {
+			const q31_t lowBefore = low;
+			low = multiply_accumulate_32x32_rshift32_rounded(low, band, c.lowFromBand);
+			if constexpr (kHasHigh) {
+				high = multiply_accumulate_32x32_rshift32_rounded(u - low, band, c.highFromBand);
+				sum = multiply_accumulate_32x32_rshift32_rounded(band >> 6, high, c.sumFromHigh);
+			}
+			else {
+				sum = multiply_32x32_rshift32_rounded(u - lowBefore, c.sumFromHigh);
+				sum = multiply_accumulate_32x32_rshift32_rounded(sum, band, c.sumFromBand);
+			}
+			band = tanhShifted<3 + 1>(sum);
+		};
+		step();
+		const q31_t firstLow = low;
+		const q31_t firstHigh = high;
+		const q31_t firstBand = band;
+		step();
+
+		q31_t out;
+		if constexpr (kHasHigh) {
+			out = multiply_32x32_rshift32_rounded(firstHigh + high, c.outFromHigh);
+		}
+		else {
+			out = multiply_32x32_rshift32_rounded(firstLow + low, c.outFromLow);
+		}
+		if constexpr (kOutput == Output::LOW_AND_HIGH) {
+			out = multiply_accumulate_32x32_rshift32_rounded(out, firstLow + low, c.outFromLow);
+		}
+		if constexpr (kOutput == Output::LOW_AND_BAND || kOutput == Output::HIGH_AND_BAND) {
+			// The second band goes out as it was before its tanh
+			out = multiply_accumulate_32x32_rshift32_rounded(out, (firstBand >> 5) + (sum << 1), c.outFromBand);
+		}
+		return out << 3;
+	}
+};
+
+[[gnu::hot]] void SVFilter::doFilter(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
+	const Coeffs c{*this};
+	switch (output()) {
+	case Output::LOW:
+		return render<Output::LOW, false>(startSample, endSample, sampleIncrement, c);
+	case Output::HIGH:
+		return render<Output::HIGH, false>(startSample, endSample, sampleIncrement, c);
+	case Output::LOW_AND_HIGH:
+		return render<Output::LOW_AND_HIGH, false>(startSample, endSample, sampleIncrement, c);
+	case Output::LOW_AND_BAND:
+		return render<Output::LOW_AND_BAND, false>(startSample, endSample, sampleIncrement, c);
+	case Output::HIGH_AND_BAND:
+		return render<Output::HIGH_AND_BAND, false>(startSample, endSample, sampleIncrement, c);
 	}
 }
 [[gnu::hot]] void SVFilter::doFilterStereo(q31_t* startSample, q31_t* endSample) {
-	if (band_mode) {
-		doFilterStereoT<true>(startSample, endSample);
+	const Coeffs c{*this};
+	switch (output()) {
+	case Output::LOW:
+		return render<Output::LOW, true>(startSample, endSample, 2, c);
+	case Output::HIGH:
+		return render<Output::HIGH, true>(startSample, endSample, 2, c);
+	case Output::LOW_AND_HIGH:
+		return render<Output::LOW_AND_HIGH, true>(startSample, endSample, 2, c);
+	case Output::LOW_AND_BAND:
+		return render<Output::LOW_AND_BAND, true>(startSample, endSample, 2, c);
+	case Output::HIGH_AND_BAND:
+		return render<Output::HIGH_AND_BAND, true>(startSample, endSample, 2, c);
+	}
+}
+
+template <SVFilter::Output kOutput, bool kStereo>
+void SVFilter::render(q31_t* sample, q31_t* end, int32_t increment, const Coeffs& coeffs) {
+	const Coeffs c = coeffs; // A copy, as storing a sample could otherwise be changing it
+	Channel<kOutput> left{l.low, l.band};
+	if constexpr (kStereo) {
+		Channel<kOutput> right{r.low, r.band};
+		for (; sample < end; sample += 2) {
+			sample[0] = left.run(sample[0], c);
+			sample[1] = right.run(sample[1], c);
+		}
+		r = {right.low, right.band};
 	}
 	else {
-		doFilterStereoT<false>(startSample, endSample);
+		for (; sample < end; sample += increment) {
+			*sample = left.run(*sample, c);
+		}
 	}
-}
-template <bool kBand>
-[[gnu::hot]] void SVFilter::doFilterT(q31_t* startSample, q31_t* endSample, int32_t sampleIncrement) {
-	const Coeffs c = getCoeffs();
-	SVFState s = l;
-	q31_t* currentSample = startSample;
-	do {
-		*currentSample = doSVF<kBand>(*currentSample, s, c);
-		currentSample += sampleIncrement;
-	} while (currentSample < endSample);
-	l = s;
-}
-template <bool kBand>
-[[gnu::hot]] void SVFilter::doFilterStereoT(q31_t* startSample, q31_t* endSample) {
-	const Coeffs c = getCoeffs();
-	SVFState sl = l;
-	SVFState sr = r;
-	q31_t* currentSample = startSample;
-	do {
-		currentSample[0] = doSVF<kBand>(currentSample[0], sl, c);
-		currentSample[1] = doSVF<kBand>(currentSample[1], sr, c);
-		currentSample += 2;
-	} while (currentSample < endSample);
-	l = sl;
-	r = sr;
+	l = {left.low, left.band};
 }
 
 q31_t SVFilter::setConfig(q31_t freq, q31_t res, FilterMode lpfMode, q31_t lpfMorph, q31_t filterGain) {
@@ -114,56 +196,4 @@ q31_t SVFilter::setConfig(q31_t freq, q31_t res, FilterMode lpfMode, q31_t lpfMo
 	return filterGain;
 }
 
-template <bool kBand>
-[[gnu::always_inline]] inline q31_t SVFilter::doSVF(int32_t input, SVFState& state, const Coeffs& c) {
-	q31_t high = 0;
-	q31_t notch = 0;
-	q31_t lowi;
-	q31_t highi;
-	q31_t bandi;
-	q31_t low = state.low;
-	q31_t band = state.band;
-
-	input = multiply_32x32_rshift32(c.in, input);
-
-	low = low + 2 * multiply_32x32_rshift32(band, c.fc);
-	high = input - low;
-	high = high - 2 * multiply_32x32_rshift32(band, c.q);
-	band = 2 * multiply_32x32_rshift32(high, c.fc) + band;
-	// notch = high + low;
-
-	// saturate band feedback
-	band = getTanHUnknown(band, 3);
-
-	lowi = low;
-	highi = high;
-	bandi = band;
-	// double sample to increase the cutoff frequency
-	low = low + 2 * multiply_32x32_rshift32(band, c.fc);
-	high = input - low;
-	high = high - 2 * multiply_32x32_rshift32(band, c.q);
-	band = 2 * multiply_32x32_rshift32(high, c.fc) + band;
-
-	// notch = high + low;
-	lowi = lowi + low;
-	highi = highi + high;
-	bandi = bandi + band;
-
-	q31_t result = multiply_32x32_rshift32_rounded(lowi, c.c_low);
-	result = multiply_accumulate_32x32_rshift32_rounded(result, highi, c.c_high);
-	if constexpr (kBand) {
-		result = multiply_accumulate_32x32_rshift32_rounded(result, bandi, c.c_band);
-	}
-
-	// saturate band feedback
-	band = getTanHUnknown(band, 3);
-	// compensate for division by two on each multiply
-	// then multiply by 1.5 to match ladders
-	result = 3 * result;
-
-	state.low = low;
-	state.band = band;
-
-	return result;
-}
 } // namespace deluge::dsp::filter
