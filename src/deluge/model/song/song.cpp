@@ -1085,6 +1085,7 @@ void Song::writeSettings(const deluge::project::SongSettings& after) {
 	if (after == settings()) {
 		return;
 	}
+	deluge::playback::noteInteractionOwnedWrite(deluge::playback::InteractionOwned::SongSettingsRecord);
 	const deluge::project::Shared<deluge::project::SongSettings> before = project.settings.version();
 	*project.settings.write() = after;
 	deluge::bridge::project_song_settings(*this, *before);

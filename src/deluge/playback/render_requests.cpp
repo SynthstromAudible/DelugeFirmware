@@ -29,6 +29,9 @@
 #include "model/song/song.h"
 #include "modulation/params/lane_publication.h"
 #include "playback/mode/session.h"
+#include "playback/playback_handler.h"
+#include "project/lane_write_scope.h"
+#include "project/song_settings.h"
 #include "storage/load/instrument_load.h"
 #include "storage/load/song_loader.h"
 #include "util/notify.h"
@@ -57,6 +60,8 @@ struct RenderRequest {
 	/// MIDI_TRANSPOSE: whether it was a note-on, and the note (`song` is the song it was received for).
 	bool on = false;
 	int32_t note = 0;
+	/// SONG_SWAPPED_OUT made on the interaction tier: the tempo the swap kept. Posted, it travels in g_pendingSwap.
+	std::optional<SwapTempo> tempo;
 };
 
 /// [render] -> [interaction] The render's requests, in order. A song swap posts one, and an armed launch one per repeat
@@ -77,6 +82,8 @@ std::atomic<bool> g_requestsOverflowed{false};
 struct PendingSwap {
 	/// Written by the render before `pending` is set, read by the interaction tier after it is taken.
 	Song* outgoing = nullptr;
+	/// The tempo the swap kept, written and read as `outgoing` is.
+	std::optional<SwapTempo> tempo;
 	std::atomic<bool> pending{false};
 };
 PendingSwap g_pendingSwap;
@@ -109,7 +116,18 @@ bool anyAuditioning(Song* song) {
 #endif
 
 /// [interaction] The interaction tier's side of a song swap. currentSong is already the incoming song.
-void songSwapInteractionSide(Song* outgoing, bool posted) {
+void songSwapInteractionSide(Song* outgoing, bool posted, std::optional<SwapTempo> tempo) {
+	// The incoming song's record takes the tempo the swap kept, as its load would: no history holds it. The clock
+	// already plays it, so the clock follows nothing new.
+	if (tempo.has_value() && currentSong != nullptr) {
+		const deluge::project::DefaultWriteScope scope{deluge::project::LaneWrite::Load};
+		deluge::project::SongSettings after = currentSong->settings();
+		after.clock_scale = tempo->clock_scale;
+		after.samples_per_timer_tick_big = tempo->samples_per_timer_tick_big;
+		currentSong->writeSettings(after);
+	}
+	// The clock's match, published on the incoming song's model for what shows
+	playbackHandler.publish_match();
 	// Auditioning is the interaction tier's: input and MIDI handlers start and end it. The outgoing song is alive until
 	// its retire, which applies the requests first.
 	if (outgoing != nullptr) {
@@ -146,7 +164,7 @@ void songSwapInteractionSide(Song* outgoing, bool posted) {
 /// [interaction] Do the interaction side of the render's swap, if one is waiting.
 void applyPendingSwap() {
 	if (g_pendingSwap.pending.exchange(false, std::memory_order_acquire)) {
-		songSwapInteractionSide(g_pendingSwap.outgoing, true);
+		songSwapInteractionSide(g_pendingSwap.outgoing, true, g_pendingSwap.tempo);
 	}
 }
 
@@ -158,7 +176,7 @@ void applyRequest(RenderRequest const& request) {
 			applyPendingSwap();
 		}
 		else {
-			songSwapInteractionSide(request.song, false);
+			songSwapInteractionSide(request.song, false, request.tempo);
 		}
 		break;
 	case RenderRequest::Kind::LAUNCH_REPEAT_COUNTED:
@@ -181,8 +199,10 @@ void postRequest(RenderRequest request) {
 	request.posted = true;
 	if (request.kind == RenderRequest::Kind::SONG_SWAPPED_OUT) {
 		g_pendingSwap.outgoing = request.song;
+		g_pendingSwap.tempo = request.tempo;
 		g_pendingSwap.pending.store(true, std::memory_order_release);
 		request.song = nullptr;
+		request.tempo = std::nullopt;
 #if defined(DELUGE_HOST)
 		floodIfAsked();
 #endif
@@ -218,8 +238,8 @@ void request(RenderRequest const& request) {
 }
 } // namespace
 
-void songSwappedOut(Song* outgoing) {
-	request({.kind = RenderRequest::Kind::SONG_SWAPPED_OUT, .song = outgoing});
+void songSwappedOut(Song* outgoing, std::optional<SwapTempo> tempo) {
+	request({.kind = RenderRequest::Kind::SONG_SWAPPED_OUT, .song = outgoing, .tempo = tempo});
 }
 
 void launchRepeatCounted() {

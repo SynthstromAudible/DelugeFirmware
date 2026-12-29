@@ -33,6 +33,13 @@ class Output;
 /// same entry points do the work at once, so an immediate and an armed song swap run one code path.
 namespace deluge::playback {
 
+/// @brief The tempo a song swap kept playing (an external clock's, or one the swap was asked to keep), composed for the
+///        incoming song's clock scale: the incoming song's record takes it on the swap's interaction side.
+struct SwapTempo {
+	uint64_t samples_per_timer_tick_big;
+	int32_t clock_scale;
+};
+
 /// @brief [render] or [interaction] A song swap has taken @p outgoing out of play and made its successor current: do
 ///        the interaction tier's side of the swap.
 ///
@@ -43,7 +50,9 @@ namespace deluge::playback {
 /// the render preempted sees everything still naming @p outgoing, which stays alive until the interaction tier hands it
 /// to AudioEngine::retire(Song*) -- which applies the requests first.
 /// @param outgoing the song swapped out, or nullptr when there was none (it was already retired)
-void songSwappedOut(Song* outgoing);
+/// @param tempo the tempo the swap kept playing, which the incoming song's record takes on the interaction side; none
+///        when the swap played the incoming song's own
+void songSwappedOut(Song* outgoing, std::optional<SwapTempo> tempo = std::nullopt);
 
 /// @brief [render] or [interaction] A repeat of the armed launch has passed and more remain: show how many
 ///        (Session::showLaunchRepeatsRemaining()) -- at once on the interaction tier, by request on the render.
@@ -73,6 +82,8 @@ enum class InteractionOwned : uint8_t {
 	SongArm,                ///< SongLoader::arm_state()
 	LoadSongFlag,           ///< SongLoader::deletedPartsOfOldSong
 	Auditioning,            ///< Song::stopAllAuditioning()
+	SongSettingsRecord,     ///< Song::writeSettings(): the song's settings record
+	ClockMatch,             ///< deluge::project::Song::clock_match, the clock's match published on the model
 	kCount,
 };
 
