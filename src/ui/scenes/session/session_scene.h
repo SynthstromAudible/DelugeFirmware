@@ -17,6 +17,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_launch.h"
@@ -145,7 +146,11 @@ public:
 		return held;
 	}
 	[[nodiscard]] RootFacts root_facts() const override;
+	/// @return The song's VU meter, which takes the sidebar while it shows; none without ports.
+	[[nodiscard]] bind::VuMeter* vu_port() const { return ports_ != nullptr ? ports_->vu_meter : nullptr; }
 	void root_focus_regained() override;
+	/// @brief The session view's graphics routine: the host's half, then the VU meter sampled and the sidebar drawn
+	///        again when it shows, goes or moves a pad.
 	void root_frame() override;
 	/// @brief The resting screen draws the tempo and the root note and scale as they stand.
 	[[nodiscard]] bool draws_song_readout(shell::SongReadout /*what*/) const override { return true; }
@@ -153,6 +158,9 @@ public:
 	[[nodiscard]] bool claims_live_pad(uint8_t x, uint8_t y) const override;
 	void render_oled(shell::SurfaceRole role, widgets::oled::OledFrame& frame) override;
 	void render_grid(widgets::grid::GridFrame& frame) override;
+	/// @brief The VU meter over the sidebar while it shows (`SessionView::renderSidebar`); a sidebar drawn without it
+	///        forgets its rows, so its next showing draws it whatever the level.
+	void render_vu_meter(widgets::grid::GridFrame& frame);
 	void leds(widgets::core::LedFrame& frame) override;
 	shell::Result handle(const shell::UiEvent& event, const shell::UiContext& ctx) override;
 	bool on_enter(const shell::SceneId& id) override;
@@ -386,6 +394,7 @@ private:
 	bool pulse_forward_ = false;
 	uint32_t pulse_due_ms_ = 0;
 	std::array<uint8_t, kRows> flashed_ticks_ = {255, 255, 255, 255, 255, 255, 255, 255}; ///< the playhead's latch
+	std::optional<std::pair<int32_t, int32_t>> vu_rows_; ///< the VU meter's rows last drawn; none while it is not
 	/// @}
 	/// @name MIDI learn and the macros
 	/// @{

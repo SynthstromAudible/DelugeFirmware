@@ -181,8 +181,8 @@ public:
 	/// @brief The tick squares the last frame chose, which the pads show until the next: none until one has, and none
 	///        again once playback stops.
 	[[nodiscard]] const std::array<widgets::grid::TickSquare, kRows>& shown_ticks() const { return shown_ticks_; }
-	/// @brief Each frame while the scene's view is shown: the sidebar drawn again when the knobs' mode buttons have
-	///        shown or hidden the VU meter, which they do outside the scene's input.
+	/// @brief Each frame while the scene's view is shown: the VU meter sampled, and the sidebar drawn again when it
+	///        shows, goes or moves a pad (the knobs' mode buttons show and hide it outside the scene's input).
 	void follow_vu_meter();
 	/// @brief Playback has stopped: a followed arrangement's screen goes back to where its playback began, or to the
 	///        cursor's screen there when that lies further than the near bound from it; sliding only while the view
@@ -458,7 +458,7 @@ private:
 	bool entering_ = false;
 	bool blink_restart_ = false; ///< a hold began: the LEDs' shared blink restarts
 	bool hold_carries_ = false;  ///< the performance view leaves for this scene: a held track stays held
-	bool vu_shown_ = false;      ///< the sidebar last drawn as the VU meter
+	std::optional<std::pair<int32_t, int32_t>> vu_rows_; ///< the VU meter's rows last drawn; none while it is not
 	/// The tick squares the last frame chose (`frame_ticks`).
 	std::array<widgets::grid::TickSquare, kRows> shown_ticks_{};
 	services::PlaybackEdges edges_; ///< playback's start and stop, as `on_model_changed` last saw them

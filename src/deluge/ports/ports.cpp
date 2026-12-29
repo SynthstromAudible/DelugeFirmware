@@ -62,6 +62,7 @@
 #include "ports/velocity_edits.h"
 #include "ports/view_actions.h"
 #include "ports/view_leds.h"
+#include "ports/vu_meter.h"
 #include "ports/waveforms.h"
 
 #include "base/error.h"
@@ -170,6 +171,7 @@ const deluge::ui::scenes::bind::Ports& host_ports() {
 	    .record_arming = &deluge::ports::shared_record_arming(),
 	    .automation_leaves = &deluge::ports::automation_leaves(),
 	    .clip_rows = &deluge::ports::clip_row_facts(),
+	    .vu_meter = &deluge::ports::vu_meter(),
 	};
 	return ports;
 }

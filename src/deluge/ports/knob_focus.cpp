@@ -1,4 +1,5 @@
 #include "ports/knob_focus.h"
+#include "base/notify/dirty_set.h"
 #include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_follow.h"
@@ -22,10 +23,10 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
 #include "model/edits/param_address_for.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
+#include "ports/vu_meter.h"
 #include "project/clip_address.h"
 #include "project/fx_chain.h"
 #include "project/instrument_slot.h"
@@ -207,8 +208,9 @@ void focus_knobs_from(TimelineCounter* timeline, const deluge::model::LaneOwner&
 	deluge::ports::rewrite_view_leds();
 	// A VU meter still showing in a session, arranger or performance sidebar redraws: affect-entire turned off, or a
 	// clip selected.
-	if (deluge::gui::ui::root_knobs::vu_cache().rendered && !deluge::ports::view::root().clip_minder) {
-		rootNeedsRendering(0);
+	if (deluge::ports::vu_meter().drawn() && !deluge::ports::view::root().clip_minder) {
+		deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+		deluge::gui::ui::ShellRuntime::armTickSoon();
 	}
 	// The learned params' values may have changed: MIDI follow's CCs go again.
 	if (send_midi_feedback) {

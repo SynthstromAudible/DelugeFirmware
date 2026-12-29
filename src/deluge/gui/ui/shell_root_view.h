@@ -24,7 +24,6 @@
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
@@ -40,6 +39,7 @@
 #include "ports/clip_transition_running.h"
 #include "ports/root_answers.h"
 #include "ports/root_views.h"
+#include "ports/vu_meter.h"
 #include "project/clip_address.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/root_scene.h"
@@ -141,8 +141,8 @@ public:
 
 	void focusRegained() override {
 		releaseStaleButtons();
-		// The first render draws the VU meter afresh.
-		root_knobs::reset_vu_cache();
+		// The meter is not drawn until the view's next frame.
+		deluge::ports::vu_meter().reset();
 		rootScene().root_focus_regained();
 		ShellRuntime& rt = runtime_();
 		// The view showed whichever clip is current; undo comes back to it on another clip without opening it again.

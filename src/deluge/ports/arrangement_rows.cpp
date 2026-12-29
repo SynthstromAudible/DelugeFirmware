@@ -5,7 +5,6 @@
 
 #include "ports/arrangement_rows.h"
 #include "board_layout.hpp"
-#include "gui/ui/root_knobs.h"
 
 #include "definitions_cxx.hpp"
 #include "model/clip/clip.h"
@@ -207,8 +206,6 @@ public:
 	[[nodiscard]] bool any_soloing() const override {
 		return currentSong != nullptr && currentSong->getAnyOutputsSoloingInArrangement();
 	}
-
-	[[nodiscard]] bool vu_meter() const override { return deluge::gui::ui::root_knobs::vu_meter_shows(); }
 
 	[[nodiscard]] bind::PadColour muted_tick_colour() const override {
 		const deluge::ui::gfx::Color c =

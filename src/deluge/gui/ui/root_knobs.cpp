@@ -16,7 +16,6 @@
  */
 
 #include "gui/ui/root_knobs.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "ports/knob_focus.h"
@@ -24,10 +23,12 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "ports/view.h"
+#include "ports/vu_meter.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "ui/controls/board.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
@@ -36,18 +37,15 @@
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "ports/automation_view.h"
 #include "ports/host_ports.h"
 #include "ports/performance_root.h"
-#include "processing/engines/audio_engine.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/mod_target.h"
 #include "ui/shell/gesture.h"
-#include "ui/widgets/grid/columns.h"
 #include "util/functions.h"
 #include "util/notify.h"
 
@@ -98,8 +96,9 @@ public:
 	void mode_changed() override { refresh_indicators(); }
 	/// @brief Only the sidebar, and only while the VU meter is drawn there (`View::modButtonAction`).
 	void vu_sidebar_changed() override {
-		if (vu_rendered()) {
-			rootNeedsRendering(0);
+		if (deluge::ports::vu_meter().drawn()) {
+			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
+			ShellRuntime::armTickSoon();
 		}
 	}
 	/// @brief The main pads of a timeline view (main's `View::modEncoderAction_existentParam`,
@@ -246,77 +245,8 @@ std::optional<deluge::project::ParamAddress> knob_address(int32_t knob) {
 	return address;
 }
 
-VuCache& vu_cache() {
-	static VuCache cache;
-	return cache;
-}
-
-void reset_vu_cache() {
-	VuCache& cache = vu_cache();
-	cache.rendered = false;
-	cache.max_y_left = 255;
-	cache.max_y_right = 255;
-}
-
 bool indicator_blinking() {
 	return sharedModKnobs().indicator_blinking(0) || sharedModKnobs().indicator_blinking(1);
-}
-
-bool vu_meter_shows() {
-	return deluge::ports::knob_focus().vu_meter
-	       && (deluge::ports::knob_mode() == 0 || (deluge::ports::knobs_on_clip_context() && vu_cache().rendered));
-}
-
-bool vu_rendered() {
-	return vu_cache().rendered;
-}
-
-bool update_vu_meter_shown() {
-	VuCache& cache = vu_cache();
-	cache.rendered = vu_meter_shows();
-	if (cache.rendered) {
-		// Not drawn into the image a legacy render sends: that render draws it afresh.
-		cache.max_y_left = -1;
-		cache.max_y_right = -1;
-	}
-	return cache.rendered;
-}
-
-bool render_vu_meter(Color image[][kDisplayWidth + kSideBarWidth]) {
-	VuCache& cache = vu_cache();
-	if (!vu_meter_shows()) {
-		cache.rendered = false;
-		return false;
-	}
-	PadLEDs::renderingLock = true;
-	const int32_t left = deluge::ui::widgets::grid::vu_max_row(AudioEngine::approxRMSLevel.l);
-	const int32_t right = deluge::ui::widgets::grid::vu_max_row(AudioEngine::approxRMSLevel.r);
-	if (!cache.rendered || left != cache.max_y_left || right != cache.max_y_right) {
-		cache.max_y_left = left;
-		cache.max_y_right = right;
-		for (int32_t y = 0; y < kDisplayHeight; y++) {
-			Color* const row = &image[y][kDisplayWidth];
-			std::fill(row, row + kSideBarWidth, deluge::ui::gfx::colors::black);
-			// The left meter in the first sidebar column, the right in the second; a silent one lights nothing.
-			if (left != deluge::ui::widgets::grid::kVuSilent && y <= left) {
-				row[0] = deluge::ui::widgets::grid::vu_row_colour(y);
-			}
-			if (right != deluge::ui::widgets::grid::kVuSilent && y <= right) {
-				row[1] = deluge::ui::widgets::grid::vu_row_colour(y);
-			}
-		}
-		cache.rendered = true;
-		cache.image_changed = true;
-	}
-	PadLEDs::renderingLock = false;
-	return true;
-}
-
-void send_vu_meter_if_changed() {
-	if (render_vu_meter(PadLEDs::image) && vu_cache().image_changed) {
-		vu_cache().image_changed = false;
-		PadLEDs::sendOutSidebarColours();
-	}
 }
 
 } // namespace deluge::gui::ui::root_knobs

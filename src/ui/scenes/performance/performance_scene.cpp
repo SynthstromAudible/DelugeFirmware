@@ -6,6 +6,7 @@
 #include "project/track_kind.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_root.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/scenes/session/session_scene.h"
@@ -211,10 +212,11 @@ void PerformanceScene::render_grid(deluge::ui::widgets::grid::GridFrame& frame) 
 	}
 	else if (over_arranger()) {
 		deluge::ui::scenes::arranger::arranger_scene().render_under_performance(frame);
-		// The VU meter, drawn into the sidebar as legacy's sidebar render drew it.
-		if (const std::optional<bind::VuLevels> vu = ports_->performance_root->arranger_vu_meter()) {
-			deluge::ui::widgets::grid::vu_meter(frame, static_cast<int32_t>(kColumns), vu->left, vu->right);
-		}
+	}
+	// The VU meter over it while it takes the sidebar, drawn as legacy's sidebar render drew it (its two columns
+	// cleared first).
+	if (const std::optional<bind::VuLevels> vu = ports_->performance_root->sidebar_vu_meter()) {
+		deluge::ui::widgets::grid::vu_meter(frame, static_cast<int32_t>(kColumns), vu->left, vu->right);
 	}
 }
 

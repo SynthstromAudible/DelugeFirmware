@@ -612,7 +612,6 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 	bind::ArrangementNavigation nav{};
 	std::array<std::optional<project::TrackId>, bind::kArrangementRowsOnScreen> rows{};
 	bool soloing = false;
-	bool vu = false;
 
 	[[nodiscard]] std::vector<bind::ArrangementTrack> tracks() const override { return track_list; }
 	[[nodiscard]] std::optional<bind::ArrangementTrackStatus> track_status(project::TrackId track) const override {
@@ -643,7 +642,6 @@ struct FakeArrangementRows final : bind::ArrangementRows {
 		return rows;
 	}
 	[[nodiscard]] bool any_soloing() const override { return soloing; }
-	[[nodiscard]] bool vu_meter() const override { return vu; }
 	[[nodiscard]] bind::PadColour muted_tick_colour() const override { return {}; }
 };
 

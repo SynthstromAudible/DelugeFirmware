@@ -11,6 +11,7 @@
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/root_steps.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/scenes/keyboard/keyboard_scene.h"
 #include "ui/scenes/menu/context.h"
@@ -95,7 +96,7 @@ public:
 
 	[[nodiscard]] bool over_arranger() const override { return arranger; }
 	[[nodiscard]] bool sidebar_taken() const override { return false; }
-	[[nodiscard]] std::optional<bind::VuLevels> arranger_vu_meter() const override { return std::nullopt; }
+	[[nodiscard]] std::optional<bind::VuLevels> sidebar_vu_meter() const override { return std::nullopt; }
 	[[nodiscard]] bool sidebar_pad_leaves(uint8_t, uint8_t) const override { return false; }
 	void to_session_with_pad(uint8_t, uint8_t, bool) override {}
 	void session_button(bool, bool, bool) override {}

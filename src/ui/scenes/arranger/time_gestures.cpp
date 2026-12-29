@@ -18,6 +18,7 @@
 #include "ui/scenes/bind/ports/pad_colour.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/transport.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/services/follow.h"
 #include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/timeline/timeline.h"
@@ -401,8 +402,10 @@ void ArrangerScene::follow_frame() {
 
 void ArrangerScene::follow_vu_meter() {
 	// The knobs' mode buttons show and hide the VU meter outside the scene's input: its sidebar is drawn again then.
-	if (const bool vu = rows_port() != nullptr && rows_port()->vu_meter(); vu != vu_shown_) {
-		vu_shown_ = vu;
+	bind::VuMeter* const vu = ports_ != nullptr ? ports_->vu_meter : nullptr;
+	if (const std::optional<std::pair<int32_t, int32_t>> rows = vu != nullptr ? vu->sample() : std::nullopt;
+	    rows != vu_rows_) {
+		vu_rows_ = rows;
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}
 }
@@ -489,6 +492,14 @@ void ArrangerScene::render_pads(widgets::grid::GridFrame& frame) {
 	constexpr gfx::grid::Rect kMain{0, 0, kMainColumns, kRows};
 	// The sidebar always, the main pads once: under a slide's step, or settled as what the next slide starts from.
 	views::grid::track_sidebar(frame, d.sidebar);
+	// The VU meter over it while it takes the sidebar (`View::potentiallyRenderVUMeter`).
+	if (const std::optional<bind::VuLevels> vu =
+	        ports_ != nullptr && ports_->vu_meter != nullptr ? ports_->vu_meter->levels() : std::nullopt) {
+		widgets::grid::vu_meter(frame, static_cast<int32_t>(kMainColumns), vu->left, vu->right);
+	}
+	else {
+		vu_rows_.reset(); // drawn without the meter: its next showing draws it whatever the level
+	}
 	const auto paint = [&](widgets::grid::GridFrame& main) { views::grid::arrangement_main(main, d); };
 	if (slides_.step(frame, kMain, paint)) {
 		return;

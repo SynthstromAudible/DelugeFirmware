@@ -320,7 +320,8 @@ Result ArrangerScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 	}
 	switch (event.kind) {
 	case UiEvent::Kind::Pad:
-		if (event.x >= kMainColumns && rows_port() != nullptr && rows_port()->vu_meter()) {
+		if (event.x >= kMainColumns && ports_ != nullptr && ports_->vu_meter != nullptr
+		    && ports_->vu_meter->takes_pads()) {
 			return handled(); // the sidebar shows the VU meter: its pads do nothing
 		}
 		if (event.x == kStatusColumn) {
@@ -561,7 +562,9 @@ std::optional<uint32_t> ArrangerScene::next_timer() const {
 }
 
 bool ArrangerScene::frame_driven() const {
-	return rows_port() != nullptr && rows_port()->play_position().has_value();
+	// Main's graphics routine runs whether or not the song plays: the VU meter moves with the audio in either.
+	return rows_port() != nullptr
+	       && (rows_port()->play_position().has_value() || (ports_->vu_meter != nullptr && ports_->vu_meter->shows()));
 }
 
 void ArrangerScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {

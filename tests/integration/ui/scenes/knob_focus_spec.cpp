@@ -40,7 +40,9 @@
 #include "support/shell_frame.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_knobs.h"
+#include "ui/shell/profiles/deluge.h"
 #include "ui/widgets/core/knob_indicator.h"
+#include "ui/widgets/grid/columns.h"
 
 #include "effects/reverb_presets.h"
 #include "gui/l10n/effect_names.h"
@@ -244,6 +246,28 @@ std::optional<int32_t> panOn(const spec::SongFixture& f, std::optional<uint32_t>
 	                                     .id = deluge::instruments::classic::param::kPan,
 	                                     .clip_id = clip},
 	                                    0xFFFFFFFF);
+}
+
+/// @brief A few of the shell's frames, so a frame-driven root view samples what it follows and draws again.
+void run_frames() {
+	for (int32_t i = 0; i < 4; i++) {
+		AudioEngine::audioSampleTimer += deluge::ui::shell::kGraphicsRoutineMs * 44;
+		deluge::ui::scenes::spec::tick_shell();
+	}
+}
+
+/// @brief The sidebar as the board shows it, bottom row first: per row, `L` or `.` for the first column lit or dark,
+///        and `R` or `.` for the second.
+std::string sidebar_text() {
+	std::array<std::array<Color, kDisplayWidth + kSideBarWidth>, kDisplayHeight> pads{};
+	deluge::ui::scenes::spec::shell_pads(pads);
+	const auto lit = [](Color c) { return c.r != 0 || c.g != 0 || c.b != 0; };
+	std::string shown;
+	for (int32_t y = 0; y < kDisplayHeight; y++) {
+		shown += lit(pads[y][kDisplayWidth]) ? 'L' : '.';
+		shown += lit(pads[y][kDisplayWidth + 1]) ? 'R' : '.';
+	}
+	return shown;
 }
 
 } // namespace
@@ -922,6 +946,35 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
+	// `SessionView::renderSidebar` and `View::potentiallyRenderVUMeter`: while the meter shows it takes the sidebar,
+	// the left level in the first column and the right in the second, each lit from the bottom row up to its level.
+	it("draws the VU meter in the song view's sidebar in place of its pads, at the song's levels", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		deluge::ui::scenes::spec::make_current(f.song);
+		f.song->persistentView.affectEntire = true;
+		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
+		deluge::ports::focus_knobs_on(f.song, false);
+		seat_root(deluge::ui::scenes::root_kind::kSession);
+		const auto levels_before = AudioEngine::approxRMSLevel;
+		AudioEngine::approxRMSLevel.l = 14.5f;
+		AudioEngine::approxRMSLevel.r = 0.0f; // silent
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
+		run_frames();
+		const std::string shown = sidebar_text();
+		const int32_t top = deluge::ui::widgets::grid::vu_max_row(14.5f);
+		std::string expected;
+		for (int32_t y = 0; y < kDisplayHeight; y++) {
+			expected += y <= top ? 'L' : '.';
+			expected += '.';
+		}
+		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
+		AudioEngine::approxRMSLevel = levels_before;
+		expect(shown).to_equal(expected);
+		nullifyUIs();
+		deluge::ports::release_knobs();
+		deluge::ui::scenes::spec::make_current(nullptr);
+	});
+
 	it("cycles the song's reverb preset and names it, from the song's reverb", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
@@ -1154,7 +1207,9 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		deluge::ui::scenes::spec::make_current(nullptr);
 	});
 
-	it("redraws the root's sidebar on a mod button only while the VU meter is drawn there", _ {
+	// `View::modButtonAction`: the sidebar is drawn again when a mod button takes the knobs off level and pan, which
+	// ends the meter's showing on the song's knobs.
+	it("gives the song view's sidebar back as a mod button takes the knobs off level and pan", _ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture f = spec::make_synth_song();
 		deluge::ui::scenes::spec::make_current(f.song);
@@ -1162,25 +1217,24 @@ describe knob_focus("the gold knobs' focus, as addresses", ${
 		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
 		deluge::ports::focus_knobs_on(f.song, false);
 		seat_root(deluge::ui::scenes::root_kind::kSession);
-
-		clearPendingUIRendering();
-		deluge::gui::ui::root_knobs::mod_button(1, true);
-		deluge::gui::ui::root_knobs::mod_button(1, false);
-		expect(whichSideRowsNeedRendering).to_equal(0u);
-
-		(void)deluge::edits::modKnobModeFor(project::SongAddress{}, 0);
+		run_frames();
+		const std::string own = sidebar_text();
+		const auto levels_before = AudioEngine::approxRMSLevel;
+		AudioEngine::approxRMSLevel.l = 0.0f; // silent: the meter lights nothing
+		AudioEngine::approxRMSLevel.r = 0.0f;
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
-		Color image[kDisplayHeight][kDisplayWidth + kSideBarWidth]{};
-		expect(deluge::gui::ui::root_knobs::render_vu_meter(image)).to_be_true();
-		expect(deluge::gui::ui::root_knobs::vu_rendered()).to_be_true();
-		clearPendingUIRendering();
+		run_frames();
+		const std::string metered = sidebar_text();
+
 		deluge::gui::ui::root_knobs::mod_button(1, true);
 		deluge::gui::ui::root_knobs::mod_button(1, false);
-		expect(whichSideRowsNeedRendering).not_().to_equal(0u);
-		expect(whichMainRowsNeedRendering).to_equal(0u);
-
-		clearPendingUIRendering();
+		deluge::ui::scenes::spec::tick_shell();
+		const std::string after = sidebar_text();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false);
+		AudioEngine::approxRMSLevel = levels_before;
+		expect(own).not_().to_equal(std::string(2 * kDisplayHeight, '.'));
+		expect(metered).to_equal(std::string(2 * kDisplayHeight, '.'));
+		expect(after).to_equal(own);
 		nullifyUIs();
 		deluge::ports::release_knobs();
 		deluge::ui::scenes::spec::make_current(nullptr);

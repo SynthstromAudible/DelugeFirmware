@@ -4,7 +4,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
@@ -25,6 +24,7 @@
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/performance_root.h"
 #include "ui/scenes/bind/ports/root_views.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/performance/performance_state.h"
 #include "ui/scenes/services/midi_learn.h"
@@ -39,6 +39,7 @@
 #include "ports/automation_view.h"
 #include "ports/performance_layouts.h"
 #include "ports/performance_root.h"
+#include "ports/vu_meter.h"
 
 #include <array>
 #include <cstdint>
@@ -479,7 +480,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		uint32_t ms = diff::kFirstFrameMs;
 		(void)side.frame(ms);
 		// Off: no meter.
-		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(false);
+		expect(deluge::ports::vu_meter().shows()).to_equal(false);
 		// MOD 0 pressed twice: the meter on, the knobs on level/pan.
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
@@ -487,24 +488,24 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
 		expect(deluge::ports::knob_mode()).to_equal(0);
-		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
+		expect(deluge::ports::vu_meter().shows()).to_equal(true);
 		// Another knob mode on the song's knobs: none.
 		side.feed(diff::Step::press(ButtonId::Mod1, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod1, false), ++ms);
 		(void)side.frame(++ms);
 		expect(deluge::ports::knob_mode()).to_equal(1);
-		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(false);
+		expect(deluge::ports::vu_meter().shows()).to_equal(false);
 		side.feed(diff::Step::press(ButtonId::Mod0, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		(void)side.frame(++ms);
-		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
+		expect(deluge::ports::vu_meter().shows()).to_equal(true);
 		// The graphics routine's level, one sample a frame.
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 12.0f;
 		deluge::gui::ui::shellRootView.graphicsRoutine();
 		const auto left = [] {
 			const std::optional<deluge::ui::scenes::bind::VuLevels> v =
-			    deluge::ports::performance_root().arranger_vu_meter();
+			    deluge::ports::performance_root().sidebar_vu_meter();
 			return v ? std::format("{}", v->left) : std::string{"none"};
 		};
 		expect(left()).to_equal(std::format("{}", 14.5f));
@@ -520,7 +521,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Mod0, false), ++ms);
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(true);
 		(void)side.frame(++ms);
-		expect(deluge::gui::ui::root_knobs::vu_meter_shows()).to_equal(true);
+		expect(deluge::ports::vu_meter().shows()).to_equal(true);
 		AudioEngine::approxRMSLevel.l = 10.0f;
 		deluge::gui::ui::shellRootView.graphicsRoutine();
 		expect(left()).to_equal(std::format("{}", 10.0f));

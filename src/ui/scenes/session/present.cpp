@@ -8,6 +8,7 @@
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/session_facts.h"
 #include "ui/scenes/bind/ports/session_macros.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/session/session_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/views/grid/playhead.h"
@@ -464,18 +465,29 @@ void SessionScene::render_grid(widgets::grid::GridFrame& frame) {
 	const RenderClips render{rendering_, clips_now_, facts()};
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
 		views::grid::session_grid(frame, present_grid());
+		render_vu_meter(frame);
 		// Last, over the whole image, as the driver applies legacy's tick squares on the way out.
 		views::grid::playhead(frame, present_playhead(), flashed_ticks_);
 		return;
 	}
 	bool loading = false;
 	views::grid::session_rows(frame, present_rows(loading));
+	render_vu_meter(frame);
 	views::grid::playhead(frame, present_playhead(), flashed_ticks_);
 	// A row still loading is drawn again until it is whole, as `SessionView::renderMainPads` hands it to
 	// `retryMainPadRendering` (`origin/main:src/deluge/gui/views/session_view.cpp`).
 	if (loading) {
 		frame.grid_gate().request_repaint_after(services::kPeakRetryPollMs, frame.now_ms());
 	}
+}
+
+void SessionScene::render_vu_meter(widgets::grid::GridFrame& frame) {
+	// `SessionView::renderSidebar`: the meter in place of the sidebar's pads while it shows.
+	if (const std::optional<bind::VuLevels> vu = vu_port() != nullptr ? vu_port()->levels() : std::nullopt) {
+		widgets::grid::vu_meter(frame, static_cast<int32_t>(kMainColumns), vu->left, vu->right);
+		return;
+	}
+	vu_rows_.reset();
 }
 
 void SessionScene::render_under_performance(widgets::grid::GridFrame& frame) {

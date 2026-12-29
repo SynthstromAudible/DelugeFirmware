@@ -9,7 +9,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
@@ -22,25 +21,21 @@
 #include "plugin/types/param.h"
 #include "ports/automation_view.h"
 #include "ports/board.h"
-#include "ports/host_ports.h"
 #include "ports/knob_focus.h"
 #include "ports/performance_root.h"
 #include "ports/root_views.h"
 #include "ports/view.h"
+#include "ports/vu_meter.h"
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
-#include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
-#include "ui/widgets/grid/columns.h"
 #include "util/menu_entry.h"
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "ui/controls/knob_focus.h"
-#include "ui/scenes/bind/ports/arrangement_rows.h"
-#include "ui/scenes/bind/ports/ports.h"
 import std.compat;
 
 namespace deluge::ports {
@@ -57,13 +52,12 @@ public:
 
 	[[nodiscard]] bool sidebar_taken() const override { return sidebar_pads_taken(); }
 
-	[[nodiscard]] std::optional<deluge::ui::scenes::bind::VuLevels> arranger_vu_meter() const override {
-		const deluge::ui::scenes::bind::ArrangementRows* const rows = host_ports().arrangement;
-		if (!in_arranger() || rows == nullptr || !rows->vu_meter()) {
+	[[nodiscard]] std::optional<deluge::ui::scenes::bind::VuLevels> sidebar_vu_meter() const override {
+		if (!vu_meter().shows()) {
 			return std::nullopt;
 		}
 		// The level the graphics routine last took, whose rows it compared: one sample, as legacy drew the rows it
-		// cached; the level now before the routine has run.
+		// cached; the level now before the routine has run, or while it takes none.
 		return vu_levels_ ? vu_levels_
 		                  : std::optional{deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
 		                                                                     .right = AudioEngine::approxRMSLevel.r}};
@@ -81,35 +75,22 @@ public:
 	}
 
 	/// @brief `PerformanceView::graphicsRoutine`: the compressor's LEDs and the sidebar's VU meter, unless a track is
-	///        held in the arranger beneath. Over the arranger the view draws the meter into its frame
-	///        (`arranger_vu_meter`), as legacy's sidebar render drew it into the image it sent: the sidebar is drawn
-	///        again when the meter shows, goes or moves a pad. Over the session it is redrawn through the scene's
-	///        frame, and the scene shows the launch countdown and playhead itself.
+	///        held in the arranger beneath. The view draws the meter into its frame (`sidebar_vu_meter`), as legacy's
+	///        sidebar render drew it into the image it sent: the sidebar is drawn again when the meter shows, goes or
+	///        moves a pad. The session or arranger beneath shows its launch countdown and playhead itself.
 	void frame() override {
 		updateCompressorLeds();
-		if (in_arranger()) {
-			vu_levels_.reset();
-			if (deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
-				return;
-			}
-			// The meter's own state (whether it last showed), which its showing reads, kept as legacy's render keeps
-			// it.
-			std::optional<std::pair<int32_t, int32_t>> rows;
-			if (deluge::gui::ui::root_knobs::update_vu_meter_shown() && arranger_vu_meter()) {
-				vu_levels_ = deluge::ui::scenes::bind::VuLevels{.left = AudioEngine::approxRMSLevel.l,
-				                                                .right = AudioEngine::approxRMSLevel.r};
-				rows = std::pair{deluge::ui::widgets::grid::vu_max_row(vu_levels_->left),
-				                 deluge::ui::widgets::grid::vu_max_row(vu_levels_->right)};
-			}
-			if (rows != vu_rows_) {
-				vu_rows_ = rows;
-				deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
-				deluge::gui::ui::ShellRuntime::armTickSoon();
-			}
+		vu_levels_.reset();
+		if (in_arranger() && deluge::ui::scenes::arranger::arranger_scene().clip_for_selection()) {
 			return;
 		}
-		if (deluge::ports::knob_focus().vu_meter
-		    && (deluge::ports::knob_mode() == 0 || deluge::gui::ui::root_knobs::vu_rendered())) {
+		// The meter's frame: whether it is drawn, which its showing reads, and the level it draws.
+		const std::optional<std::pair<int32_t, int32_t>> rows = vu_meter().sample();
+		if (rows.has_value()) {
+			vu_levels_ = vu_meter().levels();
+		}
+		if (rows != vu_rows_) {
+			vu_rows_ = rows;
 			deluge::base::notify::raise(deluge::base::notify::Dirty::GridSidebar);
 			deluge::gui::ui::ShellRuntime::armTickSoon();
 		}
@@ -233,8 +214,7 @@ private:
 	///         (`PerformanceView::padAction`'s guard), and not under a menu, which hands every pad on: a grid-mode
 	///         pad's transition there would wait for the menu to close.
 	[[nodiscard]] static bool sidebar_pads_taken() {
-		return !(deluge::ports::knob_focus().vu_meter && deluge::ports::knob_mode() == 0)
-		       && deluge::ports::view::root_takes_input();
+		return !vu_meter().takes_pads() && deluge::ports::view::root_takes_input();
 	}
 
 	enum class Open : uint8_t { NONE, CLIP, LEAVE, MENU, SESSION_GRID };

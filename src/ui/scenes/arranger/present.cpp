@@ -160,8 +160,8 @@ views::grid::Arrangement ArrangerScene::present_grid() const {
 views::grid::TrackSidebar ArrangerScene::present_sidebar() const {
 	views::grid::TrackSidebar d{};
 	const bind::ArrangementRows* const r = rows_port();
-	// The VU meter takes the sidebar: dark here, its levels drawn over it by the root view's graphics routine.
-	if (r == nullptr || r->vu_meter()) {
+	// The VU meter takes the sidebar: dark here, its levels drawn over it (`render_pads`).
+	if (r == nullptr || (ports_->vu_meter != nullptr && ports_->vu_meter->shows())) {
 		return d;
 	}
 	const bool any_soloing = r->any_soloing();

@@ -71,6 +71,7 @@
 #include "ui/scenes/bind/ports/velocity_edits.h"
 #include "ui/scenes/bind/ports/view_actions.h"
 #include "ui/scenes/bind/ports/view_leds.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/bind/ports/waveforms.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 
@@ -168,6 +169,7 @@ struct Ports {
 	services::RecordArming* record_arming{nullptr};
 	AutomationLeaves* automation_leaves{nullptr}; ///< the automation view's leaves no `RootViews` request performs
 	const ClipRowFacts* clip_rows{nullptr};       ///< what an instrument clip's rows show on the main pads
+	VuMeter* vu_meter{nullptr};                   ///< the song's VU meter, in a song view's sidebar
 	/// @brief Whether every port the bind dispatch reads (audio, sound, tracks and controls) is present.
 	/// @return True when all four are non-null.
 	[[nodiscard]] bool has_bind_ports() const {

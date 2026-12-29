@@ -9,6 +9,7 @@
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/bind/ports/session_edits.h"
 #include "ui/scenes/bind/ports/session_facts.h"
+#include "ui/scenes/bind/ports/vu_meter.h"
 #include "ui/scenes/root_scene.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
@@ -17,6 +18,7 @@
 #include "ui/widgets/grid/effects.h"
 #include "ui/widgets/grid/mode_column.h"
 
+#include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/l10n/strings.h"
 #include "project/song.h"
@@ -282,6 +284,12 @@ void SessionScene::root_frame() {
 	if (ports_ != nullptr && ports_->root_steps != nullptr) {
 		ports_->root_steps->session_frame();
 	}
+	bind::VuMeter* const vu = vu_port();
+	if (const std::optional<std::pair<int32_t, int32_t>> rows = vu != nullptr ? vu->sample() : std::nullopt;
+	    rows != vu_rows_) {
+		vu_rows_ = rows;
+		base::notify::raise(base::notify::Dirty::GridSidebar);
+	}
 }
 
 Result SessionScene::handle(const UiEvent& event, const UiContext& ctx) {
@@ -337,6 +345,10 @@ Result SessionScene::dispatch(const UiEvent& event, const UiContext& ctx) {
 }
 
 Result SessionScene::pad(uint8_t x, uint8_t y, bool on, const UiContext& ctx) {
+	// The sidebar shows the VU meter and the knobs are on level and pan: its pads do nothing.
+	if (x >= kMainColumns && vu_port() != nullptr && vu_port()->takes_pads()) {
+		return handled();
+	}
 	if (const bind::SessionFacts* f = facts(); f != nullptr && f->grid_layout()) {
 		return grid_pad(x, y, on, ctx);
 	}
@@ -960,7 +972,9 @@ void SessionScene::follow_linear_recording() {
 
 bool SessionScene::frame_driven() const {
 	const bind::SessionFacts* const f = facts();
-	return f != nullptr && (f->session_playing() || f->arrangement_playing());
+	// Main's graphics routine runs whether or not the song plays: the VU meter moves with the audio in either.
+	return f != nullptr
+	       && (f->session_playing() || f->arrangement_playing() || (vu_port() != nullptr && vu_port()->shows()));
 }
 
 void SessionScene::tick_at(uint32_t now_ms, uint32_t /*dt_ms*/) {

@@ -4,7 +4,6 @@
 #include "ports/root_steps.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
 #include "hid/display/oled.h"
@@ -45,7 +44,6 @@ public:
 
 	void session_frame() override {
 		updateCompressorLeds();
-		gui::ui::root_knobs::send_vu_meter_if_changed();
 		// `displayPotentialTempoChange`: the screen redrawn when the tempo it shows has moved.
 		if (const float tempo = playbackHandler.calculateBPM(playbackHandler.getTimePerInternalTickFloat());
 		    tempo != shown_tempo_) {
@@ -75,7 +73,6 @@ public:
 			arranger_tempo_ = tempo;
 		}
 		updateCompressorLeds();
-		gui::ui::root_knobs::send_vu_meter_if_changed();
 	}
 
 	void arranger_tempo_readout(bool holding_instance_alone) override {
