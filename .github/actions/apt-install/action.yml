@@ -15,8 +15,10 @@ inputs:
 runs:
   using: composite
   steps:
-    # The key rolls monthly so cached packages track noble-updates, and on any
-    # change to the package list; restore-keys seeds from the previous cache.
+    # The key rolls weekly (ISO week) so cached packages keep up with Ubuntu's
+    # updates, and on any change to the package list. An exact hit is never
+    # saved again, so packages updated since the save are downloaded by every
+    # run until the key rolls. restore-keys seeds from the previous cache.
     - name: Compute apt cache key
       id: key
       shell: bash
@@ -29,7 +31,7 @@ runs:
         hash=$(echo "$PACKAGES" | sha256sum | cut -c1-16)
         {
           echo "prefix=$prefix"
-          echo "key=$prefix$hash-$(date +%Y-%m)"
+          echo "key=$prefix$hash-$(date +%G-W%V)"
         } >> "$GITHUB_OUTPUT"
 
     - name: Cache apt packages
@@ -55,4 +57,7 @@ runs:
           -o Acquire::Retries=3 \
           -o Acquire::http::Timeout=30 \
           "${package_list[@]}"
+        # Drop superseded packages, or each new cache would carry every old one.
+        sudo apt-get autoclean
+        rm -f ~/apt-cache/*.deb
         cp /var/cache/apt/archives/*.deb ~/apt-cache/
