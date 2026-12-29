@@ -24,7 +24,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_root_view.h"
-#include "hid/led/indicator_leds.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -35,6 +34,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_targets.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "playback/playback_handler.h"
 #include "ports/arrangement_rows.h"
 #include "ports/arranger_root.h"
 #include "ports/automation_view.h"
@@ -142,12 +142,10 @@ void clear_vanished_cable(::Clip& clip) {
 }
 
 /// @brief `main`'s `focusRegained` statements on the shared legacy state: the shared `View` takes its focus
-///        with the knobs on the song (the arrangement, affect-entire on) or the clip, the LEDs the view does not own go
-///        out, an instrument clip's minder LEDs are set and a MIDI-transpose clip leaves scale mode.
+///        with the knobs on the song (the arrangement, affect-entire on) or the clip, the transport's LEDs are set
+///        for an instrument clip, and a MIDI-transpose clip leaves scale mode. The scene declares the view's LEDs.
 void focus_regained() {
 	if (automation_on_arranger_view()) {
-		indicator_leds::setLedState(IndicatorLED::BACK, false);
-		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
 		currentSong->persistentView.affectEntire = true;
 		focus_knobs_on(currentSong);
 		return;
@@ -157,17 +155,13 @@ void focus_regained() {
 		return;
 	}
 	if (clip->type == ClipType::AUDIO) {
-		indicator_leds::setLedState(IndicatorLED::BACK, false);
-		indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, true);
 		focus_knobs_on(clip);
 		return;
 	}
 	clear_vanished_cable(*clip);
 	focus_knobs_on(clip);
 	gui::ui::exit_midi_transpose_scale_mode_if_idle();
-	// The instrument clip's LEDs as its clip view lights them: the keyboard's off
-	indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
-	instrumentClipMinderSetLedStates(instrumentClipMinder());
+	playbackHandler.setLedStates(); // the minder's `setLedStates` tail
 }
 
 class HostAutomationRoot final : public deluge::ui::scenes::bind::AutomationRoot {

@@ -51,7 +51,6 @@
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "memory/heaps.h"
 #include "model/action/action.h"
@@ -689,15 +688,10 @@ public:
 		for (auto& column : matrixDriver.padStates) {
 			std::ranges::fill(column, false);
 		}
-		session::reset_legacy_leds();
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		// No learn left from the case before: its press session, flash and LEDs end as LEARN's release ends them
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::ui::scenes::spec::stage({});
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
-		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
 		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();

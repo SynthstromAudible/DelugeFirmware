@@ -483,9 +483,6 @@ public:
 			std::ranges::fill(column, false);
 		}
 		// The keyboard greys and flashes nothing: what an earlier case or spec left is not this case's.
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::memset(::PadLEDs::slowFlashSquares, 255, sizeof(::PadLEDs::slowFlashSquares));
 		deluge::ui::scenes::spec::stage({});
 		nullifyUIs();
 		// Nothing held on the runtime's lowering either: a case that opened a UI over the view may have taken a

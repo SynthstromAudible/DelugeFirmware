@@ -124,12 +124,6 @@ using deluge::ui::scenes::spec::ShiftHeld;
 using deluge::ui::scenes::spec::UiStackGuard;
 namespace root_input = deluge::ui::test::root_input;
 
-namespace indicator_leds {
-/// Legacy's LED shadow array (`hid/led/indicator_leds.cpp`), which `setLedState` writes; `indicator_leds.h` does not
-/// declare it.
-extern bool ledStates[];
-} // namespace indicator_leds
-
 namespace {
 
 /// @brief SAVE pressed and let go on the board with SHIFT held.

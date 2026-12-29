@@ -24,7 +24,6 @@
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
-#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/context.h"
@@ -251,10 +250,6 @@ bool RenameScene::on_enter(const SceneId& id) {
 	cursor_blink_ = deluge::ui::widgets::core::Blink{};
 	repeat_armed_ = false;
 	repeat_at_ms_ = 0;
-	// `QwertyUI::drawKeys`'s `clearTickSquares`: the playhead goes from the pads as the keyboard comes up.
-	if (bind::Indicators* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
-	}
 	blink_restart_ = true;
 	opened_this_tick_ = std::exchange(opening_by_pad_, false);
 	return true;

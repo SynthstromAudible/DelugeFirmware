@@ -39,8 +39,6 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
@@ -229,14 +227,10 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 		clip.onAutomationClipView = false;
 		scene().set_menu_view(false);
 		g_menu_view_previous = std::nullopt;
-		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, true);
 	}
 	scene().stop_toggle_blinks();
 	deluge::ports::note_edit::stop_blink();
 	open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
-	PadLEDs::reassessGreyout();
-	indicator_leds::setLedState(IndicatorLED::KEYBOARD,
-	                            deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard));
 }
 
 bool automation_range_selected() {

@@ -85,7 +85,6 @@ public:
 	/// @param acquired Forwarded to createNewInstrument().
 	void completeNewInstrument(InstrumentClip* clip, OutputType newOutputType, bool is_dx,
 	                           const deluge::storage::AcquireResult& acquired);
-	void setLedStates();
 	virtual void focusRegained();
 	virtual ActionResult buttonAction(deluge::hid::Button b, bool on);
 	/// @brief The note @p noteCode named in a passing popup; none in a chord layout, whose chord names itself.

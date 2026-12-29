@@ -142,12 +142,6 @@ using deluge::ui::shell::SceneKind;
 using deluge::ui::shell::Shell;
 using deluge::ui::shell::ShellConfig;
 
-namespace PadLEDs {
-/// The slow flash's tick squares as last set, 255 where none (`hid/led/pad_leds.cpp`).
-extern uint8_t slowFlashSquares[];
-/// Set when a column send waits for room in the PIC's queue (`hid/led/pad_leds.cpp`, `sendOutMainPadColoursSoon`).
-extern bool needToSendOutMainPadColours;
-} // namespace PadLEDs
 /// The harness's record of every pad colour the app sent, column-major, eight rows of RGB
 /// (`src/platform/device/src/peripherals/ui_harness.rs`).
 extern "C" const uint8_t* host_script_pad_shadow();
@@ -1743,7 +1737,6 @@ describe menu_action_settings("settings writes that legacy applies at once", $ {
 		expect(scene().state().walk.pending_action.engaged()).to_be_false();
 
 		FlashStorage::padColours[0] = saved_colour;
-		PadLEDs::slowFlashSquares[2] = 255;
 		FlashStorage::flashCursor = saved_flash;
 		FlashStorage::accessibilityMenuHighlighting = saved_highlighting;
 		deluge::gui::ui::pushShellHighlighting();

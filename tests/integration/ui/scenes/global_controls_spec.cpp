@@ -87,7 +87,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/ui.h"
 #include "hid/display/display.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -141,13 +140,6 @@ extern GlobalMIDICommand pendingGlobalMIDICommand;
 /// The `int32_t` twin beside it in `playback/playback_handler.cpp`, which `origin/main:src/deluge/gui/views/view.cpp`
 /// mis-declares as a `GlobalMIDICommand`. Declared with the defining type here; see `global_controls.cpp`'s note.
 extern int32_t pendingGlobalMIDICommandNumClustersWritten;
-
-namespace indicator_leds {
-/// Legacy's LED shadow array (`ledStates` in `hid/led/indicator_leds.cpp`), which `setLedState` writes
-/// (its store into the array). `indicator_leds.h` declares `ledBlinkState` but not this one, so a bare `extern` is the
-/// only spelling available -- the same shape `pendingGlobalMIDICommand` needs above.
-extern bool ledStates[];
-} // namespace indicator_leds
 
 namespace {
 
@@ -1502,27 +1494,11 @@ describe global_controls_spec_body("scenes::services::GlobalControls", $ {
 
 	it("LEDs: blinks the CLIP_VIEW LED for the sync-scaling alert, then hands it back", _ {
 		// Main's `SYNC_SCALING` arm (`origin/main:src/deluge/gui/views/view.cpp`) calls `indicateAlertOnLed`, which is
-		// `blinkLed(led, 3, 1)` (`hid/led/indicator_leds.cpp`).
-		//
-		// **The duration is pinned against the LED module's own countdown, not derived on paper.** `blinkLed` sets
-		// `blinksLeft = numBlinks * 2` == 6 and then runs `updateBlinkingLedStates` once at
-		// arm time, which decrements it -- so the fold-back when `blinksLeft` reaches 0 comes
-		// after FIVE further `kFastFlashTime` timeouts, not six. Driven here by stepping the module's
-		// `ledBlinkTimeout` until the blinker deactivates and counting the steps.
-		indicator_leds::setLedState(IndicatorLED::CLIP_VIEW, false);
-		expect(indicator_leds::getLedBlinkerIndex(IndicatorLED::CLIP_VIEW)).to_equal(255);
-		indicator_leds::indicateAlertOnLed(IndicatorLED::CLIP_VIEW);
-		expect(indicator_leds::getLedBlinkerIndex(IndicatorLED::CLIP_VIEW)).not_().to_equal(255);
-		int32_t legacy_timeouts = 0;
-		while (indicator_leds::getLedBlinkerIndex(IndicatorLED::CLIP_VIEW) != 255 && legacy_timeouts < 20) {
-			indicator_leds::ledBlinkTimeout(/*blinkingType=*/1);
-			legacy_timeouts++;
-		}
-		expect(legacy_timeouts).to_equal(5);
-		expect(GlobalControls::kAlertMs)
-		    .to_equal(static_cast<uint32_t>(legacy_timeouts) * GlobalControls::kClipArmFlashMs);
-		// And it really did fold back to the state it was armed from (`updateBlinkingLedStates`' fold-back).
-		expect(indicator_leds::ledStates[static_cast<uint8_t>(IndicatorLED::CLIP_VIEW)]).to_be_false();
+		// `blinkLed(led, 3, 1)` (`origin/main:src/deluge/hid/led/indicator_leds.cpp`). It sets `blinksLeft` to 6 and
+		// runs `updateBlinkingLedStates` once as it arms, which spends one, so the LED folds back after five more
+		// `kFastFlashTime` timeouts: counted by stepping that module's `ledBlinkTimeout` until its blinker let go.
+		constexpr uint32_t kMainAlertTimeouts = 5;
+		expect(GlobalControls::kAlertMs).to_equal(kMainAlertTimeouts * GlobalControls::kClipArmFlashMs);
 
 		static spec::SongFixture fixture = spec::make_synth_song();
 		deluge::test::make_current(fixture.song);

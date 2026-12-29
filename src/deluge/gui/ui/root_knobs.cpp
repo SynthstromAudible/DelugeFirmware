@@ -36,7 +36,6 @@
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "ports/automation_view.h"
 #include "ports/host_ports.h"
 #include "ports/performance_root.h"
@@ -45,7 +44,6 @@
 #include "ui/scenes/services/knob_presentation.h"
 #include "ui/scenes/services/mod_knobs.h"
 #include "ui/scenes/services/mod_target.h"
-#include "ui/shell/gesture.h"
 #include "util/functions.h"
 #include "util/notify.h"
 
@@ -122,13 +120,6 @@ public:
 	void notification(std::string_view title, std::string_view value) override {
 		deluge::base::notify::notice_notification(title, value);
 	}
-	/// @brief The song compressor knob's new position (main's `GlobalEffectable::modEncoderActionForNonExistentParam`'s
-	///        `indicator_leds::setKnobIndicatorLevel`).
-	void setting_indicator(int32_t knob, int32_t knob_pos) override {
-		// Legacy hands its `int` level to the `uint8_t` parameter as it is; 0..128 fits.
-		indicator_leds::setKnobIndicatorLevel(static_cast<uint8_t>(knob),
-		                                      static_cast<uint8_t>(knob_pos + kKnobPosOffset));
-	}
 	void popup(deluge::l10n::String string) override {
 		deluge::base::notify::notice_string(static_cast<uint16_t>(string));
 	}
@@ -204,30 +195,19 @@ void refresh_indicators() {
 	if (!deluge::ports::view::root_kind()) {
 		return;
 	}
-	// The automation editor's rings are its own: it redraws them with its screen.
+	// The automation editor's knob indicators are its own: it redraws them with its screen.
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation) && automation_in_automation_editor()) {
 		automation_redraw_screen();
 		return;
 	}
+	// The knobs read the current song, which a swap or a root switch may have changed under them.
+	refreshKnobsForRoot();
 	// Re-published only while kept: publishing a focus a song swap forgot would keep it alive again.
 	if (deluge::ports::knobs_on_current_song()) {
 		deluge::ports::refresh_knob_owner();
 	}
-	ModKnobs* knobs = knobs_now();
-	if (knobs == nullptr || std::holds_alternative<std::monostate>(knobs->focus().owner)) {
-		indicator_leds::clearKnobIndicatorLevels();
-		return;
-	}
-	const bool stuttering = deluge::ports::view::held(deluge::ui::shell::Gesture::Stuttering);
-	for (int32_t k = 0; k < knobs->board().slots; k++) {
-		if (knobs->indicator_blinking(k)) {
-			continue;
-		}
-		const ModKnobs::IndicatorLevel level = ModKnobs::indicator_level(knobs->indicator_info(k), stuttering);
-		if (level.declared) {
-			indicator_leds::setKnobIndicatorLevel(static_cast<uint8_t>(k), level.level, level.bipolar);
-		}
-	}
+	// The knobs declare their indicators on the shell's next frame.
+	ShellRuntime::armTickSoon();
 }
 
 std::optional<deluge::project::ParamAddress> knob_address(int32_t knob) {

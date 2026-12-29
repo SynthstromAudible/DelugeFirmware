@@ -30,7 +30,6 @@
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
 #include "hid/display/oled_canvas/canvas.h"
-#include "hid/led/pad_leds.h"
 #include "libdeluge/control_surface.h"
 #include "model/clip/clip_minder.h"
 #include "model/edits/clip_address_for.h"
@@ -184,23 +183,8 @@ public:
 	///        forward to the root view, which is this one.
 	void graphicsRoutine() override {
 		if (current()) {
-			keys_over_ = false;
 			rootScene().root_frame();
-			return;
 		}
-		// A UI over the view that draws a keyboard or a waveform on the main pads takes the tick squares off them as it
-		// comes up, as legacy's keyboards and waveform navigator do.
-		auto& stack = runtime_().shell().stack();
-		const bool keys = stack.has_input_scene() && &stack.input_top() != stack.root()
-		                  && stack.input_top().is_grid_overlay()
-		                  && (static_cast<uint8_t>(stack.input_top().pad_regions())
-		                      & static_cast<uint8_t>(deluge::ui::shell::PadRegions::Main))
-		                         != 0
-		                  && clearsTickSquaresOver(std::to_underlying(stack.input_top().kind()));
-		if (keys && !keys_over_) {
-			PadLEDs::clearTickSquares(false);
-		}
-		keys_over_ = keys;
 	}
 
 	ActionResult timerCallback() override {
@@ -347,8 +331,6 @@ private:
 	ShellRuntime& (*runtime_)();
 	/// What `toClipMinder()` answers when the view is a clip screen.
 	ClipMinder minder_;
-	/// A UI over the view draws its keys over the main pads, and has taken the tick squares off them.
-	bool keys_over_ = false;
 };
 
 /// @brief The root view: up while the shell's stack has a root scene.

@@ -12,7 +12,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
-#include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
@@ -145,16 +144,11 @@ public:
 
 	void focus_regained() override {
 		// `PerformanceView::focusRegained`'s statements on the shared state: the layout's first read and its undo-log
-		// clear are the scene's. The knobs' LEDs follow the focus (`ModKnobs::leds`); the rest are the LEDs the view
-		// does not own (`setCentralLEDStates`' first six, `View::setLedStates`).
+		// clear are the scene's. The knobs' LEDs follow the focus (`ModKnobs::leds`); the scene declares the rest.
 		if (currentSong != nullptr) {
 			currentSong->persistentView.affectEntire = true;
 		}
 		focus_knobs_on(currentSong);
-		for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV,
-		                               IndicatorLED::SCALE_MODE, IndicatorLED::CROSS_SCREEN_EDIT}) {
-			indicator_leds::setLedState(led, false);
-		}
 		rewrite_view_leds();
 	}
 

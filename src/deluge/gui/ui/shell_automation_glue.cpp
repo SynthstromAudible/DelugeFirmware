@@ -32,8 +32,6 @@
 #include "gui/ui/ui.h" // root_view_if, uiNeedsRendering
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "instruments/classic/engine_params.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -193,7 +191,6 @@ void selectInView(const AutomationParam& param, bool clipMinder) {
 		uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation));
 	}
 	deluge::ports::rewrite_view_leds();
-	PadLEDs::reassessGreyout();
 }
 
 /// `SoundEditor::handlePotentialParamMenuChange` and the shortcut pads' SELECT, for @p t.
@@ -226,7 +223,6 @@ void runTransition(const MenuTransition& t) {
 			else {
 				automation_show_overview();
 				uiNeedsRendering(root_view_if(deluge::ui::scenes::root_kind::kAutomation));
-				PadLEDs::reassessGreyout();
 			}
 		}
 		break;
@@ -249,7 +245,6 @@ void clipOnParam(const AutomationParam& param, bool clipMinder) {
 		automation_leave_menu_view();
 	}
 	deluge::ports::rewrite_view_leds();
-	PadLEDs::reassessGreyout();
 }
 
 } // namespace
@@ -321,9 +316,6 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 				else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 					open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
 				}
-				PadLEDs::reassessGreyout();
-				indicator_leds::setLedState(IndicatorLED::KEYBOARD,
-				                            deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard));
 			}
 			shellHostUI.refreshRootFacts();
 		}

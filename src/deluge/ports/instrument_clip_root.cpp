@@ -20,11 +20,8 @@
 ///        keeps for it.
 
 #include "ports/instrument_clip_root.h"
-#include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/drum/non_audio_drum.h"
@@ -33,10 +30,8 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
-#include "ports/clip_transition_running.h"
 #include "ports/drum_selection.h"
 #include "ports/engine_host.h"
-#include "ports/host_ports.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/note_edit_seam.h"
@@ -44,7 +39,6 @@
 #include "processing/engines/audio_engine.h"
 #include "storage/load/randomize_drums.h"
 #include "ui/scenes/bind/ports/instrument_clip_root.h"
-#include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/shell/gesture.h"
 import std.compat;
@@ -58,29 +52,6 @@ using deluge::ui::gfx::Color;
 using deluge::ui::scenes::instrument_clip::instrument_clip_scene;
 using deluge::ui::scenes::instrument_clip::InstrumentClipScene;
 
-/// @brief While the fade at an explode's end runs, the clip's pads and sidebar into the transition store's fade-to
-///        rows, as the clip view draws them as it opens: what the fade ends on. The shell's fade needs none: it
-///        fades toward the live pads.
-void pads_into_fade_store(const InstrumentClip& clip) {
-	if (!gui::clip_transition_fading() || gui::clip_transition_running()) {
-		return;
-	}
-	static const deluge::ui::scenes::bind::Ports ports = host_ports();
-	const InstrumentClipScene::TransitionImage drawn = instrument_clip_scene().transition_image_on(
-	    ports, currentSong->project, {.clip_id = clip.id()}, true, false, true);
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		Color* const row = PadLEDs::imageStore[kDisplayHeight + y];
-		uint8_t* const occupancy = PadLEDs::occupancyMaskStore[kDisplayHeight + y];
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			row[x] = drawn[y + 1][x];
-		}
-		for (int32_t x = 0; x < kDisplayWidth; ++x) {
-			occupancy[x] = row[x] != Color{} ? 64 : 0;
-		}
-		PadLEDs::refreshSidebarOccupancy(row, occupancy);
-	}
-}
-
 class HostInstrumentClipRoot final : public deluge::ui::scenes::bind::InstrumentClipRoot {
 public:
 	void opening() override {
@@ -93,20 +64,17 @@ public:
 		}
 		clip->onKeyboardScreen = false;
 		clip->onAutomationClipView = false;
-		pads_into_fade_store(*clip);
 	}
 
 	void focus() override {
 		storage::load::randomizeDrums.cancelWalk();
 		ports::note_edit::set_silent(false);
-		// The scene draws its tick squares into its own frame: those another view sent to the pad driver go.
-		PadLEDs::clearTickSquares(false);
 		focus_knobs_on(getCurrentInstrumentClip());
 		gui::ui::exit_midi_transpose_scale_mode_if_idle();
-		indicator_leds::setLedState(IndicatorLED::KEYBOARD, false);
-		// The clip's own LEDs, as `main`'s `focusRegained` ends: there are none to show while no clip is current.
+		// The transport's LEDs, as `main`'s `focusRegained` ends (the minder's `setLedStates` tail); the scene
+		// declares the clip's own.
 		if (getCurrentInstrumentClip() != nullptr) {
-			instrumentClipMinder().InstrumentClipMinder::setLedStates();
+			playbackHandler.setLedStates();
 		}
 	}
 

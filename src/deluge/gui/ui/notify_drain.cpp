@@ -12,7 +12,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_menus.h"
 #include "gui/ui/ui.h"
-#include "hid/led/pad_leds.h"
 #include "model/clip/row_colours.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
@@ -65,11 +64,6 @@ void drain_notifications() {
 		}
 		if (r.oled) {
 			renderUIsForOled();
-		}
-		// Clears the tick squares once playbackState confirms playback has actually stopped; main's
-		// `PlaybackHandler::endPlayback` (`origin/main:src/deluge/playback/playback_handler.cpp`) clears them inline.
-		if (d.has(Dirty::PlaybackState) && !playbackHandler.playbackState) {
-			PadLEDs::clearTickSquares();
 		}
 	}
 

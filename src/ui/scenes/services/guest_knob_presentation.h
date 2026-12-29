@@ -54,7 +54,6 @@ public:
 	/// @brief A `Notification` notice, which the shell shows as its title-and-value popup.
 	void notification(std::string_view title, std::string_view value) override;
 	/// @brief Nothing: the frame redeclares both indicators from the records.
-	void setting_indicator(int32_t /*knob*/, int32_t /*knob_pos*/) override {}
 	void popup(deluge::l10n::String string) override;
 	void cancel_popup() override;
 	/// @}

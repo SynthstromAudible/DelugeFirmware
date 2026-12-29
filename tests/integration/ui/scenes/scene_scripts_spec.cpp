@@ -444,7 +444,6 @@ void attach_audio_sample(spec::AudioSongFixture& f, Sample* sample) {
 	// playback and `AudioClipScene::compute_tick_square` then asks the clip where it is.
 	currentlyActioningSwungTickOrResettingPlayPos = true;
 	FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
-	PadLEDs::clearTickSquares(/*shouldSend=*/false);
 }
 
 } // namespace

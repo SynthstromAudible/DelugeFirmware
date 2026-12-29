@@ -17,13 +17,12 @@
 
 #include "model/clip/instrument_clip_minder.h"
 #include "base/notify/notice_queue.h"
+#include "base/notify/outcome.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
-#include "io/midi/midi_engine.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip_minder.h"
 #include "model/clip/instrument_clip.h"
@@ -45,7 +44,6 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/playback_handler.h"
-#include "ports/automation_view.h"
 #include "ports/clip_screen.h"
 #include "ports/knob_focus.h"
 #include "ports/root_answers.h"
@@ -63,6 +61,7 @@
 #include "util/functions.h"
 #include "util/menu_entry.h"
 #include "util/notify.h"
+#include "util/outcome.h"
 
 import std.compat;
 import deluge.music.core;
@@ -234,11 +233,8 @@ gotError:
 
 	currentSong->ensureAllInstrumentsHaveAClipOrBackedUpParamManager("E060", "H060");
 
-	// Deliberately still live, not passed `clip`: setLedStates() reflects whatever IS on screen right
-	// now, the same as every other completion's LED/redraw tail (ViewChangeTypeMinder's arm, View::
-	// completeChangeOutputType()'s recolour/repaint) -- it is a "show the truth" call, not part of the
-	// acquisition's own logic, so it stays on the established live-read exception those share.
-	setLedStates();
+	// The views declare the new type's LEDs from what is current.
+	deluge::outcome::follow_up(deluge::base::notify::FollowUp::RewriteViewLeds);
 
 	deluge::edits::trackSettingFor(*newInstrument, "name",
 	                               deluge::serialization::Value::make_text(std::string{newName}));
@@ -259,29 +255,6 @@ void InstrumentClipMinder::displayOrLanguageChanged() {
 	renderUIsForOled();
 }
 
-void InstrumentClipMinder::setLedStates() {
-	OutputType outputType = getCurrentOutputType();
-
-	indicator_leds::setLedState(IndicatorLED::SYNTH, outputType == OutputType::SYNTH);
-	indicator_leds::setLedState(IndicatorLED::KIT, outputType == OutputType::KIT);
-	indicator_leds::setLedState(IndicatorLED::MIDI, outputType == OutputType::MIDI_OUT);
-	indicator_leds::setLedState(IndicatorLED::CV, outputType == OutputType::CV);
-
-	InstrumentClip* clip = getCurrentInstrumentClip();
-
-	bool in_automation_view =
-	    ((deluge::ports::view::current_is(deluge::ui::scenes::root_kind::kAutomation)) && !automation_in_note_editor());
-	if (!in_automation_view) {
-		// only light cross screen led up if you're in the automation view note editor or outside automation view
-		indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, clip->wrapEditing);
-	}
-
-	indicator_leds::setLedState(IndicatorLED::SCALE_MODE, clip->isScaleModeClip());
-	indicator_leds::setLedState(IndicatorLED::BACK, false);
-
-	playbackHandler.setLedStates();
-}
-
 void InstrumentClipMinder::focusRegained() {
 	deluge::ports::focus_knobs_on(getCurrentInstrumentClip());
 }
@@ -292,8 +265,6 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	// If holding save button...
 	if (deluge::ports::view::held_only(deluge::ports::view::Gesture::SaveHeld) && on) {
 		auto& screen = deluge::ports::clip_screen();
-		screen.end_hold();
-
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
 			(void)screen.open_midi_device_browser(true);
 		}
@@ -312,11 +283,9 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 	else if (deluge::ports::view::held_only(deluge::ports::view::Gesture::LoadHeld) && on) {
 		auto& screen = deluge::ports::clip_screen();
 		if (getCurrentOutputType() == OutputType::MIDI_OUT && (b == MOD_ENCODER_0 || b == MOD_ENCODER_1)) {
-			screen.end_hold();
 			(void)screen.open_midi_device_browser(false);
 		}
 		else if (b == X_ENC) {
-			screen.end_hold();
 			// CROSS SCREEN held pastes without overwriting; SCALE held keeps the pattern's own scale.
 			using deluge::ui::scenes::bind::PatternPaste;
 			deluge::ui::scenes::services::show_pattern_refusal(screen.open_pattern_load(
@@ -326,7 +295,6 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 			    deluge::ports::affect_entire(deluge::ports::view::root().affect_entire)));
 		}
 		else if (b == SYNTH || b == KIT || b == MIDI) {
-			screen.end_hold();
 			(void)screen.open_preset_load(b == SYNTH ? deluge::project::TrackKind::SYNTH
 			                              : b == KIT ? deluge::project::TrackKind::KIT
 			                                         : deluge::project::TrackKind::MIDI_OUT);
@@ -393,7 +361,7 @@ ActionResult InstrumentClipMinder::buttonAction(deluge::hid::Button b, bool on) 
 }
 
 bool InstrumentClipMinder::changeOutputType(OutputType newOutputType, deluge::storage::PresetConsumer consumer) {
-	// setLedStates() is not run here: for Synth/Kit this bool means "dispatched", not "swapped", so it
+	// The LEDs are not rewritten here: for Synth/Kit this bool means "dispatched", not "swapped", so it
 	// would read the OLD output type. It runs from deluge::model::output_swaps::complete_change_output_type_for()'s
 	// consumer arm instead, once the swap (if any) has actually happened.
 	// A clip screen's minder: never the song view.

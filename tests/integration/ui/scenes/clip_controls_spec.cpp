@@ -16,12 +16,17 @@
 #include "ui/scenes/bind/ports/keyboard_facts.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/profile.h"
+#include "ui/scenes/root_scene.h"
 #include "ui/scenes/services/clip_controls.h"
+#include "ui/scenes/services/global_controls.h"
+#include "ui/shell/input_lowering.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/scene.h"
+#include "ui/shell/scene_stack.h"
 #include "ui/widgets/core/input.h"
 #include "ui/widgets/core/led_frame.h"
 
+#include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -53,14 +58,10 @@ struct Log {
 
 struct RecordingScreen final : bind::ClipScreen {
 	Log& log;
-	bind::SaveLoadHold held = bind::SaveLoadHold::None;
 	bool selecting = false;
 	explicit RecordingScreen(Log& l) : log(l) {}
-	[[nodiscard]] bind::SaveLoadHold hold() const override { return held; }
-	void end_hold() override {
-		held = bind::SaveLoadHold::None;
-		log.add("end_hold");
-	}
+	/// The host's screen reads the hold the global controls keep; this one leaves it to them.
+	[[nodiscard]] bind::SaveLoadHold hold() const override { return bind::SaveLoadHold::None; }
 	bool open_preset_save() override { return log.add("preset_save"), true; }
 	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool /*affect_entire*/) override {
 		return log.add("pattern_save"), true;
@@ -140,12 +141,31 @@ struct RecordingEdits final : bind::ClipEdits {
 	void remove_drum(deluge::project::ClipAddress, deluge::project::KitRowId) override {}
 };
 
-/// @brief A rig: the service over the two recording ports, and a clip of @p kind.
+/// @brief A root view that claims nothing, so the global controls take SAVE and LOAD as the root view's buttons.
+class SpecRoot final : public deluge::ui::scenes::RootScene {
+public:
+	deluge::ui::shell::SceneKind kind() const override { return deluge::ui::shell::SceneKind::FirstApp; }
+	deluge::ui::shell::Result handle(const deluge::ui::shell::UiEvent& /*event*/, const UiContext& /*ctx*/) override {
+		return deluge::ui::shell::Result::unhandled();
+	}
+	[[nodiscard]] deluge::ui::scenes::RootFacts root_facts() const override { return {}; }
+	void open(std::optional<deluge::project::ClipAddress> /*clip*/, const deluge::project::Song* /*model*/) override {}
+	[[nodiscard]] std::optional<deluge::project::ClipAddress> clip() const override { return std::nullopt; }
+};
+
+/// @brief A rig: the service over the two recording ports and the global controls, which keep SAVE's and LOAD's
+///        holds over a root view, and a clip of @p kind.
 struct Rig {
 	Log log;
 	RecordingScreen screen{log};
 	RecordingEdits edits{log};
 	bind::Ports ports{};
+	SpecRoot root;
+	std::array<deluge::ui::shell::Scene*, 17> table{};
+	deluge::ui::shell::SceneRegistry reg{};
+	deluge::ui::shell::SceneStack stack{reg};
+	deluge::ui::shell::InputLowering lowering{deluge_profile(), {}};
+	deluge::ui::scenes::services::GlobalControls gc{stack, lowering};
 	deluge::ui::scenes::services::ClipControls controls;
 	bind::KeyboardClip clip{};
 	ButtonSet held{};
@@ -154,9 +174,23 @@ struct Rig {
 		ports.clip_screen = &screen;
 		ports.clip_edits = &edits;
 		controls.set_ports(&ports);
+		gc.set_ports(&ports);
+		controls.set_controls(&gc);
+		table[std::to_underlying(deluge::ui::shell::SceneKind::FirstApp)] = &root;
+		reg.by_kind = std::span<deluge::ui::shell::Scene* const>{table};
+		(void)stack.push({deluge::ui::shell::SceneKind::FirstApp});
 		clip.kind = kind;
 		clip.clip = {.clip_id = 7};
 	}
+	/// @brief SAVE or LOAD (@p b) pressed and held on the global controls.
+	void hold(ButtonId b) {
+		const UiContext ctx{held, pads, false, false, 0, deluge_profile()};
+		(void)gc.handle(
+		    deluge::ui::shell::UiEvent{.kind = deluge::ui::shell::UiEvent::Kind::Button, .on = true, .button = b}, ctx);
+		held.set(b, true);
+	}
+	/// @brief Whether SAVE or LOAD is still held, waiting for the press that says what it acts on.
+	[[nodiscard]] bool holding() const { return gc.holding_save() || gc.holding_load(); }
 	/// @brief Press @p b with what is held: returns whether an arm took it.
 	bool press(ButtonId b, bool shift = false, bool idle = true) {
 		held.set(b, true);
@@ -180,35 +214,43 @@ struct Rig {
 describe clip_controls("services::ClipControls, the instrument clip screen's minder buttons", $ {
 	it("with SAVE held, saves what the next press names and ends the hold on any press", _ {
 		Rig synth;
-		synth.screen.held = bind::SaveLoadHold::Save;
+		synth.hold(ButtonId::Save);
+		expect(synth.holding()).to_be_true();
 		expect(synth.press(ButtonId::Synth)).to_equal(true);
-		expect(synth.calls()).to_equal(std::string{"end_hold preset_save "});
+		expect(synth.calls()).to_equal(std::string{"preset_save "});
+		expect(synth.holding()).to_be_false();
 		Rig kit{TrackKind::KIT};
-		kit.screen.held = bind::SaveLoadHold::Save;
+		kit.hold(ButtonId::Save);
 		expect(kit.press(ButtonId::Synth)).to_equal(true);
-		expect(kit.calls()).to_equal(std::string{"end_hold "});
+		expect(kit.calls()).to_equal(std::string{});
+		expect(kit.holding()).to_be_false();
 		Rig x;
-		x.screen.held = bind::SaveLoadHold::Save;
+		x.hold(ButtonId::Save);
 		(void)x.press(ButtonId::XEnc);
-		expect(x.calls()).to_equal(std::string{"end_hold pattern_save "});
+		expect(x.calls()).to_equal(std::string{"pattern_save "});
+		expect(x.holding()).to_be_false();
 		Rig midi{TrackKind::MIDI_OUT};
-		midi.screen.held = bind::SaveLoadHold::Save;
+		midi.hold(ButtonId::Save);
 		(void)midi.press(ButtonId::ModEnc1);
-		expect(midi.calls()).to_equal(std::string{"end_hold device_save "});
+		expect(midi.calls()).to_equal(std::string{"device_save "});
+		expect(midi.holding()).to_be_false();
 	});
 
 	it("with LOAD held, ends the hold only for a load's own buttons", _ {
 		Rig r;
-		r.screen.held = bind::SaveLoadHold::Load;
+		r.hold(ButtonId::Load);
 		expect(r.press(ButtonId::Play)).to_equal(true);
 		expect(r.calls()).to_equal(std::string{});
+		expect(r.holding()).to_be_true();
 		(void)r.press(ButtonId::Kit);
-		expect(r.calls()).to_equal(std::string{"end_hold preset_load:1 "});
+		expect(r.calls()).to_equal(std::string{"preset_load:1 "});
+		expect(r.holding()).to_be_false();
 		Rig p;
-		p.screen.held = bind::SaveLoadHold::Load;
+		p.hold(ButtonId::Load);
 		p.held.set(ButtonId::Scale, true);
 		(void)p.press(ButtonId::XEnc);
-		expect(p.calls()).to_equal(std::string{"end_hold pattern_load:2 "});
+		expect(p.calls()).to_equal(std::string{"pattern_load:2 "});
+		expect(p.holding()).to_be_false();
 	});
 
 	it("opens the menu on SELECT without SHIFT, and leaves SHIFT + SELECT to others", _ {

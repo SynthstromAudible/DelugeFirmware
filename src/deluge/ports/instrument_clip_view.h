@@ -90,18 +90,6 @@ void instrumentClipVertical(int32_t offset);
 ///        @p play_direction), or its refusal popup. @return Whether it opened.
 bool instrumentClipOpenNoteRowEditor(bool play_direction);
 /// @}
-/// @brief Which parts of a clip's transition image to draw into the transition stores.
-struct TransitionParts {
-	bool pads = false;       ///< the main pads, store rows 1 to 8
-	bool sidebar = false;    ///< the mute and audition columns of those rows
-	bool off_screen = false; ///< store rows 0 and 9: the clip's rows just off the screen, sidebar included
-};
-
-/// @brief @p clip drawn as the clip screen draws it at its own scroll and zoom (the instrument clip scene's
-///        `transition_image`), into `PadLEDs`' transition stores: the parts @p parts names, each pad occupied (64)
-///        where it is lit; the rest of the stores left as they are.
-void instrumentClipTransitionImage(const InstrumentClip& clip, TransitionParts parts);
-
 /// @brief The current clip's mute and audition columns into rows @p whichRows of @p image (with their occupancy
 ///        @p occupancy), for a transition or a UI that draws them under itself (`renderSidebar`), whichever view is
 ///        the root.
@@ -110,6 +98,4 @@ bool instrumentClipRenderSidebar(uint32_t whichRows, deluge::ui::gfx::Color imag
                                  uint8_t occupancy[][kDisplayWidth + kSideBarWidth]);
 /// @brief The clip screen's minder, whose `InstrumentClipMinder::` members the shared code calls on the view.
 [[nodiscard]] InstrumentClipMinder& instrumentClipMinder();
-/// @brief The LEDs of @p minder, the current UI's clip screen on an instrument clip, as its minder lights them.
-void instrumentClipMinderSetLedStates(ClipMinder& minder);
 /// @}

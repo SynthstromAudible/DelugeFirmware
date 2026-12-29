@@ -50,7 +50,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/button.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -216,21 +215,6 @@ inline std::string board_leds() {
 		add(static_cast<ButtonId>(static_cast<uint8_t>(ButtonId::Mod0) + m), std::format("m{}", m));
 	}
 	return out;
-}
-
-/// @brief Every LED off and not blinking, a button's or a mod LED's, as a fresh case starts.
-inline void reset_legacy_leds() {
-	std::fill_n(indicator_leds::ledStates, NUM_LED_COLS * NUM_LED_ROWS, false);
-	for (uint8_t b = 1; b < static_cast<uint8_t>(ButtonId::Mod0); ++b) {
-		const auto [x, y] = matrix_xy(static_cast<ButtonId>(b));
-		if (x != 255) {
-			const auto xy = deluge::hid::button::toXY(legacy_button(static_cast<ButtonId>(b)));
-			indicator_leds::stopLedBlinking(static_cast<indicator_leds::LED>(indicator_leds::fromXY(xy.x, xy.y)));
-		}
-	}
-	for (indicator_leds::LED led : indicator_leds::modLed) {
-		indicator_leds::stopLedBlinking(led);
-	}
 }
 
 /// @brief Hold or release @p b on legacy's side: what `isButtonPressed` / `isShiftButtonPressed` read, and nothing of
@@ -621,12 +605,8 @@ public:
 		for (auto& column : matrixDriver.padStates) {
 			std::ranges::fill(column, false);
 		}
-		reset_legacy_leds();
 		deluge::gui::ui::ShellRuntime::cancelWake();
 		deluge::ui::scenes::spec::stage({});
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;

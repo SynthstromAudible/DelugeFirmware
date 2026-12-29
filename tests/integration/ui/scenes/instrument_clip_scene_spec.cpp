@@ -105,7 +105,6 @@ struct EmptyClipRows final : bind::ClipRowFacts {
 /// @brief A clip screen that names the clip's output and does nothing else.
 struct NamingScreen final : bind::ClipScreen {
 	[[nodiscard]] bind::SaveLoadHold hold() const override { return bind::SaveLoadHold::None; }
-	void end_hold() override {}
 	bool open_preset_save() override { return false; }
 	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override { return false; }
 	bool open_midi_device_browser(bool) override { return false; }
@@ -159,10 +158,6 @@ struct HoldingScreen final : bind::ClipScreen {
 	bind::SaveLoadHold held = bind::SaveLoadHold::None;
 	std::vector<std::string> calls;
 	[[nodiscard]] bind::SaveLoadHold hold() const override { return held; }
-	void end_hold() override {
-		held = bind::SaveLoadHold::None;
-		calls.emplace_back("end_hold");
-	}
 	bool open_preset_save() override { return false; }
 	std::expected<bool, bind::PatternRefusal> open_pattern_save(bool) override {
 		calls.emplace_back("open_pattern_save");
@@ -1044,13 +1039,13 @@ describe instrument_clip_navigation("scenes/instrument_clip InstrumentClipScene 
 		expect(f.clipboard.calls[1].starts_with("paste_notes")).to_be_true();
 	});
 
-	it("opens the pattern browsers on X with SAVE or LOAD held, ending the hold", _ {
+	it("opens the pattern browsers on X with SAVE or LOAD held", _ {
 		NavFixture f;
 		f.screen.held = bind::SaveLoadHold::Load;
 		(void)f.button(ButtonId::XEnc, true, 1000);
 		f.screen.held = bind::SaveLoadHold::Save;
 		(void)f.button(ButtonId::XEnc, true, 1010);
-		expect(f.screen.calls).to_equal(Calls{"end_hold", "open_pattern_load", "end_hold", "open_pattern_save"});
+		expect(f.screen.calls).to_equal(Calls{"open_pattern_load", "open_pattern_save"});
 	});
 });
 describe instrument_clip_screens("scenes/instrument_clip InstrumentClipScene screens, learn and song macros", ${

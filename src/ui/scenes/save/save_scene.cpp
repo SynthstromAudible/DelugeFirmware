@@ -6,7 +6,6 @@
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_save.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -325,10 +324,6 @@ bool SaveScene::on_enter(const SceneId& id) {
 	std::string dir{target_dir()};
 	if (dir.empty()) {
 		dir = d().default_dir;
-	}
-	// `QwertyUI::drawKeys`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
-	if (bind::Indicators* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
 	}
 	opening_ = true;
 	std::string select = name;

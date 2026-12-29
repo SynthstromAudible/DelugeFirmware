@@ -8,7 +8,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
-#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "ports/arrangement_rows.h"
 #include "ports/engine_host.h"
@@ -111,8 +110,6 @@ public:
 		       : deluge::ports::view::held(deluge::ui::shell::Gesture::LoadHeld) ? SaveLoadHold::Load
 		                                                                         : SaveLoadHold::None;
 	}
-
-	void end_hold() override { deluge::gui::ui::end_save_load_hold(); }
 
 	bool open_preset_save() override { return deluge::gui::ui::openPresetSaveBrowser(); }
 

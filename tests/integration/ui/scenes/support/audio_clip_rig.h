@@ -290,10 +290,9 @@ struct Rig {
 		f.clip->recorder = nullptr;
 		// `Clip::getLivePos()`'s SIGFPE guard -- see the extern's docstring.
 		currentlyActioningSwungTickOrResettingPlayPos = true;
-		// Legacy's `graphicsRoutine` gate and `prepareColour`'s substitution both read this; the
-		// factory default is SLOW (`resetSettings` in `storage/flash_storage.cpp`).
+		// The scene's play cursor reads this; the factory default is SLOW (`resetSettings` in
+		// `storage/flash_storage.cpp`).
 		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
-		PadLEDs::clearTickSquares(/*shouldSend=*/false);
 		playbackHandler.playbackState = 0;
 		currentPlaybackMode = &::session;
 		// The app's ports, which act on the current song: the fixture's.
@@ -309,7 +308,6 @@ struct Rig {
 		}
 		audio_clip_scene().open(std::nullopt, nullptr);
 		audio_clip_scene().set_ports(nullptr);
-		PadLEDs::clearTickSquares(/*shouldSend=*/false);
 		FlashStorage::flashCursor = saved_flash_cursor;
 		playbackHandler.playbackState = saved_playback_state;
 		currentlyActioningSwungTickOrResettingPlayPos = saved_swung_latch;

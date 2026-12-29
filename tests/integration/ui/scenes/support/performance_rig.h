@@ -294,8 +294,6 @@ struct Rig {
 		// Legacy's mode and its timer, which a case's arm (RECORD's arming view, a section's hold) can leave set.
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::ShellRuntime::cancelWake();
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ports::focus_knobs_on(f.song, false);
 		if (session_song && session_song->playing) {

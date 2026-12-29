@@ -42,10 +42,6 @@ void run_loop_command(bool layering);
 ///        the current clip's; any other root, or none, the session; the arranger, its automation view and the
 ///        performance view entered from it show the arrangement's timeline. Sent wherever the root changes.
 void send_play_target();
-/// @brief A held SAVE or LOAD used up: the held button's LED off.
-void end_save_load_hold();
-/// @brief A held SAVE used up: SAVE's LED off.
-void end_save_hold();
 /// @return Whether the root view takes input and is a clip screen: an audition names its note only over one.
 [[nodiscard]] bool clip_minder_current();
 /// @return Whether the current UI is the instrument clip view itself, no screen over it: the drum creator opens only

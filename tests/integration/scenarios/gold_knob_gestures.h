@@ -57,7 +57,6 @@ public:
 	void popup_text(std::string_view /*text*/) override {}
 	void notice_text(std::string_view /*text*/) override {}
 	void notification(std::string_view /*title*/, std::string_view /*value*/) override {}
-	void setting_indicator(int32_t /*knob*/, int32_t /*knob_pos*/) override {}
 	void popup(deluge::l10n::String /*string*/) override {}
 	void cancel_popup() override {}
 };

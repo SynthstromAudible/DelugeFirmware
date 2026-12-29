@@ -424,7 +424,6 @@ void ModKnobs::turn_knob(int32_t which_encoder, int32_t offset, uint32_t now_ms,
 		if (fx != nullptr) {
 			const CompTurn turn = comp_turn(*comp, *fx, offset);
 			if (sink != nullptr && sink->write_effect(song_chain, turn.path, turn.value)) {
-				out.setting_indicator(which_encoder, turn.knob_pos);
 				out.notification(turn.title, turn.value_text);
 			}
 		}

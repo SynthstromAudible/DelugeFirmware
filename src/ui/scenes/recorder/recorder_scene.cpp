@@ -174,10 +174,6 @@ bool RecorderScene::on_enter(const SceneId& id) {
 		close_visit(false);
 		return false;
 	}
-	// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
-	if (auto* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
-	}
 	// `beginRecording`'s `blinkLed(BACK)` and `blinkLed(RECORD, 255, 1)` (`AudioRecorder::opened`) on success.
 	blink_restart_ = setup_recording();
 	if (blink_restart_) {

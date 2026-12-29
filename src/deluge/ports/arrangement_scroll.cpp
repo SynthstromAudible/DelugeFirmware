@@ -6,7 +6,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_follow.h"
-#include "hid/led/indicator_leds.h"
 #include "model/song/song.h"
 #include "ports/arranger_root.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
@@ -47,7 +46,6 @@ void set_arrangement_follow_mode(bool on) {
 		return;
 	}
 	currentSong->persistentView.arrangerAutoScrollModeActive = on;
-	indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT, on);
 	if (on) {
 		arrangerReassessFollow();
 	}

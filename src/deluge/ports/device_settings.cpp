@@ -538,12 +538,7 @@ std::optional<DeviceWrite> store_pads_and_screen(std::string_view path, int32_t 
 		return DeviceWrite::STORED;
 	}
 	if (path == device_path::kPlayCursor) {
-		// Leaving the slow flash clears its tick squares, judged on the value being replaced while it is still the
-		// current one (`flash::Status::writeCurrentValue` in
-		// `origin/main:src/deluge/gui/menu_item/flash/status.h`).
-		if (FlashStorage::flashCursor == FLASH_CURSOR_SLOW) {
-			PadLEDs::clearTickSquares(true);
-		}
+		// The views draw the cursor the stored value names, so leaving the slow flash takes its squares off with it.
 		FlashStorage::flashCursor = static_cast<uint8_t>(stored);
 		return DeviceWrite::STORED;
 	}

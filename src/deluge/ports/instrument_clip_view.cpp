@@ -34,8 +34,6 @@
 #include "base/notify/dirty_set.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
-#include "gui/ui/ui.h"
-#include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
@@ -229,33 +227,6 @@ bool instrumentClipRenderSidebar(uint32_t whichRows, Color image[][kDisplayWidth
 		}
 	}
 	return true;
-}
-
-void instrumentClipTransitionImage(const InstrumentClip& clip, TransitionParts parts) {
-	static const deluge::ui::scenes::bind::Ports ports = deluge::ports::host_ports();
-	const InstrumentClipScene::TransitionImage drawn = instrument_clip_scene().transition_image_on(
-	    ports, currentSong->project, {.clip_id = clip.id()}, parts.sidebar, parts.off_screen);
-	// A lit pad is occupied, as the clip view's drawing marks it for the animations
-	const auto put = [&](int32_t row, int32_t x) {
-		PadLEDs::imageStore[row][x] = drawn[row][x];
-		PadLEDs::occupancyMaskStore[row][x] = drawn[row][x] != Color{} ? 64 : 0;
-	};
-	for (int32_t row = 0; row < kDisplayHeight + 2; ++row) {
-		const bool edge = row == 0 || row == kDisplayHeight + 1;
-		if (edge ? !parts.off_screen : !parts.pads && !parts.sidebar) {
-			continue;
-		}
-		for (int32_t x = 0; x < kDisplayWidth + kSideBarWidth; ++x) {
-			const bool sidebar = x >= kDisplayWidth;
-			if (edge || (sidebar ? parts.sidebar : parts.pads)) {
-				put(row, x);
-			}
-		}
-	}
-}
-
-void instrumentClipMinderSetLedStates(ClipMinder& minder) {
-	static_cast<InstrumentClipMinder&>(minder).setLedStates();
 }
 
 InstrumentClipMinder& instrumentClipMinder() {

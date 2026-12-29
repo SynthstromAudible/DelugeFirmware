@@ -46,7 +46,6 @@
 #include "project/doc_output.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
-#include "storage/flash_storage.h"
 #include "support/global_guest_menu.h"
 #include "support/popup_capture.h"
 #include "ui/scenes/bind/ports/audio_facts.h"
@@ -81,7 +80,6 @@
 
 #include "base/notify/dirty_set.h"
 #include "hid/display/display.h"
-#include "hid/led/pad_leds.h"
 #include "integration/scenarios/slot_coherence.h"
 #include "memory/heaps.h"
 #include "model/action/action_logger.h"
@@ -157,11 +155,6 @@ using rf::AudioClockAt;
 using rf::Guards;
 using rf::Rig;
 using rf::spec_bail;
-
-namespace PadLEDs {
-/// The tick squares as last set; 255 is none. Defined in `hid/led/pad_leds.cpp`, not in its header.
-extern uint8_t slowFlashSquares[];
-} // namespace PadLEDs
 
 namespace {
 
@@ -1000,18 +993,6 @@ describe recorder_scene_spec_body("scenes/recorder RecorderScene", $ {
 		expect(std::string{r.shell.notices().last_popup_text()}).to_equal(std::string{"Clipping occurred"});
 	});
 
-	it("clears the playhead squares as the recorder opens", _ {
-		// `AudioRecorder::opened`'s `PadLEDs::clearTickSquares(true)`.
-		Guards g;
-		Rig r;
-		const uint8_t saved_cursor = FlashStorage::flashCursor;
-		FlashStorage::flashCursor = FLASH_CURSOR_FAST; // nothing to send to the pads
-		PadLEDs::slowFlashSquares[2] = 3;
-		r.open();
-		expect(static_cast<int32_t>(PadLEDs::slowFlashSquares[2])).to_equal(255);
-		FlashStorage::flashCursor = saved_cursor;
-	});
-
 	it("clears the clipping flag when it reports it, so one clip is one popup", _ {
 		// `AudioRecorder::process`'s clipping arm. The popup itself is a `Notices` matter; what
 		// this scene owns is the flag, which legacy clears before showing anything.
@@ -1783,10 +1764,10 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		expect(RecorderScene::can(c)).to_be_true();
 	});
 
-	it("keeps the history: opens the take's visit, names the drum, clears the tick squares, begins and ends the audition, in that order", _ {
+	it("keeps the history: opens the take's visit, names the drum, begins and ends the audition, in that order", _ {
 		recorder_fakes::FakesRig r;
 		expect(r.enter(r.kit_ctx())).to_be_true();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "ticks", "begin", "audition"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "begin", "audition"});
 		expect(r.host.view_actions.ends).to_equal(std::vector<bind::AuditionEnd>{bind::AuditionEnd::ClipViewWhenAuditioning});
 		expect(r.scene.recording()).to_be_true();
 		expect(r.scene.last_enter_refused()).to_be_false();
@@ -1861,7 +1842,7 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		r.host.audio.take_path = std::string{recorder_fakes::kTakePath};
 		r.take().settled = true;
 		(void)r.scene.after_render();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "ticks", "begin", "audition", "kept"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"visit", "name", "begin", "audition", "kept"});
 		r.scene.on_exit();
 		expect(r.host.take_actions.visits).to_equal(std::vector<TakeVisit>{TakeVisit::OPEN, TakeVisit::KEPT});
 	});
@@ -2038,7 +2019,7 @@ describe recorder_scene_fakes("scenes/recorder RecorderScene over the ports' fak
 		MenuContext c = r.kit_ctx();
 		c.ports.take_actions = nullptr;
 		expect(r.enter(c)).to_be_false();
-		expect(r.host.order).to_equal(std::vector<std::string_view>{"name", "ticks", "audition"});
+		expect(r.host.order).to_equal(std::vector<std::string_view>{"name", "audition"});
 		expect(r.scene.recording()).to_be_false();
 		expect(r.scene.next_timer().has_value()).to_be_false();
 		expect(popups.seen()).to_equal(std::vector<std::string>{});

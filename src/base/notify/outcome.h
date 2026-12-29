@@ -96,7 +96,6 @@ enum class FollowUp : uint8_t {
 	KeyboardLayout,           ///< clip: refresh when it is the current instrument clip
 	KeyboardInstrument,       ///< output
 	SessionRows,              ///<
-	MinderLeds,               ///<
 	ClipRootRedraw,           ///<
 	RowColoursIfClipRoot,     ///<
 	PadsIfClipRoot,           ///<

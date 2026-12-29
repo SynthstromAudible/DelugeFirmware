@@ -274,10 +274,6 @@ bind::SaveLoadHold InstrumentClipScene::save_load_hold() const {
 }
 
 void InstrumentClipScene::end_save_load_hold() {
-	if (bind::ClipScreen* screen = ports_ != nullptr ? ports_->clip_screen : nullptr;
-	    screen != nullptr && screen->hold() != bind::SaveLoadHold::None) {
-		screen->end_hold();
-	}
 	if (controls_ != nullptr) {
 		controls_->end_load_save_hold();
 	}

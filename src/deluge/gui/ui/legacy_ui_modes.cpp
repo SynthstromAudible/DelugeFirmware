@@ -8,7 +8,6 @@
 #include "gui/ui/undo_navigation.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "io/midi/midi_transpose.h"
 #include "model/action/action_logger.h"
 #include "model/fx/stutter_gesture.h"
@@ -78,15 +77,6 @@ bool reversion_allowed() {
 
 bool loop_allowed() {
 	return reversion_allowed() || playbackHandler.count_in_active();
-}
-
-void end_save_load_hold() {
-	indicator_leds::setLedState(deluge::ports::view::held(Gesture::SaveHeld) ? IndicatorLED::SAVE : IndicatorLED::LOAD,
-	                            false);
-}
-
-void end_save_hold() {
-	indicator_leds::setLedState(IndicatorLED::SAVE, false);
 }
 
 bool clip_minder_current() {

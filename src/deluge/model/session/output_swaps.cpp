@@ -424,10 +424,10 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 	// No default: a consumer added later fails to build until it is routed here.
 	switch (consumer) {
 	case PresetConsumer::ViewChangeTypeMinder: {
-		// The clip screen's minder reached directly: its LEDs only. They read only what is current.
+		// The clip screen's minder reached directly: its LEDs only, which the views declare from what is current.
 		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		if (success) {
-			outcome::follow_up(FollowUp::MinderLeds);
+			outcome::follow_up(FollowUp::RewriteViewLeds);
 		}
 		return success;
 	}
@@ -437,7 +437,7 @@ bool complete_change_output_type_for(storage::PresetConsumer consumer, OutputTyp
 		const std::optional<edits::ClipPlace> place = edits::place_of(*currentSong, clip);
 		const bool success = complete_change_output_type(type, clip, do_blink, from_song_view, acquired);
 		if (success) {
-			outcome::follow_up(FollowUp::MinderLeds);
+			outcome::follow_up(FollowUp::RewriteViewLeds);
 			outcome::follow_up(FollowUp::ClipRootRedraw);
 			const ::Clip* const now = edits::clip_at(*currentSong, place);
 			outcome::follow_up(FollowUp::KeyboardLayout, now != nullptr ? now->id() : clip.id());

@@ -7,7 +7,6 @@
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/preset_load.h"
 #include "ui/scenes/browser/core/file_browse.h"
@@ -177,10 +176,6 @@ bool PresetLoadScene::on_enter(const SceneId& /*id*/) {
 	load.begin();
 	browse_.set_lister(ctx_.ports.lister);
 	load.show_listing(&browse_.listing());
-	// `QwertyUI::drawKeys`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
-	if (bind::Indicators* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
-	}
 	open_type(type_);
 	return true;
 }

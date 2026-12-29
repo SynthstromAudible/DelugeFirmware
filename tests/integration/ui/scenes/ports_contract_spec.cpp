@@ -336,9 +336,6 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 			expect(p.audio->audio_sample_timer()).to_equal(AudioEngine::audioSampleTimer);
 			expect(bind::contract::take_calls_without_a_take_do_nothing(*p.take_actions, *p.audio)).to_be_true();
 		}
-		if (p.indicators != nullptr && p.transport != nullptr) {
-			expect(bind::contract::clearing_ticks_keeps_the_transport(*p.indicators, *p.transport)).to_be_true();
-		}
 		if (p.view_actions != nullptr && p.ui != nullptr) {
 			// Nothing auditions between cases.
 			expect(p.ui->auditioning()).to_be_false();

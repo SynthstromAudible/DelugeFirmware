@@ -838,16 +838,8 @@ struct RecordingTakeActions final : TakeActions {
 
 /// @brief Indicators that record every call.
 struct RecordingIndicators final : Indicators {
-	int32_t tick_clears{0};                   ///< how many times the tick squares were cleared
 	std::vector<OutputTypeLeds> output_types; ///< every type change's LEDs, in order
 	void show_output_type(const OutputTypeLeds& leds) override { output_types.push_back(leds); }
-	std::vector<std::string_view>* order{nullptr}; ///< when set, each clear appends "ticks" to it
-	void clear_tick_squares() override {
-		tick_clears++;
-		if (order != nullptr) {
-			order->push_back("ticks");
-		}
-	}
 };
 
 /// @brief ViewActions that record every audition end, in order.
@@ -1107,7 +1099,6 @@ struct FakeHost {
 		transport_actions.transport = &transport;
 		take_actions.audio = &audio;
 		writes.order = &order;
-		indicators.order = &order;
 		take_actions.order = &order;
 		view_actions.order = &order;
 		return {.audio = &audio,

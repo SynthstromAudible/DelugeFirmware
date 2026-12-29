@@ -51,7 +51,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "hid/buttons.h"
-#include "hid/led/indicator_leds.h"
 #include "io/midi/device_registry.h"
 #include "io/midi/ui_receivers.h"
 #include "model//clip/audio_clip.h"
@@ -286,14 +285,6 @@ bool drumSelectionFrozenBy(uint8_t raw_kind, uint16_t which) {
 		return which == static_cast<uint16_t>(deluge::ui::scenes::rename::TargetId::Drum);
 	}
 	return kind == deluge::ui::scenes::marker::kMarkerSceneKind;
-}
-
-bool clearsTickSquaresOver(uint8_t raw_kind) {
-	const auto kind = static_cast<deluge::ui::shell::SceneKind>(raw_kind);
-	return kind == deluge::ui::scenes::rename::kRenameSceneKind
-	       || kind == deluge::ui::scenes::browser::kBrowserSceneKind
-	       || kind == deluge::ui::scenes::slicing::kSlicerSceneKind
-	       || kind == deluge::ui::scenes::marker::kMarkerSceneKind;
 }
 
 bool drumSelectionFrozen() {
@@ -733,9 +724,8 @@ public:
 		const bool on = edge == Edge::Press;
 		sharedGlobalControls().midi_command(command, on, control.number, shellRuntime().nowMs());
 		if (command == GlobalCommand::SHIFT) {
-			// Legacy's readers still ask `Buttons`, and its LED is the command's own.
+			// Legacy's readers still ask `Buttons`.
 			Buttons::commandToggleShift(on);
-			indicator_leds::setLedState(indicator_leds::LED::SHIFT, Buttons::isShiftButtonPressed());
 		}
 	}
 

@@ -7,7 +7,6 @@
 #include "gui/l10n/strings.h"
 #include "project/device_settings.h"
 #include "ui/scenes/bind/device_reader.h"
-#include "ui/scenes/bind/ports/indicators.h"
 #include "ui/scenes/bind/ports/lister.h"
 #include "ui/scenes/bind/ports/song_load.h"
 #include "ui/scenes/bind/ports/song_preview.h"
@@ -140,10 +139,6 @@ bool SongLoadScene::on_enter(const SceneId& /*id*/) {
 	browse_.set_lister(ctx_.ports.lister);
 	browse_.begin({.kinds = bind::FileKinds::XML, .slot_prefix = kSlotPrefix});
 	browse_.open(std::move(dir), std::move(name), std::string{kDefaultDir});
-	// `LoadSongUI::opened`'s `clearTickSquares`: the playhead goes from the pads with the root's animation.
-	if (bind::Indicators* i = ctx_.ports.indicators) {
-		i->clear_tick_squares();
-	}
 	// The root's pads slide down out of view as the browser opens (`setupScroll(1, ...)`).
 	state_ = State::Opening;
 	vertical_due_ = true;

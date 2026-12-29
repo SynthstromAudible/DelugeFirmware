@@ -184,12 +184,6 @@ using deluge::ui::shell::Services;
 using deluge::ui::shell::UiContext;
 using deluge::ui::shell::UiEvent;
 
-namespace indicator_leds {
-/// The LED shadow array (`ledStates` in `hid/led/indicator_leds.cpp`), which `setLedState` writes.
-/// `indicator_leds.h` declares `ledBlinkState` but not this one, so a bare `extern` is the only spelling available.
-extern bool ledStates[];
-} // namespace indicator_leds
-
 namespace {
 
 /// @brief A `channelOrZone` no learn can produce, for poisoning a `LearnedMIDI` before the service runs.

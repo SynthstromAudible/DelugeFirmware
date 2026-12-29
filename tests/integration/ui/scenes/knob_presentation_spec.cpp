@@ -108,9 +108,6 @@ struct Recording final : KnobPresentation {
 	void notification(std::string_view title, std::string_view /*value*/) override {
 		calls.push_back("notification " + std::string{title});
 	}
-	void setting_indicator(int32_t knob, int32_t knob_pos) override {
-		calls.push_back("setting " + std::to_string(knob) + " " + std::to_string(knob_pos));
-	}
 	void cancel_popup() override { calls.emplace_back("cancel"); }
 
 	/// @return The calls so far, and forget them.
@@ -315,8 +312,8 @@ describe knob_presentation_spec_body("scenes::services::KnobPresentation", $ {
 
 		rig.knobs.turn(1, 3, 1000, rig.out); // the threshold
 		const std::string title{deluge::l10n::get(deluge::l10n::String::STRING_FOR_THRESHOLD)};
-		expect(joined(rig.out.take()))
-		    .to_equal(joined(Calls{"setting 1 " + std::to_string(before.non_existent_knob_pos + 3), "notification " + title}));
+		expect(joined(rig.out.take())).to_equal(joined(Calls{"notification " + title}));
+		expect(rig.knobs.indicator_info(1).non_existent_knob_pos).to_equal(before.non_existent_knob_pos + 3);
 	});
 
 	it("reads no indicator with no song", _ {

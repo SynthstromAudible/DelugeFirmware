@@ -54,7 +54,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/action/action.h"
@@ -332,10 +331,7 @@ inline void settle_loads() {
 		}
 		return out;
 	}
-	for (int32_t y = 0; y < kDisplayHeight; ++y) {
-		out += std::format("{}{}/{}", y == 0 ? "" : " ", PadLEDs::slowFlashSquares[y], PadLEDs::slowFlashColours[y]);
-	}
-	return out;
+	return out; // another root's squares are its own frame's, which this rig does not read
 }
 
 namespace detail {
@@ -519,40 +515,15 @@ private:
 /// @brief Seconds pass between visits on the device, so whatever an earlier case armed has expired by the next.
 inline constexpr uint32_t kGapBetweenCasesMs = 10'000;
 
-/// @brief The legacy UI timers the arranger and the views it opens arm, beside the shell's wake: the LED blinks.
-inline constexpr std::array kArrangerTimers{TimerName::LED_BLINK, TimerName::LED_BLINK_TYPE_1};
-
-/// @brief The shell's wake and every LED blink due by @p now, in the order they fall due, each at its own time, as the
-///        device's ui pass and timer routine would have run them across the wait.
+/// @brief The shell's wake each time it falls due by @p now, as the device's ui pass would run it across the wait.
 inline void run_timers_until(uint32_t now) {
 	for (int32_t fired = 0; fired < 4096; ++fired) {
-		std::optional<uint32_t> at;
-		std::optional<TimerName> blink; // none: the wake
-		if (const std::optional<uint32_t> due = note_edit::wake_due_sample();
-		    due.has_value() && static_cast<int32_t>(*due - now) < 0) {
-			at = due;
-		}
-		for (const TimerName name : kArrangerTimers) {
-			const Timer& timer = uiTimerManager.getTimer(name);
-			if (timer.active && static_cast<int32_t>(timer.triggerTime - now) < 0
-			    && (!at.has_value() || static_cast<int32_t>(timer.triggerTime - *at) < 0)) {
-				at = timer.triggerTime;
-				blink = name;
-			}
-		}
-		if (!at.has_value()) {
+		const std::optional<uint32_t> due = note_edit::wake_due_sample();
+		if (!due.has_value() || static_cast<int32_t>(*due - now) >= 0) {
 			break;
 		}
-		if (blink.has_value()) {
-			uiTimerManager.getTimer(*blink).active = false;
-		}
-		Rig::run_ticks_until(*at + 1);
-		if (blink.has_value()) {
-			indicator_leds::ledBlinkTimeout(std::to_underlying(*blink) - std::to_underlying(TimerName::LED_BLINK));
-		}
-		else {
-			note_edit::run_wake();
-		}
+		Rig::run_ticks_until(*due + 1);
+		note_edit::run_wake();
 	}
 	Rig::run_ticks_until(now);
 }
@@ -615,20 +586,11 @@ public:
 		for (auto& column : matrixDriver.padStates) {
 			std::ranges::fill(column, false);
 		}
-		session::reset_legacy_leds();
 		deluge::gui::ui::ShellRuntime::cancelWake();
-		for (const TimerName t : kArrangerTimers) {
-			uiTimerManager.unsetTimer(t);
-		}
 		deluge::ui::scenes::spec::stage({});
 		deluge::gui::ui::sharedMidiLearn().end();
 		deluge::gui::ui::sharedModKnobs().set_vu_meter(false); // a case that shows the VU meter leaves the next none
-		::PadLEDs::greyoutCols = 0;
-		::PadLEDs::greyoutRows = 0;
-		std::ranges::fill(::PadLEDs::slowFlashSquares, 255);
-		std::ranges::fill(::PadLEDs::slowFlashColours, 0);
 		FlashStorage::flashCursor = FLASH_CURSOR_SLOW;
-		std::memset(PadLEDs::imageStore, 0, sizeof(PadLEDs::imageStore));
 		deluge::gui::forget_clip_transitions();
 		nullifyUIs();
 		deluge::gui::ui::shellRuntime().shell().stack().reset();
@@ -645,7 +607,6 @@ public:
 		rig_.reseed(song);
 		drain(); // the last case's playback seen to end, with no root to tell
 		// The transport's stop above lit its LEDs from the last case's record mode.
-		session::reset_legacy_leds();
 		// A load the last case left in flight is dropped on the fresh song, so none lands in this one.
 		settle_loads();
 		if (prepare != nullptr) {

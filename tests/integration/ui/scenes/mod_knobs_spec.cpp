@@ -557,7 +557,6 @@ public:
 	void popup_text(std::string_view) override { shown++; }
 	void notice_text(std::string_view) override { shown++; }
 	void notification(std::string_view, std::string_view) override { shown++; }
-	void setting_indicator(int32_t, int32_t) override { shown++; }
 	void popup(deluge::l10n::String) override { shown++; }
 	void cancel_popup() override { shown++; }
 };

@@ -8,7 +8,6 @@
 #include "ui/scenes/bind/ports/clip_commands.h"
 #include "base/error.h"
 #include "base/notify/dirty_set.h"
-#include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/undo_navigation.h"
 #include "ports/board.h"
 #include "ports/clip_commands.h"
@@ -49,6 +48,7 @@
 #include "project/note_params.h"
 #include "project/topology/ids.h"
 #include "ui/scenes/bind/ports/error_code.h"
+#include "ui/scenes/services/global_controls.h"
 #include "ui/scenes/services/midi_learn.h"
 #include "util/menu_entry.h"
 
@@ -116,7 +116,7 @@ public:
 		if (kit_row == nullptr || kit_row->drum->type != DrumType::SOUND) {
 			return false;
 		}
-		deluge::gui::ui::end_save_hold();
+		deluge::gui::ui::sharedGlobalControls().end_save_hold();
 		return deluge::gui::ui::openKitRowSaveBrowser(*static_cast<SoundDrum*>(kit_row->drum), kit_row->paramManager);
 	}
 

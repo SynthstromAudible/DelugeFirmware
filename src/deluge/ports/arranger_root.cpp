@@ -32,7 +32,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "hid/led/indicator_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -173,12 +172,6 @@ void held_track_changed(std::optional<deluge::project::TrackId> before) {
 		}
 	}
 	else if (before && !held) {
-		// The type LED the held track's name blinked goes out, and CROSS SCREEN shows the follow mode again.
-		for (const IndicatorLED led : {IndicatorLED::SYNTH, IndicatorLED::KIT, IndicatorLED::MIDI, IndicatorLED::CV}) {
-			indicator_leds::setLedState(led, false);
-		}
-		indicator_leds::setLedState(IndicatorLED::CROSS_SCREEN_EDIT,
-		                            currentSong->persistentView.arrangerAutoScrollModeActive);
 		if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 			automation_redraw_screen(true);
 		}

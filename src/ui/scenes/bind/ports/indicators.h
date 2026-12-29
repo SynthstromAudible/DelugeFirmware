@@ -22,8 +22,6 @@ struct OutputTypeLeds {
 class Indicators {
 public:
 	virtual ~Indicators() = default;
-	/// @brief Clear the tick squares the views' playheads drew, at once.
-	virtual void clear_tick_squares() = 0;
 	/// @brief Show @p leds at once: the blink as legacy's endless type blink.
 	virtual void show_output_type(const OutputTypeLeds& leds) = 0;
 };

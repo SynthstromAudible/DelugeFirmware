@@ -20,8 +20,6 @@
 #include "gui/ui/undo_navigation.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
-#include "hid/led/indicator_leds.h"
-#include "hid/led/pad_leds.h"
 #include "hid/matrix/matrix_driver.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
@@ -147,9 +145,6 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 		return;
 	case FollowUp::UiForNewSong:
 		setUIForNewSong(currentSong);
-		return;
-	case FollowUp::MinderLeds:
-		instrumentClipMinder().InstrumentClipMinder::setLedStates();
 		return;
 	case FollowUp::ClipRootRedraw:
 		// The instrument clip screen's whole redraw.
@@ -403,18 +398,10 @@ void handleOutcome(const base::notify::Outcome& outcome) {
 	switch (outcome.kind) {
 	case OutcomeKind::SongReleasing:
 		g_load_gate_closed = true;
-		indicator_leds::setLedState(IndicatorLED::LOAD, false);
-		indicator_leds::setLedState(IndicatorLED::BACK, false);
 		return;
 	case OutcomeKind::SongSwapped:
-		// Nothing is under the knobs until the new song's UI is up: the panel stops showing the old song's values.
-		indicator_leds::clearKnobIndicatorLevels();
-		for (auto led : indicator_leds::modLed) {
-			indicator_leds::setLedState(led, false);
-		}
 		return;
 	case OutcomeKind::SongLoaded:
-		PadLEDs::doGreyoutInstantly(); // faded out by the new song's first render
 		setUIForNewSong(currentSong);
 		g_load_gate_closed = false;
 		return;
