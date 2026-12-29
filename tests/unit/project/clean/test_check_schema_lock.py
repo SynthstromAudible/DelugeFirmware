@@ -109,7 +109,8 @@ class Judge(unittest.TestCase):
 
 
 class DumpTest(unittest.TestCase):
-    def test_the_tool_builds_holding_the_tree_s_lock_and_runs_holding_it_shared(self):
+    def test_the_tool_builds_and_runs_in_one_exclusive_hold_of_the_tree_s_lock(self):
+        # Giving the lock up to take it shared would let a build in between (flock converts by unlocking first).
         held = []
         events = []
 
@@ -117,7 +118,7 @@ class DumpTest(unittest.TestCase):
             held.append(operation)
 
         def run(argv, **_):
-            events.append((argv[0], held[-1]))
+            events.append((argv[0], list(held)))
             return mock.Mock(stdout='{"records": []}')
 
         with (
@@ -128,7 +129,10 @@ class DumpTest(unittest.TestCase):
             self.assertEqual(csl.dump(), {"records": []})
         self.assertEqual(
             events,
-            [("cmake", csl.fcntl.LOCK_EX), (str(csl.TOOL), csl.fcntl.LOCK_SH)],
+            [
+                ("cmake", [csl.fcntl.LOCK_EX]),
+                (str(csl.TOOL), [csl.fcntl.LOCK_EX]),
+            ],
         )
 
 

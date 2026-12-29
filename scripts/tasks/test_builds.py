@@ -7,12 +7,14 @@ its ninja step, which is a no-op when nothing changed, before anything links its
 A ctest entry's own tree is not a product here: its runner configures and builds it.
 """
 
+import contextlib
+import fcntl
 import os
 import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -30,7 +32,8 @@ CPP_TARGET_SUBDIR = Path("build") / "cargo-harness-cpp"
 # The root workspace's profile golden_vt_render builds with (Cargo.toml's [profile.harness]); cargo puts its outputs
 # in a directory of that name under the target dir (and under the target triple, for a cross build).
 HARNESS_PROFILE = "harness"
-# cargo's arguments for golden_vt_render, from the repo root.
+# cargo's arguments for golden_vt_render, from the repo root. Its build scripts archive a host-app tree's objects, so a
+# build of it holds that tree shared (tree_hold).
 GOLDEN_CARGO_BUILD = [
     "cargo",
     "build",
@@ -120,20 +123,44 @@ def needs_configure(tree: Path, source: Path, cxx: str | None = None) -> bool:
 TREE_BUILD_LOCK = ".build.lock"
 
 
+def can_lock(tree: Path) -> bool:
+    """Whether a command can hold `tree`'s build lock through flock: there is a flock (macOS has none) and the tree
+    exists. flock cannot open a lock in a missing directory, and a command run on a missing tree says better than flock
+    what is missing."""
+    return shutil.which("flock") is not None and tree.is_dir()
+
+
 def tree_build(tree: Path, argv: list[str]) -> list[str]:
-    """`argv`, which builds in `tree`, holding the tree's build lock (none where there is no flock: macOS). The lock's
+    """`argv`, which builds in `tree`, holding the tree's build lock (none where can_lock says no). The lock's
     descriptor is closed in `argv`, so nothing it starts in the background can keep the tree locked."""
-    if shutil.which("flock") is None:
+    if not can_lock(tree):
         return argv
     return ["flock", "-o", str(tree / TREE_BUILD_LOCK), *argv]
 
 
 def tree_hold(tree: Path, argv: list[str]) -> list[str]:
     """`argv`, which reads what `tree` built, holding the tree's build lock shared: it waits for a build in progress and
-    keeps builds off while it runs, beside any other reader (none where there is no flock: macOS)."""
-    if shutil.which("flock") is None:
+    keeps builds off while it runs, beside any other reader (none where can_lock says no)."""
+    if not can_lock(tree):
         return argv
     return ["flock", "-s", "-o", str(tree / TREE_BUILD_LOCK), *argv]
+
+
+@contextlib.contextmanager
+def holding(tree: Path, operation: int) -> Iterator[None]:
+    """Hold `tree`'s build lock for the block, exclusively (fcntl.LOCK_EX: a build) or shared (LOCK_SH: a reader); a
+    tree that does not exist is not held. Saying so when another holder keeps it waiting. The lock's descriptor is not
+    inherited, so nothing the block starts holds the tree after the block."""
+    if not tree.is_dir():
+        yield
+        return
+    with (tree / TREE_BUILD_LOCK).open("a") as lock:
+        try:
+            fcntl.flock(lock, operation | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"waiting for {tree}'s lock", file=sys.stderr, flush=True)
+            fcntl.flock(lock, operation)
+        yield
 
 
 def clear_tree(tree: Path) -> None:
@@ -155,12 +182,14 @@ def test_compilers(env: Mapping[str, str] | None = None) -> dict[str, str]:
     return {name: env.get(name) or host[name] for name in ("CC", "CXX")}
 
 
-def tree_cxx(tree: Path, env: Mapping[str, str]) -> str:
-    """The C++ compiler a configure of `tree` takes in `env`: one with a toolchain file takes host_compilers()'s, which
-    is what the toolchain files choose (cmake/arm-linux-clang.cmake), whatever CXX says; any other, test_compilers()'s."""
-    if cache_entry(tree, "CMAKE_TOOLCHAIN_FILE"):
+def tree_cxx(tree: Path, cxx: str | None, env: Mapping[str, str]) -> str | None:
+    """The C++ compiler `tree` must have been configured with to be reused, for a configure that would take `cxx`: a
+    tree whose cache names a toolchain file takes host_compilers()'s, which is what the toolchain files choose
+    (cmake/arm-linux-clang.cmake), whatever `cxx` says. The cache is only settled under the tree's lock, so
+    configure_tree.py asks this there, not the plan; None (no compiler to check) stays None."""
+    if cxx is not None and cache_entry(tree, "CMAKE_TOOLCHAIN_FILE"):
         return llvm_root.host_compilers(env)["CXX"]
-    return test_compilers(env)["CXX"]
+    return cxx
 
 
 def tree_steps(
@@ -171,19 +200,27 @@ def tree_steps(
     build: list[str],
     cwd: Path,
 ) -> list["Step"]:
-    """The steps that configure `tree` from `source` with `cmake` (its `cmake -S … -B …` command) when it needs it, and
-    build it with `build`, all in one hold of the tree's build lock: a reader let in between the configure and the
-    build would find the tree configured but not built. A configure clears a tree it cannot reuse first
-    (configure_tree.py). `build` is the bare command; build_closure.py takes the lock itself unless told it is held."""
-    closure = len(build) > 1 and Path(build[1]).name == "build_closure.py"
-    if not needs_configure(tree, source, cxx):
-        return [Step("build", build if closure else tree_build(tree, build), cwd)]
+    """The step that configures `tree` from `source` with `cmake` (its `cmake -S … -B …` command) when it needs it, and
+    builds it with `build`, in one hold of the tree's build lock (configure_tree.py): a reader let in between the
+    configure and the build would find the tree configured but not built. Whether it needs configuring, and clearing
+    first, is decided under the lock, where no run beside this one can change the tree. `build` holds no lock of its
+    own (build_closure.py --held)."""
     argv = [sys.executable, str(Path(__file__).with_name("configure_tree.py"))]
     argv += [str(tree), str(source)]
     if cxx is not None:
         argv += ["--cxx", cxx]
-    held = [*build, "--held"] if closure else build
-    return [Step("configure and build", [*argv, "--", *cmake, "--then", *held], cwd)]
+    return [Step("configure and build", [*argv, "--", *cmake, "--then", *build], cwd)]
+
+
+def closure_build(tree: Path, *args: str) -> list[str]:
+    """build_closure.py building `tree` with `args`, as a tree step's build: configure_tree.py holds the lock for it."""
+    return [
+        sys.executable,
+        str(Path(__file__).with_name("build_closure.py")),
+        str(tree),
+        *args,
+        "--held",
+    ]
 
 
 def cache_entry(tree: Path, name: str) -> str | None:
@@ -247,14 +284,8 @@ class Product:
 def ninja_build(tree: Path) -> list[str]:
     """The command that builds the host-app targets in `tree`, as wide as CMAKE_BUILD_PARALLEL_LEVEL says when it is a
     positive count, else the generator's own default (every core, which a memory-capped build can't fit). It reads the
-    tree's closure when it runs, after the configure step that writes it."""
-    return [
-        sys.executable,
-        str(Path(__file__).with_name("build_closure.py")),
-        str(tree),
-        "--closures",
-        HOST_APP_CLOSURE,
-    ]
+    tree's closure when it runs, after the configure that writes it."""
+    return closure_build(tree, "--closures", HOST_APP_CLOSURE)
 
 
 class HostApp(Product):
@@ -368,17 +399,15 @@ class TestHost(Product):
                 f"-DCMAKE_C_COMPILER={cc['CC']}",
                 f"-DCMAKE_CXX_COMPILER={cc['CXX']}",
             ],
-            [
-                sys.executable,
-                str(Path(__file__).with_name("build_closure.py")),
-                str(tree),
+            closure_build(
+                tree,
                 "--config",
                 "Debug",
                 "--closures",
                 *TEST_HOST_CLOSURES,
                 "--targets",
                 *DSP_DIFF_TARGETS,
-            ],
+            ),
             root,
         )
 
@@ -394,13 +423,7 @@ class TestArm(Product):
             root / "tests/trees/arm",
             llvm_root.host_compilers()["CXX"],
             ["cmake", "-S", "tests/trees/arm", "-B", str(tree), "-G", "Ninja"],
-            [
-                sys.executable,
-                str(Path(__file__).with_name("build_closure.py")),
-                str(tree),
-                "--targets",
-                *DSP_DIFF_TARGETS,
-            ],
+            closure_build(tree, "--targets", *DSP_DIFF_TARGETS),
             root,
         )
 
@@ -474,7 +497,10 @@ class GoldenVtRenderArm(Product):
         return [
             Step(
                 "build",
-                [*GOLDEN_CARGO_BUILD, "--target", ARM_TARGET],
+                tree_hold(
+                    root / HOST_APP_ARM_TREE,
+                    [*GOLDEN_CARGO_BUILD, "--target", ARM_TARGET],
+                ),
                 root,
                 {
                     "DELUGE_HOSTAPP_BUILD_DIR": str(root / HOST_APP_ARM_TREE),
@@ -495,7 +521,7 @@ class GoldenVtRender(Product):
         return [
             Step(
                 "build",
-                GOLDEN_CARGO_BUILD,
+                tree_hold(root / HOST_APP_TREE, GOLDEN_CARGO_BUILD),
                 root,
                 {"DELUGE_HOSTAPP_BUILD_DIR": str(root / HOST_APP_TREE)},
             )
@@ -512,7 +538,10 @@ class GoldenVtRenderAsan(Product):
         return [
             Step(
                 "build",
-                [*GOLDEN_CARGO_BUILD, "--features", "asan"],
+                tree_hold(
+                    root / HOST_APP_ASAN_TREE,
+                    [*GOLDEN_CARGO_BUILD, "--features", "asan"],
+                ),
                 root,
                 {
                     "DELUGE_HOSTAPP_BUILD_DIR": str(root / HOST_APP_ASAN_TREE),
@@ -536,7 +565,10 @@ class GoldenVtRenderCov(Product):
         return [
             Step(
                 "build",
-                [*GOLDEN_CARGO_BUILD, "--features", "coverage"],
+                tree_hold(
+                    root / COVERAGE_TREE,
+                    [*GOLDEN_CARGO_BUILD, "--features", "coverage"],
+                ),
                 root,
                 {
                     "DELUGE_HOSTAPP_BUILD_DIR": str(root / COVERAGE_TREE),
@@ -695,7 +727,10 @@ __all__ = [
     "TREE_BUILD_LOCK",
     "Product",
     "Step",
+    "can_lock",
     "clear_tree",
+    "closure_build",
+    "holding",
     "needs_configure",
     "order",
     "products",

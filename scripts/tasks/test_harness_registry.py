@@ -830,6 +830,32 @@ runtime_s = 1
         ):
             self.assertEqual(ts.any_match(every_gate, wiring), wiring)
 
+    def test_the_build_lock_modules_and_their_importers_select_every_gate(self):
+        # They plan and run every gate's tree builds; and a gate whose own files import one (dsp-diff-selftest,
+        # log-round-trip-selftest) owns only its directory, so a change to the module selects it only from here.
+        root = Path(__file__).resolve().parents[2]
+        every_gate = hr.load_areas(root).every_gate
+        modules = ("test_builds", "configure_tree", "build_closure")
+        for module in modules:
+            path = f"scripts/tasks/{module}.py"
+            self.assertEqual(ts.any_match(every_gate, path), path)
+        importing = re.compile(
+            rf"^\s*(?:import|from)\s+({'|'.join(modules)})\b", re.MULTILINE
+        )
+        importers = set()
+        for h in hr.load_registry(root):
+            if not h.path or h.path.startswith("scripts/tasks"):
+                continue
+            # The gate's own scripts, beside its registry path (a path may be a whole tree of sources).
+            for source in (root / h.path).glob("*.py"):
+                for module in importing.findall(source.read_text(errors="replace")):
+                    importers.add(h.name)
+                    path = f"scripts/tasks/{module}.py"
+                    self.assertEqual(ts.any_match(every_gate, path), path, h.name)
+        self.assertLessEqual(
+            {"dsp-diff-selftest", "log-round-trip-selftest"}, importers
+        )
+
     def test_the_reach_record_names_recordable_gates(self):
         root = Path(__file__).resolve().parents[2]
         record = reach.load(root)
@@ -1201,27 +1227,57 @@ class BuildsTest(unittest.TestCase):
             build_closure.main([tree, "--closures", "app"])
         self.assertIn("configure it first", err.getvalue())
 
-    def test_a_closure_build_holds_the_tree_s_lock_with_its_descriptor_closed_in_the_build(
+    def test_a_closure_build_reconfigures_and_builds_every_pass_in_one_hold_of_the_lock(
         self,
     ):
+        # A reader let in between the reconfigure for a new closure and the builds after it, or between two passes,
+        # would find the tree configured but not built.
         tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (tree / "CMakeCache.txt").write_text("")
-        (tree / "link_closure" / "app").mkdir(parents=True)
-        (tree / "link_closure" / "app" / "targets.txt").write_text("")
+        lock = tree / tb.TREE_BUILD_LOCK
+        lock.touch()
+        commands = []
+
+        def run(argv, check):
+            # Whether the tree's lock was held exclusively while the command ran: a shared lock beside it is refused.
+            with lock.open() as probe:
+                try:
+                    fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    held = "free"
+                except BlockingIOError:
+                    held = "held"
+            commands.append((argv[:2], held))
+            return mock.Mock(returncode=0)
+
+        locks = []
+        flock = fcntl.flock
+
+        def taking(f, operation):
+            if not operation & fcntl.LOCK_NB:
+                locks.append(operation)
+            return flock(f, operation)
+
         with (
+            # The closure has no targets.txt yet (one added since the last configure), then a pass reconfigures the
+            # tree and names one more target.
             mock.patch.object(
-                build_closure.link_closure, "targets", return_value=["a"]
+                build_closure.link_closure,
+                "targets",
+                side_effect=[["a"], ["a", "b"], ["a", "b"]],
             ),
-            mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"),
-            mock.patch.object(
-                build_closure.subprocess, "run", return_value=mock.Mock(returncode=0)
-            ) as run,
+            mock.patch.object(build_closure.subprocess, "run", side_effect=run),
+            mock.patch.object(tb.fcntl, "flock", side_effect=taking),
         ):
             self.assertEqual(build_closure.main([str(tree), "--closures", "app"]), 0)
         self.assertEqual(
-            run.call_args.args[0][:5],
-            ["flock", "-o", str(tree / tb.TREE_BUILD_LOCK), "cmake", "--build"],
+            commands,
+            [
+                (["cmake", str(tree)], "held"),
+                (["cmake", "--build"], "held"),
+                (["cmake", "--build"], "held"),
+            ],
         )
+        self.assertLessEqual(len(locks), 1, locks)
 
     def test_a_closure_build_whose_caller_holds_the_lock_takes_none(self):
         tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1368,12 +1424,36 @@ class BuildsTest(unittest.TestCase):
         (build,) = render.steps(root)
         self.assertIn("coverage", build.argv)
 
-    def test_a_configured_tree_does_not_reconfigure(self):
+    def test_a_configured_tree_still_builds_through_configure_tree(self):
+        # Whether it needs configuring is decided under the tree's lock, when the step runs: a run beside this one may
+        # clear and configure it afresh between the plan and the build.
         root = Path(tempfile.mkdtemp())
         (root / "src/platform/host").mkdir(parents=True)
         self._configured_tree(root, tb.HOST_APP_TREE)
-        steps = tb.products(root)["host-app"].steps(root)
-        self.assertEqual([s.what for s in steps], ["build"])
+        (step,) = tb.products(root)["host-app"].steps(root)
+        self.assertEqual(step.what, "configure and build")
+        self.assertEqual(Path(step.argv[1]).name, "configure_tree.py")
+
+    def test_the_golden_renders_build_holding_their_host_app_trees_shared(self):
+        # Their build scripts archive the host app's objects: a rebuild of the tree under them would tear the archive.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        known = tb.products(root)
+        for name, tree in [
+            ("golden-vt-render", tb.HOST_APP_TREE),
+            ("golden-vt-render-arm", tb.HOST_APP_ARM_TREE),
+            ("golden-vt-render-asan", tb.HOST_APP_ASAN_TREE),
+            ("golden-vt-render-cov", tb.COVERAGE_TREE),
+        ]:
+            (root / tree).mkdir(parents=True)
+            (step,) = known[name].steps(root)
+            with self.subTest(name):
+                self.assertEqual(step.env["DELUGE_HOSTAPP_BUILD_DIR"], str(root / tree))
+                if tb.shutil.which("flock"):
+                    self.assertEqual(
+                        step.argv[:4],
+                        ["flock", "-s", "-o", str(root / tree / tb.TREE_BUILD_LOCK)],
+                    )
+                    self.assertEqual(step.argv[4], "cargo")
 
 
 class ScenarioGateTest(unittest.TestCase):
@@ -2286,12 +2366,17 @@ class TreeLockTest(unittest.TestCase):
                 self.assertNotIn("flock", argv, f"{name} {phase}")
 
     def test_a_ctest_gate_builds_holding_the_lock_and_runs_holding_it_shared(self):
+        # A configured tree too builds through configure_tree.py, which decides under the lock whether to configure.
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         h = ctest_entry(root)
         tree = root / "build/x"
         with mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"):
             steps = dict(tt._steps(root, h, [], None, {"CXX": sys.executable}))
-        self.assertEqual(steps["build"][:5], [*self.built(tree), "cmake", "--build"])
+        build = steps["configure and build"]
+        self.assertEqual(Path(build[1]).name, "configure_tree.py")
+        self.assertEqual(
+            build[build.index("--then") + 1 :], ["cmake", "--build", str(tree)]
+        )
         self.assertEqual(steps["run"][:5], [*self.held(tree), "ctest"])
 
     def test_the_real_ctest_gates_run_holding_their_trees_shared(self):
@@ -2320,10 +2405,12 @@ class TreeLockTest(unittest.TestCase):
 
     def test_every_product_configures_and_builds_its_tree_in_one_hold(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        trees = 0
         for name, product in tb.products(root).items():
             steps = product.steps(root)
             if not any(s.what.startswith("configure") for s in steps):
                 continue
+            trees += 1
             self.assertEqual([s.what for s in steps], ["configure and build"], name)
             argv = steps[0].argv
             self.assertEqual(Path(argv[1]).name, "configure_tree.py", name)
@@ -2332,6 +2419,86 @@ class TreeLockTest(unittest.TestCase):
             if Path(build[1]).name == "build_closure.py":
                 # It would wait for the lock configure_tree.py already holds.
                 self.assertIn("--held", build, name)
+        self.assertEqual(trees, 7)
+
+    def test_a_tree_that_does_not_exist_is_not_held(self):
+        # flock cannot open a lock in a missing directory (exit 64): the command's own error says what is missing.
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"):
+            self.assertEqual(tb.tree_hold(root / "absent", ["true"]), ["true"])
+            self.assertEqual(tb.tree_build(root / "absent", ["true"]), ["true"])
+            self.assertEqual(tb.tree_hold(root, ["true"])[:2], ["flock", "-s"])
+
+    def test_record_reach_reads_the_coverage_tree_holding_it_shared(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        tree = root / tb.COVERAGE_TREE
+        tree.mkdir(parents=True)
+        lock = tree / tb.TREE_BUILD_LOCK
+        seen = []
+
+        def held():
+            with lock.open("a") as probe:
+                try:
+                    fcntl.flock(probe, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return "free"
+                except BlockingIOError:
+                    pass
+                fcntl.flock(probe, fcntl.LOCK_SH | fcntl.LOCK_NB)
+                return "shared"
+
+        def run(argv, **_):
+            seen.append((argv[-2:], held()))
+            return mock.Mock(stdout="deps")
+
+        def read_objects(*_):
+            seen.append(("read", held()))
+            return ["objects"]
+
+        with (
+            mock.patch.object(tt.subprocess, "run", side_effect=run),
+            mock.patch.object(tt.reach, "read_objects", side_effect=read_objects),
+        ):
+            self.assertEqual(tt.coverage_objects(root), ["objects"])
+        self.assertEqual(seen, [(["-t", "deps"], "shared"), ("read", "shared")])
+
+    def test_dbt_sim_builds_the_emulator_holding_the_host_app_tree_shared(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / tb.HOST_APP_TREE).mkdir(parents=True)
+        spec = importlib.util.spec_from_file_location(
+            "task_sim", Path(__file__).with_name("task-sim.py")
+        )
+        sim = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sim)
+        runs = []
+        with (
+            mock.patch.object(
+                tb, "products", return_value={"host-app": mock.Mock(steps=lambda _: [])}
+            ),
+            mock.patch.object(sim, "sdk_config_args", return_value=[]),
+            mock.patch.object(sim.build_identity, "identity_env", return_value={}),
+            mock.patch.object(sim.Path, "touch"),
+            mock.patch.object(tb.shutil, "which", return_value="/usr/bin/flock"),
+            mock.patch.object(
+                sim.subprocess,
+                "run",
+                side_effect=lambda argv, **_: (
+                    runs.append(argv) or mock.Mock(returncode=0)
+                ),
+            ),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(sim.build(root), 0)
+        (cargo,) = runs
+        self.assertEqual(
+            cargo[:5],
+            [
+                "flock",
+                "-s",
+                "-o",
+                str(root / tb.HOST_APP_TREE / tb.TREE_BUILD_LOCK),
+                "cargo",
+            ],
+        )
 
     def test_without_flock_the_command_runs_bare(self):
         h = dataclasses.replace(entry("c"), runner="cargo", run=["cargo", "test"])
@@ -2387,8 +2554,9 @@ class TreeLockTest(unittest.TestCase):
 
 
 class CorpusScriptLockTest(unittest.TestCase):
-    """The corpus gates' scripts build their driver in the host test tree holding its build lock and run it holding the
-    lock shared, as dbt's gates do, with the lock's descriptor closed in the command."""
+    """The corpus gates' scripts build their driver in the host test tree and run it in one exclusive hold of its build
+    lock: giving it up to take it shared would let a build in between (flock converts by unlocking first). The build
+    gets no copy of the lock's descriptor, so nothing it leaves running holds the tree."""
 
     ROOT = Path(__file__).resolve().parents[2]
     SCRIPTS: ClassVar[dict[str, str]] = {
@@ -2396,22 +2564,66 @@ class CorpusScriptLockTest(unittest.TestCase):
         "tests/unit/project/equality/run_corpus.sh": "unit/project/equality/Debug/model_equality",
     }
 
-    def test_each_builds_holding_the_lock_and_runs_holding_it_shared(self):
+    def test_each_builds_and_runs_in_one_exclusive_hold(self):
         for script, program in self.SCRIPTS.items():
             text = (self.ROOT / script).read_text()
-            self.assertIn('build_lock=(flock -o "$tree/.build.lock")', text, script)
-            self.assertIn('read_lock=(flock -s -o "$tree/.build.lock")', text, script)
-            # Empty without flock, which bash 3.2 (macOS) refuses to expand bare under `set -u`.
-            self.assertIn(
-                '${build_lock[@]+"${build_lock[@]}"} cmake --build "$tree"',
-                text,
-                script,
-            )
-            self.assertIn(
-                f'exec ${{read_lock[@]+"${{read_lock[@]}}"}} "$tree/{program}"',
-                text,
-                script,
-            )
+            take = text.index("flock 9")
+            self.assertIn('exec 9>>"$tree/.build.lock"', text, script)
+            self.assertNotIn("flock -s", text, script)
+            build = text.index('cmake --build "$tree"')
+            self.assertLess(take, build, script)
+            self.assertRegex(text[build:].splitlines()[0], r"9>&-", script)
+            run = text.index(f'exec "$tree/{program}"')
+            self.assertLess(build, run, script)
+            self.assertNotIn("9>&-", text[run:].splitlines()[0], script)
+
+    @unittest.skipUnless(tb.shutil.which("flock"), "needs flock")
+    def test_the_driver_runs_with_the_lock_held_exclusively(self):
+        # Each script run against a fake tree: a cmake on PATH that builds nothing and a driver that probes the lock.
+        for script, program in self.SCRIPTS.items():
+            with self.subTest(script):
+                scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+                repo = scratch / "repo"
+                copy = repo / script
+                copy.parent.mkdir(parents=True)
+                copy.write_text((self.ROOT / script).read_text())
+                driver = repo / "tests/integration/corpus/driver.py"
+                driver.parent.mkdir(parents=True)
+                driver.write_text(f"print({str(scratch)!r})\nprint('test')\n")
+                tree = repo / "build/test-host"
+                tree.mkdir(parents=True)
+                (tree / "build.ninja").touch()
+                lock = tree / tb.TREE_BUILD_LOCK
+                probe = tree / program
+                probe.parent.mkdir(parents=True)
+                marker = scratch / "held"
+                probe.write_text(
+                    f"#!{sys.executable}\n"
+                    "import fcntl\n"
+                    f"f = open({str(lock)!r})\n"
+                    "try:\n"
+                    "    fcntl.flock(f, fcntl.LOCK_SH | fcntl.LOCK_NB)\n"
+                    "    held = 'free'\n"
+                    "except BlockingIOError:\n"
+                    "    held = 'held'\n"
+                    f"open({str(marker)!r}, 'w').write(held)\n"
+                )
+                probe.chmod(0o755)
+                bin_dir = scratch / "bin"
+                bin_dir.mkdir()
+                (bin_dir / "cmake").write_text("#!/bin/sh\nexit 0\n")
+                (bin_dir / "cmake").chmod(0o755)
+                env = dict(os.environ, PATH=f"{bin_dir}:{os.environ['PATH']}")
+                env.pop("DELUGE_LEGACY_CORPUS", None)
+                result = subprocess.run(
+                    ["bash", str(copy)],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(marker.read_text(), "held")
 
 
 class ConfigureTreeTest(unittest.TestCase):
@@ -2512,6 +2724,23 @@ class ConfigureTreeTest(unittest.TestCase):
         self.assertFalse((self.tree / "CMakeCache.txt").exists())
         self.assertEqual(self.marker.read_text(), "held")
 
+    def test_a_toolchain_tree_is_checked_against_the_toolchain_s_compiler(self):
+        # Planned before the tree was configured, the step names the caller's CXX; a run beside it then configured the
+        # tree through its toolchain file. The check under the lock reads the cache and takes the toolchain's compiler.
+        (self.tree / "CMakeCache.txt").write_text(
+            f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\n"
+            "CMAKE_TOOLCHAIN_FILE:FILEPATH=/r/cmake/arm-linux-clang.cmake\n"
+            f"CMAKE_CXX_COMPILER:FILEPATH={sys.executable}\n"
+        )
+        with mock.patch.object(
+            llvm_root,
+            "host_compilers",
+            return_value={"CC": "cc", "CXX": sys.executable},
+        ):
+            self.assertEqual(self.configure(cxx="/c/clang++"), 0)
+        self.assertTrue((self.tree / "CMakeCache.txt").exists())
+        self.assertFalse(self.marker.exists())
+
     def test_a_reusable_tree_is_left_alone(self):
         (self.tree / "CMakeCache.txt").write_text(
             f"CMAKE_HOME_DIRECTORY:INTERNAL={self.source}\n"
@@ -2534,10 +2763,32 @@ class ConfigureTreeTest(unittest.TestCase):
         (tree / tb.TREE_BUILD_LOCK).touch()
         (tree / "CMakeCache.txt").write_text("x")
         inode = (tree / tb.TREE_BUILD_LOCK).stat().st_ino
-        with contextlib.redirect_stdout(io.StringIO()):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
             tt.cmd_clean(root)
         self.assertEqual([p.name for p in tree.iterdir()], [tb.TREE_BUILD_LOCK])
         self.assertEqual((tree / tb.TREE_BUILD_LOCK).stat().st_ino, inode)
+        self.assertIn(f"cleared {tree}", out.getvalue())
+
+    def test_dbt_test_clean_says_when_it_waits_for_a_tree(self):
+        tree = self.root / "build" / "test-host"
+        tree.mkdir(parents=True)
+        lock = tree / tb.TREE_BUILD_LOCK
+        out, err = io.StringIO(), io.StringIO()
+        with lock.open("a") as reader:
+            fcntl.flock(reader, fcntl.LOCK_SH)
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                clean = threading.Thread(target=tt.cmd_clean, args=(self.root,))
+                clean.start()
+                deadline = time.monotonic() + 10
+                while "waiting" not in err.getvalue() and time.monotonic() < deadline:
+                    time.sleep(0.02)
+                self.assertIn(f"waiting for {tree}'s lock", err.getvalue())
+                self.assertNotIn("cleared", out.getvalue())
+                fcntl.flock(reader, fcntl.LOCK_UN)
+                clean.join(timeout=10)
+        self.assertFalse(clean.is_alive())
+        self.assertIn(f"cleared {tree}", out.getvalue())
 
 
 class TestTreeCompilerTest(unittest.TestCase):
@@ -2574,8 +2825,13 @@ class TestTreeCompilerTest(unittest.TestCase):
             "CMAKE_TOOLCHAIN_FILE:FILEPATH=/r/cmake/arm-linux-clang.cmake\n"
         )
         env = {"CXX": "/c/clang++"}
-        self.assertEqual(tb.tree_cxx(tree, env), llvm_root.host_compilers(env)["CXX"])
-        self.assertEqual(tb.tree_cxx(self.root / "host", env), "/c/clang++")
+        self.assertEqual(
+            tb.tree_cxx(tree, "/c/clang++", env), llvm_root.host_compilers(env)["CXX"]
+        )
+        self.assertEqual(
+            tb.tree_cxx(self.root / "host", "/c/clang++", env), "/c/clang++"
+        )
+        self.assertIsNone(tb.tree_cxx(self.root / "host", None, env))
 
 
 class NeedsConfigureTest(unittest.TestCase):

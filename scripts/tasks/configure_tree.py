@@ -13,13 +13,15 @@ one was planned), and the clear keeps the lock file, so the lock every holder to
 
 Usage: configure_tree.py <tree> <source> [--cxx CXX] -- <cmake command...> [--then <build command...>]
     The build command runs whether or not the tree needed configuring, and takes no lock of its own (build_closure.py
-    --held).
+    --held). CXX is the compiler the configure would take; a tree configured through a toolchain file is checked
+    against the toolchain's instead (test_builds.tree_cxx), read from the cache under the lock.
 """
 
 from __future__ import annotations
 
 import argparse
 import fcntl
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -48,9 +50,9 @@ def main(argv: list[str]) -> int:
     if not command:
         parser.error("name the cmake command after --")
     args.tree.mkdir(parents=True, exist_ok=True)
-    with (args.tree / tb.TREE_BUILD_LOCK).open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        if tb.needs_configure(args.tree, args.source, args.cxx):
+    with tb.holding(args.tree, fcntl.LOCK_EX):
+        cxx = tb.tree_cxx(args.tree, args.cxx, os.environ)
+        if tb.needs_configure(args.tree, args.source, cxx):
             tb.clear_tree(args.tree)
             result = subprocess.run(command, check=False).returncode
             if result != 0:

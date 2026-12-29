@@ -5,8 +5,9 @@
 """Builds the targets behind a configured tree's link closures, plus any targets named.
 
 It reads each closure's targets (link_closure.targets), builds as wide as CMAKE_BUILD_PARALLEL_LEVEL says and holds the
-tree's build lock, as every build of a test tree does. A test product plans this step before its tree is configured, so
-the closure is read when the step runs, once it exists.
+tree's build lock, as every build of a test tree does: one hold for the whole run, since a reader let in between a
+reconfigure and the builds after it, or between two passes, would find the tree configured but not built. A test product
+plans this step before its tree is configured, so the closure is read when the step runs, once it exists.
 
 Usage: build_closure.py <tree> [--config C] [--closures NAME...] [--targets T...] [--held]
     --held: the caller holds the tree's build lock (configure_tree.py), so this takes none.
@@ -15,6 +16,8 @@ Usage: build_closure.py <tree> [--config C] [--closures NAME...] [--targets T...
 from __future__ import annotations
 
 import argparse
+import contextlib
+import fcntl
 import os
 import subprocess
 import sys
@@ -51,30 +54,38 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if not args.closures and not args.targets:
         parser.error("name a closure or a target")
-    if not (args.tree / "CMakeCache.txt").is_file():
-        parser.error(f"{args.tree} is not a configured CMake tree: configure it first")
-    # The tree's build lock, as every build of a test tree holds it (test_builds.tree_build; none without flock: macOS).
-    lock = [] if args.held else tb.tree_build(args.tree, [])
+    # The caller holds the lock already (configure_tree.py), or this run holds it to the end (none for a missing tree,
+    # which the check below reports).
+    with (
+        contextlib.nullcontext() if args.held else tb.holding(args.tree, fcntl.LOCK_EX)
+    ):
+        if not (args.tree / "CMakeCache.txt").is_file():
+            parser.error(
+                f"{args.tree} is not a configured CMake tree: configure it first"
+            )
+        return build(args.tree, args.closures, args.targets, args.config)
+
+
+def build(tree: Path, closures: list[str], extra: list[str], config: str | None) -> int:
+    """Build `closures`' targets and `extra` in the configured `tree`, whose lock the caller holds."""
     # A closure the tree's last configure did not write (one added since): configure it again, from its cache.
     if any(
-        not (args.tree / "link_closure" / name / "targets.txt").is_file()
-        for name in args.closures
+        not (tree / "link_closure" / name / "targets.txt").is_file()
+        for name in closures
     ):
-        result = subprocess.run(
-            [*lock, "cmake", str(args.tree)], check=False
-        ).returncode
+        result = subprocess.run(["cmake", str(tree)], check=False).returncode
         if result != 0:
             return result
     built: list[str] = []
     failed: tuple[list[str], int] | None = None
     while True:
-        argv = command(args.tree, args.closures, args.targets, args.config)
+        argv = command(tree, closures, extra, config)
         targets = argv[argv.index("--target") + 1 :]
         if targets == built:
             return 0
         if failed is not None and targets == failed[0]:
             return failed[1]
-        result = subprocess.run([*lock, *argv], check=False).returncode
+        result = subprocess.run(argv, check=False).returncode
         # A build that reconfigured the tree may have changed its closures: build again until they name nothing new.
         # That holds for a failed build too, which named a target the reconfigure dropped (a library renamed).
         if result != 0:

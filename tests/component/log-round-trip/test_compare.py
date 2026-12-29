@@ -11,7 +11,9 @@ Gate log-round-trip-selftest:
     runs it holding the lock shared
 """
 
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 import compare
@@ -79,6 +81,13 @@ class Compare(unittest.TestCase):
 
 
 class RunCtests(unittest.TestCase):
+    def setUp(self):
+        # Trees that exist, as a missing one is not held.
+        scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("HOST_TREE", "ARM_TREE"):
+            (scratch / name).mkdir()
+            self.enterContext(mock.patch.object(compare, name, scratch / name))
+
     def commands(self, flock: str | None) -> list[list[str]]:
         with (
             mock.patch.object(compare.shutil, "which", return_value=flock),

@@ -422,17 +422,25 @@ runner.
 The gates run side by side, and several build and read one C++ tree, so each tree has a lock, `<tree>/.build.lock`
 (`test_builds.py`'s `tree_build` and `tree_hold`):
 
-- Whatever builds in a tree holds it exclusively: a configure, a build, the corpus and schema scripts' builds, the
-  hooks' module builds. A link deletes an archive before it writes it again, and two ninja processes appending to one
-  tree's deps log corrupt it, after which every build of the tree reruns everything recorded since.
+- Whatever builds in a tree holds it exclusively: a configure, a build, the hooks' module builds. A link deletes an
+  archive before it writes it again, and two ninja processes appending to one tree's deps log corrupt it, after which
+  every build of the tree reruns everything recorded since.
 - Whatever reads what a tree built holds it shared: a ctest gate's run, a cargo test whose build scripts link the
-  tree's archives (`DELUGE_CPP_TREE`), and the scripts that run a tree's programs. Readers run side by side; a build
-  waits for them, and they wait for a build.
-- A configure and the build after it are one hold (`configure_tree.py`), so no reader starts on a tree configured but
-  not built. A tree that must be configured afresh (another source or compiler) is cleared under that hold, and every
-  tree `./dbt test --clean` drops is cleared under the lock too; the clear keeps the lock file, so every holder locks
-  the same file. The products that build a test tree take its compiler as its own gates do (`test_compilers`:
-  `CC`/`CXX` from the environment, else `DELUGE_LLVM_ROOT`'s), so neither finds the tree configured with another.
+  tree's archives (`DELUGE_CPP_TREE`), a `golden_vt_render` build and `./dbt sim`'s emulator build (their build
+  scripts archive a host-app tree's objects), `--record-reach`'s read of the coverage tree's deps, and the scripts that
+  run a tree's programs. Readers run side by side; a build waits for them, and they wait for a build. A tree that does
+  not exist is not held: the command's own error says what is missing.
+- A script that builds a program and runs it (the corpus scripts, the schema lock) holds the tree exclusively through
+  both: flock gives up a lock before taking it shared, which would let a build in between.
+- Every product's and ctest gate's build goes through `configure_tree.py`, which configures the tree when it needs it
+  and builds it in one hold, so no reader starts on a tree configured but not built. Whether the tree needs
+  configuring is decided under that hold, as is the compiler it is checked against (a toolchain tree's own), since a
+  run beside this one may have configured it since the plan. A tree that must be configured afresh (another source
+  or compiler) is cleared under the hold, and every tree `./dbt test --clean` drops is cleared under the lock too
+  (saying so when it waits); the clear keeps the lock file, so every holder locks the same file. `build_closure.py`
+  holds its tree for its whole run, its reconfigure and every pass. The products that build a test tree take its
+  compiler as its own gates do (`test_compilers`: `CC`/`CXX` from the environment, else `DELUGE_LLVM_ROOT`'s), so
+  neither finds the tree configured with another.
 - A script gate takes its trees' locks itself (log-round-trip builds in the tree it reads). Building a test tree by
   hand while tests run: `flock -o build/test-host/.build.lock cmake --build build/test-host ...`.
 

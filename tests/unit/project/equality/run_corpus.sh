@@ -13,16 +13,15 @@ if [[ ! -f "$tree/build.ninja" ]]; then
     echo "model-equality-corpus: configure the host tree first (./dbt test unit)" >&2
     exit 2
 fi
-# The gates run side by side and build and read the one host tree: the build holds the tree's build lock and the run
-# holds it shared, as dbt's gates do (scripts/tasks/test_builds.py's tree_build and tree_hold; no flock: macOS,
-# unlocked), so no build relinks the driver under its run.
-build_lock=()
-read_lock=()
+# The gates run side by side and build and read the one host tree: the build and the run are one exclusive hold of the
+# tree's build lock, as dbt's builds hold it (scripts/tasks/test_builds.py; no flock: macOS, unlocked), so no build
+# relinks the driver under its run. The lock's descriptor is closed in the build, so nothing it leaves running (a
+# compiler cache's server) keeps the tree locked; the driver inherits it and holds the lock until it exits.
 if command -v flock >/dev/null; then
-    build_lock=(flock -o "$tree/.build.lock")
-    read_lock=(flock -s -o "$tree/.build.lock")
+    exec 9>>"$tree/.build.lock"
+    flock 9
 fi
-${build_lock[@]+"${build_lock[@]}"} cmake --build "$tree" --target model_equality --config Debug >/dev/null
+cmake --build "$tree" --target model_equality --config Debug >/dev/null 9>&-
 # The corpus as tests/integration/corpus/driver.py chooses it: its path, then where it came from.
 { read -r corpus; read -r source; } < <(python3 "$repo/tests/integration/corpus/driver.py" corpus)
 if [[ -z "$corpus" ]]; then
@@ -30,4 +29,4 @@ if [[ -z "$corpus" ]]; then
     exit 77
 fi
 echo "CORPUS $corpus ($source)"
-exec ${read_lock[@]+"${read_lock[@]}"} "$tree/unit/project/equality/Debug/model_equality" "$corpus"
+exec "$tree/unit/project/equality/Debug/model_equality" "$corpus"

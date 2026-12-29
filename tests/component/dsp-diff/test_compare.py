@@ -79,7 +79,7 @@ class Compare(unittest.TestCase):
 
 class RunCtests(unittest.TestCase):
     def test_a_tree_s_ctests_run_holding_its_build_lock_shared(self):
-        tree = Path("/t/build/test-host")
+        tree = Path(self.enterContext(tempfile.TemporaryDirectory()))
         with (
             mock.patch.object(
                 compare.tb.shutil, "which", return_value="/usr/bin/flock"

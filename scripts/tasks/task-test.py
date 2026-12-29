@@ -330,8 +330,9 @@ def _steps(
 
     tree = root / h.tree
     source = root / h.source
-    # The C++ compiler a configure of the tree takes in the gate's environment, which the tree's products resolve alike.
-    cxx = tb.tree_cxx(tree, env)
+    # The C++ compiler a configure of the tree takes in the gate's environment, which the tree's products resolve alike
+    # (configure_tree.py takes a toolchain tree's own instead, under the lock).
+    cxx = tb.test_compilers(env)["CXX"]
     configure = ["cmake", "-S", str(source), "-B", str(tree), *h.configure]
     build = ["cmake", "--build", str(tree)]
     steps = [
@@ -1294,13 +1295,7 @@ def cmd_record_reach(
         )
         return 1
     tree = root / tb.COVERAGE_TREE
-    deps = subprocess.run(
-        ["ninja", "-C", str(tree), "-t", "deps"],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    objects = reach.read_objects(tree, deps, root)
+    objects = coverage_objects(root)
     profdata, llvm_cov = (
         llvm_root.host_tool("llvm-profdata"),
         llvm_root.host_tool("llvm-cov"),
@@ -1413,6 +1408,20 @@ def cmd_update_readme(root: Path, entries: list[hr.Harness]) -> int:
     return 0
 
 
+def coverage_objects(root: Path):
+    """The coverage host-app tree's objects (reach.read_objects), read from its deps log and .ddi files holding the tree
+    shared, so no build rewrites them under the read."""
+    tree = root / tb.COVERAGE_TREE
+    with tb.holding(tree, fcntl.LOCK_SH):
+        deps = subprocess.run(
+            ["ninja", "-C", str(tree), "-t", "deps"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+        return reach.read_objects(tree, deps, root)
+
+
 def cmd_clean(root: Path) -> int:
     """Remove every tree the runner builds: the ctest trees, the host-app objects and the cargo dirs."""
     trees = sorted((root / "build").glob("test-*")) + [
@@ -1424,15 +1433,14 @@ def cmd_clean(root: Path) -> int:
     for tree in trees:
         if not tree.is_dir():
             continue
-        lock = tree / TREE_BUILD_LOCK
-        if lock.is_file():
+        if (tree / TREE_BUILD_LOCK).is_file():
             # A C++ tree: cleared holding its lock, which stays, as a configure clears it.
-            with lock.open("a") as held:
-                fcntl.flock(held, fcntl.LOCK_EX)
+            with tb.holding(tree, fcntl.LOCK_EX):
                 tb.clear_tree(tree)
+            print(f"cleared {tree}")
         else:
             shutil.rmtree(tree)
-        print(f"removed {tree}")
+            print(f"removed {tree}")
         removed = True
     if not removed:
         print("nothing to remove")
