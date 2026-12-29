@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -92,12 +93,9 @@ def same_compiler(a: str, b: str) -> bool:
 
 def needs_configure(tree: Path, source: Path, cxx: str | None = None) -> bool:
     """Whether the CMake tree at `tree` must be configured from `source` (with the C++ compiler `cxx`, a path or a name
-    on PATH, if given).
-
-    A tree configured from another source directory (the source moved), or with another compiler, cannot be reused --
-    CMake refuses the first and keeps the old compiler for the second -- so it is removed first; it holds only build
-    products.
-    """
+    on PATH, if given): it has no finished configure, or one from another source directory (the source moved) or with
+    another compiler. CMake refuses the first and keeps the old compiler for the second, so such a tree must be cleared
+    first (configure_tree.py does, holding the tree's build lock)."""
     cache = tree / "CMakeCache.txt"
     if not cache.exists():
         return True
@@ -108,15 +106,86 @@ def needs_configure(tree: Path, source: Path, cxx: str | None = None) -> bool:
     )
     same_source = home is not None and Path(home.group(1)).resolve() == source.resolve()
     configured = tree_compiler(tree)
-    reusable = (
+    return not (
         same_source
         and configured is not None
         and (cxx is None or same_compiler(configured, cxx))
     )
-    if reusable:
-        return False
-    shutil.rmtree(tree)
-    return True
+
+
+# The lock every build of a tree holds exclusively and every reader of what it built holds shared: the gates run side by
+# side, a link deletes an archive before it writes it again, and two ninja processes appending to one tree's deps log
+# corrupt it. It lives inside the tree, and clearing the tree keeps it, so a holder's lock is always the file the next
+# one opens.
+TREE_BUILD_LOCK = ".build.lock"
+
+
+def tree_build(tree: Path, argv: list[str]) -> list[str]:
+    """`argv`, which builds in `tree`, holding the tree's build lock (none where there is no flock: macOS). The lock's
+    descriptor is closed in `argv`, so nothing it starts in the background can keep the tree locked."""
+    if shutil.which("flock") is None:
+        return argv
+    return ["flock", "-o", str(tree / TREE_BUILD_LOCK), *argv]
+
+
+def tree_hold(tree: Path, argv: list[str]) -> list[str]:
+    """`argv`, which reads what `tree` built, holding the tree's build lock shared: it waits for a build in progress and
+    keeps builds off while it runs, beside any other reader (none where there is no flock: macOS)."""
+    if shutil.which("flock") is None:
+        return argv
+    return ["flock", "-s", "-o", str(tree / TREE_BUILD_LOCK), *argv]
+
+
+def clear_tree(tree: Path) -> None:
+    """Remove everything in `tree` but its build lock, which the caller holds."""
+    for entry in tree.iterdir():
+        if entry.name == TREE_BUILD_LOCK:
+            continue
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
+
+
+def test_compilers(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """The C and C++ compilers the test trees build with: CC and CXX from `env` (the caller's, or a test entry's), else
+    host_compilers()'s. A product that builds a test tree configures it with these, as the tree's own gates do."""
+    env = os.environ if env is None else env
+    host = llvm_root.host_compilers(env)
+    return {name: env.get(name) or host[name] for name in ("CC", "CXX")}
+
+
+def tree_cxx(tree: Path, env: Mapping[str, str]) -> str:
+    """The C++ compiler a configure of `tree` takes in `env`: one with a toolchain file takes host_compilers()'s, which
+    is what the toolchain files choose (cmake/arm-linux-clang.cmake), whatever CXX says; any other, test_compilers()'s."""
+    if cache_entry(tree, "CMAKE_TOOLCHAIN_FILE"):
+        return llvm_root.host_compilers(env)["CXX"]
+    return test_compilers(env)["CXX"]
+
+
+def configure_step(
+    tree: Path, source: Path, cxx: str | None, cmake: list[str], cwd: Path
+) -> "Step":
+    """The step that configures `tree` from `source` with `cmake` (its `cmake -S … -B …` command), holding the tree's
+    build lock and clearing the tree first when it cannot be reused (configure_tree.py)."""
+    argv = [sys.executable, str(Path(__file__).with_name("configure_tree.py"))]
+    argv += [str(tree), str(source)]
+    if cxx is not None:
+        argv += ["--cxx", cxx]
+    return Step("configure", [*argv, "--", *cmake], cwd)
+
+
+def cache_entry(tree: Path, name: str) -> str | None:
+    """The value of the CMake tree at `tree`'s cache entry `name`, or None."""
+    cache = tree / "CMakeCache.txt"
+    if not cache.exists():
+        return None
+    found = re.search(
+        rf"^{re.escape(name)}:[A-Z]+=(.*)$",
+        cache.read_text(errors="replace"),
+        re.MULTILINE,
+    )
+    return found.group(1) if found else None
 
 
 def cache_has(tree: Path, name: str, value: str) -> bool:
@@ -215,8 +284,10 @@ class HostAppAsan(Product):
         cc = llvm_root.host_compilers()
         if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
             steps.append(
-                Step(
-                    "configure",
+                configure_step(
+                    tree,
+                    root / "src/platform/host",
+                    cc["CXX"],
                     [
                         "cmake",
                         "-S",
@@ -245,8 +316,10 @@ class HostAppCov(Product):
         cc = llvm_root.host_compilers()
         if needs_configure(tree, root / "src/platform/host", cc["CXX"]):
             steps.append(
-                Step(
-                    "configure",
+                configure_step(
+                    tree,
+                    root / "src/platform/host",
+                    cc["CXX"],
                     [
                         "cmake",
                         "-S",
@@ -282,11 +355,13 @@ class TestHost(Product):
     def steps(self, root: Path) -> list[Step]:
         tree = root / TEST_HOST_TREE
         steps = []
-        cc = llvm_root.host_compilers()
+        cc = test_compilers()
         if needs_configure(tree, root / "tests/trees/host", cc["CXX"]):
             steps.append(
-                Step(
-                    "configure",
+                configure_step(
+                    tree,
+                    root / "tests/trees/host",
+                    cc["CXX"],
                     [
                         "cmake",
                         "-S",
@@ -332,8 +407,10 @@ class TestArm(Product):
             tree, root / "tests/trees/arm", llvm_root.host_compilers()["CXX"]
         ):
             steps.append(
-                Step(
-                    "configure",
+                configure_step(
+                    tree,
+                    root / "tests/trees/arm",
+                    llvm_root.host_compilers()["CXX"],
                     ["cmake", "-S", "tests/trees/arm", "-B", str(tree), "-G", "Ninja"],
                     root,
                 )
@@ -365,8 +442,10 @@ class HostAppArm(Product):
             tree, root / "src/platform/host", llvm_root.host_compilers()["CXX"]
         ):
             steps.append(
-                Step(
-                    "configure",
+                configure_step(
+                    tree,
+                    root / "src/platform/host",
+                    llvm_root.host_compilers()["CXX"],
                     [
                         "cmake",
                         "-S",
@@ -396,8 +475,10 @@ class LogRoundTripArm(Product):
         steps = []
         if needs_configure(tree, source, llvm_root.host_compilers()["CXX"]):
             steps.append(
-                Step(
-                    "configure",
+                configure_step(
+                    tree,
+                    source,
+                    llvm_root.host_compilers()["CXX"],
                     [
                         "cmake",
                         "-S",
@@ -412,7 +493,11 @@ class LogRoundTripArm(Product):
                 )
             )
         steps.append(
-            Step("build", ["ninja", "-C", str(tree), "log_round_trip_device"], root)
+            Step(
+                "build",
+                tree_build(tree, ["ninja", "-C", str(tree), "log_round_trip_device"]),
+                root,
+            )
         )
         return steps
 
@@ -651,11 +736,19 @@ __all__ = [
     "HARNESS_PROFILE",
     "HOST_APP_TREE",
     "SHARED_TARGET_SUBDIR",
+    "TREE_BUILD_LOCK",
     "Product",
     "Step",
+    "clear_tree",
+    "configure_step",
+    "needs_configure",
     "order",
     "products",
     "run_steps",
+    "test_compilers",
+    "tree_build",
+    "tree_cxx",
+    "tree_hold",
 ]
 
 

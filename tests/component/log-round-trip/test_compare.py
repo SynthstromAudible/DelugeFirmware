@@ -78,10 +78,6 @@ class Compare(unittest.TestCase):
         self.assertEqual(lines, [2, 4])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class RunCtests(unittest.TestCase):
     def commands(self, flock: str | None) -> list[list[str]]:
         with (
@@ -91,14 +87,20 @@ class RunCtests(unittest.TestCase):
             compare.run_ctests()
         return [c.args[0] for c in run.call_args_list]
 
-    def test_the_host_tree_s_build_holds_its_lock_and_its_ctest_holds_it_shared(self):
-        lock = str(compare.HOST_TREE / ".build.lock")
-        build, host, device = self.commands("/usr/bin/flock")
-        self.assertEqual(build[:4], ["flock", lock, "cmake", "--build"])
-        self.assertEqual(host[:4], ["flock", "-s", lock, "ctest"])
-        self.assertEqual(device[0], "ctest")
+    def test_each_tree_s_build_holds_its_lock_and_its_ctest_holds_it_shared(self):
+        host = str(compare.HOST_TREE / ".build.lock")
+        arm = str(compare.ARM_TREE / ".build.lock")
+        build, host_run, device_run = self.commands("/usr/bin/flock")
+        self.assertEqual(build[:5], ["flock", "-o", host, "cmake", "--build"])
+        self.assertEqual(host_run[:5], ["flock", "-s", "-o", host, "ctest"])
+        self.assertEqual(device_run[:5], ["flock", "-s", "-o", arm, "ctest"])
 
     def test_without_flock_they_run_bare(self):
-        build, host, _ = self.commands(None)
+        build, host_run, device_run = self.commands(None)
         self.assertEqual(build[:2], ["cmake", "--build"])
-        self.assertEqual(host[0], "ctest")
+        self.assertEqual(host_run[0], "ctest")
+        self.assertEqual(device_run[0], "ctest")
+
+
+if __name__ == "__main__":
+    unittest.main()

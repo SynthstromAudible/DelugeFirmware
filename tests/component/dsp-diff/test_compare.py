@@ -9,6 +9,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import compare
 
@@ -69,6 +70,24 @@ class Compare(unittest.TestCase):
         for tree in (self.host, self.arm):
             self.write(tree, "dsp_diff-O0.txt", "7\n")
         self.assertEqual(compare.main([str(self.host), str(self.arm)]), 0)
+
+
+class RunCtests(unittest.TestCase):
+    def test_a_tree_s_ctests_run_holding_its_build_lock_shared(self):
+        tree = Path("/t/build/test-host")
+        with (
+            mock.patch.object(
+                compare.tb.shutil, "which", return_value="/usr/bin/flock"
+            ),
+            mock.patch.object(
+                compare.subprocess, "run", return_value=mock.Mock(returncode=0)
+            ) as run,
+        ):
+            self.assertEqual(compare.run_ctests(tree, ["-C", "Debug"]), 0)
+        self.assertEqual(
+            run.call_args.args[0][:5],
+            ["flock", "-s", "-o", str(tree / ".build.lock"), "ctest"],
+        )
 
 
 if __name__ == "__main__":

@@ -418,6 +418,22 @@ itself, so none can run against a stale one.
 A ctest entry's own tree (`build/test-host`, `build/test-arm`, `build/test-ubsan`) is configured and built by its
 runner.
 
+The gates run side by side, and several build and read one C++ tree, so each tree has a lock, `<tree>/.build.lock`
+(`test_builds.py`'s `tree_build` and `tree_hold`):
+
+- Whatever builds in a tree holds it exclusively: a configure, a build, the corpus and schema scripts' builds, the
+  hooks' module builds. A link deletes an archive before it writes it again, and two ninja processes appending to one
+  tree's deps log corrupt it, after which every build of the tree reruns everything recorded since.
+- Whatever reads what a tree built holds it shared: a ctest gate's run, a cargo test whose build scripts link the
+  tree's archives (`DELUGE_CPP_TREE`), and the scripts that run a tree's programs. Readers run side by side; a build
+  waits for them, and they wait for a build.
+- A tree that must be configured afresh (another source or compiler) is cleared under the lock by
+  `configure_tree.py`, and so is every tree `./dbt test --clean` drops; the clear keeps the lock file, so every holder
+  locks the same file. The products that build a test tree take its compiler as its own gates do (`test_compilers`:
+  `CC`/`CXX` from the environment, else `DELUGE_LLVM_ROOT`'s), so neither finds the tree configured with another.
+- A script gate takes its trees' locks itself (log-round-trip builds in the tree it reads). Building a test tree by
+  hand while tests run: `flock -o build/test-host/.build.lock cmake --build build/test-host ...`.
+
 Every cargo-built test and product shares `build/cargo-harness`, and cargo takes an exclusive lock per target
 directory, so two runs at once serialize rather than run in parallel. `golden_vt_render` builds under the `harness`
 profile (`build/cargo-harness/harness/golden_vt_render`); the C++ unit-test tree's staticlib builds under `host-test`.

@@ -30,8 +30,9 @@ NODES = "src/project/schema/plugin_nodes.h"
 
 
 def dump() -> dict:
-    # The gates run side by side and build this one tree: the build holds the tree's build lock, as dbt's ctest
-    # gates' builds do (scripts/tasks/task-test.py's tree_build).
+    # The gates run side by side and build and read this one tree: the build holds the tree's build lock and the run
+    # holds it shared, as dbt's gates do (scripts/tasks/test_builds.py's tree_build and tree_hold), so no build relinks
+    # the tool under its run.
     with open(TREE / ".build.lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         subprocess.run(
@@ -47,9 +48,12 @@ def dump() -> dict:
             check=True,
             stdout=subprocess.DEVNULL,
         )
-    return json.loads(
-        subprocess.run([str(TOOL)], check=True, capture_output=True, text=True).stdout
-    )
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        return json.loads(
+            subprocess.run(
+                [str(TOOL)], check=True, capture_output=True, text=True
+            ).stdout
+        )
 
 
 def first_change(now: dict, recorded: dict) -> str:

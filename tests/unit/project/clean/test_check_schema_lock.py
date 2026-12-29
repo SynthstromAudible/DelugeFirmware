@@ -15,6 +15,7 @@ import copy
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -104,6 +105,30 @@ class Judge(unittest.TestCase):
         self.assertEqual(
             csl.judge(lock(), lock(), update=False),
             (0, "schema-lock: OK at revision 14", False),
+        )
+
+
+class DumpTest(unittest.TestCase):
+    def test_the_tool_builds_holding_the_tree_s_lock_and_runs_holding_it_shared(self):
+        held = []
+        events = []
+
+        def flock(_, operation):
+            held.append(operation)
+
+        def run(argv, **_):
+            events.append((argv[0], held[-1]))
+            return mock.Mock(stdout='{"records": []}')
+
+        with (
+            mock.patch.object(csl.fcntl, "flock", side_effect=flock),
+            mock.patch.object(csl.subprocess, "run", side_effect=run),
+            mock.patch("builtins.open", mock.mock_open()),
+        ):
+            self.assertEqual(csl.dump(), {"records": []})
+        self.assertEqual(
+            events,
+            [("cmake", csl.fcntl.LOCK_EX), (str(csl.TOOL), csl.fcntl.LOCK_SH)],
         )
 
 

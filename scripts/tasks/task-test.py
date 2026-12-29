@@ -20,6 +20,7 @@
 import argparse
 import concurrent.futures
 import dataclasses
+import fcntl
 import hashlib
 import json
 import os
@@ -299,25 +300,10 @@ class Builds:
         return None
 
 
-# The lock every build of one test tree takes: the gates run side by side, and a corpus gate's script builds its
-# target in the tree a ctest gate builds, so two links would race over the same archives. A cargo test that links the
-# tree's archives holds it shared (tree_hold): a link deletes an archive before it writes it again.
-TREE_BUILD_LOCK = ".build.lock"
-
-
-def tree_build(tree: Path, argv: list[str]) -> list[str]:
-    """`argv`, a build of `tree`, holding the tree's build lock (none where there is no flock: macOS)."""
-    if shutil.which("flock") is None:
-        return argv
-    return ["flock", str(tree / TREE_BUILD_LOCK), *argv]
-
-
-def tree_hold(tree: Path, argv: list[str]) -> list[str]:
-    """`argv`, which reads `tree`'s built archives, holding the tree's build lock shared: it waits for a build in
-    progress and keeps builds off while it runs, beside any other reader (none where there is no flock: macOS)."""
-    if shutil.which("flock") is None:
-        return argv
-    return ["flock", "-s", str(tree / TREE_BUILD_LOCK), *argv]
+# The lock every build of a test tree holds and every reader of what it built holds shared (test_builds.py).
+TREE_BUILD_LOCK = tb.TREE_BUILD_LOCK
+tree_build = tb.tree_build
+tree_hold = tb.tree_hold
 
 
 def linked_trees(h: hr.Harness, env: dict[str, str]) -> list[Path]:
@@ -332,26 +318,25 @@ def _steps(
     h: hr.Harness,
     passthrough: list[str],
     junit_dir: Path | None,
-    env: dict[str, str] | None = None,
+    env: dict[str, str],
 ) -> list[tuple[str, list[str]]]:
     """The commands that build and run `h` in `env`, as (phase, argv) pairs."""
     if h.runner != "ctest":
         steps = [("build", h.build)] if h.build else []
         steps.append(("run", h.run))
-        for tree in linked_trees(h, env or {}):
+        for tree in linked_trees(h, env):
             steps = [(phase, tree_hold(tree, argv)) for phase, argv in steps]
         return steps
 
     tree = root / h.tree
+    source = root / h.source
     steps = []
-    # The C++ compiler the build directory is configured with, resolved as its environment is (see _environment).
-    cxx = os.environ.get("CXX") or h.env_default.get("CXX") or COMPILER_DEFAULTS["CXX"]
-    if tb.needs_configure(tree, root / h.source, cxx):
+    # The C++ compiler a configure of the tree takes in the gate's environment, which the tree's products resolve alike.
+    cxx = tb.tree_cxx(tree, env)
+    if tb.needs_configure(tree, source, cxx):
+        configure = ["cmake", "-S", str(source), "-B", str(tree), *h.configure]
         steps.append(
-            (
-                "configure",
-                ["cmake", "-S", str(root / h.source), "-B", str(tree), *h.configure],
-            )
+            ("configure", tb.configure_step(tree, source, cxx, configure, root).argv)
         )
     steps.append(("build", tree_build(tree, ["cmake", "--build", str(tree)])))
     # --no-tests=error: a -R filter that matches nothing must fail, not pass having run nothing.
@@ -368,7 +353,7 @@ def _steps(
     ]
     if junit_dir is not None:
         run += ["--output-junit", str(junit_dir / f"{h.name}.xml")]
-    steps.append(("run", run + passthrough))
+    steps.append(("run", tree_hold(tree, run + passthrough)))
     return steps
 
 
@@ -1438,10 +1423,18 @@ def cmd_clean(root: Path) -> int:
     ]
     removed = False
     for tree in trees:
-        if tree.is_dir():
+        if not tree.is_dir():
+            continue
+        lock = tree / TREE_BUILD_LOCK
+        if lock.is_file():
+            # A C++ tree: cleared holding its lock, which stays, as a configure clears it.
+            with lock.open("a") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                tb.clear_tree(tree)
+        else:
             shutil.rmtree(tree)
-            print(f"removed {tree}")
-            removed = True
+        print(f"removed {tree}")
+        removed = True
     if not removed:
         print("nothing to remove")
     return 0

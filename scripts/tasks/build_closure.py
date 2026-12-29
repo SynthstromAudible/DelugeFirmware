@@ -15,12 +15,12 @@ from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import link_closure
+import test_builds as tb
 
 
 def command(
@@ -50,7 +50,8 @@ def main(argv: list[str]) -> int:
         parser.error("name a closure or a target")
     if not (args.tree / "CMakeCache.txt").is_file():
         parser.error(f"{args.tree} is not a configured CMake tree: configure it first")
-    lock = ["flock", str(args.tree / ".build.lock")] if shutil.which("flock") else []
+    # The tree's build lock, as every build of a test tree holds it (test_builds.tree_build; none without flock: macOS).
+    lock = tb.tree_build(args.tree, [])
     # A closure the tree's last configure did not write (one added since): configure it again, from its cache.
     if any(
         not (args.tree / "link_closure" / name / "targets.txt").is_file()
@@ -70,7 +71,6 @@ def main(argv: list[str]) -> int:
             return 0
         if failed is not None and targets == failed[0]:
             return failed[1]
-        # The lock task-test.py's builds of a test tree hold (none where there is no flock: macOS).
         result = subprocess.run([*lock, *argv], check=False).returncode
         # A build that reconfigured the tree may have changed its closures: build again until they name nothing new.
         # That holds for a failed build too, which named a target the reconfigure dropped (a library renamed).

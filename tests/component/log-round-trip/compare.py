@@ -36,6 +36,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "scripts/tasks"))
 import deluge_events
 import llvm_root
+import test_builds as tb
 
 
 def objcopy() -> str:
@@ -156,17 +157,12 @@ def name_differences(host: list[str], section: bytes) -> list[str]:
     return [f".deluge.channel_names {got}, the fixture's channels {want}"]
 
 
-def holding(argv: list[str], shared: bool = False) -> list[str]:
-    """@p argv holding the host test tree's build lock, as every build of the tree does (dbt's tree_build): exclusive
-    to build in it, shared to run what it built (no lock where there is no flock: macOS)."""
-    if shutil.which("flock") is None:
-        return argv
-    return ["flock", *(["-s"] if shared else []), str(HOST_TREE / ".build.lock"), *argv]
-
-
 def run_ctests() -> None:
+    # Each tree held as every build and reader of a test tree holds it (test_builds.tree_build, tree_hold): this gate
+    # builds in the host tree beside the gates that build and read it.
     subprocess.run(
-        holding(
+        tb.tree_build(
+            HOST_TREE,
             [
                 "cmake",
                 "--build",
@@ -175,12 +171,13 @@ def run_ctests() -> None:
                 "Debug",
                 "--target",
                 "log_round_trip_host",
-            ]
+            ],
         ),
         check=True,
     )
     subprocess.run(
-        holding(
+        tb.tree_hold(
+            HOST_TREE,
             [
                 "ctest",
                 "--test-dir",
@@ -191,19 +188,21 @@ def run_ctests() -> None:
                 "^log_round_trip_host$",
                 "--output-on-failure",
             ],
-            shared=True,
         ),
         check=True,
     )
     subprocess.run(
-        [
-            "ctest",
-            "--test-dir",
-            str(ARM_TREE),
-            "-R",
-            "^log_round_trip_device$",
-            "--output-on-failure",
-        ],
+        tb.tree_hold(
+            ARM_TREE,
+            [
+                "ctest",
+                "--test-dir",
+                str(ARM_TREE),
+                "-R",
+                "^log_round_trip_device$",
+                "--output-on-failure",
+            ],
+        ),
         check=True,
     )
 
