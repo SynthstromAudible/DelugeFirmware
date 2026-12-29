@@ -16,8 +16,10 @@
  */
 
 #include "io/midi/midi_follow.h"
+#include "OSLikeStuff/scheduler_api.h"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/l10n.h"
+#include "gui/ui/load/load_song_ui.h"
 #include "gui/views/arranger_view.h"
 #include "gui/views/automation_view.h"
 #include "gui/views/instrument_clip_view.h"
@@ -25,7 +27,9 @@
 #include "gui/views/session_view.h"
 #include "gui/views/view.h"
 #include "hid/display/display.h"
+#include "io/midi/device_specific/midi_device_launch_control_xl.h"
 #include "io/midi/midi_device.h"
+#include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "io/midi/midi_takeover.h"
 #include "model/clip/clip_instance.h"
@@ -34,6 +38,7 @@
 #include "model/instrument/kit.h"
 #include "model/instrument/melodic_instrument.h"
 #include "model/note/note_row.h"
+#include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/params/param_set.h"
@@ -149,6 +154,7 @@ void MidiFollow::initState() {
 	}
 
 	timeAutomationFeedbackLastSent = 0;
+	last_track_feedback.reset();
 }
 
 void MidiFollow::clearMappings() {
@@ -1401,6 +1407,67 @@ void MidiFollow::sendCCForMidiFollowFeedback(MIDIFollowChannelType feedbackChann
 	midiEngine.sendCC(this, channel, ccNumber, knobPos + kKnobPosOffset, midiOutputFilter);
 
 	timeLastCCSent[ccNumber] = AudioEngine::audioSampleTimer;
+}
+
+void MidiFollow::trackFeedbackChanged() {
+	if (trackFeedbackPending || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
+		return;
+	}
+	// Run as a task rather than now, so it sees the change once it's finished - a song load or clip creation makes
+	// several in a row
+	int8_t const task = addOnceTask(
+	    []() {
+		    midiFollow.trackFeedbackPending = false;
+		    // Partway through a song load, the old song's partly gone. The new one calls this again once it's in
+		    if (loadSongUI.isLoadingSong() && loadSongUI.deletedPartsOfOldSong) {
+			    return;
+		    }
+		    midiFollow.sendTrackMuteSoloFeedback();
+	    },
+	    30, 0.01, "LCXL track feedback", RESOURCE_NONE);
+	trackFeedbackPending = (task >= 0);
+}
+
+void MidiFollow::resendTrackFeedback() {
+	last_track_feedback.reset();
+	trackFeedbackChanged();
+}
+
+void MidiFollow::sendTrackMuteSoloFeedback() {
+	// The feature may have been turned off since this was scheduled
+	if (!currentSong || !runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::LaunchControlXLFeedback)) {
+		return;
+	}
+	MIDICable* cable = MIDIDeviceLaunchControlXL::findConnected();
+	if (cable == nullptr) {
+		// If one answers, this is called again
+		MIDIDeviceLaunchControlXL::askUpstream();
+		return;
+	}
+
+	launch_control_xl::Columns columns{};
+	Tracks tracks;
+	size_t const num_tracks = std::min(getTracks(tracks), columns.size());
+	for (size_t i = 0; i < num_tracks; i++) {
+		// Only tracks with a MIDI Follow channel set
+		if (midiEngine.midiFollowChannelType[kNumMIDIFollowChannelTypes + i].channelOrZone == MIDI_CHANNEL_NONE) {
+			continue;
+		}
+		Clip* clip = tracks[i]->getActiveClip();
+		if (clip->soloingInSessionMode) {
+			columns[i] = launch_control_xl::Column::SOLOED;
+		}
+		else {
+			columns[i] =
+			    currentSong->isClipActive(clip) ? launch_control_xl::Column::PLAYING : launch_control_xl::Column::MUTED;
+		}
+	}
+
+	if (last_track_feedback == columns) {
+		return;
+	}
+	last_track_feedback = columns;
+	MIDIDeviceLaunchControlXL::sendLEDs(*cable, columns);
 }
 
 /// called from playback handler

@@ -132,6 +132,7 @@
   "menuTrimFromStartOfAudioClip": "c1.3",
   "menuShowBatteryLevel": "c1.3",
   "menuShortcutOverlay": "c1.3",
+  "menuLaunchControlXLFeedback": "c1.4",
 
   "__subsection_01_07_batteryLevelMenu": "Subsection: Battery level",
   "batteryLevelMenu": "c1.3",

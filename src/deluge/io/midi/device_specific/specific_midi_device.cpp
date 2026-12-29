@@ -22,6 +22,9 @@ SpecificMidiDeviceType getSpecificMidiDeviceType(uint16_t vendorId, uint16_t pro
 	if (MIDIDeviceLumiKeys::matchesVendorProduct(vendorId, productId)) {
 		return SpecificMidiDeviceType::LUMI_KEYS;
 	}
+	if (MIDIDeviceLaunchControlXL::matchesVendorProduct(vendorId, productId)) {
+		return SpecificMidiDeviceType::LAUNCH_CONTROL_XL;
+	}
 
 	return SpecificMidiDeviceType::NONE;
 }

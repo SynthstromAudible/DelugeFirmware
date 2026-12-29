@@ -187,6 +187,35 @@ In <Badge text="c1.3" variant="tip" /> additional MIDI's CC's (89 and 90) have b
 - Added new default CC 90 to toggle solo of the active clip in a specific track.
   - Toggle solo: CC Value > 0 (Send a CC Value greater than 0 to toggle mute for the active clip in a specific track)
 
+#### Launch Control XL Mute/Solo LEDs
+
+In <Badge text="c1.4" variant="tip" /> the Deluge can light the mute and solo buttons of a Novation Launch Control XL (MK1/MK2)
+for the specific track channels, so the controller shows which tracks are playing, muted and soloed. Turn on
+`SETTINGS > COMMUNITY FEATURES > LCXL MUTE/SOLO LEDS` (`LCXL` on 7SEG) to enable it.
+
+- The Launch Control XL can be connected in either of two ways, and the Deluge detects it in both:
+  - Plugged into the Deluge's USB port, with nothing else to set up.
+  - Through a computer that the Deluge and the Launch Control XL are both plugged into. In your DAW or MIDI routing
+    software, route the Deluge's USB MIDI port 3 to the Launch Control XL, and the Launch Control XL back to the Deluge
+    (any port). Both routes must pass SysEx, which some DAWs filter out or need a setting for. The Deluge asks on port 3
+    whether a Launch Control XL is there, and only sends it the LEDs once it answers. It asks when you turn the setting
+    on, a few seconds after the computer is connected, and at each change the LEDs would show until one answers. So if
+    you open your DAW later, the LEDs light at the next launch, mute or solo.
+- The Launch Control XL 3 isn't supported: it sets its LEDs in a different way.
+- If you unplug the Launch Control XL from the computer and plug it back in, turn the setting off and on again to light
+  the LEDs straight away. Otherwise they light at the next change.
+- It covers Track 1 to Track 8, one per column of the controller. A track only lights if its MIDI Follow track channel
+  is set and the song has that track.
+- The top row of buttons under the faders shows mute: green when the track's active clip is playing, dim red when it is
+  muted. The bottom row shows solo: yellow when the track's active clip is soloed, and its mute button is then off.
+- The LEDs are set in all 16 templates (8 user and 8 factory), so whichever template is selected shows them.
+- They update when you launch, mute or solo clips, add, remove or reorder tracks, and load a song. A change to the
+  MIDI Follow channels shows at the next of these; turning the setting off and on again sends the state straight away.
+- The LEDs only show the state. For the same buttons to mute and solo the tracks, set them in the controller's
+  template (with Novation Components) to send the track mute and solo CCs described above: CC 89 from each button in
+  the top row and CC 90 from each button in the bottom row, each column on the same MIDI channel as that track's MIDI
+  Follow track channel (column 1 on the `TRACK 1` channel, and so on).
+
 #### Adjust MIDI CC Mappings
 
 MIDI CC mappings for MIDI Follow Mode are saved to the `SETTINGS` folder in the root of your SD card in an XML file called `MIDIFollow.XML`
