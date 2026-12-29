@@ -87,8 +87,9 @@ public:
 
 	/// One site's spans: a name, and for a site timed where it was opened, the source line that opened it.
 	struct Site {
-		const char* name;          ///< a static name: a MoveSection's, "record-op" or "edit:records"
-		const char* file{nullptr}; ///< std::source_location::file_name() of the site, or null for a named one
+		const char* name; ///< a static name: a MoveSection's, "record-op" or "edit:records"
+		const char* file{
+		    nullptr}; ///< the site's source file (__builtin_FILE() where it opened), or null for a named one
 		uint32_t line{0};
 		uint32_t longestUs;
 		uint32_t count;
@@ -103,7 +104,7 @@ public:
 	static void report();
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
 	/// @brief [interaction] Record a span of @p us at @p site (a static name) measured some other way.
-	/// @param file The source file that opened the span (std::source_location::file_name()), or null for a named site.
+	/// @param file The source file that opened the span (__builtin_FILE() where it opened), or null for a named site.
 	/// @param line The source line that opened it.
 	static void record(const char* site, uint32_t us, const char* file = nullptr, uint32_t line = 0);
 	/// @brief [interaction] Spans whose site found no room among kSpanSites, since boot.

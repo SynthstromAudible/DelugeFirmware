@@ -22,8 +22,8 @@ import std.compat;
 /// @brief Begin a structural edit: the host excludes the render (unless the caller is the render itself) for a kind of
 /// edit whose container the render reads in place; supplied by the host at link time.
 /// @param kind What is edited: a deluge::project::ModelEdit.
-/// @param file The source file that opened a record edit (std::source_location::file_name()), the site its hold is
-///             timed under; null for any other edit, and in a build that times no hold.
+/// @param file The source file that opened a record edit (__builtin_FILE() at the guard), the site its hold is
+///             timed under; null for any other edit, and on the device, which keeps no site.
 /// @param line The source line that opened it.
 /// @return Whether it excluded, and so must be exited.
 extern "C" bool deluge_model_edit_enter(uint8_t kind, const char* file, uint32_t line) noexcept;
@@ -65,30 +65,31 @@ enum class ModelEdit : uint8_t {
 /// @brief Brackets one structural edit (insert, erase, reorder, reallocate, hand-over) of a model container. The host
 /// decides, by its kind, whether the render must be held off for it: on the device the render preempts every other
 /// context at any instruction, so a container it reads in place must not be seen half edited. Guards nest: a compound
-/// edit holds one across all its steps. A record edit's hold is timed under the source line that opened it.
+/// edit holds one across all its steps. A record edit's hold is timed, on the host under the source line that opened
+/// it.
 class EditGuard {
 public:
-	explicit EditGuard(ModelEdit kind = ModelEdit::Nodes,
-	                   std::source_location where = std::source_location::current()) noexcept
-	    : entered_(deluge_model_edit_enter(std::to_underlying(kind), siteFile(kind, where), where.line())) {
+	// The site is the caller's file and line (__builtin_FILE and __builtin_LINE: std::source_location's per-site
+	// record would also keep the enclosing function's name), passed for a record edit only, and on the host only: the
+	// device image's SRAM spares neither the file names nor the arguments at every guard.
+#ifdef DELUGE_HOST
+	explicit EditGuard(ModelEdit kind = ModelEdit::Nodes, const char* file = __builtin_FILE(),
+	                   uint32_t line = __builtin_LINE()) noexcept
+	    : entered_(deluge_model_edit_enter(std::to_underlying(kind), kind == ModelEdit::Records ? file : nullptr,
+		                                   kind == ModelEdit::Records ? line : 0)) {
 		deluge_model_note_structural_edit(std::to_underlying(kind));
 	}
+#else
+	explicit EditGuard(ModelEdit kind = ModelEdit::Nodes) noexcept
+	    : entered_(deluge_model_edit_enter(std::to_underlying(kind), nullptr, 0)) {
+		deluge_model_note_structural_edit(std::to_underlying(kind));
+	}
+#endif
 	~EditGuard() { deluge_model_edit_exit(entered_); }
 	EditGuard(const EditGuard&) = delete;
 	EditGuard& operator=(const EditGuard&) = delete;
 
 private:
-	/// The file a record edit is timed under: none for another kind, and none in a release build, which times no hold.
-	static constexpr const char* siteFile(ModelEdit kind, const std::source_location& where) noexcept {
-#if !defined(ALPHA_OR_BETA_VERSION) || ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
-		return kind == ModelEdit::Records ? where.file_name() : nullptr;
-#else
-		(void)kind;
-		(void)where;
-		return nullptr;
-#endif
-	}
-
 	bool entered_;
 };
 

@@ -188,23 +188,31 @@ void promote_incoming_tracks(const ::Song& song) noexcept;
 ///        current (a load) publishes nothing; at the outermost end each kit's drums are reconciled to its rows first
 ///        (model/instrument/kit_reconciler.h). An operation spans the write only: never a clip's or output's deletion,
 ///        whose retire may wait on the render. The outermost operation off the render is timed as a `record-op` span
-///        under the source line that opened it (playback::MaskedSpan, ALPHA builds and the host).
+///        (playback::MaskedSpan, ALPHA builds and the host), on the host under the source line that opened it.
 class RecordOperation {
 public:
+	// The site is the caller's file and line (__builtin_FILE and __builtin_LINE, not std::source_location, whose
+	// per-site record also keeps the enclosing function's name), taken on the host only: the device image's SRAM
+	// spares neither the file names nor the arguments at every site, so it times its operations under the one name.
+#ifdef DELUGE_HOST
 	/// @brief Begins a write to @p song's instances.
 	/// @param song The song whose instances change.
-	/// @param where The line that opens it, its span's site.
-	explicit RecordOperation(::Song& song, std::source_location where = std::source_location::current())
-	    : RecordOperation{&song, where} {}
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	explicit RecordOperation(::Song& song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE())
+	    : RecordOperation{&song, file, line} {}
 	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
 	/// @param song The song whose instances change, or nullptr.
-	/// @param where The line that opens it, its span's site.
-#if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
-	explicit RecordOperation(::Song* song, std::source_location where = std::source_location::current())
-	    : RecordOperation{song, where.file_name(), where.line()} {}
+	/// @param file The file that opens it, its span's site.
+	/// @param line The line that opens it.
+	explicit RecordOperation(::Song* song, const char* file = __builtin_FILE(), uint32_t line = __builtin_LINE());
 #else
-	explicit RecordOperation(::Song* song, std::source_location /*where*/ = std::source_location::current())
-	    : RecordOperation{song, nullptr, 0} {}
+	/// @brief Begins a write to @p song's instances.
+	/// @param song The song whose instances change.
+	explicit RecordOperation(::Song& song) : RecordOperation{&song} {}
+	/// @brief Begins a write to @p song's instances; with no song (none current) it only holds the render off.
+	/// @param song The song whose instances change, or nullptr.
+	explicit RecordOperation(::Song* song);
 #endif
 	~RecordOperation();
 	RecordOperation(const RecordOperation&) = delete;
@@ -213,14 +221,18 @@ public:
 	RecordOperation& operator=(RecordOperation&&) = delete;
 
 private:
-	RecordOperation(::Song* song, const char* file, uint32_t line);
+	/// Enters the operation; times it when it is the outermost one off the render.
+	void begin();
 
 	AudioExcludedSection section_; ///< Released after the destructor's body has published.
 	::Song* song_;
+#ifdef DELUGE_HOST
+	const char* file_; ///< The site the operation is timed under
+	uint32_t line_;
+#endif
 #if ALPHA_OR_BETA_VERSION || defined(DELUGE_HOST)
-	const char* file_{nullptr}; ///< The site an outermost operation off the render is timed under; null for any other
-	uint32_t line_{0};
 	uint64_t startUs_{0};
+	bool timed_{false}; ///< Whether this is the outermost operation off the render, timed from startUs_
 #endif
 };
 

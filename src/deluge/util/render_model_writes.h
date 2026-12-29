@@ -7,8 +7,6 @@
 //
 // Compiled in only with ALPHA_OR_BETA_VERSION (definitions.h); otherwise note_model_write() counts nothing.
 
-#include "definitions.h"
-
 import std.compat;
 
 namespace deluge {
@@ -121,30 +119,31 @@ void count_clip_list_read() noexcept;
 void count_output_list_read() noexcept;
 } // namespace detail
 
-/// @brief [render] [interaction] Counts a read of a clip's fields when the caller is on the render tier (ALPHA builds;
-///        nothing in a release build).
+/// @brief [render] [interaction] Counts a read of a clip's fields when the caller is on the render tier: on the host
+///        only, where the harnesses report them. The device reads no count, and its SRAM spares no call at every clip
+///        access.
 inline void note_clip_field_read() noexcept {
-#if ALPHA_OR_BETA_VERSION
+#ifdef DELUGE_HOST
 	detail::count_clip_field_read();
 #endif
 }
 
-/// @brief [render] [interaction] Counts an access of a clip list when the caller is on the render tier (ALPHA builds).
+/// @brief [render] [interaction] Counts an access of a clip list when the caller is on the render tier (the host only).
 inline void note_clip_list_read() noexcept {
-#if ALPHA_OR_BETA_VERSION
+#ifdef DELUGE_HOST
 	detail::count_clip_list_read();
 #endif
 }
 
-/// @brief [render] [interaction] Counts a read of the output list's head when the caller is on the render tier (ALPHA
-///        builds).
+/// @brief [render] [interaction] Counts a read of the output list's head when the caller is on the render tier (the
+///        host only).
 inline void note_output_list_read() noexcept {
-#if ALPHA_OR_BETA_VERSION
+#ifdef DELUGE_HOST
 	detail::count_output_list_read();
 #endif
 }
 
-/// @brief [task] The render's counted reads since boot.
+/// @brief [task] The render's counted reads since boot: zero on the device, which counts none.
 [[nodiscard]] RenderReads render_reads() noexcept;
 
 } // namespace deluge
