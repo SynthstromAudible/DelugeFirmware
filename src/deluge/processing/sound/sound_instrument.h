@@ -101,4 +101,8 @@ private:
 	/// they end as the pedal is released (ccReceivedFromInputMIDIChannel()), or as their key is struck again. The map
 	/// is the type of earlyNotes's, so it shares that's code.
 	deluge::fast_map<int16_t, EarlyNoteInfo> heldBackNoteOffs_;
+
+	/// At MIDI > Latch > Mode's Record Automation, records the pedal's move as the latch parameter's automation, if
+	/// automation records.
+	void recordLatch(ModelStackWithTimelineCounter* modelStack, bool down);
 };

@@ -26,6 +26,8 @@
 #include "model/song/song.h"
 #include "model/voice/voice.h"
 #include "modulation/arpeggiator.h"
+#include "modulation/automation/auto_param.h"
+#include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
@@ -34,6 +36,7 @@
 #include "storage/audio/audio_file_manager.h"
 #include "storage/storage_manager.h"
 #include "util/misc.h"
+#include <limits>
 
 namespace params = deluge::modulation::params;
 
@@ -93,7 +96,8 @@ void SoundInstrument::cutAllSound() {
 }
 
 // The input MIDI handler is already called by MelodicInstrument only for matching channels.
-// Do not write an AutoParam here: CC64 only changes the runtime pedal state.
+// CC 64 changes the pedal's state. Only at MIDI > Latch > Mode's Record Automation, while automation records, is it
+// also recorded as the latch parameter's automation.
 void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
                                                      ModelStackWithTimelineCounter* modelStack) {
 	if (cc != 64) {
@@ -106,6 +110,9 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 	}
 	sustainPedalDown = down;
 	view.setSustainLatchLEDState(); // The triplets button's LED can show the pedal as its latch
+	if (midiEngine.midiLatchMode == MIDILatchMode::RECORD_AUTOMATION) {
+		recordLatch(modelStack, down);
+	}
 	if (down) {
 		return;
 	}
@@ -135,6 +142,24 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 		if (voice->sustainDeferredNoteOff) {
 			voice->noteOff(soundStack); // Normal envelope release, not a forced voice kill
 		}
+	}
+}
+
+void SoundInstrument::recordLatch(ModelStackWithTimelineCounter* modelStack, bool down) {
+	if (!modelStack || !modelStack->song || !modelStack->timelineCounterIsSet()
+	    || !ParamCollection::recordsAutomation(modelStack->getTimelineCounter())) {
+		return; // Left alone, so a song isn't saved with the pedal as it happened to be
+	}
+	modelStack->getTimelineCounter()->possiblyCloneForArrangementRecording(modelStack);
+	ParamManager* paramManager = getParamManager(modelStack->song);
+	if (!paramManager) {
+		return;
+	}
+	ModelStackWithAutoParam* withLatch = modelStack->addOtherTwoThingsButNoNoteRow(this, paramManager)
+	                                         ->getSequencerAutoParamFromId(params::SEQUENCER_LATCH);
+	if (withLatch->autoParam) {
+		withLatch->autoParam->setValueForLiveInput(
+		    down ? std::numeric_limits<int32_t>::max() : std::numeric_limits<int32_t>::min(), withLatch);
 	}
 }
 
