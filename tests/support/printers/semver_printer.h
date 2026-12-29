@@ -33,6 +33,8 @@ import deluge.serialization.version;
 /// spec that compares the type includes this header: whether a type streams is decided once per type in a binary, so
 /// a spec linked with others that print the same type must agree with them.
 
+namespace deluge::serialization::version {
+
 /// @brief Prints a version as `major.minor.patch`, then `-` and its pre-release tag where it has one, e.g.
 ///        `1.5.2-alpha`.
 /// @param os The stream to print to.
@@ -50,3 +52,5 @@ inline std::ostream& operator<<(std::ostream& os, const SemVer& v) {
 inline std::ostream& operator<<(std::ostream& os, const std::expected<SemVer, SemVer::Parser::Error>& e) {
 	return deluge::test::printers::print_expected(os, e);
 }
+
+} // namespace deluge::serialization::version

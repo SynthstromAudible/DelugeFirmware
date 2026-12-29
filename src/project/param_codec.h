@@ -70,9 +70,9 @@ struct ParamRead {
 /// @param loop_length The clip's loop length, which X's nodes are re-placed within.
 /// @param store       Read into.
 /// @return Nothing, or OUT_OF_MEMORY.
-[[nodiscard]] std::expected<void, AutomationError> decode_midi_params(const serialization::Value& midiParams,
-                                                                      const FirmwareVersion& firmware, int32_t up_to,
-                                                                      int32_t loop_length, DocParamManager& store);
+[[nodiscard]] std::expected<void, AutomationError>
+decode_midi_params(const serialization::Value& midiParams, const serialization::version::FirmwareVersion& firmware,
+                   int32_t up_to, int32_t loop_length, DocParamManager& store);
 
 /// @brief A pre-V2.0 MIDI clip's CC lanes made to interpolate as V2.0 does (CCs interpolated before it): each CC
 /// lane of @p ccs below the expression keys (120 on), in CC order, re-placed within @p clip_length.
@@ -119,8 +119,8 @@ void read_baseline_tag(std::string_view tag, const serialization::Value& map, co
 
 /// @brief The first firmware #5425 saves for: every XML song naming it as the earliest that reads it is one of
 /// #5425's, whose lanes are layered strings and whose tracks hold their baselines (it writes no flag of its own).
-inline constexpr FirmwareVersion kUpstreamLayersFirmware =
-    FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
+inline constexpr serialization::version::FirmwareVersion kUpstreamLayersFirmware =
+    serialization::version::FirmwareVersion::community({.major = 1, .minor = 4, .patch = 0});
 
 /// @brief Whether a song saving our layers lets a clip play the routes it lacks at its owner's baselines: from
 /// `paramLayers` 2. A song saved before played such a clip without them, so its load pins them.

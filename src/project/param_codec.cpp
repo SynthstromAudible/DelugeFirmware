@@ -33,7 +33,8 @@ constexpr std::size_t kExpressionDimensions = 3;
 constexpr int32_t kModWheelCc = 1;
 /// How far a pre-3.2 pitch bend's nodes are quantised when made to interpolate again.
 constexpr int32_t kBendQuantization = 22;
-constexpr FirmwareVersion kModWheelAsCcSince = FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0});
+constexpr serialization::version::FirmwareVersion kModWheelAsCcSince =
+    serialization::version::FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0});
 /// The flat names an older clip gives its expression dimensions (no flat `pressure` was written).
 constexpr std::array<std::string_view, 3> kFlatExpressionNames{"pitchBend", "yExpression", "channelPressure"};
 
@@ -263,7 +264,10 @@ std::expected<void, AutomationError> decode_expression(const Value& element, int
 	return {};
 }
 
-std::expected<void, AutomationError> decode_midi_params(const Value& midiParams, const FirmwareVersion& firmware,
+// One branch per `cc` form (none, bend, aftertouch, a number by firmware) and per target the value lands on:
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+std::expected<void, AutomationError> decode_midi_params(const Value& midiParams,
+                                                        const serialization::version::FirmwareVersion& firmware,
                                                         int32_t up_to, int32_t loop_length, DocParamManager& store) {
 	for (const Value* param : serialization::elements_named(midiParams, "param")) {
 		if (!param->is_map()) {

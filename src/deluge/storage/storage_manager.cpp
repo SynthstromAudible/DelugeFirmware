@@ -65,7 +65,7 @@ using deluge::storage::storage_log;
 
 extern "C" {}
 
-FirmwareVersion song_firmware_version = current_firmware_version();
+deluge::serialization::version::FirmwareVersion song_firmware_version = current_firmware_version();
 PLACE_SDRAM_BSS XMLSerializer smSerializer;
 PLACE_SDRAM_BSS XMLDeserializer smDeserializer;
 PLACE_SDRAM_BSS JsonSerializer smJsonSerializer;

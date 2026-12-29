@@ -22,7 +22,7 @@ SoundState settled(const char* xml, const char* firmware) {
 	const auto root = deluge::serialization::parse_xml(xml);
 	SoundState state;
 	(void)decode(*root->find("sound"), state, {.input_tick_magnitude = 1});
-	settle_as_written(state, FirmwareVersion::parse(firmware));
+	settle_as_written(state, deluge::serialization::version::FirmwareVersion::parse(firmware));
 	return state;
 }
 

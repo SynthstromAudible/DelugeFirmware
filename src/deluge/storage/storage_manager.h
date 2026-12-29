@@ -759,7 +759,7 @@ Error parseSynthDrumDocument(deluge::storage::TreeDocument& document, Song* song
 Error checkSpaceOnCard();
 } // namespace StorageManager
 
-extern FirmwareVersion song_firmware_version;
+extern deluge::serialization::version::FirmwareVersion song_firmware_version;
 
 inline bool isCardReady() {
 	return Error::NONE == StorageManager::initSD();
