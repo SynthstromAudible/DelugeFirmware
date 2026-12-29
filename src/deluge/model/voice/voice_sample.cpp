@@ -2065,7 +2065,8 @@ bool VoiceSample::possiblySetUpCache(SampleControls* sampleControls, SamplePlayb
 	bool mayCreate = !underLoad || AudioEngine::mayStartCacheWriteUnderLoad();
 	cache = ((Sample*)(guide->audioFileHolder->audioFile))
 	            ->getOrCreateCache((SampleHolder*)guide->audioFileHolder, phaseIncrement, timeStretchRatio,
-	                               guide->playDirection == -1, mayCreate, &writingToCache);
+	                               guide->playDirection == -1, mayCreate, loopingType != LoopType::NONE, underLoad,
+	                               &writingToCache);
 
 	if (cache) {
 		// D_PRINTLN("cache gotten");
