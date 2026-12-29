@@ -1,5 +1,4 @@
 # Shape baseline: file<TAB>check<TAB>count. A count may only fall.
-src/arp/params.h	house-enumerator-case	4
 src/base/error.h	house-enumerator-case	3
 src/base/error.h	readability-identifier-naming	34
 src/base/notify/dirty_set.cpp	cppcoreguidelines-avoid-non-const-global-variables	1

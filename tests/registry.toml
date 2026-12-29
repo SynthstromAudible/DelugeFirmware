@@ -3119,17 +3119,17 @@ paths = ["src/storage/**", "src/deluge/storage/**", "src/deluge/io/**", "tests/u
          "tests/component/differential/**", "tests/integration/scenarios/audio_header_dump*"]
 [area.model]
 paths = ["src/deluge/model/**", "src/project/**", "src/serialization/**",
-         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/control/**",
+         "src/deluge/playback/**", "src/deluge/util/**", "src/music/**", "src/midi/**", "src/host/midi/**",
          "tests/unit/project/**", "tests/unit/serialization/**", "tests/unit/music/**", "tests/unit/midi/**",
-         "tests/unit/control/**",
+         "tests/unit/host/midi/**",
          "tests/unit/deluge/**", "tests/unit/integration/**", "tests/fixtures/songs/**",
          "tests/fixtures/midi-devices/**", "tests/fixtures/midi/**", "tests/fixtures/midi-settings/**", "tests/golden/midi/**", "tests/fixtures/upstream_5425/**", "tests/fixtures/main_keys/**",
          "tests/fixtures/layered_saves/**",
          "tests/component/differential/midi_wire_differential/**"]
 [area.synth]
-paths = ["src/synth/**", "src/arp/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
+paths = ["src/synth/**", "src/note_devices/**", "src/instruments/**", "src/plugin/**", "src/deluge/processing/**",
          "src/deluge/modulation/**", "tests/unit/instruments/**", "tests/unit/plugin/**",
-         "tests/unit/arp/**", "tests/unit/synth/**"]
+         "tests/unit/note_devices/**", "tests/unit/synth/**"]
 [area.dsp]
 paths = ["src/dsp/**", "tests/unit/dsp/**"]
 [area.effects]
@@ -3161,7 +3161,7 @@ paths = ["tests/component/stress/**"]
 # The libraries outside the legacy tree (scripts/layers.toml's directories but src/deluge and src/platform): what the
 # shape gate checks.
 [area.libraries]
-paths = ["src/arp/**", "src/base/**", "src/control/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
+paths = ["src/base/**", "src/dsp/**", "src/effects/**", "src/host/**", "src/instruments/**", "src/midi/**", "src/music/**", "src/note_devices/**", "src/plugin/**", "src/project/**", "src/serialization/**", "src/storage/**", "src/synth/**", "src/ui/**"]
 
 # What clang-tidy and the shape gate read besides the code: the tidy configuration (src/.clang-tidy inherits the root's),
 # the scope, the layer table and the baseline.

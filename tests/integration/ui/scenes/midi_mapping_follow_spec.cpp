@@ -3,7 +3,6 @@
 ///        SHIFT from the shell's shift, and what follow reads of the screen (the clip held or shown, SHIFT, whether
 ///        the written param is on screen) is the UI's answer. Each is shown refused and accepted.
 
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host/host_ports.h"
@@ -44,9 +43,11 @@
 #include "cppspec.hpp"
 #include "support/spec_main.h"
 
+import deluge.host.midi.control;
+
 namespace {
 
-using deluge::control::Edge;
+using deluge::host::midi::control::Edge;
 
 /// @brief Whether SHIFT is held on the shell, set for as long as this lives.
 struct ShellShift {
@@ -76,7 +77,8 @@ Toggle press_mute_mapping() {
 	deluge::ui::test::session::Rig::play();
 	clip.activeIfNoSolo = true; // playing, so a press stops it: at the next launch point, or at once with SHIFT
 	const bool was_active = clip.activeIfNoSolo;
-	deluge::control::ui_receivers()->mapping(deluge::project::ClipMuteTarget{.clip_id = clip.id()}, Edge::Press);
+	deluge::host::midi::control::ui_receivers()->mapping(deluge::project::ClipMuteTarget{.clip_id = clip.id()},
+	                                                     Edge::Press);
 	return toggle_of(clip, was_active);
 }
 
@@ -154,19 +156,19 @@ describe midi_clip_mute_mapping("a clip-mute mapping pressed by MIDI", $ {
 describe midi_follow_view("what MIDI follow reads of the screen", $ {
 	it("takes SHIFT from the shell's shift: up is not immediate", _ {
 		deluge::gui::ui::installUiReceivers();
-		expect(held_of(deluge::control::ui_receivers()->follow_view().immediate())).to_equal(Held::No);
+		expect(held_of(deluge::host::midi::control::ui_receivers()->follow_view().immediate())).to_equal(Held::No);
 	});
 	it("takes SHIFT from the shell's shift, not legacy's: held is immediate", _ {
 		ShellShift shift{true};
 		expect(held_of(Buttons::isShiftButtonPressed())).to_equal(Held::No);
-		expect(held_of(deluge::control::ui_receivers()->follow_view().immediate())).to_equal(Held::Yes);
+		expect(held_of(deluge::host::midi::control::ui_receivers()->follow_view().immediate())).to_equal(Held::Yes);
 	});
 	it("selects the song view's held clip pad's clip, and none with no pad held", _ {
 		deluge::ui::test::session::Rig rig{deluge::ui::test::session::SongKind::EightClips};
 		deluge::gui::ui::installUiReceivers();
 		currentSong->persistentView.songViewYScroll = 0;
 		expect(sessionView.opened()).to_equal(true);
-		auto& view = deluge::control::ui_receivers()->follow_view();
+		auto& view = deluge::host::midi::control::ui_receivers()->follow_view();
 		const Clip* const none = view.selected_clip();
 		(void)sessionView.padAction(3, 5, 64);
 		(void)sessionView.timerCallback();
@@ -179,7 +181,7 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		deluge::ui::test::session::Rig rig{deluge::ui::test::session::SongKind::EightClips};
 		deluge::gui::ui::installUiReceivers();
 		const deluge::project::ParamAddress address{};
-		auto& view = deluge::control::ui_receivers()->follow_view();
+		auto& view = deluge::host::midi::control::ui_receivers()->follow_view();
 		expect(held_of(view.shows_written_param(currentSong->live.clips.session_clips[0], address, 0))).to_equal(Held::No);
 	});
 	it("shows the written param in the automation editor on its clip and in the performance view's held column, so no popup names it", _ {
@@ -190,7 +192,7 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		spec::make_current(f.song);
 		f.song->setCurrentClip(f.clip);
 		deluge::gui::ui::installUiReceivers();
-		auto& view = deluge::control::ui_receivers()->follow_view();
+		auto& view = deluge::host::midi::control::ui_receivers()->follow_view();
 		const deluge::project::ParamAddress lpf{
 		    .owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,

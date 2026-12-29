@@ -25,7 +25,6 @@
 //     target and back through the bridge, ids resolve only in their owner's plugin, and every table that names params
 //     by target gives cell by cell the runtime param its recorded characterisation holds
 
-#include "arp/params.h"
 #include "board_controls.hpp"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -76,6 +75,7 @@
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 namespace {
 
@@ -177,7 +177,7 @@ void checkSelection(Checker& check) {
 	for (int32_t e = 0; e < kNumExpressionDimensions; ++e) {
 		trip(params::Kind::Expression, e);
 	}
-	for (int32_t a = 0; a < static_cast<int32_t>(deluge::arp::kParamCount); ++a) {
+	for (int32_t a = 0; a < static_cast<int32_t>(deluge::note_devices::arp::params::kParamCount); ++a) {
 		trip(params::Kind::Arp, a);
 	}
 	for (int32_t cc = 0; cc < kNumCCExpression; ++cc) {

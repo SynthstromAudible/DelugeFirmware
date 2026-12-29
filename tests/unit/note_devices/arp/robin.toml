@@ -1,0 +1,4 @@
+[specs.note_devices_arp_specs]
+use = ["app_warnings"]
+sources = ["**/*_spec.cpp"]
+deps = ["note_devices_arp", "instruments_classic", "host_chains", "plugin_types", "instruments_classic_public"]

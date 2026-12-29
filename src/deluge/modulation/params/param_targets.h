@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "arp/params.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "host/chains/params.h"
@@ -27,6 +26,7 @@
 
 import std.compat;
 import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 /// @file The param shortcuts of the pad grid and the automation view's param orders, as targets. A sound's tables hold
 /// the Deluge instrument's ids (a patch cable's as its depth id) and MPE expression targets; a global effectable's hold
@@ -37,7 +37,7 @@ namespace deluge::modulation::params {
 namespace shortcuts_detail {
 namespace ip = deluge::instruments::classic::params;
 namespace gp = deluge::host::chains::param;
-namespace ap = deluge::arp::param;
+namespace ap = deluge::note_devices::arp::params;
 using deluge::project::ParamTarget;
 [[nodiscard]] constexpr ParamTarget sound(deluge::plugin::ParamId id) {
 	return deluge::project::engine_target(id.value);

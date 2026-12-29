@@ -21,7 +21,6 @@
 #include "base/notify/message.h"
 #include "base/notify/notice_queue.h"
 #include "base/notify/outcome.h"
-#include "control/midi_dispatch.h"
 #include "definitions.h"
 #include "definitions_cxx.hpp"
 #include "gui/views/arranger_root.h"
@@ -115,6 +114,7 @@ import deluge.midi.wire;
 import deluge.dsp.core;
 import deluge.base.contract;
 import deluge.base.text.number_format;
+import deluge.host.midi.control;
 
 using namespace deluge::site::literals;
 
@@ -3096,14 +3096,14 @@ doCreateNextOverdub:
 
 namespace {
 
-using deluge::control::Arrival;
-using deluge::control::ChannelRole;
-using deluge::control::Control;
-using deluge::control::ControlKind;
-using deluge::control::Edge;
-using deluge::control::kAllNotes;
-using deluge::control::kAllNotesOffCc;
-using deluge::control::Target;
+using deluge::host::midi::control::Arrival;
+using deluge::host::midi::control::ChannelRole;
+using deluge::host::midi::control::Control;
+using deluge::host::midi::control::ControlKind;
+using deluge::host::midi::control::Edge;
+using deluge::host::midi::control::kAllNotes;
+using deluge::host::midi::control::kAllNotesOffCc;
+using deluge::host::midi::control::Target;
 using deluge::midi::Kind;
 using deluge::midi::Message;
 using deluge::project::GlobalCommand;
@@ -3134,18 +3134,18 @@ bool isNoteEvent(const Message& message) {
 }
 
 /// The global commands MidiBindings says a control hits, then the sections and session clips the mapping index does.
-class FirmwareLookup final : public deluge::control::Lookup {
+class FirmwareLookup final : public deluge::host::midi::control::Lookup {
 public:
 	explicit FirmwareLookup(deluge::midi::GroupRef from) : from_{from} {}
 
-	void visit(const Control& control, deluge::control::CommandScope scope,
+	void visit(const Control& control, deluge::host::midi::control::CommandScope scope,
 	           deluge::base::function_ref<void(const Target&)> hit) const override {
 		const MidiBindings& bindings = midiBindings();
 		std::array<bool, deluge::project::kGlobalCommandCount> commands{};
 		for (size_t c = 0; c < commands.size(); c++) {
 			const auto command = static_cast<GlobalCommand>(c);
-			const bool asked = scope == deluge::control::CommandScope::All
-			                   || std::ranges::contains(deluge::control::kMomentaryCommands, command);
+			const bool asked = scope == deluge::host::midi::control::CommandScope::All
+			                   || std::ranges::contains(deluge::host::midi::control::kMomentaryCommands, command);
 			commands[c] = asked && bindings.commandAnswers(command, from_.device(), control);
 		}
 		// Every hit is collected before any acts: a clip toggle can delete clips (a pending overdub) or reach a write
@@ -3179,12 +3179,12 @@ private:
 };
 
 /// What each part of the app does with a received message, as PlaybackHandler's receive functions did.
-class FirmwareReceivers final : public deluge::control::Receivers {
+class FirmwareReceivers final : public deluge::host::midi::control::Receivers {
 public:
 	FirmwareReceivers(deluge::midi::GroupRef from, bool* doingMidiThru) : from_{from}, thru_{doingMidiThru} {}
 
 	bool learn(const Arrival& arrival) override {
-		deluge::control::UiReceivers* const ui = deluge::control::ui_receivers();
+		deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
 		return ui != nullptr && ui->learn(from_, arrival);
 	}
 
@@ -3207,13 +3207,15 @@ public:
 	}
 
 	void command(GlobalCommand command, Edge edge, const Control& control) override {
-		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+		if (deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
+		    ui != nullptr) {
 			ui->command(command, edge, control);
 		}
 	}
 
 	void mapping(const Target& target, Edge edge) override {
-		if (deluge::control::UiReceivers* const ui = deluge::control::ui_receivers(); ui != nullptr) {
+		if (deluge::host::midi::control::UiReceivers* const ui = deluge::host::midi::control::ui_receivers();
+		    ui != nullptr) {
 			ui->mapping(target, edge);
 		}
 	}
@@ -3336,7 +3338,7 @@ void PlaybackHandler::dispatchReceivedMidi(deluge::midi::GroupRef from, const de
 	}
 	FirmwareLookup lookup{from};
 	FirmwareReceivers receivers{from, allNotesOff ? nullptr : doingMidiThru};
-	deluge::control::dispatch(arrival, lookup, receivers);
+	deluge::host::midi::control::dispatch(arrival, lookup, receivers);
 }
 
 namespace {

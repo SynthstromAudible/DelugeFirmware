@@ -59,7 +59,7 @@ using EnvelopeModes = std::array<instruments::classic::state::EnvelopeMode, 4>;
 /// @return Its name's id; "None"'s for an id no axis has.
 [[nodiscard]] l10n::TextId expression_param_name(plugin::ParamId id);
 
-/// @brief The id of the display name of the arp param @p id (arp/params.h), whoever holds the arp.
+/// @brief The id of the display name of the arp param @p id (deluge.note_devices.arp.params), whoever holds the arp.
 /// @param id The param, in the arp's table.
 /// @return Its name's id; "None"'s for an id the arp has no row for.
 [[nodiscard]] l10n::TextId arp_param_name(plugin::ParamId id);

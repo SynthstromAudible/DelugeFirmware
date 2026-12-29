@@ -2,4 +2,4 @@
 use = ["app_warnings"]
 sources = ["**/*_spec.cpp"]
 include_dirs = ["../../../../tests/support/mocks"]
-deps = ["host_chains", "instruments_classic", "instruments_classic_public"]
+deps = ["host_chains", "instruments_classic", "note_devices_arp", "instruments_classic_public"]

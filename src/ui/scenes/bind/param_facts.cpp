@@ -1,7 +1,5 @@
 #include "ui/scenes/bind/param_facts.h"
 
-#include "arp/params.h"
-
 #include "host/chains/params.h"
 #include "host/params/rows.h"
 #include "instruments/classic/cables.h"
@@ -10,6 +8,7 @@
 #include "project/param_address.h"
 
 import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::bind {
 
@@ -27,7 +26,8 @@ bool is_chain(const project::PluginParam& p) {
 
 const plugin::ParamInfo* info_of(const project::PluginParam& p) {
 	if (p.target.space == project::ParamSpace::ARP) {
-		return plugin::find_param(arp::kParamInfos, p.target.id); // an arp param's row, on any owner
+		return plugin::find_param(note_devices::arp::params::kParamInfos,
+		                          p.target.id); // an arp param's row, on any owner
 	}
 	if (!is_engine(p) || is_cable(p)) {
 		return nullptr;
@@ -69,7 +69,7 @@ bool is_stutter_rate(const project::PluginParam& p) {
 }
 
 bool is_arp_rhythm(const project::PluginParam& p) {
-	return p.target.space == project::ParamSpace::ARP && arp::is_rhythm(p.target.id);
+	return p.target.space == project::ParamSpace::ARP && note_devices::arp::params::is_rhythm(p.target.id);
 }
 
 } // namespace deluge::ui::scenes::bind

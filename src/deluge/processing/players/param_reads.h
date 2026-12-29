@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "synth/modulation/patch_routing.h"
@@ -25,6 +24,7 @@
 import std.compat;
 import deluge.dsp.core;
 import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 class ParamManager;
 class ExpressionParamSet;
@@ -53,7 +53,7 @@ public:
 	/// @brief How many cables lead the order as usable.
 	[[nodiscard]] virtual uint8_t usable_cables() const = 0;
 	/// @brief The arp's values, or nullptr-like defaults when there is no arp (see has_arp()).
-	[[nodiscard]] virtual arp::Values arp_values() const = 0;
+	[[nodiscard]] virtual note_devices::arp::params::Values arp_values() const = 0;
 	[[nodiscard]] virtual bool has_arp() const = 0;
 	/// @brief The matrix program compiled with the routing; nullptr with none.
 	[[nodiscard]] virtual const synth::matrix::MatrixProgram* program() const = 0;
@@ -108,7 +108,7 @@ public:
 	[[nodiscard]] int32_t patched(int32_t p) const override;
 	[[nodiscard]] int32_t depth(int32_t c) const override;
 	[[nodiscard]] uint8_t usable_cables() const override;
-	[[nodiscard]] arp::Values arp_values() const override;
+	[[nodiscard]] note_devices::arp::params::Values arp_values() const override;
 	[[nodiscard]] bool has_arp() const override;
 	[[nodiscard]] const synth::matrix::MatrixProgram* program() const override;
 	[[nodiscard]] const synth::RoutedDestination* destination(int32_t p) const override;

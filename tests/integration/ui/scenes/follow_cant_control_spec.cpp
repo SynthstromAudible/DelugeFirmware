@@ -23,7 +23,7 @@ namespace {
 /// @return What the user sees when follow reaches param @p index of @p kind and the screen cannot move it.
 std::string said_for(params::Kind kind, int32_t index) {
 	PopupCapture popups;
-	deluge::control::ui_receivers()->follow_view().cant_control({kind, index});
+	deluge::host::midi::control::ui_receivers()->follow_view().cant_control({kind, index});
 	return popups.seen_text();
 }
 

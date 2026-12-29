@@ -17,7 +17,6 @@
 
 #pragma once
 
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/midi_device.h"
 #include "io/midi/midi_device_manager.h"
@@ -30,6 +29,7 @@
 import std.compat;
 import deluge.midi.device;
 import deluge.midi.protocol;
+import deluge.host.midi.control;
 
 class Song;
 
@@ -37,13 +37,13 @@ namespace deluge::midi {
 
 /// @brief What the legacy channel encoding adds to a channel or a zone for a control of @p kind: a CC's
 /// `IS_A_CC`, a program change's `IS_A_PC`, a note's nothing.
-[[nodiscard]] constexpr int32_t legacyKindOffset(control::ControlKind kind) {
+[[nodiscard]] constexpr int32_t legacyKindOffset(host::midi::control::ControlKind kind) {
 	switch (kind) {
-	case control::ControlKind::Cc:
+	case host::midi::control::ControlKind::Cc:
 		return IS_A_CC;
-	case control::ControlKind::ProgramChange:
+	case host::midi::control::ControlKind::ProgramChange:
 		return IS_A_PC;
-	case control::ControlKind::Note:
+	case host::midi::control::ControlKind::Note:
 	default:
 		return 0;
 	}
@@ -157,7 +157,7 @@ public:
 	/// @param control The control: a note, CC or program change on a raw channel, with its MPE zone if it has one.
 	/// @param fn      Called with each IndexedEntry hit, in that order.
 	template <class Fn>
-	void forEachCommand(deluge::midi::GroupRef from, const control::Control& control, Fn&& fn) const {
+	void forEachCommand(deluge::midi::GroupRef from, const host::midi::control::Control& control, Fn&& fn) const {
 		const int32_t offset = legacyKindOffset(control.kind);
 		const auto on = [&](int32_t code) {
 			return std::ranges::subrange{std::ranges::equal_range(commands_, code, {}, &Command::channel)};

@@ -1,7 +1,6 @@
 // The facts the UI reads about a param it names by plugin and target, held against the runtime numbering's
 // kind-keyed answers for every row of both tables.
 
-#include "arp/params.h"
 #include "host/chains/params.h"
 #include "host/params/rows.h"
 #include "instruments/classic/cables.h"
@@ -18,6 +17,7 @@
 
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 using namespace deluge;
 using plugin::ParamId;
@@ -66,10 +66,10 @@ describe param_facts("a param's facts by plugin and id", ${
 	});
 	it("answers an arp param on either owner from the arp's table", _ {
 		for (const OwnerPlugin owner : {OwnerPlugin::INSTRUMENT, OwnerPlugin::GLOBAL_EFFECTABLE}) {
-			for (const deluge::arp::Param& row : deluge::arp::kParams) {
+			for (const deluge::note_devices::arp::params::Param& row : deluge::note_devices::arp::params::kParams) {
 				const PluginParam p{.plugin = owner, .target = {.space = ParamSpace::ARP, .id = row.info.id}};
-				expect(bind::info_of(p)).to_equal(&deluge::arp::kParamInfos[row.info.id.value]);
-				expect(bind::is_arp_rhythm(p)).to_equal(row.info.id == deluge::arp::param::kRhythm);
+				expect(bind::info_of(p)).to_equal(&deluge::note_devices::arp::params::kParamInfos[row.info.id.value]);
+				expect(bind::is_arp_rhythm(p)).to_equal(row.info.id == deluge::note_devices::arp::params::kRhythm);
 				expect(bind::is_patched(p)).to_be_false();
 				expect(bind::is_cable(p)).to_be_false();
 				expect(bind::is_bipolar(p)).to_be_false();

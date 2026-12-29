@@ -19,8 +19,8 @@ if(DEFINED DELUGE_CXX_STANDARD)
                                                       CXX_EXTENSIONS ON)
 endif()
 target_link_libraries(deluge_ui_scenes_bind PUBLIC deluge_base_containers
-  deluge_project deluge_ui_controls deluge_instruments_classic deluge_host_chains deluge_host_params deluge_arp deluge_ui_views_waveform
-  deluge_midi deluge_base_contract deluge_ui_l10n)
+  deluge_project deluge_ui_controls deluge_instruments_classic deluge_host_chains deluge_host_params deluge_note_devices_arp
+  deluge_ui_views_waveform deluge_midi deluge_base_contract deluge_ui_l10n)
 target_compile_options(deluge_ui_scenes_bind PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 
 include(${CMAKE_CURRENT_LIST_DIR}/../../../../cmake/library_warnings.cmake)

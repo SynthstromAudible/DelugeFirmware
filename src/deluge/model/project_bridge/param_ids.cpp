@@ -23,8 +23,6 @@
 #include "project/param_automation.h"
 #include "ui/controls/follow.h"
 
-#include "arp/params.h"
-
 #include "definitions_cxx.hpp"
 #include "modulation/patch/patch_cable.h"
 
@@ -37,6 +35,7 @@
 
 import std.compat;
 import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 
@@ -257,7 +256,7 @@ std::optional<RuntimeParam> runtimeParamOf(project::OwnerPlugin owner, deluge::p
 	case deluge::project::ParamSpace::EXPRESSION:
 		return RuntimeParam{params::Kind::Expression, static_cast<int32_t>(target.id.value)};
 	case deluge::project::ParamSpace::ARP:
-		if (target.id.value >= deluge::arp::kParamCount) {
+		if (target.id.value >= deluge::note_devices::arp::params::kParamCount) {
 			return std::nullopt;
 		}
 		return RuntimeParam{params::Kind::Arp, static_cast<int32_t>(target.id.value)};

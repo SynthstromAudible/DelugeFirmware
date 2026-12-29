@@ -21,4 +21,4 @@ support = [
     "../../../../src/ui/scenes/services/error_messages.cpp",
     "../../../../src/ui/scenes/services/message_text.cpp",
 ]
-deps = ["app_for_specs", "midi", "views_waveform", "widgets_grid", "project", "gfx_grid", "gfx_oled", "music", "deluge_ui_l10n", "instruments_classic_public"]
+deps = ["app_for_specs", "midi", "views_waveform", "widgets_grid", "project", "gfx_grid", "gfx_oled", "music", "deluge_ui_l10n", "note_devices_arp", "instruments_classic_public"]

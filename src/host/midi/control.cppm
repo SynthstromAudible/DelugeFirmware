@@ -15,22 +15,23 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#pragma once
+module;
 
 #include "base/function_ref.h"
 #include "project/device_settings.h"
 #include "project/mapping_table.h"
 #include "project/midi_settings.h"
 
-import std.compat;
-import deluge.midi.wire;
-
 /// @file
 /// @brief What a received MIDI message reaches: learn, MPE expression, global commands, the song's section and clip
 /// mappings, MIDI follow, the song's knobs and the outputs, in what order, and which of them claims it. Which commands
 /// and mappings a control hits is the lookup's to say; what each receiver then does is the receivers'.
+export module deluge.host.midi.control;
 
-namespace deluge::control {
+import std.compat;
+import deluge.midi.wire;
+
+export namespace deluge::host::midi::control {
 
 /// @brief Where a message's channel sits among the input zones of the group it arrived on.
 enum class ChannelRole : uint8_t {
@@ -41,10 +42,10 @@ enum class ChannelRole : uint8_t {
 
 /// @brief A received channel-voice message and what the input zones say about its channel.
 struct Arrival {
-	midi::Message message{
-	    .kind = midi::Kind::NoteOff, .channel = 0, .data1 = 0, .data2 = 0}; ///< the message as it arrived
-	ChannelRole role{ChannelRole::Plain};                                   ///< its channel's place in the zones
-	std::optional<uint8_t> zone; ///< 16 (lower) or 17 (upper) when the channel is in a zone
+	deluge::midi::Message message{
+	    .kind = deluge::midi::Kind::NoteOff, .channel = 0, .data1 = 0, .data2 = 0}; ///< the message as it arrived
+	ChannelRole role{ChannelRole::Plain}; ///< its channel's place in the zones
+	std::optional<uint8_t> zone;          ///< 16 (lower) or 17 (upper) when the channel is in a zone
 	bool operator==(const Arrival&) const = default;
 };
 
@@ -69,13 +70,13 @@ struct Control {
 using Target = std::variant<project::CommandBindingTarget, project::SectionLaunchTarget, project::ClipMuteTarget>;
 
 /// @brief The commands a release lets go of: the momentary ones. A note-off is claimed only by these (and by mappings).
-inline constexpr std::array kMomentaryCommands{project::GlobalCommand::TRANSPOSE, project::GlobalCommand::FILL,
-                                               project::GlobalCommand::SHIFT};
+constexpr std::array kMomentaryCommands{project::GlobalCommand::TRANSPOSE, project::GlobalCommand::FILL,
+                                        project::GlobalCommand::SHIFT};
 
 /// @brief The CC whose value 0 is all notes off; it and the channel-mode CCs above 119 are not controls.
-inline constexpr uint8_t kAllNotesOffCc = 123;
+constexpr uint8_t kAllNotesOffCc = 123;
 /// @brief The note number all notes off is offered as.
-inline constexpr int32_t kAllNotes = -32768;
+constexpr int32_t kAllNotes = -32768;
 
 /// @brief Which commands a visit asks about.
 enum class CommandScope : uint8_t {
@@ -86,7 +87,7 @@ enum class CommandScope : uint8_t {
 /// @brief Says which targets a control hits.
 class Lookup {
 public:
-	virtual ~Lookup() = default;
+	constexpr virtual ~Lookup() = default;
 	/// @brief Call @p hit with each target @p control hits: commands in slot order, then sections ascending, then
 	/// session clips from the session's end. Every hit is found before the first call; a target an earlier call
 	/// removed (a session clip a toggle deleted) is skipped, and nothing a call adds is visited.
@@ -107,7 +108,7 @@ enum class Edge : uint8_t {
 /// each does its own work.
 class Receivers {
 public:
-	virtual ~Receivers() = default;
+	constexpr virtual ~Receivers() = default;
 	/// @brief Offer the message to MIDI learn.
 	/// @param arrival The message.
 	/// @return Whether learn took it; nothing else then sees it.
@@ -142,4 +143,4 @@ public:
 /// @param receivers What it reaches.
 void dispatch(const Arrival& arrival, const Lookup& lookup, Receivers& receivers);
 
-} // namespace deluge::control
+} // namespace deluge::host::midi::control

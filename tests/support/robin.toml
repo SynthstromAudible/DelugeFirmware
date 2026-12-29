@@ -84,6 +84,7 @@ deps = [
     "deluge_ui_l10n",
     "synth_voice",
     "instruments_classic_public",
+    "note_devices_arp",
 ]
 private_deps = ["test_paths"]
 

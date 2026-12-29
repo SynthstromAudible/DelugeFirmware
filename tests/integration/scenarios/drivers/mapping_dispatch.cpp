@@ -62,7 +62,6 @@
 ///     order, and the clips one note toggles are toggled once each from the session's end, a clip an earlier toggle
 ///     deletes never (self-checking)
 
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/learned_midi.h"
 #include "io/midi/mapping_index.h"
@@ -133,6 +132,7 @@ import deluge.midi.device;
 import deluge.midi.protocol;
 import deluge.midi.wire;
 import deluge.instruments.classic.patch;
+import deluge.host.midi.control;
 
 using deluge::midi::Message;
 
@@ -616,10 +616,10 @@ bool learn(Song& song, const Mapping& mapping) {
 /// The index's command hits for a note.
 std::vector<Hit> commandHits(deluge::midi::Device& cable, int32_t channel, int32_t note) {
 	std::vector<Hit> hits;
-	const deluge::control::Control control{.kind = deluge::control::ControlKind::Note,
-	                                       .channel = static_cast<uint8_t>(channel),
-	                                       .zone = std::nullopt,
-	                                       .number = note};
+	const deluge::host::midi::control::Control control{.kind = deluge::host::midi::control::ControlKind::Note,
+	                                                   .channel = static_cast<uint8_t>(channel),
+	                                                   .zone = std::nullopt,
+	                                                   .number = note};
 	deluge::midi::mappingIndex().forEachCommand(deluge::test::group_of(cable), control,
 	                                            [&](const deluge::midi::IndexedEntry& e) { hits.push_back(hitOf(e)); });
 	return hits;
@@ -2054,12 +2054,12 @@ int mapping_dispatch_main(int /*argc*/, char** /*argv*/, deluge::scenarios::driv
 			deluge::midi::ExpressionInput& port = cable.expression_config().expression(deluge::midi::Direction::In);
 			// A control of each kind on its raw channel, with its zone when the channel is in one: a mapping answers
 			// either code, each plus the kind's offset (a CC's +18, a program change's +36).
-			const auto kind = static_cast<deluge::control::ControlKind>(rng() % 3);
+			const auto kind = static_cast<deluge::host::midi::control::ControlKind>(rng() % 3);
 			const int32_t offset = static_cast<int32_t>(kind) * 18;
 			const int32_t zoneCode = ::channelOrZone(port.zones(), channel);
 			const std::optional<uint8_t> zone =
 			    zoneCode != channel ? std::optional<uint8_t>{static_cast<uint8_t>(zoneCode)} : std::nullopt;
-			const deluge::control::Control control{
+			const deluge::host::midi::control::Control control{
 			    .kind = kind, .channel = static_cast<uint8_t>(channel), .zone = zone, .number = number};
 			char message[96];
 			snprintf(message, sizeof message, "table=%d cable=%s diff=%d zones=%u/%u ch=%d kind=%d n=%d", t,

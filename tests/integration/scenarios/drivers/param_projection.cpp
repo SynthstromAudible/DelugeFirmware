@@ -15,7 +15,6 @@
 //     MIDI-CC collections, param backup, backed params) is run against the real AutoParam/ParamSet as its oracle and
 //     must produce the same nodes, values and serialized bytes (self-checking)
 
-#include "arp/params.h"
 #include "definitions_cxx.hpp"
 #include "memory/general_memory_allocator.h"
 #include "model/fx/chain_codec.h"
@@ -63,6 +62,8 @@
 
 import deluge.instruments.classic.params;
 import deluge.instruments.classic.patch;
+
+import deluge.note_devices.arp.params;
 
 namespace {
 
@@ -880,7 +881,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setValueForTest(*unp, params::UNPATCHED_STUTTER_RATE, 111);
 		setValueForTest(*unp, params::UNPATCHED_BITCRUSHING, 222);
 		ArpParamSet* arpSet = pm.getArpParamSet();
-		setNodeIn(*arpSet->docForParam(static_cast<int32_t>(deluge::arp::param::kGate.value)), 0, 50, true);
+		setNodeIn(*arpSet->docForParam(static_cast<int32_t>(deluge::note_devices::arp::params::kGate.value)), 0, 50,
+		          true);
 		setValueForTest(*unp, params::UNPATCHED_BASS, -333); // equalizer group
 
 		deluge::project::DocParamManager doc = deluge::bridge::toDocParamManager(pm);
@@ -929,8 +931,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		setValueForTest(*unp, params::UNPATCHED_STUTTER_RATE, 111);
 		setValueForTest(*unp, params::UNPATCHED_BITCRUSHING, 222);
 		ArpParamSet* arpSet = pm.getArpParamSet();
-		const auto gate = static_cast<int32_t>(deluge::arp::param::kGate.value);
-		const auto spreadOctave = static_cast<int32_t>(deluge::arp::param::kSpreadOctave.value);
+		const auto gate = static_cast<int32_t>(deluge::note_devices::arp::params::kGate.value);
+		const auto spreadOctave = static_cast<int32_t>(deluge::note_devices::arp::params::kSpreadOctave.value);
 		setNodeIn(*arpSet->docForParam(gate), 0, 50, true); // automated
 		setNodeIn(*arpSet->docForParam(gate), 48, -99, false);
 		setValueForTest(*unp, params::UNPATCHED_BASS, -333); // equalizer group

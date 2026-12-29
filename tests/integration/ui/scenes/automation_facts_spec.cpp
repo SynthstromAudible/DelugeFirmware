@@ -19,7 +19,6 @@
 #include "project/param_automation.h"
 #include "support/automation_rig.h"
 
-#include "arp/params.h"
 #include "gui/ui/shell_host/automation_facts.h"
 #include "gui/ui/shell_host/host_ports.h"
 #include "instruments/classic/cables.h"
@@ -83,13 +82,14 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 namespace am = deluge::ui::test::automation;
 namespace diff = deluge::ui::test::differential;
 namespace bind = deluge::ui::scenes::bind;
 namespace project = deluge::project;
 namespace params = deluge::modulation::params;
-namespace ap = deluge::arp::param;
+namespace ap = deluge::note_devices::arp::params;
 using deluge::plugin::ParamKind;
 using deluge::ui::shell::ButtonId;
 using deluge::ui::widgets::core::EncoderRole;
@@ -236,7 +236,7 @@ std::string_view name_of(K kind) {
 // `main` names a param by its (Kind, ParamType): a sound's PATCHED or UNPATCHED_SOUND param, a global effectable's
 // UNPATCHED_GLOBAL one. Those names stand in our tree's legacy enums and go to our targets through the bridge's
 // `targetOf`. `main`'s arpeggiator params (GLOBAL_ARP_RATE, the UNPATCHED_ARP_* and the spreads) are the arp's own
-// here (`ParamSpace::ARP`), named by `deluge::arp::param`; its patch cables are depth ids
+// here (`ParamSpace::ARP`), named by `deluge::note_devices::arp::params`; its patch cables are depth ids
 // (`instruments::classic::cable_depth_id`); its expression params are `ParamSpace::EXPRESSION` by dimension.
 
 using project::ParamTarget;

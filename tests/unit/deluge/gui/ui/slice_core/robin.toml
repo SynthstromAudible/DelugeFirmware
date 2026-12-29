@@ -47,4 +47,5 @@ deps = [
     "synth_engine",
     "synth_source",
     "synth_voice",
+    "note_devices_arp",
 ]

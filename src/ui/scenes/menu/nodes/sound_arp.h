@@ -56,7 +56,6 @@
 ///       `SequenceLength` draws "OFF" at zero (its `renderInHorizontalMenu`). All four take `Hint::None`, which is the
 ///       honest answer for art the toolkit has no meter for.
 
-#include "arp/params.h"
 #include "project/setting_group.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/node.h"
@@ -75,6 +74,7 @@ import deluge.ui.l10n;
 
 import deluge.ui.gfx.oled.icons;
 import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::menu {
 struct MenuContext;
@@ -216,8 +216,8 @@ inline constexpr Node arp_preset = with_affect_entire(with_column_art(
 /// Not on a MIDI or gate drum row (`arpeggiator::ArpUnpatchedParam::isRelevant`), which the kit's own effects keep
 /// selected.
 inline constexpr Node arp_gate =
-    with_relevant(param(sid(deluge::ui::l10n::TextId::Gate), arp_param(deluge::arp::param::kGate), Hint::LengthSlider,
-	                    ParamShows{}, sid(deluge::ui::l10n::TextId::ArpGateMenuTitle)),
+    with_relevant(param(sid(deluge::ui::l10n::TextId::Gate), arp_param(deluge::note_devices::arp::params::kGate),
+	                    Hint::LengthSlider, ParamShows{}, sid(deluge::ui::l10n::TextId::ArpGateMenuTitle)),
 	              relevance::not_non_audio_drum_row);
 inline constexpr Node arp_sync = with_affect_entire(
     with_title(setting_item(sid(deluge::ui::l10n::TextId::Sync), Kind::SyncLevel, arp_row("arpeggiator/syncLevel")),
@@ -225,11 +225,11 @@ inline constexpr Node arp_sync = with_affect_entire(
 /// Not on a MIDI or gate drum row or a kit's own effects (`arpeggiator::Rate::isRelevant`), which the kit's own
 /// shortcut table names it on. The arp's rate is the base of the matrix's arp-rate destination, which a cable from a
 /// source pad reaches.
-inline constexpr Node arp_rate =
-    with_relevant(with_patch_chain(param(sid(deluge::ui::l10n::TextId::Rate), arp_param(deluge::arp::param::kRate),
-	                                     Hint::Knob, ParamShows{}, sid(deluge::ui::l10n::TextId::ArpRateMenuTitle)),
-	                               deluge::instruments::classic::params::kArpRate),
-	              relevance::not_non_audio_drum_or_kit_fx);
+inline constexpr Node arp_rate = with_relevant(
+    with_patch_chain(param(sid(deluge::ui::l10n::TextId::Rate), arp_param(deluge::note_devices::arp::params::kRate),
+	                       Hint::Knob, ParamShows{}, sid(deluge::ui::l10n::TextId::ArpRateMenuTitle)),
+	                 deluge::instruments::classic::params::kArpRate),
+    relevance::not_non_audio_drum_or_kit_fx);
 
 inline constexpr const Node* kArpBasicChildren[] = {&arp_preset, &arp_gate, &arp_sync, &arp_rate};
 inline constexpr Node arp_basic = submenu(sid(deluge::ui::l10n::TextId::Basic), kArpBasicChildren, Layout::Horizontal,
@@ -271,14 +271,15 @@ inline constexpr Node arp_chord_simulator = with_affect_entire(with_short_column
 // so no `with_range` is needed on either.
 /// `arpeggiator::Rhythm::isRelevant`: not with a MIDI or gate drum selected.
 inline constexpr Node arp_rhythm = with_relevant(
-    with_value_style(with_leaf_text(with_column_art(with_slots(param(sid(deluge::ui::l10n::TextId::Rhythm),
-	                                                                 arp_param(deluge::arp::param::kRhythm), Hint::None,
-	                                                                 ParamShows{},
-	                                                                 sid(deluge::ui::l10n::TextId::ArpRhythmMenuTitle)),
-	                                                           2),
-	                                                arp_rhythm_art),
-	                                arp_rhythm_screen_text),
-	                 deluge::ui::widgets::oled::ValueStyle{.label_in_digits = true}),
+    with_value_style(
+        with_leaf_text(
+            with_column_art(with_slots(param(sid(deluge::ui::l10n::TextId::Rhythm),
+			                                 arp_param(deluge::note_devices::arp::params::kRhythm), Hint::None,
+			                                 ParamShows{}, sid(deluge::ui::l10n::TextId::ArpRhythmMenuTitle)),
+			                           2),
+			                arp_rhythm_art),
+            arp_rhythm_screen_text),
+        deluge::ui::widgets::oled::ValueStyle{.label_in_digits = true}),
     relevance::not_non_audio_drum_row);
 /// A MIDI or CV arp's host values are settings, which legacy's items write on the selected arp alone.
 inline constexpr Node arp_rhythm_midi =
@@ -289,12 +290,13 @@ inline constexpr Node arp_rhythm_midi =
 	                               arp_rhythm_midi_art),
 	               arp_rhythm_name_text);
 /// `arpeggiator::ArpUnpatchedParam::isRelevant`: not with a MIDI or gate drum selected.
-inline constexpr Node arp_sequence_length = with_relevant(
-    with_value_text(with_short_column_label(param(
-                        sid(deluge::ui::l10n::TextId::SequenceLength), arp_param(deluge::arp::param::kSequenceLength),
-                        Hint::None, ParamShows{}, sid(deluge::ui::l10n::TextId::ArpSequenceLengthMenuTitle))),
-	                off_at_zero_text),
-    relevance::not_non_audio_drum_row);
+inline constexpr Node arp_sequence_length =
+    with_relevant(with_value_text(with_short_column_label(
+                                      param(sid(deluge::ui::l10n::TextId::SequenceLength),
+									        arp_param(deluge::note_devices::arp::params::kSequenceLength), Hint::None,
+									        ParamShows{}, sid(deluge::ui::l10n::TextId::ArpSequenceLengthMenuTitle))),
+	                              off_at_zero_text),
+	              relevance::not_non_audio_drum_row);
 inline constexpr Node arp_sequence_length_midi = with_value_text(
     with_short_column_label(with_title(setting_item(sid(deluge::ui::l10n::TextId::SequenceLength), Kind::Int,
 	                                                arp_row("arpeggiator/sequenceLength", false)),

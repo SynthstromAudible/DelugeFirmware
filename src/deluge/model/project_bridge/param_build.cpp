@@ -18,7 +18,6 @@
 #include "model/project_bridge/param_build.h"
 #include "model/project_bridge/param_store_handle.h"
 
-#include "arp/params.h"
 #include "base/error.h"
 #include "base/function_ref.h"
 #include "definitions_cxx.hpp"
@@ -54,6 +53,7 @@
 #include "project/topology/ids.h"
 import std.compat;
 import deluge.instruments.classic.patch;
+import deluge.note_devices.arp.params;
 
 namespace deluge::bridge {
 
@@ -92,7 +92,7 @@ Error setup(Shape shape, ParamManagerForTimeline& into) {
 		Sound::initParams(&into);
 		return Error::NONE;
 	case Shape::KIT:
-		if (const Error error = into.setupUnpatched(arp::Owner::KIT); error != Error::NONE) {
+		if (const Error error = into.setupUnpatched(note_devices::arp::params::Owner::Kit); error != Error::NONE) {
 			return error;
 		}
 		model::initGlobalParams(&into);
@@ -100,9 +100,9 @@ Error setup(Shape shape, ParamManagerForTimeline& into) {
 	case Shape::MIDI:
 		return into.setupMIDI();
 	case Shape::CV:
-		return into.setupArpOnly(arp::Owner::CLIP);
+		return into.setupArpOnly(note_devices::arp::params::Owner::Clip);
 	case Shape::DRUM_ARP:
-		return into.setupArpOnly(arp::Owner::ROW);
+		return into.setupArpOnly(note_devices::arp::params::Owner::Row);
 	case Shape::AUDIO:
 		if (const Error error = into.setupUnpatched(); error != Error::NONE) {
 			return error;

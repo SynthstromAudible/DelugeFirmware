@@ -16,8 +16,6 @@
  */
 
 #include "processing/players/param_reads.h"
-#include "arp/params.h"
-#include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "libdeluge/system.h"
 #include "modulation/params/arp_param_set.h"
@@ -32,6 +30,7 @@
 #include "synth/voice/param_view.h"
 
 import std.compat;
+import deluge.note_devices.arp.params;
 
 namespace deluge::players {
 
@@ -66,7 +65,7 @@ uint8_t ManagerReads::usable_cables() const {
 	return manager_->getPatchCableSet()->numUsablePatchCables;
 }
 
-arp::Values ManagerReads::arp_values() const {
+note_devices::arp::params::Values ManagerReads::arp_values() const {
 	const ArpParamSet* arp = manager_->getArpParamSet();
 	if (arp == nullptr) {
 		return {};
@@ -76,8 +75,8 @@ arp::Values ManagerReads::arp_values() const {
 	if (!onRenderTier() && arp->binding() != nullptr) {
 		section.emplace();
 	}
-	arp::Values values;
-	for (std::size_t i = 0; i < arp::kParamCount; i++) {
+	note_devices::arp::params::Values values;
+	for (std::size_t i = 0; i < note_devices::arp::params::kParamCount; i++) {
 		values.words[i] = shownValue(*arp, static_cast<int32_t>(i));
 	}
 	return values;

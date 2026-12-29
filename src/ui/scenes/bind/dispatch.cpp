@@ -1,7 +1,5 @@
 #include "ui/scenes/bind/dispatch.h"
 
-#include "arp/params.h"
-
 #include "effects/settings.h"
 #include "host/chains/params.h"
 #include "instruments/classic/settings.h"
@@ -27,6 +25,7 @@
 import std.compat;
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.params;
+import deluge.note_devices.arp.params;
 
 namespace deluge::ui::scenes::bind {
 
@@ -163,7 +162,7 @@ std::span<const plugin::ParamInfo> params_of(ParamTable table) {
 	case ParamTable::CHAIN:
 		return host::chains::kParams;
 	case ParamTable::ARP:
-		return arp::kParamInfos;
+		return note_devices::arp::params::kParamInfos;
 	}
 	return {};
 }

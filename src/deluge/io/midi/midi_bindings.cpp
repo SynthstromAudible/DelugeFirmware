@@ -17,7 +17,6 @@
 
 #include "io/midi/midi_bindings.h"
 
-#include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "io/midi/mapping_index.h"
 #include "io/midi/midi_device_manager.h"
@@ -35,6 +34,7 @@
 
 import std.compat;
 import deluge.midi.device;
+import deluge.host.midi.control;
 
 namespace project = deluge::project;
 
@@ -118,7 +118,7 @@ void MidiBindings::rebuild() {
 }
 
 bool MidiBindings::commandAnswers(project::GlobalCommand command, const deluge::midi::Device& from,
-                                  const deluge::control::Control& control) const {
+                                  const deluge::host::midi::control::Control& control) const {
 	const project::ResolvedTarget& target = commands_[std::to_underlying(command)];
 	// The first device, in device order, that binds the command and applies (every device when not differentiating,
 	// else one whose cable hears `from`) gives the control: control_in_force() over the applying devices, without

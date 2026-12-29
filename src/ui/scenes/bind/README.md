@@ -7,7 +7,7 @@ from (`page_sources.h`, `knob_assignment.h`), and `ports/`: one interface per th
 arrangement, automation, the card, clips, auditions, …), which the app implements.
 
 Rules:
-- Include only what its `scripts/layers.toml` row names: `project/`, `arp/`, `ui/controls/`, `plugin/`,
+- Include only what its `scripts/layers.toml` row names: `project/`, `note_devices/arp/`, `ui/controls/`, `plugin/`,
   `instruments/classic/`, `effects/`, `host/chains/`, `serialization/`, `midi/device_id.cppm`, `music/`,
   `ui/views/waveform/peaks.h`, `base/panic.h`, `base/containers/`, `ui/scenes/services/setting_names.h`,
   the `deluge.ui.l10n.id` module (the text ids), and the standard library.

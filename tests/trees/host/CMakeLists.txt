@@ -191,12 +191,14 @@ add_library(deluge_spec STATIC
 # deluge_ui_l10n: the specs and the UI import deluge.ui.l10n for their text. deluge_dsp_fp: the audio
 # engine's and the sample recorder's headers import deluge.dsp.fp.dynamics. deluge_synth_voice: the audio engine's and the
 # sound's headers import deluge.synth.voice. deluge_instruments_classic_public: definitions_cxx.hpp imports the
-# instrument's words.
+# instrument's words. deluge_note_devices_arp: the param sets' and the players' headers import
+# deluge.note_devices.arp.params.
 target_link_libraries(deluge_spec PUBLIC
   eyalroz_printf deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_midi deluge_serialization
   deluge_ui_widgets_oled deluge_ui_gfx_oled deluge_ui_gfx_grid deluge_ui_widgets_core deluge_ui_widgets_grid
   deluge_ui_shell deluge_base_notify deluge_rust_rs deluge_music deluge_base_log deluge_base_numeric
-  deluge_base_containers deluge_base_concurrency deluge_base_text deluge_ui_l10n deluge_synth_voice deluge_instruments_classic_public)
+  deluge_base_containers deluge_base_concurrency deluge_base_text deluge_ui_l10n deluge_synth_voice
+  deluge_note_devices_arp deluge_instruments_classic_public)
 target_include_directories(deluge_spec PUBLIC ${_src}/deluge ${_src} ${_tests}/support/mocks
                                                   ${DELUGE_REPO_ROOT}/include)
 # The paths its sources read and write (support/test_paths.h).

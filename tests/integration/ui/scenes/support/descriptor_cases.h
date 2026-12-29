@@ -6,7 +6,6 @@
 ///
 /// @warning Include this BEFORE `<cppspec.hpp>` (see `card_access.h`); it does so itself, in that order.
 
-#include "arp/params.h"
 #include "effects/settings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/ui.h"
@@ -60,6 +59,7 @@
 #include "cppspec.hpp"
 
 import deluge.ui.l10n;
+import deluge.note_devices.arp.params;
 
 namespace spec = deluge::ui::scenes::spec;
 
@@ -501,24 +501,33 @@ inline std::optional<int32_t> arp_field(const ArpeggiatorSettings& arp, std::str
 	    {"randomizerLock", arp.randomizerLock ? 1 : 0},
 	    {"kitArp", arp.includeInKitArp ? 1 : 0},
 	    {"preset", std::to_underlying(arp.preset)},
-	    {"gate", arp.host_values[deluge::arp::param::kGate]},
-	    {"rate", arp.host_values[deluge::arp::param::kRate]},
-	    {"rhythm", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRhythm))},
-	    {"sequenceLength", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSequenceLength))},
-	    {"chordPolyphony", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordPolyphony))},
-	    {"ratchetAmount", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetAmount))},
-	    {"noteProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kNoteProbability))},
-	    {"bassProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kBassProbability))},
-	    {"swapProbability", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSwapProbability))},
+	    {"gate", arp.host_values[deluge::note_devices::arp::params::kGate]},
+	    {"rate", arp.host_values[deluge::note_devices::arp::params::kRate]},
+	    {"rhythm", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kRhythm))},
+	    {"sequenceLength",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSequenceLength))},
+	    {"chordPolyphony",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kChordPolyphony))},
+	    {"ratchetAmount",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kRatchetAmount))},
+	    {"noteProbability",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kNoteProbability))},
+	    {"bassProbability",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kBassProbability))},
+	    {"swapProbability",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSwapProbability))},
 	    {"glideProbability",
-		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kGlideProbability))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kGlideProbability))},
 	    {"chordProbability",
-		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kChordProbability))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kChordProbability))},
 	    {"ratchetProbability",
-		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kRatchetProbability))},
-	    {"spreadVelocity", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadVelocity))},
-	    {"spreadGate", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadGate))},
-	    {"spreadOctave", static_cast<int32_t>(arp.host_values.unsigned_word(deluge::arp::param::kSpreadOctave))},
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kRatchetProbability))},
+	    {"spreadVelocity",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSpreadVelocity))},
+	    {"spreadGate",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSpreadGate))},
+	    {"spreadOctave",
+		 static_cast<int32_t>(arp.host_values.unsigned_word(deluge::note_devices::arp::params::kSpreadOctave))},
 	};
 	for (const auto& [field, value] : fields) {
 		if (field == name) {

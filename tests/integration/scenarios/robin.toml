@@ -30,6 +30,8 @@ deps = [
     "synth_engine",
     "synth_source",
     "instruments_classic_public",
+    "note_devices_arp",
+    "host_midi",
 ]
 
 # What Cargo links the simulator with.
