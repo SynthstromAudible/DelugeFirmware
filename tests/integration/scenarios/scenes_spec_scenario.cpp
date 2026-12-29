@@ -168,6 +168,7 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	const uint32_t render_note_row_faults = deluge_render_note_row_faults();
 	// The render reads a row only as its clip published it (model/note/row_publication.h)
 	const uint32_t render_row_reads = deluge::render_row_read_faults();
+	const deluge::RenderReads render_reads = deluge::render_reads();
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
 	std::printf("SCENES-SPEC %s start\n", id);
@@ -254,6 +255,13 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	if (row_reads != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
+	// The render's reads of clip fields, clip lists and outputs over the file (util/render_model_writes.h): reported,
+	// not judged, until the waves that move them gate them at zero
+	const deluge::RenderReads reads_after = deluge::render_reads();
+	std::printf("RENDER-READS %s clip_fields=%u clip_lists=%u outputs=%u\n", id,
+	            static_cast<unsigned>(reads_after.clip_fields - render_reads.clip_fields),
+	            static_cast<unsigned>(reads_after.clip_lists - render_reads.clip_lists),
+	            static_cast<unsigned>(reads_after.outputs - render_reads.outputs));
 	// The render plays each clip's rows as published: settled, every clip's table matches its records
 	// (model/note/row_publication.h)
 	if (currentSong != nullptr) {

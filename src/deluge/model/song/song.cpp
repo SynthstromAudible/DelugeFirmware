@@ -264,7 +264,7 @@ namespace {
 /// song as @p context.
 void drumRecordWritten(const uint32_t& id, void* context) {
 	auto& song = *static_cast<Song*>(context);
-	for (Output* const first : {song.live.media.first_output, song.live.parked.parked().head()}) {
+	for (Output* const first : {song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (Output* output = first; output != nullptr; output = output->next) {
 			if (output->type != OutputType::KIT) {
 				continue;
@@ -432,7 +432,7 @@ Song::~Song() {
 	// Free all ParamManagers which are backed up
 	deleteAllBackedUpParamManagers();
 
-	deleteAllOutputs(&live.media.first_output);
+	deleteAllOutputs(live.media.first_output.link());
 	live.parked.let_go_all(*this);
 }
 
@@ -2032,7 +2032,7 @@ unknownTag:
 
 			else if (!strcmp(tagName, "instruments")) {
 				reader.match('[');
-				Output** lastPointer = &live.media.first_output;
+				Output** lastPointer = live.media.first_output.link();
 				while (reader.match('{') && *(tagName = reader.readNextTagOrAttributeName())) {
 
 					void* memory;
@@ -3622,7 +3622,7 @@ void Song::addOutput(Output* output, bool atStart) {
 
 	if (readingFromFile_) {
 		// The read lists its outputs as its file names them: its records' tracks are seeded from the list at its end
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		if (!atStart) {
 			while (*prevPointer) {
 				prevPointer = &(*prevPointer)->next;
@@ -3700,7 +3700,7 @@ int32_t Song::removeOutputFromMainList(
 	// Remove the Output from the main list
 	Output** prevPointer;
 	int32_t outputIndex = 0;
-	for (prevPointer = &live.media.first_output; *prevPointer != output; prevPointer = &(*prevPointer)->next) {
+	for (prevPointer = live.media.first_output.link(); *prevPointer != output; prevPointer = &(*prevPointer)->next) {
 		if (*prevPointer == nullptr) {
 			return -1; // Shouldn't be necessary, but better to safeguard
 		}
@@ -3737,7 +3737,7 @@ int32_t Song::removeOutputFromMainList(
 		deluge::model::reconcile_tracks(*this);
 		(void)live.parked.unpark(*this, *output);
 		// The walk below goes on from the place the output left
-		prevPointer = &live.media.first_output;
+		prevPointer = live.media.first_output.link();
 		for (int32_t i = 0; i < outputIndex && *prevPointer != nullptr; ++i) {
 			prevPointer = &(*prevPointer)->next;
 		}
@@ -3797,7 +3797,7 @@ void Song::moveOutput(Output* output, int32_t direction) {
 		}
 	}
 	if (direction >= 0) {
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		while (*prevPointer != output) {
 			prevPointer = &((*prevPointer)->next);
 		}
@@ -3809,7 +3809,7 @@ void Song::moveOutput(Output* output, int32_t direction) {
 		higher->next = output;
 	}
 	else {
-		Output** prevPointer = &live.media.first_output;
+		Output** prevPointer = live.media.first_output.link();
 		while ((*prevPointer)->next != output) {
 			prevPointer = &((*prevPointer)->next);
 		}

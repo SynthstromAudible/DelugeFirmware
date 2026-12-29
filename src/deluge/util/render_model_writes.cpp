@@ -18,7 +18,36 @@ std::atomic<uint32_t> row_read_faults_{0};
 std::atomic<int32_t> read_probes_{0};
 std::atomic<int32_t> published_probes_{0};
 std::atomic<void (*)()> row_read_hook_{nullptr};
+std::atomic<uint32_t> clip_field_reads_{0};
+std::atomic<uint32_t> clip_list_reads_{0};
+std::atomic<uint32_t> output_list_reads_{0};
 } // namespace
+
+namespace detail {
+void count_clip_field_read() noexcept {
+	if (memory::onRenderTier()) {
+		clip_field_reads_.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
+void count_clip_list_read() noexcept {
+	if (memory::onRenderTier()) {
+		clip_list_reads_.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+
+void count_output_list_read() noexcept {
+	if (memory::onRenderTier()) {
+		output_list_reads_.fetch_add(1, std::memory_order_relaxed);
+	}
+}
+} // namespace detail
+
+RenderReads render_reads() noexcept {
+	return {.clip_fields = clip_field_reads_.load(std::memory_order_relaxed),
+	        .clip_lists = clip_list_reads_.load(std::memory_order_relaxed),
+	        .outputs = output_list_reads_.load(std::memory_order_relaxed)};
+}
 
 bool note_row_record_read() {
 	if (!memory::onRenderTier()) {
@@ -114,6 +143,18 @@ uint32_t render_model_allocations() {
 
 extern "C" uint32_t deluge_render_note_row_writes(void) {
 	return deluge::render_model_writes(deluge::ModelWriteSite::NOTE_ROW);
+}
+
+extern "C" uint32_t deluge_render_clip_field_reads(void) {
+	return deluge::render_reads().clip_fields;
+}
+
+extern "C" uint32_t deluge_render_clip_list_reads(void) {
+	return deluge::render_reads().clip_lists;
+}
+
+extern "C" uint32_t deluge_render_output_list_reads(void) {
+	return deluge::render_reads().outputs;
 }
 
 extern "C" uint32_t deluge_render_row_read_faults(void) {

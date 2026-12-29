@@ -3247,6 +3247,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/rename_behaviour_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/rename_scene_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/render_model_reads_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/render_reads_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/render_walk_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/reset_all_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/reset_param_values_spec.cpp" = ["ui-scenes-spec"]

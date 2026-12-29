@@ -187,7 +187,7 @@ TrackListHold::~TrackListHold() {
 }
 
 int32_t TrackListHold::take_out(Output& output) {
-	Output** at = &song_.live.media.first_output;
+	Output** at = song_.live.media.first_output.link();
 	int32_t place = 0;
 	while (*at != nullptr && *at != &output) {
 		at = &(*at)->next;
@@ -206,7 +206,7 @@ int32_t TrackListHold::take_out(Output& output) {
 }
 
 void TrackListHold::put_in(Output& output, int32_t place) {
-	Output** at = &song_.live.media.first_output;
+	Output** at = song_.live.media.first_output.link();
 	for (int32_t i = 0; i < place && *at != nullptr; ++i) {
 		at = &(*at)->next;
 	}

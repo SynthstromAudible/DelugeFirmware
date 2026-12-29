@@ -252,7 +252,7 @@ std::string chainDifference(const deluge::model::EffectsOwner& owner, const delu
 
 std::string chainIncoherence(::Song& song) {
 	for (const Output* output :
-	     std::initializer_list<const Output*>{song.live.media.first_output, song.live.parked.parked().head()}) {
+	     std::initializer_list<const Output*>{song.live.media.first_output.head(), song.live.parked.parked().head()}) {
 		for (; output != nullptr; output = output->next) {
 			if ((output->type != OutputType::KIT && output->type != OutputType::AUDIO) || !output->id()) {
 				continue;

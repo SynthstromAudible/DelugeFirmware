@@ -267,6 +267,9 @@ unsafe extern "C" {
     fn deluge_render_model_reads() -> u32;
     fn deluge_render_note_row_faults() -> u32;
     fn deluge_render_row_read_faults() -> u32;
+    fn deluge_render_clip_field_reads() -> u32;
+    fn deluge_render_clip_list_reads() -> u32;
+    fn deluge_render_output_list_reads() -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -911,6 +914,19 @@ fn hard_exit(mut code: i32) -> ! {
             code = 3;
         }
     }
+    // The render's reads of clip fields, clip lists and the output list (`util/render_model_writes.h`): the starting
+    // figures later waves gate at zero, reported every run and judged by none yet.
+    // SAFETY: host C-ABI getters reading relaxed atomics; safe at any point.
+    let (clip_fields, clip_lists, outputs) = unsafe {
+        (
+            deluge_render_clip_field_reads(),
+            deluge_render_clip_list_reads(),
+            deluge_render_output_list_reads(),
+        )
+    };
+    println!("RENDER-CLIP-FIELD-READ n={clip_fields}");
+    println!("RENDER-CLIP-LIST-READ n={clip_lists}");
+    println!("RENDER-OUTPUT-LIST-READ n={outputs}");
     // Objects retired while the published topology snapshot still named them: one could be freed before the snapshot
     // (exit 3, as above).
     // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.

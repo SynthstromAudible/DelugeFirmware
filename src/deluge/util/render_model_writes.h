@@ -7,6 +7,8 @@
 //
 // Compiled in only with ALPHA_OR_BETA_VERSION (definitions.h); otherwise note_model_write() counts nothing.
 
+#include "definitions.h"
+
 import std.compat;
 
 namespace deluge {
@@ -105,6 +107,46 @@ void note_model_allocation();
 /// @return The count.
 uint32_t render_model_allocations();
 
+/// The render's reads of the model that later waves move onto what is published (W2: clip views; W3: the track
+/// table's outputs and clip lists), since boot: their starting figures, which those waves gate at zero.
+struct RenderReads {
+	uint32_t clip_fields; ///< reads of a clip's own fields or an audio clip's record (Clip::fields, AudioClip::doc)
+	uint32_t clip_lists;  ///< accesses of a song's clip list: each size, empty, operator[] or begin of a ClipArray
+	uint32_t outputs;     ///< reads of the output list's head (bridge::OutputHead): one per walk
+};
+
+namespace detail {
+void count_clip_field_read() noexcept;
+void count_clip_list_read() noexcept;
+void count_output_list_read() noexcept;
+} // namespace detail
+
+/// @brief [render] [interaction] Counts a read of a clip's fields when the caller is on the render tier (ALPHA builds;
+///        nothing in a release build).
+inline void note_clip_field_read() noexcept {
+#if ALPHA_OR_BETA_VERSION
+	detail::count_clip_field_read();
+#endif
+}
+
+/// @brief [render] [interaction] Counts an access of a clip list when the caller is on the render tier (ALPHA builds).
+inline void note_clip_list_read() noexcept {
+#if ALPHA_OR_BETA_VERSION
+	detail::count_clip_list_read();
+#endif
+}
+
+/// @brief [render] [interaction] Counts a read of the output list's head when the caller is on the render tier (ALPHA
+///        builds).
+inline void note_output_list_read() noexcept {
+#if ALPHA_OR_BETA_VERSION
+	detail::count_output_list_read();
+#endif
+}
+
+/// @brief [task] The render's counted reads since boot.
+[[nodiscard]] RenderReads render_reads() noexcept;
+
 } // namespace deluge
 
 /// @brief [task] The render's writes of a bound note row's notes since boot (render_model_writes() at
@@ -115,6 +157,15 @@ extern "C" uint32_t deluge_render_note_row_writes(void);
 /// @brief [task] render_row_read_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.
 extern "C" uint32_t deluge_render_row_read_faults(void);
+
+/// @brief [task] render_reads().clip_fields, for the harness: reported, not judged.
+extern "C" uint32_t deluge_render_clip_field_reads(void);
+
+/// @brief [task] render_reads().clip_lists, for the harness: reported, not judged.
+extern "C" uint32_t deluge_render_clip_list_reads(void);
+
+/// @brief [task] render_reads().outputs, for the harness: reported, not judged.
+extern "C" uint32_t deluge_render_output_list_reads(void);
 
 /// @brief [task] render_note_row_faults(), for the harness and the scene audit: any fails the run.
 /// @return The count.
