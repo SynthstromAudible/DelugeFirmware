@@ -1,7 +1,7 @@
 #include "util/played_automation.h"
 #include "base/notify/dirty_set.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/views/automation_root.h"
+#include "ports/automation_view.h"
 #include "ports/played_automation.h"
 #include "ports/view.h"
 #include "project/owner_key.h"

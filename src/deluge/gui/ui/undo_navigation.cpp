@@ -8,11 +8,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_record.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/action/step_views.h"
@@ -23,6 +18,10 @@
 #include "model/song/clip_iterators.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/session_root.h"
 #include "ports/view.h"
 #include "project/edit_keep_alive.h"
 #include "project/topology/ids.h"
@@ -34,9 +33,29 @@ import std.compat;
 namespace deluge::gui::ui {
 namespace {
 
-/// @return Whether @p ui is a clip screen; false for none.
 namespace kinds = deluge::ui::scenes::root_kind;
 using deluge::ports::view::RootKind;
+
+/// @brief Undo's restored clip scroll, @p scroll ticks, taken up by the clip view that is current: the audio clip,
+///        automation or instrument clip view, each as a navigation restored. The song's zoom is already restored.
+void restore_clip_scroll(int32_t scroll) {
+	const bool audio = deluge::ports::view::current_is(kinds::kAudioClip);
+	const bool automation = deluge::ports::view::current_is(kinds::kAutomation);
+	const bool instrument = deluge::ports::view::current_is(kinds::kInstrumentClip);
+	if (audio || automation || instrument) {
+		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
+	}
+	if (audio) {
+		shellRootView.navigationRestored();
+	}
+	else if (automation) {
+		automation_navigation_restored();
+	}
+	else if (instrument) {
+		instrumentClipNavigationRestored();
+	}
+	deluge::base::notify::raise(deluge::base::notify::Dirty::ClipNavigation);
+}
 
 /// @return @p clip's view state now: an instrument clip's, none for another kind. A kit's selected row the kit does
 ///         not hold is let go of.
@@ -226,7 +245,6 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 	}
 
 	auto& persistent = currentSong->persistentView;
-	const uint32_t songZoomBeforeTransition = persistent.xZoom[NAVIGATION_CLIP];
 	const uint32_t arrangerZoomBeforeTransition = persistent.xZoom[NAVIGATION_ARRANGEMENT];
 
 	// If it's an arrangement record action...
@@ -359,7 +377,7 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 	}
 
 	if (whichAnimation == Animation::SCROLL && !deluge::ports::view::current_is(kinds::kArranger)) {
-		undoClipScroll(view->clip_x_scroll[time]);
+		restore_clip_scroll(view->clip_x_scroll[time]);
 	}
 	else if (deluge::ports::view::current_is(kinds::kArranger) || whichAnimation != Animation::ZOOM) {
 		// Have to do this if we didn't do the actual scroll animation yet some scrolling happened
@@ -373,8 +391,7 @@ void UndoNavigation::reverting(const ::deluge::model::RevertNote& note) {
 			                      view->arranger_x_scroll[time], arrangerZoomBeforeTransition);
 		}
 		else {
-			undoClipZoom(howMuchMoreMagnitude(view->clip_x_zoom[time], songZoomBeforeTransition),
-			             view->clip_x_scroll[time], songZoomBeforeTransition);
+			restore_clip_scroll(view->clip_x_scroll[time]);
 		}
 	}
 	else if (whichAnimation == Animation::CLIP_MINDER_TO_SESSION) {

@@ -9,7 +9,6 @@
 
 #include "arp/params.h"
 #include "definitions_cxx.hpp"
-#include "gui/views/session_root.h"
 #include "instruments/classic/cables.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -38,6 +37,7 @@
 #include "playback/playback_handler.h"
 #include "plugin/types/plugin_id.h"
 #include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"

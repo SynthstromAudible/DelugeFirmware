@@ -5,7 +5,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -16,6 +15,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 
 #include "support/popup_capture.h"

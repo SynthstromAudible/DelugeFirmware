@@ -62,7 +62,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "io/file.hpp"
 #include "libdeluge/file_bytes.h"     // deluge_file_bytes_set_latency_ms
@@ -73,6 +72,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/host_lister.h"
+#include "ports/session_root.h"
 #include "ports/song_browser_ports.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/stem_export/stem_export.h"

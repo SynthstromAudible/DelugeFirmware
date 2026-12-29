@@ -3,10 +3,10 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/keyboard_root.h"
 #include "ports/view.h"
 #include "ports/view_actions.h"
 #include "ui/scenes/bind/ports/view_actions.h"
@@ -39,7 +39,7 @@ public:
 			if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard)
 			    && deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)
 			    && !gui::ui::engine_mode_active()) {
-				keyboardExitAuditionMode();
+				keyboard_exit_audition();
 			}
 			break;
 		}

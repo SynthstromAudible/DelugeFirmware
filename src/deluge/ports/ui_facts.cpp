@@ -3,10 +3,10 @@
 #include "extern.h"
 #include "gui/ui/root_ui.h" // IWYU pragma: keep — defines RootUI, whose pointer is compared with a UI pointer (a conversion to its base)
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/automation_root.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/automation_view.h"
 #include "ports/board.h"
 #include "ports/knob_focus.h"
 #include "ports/ui_facts.h"

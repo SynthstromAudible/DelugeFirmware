@@ -23,7 +23,6 @@
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -32,6 +31,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 
 #include "support/host_note_turns.h"
 #include "support/note_edit_fakes.h"

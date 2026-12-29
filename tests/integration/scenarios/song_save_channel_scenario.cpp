@@ -48,7 +48,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "libdeluge/clock.h"
 #include "libdeluge/file_bytes.h"
@@ -56,6 +55,7 @@
 #include "model/model_stack.h"
 #include "model/note/note_row.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/song_browser_ports.h"
 #include "storage/byte_channel.h"
 #include "storage/document_format.h"

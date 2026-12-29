@@ -24,7 +24,6 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -35,6 +34,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "modulation/automation/auto_param.h"
+#include "ports/instrument_clip_view.h"
 
 #include "support/note_edit_fakes.h"
 #include "support/note_edit_rig.h"

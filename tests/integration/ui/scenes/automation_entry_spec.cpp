@@ -21,8 +21,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/cable_model.h"
@@ -39,6 +37,8 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_manager.h"
 #include "modulation/patch/patch_cable_set.h"
+#include "ports/automation_view.h"
+#include "ports/instrument_clip_view.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"

@@ -6,13 +6,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/song_browsers.h"
 #include "gui/ui/song_menus.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/clip_transition_running.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
@@ -21,12 +14,17 @@
 #include "model/session/output_swaps.h"
 #include "model/song/song.h"
 #include "ports/arrangement_rows.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
+#include "ports/clip_transition_running.h"
 #include "ports/engine_host.h"
 #include "ports/guest_scenes.h"
 #include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/performance_root.h"
 #include "ports/root_views.h"
+#include "ports/session_root.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
@@ -293,7 +291,7 @@ void open_automation_from_arranger() {
 }
 
 void open_performance_from_keyboard() {
-	performanceViewOpenedByKeyboard();
+	performance_opened_by_keyboard();
 	(void)change_root(deluge::ui::scenes::root_kind::kPerformance);
 }
 

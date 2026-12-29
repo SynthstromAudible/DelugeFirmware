@@ -18,14 +18,14 @@
 /// @file
 /// @brief See `automation_root.h`.
 
-#include "gui/views/automation_root.h"
+#include "ports/automation_view.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/views/arranger_root.h"
 #include "model/edits/clip_address_for.h"
 #include "modulation/params/param.h"
 #include "playback/mode/playback_mode.h"
+#include "ports/arranger_root.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "project/owner_plugin.h"
@@ -39,8 +39,6 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
 #include "model/clip/clip.h"
@@ -54,6 +52,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/note_edit_seam.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "util/menu_entry.h"
@@ -234,7 +233,7 @@ void automation_menu_view_to_keyboard(::Clip& clip) {
 	}
 	scene().stop_toggle_blinks();
 	deluge::ports::note_edit::stop_blink();
-	keyboardOpenedInBackground();
+	open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
 	PadLEDs::reassessGreyout();
 	indicator_leds::setLedState(IndicatorLED::KEYBOARD,
 	                            deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kKeyboard));

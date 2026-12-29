@@ -4,7 +4,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/views/session_root.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -17,6 +16,7 @@
 #include "plugin/types/param.h"
 #include "ports/control_facts.h"
 #include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "project/baselines.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"

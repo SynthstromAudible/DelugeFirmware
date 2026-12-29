@@ -50,7 +50,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "libdeluge/audio_load.h"
 #include "libdeluge/file_bytes.h"
@@ -65,6 +64,7 @@
 #include "modulation/params/param_manager.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"

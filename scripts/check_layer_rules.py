@@ -1087,7 +1087,7 @@ RULES = [
         "arranger-view-members",
         (
             "src/**",
-            "src/deluge/gui/views/arranger_root.*",
+            "src/deluge/ports/arranger_root.*",
         ),
         "symbol",
         r"\barrangerView\.",
@@ -1119,9 +1119,9 @@ RULES = [
     ),
     (
         # The automation root draws its instrument clip's tick squares, quantizes in its note editor and blinks without
-        # the instrument clip view: it names the clip's root (`gui/views/instrument_clip_root.h`), never the legacy view.
+        # the instrument clip view: it names the clip's root (`deluge/ports/instrument_clip_view.h`), never the legacy view.
         "automation-root-no-clip-view",
-        ("src/deluge/gui/views/automation_root.cpp",),
+        ("src/deluge/ports/automation_view.cpp",),
         "symbol-or-include",
         INSTRUMENT_CLIP_VIEW_NAMES,
         "2026-12-13-instrument-clip-port.md",

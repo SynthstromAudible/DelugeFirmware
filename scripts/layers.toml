@@ -556,20 +556,6 @@ exclude = [
     "src/deluge/gui/ui/shell_guest_note_session.h",
     "src/deluge/gui/ui/shell_guest_follow.h",
     "src/deluge/ports/*",
-    "src/deluge/gui/views/audio_clip_root.cpp",
-    "src/deluge/gui/views/keyboard_root.cpp",
-    "src/deluge/gui/views/arranger_root.cpp",
-    "src/deluge/gui/views/arranger_view.h",
-    # The automation scene's root view: the header declares its entry (the port's `bind::AutomationEntry`, whose
-    # nested `From` cannot be forward-declared) and the view's type over `AutomationScene`; the source hosts the
-    # scene and reads its param facts (`bind::is_cable`), as the other roots' sources do.
-    "src/deluge/gui/views/automation_root.h",
-    "src/deluge/gui/views/automation_root.cpp",
-    "src/deluge/gui/views/performance_root.cpp",
-    "src/deluge/gui/views/instrument_clip_root.cpp",
-    "src/deluge/gui/views/session_root.cpp",
-    "src/deluge/gui/views/clip_view_transitions.h",
-    "src/deluge/gui/views/clip_view_transitions.cpp",
 ]
 pattern = '^(ui/scenes/|ui/shell/)'
 reason = "the legacy tree reaches the scenes and the shell only through the host files that wire them"

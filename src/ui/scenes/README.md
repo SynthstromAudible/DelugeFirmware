@@ -710,8 +710,8 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 ### The audio clip view (`audio_clip/`)
 
-`AudioClipScene` is the audio clip view, hosted by the one root view `gui::ui::shellRootView` while it is the root
-(`gui/views/audio_clip_root.h` holds the view's legacy calls). It is a root scene, so `is_root()` is true and `GlobalControls`' root-gated arms
+`AudioClipScene` is the audio clip view, hosted by the one root view `gui::ui::shellRootView` while it is the root. It
+is a root scene, so `is_root()` is true and `GlobalControls`' root-gated arms
 (SAVE, LOAD, SYNC_SCALING, TAP_TEMPO, BACK, shift+SELECT) reach it.
 
 * **The play cursor is painted in `render_grid`.** Legacy hands a column to
@@ -740,8 +740,8 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 ### The performance view (`performance/`)
 
-`PerformanceScene` is the performance view, hosted by the one root view `gui::ui::shellRootView` while it is the root
-(`gui/views/performance_root.h`), answering the session or the arranger as its context, as legacy's did.
+`PerformanceScene` is the performance view, hosted by the one root view `gui::ui::shellRootView` while it is the root,
+answering the session or the arranger as its context (`deluge/ports/performance_root.h`), as legacy's did.
 
 * **A press is a param write and nothing else.** Pressing a column's row writes its value through
   `PerformanceParams::set_knob_pos` (`SetParamValue`, `Write::USER`), which is the step undo takes; the scene keeps no
@@ -753,7 +753,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
   default layout's.
 * **The FX display lasts until legacy would have drawn the whole screen.** A press, an outside write to the held
   column's param (`showing_param`, which the gold knobs, MIDI follow and learned knobs ask through
-  `performanceViewShowsParam`) and a knob turn that moves the held param draw it; a menu over the view closing
+  `deluge::ports::performance_shows_param`) and a knob turn that moves the held param draw it; a menu over the view closing
   (`on_resume`) and any whole-screen render (`whole_screen_rendered`) take it down, as `PerformanceView::renderOLED`
   drew the view's own display.
 * **The sidebar is the session's or the arranger's.** Their scenes draw and take it, and the select and vertical turns,
@@ -761,7 +761,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
   the view's ticks. **What else the view leaves to them** (whether the sidebar is the view's, SESSION's arrangement
   recording, Y_ENC, the exits for CLIP, KEYBOARD and SELECT) goes through `PerformanceRoot`, whose host applies a
   transition after the scene's turn. KEYBOARD released after the hold time since the press that opened the
-  view goes back (the peek: `performanceViewOpenedByKeyboard`); any KEYBOARD press ends the peek.
+  view goes back (the peek: `deluge::ports::performance_opened_by_keyboard`); any KEYBOARD press ends the peek.
 * **The editing modes' blinks** share the shell's blink phase, restarted where legacy's `blinkLed` restarted it.
 * **Its specs**: `performance_behaviour_spec.cpp` asserts its pads, rows and editing modes and the layout files it
   reads, saves and loads, through its ports; `performance_differential_spec.cpp` asserts the sidebars beneath it, its
@@ -769,7 +769,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 ### The keyboard view (`keyboard/`)
 
-`KeyboardScene` is the keyboard view, hosted by the one root view (`gui/views/keyboard_root.h`). It plays the clip on
+`KeyboardScene` is the keyboard view, hosted by the one root view. It plays the clip on
 screen from the pads through one of seven layouts (`keyboard/layouts/`: isomorphic, in-key, piano, chord, chord
 library, velocity drums, norns) beside two sidebar columns, each showing one of eight functions (`keyboard/columns/`).
 
@@ -796,12 +796,12 @@ library, velocity drums, norns) beside two sidebar columns, each showing one of 
   step, the output's name alone until the view draws its whole screen again. A played note's name shows only while
   the view is the current UI. The recording tick square is drawn on the top row while a clip records
   (`frame_driven`).
-* **The code outside the view** calls `keyboard_root.h`'s functions: the layout refresh and the instrument change act
-  on the current clip whichever view is the root, the rest only while the keyboard is.
+* **The code outside the view** calls `deluge/ports/keyboard_root.h`'s functions: the instrument change acts on the
+  current clip whichever view is the root, the rest only while the keyboard is.
 
 ### The session view (`session/`)
 
-`SessionScene` is the session view, hosted by the one root view (`gui/views/session_root.h`). It shows the song's clips in
+`SessionScene` is the session view, hosted by the one root view (`deluge/ports/session_root.h`). It shows the song's clips in
 the rows layout (a clip a row, its status and section pads in the sidebar) or the grid layout (a track a column, a
 section a row, the mode column beside it), and launches, holds, makes, clones and removes them from the pads.
 
@@ -819,7 +819,7 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
 * **The way into a clip and back** is the shell's clip transition (`services::ClipTransition`, set up in
   `session_root.cpp`) from the scene's own pads (`SessionScene::transition_pads`): the row expands, or the grid
   explodes, from what the scene draws; the automation view's plays on the shell too
-  (`gui/views/clip_view_transitions.h`).
+  (`deluge/ports/clip_view_transitions.h`).
 * **The menus over it** are context-menu descriptors (New Clip Type, Clip Settings, Launch Style, the song menu's MIDI
   learn and macros windows); the view keeps drawing beneath them, and its redraws reach the pads they leave.
 * **SESSION's LED is the knobs'** (`ModKnobs::leds`, main's `View::setModLedStates`): the scene declares the type
@@ -833,7 +833,7 @@ section a row, the mode column beside it), and launches, holds, makes, clones an
 
 ### The arranger (`arranger/`)
 
-`ArrangerScene` is the arranger, hosted by the one root view (`gui/views/arranger_root.h`, which also holds
+`ArrangerScene` is the arranger, hosted by the one root view (`deluge/ports/arranger_root.h`, which also holds
 what the automation view's arranger context calls). Each pad row shows a track of the song, its instances in time
 across the main pads, and its status and audition pads beside them.
 
@@ -870,7 +870,7 @@ across the main pads, and its status and audition pads beside them.
 ### The instrument clip view (`instrument_clip/`)
 
 `InstrumentClipScene` is the instrument clip view, kind `FirstApp + 18`, hosted by the one root view
-(`gui/views/instrument_clip_root.h`). It shows one synth, MIDI, CV or kit clip as rows of note squares, with each
+(`deluge/ports/instrument_clip_view.h`). It shows one synth, MIDI, CV or kit clip as rows of note squares, with each
 row's mute and audition pads in the sidebar.
 
 * **The rows are facts.** `bind::ClipRowFacts` (`bind/ports/clip_rows.h`) answers a clip's rows by address: the pad
@@ -904,7 +904,7 @@ row's mute and audition pads in the sidebar.
 
 ### The automation view (`automation/`)
 
-`AutomationScene` is the automation view, kind `FirstApp + 19`, rooted by `gui/views/automation_root.h`. It edits one
+`AutomationScene` is the automation view, kind `FirstApp + 19`, rooted by `deluge/ports/automation_view.h`. It edits one
 param lane at a time, over a clip or over the arrangement, in one of three modes: the overview (the shortcut pads, one
 per param), the param editor (one lane over 16 columns) and the note editor (one row's notes and velocities). The
 note editor is the instrument clip's alone.
@@ -1133,7 +1133,7 @@ which the host's registry (`io/midi/device_registry.h`) maps to its cable.
   serve a held arrangement row. `RootViews` takes the root views' switches to each other (`to_automation` with an
   `AutomationEntry`, the instrument clip view's return, the arranger's way to the session, holding a clip or not, into
   a clip, and to a track's rename), so no root view names another. A clip view's open and its way back play on the
-  shell, from the frame the host draws for the destination (`gui/views/clip_view_transitions.h`).
+  shell, from the frame the host draws for the destination (`deluge/ports/clip_view_transitions.h`).
   `tests/integration/ui/scenes/support/note_edit_fakes.h` holds a fake of each for the lanes' specs.
 * **The host side** is `src/deluge/ports/`, one file per port, built into `deluge::ports::host_ports()` by
   `ports.cpp`. It is the only code that names legacy objects for the scenes.

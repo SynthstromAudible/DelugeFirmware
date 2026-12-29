@@ -56,8 +56,6 @@
 #include "deluge_storage_sample_source.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/audio_load.h"       // deluge_audio_load_set_latency_ms
@@ -90,7 +88,9 @@
 #include "playback/playback_handler.h"
 #include "ports/browser_host.h"
 #include "ports/drum_selection.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/sample_visit.h"
+#include "ports/session_root.h"
 #include "ports/waveforms.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"

@@ -42,6 +42,9 @@ void install(deluge::ui::shell::Shell* shell);
 ///        context it shares).
 [[nodiscard]] bool root_is(deluge::ui::shell::SceneKind kind);
 
+/// @brief The root's grid drawn again on the next tick, if a root view of @p kind is up.
+void redraw_if_root(RootKind kind);
+
 /// @return Whether the root view refuses a record toggle now (`RootScene::refuses_record_toggle`); false with none up.
 [[nodiscard]] bool root_refuses_record_toggle();
 

@@ -76,10 +76,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h" // nullifyUIs, openGuest
 #include "gui/ui_timer_manager.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 #include "hid/buttons.h" // commandToggleShift / clearShiftSticky, for the shift+KEYBOARD gestures
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h" // the legacy screensaver, half of what the screensaver setters move
@@ -89,6 +85,9 @@
 #include "model/sample/sample.h"
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
+#include "ports/automation_view.h"
+#include "ports/performance_root.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h" // audioSampleTimer, the KEYBOARD release arm's clock
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h" // holdTime, the other half of that arm's gate
@@ -1669,7 +1668,7 @@ describe menu_action_perform_fact("UiFacts::performance_editing_mode over the pe
 
 		enter_perform_view(PerformanceEditingMode::VALUE);
 		currentSong->persistentView.lastClipInstanceEnteredStartPos = -1;
-		performanceViewOpenedByKeyboard();
+		deluge::ports::performance_opened_by_keyboard();
 		AudioEngine::audioSampleTimer += 2u * static_cast<uint32_t>(FlashStorage::holdTime);
 		expect(fact_and_view()).to_equal(both_at(PerformanceEditingMode::VALUE));
 

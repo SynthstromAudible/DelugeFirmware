@@ -6,7 +6,7 @@
 
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/pattern_load.h"
 #include "ports/view.h"
 #include "storage/byte_channel.h"

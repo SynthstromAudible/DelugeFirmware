@@ -7,7 +7,6 @@
 /// unchanged while the MIDI settings resolver takes over the lookups (MIDI settings stage 2). Stage 2b goes through
 /// them one by one: a rule it changes changes its example with it.
 #include "definitions_cxx.hpp"
-#include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "io/midi/learned_midi.h"
 #include "io/midi/midi_device_manager.h"
@@ -25,6 +24,7 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_behaviour.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/players/playing_value.h"
 #include "project/device_settings.h"
 #include "project/param_address.h"

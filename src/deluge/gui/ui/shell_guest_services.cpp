@@ -26,9 +26,9 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/song_menus.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip_minder.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/param_names.h"
 #include "ports/root_answers.h"
@@ -50,10 +50,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/device_registry.h"
@@ -67,12 +63,16 @@
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
 #include "ports/browser_host.h"
 #include "ports/engine_host.h"
 #include "ports/host_ports.h"
 #include "ports/keyboard_facts.h"
 #include "ports/note_edit_seam.h"
+#include "ports/performance_root.h"
 #include "ports/ports.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "project/device_settings.h"
@@ -641,7 +641,7 @@ public:
 			const auto [kind, id] = *lane;
 			const std::optional<deluge::project::ParamTarget> target =
 			    deluge::bridge::targetOf(deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE, kind, id);
-			return target && performanceViewShowsParam(target->id, knob_pos);
+			return target && deluge::ports::performance_shows_param(target->id, knob_pos);
 		}
 		return false;
 	}

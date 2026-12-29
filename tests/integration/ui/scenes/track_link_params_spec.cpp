@@ -5,7 +5,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/views/session_root.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
@@ -20,6 +19,7 @@
 #include "playback/playback_handler.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
+#include "ports/session_root.h"
 #include "project/baselines.h"
 #include "project/clip_address.h"
 #include "project/doc_output.h"

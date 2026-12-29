@@ -40,7 +40,7 @@
 #include "support/mocks/fake_surfaces.h"
 
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/session_root.h"
+#include "ports/session_root.h"
 #include "ui/scenes/session/session_scene.h"
 
 #include <array>

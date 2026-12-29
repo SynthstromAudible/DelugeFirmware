@@ -6,7 +6,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
@@ -22,6 +21,7 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "plugin/types/param.h"
 #include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/baselines.h"
 #include "project/clip_address.h"

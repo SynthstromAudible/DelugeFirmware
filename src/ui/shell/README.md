@@ -298,7 +298,7 @@ constants and its scene's facts (`RootScene::root_facts`), runs the scene's part
 leaves the gold knobs, the mod buttons and the notices to `root_knobs` and the legacy display as every legacy root view
 does, and resends its pads and LEDs when its focus comes back. What another root asks of a root scene that is not up
 (the automation view's arranger context drawing the arranger's sidebar and running its follow) goes to that scene's
-own free functions (`gui/views/arranger_root.h`). A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`,
+own free functions (`deluge/ports/arranger_root.h`). A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`,
 the graphics routine's 15 ms), not every tick.
 
 **Host-side requests.** A request that is not a scene -- open a legacy view, start a stem export,

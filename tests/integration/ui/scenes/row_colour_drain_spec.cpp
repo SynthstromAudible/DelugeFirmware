@@ -19,7 +19,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "integration/scenarios/support/usb_midi_capture.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "io/midi/usb_endpoints.h"
@@ -32,6 +31,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/note_row_edits.h"
 
 #include <cstdint>

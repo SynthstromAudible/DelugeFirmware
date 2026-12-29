@@ -3,9 +3,9 @@
 ///        claims, MIDI learn through the root view, a status pad's launch log and a held section pad's repeats editor.
 
 #include "gui/ui/shell_guest_services.h"
-#include "gui/views/session_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
+#include "ports/session_root.h"
 #include "support/learn_cable.h"
 #include "support/midi_live_group.h"
 #include "support/popup_capture.h"

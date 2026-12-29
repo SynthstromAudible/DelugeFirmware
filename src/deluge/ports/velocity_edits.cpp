@@ -9,8 +9,8 @@
 #include "ports/velocity_edits.h"
 #include "base/error.h"
 #include "board_layout.hpp"
-#include "gui/views/automation_root.h"
 #include "ports/audition_voices.h"
+#include "ports/automation_view.h"
 #include "ports/drum_selection.h"
 #include "ports/knob_focus.h"
 #include "ports/mpe_capture.h"
@@ -53,7 +53,6 @@
 #include "ui/scenes/timeline/timeline.h"
 
 #include "base/error.h"
-#include "ports/audition_voices.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"

@@ -20,7 +20,7 @@
 ///        outside callers' members the scene cannot take; and its transitions into a clip's view and back, which the
 ///        shell plays.
 
-#include "gui/views/session_root.h"
+#include "ports/session_root.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "board_layout.hpp"
@@ -31,8 +31,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/clip_transition_running.h"
-#include "gui/views/clip_view_transitions.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/clip.h"
 #include "model/output.h"
@@ -41,6 +39,8 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/clip_transition_running.h"
+#include "ports/clip_view_transitions.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
 #include "ports/launch_actions.h"

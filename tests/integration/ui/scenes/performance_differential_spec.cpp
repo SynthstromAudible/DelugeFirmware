@@ -9,7 +9,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/performance_root.h"
 #include "hid/led/pad_leds.h"
 #include "host/chains/params.h"
 #include "model/song/song.h"
@@ -35,9 +34,9 @@
 #include "ui/widgets/core/led_frame.h"
 #include "ui/widgets/grid/columns.h"
 
-#include "gui/views/automation_root.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
+#include "ports/automation_view.h"
 #include "ports/performance_layouts.h"
 #include "ports/performance_root.h"
 

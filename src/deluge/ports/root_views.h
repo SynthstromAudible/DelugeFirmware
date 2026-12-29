@@ -89,7 +89,7 @@ void arranger_into_clip(project::ClipAddress clip, uint8_t x, uint8_t y, int32_t
 ///        AutomationEntry::From::ARRANGEMENT})` opens it.
 void open_automation_from_arranger();
 
-/// @brief A root's KEYBOARD arm: the performance view, opened by KEYBOARD (`performanceViewOpenedByKeyboard`).
+/// @brief A root's KEYBOARD arm: the performance view, opened by KEYBOARD (`performance_opened_by_keyboard`).
 void open_performance_from_keyboard();
 
 /// @brief The rename scene on @p track's name, over the view, in the guest (open already, or opened for it); nothing

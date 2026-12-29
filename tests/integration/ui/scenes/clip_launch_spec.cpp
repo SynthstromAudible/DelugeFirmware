@@ -12,11 +12,11 @@
 #include "support/scene_steps.h"
 #include "support/session_rig.h"
 
-#include "gui/views/session_root.h"
 #include "hid/matrix/matrix_driver.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "ports/launch_actions.h"
+#include "ports/session_root.h"
 #include "support/session_song.h"
 #include "ui/scenes/bind/ports/launch_actions.h"
 

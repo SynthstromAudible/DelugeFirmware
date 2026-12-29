@@ -3,7 +3,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -18,6 +17,7 @@
 #include "playback/playback_handler.h"
 #include "playback/take_handler.h"
 #include "ports/engine_host.h"
+#include "ports/session_root.h"
 
 #include "processing/audio_output.h"
 #include "project/topology/ids.h"

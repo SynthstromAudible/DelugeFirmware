@@ -1,11 +1,11 @@
 /// @file
-/// @brief A clip view's transition source (`gui/views/clip_view_transitions.h`): the keyboard and automation opens,
+/// @brief A clip view's transition source (`deluge/ports/clip_view_transitions.h`): the keyboard and automation opens,
 ///        the automation view's open drawn without its scene, and what each editor draws past its clip's end.
 
 #include "board_layout.hpp"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/views/clip_view_transitions.h"
 #include "model/model_stack.h"
+#include "ports/clip_view_transitions.h"
 #include "ports/host_ports.h"
 #include "project/clip_address.h"
 #include "project/param_address.h"

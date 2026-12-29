@@ -12,7 +12,6 @@
 #include "support/root_view_is.h"
 #include "support/scene_steps.h"
 
-#include "gui/views/automation_root.h"
 #include "model/edits/edit.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_param_value.h"
@@ -20,6 +19,7 @@
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
 #include "ports/automation_facts.h"
+#include "ports/automation_view.h"
 #include "project/interpolation.h"
 #include "project/param_node.h"
 #include "ui/scenes/automation/value_scale.h"

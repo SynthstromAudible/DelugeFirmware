@@ -38,7 +38,6 @@
 #include "ui/scenes/save/save_scene.h"
 #include "ui/scenes/song_load/song_load_scene.h"
 
-#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/param_address_for.h"
@@ -53,6 +52,7 @@
 #include "model/sample/last_file_path_loaded.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/source_resources.h"

@@ -36,7 +36,6 @@
 #include "ui/scenes/services/note_readout.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/display/display.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -50,6 +49,7 @@
 #include "model/note/note_row.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/engines/audio_engine.h"
 
 #include "support/global_guest_menu.h"

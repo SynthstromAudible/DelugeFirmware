@@ -10,9 +10,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 #include "hid/buttons.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_midi.h"
@@ -27,7 +24,9 @@
 #include "modulation/params/param.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_view.h"
 #include "ports/host_ports.h"
+#include "ports/session_root.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
 #include "ui/scenes/automation/automation_scene.h"
@@ -36,7 +35,7 @@
 
 #include <cstdint>
 
-#include "gui/views/clip_transition_running.h"
+#include "ports/clip_transition_running.h"
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
 #include "support/root_input.h"

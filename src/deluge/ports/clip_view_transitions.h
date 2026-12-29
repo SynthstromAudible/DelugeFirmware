@@ -4,7 +4,7 @@
 ///        clip opens in, what that view shows for a transition, and the transition played with the UI held until it
 ///        arrives in its view and lands.
 
-#include "gui/views/clip_transition_running.h"
+#include "ports/clip_transition_running.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "ui/scenes/services/clip_transition.h"

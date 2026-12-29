@@ -5,7 +5,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
@@ -29,6 +28,7 @@
 #include "model/project_bridge/row_target.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/iterance.h"

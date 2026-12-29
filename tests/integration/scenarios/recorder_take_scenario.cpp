@@ -42,7 +42,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/file_directory.h" // deluge_file_directory_set_latency_ms
@@ -57,6 +56,7 @@
 #include "model/sample/sample_recorder.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/take_actions.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"

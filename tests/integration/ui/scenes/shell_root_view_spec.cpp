@@ -23,14 +23,6 @@
 #include "gui/ui/shell_root_view.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/audio_clip_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/clip_transition_running.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/performance_root.h"
-#include "gui/views/session_root.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
@@ -52,13 +44,19 @@
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
 #include "plugin/types/param.h"
+#include "ports/arranger_root.h"
 #include "ports/automation_facts.h"
+#include "ports/automation_view.h"
+#include "ports/clip_transition_running.h"
 #include "ports/engine_host.h"
 #include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/keyboard_facts.h"
+#include "ports/keyboard_root.h"
 #include "ports/knob_focus.h"
 #include "ports/note_edit_seam.h"
 #include "ports/root_views.h"
+#include "ports/session_root.h"
 #include "ports/view.h"
 #include "ports/view_leds.h"
 #include "processing/engines/audio_engine.h"
@@ -797,10 +795,10 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		deluge::ui::test::root_input::pad(3, 3, 64);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		keyboardExitAuditionMode();
+		deluge::ports::keyboard_exit_audition();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		keyboardExitAuditionMode();
+		deluge::ports::keyboard_exit_audition();
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 	});
 
@@ -882,7 +880,7 @@ describe shell_root_view_keyboard("gui::ui::ShellRootView over the keyboard scen
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(1);
 		Clip* const played_on = currentSong->getCurrentClip();
 		currentSong->setCurrentClip(nullptr);
-		keyboardExitAuditionMode();
+		deluge::ports::keyboard_exit_audition();
 		currentSong->setCurrentClip(played_on);
 		expect(static_cast<int>(keyboard_scene().notes().count)).to_equal(0);
 	});

@@ -27,7 +27,6 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_drum_creator.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/edits/kit_row_edits.h"
@@ -43,6 +42,7 @@
 #include "ports/clip_lookup.h"
 #include "ports/drum_selection.h"
 #include "ports/engine_host.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/note_edit_seam.h"
 #include "ports/sample_visit.h"
 #include "ports/view.h"

@@ -87,7 +87,6 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "model/instrument/midi_instrument.h"
@@ -98,6 +97,7 @@
 #include "model/sample/sample.h"
 #include "model/song/song.h"
 #include "ports/browser_host.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/sound_drum.h"

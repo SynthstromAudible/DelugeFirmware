@@ -7,7 +7,7 @@
 
 #include "base/notify/outcome.h"
 #include "gui/ui/ui.h"
-#include "gui/views/clip_transition_running.h"
+#include "ports/clip_transition_running.h"
 #include "ports/engine_host.h"
 #include "ports/view.h"
 #include "ui/shell/gesture.h"

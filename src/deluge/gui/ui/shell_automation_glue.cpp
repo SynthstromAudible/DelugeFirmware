@@ -30,11 +30,6 @@
 #include "gui/ui/shell_pad_forward.h" // menuShowsAutomationViewParam
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h" // root_view_if, uiNeedsRendering
-#include "gui/views/arranger_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
@@ -54,9 +49,13 @@
 #include "modulation/params/param.h"
 #include "modulation/params/param_targets.h"
 #include "plugin/types/param.h"
+#include "ports/arranger_root.h"
 #include "ports/automation_facts.h"
+#include "ports/automation_view.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
 #include "ports/note_edit_seam.h"
+#include "ports/session_root.h"
 #include "ports/view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound.h"
@@ -320,7 +319,7 @@ std::optional<ActionResult> forwardMenuViewButton(deluge::hid::Button b, bool on
 					}
 				}
 				else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
-					keyboardOpenedInBackground();
+					open_root_beneath(deluge::ui::scenes::root_kind::kKeyboard);
 				}
 				PadLEDs::reassessGreyout();
 				indicator_leds::setLedState(IndicatorLED::KEYBOARD,

@@ -18,7 +18,6 @@
 #include "support/transport_ticks.h"
 
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/automation_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
@@ -41,6 +40,7 @@
 #include "ports/automation_edits.h"
 #include "ports/automation_facts.h"
 #include "ports/automation_lanes.h"
+#include "ports/automation_view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/player_block.h"
 #include "processing/players/playing_value.h"

@@ -8,7 +8,6 @@
 #include "ports/drum_selection.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/instrument/kit.h"
@@ -18,6 +17,7 @@
 #include "model/note/note_row.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
@@ -28,7 +28,6 @@
 #include "ui/shell/profile.h"
 #include "util/sound_menu_open.h"
 
-#include "ports/audition_voices.h"
 #include "project/clip_address.h"
 #include "ui/scenes/bind/ports/note_holds.h"
 import std.compat;

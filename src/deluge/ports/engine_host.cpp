@@ -18,11 +18,6 @@
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
-#include "gui/views/arranger_root.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
 #include "hid/led/indicator_leds.h"
@@ -40,11 +35,16 @@
 #include "playback/mode/launch_command.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/arranger_root.h"
+#include "ports/automation_view.h"
 #include "ports/host_lister.h"
 #include "ports/indicators.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/keyboard_root.h"
 #include "ports/knob_focus.h"
 #include "ports/note_clipboard.h"
 #include "ports/note_edit_seam.h"
+#include "ports/session_root.h"
 #include "ports/track_edits.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/instrument_slot.h"
@@ -160,13 +160,13 @@ void onFollowUp(const base::notify::FollowUpOutcome& follow) {
 	case FollowUp::KeyboardLayout:
 		// The layout is the current clip's: only while the gesture's clip is still current.
 		if (getCurrentInstrumentClip() != nullptr && getCurrentInstrumentClip()->id() == follow.id) {
-			keyboardLayoutRefresh();
+			keyboard_refresh_layout();
 		}
 		return;
 	case FollowUp::KeyboardInstrument:
 		if (currentSong != nullptr && follow.id != base::notify::kNoId) {
 			if (Output* const output = currentSong->outputForId(follow.id); output != nullptr) {
-				keyboardInstrumentChanged(static_cast<Instrument*>(output));
+				keyboard_instrument_changed(static_cast<Instrument*>(output));
 			}
 		}
 		return;
@@ -289,7 +289,7 @@ void installPresetFollowUps() {
 		    if (InstrumentClip* const made =
 			        instrumentClipCompleteNewInstrument(request.clip, request.outputType, request.isDx, acquired);
 			    made != nullptr && getCurrentInstrumentClip() == made) {
-			    keyboardLayoutRefresh();
+			    keyboard_refresh_layout();
 		    }
 	    });
 }

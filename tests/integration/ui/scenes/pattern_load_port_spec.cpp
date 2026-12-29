@@ -14,11 +14,11 @@
 #include "support/song_fixture.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/pattern_load.h"
 #include "storage/load/pattern_loader.h"
 #include "ui/scenes/bind/ports/pattern_load.h"

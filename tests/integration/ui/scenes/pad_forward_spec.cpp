@@ -32,11 +32,10 @@
 #include "definitions_cxx.hpp"    // kDisplayWidth
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // nullifyUIs
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
 #include "hid/display/display.h"
 #include "model/edits/setting_edit.h"
+#include "ports/automation_view.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"

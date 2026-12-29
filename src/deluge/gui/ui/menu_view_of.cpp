@@ -8,7 +8,7 @@
 
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_root_view.h"
-#include "gui/views/automation_root.h"
+#include "ports/automation_view.h"
 
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"

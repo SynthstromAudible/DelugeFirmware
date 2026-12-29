@@ -27,8 +27,8 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/edits/clip_address_for.h"
+#include "ports/instrument_clip_view.h"
 #include "ui/scenes/instrument_clip/instrument_clip_scene.h"
 #include "ui/shell/shell.h"
 

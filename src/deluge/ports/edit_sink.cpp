@@ -6,8 +6,6 @@
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/settings.h"
 #include "instruments/classic/words.h"
@@ -58,9 +56,11 @@
 #include "plugin/types/param.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
+#include "ports/automation_view.h"
 #include "ports/cc_names.h"
 #include "ports/control_facts.h"
 #include "ports/error_code.h"
+#include "ports/performance_root.h"
 #include "ports/ports.h"
 #include "ports/take_visit.h"
 #include "ports/view.h"
@@ -376,7 +376,7 @@ void HostEditSink::learned_written(const project::ParamAddress& address, int32_t
 	}
 	else {
 		if (address.space == project::ParamSpace::ENGINE) {
-			(void)performanceViewShowsParam(address.id, knob_pos);
+			(void)performance_shows_param(address.id, knob_pos);
 		}
 	}
 }

@@ -22,7 +22,7 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
 #include "gui/ui_timer_manager.h"
-#include "gui/views/clip_transition_running.h"
+#include "ports/clip_transition_running.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/flash_storage.h"
 

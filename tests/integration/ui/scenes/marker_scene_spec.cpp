@@ -73,7 +73,6 @@
 
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/led/pad_leds.h"
@@ -86,6 +85,7 @@
 #include "model/song/song.h"
 #include "model/voice/voice_sample.h"
 #include "playback/playback_handler.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound.h"
 #include "processing/sound/source_resources.h"
 #include "storage/cluster/cluster.h"

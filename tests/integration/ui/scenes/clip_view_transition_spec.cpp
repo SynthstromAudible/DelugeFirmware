@@ -20,11 +20,11 @@
 
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/session_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"
+#include "ports/automation_view.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 
 #include "support/note_edit_rig.h"

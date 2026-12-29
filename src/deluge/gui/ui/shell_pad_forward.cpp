@@ -23,7 +23,7 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/views/instrument_clip_root.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/view.h"
 
 #include "ui/scenes/menu/menu_scene.h"

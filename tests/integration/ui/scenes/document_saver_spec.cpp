@@ -17,9 +17,9 @@
 #include "support/root_view_is.h"
 #include "support/song_fixture.h"
 
-#include "gui/views/instrument_clip_root.h"
 #include "model/instrument/midi_instrument.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 #include "storage/save/document_saver.h"
 #include "storage/storage_manager.h"

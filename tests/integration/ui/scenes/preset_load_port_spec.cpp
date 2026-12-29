@@ -10,11 +10,11 @@
 #include "support/song_fixture.h"
 
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_manager.h"
 #include "ports/engine_host.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/lister.h"
 #include "ports/preset_load.h"
 #include "storage/load/instrument_load.h"

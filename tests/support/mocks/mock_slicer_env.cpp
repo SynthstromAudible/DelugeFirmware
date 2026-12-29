@@ -27,7 +27,6 @@
 #include "model/project_bridge/param_held.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/clip.h"
 #include "model/edits/param_address_for.h"
 #include "model/edits/set_engine_setting.h"
@@ -47,6 +46,7 @@
 #include "modulation/params/param_collection.h"
 #include "modulation/params/param_manager.h"
 #include "plugin/types/setting.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"
 #include "project/instrument_slot.h"

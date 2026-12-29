@@ -18,7 +18,7 @@
 /// @file
 /// @brief See `instrument_clip_root.h`.
 
-#include "gui/views/instrument_clip_root.h"
+#include "ports/instrument_clip_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
@@ -35,7 +35,6 @@
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
 #include "hid/led/pad_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/instrument_clip.h"
@@ -45,6 +44,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/audition_voices.h"
+#include "ports/automation_view.h"
 #include "ports/drum_creator.h"
 #include "ports/host_ports.h"
 #include "ports/note_edit_seam.h"

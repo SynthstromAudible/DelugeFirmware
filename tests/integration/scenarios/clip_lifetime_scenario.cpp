@@ -55,7 +55,6 @@
 
 #include "definitions_cxx.hpp"
 #include "extern.h"
-#include "gui/views/session_root.h"
 #include "io/file.hpp"
 #include "io/midi/midi_device_manager.h"
 #include "io/midi/midi_engine.h"
@@ -81,6 +80,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/render_domain.h"
 #include "processing/sound/sound.h"

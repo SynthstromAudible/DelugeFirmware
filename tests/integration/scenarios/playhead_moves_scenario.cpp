@@ -51,7 +51,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/session_root.h"
 #include "libdeluge/system.h"
 #include "libdeluge/types.h"
 #include "memory/heaps.h"
@@ -79,6 +78,7 @@
 #include "playback/playback_handler.h"
 #include "playback/playhead_checks.h"
 #include "playback/render_requests.h"
+#include "ports/session_root.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_instrument.h"

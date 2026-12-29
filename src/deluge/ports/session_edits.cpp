@@ -7,8 +7,8 @@
 #include "ports/board.h"
 
 #include "base/notify/outcome.h"
-#include "gui/views/arranger_root.h"
 #include "ports/arrangement_edits.h"
+#include "ports/arranger_root.h"
 
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"

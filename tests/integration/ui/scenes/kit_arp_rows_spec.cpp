@@ -4,7 +4,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/ui.h"
-#include "gui/views/session_root.h"
 #include "model/action/action_logger.h"
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
@@ -15,6 +14,7 @@
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
 #include "modulation/arpeggiator.h"
+#include "ports/session_root.h"
 #include "processing/sound/sound_drum.h"
 
 #include "project/topology/ids.h"

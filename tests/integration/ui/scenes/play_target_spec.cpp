@@ -7,12 +7,12 @@
 
 #include "definitions_cxx.hpp"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/automation_view.h"
 #include "ports/root_views.h"
 #include "ports/transport_actions.h"
 #include "ports/view.h"

@@ -8,10 +8,10 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "gui/views/automation_root.h"
 #include "modulation/patch/patch_cable.h"
 #include "plugin/types/param_kind.h"
 #include "plugin/types/param_mapping.h"
+#include "ports/automation_view.h"
 #include "ports/cc_names.h"
 #include "ports/knob_focus.h"
 #include "project/clip_address.h"

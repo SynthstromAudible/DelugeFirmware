@@ -17,8 +17,8 @@
 #include "gui/ui/shell_guest_note_session.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
-#include "gui/views/automation_root.h"
 #include "ports/audition_voices.h"
+#include "ports/automation_view.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 #include "project/note_params.h"
@@ -29,7 +29,6 @@
 #include "ui/scenes/services/note_edit_session.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "model/clip/instrument_clip.h"
 #include "model/note/note_row.h"
@@ -37,7 +36,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "ports/engine_host.h"
-#include "ports/note_edit_seam.h"
+#include "ports/instrument_clip_view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/iterance.h"
 #include "project/note_address.h"

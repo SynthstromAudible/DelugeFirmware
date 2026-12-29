@@ -49,7 +49,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_host_ui.h" // shellHostUI
 #include "gui/ui/ui.h"            // openGuest
-#include "gui/views/instrument_clip_root.h"
 #include "hid/button.h"
 #include "hid/display/display.h"
 #include "hid/display/oled.h"
@@ -65,6 +64,7 @@
 #include "model/settings/runtime_feature_settings.h"
 #include "model/song/song.h"
 #include "playback/mode/session.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/note_edits.h"
 #include "ports/note_row_edits.h"
 #include "processing/sound/sound_drum.h"

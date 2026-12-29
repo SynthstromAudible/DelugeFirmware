@@ -48,10 +48,9 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h" // instrumentClipSetFileBrowserShouldNotPreview
-#include "io/file.hpp"                      // the card swap's unlink + rename
-#include "libdeluge/audio_load.h"           // deluge_audio_load_set_latency_ms
-#include "memory/heaps.h"                   // failNextAllocationOfSize
+#include "io/file.hpp"            // the card swap's unlink + rename
+#include "libdeluge/audio_load.h" // deluge_audio_load_set_latency_ms
+#include "memory/heaps.h"         // failNextAllocationOfSize
 #include "model/clip/clip.h"
 #include "model/output.h"
 #include "model/sample/last_file_path_loaded.h"
@@ -60,7 +59,8 @@
 #include "model/sample/sample_reader_bridge.h"
 #include "model/sample/waveform_scan.h"
 #include "model/song/song.h"
-#include "ports/browser_host.h" // shellPreviewer
+#include "ports/browser_host.h"         // shellPreviewer
+#include "ports/instrument_clip_view.h" // instrumentClipSetFileBrowserShouldNotPreview
 #include "ports/waveforms.h"
 #include "runtime/app_loop.h"                // nowUs, the stall bounds' clock
 #include "scenarios/guest_drive.h"           // the shell guest: its tick, its browser

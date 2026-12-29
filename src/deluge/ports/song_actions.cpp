@@ -25,11 +25,11 @@
 import std;
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
-#include "gui/views/keyboard_root.h"
-#include "gui/views/session_root.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
+#include "ports/keyboard_root.h"
+#include "ports/session_root.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/arrangement.h"
 #include "project/scale_settings.h"
@@ -89,7 +89,7 @@ public:
 			return;
 		}
 		if (inKeyboard) {
-			keyboardScaleChanged();
+			deluge::ports::keyboard_scale_changed();
 		}
 		else {
 			instrumentClipOnScaleChanged();

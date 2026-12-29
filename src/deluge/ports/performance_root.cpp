@@ -13,13 +13,14 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/string_notice.h"
-#include "gui/views/automation_root.h"
 #include "hid/led/indicator_leds.h"
 #include "model/action/action.h"
 #include "model/session/session_model.h"
 #include "model/song/song.h"
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
+#include "plugin/types/param.h"
+#include "ports/automation_view.h"
 #include "ports/board.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
@@ -29,6 +30,7 @@
 #include "processing/engines/audio_engine.h"
 #include "ui/scenes/arranger/arranger_scene.h"
 #include "ui/scenes/bind/ports/arrangement_rows.h"
+#include "ui/scenes/performance/performance_scene.h"
 #include "ui/scenes/root_kinds.h"
 #include "ui/shell/gesture.h"
 #include "ui/widgets/grid/columns.h"
@@ -264,6 +266,29 @@ deluge::ui::scenes::bind::PerformanceRoot& performance_root() {
 
 void dispatchPerformanceRootOpens() {
 	host_performance_root().dispatch();
+}
+
+bool performance_shows_param(deluge::plugin::ParamId param, int32_t knob_pos) {
+	if (!view::root_is(deluge::ui::scenes::root_kind::kPerformance)) {
+		return false;
+	}
+	auto& scene = deluge::ui::scenes::performance::performance_scene();
+	const bool had = scene.state().fx_display.has_value();
+	const bool shown = scene.showing_param(param, knob_pos);
+	if (shown || had != scene.state().fx_display.has_value()) {
+		// The redraw is the FX display's own when it shows the write: the notice drain's whole-screen render it causes
+		// must not take it down.
+		if (shown) {
+			scene.expect_own_render();
+		}
+		base::notify::raise(base::notify::Dirty::Oled);
+		gui::ui::ShellRuntime::armTickSoon();
+	}
+	return shown;
+}
+
+void performance_opened_by_keyboard() {
+	deluge::ui::scenes::performance::performance_scene().keyboard_peek_from(gui::ui::shellRuntime().nowMs());
 }
 
 } // namespace deluge::ports

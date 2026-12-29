@@ -19,10 +19,10 @@
 #include "support/note_edit_rig.h"
 #include "support/root_input.h"
 
-#include "gui/views/automation_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/song/song.h"
+#include "ports/automation_view.h"
 #include "ports/note_edits.h"
 #include "ports/note_writes.h"
 #include "ports/velocity_edits.h"
@@ -49,7 +49,6 @@
 
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
-#include "ports/audition_voices.h"
 #include "project/clip_address.h"
 #include "project/note_address.h"
 #include "project/note_params.h"

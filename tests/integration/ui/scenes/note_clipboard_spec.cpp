@@ -23,7 +23,6 @@
 
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "io/file.hpp"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -34,6 +33,7 @@
 #include "model/song/song.h"
 #include "ports/automation_edits.h"
 #include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/note_clipboard.h"
 #include "storage/storage_manager.h"
 #include "support/song_fixture.h"

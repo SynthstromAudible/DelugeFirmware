@@ -26,7 +26,6 @@
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/shell_slice_ops.h"
 #include "gui/ui/ui.h"
-#include "gui/views/clip_view_transitions.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/display/oled.h"
@@ -34,7 +33,8 @@
 #include "io/midi/device_registry.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
-#include "libdeluge/scheduler.h"             // getSystemTime()
+#include "libdeluge/scheduler.h" // getSystemTime()
+#include "ports/clip_view_transitions.h"
 #include "processing/engines/audio_engine.h" // audioSampleTimer
 #include "project/while_recording.h"
 #include "storage/flash_storage.h"

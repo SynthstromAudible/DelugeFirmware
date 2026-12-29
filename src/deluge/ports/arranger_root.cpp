@@ -15,11 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-#include "gui/views/arranger_root.h"
+#include "ports/arranger_root.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
 #include "gui/ui/shell_root_view.h"
-#include "gui/views/clip_transition_running.h"
+#include "ports/clip_transition_running.h"
 #include "ports/knob_focus.h"
 #include "ui/scenes/root_kinds.h"
 
@@ -32,8 +32,6 @@
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/clip_view_transitions.h"
 #include "hid/led/indicator_leds.h"
 #include "io/midi/device_specific/specific_midi_device.h"
 #include "model/clip/audio_clip.h"
@@ -47,6 +45,8 @@
 #include "playback/playback_handler.h"
 #include "ports/arrangement_rows.h"
 #include "ports/arrangement_scroll.h"
+#include "ports/automation_view.h"
+#include "ports/clip_view_transitions.h"
 #include "ports/guest_scenes.h"
 #include "ports/host_ports.h"
 #include "ports/instance_lookup.h"

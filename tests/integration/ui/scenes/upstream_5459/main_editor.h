@@ -6,7 +6,6 @@
 ///        values read back as `main`'s rows read them.
 
 #include "definitions_cxx.hpp"
-#include "gui/views/automation_root.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/params.h"
 #include "model/action/action_logger.h"
@@ -19,6 +18,7 @@
 #include "model/song/song.h"
 #include "plugin/types/param.h"
 #include "ports/automation_facts.h"
+#include "ports/automation_view.h"
 #include "project/edit_guard.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"

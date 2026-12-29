@@ -13,7 +13,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/undo_navigation.h"
-#include "gui/views/audio_clip_root.h"
 #include "model/action/action_logger.h"
 #include "model/clip/audio_clip.h"
 #include "model/song/song.h"

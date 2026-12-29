@@ -12,7 +12,6 @@
 #include "support/instrument_clip_rig.h"
 #include "support/note_edit_rig.h"
 
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/model_stack.h"
@@ -20,6 +19,7 @@
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "ports/host_ports.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/song_clip_timeline.h"
 #include "project/iterance.h"
 #include "ui/scenes/bind/ports/clip_rows.h"

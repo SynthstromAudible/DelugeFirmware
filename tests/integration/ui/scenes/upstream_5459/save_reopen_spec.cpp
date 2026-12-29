@@ -3,10 +3,10 @@
 ///        AutomationViewTests at 2516a216c): CLIP goes to the clip view and back to the editor on the same param, and a
 ///        save and a load keep the lane and the clip's chosen param.
 
-#include "gui/views/automation_root.h"
 #include "model/clip/clip.h"
 #include "model/song/song.h"
 #include "modulation/params/param_targets.h"
+#include "ports/automation_view.h"
 #include "ports/view.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/param_address.h"

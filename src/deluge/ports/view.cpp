@@ -1,8 +1,10 @@
 #include "ports/view.h"
 
+#include "base/notify/dirty_set.h"
 #include "board_config.h"
-#include "gui/views/clip_transition_running.h"
+#include "gui/ui/shell_runtime.h"
 #include "model/song/song.h"
+#include "ports/clip_transition_running.h"
 #include "ports/engine_host.h"
 #include "ports/note_edit_seam.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -59,6 +61,15 @@ bool root_is(deluge::ui::shell::SceneKind kind) {
 	}
 	const deluge::ui::shell::Scene* const root = s->root();
 	return root != nullptr && root->is_root() && root->kind() == kind;
+}
+
+void redraw_if_root(RootKind kind) {
+	if (!root_is(kind)) {
+		return;
+	}
+	base::notify::raise(base::notify::Dirty::GridMain);
+	base::notify::raise(base::notify::Dirty::GridSidebar);
+	gui::ui::ShellRuntime::armTickSoon();
 }
 
 namespace {

@@ -7,7 +7,6 @@
 /// `horizontalEncoderAction`, `selectEncoderAction`) and `origin/main:src/deluge/gui/views/timeline_view.cpp`.
 
 #include "definitions_cxx.hpp"
-#include "gui/views/arranger_root.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
@@ -15,6 +14,7 @@
 #include "model/topology/render_instances.h"
 #include "model/topology/topology_snapshot.h"
 #include "playback/playback_handler.h"
+#include "ports/arranger_root.h"
 #include "ports/engine_host.h"
 #include "project/lane_write_scope.h"
 #include "support/popup_capture.h"

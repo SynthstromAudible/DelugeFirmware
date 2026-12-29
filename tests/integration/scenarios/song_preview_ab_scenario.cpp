@@ -57,13 +57,13 @@
 
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/views/instrument_clip_root.h"
 #include "instruments/classic/words.h"
 #include "libdeluge/file_io.h"
 #include "model/clip/instrument_clip_minder.h"
 #include "model/lane_owner.h"
 #include "model/project_bridge/param_held.h"
 #include "ports/engine_host.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/track_kind.h"
@@ -76,7 +76,6 @@
 #include "ui/scenes/root_kinds.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/session_root.h"          // the session view's transitions
 #include "hid/led/pad_leds.h"                // the image both backings render into
 #include "io/file.hpp"                       // the card swap's unlink + rename
 #include "libdeluge/file_prefix.h"           // deluge_file_prefix_set_latency_ms
@@ -89,6 +88,7 @@
 #include "ports/arrangement_rows.h"
 #include "ports/instance_lookup.h" // track_of(), the arranger gestures' track
 #include "ports/session_edits.h"
+#include "ports/session_root.h"       // the session view's transitions
 #include "ports/song_browser_ports.h" // song_preview(), the port every preview case reads through
 #include "ports/track_edits.h"
 #include "processing/sound/sound_instrument.h" // setupAsBlankSynth(), for the preset fixture writer

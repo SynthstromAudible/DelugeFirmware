@@ -22,12 +22,12 @@
 
 #include "definitions_cxx.hpp" // PerformanceEditingMode, StemExportType
 #include "gui/ui/shell_runtime.h"
-#include "gui/views/session_root.h"
 #include "hid/display/oled.h"
 #include "hid/display/oled_canvas/canvas.h"
 #include "hid/display/screensaver.h" // Screensaver::settingsChanged, for reapplyLiveSettingsAfterReset
 #include "io/midi/midi_settings_app.h"
 #include "model/settings/runtime_feature_settings.h"
+#include "ports/session_root.h"
 #include "processing/stem_export/stem_export.h"
 #include "storage/flash_storage.h"
 #include "ui/scenes/menu/menu_scene.h"

@@ -17,7 +17,6 @@
 #include "support/stem_export_run.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/instrument_clip_root.h"
 #include "io/midi/midi_transpose.h"
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/non_audio_instrument.h"
@@ -25,6 +24,7 @@
 #include "playback/playback_handler.h"
 #include "ports/automation_root.h"
 #include "ports/instrument_clip_root.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/root_steps.h"
 #include "project/lane_write_scope.h"
 #include "ui/scenes/bind/ports/automation_root.h"

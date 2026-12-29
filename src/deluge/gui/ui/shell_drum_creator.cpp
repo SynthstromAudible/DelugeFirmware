@@ -23,11 +23,11 @@
 #include "ports/sample_visit.h"
 
 #include "gui/ui/ui.h" // uiNeedsRendering
-#include "gui/views/instrument_clip_root.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
 #include "model/song/song.h"
+#include "ports/instrument_clip_view.h"
 #include "ports/view.h"
 #include "processing/sound/sound_drum.h"
 #include "project/clip_address.h"

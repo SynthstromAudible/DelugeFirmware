@@ -19,8 +19,8 @@
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
-#include "gui/views/session_root.h"
 #include "ports/knob_focus.h"
+#include "ports/session_root.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "ports/view.h"
@@ -33,13 +33,13 @@
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_runtime.h"
 #include "gui/ui/ui.h"
-#include "gui/views/automation_root.h"
-#include "gui/views/performance_root.h"
 #include "hid/button.h"
 #include "hid/buttons.h"
 #include "hid/led/indicator_leds.h"
 #include "hid/led/pad_leds.h"
+#include "ports/automation_view.h"
 #include "ports/host_ports.h"
+#include "ports/performance_root.h"
 #include "processing/engines/audio_engine.h"
 #include "storage/load/song_loader.h"
 #include "ui/scenes/overlay/param_popup_scene.h"
@@ -80,9 +80,10 @@ public:
 	/// @brief Performance view showing this param itself (which draws its display here), or a song load in flight
 	///        (main's `View::modEncoderAction_existentParam`, `origin/main:src/deluge/gui/views/view.cpp`).
 	bool suppress_value_popup(const ModTurn& turn) override {
-		const bool performance_shows_it = turn.param.plugin == deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE
-		                                  && turn.param.target.space == deluge::project::ParamSpace::ENGINE
-		                                  && performanceViewShowsParam(turn.param.target.id, turn.new_knob_pos);
+		const bool performance_shows_it =
+		    turn.param.plugin == deluge::project::OwnerPlugin::GLOBAL_EFFECTABLE
+		    && turn.param.target.space == deluge::project::ParamSpace::ENGINE
+		    && deluge::ports::performance_shows_param(turn.param.target.id, turn.new_knob_pos);
 		return performance_shows_it || songLoader.isLoadingSong();
 	}
 	/// @brief The popup on the shared shell's stack, over the root scene, as a menu's turn shows it.

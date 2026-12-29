@@ -15,7 +15,6 @@
 #include "ui/scenes/session/session_scene.h"
 
 #include "definitions_cxx.hpp"
-#include "gui/views/session_root.h"
 #include "model/clip/audio_clip.h"
 #include "model/clip/clip.h"
 #include "model/instrument/instrument.h"
@@ -29,6 +28,7 @@
 #include "playback/mode/arrangement.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "ports/session_root.h"
 #include "processing/stem_export/stem_export.h"
 #include "project/mapping_table.h"
 #include "storage/flash_storage.h"
