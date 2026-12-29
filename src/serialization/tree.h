@@ -152,8 +152,8 @@ struct NamedChild {
 [[nodiscard]] inline version::FirmwareVersion firmware_of(const Value& element,
                                                           const version::FirmwareVersion& otherwise) {
 	if (element.is_map()) {
-		if (const std::string* version = text_of(element.find("firmwareVersion"))) {
-			return version::FirmwareVersion::parse(*version);
+		if (const std::string* stamp = text_of(element.find("firmwareVersion"))) {
+			return version::FirmwareVersion::parse(*stamp);
 		}
 	}
 	return otherwise;

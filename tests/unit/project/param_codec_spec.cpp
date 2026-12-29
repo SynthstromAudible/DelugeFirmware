@@ -30,6 +30,7 @@ using namespace deluge::project;
 using deluge::serialization::Value;
 namespace ip = deluge::instruments::classic::params;
 namespace gp = deluge::host::chains::param;
+namespace sv = deluge::serialization::version;
 
 namespace {
 
@@ -205,7 +206,7 @@ describe param_codec("a param element read into a store", ${
 		DocParamManager store;
 		(void)decode_midi_params(element_of(R"(<midiParams><param cc="74" valueLayered="1:10000000"/></midiParams>)",
 		                                    "midiParams"),
-		                         deluge::serialization::version::FirmwareVersion::parse("c1.4.0"), 384, 384, store)
+		                         sv::FirmwareVersion::parse("c1.4.0"), 384, 384, store)
 		    .value();
 		expect(store.midi_params.size()).to_equal(std::size_t{1});
 		expect(base_value(0, store.midi_params[0].param)).to_equal(0x10000000);
@@ -248,7 +249,7 @@ describe param_codec("a param element read into a store", ${
 		    <param><cc>none</cc><value>7</value></param>
 		    <param><cc>-3</cc><value>8</value></param></midiParams>)", "midiParams");
 		DocParamManager store;
-		(void)decode_midi_params(midi, deluge::serialization::version::FirmwareVersion::parse("c1.3.0"), 384, 384, store).value();
+		(void)decode_midi_params(midi, sv::FirmwareVersion::parse("c1.3.0"), 384, 384, store).value();
 		expect(store.midi_params.size()).to_equal(std::size_t{3});
 		expect(int{store.midi_params[0].cc}).to_equal(7);
 		expect(int{store.midi_params[1].cc}).to_equal(20);
@@ -263,7 +264,7 @@ describe param_codec("a param element read into a store", ${
 		    <param><cc>aftertouch</cc><value>0x40000000</value></param>
 		    <param><cc>1</cc><value>6</value></param></midiParams>)", "midiParams");
 		DocParamManager old;
-		(void)decode_midi_params(midi, deluge::serialization::version::FirmwareVersion::community({.major = 1, .minor = 0, .patch = 0}), 384, 384, old)
+		(void)decode_midi_params(midi, sv::FirmwareVersion::community({.major = 1, .minor = 0, .patch = 0}), 384, 384, old)
 		    .value();
 		expect(old.midi_params.size()).to_equal(std::size_t{0});
 		expect(base_value(0, *old.expression->find(deluge::plugin::ParamId{0}))).to_equal(5);
@@ -272,7 +273,7 @@ describe param_codec("a param element read into a store", ${
 		transposeCCValuesToChannelPressure(LaneFrame{}, pressure);
 		expect(base_value(0, *old.expression->find(deluge::plugin::ParamId{2}))).to_equal(base_value(0, pressure));
 		DocParamManager newer;
-		(void)decode_midi_params(midi, deluge::serialization::version::FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0}), 384, 384, newer)
+		(void)decode_midi_params(midi, sv::FirmwareVersion::community({.major = 1, .minor = 1, .patch = 0}), 384, 384, newer)
 		    .value();
 		expect(newer.midi_params.size()).to_equal(std::size_t{1});
 		expect(int{newer.midi_params[0].cc}).to_equal(1);

@@ -1,3 +1,4 @@
+#include "support/printers/firmware_version_printer.h"
 
 #include <string_view>
 
@@ -5,30 +6,29 @@
 
 import deluge.serialization.version;
 
+namespace sv = deluge::serialization::version;
+
 // clang-format off
 describe firmware_version("a document's firmware version", ${
 	it("orders official releases by version, pre-releases first", _ {
-		auto older = deluge::serialization::version::FirmwareVersion::parse("3.1.0-alpha");
-		auto newer = deluge::serialization::version::FirmwareVersion::parse("3.1.0-alpha2");
-		auto release = deluge::serialization::version::FirmwareVersion::parse("3.1.0");
+		auto older = sv::FirmwareVersion::parse("3.1.0-alpha");
+		auto newer = sv::FirmwareVersion::parse("3.1.0-alpha2");
+		auto release = sv::FirmwareVersion::parse("3.1.0");
 		expect(older).to_be_less_than(newer);
 		expect(newer).to_be_less_than(release);
 	});
 
 	it("counts every community version as newer than every official one", _ {
-		expect(deluge::serialization::version::FirmwareVersion::parse("c1.0.0"))
-		    .to_be_greater_than(deluge::serialization::version::FirmwareVersion::parse("4.1.4"));
+		expect(sv::FirmwareVersion::parse("c1.0.0")).to_be_greater_than(sv::FirmwareVersion::parse("4.1.4"));
 	});
 
 	it("reads an unparseable string as an unknown version", _ {
-		expect(static_cast<int>(deluge::serialization::version::FirmwareVersion::parse("banana").type()))
-		    .to_equal(static_cast<int>(deluge::serialization::version::FirmwareVersion::Type::Unknown));
+		expect(sv::FirmwareVersion::parse("banana").type()).to_equal(sv::FirmwareVersion::Type::Unknown);
 	});
 
 	it("reads an empty string as an unknown version, not the byte after it", _ {
 		const std::string_view empty{"c1.0.0", 0};
-		expect(static_cast<int>(deluge::serialization::version::FirmwareVersion::parse(empty).type()))
-		    .to_equal(static_cast<int>(deluge::serialization::version::FirmwareVersion::Type::Unknown));
+		expect(sv::FirmwareVersion::parse(empty).type()).to_equal(sv::FirmwareVersion::Type::Unknown);
 	});
 });
 
