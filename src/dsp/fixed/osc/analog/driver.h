@@ -632,8 +632,16 @@ template <OscillatorCore C, bool kAdd, class Source>
 	const uint32_t previous = state.read_phase; // for the band limiting, which needs where the block started
 	const uint32_t phase = state.phase;
 	Argon<float> scale = gain.lanes();
-	const Argon<float> scale_step{gain.per_sample * 4.f};
+	// With multipliers the loops are a register short: they broadcast the levels' step where it's used (splat_here())
+	constexpr bool kScaled = requires { source.multipliers; };
+	const float per_vector = gain.per_sample * 4.f;
+	const Argon<float> held_step{per_vector};
+	[[maybe_unused]] const uint32_t step_bits = kScaled ? std::bit_cast<uint32_t>(per_vector) : 0u;
 	auto to_out = [&]<class V>(int32_t i, V samples) __attribute__((always_inline)) {
+		Argon<float> scale_step = held_step;
+		if constexpr (kScaled) {
+			scale_step = splat_here(step_bits).As<float>();
+		}
 		using Q = VecLike<V, int32_t>;
 		V level = widen<V>(scale);
 		if constexpr (!std::is_same_v<V, Argon<float>>) {
