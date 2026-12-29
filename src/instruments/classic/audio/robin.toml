@@ -1,0 +1,30 @@
+# The Deluge instrument's render tier: ARM and the library flags on the device. Private to the instrument.
+[library.instruments_classic_audio]
+use = ["deluge_library", "dsp_code"]
+sources = ["**/*.cpp"]
+public.include_dirs = ["../../.."]
+include_dirs = ["../../../deluge"]
+deps = [
+    "dsp_core",
+    "dsp_vector",
+    "dsp_drivers",
+    "dsp_fixed",
+    "dsp_fp",
+    "plugin_types",
+    "plugin",
+    "synth_source",
+    "synth_engine",
+    "synth_voice",
+    "instruments_classic_public",
+    "base",
+    "contract",
+    "numeric",
+]
+private_deps = ["argon", "neon", "etl"]
+link_deps = ["effects", "dsp_closure"]
+
+# The UI's drawing data stays out of the batches, as in CMakeLists.txt: a batch would link its other sources, the live
+# input and its allocator among them, into whatever draws. A source with settings of its own is compiled by itself, and
+# this define is the setting: no code reads it.
+[library.instruments_classic_audio.files."engines/drawing/*.cpp"]
+defines = ["DELUGE_SYNTH_DRAWING_ALONE"]

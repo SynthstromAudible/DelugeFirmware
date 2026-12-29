@@ -74,6 +74,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "instruments/classic/audio/voice/sound_config.h"
 #include "model/mod_controllable/filters/filter_config.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_projection.h"
@@ -86,7 +87,6 @@
 #include "scenarios/drivers/tree_load.h"
 #include "storage/value_tree_deserializer.h"
 #include "support/current_song.h"
-#include "synth/voice/sound_config.h"
 #include <cctype>
 #include <optional>
 #include <regex>

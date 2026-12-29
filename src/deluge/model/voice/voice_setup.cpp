@@ -17,6 +17,8 @@
 
 #include "model/voice/voice_setup.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/voice/sound_config.h"
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "model/model_stack.h"
 #include "model/project_bridge/param_reads.h"
 #include "model/sample/sample_holder_for_voice.h"
@@ -28,8 +30,6 @@
 #include "processing/players/param_reads.h"
 #include "processing/sound/sound.h"
 #include "storage/multi_range/multi_range.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/voice_inputs.h"
 import std.compat;
 import deluge.dsp.fixed.sample_format;
 import deluge.instruments.classic.params;

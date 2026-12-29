@@ -17,7 +17,7 @@
 #pragma once
 
 // The classic ADSR that reads the decay tables and changes stage at a block's edge: the classic curve's oracle for
-// src/synth/modulation/envelope.{h,cpp}. Do not edit.
+// src/instruments/classic/audio/modulation/envelope.{h,cpp}. Do not edit.
 
 #include <algorithm>
 #include <cstdint>

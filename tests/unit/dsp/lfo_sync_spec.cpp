@@ -17,8 +17,8 @@
 
 // The synced LFO's arithmetic: its phase increment from the transport's tick inverse, its period in ticks, and the
 // phase a resync moves it to part-way through a period.
+#include "instruments/classic/audio/modulation/lfo_sync.h"
 #include "plugin/types/sync.h"
-#include "synth/modulation/lfo_sync.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>

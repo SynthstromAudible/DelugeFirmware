@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "synth/sources/dx7/dx_voice_port.h" // synth::DxVoicePort
+#include "instruments/classic/audio/sources/dx7/dx_voice_port.h" // synth::DxVoicePort
 import std.compat;
 #include <gsl/gsl>
 import deluge.dsp.core;

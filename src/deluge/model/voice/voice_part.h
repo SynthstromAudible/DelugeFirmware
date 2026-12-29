@@ -17,12 +17,12 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/voice/voice.h"
 #include "instruments/classic/voice_pool.h"
 #include "model/voice/sample_playback_adapter.h"
 #include "model/voice/voice_sample_playback_guide.h"
 #include "processing/dx7/dx_voice_adapter.h"
 #include "processing/live/audio_input_adapter.h"
-#include "synth/voice/voice.h"
 import std.compat;
 
 /// @brief The firmware side of one unison part's source: the ports its sources play through.

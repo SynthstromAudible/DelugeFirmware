@@ -16,7 +16,7 @@
  */
 
 // The source levels' de-zipper: when a block's levels jump instead of ramping, and the filter gain it remembers.
-#include "synth/engines/source_levels.h"
+#include "instruments/classic/audio/engines/source_levels.h"
 
 #include <cstdint>
 

@@ -16,20 +16,21 @@
  */
 
 // The live pitch shifter (dsp/fixed/pitch_shift/live_shifter.cppm, through its handle
-// synth/sources/input/live/pitch_shifter.h) over every workload (pitch_shift_workloads.h): it must make its records
-// (pitch_shift_component_records.h), which differ from the legacy classes' (pitch_shift_workload_records.h) only on the
-// workloads its quirk fixes reach. `./dbt test --update unit` re-records them.
+// instruments/classic/audio/sources/input/live/pitch_shifter.h) over every workload (pitch_shift_workloads.h): it must
+// make its records (pitch_shift_component_records.h), which differ from the legacy classes'
+// (pitch_shift_workload_records.h) only on the workloads its quirk fixes reach. `./dbt test --update unit` re-records
+// them.
 
 #include "pitch_shift_component_records.h"
 #include "pitch_shift_workload_records.h"
 #include "pitch_shift_workloads.h"
 
 #include "host/memory/host_memory.h"
+#include "instruments/classic/audio/sources/input/live/live_inputs.h"
+#include "instruments/classic/audio/sources/input/live/pitch_shifter.h"
 #include "plugin/memory_service.h"
 #include "support/golden_update.h"
 #include "support/memory/test_platform.h"
-#include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/pitch_shifter.h"
 
 #include <algorithm>
 #include <array>

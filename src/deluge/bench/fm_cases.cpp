@@ -5,14 +5,14 @@
 
 #include "bench/cases.h"
 
-#include "synth/engines/engine_controls.h"
-#include "synth/engines/fm_engine.h"
-#include "synth/engines/source_levels.h"
-#include "synth/sources/backend.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/unison.h"
-#include "synth/voice/unison_part.h"
-#include "synth/voice/voice_inputs.h"
+#include "instruments/classic/audio/engines/engine_controls.h"
+#include "instruments/classic/audio/engines/fm_engine.h"
+#include "instruments/classic/audio/engines/source_levels.h"
+#include "instruments/classic/audio/sources/backend.h"
+#include "instruments/classic/audio/voice/sound_config.h"
+#include "instruments/classic/audio/voice/unison.h"
+#include "instruments/classic/audio/voice/unison_part.h"
+#include "instruments/classic/audio/voice/voice_inputs.h"
 
 import std.compat;
 import deluge.dsp.core;

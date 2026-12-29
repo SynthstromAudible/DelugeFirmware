@@ -16,12 +16,12 @@
  */
 
 #include "instruments/classic/composed_state.h"
+#include "instruments/classic/audio/engines/engine_table.h"
 #include "instruments/classic/flat_layout.h"
 #include "instruments/classic/flat_sound_state.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_table.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;

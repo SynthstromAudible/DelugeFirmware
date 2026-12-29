@@ -20,6 +20,10 @@
 /// (voice_setup.h) and hands it over, and the host the sound's voice pool draws on.
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/modulation/envelope.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
+#include "instruments/classic/audio/sources/source_slot.h"
 #include "libdeluge/clock.h"
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
@@ -37,10 +41,6 @@
 #include "processing/sound/sound.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/wave_table/wave_table.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/modulation/envelope.h"
-#include "synth/modulation/patch_routing.h"
-#include "synth/sources/source_slot.h"
 #include "util/exceptions.h"
 #include "util/misc.h"
 #include "util/synth_noise.h"

@@ -18,6 +18,7 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "processing/players/binding.h"
 #include "processing/players/lane_engine.h"
@@ -27,7 +28,6 @@
 #include "processing/players/set_kind.h"
 #include "project/lane_play.h"
 #include "project/owner_key.h"
-#include "synth/modulation/patch_routing.h"
 import std.compat;
 import deluge.instruments.classic.patch;
 import deluge.note_devices.arp.params;

@@ -1,4 +1,6 @@
 #include "effects/words.h"
+#include "instruments/classic/audio/voice/sound_config.h"
+#include "instruments/classic/audio/voice/unison.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/source_constants.h"
@@ -9,8 +11,6 @@
 #include "support/fake_voice_host.h"
 #include "support/printers/sound_record_printer.h"
 #include "support/record_state.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/unison.h"
 
 #include <cstdint>
 #include <functional>

@@ -1,5 +1,5 @@
-#include "synth/modulation/patch_routing.h"
-#include "synth/voice/param_view.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
+#include "instruments/classic/audio/voice/param_view.h"
 #include "util/misc.h"
 
 #include <array>

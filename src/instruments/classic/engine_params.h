@@ -17,11 +17,11 @@
 
 #pragma once
 
+#include "instruments/classic/audio/engines/engine_table.h"
+#include "instruments/classic/audio/table_rows.h"
 #include "instruments/classic/cables.h"
 #include "instruments/classic/words.h"
 #include "plugin/types/param.h"
-#include "synth/engines/engine_table.h"
-#include "synth/table_rows.h"
 
 import std;
 import deluge.instruments.classic.params;

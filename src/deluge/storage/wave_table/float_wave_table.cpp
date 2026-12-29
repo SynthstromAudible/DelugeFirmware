@@ -18,6 +18,7 @@
 #include "storage/wave_table/float_wave_table.h"
 
 #include "base/error.h"
+#include "instruments/classic/audio/engines/drawing/frame_cache.h"
 #include "io/file.hpp"
 #include "libdeluge/file_io.h"
 #include "memory/heaps.h"
@@ -31,7 +32,6 @@
 #include "storage/wave_table/float_table_cache_io.h"
 #include "storage/wave_table/indexed_block_reader.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
-#include "synth/engines/drawing/frame_cache.h"
 
 import std.compat;
 import deluge.dsp.fp.osc;

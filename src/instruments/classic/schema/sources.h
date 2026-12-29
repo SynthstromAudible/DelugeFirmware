@@ -23,13 +23,13 @@
 /// take structural keys. Shared records (a pitch, a range) take their rules from the first oscillator's rows, which
 /// every owner of the record shares.
 
+#include "instruments/classic/audio/engines/engine_table.h"
 #include "instruments/classic/setting_rows.h"
 #include "plugin/setting_fields.h"
 #include "plugin/sync_codec.h"
 #include "plugin/types/interpolation_mode.h"
 #include "plugin/types/setting.h"
 #include "plugin/types/sync.h"
-#include "synth/engines/engine_table.h"
 import deluge.base.numeric.fixed_point;
 
 import std.compat;

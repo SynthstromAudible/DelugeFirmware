@@ -10,9 +10,9 @@
 /// @brief Host stand-ins for the ports a synth::Voice's sources play through: a sample held in memory, and a DX7
 /// voice and live input that make no sound.
 
-#include "synth/sources/dx7/dx_voice_port.h"
-#include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/sample/sample_playback_port.h"
+#include "instruments/classic/audio/sources/dx7/dx_voice_port.h"
+#include "instruments/classic/audio/sources/input/audio_input_port.h"
+#include "instruments/classic/audio/sources/sample/sample_playback_port.h"
 
 #include <cstdint>
 #include <span>

@@ -1,6 +1,6 @@
 # The voice kernel: `synth::Voice`
 
-`deluge::synth::Voice` (`src/synth/voice/voice.h`) plays one voice of a synth sound — its sources in each unison
+`deluge::synth::Voice` (`src/instruments/classic/audio/voice/voice.h`) plays one voice of a synth sound — its sources in each unison
 part, its envelopes, local LFOs, modulation, filters and output stage — from what it is handed. It names nothing of
 the app: it lives in the synth library, builds with the library's flags and warnings, and `scripts/check_layers.py`'s transitive `synth-boundary` rule
 holds it to the library's boundary. A host spec plays it with nothing of the app linked.
@@ -17,13 +17,13 @@ implements the seam in `deluge.synth.voice` (`src/synth/voice/host.cppm`).
 
 | When | Input | Built by |
 |---|---|---|
-| Each block, per sound | `BlockValues` (`synth/voice/block_values.h`): the filter slots and route, CPU direness, the synced LFO rates, the sound's MPE values, the osc sync and the slot settings the runtime holds | `DelugeSynth::begin_block`, once for all its voices, from the engine's `synth::HostBlock` and the `instruments::classic::SoundBlockFacts` `Sound::render` gathers |
-| Each block, per sound | `MatrixBlock` (`synth/matrix/matrix_block.h`): the compiled matrix program, preset values and cable depths the matrix evaluator reads (see `synth_mod_matrix.md`) | `Sound::matrixBlock` |
+| Each block, per sound | `BlockValues` (`instruments/classic/audio/voice/block_values.h`): the filter slots and route, CPU direness, the synced LFO rates, the sound's MPE values, the osc sync and the slot settings the runtime holds | `DelugeSynth::begin_block`, once for all its voices, from the engine's `synth::HostBlock` and the `instruments::classic::SoundBlockFacts` `Sound::render` gathers |
+| Each block, per sound | `MatrixBlock` (`instruments/classic/audio/matrix/matrix_block.h`): the compiled matrix program, preset values and cable depths the matrix evaluator reads (see `synth_mod_matrix.md`) | `Sound::matrixBlock` |
 | Each block, per voice | `VoiceBlock` (`voice_inputs.h`): each wavetable source's band data, whether a play-once sample may auto-release, which sources render in stereo, the sound's voice count, the voice clock | `Sound::voiceBlock` |
 | Each block, per voice | `VoiceRenderArgs`: the sound's buffer and sample count, stereo and panning flags, the changed sources, the pitch adjust, and the shared scratch (spare buffers, filter scratch, osc-sync scratch) | `Sound::render`, for the pool's `render` |
 | Note-on and note change | `NoteSetup`: each source's type and file pitch; portamento and the previous note; the sound's MPE and global source values; which attacks are instant; which FM modulators sound; the initial-patching block. `NoteOnEvent`: the note, velocity, lateness, MPE | `note_setup_for` (`src/deluge/model/voice/voice_setup.h`) |
 | Note-off | `ReleaseInfo`: which envelopes sustain, whether note tails are allowed, the sources' types, the voice count and priority | `release_info_for` |
-| Always | `SoundConfig` (`synth/voice/sound_config.h`): the voicing (priority, polyphony, transpose, unison), the engine settings (synth mode, retrigger phases, FM's modulators), the LFOs' states, each source's playback | `DelugeSynth::derive`, from the sound's record, held by its `DelugeSynth::Instance` (`Sound::deriveConfig`) |
+| Always | `SoundConfig` (`instruments/classic/audio/voice/sound_config.h`): the voicing (priority, polyphony, transpose, unison), the engine settings (synth mode, retrigger phases, FM's modulators), the LFOs' states, each source's playback | `DelugeSynth::derive`, from the sound's record, held by its `DelugeSynth::Instance` (`Sound::deriveConfig`) |
 | Bound once | The ports behind each unison part's sample and input sources, and its DX7 voice (the DX7 engine's) | `Sound::bindVoice` |
 | Each call | The synth's one noise stream: note-on, phase randomizing and each render (`VoiceRenderArgs::noise`) | `Sound` (`sound_voices.cpp`, `Sound::render`) |
 

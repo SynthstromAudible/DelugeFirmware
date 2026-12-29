@@ -17,8 +17,8 @@
 
 #include "model/sample/sample_controls.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/sources/interpolation_buffer_size.h"
 #include "processing/engines/audio_engine.h"
-#include "synth/sources/interpolation_buffer_size.h"
 import std.compat;
 
 SampleControls::SampleControls() {

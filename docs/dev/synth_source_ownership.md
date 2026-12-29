@@ -25,7 +25,7 @@ retrofitted onto the lift over the legacy layout.
   (`synth::SoundConfig`, its `sources[s]` the oscillators' playback settings); `Source` (`processing/source.h`) keeps
   the oscillator type, the ranges' files and the DX7 patch until they become the sound's resources.
 - **Modulated per-block values**: the **Patcher** reads a `ControlBlock` (patched preset values + cables) and writes
-  a **flat** `paramFinalValues[]` (`ParamPlane`/`VoiceParams`, `synth/modulation/param_plane.h`), indexed by the global
+  a **flat** `paramFinalValues[]` (`ParamPlane`/`VoiceParams`, `instruments/classic/audio/modulation/param_plane.h`), indexed by the global
   `LOCAL_*` enum. Components read their slice by **A/B offset**: `paramFinalValues[LOCAL_OSC_A_PHASE_WIDTH + s]`,
   `LOCAL_CARRIER_0_FEEDBACK + s`, etc.
 - The flat plane is consumed by **distinct concerns** that a typed model would separate:
@@ -84,8 +84,8 @@ Separate the **dispatch boundary** from **param ownership** (the two top concern
   **ports** (`SampleSource` + live-input + the `renderInStereo` globals) from *inside* their `synth::Source` impl.
   Ports + the polymorphic boundary are the *same* arc, not a fork. (`synth_l1_engine_architecture.md`.)
 - **Param ownership — done since** (2026-12-11): each source and engine takes typed params, and none in
-  `src/synth/sources/` or `src/synth/engines/` reads a `LOCAL_*` index; the flat plane stays the matrix's own
-  (`synth/modulation/param_plane.h`). What follows is the plan as written. **Param ownership — still deferred.** The
+  `src/instruments/classic/audio/sources/` or `src/instruments/classic/audio/engines/` reads a `LOCAL_*` index; the flat plane stays the matrix's own
+  (`instruments/classic/audio/modulation/param_plane.h`). What follows is the plan as written. **Param ownership — still deferred.** The
   folded `synth::Source` initially still reads its modulated values from
   the flat `paramFinalValues[LOCAL_* + s]` plane (bit-exact, unchanged). Giving each source **typed, owned params**
   is the later OO phase below — premature to retrofit during the lift (it reshapes when ownership lands).

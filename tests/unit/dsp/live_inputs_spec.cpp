@@ -15,10 +15,11 @@
  * If not, see <https://www.gnu.org/licenses/>.
  */
 
-// The live histories an input oscillator owns (synth/sources/input/live/live_inputs.h): what each type holds, kept or
-// remade on a type change, handed over by swap, and allocated and freed through the memory the store was made from.
+// The live histories an input oscillator owns (instruments/classic/audio/sources/input/live/live_inputs.h): what each
+// type holds, kept or remade on a type change, handed over by swap, and allocated and freed through the memory the
+// store was made from.
 
-#include "synth/sources/input/live/live_inputs.h"
+#include "instruments/classic/audio/sources/input/live/live_inputs.h"
 
 #include <optional>
 #include <utility>

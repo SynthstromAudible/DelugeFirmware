@@ -17,13 +17,13 @@
 
 #pragma once
 
+#include "instruments/classic/audio/engines/engine_table.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/sound_state.h"
 #include "support/printers/effect_states_printer.h"
 #include "support/printers/fixed_point_printer.h"
 #include "support/printers/list_printer.h"
 #include "support/printers/optional_printer.h"
-#include "synth/engines/engine_table.h"
 
 #include <cstddef>
 #include <format>

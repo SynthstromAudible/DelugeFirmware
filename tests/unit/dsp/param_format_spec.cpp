@@ -17,9 +17,9 @@
 
 // The params' formats and the accessor that reads and writes their words.
 
+#include "instruments/classic/audio/matrix/descriptors.h"
+#include "instruments/classic/audio/matrix/param_format.h"
 #include "modulation/params/param.h"
-#include "synth/matrix/descriptors.h"
-#include "synth/matrix/param_format.h"
 
 #include <array>
 #include <cstddef>

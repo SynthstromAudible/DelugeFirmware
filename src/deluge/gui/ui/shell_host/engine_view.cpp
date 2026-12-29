@@ -1,6 +1,8 @@
 #include "gui/ui/shell_host/engine_view.h"
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/engines/drawing/classic_drawing.h"
+#include "instruments/classic/audio/engines/drawing/frame_cache.h"
 #include "io/midi/mapping_index_stale.h"
 #include "model/output.h"
 #include "model/song/song.h"
@@ -13,8 +15,6 @@
 #include "project/param_address.h"
 #include "storage/audio/audio_file_holder.h"
 #include "storage/multi_range/multi_range.h"
-#include "synth/engines/drawing/classic_drawing.h"
-#include "synth/engines/drawing/frame_cache.h"
 #include "ui/scenes/bind/ports/engine_view.h"
 
 import std.compat;

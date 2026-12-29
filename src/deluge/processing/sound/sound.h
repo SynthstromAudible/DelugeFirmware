@@ -28,6 +28,13 @@
 #include "processing/players/sound_player.h"
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/engines/engine_table.h"
+#include "instruments/classic/audio/matrix/evaluator.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/modulation/lfo.h"
+#include "instruments/classic/audio/modulation/param_plane.h"
+#include "instruments/classic/audio/modulation/patch_routing.h" // Globality*
+#include "instruments/classic/audio/voice/sound_config.h"
 #include "libdeluge/system.h"
 #include "memory/stack_guard.h"
 #include "model/fx/channel_setup.h"
@@ -51,13 +58,6 @@
 #include "project/slot_writer.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
-#include "synth/engines/engine_table.h"
-#include "synth/matrix/evaluator.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/modulation/lfo.h"
-#include "synth/modulation/param_plane.h"
-#include "synth/modulation/patch_routing.h" // Globality*
-#include "synth/voice/sound_config.h"
 #include "util/containers.h"
 import std.compat;
 #include <cstddef>

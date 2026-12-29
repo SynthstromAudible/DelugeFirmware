@@ -1,7 +1,7 @@
+#include "instruments/classic/audio/engines/drawing/classic_drawing.h"
 #include "modulation/params/param.h"
 #include "plugin/types/engine_drawing.h"
 #include "plugin/types/engine_view.h"
-#include "synth/engines/drawing/classic_drawing.h"
 
 #include <array>
 #include <cmath>

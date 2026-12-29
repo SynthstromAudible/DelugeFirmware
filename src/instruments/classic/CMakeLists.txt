@@ -20,6 +20,9 @@ target_link_libraries(deluge_instruments_classic_public PUBLIC deluge_plugin_typ
 target_compile_options(deluge_instruments_classic_public PRIVATE ${DELUGE_COMMON_COMPILE_OPTIONS})
 deluge_library_warnings(deluge_instruments_classic_public)
 
+# The instrument's render tier, private to it (audio/).
+add_subdirectory(${CMAKE_CURRENT_LIST_DIR}/audio ${CMAKE_CURRENT_BINARY_DIR}/audio)
+
 # deluge_instruments_classic: the Deluge instrument plugin — its state, its words and its codec. Built on the plugin
 # API and the effects.
 add_library(deluge_instruments_classic STATIC cable_acceptance.cpp codec.cpp schema/sound_node.cpp cable_codec.cpp deluge_synth.cpp mod_matrix.cpp naming.cpp pages.cpp settings.cpp
@@ -33,7 +36,7 @@ if(DEFINED DELUGE_CXX_STANDARD)
   set_target_properties(deluge_instruments_classic PROPERTIES CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON
                                                      CXX_EXTENSIONS ON)
 endif()
-target_link_libraries(deluge_instruments_classic PUBLIC deluge_instruments_classic_public deluge_plugin deluge_effects
-                      deluge_synth_voice)
+target_link_libraries(deluge_instruments_classic PUBLIC deluge_instruments_classic_public deluge_instruments_classic_audio
+                      deluge_plugin deluge_effects deluge_synth_voice)
 target_compile_options(deluge_instruments_classic PUBLIC ${DELUGE_COMMON_COMPILE_OPTIONS})
 deluge_library_warnings(deluge_instruments_classic)

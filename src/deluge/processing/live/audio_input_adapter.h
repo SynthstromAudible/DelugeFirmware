@@ -16,7 +16,7 @@
  */
 #pragma once
 
-#include "synth/sources/input/audio_input_port.h" // synth::AudioInputPort
+#include "instruments/classic/audio/sources/input/audio_input_port.h" // synth::AudioInputPort
 import std.compat;
 
 /// @brief The firmware adapter behind @ref deluge::synth::AudioInputPort: exposes AudioEngine's live-input ring,

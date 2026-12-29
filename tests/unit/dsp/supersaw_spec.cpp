@@ -19,8 +19,8 @@
 // edge-to-edge BLEP has to carry an edge across a block boundary), its headroom, and the SupersawSource seam over it.
 // Run on x86 (SIMDe) + ARM/QEMU via CTest.
 
-#include "synth/sources/source_blocks.h"
-#include "synth/sources/supersaw/supersaw_source.h"
+#include "instruments/classic/audio/sources/source_blocks.h"
+#include "instruments/classic/audio/sources/supersaw/supersaw_source.h"
 #include <algorithm>
 #include <array>
 #include <cmath>

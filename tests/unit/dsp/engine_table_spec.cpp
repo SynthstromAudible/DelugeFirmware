@@ -14,9 +14,9 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "instruments/classic/audio/engines/engine_set.h"
+#include "instruments/classic/audio/engines/engine_table.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_set.h"
-#include "synth/engines/engine_table.h"
 
 #include <array>
 #include <cstddef>
@@ -26,8 +26,8 @@
 #include <type_traits>
 #include <variant>
 
-#include "synth/sources/backend.h"
-#include "synth/table_rows.h"
+#include "instruments/classic/audio/sources/backend.h"
+#include "instruments/classic/audio/table_rows.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>

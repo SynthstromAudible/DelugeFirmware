@@ -10,14 +10,14 @@
 #pragma once
 
 #include "fake_voice_ports.h"
-#include "synth/matrix/matrix_block.h"
-#include "synth/voice/block_values.h"
-#include "synth/voice/sound_config.h"
-#include "synth/voice/voice.h"
+#include "instruments/classic/audio/matrix/matrix_block.h"
+#include "instruments/classic/audio/voice/block_values.h"
+#include "instruments/classic/audio/voice/sound_config.h"
+#include "instruments/classic/audio/voice/voice.h"
 
 #include "board_config.h" // SSI_TX_BUFFER_NUM_SAMPLES
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
-#include "synth/voice/voice_inputs.h"
 
 #include <algorithm>
 #include <array>

@@ -1,6 +1,6 @@
 # The live pitch shifter's quirks
 
-The live pitch shifter (`src/dsp/fixed/pitch_shift/`, `src/synth/sources/input/live/`) was rewritten as
+The live pitch shifter (`src/dsp/fixed/pitch_shift/`, `src/instruments/classic/audio/sources/input/live/`) was rewritten as
 DSP library components bit-exactly: not one output sample changed. What that kept is listed here, each with where it is,
 what it does, what it may be, and how to settle it. The code names each quirk at its line (`quirk Qn`).
 

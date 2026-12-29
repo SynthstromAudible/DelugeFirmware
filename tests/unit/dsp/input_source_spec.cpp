@@ -14,11 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-// A live input's source (synth/sources/input/input_source.h) and the host's shifter pool: a pitch-shifted voice takes
-// its shifter's block from the pool and gives it back, and renders silence while the pool has no block free.
+// A live input's source (instruments/classic/audio/sources/input/input_source.h) and the host's shifter pool: a
+// pitch-shifted voice takes its shifter's block from the pool and gives it back, and renders silence while the pool has
+// no block free.
 
+#include "instruments/classic/audio/sources/input/input_source.h"
 #include "plugin/memory_service.h"
-#include "synth/sources/input/input_source.h"
 
 #include <array>
 #include <cstddef>
@@ -27,10 +28,10 @@
 #include <vector>
 
 #include "host/memory/host_memory.h"
+#include "instruments/classic/audio/sources/backend.h"
+#include "instruments/classic/audio/sources/input/audio_input_port.h"
+#include "instruments/classic/audio/sources/input/live/live_inputs.h"
 #include "support/memory/test_platform.h"
-#include "synth/sources/backend.h"
-#include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/live/live_inputs.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>

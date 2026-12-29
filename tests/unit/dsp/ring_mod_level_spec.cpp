@@ -1,4 +1,4 @@
-#include "synth/engines/ring_mod_engine.h"
+#include "instruments/classic/audio/engines/ring_mod_engine.h"
 
 #include <cstdint>
 #include <limits>

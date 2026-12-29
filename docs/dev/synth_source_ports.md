@@ -10,18 +10,18 @@
 ## Where we are
 
 L-vi unified all five sources behind `synth::Source::renderSource(ctx)` — the `OscType` megaswitch is gone and the
-kernel no longer names concrete source types. **All five sources** now physically live in `synth/sources/`
+kernel no longer names concrete source types. **All five sources** now physically live in `instruments/classic/audio/sources/`
 (library-resident): `VirtualAnalogSource` (pure DSP), `WavetableSource` (port #1 — band-data view), `DX7Source`
 (port #2 — the DX voice-pool port, its pool now of `dx7::Voice`), `InputSource` (port #3 — live input) and
 `SampleSource` (port #4 — sample playback). Only the port adapters stay App-side:
 
 | Source | Home today | App-coupling |
 |---|---|---|
-| `VirtualAnalogSource` | `synth/sources/` | none — pure DSP |
-| `WavetableSource` | `synth/sources/` | none — depends on the `fixed::WaveTableData` band-data view (port #1 ✅) |
-| `DX7Source` | `synth/sources/` | none — depends on `synth::DxVoicePort`; the `getDxEngine()` pool (of the DSP library's `dx7::Voice`) + `DxPatch` live behind `dsp::DxVoiceAdapter` in `processing/dx7/` (port #2 ✅) |
-| `InputSource` | `synth/sources/` | none — depends on `synth::AudioInputPort`; `AudioInputAdapter` (`processing/live/`) exposes `AudioEngine`'s input ring, frame clock and plug state. The live-input kernels (`LiveInput`, `LivePitchShifter`, `InputRing`) are `deluge.dsp.fixed.pitch_shift`'s and take the input ring as an `InputRing` value, and the side of the input each plays as a `deluge::dsp::ChannelSelect`; the histories they read and the shifter's memory are the input oscillator's own (`LiveInputStore` on `::Source`, bound to each voice as `SourcePorts::live_inputs`; the `PitchShifter` handle), in `synth/sources/input/live/` (port #3 ✅) |
-| `SampleSource` | `synth/sources/` | none — depends on `synth::SamplePlaybackPort`; `SamplePlaybackAdapter` (`model/voice/`) holds the pooled `VoiceSample` reader and keeps storage, the cluster cache, time-stretch, the pool and `playbackHandler` (port #4 ✅) |
+| `VirtualAnalogSource` | `instruments/classic/audio/sources/` | none — pure DSP |
+| `WavetableSource` | `instruments/classic/audio/sources/` | none — depends on the `fixed::WaveTableData` band-data view (port #1 ✅) |
+| `DX7Source` | `instruments/classic/audio/sources/` | none — depends on `synth::DxVoicePort`; the `getDxEngine()` pool (of the DSP library's `dx7::Voice`) + `DxPatch` live behind `dsp::DxVoiceAdapter` in `processing/dx7/` (port #2 ✅) |
+| `InputSource` | `instruments/classic/audio/sources/` | none — depends on `synth::AudioInputPort`; `AudioInputAdapter` (`processing/live/`) exposes `AudioEngine`'s input ring, frame clock and plug state. The live-input kernels (`LiveInput`, `LivePitchShifter`, `InputRing`) are `deluge.dsp.fixed.pitch_shift`'s and take the input ring as an `InputRing` value, and the side of the input each plays as a `deluge::dsp::ChannelSelect`; the histories they read and the shifter's memory are the input oscillator's own (`LiveInputStore` on `::Source`, bound to each voice as `SourcePorts::live_inputs`; the `PitchShifter` handle), in `instruments/classic/audio/sources/input/live/` (port #3 ✅) |
+| `SampleSource` | `instruments/classic/audio/sources/` | none — depends on `synth::SamplePlaybackPort`; `SamplePlaybackAdapter` (`model/voice/`) holds the pooled `VoiceSample` reader and keeps storage, the cluster cache, time-stretch, the pool and `playbackHandler` (port #4 ✅) |
 
 "Swappable behind an interface" (done) is **not** "separated from the App" (the source impl is still glued to the
 firmware). The second, harder half is the dependency inversion below.
@@ -87,7 +87,7 @@ this design as follows — and the headline is: **Engines need no ports of their
 - **The nesting:** `Instrument (L3) → owns Voices (L2) → own Engines → own Sources → depend on Ports ◀ firmware
   adapters`. The port adapters are injected from the firmware **down through** Voice→Engine→Source.
 - **Ownership of the sources.** The voice owns the unison parts and their source slots (`SourceSlot`), and lends them
-  to the engine each call; the engines (`src/synth/engines/`) coordinate the slots — Subtractive and RingMod their two
+  to the engine each call; the engines (`src/instruments/classic/audio/engines/`) coordinate the slots — Subtractive and RingMod their two
   sources and the A→B sync, FM its carriers over the slots' phase state and its own modulator grid. The voice keeps
   them so that a mode change under a sounding voice continues from every engine's state. **Ports are orthogonal to
   this:** a slot's port-backed sources are bound to their ports for the voice's life, whoever coordinates them.
@@ -104,21 +104,21 @@ this design as follows — and the headline is: **Engines need no ports of their
 
 1. **Wavetable band-data view — ✅ DONE (2026-06-18, commits `bc13012e`/`6a810c78`/`eb78dec5`).** `WavetableSource`
    now depends on a `fixed::WaveTableData` view (not `WaveTable*`), renders through the DSP library view-based
-   oscillators, and lives in `synth/sources/` (boundary-clean). The dead app-side `WaveTableOscillator` +
+   oscillators, and lives in `instruments/classic/audio/sources/` (boundary-clean). The dead app-side `WaveTableOscillator` +
    `WaveTable::render` were retired; `WaveTable` keeps loading + `view()` only. **2 of 5 sources now library-
    resident (VA + wavetable).** (Validates the port pattern end-to-end.)
 2. **DX7 pool port — ✅ DONE (2026-06-18, commits `1f3aa383`/`55beb042`).** `DX7Source` now depends on
    `synth::DxVoicePort` (the patch passed as an opaque `void*`, never dereferenced in the library); the
    `getDxEngine()` pool + the `DxVoice`/`DxPatch` ops + the per-block log-pitch/ctrl/`compute` live behind
    `dsp::DxVoiceAdapter` (App-side, per-source). `DX7Source` kept only its bespoke per-unison amplitude/stereo sum
-   and relocated into `synth/sources/` (boundary-clean — the amplitude sum's include was narrowed from the fat
+   and relocated into `instruments/classic/audio/sources/` (boundary-clean — the amplitude sum's include was narrowed from the fat
    `util/functions.h` to `dsp/core/q31_ops.h`). **3 of 5 sources now library-resident (VA + wavetable + DX7).**
 3. **Live-input port — ✅ DONE (commits `a287fd00f`/`6fb5d3f1a`/`340133b1e`; namespace moves
-   `e3548ddc6`/`eaf4df0ae`).** `InputSource` depends on `synth::AudioInputPort` and lives in `synth/sources/`; `LiveInput` and the live pitch shifter
+   `e3548ddc6`/`eaf4df0ae`).** `InputSource` depends on `synth::AudioInputPort` and lives in `instruments/classic/audio/sources/`; `LiveInput` and the live pitch shifter
    are `deluge.dsp.fixed.pitch_shift`'s kernels, and the store and the `PitchShifter` handle that hold their memory are
-   in `synth/sources/input/live/`. `AudioInputAdapter` (`processing/live/`) is the App-side adapter.
+   in `instruments/classic/audio/sources/input/live/`. `AudioInputAdapter` (`processing/live/`) is the App-side adapter.
 4. **Sample-playback port — ✅ DONE (commits `637c1d121`/`e948fe3c5`; namespace move `e3548ddc6`).**
-   `SampleSource` depends on `synth::SamplePlaybackPort` and lives in `synth/sources/`. `SamplePlaybackAdapter` (`model/voice/`) wraps
+   `SampleSource` depends on `synth::SamplePlaybackPort` and lives in `instruments/classic/audio/sources/`. `SamplePlaybackAdapter` (`model/voice/`) wraps
    `VoiceSample`. **5 of 5 sources now library-resident.**
 5. **Kernel relocation** (`Voice` → `synth::Voice`) — done (`synth_voice_lift.md`). The adapters live in the app's
    `SoundVoice` (`UnisonPartPorts`); each unison part's sources hold the ports they are bound to.

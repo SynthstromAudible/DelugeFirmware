@@ -2,7 +2,7 @@
 /// @brief A wavetable's drawing frames: six evenly spaced frames, each resampled to 128 points, handed over with a
 ///        version that moves on each fill.
 
-#include "synth/engines/drawing/frame_cache.h"
+#include "instruments/classic/audio/engines/drawing/frame_cache.h"
 
 #include <cstddef>
 #include <cstdint>

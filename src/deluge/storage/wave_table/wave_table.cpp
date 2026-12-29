@@ -17,6 +17,7 @@
 
 #include "storage/wave_table/wave_table.h"
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/engines/drawing/frame_cache.h"
 #include "memory/allocate_unique.h"
 #include "memory/fast_allocator.h"
 #include "model/sample/sample.h"
@@ -26,7 +27,6 @@
 #include "storage/audio/audio_file_format.h"
 #include "storage/audio/file_byte_source.h"
 #include "storage/wave_table/wave_table_cycle_reader.h"
-#include "synth/engines/drawing/frame_cache.h"
 #include "util/containers.h"
 #include "util/exceptions.h"
 #include "util/functions.h"

@@ -20,7 +20,7 @@
 // refactor. Asserts the stage-machine contract (the audio bit-exactness itself is pinned end-to-end
 // by the golden masters). Runs on x86 (SIMDe) and ARM/QEMU via CTest.
 
-#include "synth/modulation/envelope.h"
+#include "instruments/classic/audio/modulation/envelope.h"
 #include <cstdint>
 
 #include "support/spec_main.h"

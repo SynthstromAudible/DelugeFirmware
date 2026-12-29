@@ -61,7 +61,7 @@ if(DELUGE_TEST_TREE STREQUAL "host")
   add_subdirectory(${DELUGE_REPO_ROOT}/tests/harness/level3 ${_deluge_libs}/level3 EXCLUDE_FROM_ALL)
 endif()
 
-# The DSP library (deluge_dsp_fixed, deluge_dsp_fp) and the synth library (deluge_synth), built as the firmware builds them,
+# The DSP library (deluge_dsp_fixed, deluge_dsp_fp) and the synth contracts, built as the firmware builds them,
 # and what they reach outside themselves. Spec directories link them; none compiles their sources. A host tree off Linux
 # builds only the triangle distribution spec of the dsp specs (tests/unit/dsp), which links none of them.
 #
@@ -114,15 +114,16 @@ set_target_properties(deluge_test_dsp_closure PROPERTIES
   CXX_STANDARD ${DELUGE_CXX_STANDARD} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
 target_link_libraries(deluge_test_dsp_closure PRIVATE deluge_dsp_fixed)
 
-# Each library names the archives it reaches, link-only, so every link line puts them after it. The synth library
+# Each library names the archives it reaches, link-only, so every link line puts them after it. Classic's render tier
 # reaches the effects' saturation.
 target_link_libraries(deluge_dsp_fp PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
-target_link_libraries(deluge_synth PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
+target_link_libraries(deluge_instruments_classic_audio PRIVATE $<LINK_ONLY:deluge_effects> $<LINK_ONLY:deluge_test_dsp_closure>)
 target_link_libraries(deluge_instruments_modern PRIVATE $<LINK_ONLY:deluge_test_dsp_closure>)
 
-# The dsp, synth and effects libraries and their closures each get argon's backend (deluge_test_neon): the effects'
-# sidechain reaches argon through the vector module and the drivers, which a host without NEON reaches through SIMDe.
-foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_synth
+# The dsp libraries, classic's render tier, the effects and their closures each get argon's backend (deluge_test_neon):
+# the effects' sidechain reaches argon through the vector module and the drivers, which a host without NEON reaches
+# through SIMDe.
+foreach(library deluge_dsp_vector deluge_dsp_drivers deluge_dsp_fixed deluge_dsp_fp deluge_instruments_classic_audio
                 deluge_instruments_modern deluge_effects deluge_test_dsp_closure)
   deluge_test_neon(${library})
 endforeach()

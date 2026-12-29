@@ -17,7 +17,7 @@
 #pragma once
 
 #include "effects/words.h"
-#include "synth/voice/block_values.h"
+#include "instruments/classic/audio/voice/block_values.h"
 import std.compat;
 
 /// @file

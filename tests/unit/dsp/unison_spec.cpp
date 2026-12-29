@@ -1,7 +1,7 @@
+#include "instruments/classic/audio/matrix/param_format.h"
+#include "instruments/classic/audio/voice/unison.h"
 #include "modulation/params/param.h"
 #include "support/oracles/phase_increment_fine_tuner.h"
-#include "synth/matrix/param_format.h"
-#include "synth/voice/unison.h"
 
 #include <algorithm>
 #include <array>

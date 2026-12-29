@@ -12,8 +12,8 @@
 
 #pragma once
 
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
-#include "synth/modulation/patch_routing.h"
 
 #include <array>
 #include <cstdint>

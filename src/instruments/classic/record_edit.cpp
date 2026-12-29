@@ -17,6 +17,7 @@
 
 #include "instruments/classic/record_edit.h"
 
+#include "instruments/classic/audio/engines/engine_table.h"
 #include "instruments/classic/composed_state.h"
 #include "instruments/classic/dx7_init_voice.h"
 #include "instruments/classic/flat_layout.h"
@@ -24,7 +25,6 @@
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_table.h"
 
 import std.compat;
 import deluge.instruments.classic.state;

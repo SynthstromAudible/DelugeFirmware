@@ -148,7 +148,7 @@ the same name. A folder that only one of the builds names must not hide a header
 | `-x c` | Robin | `*.c` | CMake runs `clang` for C, and Robin `clang++` |
 | `-DIN_HARDWARE_DEBUG=1` | Robin | `src/effects/*` | `effects` gets it from `dsp_fixed`, which CMake only links; `effects` does not read it |
 | `-mfma` | Robin | `src/dsp/fp/*.cppm` | `dsp_fp_fma` compiles the modules with it too. CMake's variant takes them from the plain library |
-| `-DDELUGE_SYNTH_DRAWING_ALONE` | Robin | `src/synth/engines/drawing/*` | Keeps these out of the batches, as CMake does by a property. Nothing reads it |
+| `-DDELUGE_SYNTH_DRAWING_ALONE` | Robin | `src/instruments/classic/audio/engines/drawing/*` | Keeps these out of the batches, as CMake does by a property. Nothing reads it |
 | `-I tests/support/mocks` | CMake | `tests/unit/synth/*`, `tests/unit/dsp/alloc_seams.cpp`, `main of classic_drawing_*` | The synth's specs get it from a library they only link, and do not use it |
 | `-I third_party/printf` | CMake | `tests/unit/synth/*`, `tests/unit/dsp/alloc_seams.cpp`, `main of classic_drawing_*` | As above |
 | `-I generated` | CMake | `src/synth/*`, `tests/unit/synth/*`, `tests/unit/dsp/*`, `main of *`, `src/deluge/bench/analog_drum_voicing.cpp`, `src/deluge/bench/layered_drum_voicing.cpp`, `src/deluge/processing/metronome/metronome.cpp`, `src/storage/sample/convert/shim.cpp` | `synth` and `dsp_fp` get it from a library they only link, and do not use it |
@@ -224,7 +224,7 @@ CMake gives these folders to every target. Robin's manifests list them for those
 | `-x c++-module` | Robin | `*.cppm` | As above |
 | `-fmodules-reduced-bmi` | Robin | `*.cppm` | Clang's default, spelled out |
 | `@*.modmap` | CMake | all but `*.c`, `*.s`, `*.S` | That response file |
-| `-DDELUGE_SYNTH_DRAWING_ALONE` | Robin | `src/synth/engines/drawing/*` | Keeps these out of the batches, as CMake does by a property. Nothing reads it |
+| `-DDELUGE_SYNTH_DRAWING_ALONE` | Robin | `src/instruments/classic/audio/engines/drawing/*` | Keeps these out of the batches, as CMake does by a property. Nothing reads it |
 | `-isystem third_party` | CMake | `src/base/*` | `base` includes nothing from it |
 | `-isystem third_party/clap` | CMake | `src/base/*` | `base` includes nothing from it |
 | `-iquote .` | CMake | all | A batch names its sources from the root |

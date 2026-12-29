@@ -8,15 +8,15 @@
 // synth::Voice played on the host, with nothing of the app: notes through the kernel's lifecycle, rendered from a
 // RenderConfig, with fake ports behind its sources.
 
+#include "instruments/classic/audio/matrix/compiler.h"
+#include "instruments/classic/audio/matrix/program.h"
+#include "instruments/classic/audio/modulation/envelope.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 #include "modulation/params/param.h"
 #include "plugin/types/voice_priority.h"
-#include "synth/matrix/compiler.h"
-#include "synth/matrix/program.h"
-#include "synth/modulation/envelope.h"
-#include "synth/modulation/patch_routing.h"
 
-#include "synth/voice/sound_config.h"
-#include "synth/voice/voice_inputs.h"
+#include "instruments/classic/audio/voice/sound_config.h"
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "voice_rig.h"
 
 #include <algorithm>

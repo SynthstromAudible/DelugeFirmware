@@ -18,8 +18,8 @@
 #pragma once
 
 #include "effects/state.h"
+#include "instruments/classic/audio/engines/engine_table.h"
 #include "instruments/classic/words.h"
-#include "synth/engines/engine_table.h"
 
 import std.compat;
 import deluge.instruments.classic.types;

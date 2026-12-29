@@ -6,9 +6,9 @@
 #include "plugin/types/setting.h"
 #include "serialization/parse_xml.h"
 
+#include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/state_access.h"
 #include "support/record_state.h"
-#include "synth/voice/sound_config.h"
 #include <cstdint>
 #include <string>
 #include <vector>

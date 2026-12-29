@@ -13,7 +13,7 @@
 #include "param_regions.h"
 #include "patch_cases.h"
 
-#include "synth/matrix/compiler.h"
+#include "instruments/classic/audio/matrix/compiler.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -21,9 +21,9 @@
 #include <utility>
 #include <vector>
 
-#include "synth/matrix/descriptors.h"
-#include "synth/matrix/program.h"
-#include "synth/modulation/patch_routing.h"
+#include "instruments/classic/audio/matrix/descriptors.h"
+#include "instruments/classic/audio/matrix/program.h"
+#include "instruments/classic/audio/modulation/patch_routing.h"
 
 #include "support/spec_main.h"
 #include <cppspec.hpp>

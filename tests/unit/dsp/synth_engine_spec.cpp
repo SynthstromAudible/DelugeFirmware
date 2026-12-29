@@ -8,14 +8,14 @@
 // The L1 engines on the host: each engine family through a voice, a source and an engine written against the
 // contracts alone, and a voice whose sound changes mode while it sounds.
 
+#include "instruments/classic/audio/sources/backend.h"
+#include "instruments/classic/audio/sources/source_blocks.h"
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
-#include "synth/sources/backend.h"
-#include "synth/sources/source_blocks.h"
-#include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
-#include "synth/engines/slot_engine.h"
-#include "synth/sources/oscillator_source.h"
+#include "instruments/classic/audio/engines/slot_engine.h"
+#include "instruments/classic/audio/sources/oscillator_source.h"
 
 #include <algorithm>
 #include <array>

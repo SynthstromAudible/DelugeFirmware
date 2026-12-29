@@ -14,12 +14,12 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
+#include "instruments/classic/audio/voice/voice_inputs.h"
 #include "modulation/params/param.h"
-#include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
 
-#include "synth/sources/dx7/dx_voice_port.h"
-#include "synth/voice/unison.h"
+#include "instruments/classic/audio/sources/dx7/dx_voice_port.h"
+#include "instruments/classic/audio/voice/unison.h"
 
 #include <array>
 #include <cstddef>

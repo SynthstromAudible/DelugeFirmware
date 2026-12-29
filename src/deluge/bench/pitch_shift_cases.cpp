@@ -25,13 +25,13 @@
 
 #include "board_config.h" // PLACE_SDRAM_BSS, the codec ring's size
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/sources/input/audio_input_port.h"
+#include "instruments/classic/audio/sources/input/input_ring.h"
+#include "instruments/classic/audio/sources/input/live/live_inputs.h"
+#include "instruments/classic/audio/sources/input/live/pitch_shifter.h"
 #include "memory/plugin_memory.h"
 #include "model/sample/sample.h"
 #include "processing/engines/audio_engine.h"
-#include "synth/sources/input/audio_input_port.h"
-#include "synth/sources/input/input_ring.h"
-#include "synth/sources/input/live/live_inputs.h"
-#include "synth/sources/input/live/pitch_shifter.h"
 
 import std.compat;
 import deluge.dsp.core;

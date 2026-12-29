@@ -21,14 +21,14 @@
 /// @brief The Deluge synth as a plugin: its state and codec, what its state makes of a sound (its config), and which
 /// parts of the state an edit changed.
 
+#include "instruments/classic/audio/voice/block_values.h"
+#include "instruments/classic/audio/voice/sound_config.h"
 #include "instruments/classic/block_facts.h"
 #include "instruments/classic/codec.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/voice_pool.h"
 #include "plugin/plugin.h"
 #include "plugin/types/plugin_id.h"
-#include "synth/voice/block_values.h"
-#include "synth/voice/sound_config.h"
 
 import std.compat;
 import deluge.synth.voice;

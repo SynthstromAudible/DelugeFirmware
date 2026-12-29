@@ -1,4 +1,4 @@
-#include "synth/engines/pitch.h"
+#include "instruments/classic/audio/engines/pitch.h"
 
 #include <cstdint>
 #include <optional>

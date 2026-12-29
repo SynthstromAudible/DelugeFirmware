@@ -18,10 +18,10 @@
 #pragma once
 
 #include "definitions_cxx.hpp"
+#include "instruments/classic/audio/sources/input/live/live_inputs.h"
 #include "storage/audio/sample_load_walk.h"
 #include "storage/multi_range/multi_range.h"
 #include "storage/multi_range/multi_range_array.h"
-#include "synth/sources/input/live/live_inputs.h"
 
 import std.compat;
 import deluge.instruments.classic.state;

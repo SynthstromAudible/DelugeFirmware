@@ -16,9 +16,9 @@
  */
 #pragma once
 
-#include "definitions_cxx.hpp"                         // MarkerType
-#include "synth/sources/sample/sample_playback_port.h" // synth::SamplePlaybackPort
-#include "synth/voice/sound_config.h"                  // synth::SourceConfig
+#include "definitions_cxx.hpp"                                             // MarkerType
+#include "instruments/classic/audio/sources/sample/sample_playback_port.h" // synth::SamplePlaybackPort
+#include "instruments/classic/audio/voice/sound_config.h"                  // synth::SourceConfig
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.sample_read;

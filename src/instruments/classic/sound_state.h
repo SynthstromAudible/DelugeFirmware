@@ -17,8 +17,8 @@
 
 #pragma once
 
+#include "instruments/classic/audio/engines/engine_table.h"
 #include "instruments/classic/composed_state.h"
-#include "synth/engines/engine_table.h"
 
 import deluge.instruments.classic.state;
 
