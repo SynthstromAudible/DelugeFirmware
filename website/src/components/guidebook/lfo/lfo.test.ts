@@ -37,8 +37,8 @@ test("fixed shapes follow src/deluge/util/waves.h and lfo.h", () => {
   near(wave("saw", 0.75), -0.5, 1e-9)
 })
 
-test("LFO rate: knob 25 is about 5 Hz, each 25 steps eight octaves", () => {
-  near(rateHz(25), 5.0, 0.01)
+test("LFO rate: knob 25 is about 1.25 Hz, each 25 steps eight octaves", () => {
+  near(rateHz(25), 1.25, 0.01)
   near(rateHz(0) * 256, rateHz(25), 0.01)
   near(rateHz(50) / 256, rateHz(25), 0.01)
 })
@@ -76,7 +76,7 @@ test("random walk: starts within ±5 %, steps at most 5 %, stays near zero", () 
   assert.ok(Math.max(...v.map(Math.abs)) < 0.5)
 })
 
-test("warbler: glides to a new target every half cycle; slow rates get there, fast ones barely move", () => {
+test("warbler: glides to a new target every half cycle; fast rates fall short", () => {
   const moved = (knob: number) => {
     const s = new LfoStream("warbler", seeded(3), { perCycle: 64, rate: knob })
     // as on the Deluge, it holds 0 until its first wrap (half a cycle), then heads for a target
@@ -85,8 +85,9 @@ test("warbler: glides to a new target every half cycle; slow rates get there, fa
     for (let i = 0; i < 32; i++) far = Math.max(far, Math.abs(s.next()))
     return far / Math.abs(s.target)
   }
-  assert.ok(moved(8) > 0.5, `slow ${moved(8)}`)
-  assert.ok(moved(35) < 0.1, `fast ${moved(35)}`)
+  assert.ok(moved(36) > 1, `slow ${moved(36)}`)
+  assert.ok(moved(46) > 0.2 && moved(46) < 0.5, `medium ${moved(46)}`)
+  assert.ok(moved(50) < 0.2, `fast ${moved(50)}`)
 })
 
 test("seeded randomness repeats; streams are independent of frame timing", () => {
