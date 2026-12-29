@@ -77,6 +77,7 @@
 #include "model/edits/write_recorder.h"
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/edit_guard.h"
 #include "project/instrument_slot.h"
@@ -157,7 +158,7 @@ project::ParamAddress set_of(const Loaded& loaded, const Clip* clip) {
 void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, const std::vector<Node>& nodes) {
 	const project::EditGuard guard{project::ModelEdit::ParamStore};
 	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Load}; // the song's seed: no step holds it
-	project::DocAutoParam* lane = song.project.resolveParam(address);
+	project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	if (lane == nullptr) {
 		return;
 	}
@@ -175,7 +176,7 @@ void seed(Song& song, const project::ParamAddress& address, int64_t clip_value, 
 }
 
 const project::DocAutoParam* lane_at(Song& song, const project::ParamAddress& address) {
-	return song.project.resolveParam(address);
+	return song.project.resolve_param(address, deluge::edits::recorder());
 }
 
 std::optional<int64_t> clip_value_of(Song& song, const project::ParamAddress& address) {
@@ -294,7 +295,9 @@ bool cable_menu(const Loaded& loaded, const Clip* clip, int32_t value) {
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 

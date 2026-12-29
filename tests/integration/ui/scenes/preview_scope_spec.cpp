@@ -14,6 +14,7 @@
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
 #include "model/edits/preview_scope.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/slot_bridge.h"
 #include "model/song/song.h"
@@ -23,7 +24,6 @@
 #include "processing/sound/sound.h"
 #include "project/instrument_slot.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
 #include "ui/scenes/bind/ports/ports.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/bind/target.h"
@@ -39,6 +39,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.project.transaction;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace bind = deluge::ui::scenes::bind;
@@ -272,12 +274,13 @@ describe preview_scope("a preview scope", ${
 		expect(r.land(scope, "analog")).to_equal(Error::NONE);
 		deluge::project::CapturedVersions captured;
 		{
-			deluge::project::VersionCapture frame{r.f.song->project};
+			deluge::project::Transaction transaction{r.f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
 			{
 				const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
 				(void)r.toggle_ping_pong();
 			}
-			captured = frame.take();
+			captured = transaction.take();
 		}
 		deluge::edits::fold_into_newest(*r.f.song, std::move(captured));
 		expect(scope.cancel()).to_equal(PreviewCancel::Restored);
@@ -306,12 +309,13 @@ describe preview_scope("a preview scope", ${
 		playbackHandler.recording = RecordingMode::ARRANGEMENT; // no step opens while the arrangement records
 		deluge::project::CapturedVersions captured;
 		{
-			deluge::project::VersionCapture frame{r.f.song->project};
+			deluge::project::Transaction transaction{r.f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
 			{
 				const deluge::project::LaneWriteScope write{deluge::project::LaneWrite::Edit};
 				(void)r.toggle_ping_pong();
 			}
-			captured = frame.take();
+			captured = transaction.take();
 		}
 		deluge::edits::fold_into_newest(*r.f.song, std::move(captured));
 		playbackHandler.recording = RecordingMode::OFF;

@@ -1,6 +1,7 @@
 // A param collection bound to its tree slot finds the slot by its key at each read: a slot erased and made again,
 // at another address, is the one it reads.
 
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/param_ids.h"
 #include "model/project_bridge/param_tree.h"
 #include "model/song/song.h"
@@ -9,6 +10,7 @@
 #include "modulation/params/param_set.h"
 #include "modulation/patch/patch_cable_set.h"
 #include "project/backed_params.h"
+#include "project/capture_stores.h"
 #include "project/edit_guard.h"
 #include "project/param_automation.h"
 
@@ -86,12 +88,15 @@ describe param_tree_handles(
 		        {
 			        // Erased, then made again at another address: a spacer takes the freed node first
 			        const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
-			        project.backed_params.by_owner.erase(*backed);
+			        project.backed_params.by_owner.erase(
+			            *backed, deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 			        deluge::project::BackedParamKey spacer = *backed;
 			        spacer.clip_id = 0xFFFF'FFFFu;
-			        project.backed_params.put(spacer, deluge::project::DocParamManager{});
+			        project.backed_params.put(spacer, deluge::project::DocParamManager{},
+					                          deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 			        deluge::bridge::tree_slot(project, *key) = std::move(moved);
-			        project.backed_params.by_owner.erase(spacer);
+			        project.backed_params.by_owner.erase(
+			            spacer, deluge::edits::sink<deluge::project::BackedParamRecords>(project));
 		        }
 
 		        deluge::project::DocAutoParam* read = patched.findDocParamForKey(params::LOCAL_LPF_FREQ);

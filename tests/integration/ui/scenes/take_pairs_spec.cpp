@@ -11,6 +11,7 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -19,7 +20,6 @@
 #include "playback/recording_pass.h"
 #include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
 #include "support/pattern_card.h"
 #include "support/song_fixture.h"
 
@@ -27,6 +27,7 @@
 #include "support/spec_main.h"
 
 import std.compat;
+import deluge.project.transaction;
 
 using namespace deluge::ui::scenes;
 namespace project = deluge::project;
@@ -70,12 +71,13 @@ std::vector<int32_t> positions(InstrumentClip& clip) {
 
 /// Adds a note at @p pos on kPitch in a frame of the take's, recorded into @p step by @p rule.
 void take_frame(Song& song, InstrumentClip& clip, Action& step, int32_t pos, FoldRule rule) {
-	project::VersionCapture frame{song.project};
+	deluge::project::Transaction transaction{song.project};
+	const deluge::edits::RecordInto recording{transaction};
 	{
 		const project::DefaultWriteScope scope{project::LaneWrite::Edit};
 		spec::add_note(&clip, kPitch, pos, 6);
 	}
-	deluge::edits::record_pairs(step, song, frame.take(), std::nullopt, rule);
+	deluge::edits::record_pairs(step, song, transaction.take(), std::nullopt, rule);
 }
 
 /// A write no step holds (a seed, a clone's), on kPitch.

@@ -36,7 +36,6 @@
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
 #include "project/unrecorded.h"
-#include "project/version_capture.h"
 #include "util/exceptions.h"
 
 import std.compat;
@@ -153,7 +152,7 @@ template <class S>
 		project::Shared<typename S::Record> settled = Follow<S>::settled(ctx, pair.key, std::move(*back), now);
 		// A record the revert leaves as it found it (a step's other record already put it there) holds nothing for
 		// the way back
-		if (now == settled || (now && settled && project::VersionCapture::same_record<S>(*now, *settled))) {
+		if (now == settled || (now && settled && project::same_record<S>(*now, *settled))) {
 			continue;
 		}
 		out.push_back({.key = pair.key, .before = std::move(now), .after = std::move(settled)});

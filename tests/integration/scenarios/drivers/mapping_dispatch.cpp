@@ -79,6 +79,7 @@
 #include "model/drum/drum.h"
 #include "model/edits/edit.h"
 #include "model/edits/learn_mapping.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/instrument/instrument.h"
 #include "model/instrument/kit.h"
@@ -99,12 +100,14 @@
 #include "processing/audio_output.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/players/playing_value.h"
+#include "project/capture_stores.h"
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/midi_command.h"
 #include "project/midi_device_ref.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
+#include "project/unrecorded.h"
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/tree_load.h"
 #include "storage/document_format.h"
@@ -541,7 +544,7 @@ MappingTable randomTable(std::mt19937& rng, const Fixture& f) {
 			mapping.target = deluge::project::TrackInputTarget{f.outputIds[rng() % f.outputIds.size()]};
 			break;
 		}
-		table.learn(mapping);
+		table.learn(mapping, deluge::project::kUnrecorded);
 	}
 	return table;
 }
@@ -1029,8 +1032,9 @@ std::string cloneLeg(Stage& s) {
 	// projects it.
 	s.song.project.mappings.learn(
 	    Mapping{.source = {.channel_or_zone = 14, .note_or_cc = 30, .device = unknown},
-		        .target = deluge::project::OwnerParamTarget{
-	                fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT, params::Kind::UnpatchedGlobal)}});
+		        .target = deluge::project::OwnerParamTarget{fromKnobs, knobParam(params::UNPATCHED_DELAY_AMOUNT,
+		                                                                         params::Kind::UnpatchedGlobal)}},
+	    deluge::edits::sink<deluge::project::MappingRecords>(s.song.project));
 	std::string what;
 	refresh(what);
 
@@ -1040,7 +1044,7 @@ std::string cloneLeg(Stage& s) {
 	}
 	const ControlsAddress toKnobs{ControlsAddress::Kind::OUTPUT, *to->id()};
 	MappingTable expected = s.song.project.mappings;
-	expected.copy_params(*from->id(), *to->id());
+	expected.copy_params(*from->id(), *to->id(), deluge::project::kUnrecorded);
 	const std::vector<Mapping> before{s.song.project.mappings.entries().begin(),
 	                                  s.song.project.mappings.entries().end()};
 	deluge::memory::noteRenderBlock(true); // the song's tick, on the render
@@ -1251,7 +1255,7 @@ std::string appLoopCloneLeg(Stage& s) {
 	}
 	const ControlsAddress toKnobs{ControlsAddress::Kind::OUTPUT, *to->id()};
 	MappingTable expected = s.song.project.mappings;
-	expected.copy_params(*from->id(), *to->id());
+	expected.copy_params(*from->id(), *to->id(), deluge::project::kUnrecorded);
 	deluge::bridge::cloneOutputMappings(*from, *to, s.song);
 	if (what.empty() && s.song.project.mappings.params_of(toKnobs) != expected.params_of(toKnobs)) {
 		what = "a clone on the app loop was held for the refresh: the table does not hold the clone's knobs at once";
@@ -1280,7 +1284,9 @@ std::string songSwapLeg(Stage& s) {
 	if (incoming == nullptr) {
 		return "the incoming song did not load";
 	}
-	incoming->project.mappings.learn(command); // the same clip id, learned in the incoming song too
+	incoming->project.mappings.learn(command,
+	                                 deluge::edits::sink<deluge::project::MappingRecords>(
+	                                     incoming->project)); // the same clip id, learned in the incoming song too
 	// The swap's own steps, with the song's tick between dropping the queue and the incoming song becoming current.
 	deluge::bridge::discardPendingMappingOps();
 	deluge::memory::noteRenderBlock(true);

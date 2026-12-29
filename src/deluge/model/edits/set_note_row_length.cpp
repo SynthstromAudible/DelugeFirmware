@@ -10,6 +10,7 @@
 #include "model/edits/lane_changes.h"
 #include "model/edits/owner_lanes.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/row_notes.h"
 #include "model/model_stack.h"
@@ -21,7 +22,6 @@
 #include "playback/playback_handler.h"
 #include "project/doc_note_row.h"
 #include "project/note_address.h"
-#include "project/version_capture.h"
 import std.compat;
 
 extern bool shouldResumePlaybackOnNoteRowLengthSet; // note_row.cpp: set false while a revert changes lengths
@@ -33,7 +33,7 @@ uint64_t SetNoteRowLength::merge_scope() const noexcept {
 }
 
 std::expected<Inverse, Error> SetNoteRowLength::apply(Context& ctx) {
-	const project::ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
+	const ParamStoresShield sets{ctx.model}; // the step holds the lanes, not their sets
 	const std::optional<bridge::RowTarget> target = bridge::row_target(ctx.song, address_);
 	if (!target) {
 		return std::unexpected(Error::BUG);

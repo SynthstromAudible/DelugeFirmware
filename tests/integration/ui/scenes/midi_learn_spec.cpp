@@ -528,7 +528,7 @@ std::optional<int32_t> recorded_velocity_cable(::Song& song, deluge::project::Ow
 	                                          .space = deluge::project::ParamSpace::ENGINE,
 	                                          .id = deluge::bridge::cable_depth(PatchSource::Velocity, volume),
 	                                          .clip_id = clip};
-	const deluge::project::DocAutoParam* doc = song.project.resolveParam(cable);
+	const deluge::project::DocAutoParam* doc = song.project.resolve_param(cable, deluge::edits::recorder());
 	return doc != nullptr ? std::optional<int32_t>{base_value(0, *doc)} : std::nullopt;
 }
 

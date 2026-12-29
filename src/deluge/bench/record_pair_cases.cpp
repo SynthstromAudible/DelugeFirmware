@@ -22,14 +22,16 @@
 
 #include "bench/cases.h"
 #include "instruments/classic/deluge_synth.h"
+#include "model/edits/recording.h"
+#include "model/edits/write_recorder.h"
 #include "plugin/state_handle.h"
 #include "plugin/types/plugin_id.h"
 #include "project/lane_write_scope.h"
 #include "project/parts.h"
 #include "project/song.h"
-#include "project/version_capture.h"
 
 import std.compat;
+import deluge.project.transaction;
 
 namespace deluge::bench {
 namespace {
@@ -77,12 +79,15 @@ void OutputRecordCase::block(std::size_t /*n*/) {
 	project::Song& song = record_song();
 	const char name = static_cast<char>('A' + (++value_ & 0xF));
 	if (kind_ == OutputRecord::Capture) {
-		project::VersionCapture frame{song};
+		project::Transaction transaction{song};
 		{
+			const edits::RecordInto recording = edits::RecordInto::nested(transaction);
 			const project::LaneWriteScope scope{project::LaneWrite::Edit};
-			song.output_structure.write(kOutput)->identity.write().name.back() = name;
+			song.output_structure.write(kOutput, edits::sink<project::OutputRecords>(song))
+			    ->identity.write()
+			    .name.back() = name;
 		}
-		const project::CapturedVersions taken = frame.take();
+		const project::CapturedVersions taken = transaction.take();
 		value_ += static_cast<int32_t>(taken.of<project::OutputRecords>().size());
 		return;
 	}

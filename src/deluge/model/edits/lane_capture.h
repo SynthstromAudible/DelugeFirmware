@@ -16,11 +16,13 @@
  */
 #pragma once
 /// @file
-/// @brief A capture frame on a step for the lanes a gesture or a take writes: what it notes becomes the step's lane
+/// @brief A transaction on a step for the lanes a gesture or a take writes: what it notes becomes the step's lane
 /// pairs (project::ParamLaneRecords) when it ends.
 
+#include "model/edits/recording.h"
 #include "project/lane_write_scope.h"
-#include "project/version_capture.h"
+
+import deluge.project.transaction;
 
 class Action;
 class Song;
@@ -46,15 +48,17 @@ public:
 	LaneCapture(LaneCapture&&) = delete;
 	LaneCapture& operator=(LaneCapture&&) = delete;
 
-	/// @brief Notes @p lane's value as it stands: a write made through a store resolved before the frame opened is
+	/// @brief Notes @p lane's value as it stands: a write made through a store resolved before the transaction opened
+	/// is
 	///        held too.
 	void note(const bridge::LaneTarget& lane);
 
 private:
 	Action* step_;
 	::Song& song_;
-	project::VersionCapture frame_;
-	project::ParamStoresShield shield_;
+	project::Transaction transaction_;
+	RecordInto recording_;
+	ParamStoresShield shield_;
 	project::DefaultWriteScope scope_;
 };
 

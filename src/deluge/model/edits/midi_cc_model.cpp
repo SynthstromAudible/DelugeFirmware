@@ -16,8 +16,8 @@
  */
 
 #include "model/edits/midi_cc_model.h"
+#include "model/edits/recording.h"
 #include "model/edits/write_recorder.h"
-#include "project/version_capture.h"
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -215,7 +215,7 @@ bool ensure(::Song& song, const project::ParamAddress& owner, uint8_t cc, Record
 		// Held against the clip, not a track's address: an undo finds the clip whichever clip is active by then
 		(void)in_structure_step(song, [&] {
 			// A CC is its lane alone: its pair holds it, absent before, and no manager pair holds the list
-			const project::ParamStoresShield sets{song.project};
+			const ParamStoresShield sets{song.project};
 			song.project.note_lane_as_is(lane, deluge::edits::recorder());
 			insert(list, cc, {});
 			return StructureWrite{.changed = true};
@@ -236,7 +236,7 @@ Error rekey(::Song& song, const project::ParamAddress& owner, uint8_t from, uint
 		return Error::NONE;
 	}
 	const Error error = in_structure_step(song, [&] {
-		const project::ParamStoresShield sets{song.project}; // both lanes' pairs hold the move, as ensure()'s does
+		const ParamStoresShield sets{song.project}; // both lanes' pairs hold the move, as ensure()'s does
 		song.project.note_lane_as_is(cc_lane(ccs->clip, from), deluge::edits::recorder());
 		song.project.note_lane_as_is(cc_lane(ccs->clip, to), deluge::edits::recorder());
 		const Error moved = move_lane(song, *ccs, from, to);

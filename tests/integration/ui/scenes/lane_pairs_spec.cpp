@@ -14,9 +14,11 @@
 #include "model/edits/delete_param_automation.h"
 #include "model/edits/edit.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
 #include "model/edits/set_clip_value.h"
 #include "model/edits/shift_lane.h"
+#include "model/edits/write_recorder.h"
 #include "model/project_bridge/lane_access.h"
 #include "model/project_bridge/lane_target.h"
 #include "model/project_bridge/param_stack.h"
@@ -32,7 +34,6 @@
 #include "project/param_node.h"
 #include "project/shared.h"
 #include "project/song.h"
-#include "project/version_capture.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -45,6 +46,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.project.transaction;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace project = deluge::project;
@@ -148,7 +151,7 @@ std::vector<int32_t> node_positions(Song& song) {
 
 void automate_volume_kept(Song& song) {
 	Run nodes{[&](deluge::edits::Context& ctx) {
-		project::ParamNodeVector& written = ctx.model.resolveParam(kVolume)->write_nodes();
+		project::ParamNodeVector& written = ctx.model.resolve_param(kVolume, deluge::edits::recorder())->write_nodes();
 		for (const int32_t pos : {0, 48}) {
 			if (const auto at = written.insertSorted(pos)) {
 				written[*at].pos = pos;
@@ -162,7 +165,7 @@ void automate_volume_kept(Song& song) {
 /// @brief Gives the song volume lane two nodes, in a step of its own that the leg then drops.
 void automate_volume(Song& song) {
 	Run nodes{[&](deluge::edits::Context& ctx) {
-		project::ParamNodeVector& written = ctx.model.resolveParam(kVolume)->write_nodes();
+		project::ParamNodeVector& written = ctx.model.resolve_param(kVolume, deluge::edits::recorder())->write_nodes();
 		for (const int32_t pos : {0, 48}) {
 			if (const auto at = written.insertSorted(pos)) {
 				written[*at].pos = pos;
@@ -181,14 +184,15 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 	it("holds one pair per lane however many writes a step makes", _ {
 		spec::SongFixture f = spec::make_synth_song();
 		const int64_t before = volume_offset(*f.song);
-		project::VersionCapture frame{f.song->project};
+		deluge::project::Transaction transaction{f.song->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			f.song->project.resolveParam(kVolume)->clip_offset = before + 10;
-			f.song->project.resolveParam(kVolume)->clip_offset = before + 20;
-			f.song->project.resolveParam(kVolume)->clip_offset = before + 30;
+			f.song->project.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before + 10;
+			f.song->project.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before + 20;
+			f.song->project.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before + 30;
 		}
-		const project::CapturedVersions taken = frame.take();
+		const project::CapturedVersions taken = transaction.take();
 		const project::PairsOf<project::ParamLaneRecords>& pairs = taken.of<project::ParamLaneRecords>();
 		expect(pairs.size()).to_equal(1UZ);
 		if (pairs.size() != 1 || !pairs[0].before || !pairs[0].after) {
@@ -199,12 +203,13 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 
 	it("drops a lane that was only read", _ {
 		spec::SongFixture f = spec::make_synth_song();
-		project::VersionCapture frame{f.song->project};
+		deluge::project::Transaction transaction{f.song->project};
+		const deluge::edits::RecordInto recording{transaction};
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			(void)f.song->project.resolveParam(kVolume);
+			(void)f.song->project.resolve_param(kVolume, deluge::edits::recorder());
 		}
-		expect(frame.take().of<project::ParamLaneRecords>().size()).to_equal(0UZ);
+		expect(transaction.take().of<project::ParamLaneRecords>().size()).to_equal(0UZ);
 	});
 
 	it("counts a lane an edit writes with no step's frame open as an edit no step holds", _ {
@@ -212,7 +217,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		project::reset_unheld_record_edits();
 		{
 			const LaneWriteScope scope{LaneWrite::Edit};
-			f.song->project.resolveParam(kVolume)->clip_offset += 1;
+			f.song->project.resolve_param(kVolume, deluge::edits::recorder())->clip_offset += 1;
 		}
 		expect(project::unheld_record_edits()).to_equal(1U);
 		project::reset_unheld_record_edits();
@@ -225,7 +230,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		const int64_t before = volume_offset(*f.song);
 		const project::NodeStateId state = f.song->project.read_param(kVolume)->node_state();
 		Run turn{[&](deluge::edits::Context& ctx) {
-			project::DocAutoParam& lane = *ctx.model.resolveParam(kVolume);
+			project::DocAutoParam& lane = *ctx.model.resolve_param(kVolume, deluge::edits::recorder());
 			lane.clip_offset = before + 1000;
 			lane.write_nodes().clear();
 		}};
@@ -242,11 +247,11 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
 		const int64_t before = volume_offset(*f.song);
-		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kVolume)->clip_offset = before + 1000; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before + 1000; }};
 		expect(in_new_step(*f.song, turn)).to_equal(Error::NONE);
 		{
 			const LaneWriteScope scope{LaneWrite::Runtime}; // a value the instrument sets as it plays: no step holds it
-			f.song->project.resolveParam(kVolume)->clip_offset = before + 77;
+			f.song->project.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before + 77;
 		}
 		expect(undo()).to_equal(false);
 		expect(volume_offset(*f.song)).to_equal(before + 77);
@@ -259,7 +264,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		actionLogger.deleteAllLogs();
 		const int64_t before = volume_offset(*f.song);
 		Action* step = nullptr;
-		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kVolume)->clip_offset = before - 500; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before - 500; }};
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
 		expect(lane_pairs_in(step)).to_equal(1UZ);
 		expect(undo()).to_equal(true);
@@ -272,13 +277,13 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
 		Action* bare = nullptr;
-		Run offset{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kVolume)->clip_offset += 1; }};
+		Run offset{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(kVolume, deluge::edits::recorder())->clip_offset += 1; }};
 		expect(in_new_step(*f.song, offset, &bare)).to_equal(Error::NONE);
 		const std::size_t bare_bytes = pair_bytes_of(bare);
 		constexpr std::size_t kNodes = 64;
 		Action* step = nullptr;
 		Run nodes{[&](deluge::edits::Context& ctx) {
-			project::DocAutoParam& lane = *ctx.model.resolveParam(kVolume);
+			project::DocAutoParam& lane = *ctx.model.resolve_param(kVolume, deluge::edits::recorder());
 			lane.clip_offset += 1;
 			project::ParamNodeVector& written = lane.write_nodes();
 			written.clear();
@@ -318,7 +323,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		actionLogger.deleteAllLogs();
 		const int64_t before = volume_offset(*f.song);
 		Action* step = nullptr;
-		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kVolume)->clip_offset = before + 1000; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before + 1000; }};
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
 		expect(step).not_().to_be_null();
 		if (step == nullptr) {
@@ -344,7 +349,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		const int64_t before = volume_offset(*f.song);
 		const std::vector<int32_t> positions = node_positions(*f.song);
 		Action* step = nullptr;
-		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kVolume)->clip_offset = before + 1000; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(kVolume, deluge::edits::recorder())->clip_offset = before + 1000; }};
 		expect(in_new_step(*f.song, turn, &step)).to_equal(Error::NONE);
 		expect(step).not_().to_be_null();
 		if (step == nullptr) {
@@ -377,7 +382,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 		}
 		deluge::edits::SetClipValue first{kVolume, 0x10000000};
 		expect(deluge::edits::apply(ctx, first, step)).to_equal(Error::NONE);
-		Run turn{[&](deluge::edits::Context& c) { c.model.resolveParam(kVolume)->clip_offset += 1000; }};
+		Run turn{[&](deluge::edits::Context& c) { c.model.resolve_param(kVolume, deluge::edits::recorder())->clip_offset += 1000; }};
 		expect(deluge::edits::apply(ctx, turn, step)).to_equal(Error::NONE);
 		deluge::edits::SetClipValue second{kVolume, 0x20000000};
 		expect(deluge::edits::apply(ctx, second, step)).to_equal(Error::NONE);
@@ -400,7 +405,7 @@ describe lane_pairs("a param lane's undo as a version pair", ${
 			return;
 		}
 		const project::DocAutoParam pan_before = *pan;
-		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolveParam(kPan)->clip_offset += 0x01000000; }};
+		Run turn{[&](deluge::edits::Context& ctx) { ctx.model.resolve_param(kPan, deluge::edits::recorder())->clip_offset += 0x01000000; }};
 		expect(in_new_step(*f.song, turn)).to_equal(Error::NONE);
 		expect(deluge::bridge::played_at(kPan, pan_before).has_value()).to_equal(true);
 		deluge::edits::Context ctx{*f.song, f.song->project};

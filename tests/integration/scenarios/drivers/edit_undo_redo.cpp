@@ -91,6 +91,7 @@
 #include "model/edits/square.h"
 #include "model/edits/take_facts.h"
 #include "model/edits/track_edits.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/chain_params.h"
 #include "model/fx/effects_owner.h"
 #include "model/fx/song_stutter.h"
@@ -232,6 +233,7 @@
 #include "plugin/types/param.h"
 #include "plugin/types/param_kind.h"
 #include "plugin/types/param_mapping.h"
+#include "project/capture_stores.h"
 #include "project/clip_address.h"
 #include "project/edit_guard.h"
 #include "project/fx_chain.h"
@@ -575,7 +577,7 @@ void laneAgreementTarget(Song* song) {
 		if (!address) {
 			return;
 		}
-		deluge::project::DocAutoParam* resolved = song->project.resolveParam(*address);
+		deluge::project::DocAutoParam* resolved = song->project.resolve_param(*address, deluge::edits::recorder());
 		if (resolved == nullptr) {
 			return;
 		}
@@ -1435,7 +1437,8 @@ void scriptEditUndoRedo(const char* label, Song* song, ModelStackWithAutoParam* 
 	if (!addr) {
 		return;
 	}
-	check(song->project.resolveParam(*addr) == msap->doc(), "resolveParam(addr) == doc() (addressed path is live)");
+	check(song->project.resolve_param(*addr, deluge::edits::recorder()) == msap->doc(),
+	      "resolve_param(addr, deluge::edits::recorder()) == doc() (addressed path is live)");
 
 	Snapshot pre = snapshotOf(msap);
 	int32_t newValue = deluge::players::shownValue(*msap) + 12345678; // guaranteed != current
@@ -11301,7 +11304,8 @@ void buildFromModelTarget(Song* song) {
 		check(same_picture(mains_picture(copied, false), mains_picture(clip->paramManager, false)),
 		      "copy-lanes: the copy's manager has the source's values");
 		copied.destructAndForgetParamCollections();
-		song->project.backed_params.remove(spare.owner, spare.clip_id);
+		song->project.backed_params.remove(spare.owner, spare.clip_id,
+		                                   deluge::edits::sink<deluge::project::BackedParamRecords>(song->project));
 		std::fprintf(io.out, "# target copy-lanes\n");
 		break;
 	}
@@ -12128,7 +12132,7 @@ int edit_undo_redo_main(int argc, char** argv, Io driverIo) {
 					continue;
 				}
 				std::optional<deluge::project::ParamAddress> pa = deluge::edits::addressFor(*pmsap);
-				if (pa.has_value() && song->project.resolveParam(*pa) != nullptr) {
+				if (pa.has_value() && song->project.resolve_param(*pa, deluge::edits::recorder()) != nullptr) {
 					chosenPid = pid;
 				}
 			}

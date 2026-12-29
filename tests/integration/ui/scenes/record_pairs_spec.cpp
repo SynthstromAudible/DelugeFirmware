@@ -15,10 +15,13 @@
 #include "model/consequence/consequence.h"
 #include "model/consequence/consequence_edit.h"
 #include "model/edits/edit.h"
+#include "model/edits/edit_cable.h"
 #include "model/edits/instance_edits.h"
 #include "model/edits/kit_row_edits.h"
 #include "model/edits/record_pairs.h"
+#include "model/edits/recording.h"
 #include "model/edits/reversible_edit.h"
+#include "model/edits/write_recorder.h"
 #include "model/fx/effects_owner.h"
 #include "model/instrument/cv_instrument.h"
 #include "model/instrument/kit.h"
@@ -35,8 +38,10 @@
 #include "processing/audio_output.h"
 #include "processing/sound/sound_drum.h"
 #include "processing/sound/sound_instrument.h"
+#include "project/backed_params.h"
 #include "project/baselines.h"
 #include "project/capture_stores.h"
+#include "project/captured_versions.h"
 #include "project/controller_mapping.h"
 #include "project/cv_mode.h"
 #include "project/fx_chain.h"
@@ -49,9 +54,9 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
-#include "project/version_capture.h"
 #include "storage/storage_manager.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -67,6 +72,9 @@
 #include "cppspec.hpp"
 #include "support/matchers/value_matchers.h"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.patch;
+import deluge.project.transaction;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -84,7 +92,9 @@ public:
 	explicit Rename(std::vector<std::pair<uint32_t, std::string>> names) : names_{std::move(names)} {}
 	std::expected<deluge::edits::Inverse, Error> apply(deluge::edits::Context& ctx) override {
 		for (const auto& [id, name] : names_) {
-			ctx.model.output_structure.write(id)->identity.write().name = name;
+			ctx.model.output_structure.write(id, deluge::edits::sink<deluge::project::OutputRecords>(ctx.model))
+			    ->identity.write()
+			    .name = name;
 		}
 		return deluge::edits::Inverse{};
 	}
@@ -108,6 +118,32 @@ public:
 
 private:
 	std::function<void(deluge::edits::Context&)> write_;
+};
+
+/// @brief Renames an output, as a plain edit: an edit an apply applies inside its own.
+class RenameEdit final : public deluge::edits::Edit {
+public:
+	RenameEdit(uint32_t id, std::string name) : id_{id}, name_{std::move(name)} {}
+	Error apply(deluge::edits::Context& ctx) override {
+		ctx.model.output_structure.write(id_, deluge::edits::sink<deluge::project::OutputRecords>(ctx.model))
+		    ->identity.write()
+		    .name = name_;
+		return Error::NONE;
+	}
+
+private:
+	uint32_t id_;
+	std::string name_;
+};
+
+/// @brief Keeps the transaction its apply runs in.
+class SeeTransaction final : public deluge::edits::Edit {
+public:
+	Error apply(deluge::edits::Context& ctx) override {
+		seen = ctx.transaction;
+		return Error::NONE;
+	}
+	deluge::project::Transaction* seen = nullptr;
 };
 
 /// @brief Changes nothing, its inverse another: a record of the step between two renames.
@@ -158,7 +194,9 @@ std::string name_of(Song& song, uint32_t id) {
 /// @brief Sets @p id's name under @p kind, as no step records it.
 void name_under(Song& song, LaneWrite kind, uint32_t id, const std::string& name) {
 	const LaneWriteScope scope{kind};
-	song.project.output_structure.write(id)->identity.write().name = name;
+	song.project.output_structure.write(id, deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+	    ->identity.write()
+	    .name = name;
 }
 
 /// @brief Applies @p edit in a step of its own; the step it opened, in @p step.
@@ -178,6 +216,32 @@ Error in_step(Song& song, deluge::edits::ReversibleEdit& edit, Action* step) {
 int records_in(const Action* step) {
 	int n = 0;
 	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		++n;
+	}
+	return n;
+}
+
+/// @return The keys of store @p S the record pairs of @p step hold.
+template <class S>
+std::vector<typename S::Key> keys_in(const Action* step) {
+	std::vector<typename S::Key> keys;
+	for (const Consequence* c = step != nullptr ? step->firstConsequence : nullptr; c != nullptr; c = c->next) {
+		if (c->type != Consequence::CONSEQUENCE_EDIT) {
+			continue;
+		}
+		const auto* pairs =
+		    dynamic_cast<const deluge::edits::RecordPairs*>(static_cast<const ConsequenceEdit*>(c)->inverse());
+		for (const auto& pair : pairs != nullptr ? pairs->pairs().of<S>() : deluge::project::PairsOf<S>{}) {
+			keys.push_back(pair.key);
+		}
+	}
+	return keys;
+}
+
+/// @return How many steps the history holds to undo.
+int steps_held() {
+	int n = 0;
+	for (const Action* a = actionLogger.firstAction[BEFORE]; a != nullptr; a = a->nextAction) {
 		++n;
 	}
 	return n;
@@ -278,7 +342,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
 		{
 			const LaneWriteScope scope{LaneWrite::Runtime};
-			f.song->project.output_structure.write(id)->arrangement.write().muted_in_arrangement = true;
+			f.song->project.output_structure.write(id, deluge::edits::sink<deluge::project::OutputRecords>(f.song->project))->arrangement.write().muted_in_arrangement = true;
 		}
 		expect(undo()).to_equal(true);
 		const deluge::project::DocOutput& now = *f.song->project.output_structure.find(id);
@@ -329,6 +393,49 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(records_in(step)).to_equal(3);
 		expect(undo()).to_equal(true);
 		expect(name_of(*f.song, id)).to_equal(was);
+	});
+
+	it("notes a nested edit's writes into the outer step", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const uint32_t id = *f.instrument->id();
+		Run outer{[&](deluge::edits::Context& ctx) {
+			RenameEdit rename{id, "nested"};
+			(void)deluge::edits::apply(ctx, rename);
+		}};
+		expect(in_new_step(*f.song, outer)).to_equal(Error::NONE);
+		expect(steps_held()).to_equal(1);
+		expect(keys_in<deluge::project::OutputRecords>(actionLogger.firstAction[BEFORE]))
+		    .to_equal(std::vector<uint32_t>{id});
+	});
+
+	it("notes a structure write's param managers past the edit's shield", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const ViewUp view;
+		actionLogger.deleteAllLogs();
+		const deluge::project::ParamAddress owner{.owner = deluge::project::OwnerId::instrument(*f.instrument->id()),
+		                                          .clip_id = f.clip->id()};
+		Run outer{[&](deluge::edits::Context& ctx) {
+			const deluge::edits::ParamStoresShield sets{ctx.model};
+			(void)deluge::edits::cableDepthLaneForEdit(
+			    ctx.song, owner, PatchSource::Random,
+			    deluge::instruments::classic::patch::CableTarget::param(
+			        static_cast<uint8_t>(params::LOCAL_LPF_FREQ)));
+		}};
+		expect(in_new_step(*f.song, outer)).to_equal(Error::NONE);
+		const auto managers = keys_in<deluge::project::BackedParamRecords>(actionLogger.firstAction[BEFORE]);
+		expect(std::ranges::count(managers, deluge::project::BackedParamKey{owner.owner, owner.clip_id}))
+		    .to_equal(std::ptrdiff_t{1});
+	});
+
+	it("opens a transaction for the apply's life", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		SeeTransaction see;
+		deluge::edits::Context ctx{*f.song, f.song->project};
+		expect(deluge::edits::apply(ctx, see)).to_equal(Error::NONE);
+		expect(see.seen).not_().to_be_null();
+		expect(deluge::edits::recording_open()).to_be_false();
 	});
 
 	it("an edit with no step holds nothing", _ {
@@ -411,13 +518,14 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE); // the step holds the output's record
 		{
 			// As the view's edit writes, with no step of its own: its record folds into the newest step
-			deluge::project::VersionCapture frame{f.song->project};
+			deluge::project::Transaction transaction{f.song->project};
+			const deluge::edits::RecordInto recording{transaction};
 			{
 				const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Edit};
 				deluge::model::setChainView(*owner, deluge::effects::ModFxParam::Feedback,
 				                            deluge::effects::FilterType::Hpf);
 			}
-			deluge::edits::fold_into_newest(*f.song, frame.take());
+			deluge::edits::fold_into_newest(*f.song, transaction.take());
 		}
 		const deluge::project::FxChain* live = owner->view->bound();
 		expect(live).not_().to_be_null();
@@ -446,7 +554,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		SoundDrum* drum = spec::add_drum<SoundDrum>(f);
 		actionLogger.deleteAllLogs();
 		const std::string was = drum->name();
-		Run run{[&](deluge::edits::Context& ctx) { ctx.model.drum_structure.write(*drum->id())->identity.write().name = "KICK"; }};
+		Run run{[&](deluge::edits::Context& ctx) { ctx.model.drum_structure.write(*drum->id(), deluge::edits::sink<deluge::project::DrumRecords>(ctx.model))->identity.write().name = "KICK"; }};
 		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
 		expect(undo()).to_equal(true);
 		expect(drum->name()).to_equal(was);
@@ -461,11 +569,11 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		actionLogger.deleteAllLogs();
 		const uint32_t id = *drum->id();
 		const auto slot_was = f.song->project.drum_structure.find(id)->instrument.version();
-		Run run{[&](deluge::edits::Context& ctx) { ctx.model.drum_structure.write(id)->instrument.write()->tick_magnitude += 1; }};
+		Run run{[&](deluge::edits::Context& ctx) { ctx.model.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(ctx.model))->instrument.write()->tick_magnitude += 1; }};
 		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
 		{
 			const LaneWriteScope scope{LaneWrite::Runtime};
-			f.song->project.drum_structure.write(id)->controls.write().push_back(deluge::project::ControllerMapping{});
+			f.song->project.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(f.song->project))->controls.write().push_back(deluge::project::ControllerMapping{});
 		}
 		const std::size_t controls = f.song->project.drum_structure.find(id)->controls->size();
 		expect(undo()).to_equal(true);
@@ -478,7 +586,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		constexpr uint32_t kNoDrum = 4242; // a record no kit's drum and no kept drum is there for
 		const auto named = [&](const char* name) {
 			const LaneWriteScope scope{LaneWrite::Fresh};
-			f.song->project.drum_structure.write(kNoDrum)->identity.write().name = name;
+			f.song->project.drum_structure.write(kNoDrum, deluge::edits::sink<deluge::project::DrumRecords>(f.song->project))->identity.write().name = name;
 			return f.song->project.drum_structure.version(kNoDrum);
 		};
 		const auto before = named("A");
@@ -495,7 +603,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
 		const uint8_t was = f.song->project.master_effects.get()->filter_type;
-		Run run{[&](deluge::edits::Context& ctx) { ctx.model.master_effects.write()->filter_type = static_cast<uint8_t>(was + 1); }};
+		Run run{[&](deluge::edits::Context& ctx) { ctx.model.master_effects.write(deluge::edits::sink<deluge::project::MasterChainRecord>(ctx.model))->filter_type = static_cast<uint8_t>(was + 1); }};
 		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
 		expect(undo()).to_equal(true);
 		expect(f.song->project.master_effects.get()->filter_type).to_equal(was);
@@ -506,7 +614,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		const ViewUp view;
 		actionLogger.deleteAllLogs();
 		const std::size_t was = f.song->project.mappings.entries().size();
-		Run run{[&](deluge::edits::Context& ctx) { (void)ctx.model.mappings.learn(deluge::project::Mapping{}); }};
+		Run run{[&](deluge::edits::Context& ctx) { (void)ctx.model.mappings.learn(deluge::project::Mapping{}, deluge::edits::sink<deluge::project::MappingRecords>(ctx.model)); }};
 		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
 		expect(f.song->project.mappings.entries().size()).to_equal(was + 1);
 		expect(undo()).to_equal(true);
@@ -589,12 +697,12 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		{
 			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
 			(void)f.song->project.mappings.learn(deluge::project::Mapping{
-			    .source = deluge::project::MidiCommand{.channel_or_zone = 0, .note_or_cc = 21}, .target = volume});
+			    .source = deluge::project::MidiCommand{.channel_or_zone = 0, .note_or_cc = 21}, .target = volume}, deluge::edits::sink<deluge::project::MappingRecords>(f.song->project));
 			deluge::markMappingIndexStale();
 		}
 		refresh();
 		expect(deluge::midi::mappingIndex().anyKnob(din, 0, 21)).to_be_true("the knob before the step");
-		Run run{[&](deluge::edits::Context& ctx) { (void)ctx.model.mappings.unlearn(volume); }};
+		Run run{[&](deluge::edits::Context& ctx) { (void)ctx.model.mappings.unlearn(volume, deluge::edits::sink<deluge::project::MappingRecords>(ctx.model)); }};
 		expect(in_new_step(*f.song, run)).to_equal(Error::NONE);
 		deluge::markMappingIndexStale(); // as the unlearn's own writer marks it
 		refresh();
@@ -725,7 +833,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		{
 			const LaneWriteScope scope{LaneWrite::Load};
 			f.song->project.baselines.by_owner.restore(owner,
-			                                           project::Shared<project::DocBaselines>::make(project::DocBaselines{}));
+			                                           project::Shared<project::DocBaselines>::make(project::DocBaselines{}), deluge::edits::sink<deluge::project::BaselineRecords>(f.song->project));
 		}
 		deluge::edits::Context ctx{*f.song, f.song->project};
 		expect(pairs.refusal(ctx)).to_equal(Error::NONE);
@@ -749,14 +857,14 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 			for (uint16_t id = 1; id <= 8; ++id) {
 				table.params[deluge::plugin::ParamId{id}] = id;
 			}
-			f.song->project.baselines.by_owner.restore(owner, project::Shared<project::DocBaselines>::make(table));
+			f.song->project.baselines.by_owner.restore(owner, project::Shared<project::DocBaselines>::make(table), deluge::edits::sink<deluge::project::BaselineRecords>(f.song->project));
 		}
 		Touch touch;
 		Action* step = nullptr;
 		expect(in_new_step(*f.song, touch, &step)).to_equal(Error::NONE);
 		const std::size_t held = actionLogger.undo_memory_bytes();
 		Run turn{[&](deluge::edits::Context& ctx) {
-			ctx.model.baselines.by_owner.write(owner)->params[deluge::plugin::ParamId{1}] = 100;
+			ctx.model.baselines.by_owner.write(owner, deluge::edits::sink<deluge::project::BaselineRecords>(ctx.model))->params[deluge::plugin::ParamId{1}] = 100;
 		}};
 		expect(in_step(*f.song, turn, step)).to_equal(Error::NONE);
 		const std::size_t grown = actionLogger.undo_memory_bytes() - held;
@@ -775,7 +883,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		expect(in_new_step(*f.song, rename)).to_equal(Error::NONE);
 		{
 			const LaneWriteScope scope{LaneWrite::Runtime}; // copies the record, the instrument part still shared
-			f.song->project.output_structure.write(id)->arrangement.write().muted_in_arrangement = true;
+			f.song->project.output_structure.write(id, deluge::edits::sink<deluge::project::OutputRecords>(f.song->project))->arrangement.write().muted_in_arrangement = true;
 		}
 		expect(f.song->project.output_structure.held(id)).to_equal(false);
 		expect(f.song->project.slot_held({.kind = deluge::project::SlotAddress::Kind::OUTPUT, .id = id}))
@@ -796,7 +904,7 @@ describe record_pairs("a step's owner records as pairs of versions", ${
 		const std::size_t held = actionLogger.undo_memory_bytes();
 		Run erase{[&](deluge::edits::Context& ctx) {
 			deluge::model::RecordOperation operation{ctx.song}; // the list follows at its end
-			ctx.model.topology.remove_track(id);
+			ctx.model.topology.remove_track(id, deluge::edits::sink<deluge::project::TrackRecords>(ctx.model), deluge::edits::sink<deluge::project::TrackOrderRecord>(ctx.model));
 		}};
 		expect(in_step(*f.song, erase, step)).to_equal(Error::NONE);
 		expect(f.song->live.parked.find(id)).to_equal(static_cast<Output*>(extra));

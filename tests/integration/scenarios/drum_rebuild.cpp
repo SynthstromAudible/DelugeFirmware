@@ -16,6 +16,7 @@
  */
 
 #include "scenarios/drum_rebuild.h"
+#include "model/edits/write_recorder.h"
 
 #include "base/error.h"
 #include "definitions_cxx.hpp"
@@ -31,6 +32,7 @@
 #include "model/song/song.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/sound/sound_drum.h"
+#include "project/capture_stores.h"
 #include "project/doc_drum.h"
 #include "project/topology/ids.h"
 #include "util/synth_noise.h"
@@ -86,7 +88,9 @@ bool rebuild(::Song& song, Kit& kit, Drum* old) {
 	}
 	// What its arp generated as it played reaches its record, as a removal takes it
 	if (song.project.drum_structure.find(id)->arp) {
-		song.project.drum_structure.write(id)->arp.write()->generated = bridge::generatedOf(old->arpSettings);
+		song.project.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(song.project))
+		    ->arp.write()
+		    ->generated = bridge::generatedOf(old->arpSettings);
 	}
 	const project::DocDrum record = *song.project.drum_structure.find(id);
 	const auto mappings = song.project.mappings;
@@ -103,7 +107,7 @@ bool rebuild(::Song& song, Kit& kit, Drum* old) {
 		old->~Drum();
 		delugeDealloc(memory);
 	}
-	*song.project.drum_structure.write(id) = record;
+	*song.project.drum_structure.write(id, deluge::edits::sink<deluge::project::DrumRecords>(song.project)) = record;
 	song.project.mappings = mappings;
 
 	const std::expected<Drum*, Error> built = model::build_drum(song, kit, project::KitRowId{id});

@@ -13,6 +13,7 @@
 #include "modulation/action/action_type.h"
 #include "plugin/types/param.h"
 #include "project/baselines.h"
+#include "project/capture_stores.h"
 #include "project/doc_output.h"
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
@@ -60,7 +61,9 @@ Loaded open(const std::vector<std::string>& clips) {
 void link(Song& song, const Output& output, bool on = true) {
 	{
 		const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh}; // the spec's seed
-		song.project.output_structure.write(*output.id())->track_link = on;
+		song.project.output_structure
+		    .write(*output.id(), deluge::edits::sink<deluge::project::OutputRecords>(song.project))
+		    ->track_link = on;
 	}
 }
 
@@ -78,7 +81,7 @@ bool turn(const project::ParamAddress& address, int32_t value) {
 
 /// The value @p address holds: its clip value over its owner's baseline, unclamped.
 std::optional<int64_t> held(Song& song, const project::ParamAddress& address) {
-	const project::DocAutoParam* lane = song.project.resolveParam(address);
+	const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder());
 	return lane != nullptr ? std::optional{project::clip_value(project::baseline_for(song.project, address), *lane)}
 	                       : std::nullopt;
 }
@@ -86,7 +89,7 @@ std::optional<int64_t> held(Song& song, const project::ParamAddress& address) {
 /// @p address's lane as offsets: its clip offset, then each node's.
 std::vector<int64_t> offsets_of(Song& song, const project::ParamAddress& address) {
 	std::vector<int64_t> out;
-	if (const project::DocAutoParam* lane = song.project.resolveParam(address)) {
+	if (const project::DocAutoParam* lane = song.project.resolve_param(address, deluge::edits::recorder())) {
 		out.push_back(lane->clip_offset);
 		for (const project::RelativeParamNode& node : lane->nodes()) {
 			out.push_back(node.offset());
@@ -206,7 +209,7 @@ describe upstream_5425_track_link("#5425's linked edits and their undo", ${
 		expect(turn(kept, kMax)).to_be_true();
 		end_step();
 		// The saved clip sits near the minimum: its value becomes the baseline
-		project::DocAutoParam* lane = song.project.resolveParam(saved);
+		project::DocAutoParam* lane = song.project.resolve_param(saved, deluge::edits::recorder());
 		expect(lane).not_().to_be_null();
 		if (lane == nullptr) {
 			return;
