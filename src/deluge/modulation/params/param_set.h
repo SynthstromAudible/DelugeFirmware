@@ -27,6 +27,7 @@
 #include <array>
 
 class Sound;
+class SoundInstrument;
 class ParamManagerForTimeline;
 class TimelineCounter;
 class ModelStackWithParamCollection;
@@ -38,6 +39,10 @@ class ModelStackWithThreeMainThings;
 
 class ParamSet : public ParamCollection {
 protected:
+	// Playback's processCurrentPos(), announcing paramAtEveryNode's value at each node it reaches, a ramp's end too,
+	// which it's already at, as a switch's value must be
+	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
+	                       bool didPingpong, bool mayInterpolate, int32_t paramAtEveryNode);
 	/// Number of parameters in the params array
 	int32_t numParams_;
 
@@ -84,7 +89,9 @@ public:
 	void bindAutomationValues() const;
 	int32_t getValueAtPos(int32_t p, uint32_t pos, TimelineCounter* playPositionCounter);
 	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
-	                       bool didPingpong, bool mayInterpolate) final;
+	                       bool didPingpong, bool mayInterpolate) override {
+		processCurrentPos(modelStack, ticksSkipped, reversed, didPingpong, mayInterpolate, -1);
+	}
 	void writeParamAsAttribute(Serializer& writer, char const* name, int32_t p, bool writeAutomation,
 	                           bool onlyIfContainsSomething = false, int32_t* valuesForOverride = nullptr);
 	void readParam(Deserializer& reader, ParamCollectionSummary* summary, int32_t p, int32_t readAutomationUpToPos);
@@ -94,7 +101,7 @@ public:
 	void tickSamples(int32_t numSamples, ModelStackWithParamCollection* modelStack) final;
 	void tickTicks(int32_t numTicks, ModelStackWithParamCollection* modelStack) final;
 	void setPlayPos(uint32_t pos, ModelStackWithParamCollection* modelStack, bool reversed) final;
-	void playbackHasEnded(ModelStackWithParamCollection* modelStack) final;
+	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override;
 	void grabValuesFromPos(uint32_t pos, ModelStackWithParamCollection* modelStack) final;
 	void generateRepeats(ModelStackWithParamCollection* modelStack, uint32_t oldLength, uint32_t newLength,
 	                     bool shouldPingpong) final;
@@ -263,8 +270,15 @@ public:
 	}
 	void adoptSeparateStorage(void* storage) override;
 	deluge::modulation::params::Kind getParamKind() override { return deluge::modulation::params::Kind::SEQUENCER; }
+	void processCurrentPos(ModelStackWithParamCollection* modelStack, int32_t ticksSkipped, bool reversed,
+	                       bool didPingpong, bool mayInterpolate) override;
+	void notifyParamValueModified(ModelStackWithAutoParam const* modelStack, int32_t oldValue, int32_t newValue,
+	                              bool automationChanged, bool automatedBefore, bool automatedNow) override;
+	void playbackHasEnded(ModelStackWithParamCollection* modelStack) override;
 
 private:
+	// The synth whose latch parameter this is, or nullptr: a kit's and its drums' collections have it unused
+	static SoundInstrument* latchsSynth(ModelStackWithThreeMainThings const* modelStack);
 	static constexpr uint32_t alignUp(uint32_t size, uint32_t alignment) {
 		return (size + alignment - 1) & ~(alignment - 1);
 	}

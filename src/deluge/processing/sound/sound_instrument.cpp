@@ -91,6 +91,7 @@ Error SoundInstrument::readFromFile(Deserializer& reader, Song* song, Clip* clip
 
 void SoundInstrument::cutAllSound() {
 	sustainPedalDown = false;
+	latchAutomationOn = false;
 	heldBackNoteOffs_.clear();
 	Sound::killAllVoices();
 }
@@ -129,15 +130,32 @@ void SoundInstrument::ccReceivedFromInputMIDIChannel(int32_t cc, int32_t value,
 		heldBackNoteOffs_.clear();
 	}
 
-	if (!modelStack || !modelStack->song) {
-		return;
+	if (!modelStack || !modelStack->song || latchAutomationOn) {
+		return; // The latch's automation still holds the notes on
 	}
 
 	ParamManager* paramManager = getParamManager(modelStack->song);
 	if (!paramManager) {
 		return;
 	}
-	auto* soundStack = modelStack->addOtherTwoThingsButNoNoteRow(this, paramManager)->addSoundFlags();
+	releaseSustainedVoices(modelStack->addOtherTwoThingsButNoNoteRow(this, paramManager));
+}
+
+void SoundInstrument::setLatchAutomationOn(bool on, ModelStackWithThreeMainThings const* modelStack) {
+	if (latchAutomationOn == on) {
+		return;
+	}
+	latchAutomationOn = on;
+	if (!sustaining()) {
+		releaseSustainedVoices(modelStack);
+	}
+}
+
+void SoundInstrument::releaseSustainedVoices(ModelStackWithThreeMainThings const* modelStack) {
+	// Sound flags go where a deeper stack keeps its parameter: they're added to a copy
+	char modelStackMemory[MODEL_STACK_MAX_SIZE];
+	copyModelStack(modelStackMemory, modelStack, sizeof(ModelStackWithThreeMainThings));
+	auto* soundStack = reinterpret_cast<ModelStackWithThreeMainThings*>(modelStackMemory)->addSoundFlags();
 	for (const auto& voice : voices()) {
 		if (voice->sustainDeferredNoteOff) {
 			voice->noteOff(soundStack); // Normal envelope release, not a forced voice kill
@@ -164,7 +182,8 @@ void SoundInstrument::recordLatch(ModelStackWithTimelineCounter* modelStack, boo
 }
 
 bool SoundInstrument::holdBackRecordedNoteOff(int32_t note, int32_t velocity) {
-	// Only MIDI > Latch > Mode's Hold Note Off has the sustain hold recorded notes on. Record Automation doesn't yet.
+	// Only MIDI > Latch > Mode's Hold Note Off has the sustain hold recorded notes on. Record Automation records the
+	// pedal as the latch parameter's automation instead, which holds the notes on as it plays (setLatchAutomationOn()).
 	if (!sustainPedalDown || midiEngine.midiLatchMode != MIDILatchMode::HOLD_NOTE_OFF) {
 		return false;
 	}

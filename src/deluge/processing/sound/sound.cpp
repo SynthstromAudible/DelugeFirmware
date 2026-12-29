@@ -1835,7 +1835,7 @@ void Sound::noteOnPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t 
 	// A note the sustain pedal is holding past its note-off ends as it's played again, as it would have ended without
 	// the pedal, so a row's notes sequenced apart, or its audition pad pressed over them, don't stack voices of one
 	// note
-	if (sustainPedalDown) [[unlikely]] {
+	if (sustaining()) [[unlikely]] {
 		for (const ActiveVoice& voice : voices_) {
 			if (voice->sustainDeferredNoteOff && voice->noteCodeAfterArpeggiation == noteCodePostArp) {
 				voice->noteOff(modelStack); // Its release, as the pedal's release would give it
@@ -2122,7 +2122,7 @@ void Sound::noteOffPostArpeggiator(ModelStackWithSoundFlags* modelStack, int32_t
 
 			// MIDI sustain applies only to internal synth voices. ALL_NOTES_OFF (transport stop / panic)
 			// must still release voices, even while the pedal is held.
-			if (!isDrum() && sustainPedalDown && noteCode != ALL_NOTES_OFF) {
+			if (!isDrum() && sustaining() && noteCode != ALL_NOTES_OFF) {
 				voice->sustainDeferredNoteOff = true;
 				continue;
 			}
