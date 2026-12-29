@@ -20,6 +20,7 @@ add_executable(InstrumentTests
   sound_render_tests.cpp
   voice_note_off_tests.cpp
   warper_controls_tests.cpp
+  warble_load_tests.cpp
   odd_meter_grid_tests.cpp)
 target_compile_options(InstrumentTests PRIVATE -ffunction-sections -fdata-sections)
 target_link_libraries(InstrumentTests PRIVATE FirmwareHost)

@@ -76,6 +76,10 @@ struct ParamLPF {
  * Drum - one of the many items in a Kit, normally associated with a row of notes.
  */
 
+/// The version a warble LFO saves with (warbleVersion). One read with less, or none, was saved before the warble got
+/// stronger.
+constexpr int32_t kWarbleVersion = 2;
+
 /// The default volume every Sound gets from Sound::initParams(), as a user value (0-50).
 constexpr int32_t kDefaultSoundVolumeUserValue = 40;
 /// The depth of the VELOCITY -> LOCAL_VOLUME patch cable that Sound::setupAsSample() installs, as a user value.
@@ -433,6 +437,10 @@ private:
 	Error readTagFromFileOrError(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                             int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
 
+	/// Sets or clears the LFO's bit of legacyWarbles, from its type and the warbleVersion read for it
+	void markLegacyWarble(LFO_ID lfoId, int32_t warbleVersion);
+	/// The warbleVersion attribute, if the LFO is a warble
+	void writeWarbleVersion(Serializer& writer, LFO_ID lfoId);
 	void writeSourceToFile(Serializer& writer, int32_t s, char const* tagName);
 	Error readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerForTimeline* paramManager,
 	                         int32_t readAutomationUpToPos);
@@ -492,6 +500,9 @@ public:
 	VoiceSaturation voiceSaturation = VoiceSaturation::OFF;
 	// Transient CC64 controller state; intentionally not an automatable parameter.
 	bool sustainPedalDown{false};
+
+	/// Bit 1 << LFO_ID is set while that LFO is a warble read from an old file and not yet converted
+	uint8_t legacyWarbles{0};
 
 private:
 	/// @brief the list of active voices for this sound
