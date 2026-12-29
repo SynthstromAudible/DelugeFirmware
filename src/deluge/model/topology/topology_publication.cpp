@@ -16,6 +16,7 @@
  */
 
 #include "model/topology/topology_publication.h"
+#include "model/song/settings_publication.h"
 
 #include "libdeluge/system.h"
 #include "memory/heaps.h"
@@ -289,17 +290,20 @@ void promote_incoming_topology(const ::Song& song) noexcept {
 void retire_swapped_out_publications() {
 	retire_swapped_out();
 	retire_swapped_out_tracks();
+	retire_swapped_out_settings();
 }
 
 void promote_incoming(const ::Song& song) noexcept {
 	promote_incoming_topology(song);
 	promote_incoming_tracks(song);
+	promote_incoming_settings(song);
 }
 
 void discard_incoming() noexcept {
 	try {
 		discard_incoming_topology();
 		discard_incoming_tracks();
+		discard_incoming_settings();
 	} catch (...) {
 		// No room on the retire list: what is left stays, and the next stage retires it
 	}

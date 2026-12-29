@@ -64,5 +64,6 @@ model/project_bridge/row_access.cpp
 playback/tap_tempo.cpp
 hid/encoder_input.cpp
 model/note/row_publication.cpp
+model/song/settings_publication.cpp
 # The stream bench's driver: it loads and times songs from the app loop, and no render root reaches it.
 bench/stream_bench.cpp

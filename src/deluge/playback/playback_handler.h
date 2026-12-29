@@ -370,6 +370,9 @@ public:
 	[[nodiscard]] const deluge::playback::ClockTiming& clock() const { return clock_; }
 	/// @brief [interaction] The clock plays @p song's settings as set, nothing playing on its own: a song made current.
 	void adopt_clock(const Song& song);
+	/// @brief [audio] [interaction] The clock plays @p clock: a song swap's, which writes no model (the swap's
+	///        interaction side publishes the match, publish_match()).
+	void adopt_clock(const deluge::playback::ClockTiming& clock);
 	/// The clock's match, published on the current song's model for what shows.
 	void publish_match();
 	/// @brief [interaction] The clock follows the current song's settings where they differ from what it follows:

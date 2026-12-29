@@ -109,6 +109,15 @@ void note_row_read() {
 	note_site(row_read_sites());
 }
 
+UnscopedWrites& settings_read_sites() {
+	static UnscopedWrites reads;
+	return reads;
+}
+
+void note_settings_read() {
+	note_site(settings_read_sites());
+}
+
 /// Prints each of @p writes' sites, one line each, under @p tag.
 void print_sites(const UnscopedWrites& writes, const char* tag) {
 	for (const auto& site : writes.sites) {
@@ -169,6 +178,10 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	const uint32_t render_row_reads = deluge::render_row_read_faults();
 	row_read_sites().sites.clear();
 	deluge::set_row_read_hook(note_row_read);
+	// Nor the song's settings: only as the song published them (model/song/settings_publication.h)
+	const uint32_t render_settings_reads = deluge::render_settings_read_faults();
+	settings_read_sites().sites.clear();
+	deluge::set_settings_read_hook(note_settings_read);
 	std::printf("SCENES-SPEC %s start\n", id);
 	std::fflush(stdout);
 	char program[] = "scenes_spec";
@@ -251,6 +264,13 @@ void deluge_scenario_scenes_spec_on_app_init(void) {
 	std::printf("RENDER-ROW-READ %s n=%u\n", id, static_cast<unsigned>(row_reads));
 	print_sites(row_read_sites(), "RENDER-ROW-READ-SITE");
 	if (row_reads != 0 && g_exit == 0) {
+		g_exit = 1;
+	}
+	deluge::set_settings_read_hook(nullptr);
+	const uint32_t settings_reads = deluge::render_settings_read_faults() - render_settings_reads;
+	std::printf("RENDER-SETTINGS-READ %s n=%u\n", id, static_cast<unsigned>(settings_reads));
+	print_sites(settings_read_sites(), "RENDER-SETTINGS-READ-SITE");
+	if (settings_reads != 0 && g_exit == 0) {
 		g_exit = 1;
 	}
 	// The render plays each clip's rows as published: settled, every clip's table matches its records

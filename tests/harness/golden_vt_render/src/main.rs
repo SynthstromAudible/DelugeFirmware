@@ -267,6 +267,7 @@ unsafe extern "C" {
     fn deluge_render_model_reads() -> u32;
     fn deluge_render_note_row_faults() -> u32;
     fn deluge_render_row_read_faults() -> u32;
+    fn deluge_render_settings_read_faults() -> u32;
     fn deluge_topology_retired_while_named() -> u32;
     fn deluge_render_walks_changed() -> u32;
     fn deluge_track_table_mismatches() -> u32;
@@ -907,6 +908,16 @@ fn hard_exit(mut code: i32) -> ! {
     let render_row_reads = unsafe { deluge_render_row_read_faults() };
     if render_row_reads != 0 {
         println!("RENDER-ROW-READ n={render_row_reads}");
+        if code == 0 {
+            code = 3;
+        }
+    }
+    // Reads the render made of the song's settings record, which it reads only as the song published them
+    // (`model/song/settings_publication.h`): any fails an otherwise passing run (exit 3, as above).
+    // SAFETY: a host C-ABI getter reading a relaxed atomic; safe at any point.
+    let render_settings_reads = unsafe { deluge_render_settings_read_faults() };
+    if render_settings_reads != 0 {
+        println!("RENDER-SETTINGS-READ n={render_settings_reads}");
         if code == 0 {
             code = 3;
         }
