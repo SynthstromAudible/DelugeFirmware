@@ -31,7 +31,6 @@
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/knob_focus.h"
 
 #include "support/song_fixture.h"
@@ -45,6 +44,7 @@
 #include "cppspec.hpp"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace {
 
@@ -84,7 +84,7 @@ describe knob_writes("a gold knob's write by address", ${
 			expect(value_at(*f.song, cable).has_value()).to_be_false();
 			expect(turn(*f.song, cable, 1 << 28)).to_be_true();
 			expect(value_at(*f.song, cable)).to_equal(std::optional<int32_t>{1 << 28});
-			deluge::synth::CableTarget destination;
+			deluge::instruments::classic::patch::CableTarget destination;
 			PatchSource source{};
 			PatchCableSet::dissectParamId(deluge::bridge::cableWordOf(*depth), &destination, &source);
 			PatchCableSet* set = f.clip->paramManager.getPatchCableSetAllowJibberish();

@@ -19,10 +19,10 @@
 
 #include "plugin/types/param.h"
 #include "plugin/types/param_naming.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.patch;
 
 #include "project/param_automation.h"
 
@@ -180,7 +180,7 @@ bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, b
 /// @param mode             The sound's synth mode: only the playing engine's params (and the sound's own), and the
 ///                         cables rooted at them, are written.
 void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatched,
-                          std::span<const deluge::synth::CableRecord> cables,
+                          std::span<const deluge::instruments::classic::patch::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation,
                           const DocParamSet* arp, deluge::instruments::classic::types::SynthMode mode);
 
@@ -191,7 +191,7 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 /// @param cableDepths     The lanes of the cables' depths.
 /// @param out             The serializer to write to.
 /// @param writeAutomation Whether to write the automation nodes.
-void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
+void serializePatchCables(std::span<const deluge::instruments::classic::patch::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation);
 
 /// @brief Write the `<midiParams>` block from the document's MIDI-CC params (what

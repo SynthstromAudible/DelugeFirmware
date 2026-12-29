@@ -33,7 +33,6 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 
 #include "support/song_fixture.h"
@@ -49,6 +48,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using deluge::effects::HpfMode;
 using deluge::effects::LpfMode;
@@ -172,7 +172,8 @@ bool holds_cable(ParamManager& manager, PatchSource source, uint8_t p) {
 	PatchCableSet* cables = manager.getPatchCableSet();
 	for (int32_t c = 0; c < cables->numPatchCables; ++c) {
 		if (cables->patchCables[c].from == source
-		    && cables->patchCables[c].destination.word == deluge::synth::CableTarget::param(p).word) {
+		    && cables->patchCables[c].destination.word
+		           == deluge::instruments::classic::patch::CableTarget::param(p).word) {
 			return true;
 		}
 	}
@@ -212,13 +213,13 @@ describe cable_acceptance_coherence("a sound's cable acceptance, against the run
 		expect(mode(SynthMode::Subtractive)).to_equal(true);
 		set_value(params::LOCAL_OSC_A_VOLUME, 0x12345678);
 		manager.getPatchCableSet()->appendCable({PatchSource::LfoGlobal1,
-		                                         deluge::synth::CableTarget::param(params::LOCAL_OSC_A_VOLUME),
-		                                         deluge::synth::CablePolarity::Bipolar});
+		                                         deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_OSC_A_VOLUME),
+		                                         deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		expect(mode(SynthMode::Dx7)).to_equal(true);
 		set_value(params::LOCAL_DX7_LEVEL, 0x23456789);
 		manager.getPatchCableSet()->appendCable({PatchSource::LfoGlobal2,
-		                                         deluge::synth::CableTarget::param(params::LOCAL_DX7_LEVEL),
-		                                         deluge::synth::CablePolarity::Bipolar});
+		                                         deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_DX7_LEVEL),
+		                                         deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		// Parked: kept, but no cable reaches it
 		expect(deluge::players::shownValue(*patched, params::LOCAL_OSC_A_VOLUME)).to_equal(0x12345678);
 		expect(holds_cable(manager, PatchSource::LfoGlobal1, params::LOCAL_OSC_A_VOLUME)).to_equal(true);

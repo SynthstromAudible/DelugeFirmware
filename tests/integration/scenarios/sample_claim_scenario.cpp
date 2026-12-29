@@ -110,8 +110,6 @@
 #include "storage/multi_range/multi_range.h"
 #include "storage/storage_manager.h"
 #include "storage/wave_table/wave_table.h"
-
-#include "synth/modulation/cable.h"
 #include "synth/voice/sound_config.h"
 #include "ui/scenes/menu/nodes/sound_osc.h"
 #include "unit/dsp/wavetable_band_crc.h"
@@ -144,7 +142,6 @@
 #include "project/device_settings.h"
 #include "project/topology/ids.h"
 #include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "util/misc.h"
 #include <cstdint>
 #include <cstdio>
@@ -154,6 +151,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+import deluge.instruments.classic.patch;
 
 // The GUI headers above reach `third_party/printf/printf.h`, which soft-aliases printf to an implementation this
 // harness has no `putchar_` for -- every line below would become an undefined symbol at link time.
@@ -1297,7 +1296,7 @@ bool openOsc2Claim() {
 
 /// @p target named as a preset file names a knob: the param, then a cable's sources after `<`.
 std::string knobName(const deluge::modulation::KnobTarget& target) {
-	const deluge::synth::CableTarget word = deluge::modulation::knobWord(target);
+	const deluge::instruments::classic::patch::CableTarget word = deluge::modulation::knobWord(target);
 	std::string name = deluge::modulation::params::paramNameForFile(deluge::modulation::params::Kind::UnpatchedSound,
 	                                                                word.param_index());
 	if (!word.is_param()) {

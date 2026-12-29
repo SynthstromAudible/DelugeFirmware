@@ -63,7 +63,6 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_edits.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
@@ -79,6 +78,7 @@
 import std.compat;
 
 import deluge.base.text.number_format;
+import deluge.instruments.classic.patch;
 
 namespace deluge::gui::shell_host::automation {
 
@@ -99,7 +99,7 @@ std::optional<bridge::LaneTarget> lane_as_is(const ParamAddress& address) {
 struct CableToMake {
 	ParamAddress owner;
 	PatchSource source;
-	deluge::synth::CableTarget target;
+	deluge::instruments::classic::patch::CableTarget target;
 	bool added; ///< the sound's cable list lacks it: making it adds it
 };
 
@@ -117,8 +117,9 @@ std::optional<CableToMake> cable_to_make(const ParamAddress& address) {
 	}
 	const instruments::classic::CableRecords cables = edits::cables::records_of(store->cables);
 	out.added = instruments::classic::needs_cable(cables, out.source, out.target);
-	const deluge::synth::CableRecord cable{
-	    out.source, out.target, static_cast<deluge::synth::CablePolarity>(PatchCable::getDefaultPolarity(out.source))};
+	const deluge::instruments::classic::patch::CableRecord cable{
+	    out.source, out.target,
+	    static_cast<deluge::instruments::classic::patch::CablePolarity>(PatchCable::getDefaultPolarity(out.source))};
 	if (out.added && !instruments::classic::begin_add(cables, cable)) {
 		return std::nullopt;
 	}

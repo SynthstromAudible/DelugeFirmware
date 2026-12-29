@@ -29,9 +29,9 @@
 #include "processing/players/set_kind.h"
 #include "project/lane_play.h"
 #include "project/owner_key.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 import std.compat;
+import deluge.instruments.classic.patch;
 
 class ParamManager;
 class Sound;
@@ -113,7 +113,8 @@ public:
 	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
 		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
 	}
-	[[nodiscard]] uint8_t cable_index(PatchSource source, synth::CableTarget target) const override;
+	[[nodiscard]] uint8_t cable_index(PatchSource source,
+	                                  instruments::classic::patch::CableTarget target) const override;
 	[[nodiscard]] const ExpressionParamSet* expression() const override;
 	/// @brief The compiled routing of the cables it plays, held while bound.
 	[[nodiscard]] const modulation::CompiledRouting* routing() const { return routing_; }
@@ -195,7 +196,8 @@ public:
 	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override {
 		return unpatched_.automated(p) || static_cast<uint32_t>(unpatched_.value(p)) != neutral;
 	}
-	[[nodiscard]] uint8_t cable_index(PatchSource /*source*/, synth::CableTarget /*target*/) const override {
+	[[nodiscard]] uint8_t cable_index(PatchSource /*source*/,
+	                                  instruments::classic::patch::CableTarget /*target*/) const override {
 		return 255;
 	}
 	[[nodiscard]] const ExpressionParamSet* expression() const override;

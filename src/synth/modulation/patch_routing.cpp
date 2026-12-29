@@ -18,29 +18,32 @@
 #include "synth/modulation/patch_routing.h"
 
 #include "modulation/params/param.h" // params::FIRST_GLOBAL
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth {
 
 namespace {
-uint32_t source_bit(PatchSource s) {
+uint32_t source_bit(instruments::classic::patch::PatchSource s) {
 	return uint32_t{1} << std::to_underlying(s);
 }
 } // namespace
 
-void compile_routing(std::span<const CableRecord> cables, std::bitset<kMaxCables> usable, RoutingBuild& out) {
+// One pass in the runtime's order, its steps sharing the reordered cable list; the patch-routing scenario checks it
+// against the runtime's own build field by field.
+// NOLINTNEXTLINE(readability-function-cognitive-complexity)
+void compile_routing(std::span<const instruments::classic::patch::CableRecord> cables,
+                     std::bitset<instruments::classic::patch::kMaxCables> usable, RoutingBuild& out) {
 	out = {};
 	const auto n = static_cast<int32_t>(cables.size());
 	out.num_cables = static_cast<uint8_t>(n);
-	std::array<uint8_t, kMaxCables>& at = out.order;
+	std::array<uint8_t, instruments::classic::patch::kMaxCables>& at = out.order;
 	for (int32_t c = 0; c < n; ++c) {
 		at[c] = static_cast<uint8_t>(c);
 	}
-	auto cable = [&](int32_t c) -> const CableRecord& { return cables[at[c]]; };
-	auto index_of = [&](PatchSource s, CableTarget t) {
+	auto cable = [&](int32_t c) -> const instruments::classic::patch::CableRecord& { return cables[at[c]]; };
+	const auto index_of = [&](instruments::classic::patch::PatchSource s, instruments::classic::patch::CableTarget t) {
 		for (int32_t c = 0; c < n; ++c) {
 			if (cable(c).source == s && cable(c).target == t) {
 				return c;
@@ -71,7 +74,7 @@ void compile_routing(std::span<const CableRecord> cables, std::bitset<kMaxCables
 
 	// A depth cable whose modulated cable does not exist is unusable: it swaps with the last usable cable.
 	for (int32_t c = 0; c < num_usable;) {
-		const CableTarget t = cable(c).target;
+		const instruments::classic::patch::CableTarget t = cable(c).target;
 		if (!t.is_param() && index_of(t.bottom_source(), t.modulated()) < 0) {
 			--num_usable;
 			if (num_usable == c) {
@@ -87,7 +90,7 @@ void compile_routing(std::span<const CableRecord> cables, std::bitset<kMaxCables
 	// Group each destination's cables into one run.
 	std::array<int32_t, 2> count{};
 	for (int32_t c = 0; c < num_usable;) {
-		const CableTarget t = cable(c).target;
+		const instruments::classic::patch::CableTarget t = cable(c).target;
 		const int32_t g = t.param_index() < modulation::params::FIRST_GLOBAL ? 0 : 1;
 		RoutedDestination& d = out.destinations[g][count[g]];
 		d.target = t;
@@ -127,7 +130,7 @@ void compile_routing(std::span<const CableRecord> cables, std::bitset<kMaxCables
 		int8_t i = 0;
 		for (size_t k = 0; k < list.size() && list[k].target.word < 0xFFFF'FF00u; ++k) {
 			RoutedDestination& d = list[k];
-			const CableTarget modulated = d.target.modulated();
+			const instruments::classic::patch::CableTarget modulated = d.target.modulated();
 			if (const int32_t c = index_of(d.target.bottom_source(), modulated); c >= 0) {
 				out.cables[c].range_index = i;
 			}

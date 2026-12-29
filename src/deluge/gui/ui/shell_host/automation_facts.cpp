@@ -56,7 +56,6 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/topology/ids.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/controls/knob_math.h"
 #include "ui/scenes/arranger/arranger_scene.h"
@@ -73,6 +72,7 @@ import std.compat;
 
 import deluge.base.text.number_format;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 #include <etl/string.h>
 
 #include "effects/state.h"
@@ -603,8 +603,8 @@ public:
 		}
 		// The cable's source, the one furthest from the param; a range cable (onto another cable's depth) also
 		// names the source of the innermost cable, the one onto the param.
-		std::string name =
-		    sourceToStringShort(synth::CableTarget{static_cast<uint32_t>(runtime->index)}.bottom_source());
+		std::string name = sourceToStringShort(
+		    instruments::classic::patch::CableTarget{static_cast<uint32_t>(runtime->index)}.bottom_source());
 		name += " -> ";
 		std::optional<classic::CableRoute> route = classic::cable_route(address.id);
 		if (route && classic::is_cable_depth(route->destination)) {

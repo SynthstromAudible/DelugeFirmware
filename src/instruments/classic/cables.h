@@ -18,16 +18,15 @@
 #pragma once
 
 #include "plugin/types/param.h"
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 
 import std.compat;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::instruments::classic {
 
 /// @brief What a patch cable carries: the synth's modulation sources.
-using PatchSource = synth::PatchSource;
+using patch::PatchSource;
 
 namespace detail {
 inline constexpr std::array<std::string_view, 16> kSourceNames{
@@ -144,8 +143,8 @@ inline constexpr std::array<uint32_t, 3> kSourceShift{8, 14, 20};
 /// runtime index (@c flat_index).
 /// @param patched A patched param's id (@c is_patched).
 /// @return The cable target.
-[[nodiscard]] constexpr synth::CableTarget cable_target_of(plugin::ParamId patched) {
-	return synth::CableTarget::param(static_cast<uint8_t>(params::flat_index(patched)));
+[[nodiscard]] constexpr patch::CableTarget cable_target_of(plugin::ParamId patched) {
+	return patch::CableTarget::param(static_cast<uint8_t>(params::flat_index(patched)));
 }
 
 /// @brief Whether @p id is a cable's depth.
@@ -194,7 +193,7 @@ inline constexpr std::array<uint32_t, 3> kSourceShift{8, 14, 20};
 
 /// @brief The depth id of the cable the runtime's packed cable word @p word names: the low byte is the destination
 /// param's runtime index (@c flat_param_id gives its id), then one byte per source from the one nearest the param,
-/// 0xFF for none (synth::CableTarget's layout). A source that does not fit the destination (a fourth level, a
+/// 0xFF for none (patch::CableTarget's layout). A source that does not fit the destination (a fourth level, a
 /// destination the depth id cannot carry) is left out.
 /// @param word The packed cable word.
 /// @return The cable's depth id.
@@ -232,7 +231,7 @@ inline constexpr std::array<uint32_t, 3> kSourceShift{8, 14, 20};
 /// @param from        The cable's source.
 /// @param destination The cable's destination descriptor.
 /// @return The cable's depth id.
-[[nodiscard]] constexpr plugin::ParamId cable_depth_of(PatchSource from, synth::CableTarget destination) {
+[[nodiscard]] constexpr plugin::ParamId cable_depth_of(PatchSource from, patch::CableTarget destination) {
 	return cable_depth_of_word(destination.add_source(from).word);
 }
 
@@ -240,7 +239,7 @@ inline constexpr std::array<uint32_t, 3> kSourceShift{8, 14, 20};
 /// by its depth id.
 /// @param word The knob's descriptor word, not the null one.
 /// @return The param's or the cable's depth id.
-[[nodiscard]] constexpr plugin::ParamId knob_param_of(synth::CableTarget word) {
+[[nodiscard]] constexpr plugin::ParamId knob_param_of(patch::CableTarget word) {
 	return word.is_param() ? params::flat_param_id(word.param_index()) : cable_depth_of_word(word.word);
 }
 

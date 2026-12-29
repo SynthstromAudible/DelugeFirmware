@@ -18,7 +18,6 @@
 
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix/matrix_block.h"
-#include "synth/modulation/patch_source.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.noise;
@@ -28,6 +27,7 @@ import deluge.dsp.fixed.filter;
 import deluge.dsp.fixed.wavetable;
 import deluge.synth.voice;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth {
 
@@ -97,7 +97,7 @@ struct NoteSetup {
 	std::array<int32_t, instruments::classic::types::kNumExpressionDimensions>
 	    monophonic_expression{}; ///< The sound's own MPE values
 	/// The sound's global source values, which the initial patching starts the voice's copies from.
-	std::array<int32_t, std::to_underlying(kFirstLocalSource)> global_source_values{};
+	std::array<int32_t, std::to_underlying(instruments::classic::patch::kFirstLocalSource)> global_source_values{};
 	std::array<bool, instruments::classic::types::kNumEnvelopes>
 	    attack_is_zero{}; ///< Per envelope: its attack is at its minimum
 	std::array<bool, instruments::classic::types::kNumModulators>

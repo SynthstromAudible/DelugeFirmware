@@ -74,7 +74,6 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "project/while_recording.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/ports.h"
@@ -82,6 +81,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.patch;
 
 namespace am = deluge::ui::test::automation;
 namespace diff = deluge::ui::test::differential;

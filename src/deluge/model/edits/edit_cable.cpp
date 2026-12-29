@@ -35,9 +35,9 @@
 #include "modulation/patch/patch_cable_set.h"
 #include "processing/players/playing_value.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::edits {
 
@@ -45,19 +45,19 @@ namespace {
 
 /// @return The address of the depth lane of the cable from @p source to @p target on the sound at @p owner.
 project::ParamAddress depth_at(const project::ParamAddress& owner, PatchSource source,
-                               deluge::synth::CableTarget target) {
+                               deluge::instruments::classic::patch::CableTarget target) {
 	return {owner.owner, project::ParamSpace::ENGINE, bridge::cable_depth(source, target), owner.clip_id};
 }
 
 } // namespace
 
 std::optional<CableEdit> cableEditInStep(::Song& song, const project::ParamAddress& owner,
-                                         std::optional<deluge::synth::CableRecord> arriving,
+                                         std::optional<deluge::instruments::classic::patch::CableRecord> arriving,
                                          deluge::base::function_ref<std::optional<CableEdit>()> write) {
 	std::optional<CableEdit> done;
 	(void)in_structure_step(song, [&] {
 		const auto held = cables::records_of(cables::list_at(song, owner));
-		for (const deluge::synth::CableRecord& cable : held.records()) {
+		for (const deluge::instruments::classic::patch::CableRecord& cable : held.records()) {
 			song.project.note_lane_as_is(depth_at(owner, cable.source, cable.target));
 		}
 		if (arriving) {
@@ -70,12 +70,13 @@ std::optional<CableEdit> cableEditInStep(::Song& song, const project::ParamAddre
 }
 
 std::optional<bridge::LaneTarget> cableDepthLaneForEdit(::Song& song, const project::ParamAddress& owner,
-                                                        PatchSource source, deluge::synth::CableTarget target) {
+                                                        PatchSource source,
+                                                        deluge::instruments::classic::patch::CableTarget target) {
 	const std::optional<bridge::SoundCables> sound = bridge::sound_cables_at(song, owner);
 	if (!sound) {
 		return std::nullopt;
 	}
-	(void)cableEditInStep(song, owner, deluge::synth::CableRecord{source, target, {}},
+	(void)cableEditInStep(song, owner, deluge::instruments::classic::patch::CableRecord{source, target, {}},
 	                      [&] { return cables::ensure(song, owner, source, target); });
 	// The depth exists at once: the set takes the list's new cables now (this add, or one earlier in the job), the
 	// compile waits for the publish
@@ -97,7 +98,7 @@ void settleCableDepth(const bridge::LaneTarget& lane) {
 		return;
 	}
 	PatchSource source;
-	deluge::synth::CableTarget target;
+	deluge::instruments::classic::patch::CableTarget target;
 	PatchCableSet::dissectParamId(lane.param_id, &target, &source);
 	const std::optional<size_t> index = cables::index_in(cables::list_at(*lane.song, *owner), source, target);
 	if (!index) {
@@ -109,7 +110,7 @@ void settleCableDepth(const bridge::LaneTarget& lane) {
 	                      [&] { return cables::settle(*lane.song, *owner, *index, holdsSomething, clipActive); });
 }
 
-EditCable EditCable::add(project::ParamAddress owner, deluge::synth::CableRecord cable) {
+EditCable EditCable::add(project::ParamAddress owner, deluge::instruments::classic::patch::CableRecord cable) {
 	return {owner, deluge::instruments::classic::CableDelta::Op::Add, cable, 0};
 }
 
@@ -117,11 +118,13 @@ EditCable EditCable::remove(project::ParamAddress owner, size_t index) {
 	return {owner, deluge::instruments::classic::CableDelta::Op::Remove, {}, index};
 }
 
-EditCable EditCable::setPolarity(project::ParamAddress owner, size_t index, deluge::synth::CablePolarity polarity) {
+EditCable EditCable::setPolarity(project::ParamAddress owner, size_t index,
+                                 deluge::instruments::classic::patch::CablePolarity polarity) {
 	return {owner, deluge::instruments::classic::CableDelta::Op::SetPolarity, {.polarity = polarity}, index};
 }
 
-EditCable EditCable::reroute(project::ParamAddress owner, size_t index, deluge::synth::CableTarget target) {
+EditCable EditCable::reroute(project::ParamAddress owner, size_t index,
+                             deluge::instruments::classic::patch::CableTarget target) {
 	return {owner, deluge::instruments::classic::CableDelta::Op::Reroute, {.target = target}, index};
 }
 
@@ -131,14 +134,15 @@ Error EditCable::apply(Context& ctx) {
 	}
 	using Op = deluge::instruments::classic::CableDelta::Op;
 	// The cable a reroute or an add brings: its depth lane is the edit's to make
-	std::optional<deluge::synth::CableRecord> arriving;
+	std::optional<deluge::instruments::classic::patch::CableRecord> arriving;
 	if (op_ == Op::Add) {
 		arriving = cable_;
 	}
 	else if (op_ == Op::Reroute) {
 		const auto records = cables::records_of(cables::list_at(ctx.song, owner_));
 		if (index_ < records.records().size()) {
-			arriving = deluge::synth::CableRecord{records.records()[index_].source, cable_.target, {}};
+			arriving =
+			    deluge::instruments::classic::patch::CableRecord{records.records()[index_].source, cable_.target, {}};
 		}
 	}
 	const std::optional<CableEdit> edit =

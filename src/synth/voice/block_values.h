@@ -16,11 +16,11 @@
  */
 #pragma once
 
-#include "synth/modulation/patch_source.h"
 import std.compat;
 import deluge.dsp.core;
 import deluge.dsp.fixed.filter;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth {
 
@@ -57,7 +57,7 @@ struct BlockValues {
 
 	/// The sound's global patch-source values, copied into the voice's own before its patching. The sound's patching
 	/// runs first, so they are settled for the block.
-	std::array<int32_t, std::to_underlying(kFirstLocalSource)> global_source_values{};
+	std::array<int32_t, std::to_underlying(instruments::classic::patch::kFirstLocalSource)> global_source_values{};
 
 	/// Note-offs release the voice. When false a note-off is only remembered, and taken once this is true again.
 	bool note_tails_allowed{};

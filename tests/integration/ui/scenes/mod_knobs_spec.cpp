@@ -60,7 +60,6 @@
 #include "project/setting_group.h"
 #include "support/lane_stacks.h"
 #include "support/param_values.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "ui/scenes/bind/ports/view_leds.h"
@@ -165,6 +164,7 @@
 
 import deluge.ui.l10n.id;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using deluge::effects::LpfMode;
 
@@ -1792,7 +1792,7 @@ describe mod_knobs_spec_body("scenes::services::ModKnobs", $ {
 		deluge::ui::scenes::spec::PopupCapture popups;
 		spec::SongFixture synth = spec::make_synth_song();
 		(void)deluge::edits::modKnobModeFor(deluge::project::TrackAddress{*synth.instrument->id()}, 5); // lower knob: LFO1 -> pitch
-		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+		deluge::instruments::classic::patch::CableTarget pitch = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const deluge::project::ParamAddress vibrato{
 		    .owner = deluge::project::OwnerId::instrument(*synth.instrument->id()),
 		    .space = deluge::project::ParamSpace::ENGINE,

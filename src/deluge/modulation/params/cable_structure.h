@@ -16,8 +16,8 @@
  */
 #pragma once
 
-#include "synth/modulation/cable.h"
 import std;
+import deluge.instruments.classic.patch;
 
 namespace deluge::modulation {
 class CompiledRouting;
@@ -25,7 +25,7 @@ class CompiledRouting;
 /// @brief A sound's cables as a snapshot holds them: the compiled routing and the records in its order.
 struct CableStructure {
 	const CompiledRouting* routing{}; ///< null when there is none (no compile yet, or no memory for one)
-	std::span<const synth::CableRecord> records{};
+	std::span<const instruments::classic::patch::CableRecord> records{};
 };
 
 } // namespace deluge::modulation

@@ -38,7 +38,6 @@
 #include "support/menu_context.h"
 #include "support/song_fixture.h"
 #include "support/song_load.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/node.h"
 #include "ui/scenes/menu/nodes/roots.h"
 #include "ui/scenes/menu/nodes/sound_actions.h"
@@ -53,6 +52,7 @@
 #include "cppspec.hpp"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -80,8 +80,9 @@ ParamAddress lpf_of(const OwnerKey& key) {
 ParamAddress resonance_cable(const OwnerKey& key) {
 	return {.owner = key.owner,
 	        .space = deluge::project::ParamSpace::ENGINE,
-	        .id = deluge::bridge::cable_depth(PatchSource::Envelope1,
-	                                          deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)),
+	        .id = deluge::bridge::cable_depth(
+	            PatchSource::Envelope1,
+	            deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE)),
 	        .clip_id = key.clip_id};
 }
 
@@ -111,8 +112,8 @@ std::optional<uint8_t> own_cable(Song& song, const OwnerKey& key) {
 	if (set == nullptr) {
 		return std::nullopt;
 	}
-	const uint32_t word = deluge::bridge::cable_word(PatchSource::Envelope1,
-	                                                 deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE));
+	const uint32_t word = deluge::bridge::cable_word(
+	    PatchSource::Envelope1, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE));
 	for (const deluge::project::DocCable& cable : set->cables) {
 		if (cable.depth.value == word) {
 			return cable.polarity;
@@ -217,12 +218,12 @@ describe reset_param_values("Reset Param Values", ${
 		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline + 0x01000000});
 		expect(own_cable(*f.song, key_of(f))).to_equal(std::optional<uint8_t>{0});
 		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
-		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
+		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
 		    .not_().to_equal(uint8_t{255});
 		actionLogger.revert(AFTER);
 		expect(lpf_value(*f.song, key_of(f))).to_equal(std::optional<int64_t>{kBaseline});
 		expect(own_cable(*f.song, key_of(f))).to_equal(std::optional<uint8_t>{});
-		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
+		expect(cables.getPatchCableIndex(PatchSource::Envelope1, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE)))
 		    .to_equal(uint8_t{255});
 	});
 
@@ -268,12 +269,12 @@ describe reset_param_values("Reset Param Values", ${
 		spec::SongFixture f = edited_synth();
 		const OwnerKey key = key_of(f);
 		// The clip patches LFO 2 to the filter, at no strength; its owner has no such route
-		const deluge::synth::CableTarget filter = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ);
+		const deluge::instruments::classic::patch::CableTarget filter = deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ);
 		const ParamAddress at{.owner = key.owner, .clip_id = key.clip_id};
 		expect(deluge::edits::cables::add(*f.song, at,
 		                                  {.source = PatchSource::LfoGlobal2,
 		                                   .target = filter,
-		                                   .polarity = deluge::synth::CablePolarity::Bipolar})
+		                                   .polarity = deluge::instruments::classic::patch::CablePolarity::Bipolar})
 		           .has_value())
 		    .to_equal(true);
 		deluge::modulation::followPendingStructure(*f.song).finish();

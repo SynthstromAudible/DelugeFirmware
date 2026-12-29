@@ -65,7 +65,6 @@
 #include "playback/mode/arrangement.h"
 #include "playback/playback_handler.h"
 #include "storage/load/randomize_drums.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/widgets/core/input.h"
 #include "util/menu_entry.h"
@@ -78,6 +77,7 @@
 import std.compat;
 
 import deluge.ui.gfx.grid.pad_grid;
+import deluge.instruments.classic.patch;
 
 using deluge::ui::gfx::Color;
 
@@ -185,7 +185,7 @@ bool cable_held(::Clip& clip, int32_t index) {
 		return false;
 	}
 	PatchSource source{};
-	deluge::synth::CableTarget destination{};
+	deluge::instruments::classic::patch::CableTarget destination{};
 	PatchCableSet::dissectParamId(index, &destination, &source);
 	return deluge::edits::cables::index_in(set->cableList(), source, destination).has_value();
 }

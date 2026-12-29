@@ -178,7 +178,6 @@
 #include "storage/flash_storage.h"
 #include "storage/multi_range/multisample_range.h"
 #include "support/spec_device.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/performance/performance_scene.h"
 
 #include "support/menu_engine.h"
@@ -226,6 +225,7 @@
 
 import deluge.midi.protocol;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
 
 using namespace deluge;
 
@@ -511,7 +511,8 @@ struct SavedCables {
 
 /// Writes @p menu_value to the cable @p learn names through the app's sink, as the strength page writes it; a new
 /// cable takes its source's default polarity.
-bool seed_cable(const menu::MenuContext& ctx, deluge::synth::CableTarget learn, int32_t menu_value) {
+bool seed_cable(const menu::MenuContext& ctx, deluge::instruments::classic::patch::CableTarget learn,
+                int32_t menu_value) {
 	const std::optional<deluge::ui::scenes::bind::WriteRequest> request =
 	    menu::nodes::cable_request(ctx, learn, menu_value, PatchCable::getDefaultPolarity(learn.bottom_source()));
 	return request.has_value() && ctx.ports.writes->write(*request);
@@ -1124,11 +1125,11 @@ describe menu_scripts("scenes::menu per-kind level-2 acceptance scripts", $ {
 		// `tables_2_spec`'s own mod-matrix goldens install.
 		Song* const previous_song = currentSong;
 		deluge::test::make_current(song.song);
-		deluge::synth::CableTarget plain = deluge::synth::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
+		deluge::instruments::classic::patch::CableTarget plain = deluge::instruments::classic::patch::CableTarget::depth_of(deluge::modulation::params::LOCAL_LPF_FREQ, PatchSource::Envelope1);
 		expect(seed_cable(ctx, plain, 1234)).to_be_true();
 		PatchCableSet* const set = spec::menu_engine(ctx, *song.song).params->getPatchCableSetAllowJibberish();
 		expect(set).not_().to_be_null();
-		deluge::synth::CableTarget destination = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
+		deluge::instruments::classic::patch::CableTarget destination = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_LPF_FREQ);
 		const uint8_t added = set->getPatchCableIndex(PatchSource::Envelope1, destination);
 		expect(added).not_().to_equal(kNoSelection);
 		expect(added).not_().to_equal(uint8_t{0}); // not the row the cursor opens on

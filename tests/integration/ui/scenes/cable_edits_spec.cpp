@@ -54,15 +54,12 @@
 #include "support/song_fixture.h"
 #include "support/song_load.h"
 
-#include "synth/modulation/cable.h"
-
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
 #include "project/param_automation.h"
 #include "project/param_layers.h"
 #include "project/record_store.h"
 #include "project/while_recording.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/sound_facts.h"
 #include <algorithm>
 #include <cstddef>
@@ -75,6 +72,8 @@
 
 #include "cppspec.hpp"
 
+import deluge.instruments.classic.patch;
+
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
 using deluge::project::ParamAddress;
@@ -82,8 +81,8 @@ namespace params = deluge::modulation::params;
 
 namespace {
 
-deluge::synth::CableTarget just(int32_t param) {
-	return deluge::synth::CableTarget::param(static_cast<uint8_t>(param));
+deluge::instruments::classic::patch::CableTarget just(int32_t param) {
+	return deluge::instruments::classic::patch::CableTarget::param(static_cast<uint8_t>(param));
 }
 
 /// The address of @p f's synth's cable from @p source to @p destination.
@@ -139,13 +138,13 @@ ParamAddress owner_of(const spec::SongFixture& f) {
 	return {.owner = OwnerId::instrument(*f.instrument->id()), .clip_id = f.clip->id()};
 }
 
-const deluge::synth::CableRecord kCutoff{PatchSource::Random, just(params::LOCAL_LPF_FREQ),
-                                         deluge::synth::CablePolarity::Bipolar};
+const deluge::instruments::classic::patch::CableRecord kCutoff{
+    PatchSource::Random, just(params::LOCAL_LPF_FREQ), deluge::instruments::classic::patch::CablePolarity::Bipolar};
 
 /// The compiled cables of @p set (the player's), as depth ids.
 std::vector<uint32_t> compiled(const PatchCableSet& set) {
 	std::vector<uint32_t> ids;
-	for (const deluge::synth::CableRecord& record : set.records().records()) {
+	for (const deluge::instruments::classic::patch::CableRecord& record : set.records().records()) {
 		ids.push_back(deluge::bridge::cable_depth(record.source, record.target).value);
 	}
 	return ids;
@@ -154,7 +153,8 @@ std::vector<uint32_t> compiled(const PatchCableSet& set) {
 /// The cables of @p set's model list, as depth ids.
 std::vector<uint32_t> listed(const PatchCableSet& set) {
 	std::vector<uint32_t> ids;
-	for (const deluge::synth::CableRecord& record : deluge::edits::cables::records_of(set.cableList()).records()) {
+	for (const deluge::instruments::classic::patch::CableRecord& record :
+	     deluge::edits::cables::records_of(set.cableList()).records()) {
 		ids.push_back(deluge::bridge::cable_depth(record.source, record.target).value);
 	}
 	return ids;
@@ -409,7 +409,7 @@ describe cable_edits("a patch cable set by its address", ${
 		    deluge::edits::cables::index_in(set.cableList(), kCutoff.source, kCutoff.target);
 		expect(at.has_value()).to_be_true();
 		expect(deluge::edits::cables::set_polarity(*f.song, owner_of(f), at.value_or(0),
-		                                           deluge::synth::CablePolarity::Unipolar)
+		                                           deluge::instruments::classic::patch::CablePolarity::Unipolar)
 		           .has_value())
 		    .to_be_true();
 		expect(compiled(set)).to_equal(before); // the player waits for the publish
@@ -419,7 +419,7 @@ describe cable_edits("a patch cable set by its address", ${
 		const std::optional<size_t> played = set.records().find(kCutoff.source, kCutoff.target);
 		expect(played.has_value()).to_be_true();
 		if (played) {
-			expect(set.records()[*played].polarity).to_equal(deluge::synth::CablePolarity::Unipolar);
+			expect(set.records()[*played].polarity).to_equal(deluge::instruments::classic::patch::CablePolarity::Unipolar);
 		}
 		expect(deluge::test::cables_follow_list(set)).to_be_true();
 		std::vector<uint32_t> model = listed(set);

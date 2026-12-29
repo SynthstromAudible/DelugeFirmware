@@ -32,6 +32,7 @@ import deluge.dsp.fixed.sample_format;
 using deluge::dsp::fixed::kMaxSampleValue;
 
 using namespace deluge::synth;
+using namespace deluge::instruments::classic::patch;
 using namespace deluge::synth::matrix;
 using namespace deluge::synth::test;
 

@@ -6,9 +6,9 @@
 #include "plugin/types/param.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 class Song;
 
@@ -43,7 +43,7 @@ struct Store {
 
 /// @brief Where the cable from @p source to @p target sits in @p cables, or none.
 [[nodiscard]] std::optional<size_t> index_in(std::span<const project::DocCable> cables, PatchSource source,
-                                             synth::CableTarget target);
+                                             instruments::classic::patch::CableTarget target);
 
 /// @brief Where the cable whose depth id is @p depth (a cable depth address's id) sits in @p cables, or none.
 [[nodiscard]] std::optional<size_t> index_of_depth(std::span<const project::DocCable> cables, plugin::ParamId depth);
@@ -57,12 +57,15 @@ struct Affected {
 /// @name Edits on a store. Each validates through `mod_matrix`, changes the store, and returns what it did (the caller
 /// marks the owner), or none when refused.
 /// @{
-[[nodiscard]] std::optional<CableEdit> add(Store store, synth::CableRecord cable);
+[[nodiscard]] std::optional<CableEdit> add(Store store, instruments::classic::patch::CableRecord cable);
 [[nodiscard]] std::optional<CableEdit> remove(Store store, size_t index);
-[[nodiscard]] std::optional<CableEdit> set_polarity(Store store, size_t index, synth::CablePolarity polarity);
-[[nodiscard]] std::optional<CableEdit> reroute(Store store, size_t index, synth::CableTarget target);
+[[nodiscard]] std::optional<CableEdit> set_polarity(Store store, size_t index,
+                                                    instruments::classic::patch::CablePolarity polarity);
+[[nodiscard]] std::optional<CableEdit> reroute(Store store, size_t index,
+                                               instruments::classic::patch::CableTarget target);
 /// @brief Create-on-edit: the add a depth write to (@p source, @p target) needs, with the source's default polarity.
-[[nodiscard]] std::optional<CableEdit> ensure(Store store, PatchSource source, synth::CableTarget target);
+[[nodiscard]] std::optional<CableEdit> ensure(Store store, PatchSource source,
+                                              instruments::classic::patch::CableTarget target);
 /// @brief Delete-at-zero: removes cable @p index when its depth holds nothing and the clip is its output's active one.
 [[nodiscard]] std::optional<CableEdit> settle(Store store, size_t index, bool holds_something, bool clip_active);
 /// @}
@@ -72,14 +75,15 @@ struct Affected {
 
 /// @name Edits by the owner's address: the store at @p owner, then the owner's cables marked changed for the player.
 /// @{
-[[nodiscard]] std::optional<CableEdit> add(::Song& song, const project::ParamAddress& owner, synth::CableRecord cable);
+[[nodiscard]] std::optional<CableEdit> add(::Song& song, const project::ParamAddress& owner,
+                                           instruments::classic::patch::CableRecord cable);
 [[nodiscard]] std::optional<CableEdit> remove(::Song& song, const project::ParamAddress& owner, size_t index);
 [[nodiscard]] std::optional<CableEdit> set_polarity(::Song& song, const project::ParamAddress& owner, size_t index,
-                                                    synth::CablePolarity polarity);
+                                                    instruments::classic::patch::CablePolarity polarity);
 [[nodiscard]] std::optional<CableEdit> reroute(::Song& song, const project::ParamAddress& owner, size_t index,
-                                               synth::CableTarget target);
+                                               instruments::classic::patch::CableTarget target);
 [[nodiscard]] std::optional<CableEdit> ensure(::Song& song, const project::ParamAddress& owner, PatchSource source,
-                                              synth::CableTarget target);
+                                              instruments::classic::patch::CableTarget target);
 [[nodiscard]] std::optional<CableEdit> settle(::Song& song, const project::ParamAddress& owner, size_t index,
                                               bool holds_something, bool clip_active);
 /// @}

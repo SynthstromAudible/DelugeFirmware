@@ -21,8 +21,6 @@
 #include "project/lane_write_scope.h"
 #include "project/param_address.h"
 #include "serialization/value.h"
-#include "synth/modulation/cable.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/chains.h"
 #include "ui/scenes/menu/context.h"
@@ -121,6 +119,7 @@ import deluge.dsp.fixed.dynamics;
 import deluge.ui.gfx.oled.icons;
 import deluge.ui.gfx.oled.metrics;
 import deluge.ui.l10n;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::l10n::TextId;
@@ -1554,7 +1553,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 			const deluge::project::ParamAddress filler{
 			    .owner = owner,
 			    .space = deluge::project::ParamSpace::ENGINE,
-			    .id = deluge::bridge::cable_depth(PatchSource::Velocity, deluge::synth::CableTarget::param(p)),
+			    .id = deluge::bridge::cable_depth(PatchSource::Velocity, deluge::instruments::classic::patch::CableTarget::param(p)),
 			    .clip_id = r.song.clip->id()};
 			alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 			(void)deluge::test::cable_stack_at(*r.song.song, filler, Polarity::Unipolar, memory);
@@ -1573,7 +1572,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		};
 		const auto vibrato = [&] {
 			return cables.getPatchCableIndex(
-			    PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(static_cast<uint8_t>(deluge::modulation::params::LOCAL_PITCH_ADJUST)));
+			    PatchSource::LfoGlobal1, deluge::instruments::classic::patch::CableTarget::param(static_cast<uint8_t>(deluge::modulation::params::LOCAL_PITCH_ADJUST)));
 		};
 		std::vector<PopupKind> refused;
 		{
@@ -2311,7 +2310,7 @@ describe menu_horizontal_controls("scenes::menu::MenuScene horizontal-page contr
 		(void)deluge::ui::scenes::overlay::param_popup_scene().show(
 		    deluge::ui::scenes::spec::plugin_param(deluge::modulation::params::Kind::UnpatchedGlobal,
 		                                           deluge::modulation::params::UNPATCHED_VOLUME),
-		    0, deluge::synth::PatchSource::None, deluge::synth::PatchSource::None, 100);
+		    0, deluge::instruments::classic::patch::PatchSource::None, deluge::instruments::classic::patch::PatchSource::None, 100);
 		r.shell.stack().push(SceneId{deluge::ui::scenes::overlay::kParamPopupSceneKind, 0});
 		r.shell.tick(110);
 		r.shell.tick(120);

@@ -41,7 +41,7 @@ What names params by target:
   the descriptor word the files and the model stack use), learned MIDI knobs (an `OwnerParamTarget` in the song's
   mapping table), the global effectable's default knob layout, and what a learning menu teaches a knob
   (`getLearningThing()`);
-- the cable set and the patch-cable menus, by `synth::CableTarget` word.
+- the cable set and the patch-cable menus, by `instruments::classic::patch::CableTarget` word.
 
 A clip's and the song's automation selection is `selectedParam`, a `std::optional<project::PluginParam>`: a kit's
 selection carries its plugin because it decides Affect Entire. The files keep the runtime pair in their

@@ -20,11 +20,11 @@
 #include "arp/values.h"
 #include "definitions_cxx.hpp"
 #include "plugin/types/param.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 #include "util/misc.h"
 import std.compat;
 import deluge.dsp.core;
+import deluge.instruments.classic.patch;
 
 class ParamManager;
 class ExpressionParamSet;
@@ -70,7 +70,8 @@ public:
 	/// @brief Whether patched param @p p is automated (its lane has nodes).
 	[[nodiscard]] virtual bool automated(int32_t p) const = 0;
 	/// @brief Where the cable from @p source to @p target is in the routing's order, or 255 with none.
-	[[nodiscard]] virtual uint8_t cable_index(PatchSource source, synth::CableTarget target) const = 0;
+	[[nodiscard]] virtual uint8_t cable_index(PatchSource source,
+	                                          instruments::classic::patch::CableTarget target) const = 0;
 	/// @brief The expression set (bend ranges), still the manager's (P5-4a2b2), or nullptr.
 	[[nodiscard]] virtual const ExpressionParamSet* expression() const = 0;
 
@@ -116,7 +117,8 @@ public:
 	[[nodiscard]] bool automated(int32_t p) const override;
 	[[nodiscard]] bool unpatched_automated(int32_t p) const override;
 	[[nodiscard]] bool unpatched_contains_something(int32_t p, uint32_t neutral) const override;
-	[[nodiscard]] uint8_t cable_index(PatchSource source, synth::CableTarget target) const override;
+	[[nodiscard]] uint8_t cable_index(PatchSource source,
+	                                  instruments::classic::patch::CableTarget target) const override;
 	[[nodiscard]] const ExpressionParamSet* expression() const override;
 	[[nodiscard]] ParamManager& manager() const { return *manager_; }
 

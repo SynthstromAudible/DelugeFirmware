@@ -1,7 +1,6 @@
 #include "ui/scenes/l10n_bridge.h"
 
 #include "base/error.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/services/error_messages.h"
 #include "ui/scenes/services/source_names.h"
 
@@ -13,6 +12,7 @@
 #include "support/spec_main.h"
 
 import deluge.ui.l10n;
+import deluge.instruments.classic.patch;
 
 using namespace deluge;
 
@@ -33,7 +33,7 @@ describe scenes_l10n_bridge("scenes::l10n_bridge", $ {
 	});
 
 	it("names a patch source with no name of its own \"none\", as legacy getSourceDisplayName does", _ {
-		const auto unknown = ui::scenes::services::source_display_string(static_cast<synth::PatchSource>(255));
+		const auto unknown = ui::scenes::services::source_display_string(static_cast<instruments::classic::patch::PatchSource>(255));
 		expect(std::string(ui::scenes::text_lookup(static_cast<uint16_t>(unknown)))).to_equal(std::string("none"));
 	});
 

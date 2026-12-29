@@ -14,16 +14,16 @@
  * You should have received a copy of the GNU General Public License along with this program.
  * If not, see <https://www.gnu.org/licenses/>.
  */
-#pragma once
 
-#include "synth/modulation/patch_source.h"
+export module deluge.instruments.classic.patch:cable;
 
 import std.compat;
+import :source;
 
-namespace deluge::synth {
+export namespace deluge::instruments::classic::patch {
 
 /// @brief The most cables one clip's patching holds.
-inline constexpr std::size_t kMaxCables = 32;
+constexpr std::size_t kMaxCables = 32;
 
 /// @brief Whether a cable's modulation swings both ways around zero or only up from it; numbered as the runtime's
 /// Polarity.
@@ -95,4 +95,4 @@ struct CableRecord {
 	[[nodiscard]] constexpr bool operator==(const CableRecord&) const = default;
 };
 
-} // namespace deluge::synth
+} // namespace deluge::instruments::classic::patch

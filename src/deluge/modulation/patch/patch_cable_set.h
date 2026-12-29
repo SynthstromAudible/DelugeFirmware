@@ -30,10 +30,10 @@
 #include "processing/players/set_kind.h"
 #include "project/param_automation.h"
 #include "synth/matrix/program.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 import std.compat;
 import deluge.midi.device;
+import deluge.instruments.classic.patch;
 
 class Song;
 class ModelStackWithParamCollection;
@@ -92,9 +92,11 @@ public:
 	/// the list lacks (derived: the clip plays them though it holds none), in depth-id order, up to kMaxNumPatchCables.
 	[[nodiscard]] std::vector<deluge::project::DocCable> listWithDerived() const;
 	/// @brief Whether the cable from @p from to @p target is derived: the set plays it, its list does not hold it.
-	[[nodiscard]] bool isDerived(PatchSource from, deluge::synth::CableTarget target) const;
+	[[nodiscard]] bool isDerived(PatchSource from, deluge::instruments::classic::patch::CableTarget target) const;
 	/// @brief The cable from @p from to @p target joined the list: its derived lane moves into the model's table.
-	void adoptDerivedLane(PatchSource from, deluge::synth::CableTarget target) { (void)laneFor(from, target); }
+	void adoptDerivedLane(PatchSource from, deluge::instruments::classic::patch::CableTarget target) {
+		(void)laneFor(from, target);
+	}
 	/// @brief @p collection as a cable set, or null when it is none (or null).
 	[[nodiscard]] static PatchCableSet* of(ParamCollection* collection);
 	/// @brief Whether the set's list holds a dormant controller's curve (forEachDormantDepth): a clip's repeat visits
@@ -167,17 +169,18 @@ public:
 	/// @brief Append a cable from @p record, its depth 0. It joins the unusable end of the list, where the render
 	/// doesn't reach it, until setupPatching() places it.
 	/// @return The new cable; nullptr at kMaxNumPatchCables cables, or if out of memory.
-	PatchCable* appendCable(const deluge::synth::CableRecord& record);
+	PatchCable* appendCable(const deluge::instruments::classic::patch::CableRecord& record);
 	/// @brief Append a cable from @p from to param @p to with the source's default polarity and depth @p amount.
 	/// @param amount The cable's depth, Q1.30.
 	/// @return The new cable; nullptr at kMaxNumPatchCables cables, or if out of memory.
 	PatchCable* appendDefaultCable(PatchSource from, uint8_t to, int32_t amount);
 	/// @brief Set cable @p c's polarity.
 	void setPolarity(uint8_t c, Polarity polarity);
-	bool doesDestinationDescriptorHaveAnyCables(deluge::synth::CableTarget destination);
+	bool doesDestinationDescriptorHaveAnyCables(deluge::instruments::classic::patch::CableTarget destination);
 	/// @brief The index of the cable from @p from to @p destination, usable or not.
 	/// @return The index, or 255 when there is none.
-	[[nodiscard]] uint8_t getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) const;
+	[[nodiscard]] uint8_t getPatchCableIndex(PatchSource from,
+	                                         deluge::instruments::classic::patch::CableTarget destination) const;
 	/// @brief Delete cable @p c and its automation, then re-place the rest.
 	void deletePatchCable(Sound& sound, ParamManager& paramManager, uint8_t c);
 	void removeAllPatchingToParam(ModelStackWithParamCollection* modelStack, uint8_t p);
@@ -205,7 +208,7 @@ public:
 	///        getAutoParamFromId, which records it.
 	[[nodiscard]] AutoParam* findAutoParam(int32_t paramId) override;
 	ModelStackWithAutoParam* getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation = false) override;
-	static int32_t getParamId(deluge::synth::CableTarget destination, PatchSource s);
+	static int32_t getParamId(deluge::instruments::classic::patch::CableTarget destination, PatchSource s);
 	/// @brief The baseline cable @p c's depth lane is an offset from (ParamCollection::baselineOf() by its key).
 	[[nodiscard]] int32_t baselineOfCable(int32_t c) {
 		return baselineOf(getParamId(patchCables[c].destination, patchCables[c].from));
@@ -218,8 +221,9 @@ public:
 	void noteCableAutomation(ParamCollectionSummary& summary, int32_t paramId, bool automatedBefore, bool automatedNow);
 	void refreshAutomationFlags(ParamCollectionSummary& summary) override;
 
-	bool isSourcePatchedToDestinationDescriptorVolumeInspecific(PatchSource s, deluge::synth::CableTarget destination);
-	bool isAnySourcePatchedToParamVolumeInspecific(deluge::synth::CableTarget destination);
+	bool isSourcePatchedToDestinationDescriptorVolumeInspecific(
+	    PatchSource s, deluge::instruments::classic::patch::CableTarget destination);
+	bool isAnySourcePatchedToParamVolumeInspecific(deluge::instruments::classic::patch::CableTarget destination);
 	void grabVelocityToLevelFromMIDIInput(LearnedMIDI* midiInput);
 	void grabVelocityToLevelFromMIDICable(deluge::midi::Device& cable);
 	PatchCable* getPatchCableFromVelocityToLevel();
@@ -264,7 +268,8 @@ public:
 	/// @param count At most numPatchCables.
 	void truncateCables(uint8_t count);
 
-	static void dissectParamId(uint32_t paramId, deluge::synth::CableTarget* destination, PatchSource* s);
+	static void dissectParamId(uint32_t paramId, deluge::instruments::classic::patch::CableTarget* destination,
+	                           PatchSource* s);
 
 private:
 	/// @brief Append a cable, growing the storage to fit it.
@@ -313,9 +318,10 @@ private:
 	[[nodiscard]] std::vector<deluge::project::DocCable>& cables();
 	[[nodiscard]] const std::vector<deluge::project::DocCable>& cables() const;
 	/// @brief The list's entry for the cable from @p from to @p target, or end.
-	std::vector<deluge::project::DocCable>::iterator listEntry(PatchSource from, deluge::synth::CableTarget target);
+	std::vector<deluge::project::DocCable>::iterator listEntry(PatchSource from,
+	                                                           deluge::instruments::classic::patch::CableTarget target);
 	/// @brief Append a runtime cable for @p record, its lane kept if it has one. Records nothing in the list.
-	PatchCable* appendRuntime(const deluge::synth::CableRecord& record);
+	PatchCable* appendRuntime(const deluge::instruments::classic::patch::CableRecord& record);
 	/// The rebuild outside a compile: syncs polarities and appends the list's new cables, moving and removing none.
 	bool takeListAdditions();
 	/// @brief The compiled records changed: the set's snapshot takes them at the next publish.
@@ -327,12 +333,12 @@ private:
 	/// @brief Whether @p lane is automated and no usable cable plays it (forEachDormantDepth's).
 	[[nodiscard]] bool isDormant(const deluge::project::DocCableDepth& lane) const;
 	/// @brief The lane of the depth of the cable from @p from to @p target, created empty if there is none.
-	deluge::project::DocAutoParam& laneFor(PatchSource from, deluge::synth::CableTarget target);
+	deluge::project::DocAutoParam& laneFor(PatchSource from, deluge::instruments::classic::patch::CableTarget target);
 	/// @brief Call @p visit with each automated depth lane of the set's list no usable cable plays: a dormant
 	/// controller's, whose route a linked clear removed (#5425's), which a clip's repeat or shift still moves.
 	template <class Visit>
 	void forEachDormantDepth(Visit&& visit);
-	void eraseLane(PatchSource from, deluge::synth::CableTarget target);
+	void eraseLane(PatchSource from, deluge::instruments::classic::patch::CableTarget target);
 
 	/// Move the cables into storage for exactly @p count of them, default-initialising any new ones and destroying
 	/// any dropped. @return false, with nothing changed, if the storage couldn't be allocated.
@@ -347,8 +353,11 @@ private:
 };
 
 /// @brief The record of a runtime cable's topology.
-[[nodiscard]] inline deluge::synth::CableRecord recordOf(const PatchCable& cable) {
-	return {cable.from, cable.destination, static_cast<deluge::synth::CablePolarity>(cable.polarity)};
+[[nodiscard]] inline deluge::instruments::classic::patch::CableRecord recordOf(const PatchCable& cable) {
+	return {cable.from, cable.destination,
+	        static_cast<deluge::instruments::classic::patch::CablePolarity>(cable.polarity)};
 }
-static_assert(std::to_underlying(Polarity::Unipolar) == std::to_underlying(deluge::synth::CablePolarity::Unipolar));
-static_assert(std::to_underlying(Polarity::Bipolar) == std::to_underlying(deluge::synth::CablePolarity::Bipolar));
+static_assert(std::to_underlying(Polarity::Unipolar)
+              == std::to_underlying(deluge::instruments::classic::patch::CablePolarity::Unipolar));
+static_assert(std::to_underlying(Polarity::Bipolar)
+              == std::to_underlying(deluge::instruments::classic::patch::CablePolarity::Bipolar));

@@ -1,7 +1,6 @@
 #include "instruments/classic/cables.h"
 #include "plugin/types/param.h"
 #include "support/printers/cable_route_printer.h"
-#include "synth/modulation/cable.h"
 
 #include <cstdint>
 #include <string_view>
@@ -11,6 +10,7 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::instruments::classic;
 using namespace deluge::instruments::classic::params;
@@ -87,7 +87,7 @@ describe cables("the Deluge instrument's patch-cable words and depth ids", ${
 	});
 
 	it("names the depth id of the cable from a source onto a destination", _ {
-		using deluge::synth::CableTarget;
+		using deluge::instruments::classic::patch::CableTarget;
 		expect(cable_depth_of(PatchSource::LfoGlobal1, CableTarget::param(25)).value).to_equal(0x4000'0119u);
 		expect(cable_depth_of(PatchSource::Envelope1, CableTarget::depth_of(25, PatchSource::LfoGlobal1)).value)
 		    .to_equal(0x4001'4119u);
@@ -99,7 +99,7 @@ describe cables("the Deluge instrument's patch-cable words and depth ids", ${
 	});
 
 	it("names a sound-wide param in a cable word by its runtime index and in a depth id by its id, both ways", _ {
-		using deluge::synth::CableTarget;
+		using deluge::instruments::classic::patch::CableTarget;
 		// the post-FX volume (id 45) is the runtime's 48; LFO1 (0) onto its depth's sidechain-sourced range
 		const CableTarget post_fx = cable_target_of(params::kVolumePostFX);
 		expect(static_cast<uint32_t>(post_fx.param_index())).to_equal(48u);
@@ -118,7 +118,7 @@ describe cables("the Deluge instrument's patch-cable words and depth ids", ${
 	});
 
 	it("names the param a mod knob's descriptor word points at, by the instrument's id", _ {
-		using deluge::synth::CableTarget;
+		using deluge::instruments::classic::patch::CableTarget;
 		// a per-voice param is its own index, an unpatched one kUnpatchedFirstId (90) on from its runtime index: the id
 		// is the index
 		expect(knob_param_of(CableTarget::param(25)).value).to_equal(25u);

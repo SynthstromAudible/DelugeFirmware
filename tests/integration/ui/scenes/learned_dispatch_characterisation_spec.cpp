@@ -58,7 +58,6 @@
 #include "support/midi_live_group.h"
 #include "support/received_midi.h"
 #include "support/value_records.h"
-#include "synth/modulation/cable.h"
 
 #include <algorithm>
 #include <array>
@@ -80,6 +79,7 @@
 #include "support/spec_main.h"
 
 import deluge.midi.protocol;
+import deluge.instruments.classic.patch;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -129,7 +129,8 @@ deluge::project::ParamTarget unpatched(params::Kind kind, int32_t p) {
 deluge::project::ParamTarget depthOf(int32_t p, PatchSource source) {
 	return deluge::project::engine_target(
 	    deluge::bridge::controlTargetOf(
-	        deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(static_cast<uint8_t>(p), source)),
+	        deluge::modulation::knobTargetOf(
+	            deluge::instruments::classic::patch::CableTarget::depth_of(static_cast<uint8_t>(p), source)),
 	        params::Kind::UnpatchedSound)
 	        .id.value);
 }

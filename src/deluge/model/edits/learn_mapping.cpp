@@ -35,11 +35,11 @@
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
 #include "project/while_recording.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
 import deluge.midi.protocol;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::log::literals;
 using deluge::model::model_log;
@@ -218,7 +218,7 @@ void inputLearned(Context& ctx, const project::MappingTarget& target, const std:
 } // namespace
 
 void velocityCableFor(Context& ctx, project::OwnerId owner, ::Clip& clip, const deluge::midi::Device& cable) {
-	const deluge::synth::CableTarget volume =
+	const deluge::instruments::classic::patch::CableTarget volume =
 	    deluge::instruments::classic::cable_target_of(deluge::instruments::classic::params::kVolume);
 	SetPatchCable write{{.owner = owner,
 	                     .space = project::ParamSpace::ENGINE,

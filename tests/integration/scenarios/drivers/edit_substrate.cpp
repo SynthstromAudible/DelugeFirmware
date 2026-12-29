@@ -138,11 +138,11 @@
 #include "support/lane_stacks.h"
 #include "support/lane_values.h"
 #include "support/main_numbering.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/knob_focus.h"
 #include "util/misc.h"
 import deluge.dsp.core;
 import deluge.dsp.fixed.dx7;
+import deluge.instruments.classic.patch;
 
 using deluge::effects::LpfMode;
 
@@ -1131,7 +1131,7 @@ void testKnobTargets(deluge::edits::Context& /*ctx*/) {
 		}
 	}
 	const deluge::modulation::KnobTarget cable = deluge::modulation::knobTargetOf(
-	    deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
+	    deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_LPF_FREQ, PatchSource::LfoLocal1));
 	check(deluge::bridge::knobOfControl(deluge::bridge::controlTargetOf(cable, params::Kind::UnpatchedSound),
 	                                    params::Kind::UnpatchedSound)
 	          == cable,

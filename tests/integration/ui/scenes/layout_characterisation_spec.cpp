@@ -66,7 +66,6 @@
 #include "serialization/value.h"
 #include "storage/storage_manager.h"
 #include "storage/value_serializer.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/nodes/fan_out_rules.h"
 #include "util/functions.h"
 
@@ -89,6 +88,7 @@
 #include "cppspec.hpp"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 /// The host BSP's shadow of the knob indicator columns, four segment brightnesses each; declared rather than included
 /// because `host_script.h` is not on this target's include path.
@@ -107,7 +107,7 @@ using Layout = std::array<std::string_view, 16>;
 
 /// @brief @p target named as a preset file names it: the param, then a cable's sources after `<`.
 std::string knob_name(const deluge::modulation::KnobTarget& target) {
-	const deluge::synth::CableTarget word = deluge::modulation::knobWord(target);
+	const deluge::instruments::classic::patch::CableTarget word = deluge::modulation::knobWord(target);
 	std::string name = params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index());
 	if (!word.is_param()) {
 		name += std::string{"<"} + sourceToString(word.top_source());
@@ -504,7 +504,7 @@ describe layout_characterisation("the knob layouts the engine changes on its own
 			auto& sound = *static_cast<SoundInstrument*>(f.instrument);
 			set_pair(self, sound, *f.song, 1,
 			         deluge::modulation::knobTargetOf(
-			             deluge::synth::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LfoLocal1)),
+			             deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_LPF_RESONANCE, PatchSource::LfoLocal1)),
 			         param_knob(params::LOCAL_LPF_FREQ));
 			// `instruments::classic::remap_for_mode` swaps a knob only when it is on the plain param, never on a cable's depth.
 			constexpr Layout kCable = with_button1(kDefaultSynth, "lpfResonance<lfo2", "lpfFrequency");

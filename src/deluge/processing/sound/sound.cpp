@@ -123,12 +123,10 @@
 #include "synth/matrix/matrix_fixed.h"
 #include "synth/matrix/param_format.h"
 #include "synth/matrix/program.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/cable_depth.h"
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/lfo_sync.h"
 #include "synth/modulation/patch_routing.h"
-#include "synth/modulation/patch_source.h"
 #include "synth/sources/source_slot.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/unison.h"
@@ -142,6 +140,7 @@ import deluge.base.profile;
 import deluge.synth.voice;
 import deluge.instruments.classic.state;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::site::literals;
 #include <cstddef>
@@ -627,12 +626,12 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 							new_knob.target = deluge::modulation::knobParam(p);
 						}
 						else if (s2 == PatchSource::NotAvailable) {
-							new_knob.target =
-							    deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(p, s));
+							new_knob.target = deluge::modulation::knobTargetOf(
+							    deluge::instruments::classic::patch::CableTarget::depth_of(p, s));
 						}
 						else {
-							new_knob.target =
-							    deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of_depth(p, s, s2));
+							new_knob.target = deluge::modulation::knobTargetOf(
+							    deluge::instruments::classic::patch::CableTarget::depth_of_depth(p, s, s2));
 						}
 
 						ensureKnobReferencesCorrectVolume(new_knob);
@@ -1552,7 +1551,8 @@ deluge::model::ReverbCandidate Sound::reverbCandidate(deluge::model::ReverbCandi
 
 	// The duck's depth is the sidechain's cable to the post-reverb volume, if there is one.
 	const int32_t whichCable = reads.cable_index(
-	    PatchSource::Sidechain, deluge::synth::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
+	    PatchSource::Sidechain,
+	    deluge::instruments::classic::patch::CableTarget::param(params::GLOBAL_VOLUME_POST_REVERB_SEND));
 	// The duck reads the cable's Q30 depth word as its Q29 depth
 	const auto depth =
 	    (whichCable != 255)
@@ -1666,7 +1666,7 @@ void Sound::reactToValueChange(deluge::players::SetKind kind, int32_t key, int32
 	case SetKind::CABLES:
 		if (old_value != new_value) {
 			PatchSource source;
-			deluge::synth::CableTarget destination;
+			deluge::instruments::classic::patch::CableTarget destination;
 			PatchCableSet::dissectParamId(key, &destination, &source);
 			recalculatePatchingToParam(destination.param_index(), &manager);
 		}
@@ -2890,8 +2890,8 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			// A knob on a param of an engine that is not playing is saved as no knob
 			const bool live = !target || target->space != deluge::project::ParamSpace::ENGINE
 			                  || deluge::instruments::classic::target_is_live(getSynthMode(), target->id);
-			const deluge::synth::CableTarget word =
-			    live ? deluge::modulation::knobWord(target) : deluge::synth::CableTarget{};
+			const deluge::instruments::classic::patch::CableTarget word =
+			    live ? deluge::modulation::knobWord(target) : deluge::instruments::classic::patch::CableTarget{};
 			writer.writeAttribute("controlsParam",
 			                      params::paramNameForFile(params::Kind::UnpatchedSound, word.param_index()), false);
 			if (!word.is_param()) {
@@ -3220,7 +3220,7 @@ deluge::plugin::EngineKind Sound::engineViewKind() const {
 void Sound::restingLocalFinals(ParamManager& paramManager,
                                std::span<int32_t, deluge::modulation::params::LOCAL_LAST> out) const {
 	// Every source at zero: what the knobs (and the cables' presets) alone make
-	static constexpr std::array<int32_t, deluge::synth::kNumPatchSources> kSilent{};
+	static constexpr std::array<int32_t, deluge::instruments::classic::patch::kNumPatchSources> kSilent{};
 	const deluge::players::ManagerReads managerReads{paramManager};
 	const deluge::synth::matrix::MatrixBlock block = matrixBlock(reads(managerReads), PresetGather::ALL);
 	deluge::synth::matrix::Evaluator<deluge::synth::matrix::MatrixFixed>::run_initial(

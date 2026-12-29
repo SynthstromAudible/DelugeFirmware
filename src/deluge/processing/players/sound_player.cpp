@@ -335,7 +335,7 @@ uint32_t SoundPlayer::sources_patched(int32_t globality) const {
 	return routing_ != nullptr ? routing_->sources_patched(globality) : 0;
 }
 
-uint8_t SoundPlayer::cable_index(PatchSource source, synth::CableTarget target) const {
+uint8_t SoundPlayer::cable_index(PatchSource source, instruments::classic::patch::CableTarget target) const {
 	const int32_t key = PatchCableSet::getParamId(target, source);
 	for (int32_t c = 0; c < cables_.count(); c++) {
 		if (cables_.key(c) == key) {

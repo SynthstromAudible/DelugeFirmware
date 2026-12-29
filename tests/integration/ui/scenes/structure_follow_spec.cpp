@@ -32,10 +32,11 @@
 #include "support/cable_invariant.h"
 #include "support/song_fixture.h"
 
-#include "synth/modulation/cable.h"
 #include <cstdint>
 
 #include "cppspec.hpp"
+
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::project::OwnerId;
@@ -48,8 +49,9 @@ ParamAddress owner_of(const spec::SongFixture& f) {
 	return {.owner = OwnerId::instrument(*f.instrument->id()), .clip_id = f.clip->id()};
 }
 
-const deluge::synth::CableRecord kCutoff{PatchSource::Random, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
-                                         deluge::synth::CablePolarity::Bipolar};
+const deluge::instruments::classic::patch::CableRecord kCutoff{
+    PatchSource::Random, deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ),
+    deluge::instruments::classic::patch::CablePolarity::Bipolar};
 
 } // namespace
 

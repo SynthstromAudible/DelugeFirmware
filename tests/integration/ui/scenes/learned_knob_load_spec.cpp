@@ -25,7 +25,6 @@
 #include "project/midi_command.h"
 #include "project/param_address.h"
 #include "storage/storage_manager.h"
-#include "synth/modulation/cable.h"
 
 #include "integration/scenarios/drivers/driver.h"
 
@@ -49,6 +48,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -175,7 +175,7 @@ describe learned_knob_load("a sound's learned knobs as a load reads them", ${
 		expect(paramOf(knobs[1]))
 		    .to_equal(deluge::project::engine_target(
 		                  deluge::bridge::controlTargetOf(
-		                      deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(
+		                      deluge::modulation::knobTargetOf(deluge::instruments::classic::patch::CableTarget::depth_of(
 		                          params::GLOBAL_VOLUME_POST_REVERB_SEND, PatchSource::Sidechain)),
 		                      params::Kind::UnpatchedSound)
 		                      .id.value),

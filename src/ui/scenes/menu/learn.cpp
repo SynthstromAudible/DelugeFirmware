@@ -26,7 +26,6 @@
 #include "project/controller_mapping.h"
 #include "project/mapping_table.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/menu_core.h"
 
@@ -44,6 +43,7 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::menu {
 
@@ -122,7 +122,7 @@ std::optional<deluge::project::OwnerParamTarget> MenuLearn::target(const MenuCon
 	// to the `ParamRef` answer, which is what all 53 `PatchedParam` nodes and every `UnpatchedParam`
 	// node use.
 	if (node->kind == Kind::Custom && node->custom != nullptr) {
-		const deluge::synth::CableTarget from_item = node->custom->learn_descriptor(ctx, st);
+		const deluge::instruments::classic::patch::CableTarget from_item = node->custom->learn_descriptor(ctx, st);
 		const std::optional<deluge::project::ControlsAddress> owner = bindings::controls_owner(ctx);
 		if (!from_item.is_null() && owner) {
 			return deluge::project::OwnerParamTarget{

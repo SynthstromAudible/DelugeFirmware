@@ -60,9 +60,9 @@
 #include "scenarios/drivers/driver.h"
 #include "scenarios/drivers/param_stores.h"
 #include "support/lane_values.h"
-#include "synth/modulation/cable.h"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace {
 
@@ -640,8 +640,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		// A patch cable: source -> destination param, with an automatable amount.
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable(
-		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->appendCable({PatchSource::Envelope0, deluge::instruments::classic::patch::CableTarget::param(7),
+		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		setValueForTest(*pcs, 0, 536870912);                  // amount, patch-cable range (the lane's base)
 		set_base(*pcs->docForParam(0), 0, 536870912);         // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
@@ -751,15 +751,16 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(pm.setupWithPatching() == Error::NONE, "pc-ser setup");
 		PatchCableSet* pcs = pm.getPatchCableSet();
 		// flat cable 0: Envelope0 -> param 7
-		pcs->appendCable(
-		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->appendCable({PatchSource::Envelope0, deluge::instruments::classic::patch::CableTarget::param(7),
+		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		// flat cable 1: LfoLocal1 -> param 3
-		pcs->appendCable(
-		    {PatchSource::LfoLocal1, deluge::synth::CableTarget::param(3), deluge::synth::CablePolarity::Unipolar});
+		pcs->appendCable({PatchSource::LfoLocal1, deluge::instruments::classic::patch::CableTarget::param(3),
+		                  deluge::instruments::classic::patch::CablePolarity::Unipolar});
 		// range cable 2: LfoLocal2 controls the depth of cable 0 (param 7 + source Envelope0); a range cable has
 		// its own polarity, not the outer cable's
-		pcs->appendCable({PatchSource::LfoLocal2, deluge::synth::CableTarget::depth_of(7, PatchSource::Envelope0),
-		                  deluge::synth::CablePolarity::Unipolar});
+		pcs->appendCable({PatchSource::LfoLocal2,
+		                  deluge::instruments::classic::patch::CableTarget::depth_of(7, PatchSource::Envelope0),
+		                  deluge::instruments::classic::patch::CablePolarity::Unipolar});
 		setValueForTest(*pcs, 0, 536870912);
 		set_base(*pcs->docForParam(0), 0, 536870912);         // store holds the persisted scalar
 		setNodeIn(*pcs->docForParam(0), 0, -536870912, true); // cable nodes live in the cable's own store
@@ -816,7 +817,7 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		}
 		PatchCableSet& back = *readBack.getPatchCableSet();
 		check(back.records().size() == pcs->records().size(), "patch-cable round-trip count");
-		for (const deluge::synth::CableRecord& cable : pcs->records().records()) {
+		for (const deluge::instruments::classic::patch::CableRecord& cable : pcs->records().records()) {
 			check(back.records().find(cable.source, cable.target).has_value()
 			          && back.records()[*back.records().find(cable.source, cable.target)] == cable,
 			      "patch-cable round-trip recovers cable");
@@ -1212,8 +1213,9 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 
 		// A patch cable so the <patchCables> block is exercised within the Sound layout.
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable({PatchSource::LfoGlobal1, deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
-		                  deluge::synth::CablePolarity::Bipolar});
+		pcs->appendCable({PatchSource::LfoGlobal1,
+		                  deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ),
+		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		setValueForTest(*pcs, 0, 268435456);
 		// The Sound::writeParamsToFile reads the store for params AND the cable amount.
 		authorStoreFromEngine(pm);
@@ -1571,8 +1573,8 @@ int param_projection_main(int /*argc*/, char** /*argv*/, Io driverIo) {
 		check(expr != nullptr, "helper: expression set created");
 		// A patch cable so the cable path is exercised.
 		PatchCableSet* pcs = pm.getPatchCableSet();
-		pcs->appendCable(
-		    {PatchSource::Envelope0, deluge::synth::CableTarget::param(7), deluge::synth::CablePolarity::Bipolar});
+		pcs->appendCable({PatchSource::Envelope0, deluge::instruments::classic::patch::CableTarget::param(7),
+		                  deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		setNodeIn(*pcs->docForParam(0), 0, 424242, true);
 
 		pm.bindMainParamSetDomStores();

@@ -12,11 +12,9 @@
 #include "plugin/types/voice_priority.h"
 #include "synth/matrix/compiler.h"
 #include "synth/matrix/program.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/envelope.h"
 #include "synth/modulation/patch_routing.h"
 
-#include "synth/modulation/patch_source.h"
 #include "synth/voice/sound_config.h"
 #include "synth/voice/voice_inputs.h"
 #include "voice_rig.h"
@@ -34,10 +32,12 @@
 import deluge.dsp.core;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.state;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::synth;
 
 using namespace deluge::instruments::classic::types;
+using namespace deluge::instruments::classic::patch;
 
 using namespace deluge::instruments::classic::state;
 using namespace deluge::synth::test;

@@ -22,7 +22,6 @@
 
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/target.h"
 #include "ui/scenes/menu/menu_scene.h"
 #include "ui/scenes/menu/node.h"
@@ -37,10 +36,11 @@
 
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::services {
 
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::PatchSource;
 
 using deluge::ui::shell::Action;
 using deluge::ui::shell::Result;

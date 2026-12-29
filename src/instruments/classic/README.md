@@ -23,6 +23,8 @@ sound's record (`record_edit.h`), what its voices read each block (`block_facts.
   saved names, the patched and unpatched blocks, and where the runtime keeps each param. The rows of the runtime's
   collections by kind and index, which span the instrument's table and the host chain's, are the host's
   (`src/host/params/rows.h`).
+- `deluge.instruments.classic.patch` (`patch.cppm`, `patch/`): its patching words: the sources a cable starts at
+  (`:source`), and a cable's target, polarity and record (`:cable`).
 
 Rules:
 - Include only `plugin/`, `effects/`, `serialization/`, `base/panic.h`, `base/numeric/`, the `synth/` and `dsp/`

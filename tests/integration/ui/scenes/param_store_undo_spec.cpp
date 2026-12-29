@@ -33,7 +33,6 @@
 #include "project/shared.h"
 #include "project/song.h"
 #include "project/version_capture.h"
-#include "synth/modulation/cable.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -48,6 +47,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -133,9 +133,10 @@ deluge::bridge::ParamStoreHandle handle_of(project::Song& model, const spec::Son
 
 /// The LFO's cable to the low-pass frequency, as the model's list holds it.
 project::DocCable lfo_to_lpf() {
-	const deluge::synth::CableRecord record{.source = PatchSource::LfoGlobal1,
-	                                        .target = deluge::synth::CableTarget::param(params::LOCAL_LPF_FREQ),
-	                                        .polarity = deluge::synth::CablePolarity::Bipolar};
+	const deluge::instruments::classic::patch::CableRecord record{
+	    .source = PatchSource::LfoGlobal1,
+	    .target = deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_FREQ),
+	    .polarity = deluge::instruments::classic::patch::CablePolarity::Bipolar};
 	return {.depth = {static_cast<uint32_t>(PatchCableSet::getParamId(record.target, record.source))},
 	        .polarity = static_cast<uint8_t>(record.polarity)};
 }

@@ -32,7 +32,6 @@
 #include "processing/sound/sound_drum.h"
 #include "project/param_address.h"
 #include "project/param_automation.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 #include "ui/scenes/bind/ports/root_views.h"
 #include "ui/scenes/menu/context.h"
@@ -61,6 +60,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.instruments.classic.patch;
 
 namespace params = deluge::modulation::params;
 namespace spec = deluge::ui::scenes::spec;
@@ -109,7 +110,8 @@ void menu_view_from_clip_view() {
 
 /// The vibrato page's cable, LFO 1 onto pitch, in the view's numbering: its descriptor word.
 constexpr int32_t kVibratoCable = static_cast<int32_t>(
-    deluge::synth::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal1).word);
+    deluge::instruments::classic::patch::CableTarget::depth_of(params::LOCAL_PITCH_ADJUST, PatchSource::LfoGlobal1)
+        .word);
 
 constexpr uint8_t kKitX = 5, kKitY = 1;
 constexpr uint8_t kMidiX = 5, kMidiY = 2;

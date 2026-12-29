@@ -78,7 +78,6 @@
 /// `source_press` below.
 
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/menu/node.h"
 
 #include "instruments/classic/cable_codec.h"
@@ -96,6 +95,7 @@
 
 import std.compat;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::menu::nodes {
 
@@ -255,7 +255,8 @@ public:
 	/// (`origin/main:src/deluge/gui/menu_item/patch_cable_strength/regular.cpp`,
 	/// `origin/main:src/deluge/gui/menu_item/patch_cable_strength/range.cpp`) -- `MenuItemWithCCLearning`'s answer,
 	/// which is a function of the navigation state rather than of this item (see `CustomItem::learn_descriptor`).
-	deluge::synth::CableTarget learn_descriptor(const MenuContext& ctx, const MenuState& state) const override;
+	[[nodiscard]] deluge::instruments::classic::patch::CableTarget
+	learn_descriptor(const MenuContext& ctx, const MenuState& state) const override;
 
 	constexpr Which which() const { return which_; }
 	/// @brief `Fixed::s` / `Fixed::p`: the cable a `Fixed` page edits. Meaningless for `Regular` and `Range`.
@@ -440,10 +441,9 @@ inline constexpr std::span<const Node* const> kPatchCablesChain{kPatchCablesChai
 /// @brief The request that sets the cable @p learn names (its bottom-level source to its destination) on the sound
 ///        @p ctx edits to @p menu_value, the strength page's own value; a cable it makes takes @p polarity.
 /// @return The request, or nullopt where @p ctx edits no sound.
-std::optional<deluge::ui::scenes::bind::WriteRequest> cable_request(const MenuContext& ctx,
-                                                                    deluge::synth::CableTarget learn,
-                                                                    int32_t menu_value,
-                                                                    instruments::classic::Polarity polarity);
+std::optional<deluge::ui::scenes::bind::WriteRequest>
+cable_request(const MenuContext& ctx, deluge::instruments::classic::patch::CableTarget learn, int32_t menu_value,
+              instruments::classic::Polarity polarity);
 
 /// @brief @p n with the chain every `PatchedParam`-derived legacy item has.
 ///

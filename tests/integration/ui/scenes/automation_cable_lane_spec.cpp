@@ -19,7 +19,6 @@
 #include "model/song/song.h"
 #include "modulation/params/param.h"
 #include "modulation/patch/patch_cable_set.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/automation/automation_scene.h"
 
 #include "support/printers/color_printer.h"
@@ -34,13 +33,14 @@
 
 import deluge.ui.gfx.color;
 import deluge.ui.gfx.palette;
+import deluge.instruments.classic.patch;
 
 using deluge::ui::gfx::Color;
 
 namespace params = deluge::modulation::params;
 namespace spec = deluge::ui::scenes::spec;
 namespace colors = deluge::ui::gfx::colors;
-using deluge::synth::CableTarget;
+using deluge::instruments::classic::patch::CableTarget;
 
 namespace {
 

@@ -12,7 +12,6 @@
 #include "project/instrument_slot.h"
 #include "project/sample_marker.h"
 #include "serialization/value.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/sink.h"
 #include "ui/scenes/bind/ports/sound_writes.h"
 #include "ui/scenes/bind/ports/write_sink.h"
@@ -52,6 +51,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::bind::Target;
@@ -221,7 +221,7 @@ describe menu_write_cost("a menu write's cost through the app's sink", ${
 		f.song->setCurrentClip(f.clip);
 		const MenuContext ctx = spec::ctx_of(*f.song, deluge::gui::menuViewOf(f.clip), 0, false, false, false, false);
 		changeRootUI(&sessionView); // each write logs its undo step, as on the device
-		deluge::synth::CableTarget pitch = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+		deluge::instruments::classic::patch::CableTarget pitch = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		const Target cable{.kind = Target::Kind::CABLE,
 		                   .param = deluge::bridge::cable_depth(PatchSource::LfoGlobal1, pitch)};
 		report("synth", 0, "cable", time_requests([&](int32_t i) {

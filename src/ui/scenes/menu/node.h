@@ -19,8 +19,6 @@
 #include "plugin/types/setting.h"
 #include "project/device_settings.h" // RangeSpec::upper_path
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"        // CustomItem::learn_descriptor -- returned by value
-#include "synth/modulation/patch_source.h" // PatchSource, the type of the pads' sources in `source_press`
 #include "ui/scenes/bind/target.h"
 #include "ui/views/oled/menu.h"
 #include "ui/widgets/core/frame_context.h" // CustomItem::owned_input
@@ -38,6 +36,7 @@ import deluge.midi.device_id;
 import deluge.ui.gfx.oled.canvas;
 import deluge.ui.gfx.oled.icons;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::widgets::core {
 class LedFrame;
@@ -57,7 +56,7 @@ namespace deluge::ui::scenes::menu {
 
 /// The patch source type, as `source_press` and `source_blink` take it; this namespace holds the menu's nodes, which
 /// name sources unqualified.
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::PatchSource;
 
 /// @brief What a `Node` is: which builder made it, and (with `Hint`) which widget renders it.
 ///
@@ -168,8 +167,8 @@ constexpr bool is_patched(ParamRef p) {
 	       && deluge::instruments::classic::params::is_patched(*p.id);
 }
 
-/// @brief The byte a cable's word names patched param @p p by (`synth::CableTarget`): its runtime index
-///        (`instruments::classic::params::flat_index`).
+/// @brief The byte a cable's word names patched param @p p by (`instruments::classic::patch::CableTarget`): its
+///        runtime index (`instruments::classic::params::flat_index`).
 /// @param p A patched param (`is_patched`).
 /// @return The byte.
 constexpr uint8_t patched_byte(ParamRef p) {
@@ -960,7 +959,10 @@ struct CustomItem {
 	///
 	/// A null descriptor (the default) means "this item has nothing to learn", which is what
 	/// `MenuScene::learn_target` falls back from to `bindings::learn_target`.
-	virtual deluge::synth::CableTarget learn_descriptor(const MenuContext&, const MenuState&) const { return {}; }
+	[[nodiscard]] virtual deluge::instruments::classic::patch::CableTarget
+	learn_descriptor(const MenuContext& /*ctx*/, const MenuState& /*state*/) const {
+		return {};
+	}
 	/// @}
 
 	/// @name Automation

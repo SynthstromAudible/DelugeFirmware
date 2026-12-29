@@ -20,9 +20,9 @@
 #include "synth/matrix/descriptors.h"
 #include "synth/matrix/program.h"
 #include "synth/modulation/patch_routing.h"
-#include "synth/modulation/patch_source.h"
 
 import std.compat;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth::matrix {
 
@@ -112,7 +112,7 @@ void compile_scope(const RoutingBuild& routing, int32_t g, Carver& carve, ScopeV
 	out.sources_patched = routing.sources_patched[g];
 
 	uint8_t num_reads = 0;
-	auto read_for = [&](PatchSource source, Conversion conversion) {
+	auto read_for = [&](instruments::classic::patch::PatchSource source, Conversion conversion) {
 		for (uint8_t s = 0; s < num_reads; ++s) {
 			if (read_source[s] == std::to_underlying(source) && read_conversion[s] == conversion) {
 				return s;

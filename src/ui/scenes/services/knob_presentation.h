@@ -6,10 +6,9 @@
 #include "ui/scenes/overlay/param_popup_scene.h"
 #include "ui/scenes/services/mod_target.h"
 
-#include "synth/modulation/patch_source.h"
-
 import std.compat;
 import deluge.ui.l10n.id;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::services {
 
@@ -36,9 +35,9 @@ public:
 	/// @param source2 The cable's top source, or `PatchSource::None`.
 	/// @param context What the popup reads of the owner.
 	/// @param now_ms  The gesture's clock.
-	virtual void show_value_popup(const ModTurn& turn, deluge::synth::PatchSource source1,
-	                              deluge::synth::PatchSource source2, const overlay::PopupContext& context,
-	                              uint32_t now_ms) = 0;
+	virtual void show_value_popup(const ModTurn& turn, deluge::instruments::classic::patch::PatchSource source1,
+	                              deluge::instruments::classic::patch::PatchSource source2,
+	                              const overlay::PopupContext& context, uint32_t now_ms) = 0;
 
 	/// @brief A turn wrote a value (`View::refreshKnobOwner`'s moment).
 	virtual void value_written() = 0;

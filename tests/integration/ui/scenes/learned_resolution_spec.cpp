@@ -51,7 +51,6 @@
 #include "project/while_recording.h"
 #include "storage/storage_manager.h"
 #include "support/lane_stacks.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/sink.h"
 #include "ui/controls/takeover.h"
@@ -80,6 +79,7 @@
 #include "support/spec_main.h"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace spec = deluge::ui::scenes::spec;
 namespace params = deluge::modulation::params;
@@ -106,7 +106,8 @@ constexpr uint8_t kCc = 1;
 project::ParamTarget depthOf(int32_t p, PatchSource source) {
 	return project::engine_target(
 	    deluge::bridge::controlTargetOf(
-	        deluge::modulation::knobTargetOf(deluge::synth::CableTarget::depth_of(static_cast<uint8_t>(p), source)),
+	        deluge::modulation::knobTargetOf(
+	            deluge::instruments::classic::patch::CableTarget::depth_of(static_cast<uint8_t>(p), source)),
 	        params::Kind::UnpatchedSound)
 	        .id.value);
 }

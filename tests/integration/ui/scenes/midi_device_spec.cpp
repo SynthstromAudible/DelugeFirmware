@@ -37,7 +37,6 @@
 #include "project/param_address.h"
 #include "project/param_automation.h"
 #include "support/spec_device.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/midi_devices.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -104,6 +103,7 @@
 import deluge.midi.device;
 import deluge.midi.device_id;
 import deluge.midi.protocol;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using deluge::ui::scenes::menu::MenuContext;
@@ -385,7 +385,7 @@ describe midi_device_per_cable("scenes::menu: the per-cable binding family", $ {
 
 		const int32_t want = cable.settings().velocity_to_level;
 		expect(want).not_().to_equal(0);
-		deluge::synth::CableTarget volume = deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
+		deluge::instruments::classic::patch::CableTarget volume = deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_VOLUME);
 		const deluge::plugin::ParamId depth = deluge::bridge::cable_depth(PatchSource::Velocity, volume);
 		const auto recorded = [&](deluge::project::OwnerId owner, const Clip& clip) -> std::optional<int32_t> {
 			const deluge::project::DocAutoParam* param = f.song->project.resolveParam(

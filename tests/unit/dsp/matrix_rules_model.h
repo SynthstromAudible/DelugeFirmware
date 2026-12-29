@@ -15,9 +15,7 @@
 #include "modulation/params/param.h"
 #include "patch_cases.h"
 #include "reference_patcher.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
-#include "synth/modulation/patch_source.h"
 
 #include <algorithm>
 #include <array>
@@ -25,7 +23,11 @@
 #include <cstdint>
 #include <span>
 
+import deluge.instruments.classic.patch;
+
 namespace deluge::synth::test {
+
+using namespace deluge::instruments::classic::patch;
 
 /// Which of the uniform rules apply; a rule left off keeps the Patcher's form.
 struct Rules {

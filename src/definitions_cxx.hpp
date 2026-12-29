@@ -31,7 +31,6 @@
 #include "project/midi_command.h"
 #include "project/sequence_direction.h"
 #include "project/timeline_limits.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/widgets/core/metrics.h"
 #include "util/misc.h"
 
@@ -39,6 +38,7 @@ import std.compat;
 
 import deluge.ui.gfx.oled.metrics;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.patch;
 
 #if ALPHA_OR_BETA_VERSION
 // #define TEST_VECTOR 1
@@ -292,10 +292,10 @@ using deluge::plugin::VoicePriority;
 
 using deluge::plugin::kNumVoicePriorities;
 
-using deluge::synth::kFirstLocalSource;
-using deluge::synth::kLastPatchSource;
-using deluge::synth::kNumPatchSources;
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::kFirstLocalSource;
+using deluge::instruments::classic::patch::kLastPatchSource;
+using deluge::instruments::classic::patch::kNumPatchSources;
+using deluge::instruments::classic::patch::PatchSource;
 
 // Menu Min Max Values
 

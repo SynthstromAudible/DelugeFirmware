@@ -9,7 +9,6 @@
 #include "plugin/types/param_kind.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/bind/param_facts.h"
 
 #include <cstdint>
@@ -18,6 +17,7 @@
 #include <cppspec.hpp>
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge;
 using plugin::ParamId;
@@ -77,7 +77,7 @@ describe param_facts("a param's facts by plugin and id", ${
 		}
 	});
 	it("holds a cable's depth bipolar, unpatched and rowless", _ {
-		const ParamId depth = classic::cable_depth_of(synth::PatchSource::LfoGlobal1,
+		const ParamId depth = classic::cable_depth_of(instruments::classic::patch::PatchSource::LfoGlobal1,
 		                                              classic::cable_target_of(classic::params::kLpfFrequency));
 		const PluginParam p = engine(OwnerPlugin::INSTRUMENT, depth);
 		expect(bind::is_cable(p)).to_be_true();
@@ -89,7 +89,7 @@ describe param_facts("a param's facts by plugin and id", ${
 	it("names a cable onto a patched param by the param's runtime index", _ {
 		for (uint32_t i = 0; i < classic::params::kParamBlocks[0].count; i++) {
 			const uint8_t index = classic::params::runtime_slot(ParamId{i})->index;
-			expect(classic::cable_target_of(ParamId{i}).word).to_equal(synth::CableTarget::param(index).word);
+			expect(classic::cable_target_of(ParamId{i}).word).to_equal(instruments::classic::patch::CableTarget::param(index).word);
 		}
 	});
 	it("holds the expression axes and a CC to the kind-keyed answers", _ {

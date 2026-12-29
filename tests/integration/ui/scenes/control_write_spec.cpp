@@ -32,8 +32,6 @@
 #include "support/popup_capture.h"
 #include "support/song_fixture.h"
 
-#include "synth/modulation/cable.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <expected>
@@ -46,6 +44,7 @@
 #include "cppspec.hpp"
 
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::ui::scenes;
 using namespace deluge::ui::scenes::spec::layered;
@@ -77,7 +76,7 @@ project::ParamAddress lpf_of(const Loaded& loaded, const Clip* clip) {
 }
 
 project::ParamAddress route_of(const Loaded& loaded, const Clip* clip) {
-	const auto target = deluge::synth::CableTarget::param(params::LOCAL_LPF_RESONANCE);
+	const auto target = deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_LPF_RESONANCE);
 	return {.owner = loaded.owner,
 	        .space = project::ParamSpace::ENGINE,
 	        .id = deluge::bridge::cable_depth(PatchSource::Envelope1, target),

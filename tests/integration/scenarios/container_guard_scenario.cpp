@@ -128,7 +128,6 @@
 #include "storage/preset_acquisition.h"
 #include "storage/storage_manager.h"
 #include "support/lane_values.h"
-#include "synth/modulation/cable.h"
 #include "util/functions.h"
 #include "util/structural_edit_probe.h"
 #include "util/synth_noise.h"
@@ -151,6 +150,7 @@
 #include <utility>
 #include <vector>
 import deluge.dsp.core;
+import deluge.instruments.classic.patch;
 
 extern void setUIForLoadedSong(Song* song);
 
@@ -1080,12 +1080,12 @@ void editLeg() {
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, synth, g_clip, &g_clip->paramManager);
 		PatchCableSet* cables = g_clip->paramManager.getPatchCableSet();
 		const uint8_t before = cables->numPatchCables;
-		const deluge::synth::CableTarget pitch =
-		    deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+		const deluge::instruments::classic::patch::CableTarget pitch =
+		    deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		const deluge::project::ParamAddress owner = *deluge::edits::ownerAddressFor(*three);
 		deluge::edits::EditCable add = deluge::edits::EditCable::add(
-		    owner, {PatchSource::Envelope1, pitch, deluge::synth::CablePolarity::Bipolar});
+		    owner, {PatchSource::Envelope1, pitch, deluge::instruments::classic::patch::CablePolarity::Bipolar});
 		const std::optional<size_t> c = deluge::edits::apply(ctx, add) == Error::NONE
 		                                    ? cables->records().find(PatchSource::Envelope1, pitch)
 		                                    : std::nullopt;
@@ -1185,13 +1185,13 @@ void editLeg() {
 		ModelStackWithThreeMainThings* three =
 		    setupModelStackWithThreeMainThingsButNoNoteRow(memory, currentSong, synth, g_clip, &g_clip->paramManager);
 		PatchCableSet* cables = g_clip->paramManager.getPatchCableSet();
-		const deluge::synth::CableTarget pitch =
-		    deluge::synth::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+		const deluge::instruments::classic::patch::CableTarget pitch =
+		    deluge::instruments::classic::patch::CableTarget::param(deluge::modulation::params::LOCAL_PITCH_ADJUST);
 		deluge::edits::Context ctx{*currentSong, currentSong->project};
 		const deluge::project::ParamAddress owner = *deluge::edits::ownerAddressFor(*three);
 		const auto add = [&](PatchSource source) -> std::optional<size_t> {
-			deluge::edits::EditCable edit =
-			    deluge::edits::EditCable::add(owner, {source, pitch, deluge::synth::CablePolarity::Bipolar});
+			deluge::edits::EditCable edit = deluge::edits::EditCable::add(
+			    owner, {source, pitch, deluge::instruments::classic::patch::CablePolarity::Bipolar});
 			return deluge::edits::apply(ctx, edit) == Error::NONE ? cables->records().find(source, pitch)
 			                                                      : std::nullopt;
 		};

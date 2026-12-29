@@ -6,7 +6,6 @@
 #include "plugin/types/param_mapping.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/scenes/services/param_names.h"
 #include "ui/scenes/services/source_names.h"
 
@@ -28,10 +27,11 @@ import std.compat;
 import deluge.base.text.number_format;
 import deluge.ui.l10n;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::overlay {
 
-using deluge::synth::PatchSource;
+using deluge::instruments::classic::patch::PatchSource;
 
 using deluge::project::ParamSpace;
 using deluge::project::PluginParam;

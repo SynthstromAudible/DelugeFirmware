@@ -5,7 +5,6 @@
 ///        facts the spec needs to decide what to ask.
 
 #include "gui/ui/menu_view_of.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/write_sink.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -42,6 +41,8 @@
 #include <set>
 #include <string>
 #include <vector>
+
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::spec::tables2 {
 
@@ -85,7 +86,8 @@ struct Rigged {
 
 /// Writes @p menu_value to the cable @p learn names through the app's sink, as the strength page writes it; a new
 /// cable takes its source's default polarity.
-inline bool seed_cable(const menu::MenuContext& ctx, deluge::synth::CableTarget learn, int32_t menu_value) {
+inline bool seed_cable(const menu::MenuContext& ctx, deluge::instruments::classic::patch::CableTarget learn,
+                       int32_t menu_value) {
 	const std::optional<deluge::ui::scenes::bind::WriteRequest> request =
 	    menu::nodes::cable_request(ctx, learn, menu_value, PatchCable::getDefaultPolarity(learn.bottom_source()));
 	return request.has_value() && ctx.ports.writes->write(*request);

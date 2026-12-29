@@ -51,11 +51,11 @@
 #include "project/param_encode.h"
 #include "project/param_layers.h"
 #include "storage/storage_manager.h"
-#include "synth/modulation/cable.h"
 #include "util/functions.h" // sourceToString
 import std.compat;
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::bridge {
 
@@ -331,7 +331,7 @@ bool serializeExpressionParams(const DocParamSet& expression, Serializer& out, b
 namespace {} // namespace
 
 void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatched,
-                          std::span<const deluge::synth::CableRecord> cables,
+                          std::span<const deluge::instruments::classic::patch::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation,
                           const DocParamSet* arp, deluge::instruments::classic::types::SynthMode mode) {
 	if (out.writesLayers()) {
@@ -339,7 +339,7 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 		DocParamManager set;
 		set.engine_params[0] = patched;
 		set.engine_params[1] = unpatched;
-		for (const deluge::synth::CableRecord& cable : cables) {
+		for (const deluge::instruments::classic::patch::CableRecord& cable : cables) {
 			set.cables.push_back({.depth = cableWordIdOf(cable_depth(cable.source, cable.target)),
 			                      .polarity = static_cast<uint8_t>(cable.polarity)});
 		}
@@ -433,9 +433,9 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 	writeDocParamGroup(out, "envelope4", classic::kElementNames, patched, writeAutomation);
 
 	// A cable is saved while the param its chain roots at is
-	std::vector<deluge::synth::CableRecord> liveCables;
+	std::vector<deluge::instruments::classic::patch::CableRecord> liveCables;
 	liveCables.reserve(cables.size());
-	for (const deluge::synth::CableRecord& cable : cables) {
+	for (const deluge::instruments::classic::patch::CableRecord& cable : cables) {
 		if (live(deluge::instruments::classic::params::flat_param_id(cable.target.param_index()))) {
 			liveCables.push_back(cable);
 		}
@@ -446,17 +446,19 @@ void serializeSoundParams(const DocParamSet& patched, const DocParamSet& unpatch
 }
 
 namespace {
-deluge::synth::CableTarget destinationOf(const deluge::synth::CableRecord& cable) {
+deluge::instruments::classic::patch::CableTarget
+destinationOf(const deluge::instruments::classic::patch::CableRecord& cable) {
 	return cable.target;
 }
 
 /// The depth id of @p cable's route.
-deluge::plugin::ParamId depthIdOf(const deluge::synth::CableRecord& cable) {
+deluge::plugin::ParamId depthIdOf(const deluge::instruments::classic::patch::CableRecord& cable) {
 	return cable_depth(cable.source, destinationOf(cable));
 }
 
 /// The lane of @p cable's depth; an empty one when the table has none.
-const DocAutoParam& laneOf(const std::vector<DocCableDepth>& lanes, const deluge::synth::CableRecord& cable) {
+const DocAutoParam& laneOf(const std::vector<DocCableDepth>& lanes,
+                           const deluge::instruments::classic::patch::CableRecord& cable) {
 	static const DocAutoParam kEmpty{};
 	const deluge::plugin::ParamId id = cable_depth(cable.source, destinationOf(cable));
 	for (const DocCableDepth& lane : lanes) {
@@ -480,7 +482,7 @@ DocAutoParam heardStrength(const DocAutoParam& amount) {
 }
 } // namespace
 
-void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
+void serializePatchCables(std::span<const deluge::instruments::classic::patch::CableRecord> cables,
                           const std::vector<DocCableDepth>& cableDepths, Serializer& out, bool writeAutomation) {
 	// The instrument decides which cables the file holds and how they nest (encode_cables); this renders its encoding,
 	// byte-for-byte as PatchCableSet::writePatchCablesToFile does. The early-out matches the engine's
@@ -490,7 +492,7 @@ void serializePatchCables(std::span<const deluge::synth::CableRecord> cables,
 	}
 	std::vector<deluge::instruments::classic::CableState> states;
 	states.reserve(cables.size());
-	for (const deluge::synth::CableRecord& cable : cables) {
+	for (const deluge::instruments::classic::patch::CableRecord& cable : cables) {
 		states.push_back({.source = cable.source,
 		                  .destination = cableDepthIdOf(cable.target.word),
 		                  .polarity = static_cast<deluge::instruments::classic::Polarity>(cable.polarity)});

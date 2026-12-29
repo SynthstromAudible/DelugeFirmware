@@ -56,7 +56,6 @@
 #include "storage/storage_manager.h"
 #include "support/current_song.h"
 #include "support/main_numbering.h"
-#include "synth/modulation/cable.h"
 #include "ui/controls/knob_focus.h"
 #include "ui/scenes/bind/knob_assignment.h"
 #include "ui/scenes/bind/knob_focus.h"
@@ -76,6 +75,7 @@
 
 import deluge.instruments.classic.types;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace {
 
@@ -338,7 +338,7 @@ void checkCell(Checker& check, const char* table, OwnerPlugin owner, std::option
 	}
 	else if (kind == params::Kind::PatchCable) {
 		// A cable word names its param by main's patched number, the param's id
-		const deluge::synth::CableTarget word{static_cast<uint32_t>(index)};
+		const deluge::instruments::classic::patch::CableTarget word{static_cast<uint32_t>(index)};
 		index =
 		    static_cast<int32_t>(word.with_param(static_cast<uint8_t>(deluge::instruments::classic::params::flat_index(
 		                                             deluge::plugin::ParamId{word.param_index()})))
@@ -670,9 +670,9 @@ void checkKnobs(Checker& check) {
 /// A knob's or a learning menu's target and its descriptor word are each other's inverse over every word they form:
 /// a sound's or a global effectable's param by its flat id, a cable from one source, a range cable, and none.
 void checkKnobWords(Checker& check) {
+	using deluge::instruments::classic::patch::CableTarget;
 	using deluge::modulation::knobTargetOf;
 	using deluge::modulation::knobWord;
-	using deluge::synth::CableTarget;
 	auto trip = [&](CableTarget word) {
 		if (knobWord(knobTargetOf(word)).word != word.word) {
 			check.fail("knob word", static_cast<int>(word.word), 0, 0);

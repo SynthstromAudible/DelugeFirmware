@@ -49,7 +49,6 @@
 #include "project/param_automation.h"
 #include "project/param_edit.h"
 #include "storage/storage_manager.h"
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
 #include "util/exceptions.h"
 #include "util/functions.h"
@@ -57,6 +56,7 @@
 #include "util/structural_edit_probe.h"
 import std.compat;
 import deluge.base.contract;
+import deluge.instruments.classic.patch;
 
 using namespace deluge::site::literals;
 #include "model/model_log.h"
@@ -171,17 +171,17 @@ bool PatchCableSet::resizeCables(uint8_t count) {
 
 namespace {
 /// The cable as a model list holds it.
-deluge::project::DocCable docCableOf(const deluge::synth::CableRecord& record) {
+deluge::project::DocCable docCableOf(const deluge::instruments::classic::patch::CableRecord& record) {
 	return {.depth = {static_cast<uint32_t>(PatchCableSet::getParamId(record.target, record.source))},
 	        .polarity = static_cast<uint8_t>(record.polarity)};
 }
 
 /// The cable a model list's entry names.
-deluge::synth::CableRecord recordOfDoc(const deluge::project::DocCable& cable) {
-	deluge::synth::CableTarget target;
+deluge::instruments::classic::patch::CableRecord recordOfDoc(const deluge::project::DocCable& cable) {
+	deluge::instruments::classic::patch::CableTarget target;
 	PatchSource source;
 	PatchCableSet::dissectParamId(cable.depth.value, &target, &source);
-	return {source, target, static_cast<deluge::synth::CablePolarity>(cable.polarity)};
+	return {source, target, static_cast<deluge::instruments::classic::patch::CablePolarity>(cable.polarity)};
 }
 } // namespace
 
@@ -204,7 +204,7 @@ std::vector<deluge::project::DocCable> PatchCableSet::listWithDerived() const {
 	return list;
 }
 
-bool PatchCableSet::isDerived(PatchSource from, deluge::synth::CableTarget target) const {
+bool PatchCableSet::isDerived(PatchSource from, deluge::instruments::classic::patch::CableTarget target) const {
 	const uint32_t id = static_cast<uint32_t>(getParamId(target, from));
 	const auto named = [&](const deluge::project::DocCable& cable) { return cable.depth.value == id; };
 	return std::ranges::none_of(cables(), named) && records_.find(from, target).has_value();
@@ -274,8 +274,8 @@ deluge::instruments::classic::CableRecords PatchCableSet::cableRecords(bool with
 	return records;
 }
 
-std::vector<deluge::project::DocCable>::iterator PatchCableSet::listEntry(PatchSource from,
-                                                                          deluge::synth::CableTarget target) {
+std::vector<deluge::project::DocCable>::iterator
+PatchCableSet::listEntry(PatchSource from, deluge::instruments::classic::patch::CableTarget target) {
 	const uint32_t id = static_cast<uint32_t>(getParamId(target, from));
 	std::vector<deluge::project::DocCable>& list = cables();
 	return std::ranges::find(list, id, [](const deluge::project::DocCable& cable) { return cable.depth.value; });
@@ -310,7 +310,7 @@ void PatchCableSet::truncateCables(uint8_t count) {
 	publishRecords();
 }
 
-PatchCable* PatchCableSet::appendRuntime(const deluge::synth::CableRecord& record) {
+PatchCable* PatchCableSet::appendRuntime(const deluge::instruments::classic::patch::CableRecord& record) {
 	PatchCable* cable = addCable();
 	if (cable == nullptr) {
 		return nullptr;
@@ -325,7 +325,7 @@ PatchCable* PatchCableSet::appendRuntime(const deluge::synth::CableRecord& recor
 	return cable;
 }
 
-PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record) {
+PatchCable* PatchCableSet::appendCable(const deluge::instruments::classic::patch::CableRecord& record) {
 	PatchCable* cable = appendRuntime(record);
 	if (cable == nullptr) {
 		return nullptr;
@@ -341,8 +341,9 @@ PatchCable* PatchCableSet::appendCable(const deluge::synth::CableRecord& record)
 }
 
 PatchCable* PatchCableSet::appendDefaultCable(PatchSource from, uint8_t to, int32_t amount) {
-	PatchCable* cable = appendCable({from, deluge::synth::CableTarget::param(to),
-	                                 static_cast<deluge::synth::CablePolarity>(PatchCable::getDefaultPolarity(from))});
+	PatchCable* cable = appendCable(
+	    {from, deluge::instruments::classic::patch::CableTarget::param(to),
+		 static_cast<deluge::instruments::classic::patch::CablePolarity>(PatchCable::getDefaultPolarity(from))});
 	if (cable != nullptr) {
 		cable->param.setBase(*docForParam(numPatchCables - 1), baselineOfCable(numPatchCables - 1), amount);
 	}
@@ -354,7 +355,7 @@ void PatchCableSet::setPolarity(uint8_t c, Polarity polarity) {
 		const EditGuard guard{ModelEdit::ParamStore};
 		entry->polarity = static_cast<uint8_t>(polarity); // in place
 	}
-	records_.set_polarity(c, static_cast<deluge::synth::CablePolarity>(polarity));
+	records_.set_polarity(c, static_cast<deluge::instruments::classic::patch::CablePolarity>(polarity));
 	publishRecords();
 	patchCables[c].polarity = polarity;
 }
@@ -389,7 +390,8 @@ void PatchCableSet::permuteCables(std::span<const uint8_t> order) {
 	}
 }
 
-deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::synth::CableTarget target) {
+deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from,
+                                                      deluge::instruments::classic::patch::CableTarget target) {
 	if (deluge::memory::onRenderTier()) {
 		return *deluge::modulation::renderFaultLane(); // before the set makes a lane of its own
 	}
@@ -424,7 +426,7 @@ deluge::project::DocAutoParam& PatchCableSet::laneFor(PatchSource from, deluge::
 	return table.back().amount;
 }
 
-void PatchCableSet::eraseLane(PatchSource from, deluge::synth::CableTarget target) {
+void PatchCableSet::eraseLane(PatchSource from, deluge::instruments::classic::patch::CableTarget target) {
 	deluge::modulation::markLanesChanged(*this);
 	const deluge::plugin::ParamId id = deluge::bridge::cable_depth(from, target);
 	// The lane's nodes are moved out inside the store edit and freed after it.
@@ -510,7 +512,8 @@ bool PatchCableSet::rebuildFromList() {
 		if (permutation) {
 			permuteCables(std::span{order}.first(list.size()));
 			for (size_t i = 0; i < list.size(); i++) {
-				records_.set_polarity(i, static_cast<deluge::synth::CablePolarity>(list[i].polarity));
+				records_.set_polarity(
+				    i, static_cast<deluge::instruments::classic::patch::CablePolarity>(list[i].polarity));
 				patchCables[i].polarity = static_cast<Polarity>(list[i].polarity);
 			}
 			publishRecords();
@@ -542,7 +545,7 @@ bool PatchCableSet::takeListAdditions() {
 	const std::vector<deluge::project::DocCable> list = listWithDerived();
 	bool changed = false;
 	for (const deluge::project::DocCable& cable : list) {
-		const deluge::synth::CableRecord record = recordOfDoc(cable);
+		const deluge::instruments::classic::patch::CableRecord record = recordOfDoc(cable);
 		if (const std::optional<size_t> c = records_.find(record.source, record.target)) {
 			if (records_[*c].polarity != record.polarity) {
 				records_.set_polarity(*c, record.polarity);
@@ -631,7 +634,7 @@ const std::vector<deluge::project::DocCableDepth>& PatchCableSet::depths() const
 
 const deluge::project::DocAutoParam* PatchCableSet::readDocParamForKey(int32_t paramId) const {
 	PatchSource s;
-	deluge::synth::CableTarget desc;
+	deluge::instruments::classic::patch::CableTarget desc;
 	dissectParamId(paramId, &desc, &s);
 	if (getPatchCableIndex(s, desc) == 255) {
 		return nullptr;
@@ -652,7 +655,7 @@ void PatchCableSet::publishRecords() {
 
 deluge::project::DocAutoParam* PatchCableSet::docParamForId(int32_t paramId) {
 	PatchSource s;
-	deluge::synth::CableTarget desc;
+	deluge::instruments::classic::patch::CableTarget desc;
 	dissectParamId(paramId, &desc, &s);
 	uint8_t c = getPatchCableIndex(s, desc);
 	return (c == 255) ? nullptr : docForParam(c);
@@ -660,7 +663,7 @@ deluge::project::DocAutoParam* PatchCableSet::docParamForId(int32_t paramId) {
 
 deluge::project::DocAutoParam* PatchCableSet::findDocParamForKey(int32_t paramId) {
 	PatchSource s;
-	deluge::synth::CableTarget desc;
+	deluge::instruments::classic::patch::CableTarget desc;
 	dissectParamId(paramId, &desc, &s);
 	if (getPatchCableIndex(s, desc) == 255) {
 		return nullptr;
@@ -716,7 +719,8 @@ const deluge::synth::RoutedDestination* PatchCableSet::getDestinationForParam(in
 		return nullptr;
 	}
 
-	const deluge::synth::CableTarget target = deluge::synth::CableTarget::param(static_cast<uint8_t>(p));
+	const deluge::instruments::classic::patch::CableTarget target =
+	    deluge::instruments::classic::patch::CableTarget::param(static_cast<uint8_t>(p));
 
 	// TODO: don't just linear search. But then, there won't be more than like 4 Destinations usually....
 	for (const deluge::synth::RoutedDestination* destination = destinations; destination->sources; destination++) {
@@ -737,10 +741,10 @@ void PatchCableSet::setupPatching(Sound& sound, ParamManager& paramManager) {
 		(void)rebuildFromList();
 		compiling_ = false;
 	}
-	const auto usable =
-	    deluge::synth::usability_of(records_.records(), [&](PatchSource s, deluge::synth::CableTarget target) {
+	const auto usable = deluge::synth::usability_of(
+	    records_.records(), [&](PatchSource s, deluge::instruments::classic::patch::CableTarget target) {
 		    // A leftover range placeholder classifies as a global param, past the end of the global params.
-		    if (target == deluge::synth::CableTarget::param(params::PLACEHOLDER_RANGE)) {
+		    if (target == deluge::instruments::classic::patch::CableTarget::param(params::PLACEHOLDER_RANGE)) {
 			    return false;
 		    }
 		    return sound.maySourcePatchToParam(s, target.param_index(), &paramManager) == PatchCableAcceptance::ALLOWED;
@@ -827,7 +831,8 @@ void PatchCableSet::setupPatching(ParamCollectionSummary& summary, std::bitset<k
 }
 
 // Searches unusable ones too
-bool PatchCableSet::doesDestinationDescriptorHaveAnyCables(deluge::synth::CableTarget destination) {
+bool PatchCableSet::doesDestinationDescriptorHaveAnyCables(
+    deluge::instruments::classic::patch::CableTarget destination) {
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		if (patchCables[c].destination == destination) {
 			return true;
@@ -836,8 +841,8 @@ bool PatchCableSet::doesDestinationDescriptorHaveAnyCables(deluge::synth::CableT
 	return false;
 }
 
-bool PatchCableSet::isSourcePatchedToDestinationDescriptorVolumeInspecific(PatchSource s,
-                                                                           deluge::synth::CableTarget destination) {
+bool PatchCableSet::isSourcePatchedToDestinationDescriptorVolumeInspecific(
+    PatchSource s, deluge::instruments::classic::patch::CableTarget destination) {
 	if (destination.param_index() == params::GLOBAL_VOLUME_POST_FX) {
 
 		if (getPatchCableIndex(s, destination) != 255) {
@@ -859,7 +864,8 @@ bool PatchCableSet::isSourcePatchedToDestinationDescriptorVolumeInspecific(Patch
 	}
 }
 
-bool PatchCableSet::isAnySourcePatchedToParamVolumeInspecific(deluge::synth::CableTarget destination) {
+bool PatchCableSet::isAnySourcePatchedToParamVolumeInspecific(
+    deluge::instruments::classic::patch::CableTarget destination) {
 
 	if (destination.param_index() == params::GLOBAL_VOLUME_POST_FX) {
 
@@ -882,7 +888,8 @@ bool PatchCableSet::isAnySourcePatchedToParamVolumeInspecific(deluge::synth::Cab
 	}
 }
 
-uint8_t PatchCableSet::getPatchCableIndex(PatchSource from, deluge::synth::CableTarget destination) const {
+uint8_t PatchCableSet::getPatchCableIndex(PatchSource from,
+                                          deluge::instruments::classic::patch::CableTarget destination) const {
 	for (int32_t c = 0; c < numPatchCables; c++) {
 		if (patchCables[c].from == from && patchCables[c].destination == destination) {
 			return c;
@@ -1036,7 +1043,7 @@ void PatchCableSet::shiftHorizontally(ModelStackWithParamCollection* modelStack,
 // Might return a ModelStack with NULL autoParam - check for that!
 AutoParam* PatchCableSet::findAutoParam(int32_t paramId) {
 	PatchSource s;
-	deluge::synth::CableTarget paramDescriptor;
+	deluge::instruments::classic::patch::CableTarget paramDescriptor;
 	dissectParamId(paramId, &paramDescriptor, &s);
 	const uint8_t index = getPatchCableIndex(s, paramDescriptor);
 	return index == 255 ? nullptr : &patchCables[index].param;
@@ -1044,7 +1051,7 @@ AutoParam* PatchCableSet::findAutoParam(int32_t paramId) {
 
 ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId* modelStack, bool allowCreation) {
 	PatchSource s;
-	deluge::synth::CableTarget paramDescriptor;
+	deluge::instruments::classic::patch::CableTarget paramDescriptor;
 	dissectParamId(modelStack->paramId, &paramDescriptor, &s);
 	uint8_t index = getPatchCableIndex(s, paramDescriptor);
 	if (index == 255 && allowCreation && listChanged_) {
@@ -1056,7 +1063,7 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 		// A write to a missing cable's depth adds the cable to the model first (decision 4: a thin forward to the model
 		// edit), recorded in the open Action so one undo takes back the write and the cable together. The set takes
 		// it from the list at once so the depth exists; the compile waits for the publish.
-		const deluge::synth::CableTarget target{paramDescriptor.word};
+		const deluge::instruments::classic::patch::CableTarget target{paramDescriptor.word};
 		// Resolved before the list is touched: a sound in a song whose owner has no address gets no cable, rather
 		// than one no undo would take back.
 		const std::optional<deluge::project::ParamAddress> owner =
@@ -1069,7 +1076,8 @@ ModelStackWithAutoParam* PatchCableSet::getAutoParamFromId(ModelStackWithParamId
 		};
 		if (std::optional<CableEdit> added =
 		        owner ? deluge::edits::cableEditInStep(*modelStack->song, *owner,
-		                                               deluge::synth::CableRecord{s, target, {}}, ensure)
+		                                               deluge::instruments::classic::patch::CableRecord{s, target, {}},
+		                                               ensure)
 		              : ensure()) {
 			if (owner) {
 				deluge::edits::cables::mark_changed(*modelStack->song, *owner, *added);
@@ -1197,7 +1205,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 	std::array<int32_t, kMaxNumPatchCables> walk{};
 	int32_t walked = 0;
 	for (const deluge::project::DocCable& cable : cables()) {
-		const deluge::synth::CableRecord record = recordOfDoc(cable);
+		const deluge::instruments::classic::patch::CableRecord record = recordOfDoc(cable);
 		if (const uint8_t c = getPatchCableIndex(record.source, record.target); c != 255) {
 			walk[walked++] = c;
 		}
@@ -1227,7 +1235,7 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 		writer.write("\"");
 
 		// See if another cable(s) controls the range/depth of this cable
-		deluge::synth::CableTarget paramDescriptor = patchCables[c].destination;
+		deluge::instruments::classic::patch::CableTarget paramDescriptor = patchCables[c].destination;
 		paramDescriptor = paramDescriptor.add_source(patchCables[c].from);
 		bool anyDepthControllingCablesFound = false;
 		for (int32_t v = 0; v < walked; v++) {
@@ -1266,13 +1274,14 @@ void PatchCableSet::writePatchCablesToFile(Serializer& writer, bool writeAutomat
 	writer.writeArrayEnding("patchCables");
 }
 
-int32_t PatchCableSet::getParamId(deluge::synth::CableTarget destination, PatchSource s) {
+int32_t PatchCableSet::getParamId(deluge::instruments::classic::patch::CableTarget destination, PatchSource s) {
 	destination = destination.add_source(s);
 	return destination.word;
 }
 
-void PatchCableSet::dissectParamId(uint32_t paramId, deluge::synth::CableTarget* destination, PatchSource* s) {
-	const deluge::synth::CableTarget paramDescriptor{static_cast<uint32_t>(paramId)};
+void PatchCableSet::dissectParamId(uint32_t paramId, deluge::instruments::classic::patch::CableTarget* destination,
+                                   PatchSource* s) {
+	const deluge::instruments::classic::patch::CableTarget paramDescriptor{static_cast<uint32_t>(paramId)};
 
 	*destination = paramDescriptor.modulated();
 	*s = paramDescriptor.bottom_source();
@@ -1315,7 +1324,8 @@ void PatchCableSet::grabVelocityToLevelFromMIDICable(deluge::midi::Device& cable
 }
 
 PatchCable* PatchCableSet::getPatchCableFromVelocityToLevel() {
-	deluge::synth::CableTarget paramDescriptor = deluge::synth::CableTarget::param(params::LOCAL_VOLUME);
+	deluge::instruments::classic::patch::CableTarget paramDescriptor =
+	    deluge::instruments::classic::patch::CableTarget::param(params::LOCAL_VOLUME);
 
 	// A new cable is placed by the setupPatching() the MIDI learn's callers run after it.
 	int32_t i = getPatchCableIndex(PatchSource::Velocity, paramDescriptor);
@@ -1370,7 +1380,7 @@ void PatchCableSet::noteCableAutomation(ParamCollectionSummary& summary, int32_t
 		return;
 	}
 	PatchSource s;
-	deluge::synth::CableTarget destination;
+	deluge::instruments::classic::patch::CableTarget destination;
 	dissectParamId(paramId, &destination, &s);
 	const int32_t c = getPatchCableIndex(s, destination);
 	if (automatedNow) {

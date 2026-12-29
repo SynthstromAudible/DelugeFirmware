@@ -257,9 +257,6 @@ may_include = [
     "plugin/",
     "effects/",
     "serialization/",
-    # the synth's words, which the instrument saves by name
-    "synth/modulation/patch_source.h",
-    "synth/modulation/cable.h",
     # the synth's config, which the instrument derives from its state (the instrument is the synth's plugin)
     "synth/voice/sound_config.h",
     "synth/voice/unison.h",
@@ -751,7 +748,7 @@ reason = "the application reaches the hardware only through libdeluge"
 name = "synth-boundary"
 files = ["src/synth/**"]
 # The instrument's public modules are the synth's words until its code moves into the instrument.
-pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/(types|state)(\.cppm$|/))'
+pattern = '^(storage|model|processing|gui|playback|hid|io|bench|RZA1|bsp|drivers|memory|util|modulation|project)/|^instruments/(?!classic/(types|state|patch)(\.cppm$|/))'
 allow = [
     "memory/memory_allocator_interface.h",
     "util/lookuptables/lookuptables.h",
@@ -765,7 +762,7 @@ name = "synth-no-definitions"
 files = ["src/synth/**"]
 pattern = '^definitions_cxx\.hpp$'
 transitive = true
-reason = "the synth's words are the instrument's public modules (deluge.instruments.classic.types, synth/modulation/patch_source.h); definitions_cxx.hpp re-exports them to the app"
+reason = "the synth's words are the instrument's public modules (deluge.instruments.classic.types, deluge.instruments.classic.patch); definitions_cxx.hpp re-exports them to the app"
 
 # Placement: the libraries whose code and data run from SDRAM (everything else stays in SRAM). Path = namespace (or the
 # entry's `namespace`, where a path component is a C++ keyword), so scripts/tasks/placement.py turns each entry into

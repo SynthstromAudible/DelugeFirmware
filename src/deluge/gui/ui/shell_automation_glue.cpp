@@ -59,7 +59,6 @@
 #include "project/clip_address.h"
 #include "project/owner_plugin.h"
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 #include "ui/scenes/bind/ports/automation_facts.h"
 #include "ui/scenes/bind/ports/automation_types.h"
 #include "ui/scenes/bind/ports/root_views.h"
@@ -80,6 +79,7 @@
 #include "ui/scenes/registry.h"
 import std.compat;
 import deluge.instruments.classic.types;
+import deluge.instruments.classic.patch;
 
 namespace deluge::gui::ui {
 namespace {
@@ -501,7 +501,8 @@ std::optional<SelectedIndicators> select_automation_param(const project::PluginP
 		// A cable's source, which the view names it by, is the one furthest from the param (`PatchCableStrength`'s
 		// `getS`).
 		clip->lastSelectedPatchSource =
-		    cable ? deluge::synth::CableTarget{static_cast<uint32_t>(runtime->index)}.bottom_source()
+		    cable ? deluge::instruments::classic::patch::CableTarget{static_cast<uint32_t>(runtime->index)}
+		                .bottom_source()
 			      : PatchSource::None;
 		clip->lastSelectedParamShortcutX = pad ? pad->x : kNoSelection;
 		clip->lastSelectedParamShortcutY = pad ? pad->y : kNoSelection;

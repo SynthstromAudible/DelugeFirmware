@@ -22,7 +22,6 @@
 #include "project/param_address.h"
 #include "project/setting_group.h"
 #include "serialization/value.h"
-#include "synth/modulation/patch_source.h"
 #include "ui/controls/board.h"
 #include "ui/controls/facts.h"
 #include "ui/controls/page.h"
@@ -46,6 +45,7 @@ import deluge.music.note_length;
 import deluge.base.text.number_format;
 import deluge.ui.l10n;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::ui::scenes::services {
 
@@ -465,18 +465,19 @@ std::string knob_name(const project::Song& song, const bind::KnobFocus& focus, i
 	}
 	if (instruments::classic::is_cable_depth(id)) {
 		const int level = instruments::classic::detail::depth_level(id.value);
-		const auto first = static_cast<synth::PatchSource>(instruments::classic::detail::source_field(id.value, 0) - 1);
-		const auto second =
-		    level > 1
-		        ? static_cast<synth::PatchSource>(instruments::classic::detail::source_field(id.value, level - 1) - 1)
-		        : synth::PatchSource::None;
+		const auto first = static_cast<instruments::classic::patch::PatchSource>(
+		    instruments::classic::detail::source_field(id.value, 0) - 1);
+		const auto second = level > 1 ? static_cast<instruments::classic::patch::PatchSource>(
+		                                    instruments::classic::detail::source_field(id.value, level - 1) - 1)
+		                              : instruments::classic::patch::PatchSource::None;
 		const plugin::ParamId root = instruments::classic::cable_root(id);
 		const plugin::ParamId destination =
 		    instruments::classic::params::runtime_slot(root) ? root : plugin::ParamId{0};
-		std::string out = second == synth::PatchSource::None ? std::string{l10n::c_str(source_display_string(first))}
-		                                                     : std::string{source_short_name(first)};
+		std::string out = second == instruments::classic::patch::PatchSource::None
+		                      ? std::string{l10n::c_str(source_display_string(first))}
+		                      : std::string{source_short_name(first)};
 		out += " -> ";
-		if (second != synth::PatchSource::None) {
+		if (second != instruments::classic::patch::PatchSource::None) {
 			out += source_short_name(second);
 			out += " -> ";
 		}

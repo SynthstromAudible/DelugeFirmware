@@ -1740,6 +1740,9 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/instruments/classic/pages.cpp" = { except = ["corpus-guard"] }
 "src/instruments/classic/pages.h" = "all"
 "src/instruments/classic/params.cppm" = "all"
+"src/instruments/classic/patch.cppm" = "all"
+"src/instruments/classic/patch/cable.cppm" = "all"
+"src/instruments/classic/patch/source.cppm" = "all"
 "src/instruments/classic/record_edit.cpp" = { except = ["corpus-guard"] }
 "src/instruments/classic/record_edit.h" = { except = ["corpus-guard"] }
 "src/instruments/classic/route_key.cpp" = ["document-save-channel", "drum-rebuild", "edit-undo-redo", "host-effect-settings", "json-roundtrip", "model-decode-diff", "param-record-diff", "song-edit-roundtrip", "song-roundtrip", "song-settings", "ui-scenes-spec", "upgrade-differential", "upgrade-layered"]
@@ -2145,7 +2148,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/synth/matrix/param_functions.cpp" = { except = ["corpus-guard"] }
 "src/synth/matrix/param_functions.h" = { except = ["corpus-guard"] }
 "src/synth/matrix/program.h" = "all"
-"src/synth/modulation/cable.h" = "all"
 "src/synth/modulation/cable_depth.h" = { except = ["corpus-guard"] }
 "src/synth/modulation/envelope.cpp" = { except = ["corpus-guard"] }
 "src/synth/modulation/envelope.h" = "all"
@@ -2155,7 +2157,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/synth/modulation/param_plane.h" = "all"
 "src/synth/modulation/patch_routing.cpp" = { except = ["corpus-guard"] }
 "src/synth/modulation/patch_routing.h" = "all"
-"src/synth/modulation/patch_source.h" = "all"
 "src/synth/source.cppm" = { except = ["corpus-guard"] }
 "src/synth/sources/backend.h" = { except = ["corpus-guard"] }
 "src/synth/sources/dx7/dx7_source.cpp" = { except = ["corpus-guard"] }

@@ -27,7 +27,7 @@ deluge_library_target(deluge_synth ARM)
 target_include_directories(deluge_synth PUBLIC ${CMAKE_CURRENT_LIST_DIR}/..)
 # src/deluge stays on the path for three app headers: the modulation core's modulation/params/param.h (the mod matrix's
 # first milestone cuts it), the lookup tables and the input source's allocator seam. The synth's words are the
-# instrument's public deluge.instruments.classic.types and synth/modulation/patch_source.h; the synth-boundary and
+# instrument's public modules (deluge.instruments.classic.types, .state and .patch); the synth-boundary and
 # synth-no-definitions rules (scripts/layers.toml) hold it to that.
 target_include_directories(deluge_synth PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../deluge)
 target_link_libraries(deluge_synth

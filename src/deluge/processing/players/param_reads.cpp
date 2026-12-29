@@ -121,7 +121,7 @@ bool ManagerReads::unpatched_contains_something(int32_t p, uint32_t neutral) con
 	       || static_cast<uint32_t>(shownValue(unpatched, p)) != neutral;
 }
 
-uint8_t ManagerReads::cable_index(PatchSource source, synth::CableTarget target) const {
+uint8_t ManagerReads::cable_index(PatchSource source, instruments::classic::patch::CableTarget target) const {
 	return manager_->getPatchCableSet()->getPatchCableIndex(source, target);
 }
 
@@ -138,7 +138,8 @@ const synth::RoutedDestination* destination_in(const modulation::CompiledRouting
 	if (destinations == nullptr) {
 		return nullptr;
 	}
-	const synth::CableTarget target = synth::CableTarget::param(static_cast<uint8_t>(p));
+	const instruments::classic::patch::CableTarget target =
+	    instruments::classic::patch::CableTarget::param(static_cast<uint8_t>(p));
 	for (const synth::RoutedDestination* destination = destinations; destination->sources != 0; destination++) {
 		if (destination->target == target) {
 			return destination;

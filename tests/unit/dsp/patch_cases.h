@@ -14,9 +14,7 @@
 #include "param_regions.h"
 #include "reference_patcher.h"
 
-#include "synth/modulation/cable.h"
 #include "synth/modulation/patch_routing.h"
-#include "synth/modulation/patch_source.h"
 
 #include <algorithm>
 #include <array>
@@ -28,8 +26,11 @@
 #include <utility>
 #include <vector>
 import deluge.dsp.fixed.noise;
+import deluge.instruments.classic.patch;
 
 namespace deluge::synth::test {
+
+using namespace deluge::instruments::classic::patch;
 
 namespace params = deluge::modulation::params;
 

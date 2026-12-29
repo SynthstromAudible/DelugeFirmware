@@ -18,10 +18,10 @@
 #pragma once
 
 #include "project/param_address.h"
-#include "synth/modulation/cable.h"
 
 import std.compat;
 import deluge.instruments.classic.params;
+import deluge.instruments.classic.patch;
 
 namespace deluge::modulation {
 
@@ -39,9 +39,9 @@ using KnobTarget = std::optional<deluge::project::ParamTarget>;
 
 /// @brief @p target in the runtime's descriptor layout: a param as its flat index with no source, a cable depth as its
 /// packed word; no target, or an arp param (which the layout does not name), as the null word.
-[[nodiscard]] deluge::synth::CableTarget knobWord(const KnobTarget& target);
+[[nodiscard]] deluge::instruments::classic::patch::CableTarget knobWord(const KnobTarget& target);
 
 /// @brief The knob target of the descriptor word @p word; the inverse of knobWord.
-[[nodiscard]] KnobTarget knobTargetOf(deluge::synth::CableTarget word);
+[[nodiscard]] KnobTarget knobTargetOf(deluge::instruments::classic::patch::CableTarget word);
 
 } // namespace deluge::modulation
