@@ -19,6 +19,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/params/param_collection.h"
 #include "modulation/patch/patch_cable.h"
+#include "modulation/warble_compat.h"
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -229,6 +230,15 @@ public:
 	static int32_t convertLegacyUnipolarAmount(int32_t p, int32_t amount, int32_t knobValue);
 	/// Marks unipolar cables from firstCable on as legacy, for default cables whose amounts are in the old maths.
 	void markUnipolarAsLegacy(int32_t firstCable);
+	/// The amount of a cable from an old warble LFO, scaled so its effect is, and how far its destination's knob moves
+	/// to make up for it. A unipolar cable to a destination without a knob is left as it was.
+	static deluge::modulation::warble::Rescaled rescaledWarbleDepth(ParamDescriptor destination, Polarity polarity,
+	                                                                int32_t amount, double scale);
+	/// Scales the depth of every cable from source, an old warble LFO, moving the knobs its unipolar cables go to. A
+	/// unipolar cable whose depth another controls is left as it was, as its centre moves with that depth.
+	/// Call once, after convertLegacyUnipolarCables().
+	/// @param effectiveLength the loop length the automation wraps at
+	void scaleWarbleDepths(PatchSource source, double scale, ParamManager& paramManager, int32_t effectiveLength);
 	void deleteAllAutomation(Action* action, ModelStackWithParamCollection* modelStack) override;
 	void nudgeNonInterpolatingNodesAtPos(int32_t pos, int32_t offset, int32_t lengthBeforeLoop, Action* action,
 	                                     ModelStackWithParamCollection* modelStack) override;

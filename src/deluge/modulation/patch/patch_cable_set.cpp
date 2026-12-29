@@ -48,6 +48,7 @@
 
 namespace params = deluge::modulation::params;
 namespace unipolar = deluge::modulation::unipolar;
+namespace warble = deluge::modulation::warble;
 
 void flagCable(uint32_t* flags, int32_t c) {
 	int32_t idx;
@@ -914,6 +915,104 @@ void PatchCableSet::convertLegacyUnipolarCables(ParamManager& paramManager, int3
 		amount.setCurrentValueBasicForSetup(
 		    unipolar::legacyLinearAmount(unipolar::valueAt(amountNodes, amountConst, 0, effectiveLength),
 		                                 unipolar::valueAt(knobNodes, knobConst, 0, effectiveLength), range));
+	}
+}
+
+namespace {
+/// Whether a cable's destination has a knob which can make up for a change to the cable's centre. Another cable's depth
+/// has none. LOCAL_VOLUME's value isn't saved, and setupPatching() resets a pitch param's to 0 unless a knob is learned
+/// to it.
+PLACE_SDRAM_TEXT bool hasKnob(ParamDescriptor destination) {
+	int32_t p = destination.getJustTheParam();
+	return destination.isJustAParam() && p < params::kNumParams && p != params::LOCAL_VOLUME
+	       && (!hasSquaredCableStrength(p) || p == params::GLOBAL_DELAY_RATE);
+}
+
+/// Whether another cable controls this one's depth. One at 0 does nothing.
+PLACE_SDRAM_TEXT bool depthIsControlled(PatchCableSet& set, PatchCable const& cable) {
+	ParamDescriptor depth = cable.destinationParamDescriptor;
+	depth.addSource(cable.from);
+	for (int32_t c = 0; c < set.numPatchCables; c++) {
+		PatchCable& other = set.patchCables[c];
+		if (other.destinationParamDescriptor == depth && other.param.containsSomething(0)) {
+			return true;
+		}
+	}
+	return false;
+}
+} // namespace
+
+PLACE_SDRAM_TEXT warble::Rescaled PatchCableSet::rescaledWarbleDepth(ParamDescriptor destination, Polarity polarity,
+                                                                     int32_t amount, double scale) {
+	bool isUnipolar = polarity == Polarity::UNIPOLAR;
+	if (isUnipolar && !hasKnob(destination)) {
+		return {amount, 0};
+	}
+	bool squared = destination.isJustAParam() && hasSquaredCableStrength(destination.getJustTheParam());
+	return warble::rescale(amount, scale, squared, isUnipolar);
+}
+
+PLACE_SDRAM_TEXT void PatchCableSet::scaleWarbleDepths(PatchSource source, double scale, ParamManager& paramManager,
+                                                       int32_t effectiveLength) {
+	if (effectiveLength <= 0) {
+		effectiveLength = kMaxSequenceLength;
+	}
+	for (int32_t c = 0; c < numPatchCables; c++) {
+		PatchCable& cable = patchCables[c];
+		if (cable.from != source || (cable.polarity == Polarity::UNIPOLAR && depthIsControlled(*this, cable))) {
+			continue;
+		}
+		ParamDescriptor destination = cable.destinationParamDescriptor;
+		auto rescaled = [&](int32_t amount) { return rescaledWarbleDepth(destination, cable.polarity, amount, scale); };
+
+		// Nodes hold offsets from the clip value, so everything is read before any of it is written
+		AutoParam& depth = cable.param;
+		deluge::vector<unipolar::Node> depthNodes;
+		copyNodes(depth, depthNodes);
+		int32_t depthCurrent = depth.getCurrentValue();
+		int32_t depthClip = depth.getClipValue();
+		depth.setClipValueKeepingCurve(rescaled(depthClip).amount);
+		depth.setCurrentValueBasicForSetup(rescaled(depthCurrent).amount);
+		for (unipolar::Node const& node : depthNodes) {
+			depth.setNodeAtPos(node.pos, rescaled(node.value).amount, node.interpolated);
+		}
+
+		if (cable.polarity != Polarity::UNIPOLAR || !hasKnob(destination)) {
+			continue;
+		}
+		int32_t p = destination.getJustTheParam();
+		PatchedParamSet& patched = *paramManager.getPatchedParamSet();
+		AutoParam& knob = patched.params[p];
+		if (depthNodes.empty()) {
+			knob.shiftValues(rescaled(depthCurrent).knobShift);
+			continue;
+		}
+
+		// The shift follows the depth, so the knob gets automation wherever either has nodes
+		deluge::vector<unipolar::Node> knobNodes;
+		copyNodes(knob, knobNodes);
+		int32_t knobCurrent = knob.getCurrentValue();
+		auto shifted = [&](int32_t knobValue, int32_t depthValue) {
+			return ClipParamValue::resolve(int64_t{knobValue} + rescaled(depthValue).knobShift);
+		};
+		auto setNode = [&](int32_t pos) {
+			knob.setNodeAtPos(pos,
+			                  shifted(unipolar::valueAt(knobNodes, knobCurrent, pos, effectiveLength),
+			                          unipolar::valueAt(depthNodes, depthCurrent, pos, effectiveLength)),
+			                  unipolar::interpolatedAt(knobNodes, depthNodes, pos));
+		};
+		knob.setClipValueKeepingCurve(shifted(knob.getClipValue(), depthClip));
+		for (unipolar::Node const& node : knobNodes) {
+			setNode(node.pos);
+		}
+		for (unipolar::Node const& node : depthNodes) {
+			setNode(node.pos);
+		}
+		// Only now: without nodes, this would set the clip value
+		if (knob.isAutomated()) {
+			knob.setCurrentValueBasicForSetup(shifted(knobCurrent, depthCurrent));
+			patched.paramHasAutomationNow(paramManager.getPatchedParamSetSummary(), p);
+		}
 	}
 }
 

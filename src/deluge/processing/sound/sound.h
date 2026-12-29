@@ -38,9 +38,11 @@
 #include "processing/sound/sound_template.h"
 #include "processing/source.h"
 #include "util/misc.h"
+#include <array>
 #include <bitset>
 #include <memory>
 #include <optional>
+#include <span>
 
 struct CableGroup;
 class StereoSample;
@@ -75,6 +77,10 @@ struct ParamLPF {
  * two. And, to reiterate the above, it can exist as a “synth” as the melodic Output of one entire Clip(s), or as just a
  * Drum - one of the many items in a Kit, normally associated with a row of notes.
  */
+
+/// The version a warble LFO saves with (warbleVersion). One read with less, or none, was saved before the warble got
+/// stronger.
+constexpr int32_t kWarbleVersion = 2;
 
 /// The default volume every Sound gets from Sound::initParams(), as a user value (0-50).
 constexpr int32_t kDefaultSoundVolumeUserValue = 40;
@@ -191,6 +197,7 @@ public:
 	ModFXType getModFXType() override;
 	bool setModFXType(ModFXType newType) final;
 	[[nodiscard]] bool offersLowpassGate() const final { return true; } // its voices run it
+	Sound* asSound() final { return this; }
 
 	void patchedParamPresetValueChanged(uint8_t p, ModelStackWithSoundFlags* modelStack, int32_t oldValue,
 	                                    int32_t newValue);
@@ -387,6 +394,9 @@ public:
 		*data = getTanHAntialiased(*data, workingValue, 5 + clippingAmount) << (shiftAmount);
 	}
 	uint32_t getSyncedLFOPhaseIncrement(const LFOConfig& config);
+	/// getSyncedLFOPhaseIncrement() at another tempo than the one playing
+	/// @param tickInverse the tempo, as Song::divideByTimePerTimerTick
+	static uint32_t syncedLFOPhaseIncrement(const LFOConfig& config, uint32_t tickInverse);
 
 	/// @brief Does this sound have any active voices?
 	[[nodiscard]] bool hasActiveVoices() const override { return !voices_.empty(); }
@@ -419,6 +429,17 @@ public:
 
 	virtual const char* getName() { return nullptr; }
 
+	/// How much to scale the depths of each LFO's cables by: 1.0 for an LFO not in legacyWarbles
+	/// @param rateKnobs each LFO's rate param, by LFO_ID
+	std::array<double, LFO_COUNT> legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
+	                                                 uint32_t tickInverse) const;
+	/// Scales the depths of the legacyWarbles' cables in one ParamManager, which must not be bound to the preset
+	/// baselines, as those get scaled too. Leaves legacyWarbles set, for this sound's other ParamManagers
+	/// @param effectiveLength the loop length the automation wraps at
+	void convertLegacyWarbles(ParamManager& paramManager, uint32_t tickInverse, int32_t effectiveLength);
+	/// convertLegacyWarbles() for the preset baselines. Call once, with no ParamManager bound to them
+	void convertLegacyWarblePresets(uint32_t tickInverse);
+
 private:
 	/// A cable to modulator @p modulator's control @p control: only to what the modulator does, and waiting for its
 	/// level (and feedback, for its feedback) where they make it do nothing at their bottom
@@ -433,6 +454,10 @@ private:
 	Error readTagFromFileOrError(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
 	                             int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song);
 
+	/// Sets or clears the LFO's bit of legacyWarbles, from its type and the warbleVersion read for it
+	void markLegacyWarble(LFO_ID lfoId, int32_t warbleVersion);
+	/// The warbleVersion attribute, if the LFO is a warble
+	void writeWarbleVersion(Serializer& writer, LFO_ID lfoId);
 	void writeSourceToFile(Serializer& writer, int32_t s, char const* tagName);
 	Error readSourceFromFile(Deserializer& reader, int32_t s, ParamManagerForTimeline* paramManager,
 	                         int32_t readAutomationUpToPos);
@@ -492,6 +517,9 @@ public:
 	VoiceSaturation voiceSaturation = VoiceSaturation::OFF;
 	// Transient CC64 controller state; intentionally not an automatable parameter.
 	bool sustainPedalDown{false};
+
+	/// Bit 1 << LFO_ID is set while that LFO is a warble read from an old file and not yet converted
+	uint8_t legacyWarbles{0};
 
 private:
 	/// @brief the list of active voices for this sound

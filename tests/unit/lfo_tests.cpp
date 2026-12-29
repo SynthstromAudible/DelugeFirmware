@@ -2,6 +2,7 @@
 #include "definitions_cxx.hpp"
 #include "modulation/lfo.h"
 #include "util/waves.h"
+#include <algorithm>
 
 TEST_GROUP(LFOTest){void setup(){// Set CONG for all tests, so they're deterministic
                                  CONG = 13287131;
@@ -229,6 +230,123 @@ TEST(LFOTest, renderRandomWalk) {
 	value = lfo.render(10, conf, 10); // no change
 	CHECK_EQUAL(-174189095, value);
 	CHECK_EQUAL(199, lfo.phase);
+}
+
+namespace {
+// LFO speeds and their phase increments, as passed to render(). The rate knob alone reaches about 320 Hz: faster needs
+// a cable to the rate
+struct WarbleRate {
+	double hz;
+	uint32_t phaseIncrement;
+};
+constexpr WarbleRate k0Hz18{0.18, 17480};
+constexpr WarbleRate k1Hz65{1.65, 160636};
+constexpr WarbleRate k15Hz{15, 1476175};
+constexpr WarbleRate k46Hz{46, 4474924};
+constexpr WarbleRate k139Hz{139, 13565434};
+constexpr WarbleRate k422Hz{422, 41122707};
+constexpr WarbleRate k1280Hz{1280, 124660736};
+
+// warble() as it was before its step was scaled by the block length
+void unscaledWarble(LFO& lfo, int32_t numSamples, uint32_t phaseIncrement) {
+	if (lfo.phase + phaseIncrement * numSamples < lfo.phase) {
+		lfo.target = CONG;
+		lfo.speed = 0;
+	}
+	auto targetSpeed = static_cast<int32_t>(static_cast<uint32_t>(lfo.target) - static_cast<uint32_t>(lfo.holdValue));
+	lfo.speed = lfo.speed + numSamples * (multiply_32x32_rshift32(targetSpeed, phaseIncrement >> 8));
+	lfo.holdValue = add_saturate(lfo.holdValue, lfo.speed);
+}
+
+// Half the peak-to-peak movement over two LFO cycles, where 1.0 is full scale, averaged over many such windows
+double warbleSwing(uint32_t phaseIncrement, int32_t numSamples) {
+	constexpr int kNumWindows = 400;
+	const double windowLength = 8589934592.0 / phaseIncrement;
+
+	CONG = 13287131;
+	LFO lfo;
+	uint64_t samplesRendered = 0;
+	double total = 0;
+	for (int window = 1; window <= kNumWindows; ++window) {
+		const auto windowEnd = static_cast<uint64_t>(window * windowLength);
+		int32_t low = INT32_MAX;
+		int32_t high = INT32_MIN;
+		while (samplesRendered < windowEnd) {
+			const int32_t value = lfo.render(numSamples, LFOType::WARBLER, phaseIncrement);
+			low = std::min(low, value);
+			high = std::max(high, value);
+			samplesRendered += numSamples;
+		}
+		total += (static_cast<double>(high) - low) / 4294967296.0;
+	}
+	return total / kNumWindows;
+}
+} // namespace
+
+// The warble mod FX renders one sample at a time, so that output must not change
+TEST(LFOTest, warbleOneSampleAtATimeIsUnchanged) {
+	for (const WarbleRate rate : {k0Hz18, k15Hz, k1280Hz}) {
+		const uint32_t phaseIncrement = rate.phaseIncrement * 2; // as render() doubles it for a warble
+		LFO lfo;
+		LFO reference;
+		// Each LFO draws its targets from its own copy of the same random sequence
+		uint32_t seed = 13287131;
+		uint32_t referenceSeed = seed;
+		for (int sample = 0; sample < 1000000; ++sample) {
+			jcong = seed;
+			lfo.warble(1, phaseIncrement);
+			lfo.tick(1, phaseIncrement);
+			seed = jcong;
+
+			jcong = referenceSeed;
+			unscaledWarble(reference, 1, phaseIncrement);
+			reference.tick(1, phaseIncrement);
+			referenceSeed = jcong;
+
+			CHECK_EQUAL(reference.holdValue, lfo.holdValue);
+		}
+	}
+}
+
+TEST(LFOTest, warbleSwingDoesNotDependOnBlockSize) {
+	struct Limits {
+		WarbleRate rate;
+		double low;
+		double high;    // for blocks of 16 and 32
+		double high128; // for blocks of 128
+	};
+	// At 139 Hz a block of 128 is nearly as long as the time between targets, so the swing is less even there
+	for (const Limits limits :
+	     {Limits{k0Hz18, 0.85, 1.15, 1.15}, Limits{k1Hz65, 0.85, 1.15, 1.15}, Limits{k15Hz, 0.85, 1.15, 1.15},
+	      Limits{k46Hz, 0.85, 1.15, 1.15}, Limits{k139Hz, 0.95, 1.25, 1.55}}) {
+		const double oneSampleSwing = warbleSwing(limits.rate.phaseIncrement, 1);
+		for (int32_t numSamples : {16, 32, 128}) {
+			const double ratio = warbleSwing(limits.rate.phaseIncrement, numSamples) / oneSampleSwing;
+			const double high = (numSamples == 128) ? limits.high128 : limits.high;
+			CHECK_TEXT(ratio >= limits.low && ratio <= high,
+			           StringFromFormat("%g Hz, block %d: swing ratio %f", limits.rate.hz, (int)numSamples, ratio)
+			               .asCharString());
+		}
+	}
+}
+
+// Past 139 Hz a long block's step no longer fits 32 bits, so it has to saturate rather than wrap
+TEST(LFOTest, warbleNeverStepsBackwardsAtFastRates) {
+	for (const WarbleRate rate : {k422Hz, k1280Hz}) {
+		for (int32_t numSamples : {64, 128}) {
+			LFO lfo;
+			for (int block = 0; block < 1000000; ++block) {
+				const int32_t previous = lfo.holdValue;
+				lfo.render(numSamples, LFOType::WARBLER, rate.phaseIncrement);
+				if (lfo.speed > 0) {
+					CHECK(lfo.holdValue >= previous);
+				}
+				else if (lfo.speed < 0) {
+					CHECK(lfo.holdValue <= previous);
+				}
+			}
+		}
+	}
 }
 
 TEST_GROUP(WaveTest){void setup(){}};

@@ -262,6 +262,15 @@ static inline float q31_to_float(q31_t value) {
 }
 #endif
 
+/// a * b as an integer product, held at the int32_t limits rather than wrapping (std::mul_sat() in C++26)
+[[gnu::always_inline]] constexpr int32_t multiply_saturate(int32_t a, int32_t b) {
+	int32_t product = 0;
+	if (__builtin_mul_overflow(a, b, &product)) {
+		return ((a < 0) != (b < 0)) ? INT32_MIN : INT32_MAX;
+	}
+	return product;
+}
+
 /// @brief Fixed point number with a configurable number of fractional bits
 /// @note This class only supports 32-bit signed fixed point numbers
 /// @tparam FractionalBits The number of fractional bits

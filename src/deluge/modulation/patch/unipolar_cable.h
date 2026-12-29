@@ -132,6 +132,13 @@ inline bool rampsInto(std::span<const Node> nodes, int32_t pos) {
 }
 } // namespace detail
 
+/// Whether a curve made from these two ramps to its node at pos: neither has a node there which it jumps to
+inline bool interpolatedAt(std::span<const Node> a, std::span<const Node> b, int32_t pos) {
+	Node const* nodeA = detail::nodeAt(a, pos);
+	Node const* nodeB = detail::nodeAt(b, pos);
+	return (nodeA == nullptr || nodeA->interpolated) && (nodeB == nullptr || nodeB->interpolated);
+}
+
 /// Converts a legacy unipolar cable's amount automation for a linear param, following the knob's automation.
 /// Emits emit(pos, value, interpolated) once per output node, in no particular order, at every position either input
 /// has a node. Exact when only one input is automated. Where both ramp across a segment the product is a curve,
@@ -177,10 +184,7 @@ void remapLegacyLinearAutomation(std::span<const Node> knob, int32_t knobConst, 
 			a++;
 		}
 
-		Node const* knobNode = detail::nodeAt(knob, pos);
-		Node const* amountNode = detail::nodeAt(amount, pos);
-		bool interpolated =
-		    (knobNode == nullptr || knobNode->interpolated) && (amountNode == nullptr || amountNode->interpolated);
+		bool interpolated = interpolatedAt(knob, amount, pos);
 		emit(pos, convertedAt(pos), interpolated);
 
 		int64_t span = pos - previous;

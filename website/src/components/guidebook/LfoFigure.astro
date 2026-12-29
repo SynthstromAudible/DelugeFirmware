@@ -18,7 +18,9 @@ type Props = { id: string; alt: string }
 const { id, alt } = Astro.props
 
 const tiles = SHAPES.map((shape, i) => {
-  const stream = new LfoStream(shape.id, seeded(i + 1), {
+  // the Warbler can sit at a limit for cycles on end: its seed gives a more typical trace
+  const seed = shape.id === "warbler" ? 9 : i + 1
+  const stream = new LfoStream(shape.id, seeded(seed), {
     perCycle: PER_CYCLE,
   })
   for (let k = 0; k < PREROLL; k++) stream.next()

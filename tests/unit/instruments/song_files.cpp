@@ -4,23 +4,6 @@
 #include <vector>
 
 namespace {
-// The firmware's XML reader, reading a song's text from memory, whole, rather than from a card a cluster at a time.
-class XmlInMemory final : public XMLDeserializer {
-public:
-	explicit XmlInMemory(std::string& text) : text_(&text) { XmlInMemory::reset(); }
-	void reset() override {
-		XMLDeserializer::reset();
-		fileClusterBuffer = text_->data();
-		fileReadBufferCurrentPos = 0;
-		currentReadBufferEndPos = text_->size();
-		memoryBased = true;
-		callRoutines = false;
-	}
-
-private:
-	std::string* text_;
-};
-
 // The buffer of the writer a song is saved through (GetSerializer()), which its class keeps to itself.
 struct WriterBuffer : XMLSerializer {
 	static char* FileWriter::* memory() { return &WriterBuffer::writeClusterBuffer; }

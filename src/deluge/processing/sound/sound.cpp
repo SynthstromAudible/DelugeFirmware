@@ -471,6 +471,80 @@ int32_t envelopeSettingsTagIndex(char const* tagName) {
 }
 } // namespace
 
+namespace {
+struct LFOParams {
+	PatchSource source;
+	params::ParamType rate;
+};
+// By LFO_ID
+constexpr std::array<LFOParams, LFO_COUNT> kLFOParams{{
+    {PatchSource::LFO_GLOBAL_1, params::GLOBAL_LFO_FREQ_1},
+    {PatchSource::LFO_LOCAL_1, params::LOCAL_LFO_LOCAL_FREQ_1},
+    {PatchSource::LFO_GLOBAL_2, params::GLOBAL_LFO_FREQ_2},
+    {PatchSource::LFO_LOCAL_2, params::LOCAL_LFO_LOCAL_FREQ_2},
+}};
+} // namespace
+
+PLACE_SDRAM_TEXT std::array<double, LFO_COUNT> Sound::legacyWarbleScales(std::span<const int32_t, LFO_COUNT> rateKnobs,
+                                                                         uint32_t tickInverse) const {
+	std::array<double, LFO_COUNT> scales{};
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		if ((legacyWarbles & (1 << lfo)) == 0) {
+			scales[lfo] = 1.0;
+			continue;
+		}
+		const LFOConfig& config = lfoConfig[lfo];
+		const params::ParamType p = kLFOParams[lfo].rate;
+		const uint32_t phaseIncrement =
+		    config.syncLevel == SYNC_LEVEL_NONE
+		        ? getFinalParameterValueExp(paramNeutralValues[p],
+		                                    multiply_32x32_rshift32(rateKnobs[lfo], paramRanges[p]))
+		        : syncedLFOPhaseIncrement(config, tickInverse);
+		scales[lfo] = deluge::modulation::warble::depthScale(phaseIncrement);
+	}
+	return scales;
+}
+
+PLACE_SDRAM_TEXT void Sound::convertLegacyWarbles(ParamManager& paramManager, uint32_t tickInverse,
+                                                  int32_t effectiveLength) {
+	// All the scales before any scaling, which can move another LFO's rate knob. An automated rate counts at its value
+	// when loaded
+	std::array<int32_t, LFO_COUNT> rateKnobs{};
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		rateKnobs[lfo] = paramManager.getPatchedParamSet()->params[kLFOParams[lfo].rate].getCurrentValue();
+	}
+	const std::array<double, LFO_COUNT> scales = legacyWarbleScales(rateKnobs, tickInverse);
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		if (scales[lfo] != 1.0) {
+			paramManager.getPatchCableSet()->scaleWarbleDepths(kLFOParams[lfo].source, scales[lfo], paramManager,
+			                                                   effectiveLength);
+		}
+	}
+}
+
+PLACE_SDRAM_TEXT void Sound::convertLegacyWarblePresets(uint32_t tickInverse) {
+	std::array<int32_t, LFO_COUNT> rateKnobs{};
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		rateKnobs[lfo] = getPresetValue(params::Kind::PATCHED, kLFOParams[lfo].rate);
+	}
+	const std::array<double, LFO_COUNT> scales = legacyWarbleScales(rateKnobs, tickInverse);
+	for (int32_t lfo = 0; lfo < LFO_COUNT; lfo++) {
+		if (scales[lfo] != 1.0) {
+			scalePresetWarbleDepths(kLFOParams[lfo].source, scales[lfo]);
+		}
+	}
+}
+
+PLACE_SDRAM_TEXT void Sound::markLegacyWarble(LFO_ID lfoId, int32_t warbleVersion) {
+	const uint8_t bit = 1 << lfoId;
+	if (lfoConfig[lfoId].waveType == LFOType::WARBLER && warbleVersion < kWarbleVersion) {
+		legacyWarbles |= bit;
+	}
+	else {
+		legacyWarbles &= ~bit;
+	}
+}
+
 Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, ParamManagerForTimeline* paramManager,
                                     int32_t readAutomationUpToPos, ArpeggiatorSettings* arpSettings, Song* song) {
 
@@ -1004,6 +1078,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		// Set default values in case they are not configured.
 		lfoConfig[LFO1_ID].syncLevel = SYNC_LEVEL_NONE;
 		lfoConfig[LFO1_ID].syncType = SYNC_TYPE_EVEN;
+		int32_t warbleVersion = 0;
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "type")) {
@@ -1025,11 +1100,16 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				    (SyncLevel)song->convertSyncLevelFromFileValueToInternalValue(reader.readTagOrAttributeValueInt());
 				reader.exitTag("syncLevel");
 			}
+			else if (!strcmp(tagName, "warbleVersion")) {
+				warbleVersion = reader.readTagOrAttributeValueInt();
+				reader.exitTag("warbleVersion");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
 		}
 		reader.exitTag("lfo1", true);
+		markLegacyWarble(LFO1_ID, warbleVersion);
 		resyncGlobalLFOs();
 	}
 
@@ -1037,6 +1117,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		// Set default values in case they are not configured.
 		lfoConfig[LFO2_ID].syncLevel = SYNC_LEVEL_NONE;
 		lfoConfig[LFO2_ID].syncType = SYNC_TYPE_EVEN;
+		int32_t warbleVersion = 0;
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "type")) {
@@ -1058,11 +1139,16 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				    (SyncLevel)song->convertSyncLevelFromFileValueToInternalValue(reader.readTagOrAttributeValueInt());
 				reader.exitTag("syncLevel");
 			}
+			else if (!strcmp(tagName, "warbleVersion")) {
+				warbleVersion = reader.readTagOrAttributeValueInt();
+				reader.exitTag("warbleVersion");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
 		}
 		reader.exitTag("lfo2", true);
+		markLegacyWarble(LFO2_ID, warbleVersion);
 		// No resync for LFO2
 	}
 
@@ -1070,6 +1156,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		// Set default values in case they are not configured.
 		lfoConfig[LFO3_ID].syncLevel = SYNC_LEVEL_NONE;
 		lfoConfig[LFO3_ID].syncType = SYNC_TYPE_EVEN;
+		int32_t warbleVersion = 0;
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "type")) {
@@ -1091,11 +1178,16 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				    (SyncLevel)song->convertSyncLevelFromFileValueToInternalValue(reader.readTagOrAttributeValueInt());
 				reader.exitTag("syncLevel");
 			}
+			else if (!strcmp(tagName, "warbleVersion")) {
+				warbleVersion = reader.readTagOrAttributeValueInt();
+				reader.exitTag("warbleVersion");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
 		}
 		reader.exitTag("lfo3", true);
+		markLegacyWarble(LFO3_ID, warbleVersion);
 		resyncGlobalLFOs();
 	}
 
@@ -1103,6 +1195,7 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 		// Set default values in case they are not configured.
 		lfoConfig[LFO4_ID].syncLevel = SYNC_LEVEL_NONE;
 		lfoConfig[LFO4_ID].syncType = SYNC_TYPE_EVEN;
+		int32_t warbleVersion = 0;
 		reader.match('{');
 		while (*(tagName = reader.readNextTagOrAttributeName())) {
 			if (!strcmp(tagName, "type")) {
@@ -1124,11 +1217,16 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				    (SyncLevel)song->convertSyncLevelFromFileValueToInternalValue(reader.readTagOrAttributeValueInt());
 				reader.exitTag("syncLevel");
 			}
+			else if (!strcmp(tagName, "warbleVersion")) {
+				warbleVersion = reader.readTagOrAttributeValueInt();
+				reader.exitTag("warbleVersion");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
 		}
 		reader.exitTag("lfo4", true);
+		markLegacyWarble(LFO4_ID, warbleVersion);
 		// No resync for LFO4
 	}
 
@@ -3106,8 +3204,11 @@ uint32_t Sound::getGlobalLFOPhaseIncrement(LFO_ID lfoId, deluge::modulation::par
 }
 
 uint32_t Sound::getSyncedLFOPhaseIncrement(const LFOConfig& config) {
-	uint32_t phaseIncrement =
-	    (playbackHandler.getTimePerInternalTickInverse()) >> (SYNC_LEVEL_256TH - config.syncLevel);
+	return syncedLFOPhaseIncrement(config, playbackHandler.getTimePerInternalTickInverse());
+}
+
+uint32_t Sound::syncedLFOPhaseIncrement(const LFOConfig& config, uint32_t tickInverse) {
+	uint32_t phaseIncrement = tickInverse >> (SYNC_LEVEL_256TH - config.syncLevel);
 	switch (config.syncType) {
 	case SYNC_TYPE_EVEN:
 		// Nothing to do
@@ -4499,6 +4600,12 @@ gotError:
 }
 #pragma GCC diagnostic pop
 
+void Sound::writeWarbleVersion(Serializer& writer, LFO_ID lfoId) {
+	if (lfoConfig[lfoId].waveType == LFOType::WARBLER) {
+		writer.writeAttribute("warbleVersion", kWarbleVersion, false);
+	}
+}
+
 void Sound::writeSourceToFile(Serializer& writer, int32_t s, char const* tagName) {
 
 	Source* source = &sources[s];
@@ -5166,6 +5273,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	writer.writeAbsoluteSyncLevelToFile(currentSong, "syncLevel", lfoConfig[LFO1_ID].syncLevel, false);
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	writer.writeSyncTypeToFile(currentSong, "syncType", lfoConfig[LFO1_ID].syncType, false);
+	writeWarbleVersion(writer, LFO1_ID);
 	writer.closeTag();
 
 	writer.writeOpeningTagBeginning("lfo2");
@@ -5173,6 +5281,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	// Community Firmware parameters
 	writer.writeAbsoluteSyncLevelToFile(currentSong, "syncLevel", lfoConfig[LFO2_ID].syncLevel, false);
 	writer.writeSyncTypeToFile(currentSong, "syncType", lfoConfig[LFO2_ID].syncType, false);
+	writeWarbleVersion(writer, LFO2_ID);
 	writer.closeTag();
 
 	writer.writeOpeningTagBeginning("lfo3");
@@ -5180,6 +5289,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	writer.writeAbsoluteSyncLevelToFile(currentSong, "syncLevel", lfoConfig[LFO3_ID].syncLevel, false);
 	// Community Firmware parameters (always write them after the official ones, just before closing the parent tag)
 	writer.writeSyncTypeToFile(currentSong, "syncType", lfoConfig[LFO3_ID].syncType, false);
+	writeWarbleVersion(writer, LFO3_ID);
 	writer.closeTag();
 
 	writer.writeOpeningTagBeginning("lfo4");
@@ -5187,6 +5297,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 	// Community Firmware parameters
 	writer.writeAbsoluteSyncLevelToFile(currentSong, "syncLevel", lfoConfig[LFO4_ID].syncLevel, false);
 	writer.writeSyncTypeToFile(currentSong, "syncType", lfoConfig[LFO4_ID].syncType, false);
+	writeWarbleVersion(writer, LFO4_ID);
 	writer.closeTag();
 
 	// Community Firmware: envelope modes and curves, only when they're not the classic ADSR
