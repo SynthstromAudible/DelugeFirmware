@@ -8,7 +8,7 @@ namespace warble = deluge::modulation::warble;
 TEST_GROUP(WarbleCompat){};
 
 TEST(WarbleCompat, depthScaleMatchesTheTable) {
-	// The increments of rate knobs 15 to 40
+	// The increments of LFOs at 0.54, 1.65, 5, 15, 46 and 139 Hz
 	const std::pair<uint32_t, double> rows[] = {
 	    {52990, 1.00}, {160636, 0.54}, {486956, 0.30}, {1476175, 0.19}, {4474924, 0.13}, {13565434, 0.09},
 	};
@@ -19,7 +19,7 @@ TEST(WarbleCompat, depthScaleMatchesTheTable) {
 	DOUBLES_EQUAL(1.00, warble::depthScale(0), 0.001);
 	DOUBLES_EQUAL(1.00, warble::depthScale(17480), 0.001);
 	DOUBLES_EQUAL(0.09, warble::depthScale(124660736), 0.001);
-	// Halfway between knobs 20 and 25
+	// Halfway between 1.65 and 5 Hz, in log2
 	DOUBLES_EQUAL(0.42, warble::depthScale(279683), 0.005);
 }
 

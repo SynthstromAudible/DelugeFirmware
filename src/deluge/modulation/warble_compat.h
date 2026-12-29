@@ -32,7 +32,8 @@ struct DepthScale {
 	double scale;
 };
 
-/// The old warble's swing over the new one's, measured at rate knobs 15, 20, 25, 30, 35 and 40
+/// The old warble's swing over the new one's, measured at LFO speeds of about 0.54, 1.65, 5, 15, 46 and 139 Hz. Those
+/// are rate knobs of about 21, 26, 31, 36, 41 and 46
 constexpr std::array<DepthScale, 6> kDepthScales{{
     {52990, 1.00},
     {160636, 0.54},

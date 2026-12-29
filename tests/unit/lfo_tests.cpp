@@ -233,18 +233,19 @@ TEST(LFOTest, renderRandomWalk) {
 }
 
 namespace {
-// Unsynced LFO rates, as passed to render()
+// LFO speeds and their phase increments, as passed to render(). The rate knob alone reaches about 320 Hz: faster needs
+// a cable to the rate
 struct WarbleRate {
-	int knob;
+	double hz;
 	uint32_t phaseIncrement;
 };
-constexpr WarbleRate kKnob10{10, 17480};
-constexpr WarbleRate kKnob20{20, 160636};
-constexpr WarbleRate kKnob30{30, 1476175};
-constexpr WarbleRate kKnob35{35, 4474924};
-constexpr WarbleRate kKnob40{40, 13565434};
-constexpr WarbleRate kKnob45{45, 41122707};
-constexpr WarbleRate kKnob50{50, 124660736};
+constexpr WarbleRate k0Hz18{0.18, 17480};
+constexpr WarbleRate k1Hz65{1.65, 160636};
+constexpr WarbleRate k15Hz{15, 1476175};
+constexpr WarbleRate k46Hz{46, 4474924};
+constexpr WarbleRate k139Hz{139, 13565434};
+constexpr WarbleRate k422Hz{422, 41122707};
+constexpr WarbleRate k1280Hz{1280, 124660736};
 
 // warble() as it was before its step was scaled by the block length
 void unscaledWarble(LFO& lfo, int32_t numSamples, uint32_t phaseIncrement) {
@@ -284,8 +285,8 @@ double warbleSwing(uint32_t phaseIncrement, int32_t numSamples) {
 
 // The warble mod FX renders one sample at a time, so that output must not change
 TEST(LFOTest, warbleOneSampleAtATimeIsUnchanged) {
-	for (const WarbleRate rate : {kKnob10, kKnob30, kKnob50}) {
-		const uint32_t phaseIncrement = rate.phaseIncrement * 2;
+	for (const WarbleRate rate : {k0Hz18, k15Hz, k1280Hz}) {
+		const uint32_t phaseIncrement = rate.phaseIncrement * 2; // as render() doubles it for a warble
 		LFO lfo;
 		LFO reference;
 		// Each LFO draws its targets from its own copy of the same random sequence
@@ -314,24 +315,24 @@ TEST(LFOTest, warbleSwingDoesNotDependOnBlockSize) {
 		double high;    // for blocks of 16 and 32
 		double high128; // for blocks of 128
 	};
-	// At knob 40 a block of 128 is nearly as long as the time between targets, so the swing is less even there
+	// At 139 Hz a block of 128 is nearly as long as the time between targets, so the swing is less even there
 	for (const Limits limits :
-	     {Limits{kKnob10, 0.85, 1.15, 1.15}, Limits{kKnob20, 0.85, 1.15, 1.15}, Limits{kKnob30, 0.85, 1.15, 1.15},
-	      Limits{kKnob35, 0.85, 1.15, 1.15}, Limits{kKnob40, 0.95, 1.25, 1.55}}) {
+	     {Limits{k0Hz18, 0.85, 1.15, 1.15}, Limits{k1Hz65, 0.85, 1.15, 1.15}, Limits{k15Hz, 0.85, 1.15, 1.15},
+	      Limits{k46Hz, 0.85, 1.15, 1.15}, Limits{k139Hz, 0.95, 1.25, 1.55}}) {
 		const double oneSampleSwing = warbleSwing(limits.rate.phaseIncrement, 1);
 		for (int32_t numSamples : {16, 32, 128}) {
 			const double ratio = warbleSwing(limits.rate.phaseIncrement, numSamples) / oneSampleSwing;
 			const double high = (numSamples == 128) ? limits.high128 : limits.high;
 			CHECK_TEXT(ratio >= limits.low && ratio <= high,
-			           StringFromFormat("knob %d, block %d: swing ratio %f", limits.rate.knob, (int)numSamples, ratio)
+			           StringFromFormat("%g Hz, block %d: swing ratio %f", limits.rate.hz, (int)numSamples, ratio)
 			               .asCharString());
 		}
 	}
 }
 
-// Past knob 40 a long block's step no longer fits 32 bits, so it has to saturate rather than wrap
+// Past 139 Hz a long block's step no longer fits 32 bits, so it has to saturate rather than wrap
 TEST(LFOTest, warbleNeverStepsBackwardsAtFastRates) {
-	for (const WarbleRate rate : {kKnob45, kKnob50}) {
+	for (const WarbleRate rate : {k422Hz, k1280Hz}) {
 		for (int32_t numSamples : {64, 128}) {
 			LFO lfo;
 			for (int block = 0; block < 1000000; ++block) {
