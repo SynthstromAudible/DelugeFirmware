@@ -214,7 +214,7 @@ struct ScaleSnapshot::Held {
 		for (ClipState& state : clips) {
 			for (DetachedRow& gone : state.detached) {
 				if (gone.id) {
-					state.sets.push_back({.id = *gone.id, .params = std::move(gone.row.paramManager)});
+					state.sets.push_back({.id = *gone.id, .params = std::move(gone.row.params())});
 				}
 			}
 			state.detached = {};
@@ -317,7 +317,7 @@ std::optional<ScaleSnapshot> ScaleSnapshot::restore(Context& ctx) && {
 			}
 			{
 				model::RecordOperation operation{song};
-				std::swap(row->paramManager, kept.params);
+				std::swap(row->params(), kept.params);
 			}
 			traded = true;
 			if (back != nullptr) {

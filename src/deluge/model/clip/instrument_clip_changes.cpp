@@ -585,13 +585,13 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 				}
 				thisNoteRow->giveMidiCommandsToDrum();
 				// A gate drum's row holds its own arp's set, starting at its drum's values.
-				if (thisNoteRow->paramManager.getArpParamSet() == nullptr) {
+				if (thisNoteRow->params().getArpParamSet() == nullptr) {
 					const Error error =
-					    thisNoteRow->paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
+					    thisNoteRow->params().setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
 					if (error != Error::NONE) {
 						return error;
 					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
+					thisNoteRow->params().getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
 				}
 			}
 			// Otherwise the file named the drum by its id
@@ -636,13 +636,13 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 
 				// If we didn't get a paramManager (means pre-September-2016 song). TODO: this whole section would lead
 				// to an ugly mess if the right stuff wasn't in the file. Or if not enough RAM
-				if (!thisNoteRow->paramManager.containsAnyMainParamCollections()
+				if (!thisNoteRow->params().containsAnyMainParamCollections()
 				    && thisNoteRow->drum->type == DrumType::SOUND) {
 
 					modelStackWithNoteRow = modelStack->addNoteRow(i, thisNoteRow);
 
 					// Try grabbing the Drum's "backed up" one
-					success = deluge::bridge::held_params(*thisNoteRow->drum, this, &thisNoteRow->paramManager);
+					success = deluge::bridge::held_params(*thisNoteRow->drum, this, &thisNoteRow->params());
 					if (success) {
 						thisNoteRow->trimParamManager(modelStackWithNoteRow);
 					}
@@ -654,7 +654,7 @@ Error InstrumentClip::claimOutput(ModelStackWithTimelineCounter* modelStack) {
 						if (!otherParamManager) {
 							return Error::UNSPECIFIED;
 						}
-						error = thisNoteRow->paramManager.cloneParamCollectionsFrom(otherParamManager, false);
+						error = thisNoteRow->params().cloneParamCollectionsFrom(otherParamManager, false);
 						paramManagerCloned = true;
 
 						// If wasn't enough RAM, we're really in trouble
@@ -668,12 +668,12 @@ haveNoDrum:
 				}
 				// A MIDI or gate drum's row holds its own arp's set, starting at its drum's values.
 				else if (thisNoteRow->drum->type != DrumType::SOUND
-				         && thisNoteRow->paramManager.getArpParamSet() == nullptr) {
-					error = thisNoteRow->paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
+				         && thisNoteRow->params().getArpParamSet() == nullptr) {
+					error = thisNoteRow->params().setupArpOnly(deluge::note_devices::arp::params::Owner::Row);
 					if (error != Error::NONE) {
 						return error;
 					}
-					thisNoteRow->paramManager.getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
+					thisNoteRow->params().getArpParamSet()->set_words(thisNoteRow->drum->arpSettings.host_values);
 				}
 			}
 			noteRowCount++;

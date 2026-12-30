@@ -199,7 +199,7 @@ bool comparesBendRange(::Song& song, const SettingAddress& address, std::string_
 		auto& instrumentClip = *static_cast<::InstrumentClip*>(clip);
 		for (int32_t i = 0; ::NoteRow* noteRow = instrumentClip.noteRows.tryGet(i); i++) {
 			if (noteRow->row_id() == row.row) {
-				return noteRow->paramManager.getExpressionParamSet() != nullptr;
+				return noteRow->params().getExpressionParamSet() != nullptr;
 			}
 		}
 	}

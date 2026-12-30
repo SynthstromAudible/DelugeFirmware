@@ -53,8 +53,7 @@ int32_t audition_note() {
 		return kit.selected_drum() != nullptr ? kit.selected_drum() : kit.drum_at(0);
 	}
 	for (::NoteRow& row : clip->noteRows) {
-		if (row.drum != nullptr && row.drum->type == DrumType::SOUND
-		    && row.paramManager.containsAnyMainParamCollections()
+		if (row.drum != nullptr && row.drum->type == DrumType::SOUND && row.params().containsAnyMainParamCollections()
 		    && base::text::caseless_equal(static_cast<::SoundDrum*>(row.drum)->name(), "SNAR")) {
 			return row.drum;
 		}

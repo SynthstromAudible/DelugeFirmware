@@ -224,7 +224,7 @@ Holding holding_at_untyped(::Song& song, const project::ParamAddress& address) {
 		        .timeline = clip,
 		        .note_row_id = address.owner.row,
 		        .note_row = noteRow,
-		        .manager = &noteRow->paramManager,
+		        .manager = &noteRow->params(),
 		        .holder = Holder::NOTE_CLIP};
 	}
 	if (!address.clip_id) {
@@ -260,7 +260,7 @@ Holding holding_at_untyped(::Song& song, const project::ParamAddress& address) {
 		        .timeline = clip,
 		        .note_row_id = noteRowIndex,
 		        .note_row = noteRow,
-		        .manager = &noteRow->paramManager,
+		        .manager = &noteRow->params(),
 		        .holder = drum->type == DrumType::SOUND ? Holder::SOUND : Holder::NOTE_CLIP};
 	}
 	return {};

@@ -107,9 +107,9 @@ auto rowWalk(NoteRow& row, ModelStackWithNoteRow* rowStack, ModelStackWithNoteRo
 		(void)rowStack;
 		NoteRow* otherRow = otherRowStack->getNoteRow();
 		const int32_t otherLength = otherRow->heard_loop_length();
-		if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
-		    && otherRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
-			visit(row.paramManager, otherRow->paramManager,
+		if (row.params().containsAnyParamCollectionsIncludingExpression()
+		    && otherRow->params().containsAnyParamCollectionsIncludingExpression()) {
+			visit(row.params(), otherRow->params(),
 			      NoteRow::repeatArgs(otherRowStack, offset, offset / otherLength, otherLength));
 		}
 	};
@@ -370,7 +370,7 @@ void drop(InstrumentClip& take) {
 	};
 	settle(take.paramManager, take.repeats);
 	for (NoteRow& row : take.noteRows) {
-		settle(row.paramManager, row.repeats);
+		settle(row.params(), row.repeats);
 	}
 	take.repeats.anyStaged = !settled;
 }
