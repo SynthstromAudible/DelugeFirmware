@@ -70,12 +70,12 @@ private:
 	/// The most phase swing, in cycles: more than the FM mode's modulators reach, and short of phase_of()'s ±64
 	static constexpr float kMaxCycles = 63.f;
 
-	/// A phase offset of @p cycles, UQ32: whole cycles wrap away. |cycles| below 64 (kMaxCycles): converted with 25
-	/// fractional bits so it can't saturate, then shifted up to 32, the whole cycles falling off the top. 2^-25 of a
-	/// cycle is finer than a float near 64 holds anyway
+	/// A phase offset of @p cycles, UQ32: whole cycles wrap away. |cycles| below 64 (kMaxCycles times the
+	/// sine's peak): converted with 25 fractional bits so it can't saturate, then shifted up to 32, the whole cycles
+	/// falling off the top. 2^-25 of a cycle is finer than a float near 64 holds anyway
 	template <class V>
 	[[gnu::always_inline]] static UintOf<V> phase_of(V cycles) {
-		static_assert(kMaxCycles < 64.f, "phase_of converts with 25 fractional bits: ±64 cycles at most");
+		static_assert(kMaxCycles * Core::kPeak < 64.f, "phase_of converts with 25 fractional bits: ±64 cycles at most");
 		return cycles.template ConvertTo<int32_t, 25>().template As<uint32_t>().template ShiftLeft<7>();
 	}
 };

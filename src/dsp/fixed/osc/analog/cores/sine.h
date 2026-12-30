@@ -100,6 +100,8 @@ template <class V>
 /// isn't among its params at all (WarperSetup::ratio).
 struct FeedbackSineCore {
 	static constexpr bool kSmooth = true; ///< Smooth at any feedback: nothing to band limit
+	/// The furthest it gets from 0 at any feedback, rounded up: the fit goes a little past 1, most near β = 0.8
+	static constexpr float kPeak = 1.013f;
 
 	struct Coeffs {
 		ConstantRows<2> rows; ///< sine_internal::coefficients()

@@ -137,6 +137,16 @@ describe va_sine("Virtual analog sine cores", $ {
 		}
 	});
 
+	it("never go past the peak FM's phase offsets have room for", _ {
+		double peak = 0;
+		for (int step = 0; step <= 1000; step++) {
+			for (const double y : render<analog::FeedbackSineCore>(0.f, static_cast<float>(step) / 1000.f, 1024)) {
+				peak = std::max(peak, std::abs(y));
+			}
+		}
+		expect(peak).to_be_less_than(static_cast<double>(analog::FeedbackSineCore::kPeak));
+	});
+
 	it("keep their level as colour moves: exactly with no feedback, near enough with it", _ {
 		const double plain = rms(render<analog::SineCore>(0.f, 0.f));
 		for (const float colour : {0.3f, 0.7f, 1.f}) {
