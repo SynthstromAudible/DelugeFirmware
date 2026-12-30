@@ -144,7 +144,7 @@ std::string guest_top() {
 	if (!deluge::app::guest().is_open()) {
 		return "closed";
 	}
-	const auto kind = deluge::app::legacy_app().shell().stack().input_top().kind();
+	const auto kind = deluge::app::application().shell().stack().input_top().kind();
 	return std::format("kind={} save={}", static_cast<int32_t>(kind), kind == deluge::ui::scenes::save::kSaveSceneKind);
 }
 

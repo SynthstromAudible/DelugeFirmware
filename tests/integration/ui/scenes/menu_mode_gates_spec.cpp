@@ -127,7 +127,7 @@ uint8_t depth() {
 }
 
 bool menu_on_guest() {
-	for (const deluge::ui::shell::Scene* scene : deluge::app::legacy_app().shell().stack().scenes()) {
+	for (const deluge::ui::shell::Scene* scene : deluge::app::application().shell().stack().scenes()) {
 		if (scene == &menu_scene()) {
 			return true;
 		}
@@ -476,7 +476,7 @@ describe menu_mode_gates_buttons("the board's buttons under the menu -- SoundEdi
 		deluge::ui::test::root_input::pad(8, 7, 127);
 		deluge::ui::test::root_input::tick();
 		// Precondition: the pad reached the shell, so the stand-in would see it held.
-		expect(std::ranges::any_of(deluge::app::legacy_app().shell().lowering().held_pads().cols,
+		expect(std::ranges::any_of(deluge::app::application().shell().lowering().held_pads().cols,
 		                           [](uint32_t col) { return col != 0; }))
 		    .to_be_true();
 		expect(deluge::ports::view::none_held()).to_be_true();

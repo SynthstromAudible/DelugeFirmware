@@ -43,7 +43,6 @@ void root_navigation_restored();
 void root_frame();
 
 /// @brief The root view's tick: the shell's, then the views a press asked for opened over it, then the next wake.
-///        While a clip transition the pads play alone runs, the shell neither draws nor re-arms.
 void tick_root();
 
 /// @brief A whole-screen redraw (`ports::view::redraw_screen`: a UI over the view closed, a popup ended, a mod

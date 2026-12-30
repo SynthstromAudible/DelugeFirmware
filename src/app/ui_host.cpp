@@ -5,10 +5,8 @@
 #include "app/ui_clock.h"
 #include "board_config.h" // PLACE_SDRAM_BSS
 #include "boot_log.h"
-#include "definitions_cxx.hpp"
 #include "io/midi/device_registry.h"
 #include "libdeluge/board.h"
-#include "libdeluge/control_surface.h"
 #include "libdeluge/scheduler.h" // getSystemTime()
 #include "ports/clip_view_transitions.h"
 #include "ports/legacy_ui_modes.h"       // send_engine_decisions
@@ -16,7 +14,6 @@
 #include "ports/shell_slice_ops.h"
 #include "processing/engines/audio_engine.h" // audioSampleTimer
 #include "project/while_recording.h"
-#include "storage/flash_storage.h"
 #include "ui/scenes/profile.h"
 #include "ui/scenes/registry.h"
 #include "ui/shell/input_lowering.h"
@@ -64,29 +61,6 @@ void ask(int32_t in_ms) {
 
 constexpr auto kMinRearmMs = static_cast<int32_t>(kUiMinRearmMs);
 
-/// @brief Every scene over @p stack's root but the notices and the popup layer taken away, top first.
-void drop_scenes_over_root(deluge::ui::shell::SceneStack& stack) {
-	const std::span<deluge::ui::shell::Scene* const> scenes = stack.scenes();
-	std::array<deluge::ui::shell::SceneKind, deluge::ui::shell::kStackDepth> over{};
-	size_t count = 0;
-	for (size_t i = 1; i < scenes.size(); ++i) {
-		if (!deluge::ui::shell::is_notice_scene(scenes[i]->kind()) && !scenes[i]->in_popup_slot()) {
-			over[count++] = scenes[i]->kind();
-		}
-	}
-	for (size_t i = count; i-- > 0;) {
-		(void)stack.remove(over[i]);
-	}
-}
-
-/// @brief The device's hold time, which the settings menu may have moved since the last event: `main` re-read
-///        `FlashStorage::holdTime` on every press.
-void sync_hold_time(deluge::ui::shell::Shell& shell) {
-	// Through the FPU (the A9 has no divide): a double quotient of these integers truncates as the integer one would.
-	shell.lowering().set_hold_time_ms(
-	    static_cast<uint16_t>(static_cast<double>(FlashStorage::holdTime) * 1000.0 / static_cast<double>(kSampleRate)));
-}
-
 } // namespace
 
 UiHost::UiHost(const deluge::ui::shell::SceneRegistry& registry, const DelugeBoard& board,
@@ -95,8 +69,8 @@ UiHost::UiHost(const deluge::ui::shell::SceneRegistry& registry, const DelugeBoa
 	// `Services{}` and a `ShellConfig` whose only set fields are board facts, on purpose. The services each take this
 	// shell's own `SceneStack&`, so they cannot exist before it: the `App` builds them over `shell()` and installs them
 	// (`App::install_services`). This object is built on first use, which may come before flash is read, so no real
-	// setting is read here: the screensaver's idle time is seated by `pushShellScreensaver()`, the hold time on every
-	// event fed (`feed`).
+	// setting is read here: the screensaver's idle time is seated by `pushShellScreensaver()`, the hold time by each ui
+	// pass (`App::ui_pass`).
 	//
 	// The scenes stacked are part of what the engine's decisions are made of (a menu's note editor, a pattern load,
 	// the scale list), so the engine hears each change of them.
@@ -238,24 +212,22 @@ void UiHost::show_notices_with_no_ui() {
 	log_first_frame();
 }
 
-void UiHost::feed(const DelugeInputEvent& ev) {
-	sync_hold_time(shell_);
-	shell_.on_board_event(ev, now_ms());
+void drop_scenes_over_root(deluge::ui::shell::SceneStack& stack) {
+	const std::span<deluge::ui::shell::Scene* const> scenes = stack.scenes();
+	std::array<deluge::ui::shell::SceneKind, deluge::ui::shell::kStackDepth> over{};
+	size_t count = 0;
+	for (size_t i = 1; i < scenes.size(); ++i) {
+		if (!deluge::ui::shell::is_notice_scene(scenes[i]->kind()) && !scenes[i]->in_popup_slot()) {
+			over[count++] = scenes[i]->kind();
+		}
+	}
+	for (size_t i = count; i-- > 0;) {
+		(void)stack.remove(over[i]);
+	}
 }
 
 void arm_tick_soon() {
 	ask(kMinRearmMs);
-}
-
-std::optional<uint32_t> wake_at(uint32_t now_ms) {
-	const Wake& wake = wake_state().wake;
-	if (!wake.at.has_value()) {
-		return std::nullopt;
-	}
-	const auto left = static_cast<int32_t>(*wake.at - AudioEngine::audioSampleTimer);
-	// Rounded up, so the job never runs before the sample it is due after; through the FPU, not a divide.
-	const float ms = left > 0 ? std::ceil(static_cast<float>(left) / static_cast<float>(UiClock::kSamplesPerMs)) : 0.0f;
-	return now_ms + static_cast<uint32_t>(ms);
 }
 
 std::optional<uint32_t> wake_sample() {

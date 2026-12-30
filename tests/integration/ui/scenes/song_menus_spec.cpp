@@ -69,7 +69,7 @@ struct Over {
 /// @return How many context menus the guest's stack holds.
 std::size_t context_menus() {
 	std::size_t n = 0;
-	for (const deluge::ui::shell::Scene* s : deluge::app::legacy_app().shell().stack().scenes()) {
+	for (const deluge::ui::shell::Scene* s : deluge::app::application().shell().stack().scenes()) {
 		n += s->kind() == cm::kContextMenuSceneKind ? 1 : 0;
 	}
 	return n;
@@ -77,8 +77,8 @@ std::size_t context_menus() {
 
 /// @return Whether the guest is up with the context menu on top showing @p id.
 bool showing(cm::DescriptorId id) {
-	return deluge::app::guest().is_open() && deluge::app::legacy_app().shell().stack().depth() > 0
-	       && deluge::app::legacy_app().shell().stack().input_top().kind() == cm::kContextMenuSceneKind
+	return deluge::app::guest().is_open() && deluge::app::application().shell().stack().depth() > 0
+	       && deluge::app::application().shell().stack().input_top().kind() == cm::kContextMenuSceneKind
 	       && cm::context_menu_scene().descriptor_id() == id;
 }
 

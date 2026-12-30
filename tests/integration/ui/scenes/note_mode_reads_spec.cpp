@@ -354,7 +354,7 @@ void set_row_direction(ClipViewGuard& view, int32_t y, SequenceDirection directi
 
 /// @brief Is the menu on the global guest's stack at all?
 bool menu_on_guest_stack() {
-	for (const deluge::ui::shell::Scene* scene : deluge::app::legacy_app().shell().stack().scenes()) {
+	for (const deluge::ui::shell::Scene* scene : deluge::app::application().shell().stack().scenes()) {
 		if (scene == &menu_scene()) {
 			return true;
 		}
@@ -404,7 +404,7 @@ describe note_mode_reads_predicates("ports::note_edit's note modes -- main's que
 		SongFixture fx = deluge::ui::scenes::spec::make_synth_song();
 		expect(open_note_mode(fx, Root::NoteEditor)).to_be_true();
 
-		expect(deluge::app::legacy_app().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
+		expect(deluge::app::application().shell().stack().remove(SceneKind::FirstApp)).to_be_true();
 		expect(deluge::ports::note_edit::note_editor_open()).to_be_false();
 		expect(deluge::ports::note_edit::note_row_editor_open()).to_be_false();
 	});

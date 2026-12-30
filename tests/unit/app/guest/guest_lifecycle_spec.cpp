@@ -1,3 +1,4 @@
+#include "libdeluge/control_surface.h"
 #include "support/fake_guest_ports.h"
 #include "support/guest_rig.h"
 #include "ui/shell/profile.h"
@@ -43,6 +44,46 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.guest.shell().lowering().shift()).to_be_true();
 	});
 
+	it("reopens with no pad held when it closed between a fed press and its release", _ {
+		// SHIFT + a pad fed to the menu, the menu closed with the pad still down, the release then the root's: the next
+		// visit must not still hold the pad (LEARN refuses while one is held).
+		Rig r;
+		r.base.claim = GridPadClaim::ShortcutsOnly;
+		expect(r.open()).to_be_true();
+		r.pad(3, 4, 64);
+		r.guest.tick();
+		expect(r.guest.shell().lowering().held_pads().test(3, 4)).to_be_true();
+		expect(r.guest.exit()).to_be_true(); // the stack empties: the guest closes
+		expect(r.open()).to_be_true();
+		expect(r.guest.shell().lowering().held_pads().test(3, 4)).to_be_false();
+	});
+
+	it("feeds the release of a pad whose press it fed, and only that release", _ {
+		// The menu takes a SHIFT + pad press; the release comes with SHIFT up and is no shortcut, but leaving it with
+		// the root would leave the shell holding the pad for good. The shell decides a pad as it arrives from the board.
+		Rig r;
+		expect(r.open()).to_be_true();
+		r.stack_handing_over(GridPadClaim::ShortcutsOnly);
+		r.guest.shell().set_reads_board(true);
+		const auto board_pad = [&r](uint8_t x, uint8_t y, int16_t velocity) {
+			r.guest.shell().on_board_event(DelugeInputEvent{DELUGE_EVENT_PAD, x, y, velocity}, r.runtime.now_ms());
+		};
+		board_pad(3, 4, 64);
+		r.over.shortcut = deluge::ui::shell::ShortcutPress::Pass;
+		board_pad(3, 4, 0);
+		r.guest.tick();
+		expect(r.over.seen.size()).to_equal(size_t(2));
+		expect(r.marker.seen.empty()).to_be_true();
+		expect(r.guest.shell().lowering().held_pads().test(3, 4)).to_be_false();
+
+		board_pad(6, 2, 64); // no shortcut: handed on
+		board_pad(6, 2, 0);  // and so is its release
+		board_pad(3, 4, 0);  // a second release of the fed pad is handed on
+		r.guest.tick();
+		expect(r.over.seen.size()).to_equal(size_t(2));
+		expect(r.marker.seen.size()).to_equal(size_t(3));
+	});
+
 	it("re-opening starts a fresh stack rather than stacking the same scene twice", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
@@ -60,7 +101,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.base.enters).to_equal(2);
 	});
 
-	it("resumes the input top on focusRegained, not a passive layer sitting above it", _ {
+	it("resumes the input top on focus_regained, not a passive layer sitting above it", _ {
 		Rig r;
 		r.over.passive = true; // a popup / console line: drawn over, never taking input
 		expect(r.open()).to_be_true();
@@ -77,7 +118,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.over.resumes).to_equal(0);
 	});
 
-	// ---- exitUI, both directions --------------------------------------------------------------
+	// ---- the long-press exit, both directions --------------------------------------------------------------
 
 	it("pops one shell scene on the long-press exit and stays open while the stack still has one", _ {
 		Rig r;
@@ -95,8 +136,8 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(fake_guest_ports::closed).to_equal(0);
 	});
 
-	it("leaves a context menu up on a long BACK, as UI::exitUI does", _ {
-		// No context menu overrides `exitUI` in main, so the long-press timer's call does nothing there.
+	it("leaves a context menu up on a long BACK", _ {
+		// A context menu is left by its own BACK, not by the long-press exit.
 		Rig r;
 		expect(r.open()).to_be_true();
 		expect(r.guest.shell().stack().push(SceneId{deluge::ui::scenes::context_menu::kContextMenuSceneKind, 0}))
@@ -118,10 +159,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(r.base.exits).to_equal(1);
-		// The guest closes (`deluge::app::guest_closed`), as `RenameUI::exitUI` and `SampleMarkerEditor::exitUI` close themselves
-		// (`origin/main:src/deluge/gui/ui/rename/rename_ui.cpp`,
-		// `origin/main:src/deluge/gui/ui/sample_marker_editor.cpp`) and the same thing `SoundEditor::exitCompletely`
-		// does at `origin/main:src/deluge/gui/ui/sound_editor.cpp`. Without it the user is trapped.
+		// The guest closes (`deluge::app::guest_closed`): with nothing over the root, an open guest would trap the user.
 		expect(fake_guest_ports::closed).to_equal(1);
 		// The exit answers that the guest closed.
 		expect(closed).to_be_true();
@@ -137,11 +175,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 	// ---- the SHORT Back, which is the exit a user actually performs -----------------------------
 	//
-	// `exitUI` above is the LONG press only: `Buttons` arms
-	// `TimerName::BACK_MENU_EXIT` (`origin/main:src/deluge/gui/ui_timer_manager.h`) on Back down
-	// (`Buttons::buttonAction` in `origin/main:src/deluge/hid/buttons.cpp`) and the manager calls `exitUI` from that
-	// arm alone (`UITimerManager::routine` in `origin/main:src/deluge/gui/ui_timer_manager.cpp`). A short Back is fed
-	// into the shell like any other button and routed inside `Shell::tick`, where a scene can take itself off the stack
+	// `Guest::exit` above is the LONG press only. A short Back is fed into the shell like any other button and routed inside `Shell::tick`, where a scene can take itself off the stack
 	// -- `MenuScene`'s `Action::Kind::Remove` at depth 0. If nothing closed the guest
 	// when that emptied the stack, `deluge::app::guest()` would stay current, drawing nothing and swallowing
 	// every later press.
@@ -152,15 +186,13 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		r.base.remove_self_on_event = true;
 		fake_guest_ports::reset();
 
-		// The button is fed, not actioned: routing happens in `Shell::tick`, which only
-		// `timerCallback` calls. So nothing has closed yet at this point...
+		// The button is fed, not actioned: routing happens in `Shell::tick`, which only the guest's
+		// `tick` calls. So nothing has closed yet at this point...
 		r.button(deluge::ui::shell::ButtonId::Back, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 		expect(fake_guest_ports::closed).to_equal(0);
 
-		// Reset AFTER the press and before the tick, so the arm assertion below is about the tick
-		// alone: `buttonAction` arms `kMinRearmMs` on its way out (`armTickSoon`), which is correct
-		// and would otherwise be the thing the last expectation saw.
+		// Reset AFTER the press and before the tick, so the arm assertion below is about the tick alone.
 		fake_guest_ports::reset();
 
 		// ...and the tick is what empties the stack and must therefore be what closes.
@@ -168,11 +200,9 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(0));
 		expect(fake_guest_ports::closed).to_equal(1);
-		// And no re-arm on the close path: `deluge::app::guest_closed` unsets
-		// `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`) itself
-		// (`origin/main:src/deluge/gui/ui/ui.cpp`) before handing focus to the UI beneath, so a timer armed here would
-		// either be undone one line later or deliver this guest's `timerCallback` to that UI
-		// (`origin/main:src/deluge/gui/ui_timer_manager.cpp`).
+		// And no re-arm on the close path: `deluge::app::guest_closed` cancels the wake itself before handing
+		// focus to the root, so a wake asked for here would either be undone one line later or tick the root
+		// with this guest's ask.
 		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
 	});
 
@@ -197,7 +227,7 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		// `wireShellGuestServices()` is what `Shell::set_services` is called from. This suite never builds the `deluge_ui_scenes` closure,
 		// so what it can assert is that `opened()` calls it -- **again on every open**, because the
 		// song and `View`'s mod target can both have moved since the last one, and an unseeded
-		// `ModKnobs` blanks the mod LEDs and both knob indicator rings rather than doing nothing.
+		// `ModKnobs` blanks the mod LEDs and both knob indicators rather than doing nothing.
 		// What the three installed objects actually are is asserted where they can be built:
 		// `tests/integration/ui/scenes/boot_wiring_spec.cpp`.
 		Rig r;
@@ -208,8 +238,8 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 		expect(r.open()).to_be_true();
 		expect(fake_guest_ports::service_wirings).to_equal(2);
 
-		// A refused open does not wire: `deluge::app::open_guest` puts the open flag back on `false`
-		// (`origin/main:src/deluge/gui/ui/ui.cpp`), so there is no guest to serve.
+		// A refused open does not wire: `deluge::app::open_guest` puts the open flag back on `false`, so there is
+		// no guest to serve.
 		Rig refused;
 		expect(fake_guest_ports::service_wirings).to_equal(0); // the Rig ctor reset the counter
 		refused.guest.set_initial_scene(SceneId{SceneKind::Null, 0});
@@ -251,10 +281,8 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 
 	it("runs the settings save, the drum creator's discard and the slicer's release on both close paths, before the "
 	   "guest closes", _ {
-		// `SoundEditor::exitCompletely`'s settings arm (`origin/main:src/deluge/gui/ui/sound_editor.cpp`) runs before
-		// its
-		// `close()`; `closeGuest` is the body of both of the guest's close paths, so both
-		// must reach it, and neither survive path may.
+		// The settings save runs before the guest closes; `Guest::close` is the body of both of the guest's close
+		// paths, so both must reach it, and neither survive path may.
 		{
 			Rig r;
 			expect(r.open(kBase)).to_be_true();
@@ -273,8 +301,8 @@ describe guest_lifecycle("deluge::app::Guest: opening, closing and exiting", $ {
 			expect(fake_guest_ports::closed).to_equal(1);
 		}
 		{
-			// The short-Back path: the scene removes itself inside the tick (`timerCallback`'s
-			// `depth() == 0` close).
+			// The short-Back path: the scene removes itself inside the tick (the tick's `depth() == 0`
+			// close).
 			Rig r;
 			expect(r.open()).to_be_true();
 			r.base.remove_self_on_event = true;

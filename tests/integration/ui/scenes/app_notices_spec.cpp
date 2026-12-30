@@ -176,11 +176,11 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 
 		// 300 ms on, the menu leaves and nothing that takes input is left, so the guest's next tick closes it.
 		AudioEngine::audioSampleTimer += 300 * 44;
-		expect(deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
+		expect(deluge::app::application().shell().stack().remove(deluge::ui::scenes::menu_scene().kind())).to_be_true();
 		deluge::ui::test::root_input::tick();
 		expect(deluge::app::guest().is_open()).to_be_false();
 		const std::optional<deluge::ui::shell::Notices::ShownPopup> shown =
-		    deluge::app::legacy_app().shell().notices().shown_popup(deluge::app::ui_host().now_ms());
+		    deluge::app::application().shell().notices().shown_popup(deluge::app::ui_host().now_ms());
 		expect(shown.has_value()).to_be_true();
 		if (shown) {
 			expect(shown->text).to_equal(std::string{"SD CARD ERROR"});

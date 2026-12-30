@@ -45,7 +45,7 @@ std::optional<uint32_t> record_fed(deluge::ui::shell::Shell& /*shell*/, uint32_t
 // clang-format off
 describe app_object("deluge::app::App", $ {
 	it("is the firmware's over the shell the legacy runtime keeps", _ {
-		expect(&deluge::app::legacy_app().shell()).to_equal(&deluge::app::ui_host().shell());
+		expect(&deluge::app::application().shell()).to_equal(&deluge::app::ui_host().shell());
 	});
 
 	it("serves the shell it was built over", _ {
@@ -65,7 +65,7 @@ describe app_object("deluge::app::App", $ {
 		expect(slots.load_save).to_equal(static_cast<Service*>(&app.load_save()));
 		expect(slots.edits).to_equal(static_cast<Service*>(&app.edits()));
 		// The scenes were handed this app's learn and controls: give them back the firmware's.
-		deluge::app::legacy_app().install_services();
+		deluge::app::application().install_services();
 	});
 
 	context("its ui pass", _ {

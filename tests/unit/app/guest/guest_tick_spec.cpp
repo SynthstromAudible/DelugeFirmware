@@ -40,8 +40,8 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 
 		// The same guest shape, varying only the one thing the refusal is about: no initial scene,
 		// so `Shell::init`'s push is refused and `opened()` returns false. `deluge::app::open_guest` then puts the
-		// open flag back (`origin/main:src/deluge/gui/ui/ui.cpp`) -- a wake left standing here would deliver this guest's
-		// `timerCallback` to the root, since the ui pass ticks the current host.
+		// open flag back -- a wake left standing here would tick the root with this guest's ask, since the ui pass
+		// ticks the current host.
 		Rig refused;
 		expect(refused.guest.opened()).to_be_false();
 		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(-1));
@@ -179,7 +179,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(first_of(r.base, UiEvent::Kind::Pad)).not_().to_be_null();
 	});
 
-	it("asks for a tick on focusRegained, because the wake was cancelled one line before calling it", _ {
+	it("asks for a tick on focus_regained, because the wake was cancelled one line before calling it", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
 		uint32_t now = 0;
@@ -194,7 +194,7 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 	});
 
-	it("arms on exitUI when the guest survives the pop, and not when it closes", _ {
+	it("arms on the long-press exit when the guest survives the pop, and not when it closes", _ {
 		Rig survive;
 		expect(survive.open()).to_be_true();
 		expect(survive.guest.shell().stack().push(SceneId{kOver, 0})).to_be_true();
@@ -206,8 +206,8 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(survive.guest.exit()).to_be_false();
 		expect(fake_guest_ports::wake_asked_ms()).to_equal(int32_t(deluge::app::kUiMinRearmMs));
 
-		// The close path, varying only the stack depth. `deluge::app::guest_closed` cancels the wake itself
-		// (`origin/main:src/deluge/gui/ui/ui.cpp`) -- so asking here would be undone one line later, or worse, handed to the root.
+		// The close path, varying only the stack depth. `deluge::app::guest_closed` cancels the wake itself -- so
+		// asking here would be undone one line later, or worse, handed to the root.
 		Rig closing;
 		expect(closing.open()).to_be_true();
 		(void)run_quiet(closing.guest, now, 3);
@@ -215,19 +215,6 @@ describe guest_tick("deluge::app::Guest: the tick: arming, its answer and the LE
 		expect(closing.guest.exit()).to_be_true();
 		expect(fake_guest_ports::closed).to_equal(1);
 		expect(fake_guest_ports::wake_asks).to_equal(0);
-	});
-
-	// ---- the tick: its answer -------------------------------------------------------------------------
-
-	it("answers its timer DEALT_WITH whatever the scheduler says of the card", _ {
-		Rig r;
-		expect(r.open()).to_be_true();
-		fake_guest_ports::sd_routine_active = true;
-		set_clock_ms(10);
-		r.guest.tick();
-		fake_guest_ports::sd_routine_active = false;
-		set_clock_ms(20);
-		r.guest.tick();
 	});
 
 	// ---- the tick: LEDs, and the ownership rule in both directions --------------------------------

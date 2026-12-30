@@ -5,7 +5,6 @@
 #include "model/clip/clip.h"
 #include "model/edits/clip_address_for.h"
 #include "model/song/song.h"
-#include "ports/clip_transition_running.h"
 #include "ports/legacy_ui_modes.h" // send_play_target
 #include "ports/root_views.h"
 #include "ports/shell_guest_services.h" // refreshShellRootFacts
@@ -33,16 +32,6 @@ namespace {
 /// @brief The song's model the view opens over.
 [[nodiscard]] const deluge::project::Song* current_model() {
 	return currentSong != nullptr ? &currentSong->project : nullptr;
-}
-
-/// @return Whether the pads animate away from or into a view alone (a clip collapsing into the song, an explode or
-///         implode): not a transition the shell plays, which its tick draws.
-[[nodiscard]] bool pads_animate_alone() {
-	using enum deluge::gui::ClipTransitionHold;
-	const deluge::gui::ClipTransitionHold transition = deluge::gui::clip_transition_hold();
-	return (transition == AudioClipCollapsing || transition == AudioClipExpanding
-	        || transition == InstrumentClipCollapsing || transition == Explode || transition == Implode)
-	       && !deluge::ui::scenes::services::clip_transition().running();
 }
 
 void redraw_pads() {
@@ -145,17 +134,11 @@ void root_frame() {
 }
 
 void tick_root() {
-	if (pads_animate_alone()) {
-		return;
-	}
 	UiHost& host = ui_host();
 	const uint32_t now = host.now_ms();
 	host.tick(now, Host::Root);
 	// After the tick, which drew and sent the scene's frame: the view or UI a press asked for opens over it.
 	deluge::ports::dispatchRootViewOpens();
-	if (pads_animate_alone()) {
-		return; // the session's transition has begun
-	}
 	host.rearm(now, Host::Root);
 }
 

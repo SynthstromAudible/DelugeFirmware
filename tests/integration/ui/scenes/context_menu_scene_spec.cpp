@@ -562,23 +562,23 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 		const uint32_t horizontal = runtimeFeatureSettings.get(RuntimeFeatureSettingType::HorizontalMenus);
 		const MenuContext ctx = host_context(); // the app's menu context carries the host's ports
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, RuntimeFeatureStateToggle::On);
-		deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(true);
+		deluge::app::application().shell().lowering().set_shift_is_sticky(true);
 		// A SHIFT latched under the old setting: main's `shiftCurrentlyStuck`, which the reset leaves set.
-		deluge::app::legacy_app().shell().lowering().seed_shift(/*pressed=*/false, /*stuck=*/true, 0);
+		deluge::app::application().shell().lowering().seed_shift(/*pressed=*/false, /*stuck=*/true, 0);
 		menu_scene().set_horizontal_menus(false);
 
 		(void)context_menu::descriptor(DescriptorId::ResetCommunityFeatures).accept(ctx, 0);
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShiftIsSticky)).to_be_false(); // the default
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::HorizontalMenus)).to_be_true(); // the default
-		expect(deluge::app::legacy_app().shell().lowering().shift_is_sticky()).to_be_false();
-		expect(deluge::app::legacy_app().shell().lowering().sticky()).to_be_true(); // the latch outlives the reset, as in main
-		expect(deluge::app::legacy_app().shell().lowering().shift()).to_be_true();
+		expect(deluge::app::application().shell().lowering().shift_is_sticky()).to_be_false();
+		expect(deluge::app::application().shell().lowering().sticky()).to_be_true(); // the latch outlives the reset, as in main
+		expect(deluge::app::application().shell().lowering().shift()).to_be_true();
 		expect(menu_scene().menu_context().horizontal_menus).to_be_true();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::ShiftIsSticky, sticky);
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::HorizontalMenus, horizontal);
-		deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(sticky == RuntimeFeatureStateToggle::On);
-		deluge::app::legacy_app().shell().lowering().clear_shift_sticky();
+		deluge::app::application().shell().lowering().set_shift_is_sticky(sticky == RuntimeFeatureStateToggle::On);
+		deluge::app::application().shell().lowering().clear_shift_sticky();
 		restore(entry);
 		reset_globals();
 	});
@@ -593,7 +593,7 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 
 		(void)context_menu::descriptor(DescriptorId::ResetCommunityFeatures).accept(ctx, 0);
 		expect(runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::RoundedCorners)).to_be_true(); // the default
-		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->rounded).to_be_false();
+		expect(deluge::app::application().shell().surfaces().oled()[0].style->rounded).to_be_false();
 
 		runtimeFeatureSettings.set(RuntimeFeatureSettingType::RoundedCorners, rounded);
 		deluge::gui::ui::pushShellRoundedCorners();
@@ -613,12 +613,12 @@ describe cm_live_settings("scenes::context_menu resets re-apply on the guest wha
 		deluge::gui::ui::pushShellHighlighting();
 		FlashStorage::screensaverMode = ScreensaverMode::OFF;
 		deluge::gui::ui::pushShellScreensaver();
-		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
 
 		(void)context_menu::descriptor(DescriptorId::ResetFlash).accept(ctx, 0);
-		expect(deluge::app::legacy_app().shell().surfaces().oled()[0].style->highlighting)
+		expect(deluge::app::application().shell().surfaces().oled()[0].style->highlighting)
 		    .to_equal(deluge::ui::widgets::core::Highlighting::PartialInversion); // `resetSettings`' default
-		expect(deluge::app::legacy_app().shell().screensaver_idle_ms())
+		expect(deluge::app::application().shell().screensaver_idle_ms())
 		    .to_equal(static_cast<uint32_t>(kDefaultScreensaverTimeoutMinutes) * 60000u); // a minute, as the screensaver counts
 
 		FlashStorage::accessibilityMenuHighlighting = highlighting;

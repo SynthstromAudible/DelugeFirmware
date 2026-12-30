@@ -8,6 +8,7 @@
 #include "fake_guest_ports.h"
 
 #include "app/guest.h"
+#include "app/hold_time.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "libdeluge/board.h"
@@ -288,8 +289,12 @@ struct Rig {
 		const deluge::ui::shell::BoardProfile& p = runtime.shell().lowering().profile();
 		const auto at = std::ranges::find(p.button_by_matrix, b);
 		const auto i = static_cast<size_t>(std::distance(p.button_by_matrix.begin(), at));
-		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(i % p.button_cols),
-		                              static_cast<uint8_t>(i / p.button_cols), static_cast<int16_t>(on ? 1 : 0)});
+		// As the ui pass feeds it: the hold time taken up first, the event stamped with the host's clock.
+		runtime.shell().lowering().set_hold_time_ms(deluge::app::hold_time_ms());
+		runtime.shell().on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(i % p.button_cols),
+		                                                static_cast<uint8_t>(i / p.button_cols),
+		                                                static_cast<int16_t>(on ? 1 : 0)},
+		                               runtime.now_ms());
 	}
 	/// @brief Strike the pad at (@p x, @p y) at @p velocity on the board, 0 letting it go.
 	void pad(uint8_t x, uint8_t y, int32_t velocity) {

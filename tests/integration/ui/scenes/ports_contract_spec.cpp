@@ -787,9 +787,9 @@ describe ports_contract_host("the app's ports keep the contract their fakes keep
 		(void)p.device->write(device_path::kScreensaverTimeout, 7);
 		expect(FlashStorage::screensaverMode).to_equal(ScreensaverMode::DELUGE);
 		expect(static_cast<int>(FlashStorage::screensaverTimeoutMinutes)).to_equal(7);
-		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t{7 * 60000});
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t{7 * 60000});
 		(void)p.device->write(device_path::kScreensaverMode, 0);
-		expect(deluge::app::legacy_app().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
+		expect(deluge::app::application().shell().screensaver_idle_ms()).to_equal(uint32_t{0});
 
 		// The plain rows land where the device keeps them.
 		(void)p.device->write(device_path::kTextKeyboardLayout, 2);

@@ -6,12 +6,12 @@
 #include "app/ui_clock.h"
 #include "definitions_cxx.hpp" // USE_DEFAULT_VELOCITY
 #include "libdeluge/board.h"
-#include "libdeluge/control_surface.h"
 #include "project/while_recording.h"
 #include "ui/shell/board_surfaces.h"
 #include "ui/shell/profile.h"
 #include "ui/shell/profiles/deluge.h"
 #include "ui/shell/scene.h"
+#include "ui/shell/scene_stack.h"
 #include "ui/shell/shell.h"
 
 import std.compat;
@@ -69,8 +69,7 @@ public:
 	[[nodiscard]] static uint32_t acceleration_clock_ms();
 
 	/// @brief A MIDI learn offer (a note-on, CC, program change or pitch bend from @p from) as the shell's event,
-	/// routed
-	///        through the input chain: the input-top scene, then the services, the song view's learn among them.
+	///        routed through the input chain: the input-top scene, then the services, the song view's learn among them.
 	/// @param channel The channel or MPE zone. @param data1 The note, CC, program or bend's low byte. @param data2 The
 	///        velocity, value or bend's high byte (0 for a program change).
 	/// @return Whether a scene or service took it; when none did, the caller's own learn answers it.
@@ -126,9 +125,6 @@ public:
 	/// @param now_ms The clock the tick just ran on. @param owner The host that ran it.
 	void rearm(uint32_t now_ms, Host owner);
 
-	/// @brief Feed one decoded board event, stamped with `now_ms()`, after taking up the device's hold time.
-	void feed(const DelugeInputEvent& ev);
-
 	/// @brief Run @p use on the context of an event a root hands a scene by name, outside the shell's routing (the
 	///        automation view's arranger context on the arranger's sidebar pads): what the board holds, as the lowering
 	///        has it, and the clock now.
@@ -167,6 +163,10 @@ private:
 /// @brief The firmware's one UI host, built over the scenes' registry and the Deluge board.
 [[nodiscard]] UiHost& ui_host();
 
+/// @brief Take away every scene over @p stack's root but the notices and the popup layer, top first: a popup outlives
+///        the scene that raised it.
+void drop_scenes_over_root(deluge::ui::shell::SceneStack& stack);
+
 /// @name The wake
 /// The current host's next tick, which the ui tick job runs when it is due, on the audio sample clock `UiClock` counts.
 /// @{
@@ -176,8 +176,6 @@ private:
 /// only correct answer is "soon". Waking earlier than necessary costs one tick; not waking at all freezes the shell
 /// until something else happens to.
 void arm_tick_soon();
-/// @return When the wake is due, in milliseconds on the clock that read @p now_ms; none to wait for input.
-[[nodiscard]] std::optional<uint32_t> wake_at(uint32_t now_ms);
 /// @return The audio sample the wake falls due after, for a spec that steps that clock; none for no wake.
 [[nodiscard]] std::optional<uint32_t> wake_sample();
 /// @return The delay the wake was asked for, in milliseconds from its asking; none for no wake.

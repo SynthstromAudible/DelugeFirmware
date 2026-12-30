@@ -8,6 +8,7 @@
 /// record is a one-slot outbox that announces nothing (`MenuScene::take_transition`), so nothing in the shell or the
 /// scene fails when a tick skips the poll. Only these examples can.
 
+#include "app/hold_time.h"
 #include "app/ui_host.h"
 #include "libdeluge/control_surface.h"
 #include "support/fake_control_surface.h"
@@ -60,8 +61,8 @@ public:
 		if (remove_self_on_event) {
 			// `MenuScene`'s answer to Back at depth 0 (`MenuScene::handle_event`'s Back arm),
 			// reduced to the one thing this file needs: a scene that takes itself off the stack
-			// from inside the tick's routing, which is what sends `timerCallback` down its early
-			// `return`.
+			// from inside the tick's routing, which is what sends the guest's `tick` down its close
+			// arm.
 			Result r;
 			r.handled = true;
 			(void)r.actions.try_push_back(Action{.kind = Action::Kind::Remove, .pop_to = kBase});
@@ -105,7 +106,7 @@ struct Rig {
 	Rig() : runtime(fill(), kDelugeBoard, deluge_profile()) {
 		fake_control_surface::reset();
 		fake_guest_ports::reset();
-		// The guest is the current host, which the ui pass ticks -- and what `rearmTimer`'s guard reads.
+		// The guest is the current host, which the ui pass ticks -- and what `UiHost::rearm`'s guard reads.
 		guest.set_open(true);
 	}
 	Rig(const Rig&) = delete;
@@ -115,8 +116,12 @@ struct Rig {
 		const deluge::ui::shell::BoardProfile& p = runtime.shell().lowering().profile();
 		const auto at = std::ranges::find(p.button_by_matrix, b);
 		const auto i = static_cast<size_t>(std::distance(p.button_by_matrix.begin(), at));
-		runtime.feed(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(i % p.button_cols),
-		                              static_cast<uint8_t>(i / p.button_cols), static_cast<int16_t>(on ? 1 : 0)});
+		// As the ui pass feeds it: the hold time taken up first, the event stamped with the host's clock.
+		runtime.shell().lowering().set_hold_time_ms(deluge::app::hold_time_ms());
+		runtime.shell().on_board_event(DelugeInputEvent{DELUGE_EVENT_BUTTON, static_cast<uint8_t>(i % p.button_cols),
+		                                                static_cast<uint8_t>(i / p.button_cols),
+		                                                static_cast<int16_t>(on ? 1 : 0)},
+		                               runtime.now_ms());
 	}
 	~Rig() {
 		// The callback below captures this rig by reference and the fake that holds it outlives
@@ -212,9 +217,8 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 	});
 
 	it("polls on the tick that closes the guest, which returns before the re-arm", _ {
-		// `timerCallback`'s close arm `return`s: it does not fall through to `rearmTimer`, because
-		// `deluge::app::guest_closed` unsets `TimerName::UI_SPECIFIC` (`origin/main:src/deluge/gui/ui_timer_manager.h`)
-		// itself. So "after the tick and before the re-arm" is satisfied by two different lines, and only one of them
+		// The tick's close arm returns: it does not fall through to `UiHost::rearm`, because
+		// `deluge::app::guest_closed` cancels the wake itself. So "after the tick and before the re-arm" is satisfied by two different lines, and only one of them
 		// is on every path. A record filed earlier in this same tick and left in the outbox would sit there until the
 		// guest was next opened and ticked.
 		Rig r;
@@ -224,9 +228,7 @@ describe guest_tick_polls("deluge::app::Guest -- the menu transition poll in the
 		r.button(deluge::ui::shell::ButtonId::Back, true);
 		expect(r.guest.shell().stack().depth()).to_equal(size_t(1));
 
-		// Reset AFTER the press and before the tick, so both counts below are about the tick alone:
-		// `buttonAction` arms `kMinRearmMs` on its way out (`armTickSoon`), which is correct and
-		// would otherwise be what the "no re-arm" expectation saw.
+		// Reset AFTER the press and before the tick, so both counts below are about the tick alone.
 		fake_guest_ports::reset();
 		set_clock_ms(10);
 		r.guest.tick();

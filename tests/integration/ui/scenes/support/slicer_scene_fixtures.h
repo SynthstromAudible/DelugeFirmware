@@ -112,7 +112,7 @@ struct Rig {
 		while (shell.stack().depth() > 0) {
 			shell.stack().pop(SceneKind::Null);
 		}
-		deluge::app::legacy_app().shell().lowering().clear_shift_sticky();
+		deluge::app::application().shell().lowering().clear_shift_sticky();
 		// The scene is a process singleton and `FakeOps` is an example-scoped local, so leaving it
 		// wired would hand the next example a dangling boundary. Unwired is also the state
 		// `SliceOps`'s docstring calls the honest default.

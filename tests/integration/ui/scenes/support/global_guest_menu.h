@@ -59,8 +59,8 @@ struct GlobalGuestGuard {
 	}
 	/// Pop every scene off `deluge::app::guest()`'s stack, for an example that re-opens mid-way.
 	static void empty_guest_stack() {
-		while (deluge::app::legacy_app().shell().stack().depth() > 0) {
-			deluge::app::legacy_app().shell().stack().pop(deluge::ui::shell::SceneKind::Null);
+		while (deluge::app::application().shell().stack().depth() > 0) {
+			deluge::app::application().shell().stack().pop(deluge::ui::shell::SceneKind::Null);
 		}
 	}
 };

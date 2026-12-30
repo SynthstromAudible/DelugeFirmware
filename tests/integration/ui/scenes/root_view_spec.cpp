@@ -2112,12 +2112,12 @@ describe root_view_automation("the root view over the automation scene", $ {
 		deluge::ui::test::session::Rig r{deluge::ui::test::session::SongKind::EightClips};
 		expect(open_session_root()).to_equal(true);
 		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
-		const uint32_t saved_idle = deluge::app::legacy_app().shell().screensaver_idle_ms();
+		const uint32_t saved_idle = deluge::app::application().shell().screensaver_idle_ms();
 		constexpr uint32_t kSamplesPerMs = 44;
 		const auto at_ms = [&](uint32_t ms) { AudioEngine::audioSampleTimer = 50'000'000 + ms * kSamplesPerMs; };
 		const auto saver_showing = [&] { return stack().top().kind() == deluge::ui::shell::SceneKind::Screensaver; };
 
-		deluge::app::legacy_app().shell().set_screensaver_idle_ms(1000);
+		deluge::app::application().shell().set_screensaver_idle_ms(1000);
 		const auto mod_tap = [] {
 			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Mod0, true);
 			deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Mod0, false);
@@ -2134,7 +2134,7 @@ describe root_view_automation("the root view over the automation scene", $ {
 		expect(saver_showing()).to_equal(true, "1000 ms idle from the press has passed");
 
 		mod_tap();
-		deluge::app::legacy_app().shell().set_screensaver_idle_ms(saved_idle);
+		deluge::app::application().shell().set_screensaver_idle_ms(saved_idle);
 		AudioEngine::audioSampleTimer = saved_timer;
 	});
 

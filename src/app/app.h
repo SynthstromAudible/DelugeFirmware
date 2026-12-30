@@ -23,7 +23,7 @@ namespace deluge::app {
 /// shell also routes to, so the learn comes first. The note edit session and the arrangement follow are state the
 /// scenes share rather than services the shell ticks; they are the application's too.
 ///
-/// A spec builds its own over its own shell; the firmware's is `legacy_app()` (`app/composition.h`).
+/// A spec builds its own over its own shell; the firmware's is `application()` (`app/composition.h`).
 class App {
 public:
 	/// @brief Build the services over @p shell, whose stack and input lowering they hold.
@@ -56,7 +56,7 @@ public:
 	void set_exporting(Exporting exporting) { exporting_ = exporting; }
 
 	/// @brief The shell the services serve.
-	[[nodiscard]] deluge::ui::shell::Shell& shell() { return shell_; }
+	[[nodiscard]] deluge::ui::shell::Shell& shell() { return *shell_; }
 
 	/// @name The root view
 	/// @{
@@ -89,7 +89,7 @@ private:
 	/// @brief The shell's own tick, and its deadline after it.
 	static std::optional<uint32_t> shell_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool fed);
 
-	deluge::ui::shell::Shell& shell_;
+	deluge::ui::shell::Shell* shell_;
 	Tick tick_ = &App::shell_tick;
 	Exporting exporting_ = nullptr;
 	deluge::ui::scenes::services::MidiLearn learn_;

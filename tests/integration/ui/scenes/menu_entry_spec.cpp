@@ -506,8 +506,8 @@ describe menu_entry_roots("openMenu resolves the root each site's arguments name
 		expect(deluge::ui::scenes::menu_scene().menu_context().model).not_().to_be_null();
 		// A song load or a clear takes every UI down (`deluge::app::take_down_uis`) before the song the menu was open on goes.
 		deluge::app::take_down_uis();
-		expect(deluge::app::legacy_app().shell().stack().depth()).to_equal(size_t{1});
-		expect(deluge::app::legacy_app().shell().stack().top().kind()).to_equal(deluge::ui::shell::SceneKind::Loading);
+		expect(deluge::app::application().shell().stack().depth()).to_equal(size_t{1});
+		expect(deluge::app::application().shell().stack().top().kind()).to_equal(deluge::ui::shell::SceneKind::Loading);
 		expect(deluge::ports::view::between_songs()).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().model).to_be_null();
 		closeGuest();
@@ -911,7 +911,7 @@ describe menu_entry_tick_rate("the guest's tick rate with MenuScene as its tenan
 			}
 
 			deluge::ui::test::root_input::tick();
-			const std::optional<uint32_t> wake = deluge::app::legacy_app().shell().next_wake();
+			const std::optional<uint32_t> wake = deluge::app::application().shell().next_wake();
 			// The condition that would end the reprieve is a deadline AT `now`, which is what a
 			// zero `next_timer()` produces. A deadline in the future is a normal blink.
 			if (wake.has_value()) {
@@ -986,15 +986,15 @@ describe menu_entry_midi_learn("MIDI from PlaybackHandler learns into the menu",
 
 		// `FirstApp + 6` is `overlay::param_popup_scene()` (`ui/scenes/registry.h`), which is input-transparent.
 		const auto popup = static_cast<shell::SceneKind>(static_cast<uint8_t>(shell::SceneKind::FirstApp) + 6);
-		expect(deluge::app::legacy_app().shell().stack().push(shell::SceneId{.kind = popup, .arg = 0})).to_be_true();
-		expect(deluge::app::legacy_app().shell().stack().top().kind()).to_equal(popup);
+		expect(deluge::app::application().shell().stack().push(shell::SceneId{.kind = popup, .arg = 0})).to_be_true();
+		expect(deluge::app::application().shell().stack().top().kind()).to_equal(popup);
 		expect(poison(slot)).to_be_true();
 		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(cable()), deluge::midi::Kind::NoteOn, 3, 40, 100)).to_be_true();
 		expect(slot.channelOrZone).to_equal(3);
 		expect(slot.noteOrCC).to_equal(40);
 
 		// The menu gone with LEARN still held: the note is not used, so it plays.
-		expect(deluge::app::legacy_app().shell().stack().remove(shell::SceneKind::FirstApp)).to_be_true();
+		expect(deluge::app::application().shell().stack().remove(shell::SceneKind::FirstApp)).to_be_true();
 		expect(poison(slot)).to_be_true();
 		expect(deluge::gui::ui::offerMidiLearn(deluge::test::group_of(cable()), deluge::midi::Kind::NoteOn, 3, 40, 100)).to_be_false();
 		expect(slot.channelOrZone).to_equal(kPoisonChannel);
@@ -1214,8 +1214,8 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		expect(deluge::ui::scenes::menu_scene().pushed_scene_refused()).to_be_true();
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt);
 
-		while (deluge::app::guest().is_open() && deluge::app::legacy_app().shell().stack().has_input_scene()
-		       && deluge::app::legacy_app().shell().stack().input_top().kind() != shell::SceneKind::FirstApp) {
+		while (deluge::app::guest().is_open() && deluge::app::application().shell().stack().has_input_scene()
+		       && deluge::app::application().shell().stack().input_top().kind() != shell::SceneKind::FirstApp) {
 			(void)deluge::app::guest().exit(); // the browser goes
 		}
 		for (int32_t i = 0; i < 3 && deluge::app::guest().is_open(); i++) {
@@ -1242,7 +1242,7 @@ describe menu_entry_close_mode("leaving the menu ends the UI mode it was left un
 		(void)deluge::ports::enter_drum_creator(*row.address, false);
 		expect(deluge::app::guest().is_open()).to_be_true();
 		deluge::ui::test::root_input::tick(); // the file selector's hook pushes the browser
-		expect(deluge::app::legacy_app().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
+		expect(deluge::app::application().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
 		deluge::ports::note_edit::audition_press(0, deluge::project::ClipId{kit.clip->id()}, std::nullopt, std::nullopt); // an audition pad held over the browser
 
 		(void)deluge::app::guest().exit(); // the browser goes; the menu goes up from its root on the resume
@@ -1627,7 +1627,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   for (int i = 0; i < 3; i++) {
 			   deluge::ui::test::root_input::tick();
 		   }
-		   expect(deluge::app::legacy_app().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::marker::kMarkerSceneKind);
+		   expect(deluge::app::application().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::marker::kMarkerSceneKind);
 		   HeldShift shift;
 		   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		   const auto shortcut = [] {
@@ -1640,7 +1640,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   };
 		   // Both firmwares land on the drum's LPF; legacy's re-entry from the marker editor latches the fact.
 		   shortcut();
-		   expect(deluge::app::legacy_app().shell().stack().input_top().kind()).to_equal(shell::SceneKind::FirstApp);
+		   expect(deluge::app::application().shell().stack().input_top().kind()).to_equal(shell::SceneKind::FirstApp);
 		   expect(deluge::ui::scenes::menu_scene().focused_value()).to_equal(&nodes::lpf_freq);
 		   expect(entry::menuKitGlobalFx()).to_be_true();
 		   // `updatePadLightsFor` takes the kit's own table from now on, which has no drum LPF: nothing blinks.
@@ -1671,18 +1671,18 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		                            entry::MenuNode::Osc0FileSelector))
 		    .to_be_true();
 		deluge::ui::test::root_input::tick();
-		expect(deluge::app::legacy_app().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
+		expect(deluge::app::application().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
 		HeldShift shift;
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 		// The claim lands with SHIFT held: legacy's `claimCurrentFile` re-enters its editor and latches the fact.
 		deluge::ports::shellSampleClaimDone(true);
 		// The browser leaves on its claim's success; no file was pressed here, so it is taken off as it takes itself.
-		(void)deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
+		(void)deluge::app::application().shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 		for (int i = 0; i < 3; i++) {
 			deluge::ui::test::root_input::tick();
 		}
 		expect(entry::menuKitGlobalFx()).to_be_true();
-		expect(deluge::app::legacy_app().shell().stack().input_top().kind()).to_equal(shell::SceneKind::FirstApp);
+		expect(deluge::app::application().shell().stack().input_top().kind()).to_equal(shell::SceneKind::FirstApp);
 		deluge::ui::test::root_input::pad(8, 7, 64);
 		for (int i = 0; i < 3; i++) {
 			deluge::ui::test::root_input::tick();
@@ -1714,7 +1714,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 			   HeldShift shift;
 			   deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Shift, true);
 			   deluge::ports::shellSampleClaimDone(true);
-			   (void)deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
+			   (void)deluge::app::application().shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 			   for (int i = 0; i < 3; i++) {
 				   deluge::ui::test::root_input::tick();
 			   }
@@ -1731,9 +1731,9 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		   for (int i = 0; i < 3; i++) {
 			   deluge::ui::test::root_input::tick();
 		   }
-		   expect(deluge::app::legacy_app().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
+		   expect(deluge::app::application().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::browser::kBrowserSceneKind);
 		   deluge::ports::shellSampleClaimDone(true);
-		   (void)deluge::app::legacy_app().shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
+		   (void)deluge::app::application().shell().stack().remove(deluge::ui::scenes::browser::kBrowserSceneKind);
 		   for (int i = 0; i < 3; i++) {
 			   deluge::ui::test::root_input::tick();
 		   }
@@ -2260,7 +2260,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		for (int i = 0; i < 3; i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(deluge::app::legacy_app().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::rename::kRenameSceneKind);
+		expect(deluge::app::application().shell().stack().input_top().kind()).to_equal(deluge::ui::scenes::rename::kRenameSceneKind);
 		expect(deluge::ports::view::held_only(deluge::ui::shell::Gesture::Auditioning)).to_be_true();
 	});
 

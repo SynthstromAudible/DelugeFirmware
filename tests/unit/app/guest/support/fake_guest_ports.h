@@ -49,18 +49,14 @@ int32_t wake_asked_ms();
 extern int wake_asks;
 /// @}
 
-/// @name The scheduler's two answers, made settable
+/// @name The scheduler's clock, made settable
 ///
 /// `getSystemTime()` is declared in `libdeluge/scheduler.h` and defined in the task scheduler, which this suite does
-/// not build -- so it is defined here over the first variable. `isSDRoutineActive()` is the card-routine answer that
-/// `sdRoutineLock` gives in main (`origin/main:src/deluge/extern.h`); nothing in the tree declares it, and this fake
-/// defines it over the second variable so a spec can hold the card busy and show the guest's input does not depend on
-/// it. The guest reads neither: its clock is `AudioEngine::audioSampleTimer` (above).
+/// not build -- so it is defined here over the variable. The guest does not read it: its clock is
+/// `AudioEngine::audioSampleTimer` (above).
 /// @{
 /// What `getSystemTime()` returns, in seconds. The guest's clock is `AudioEngine::audioSampleTimer`, not this.
 extern double system_time_s;
-/// What `isSDRoutineActive()` returns.
-extern bool sd_routine_active;
 /// @}
 
 /// @name What the guest calls out to, on the two paths this suite cannot build

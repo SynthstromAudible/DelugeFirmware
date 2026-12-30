@@ -7,7 +7,7 @@
 
 namespace deluge::app {
 
-App& legacy_app() {
+App& application() {
 	// Built on first use rather than at namespace scope: the shell it holds is another translation unit's global, and
 	// the first use comes at boot or in a spec, long after every global is constructed. Only the UI tier reads it.
 	PLACE_SDRAM_BSS static App app{deluge::app::ui_host().shell()};

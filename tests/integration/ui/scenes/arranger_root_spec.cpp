@@ -73,7 +73,7 @@ namespace {
 /// @brief A pad as the board gives it: held in the shell's lowering, which the ports read, and dispatched through
 ///        legacy's matrix, as this spec's rig drives the views.
 void board_pad(uint8_t x, uint8_t y, uint8_t velocity) {
-	deluge::app::legacy_app().shell().lowering().note_live_pad(x, y, velocity);
+	deluge::app::application().shell().lowering().note_live_pad(x, y, velocity);
 	deluge::ui::test::root_input::pad(x, y, velocity);
 }
 

@@ -16,11 +16,11 @@
 using namespace guest_rig;
 
 // clang-format off
-describe guest_encoders("deluge::app::Guest: encoders, and the input hooks it leaves to legacy", $ {
+describe guest_encoders("deluge::app::Guest: encoders, and the input hooks it leaves to the ports", $ {
 
 	// ---- input: encoders -----------------------------------------------------------------------
 
-	it("times encoder acceleration on the scheduler's clock, as legacy does, apart from the UI clock", _ {
+	it("times encoder acceleration on the scheduler's clock, apart from the UI clock", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
 		AudioEngine::audioSampleTimer = 100 * 44;
@@ -31,11 +31,11 @@ describe guest_encoders("deluge::app::Guest: encoders, and the input hooks it le
 		expect(r.guest.shell().lowering().snapshot().now_ms).to_equal(uint32_t(100));
 	});
 
-	it("runs on legacy's UI clock, not the scheduler's: the audio-sample counter at 44 a millisecond", _ {
+	it("runs on the UI clock, not the scheduler's: the audio-sample counter at 44 a millisecond", _ {
 		Rig r;
 		expect(r.open()).to_be_true();
 		AudioEngine::audioSampleTimer = 4400;
-		fake_guest_ports::system_time_s = 7.0; // the scheduler's clock, which nowMs() does not read
+		fake_guest_ports::system_time_s = 7.0; // the scheduler's clock, which now_ms() does not read
 		expect(r.runtime.now_ms()).to_equal(uint32_t(100));
 		fake_guest_ports::system_time_s = 9.0;
 		expect(r.runtime.now_ms()).to_equal(uint32_t(100));

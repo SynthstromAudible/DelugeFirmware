@@ -379,7 +379,7 @@ describe note_edit_seam_group("ports::note_edit, the clip views' seam to the she
 			expect(targets[0].length).to_equal(note_edit::span_of(kept).length);
 		}
 
-		(void)deluge::app::legacy_app().shell().stack().remove(deluge::ui::shell::SceneKind::FirstApp); // the menu closes
+		(void)deluge::app::application().shell().stack().remove(deluge::ui::shell::SceneKind::FirstApp); // the menu closes
 		expect(note_edit::remembered_count()).to_equal(uint8_t{0});
 	});
 

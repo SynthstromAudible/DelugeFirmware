@@ -50,7 +50,7 @@ Guest::CloseHook& close_hook_slot() {
 
 } // namespace
 
-Guest::Guest(UiHost& host) : host_(host) {
+Guest::Guest(UiHost& host) : host_(&host) {
 }
 
 void Guest::set_close_hook(CloseHook hook) {
@@ -62,7 +62,7 @@ Guest::CloseHook Guest::close_hook() {
 }
 
 bool Guest::opened() {
-	host_.set_guest(this);
+	host_->set_guest(this);
 	// Nothing an earlier visit held or was fed carries into this one: a pad held then was released as it closed, and
 	// a turn just before a direct close was the scene's that was current then.
 	shell().lowering().forget_held_pads();
@@ -103,7 +103,7 @@ bool Guest::opened() {
 }
 
 void Guest::set_open(bool open) {
-	open_.store(open, std::memory_order_relaxed);
+	open_ = open;
 	if (!open) {
 		deluge::gui::ui::clearShellSamplePreviewSounds();
 	}
@@ -122,7 +122,7 @@ void Guest::refresh_root_facts() {
 }
 
 void Guest::tick() {
-	const uint32_t now = host_.now_ms();
+	const uint32_t now = host_->now_ms();
 	tick_shell(now);
 
 	// What the scenes asked of the host during the tick, drained after it and above the close below, so the closing
@@ -154,7 +154,7 @@ void Guest::tick() {
 	// The drains above handed scenes their answers after `Shell::tick` computed its wake (a preview settling changes
 	// the browser's pads, and its timer asks for the repaint).
 	shell().reconsider_wake(now);
-	host_.rearm(now, Host::Guest);
+	host_->rearm(now, Host::Guest);
 }
 
 void Guest::wake_for_pending_facts() {
@@ -166,7 +166,7 @@ void Guest::wake_for_pending_facts() {
 }
 
 void Guest::arm_tick_soon() {
-	if (deluge::gui::ui::stemExportRendersOffline() && is_open() && !host_.ticking()) {
+	if (deluge::gui::ui::stemExportRendersOffline() && is_open() && !host_->ticking()) {
 		tick();
 		return;
 	}
@@ -182,7 +182,7 @@ bool Guest::forward_root_scroll(bool horizontal, int32_t offset) {
 		                           .encoder = horizontal ? deluge::ui::widgets::core::EncoderRole::Horizontal
 		                                                 : deluge::ui::widgets::core::EncoderRole::Vertical,
 		                           .delta = static_cast<int8_t>(std::clamp<int32_t>(offset, -127, 127))},
-	    host_.now_ms());
+	    host_->now_ms());
 	return true;
 }
 
@@ -283,12 +283,12 @@ deluge::ui::shell::HostForwards::Taken Guest::take_forwarded(const deluge::ui::s
 }
 
 void Guest::tick_shell(uint32_t now_ms) {
-	host_.tick(now_ms, Host::Guest);
+	host_->tick(now_ms, Host::Guest);
 }
 
 void Guest::uis_taken_down() {
 	// Never from inside the guest's tick, which would have its stack reset under it.
-	deluge::contract::check(!host_.ticking(), "SHT1"_f);
+	deluge::contract::check(!host_->ticking(), "SHT1"_f);
 	// The slicer's held audition names a row of the outgoing song's kit, and the drum creator's drum is in it: both
 	// go whether the guest is up or not. A slice out cannot be dropped, which is why a MIDI next-song waits for it
 	// (`PlaybackHandler::tryGlobalMIDICommands`).
@@ -301,7 +301,7 @@ void Guest::uis_taken_down() {
 	deluge::ports::forgetRootViewOpens();
 	if (!is_open()) {
 		// A root view's scene names the outgoing song too; the root view that follows opens its own.
-		if (host_.root_host()) {
+		if (host_->root_host()) {
 			shell().stack().reset();
 		}
 		return;
@@ -324,7 +324,7 @@ void Guest::flush_pending_input() {
 		return;
 	}
 	flushing_ = true;
-	tick_shell(host_.now_ms());
+	tick_shell(host_->now_ms());
 	flushing_ = false;
 }
 
@@ -354,28 +354,17 @@ bool Guest::exit() {
 
 bool Guest::root_keeps_popups() {
 	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
-	return host_.root_host().has_value() && !scenes.empty() && scenes[0]->is_root();
+	return host_->root_host().has_value() && !scenes.empty() && scenes[0]->is_root();
 }
 
 void Guest::clear_to_root() {
-	const std::span<deluge::ui::shell::Scene* const> scenes = shell().stack().scenes();
 	if (!root_keeps_popups()) {
 		shell().stack().reset();
 		return;
 	}
-	// The notices' scenes and the knob popup stay over the root, which shows them now: a popup outlives the scene that
-	// raised it.
-	std::array<deluge::ui::shell::SceneKind, deluge::ui::shell::kStackDepth> over{};
-	size_t count = 0;
-	for (size_t i = 1; i < scenes.size(); ++i) {
-		if (!deluge::ui::shell::is_notice_scene(scenes[i]->kind()) && !scenes[i]->in_popup_slot()) {
-			over[count++] = scenes[i]->kind();
-		}
-	}
-	for (size_t i = count; i-- > 0;) {
-		(void)shell().stack().remove(over[i]);
-	}
-	host_.draw_notice_popups_for(host_.root_host());
+	// The notices' scenes and the knob popup stay over the root, which shows them now.
+	drop_scenes_over_root(shell().stack());
+	host_->draw_notice_popups_for(host_->root_host());
 }
 
 void Guest::close() {
@@ -388,14 +377,14 @@ void Guest::close() {
 	if (!visit_without_editor_) {
 		deluge::gui::ui::saveSettingsBeforeClose();
 	}
-	// A drum the creator made and the browser was backed out of is deleted, as the sample browser's exit did.
+	// A drum the creator made and the browser was backed out of is deleted.
 	deluge::gui::ui::discardShellDrumCreatorBeforeClose();
 	deluge::gui::ui::releaseShellSlicerBeforeClose();
 
 	// The guest's own state goes, and a knob popup the root does not keep is handed off; then the guest's scenes go so
 	// the next open starts clean.
 	if (const CloseHook hook = close_hook(); hook != nullptr) {
-		hook(host_.now_ms(), root_keeps_popups());
+		hook(host_->now_ms(), root_keeps_popups());
 	}
 	clear_to_root();
 	// What the exits just run asked of the browser host (the sample browser stops its preview) is answered now: this

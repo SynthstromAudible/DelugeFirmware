@@ -379,13 +379,13 @@ describe kit_row_sound("a kit row's sound", ${
 		ctx.ports = deluge::ports::host_ports();
 		deluge::ui::scenes::preset_load::preset_load_scene().open(ctx);
 		expect(deluge::ports::open_guest_scene({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})).to_be_true();
-		while (deluge::app::legacy_app().shell().stack().push({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})) {}
+		while (deluge::app::application().shell().stack().push({.kind = deluge::ui::scenes::preset_load::kPresetLoadSceneKind, .arg = 0})) {}
 		const auto made = deluge::ports::clip_edits().create_drum_row(visit.clip_address(), bind::KitRowEnd::Highest, project::DrumType::SOUND);
 		expect(made.has_value()).to_be_false();
 		expect(actionLogger.preview_open()).to_be_false();
 		expect(visit.clip_rows()).to_equal(rows);
 		expect(undo_steps()).to_equal(steps);
-		deluge::app::legacy_app().shell().stack().pop_to_root();
+		deluge::app::application().shell().stack().pop_to_root();
 		RowVisit::to_clip_view();
 	});
 

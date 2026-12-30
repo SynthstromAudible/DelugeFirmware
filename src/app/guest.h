@@ -21,8 +21,8 @@ namespace deluge::app {
 /// Input is fed, not answered: the board's events go into the shell's `InputLowering` queues, and routing happens in
 /// `Shell::pump_input`, which only `Shell::tick` calls; the LEDs are composed and sent at the end of that same tick.
 /// So a guest that asked for no wake is frozen, which is why the ask is made again wherever the wake is cancelled.
-/// The wake is the host's (`wake_at`), cancelled by `change_root`, `guest_closed` and `open_guest` (`app/hosts.h`),
-/// each before the `opened` or `focus_regained` that follows, so asking from those two is safe.
+/// The wake is the host's (`app/ui_host.h`), cancelled by `change_root`, `guest_closed` and `open_guest`
+/// (`app/hosts.h`), each before the `opened` or `focus_regained` that follows, so asking from those two is safe.
 ///
 /// @par The gold knobs are the scenes' `ModKnobs`
 /// The shell's router hands the gold knobs' turns and pushes and the mod buttons to the knobs' service; with no guest
@@ -33,8 +33,8 @@ namespace deluge::app {
 ///
 /// @par Shift
 /// The lowering is the one shift machine. Its sticky-shift setting is read from flash as the guest opens and set live
-/// by the settings menu (`InputLowering::set_shift_is_sticky`); the hold time is seated on every event fed
-/// (`UiHost::feed`).
+/// by the settings menu (`InputLowering::set_shift_is_sticky`); the hold time is seated by each ui pass
+/// (`hold_time_ms`).
 class Guest {
 public:
 	/// @brief Build the guest over @p host's shell.
@@ -69,7 +69,7 @@ public:
 	[[nodiscard]] bool root_keeps_popups();
 
 	/// @brief The shell this guest runs; the input lowering, the services and the tick are reached through here.
-	[[nodiscard]] deluge::ui::shell::Shell& shell() { return host_.shell(); }
+	[[nodiscard]] deluge::ui::shell::Shell& shell() { return host_->shell(); }
 
 	/// @name Opening and closing
 	/// @{
@@ -78,14 +78,12 @@ public:
 	/// @return Whether it opened; false when the initial scene was refused, and then no wake is asked for.
 	bool opened();
 	/// @brief The guest is the current host again (`deluge::app::open_guest`'s refusal, with the guest already open):
-	/// the scene input
-	///        reaches resumes, and a tick is asked for.
+	///        the scene input reaches resumes, and a tick is asked for.
 	void focus_regained();
 	/// @brief Whether the guest is open over the root view.
-	[[nodiscard]] bool is_open() const { return open_.load(std::memory_order_relaxed); }
+	[[nodiscard]] bool is_open() const { return open_; }
 	/// @brief The record of the guest (`deluge::app::open_guest`, `deluge::app::guest_closed`, a root change,
-	/// `deluge::app::take_down_uis`). A guest no longer open
-	///        stops the sample preview it was sounding.
+	///        `deluge::app::take_down_uis`). A guest no longer open stops the sample preview it was sounding.
 	void set_open(bool open);
 	/// @brief Mark this visit as one with no editor open: the drum creator's browser or take, opened straight over the
 	///        clip view. Its close then saves nothing and leaves the audition alone, as `main`'s browser's and
@@ -100,10 +98,9 @@ public:
 	///        cannot leave the close to the next tick (`forwardMenuViewButton`'s SESSION).
 	void close_now() { close(); }
 	/// @brief Every UI is being taken down under the guest (`deluge::app::take_down_uis`, a song load or a clear):
-	/// every scene it holds
-	///        ends now, each `on_exit` run (a recorder's take ends, attached to nothing), and the menu's song is
-	///        forgotten. The slicer's held audition and the drum creator's drum are dropped whether the guest is open
-	///        or not.
+	///        every scene it holds ends now, each `on_exit` run (a recorder's take ends, attached to nothing), and the
+	///        menu's song is forgotten. The slicer's held audition and the drum creator's drum are dropped whether the
+	///        guest is open or not.
 	void uis_taken_down();
 	/// @}
 
@@ -149,15 +146,14 @@ private:
 	/// @return Whether it was handed on.
 	bool forward_root_scroll(bool horizontal, int32_t offset);
 	/// @brief An encoder's turn's arms (`take_forwarded`): the automation editor's gold knobs and SELECT, the menu's
-	/// and
-	///        the marker editor's and the browser's turns, the root's scroll.
+	///        and the marker editor's and the browser's turns, the root's scroll.
 	deluge::ui::shell::HostForwards::Taken take_encoder(const deluge::ui::shell::UiEvent& event, uint32_t now_ms);
 
-	UiHost& host_;
+	UiHost* host_;
 	/// The scene `opened()` pushes; `SceneKind::Null` until a caller sets one.
 	deluge::ui::shell::SceneId initial_{};
-	/// Whether the guest is open over the root (`is_open`); the audio tier reads it for the sample preview.
-	std::atomic<bool> open_{false};
+	/// Whether the guest is open over the root (`is_open`), read on the interaction tier only.
+	bool open_ = false;
 	/// Whether the visit now open is one with no editor (`mark_visit_without_editor`).
 	bool visit_without_editor_ = false;
 	/// `flush_pending_input`'s tick is running.

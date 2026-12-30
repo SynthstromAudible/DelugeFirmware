@@ -660,7 +660,7 @@ static void deluge_boot(const DelugeBoard* board) {
 	deluge::gui::ui::pushShellHighlighting();
 	// And the card's sticky-shift setting, which the board's SHIFT follows from its first press; the settings item sets
 	// it again on every change.
-	deluge::app::legacy_app().shell().lowering().set_shift_is_sticky(
+	deluge::app::application().shell().lowering().set_shift_is_sticky(
 	    runtimeFeatureSettings.isOn(RuntimeFeatureSettingType::ShiftIsSticky));
 
 	{

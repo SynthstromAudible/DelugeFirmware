@@ -14,7 +14,7 @@ namespace deluge::ports {
 
 bool open_guest_scene(const deluge::ui::shell::SceneId& scene) {
 	if (deluge::app::guest().is_open()) {
-		const bool pushed = deluge::app::legacy_app().shell().stack().push(scene);
+		const bool pushed = deluge::app::application().shell().stack().push(scene);
 		deluge::app::arm_tick_soon();
 		return pushed;
 	}

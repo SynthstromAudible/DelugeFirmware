@@ -222,7 +222,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 	it("opens a step in the note editor, the note-row editor, the pattern load and the scale list, and in no other menu", _ {
 		World w;
 		(void)deluge::app::open_guest();
-		(void)deluge::app::legacy_app().shell();
+		(void)deluge::app::application().shell();
 		expect(actionLogger.steps_allowed()).to_equal(false);
 		expect(steps_after(true, [&] { note_edit::take(note_edit::Surface::MENU_NOTE); })).to_equal(true);
 		expect(steps_after(false, [&] { note_edit::give_up(note_edit::Surface::MENU_NOTE); })).to_equal(false);
@@ -235,7 +235,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 		expect(steps_after(true, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::SelectScale); }))
 		    .to_equal(1);
 		// Its close hands the board back to the root, whose decision it is again.
-		expect(steps_after(true, [&] { deluge::app::legacy_app().shell().stack().pop(); })).to_equal(true);
+		expect(steps_after(true, [&] { deluge::app::application().shell().stack().pop(); })).to_equal(true);
 		GlobalGuestGuard::empty_guest_stack();
 		deluge::app::guest().close_now();
 		expect(steps_after(false, [&] { (void)deluge::gui::ui::openSongMenu(deluge::gui::ui::SongMenu::ClearSong); }))
@@ -248,7 +248,7 @@ describe engine_decisions_steps("the undo-step decision the UI sends", $ {
 			(void)deluge::gui::ui::openPatternLoadBrowser(deluge::gui::ui::PatternPaste::Plain);
 		})).to_equal(1);
 		// Its close hands the board back to the root, whose decision it is again.
-		expect(steps_after(true, [&] { deluge::app::legacy_app().shell().stack().pop(); })).to_equal(true);
+		expect(steps_after(true, [&] { deluge::app::application().shell().stack().pop(); })).to_equal(true);
 	});
 });
 // clang-format on

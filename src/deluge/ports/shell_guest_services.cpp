@@ -124,7 +124,7 @@ namespace {
 
 /// @brief The firmware's services, which the `App` owns.
 deluge::app::App& guestServices() {
-	return deluge::app::legacy_app();
+	return deluge::app::application();
 }
 
 } // namespace
@@ -199,7 +199,7 @@ void installSharedServices(deluge::ui::scenes::services::ModKnobs* knobs,
 }
 
 deluge::ui::scenes::services::NoteEditSession& shared_note_edit_session() {
-	return deluge::app::legacy_app().note_edits();
+	return deluge::app::application().note_edits();
 }
 
 bool rootIsTimelineView() {
@@ -566,7 +566,7 @@ void wireShellClipCloneViews() {
 namespace deluge::gui {
 
 deluge::ui::scenes::services::Follow& shared_arrangement_follow() {
-	return deluge::app::legacy_app().follow();
+	return deluge::app::application().follow();
 }
 
 } // namespace deluge::gui

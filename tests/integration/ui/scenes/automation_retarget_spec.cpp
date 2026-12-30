@@ -231,10 +231,10 @@ describe automation_root_facts("the menu's root facts under the automation view"
 		on_lpf_freq(fx.clip);
 		deluge::app::guest().refresh_root_facts();
 		expect(menu_scene().menu_context().root_greyout).to_equal(MenuContext::RootGreyout::Nothing);
-		expect(deluge::ui::scenes::root_facts_of(deluge::app::legacy_app().shell().stack()).automation_editor).to_equal(true);
+		expect(deluge::ui::scenes::root_facts_of(deluge::app::application().shell().stack()).automation_editor).to_equal(true);
 		deluge::ui::test::root_input::tick();
-		expect(deluge::app::legacy_app().shell().greyout().cols).to_equal(0u); // greys nothing
-		expect(deluge::app::legacy_app().shell().greyout().rows).to_equal(0u);
+		expect(deluge::app::application().shell().greyout().cols).to_equal(0u); // greys nothing
+		expect(deluge::app::application().shell().greyout().rows).to_equal(0u);
 
 	});
 

@@ -37,7 +37,6 @@ namespace fake_guest_ports {
 
 int closed = 0;
 double system_time_s = 0.0;
-bool sd_routine_active = false;
 int service_wirings = 0;
 int root_fact_refreshes = 0;
 int transition_dispatches = 0;
@@ -69,7 +68,6 @@ void reset() {
 	closed = 0;
 	system_time_s = 0.0;
 	AudioEngine::audioSampleTimer = 0;
-	sd_routine_active = false;
 	service_wirings = 0;
 	root_fact_refreshes = 0;
 	transition_dispatches = 0;
@@ -103,18 +101,12 @@ void reset() {
 } // namespace fake_guest_ports
 
 // ---------------------------------------------------------------------------
-// The scheduler's share: the two answers the
-// scheduler gives (`getSystemTime()`, declared in `libdeluge/scheduler.h`, and the card-routine answer
-// `isSDRoutineActive()`, which stands for main's `sdRoutineLock`, `origin/main:src/deluge/extern.h`; nothing in the
-// tree declares or calls it). `extern "C"` as the scheduler's own declarations are.
+// The scheduler's share: its clock (`getSystemTime()`, declared in `libdeluge/scheduler.h`), `extern "C"` as the
+// scheduler's own declaration is.
 // ---------------------------------------------------------------------------
 
 extern "C" double getSystemTime() {
 	return fake_guest_ports::system_time_s;
-}
-
-extern "C" bool isSDRoutineActive(void) {
-	return fake_guest_ports::sd_routine_active;
 }
 
 // ---------------------------------------------------------------------------

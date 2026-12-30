@@ -30,7 +30,6 @@ namespace deluge::ui::scenes::session {
 class SessionScene;
 }
 class Clip;
-class UI;
 namespace deluge::project {
 enum class SessionMacroKind : int8_t;
 }

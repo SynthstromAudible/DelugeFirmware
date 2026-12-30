@@ -1284,7 +1284,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();
 		}
-		expect(&deluge::app::legacy_app().shell().stack().input_top()).to_equal(&marker_scene());
+		expect(&deluge::app::application().shell().stack().input_top()).to_equal(&marker_scene());
 		const int32_t before = r.song.clip->yScroll;
 		deluge::ui::test::root_input::vertical(1);
 		expect(r.song.clip->yScroll).not_().to_equal(before);

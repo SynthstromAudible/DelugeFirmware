@@ -8,7 +8,7 @@ runs it by.
 `App` builds the services (MIDI learn, mod knobs, global controls, the load/save and edit presenters) over one shell
 and installs them into it (`install_services`). It also holds what the scenes share rather than what the shell ticks:
 the note edit session and the arrangement's follow. A spec builds its own `App` over its own shell; the firmware's is
-`legacy_app()` (`composition.h`), composed at boot after `setupBlankSong()`, since the services read the song.
+`application()` (`composition.h`), composed at boot after `setupBlankSong()`, since the services read the song.
 
 ## The ui pass
 

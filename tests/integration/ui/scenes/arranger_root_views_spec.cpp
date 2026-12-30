@@ -142,7 +142,7 @@ describe arranger_root_views("scenes/arranger the arranger's audition and root s
 		deluge::ports::root_views().open_track_name(ar::track(0));
 		deluge::ports::dispatchRootViewOpens();
 		namespace rename = deluge::ui::scenes::rename;
-		auto& stack = deluge::app::legacy_app().shell().stack();
+		auto& stack = deluge::app::application().shell().stack();
 		const int32_t top = stack.has_input_scene() ? static_cast<int32_t>(stack.input_top().kind()) : -1;
 		expect(std::format("{}, top scene {}, target {}, text '{}'", roots(), top,
 		                   static_cast<int32_t>(rename::rename_scene().target_id()), rename::rename_scene().entered_text()))

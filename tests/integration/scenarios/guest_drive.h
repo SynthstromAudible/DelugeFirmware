@@ -59,7 +59,7 @@ inline void guestTick(uint32_t ms = 10) {
 
 /// The shell's scene stack.
 inline deluge::ui::shell::SceneStack& guestStack() {
-	return deluge::app::legacy_app().shell().stack();
+	return deluge::app::application().shell().stack();
 }
 
 /// Whether a scene over the root has @p kind taking its input.

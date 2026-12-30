@@ -27,7 +27,6 @@ import std.compat;
 
 class Clip;
 class Output;
-class UI;
 
 /// @brief The arranger opened as the root (`deluge::app::change_root`).
 void arrangerOpenAsRoot();

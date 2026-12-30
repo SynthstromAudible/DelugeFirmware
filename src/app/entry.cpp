@@ -64,10 +64,9 @@ deluge::runtime::Micros tick_delay_us(int32_t samples) {
 	return static_cast<deluge::runtime::Micros>(us);
 }
 
-/// @brief The hosts' tick, as its own job: the current UI's `timerCallback`, which ticks the shell with what surrounds
-///        it, when the shell's wake is due; then its graphics routine every `kGraphicsRoutineMs`, while the pads'
-///        output has room for a column, as the main loop ran it. Then the job asks for its next run, the earlier of the
-///        two.
+/// @brief The hosts' tick, as its own job: the current host's tick when the shell's wake is due, then the graphics
+///        routine every `kGraphicsRoutineMs` while the pads' output has room for a column. Then the job asks for its
+///        next run, the earlier of the two.
 void run_ui_tick() {
 	const std::optional<uint32_t> next = deluge::app::tick_ui();
 	if (next.has_value()) {
@@ -94,9 +93,8 @@ void request_ui_tick(uint32_t /*in_ms*/) {
 }
 
 /// @brief The pass's tick: input fed this pass asks for the hosts' tick, which runs in its own job after the jobs that
-///        settle what the tick reads of the input (a press's legacy effects), as it did under legacy's timer. Between
-///        songs nothing ticks, and no scene may draw the song being replaced: the load's window routes the input at
-///        once, as `main`'s dispatch did with every UI down.
+///        settle what the tick reads of the input (a press's effects on the song). Between songs nothing ticks, and
+///        no scene may draw the song being replaced: the load's window routes the input at once.
 std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& shell, uint32_t now_ms, bool fed) {
 	if (deluge::ports::view::between_songs()) {
 		shell.route_input(now_ms);
@@ -111,7 +109,7 @@ std::optional<uint32_t> host_tick(deluge::ui::shell::Shell& shell, uint32_t now_
 } // namespace
 
 extern "C" uint32_t deluge_app_ui_pass(uint32_t now_ms) {
-	deluge::app::App& app = deluge::app::legacy_app();
+	deluge::app::App& app = deluge::app::application();
 	const std::optional<uint32_t> deadline = app.ui_pass(now_ms);
 	return deluge::app::rearm_in_ms(deadline, now_ms, app.shell().lowering().sd_busy()).value_or(0);
 }
@@ -122,17 +120,17 @@ void register_ui_job() {
 	ui_job() = deluge::runtime::appLoop.add("ui", &run_ui_pass, deluge::runtime::kNever,
 	                                        DELUGE_WAKE_INPUT | DELUGE_WAKE_ENCODERS);
 	// The board's input goes to the shell through the pass, as the firmware runs.
-	legacy_app().set_tick(&host_tick);
-	legacy_app().shell().set_load_window_hooks(
+	application().set_tick(&host_tick);
+	application().shell().set_load_window_hooks(
 	    [](bool on) { deluge::storage::load::songLoader.loadButtonAction(on); },
 	    [](int8_t delta) { deluge::storage::load::songLoader.armedSelectEncoderAction(delta); });
-	legacy_app().set_exporting([] { return stemExport.processStarted; });
-	// The root views' claims and knob presentation, which their legacy hosts ran around the shell.
-	legacy_app().shell().set_reads_board(true);
-	legacy_app().knobs().set_root_presentation(&deluge::gui::ui::root_knobs::presentation());
-	legacy_app().shell().set_host_forwards(&deluge::app::guest_forwards());
+	application().set_exporting([] { return stemExport.processStarted; });
+	// The root views' pad claims and knob presentation.
+	application().shell().set_reads_board(true);
+	application().knobs().set_root_presentation(&deluge::gui::ui::root_knobs::presentation());
+	application().shell().set_host_forwards(&deluge::app::guest_forwards());
 	// The remote display over MIDI SysEx shows the frames the shell sends.
-	legacy_app().shell().set_mirror(&remote_display::show_frame);
+	application().shell().set_mirror(&remote_display::show_frame);
 	midiEngine.set_hid_handler(&remote_display::received);
 	remote_display::register_job();
 }
@@ -161,7 +159,6 @@ void register_pending_ui_job() {
 }
 
 std::optional<uint32_t> tick_ui() {
-	using deluge::app::UiHost;
 	if (deluge::app::take_due_wake()) {
 		deluge::app::tick_current_host();
 	}
