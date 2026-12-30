@@ -64,11 +64,11 @@ def level_final(menu):
 
 def warper_colour(warp, menu):
     """A modulator's level as its warper's colour (paired_source_setup::warperLevelScale()): for FM that times 2
-    cycles is the phase swing, 0 to 2 across the menu as in the FM mode; for ring it's the depth, 0 to 1, and for
-    phase distortion the amount, 0 to 1."""
+    cycles is the phase swing, 0 to 0.31 across the menu; for ring it's the depth, 0 to 1, and for phase distortion
+    the amount, 0 to 1."""
     if warp in ("ring", "phasedist"):
         return level_final(menu) / 134205440
-    return level_final(menu) * 2.0**-26
+    return level_final(menu) * float.fromhex("0x1.4p-29")
 
 
 class Panel:
@@ -128,11 +128,9 @@ ONE_WAY = ((0, 25, 50), str)
 # The ratio's menu goes 0.01 to 32.00, but its ends show little (at 0.01 the modulator hardly moves in three cycles,
 # at 32.00 it's too dense to read): an octave down, unison and an octave up instead
 RATIO = ((0.5, 1.0, 2.0), lambda r: f"{r:.2f}")
-# FM's level, likewise: at 0 it's the plain oscillator whatever the ratio, and above about 30 the wave folds too many
-# times a cycle to read, so the grid sweeps the part of the menu where it's still clear what's going on
-FM_LEVEL = ((10, 20, 30), str)
-# Phase distortion's: 0 is the plain oscillator, and its ratio is the number of bends a cycle, so whole ones
-PD_LEVEL = ((20, 35, 50), str)
+# FM's and phase distortion's level, likewise: at 0 it's the plain oscillator whatever the ratio
+WARP_LEVEL = ((20, 35, 50), str)
+# Phase distortion's ratio is the number of bends a cycle, so whole ones
 PD_RATIO = ((1.0, 2.0, 3.0), RATIO[1])
 
 
@@ -172,8 +170,8 @@ MARGIN = 12
 GAP = 8
 
 # Each figure: its file name, a description (the SVG's accessible name) and its panels. An oscillator's is a grid of
-# its two controls, each at its minimum, middle and maximum; FM's and ring's is a grid of the level (FM's at 10, 20
-# and 30) against the ratio (0.50, 1.00 and 2.00), on a plain saw. The rest are one control at its minimum, middle and maximum (a ratio at 0.50,
+# its two controls, each at its minimum, middle and maximum; FM's and ring's is a grid of the level (FM's at 20, 35
+# and 50) against the ratio (0.50, 1.00 and 2.00), on a plain saw. The rest are one control at its minimum, middle and maximum (a ratio at 0.50,
 # 1.00 and 2.00), the others held at their defaults (ratio 1.00, level 0 and shape 0), but for the level where it would
 # leave the swept control nothing to do. Each image's alt text on the page says what's held
 FIGURES = [
@@ -194,15 +192,15 @@ FIGURES = [
     ),
     (
         "fm",
-        "A saw under an FM modulator at level (Colour) 10, 20 and 30 (across) and Ratio 0.50, 1.00 and 2.00 (down)",
+        "A saw under an FM modulator at level (Colour) 20, 35 and 50 (across) and Ratio 0.50, 1.00 and 2.00 (down)",
         grid(
-            "saw", ("level", "Colour", FM_LEVEL), ("ratio", "Ratio", RATIO), warp="fm"
+            "saw", ("level", "Colour", WARP_LEVEL), ("ratio", "Ratio", RATIO), warp="fm"
         ),
     ),
     (
         "fm-shape",
-        "A saw under an FM modulator at Ratio 1.00 and level 20, at Shape 0, 25 and 50",
-        warped("fm", "wshape", "Shape", ONE_WAY, level=20),
+        "A saw under an FM modulator at Ratio 1.00 and level 40, at Shape 0, 25 and 50",
+        warped("fm", "wshape", "Shape", ONE_WAY, level=40),
     ),
     (
         "sync-ratio",
@@ -226,7 +224,7 @@ FIGURES = [
         "A sine under phase distortion at level (Colour) 20, 35 and 50 (across) and Ratio 1.00, 2.00 and 3.00 (down)",
         grid(
             "sine",
-            ("level", "Colour", PD_LEVEL),
+            ("level", "Colour", WARP_LEVEL),
             ("ratio", "Ratio", PD_RATIO),
             warp="phasedist",
             wshape=20,

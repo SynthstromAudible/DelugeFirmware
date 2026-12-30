@@ -43,8 +43,8 @@
 ///   in this mode.
 /// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios). Sync swaps the two: the oscillator's
 ///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
-/// - Under FM a warper's level gives the same phase swing as that FM mode modulator's; under ring it's the depth, and
-///   under phase distortion the amount, by the same square law, full at the top of its menu
+/// - Under FM a warper's level gives a fraction of the phase swing of that FM mode modulator's; under ring it's the
+///   depth, and under phase distortion the amount, by the same square law, full at the top of its menu
 ///   (paired_source_setup::warperLevelScale()).
 
 #include "definitions_cxx.hpp"

@@ -135,14 +135,15 @@ The oscillator plays on its own.
 The modulator is a sine at `RATIO` times the oscillator's pitch, and it phase modulates the oscillator: it pushes the
 point the oscillator reads its wave from back and forth, which bends the wave and adds harmonics.
 
-- `COLOUR` (0 to 50, the level) sets how far the modulator pushes.
+- `COLOUR` (0 to 50, the level) sets how far the modulator pushes. At 50 it pushes about as far as a modulator in the
+  `FM` synth mode does at 20.
 - `RATIO` (0.01 to 32.00) is the modulator's pitch. Whole-number ratios keep the wave repeating once a cycle.
   Others make it repeat less often (0.50 and 1.50 every two cycles), or never, for inharmonic, bell-like sounds.
 - `SHAPE` (0 to 50) is the modulator's own feedback
 
-![A saw under an FM modulator in a grid, COLOUR 10, 20 and 30 across and RATIO 0.50, 1.00 and 2.00 down, with SHAPE 0. More level bends the wave further, and a higher ratio bends it more times a cycle, so at 30 and 2.00 it folds into dense, jagged peaks. At 10 the saw keeps its drop and only its ramp bends: one way then the other over two cycles at 0.50, into an S at 1.00, and twice a cycle at 2.00. At 0.50 every level repeats every two cycles.](./assets/complex_synth/fm.svg)
+![A saw under an FM modulator in a grid, COLOUR 20, 35 and 50 across and RATIO 0.50, 1.00 and 2.00 down, with SHAPE 0. More level bends the wave further, and a higher ratio bends it more times a cycle, so at 50 and 2.00 it folds into dense, jagged peaks. At 20 the saw keeps its drop and only its ramp bends: one way then the other over two cycles at 0.50, into an S at 1.00, and twice a cycle at 2.00. At 0.50 every level repeats every two cycles.](./assets/complex_synth/fm.svg)
 
-![A saw under an FM modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 20: as SHAPE rises the bending turns lopsided, like a saw.](./assets/complex_synth/fm-shape.svg)
+![A saw under an FM modulator at SHAPE 0, 25 and 50, with RATIO 1.00 and COLOUR 40: as SHAPE rises the bending turns lopsided, like a saw.](./assets/complex_synth/fm-shape.svg)
 
 ### Sync
 
