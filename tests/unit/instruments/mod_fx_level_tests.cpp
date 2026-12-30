@@ -2,12 +2,16 @@
 // without them. A file from then has its volumes raised, or lowered, to make up for the change
 // (ModControllableAudio::convertLegacyParams()), once: these types save with a version.
 #include "CppUTest/TestHarness.h"
+#include "gui/ui/ui.h"
+#include "gui/views/instrument_clip_view.h"
 #include "instruments.h"
 #include "loaded_song.h"
 #include "model/mod_controllable/ModFXProcessor.h"
 #include "util/functions.h"
 #include <array>
 #include <cmath>
+#include <fstream>
+#include <iterator>
 #include <limits>
 #include <numbers>
 #include <vector>
@@ -145,6 +149,39 @@ void setUpKit(Instruments& world, ModFXType type, int32_t depth) {
 	setUnpatched(*world.kit, manager, params::UNPATCHED_MOD_FX_FEEDBACK, kMin);
 	setUnpatched(*world.kit, manager, params::UNPATCHED_MOD_FX_DEPTH, depth);
 	setUnpatched(*world.kit, manager, params::UNPATCHED_VOLUME, position(25));
+}
+
+// A file c1.3.0 saved itself (old_files/), with these types' old levels and that version's names and values for the
+// parameters. Every knob which matters is at a volume of 25 and a feedback of 25, unless a test says so.
+std::string oldFile(char const* name) {
+	std::ifstream in(std::string(OLD_FILES_DIR "/") + name);
+	CHECK(in.good());
+	std::string text{std::istreambuf_iterator<char>(in), {}};
+	CHECK_EQUAL(1, occurrences(text, R"(firmwareVersion="c1.3.0")"));
+	CHECK_EQUAL(0, occurrences(text, "modFXVersion"));
+	return text;
+}
+constexpr double kWarbleGainAt25 = 4.80;
+
+// Loads a preset from a file as the browser does (StorageManager::loadInstrumentFromFile()), into the song.
+Instrument* loadPreset(Song& song, OutputType type, char const* tag, std::string text) {
+	Instrument* preset = StorageManager::createNewInstrument(type);
+	CHECK(preset != nullptr);
+	XmlInMemory reader(text);
+	FileDeserializer* const active = activeDeserializer;
+	activeDeserializer = &reader; // Which reads a preset's firmware version
+	CHECK(reader.openXMLFile(nullptr, tag) == Error::NONE);
+	CHECK(preset->readFromFile(reader, &song, nullptr, 0) == Error::NONE);
+	activeDeserializer = active;
+	CHECK(preset->name.set("OLD") == Error::NONE);
+	song.addOutput(preset);
+	song.convertLegacyParams(static_cast<ModControllableAudio*>(preset->toModControllable()));
+	return preset;
+}
+Owner backedUp(Song& song, ModControllableAudio& owner) {
+	ParamManager* params = song.getBackedUpParamManagerPreferablyWithClip(&owner, nullptr);
+	CHECK(params != nullptr);
+	return {&owner, params};
 }
 } // namespace
 
@@ -359,4 +396,47 @@ TEST(ModFXLevelTests, APresetConverts) {
 
 	CHECK_EQUAL(userVolume(30), synthVolume(world.synth_clip->paramManager).getCurrentValue());
 	CHECK_EQUAL(userVolume(30), synthPresetVolume(*world.synth));
+}
+
+// A warble synth, with a second clip, a warble kit with a dimension drum, a dimension audio track, and dimension on the
+// song.
+TEST(ModFXLevelTests, ASongFromC130ConvertsOnce) {
+	const Loaded loaded(oldFile("c1_3_0_song.xml"));
+	const auto owners = ownersIn(*loaded.song, *loaded.clip(OutputType::SYNTH), *loaded.kitClip(), *loaded.audioClip());
+	const std::array<double, 5> gains{kWarbleGainAt25, kWarbleGainAt25, kDimensionGain, kDimensionGain, kDimensionGain};
+	const std::array<int32_t, 5> before{position(30), position(25), position(25), position(25), position(25)};
+	for (size_t i = 0; i < owners.size(); ++i) {
+		checkGain(gains[i], before[i], owners[i].volume());
+		checkGain(gains[i], before[i], owners[i].presetVolume());
+		CHECK_EQUAL(0, owners[i].owner->legacyConversions);
+	}
+	// The first clip fades to silence. The second is at 20, with full feedback, which made a warble quieter
+	AutoParam& fade = synthVolume(loaded.synthParams(0));
+	checkNodes({{0, fade.getClipValue(), true}, {192, kMin, true}}, fade);
+	checkGain(-2.83, position(20), synthVolume(loaded.synthParams(1)).getCurrentValue());
+
+	deluge::gui::setRootUILowLevel(&instrumentClipView); // Saving the clip being edited asks which view it's in
+	const std::string saved = loaded.saveAgain();
+	CHECK_EQUAL(5, occurrences(saved, R"(modFXVersion="2")"));
+	const Loaded again(saved);
+	const auto same = ownersIn(*again.song, *again.clip(OutputType::SYNTH), *again.kitClip(), *again.audioClip());
+	for (size_t i = 0; i < owners.size(); ++i) {
+		CHECK_EQUAL(owners[i].volume(), same[i].volume());
+		CHECK_EQUAL(owners[i].presetVolume(), same[i].presetVolume());
+	}
+	CHECK_EQUAL(synthVolume(loaded.synthParams(1)).getCurrentValue(),
+	            synthVolume(again.synthParams(1)).getCurrentValue());
+}
+
+TEST(ModFXLevelTests, PresetsFromC130Convert) {
+	Instruments world;
+	Instrument* synth = loadPreset(*world.song, OutputType::SYNTH, "sound", oldFile("c1_3_0_synth.xml"));
+	const Owner sound = backedUp(*world.song, *static_cast<ModControllableAudio*>(synth->toModControllable()));
+	checkGain(kWarbleGainAt25, position(25), sound.volume());
+	checkGain(kWarbleGainAt25, position(25), sound.presetVolume());
+
+	Instrument* kit = loadPreset(*world.song, OutputType::KIT, "kit", oldFile("c1_3_0_kit.xml"));
+	const Owner whole = backedUp(*world.song, *static_cast<ModControllableAudio*>(kit->toModControllable()));
+	checkGain(kWarbleGainAt25, position(25), whole.volume());
+	checkGain(kWarbleGainAt25, position(25), whole.presetVolume());
 }
