@@ -7,12 +7,12 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "ports/arrangement_rows.h"
 #include "ports/automation_view.h"
 #include "ports/knob_focus.h"
+#include "ports/root_answers.h"
 #include "ports/track_edits.h"
 #include "ports/view.h"
 #include "processing/audio_output.h"
@@ -449,7 +449,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		scene.feed(diff::Step::press(ButtonId::Keyboard, true), ++at);
 		scene.feed(diff::Step::press(ButtonId::Keyboard, false), ++at);
 		(void)scene.frame(at += 300);
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
+		expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::PERFORMANCE));
 		scene.feed(diff::Step::pad(kAudition, 1, true), ++at);
 		(void)scene.frame(++at);
 		expect("held: " + auditioning()).to_equal(std::string{"held: true"});
@@ -540,7 +540,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		for (const bool let_go_first : {false, true}) {
 			side.feed(diff::Step::press(ButtonId::Clip, true), ++at);
 			side.feed(diff::Step::press(ButtonId::Clip, false), ++at);
-			expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
+			expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::AUTOMATION));
 			expect(automation_on_arranger_view()).to_be_true("the arranger context");
 			const int32_t tracks = currentSong->getNumOutputs();
 			const auto screen = [] {
@@ -611,7 +611,7 @@ describe arranger_differential("scenes/arranger: the arranger hosted as the root
 		board_pad(kAudition, row, 64);
 		board_pad(kAudition, row, 0);
 		tap(ButtonId::Session);
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).not_().to_equal(static_cast<int>(UIType::AUTOMATION));
+		expect(static_cast<int>(deluge::ports::root_ui_type())).not_().to_equal(static_cast<int>(UIType::AUTOMATION));
 	});
 
 	it("learns a track's input from a note while LEARN and its audition pad are held, the note reaching the learn "

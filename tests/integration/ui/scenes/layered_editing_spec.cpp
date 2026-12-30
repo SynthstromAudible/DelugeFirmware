@@ -2,9 +2,9 @@
 // undo holds the clip value alone. Offsets are never clamped: a clip value past the range and back gives the curve
 // back as it was.
 
+#include "app/root_view.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -562,7 +562,7 @@ describe layered_editing("Layered editing", ${
 				    *lane, {.automation_changed = true, .automated_before = false, .automated_now = true});
 			}
 			seat_root(deluge::ui::scenes::root_kind::kPerformance); // the knobs on the song
-			(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+			(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 			deluge::ui::scenes::bind::PerformanceParams& perf = deluge::ports::performance_params();
 			const std::optional<int32_t> start = perf.knob_pos(pan_id);
 			expect(start).to_equal(std::optional<int32_t>{0});

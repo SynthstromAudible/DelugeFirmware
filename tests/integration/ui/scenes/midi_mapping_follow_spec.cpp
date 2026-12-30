@@ -3,12 +3,12 @@
 ///        SHIFT from the shell's shift, and what follow reads of the screen (the clip held or shown, SHIFT, whether
 ///        the written param is on screen) is the UI's answer. Each is shown refused and accepted.
 
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "control/midi_dispatch.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "io/midi/learned_midi.h"
@@ -168,7 +168,7 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		deluge::ui::test::session::Rig rig{deluge::ui::test::session::SongKind::EightClips};
 		deluge::gui::ui::installUiReceivers();
 		currentSong->persistentView.songViewYScroll = 0;
-		expect(deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession)).to_equal(true);
+		expect(deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession)).to_equal(true);
 		auto& view = deluge::control::ui_receivers()->follow_view();
 		const Clip* const none = view.selected_clip();
 		deluge::ui::test::root_input::pad(3, 5, 64);
@@ -219,7 +219,7 @@ describe midi_follow_view("what MIDI follow reads of the screen", $ {
 		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ui::test::root_input::pad(0, 4, 64);
 		const Held performance = held_of(view.shows_written_param(f.clip, songLpf, 5));
 		deluge::ui::test::root_input::pad(0, 4, 0);

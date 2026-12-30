@@ -19,16 +19,10 @@
 
 #include "ports/view.h"
 
-namespace deluge::gui::ui {
-class ShellRootView;
-} // namespace deluge::gui::ui
-
 /// @brief Make the root scene of @p kind the root view: it opens on the current clip as the shell's root and takes
 ///        the focus, and the guest goes.
 /// @return False for a kind with no root scene.
 bool change_root(deluge::ports::view::RootKind kind);
-/// @return The root view while the root scene of @p kind is the root; null otherwise.
-[[nodiscard]] deluge::gui::ui::ShellRootView* root_view_if(deluge::ports::view::RootKind kind);
 /// @brief Make the root scene of @p kind the shell's root with no view opening, and close the guest.
 void seat_root(deluge::ports::view::RootKind kind);
 /// @brief Make the root scene of @p kind the shell's root beneath what is open over it, with no view opening.

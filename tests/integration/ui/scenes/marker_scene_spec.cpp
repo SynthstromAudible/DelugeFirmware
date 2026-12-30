@@ -15,12 +15,12 @@
 /// @note The spec may include `gui/`; the library may not. Same rule `browser_scene_spec.cpp` runs under.
 
 #include "app/composition.h"
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "instruments/classic/source_constants.h"
 #include "instruments/classic/state_access.h"
 #include "instruments/classic/words.h"
@@ -1278,7 +1278,7 @@ describe marker_scene_spec_body("scenes/marker MarkerScene", $ {
 		spec::GlobalGuestGuard guest_guard;
 		deluge::ui::scenes::spec::stage({});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		expect(spec::open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, r.song.clip, 0, 7)).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {
 			deluge::ui::test::root_input::tick();

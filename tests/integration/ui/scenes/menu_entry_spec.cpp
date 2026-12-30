@@ -22,6 +22,7 @@
 ///       `nullifyUIs()` is the teardown for the views: it takes every scene down, as a load does.
 
 #include "app/composition.h"
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
@@ -31,7 +32,6 @@
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_note_session.h"
-#include "gui/ui/shell_root_view.h"
 #include "instruments/classic/words.h"
 #include "io/midi/midi_device_manager.h"
 #include "model/lane_owner.h"
@@ -1290,7 +1290,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		expect(deluge::ui::scenes::menu_scene().menu_context().root).to_equal(menu::MenuContext::Root::Settings);
 		{
@@ -1369,7 +1369,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(f);
 		f.clip->affectEntire = true;
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
 		deluge::ui::test::root_input::pad(0, 0, 64);
 		deluge::ui::test::root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
@@ -1565,7 +1565,7 @@ describe menu_entry_reopen("an entry that reaches the open guest re-roots it in 
 		(void)deluge::ui::scenes::spec::add_drum<SoundDrum>(kit);
 		kit.clip->affectEntire = true;
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
 		deluge::ui::test::root_input::pad(0, 0, 64);
 		deluge::ui::test::root_input::pad(0, 0, 0);
 		expect(entry::menuKitGlobalFx()).to_be_true();
@@ -1870,7 +1870,7 @@ describe menu_entry_shortcut_whole("site 9: the port answers the press whole, an
 		deluge::ui::scenes::spec::SongFixture f = deluge::ui::scenes::spec::make_synth_song();
 		(void)f;
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
 		expect(entry::openMenu(nullptr, 0, false, false, false, false)).to_be_true();
 		{
 			HeldShift shift;
@@ -2278,7 +2278,7 @@ describe menu_entry_audition_end("a scene opened over an audition ends it, as ma
 		Sound* sound = deluge::model::effects_owner_of(deluge::model::owner_of(*f.instrument))->sound;
 		give_drum_a_sample(f, *sound, make_marker_sample());
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
 		deluge::ui::test::root_input::pad(0, 0, 64);
 		expect(deluge::ports::view::held(deluge::ui::shell::Gesture::Auditioning)).to_be_true("the pad's note sounds");
 		expect(entry::openMenuAtShortcut(f.clip, 0, 7, false, false, false, false)).to_be_true(); // START

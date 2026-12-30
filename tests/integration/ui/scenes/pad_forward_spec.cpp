@@ -8,6 +8,7 @@
 /// the firmware version page's diagnostics, the root's own pads.
 
 #include "app/composition.h"
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "gui/l10n/strings.h"
@@ -16,7 +17,6 @@
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_guest_services.h"
 #include "gui/ui/shell_pad_forward.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/instrument/kit.h"
 #include "model/project_bridge/param_selection.h"
 #include "model/settings/runtime_feature_settings.h"
@@ -1072,7 +1072,7 @@ deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::SyncScaling, f
 		fx.clip->onKeyboardScreen = true;
 		// The pads with no menu up: nothing highlighted, so every lit difference later is the +35.
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard); // the scene opens with the view, as `change_root` opens it
 		const deluge::ui::views::grid::NoteKeyboardPads plain =
 		    deluge::ui::scenes::keyboard::keyboard_scene().transition_pads();
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kKeyboard, fx.clip, 0, 5)).to_be_true();

@@ -7,9 +7,9 @@
 /// repaint digest, the LEDs), then the clip view's state (`view_digest`: scroll, scale mode, root and scale, each row's
 /// colour offset and kit row), then the notes the case has added to the clip so far (`note_log`), exact to the tick.
 
+#include "app/root_view.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "model/action/action_logger.h"
 #include "model/edits/edit.h"
@@ -288,7 +288,7 @@ public:
 		if (deluge::app::ui_host().root_host().has_value()) {
 			// The main loop runs the root's graphics routine before it renders, the clock brought to the frame first.
 			inner_.feed(diff::Step::turn(ne::kIdle, 0), at_ms);
-			deluge::gui::ui::shellRootView.graphicsRoutine();
+			deluge::app::root_frame();
 		}
 		// A row collapse draws a step on the shell's refresh; legacy's side draws one at every frame read, so the step
 		// due at this read is drawn

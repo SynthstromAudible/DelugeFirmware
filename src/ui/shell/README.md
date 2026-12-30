@@ -280,16 +280,16 @@ deleted.
 The shell writes the board itself (`BoardSurfaceSet`): the whole stack's grid, its greyout, the OLED and every LED.
 
 **One shell, two hosts.** `deluge::app::UiHost` (`app/ui_host.h`) owns the one `Shell`, its surfaces and its
-clock. `ShellHostUI` is its guest; `gui::ui::shellRootView` (`gui/ui/shell_root_view.h`) is the one legacy root view, whose
-body is whichever root scene sits at the bottom of the same stack. A menu
-the guest opens over a root scene goes on top of it and closes back to it, and a pad the menu leaves reaches the root
-scene alone (`Shell::route_to_root`). The root view answers what legacy code asks of the view it stands for from `RootViewTraits`'
-constants and its scene's facts (`RootScene::root_facts`), runs the scene's part in the host's steps (`RootScene`'s
-`root_*`, each going to the host through `bind::RootSteps` or the view's own port where it needs the host's state),
-and leaves the gold knobs and the mod buttons to `root_knobs` as every legacy root view does. What another root asks of a root scene that is not up
-(the automation view's arranger context drawing the arranger's sidebar and running its follow) goes to that scene's
-own free functions (`deluge/ports/arranger_root.h`). A frame-driven scene (`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`,
-the graphics routine's 15 ms), not every tick.
+clock. `ShellHostUI` is its guest; the root view (`app/root_view.h`) is whichever root scene sits at the bottom of the
+same stack. A menu the guest opens over a root scene goes on top of it and closes back to it, and a pad the menu leaves
+reaches the root scene alone (`Shell::route_to_root`). What legacy code asks of the root view by its old names is
+answered from the scene's facts (`RootScene::root_facts`, `deluge/ports/root_answers.h`); the scene's part in the
+host's steps is its `root_*` hooks, each going to the host through `bind::RootSteps` or the view's own port where it
+needs the host's state, and the gold knobs and the mod buttons are `root_knobs`'. What another root asks of a root
+scene that is not up (the automation view's arranger context drawing the arranger's sidebar and running its follow)
+goes to that scene's own free functions (`deluge/ports/arranger_root.h`). A frame-driven scene
+(`Scene::frame_driven`) is woken once a frame (`ShellConfig::frame_ms`, the graphics routine's 15 ms), not every
+tick.
 
 **Host-side requests.** A request that is not a scene -- open a legacy view, start a stem export,
 claim a sample -- is not an `Action::Kind`, which would put legacy root-UI concepts into the shell.

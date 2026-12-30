@@ -10,12 +10,12 @@
 /// which views are up (`ui_digest`); and the transition store's rows 0-9 (`store_digest`), which a transition case
 /// records after each step.
 
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "playback/mode/playback_mode.h"
@@ -777,8 +777,8 @@ public:
 		if (deluge::ui::scenes::spec::root_view_is(ui, deluge::ui::scenes::root_kind::kArranger)) {
 			// The whole-screen render the frame is read through, which the arranger's root hears of, then its
 			// shell's frame drawn.
-			deluge::gui::ui::shellRootView.wholeScreenRendered();
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::app::root_screen_redrawn();
+			deluge::app::tick_root();
 		}
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);
 		if (deluge::ui::scenes::spec::root_view_is(root, deluge::ui::scenes::root_kind::kInstrumentClip)
@@ -844,7 +844,7 @@ private:
 			deluge::gui::ui::wireShellGuestServices();
 			scene.reset();
 			change_root(deluge::ui::scenes::root_kind::kSession);
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::app::tick_root();
 			break;
 		}
 		case Start::ARRANGER:

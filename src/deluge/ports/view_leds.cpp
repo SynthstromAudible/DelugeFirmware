@@ -4,8 +4,6 @@
 
 #include "ui/scenes/bind/ports/view_leds.h"
 #include "definitions_cxx.hpp"
-#include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/output.h"
@@ -13,6 +11,7 @@
 #include "playback/playback_handler.h"
 #include "ports/arranger_root.h"
 #include "ports/automation_view.h"
+#include "ports/root_answers.h"
 #include "ports/session_root.h"
 #include "ports/view.h"
 #include "ports/view_leds.h"
@@ -53,13 +52,12 @@ public:
 	[[nodiscard]] ViewLedFacts facts() const override {
 		ViewLedFacts f;
 		const std::optional<deluge::ports::view::RootKind> kind = deluge::ports::view::root_kind();
-		deluge::gui::ui::ShellRootView* const root = kind ? &deluge::gui::ui::shellRootView : nullptr;
-		if (root == nullptr || currentSong == nullptr) {
+		if (!kind || currentSong == nullptr) {
 			return f;
 		}
-		const UIType type = root->getUIType();
-		const UIType context = root->getUIContextType();
-		f.song_affect_entire = root->getAffectEntire();
+		const UIType type = deluge::ports::root_ui_type();
+		const UIType context = deluge::ports::root_ui_context_type();
+		f.song_affect_entire = deluge::ports::root_affect_entire();
 
 		// With the knobs on a clip: an instrument clip's own affect-entire, an audio clip's always on; the velocity
 		// editor shows its fold, which only a kit's affect-entire makes.

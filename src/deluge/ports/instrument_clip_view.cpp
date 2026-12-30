@@ -19,10 +19,10 @@
 /// @brief See `instrument_clip_root.h`.
 
 #include "ports/instrument_clip_view.h"
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "ports/knob_focus.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
@@ -81,7 +81,7 @@ bool follow_navigation(const TimelineState& timeline) {
 	currentSong->persistentView.xScroll[NAVIGATION_CLIP] = timeline.x_scroll;
 	currentSong->persistentView.xZoom[NAVIGATION_CLIP] = timeline.x_zoom;
 	if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
-		deluge::gui::ui::shellRootView.navigationRestored();
+		deluge::app::root_navigation_restored();
 	}
 	else if (deluge::ports::view::root_is(deluge::ui::scenes::root_kind::kAutomation)) {
 		automation_navigation_restored();
@@ -186,13 +186,13 @@ void instrumentClipDisplayZoomLevel() {
 }
 
 void instrumentClipAuditionPad(int32_t y, int32_t velocity) {
-	(void)deluge::gui::ui::shellRootView.routePadToScene(deluge::ui::scenes::root_kind::kInstrumentClip,
-	                                                     kDisplayWidth + 1, y, velocity);
+	(void)deluge::app::route_pad_to_root_scene(deluge::ui::scenes::root_kind::kInstrumentClip, kDisplayWidth + 1, y,
+	                                           velocity);
 }
 
 void instrumentClipVertical(int32_t offset) {
-	(void)deluge::gui::ui::shellRootView.routeTurnToScene(deluge::ui::scenes::root_kind::kInstrumentClip,
-	                                                      deluge::ui::widgets::core::EncoderRole::Vertical, offset);
+	(void)deluge::app::route_turn_to_root_scene(deluge::ui::scenes::root_kind::kInstrumentClip,
+	                                            deluge::ui::widgets::core::EncoderRole::Vertical, offset);
 }
 
 bool instrumentClipOpenNoteRowEditor(bool play_direction) {

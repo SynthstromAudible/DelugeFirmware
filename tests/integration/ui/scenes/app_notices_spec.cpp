@@ -10,12 +10,12 @@
 /// this executable links the real `deluge_app`.
 
 #include "app/composition.h"
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "base/notify/notice_queue.h"
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "processing/engines/audio_engine.h"
 #include "support/root_input.h"
@@ -167,7 +167,7 @@ describe app_notices_spec_body("the application's notices, drawn by the shell al
 		expect(deluge::ui::scenes::spec::open_note_mode_over_clip_view(fx, deluge::ui::scenes::menu::MenuContext::Root::Song))
 		    .to_be_true();
 		// The clip view seated beneath the guest as the shell's root, as opening an editor from it leaves it.
-		deluge::gui::ui::shellRootView.openInBackground(deluge::ui::scenes::root_kind::kInstrumentClip);
+		deluge::app::open_root_view_beneath(deluge::ui::scenes::root_kind::kInstrumentClip);
 		const uint32_t saved_timer = AudioEngine::audioSampleTimer;
 
 		deluge::base::notify::notice_text("SD CARD ERROR");

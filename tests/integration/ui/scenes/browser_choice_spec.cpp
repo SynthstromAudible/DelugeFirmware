@@ -33,6 +33,7 @@
 ///       rule `sample_items_spec.cpp` and `browser_scene_spec.cpp` run under.
 
 #include "app/composition.h"
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "board_layout.hpp"
@@ -42,7 +43,6 @@
 #include "gui/l10n/strings.h"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
@@ -1617,7 +1617,7 @@ describe browser_choice_preview("the browser host and the browser scene's previe
 		menu_scene().open(nodes::file0_selector, model.ctx());
 		shellHostUI.setInitialScene(SceneId{SceneKind::FirstApp, menu::node_id(nodes::file0_selector)});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		deluge::ui::scenes::spec::stage({});
 		expect(deluge::gui::ui::openGuest()).to_be_true();
 		for (int32_t i = 0; i < 4; i++) {

@@ -7,12 +7,12 @@
 /// notes the clip holds, the clip's keyboard state and scale mode, the song's key and the undo depth. So it stays valid
 /// when the legacy view is gone, and a note one side plays and the other does not shows as a model difference.
 
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/notice_queue.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_services.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "libdeluge/control_surface.h"
 #include "model/action/action.h"
@@ -459,8 +459,8 @@ public:
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		seat_root(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kKeyboard);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kKeyboard);
+		deluge::app::tick_root();
 		popups_.clear();
 	}
 
@@ -484,7 +484,7 @@ public:
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The guest's timer: the shell draws and sends its frame.
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::app::tick_root();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
 		bool took = false;
@@ -495,7 +495,7 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::app::tick_root();
 		}
 		diff::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);

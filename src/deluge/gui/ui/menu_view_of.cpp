@@ -1,13 +1,12 @@
 #include "gui/ui/menu_view_of.h"
 
 #include "definitions_cxx.hpp"
+#include "ports/root_answers.h"
 #include "ports/view.h"
 #include "project/clip_address.h"
 #include "project/setting_group.h"
 #include "project/track_kind.h"
 
-#include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "ports/automation_view.h"
 
 #include "model/clip/clip.h"
@@ -53,7 +52,7 @@ deluge::ui::scenes::menu::RootView menuRootView() {
 	if (!deluge::ports::view::root_kind()) {
 		return RootView::Other;
 	}
-	switch (deluge::gui::ui::shellRootView.getUIType()) {
+	switch (deluge::ports::root_ui_type()) {
 	case UIType::SESSION:
 		return RootView::Session;
 	case UIType::ARRANGER:
@@ -78,7 +77,7 @@ deluge::ui::scenes::menu::MenuContext::RootGreyout menuRootGreyout() {
 	if (!deluge::ports::view::root_kind()) {
 		return RootGreyout::Menu;
 	}
-	switch (deluge::gui::ui::shellRootView.getUIType()) {
+	switch (deluge::ports::root_ui_type()) {
 	case UIType::KEYBOARD_SCREEN:
 		return RootGreyout::Nothing;
 	case UIType::AUTOMATION:

@@ -25,9 +25,9 @@
 ///
 /// @note `DELUGE_HOST`-only, compiled into `deluge_app` (the harness directory is globbed into the app's sources).
 
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "instruments/classic/deluge_synth.h"
 #include "instruments/classic/sound_state.h"
 #include "instruments/classic/words.h"
@@ -3336,7 +3336,7 @@ void tickRandomizeCancel() {
 		if (++g_rdCancelPasses < kRandomizeCancelPasses) {
 			return; // this round's open has not reached the channel yet
 		}
-		deluge::gui::ui::shellRootView.focusRegained();
+		deluge::app::root_focus_regained();
 		g_rdCancelCancelled = true;
 		return;
 	}
@@ -3598,7 +3598,7 @@ void runTick() {
 		if (isRandomize() && deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			// A randomize may walk on the clip view's graphics routine: ticked here, as the slice legs tick the
 			// slicer's.
-			deluge::gui::ui::shellRootView.graphicsRoutine();
+			deluge::app::root_frame();
 			if (g_leg == Leg::RandomizeGate) {
 				tickRandomizeGate();
 			}

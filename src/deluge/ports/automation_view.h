@@ -19,8 +19,7 @@
 
 /// @file
 /// @brief The automation view: `AutomationScene` hosted as a root view on the shared shell, and what the code outside
-///        the view asks of it. Each question is a free function (the root view is a `ShellRootView`, a template that
-///        takes no members of its own).
+///        the view asks of it, each as a free function.
 
 #include "project/owner_plugin.h"
 #include "project/param_address.h"

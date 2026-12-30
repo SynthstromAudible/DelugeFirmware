@@ -6,7 +6,6 @@
 ///        its own clip view.
 
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/gate_drum.h"
 #include "model/drum/midi_drum.h"
@@ -103,8 +102,7 @@ struct RootGuard {
 /// The latch is set for the kit affect-entire cases without `Unlatched`, as a pad press on that clip leaves it; the
 /// `Unlatched` cases are the same clip with it clear, as a menu close leaves it. `KitSoundDrumLatched` is a sound
 /// row with affect-entire off under a latch a press set while it was on, which nothing has cleared since.
-/// @return The clip view the overview is drawn under.
-inline deluge::gui::ui::ShellRootView& set_up(Case c) {
+inline void set_up(Case c) {
 	deluge::gui::ui::setMenuKitGlobalFx(c == Case::KitAffectEntire || c == Case::KitAffectEntireGateDrum
 	                                    || c == Case::KitAffectEntireMidiDrum || c == Case::KitSoundDrumLatched);
 	switch (c) {
@@ -165,10 +163,9 @@ inline deluge::gui::ui::ShellRootView& set_up(Case c) {
 	case Case::Audio:
 		(void)make_audio_clip_song();
 		seat_root(deluge::ui::scenes::root_kind::kAudioClip);
-		return deluge::gui::ui::shellRootView;
+		return;
 	}
 	seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-	return deluge::gui::ui::shellRootView;
 }
 
 /// @brief A pad colour as the reference tables spell it: `r,g,b`.

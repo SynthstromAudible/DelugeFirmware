@@ -9,9 +9,9 @@
 /// they stay valid when the legacy view is gone, and a launch one side makes and the other does not shows as a model
 /// difference. The LEDs are each side's own: legacy's are its indicator state, the scene's its board's.
 
+#include "app/root_view.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_root_view.h"
 #include "libdeluge/control_surface.h"
 #include "ports/arranger_root.h"
 #include "ports/clip_transition_running.h"
@@ -471,7 +471,7 @@ public:
 		sessionTransitionToSessionView();
 		deluge::gui::end_clip_transition_hold();
 		seat_root(deluge::ui::scenes::root_kind::kSession);
-		// As `ShellRootView::opened` re-roots its scene: the stack's root replaced, every surface repainted.
+		// As a root view's opening re-roots its scene: the stack's root replaced, every surface repainted.
 		deluge::ui::scenes::session::session_scene().open(&currentSong->project);
 		(void)shell_.stack().replace_root(
 		    deluge::ui::shell::SceneId{deluge::ui::scenes::session::kSessionSceneKind, 0});
@@ -525,7 +525,7 @@ private:
 	uint32_t base_samples_ = 0;
 };
 
-/// @brief `SessionScene` hosted as the session view (the one root view, `gui/ui/shell_root_view.h`) on the
+/// @brief `SessionScene` hosted as the session view (the root view, `app/root_view.h`) on the
 ///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
 ///        them, ticked through its `timerCallback`, and read back as legacy's frame is (the shell's screen, the pads
 ///        through the pad driver, greyout included), with the LEDs legacy's indicators hold.
@@ -581,8 +581,8 @@ public:
 		deluge::gui::ui::wireShellGuestServices();
 		scene.reset();
 		seat_root(deluge::ui::scenes::root_kind::kSession);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
+		deluge::app::tick_root();
 		if (after_enter != nullptr) {
 			after_enter();
 		}
@@ -594,7 +594,6 @@ public:
 		if (!session_is_root() || !deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kSession)) {
 			return;
 		}
-		auto& root = deluge::gui::ui::shellRootView;
 		switch (s.kind) {
 		case diff::Step::Kind::Button:
 			legacy_hold(s.button, s.down);
@@ -620,21 +619,20 @@ public:
 			break;
 		}
 		deluge::test::ShellDrive::pass();
-		(void)root.timerCallback();
+		deluge::app::tick_root();
 		deluge::ports::dispatchRootViewOpens();
 	}
 
 	[[nodiscard]] diff::Frame frame(uint32_t at_ms) override {
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
-		auto& root = deluge::gui::ui::shellRootView;
 		// The arm flash at rest, as the scene side shows it.
 		deluge::gui::ui::sharedGlobalControls().flash_play_disable();
 		if (session_is_root()) {
-			(void)root.timerCallback();
+			deluge::app::tick_root();
 		}
 		// The loads the tick's input asked for run after it, as the app loop runs them; a tick then takes what landed.
 		if (loads_.at(at_ms) && session_is_root()) {
-			(void)root.timerCallback();
+			deluge::app::tick_root();
 		}
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none.
@@ -646,7 +644,7 @@ public:
 			took = true;
 		}
 		if (took && session_is_root()) {
-			(void)root.timerCallback();
+			deluge::app::tick_root();
 		}
 		diff::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);

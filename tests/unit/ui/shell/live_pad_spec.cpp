@@ -103,7 +103,8 @@ struct Rig {
 	Rig(const Rig&) = delete;
 	Rig& operator=(const Rig&) = delete;
 
-	/// @brief The host's pad entry, as `ShellRootView::padAction` makes it: live when the shell says the pad may go
+	/// @brief The host's pad entry, as the root view's pad entry makes it (`deluge::app::pad_to_root`): live when the
+	/// shell says the pad may go
 	///        live, otherwise into the lowering.
 	void pad(uint8_t x, uint8_t y, bool on, uint32_t now_ms) {
 		if (shell.live_pad_open(x, y, on)) {

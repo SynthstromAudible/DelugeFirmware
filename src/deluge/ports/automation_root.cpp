@@ -20,10 +20,10 @@
 ///        for it.
 
 #include "ports/automation_root.h"
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/clip/clip.h"
 #include "model/clip/instrument_clip.h"
 #include "model/edits/cable_model.h"
@@ -188,7 +188,7 @@ public:
 	}
 
 	bool param_knob_turned(int32_t which, int32_t offset) override {
-		return gui::ui::routeGoldTurnToRoot(which, offset);
+		return deluge::app::route_gold_turn_to_root(which, offset);
 	}
 
 	bool audition_pad(int32_t y, int32_t velocity, bool overview_idle) override {

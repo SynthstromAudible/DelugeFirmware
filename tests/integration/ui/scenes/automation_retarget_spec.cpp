@@ -9,12 +9,12 @@
 /// transition record after each tick as the guest's timer does.
 
 #include "app/composition.h"
+#include "app/root_view.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/menu_view_of.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_automation_glue.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h" // currentUIMode
 #include "libdeluge/control_surface.h"
 #include "model/action/action_logger.h"
@@ -29,6 +29,7 @@
 #include "ports/instrument_clip_view.h"
 #include "ports/keyboard_root.h"
 #include "ports/knob_focus.h"
+#include "ports/root_answers.h"
 #include "ports/view.h"
 #include "processing/players/playing_value.h"
 #include "processing/sound/sound_drum.h"
@@ -507,7 +508,7 @@ deluge::ui::test::root_input::gold(1, 8);
 		spec::SongFixture fx = spec::make_synth_song();
 		deluge::ui::scenes::spec::stage({});
 		seat_root(deluge::ui::scenes::root_kind::kInstrumentClip);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kInstrumentClip); // the scene holds the clip, whose rows the turn scrolls
 		expect(open_shortcut_over(deluge::ui::scenes::root_kind::kInstrumentClip, fx.clip, 8, 7)).to_be_true();
 		const int32_t before = fx.clip->yScroll;
 		deluge::ui::test::root_input::vertical(1);
@@ -548,7 +549,7 @@ describe automation_sound_menu("the legacy views see the menu scene as the sound
 			seat_root(deluge::ui::scenes::root_kind::kAutomation);
 			expect(deluge::gui::ui::openMenuAtShortcut(fx.clip, 8, 7, false, false, false, /*kitGlobalFx=*/false))
 			    .to_be_true();
-			expect(deluge::gui::ui::shellRootView.getAffectEntire()).to_be_false();
+			expect(deluge::ports::root_affect_entire()).to_be_false();
 		}
 		{
 			GlobalGuestGuard guest_guard;
@@ -558,10 +559,10 @@ describe automation_sound_menu("the legacy views see the menu scene as the sound
 			seat_root(deluge::ui::scenes::root_kind::kAutomation);
 			expect(deluge::gui::ui::openMenuAtShortcut(fx.clip, 8, 7, false, false, false, /*kitGlobalFx=*/true))
 			    .to_be_true();
-			expect(deluge::gui::ui::shellRootView.getAffectEntire()).to_be_true();
+			expect(deluge::ports::root_affect_entire()).to_be_true();
 		}
 		seat_root(deluge::ui::scenes::root_kind::kAutomation);
-		expect(deluge::gui::ui::shellRootView.getAffectEntire()).to_be_false(); // the clip's again
+		expect(deluge::ports::root_affect_entire()).to_be_false(); // the clip's again
 		nullifyUIs();
 	});
 });

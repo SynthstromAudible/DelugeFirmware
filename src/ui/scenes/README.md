@@ -710,7 +710,7 @@ because `scenes-no-root-ui` forbids the whole word `slicer`.
 
 ### The audio clip view (`audio_clip/`)
 
-`AudioClipScene` is the audio clip view, hosted by the one root view `gui::ui::shellRootView` while it is the root. It
+`AudioClipScene` is the audio clip view, hosted by the root view (`app/root_view.h`) while it is the root. It
 is a root scene, so `is_root()` is true and `GlobalControls`' root-gated arms
 (SAVE, LOAD, SYNC_SCALING, TAP_TEMPO, BACK, shift+SELECT) reach it.
 
@@ -740,7 +740,7 @@ is a root scene, so `is_root()` is true and `GlobalControls`' root-gated arms
 
 ### The performance view (`performance/`)
 
-`PerformanceScene` is the performance view, hosted by the one root view `gui::ui::shellRootView` while it is the root,
+`PerformanceScene` is the performance view, hosted by the root view (`app/root_view.h`) while it is the root,
 answering the session or the arranger as its context (`deluge/ports/performance_root.h`), as legacy's did.
 
 * **A press is a param write and nothing else.** Pressing a column's row writes its value through

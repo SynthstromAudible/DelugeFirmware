@@ -187,7 +187,7 @@ describe take_facts("take facts", ${
 		expect(step_with(TakeBegan{id_of(*f.clip)})).not_().to_be_null();
 		play_session();
 		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
-		expect(f.song->isClipActive(f.clip)).to_be_false(); // a clip view would keep it: shell_root_view_spec
+		expect(f.song->isClipActive(f.clip)).to_be_false(); // a clip view would keep it: root_view_spec
 		stop();
 		fresh();
 	});

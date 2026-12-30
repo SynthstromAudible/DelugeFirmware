@@ -16,11 +16,11 @@
  */
 
 #include "gui/ui/ui.h"
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "ports/note_edit_seam.h"
 #include "ports/view.h"
 import std.compat;
@@ -54,16 +54,12 @@ bool change_root(deluge::ports::view::RootKind kind) {
 	deluge::gui::ui::send_engine_decisions();
 
 	deluge::app::cancel_wake();
-	(void)deluge::gui::ui::shellRootView.open(kind);
+	(void)deluge::app::open_root_view(kind);
 	// What PLAY starts from follows the shell's root, which the view's opening moved.
 	deluge::gui::ui::send_play_target();
 
 	deluge::ports::view::redraw_screen();
 	return true;
-}
-
-deluge::gui::ui::ShellRootView* root_view_if(deluge::ports::view::RootKind kind) {
-	return app_root_kind() == kind ? &deluge::gui::ui::shellRootView : nullptr;
 }
 
 void seat_root(deluge::ports::view::RootKind kind) {
@@ -82,7 +78,7 @@ void seat_root_beneath(deluge::ports::view::RootKind kind) {
 }
 
 void open_root_beneath(deluge::ports::view::RootKind kind) {
-	deluge::gui::ui::shellRootView.openInBackground(kind);
+	deluge::app::open_root_view_beneath(kind);
 }
 
 namespace deluge::gui::ui {
@@ -95,7 +91,7 @@ void guestClosed() {
 	send_engine_decisions();
 
 	deluge::app::cancel_wake();
-	shellRootView.focusRegained();
+	deluge::app::root_focus_regained();
 	deluge::ports::view::redraw_screen();
 }
 
@@ -107,7 +103,7 @@ void tickCurrentHost() {
 		break;
 	case deluge::app::Host::Root:
 		if (host) {
-			(void)shellRootView.timerCallback();
+			deluge::app::tick_root();
 		}
 		break;
 	}
@@ -115,7 +111,7 @@ void tickCurrentHost() {
 
 void runRootFrame() {
 	if (deluge::app::ui_host().current_host() == deluge::app::Host::Root) {
-		shellRootView.graphicsRoutine();
+		deluge::app::root_frame();
 	}
 }
 
@@ -136,7 +132,7 @@ bool openGuest() {
 			shellHostUI.focusRegained();
 		}
 		else if (current == deluge::app::Host::Root) {
-			shellRootView.focusRegained();
+			deluge::app::root_focus_regained();
 		}
 	}
 	deluge::ports::view::redraw_screen();

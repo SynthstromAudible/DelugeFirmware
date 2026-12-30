@@ -4,11 +4,11 @@
 ///        learned members, and the facts a dispatch reads (the playing outputs, a kit's sound rows, the takeover's
 ///        inputs, the held step region, a param that does not exist yet).
 
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "base/notify/dirty_set.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "host/chains/params.h"
 #include "instruments/classic/params.h"
@@ -476,7 +476,7 @@ describe learned_sink("the sink's learned members, as the app applies them", $ {
 		scene.set_ports(&deluge::ports::host_ports());
 		scene.reset();
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 		deluge::ui::test::root_input::pad(0, 4, 64);
 		deluge::ui::test::root_input::tick();
 		nullifyUIs();

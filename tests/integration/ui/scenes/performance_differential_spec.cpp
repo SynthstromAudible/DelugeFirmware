@@ -2,16 +2,17 @@
 /// @brief `PerformanceScene` under the shell and through its root view on the firmware's shell: the session's and the
 ///        arranger's sidebars beneath it, its layout file's reader, and undo following its columns.
 
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_root_view.h"
 #include "host/chains/params.h"
 #include "model/song/song.h"
 #include "plugin/types/param.h"
 #include "ports/host_ports.h"
 #include "ports/knob_focus.h"
+#include "ports/root_answers.h"
 #include "processing/engines/audio_engine.h"
 #include "support/arranger_rig.h"
 #include "support/held_gestures.h"
@@ -265,7 +266,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 				                   : deluge::ui::gfx::colors::black;
 			}
 		}
-		deluge::gui::ui::shellRootView.graphicsRoutine();
+		deluge::app::root_frame();
 		// A turn repaints the whole frame: the meter is in it.
 		side.feed(diff::Step::turn(EncoderRole::Select, 1), ++ms);
 		const diff::Frame f = side.frame(ms);
@@ -372,7 +373,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Keyboard, true), ++ms);
 		side.feed(diff::Step::press(ButtonId::Keyboard, false), ++ms);
 		(void)side.frame(ms);
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::AUTOMATION));
+		expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::AUTOMATION));
 		expect(deluge::ui::scenes::arranger::arranger_scene().held_track().has_value()).to_equal(false);
 		automation_context_from(deluge::ui::scenes::bind::AutomationEntry::From::CLIP);
 		deluge::ui::scenes::spec::stage({});
@@ -405,7 +406,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		side.feed(diff::Step::press(ButtonId::Clip, false), ++ms);
 		(void)side.frame(ms);
 		expect(perf_state().last_press.active).to_equal(true);
-		expect(static_cast<int>(deluge::gui::ui::shellRootView.getUIType())).to_equal(static_cast<int>(UIType::PERFORMANCE));
+		expect(static_cast<int>(deluge::ports::root_ui_type())).to_equal(static_cast<int>(UIType::PERFORMANCE));
 		// Let go, CLIP may act again.
 		side.feed(diff::Step::pad(17, 1, false), ++ms);
 		(void)side.frame(ms);
@@ -500,7 +501,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		// The graphics routine's level, one sample a frame.
 		AudioEngine::approxRMSLevel.l = 14.5f;
 		AudioEngine::approxRMSLevel.r = 12.0f;
-		deluge::gui::ui::shellRootView.graphicsRoutine();
+		deluge::app::root_frame();
 		const auto left = [] {
 			const std::optional<deluge::ui::scenes::bind::VuLevels> v =
 			    deluge::ports::performance_root().sidebar_vu_meter();
@@ -521,7 +522,7 @@ describe performance_arranger_sidebar("scenes/performance the arranger's sidebar
 		(void)side.frame(++ms);
 		expect(deluge::ports::vu_meter().shows()).to_equal(true);
 		AudioEngine::approxRMSLevel.l = 10.0f;
-		deluge::gui::ui::shellRootView.graphicsRoutine();
+		deluge::app::root_frame();
 		expect(left()).to_equal(std::format("{}", 10.0f));
 		side.feed(diff::Step::pad(17, 0, false), ++ms);
 		(void)side.frame(ms);

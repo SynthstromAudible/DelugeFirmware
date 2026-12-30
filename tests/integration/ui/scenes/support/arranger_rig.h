@@ -10,12 +10,12 @@
 /// view last sent beside the frame, and the LEDs.
 
 #include "app/entry.h"
+#include "app/root_view.h"
 #include "base/error.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/clip/clip_writes.h"
 #include "model/edits/reversible_edit.h"
 #include "model/project_bridge/topology_bridge.h"
@@ -596,7 +596,7 @@ public:
 		drain();
 		// A first graphics routine and the drain after it: the tempo shown is the song's, so the routine's watch for a
 		// tempo change starts every case from this song's, not from the last case's.
-		root().graphicsRoutine();
+		deluge::app::root_frame();
 		drain();
 		// No popup carried from an earlier case: its owner would read it as still up.
 		deluge::base::notify::notices().popup_slot_taken();
@@ -641,18 +641,18 @@ public:
 		settle_ui();
 		drain();
 		if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kArranger)) {
-			root().graphicsRoutine();
+			deluge::app::root_frame();
 			if (deluge::ui::scenes::spec::app_current_is(deluge::ui::scenes::root_kind::kArranger)) {
 				// A slide ends at once, so a frame reads the settled view.
 				deluge::ui::scenes::arranger::arranger_scene().finish_slides();
 				// The pending-UI job's whole-screen redraw, which the root view hears of.
 				deluge::app::tell_screen_redraw();
-				(void)root().timerCallback(); // the shell's frame drawn now, as its tick draws it
+				deluge::app::tick_root(); // the shell's frame drawn now, as its tick draws it
 			}
 		}
 		else if (deluge::ui::scenes::spec::app_root_is(deluge::ui::scenes::root_kind::kInstrumentClip)) {
 			// A clip entered from the arranger: its scene's tick draws the frame, as the root's does on the device.
-			deluge::gui::ui::shellRootView.graphicsRoutine();
+			deluge::app::root_frame();
 			deluge::ui::test::root_input::tick();
 		}
 		diff::Frame out;
@@ -688,8 +688,6 @@ public:
 	}
 
 private:
-	/// @brief The root this side drives.
-	[[nodiscard]] static deluge::gui::ui::ShellRootView& root() { return deluge::gui::ui::shellRootView; }
 	/// @brief Whether @p ui draws through the shell: the guest, a hosted root, the arranger's.
 	[[nodiscard]] static bool shell_drawn(std::optional<deluge::app::Host> ui) { return note_edit::shell_drawn(ui); }
 

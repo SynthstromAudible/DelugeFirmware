@@ -9,10 +9,10 @@
 /// record's exception, and the two gates main read the step's root for (joining the open step; refusing a revert
 /// that would change the view while a UI mode is on).
 
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
 #include "gui/ui/undo_record.h"
@@ -82,7 +82,7 @@ struct Guard {
 /// @brief The song view as the root, opened.
 bool session_root() {
 	seat_root(deluge::ui::scenes::root_kind::kSession);
-	return deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
+	return deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 }
 
 /// @brief The instrument clip view as the root, on @p clip.

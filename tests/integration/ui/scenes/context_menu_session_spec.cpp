@@ -4,10 +4,10 @@
 ///        them, Clip Mode opening inside the window and BACK returning to Clip Settings, the launch style following
 ///        the cursor, Convert to Audio, and Clip Name opening the rename scene on the clip.
 
+#include "app/root_view.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "libdeluge/control_surface.h"
 #include "modulation/action/action_type.h"
 #include "project/clip_address.h"
@@ -200,7 +200,7 @@ describe context_menu_session("scenes/session the clip settings and launch style
 		// The status pad held on the session view, as SELECT with it held opens the menu.
 		auto& session = deluge::ui::scenes::session::session_scene();
 		seat_root(deluge::ui::scenes::root_kind::kSession);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 		deluge::ui::test::root_input::pad(kDisplayWidth, 4, 64);
 		deluge::ui::test::root_input::tick();
 		expect(session.idle()).to_equal(false);

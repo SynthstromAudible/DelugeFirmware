@@ -24,7 +24,6 @@
 #include "gui/l10n/l10n.h"
 #include "gui/l10n/strings.h"
 #include "gui/ui/legacy_ui_modes.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/song_menus.h"
 #include "ports/instrument_clip_view.h"
 #include "ports/knob_focus.h"
@@ -45,7 +44,6 @@
 #include "gui/ui/menu_view_of.h"
 
 #include "app/ui_host.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/save_browsers.h"
 #include "gui/ui/shell_host_ui.h"
 #include "gui/ui/ui.h"
@@ -586,7 +584,7 @@ using deluge::project::GlobalCommand;
 class HostFollowView final : public deluge::control::FollowView {
 public:
 	Clip* selected_clip() override {
-		const UIType uiType = deluge::ports::view::root_kind() ? shellRootView.getUIType() : UIType::NONE;
+		const UIType uiType = deluge::ports::view::root_kind() ? deluge::ports::root_ui_type() : UIType::NONE;
 		switch (uiType) {
 		case UIType::SESSION:
 			// in the song view, a clip pad held controls that clip

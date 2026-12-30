@@ -20,12 +20,12 @@
 /// runs the app's.
 
 #include "app/composition.h"
+#include "app/root_view.h"
 #include "app/ui_host.h"
 #include "board_layout.hpp"
 #include "definitions_cxx.hpp"
 #include "gui/l10n/language.h"
 #include "gui/ui/menu_view_of.h"
-#include "gui/ui/shell_root_view.h"
 #include "libdeluge/board.h"
 #include "libdeluge/control_surface.h"
 #include "memory/heaps.h"
@@ -429,7 +429,7 @@ struct UiStackGuard {
 void seed_view_away_from(PerformanceEditingMode /*mode*/) {
 	set_view_mode(PerformanceEditingMode::DISABLED);
 	seat_root(deluge::ui::scenes::root_kind::kPerformance);
-	(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+	(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 	deluge::ui::test::root_input::pad(0, 4, 64);
 	deluge::ui::test::root_input::tick();
 	deluge::ui::test::root_input::pad(0, 4, 0);
@@ -672,7 +672,7 @@ void enter_perform_view(PerformanceEditingMode mode) {
 	deluge::ui::scenes::spec::stage({});
 	set_view_mode(PerformanceEditingMode::DISABLED);
 	seat_root(deluge::ui::scenes::root_kind::kPerformance);
-	(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
+	(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
 	deluge::ui::test::root_input::tick();
 	set_view_mode_keeping_root(mode);
 }
@@ -1446,7 +1446,7 @@ describe menu_action_three_verbs("scenes::menu the clip length, MIDI learn and m
 		MidiLearnGuard learn_guard;
 		spec::SongFixture song = spec::make_synth_song();
 		seat_root(deluge::ui::scenes::root_kind::kSession);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kSession);
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kSession);
 		// `View::startMIDILearn` arms only from no UI mode or from MIDI learn itself: SAVE held is a mode of its own.
 		auto& scene = deluge::ui::scenes::session::session_scene();
 		deluge::ui::test::root_input::button(deluge::ui::shell::ButtonId::Save, true);

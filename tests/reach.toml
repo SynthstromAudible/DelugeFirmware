@@ -308,7 +308,6 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/gui/ui/shell_host_ui.h" = "all"
 "src/deluge/gui/ui/shell_pad_forward.cpp" = ["edit-undo-redo", "sample-claim", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/gui/ui/shell_pad_forward.h" = "all"
-"src/deluge/gui/ui/shell_root_view.h" = "all"
 "src/deluge/gui/ui/shell_slice_ops.cpp" = { except = ["corpus-guard"] }
 "src/deluge/gui/ui/shell_slice_ops.h" = "all"
 "src/deluge/gui/ui/song_browsers.h" = { except = ["corpus-guard"] }
@@ -2993,7 +2992,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/setting_descriptors_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/setting_names_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/setting_undo_spec.cpp" = ["ui-scenes-spec"]
-"tests/integration/ui/scenes/shell_root_view_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/root_view_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/shortcuts_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/slicer_behaviour_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/slicer_scene_spec.cpp" = ["ui-scenes-spec"]

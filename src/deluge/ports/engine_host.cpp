@@ -1,6 +1,6 @@
 #include "ports/engine_host.h"
+#include "app/root_view.h"
 #include "base/notify/popup_type.h"
-#include "gui/ui/shell_root_view.h"
 #include "ports/board.h"
 #include "ports/view.h"
 #include "ui/scenes/root_kinds.h"
@@ -15,7 +15,6 @@
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_knobs.h"
-#include "gui/ui/root_ui.h"
 #include "gui/ui/shell_guest_knobs.h"
 #include "gui/ui/ui.h"
 #include "gui/ui/undo_navigation.h"
@@ -349,7 +348,7 @@ void sessionTakeBegan(const base::notify::SessionTakeOutcome& take) {
 	}
 	else if (take.current_shares_output && deluge::ports::view::clip_screen_current()) {
 		currentSong->setCurrentClip(clip);
-		gui::ui::shellRootView.focusRegained();
+		deluge::app::root_focus_regained();
 		base::notify::raise(base::notify::Dirty::GridMain);
 		base::notify::raise(base::notify::Dirty::GridSidebar);
 	}

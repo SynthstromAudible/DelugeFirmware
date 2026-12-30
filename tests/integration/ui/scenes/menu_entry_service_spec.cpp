@@ -63,7 +63,7 @@ describe menu_entry_service("services::shortcut_overview and services::shortcut_
 	it("paints each clip case's overview as the host's table did", _ {
 		for (const co::CaseInfo& info : co::kCases) {
 			co::RootGuard guard;
-			(void)co::set_up(info.id);
+			co::set_up(info.id);
 			expect_golden(self, std::format("ui/scenes/shortcut_overview/{}.state", co::name_of(info.id)),
 			              overview_text(svc::shortcut_overview(overview_context(), deluge::gui::ui::menuKitGlobalFx())));
 		}

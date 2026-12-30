@@ -18,9 +18,9 @@
 #include "ports/arranger_root.h"
 #include "base/notify/outcome.h"
 #include "board_layout.hpp"
-#include "gui/ui/shell_root_view.h"
 #include "ports/clip_transition_running.h"
 #include "ports/knob_focus.h"
+#include "ports/root_answers.h"
 #include "ui/scenes/root_kinds.h"
 
 #include "app/ui_host.h"
@@ -125,7 +125,7 @@ bool open_audio_input_menu(::Output& output) {
 	ctx.is_audio_clip = true;
 	ctx.addresses.track = deluge::project::TrackAddress{.output_id = *id};
 	cm::context_menu_scene().open(ctx);
-	cm::context_menu_scene().grey_rows(deluge::gui::ui::shellRootView.getGreyedOutRowsNotRepresentingOutput(&output));
+	cm::context_menu_scene().grey_rows(deluge::ports::root_rows_not_showing(&output));
 	return deluge::ports::open_guest_scene(
 	    {.kind = cm::kContextMenuSceneKind, .arg = std::to_underlying(cm::DescriptorId::AudioSource)});
 }

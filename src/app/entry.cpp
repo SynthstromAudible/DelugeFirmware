@@ -4,6 +4,7 @@
 #include "app/composition.h"
 #include "app/rearm.h"
 #include "app/remote_display.h"
+#include "app/root_view.h"
 #include "app/ui_clock.h" // deluge::app::UiClock
 #include "app/ui_host.h"
 #include "board_config.h"      // PLACE_SDRAM_DATA
@@ -11,7 +12,6 @@
 #include "gui/ui/notify_drain.h"
 #include "gui/ui/root_knobs.h"
 #include "gui/ui/shell_host_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/ui.h"
 #include "io/midi/midi_engine.h"
 #include "libdeluge/app.h" // DELUGE_WAKE_*
@@ -139,7 +139,7 @@ void register_ui_job() {
 
 void tell_screen_redraw() {
 	if (deluge::ports::view::take_screen_redraw() && deluge::app::ui_host().current_host() == deluge::app::Host::Root) {
-		deluge::gui::ui::shellRootView.wholeScreenRendered();
+		deluge::app::root_screen_redrawn();
 	}
 }
 

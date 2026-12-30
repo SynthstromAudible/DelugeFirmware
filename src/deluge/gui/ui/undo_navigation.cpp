@@ -1,11 +1,11 @@
 #include "gui/ui/undo_navigation.h"
 
+#include "app/root_view.h"
 #include "base/notify/dirty_set.h"
 #include "board_config.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/legacy_ui_modes.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "gui/ui/undo_record.h"
 #include "model/action/action.h"
 #include "model/action/action_logger.h"
@@ -45,7 +45,7 @@ void restore_clip_scroll(int32_t scroll) {
 		currentSong->persistentView.xScroll[NAVIGATION_CLIP] = scroll;
 	}
 	if (audio) {
-		shellRootView.navigationRestored();
+		deluge::app::root_navigation_restored();
 	}
 	else if (automation) {
 		automation_navigation_restored();
@@ -457,7 +457,7 @@ void UndoNavigation::reverted(const ::deluge::model::RevertNote& note) {
 		}
 		else {
 			// The view whose clip changed under it takes it up, as its focus coming back does.
-			deluge::gui::ui::shellRootView.focusRegained();
+			deluge::app::root_focus_regained();
 			// if changing clips, the section / clip name may need to be refreshed on the display
 			deluge::ports::view::redraw_screen();
 			// The view stays but its clip changed under it: the pads redraw for the clip now current

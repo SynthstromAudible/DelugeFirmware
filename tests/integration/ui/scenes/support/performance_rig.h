@@ -6,9 +6,9 @@
 /// The digest reads the song's sixteen FX params through the song itself (their knob positions at the play position)
 /// and the undo log's depth, never through either side.
 
+#include "app/root_view.h"
 #include "definitions_cxx.hpp"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "libdeluge/control_surface.h"
 #include "model/session/session_model.h"
 #include "modulation/params/param_behaviour.h"
@@ -296,7 +296,7 @@ struct AbsentLayouts final : deluge::ui::scenes::bind::PerformanceLayouts {
 	}
 };
 
-/// @brief `PerformanceScene` hosted as legacy's root view (the one root view, `gui/ui/shell_root_view.h`) on the
+/// @brief `PerformanceScene` hosted as the root view (`app/root_view.h`) on the
 ///        firmware's one shell: fed through the root view's own hooks, as legacy's `Buttons` and `MatrixDriver` call
 ///        them, ticked through its `timerCallback`, and read back as legacy's frame is (its OLED render, its pads
 ///        through the pad driver, greyout included).
@@ -345,8 +345,8 @@ public:
 		base_samples_ = AudioEngine::audioSampleTimer + kGapBetweenCasesMs * kSamplesPerMs;
 		AudioEngine::audioSampleTimer = base_samples_;
 		seat_root(deluge::ui::scenes::root_kind::kPerformance);
-		(void)deluge::gui::ui::shellRootView.open(deluge::ui::scenes::root_kind::kPerformance);
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		(void)deluge::app::open_root_view(deluge::ui::scenes::root_kind::kPerformance);
+		deluge::app::tick_root();
 		popups_.clear();
 	}
 
@@ -372,7 +372,7 @@ public:
 		AudioEngine::audioSampleTimer = base_samples_ + at_ms * kSamplesPerMs;
 		// The root's timer (the performance view's, or the session's once a jump left for it): the shell draws and
 		// sends its frame.
-		(void)deluge::gui::ui::shellRootView.timerCallback();
+		deluge::app::tick_root();
 		// A popup the shell put up is recorded, as legacy's side records its popups, and taken down before the frame is
 		// read: legacy's side draws none. The knob value popup, legacy's display drew on its popup layer, is taken down
 		// unrecorded.
@@ -387,7 +387,7 @@ public:
 			took = true;
 		}
 		if (took) {
-			(void)deluge::gui::ui::shellRootView.timerCallback();
+			deluge::app::tick_root();
 		}
 		diff::Frame out;
 		out.oled = page_major_to_pbm(deluge::ui::scenes::spec::shell_oled().data(), 128, 48);

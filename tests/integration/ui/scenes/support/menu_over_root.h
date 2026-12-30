@@ -8,8 +8,8 @@
 /// `UiStackGuard` (`global_guest_menu.h`): the entry opens the menu on the singleton guest and puts the guest on
 /// legacy's UI stack.
 
+#include "app/root_view.h"
 #include "gui/ui/root_ui.h"
-#include "gui/ui/shell_root_view.h"
 #include "model/clip/instrument_clip.h"
 #include "ports/view.h"
 #include "support/board_input.h"
@@ -36,13 +36,13 @@ inline bool open_shortcut_over(deluge::ports::view::RootKind root, InstrumentCli
 	seat_root(root);
 	// A hosted root's scene opens with the view, as `change_root` opens it: the menu's input goes to it beneath.
 	if (root == root_kind::kKeyboard) {
-		(void)deluge::gui::ui::shellRootView.open(root);
+		(void)deluge::app::open_root_view(root);
 	}
 	if (root == root_kind::kAutomation) {
 		// The clip has been in the view on this output type before, so the param the caller selected stands as the
 		// view opens (a changed output type clears it, `AutomationView::initializeView` on main).
 		clip->lastSelectedOutputType = clip->output->type;
-		(void)deluge::gui::ui::shellRootView.open(root);
+		(void)deluge::app::open_root_view(root);
 	}
 	return deluge::gui::ui::openMenuAtShortcut(clip, x, y, false, false, false, false);
 }
