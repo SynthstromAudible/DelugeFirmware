@@ -38,6 +38,8 @@
 #include "modulation/action/action_type.h"
 #include "playback/playback_handler.h"
 #include "playback/recording_pass.h"
+#include "processing/players/clip_player.h"
+#include "processing/players/row_player.h"
 #include "project/lane_write_scope.h"
 #include "project/topology/ids.h"
 #include "util/exceptions.h"
@@ -178,7 +180,11 @@ void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainS
 		actionLogger.note_record_failed();
 	}
 	if (added == Added::Added && change.kind == RecordingChange::Kind::NOTE_DEFERRED && !change.still_active) {
-		row->ignoreNoteOnsBefore_ = 1; // it sounded when struck: the row's first pass does not play it again
+		// it sounded when struck: the row's first pass does not play it again. The row's play state is the render's
+		const AudioExcludedSection held;
+		if (players::RowPlayer* player = players::row_player_to_write(instrument_clip, *row)) {
+			player->set_ignore_note_ons_before(1);
+		}
 	}
 }
 
@@ -198,7 +204,10 @@ void take_moved_note(::Song& song, ::InstrumentClip& overdub, const NoteRow& fro
 	}
 	note.pos = 0;
 	if (row != nullptr && add_to_row(song, overdub, *row, note, false) == Added::Added) {
-		row->ignoreNoteOnsBefore_ = 1;
+		const AudioExcludedSection held; // the row's play state is the render's
+		if (players::RowPlayer* player = players::row_player_to_write(overdub, *row)) {
+			player->set_ignore_note_ons_before(1);
+		}
 	}
 }
 

@@ -72,6 +72,13 @@ allow = [
   '^deluge::storage::BlockingSampleLoad$',
 ]
 
+# Virtuals whose code sdram_sources.txt lists, in classes the audio tier does call through: only the interaction tier
+# calls these. An InstrumentClip is read and written by loads and saves (model/clip/instrument_clip_storage.cpp), and
+# claims its output as a song loads (Song::readFromFile; model/clip/instrument_clip_changes.cpp).
+entries = [
+  '^InstrumentClip::(readFromFile|writeDataToFile|readShellFromTree|claimOutput)\(',
+]
+
 # Findings on next when the gate landed, each with its reason. The list only shrinks: an entry that matches no finding
 # fails the gate, so a fixed finding's entry is deleted.
 

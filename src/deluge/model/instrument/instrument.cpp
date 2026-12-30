@@ -23,7 +23,7 @@
 #include "model/instrument/midi_instrument.h"
 #include "model/model_stack.h"
 #include "processing/engines/audio_engine.h"
-#include "processing/players/clip_player.h"
+#include "processing/players/active_clip_sets.h"
 #include "processing/players/player_block.h"
 #include "project/doc_output.h" // complete DocOutput type for seedDocOutputIdentity + setters
 #include "project/lane_write_scope.h"
@@ -42,11 +42,11 @@ Instrument::~Instrument() {
 */
 
 deluge::players::OwnerPlayers Instrument::playersFor(Clip& clip) {
-	return {.clip = static_cast<Clip*>(clipPlayer_.clip()) == &clip ? &clipPlayer_ : nullptr};
+	return {.clip = static_cast<Clip*>(activeSets_.clip()) == &clip ? &activeSets_ : nullptr};
 }
 
 deluge::players::OwnerPlayers Instrument::playersFor(InstrumentClip& clip, NoteRow& row) {
-	return {.clip = clipPlayer_.clip() == &clip ? &clipPlayer_ : nullptr, .row = &row};
+	return {.clip = activeSets_.clip() == &clip ? &activeSets_ : nullptr, .row = &row};
 }
 
 // Called (via virtual dispatch, since Output::seedDocOutputIdentity() is virtual) from adoptOutput's load-bridge seed
@@ -58,10 +58,10 @@ bool Instrument::setActiveClip(ModelStackWithTimelineCounter* modelStack, PgmCha
 		// Room for the clip's rows where the render is not running this (a launch on the render binds into the room
 		// the interaction tier made for the instrument's clips: players::reserveExpressionRoom)
 		if (clip != nullptr && !deluge::memory::onRenderTier()) {
-			clipPlayer_.reserve_rows(
+			activeSets_.reserve_rows(
 			    deluge::players::rowRoomFor(type, static_cast<int32_t>(std::ssize(clip->noteRows))));
 		}
-		clipPlayer_.bind(clip);
+		activeSets_.bind(clip);
 	}
 	return clipChanged;
 }

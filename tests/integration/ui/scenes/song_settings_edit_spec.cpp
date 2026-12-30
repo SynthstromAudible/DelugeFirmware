@@ -41,6 +41,7 @@
 #include "project/song_codec.h"
 #include "project/structure_codec.h"
 #include "storage/storage_manager.h"
+#include "support/row_playing.h"
 #include "support/scale_presets.h"
 #include "ui/scenes/menu/bindings.h"
 #include "ui/scenes/menu/context.h"
@@ -305,9 +306,9 @@ describe song_settings_edit("SetSetting", $ {
 		NoteRow* row = f.clip->create_note_row_for_pitch(f.clip->getYNoteFromYDisplay(0, f.song));
 		expect(deluge::bridge::noteRowAddressOf(*row, *f.clip, *f.song).has_value()).to_be_true();
 		f.clip->lastProcessedPos = 10;
-		row->lastProcessedPosIfIndependent = 999; // stale: the row has been following its clip
+		deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).set_pos(999); // stale: the row has been following its clip
 		deluge::edits::noteRowSettingFor(*row, *f.clip, "sequenceDirection", Value::make_text("reverse"));
-		expect(row->lastProcessedPosIfIndependent).to_equal(f.clip->loopLength() - 10);
+		expect(deluge::ui::scenes::spec::row_playing::player_of(*f.clip, *row).pos()).to_equal(f.clip->loopLength() - 10);
 	});
 	it("refuses, outside the song too, a value the setting's row refuses", _ {
 		spec::SongFixture f = spec::make_midi_song();

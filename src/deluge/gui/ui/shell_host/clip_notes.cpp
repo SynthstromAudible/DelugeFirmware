@@ -21,6 +21,7 @@
 #include "model/song/song.h"
 #include "playback/playback_handler.h"
 #include "processing/engines/audio_engine.h"
+#include "processing/players/clip_player.h"
 #include "processing/recording/foreground_recording.h"
 #include "processing/sound/sound_instrument.h"
 #include "project/clip_address.h"
@@ -54,7 +55,7 @@ bool sequenced(Instrument& instrument, int32_t note) {
 		return false;
 	}
 	const NoteRow* row = active->getNoteRowForYNote(note);
-	return row != nullptr && row->sequenced;
+	return row != nullptr && deluge::players::row_sounding(*active, *row);
 }
 
 /// @brief A kit row's audition, as its audition pad's (its drum selection, recording and render), with the clip

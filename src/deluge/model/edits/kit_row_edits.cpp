@@ -413,7 +413,7 @@ std::expected<Inverse, Error> RemoveNoteRow::apply(Context& ctx) {
 	model::RecordOperation operation{ctx.song};
 	alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];
 	ModelStackWithNoteRow* row_stack = bridge::row_stack_at(memory, ctx.song, {.clip = clip_, .row = id_});
-	row.stopCurrentlyPlayingNote(row_stack);
+	clip->player().stop_row(*row_stack, row);
 	row.setDrum(nullptr, &kit, row_stack); // its params to the backup, under its drum and this clip
 	auto held = std::make_unique<NoteRow>(std::move(row));
 	// The held row takes its notes back, and the record comes out of the pool holding none: nothing is copied

@@ -12,8 +12,10 @@
 #include "model/clip/instrument_clip.h"
 #include "model/instrument/instrument.h"
 #include "model/model_stack.h"
+#include "model/note/note.h"
 #include "model/note/note_row.h"
 #include "model/note/row_publication.h"
+#include "model/project_bridge/row_stack.h"
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "model/topology/render_walk.h"
@@ -30,15 +32,15 @@
 #include "project/shared.h"
 #include "project/topology/ids.h"
 #include "storage/storage_manager.h"
-#include "support/card_access.h"
 #include "support/current_song.h"
 #include "support/instrument_clip_behaviour.h"
 #include "support/instrument_clip_rig.h"
-#include "support/midi_out_tap.h"
+#include "support/row_playing.h"
 #include "support/song_fixture.h"
 #include "ui/shell/profile.h"
 #include "ui/widgets/core/input.h"
 #include "util/render_model_writes.h"
+#include "util/structural_edit_probe.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -46,6 +48,7 @@
 #include <sstream>
 #include <string>
 #include <tuple>
+#include <vector>
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
@@ -55,71 +58,7 @@ namespace {
 namespace spec = deluge::ui::scenes::spec;
 using deluge::model::ClipRows;
 using deluge::model::played_rows;
-
-/// @return @p clip's row for @p y, made if it has none.
-NoteRow* row_of(spec::SongFixture& f, InstrumentClip& clip, int32_t y) {
-	alignas(ModelStackWithTimelineCounter) char memory[MODEL_STACK_MAX_SIZE];
-	ModelStackWithTimelineCounter* stack = setupModelStackWithTimelineCounter(memory, f.song, &clip);
-	return clip.getOrCreateNoteRowForYNote(y, stack)->getNoteRow();
-}
-
-/// Adds a note at @p pos to @p row, six ticks long, as a user's edit no step holds.
-void add_note(NoteRow& row, int32_t pos) {
-	const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
-	if (const auto at = row.write_notes().insert_sorted(pos)) {
-		row.write_notes()[static_cast<std::size_t>(*at)] = deluge::project::new_note(pos, 6, static_cast<uint8_t>(90));
-	}
-}
-
-/// The block a render window runs.
-constexpr size_t kWindowFrames = 128;
-
-/// @brief @p f's song playing on the internal clock from its start for the scope, stopped on exit.
-struct Playing {
-	spec::QuietAudio quiet;
-	explicit Playing(spec::SongFixture& f) {
-		deluge::test::make_current(f.song);
-		playbackHandler.playbackState = 0;
-		playbackHandler.recording = RecordingMode::OFF;
-		AudioEngine::audioSampleTimer = 10 * 44100;
-		playbackHandler.timeNextTimerTickBig = 0;
-		playbackHandler.timeLastTimerTickBig = 0;
-		playbackHandler.lastTimerTickActioned = 0;
-		playbackHandler.nextTimerTickScheduled = 0;
-		playbackHandler.setupPlaybackUsingInternalClock({.allow_count_in = false});
-		spec::midi_out::clear();
-	}
-	Playing(const Playing&) = delete;
-	Playing& operator=(const Playing&) = delete;
-	~Playing() { playbackHandler.endPlayback(); }
-};
-
-/// @brief Renders windows, each taking the waiting batch first as the render does, until the clock has actioned
-///        @p tick.
-void play_until(int64_t tick) {
-	for (int32_t i = 0; i < 1 << 20 && playbackHandler.getActualSwungTickCount() < tick; ++i) {
-		AudioEngine::audioSampleTimer += kWindowFrames;
-		deluge::memory::noteRenderBlock(true);
-		currentSong->live.rows.take(*currentSong);
-		size_t frames = kWindowFrames;
-		AudioEngine::tickSongFinalizeWindows(frames);
-		deluge::memory::noteRenderBlock(false);
-	}
-}
-
-/// @return How many note-ons the MIDI out sent since the last call, @p pitch's alone.
-int32_t note_ons_sent(int32_t pitch) {
-	std::istringstream bytes{spec::midi_out::take()};
-	int32_t count = 0;
-	std::string status;
-	std::string key;
-	while (bytes >> status) {
-		if (status.size() == 2 && status[0] == '9' && bytes >> key && std::stoi(key, nullptr, 16) == pitch) {
-			count++;
-		}
-	}
-	return count;
-}
+using namespace spec::row_playing;
 
 namespace ib = deluge::ui::test::ic_behaviour;
 namespace ic = deluge::ui::test::instrument_clip;
@@ -176,21 +115,21 @@ int32_t note_column(const NoteRow& row) {
 	return -1;
 }
 
-/// The end of a service pass: the changed rows handed over.
-bool end_pass(spec::SongFixture& f) {
-	return f.song->live.rows.publish(*f.song);
-}
-
-/// The start of a render window: the waiting batch taken.
-void start_window(spec::SongFixture& f) {
-	deluge::memory::noteRenderBlock(true);
-	f.song->live.rows.take(*f.song);
-	deluge::memory::noteRenderBlock(false);
-}
-
 /// @return How many notes the render plays for @p row.
-std::size_t played_notes_of(const NoteRow& row) {
-	const deluge::project::DocNoteRow* played = row.played_record();
+/// @return The record the table the render plays for @p clip holds for @p row, or nullptr.
+const deluge::project::DocNoteRow* played_record_of(const InstrumentClip& clip, const NoteRow& row) {
+	const ClipRows* rows = played_rows(clip);
+	const std::optional<deluge::project::NoteRowId> id = row.heard_row_id();
+	if (rows == nullptr || !id) {
+		return nullptr;
+	}
+	const auto found = std::ranges::find(rows->entries(), *id, &ClipRows::Entry::id);
+	return found != rows->entries().end() ? found->record.get() : nullptr;
+}
+
+/// @return How many notes the render plays for @p row of @p clip.
+std::size_t played_notes_of(const InstrumentClip& clip, const NoteRow& row) {
+	const deluge::project::DocNoteRow* played = played_record_of(clip, row);
 	return played != nullptr ? played->notes.size() : 0;
 }
 
@@ -214,11 +153,6 @@ InstrumentClip* clone_of(spec::SongFixture& f) {
 		return nullptr;
 	}
 	return static_cast<InstrumentClip*>(stack->getTimelineCounter());
-}
-
-/// Starts from a song whose rows are all published and taken.
-void settled(spec::SongFixture& f) {
-	f.song->live.rows.settle(*f.song);
 }
 
 /// The end of a service pass whose jobs changed the topology: its snapshot and table rebuilt, and handed over with
@@ -258,11 +192,11 @@ describe row_publication("an instrument clip's rows, published to the render one
 		NoteRow* row = row_of(f, *f.clip, 60);
 		settled(f);
 		add_note(*row, 12);
-		const std::size_t before = played_notes_of(*row);
+		const std::size_t before = played_notes_of(*f.clip, *row);
 		expect(end_pass(f)).to_equal(true);
-		const std::size_t staged = played_notes_of(*row);
+		const std::size_t staged = played_notes_of(*f.clip, *row);
 		start_window(f);
-		expect(std::tuple{before, staged, played_notes_of(*row)}).to_equal(std::tuple{std::size_t{0}, std::size_t{0}, std::size_t{1}});
+		expect(std::tuple{before, staged, played_notes_of(*f.clip, *row)}).to_equal(std::tuple{std::size_t{0}, std::size_t{0}, std::size_t{1}});
 	});
 
 	it("shares every row the pass left alone", _ {
@@ -274,12 +208,12 @@ describe row_publication("an instrument clip's rows, published to the render one
 		NoteRow* mid = f.clip->getNoteRowForYNote(62);
 		NoteRow* high = f.clip->getNoteRowForYNote(64);
 		settled(f);
-		const deluge::project::DocNoteRow* mid_before = mid->played_record();
-		const deluge::project::DocNoteRow* high_before = high->played_record();
+		const deluge::project::DocNoteRow* mid_before = played_record_of(*f.clip, *mid);
+		const deluge::project::DocNoteRow* high_before = played_record_of(*f.clip, *high);
 		add_note(*low, 12);
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{mid->played_record() == mid_before, high->played_record() == high_before, played_notes_of(*low)})
+		expect(std::tuple{played_record_of(*f.clip, *mid) == mid_before, played_record_of(*f.clip, *high) == high_before, played_notes_of(*f.clip, *low)})
 		    .to_equal(std::tuple{true, true, std::size_t{1}});
 	});
 
@@ -293,9 +227,9 @@ describe row_publication("an instrument clip's rows, published to the render one
 		add_note(*mine, 12);
 		add_note(*theirs, 24);
 		static_cast<void>(end_pass(f));
-		const std::tuple before{played_notes_of(*mine), played_notes_of(*theirs)};
+		const std::tuple before{played_notes_of(*f.clip, *mine), played_notes_of(other, *theirs)};
 		start_window(f);
-		expect(std::tuple{before, std::tuple{played_notes_of(*mine), played_notes_of(*theirs)}})
+		expect(std::tuple{before, std::tuple{played_notes_of(*f.clip, *mine), played_notes_of(other, *theirs)}})
 		    .to_equal(std::tuple{std::tuple{std::size_t{0}, std::size_t{0}}, std::tuple{std::size_t{1}, std::size_t{1}}});
 	});
 
@@ -312,10 +246,10 @@ describe row_publication("an instrument clip's rows, published to the render one
 		add_note(*theirs, 24);
 		const bool second = end_pass(f);
 		start_window(f);
-		const std::tuple first_take{played_notes_of(*mine), played_notes_of(*theirs)};
+		const std::tuple first_take{played_notes_of(*f.clip, *mine), played_notes_of(other, *theirs)};
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{second, f.song->live.rows.passes_held_back() - held, first_take, played_notes_of(*theirs)})
+		expect(std::tuple{second, f.song->live.rows.passes_held_back() - held, first_take, played_notes_of(other, *theirs)})
 		    .to_equal(std::tuple{false, uint32_t{1}, std::tuple{std::size_t{1}, std::size_t{0}}, std::size_t{1}});
 	});
 
@@ -332,10 +266,10 @@ describe row_publication("an instrument clip's rows, published to the render one
 		static_cast<void>(end_pass(f));
 		f.song->live.rows.gone(other);
 		start_window(f);
-		const std::size_t withdrawn = played_notes_of(*mine);
+		const std::size_t withdrawn = played_notes_of(*f.clip, *mine);
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{withdrawn, played_notes_of(*mine), played_rows(other) == theirs_before, played_notes_of(*theirs)})
+		expect(std::tuple{withdrawn, played_notes_of(*f.clip, *mine), played_rows(other) == theirs_before, played_notes_of(other, *theirs)})
 		    .to_equal(std::tuple{std::size_t{0}, std::size_t{1}, true, std::size_t{0}});
 	});
 
@@ -348,7 +282,7 @@ describe row_publication("an instrument clip's rows, published to the render one
 		add_note(*row, 24);
 		static_cast<void>(end_pass(f));
 		start_window(f);
-		expect(std::tuple{played_rows(other) != nullptr, played_notes_of(*row)}).to_equal(std::tuple{true, std::size_t{1}});
+		expect(std::tuple{played_rows(other) != nullptr, played_notes_of(other, *row)}).to_equal(std::tuple{true, std::size_t{1}});
 	});
 
 	it("counts a render read of a row's record, and reads the published row instead", _ {
@@ -768,6 +702,27 @@ describe row_publication("an instrument clip's rows, published to the render one
 		expect(deluge::model::batch_parts_declined() - declined).to_equal(0u);
 		expect(b.song->live.rows.check(*b.song)).to_equal(0);
 		deluge::test::make_current(nullptr);
+	});
+	it("quantizes a row whose notes wrap without holding the render", _ {
+		spec::SongFixture f = spec::make_midi_song();
+		f.clip->setLoopLength(192);
+		NoteRow* row = row_of(f, *f.clip, 60);
+		add_note(*row, 13);
+		add_note(*row, 190);
+		settled(f);
+		const uint32_t held = deluge::heldStructuralEdits(deluge::StructuralContainer::ORDERED_POS_VECTOR);
+		alignas(ModelStackWithNoteRow) char memory[MODEL_STACK_MAX_SIZE];
+		ModelStackWithNoteRow* stack = deluge::bridge::row_stack_of(memory, *f.song, *f.clip, *row);
+		{
+			const deluge::project::LaneWriteScope scope{deluge::project::LaneWrite::Unrecorded};
+			static_cast<void>(row->quantize(stack, 24, 10, 0));
+		}
+		std::vector<int32_t> positions;
+		for (const Note& note : row->notes()) {
+			positions.push_back(note.pos);
+		}
+		expect(deluge::heldStructuralEdits(deluge::StructuralContainer::ORDERED_POS_VECTOR) - held).to_equal(0u);
+		expect(positions).to_equal(std::vector<int32_t>{0, 24});
 	});
 });
 // clang-format on

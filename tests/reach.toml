@@ -481,6 +481,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/clip/instrument_clip.h" = "all"
 "src/deluge/model/clip/instrument_clip_minder.cpp" = "all"
 "src/deluge/model/clip/instrument_clip_minder.h" = "all"
+"src/deluge/model/clip/instrument_clip_storage.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/clip/keyboard_columns_file.cpp" = ["clip-clone-roundtrip", "clip-lifetime", "document-save-channel", "drum-rebuild", "edit-substrate", "edit-undo-redo", "engine-settings", "host-effect-settings", "instrument-codec-decode", "instrument-codec-encode", "instrument-state-roundtrip", "json-roundtrip", "main-keys", "model-decode-diff", "param-record-diff", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "scale-change", "serializer-check", "song-edit-roundtrip", "song-load-channel", "song-roundtrip", "song-save-channel", "song-settings", "startup-failsafe", "ui-scenes-spec", "upgrade-differential", "upgrade-layered"]
 "src/deluge/model/clip/keyboard_columns_file.h" = { except = ["corpus-guard"] }
 "src/deluge/model/clip/new_colour.cpp" = ["audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-undo-redo", "playhead-moves", "preset-load", "sample-claim", "sample-load-tree", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
@@ -1066,6 +1067,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/processing/live/audio_input_adapter.h" = { except = ["corpus-guard"] }
 "src/deluge/processing/metronome/metronome.cpp" = "all"
 "src/deluge/processing/metronome/metronome.h" = "all"
+"src/deluge/processing/players/active_clip_sets.cpp" = { except = ["corpus-guard"] }
+"src/deluge/processing/players/active_clip_sets.h" = "all"
 "src/deluge/processing/players/address_index.cpp" = { except = ["corpus-guard"] }
 "src/deluge/processing/players/address_index.h" = "all"
 "src/deluge/processing/players/binding.h" = "all"
@@ -1075,6 +1078,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/processing/players/lane_engine.h" = "all"
 "src/deluge/processing/players/param_reads.cpp" = { except = ["corpus-guard"] }
 "src/deluge/processing/players/param_reads.h" = "all"
+"src/deluge/processing/players/played_row.h" = "all"
 "src/deluge/processing/players/played_set.cpp" = { except = ["corpus-guard"] }
 "src/deluge/processing/players/played_set.h" = "all"
 "src/deluge/processing/players/player_block.cpp" = { except = ["corpus-guard"] }
@@ -1087,6 +1091,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/processing/players/published_source.h" = "all"
 "src/deluge/processing/players/reaction_counts.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clock-input", "corpus-guard", "document-save-channel", "document-version", "edit-substrate", "effect-owners", "embassy-layout-invariance", "favourites-channel", "idle-job-rates", "load-cancel", "load-policy", "load-policy-wavetable-churn", "main-keys", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-dump", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "preset-load", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "recorder-take", "recorder-write", "sample-collect-channel", "sample-load-tree", "save-roundtrip", "scale-change", "settings-channel", "song-load-channel", "song-preview-ab", "song-save-channel", "sound-lifetime", "staging-release", "startup-failsafe", "stem-export", "ui-menu-dump", "ui-timer-deadline", "upgrade-differential", "voice-pins", "xml-replay-diff"] }
 "src/deluge/processing/players/reaction_counts.h" = { except = ["corpus-guard"] }
+"src/deluge/processing/players/row_player.h" = "all"
+"src/deluge/processing/players/row_playing.cpp" = { except = ["corpus-guard"] }
 "src/deluge/processing/players/set_kind.h" = "all"
 "src/deluge/processing/players/sound_player.cpp" = { except = ["corpus-guard"] }
 "src/deluge/processing/players/sound_player.h" = "all"
@@ -3267,6 +3273,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/reset_all_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/reset_param_values_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/row_colour_drain_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/row_players_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/row_publication_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/row_stack_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/sample_items_spec.cpp" = ["ui-scenes-spec"]
@@ -3399,6 +3406,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/support/reset_witness.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/resident_sample.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/root_input.h" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/support/row_playing.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/sample_items_fixtures.h" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/support/scene_steps.h" = "all"
 "tests/integration/ui/scenes/support/session_behaviour.h" = ["ui-scenes-spec"]

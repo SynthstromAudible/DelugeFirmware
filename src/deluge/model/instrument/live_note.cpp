@@ -16,6 +16,7 @@
 #include "playback/mode/playback_mode.h"
 #include "playback/mode/session.h"
 #include "playback/playback_handler.h"
+#include "processing/players/clip_player.h"
 import std.compat;
 import deluge.base.contract;
 
@@ -79,7 +80,8 @@ bool melodic_on(ModelStackWithTimelineCounter& stack, MelodicInstrument& instrum
 	auto* clip = static_cast<InstrumentClip*>(stack.getTimelineCounterAllowNull());
 	ModelStackWithNoteRow* with_row =
 	    clip != nullptr ? clip->getNoteRowForYNote(note, &stack) : stack.addNoteRow(0, nullptr);
-	if (const NoteRow* row = with_row->getNoteRowAllowNull(); row != nullptr && row->sequenced) {
+	if (const NoteRow* row = with_row->getNoteRowAllowNull();
+	    row != nullptr && clip != nullptr && deluge::players::row_sounding(*clip, *row)) {
 		return false;
 	}
 
@@ -173,7 +175,7 @@ bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const N
 	if (early) {
 		drum.recordNoteOnEarly(on.velocity, clip != nullptr && clip->allowNoteTails(with_row));
 	}
-	if (row != nullptr && row->sequenced) {
+	if (row != nullptr && clip != nullptr && deluge::players::row_sounding(*clip, *row)) {
 		return false;
 	}
 	if (row != nullptr && record_now) {

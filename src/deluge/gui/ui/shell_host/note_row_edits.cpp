@@ -13,6 +13,7 @@
 #include "gui/ui/shell_host/error_code.h"
 #include "gui/ui/shell_host/note_row_edits.h"
 #include "gui/ui/shell_host/note_writes.h"
+#include "processing/players/clip_player.h"
 #include "ui/scenes/bind/ports/error_code.h"
 
 #include "base/notify/dirty_set.h"
@@ -225,7 +226,7 @@ void render_row(int32_t y) {
 ///        resumes it.
 void resume_row(::InstrumentClip& clip, ::NoteRow& row, ModelStackWithNoteRow* stack) {
 	if (playbackHandler.isEitherClockActive() && currentSong->isClipActive(&clip)) {
-		row.resumePlayback(stack, true);
+		clip.player().resume_row(*stack, row, true);
 	}
 }
 
@@ -298,7 +299,7 @@ std::optional<uint8_t> auditions_on(::InstrumentClip& clip, bool recording) {
 			// The drum now under the held pad is the one a choke spares
 			deluge::model::live_note::audition_hold(y, *row->drum);
 		}
-		else if (row == nullptr || !row->sequenced) {
+		else if (row == nullptr || !deluge::players::row_sounding(clip, *row)) {
 			if (recording) {
 				audition_voices().record(current_audition_clip(), y,
 				                         static_cast<uint8_t>(static_cast<Instrument*>(clip.output)->defaultVelocity),
