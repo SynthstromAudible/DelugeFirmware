@@ -334,6 +334,22 @@ TEST(SongRoundTripTests, DefaultsWriteNoTimeSignature) {
 	CHECK_EQUAL(std::string::npos, save(*world.song).find("timeSignature"));
 }
 
+// A complex sound's modulators load back with the detune they were saved with
+TEST(SongRoundTripTests, TheModulatorsDetunesLoadBack) {
+	Instruments world;
+	world.synth->synthMode = SynthMode::VIRTUAL_ANALOG;
+	world.synth->analogWarpDetunes = {-50, 7};
+
+	std::string text = save(*world.song);
+	Song* loaded = load(text);
+	const auto detunes = static_cast<SoundInstrument*>(clipFor(*loaded, OutputType::SYNTH)->output)->analogWarpDetunes;
+	loaded->~Song();
+	delugeDealloc(loaded);
+
+	CHECK_EQUAL(-50, detunes[0]);
+	CHECK_EQUAL(7, detunes[1]);
+}
+
 namespace {
 
 // The synth clip's automation selection after a save and load of @p world's song, with @p edit applied to the saved

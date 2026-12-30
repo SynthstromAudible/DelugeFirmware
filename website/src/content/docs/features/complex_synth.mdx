@@ -26,8 +26,9 @@ its wave. Each control does the same kind of thing on every wave:
 A wave only has the controls that make sense for it: a sine has no jumps, so no `TIMBRE`, and a square is flat between
 its jumps, so no `SHAPE`. Controls that aren't used for a particular wave are hidden.
 
-Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC`, `RINGMOD` or `PHASE DIST`, and four controls: `RATIO`,
-level, `SHAPE` and `TIMBRE`. What they do depends on the type (only the ones used by the current type are shown).
+Each modulator also has a `TYPE`, currently `OFF`, `FM`, `SYNC`, `RINGMOD` or `PHASE DIST`, and five controls: `RATIO`,
+`DETUNE`, level, `SHAPE` and `TIMBRE`. What they do depends on the type (only the ones used by the current type are
+shown).
 
 ### Where to find it
 
@@ -42,6 +43,7 @@ level, `SHAPE` and `TIMBRE`. What they do depends on the type (only the ones use
 | `OSCILLATOR 1 / 2 > SHAPE`       | the oscillator's shape (`FEEDBACK` before)     | 0 to 50                  | `OSC1 FEEDBACK`      |
 | `MODULATOR 1 / 2 > TYPE`         | `OFF`, `FM`, `SYNC`, `RINGMOD` or `PHASE DIST` |                          |                      |
 | `MODULATOR 1 / 2 > RATIO`        | the modulator's ratio (`TRANSPOSE` before)     | 0.01 to 32.00            | `FM MOD1 PITCH`      |
+| `MODULATOR 1 / 2 > DETUNE`       | how far the modulator is off its ratio         | -50 to +50 cents         | `FM MOD1 PITCH` x2   |
 | `MODULATOR 1 / 2 > SHAPE`        | the modulator's shape (`FEEDBACK` before)      | 0 to 50                  | `FM MOD1 FEEDBACK`   |
 | `MODULATOR 1 / 2 > TIMBRE`       | the modulator's timbre (`PHASE DIST` only)     | -25 to +25               | `MOD1 PULSE WIDTH`   |
 | `OSC MIXER > MOD1 / MOD2 COLOUR` | the modulator's level (`FM MOD LEVEL` before)  | 0 to 50                  | `FM MOD1 LEVEL`      |
@@ -56,6 +58,9 @@ level, `SHAPE` and `TIMBRE`. What they do depends on the type (only the ones use
 - `RETRIGGER PHASE` works for the oscillators and the modulators as in the FM mode. With whole-number ratios it
   decides where the modulator's cycle lines up with the oscillators which changes the sound of `FM` and `RINGMOD`.
   For `PHASE DIST` the modulator's moves the bends along the oscillator's cycle.
+- `DETUNE` moves a modulator off its ratio by up to 50 cents either way. Press the `RATIO` shortcut pad again to get to
+  it. `FM`, `RINGMOD` and `PHASE DIST` then drift slowly against their oscillator, which keeps a held note moving. The
+  drift is faster on higher notes. With `SYNC` it only changes the tone slightly.
 - `OSCILLATOR SYNC` isn't used in this mode. Use a modulator set to `SYNC` instead.
 
 ### Filter

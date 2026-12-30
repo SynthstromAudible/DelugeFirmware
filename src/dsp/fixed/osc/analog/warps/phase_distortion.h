@@ -48,7 +48,7 @@ namespace deluge::dsp::fixed::analog {
 /// - Ratio is r, the bends a cycle. They're the warper's own phase, at that ratio of its oscillator's pitch, so between
 ///   whole numbers they drift through the cycle rather than jump, and sweeping it doesn't click. The voice starts it in
 ///   step with the oscillator (bendsInStep()), so at whole numbers the bends are always in the same place, unless the
-///   modulator's retrigger phase is off or the ratio moves during the note.
+///   modulator's detuned, its retrigger phase is off or the ratio moves during the note.
 /// - Colour is the amount: a, and it scales the lean too. At 0 the oscillator's left as it is.
 /// - Shape is how sharp the bends are: g from 1, the whole cycle one long bend, to 8.
 /// - Timbre is the symmetry: the lean's size and which way. 0 is none. It changes the balance of the harmonics: at even

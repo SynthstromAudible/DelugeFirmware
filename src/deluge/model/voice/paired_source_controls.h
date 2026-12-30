@@ -210,6 +210,15 @@ constexpr uint32_t bendsInStep(uint32_t oscillatorPhase, int32_t ratioHundredths
 	return static_cast<uint32_t>((oscillatorPhase * bends) >> 24) + position;
 }
 
+/// The most a modulator is detuned from its ratio (Sound::analogWarpDetunes), in cents either way
+inline constexpr int32_t kMaxWarpDetune = 50;
+
+/// What a modulator's ratio is multiplied by to detune it by @p cents: 2^(cents / 1200), to within 0.01 cents
+constexpr float warpDetuneFactor(int32_t cents) {
+	const float x = static_cast<float>(cents) * (0.693147f / 1200.f);
+	return 1.f + x + (0.5f * x * x);
+}
+
 /// Whether an oscillator of type @p type in a sound of mode @p mode takes its colour (its wave index param) one way
 /// only, as the virtual analog sine does: 0 to 50 in its menu over the param's upper half, from 0 (the param's default:
 /// the plain sine) to its top, and the plain sine for anything below 0. Every other colour is bipolar over the param's

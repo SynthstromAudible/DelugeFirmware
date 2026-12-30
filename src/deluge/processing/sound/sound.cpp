@@ -678,6 +678,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 				analogWarpRatios[0] = reader.readTagOrAttributeValueInt();
 				reader.exitTag("ratio");
 			}
+			else if (!strcmp(tagName, "detune")) {
+				analogWarpDetunes[0] = std::clamp(reader.readTagOrAttributeValueInt(), -kMaxWarpDetune, kMaxWarpDetune);
+				reader.exitTag("detune");
+			}
 			else {
 				reader.exitTag(tagName);
 			}
@@ -713,6 +717,10 @@ Error Sound::readTagFromFileOrError(Deserializer& reader, char const* tagName, P
 			else if (!strcmp(tagName, "ratio")) {
 				analogWarpRatios[1] = reader.readTagOrAttributeValueInt();
 				reader.exitTag("ratio");
+			}
+			else if (!strcmp(tagName, "detune")) {
+				analogWarpDetunes[1] = std::clamp(reader.readTagOrAttributeValueInt(), -kMaxWarpDetune, kMaxWarpDetune);
+				reader.exitTag("detune");
 			}
 			else if (!strcmp(tagName, "toModulator1")) {
 				modulator1ToModulator0 = reader.readTagOrAttributeValueInt();
@@ -3896,6 +3904,7 @@ void Sound::setSynthMode(SynthMode value, Song* song) {
 			}
 			analogWarpTypes.fill(AnalogWarpType::FM);
 			analogWarpRatios.fill(100); // 1.00
+			analogWarpDetunes.fill(0);
 			lpfMode = FilterMode::LPG;
 			hpfMode = FilterMode::SVF_BAND;
 			break;
@@ -5328,6 +5337,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[0]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[0], modulatorTranspose[0], modulatorCents[0]));
+			writer.writeAttribute("detune", analogWarpDetunes[0]);
 		}
 		writer.closeTag();
 
@@ -5340,6 +5350,7 @@ void Sound::writeToFile(Serializer& writer, bool savingSong, ParamManager* param
 			writer.writeAttribute("warp", warpTypeToString(analogWarpTypes[1]));
 			writer.writeAttribute("ratio",
 			                      warpRatioHundredths(analogWarpRatios[1], modulatorTranspose[1], modulatorCents[1]));
+			writer.writeAttribute("detune", analogWarpDetunes[1]);
 		}
 		if (synth_mode::usesPhysicalModels(synthMode)) {
 			writer.writeAttribute("routing", physicalRoutingToString(physicalRouting));

@@ -41,8 +41,9 @@
 /// - Warper m does what Mod m's type says (Sound::analogWarpTypes): off, FM, ring mod or phase distortion (while its
 ///   level is up), or sync. Warper 1 warps osc 1 and warper 2 osc 2, always: the FM mode's "Mod2 dest" isn't offered
 ///   in this mode.
-/// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios). Sync swaps the two: the oscillator's
-///   pitch is the one heard, and the warper's ratio sets the pitch the oscillator itself runs at (analog::SyncWarp).
+/// - A warper's pitch is a ratio of its oscillator's (Sound::analogWarpRatios), detuned by Sound::analogWarpDetunes.
+///   Sync swaps the two: the oscillator's pitch is the one heard, and the warper's ratio sets the pitch the oscillator
+///   itself runs at (analog::SyncWarp).
 /// - Under FM a warper's level gives a fraction of the phase swing of that FM mode modulator's; under ring it's the
 ///   depth, and under phase distortion the amount, by the same square law, full at the top of its menu
 ///   (paired_source_setup::warperLevelScale()).
@@ -143,7 +144,8 @@ PairedSourceBlock virtualAnalogBlock(const Sound& sound) {
 		const int32_t hundredths =
 		    warpRatioHundredths(sound.analogWarpRatios[m], sound.modulatorTranspose[m], sound.modulatorCents[m]);
 		// With the 2^-24 its pitch's patching (a factor, 2^24 for none) is scaled by
-		block.warperScales[m] = static_cast<float>(hundredths) * 0.01f * 0x1p-24f;
+		block.warperScales[m] =
+		    static_cast<float>(hundredths) * 0.01f * 0x1p-24f * warpDetuneFactor(sound.analogWarpDetunes[m]);
 	}
 	return block;
 }
