@@ -58,7 +58,7 @@ std::optional<int32_t> lpf_of(Song& song, Clip& clip, Drum& drum) {
 /// The word @p drum's arp gate plays in @p clip, or nullopt where its row has no arp set.
 std::optional<int32_t> arp_gate_of(Clip& clip, Drum& drum) {
 	NoteRow* row = static_cast<InstrumentClip&>(clip).getNoteRowForDrum(&drum);
-	const ArpParamSet* arp = row != nullptr ? row->paramManager.getArpParamSet() : nullptr;
+	const ArpParamSet* arp = row != nullptr ? row->params().getArpParamSet() : nullptr;
 	return arp != nullptr ? std::optional{arp->word(deluge::note_devices::arp::params::kGate)} : std::nullopt;
 }
 

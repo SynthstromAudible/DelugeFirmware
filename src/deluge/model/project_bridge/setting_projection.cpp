@@ -381,7 +381,7 @@ Error applyNoteRowSetting(::NoteRow& row, ::InstrumentClip& clip, ::Song& song, 
                           const Value& value, const Value* previous) {
 	if (path == "bendRange") {
 		const std::optional<int32_t> v = integer_of(value);
-		ExpressionParamSet* expression = row.paramManager.getOrCreateExpressionParamSet(true);
+		ExpressionParamSet* expression = row.params().getOrCreateExpressionParamSet(true);
 		if (!v || expression == nullptr) {
 			return Error::UNSPECIFIED;
 		}
@@ -564,7 +564,7 @@ void setHostWord(const ArpOwner& owner, ::Song& song, plugin::ParamId id, int32_
 			continue;
 		}
 		if (::NoteRow* row = static_cast<::InstrumentClip*>(clip)->getNoteRowForDrum(owner.drum)) {
-			if (ArpParamSet* set = row->paramManager.getArpParamSet()) {
+			if (ArpParamSet* set = row->params().getArpParamSet()) {
 				set->set_word(id, word);
 			}
 		}
@@ -701,7 +701,7 @@ const ::ExpressionParamSet* expressionSetAt(::Song& song, const project::Setting
 	}
 	if (address.group == SettingGroupId::NOTE_ROW) {
 		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
-		return row != nullptr ? row->paramManager.getExpressionParamSet() : nullptr;
+		return row != nullptr ? row->params().getExpressionParamSet() : nullptr;
 	}
 	if (address.group == SettingGroupId::TRACK) {
 		::Output* output = findOutput(song, std::get<project::TrackAddress>(address.owner).output_id);
@@ -1196,7 +1196,7 @@ std::optional<Value> engineSettingValue(::Song& song, const project::SettingAddr
 	if (address.group == SettingGroupId::NOTE_ROW) {
 		::NoteRow* row = row_at(song, std::get<project::NoteRowAddress>(address.owner));
 		if (row != nullptr && path == "bendRange") {
-			const ExpressionParamSet* expression = row->paramManager.getExpressionParamSet();
+			const ExpressionParamSet* expression = row->params().getExpressionParamSet();
 			return Value::make_integer(expression != nullptr ? expression->bendRange(BEND_RANGE_FINGER_LEVEL) : 48);
 		}
 		return row != nullptr && path == "sequenceDirection" ? std::optional<Value>{Value::make_text(std::string{

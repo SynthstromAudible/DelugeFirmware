@@ -148,7 +148,7 @@ NoteRow::NoteRow(NoteRow const& other)
 	played_ = other.played(); // plays what its source played until its own clip's batch is taken
 	// firstOldDrumName defaults to nullptr (OldDrumNameHead default ctor) — clones own no drum-name list.
 	// Deep-clone the automation/param collections through the clone()-dispatched path.
-	Error error = paramManager.cloneParamCollectionsFrom(&other.paramManager, true, true);
+	Error error = params_.cloneParamCollectionsFrom(&other.params(), true, true);
 	if (error != Error::NONE) {
 		throw deluge::exception::BAD_ALLOC;
 	}
@@ -240,7 +240,7 @@ NoteRow::~NoteRow() {
 }
 
 void NoteRow::deleteParamManager(bool shouldUpdatePointer) {
-	paramManager.destructAndForgetParamCollections();
+	params_.destructAndForgetParamCollections();
 }
 
 void NoteRow::deleteOldDrumNames(bool shouldUpdatePointer) {
@@ -281,7 +281,7 @@ Error NoteRow::flattenReverse(ModelStackWithNoteRow* modelStack) {
 	if (flatteningReversingNow) {
 		// Reverse the automation (nodes were copied reverse-agnostically by the copy ctor).
 		try {
-			paramManager.flattenReverseAutomation(effectiveLength);
+			params_.flattenReverseAutomation(effectiveLength);
 		} catch (deluge::exception&) {
 			return Error::INSUFFICIENT_RAM;
 		}
@@ -1727,10 +1727,10 @@ void NoteRow::setLength(ModelStackWithNoteRow* modelStack, int32_t newLength,
 // Action may be NULL
 void NoteRow::trimToLength(uint32_t newLength, ModelStackWithNoteRow* modelStack) {
 
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
+	if (params_.containsAnyParamCollectionsIncludingExpression()) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-		paramManager.trimToLength(newLength, modelStackWithThreeMainThings);
+		params_.trimToLength(newLength, modelStackWithThreeMainThings);
 	}
 
 	trimNoteDataToNewClipLength(newLength);
@@ -1771,7 +1771,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 	if (repeatLanes) {
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 		    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-		paramManager.generateRepeats(modelStackWithThreeMainThings, oldLoopLength, newLoopLength, pingponging);
+		params_.generateRepeats(modelStackWithThreeMainThings, oldLoopLength, newLoopLength, pingponging);
 	}
 
 	InstrumentClip* clip = (InstrumentClip*)modelStack->getTimelineCounter();
@@ -1797,7 +1797,7 @@ bool NoteRow::generateRepeats(ModelStackWithNoteRow* modelStack, uint32_t oldLoo
 
 		if (drum && drum->type == DrumType::SOUND) {
 			sound = (SoundDrum*)drum;
-			paramManagerNow = &paramManager;
+			paramManagerNow = &params_;
 		}
 
 		else if (clip->output->type == OutputType::SYNTH) {
@@ -2146,9 +2146,9 @@ uint32_t NoteRow::getNumNotes() {
 Error NoteRow::readSoundParams(Deserializer& reader, InstrumentClip* parentClip, Song* song,
                                int32_t readAutomationUpToPos) {
 
-	paramManager.setupWithPatching();
-	Sound::initParams(&paramManager);
-	Sound::readParamsFromFile(reader, &paramManager, readAutomationUpToPos);
+	params_.setupWithPatching();
+	Sound::initParams(&params_);
+	Sound::readParamsFromFile(reader, &params_, readAutomationUpToPos);
 	return Error::NONE;
 }
 
@@ -2215,8 +2215,8 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::serialization::V
 	}
 	if (const Value* n = node.find("expressionData")) {
 		treeReader.readChildObject(*n, [&] {
-			paramManager.ensureExpressionParamSetExists();
-			ParamCollectionSummary* summary = paramManager.getExpressionParamSetSummary();
+			params_.ensureExpressionParamSetExists();
+			ParamCollectionSummary* summary = params_.getExpressionParamSetSummary();
 			ExpressionParamSet* expressionParams = (ExpressionParamSet*)summary->paramCollection;
 			if (expressionParams) {
 				expressionParams->readFromFile(reader, summary, readAutomationUpToPos);
@@ -2254,7 +2254,7 @@ Error NoteRow::readFromTree(Deserializer& reader, const deluge::serialization::V
 	y_ = std::max(y_, (int16_t)*minY);
 	*minY = y_ + 1;
 	if (newBendRange != -1) {
-		ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet();
+		ExpressionParamSet* expressionParams = params_.getOrCreateExpressionParamSet();
 		if (expressionParams) {
 			expressionParams->setBendRange(BEND_RANGE_FINGER_LEVEL, newBendRange);
 		}
@@ -2343,7 +2343,7 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 		writeNoteAnchors(writer);
 	}
 
-	ExpressionParamSet* expressionParams = paramManager.getExpressionParamSet();
+	ExpressionParamSet* expressionParams = params_.getExpressionParamSet();
 	if (expressionParams && forKit) {
 		writer.writeAttribute("bendRange", docNoteRow_ != nullptr && docNoteRow_->bend_range
 		                                       ? *docNoteRow_->bend_range
@@ -2357,14 +2357,14 @@ void NoteRow::writeToFile(Serializer& writer, std::optional<uint32_t> drum_id, I
 			writer.writeAttribute("drumId", static_cast<int32_t>(*drum_id));
 		}
 
-		if (paramManager.containsAnyMainParamCollections()) {
+		if (params_.containsAnyMainParamCollections()) {
 			writer.writeOpeningTagEnd();
 			closedOurTagYet = true;
 
 			writer.writeOpeningTagBeginning("soundParams");
 			const SynthMode mode =
 			    drum->type == DrumType::SOUND ? static_cast<SoundDrum*>(drum)->getSynthMode() : SynthMode::Subtractive;
-			Sound::writeParamsToFile(writer, &paramManager, true, mode);
+			Sound::writeParamsToFile(writer, &params_, true, mode);
 			writer.writeClosingTag("soundParams", true);
 		}
 	}
@@ -2432,24 +2432,24 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		~AnnounceOnExit() { ParamCollection::noteSetChanged(); }
 	} announce;
 
-	if (backupOldParamManager && paramManager.containsAnyMainParamCollections()) {
+	if (backupOldParamManager && params_.containsAnyMainParamCollections()) {
 		// Its lanes stay in the model under (old drum, clip); its expression params stay here with this NoteRow
 		deluge::bridge::park_params(*modelStack->song, drum, *static_cast<Clip*>(modelStack->getTimelineCounter()),
-		                            paramManager);
+		                            params_);
 	}
 	else {
 		// Nothing else will own the main collections (or a MIDI or gate row's arp set, which is not backed up) - free
 		// them rather than leaking them
-		paramManager.destructAndForgetMainParamCollections();
+		params_.destructAndForgetMainParamCollections();
 	}
-	paramManager.forgetParamCollections();
+	params_.forgetParamCollections();
 
 	drum = (SoundDrum*)newDrum; // Better set this temporarily for this call. See comment above for why we can't
 	                            // set it permanently yet
 
 	if (newParamManager) {
-		paramManager.receive(*newParamManager); // made for this row
-		if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
+		params_.receive(*newParamManager); // made for this row
+		if (params_.containsAnyParamCollectionsIncludingExpression()) {
 			trimParamManager(modelStack);
 		}
 	}
@@ -2464,46 +2464,46 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 
 		SoundDrum* soundDrum = (SoundDrum*)newDrum;
 
-		if (!paramManager.containsAnyMainParamCollections()) {
+		if (!params_.containsAnyMainParamCollections()) {
 			if (favourClipForCloningParamManager) {
 				NoteRow* noteRow = favourClipForCloningParamManager->row_playing(soundDrum);
 				if (noteRow) {
-					paramManager.cloneParamCollectionsFrom(&noteRow->paramManager, false, true);
+					params_.cloneParamCollectionsFrom(&noteRow->params(), false, true);
 					// That might not work if there was insufficient RAM, but we'll still try the other options
 					// below
 				}
 			}
 
-			if (!paramManager.containsAnyMainParamCollections()) {
+			if (!params_.containsAnyMainParamCollections()) {
 
 				drum = soundDrum; // Better set this temporarily for this call. See comment above for why we
 				                  // can't set it permanently yet
 				bool success = deluge::bridge::take_parked(
-				    *modelStack->song, soundDrum, *static_cast<Clip*>(modelStack->getTimelineCounter()), paramManager);
+				    *modelStack->song, soundDrum, *static_cast<Clip*>(modelStack->getTimelineCounter()), params_);
 				if (success) {
 					trimParamManager(modelStack);
 				}
 				drum = nullptr;
 
 				// If there still isn't one, grab from another NoteRow
-				if (!paramManager.containsAnyMainParamCollections()) {
+				if (!params_.containsAnyMainParamCollections()) {
 
 					ParamManagerForTimeline* paramManagerForDrum =
 					    modelStack->song->findParamManagerForDrum(kit, soundDrum);
 
 					if (paramManagerForDrum) {
-						paramManager.cloneParamCollectionsFrom(paramManagerForDrum, false, true);
+						params_.cloneParamCollectionsFrom(paramManagerForDrum, false, true);
 
 						// If there also was no RAM...
-						deluge::contract::check(paramManager.containsAnyMainParamCollections(), "E101"_f);
+						deluge::contract::check(params_.containsAnyMainParamCollections(), "E101"_f);
 					}
 
 					// If there is no NoteRow for this Drum... Oh dear. Make a blank ParamManager and pray?
 					else {
-						Error error = paramManager.setupWithPatching();
+						Error error = params_.setupWithPatching();
 						// If there also was no RAM, we're really in trouble.
 						deluge::contract::check(error == Error::NONE, "E010"_f);
-						Sound::initParams(&paramManager);
+						Sound::initParams(&params_);
 
 						// This is at least not ideal, so we'd better tell the user
 						deluge::base::notify::notice("E073");
@@ -2513,12 +2513,12 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		}
 
 		ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-		    modelStack->addOtherTwoThings(soundDrum, &paramManager);
+		    modelStack->addOtherTwoThings(soundDrum, &params_);
 		drum = soundDrum;
 		soundDrum->ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(modelStackWithThreeMainThings);
 		drum = nullptr; // Yup this ugliness again, sorry!
 
-		ParamCollectionSummary* patchCablesSummary = paramManager.getPatchCableSetSummary();
+		ParamCollectionSummary* patchCablesSummary = params_.getPatchCableSetSummary();
 		PatchCableSet* patchCableSet = (PatchCableSet*)patchCablesSummary->paramCollection;
 
 		patchCableSet->grabVelocityToLevelFromMIDIInput(
@@ -2534,28 +2534,28 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 		// The SoundDrum's param manager is fully sourced here (steal / clone / restore / fresh): borrow-point its
 		// unpatched + patched sets at DOM stores. Idempotent, so a manager restored
 		// from the model (already bound to its lanes) is left untouched.
-		paramManager.bindMainParamSetDomStores();
+		params_.bindMainParamSetDomStores();
 
 		Clip* clip = (Clip*)modelStack->getTimelineCounter();
 
-		if (playbackHandler.isEitherClockActive() && paramManager.mightContainAutomation()
+		if (playbackHandler.isEitherClockActive() && params_.mightContainAutomation()
 		    && modelStack->song->isClipActive(clip)) {
 			deluge::playback::MoveSection section{"NoteRow::setDrum"};
-			paramManager.setPlayPos(clip->getLivePos(), modelStackWithThreeMainThings,
-			                        modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			params_.setPlayPos(clip->getLivePos(), modelStackWithThreeMainThings,
+			                   modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 
 		if (clip->isActiveOnOutput()) {
-			soundDrum->performInitialPatching(soundDrum->matrixBlock(paramManager, Sound::PresetGather::ALL));
+			soundDrum->performInitialPatching(soundDrum->matrixBlock(params_, Sound::PresetGather::ALL));
 		}
 	}
 	// A MIDI or gate drum's row holds its own arp's set, as a sound drum's row holds its sound's, starting at its
 	// drum's values.
-	else if (newDrum != nullptr && paramManager.getArpParamSet() == nullptr) {
+	else if (newDrum != nullptr && params_.getArpParamSet() == nullptr) {
 		// If there was no RAM, we're really in trouble.
-		deluge::contract::check(paramManager.setupArpOnly(deluge::note_devices::arp::params::Owner::Row) == Error::NONE,
+		deluge::contract::check(params_.setupArpOnly(deluge::note_devices::arp::params::Owner::Row) == Error::NONE,
 		                        "E010"_f);
-		paramManager.getArpParamSet()->set_words(newDrum->arpSettings.host_values);
+		params_.getArpParamSet()->set_words(newDrum->arpSettings.host_values);
 	}
 
 	drum = newDrum;
@@ -2581,7 +2581,7 @@ void NoteRow::setDrum(Drum* newDrum, Kit* kit, ModelStackWithNoteRow* modelStack
 			}
 
 			if (newBendRange) {
-				ExpressionParamSet* expressionParams = paramManager.getOrCreateExpressionParamSet(true);
+				ExpressionParamSet* expressionParams = params_.getOrCreateExpressionParamSet(true);
 				if (expressionParams) {
 					if (!expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
 						// The row's setting: its record, projected onto the set
@@ -2710,8 +2710,8 @@ void NoteRow::clear(ModelStackWithNoteRow* modelStack, bool clearAutomation, boo
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 
-	if (paramManager.containsAnyParamCollectionsIncludingExpression()) {
-		ParamCollectionSummary* summary = paramManager.summaries;
+	if (params_.containsAnyParamCollectionsIncludingExpression()) {
+		ParamCollectionSummary* summary = params_.summaries;
 
 		int32_t i = 0;
 
@@ -2721,7 +2721,7 @@ void NoteRow::clear(ModelStackWithNoteRow* modelStack, bool clearAutomation, boo
 			    modelStackWithThreeMainThings->addParamCollection(summary->paramCollection, summary);
 
 			// Special case for MPE only - not even "mono" / Clip-level expression.
-			if (i == paramManager.getExpressionParamSetOffset()) {
+			if (i == params_.getExpressionParamSetOffset()) {
 				if (clearSequenceAndMPE) {
 					((ExpressionParamSet*)summary->paramCollection)->deleteAllAutomation(modelStackWithParamCollection);
 				}
@@ -2859,7 +2859,7 @@ Error NoteRow::appendNoteRow(ModelStackWithNoteRow* thisModelStack, ModelStackWi
 
 		if (drum && drum->type == DrumType::SOUND) {
 			sound = (SoundDrum*)drum;
-			paramManagerNow = &paramManager;
+			paramManagerNow = &params_;
 		}
 
 		else {
@@ -3016,7 +3016,7 @@ void NoteRow::trimParamManager(ModelStackWithNoteRow* modelStack) {
 	ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 	    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
 	int32_t effectiveLength = modelStackWithThreeMainThings->getLoopLength();
-	paramManager.trimToLength(effectiveLength, modelStackWithThreeMainThings, false);
+	params_.trimToLength(effectiveLength, modelStackWithThreeMainThings, false);
 }
 
 bool NoteRow::hasIndependentPlayPos() {
@@ -3025,7 +3025,7 @@ bool NoteRow::hasIndependentPlayPos() {
 
 void NoteRow::getMPEValues(ModelStackWithNoteRow* modelStack, int16_t* mpeValues) {
 
-	ExpressionParamSet* mpeParams = paramManager.getExpressionParamSet();
+	ExpressionParamSet* mpeParams = params_.getExpressionParamSet();
 	if (!mpeParams) {
 		for (int32_t m = 0; m < kNumExpressionDimensions; m++) {
 			mpeValues[m] = 0;
@@ -3044,7 +3044,7 @@ void NoteRow::getMPEValues(ModelStackWithNoteRow* modelStack, int16_t* mpeValues
 void NoteRow::clearMPEUpUntilNextNote(ModelStackWithNoteRow* modelStack, int32_t pos, int32_t wrapEditLevel,
                                       bool shouldJustDeleteNodes) {
 
-	ParamCollectionSummary* mpeParamsSummary = paramManager.getExpressionParamSetSummary();
+	ParamCollectionSummary* mpeParamsSummary = params_.getExpressionParamSetSummary();
 	ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
 	if (!mpeParams) {
 		return;
@@ -3100,8 +3100,8 @@ bool NoteRow::recordPolyphonicExpressionEvent(ModelStackWithNoteRow* modelStack,
 		return false;
 	}
 
-	paramManager.ensureExpressionParamSetExists(forDrum);
-	ParamCollectionSummary* mpeParamsSummary = paramManager.getExpressionParamSetSummary();
+	params_.ensureExpressionParamSetExists(forDrum);
+	ParamCollectionSummary* mpeParamsSummary = params_.getExpressionParamSetSummary();
 	ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
 	if (!mpeParams) {
 		return false;

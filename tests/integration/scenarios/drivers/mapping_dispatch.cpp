@@ -1576,8 +1576,7 @@ std::string drumKnobLeg(Stage& s) {
 	    s,
 	    deluge::project::OwnerParamTarget{{ControlsAddress::Kind::DRUM, *s.kit.drum_at(0)->id()},
 		                                  knobParam(params::LOCAL_LPF_FREQ)},
-	    30,
-	    [&] { return deluge::players::shownValue(*row->paramManager.getPatchedParamSet(), params::LOCAL_LPF_FREQ); });
+	    30, [&] { return deluge::players::shownValue(*row->params().getPatchedParamSet(), params::LOCAL_LPF_FREQ); });
 }
 
 /// A CC learned to a kit's own knob (an output owner of global params) moves the kit clip's param.

@@ -608,7 +608,7 @@ describe automation_differential("scenes/automation the automation view against 
 		const auto expression_set = [] {
 			::Drum* const drum = static_cast<Kit*>(getCurrentClip()->output)->selected_drum();
 			::NoteRow* const row = drum != nullptr ? getCurrentInstrumentClip()->getNoteRowForDrum(drum) : nullptr;
-			return row != nullptr ? static_cast<const void*>(row->paramManager.getExpressionParamSet()) : nullptr;
+			return row != nullptr ? static_cast<const void*>(row->params().getExpressionParamSet()) : nullptr;
 		};
 		expect(expression_set()).to_be_null("the row starts with no expression lanes");
 		run.feed(Steps{}.pad(15, 0));

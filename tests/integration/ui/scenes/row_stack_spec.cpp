@@ -158,7 +158,7 @@ describe drum_stack("the row bridge's drum stacks", ${
 			const DrumStack got = drum_stack_of(f, f.clip, *drum->lane());
 			expect(got.built).to_be_true();
 			expect(got.row).to_equal(row);
-			expect(got.params).to_equal(static_cast<ParamManager*>(&row->paramManager));
+			expect(got.params).to_equal(static_cast<ParamManager*>(&row->params()));
 		}
 	});
 

@@ -103,7 +103,7 @@ void forEachRowSet(InstrumentClip& clip, Visit visit) {
 		if (!memory::onRenderTier()) {
 			for (NoteRow& row : clip.noteRows) {
 				const std::optional<project::NoteRowId> id = row.heard_row_id();
-				ParamCollection* set = row.paramManager.getExpressionParamSet();
+				ParamCollection* set = row.params().getExpressionParamSet();
 				if (id && set != nullptr) {
 					visit(nullptr, id, *set, kRowExpression);
 				}
@@ -121,12 +121,12 @@ void forEachRowSet(InstrumentClip& clip, Visit visit) {
 	const bool kit = clip.output != nullptr && clip.output->type == OutputType::KIT;
 	for (NoteRow& row : clip.noteRows) {
 		if (rowExpressionPlayed(clip, row)) {
-			if (ParamCollection* set = row.paramManager.getExpressionParamSet()) {
+			if (ParamCollection* set = row.params().getExpressionParamSet()) {
 				visit(&row, row.heard_row_id(), *set, kRowExpression);
 			}
 		}
 		if (kit && row.drum != nullptr && (row.drum->type == DrumType::MIDI || row.drum->type == DrumType::GATE)) {
-			if (ParamCollection* set = row.paramManager.getArpParamSet()) {
+			if (ParamCollection* set = row.params().getArpParamSet()) {
 				visit(&row, row.heard_row_id(), *set, kRowArp);
 			}
 		}
@@ -440,9 +440,8 @@ void ActiveClipSets::repoint() {
 		}
 		for (NoteRow& row : clip_->noteRows) {
 			ParamCollection* set = block.set().source().collection();
-			if (row.paramManager.getExpressionParamSet() == set
-			    || (row.drum != nullptr && row.drum->type != DrumType::SOUND
-			        && row.paramManager.getArpParamSet() == set)) {
+			if (row.params().getExpressionParamSet() == set
+			    || (row.drum != nullptr && row.drum->type != DrumType::SOUND && row.params().getArpParamSet() == set)) {
 				block.point(&row);
 				break;
 			}
@@ -653,7 +652,7 @@ void ActiveClipSets::for_each_of(const NoteRow* row, Fn fn) {
 	repoint(); // the row each row block is in now, if rows moved since
 	// How many of the row's sets this player plays (its expression set, a MIDI or gate drum row's arp set): the scan
 	// stops once it has them, and a row with none costs nothing
-	auto& params = const_cast<NoteRow*>(row)->paramManager;
+	auto& params = const_cast<NoteRow*>(row)->params();
 	int32_t wanted = 0;
 	for (const ParamCollection* set : {static_cast<const ParamCollection*>(params.getExpressionParamSet()),
 	                                   static_cast<const ParamCollection*>(params.getArpParamSet())}) {

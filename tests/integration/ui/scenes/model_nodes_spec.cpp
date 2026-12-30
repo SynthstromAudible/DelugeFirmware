@@ -209,7 +209,7 @@ describe model_nodes("the model groups' menus edit their records by descriptor",
 			expect(row->docNoteRow_.get()).not_().to_be_null();
 		}
 		row->docNoteRow_->bend_range.reset();
-		ExpressionParamSet* expression = row->paramManager.getOrCreateExpressionParamSet(true);
+		ExpressionParamSet* expression = row->params().getOrCreateExpressionParamSet(true);
 		expect(expression).not_().to_be_null();
 		expression->setBendRange(BEND_RANGE_FINGER_LEVEL, 17);
 		expect(menu::bindings::read(nodes::drum_bend_range, ctx)).to_equal(17);

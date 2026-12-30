@@ -389,7 +389,7 @@ deleteClipAndGetOut:
 		for (int32_t i = 0; i < std::ssize(newClip->noteRows); i++) {
 			NoteRow& noteRow = newClip->noteRows[i];
 			if (noteRow.drum != nullptr && noteRow.drum->type == DrumType::SOUND) {
-				noteRow.paramManager.bindMainParamSetDomStores();
+				noteRow.params().bindMainParamSetDomStores();
 			}
 		}
 	}
@@ -615,11 +615,11 @@ void InstrumentClip::setPos(ModelStackWithTimelineCounter* modelStack, int32_t n
 
 		// This function is "supposed" to call setPosForParamManagers() on this InstrumentClip, but instead, we'll do
 		// our own thing here, so we only have to iterate through NoteRows once.
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(posForParamManagers, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(posForParamManagers, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 	player_.seek_rows(
@@ -697,11 +697,11 @@ void InstrumentClip::setPosForParamManagers(ModelStackWithTimelineCounter* model
 	const bool published = seek_published_row_sets();
 	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(pos, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(pos, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 
@@ -722,11 +722,11 @@ void InstrumentClip::reGetParameterAutomation(ModelStackWithTimelineCounter* mod
 	const bool published = seek_published_row_sets();
 	for (int32_t i = 0; !published && i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		if (thisNoteRow->paramManager.mightContainAutomation()) {
+		if (thisNoteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addNoteRowAndExtraStuff(i, thisNoteRow);
-			thisNoteRow->paramManager.setPlayPos(actualPos, modelStackWithThreeMainThings,
-			                                     modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			thisNoteRow->params().setPlayPos(actualPos, modelStackWithThreeMainThings,
+			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 }
@@ -886,9 +886,9 @@ void InstrumentClip::forEachRepeatedManager(
 	    forEachRepeatedRow(*this, thisModelStack, otherModelStack,
 		                   [&](NoteRow& row, ModelStackWithNoteRow*, ModelStackWithNoteRow* otherRow) {
 		                       NoteRow* otherNoteRow = otherRow->getNoteRow();
-		                       if (row.paramManager.containsAnyParamCollectionsIncludingExpression()
-		                           && otherNoteRow->paramManager.containsAnyParamCollectionsIncludingExpression()) {
-			                       visit(row.paramManager, otherNoteRow->paramManager,
+		                       if (row.params().containsAnyParamCollectionsIncludingExpression()
+		                           && otherNoteRow->params().containsAnyParamCollectionsIncludingExpression()) {
+			                       visit(row.params(), otherNoteRow->params(),
 								         NoteRow::repeatArgs(otherRow, offset, whichRepeatThisIs, otherLength));
 		                       }
 		                       return Error::NONE;
@@ -1078,7 +1078,7 @@ ModelStackWithNoteRow* InstrumentClip::getNoteRowForDrumName(ModelStackWithTimel
 
 	for (i = 0; i < std::ssize(noteRows); i++) {
 		thisNoteRow = &noteRows[i];
-		if (thisNoteRow->drum && thisNoteRow->paramManager.containsAnyMainParamCollections()
+		if (thisNoteRow->drum && thisNoteRow->params().containsAnyMainParamCollections()
 		    && thisNoteRow->drum->type == DrumType::SOUND) {
 			SoundDrum* thisDrum = (SoundDrum*)thisNoteRow->drum;
 
@@ -1846,7 +1846,7 @@ void InstrumentClip::unassignAllNoteRowsFromDrums(ModelStackWithTimelineCounter*
 			// If we're retaining links to Sounds, like if we're undo-ably "deleting" a Clip, just backup (and remove
 			// link to) the paramManager
 			if (shouldRetainLinksToSounds) {
-				deluge::bridge::park_params(*modelStack->song, thisNoteRow->drum, *this, thisNoteRow->paramManager);
+				deluge::bridge::park_params(*modelStack->song, thisNoteRow->drum, *this, thisNoteRow->params());
 			}
 
 			// Or, the more normal thing...
@@ -1870,7 +1870,7 @@ Error InstrumentClip::undoUnassignmentOfAllNoteRowsFromDrums(ModelStackWithTimel
 		NoteRow* noteRow = &noteRows[i];
 		if (noteRow->drum && noteRow->drum->type == DrumType::SOUND) {
 
-			bool success = deluge::bridge::take_parked(*modelStack->song, noteRow->drum, *this, noteRow->paramManager);
+			bool success = deluge::bridge::take_parked(*modelStack->song, noteRow->drum, *this, noteRow->params());
 
 			if (!success) {
 				if (ALPHA_OR_BETA_VERSION) {
@@ -2300,7 +2300,7 @@ bool InstrumentClip::allowNoteTails(ModelStackWithNoteRow* modelStack) {
 		return true;
 	}
 	ModelStackWithSoundFlags* modelStackWithSoundFlags =
-	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->paramManager)->addSoundFlags();
+	    modelStack->addOtherTwoThings(deluge::model::owner_of(*noteRow->drum), &noteRow->params())->addSoundFlags();
 	return noteRow->drum->allowNoteTails(
 	    modelStackWithSoundFlags); // Needs to survive a NULL noteRow, even if this generally wouldn't happen (it might
 		                           // if auditioning a Drum via MIDI or arranger audition pad which doesn't have one)
@@ -2327,7 +2327,7 @@ void InstrumentClip::ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(Mode
 				if (thisNoteRow->drum == soundDrum) {
 
 					ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
-					    modelStack->addNoteRow(i, thisNoteRow)->addOtherTwoThings(sound, &thisNoteRow->paramManager);
+					    modelStack->addNoteRow(i, thisNoteRow)->addOtherTwoThings(sound, &thisNoteRow->params());
 
 					sound->ensureInaccessibleParamPresetValuesWithoutKnobsAreZero(modelStackWithThreeMainThings);
 				}
@@ -2446,11 +2446,11 @@ void InstrumentClip::shiftOnlyOneNoteRowHorizontally(ModelStackWithNoteRow* mode
 		deluge::playback::MoveSection section{"InstrumentClip::shiftOnlyOneNoteRowHorizontally"};
 		expectEvent();
 
-		if (noteRow->paramManager.mightContainAutomation()) {
+		if (noteRow->params().mightContainAutomation()) {
 			ModelStackWithThreeMainThings* modelStackWithThreeMainThings =
 			    modelStack->addOtherTwoThingsAutomaticallyGivenNoteRow();
-			noteRow->paramManager.setPlayPos(getLivePos(), modelStackWithThreeMainThings,
-			                                 modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
+			noteRow->params().setPlayPos(getLivePos(), modelStackWithThreeMainThings,
+			                             modelStackWithThreeMainThings->isCurrentlyPlayingReversed());
 		}
 	}
 }
@@ -2783,7 +2783,7 @@ void InstrumentClip::getSuggestedParamManager(Clip* newClip, ParamManagerForTime
 		for (int32_t i = 0; i < std::ssize(newInstrumentClip->noteRows); i++) {
 			NoteRow* noteRow = &newInstrumentClip->noteRows[i];
 			if (noteRow->drum && noteRow->drum->type == DrumType::SOUND && (SoundDrum*)noteRow->drum == sound) {
-				*suggestedParamManager = &noteRow->paramManager;
+				*suggestedParamManager = &noteRow->params();
 				break;
 			}
 		}
@@ -2801,7 +2801,7 @@ ParamManagerForTimeline* InstrumentClip::getCurrentParamManager() {
 			if (selectedDrum->type == DrumType::SOUND) {
 				NoteRow* noteRow = getNoteRowForDrum(selectedDrum);
 				if (noteRow != nullptr) {
-					currentParamManager = &noteRow->paramManager;
+					currentParamManager = &noteRow->params();
 				}
 			}
 		}
@@ -3205,7 +3205,7 @@ doNormal: // Wrap it back to the start.
 
 	// If we've been supplied MPE values, we definitely want to record these.
 	if (mpeValuesOrNull) {
-		noteRow->paramManager.ensureExpressionParamSetExists(); // If that fails, we'll return below.
+		noteRow->params().ensureExpressionParamSetExists(); // If that fails, we'll return below.
 	}
 
 	// Or if we haven't been supplied MPE values, just check if this NoteRow already has MPE data, and only
@@ -3214,7 +3214,7 @@ doNormal: // Wrap it back to the start.
 		mpeValuesOrNull = zeroMPEValues;
 	}
 
-	ParamCollectionSummary* mpeParamsSummary = noteRow->paramManager.getExpressionParamSetSummary();
+	ParamCollectionSummary* mpeParamsSummary = noteRow->params().getExpressionParamSetSummary();
 	ExpressionParamSet* mpeParams = (ExpressionParamSet*)mpeParamsSummary->paramCollection;
 	if (!mpeParams) {
 		return;
@@ -3349,7 +3349,7 @@ int32_t InstrumentClip::getMaxLength() {
 bool InstrumentClip::hasAnyPitchExpressionAutomationOnNoteRows() {
 	for (int32_t i = 0; i < std::ssize(noteRows); i++) {
 		NoteRow* thisNoteRow = &noteRows[i];
-		ExpressionParamSet* expressionParams = thisNoteRow->paramManager.getExpressionParamSet();
+		ExpressionParamSet* expressionParams = thisNoteRow->params().getExpressionParamSet();
 		if (expressionParams && expressionParams->params[0].isAutomated(*expressionParams->docForParam(0))) {
 			return true;
 		}

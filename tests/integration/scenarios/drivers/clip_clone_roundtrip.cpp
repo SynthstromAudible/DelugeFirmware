@@ -153,9 +153,9 @@ static int32_t sweepDoc(Song* song) {
 					}
 					alignas(ModelStackWithAutoParam) char dbuf[MODEL_STACK_MAX_SIZE]{};
 					ModelStackWithThreeMainThings* dm3 = setupModelStackWithThreeMainThingsIncludingNoteRow(
-					    dbuf, song, clip, n, &nr, deluge::model::owner_of(*nr.drum), &nr.paramManager);
+					    dbuf, song, clip, n, &nr, deluge::model::owner_of(*nr.drum), &nr.params());
 					touchExpression(dm3); // every drum type's row
-					if (nr.drum->type != DrumType::SOUND || !nr.paramManager.containsAnyMainParamCollections()) {
+					if (nr.drum->type != DrumType::SOUND || !nr.params().containsAnyMainParamCollections()) {
 						continue;
 					}
 					touch(dm3->getUnpatchedAutoParamFromId(0));
@@ -320,13 +320,13 @@ int clip_clone_roundtrip_main(int argc, char** argv, Io driverIo) {
 				for (int32_t r = 0; r < std::ssize(kClone->noteRows); r++) {
 					NoteRow& nr = kClone->noteRows[r];
 					if (nr.drum != nullptr && nr.drum->type == DrumType::SOUND
-					    && nr.paramManager.containsAnyMainParamCollections()) {
+					    && nr.params().containsAnyMainParamCollections()) {
 						drumRows++;
-						check(liveBound(nr.paramManager.getUnpatchedParamSet())
-						          && liveBound(nr.paramManager.getPatchedParamSet()),
+						check(liveBound(nr.params().getUnpatchedParamSet())
+						          && liveBound(nr.params().getPatchedParamSet()),
 						      "kit clone: SoundDrum row DOM-bound (unpatched + patched)");
-						check(scalarOk(nr.paramManager.getUnpatchedParamSet())
-						          && scalarOk(nr.paramManager.getPatchedParamSet()),
+						check(scalarOk(nr.params().getUnpatchedParamSet())
+						          && scalarOk(nr.params().getPatchedParamSet()),
 						      "kit clone: SoundDrum row store scalar == engine");
 					}
 				}
