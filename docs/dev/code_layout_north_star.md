@@ -194,7 +194,7 @@ The legacy tree's destinations:
 | `src/deluge/…` | rewritten into |
 |---|---|
 | `model/` | `project/`; `commands/` (action, consequence); `host/sequencer/` (playback state) |
-| `gui/` | `ui/scenes/`, `ui/l10n/`, `ui/gfx/` (colour); `app/ports/` (the shell host) |
+| `gui/` | `ui/scenes/`, `ui/l10n/`, `ui/gfx/` (colour); `app/` (the shell's host); `deluge/ports/` (the legacy glue, until its callers go). Only `gui/l10n` is left |
 | `storage/` | `storage/files/`, `serialization/` |
 | `util/`, `memory/` | `base/` |
 | `io/` | `midi/`, `host/midi/`, `base/` (debug log) |

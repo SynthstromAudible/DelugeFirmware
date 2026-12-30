@@ -11,8 +11,9 @@ Items marked **(proposed)** are placements that no recorded plan or ruling fixes
 - `next` is 5,938 commits ahead of `main`. `main` is PR-only; local merges go into `next`.
 - `ModControllableAudio` and `GlobalEffectable` are deleted (synth Track A step 1, the controls layer and
   `feat/mca-ge-deletion`): an owner's effects are a `model::EffectsOwner`.
-- The scenes' direct runtime reads are held at their count by the R1 ratchet. `ShellHostUI` hosts the scenes inside
-  the legacy UI stack until the root-view program (wave 3) makes the shell the root.
+- The scenes' direct runtime reads are held at their count by the R1 ratchet. The shell is the UI's root (step A of
+  the root-view program): the app (`src/app`) owns it, the board's input is lowered straight into it, and
+  `src/deluge/gui` holds only l10n.
 - Each effect param is declared once (`effects/params.h`); the host chain's table (`host/chains`) and the
   instrument's effect rows are built from them (P3d-1d / params C4, merged 77a23d631).
 - Instrument events (Track A step 1b-i, `feat/instrument-events`): note tails are `Voiced`'s, an expression lane's
@@ -180,14 +181,15 @@ Stage placement is **(proposed)**. Exit for R2: the scene specs run against fake
 
 ### Root-view program
 
-The scenes run inside the legacy UI stack. `gui::ui::ShellHostUI` is a legacy `UI` holding the `Shell`: every scene
-opens over a legacy root view, and the host hands that view whatever no scene claims. The program inverts that: the
-root views become scenes one at a time, and once none is left the shell is the root and `ShellHostUI` is deleted.
+**Done.** The shell is the root. The scenes ran inside the legacy UI stack, every scene over a legacy root view; the
+program inverted that one root view at a time, and step A deleted the legacy UI stack, its root views and the shell's
+legacy host. The app owns the one shell (`deluge::app::UiHost`, `app/ui_host.h`), the root view (`app/root_view.h`)
+hosts the root scene, and the guest (`app/guest.h`) the scenes opened over it.
 
 **Exists.** The menu, the sample, MIDI-definition and `.syx` browsers, the recorder, the marker editor, the slicer,
-the rename screen and the context menu the menu opens, all hosted by `ShellHostUI`; the first root scene,
-`AudioClipScene`, which is the audio clip view (`AudioClipView` is deleted): `gui::ui::ShellRootView` roots it on the
-one shell `gui::ui::ShellRuntime` owns, under any menu the guest opens over it, woken every frame while its play cursor
+the rename screen and the context menu the menu opens, all opened by the guest; the first root scene,
+`AudioClipScene`, which is the audio clip view (`AudioClipView` is deleted): the root view roots it on the
+one shell `UiHost` owns, under any menu the guest opens over it, woken every frame while its play cursor
 moves (`Scene::frame_driven`); the second, `PerformanceScene`, which is the performance view (`PerformanceView` is
 deleted): its FX columns write the song's params through `PerformanceParams`, its layout file is the host's
 (`PerformanceLayouts`), and what it leaves to the session or arranger beneath it (their sidebar and encoders, the
