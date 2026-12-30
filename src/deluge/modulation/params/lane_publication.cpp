@@ -375,46 +375,87 @@ void LanePublication::mark(ParamCollection& collection) {
 }
 
 bool LanePublication::matches(ParamCollection& collection) {
+	std::vector<LaneRow> rows;
+	gatherRows(collection, rows);
+	return matches(collection, rows);
+}
+
+bool LanePublication::matches(ParamCollection& collection, std::span<const LaneRow> rows) {
 	const LaneSnapshot* published = collection.published();
 	if (published == nullptr) {
 		return false;
 	}
-	// One walk of every lane: its base against the base table, in step while the walk visits keys in the table's
-	// (ascending) order and looked up when it does not (a cable set's cables), and a lane with nodes against its entry
+	// The rows, the base table and the entries are all ascending by key: one walk in step compares them
 	const std::span<const LaneSnapshot::Base> table = published->bases();
-	size_t next = 0;
-	uint32_t lanes = 0;
-	uint32_t bases = 0;
-	bool same = true;
-	collection.forEachBase([&](int32_t key, int64_t clip_offset, int32_t baseline) {
-		if (!same) {
-			return;
+	const std::span<const LaneSnapshot::Entry> entries = published->entries();
+	if (table.size() != rows.size()) {
+		return false;
+	}
+	size_t entry = 0;
+	for (size_t i = 0; i < rows.size(); i++) {
+		const LaneRow& row = rows[i];
+		if (table[i].key != row.key || table[i].clip_offset() != row.clip_offset || table[i].baseline != row.baseline) {
+			return false;
 		}
-		bases++;
-		if (next < table.size() && table[next].key == key) {
-			same = table[next].clip_offset() == clip_offset && table[next].baseline == baseline;
-			next++;
+		if (row.lane->nodes().empty()) {
+			continue;
 		}
-		else {
-			same = published->clip_offset(key) == std::optional<int64_t>{clip_offset}
-			       && published->frame(key).baseline == baseline;
+		if (entry == entries.size() || entries[entry].key != row.key || !entries[entry].lane->equals(*row.lane)) {
+			return false;
 		}
-	});
-	collection.forEachStoredLane([&](int32_t key, const project::DocAutoParam& lane) {
-		if (!same) {
-			return;
-		}
-		if (!lane.nodes().empty()) {
-			lanes++;
-			const PublishedLane* mine = published->find(key);
-			same = mine != nullptr && mine->equals(lane);
-		}
-	});
-	if (!same || lanes != published->count || bases != published->baseCount) {
+		entry++;
+	}
+	if (entry != entries.size()) {
 		return false;
 	}
 	const CableStructure cables = collection.cableStructure();
 	return published->routing() == cables.routing && std::ranges::equal(published->cables(), cables.records);
+}
+
+namespace {
+
+/// @p old's lane for @p key where it holds @p lane unchanged, else a copy of @p lane (nullptr when out of memory).
+const PublishedLane* sharedOrCopied(const LaneSnapshot* old, int32_t key, const project::DocAutoParam& lane) {
+	const PublishedLane* kept = (old != nullptr) ? old->find(key) : nullptr;
+	return (kept != nullptr && kept->equals(lane)) ? kept : PublishedLane::copyOf(lane);
+}
+
+} // namespace
+
+void gatherRows(ParamCollection& collection, std::vector<LaneRow>& rows) {
+	rows.clear();
+	const ParamCollection::BaselineReader baselines = collection.baselineReader();
+	collection.forEachStoredLane([&](int32_t key, const project::DocAutoParam& lane) {
+		rows.push_back({.key = key, .lane = &lane, .clip_offset = lane.clip_offset, .baseline = baselines.of(key)});
+	});
+	std::ranges::sort(rows, {}, &LaneRow::key);
+}
+
+LaneSnapshot* buildSnapshot(std::span<const LaneRow> rows, const LaneSnapshot* old, CableStructure cables,
+                            project::ParamRange range) {
+	const auto automated = [](const LaneRow& row) { return !row.lane->nodes().empty(); };
+	LaneSnapshot* next = LaneSnapshot::make(std::ranges::count_if(rows, automated), rows.size(), cables);
+	if (next == nullptr) {
+		return nullptr;
+	}
+	next->range = range;
+	std::span<LaneSnapshot::Base> baseTable = next->basesToFill();
+	std::span<LaneSnapshot::Entry> entries = next->entriesToFill();
+	uint32_t filled = 0;
+	for (size_t i = 0; i < rows.size(); i++) {
+		const LaneRow& row = rows[i];
+		baseTable[i] = LaneSnapshot::Base::of(row.key, row.clip_offset, row.baseline);
+		if (!automated(row)) {
+			continue;
+		}
+		const PublishedLane* published = sharedOrCopied(old, row.key, *row.lane);
+		if (published == nullptr) {
+			discard(entries.first(filled), next, old);
+			return nullptr;
+		}
+		entries[filled++] = {.key = row.key, .lane = published};
+	}
+	return next; // both ascending by key, as the rows are
 }
 
 LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapshot* old, CableStructure cables,
@@ -444,8 +485,7 @@ LaneSnapshot* buildSnapshot(LaneSource lanes, BaseSource bases, const LaneSnapsh
 		if (outOfMemory || filled == entries.size()) {
 			return;
 		}
-		const PublishedLane* kept = (old != nullptr) ? old->find(key) : nullptr;
-		const PublishedLane* published = (kept != nullptr && kept->equals(lane)) ? kept : PublishedLane::copyOf(lane);
+		const PublishedLane* published = sharedOrCopied(old, key, lane);
 		if (published == nullptr) {
 			outOfMemory = true;
 			return;
@@ -490,13 +530,14 @@ bool LanePublication::publish(ParamCollection& collection, ParamManagerForTimeli
 	if (!settleStaged(collection)) {
 		return false;
 	}
-	if (collection.published() != nullptr && matches(collection)) {
+	// One read of the collection, kept between publishes so its room is made once (the interaction tier's alone)
+	static std::vector<LaneRow> rows;
+	gatherRows(collection, rows);
+	if (collection.published() != nullptr && matches(collection, rows)) {
 		return true;
 	}
 	const LaneSnapshot* old = collection.published();
-	LaneSnapshot* next = buildSnapshot([&](LaneVisit visit) { collection.forEachLane(visit); },
-	                                   [&](BaseVisit visit) { collection.forEachBase(visit); }, old,
-	                                   collection.cableStructure(), collection.paramRange());
+	LaneSnapshot* next = buildSnapshot(rows, old, collection.cableStructure(), collection.paramRange());
 	if (next == nullptr) {
 		return false;
 	}

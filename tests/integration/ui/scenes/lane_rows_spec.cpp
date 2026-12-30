@@ -1,0 +1,204 @@
+/*
+ * Copyright © 2026 Synthstrom Audible Limited
+ *
+ * This file is part of The Synthstrom Audible Deluge Firmware.
+ *
+ * The Synthstrom Audible Deluge Firmware is free software: you can redistribute it and/or modify it under the
+ * terms of the GNU General Public License as published by the Free Software Foundation,
+ * either version 3 of the License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with this program.
+ * If not, see <https://www.gnu.org/licenses/>.
+ */
+// A publish reads its collection once: one row per stored lane, sorted by key, each with its baseline. The snapshot
+// built from the rows is the one the separate lane and base walks build, and shares each lane the old one holds
+// unchanged.
+
+#include "definitions_cxx.hpp"
+#include "model/clip/instrument_clip.h"
+#include "model/edits/edit.h"
+#include "model/edits/edit_cable.h"
+#include "model/song/song.h"
+#include "modulation/params/lane_publication.h"
+#include "modulation/params/lane_snapshot.h"
+#include "modulation/params/param.h"
+#include "modulation/params/param_collection_summary.h"
+#include "modulation/params/param_manager.h"
+#include "modulation/params/param_set.h"
+#include "modulation/patch/patch_cable_set.h"
+#include "project/edit_guard.h"
+#include "project/lane_write_scope.h"
+#include "project/param_address.h"
+#include "project/param_automation.h"
+#include "project/param_edit.h"
+#include "project/param_layers.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
+#include "support/song_fixture.h"
+
+#include "cppspec.hpp"
+
+using namespace deluge::ui::scenes;
+namespace modulation = deluge::modulation;
+using modulation::LaneRow;
+using modulation::LaneSnapshot;
+
+namespace {
+
+std::vector<LaneRow> rows_of(ParamCollection& collection) {
+	std::vector<LaneRow> rows;
+	modulation::gatherRows(collection, rows);
+	return rows;
+}
+
+std::vector<int32_t> keys_of(const std::vector<LaneRow>& rows) {
+	std::vector<int32_t> keys;
+	for (const LaneRow& row : rows) {
+		keys.push_back(row.key);
+	}
+	return keys;
+}
+
+/// The snapshot the separate lane and base walks build over @p collection, sharing what @p old holds unchanged.
+LaneSnapshot* walked_snapshot(ParamCollection& collection, const LaneSnapshot* old) {
+	return modulation::buildSnapshot([&](modulation::LaneVisit visit) { collection.forEachLane(visit); },
+	                                 [&](modulation::BaseVisit visit) { collection.forEachBase(visit); }, old,
+	                                 collection.cableStructure(), collection.paramRange());
+}
+
+LaneSnapshot* rows_snapshot(ParamCollection& collection, const LaneSnapshot* old) {
+	const std::vector<LaneRow> rows = rows_of(collection);
+	return modulation::buildSnapshot(rows, old, collection.cableStructure(), collection.paramRange());
+}
+
+/// A cable from @p source to @p destination on the fixture's synth clip, by the recorded path.
+void add_cable(spec::SongFixture& f, PatchSource source, uint8_t destination) {
+	const deluge::project::OwnerId owner = deluge::project::OwnerId::instrument(f.clip->output->id().value_or(0));
+	deluge::edits::EditCable add =
+	    deluge::edits::EditCable::add({.owner = owner, .clip_id = f.clip->id()},
+		                              {source, deluge::instruments::classic::patch::CableTarget::param(destination),
+		                               deluge::instruments::classic::patch::CablePolarity::Bipolar});
+	deluge::edits::Context ctx{*f.song, f.song->project};
+	(void)deluge::edits::apply(ctx, add);
+}
+
+int32_t cable_key(PatchSource source, uint8_t destination) {
+	return PatchCableSet::getParamId(deluge::instruments::classic::patch::CableTarget::param(destination), source);
+}
+
+constexpr int32_t kAutomatedParam = 0;
+constexpr int32_t kEditedParam = 1;
+
+} // namespace
+
+// clang-format off
+describe lane_rows("a publish built from one read of its collection", ${
+	it("gives one row per stored lane, sorted by key, each with its baseline", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
+		const std::vector<LaneRow> rows = rows_of(set);
+		expect(rows.size()).to_be_greater_than(0u);
+		expect(std::ranges::is_sorted(keys_of(rows))).to_be_true();
+		for (const LaneRow& row : rows) {
+			expect(row.lane).to_equal(set.readDocParamForKey(row.key));
+			expect(row.baseline).to_equal(set.baselineOf(row.key));
+		}
+	});
+
+	it("sorts a cable set's rows by key, whatever order its cables were added in", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		const uint8_t pan = static_cast<uint8_t>(deluge::modulation::params::LOCAL_PAN);
+		const uint8_t pitch = static_cast<uint8_t>(deluge::modulation::params::LOCAL_PITCH_ADJUST);
+		// The higher key first
+		const bool panFirst = cable_key(PatchSource::Random, pan) > cable_key(PatchSource::Random, pitch);
+		add_cable(f, PatchSource::Random, panFirst ? pan : pitch);
+		add_cable(f, PatchSource::Random, panFirst ? pitch : pan);
+		PatchCableSet& cables = *f.clip->paramManager.getPatchCableSet();
+		const std::vector<LaneRow> rows = rows_of(cables);
+		expect(rows.size()).to_equal(static_cast<size_t>(cables.numPatchCables));
+		expect(std::ranges::is_sorted(keys_of(rows))).to_be_true();
+	});
+
+	it("builds the snapshot the separate lane and base walks build", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
+			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kAutomatedParam), 96,
+			                                    1 << 28, false);
+		}
+		LaneSnapshot* walked = walked_snapshot(set, nullptr);
+		LaneSnapshot* built = rows_snapshot(set, walked); // shares every lane, all unchanged
+		expect(built->baseCount).to_equal(walked->baseCount);
+		expect(built->count).to_equal(walked->count);
+		for (size_t i = 0; i < walked->bases().size(); i++) {
+			expect(built->bases()[i].key).to_equal(walked->bases()[i].key);
+			expect(built->bases()[i].clip_offset()).to_equal(walked->bases()[i].clip_offset());
+			expect(built->bases()[i].baseline).to_equal(walked->bases()[i].baseline);
+		}
+		for (size_t i = 0; i < walked->entries().size(); i++) {
+			expect(built->entries()[i].key).to_equal(walked->entries()[i].key);
+			expect(built->entries()[i].lane).to_equal(walked->entries()[i].lane);
+		}
+		modulation::discardSnapshot(built, walked);
+		modulation::discardSnapshot(walked, nullptr);
+	});
+
+	it("shares an unchanged automated lane when another param's base moves", _ {
+		ParamCollectionSummary summary{};
+		PatchedParamSet set{&summary};
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::NodeKernel};
+			(void)deluge::project::setNodeAtPos(deluge::project::LaneFrame{}, *set.docForParam(kAutomatedParam), 96,
+			                                    1 << 28, false);
+		}
+		LaneSnapshot* old = rows_snapshot(set, nullptr);
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
+			deluge::project::set_base(*set.docForParam(kEditedParam), 0, 12345);
+		}
+		LaneSnapshot* next = rows_snapshot(set, old);
+		expect(next->find(kAutomatedParam)).to_equal(old->find(kAutomatedParam));
+		modulation::discardSnapshot(next, old);
+		modulation::discardSnapshot(old, nullptr);
+	});
+
+	it("publishes a fresh song so that every snapshot matches its model", _ {
+		spec::SongFixture f = spec::make_synth_song();
+		expect(modulation::publishSongLanes(*f.song)).to_be_true();
+		expect(modulation::checkPublished(*f.song)).to_equal(0);
+		PatchedParamSet& set = *f.clip->paramManager.getPatchedParamSet();
+		{
+			const deluge::project::LaneWriteScope seed{deluge::project::LaneWrite::Fresh};
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::ParamStore};
+			deluge::project::set_base(*set.docForParam(kEditedParam), 0, 12345);
+		}
+		expect(modulation::checkPublished(*f.song)).to_equal(1);
+		expect(modulation::publishSongLanes(*f.song)).to_be_true();
+		expect(modulation::checkPublished(*f.song)).to_equal(0);
+	});
+
+	it("gives a set with no model rows at baseline 0", _ {
+		ParamCollectionSummary summary{};
+		PatchedParamSet set{&summary};
+		(void)set.docForParam(0);
+		const std::vector<LaneRow> rows = rows_of(set);
+		expect(rows.size()).to_be_greater_than(0u);
+		for (const LaneRow& row : rows) {
+			expect(row.baseline).to_equal(0);
+		}
+	});
+});
+// clang-format on
+
+CPPSPEC_SPEC(lane_rows)

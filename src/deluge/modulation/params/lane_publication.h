@@ -78,6 +78,26 @@ using BaseVisit = deluge::base::function_ref<void(int32_t key, int64_t clip_offs
 /// A set of bases: called with a visit, it visits each.
 using BaseSource = deluge::base::function_ref<void(BaseVisit)>;
 
+/// One of a collection's stored lanes as a publish reads it: its key, the lane, its clip offset and its baseline.
+struct LaneRow {
+	int32_t key;
+	const project::DocAutoParam* lane;
+	int64_t clip_offset;
+	int32_t baseline;
+};
+
+/// @brief [interaction] Read @p collection once into @p rows: one row per stored lane (ParamCollection::
+///        forEachStoredLane), its baseline read from the owner's table looked up once, sorted by key. The rows are
+///        valid until the collection's lanes or its owner's baselines are next written.
+void gatherRows(ParamCollection& collection, std::vector<LaneRow>& rows);
+
+/// @brief [interaction] A snapshot of @p rows (sorted by key): every row's base, and an entry for each row whose lane
+///        has nodes, sharing each lane @p old holds unchanged and copying the rest. Not published: publish it, or free
+///        it with discardSnapshot().
+/// @return It, or nullptr when out of memory.
+LaneSnapshot* buildSnapshot(std::span<const LaneRow> rows, const LaneSnapshot* old, CableStructure cables,
+                            project::ParamRange range);
+
 /// @brief [interaction] A snapshot of the lanes @p lanes visits and the bases @p bases visits, holding @p cables and
 ///        played within @p range, sharing each lane @p old holds unchanged and copying the rest. Not published:
 ///        publish it, or free it with discardSnapshot().
@@ -208,6 +228,8 @@ private:
 	static bool publish(ParamCollection& collection, ParamManagerForTimeline& manager);
 	/// @brief Whether @p collection's snapshot holds exactly its lanes.
 	static bool matches(ParamCollection& collection);
+	/// @brief Whether @p collection's published snapshot holds what @p rows (gatherRows) read of it.
+	static bool matches(ParamCollection& collection, std::span<const LaneRow> rows);
 };
 
 } // namespace deluge::modulation
