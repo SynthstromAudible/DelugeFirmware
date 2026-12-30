@@ -212,13 +212,20 @@ int32_t getFinalParameterValueExpWithDumbEnvelopeHack(int32_t paramNeutralValue,
 	case params::LOCAL_KEOS_UNISON_MIX:
 	case params::LOCAL_KEOS_UNISON_DETUNE:
 	case params::LOCAL_KEOS_UNISON_HAAS:
-	case params::LOCAL_KEOS_START_PHASE: // where in the cycle the note starts: 0 = the classic phase-0 start
-	case params::GLOBAL_KEOS_LIMITER:    // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
+	case params::LOCAL_KEOS_RING_AMT: // the ring's depth: 0 = dry
+	case params::LOCAL_KEOS_RING_RATE:
+	case params::LOCAL_KEOS_KEY_FOLLOW:
+	case params::GLOBAL_KEOS_LIMITER: // the limiter's ceiling: 0 = bypass, 2^30 = -25 dBFS (sound.cpp maps it)
 		return std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824);
 
 	case params::LOCAL_KEOS_SUB_OCTAVE: {
 		int32_t pos = patchedValue + 536870912;                 // 0..2^30
 		return pos < 357913942 ? -2 : pos < 715827883 ? -1 : 0; // even thirds of the knob
+	}
+
+	case params::LOCAL_KEOS_SUB_SHAPE: {
+		int32_t pos = std::clamp<int32_t>(patchedValue + 536870912, 0, 1073741824); // 0..2^30
+		return std::min<int32_t>(5, (int32_t)(((int64_t)pos * 6) >> 30));           // six equal regions of the knob
 	}
 
 	case params::LOCAL_KEOS_FILTER_TYPE:

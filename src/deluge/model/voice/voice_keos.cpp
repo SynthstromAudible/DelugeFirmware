@@ -54,38 +54,37 @@ KeosBootInit keosBootInit;
 alignas(32) float keosScratch[SSI_TX_BUFFER_NUM_SAMPLES];
 
 /// Map the voice's resolved param values onto the engine's patch. The unipolar params' final values span 0..2^30
-/// over the whole knob (functions.cpp), scaled here to the engine's 0..127 bytes — 0..255 for shape — so no half of
+/// over the whole knob (functions.cpp), scaled here to the engine's 0..127 bytes — 0..511 for shape — so no half of
 /// a knob is dead (AGENTS.md §3.1). Sub octave and filter type arrive already in their engine ranges.
 ///
-/// What stays fixed: the oscillator's start phase and pan (the voice pans at the sound level), the sub's shape, the
-/// filter env and key follow, and the ring modulator — the Deluge's mod matrix drives the params that are exposed
-/// instead. The amp and filter envelopes run as neutral gates: the Deluge's envelope 0 × LOCAL_VOLUME
-/// (overallOscAmplitude, applied after the filter) shapes the amplitude, so the engine's own envelopes must not
-/// double-envelope it. The noise is the Deluge's (LOCAL_NOISE_VOLUME, rendered into oscBuffer before the engine),
-/// so the engine's noise stays off.
+/// What stays fixed: the oscillator's start phase and pan (the voice pans at the sound level) — the Deluge's mod
+/// matrix drives the params that are exposed instead. The engine's amp envelope runs as a neutral gate: the
+/// Deluge's envelope 0 × LOCAL_VOLUME (overallOscAmplitude, applied after the filter) shapes the amplitude, so it
+/// must not double-envelope it. The noise is the Deluge's (LOCAL_NOISE_VOLUME, rendered into oscBuffer before the
+/// engine), so the engine's noise stays off.
 keos::KeosParams keosParamsFromFinalValues(const std::array<int32_t, params::LOCAL_LAST>& pfv) {
 	keos::KeosParams p{};
 	auto to127 = [](int32_t v) { return (uint8_t)std::clamp<int32_t>(v >> 23, 0, 127); };
-	auto to255 = [](int32_t v) { return (uint8_t)std::clamp<int32_t>(v >> 22, 0, 255); };
 	auto to511 = [](int32_t v) { return (uint16_t)std::clamp<int32_t>(v >> 21, 0, 511); };
 
 	p.o1_shape = to511(pfv[params::LOCAL_KEOS_SHAPE_A]);
 	p.o1_level = to127(pfv[params::LOCAL_KEOS_LEVEL_A]);
 	p.o1_pan = 64;
-	p.o1_phase = to255(pfv[params::LOCAL_KEOS_START_PHASE]); // where in the cycle the note starts (0 = classic)
 
 	p.o1_fold = to127(pfv[params::LOCAL_KEOS_FOLD_A]);
 	p.o1_drive = to127(pfv[params::LOCAL_KEOS_DRIVE_A]);
+	p.o1_ring_am = to127(pfv[params::LOCAL_KEOS_RING_AMT]); // 0 dry: the engine skips the ring entirely
+	p.o1_ring_rt = to127(pfv[params::LOCAL_KEOS_RING_RATE]);
 
 	p.sub_lvl = to127(pfv[params::LOCAL_KEOS_SUB_LEVEL]);
-	p.sub_oct = (int8_t)pfv[params::LOCAL_KEOS_SUB_OCTAVE]; // already -2..0
-	p.sub_shape = 0;
+	p.sub_oct = (int8_t)pfv[params::LOCAL_KEOS_SUB_OCTAVE];   // already -2..0
+	p.sub_shape = (uint8_t)pfv[params::LOCAL_KEOS_SUB_SHAPE]; // already 0..5
 
 	p.filt_type = (uint8_t)pfv[params::LOCAL_KEOS_FILTER_TYPE]; // already 0..3
 	p.filt_cutoff = to127(pfv[params::LOCAL_KEOS_CUTOFF]);
 	p.filt_reso = to127(pfv[params::LOCAL_KEOS_RESONANCE]);
+	p.filt_key = to127(pfv[params::LOCAL_KEOS_KEY_FOLLOW]);
 	p.filt_env = 64; // none
-	p.filt_key = 0;
 
 	p.exc_amt = to127(pfv[params::LOCAL_KEOS_AIR_AMOUNT]);
 	p.exc_tone = to127(pfv[params::LOCAL_KEOS_AIR_TONE]);

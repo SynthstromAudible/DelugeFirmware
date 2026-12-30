@@ -272,7 +272,10 @@ PLACE_SDRAM_TEXT void Sound::initParams(ParamManager* paramManager) {
 	keosDefault(params::LOCAL_KEOS_UNISON_MIX, 0);    // the pseudo-unison starts off: existing patches unchanged
 	keosDefault(params::LOCAL_KEOS_UNISON_DETUNE, 0); // (and with MIX 0 the engine skips the module entirely)
 	keosDefault(params::LOCAL_KEOS_UNISON_HAAS, 0);
-	keosDefault(params::LOCAL_KEOS_START_PHASE, 0); // 0 = the classic phase-0 start, so old patches are unchanged
+	keosDefault(params::LOCAL_KEOS_RING_AMT, 0);  // the ring and the rest start off, so existing patches are
+	keosDefault(params::LOCAL_KEOS_RING_RATE, 0); // unchanged (the engine skips what is off)
+	keosDefault(params::LOCAL_KEOS_SUB_SHAPE, 0);
+	keosDefault(params::LOCAL_KEOS_KEY_FOLLOW, 0);
 	keosDefault(params::GLOBAL_KEOS_LIMITER, 11); // the limiter starts at about -6 dBFS: headroom for the FX (sound.cpp
 	                                              // maps 0..2^30 onto -1..-25 dBFS, knob 0 bypassing it)
 }
@@ -504,12 +507,14 @@ struct KeosTagParam {
 constexpr KeosTagParam kKeosTagParams[] = {
     {"keosShapeA", params::LOCAL_KEOS_SHAPE_A},         {"keosLevelA", params::LOCAL_KEOS_LEVEL_A},
     {"keosUnisonMix", params::LOCAL_KEOS_UNISON_MIX},   {"keosUnisonDetune", params::LOCAL_KEOS_UNISON_DETUNE},
-    {"keosUnisonHaas", params::LOCAL_KEOS_UNISON_HAAS}, {"keosStartPhase", params::LOCAL_KEOS_START_PHASE},
-    {"keosSubLevel", params::LOCAL_KEOS_SUB_LEVEL},     {"keosSubOctave", params::LOCAL_KEOS_SUB_OCTAVE},
-    {"keosFilterType", params::LOCAL_KEOS_FILTER_TYPE}, {"keosAirAmount", params::LOCAL_KEOS_AIR_AMOUNT},
-    {"keosAirTone", params::LOCAL_KEOS_AIR_TONE},       {"keosFoldA", params::LOCAL_KEOS_FOLD_A},
-    {"keosDriveA", params::LOCAL_KEOS_DRIVE_A},         {"keosCutoff", params::LOCAL_KEOS_CUTOFF},
-    {"keosResonance", params::LOCAL_KEOS_RESONANCE},    {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
+    {"keosUnisonHaas", params::LOCAL_KEOS_UNISON_HAAS}, {"keosRingAmt", params::LOCAL_KEOS_RING_AMT},
+    {"keosRingRate", params::LOCAL_KEOS_RING_RATE},     {"keosSubShape", params::LOCAL_KEOS_SUB_SHAPE},
+    {"keosKeyFollow", params::LOCAL_KEOS_KEY_FOLLOW},   {"keosSubLevel", params::LOCAL_KEOS_SUB_LEVEL},
+    {"keosSubOctave", params::LOCAL_KEOS_SUB_OCTAVE},   {"keosFilterType", params::LOCAL_KEOS_FILTER_TYPE},
+    {"keosAirAmount", params::LOCAL_KEOS_AIR_AMOUNT},   {"keosAirTone", params::LOCAL_KEOS_AIR_TONE},
+    {"keosFoldA", params::LOCAL_KEOS_FOLD_A},           {"keosDriveA", params::LOCAL_KEOS_DRIVE_A},
+    {"keosCutoff", params::LOCAL_KEOS_CUTOFF},          {"keosResonance", params::LOCAL_KEOS_RESONANCE},
+    {"keosLimiter", params::GLOBAL_KEOS_LIMITER},
 };
 
 /// Reads one of SynthMode::KEOS's params from its flat tag, dispatching on the table above. Returns false (having

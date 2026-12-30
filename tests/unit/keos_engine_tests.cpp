@@ -349,3 +349,109 @@ TEST(KeosEngine, thePseudoUnisonKnobsEachDoSomething) {
 		identical = lo[i] == lz[i];
 	CHECK(identical);
 }
+
+TEST(KeosEngine, theRingModulatorChangesTheOutput) {
+	keos::init(kRate);
+	keos::KeosParams dry = neutral();
+	dry.o1_shape = 0; // sine
+	keos::KeosParams ring = dry;
+	ring.o1_ring_am = 127; // pure ring, no dry
+	ring.o1_ring_rt = 96;  // ~264 Hz: sidebands clearly beside the 261 Hz carrier
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(dry, 60, 100, 8, &l0, &r0);
+	renderNote(ring, 60, 100, 8, &l1, &r1);
+	CHECK(meanAbsDiff(l0, l1) > 0.005);
+	float peak = 0;
+	for (float x : l1)
+		peak = std::fmax(peak, std::fabs(x));
+	CHECK(peak <= 1.0f); // stays bounded
+}
+
+TEST(KeosEngine, theFilterEnvelopeSweepsTheCutoff) {
+	keos::init(kRate);
+	keos::KeosParams base = neutral();
+	base.o1_shape = 2;     // saw: harmonics for the sweep to chew on
+	base.filt_cutoff = 60; // a mid cutoff for the sweep to move around
+	base.aenv_a = 0;       // instant amp: the sweep must not hide inside the amp's attack ramp
+	base.o1_level = 127;
+	base.volume = 127;
+
+	// OFF: filt_env 64 skips the envelope entirely — the decay byte is ignored, bit-identical
+	keos::KeosParams off = base;
+	off.fenv_d = 0;
+	keos::KeosParams offDec = base;
+	offDec.fenv_d = 127;
+	// ON: the envelope opens the cutoff on attack and the decay settles it back to the base
+	keos::KeosParams on = base;
+	on.filt_env = 127; // famt = +72 semitones: a wide sweep
+	on.fenv_a = 0;
+	on.fenv_d = 45; // ~15 ms: the sweep fills most of the render, settled well before its end
+	on.fenv_s = 64; // sustain at the centre: the sweep settles back at the base cutoff
+	std::vector<float> lOff, rOff, lOffD, rOffD, lOn, rOn;
+	renderNote(off, 60, 100, 8, &lOff, &rOff);
+	renderNote(offDec, 60, 100, 8, &lOffD, &rOffD);
+	renderNote(on, 60, 100, 8, &lOn, &rOn);
+	bool identical = lOff.size() == lOffD.size();
+	for (size_t i = 0; identical && i < lOff.size(); i++)
+		identical = lOff[i] == lOffD[i];
+	CHECK(identical);                      // the off switch really is off
+	CHECK(meanAbsDiff(lOff, lOn) > 0.005); // the sweep is audible
+	// brightest right after the attack, settled by the end: the early blocks carry more energy than the tail
+	auto sliceEnergy = [](const std::vector<float>& x, int fromBlock, int toBlock) {
+		double s = 0;
+		for (int i = fromBlock * kBlock; i < toBlock * kBlock && i < (int)x.size(); i++)
+			s += (double)x[i] * x[i];
+		return s;
+	};
+	CHECK(sliceEnergy(lOn, 1, 3) > sliceEnergy(lOn, 6, 8));
+	float peak = 0;
+	for (float x : lOn)
+		peak = std::fmax(peak, std::fabs(x));
+	CHECK(peak <= 1.0f);
+}
+
+TEST(KeosEngine, theSubShapeChangesTheSubsTimbre) {
+	keos::init(kRate);
+	// the two ladder positions the knob's ends land on really are different waveforms (shape 5 reads ladder 80)
+	float d = 0;
+	for (int i = 0; i < 256; i += 7)
+		d += std::fabs(keos::wtRead(0, i / 256.0f) - keos::wtRead(80, i / 256.0f));
+	CHECK(d > 1.0);
+	keos::KeosParams sine = neutral();
+	sine.sub_lvl = 100;
+	sine.sub_oct = -1;
+	sine.sub_shape = 0; // sine sub
+	keos::KeosParams rich = sine;
+	rich.sub_shape = 5; // the knob's top: a harmonic recipe
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(sine, 60, 100, 8, &l0, &r0);
+	renderNote(rich, 60, 100, 8, &l1, &r1);
+	CHECK(meanAbsDiff(l0, l1) > 0.005);
+	float peak = 0;
+	for (float x : l1)
+		peak = std::fmax(peak, std::fabs(x));
+	CHECK(peak <= 1.0f);
+}
+
+TEST(KeosEngine, keyFollowOpensTheCutoffOnTheNote) {
+	keos::init(kRate);
+	keos::KeosParams base = neutral();
+	base.o1_shape = 2;     // saw
+	base.filt_cutoff = 90; // a high-mid cutoff: the tracking has headroom to open it
+	keos::KeosParams track = base;
+	track.filt_key = 127; // max tracking: this note (84) opens the cutoff ~24 semitones
+	std::vector<float> l0, r0, l1, r1;
+	renderNote(base, 84, 100, 8, &l0, &r0);
+	renderNote(track, 84, 100, 8, &l1, &r1);
+	CHECK(brightness(l1) > brightness(l0)); // the opened cutoff passes more of the saw
+	float peak = 0;
+	for (float x : l1)
+		peak = std::fmax(peak, std::fabs(x));
+	CHECK(peak <= 1.0f);
+	// and the tracking really is per-note: the same knob opens a low note's cutoff less (note 36 gets +10
+	// semitones at max, note 84 +24 — both above their key=0 cutoff, the low note's by less)
+	std::vector<float> lLowTrack, rLowTrack, lLowDry, rLowDry;
+	renderNote(base, 36, 100, 8, &lLowDry, &rLowDry);
+	renderNote(track, 36, 100, 8, &lLowTrack, &rLowTrack);
+	CHECK(brightness(lLowTrack) > brightness(lLowDry));
+}

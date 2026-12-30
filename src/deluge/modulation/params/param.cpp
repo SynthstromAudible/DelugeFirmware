@@ -178,7 +178,10 @@ char const* getPatchedParamShortName(ParamType type) {
 	    [LOCAL_KEOS_UNISON_MIX]          = "Keos unison",
 	    [LOCAL_KEOS_UNISON_DETUNE]       = "Keos unis det",
 	    [LOCAL_KEOS_UNISON_HAAS]         = "Keos unis dly",
-	    [LOCAL_KEOS_START_PHASE]         = "Keos start ph",
+	    [LOCAL_KEOS_RING_AMT]            = "Keos ring amt",
+	    [LOCAL_KEOS_RING_RATE]           = "Keos ring rate",
+	    [LOCAL_KEOS_SUB_SHAPE]           = "Keos sub shp",
+	    [LOCAL_KEOS_KEY_FOLLOW]          = "Keos key fol",
 	    [GLOBAL_VOLUME_POST_FX]          = "POSTFXLVL",
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = "Side level",
 	    [GLOBAL_REVERB_AMOUNT]           = "Reverb amt",
@@ -354,7 +357,10 @@ char const* getPatchedParamDisplayName(int32_t p) {
 	    [LOCAL_KEOS_UNISON_MIX] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_MIX,
 	    [LOCAL_KEOS_UNISON_DETUNE] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_DETUNE,
 	    [LOCAL_KEOS_UNISON_HAAS] = STRING_FOR_PARAM_LOCAL_KEOS_UNISON_HAAS,
-	    [LOCAL_KEOS_START_PHASE] = STRING_FOR_PARAM_LOCAL_KEOS_START_PHASE,
+	    [LOCAL_KEOS_RING_AMT] = STRING_FOR_PARAM_LOCAL_KEOS_RING_AMT,
+	    [LOCAL_KEOS_RING_RATE] = STRING_FOR_PARAM_LOCAL_KEOS_RING_RATE,
+	    [LOCAL_KEOS_SUB_SHAPE] = STRING_FOR_PARAM_LOCAL_KEOS_SUB_SHAPE,
+	    [LOCAL_KEOS_KEY_FOLLOW] = STRING_FOR_PARAM_LOCAL_KEOS_KEY_FOLLOW,
 	    [GLOBAL_VOLUME_POST_FX] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_FX,
 	    [GLOBAL_VOLUME_POST_REVERB_SEND] = STRING_FOR_PARAM_GLOBAL_VOLUME_POST_REVERB_SEND,
 	    [GLOBAL_REVERB_AMOUNT] = STRING_FOR_PARAM_GLOBAL_REVERB_AMOUNT,
@@ -885,8 +891,14 @@ constexpr char const* paramNameForFileConst(Kind const kind, ParamType const par
 			return "keosUnisonDetune";
 		case LOCAL_KEOS_UNISON_HAAS:
 			return "keosUnisonHaas";
-		case LOCAL_KEOS_START_PHASE:
-			return "keosStartPhase";
+		case LOCAL_KEOS_RING_AMT:
+			return "keosRingAmt";
+		case LOCAL_KEOS_RING_RATE:
+			return "keosRingRate";
+		case LOCAL_KEOS_SUB_SHAPE:
+			return "keosSubShape";
+		case LOCAL_KEOS_KEY_FOLLOW:
+			return "keosKeyFollow";
 		case LOCAL_KEOS_SUB_LEVEL:
 			return "keosSubLevel";
 		case LOCAL_KEOS_SUB_OCTAVE:

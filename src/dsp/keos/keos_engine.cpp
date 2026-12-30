@@ -581,7 +581,9 @@ static void renderImpl(KeosVoice* v, const KeosParams& p, int numSamples, float*
 	const float k = 1.0f / q;
 	const float famt = ((float)p.filt_env - 64.0f) * (72.0f / 63.0f);
 	const float cut0 = 12.0f + (float)p.filt_cutoff * ((SEMHI - 12.0f) / 127.0f);
-	const float ksems = (float)p.filt_key * (36.0f / 127.0f);
+	// the key follow: the played note opens the cutoff — at max, +36 semitones at the keyboard's top
+	// (~3.4 semitones per octave of tracking), the bottom staying at the patch's cutoff
+	const float ksems = (float)p.filt_key * (36.0f / 127.0f) * ((float)clampNote(v->note) * (1.0f / 127.0f));
 
 	// The filter env is the only thing that moves the cutoff between samples. With it off (famt == 0 — always in
 	// the Deluge's patch), the cutoff, and so the filter's g and its 1/den, are constant for the whole block:
