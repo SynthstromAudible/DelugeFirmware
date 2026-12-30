@@ -240,6 +240,13 @@ ActionResult ArrangerView::buttonAction(deluge::hid::Button b, bool on, bool inC
 			// setLedStates();
 			view.setActiveModControllableTimelineCounter(currentSong);
 		}
+		else if (on && currentUIMode == UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION) {
+			Output* output = outputsOnScreen[yPressedEffective];
+			if (output) {
+				output->trackLink = !output->trackLink;
+				view.setActiveModControllableTimelineCounter(output->getActiveClip());
+			}
+		}
 	}
 
 	// Cross-screen button

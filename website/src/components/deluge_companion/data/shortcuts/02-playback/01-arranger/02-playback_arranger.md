@@ -309,6 +309,16 @@ hold(AUDITION) + press(NAME)
 
 In clip view you can also rename a synth, MIDI, CV or audio track with Shift + Name Pad, under EDIT NAME > EDIT TRACK NAME.
 
+# Toggle Track Link
+
+#COMMUNITY #ARRANGER
+
+```shortcut
+hold(AUDITION) + press(ENTIRE)
+```
+
+With track link enabled, parameter edits affect the entire track. Otherwise only the current clip is affected.
+
 # Start playback from current scroll position (Alternative Playback)
 
 #OFFICIAL #COMMUNITY #ARRANGER

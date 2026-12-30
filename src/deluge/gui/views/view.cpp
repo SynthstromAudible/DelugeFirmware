@@ -1709,6 +1709,13 @@ void View::setModLedStates() {
 		if (rootUI == &automationView && automationView.inNoteEditor()) {
 			affectEntire = automationEditorLayoutNoteVelocity.fold.isFolded();
 		}
+		// in arranger mode, affect entire when holding audition shows whether the track link is on
+		if (rootUI == &arrangerView && isUIModeActive(UI_MODE_HOLDING_ARRANGEMENT_ROW_AUDITION)) {
+			Output* output = arrangerView.outputsOnScreen[arrangerView.yPressedEffective];
+			if (output) {
+				affectEntire = output->trackLink;
+			}
+		}
 	}
 	indicator_leds::setLedState(IndicatorLED::AFFECT_ENTIRE, affectEntire);
 
