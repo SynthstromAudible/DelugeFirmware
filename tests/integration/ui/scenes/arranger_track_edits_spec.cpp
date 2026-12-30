@@ -28,7 +28,9 @@
 #include "model/project_bridge/topology_bridge.h"
 #include "model/song/song.h"
 #include "modulation/action/action_type.h"
+#include "playback/playback_handler.h"
 #include "processing/audio_output.h"
+#include "project/capture_stores.h"
 #include "project/lane_write_scope.h"
 #include "project/note.h"
 #include "project/topology/ids.h"
@@ -69,6 +71,8 @@
 
 #include "cppspec.hpp"
 #include "support/spec_main.h"
+
+import deluge.project.change_feed;
 
 namespace bind = deluge::ui::scenes::bind;
 namespace spec = deluge::ui::scenes::spec;
@@ -205,6 +209,23 @@ int refusal_of(const std::expected<void, EditRefusal>& r) {
 }
 
 constexpr int kDone = -1;
+
+/// @brief Counts the track-order changes a song's change feed delivers, by cause: a store no engine follower follows.
+struct OrderChanges {
+	int32_t writes{0};
+	int32_t restores{0};
+	void operator()(const deluge::project::Change& change) {
+		++(change.cause() == deluge::project::Cause::Write ? writes : restores);
+	}
+};
+
+/// @return The count of @p song's track-order changes, from zero. It outlives every song whose feed refers to it.
+OrderChanges& order_changes_of(Song& song) {
+	static OrderChanges changes;
+	changes = {};
+	song.live.feed.follow<deluge::project::TrackOrderRecord>(changes);
+	return changes;
+}
 
 } // namespace
 
@@ -507,7 +528,48 @@ describe arranger_track_edits_by_id("scenes/arranger the track edits, by id, wit
 		nullifyUIs();
 	});
 
+	it("breaks the history of a held track's move while the arrangement records, the track still moved", _ {
+		ar::Rig rig{ar::SongKind::ARRANGED};
+		setRootUILowLevel(&arrangerView);
+		const auto kit = ar::track(1);
+		const RecordingMode outer = playbackHandler.recording;
+		playbackHandler.recording = RecordingMode::ARRANGEMENT;
+		const bool moved = deluge::gui::shell_host::track_edits().move_track(kit, 1);
+		deluge::gui::shell_host::track_edits().end_track_moves(kit);
+		playbackHandler.recording = outer;
+		expect(moved).to_equal(true);
+		expect(std::to_underlying(ar::track(2))).to_equal(std::to_underlying(kit));
+		expect(ar::undo_depth()).to_equal(0);
+		expect(actionLogger.history_broken()).to_be_true();
+		nullifyUIs();
+	});
+
+});
+describe arranger_track_feed("scenes/arranger a track move through the song's change feed", $ {
+	it("delivers a move's undo to the feed once, and its redo once", _ {
+		FourTracks song;
+		const OrderChanges& changes = order_changes_of(*song.f.song);
+		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), 1)).to_equal(true);
+		expect(actionLogger.revert(BEFORE, false, false)).to_be_true();
+		expect(changes.restores).to_equal(1);
+		expect(actionLogger.revert(AFTER, false, false)).to_be_true();
+		expect(changes.restores).to_equal(2);
+	});
+
+	it("delivers a move to the feed once, as a write", _ {
+		FourTracks song;
+		const OrderChanges& changes = order_changes_of(*song.f.song);
+		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), 1)).to_equal(true);
+		expect(changes.writes).to_equal(1);
+	});
+
+	it("delivers a refused move nothing", _ {
+		FourTracks song;
+		const OrderChanges& changes = order_changes_of(*song.f.song);
+		expect(deluge::gui::shell_host::track_edits().move_track(song.track(0), -1)).to_equal(false);
+		expect(changes.writes).to_equal(0);
+	});
 });
 // clang-format on
 
-DELUGE_SPEC(arranger_track_edits_spec, arranger_track_edits, arranger_track_edits_by_id)
+DELUGE_SPEC(arranger_track_edits_spec, arranger_track_edits, arranger_track_edits_by_id, arranger_track_feed)

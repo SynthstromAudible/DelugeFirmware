@@ -386,7 +386,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 		std::array<const void*, 2> sets{};
 		for (std::size_t i = 0; i < 2; i++) {
 			NoteRow* row = f.clip->find_row(i == 0 ? low : high);
-			sets[i] = row != nullptr ? row->paramManager.getOrCreateExpressionParamSet() : nullptr;
+			sets[i] = row != nullptr ? row->params().getOrCreateExpressionParamSet() : nullptr;
 			expect(sets[i]).not_().to_be_null();
 		}
 		const auto row_state = [&](project::NoteRowId id) {
@@ -415,7 +415,7 @@ describe note_row_undo("a note edit's undo held as note-row pairs", ${
 				NoteRow* row = f.clip->find_row(i == 0 ? low : high);
 				expect(row).not_().to_be_null();
 				if (row != nullptr) {
-					expect(static_cast<const void*>(row->paramManager.getExpressionParamSetSummary()->paramCollection))
+					expect(static_cast<const void*>(row->params().getExpressionParamSetSummary()->paramCollection))
 					    .to_equal(sets[i]);
 				}
 			}

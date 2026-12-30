@@ -127,10 +127,6 @@ bool DrumHibernation::holds(project::KitRowId id) const {
 	return std::ranges::contains(drums_, id, &std::pair<project::KitRowId, Drum*>::first);
 }
 
-bool DrumHibernation::held(project::KitRowId id) const {
-	return std::ranges::contains(holds_, id, &std::pair<project::KitRowId, int32_t>::first);
-}
-
 void DrumHibernation::let_go(::Song& song, project::KitRowId id) {
 	// The records follow a drum the history lets go: no step holds them, whichever is open
 	const deluge::project::LaneWriteScope lifetime{deluge::project::LaneWrite::Load};
@@ -166,25 +162,12 @@ void DrumHibernation::let_go_all(::Song& song) {
 	retired_.clear(); // their records go with the song
 }
 
-void DrumHibernation::hold(std::span<const project::KitRowId> ids) {
-	holds_.reserve(holds_.size() + ids.size()); // the one allocation: past it, nothing throws
-	for (const project::KitRowId id : ids) {
-		const auto at = std::ranges::find(holds_, id, &std::pair<project::KitRowId, int32_t>::first);
-		if (at != holds_.end()) {
-			at->second++;
-		}
-		else {
-			holds_.emplace_back(id, 1);
-		}
-	}
+void DrumHibernation::follow_retains(::Song& song) {
+	released_.song = &song;
+	song.live.retains.drums.on_released(released_);
 }
 
-void DrumHibernation::release(::Song& song, project::KitRowId id) {
-	const auto at = std::ranges::find(holds_, id, &std::pair<project::KitRowId, int32_t>::first);
-	if (at == holds_.end() || --at->second > 0) {
-		return;
-	}
-	holds_.erase(at);
+void DrumHibernation::released(::Song& song, project::KitRowId id) {
 	if (holds(id)) {
 		let_go(song, id);
 	}
@@ -197,7 +180,7 @@ void DrumHibernation::release(::Song& song, project::KitRowId id) {
 void DrumHibernation::settle(::Song& song) {
 	while (!drums_.empty()) {
 		const project::KitRowId id = drums_.back().first;
-		if (!held(id)) {
+		if (!song.live.retains.drums.retained(id)) {
 			let_go(song, id);
 			continue;
 		}
@@ -241,7 +224,7 @@ void DrumHibernation::forget_records(::Song& song, project::KitRowId id) {
 void DrumHibernation::let_go_unheld(::Song& song) {
 	std::vector<project::KitRowId> unheld;
 	for (const auto& [id, drum] : drums_) {
-		if (!std::ranges::contains(holds_, id, &std::pair<project::KitRowId, int32_t>::first)) {
+		if (!song.live.retains.drums.retained(id)) {
 			unheld.push_back(id);
 		}
 	}

@@ -151,7 +151,7 @@ void forEachOwner(Song& song, deluge::base::function_ref<void(ModelStackWithThre
 			NoteRow& row = instrumentClip->noteRows[i];
 			const deluge::model::LaneOwner owner = (row.drum != nullptr) ? deluge::model::owner_of(*row.drum) : output;
 			visit(*setupModelStackWithThreeMainThingsIncludingNoteRow(
-			    memory, &song, clip, instrumentClip->getNoteRowId(&row, i), &row, owner, &row.paramManager));
+			    memory, &song, clip, instrumentClip->getNoteRowId(&row, i), &row, owner, &row.params()));
 		}
 	};
 	for (Clip* clip : AllClips::everywhere(&song)) {

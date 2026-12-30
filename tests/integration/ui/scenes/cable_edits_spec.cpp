@@ -501,8 +501,8 @@ describe cable_edits("a patch cable set by its address", ${
 		if (firstRow == nullptr || secondRow == nullptr) {
 			return;
 		}
-		PatchCableSet& firstSet = *firstRow->paramManager.getPatchCableSet();
-		PatchCableSet& secondSet = *secondRow->paramManager.getPatchCableSet();
+		PatchCableSet& firstSet = *firstRow->params().getPatchCableSet();
+		PatchCableSet& secondSet = *secondRow->params().getPatchCableSet();
 		const size_t firstBefore = firstSet.cableList().size();
 		const std::vector<uint32_t> secondBefore = compiled(secondSet);
 		alignas(ModelStackWithAutoParam) char memory[MODEL_STACK_MAX_SIZE];

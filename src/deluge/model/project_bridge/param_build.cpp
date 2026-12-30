@@ -237,7 +237,7 @@ bool parked(::Song& song, const ParamOwner& owner, uint32_t clipId) {
 	}
 	const std::optional<uint32_t> drumId = std::get<Drum*>(owner)->id();
 	for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-		if (row.drum != nullptr && row.drum->id() == drumId && row.paramManager.containsAnyMainParamCollections()) {
+		if (row.drum != nullptr && row.drum->id() == drumId && row.params().containsAnyMainParamCollections()) {
 			return false;
 		}
 	}
@@ -274,7 +274,7 @@ bool any_clip_on(::Song& song, const ParamOwner& owner) {
 	for (Clip* clip : AllClips::everywhere(&song)) {
 		if (clip->type == ClipType::INSTRUMENT && std::holds_alternative<Drum*>(owner)) {
 			for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
-				if (row.drum == std::get<Drum*>(owner) && row.paramManager.containsAnyMainParamCollections()) {
+				if (row.drum == std::get<Drum*>(owner) && row.params().containsAnyMainParamCollections()) {
 					return true;
 				}
 			}
@@ -673,7 +673,7 @@ void for_each_tree_manager(::Song& song, deluge::base::function_ref<void(const P
 		}
 		for (NoteRow& row : static_cast<InstrumentClip*>(clip)->noteRows) {
 			if (row.drum != nullptr) {
-				frame(row.drum, clip, row.paramManager);
+				frame(row.drum, clip, row.params());
 			}
 		}
 	}

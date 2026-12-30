@@ -36,6 +36,32 @@ channel, and the interaction tier records it by id where no gesture holds a step
 **With notes as records (plan B), the history is a log of model-record transactions grouped by owner.** The channel's
 events become writes to the note records, and an undo applies a transaction's inverse writes.
 
+**The engine follows records through the song's change feed (P5-5 F2).** A transaction's record changes reach the
+engine as one `project::Change` (`change_feed.cppm`): the versions before and after of each store it wrote, and its
+`Cause`. The song's `ChangeFeed` (`SongLive::feed`) delivers a change to one follower per store, in store order, and
+skips a store the change did not write.
+- **Who delivers.**
+  - A committed write: `record_pairs()` and `follow_held_lanes()` as a step takes the transaction's pairs (every
+    `commands::History` commit and visit reaches one), and
+    `fold_into_newest` where it opens no step (a preview, or a history with no newest step), each with
+    `Cause::Write`.
+  - An undo or redo: `restore_and_follow`, after the restore's operation, with `Cause::Restore`.
+- **Who follows.** `RecordFollowers` (`model/edits/record_followers.*`) brings the engine's copy of each store to
+  what a restore put back. Today it acts on `Cause::Restore` alone: a forward write still updates the engine's copy
+  itself, at the write. Each lane moves its own forward follow-ups onto the feed as it converts its writes (the
+  forward-mirror census), and `Cause` goes with the last one: then every change is followed the same way.
+- **Writes the feed does not see yet.** An apply with no step (no transaction), a commit no step takes that breaks the
+  history (`commands::NoStep::BreakHistory`), a recording's instance copy with no RECORD step, a structure write with
+  no structure step, and a take's made or dropped rows (erased from the pairs before delivery). A lane moving a follow-up onto the feed adds the delivery there first.
+- **Two hooks stay immediate.** `drum_structure.by_id.on_written` (a drum write, restore or erase projects the drum)
+  and `on_rows_changed` (the row publication's marking) fire on every write, loads and unrecorded writes included.
+  The feed would delay them to the transaction's end and miss writes made in none. They retire when every drum write
+  and row write is transactional.
+- **What a step keeps alive.** A step's versions retain what they name in the song's `StoreRetains`
+  (`SongLive::retains`, `retains.cppm`): each drum a version names and each output of a track made or erased
+  (`project::StepRetain`, held by `RecordPairs`). A drum or an output stays while any retain is on it; the last
+  release calls the store's follower (`DrumHibernation`, `OutputPool`), which lets it go.
+
 ## Where it stands
 
 - **Done:**
@@ -285,9 +311,30 @@ events become writes to the note records, and an undo applies a transaction's in
   - The logger's rules for the newest step hold for a step found by owner: it ends the redo history, takes the view as
     its after-state only when newest, and the budget spares every open pass step. An aborted take's start-only step is
     dropped wherever later passes' steps put it.
-- **Gesture runs are still "the newest step holding my run"** (`join_same_scope_only`). They move onto `step_for` with
-  an owner of their own next.
-- **Legacy records left:**
-  - the tempo record;
-  - the audio sample record (by id);
-  - the clip begin/overdub records (by id).
+- **Gesture runs are `commands::Run` handles**, converted site by site (lane R). A run's commits join its step while
+  that step is the newest, takes more and the UI's joinable veto allows it; dropping the handle ends the run. A held
+  track's moves are the first; the others are still "the newest step holding my run" (`join_same_scope_only`) until
+  their sites convert.
+- **Every legacy record is converted.** The tempo, the audio sample and the clip begin/overdub records are records'
+  versions; `ConsequenceEdit` is the only consequence left.
+
+## The history's API
+
+`src/commands` (`deluge::commands`, `src/commands/README.md`) is the history's API: `History` commits a write's
+`project::Transaction` as a step, or into a `Run`'s step, and undoes, redoes, reads the heads (`next_undo`,
+`next_redo`), holds a `Visit` and clears. It holds no step kind and no gate.
+
+- **The step store is a seam.** `History` runs over `commands::Steps`. Until the history keeps its own steps, the app's
+  store is `model::LoggerSteps` (`src/deluge/model/action/logger_steps.h`) over the action logger, and
+  `model::history()` is the app's history. A commit opens its step after the write; with no room, `NoStep` says whether
+  the newest step takes the pairs, the pairs are put back, or the history breaks.
+- **A step's kind is the frontend's, keyed by its `StepId`.** The caller says what a step is when it commits it
+  (`model::StepLabel`: its type, and whether a menu made it). Once committed, the label is recorded against the
+  returned id (`model::label_step`; the step's `Action::type` until the step views keep it).
+- **The gates are the caller's.** `edits::apply(ctx, edit, StepLabel, run, no_step)` (`model/edits/commit.h`) lands
+  the render's queued mapping writes first (a versioned edit's too, which `StepOpening` did not), then asks
+  `ActionLogger::may_open_step` with the label before the write. The step holds every record the edit replaced, the
+  param managers' included, as a `StepOpening` step does; a step the write only folds into keeps its own label. When it refuses, `NoStep::Refuse` writes nothing; a
+  plain Edit otherwise folds into the newest step; a versioned edit applies unrecorded, and under `BreakHistory` the
+  history breaks. The UI's step gates (`send_step_gates`) read the heads by id and find each one's view in the
+  frontend's own record.

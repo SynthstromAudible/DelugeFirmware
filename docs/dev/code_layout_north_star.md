@@ -199,7 +199,7 @@ The legacy tree's destinations:
 
 | `src/deluge/…` | rewritten into |
 |---|---|
-| `model/` | `project/`; `commands/` (action, consequence); `host/sequencer/` (playback state) |
+| `model/` | `project/`; `commands/` (action, consequence: the history's API is there, over the action logger's steps until the history holds its own); `host/sequencer/` (playback state) |
 | `gui/` | `ui/scenes/`, `ui/l10n/`, `ui/gfx/` (colour); `app/ports/` (the shell host) |
 | `storage/` | `storage/files/`, `serialization/` |
 | `util/`, `memory/` | `base/` |

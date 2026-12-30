@@ -93,6 +93,10 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/board_config.h" = "all"
 "src/board_controls.hpp" = { except = ["corpus-guard"] }
 "src/board_layout.hpp" = "all"
+"src/commands/history.cpp" = { except = ["corpus-guard"] }
+"src/commands/history.cppm" = { except = ["corpus-guard"] }
+"src/commands/run.cppm" = { except = ["corpus-guard"] }
+"src/commands/steps.cppm" = { except = ["corpus-guard"] }
 "src/definitions.h" = "all"
 "src/definitions_cxx.hpp" = "all"
 "src/deluge/boot_log.h" = { except = ["corpus-guard"] }
@@ -449,10 +453,15 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/action/action.h" = "all"
 "src/deluge/model/action/action_logger.cpp" = "all"
 "src/deluge/model/action/action_logger.h" = "all"
+"src/deluge/model/action/history.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/action/history.h" = { except = ["corpus-guard"] }
+"src/deluge/model/action/logger_steps.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/action/logger_steps.h" = { except = ["corpus-guard"] }
 "src/deluge/model/action/rebuilt_sample_loads.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/action/rebuilt_sample_loads.h" = { except = ["corpus-guard"] }
 "src/deluge/model/action/reversion.cpp" = { except = ["corpus-guard"] }
 "src/deluge/model/action/reversion.h" = "all"
+"src/deluge/model/action/step_label.h" = { except = ["corpus-guard"] }
 "src/deluge/model/action/step_owner.h" = "all"
 "src/deluge/model/action/step_views.h" = "all"
 "src/deluge/model/baselines.cpp" = { except = ["audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clock-input", "container-guard", "corpus-guard", "document-version", "effect-owners", "favourites-channel", "golden-synth", "idle-job-rates", "load-cancel", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-dump", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "preset-load", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "sample-claim", "sample-collect-channel", "settings-channel", "song-preview-ab", "sound-lifetime", "staging-release", "ui-menu-dump", "ui-scripts", "ui-timer-deadline", "voice-pins", "xml-replay-diff"] }
@@ -541,6 +550,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/clip_edits.h" = "all"
 "src/deluge/model/edits/clip_length.cpp" = ["audio-clip-sample-drop", "edit-undo-redo", "param-record-diff", "render-audio-stretch-length", "render-audio-stretch-marker", "sample-claim", "ui-scenes-spec"]
 "src/deluge/model/edits/clip_length.h" = "all"
+"src/deluge/model/edits/commit.cpp" = { except = ["corpus-guard"] }
+"src/deluge/model/edits/commit.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/delete_param_automation.cpp" = ["edit-substrate", "edit-undo-redo", "param-record-diff", "ui-scenes-spec"]
 "src/deluge/model/edits/delete_param_automation.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/edit.cpp" = { except = ["corpus-guard"] }
@@ -590,6 +601,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/deluge/model/edits/quantize_row.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/record_expression_value.cpp" = ["edit-undo-redo", "ui-scenes-spec"]
 "src/deluge/model/edits/record_expression_value.h" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clear-song-undo", "clock-input", "corpus-guard", "document-save-channel", "document-version", "effect-owners", "favourites-channel", "golden-synth", "idle-job-rates", "load-cancel", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-dump", "param-table-check", "param-target-check", "patch-routing", "path-operations", "peak-sidecars", "preset-parse", "preset-roundtrip", "recorder-roundtrip", "recorder-take", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "sample-collect-channel", "save-roundtrip", "settings-channel", "song-load-channel", "song-preview-ab", "staging-release", "stale-ui", "startup-failsafe", "ui-menu-dump", "ui-timer-deadline", "voice-pins", "xml-replay-diff"] }
+"src/deluge/model/edits/record_followers.cpp" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "effect-owners", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
+"src/deluge/model/edits/record_followers.h" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "effect-owners", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
 "src/deluge/model/edits/record_note.cpp" = ["edit-undo-redo", "session-overdub", "ui-scenes-spec"]
 "src/deluge/model/edits/record_note.h" = { except = ["corpus-guard"] }
 "src/deluge/model/edits/record_pairs.cpp" = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo-mid", "audio-clip-sample-drop", "card-reinsert", "clear-song-undo", "clip-lifetime", "container-guard", "edit-substrate", "edit-undo-redo", "effect-owners", "golden-synth", "load-cancel", "mapping-dispatch", "param-record-diff", "pattern-load", "player-override", "playhead-moves", "preset-load", "recorder-take", "render-audio-stretch-length", "render-audio-stretch-marker", "render-stutter-rate", "sample-claim", "sample-load-tree", "scale-change", "session-overdub", "song-load-channel", "song-preview-ab", "stale-ui", "ui-scenes-spec", "ui-scripts"]
@@ -1928,6 +1941,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/capture_stores.h" = "all"
 "src/project/captured_versions.h" = "all"
 "src/project/chain_writer.h" = "all"
+"src/project/change_feed.cppm" = { except = ["corpus-guard"] }
 "src/project/chunked_pos_vector.h" = "all"
 "src/project/clean_header.cpp" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
 "src/project/clean_header.h" = { except = ["corpus-guard", "embassy-layout-invariance", "stem-export"] }
@@ -2041,6 +2055,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/preset_document.h" = ["model-decode-diff"]
 "src/project/record_store.h" = "all"
 "src/project/recorder.h" = "all"
+"src/project/retains.cppm" = { except = ["corpus-guard"] }
 "src/project/reverb_settings.h" = "all"
 "src/project/row_access.h" = "all"
 "src/project/row_order.cppm" = "all"
@@ -2067,6 +2082,8 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "src/project/song_settings.h" = "all"
 "src/project/sound_routing_codec.cpp" = { except = ["audio-clip-edit-diff", "audio-clip-sample-drop", "audio-load-ab", "audio-tick-hold", "cable-decode", "card-reinsert", "clock-input", "container-guard", "corpus-guard", "document-version", "effect-owners", "favourites-channel", "idle-job-rates", "load-policy", "load-policy-wavetable-churn", "midi-converter-reference", "midi-input", "midi-output", "midi-settings-roundtrip", "offset-io", "param-clone", "param-projection", "param-table-check", "param-target-check", "patch-routing", "path-operations", "pattern-load", "peak-sidecars", "playhead-moves", "recorder-roundtrip", "recorder-take", "render-audio-stretch", "render-audio-stretch-arranged", "render-audio-stretch-edges", "render-audio-stretch-late", "render-audio-stretch-length", "render-audio-stretch-marker", "render-audio-stretch-native", "settings-channel", "sound-lifetime", "staging-release", "stale-ui", "ui-menu-dump", "ui-scripts", "ui-timer-deadline", "xml-replay-diff"] }
 "src/project/sound_routing_codec.h" = { except = ["corpus-guard"] }
+"src/project/step_retain.cpp" = { except = ["corpus-guard"] }
+"src/project/step_retain.cppm" = { except = ["corpus-guard"] }
 "src/project/structure_codec.cpp" = ["model-decode-diff", "ui-scenes-spec"]
 "src/project/structure_codec.h" = ["model-decode-diff", "ui-scenes-spec"]
 "src/project/timeline_limits.h" = "all"
@@ -3097,6 +3114,7 @@ gates = ["arrangement-take", "arrangement-take-launches", "arrangement-take-undo
 "tests/integration/ui/scenes/halt_screen_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/heap_walk_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/heaps_sram_spec.cpp" = ["ui-scenes-spec"]
+"tests/integration/ui/scenes/history_facade_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/hold_sites_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/host_lister_spec.cpp" = ["ui-scenes-spec"]
 "tests/integration/ui/scenes/instrument_clip_behaviour_spec.cpp" = ["ui-scenes-spec"]

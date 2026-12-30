@@ -284,7 +284,7 @@ bool setupLeg() {
 			return setupFailed("the kit's clip has no row for the drum");
 		}
 		g_sound = g_drum;
-		return sound(*g_drum, g_drum, &g_drum->arpeggiator, clip, &row->paramManager);
+		return sound(*g_drum, g_drum, &g_drum->arpeggiator, clip, &row->params());
 	}
 	case Leg::Opportunistic:
 	case Leg::Burst:

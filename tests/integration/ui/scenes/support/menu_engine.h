@@ -78,7 +78,7 @@ inline MenuEngine menu_engine(const deluge::ui::scenes::menu::MenuContext& ctx, 
 		if (drum != nullptr && drum->type == DrumType::SOUND) {
 			e.arp = &static_cast<SoundDrum*>(drum)->arpSettings;
 			NoteRow* row = instrument_clip != nullptr ? instrument_clip->getNoteRowForDrum(drum) : nullptr;
-			e.params = row != nullptr ? &row->paramManager : nullptr;
+			e.params = row != nullptr ? &row->params() : nullptr;
 		}
 		else if (drum != nullptr) {
 			e.arp = &static_cast<NonAudioDrum*>(drum)->arpSettings;

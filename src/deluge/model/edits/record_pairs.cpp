@@ -39,6 +39,7 @@
 #include "util/exceptions.h"
 
 import std.compat;
+import deluge.project.step_retain;
 
 namespace deluge::edits {
 
@@ -335,32 +336,8 @@ project::DocBaselines moved_by(project::DocBaselines table, const project::DocBa
 RecordPairs::RecordPairs(project::CapturedVersions pairs, ::Song* song) : pairs_{std::move(pairs)} {
 	count();
 	if (song != nullptr) {
-		hold_rows(*song);
-		hold_outputs(*song);
+		retain(*song);
 	}
-}
-
-RecordPairs::~RecordPairs() {
-	for (const project::KitRowId id : held_) {
-		song_->live.drum_hibernation.release(*song_, id);
-	}
-	for (const project::TrackId id : held_outputs_) {
-		song_->live.parked.release(*song_, id);
-	}
-}
-
-void RecordPairs::hold_outputs(::Song& song) {
-	project::model_vector<project::TrackId> named;
-	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
-		if (!pair.before != !pair.after && !std::ranges::contains(named, pair.key)) {
-			named.push_back(pair.key);
-		}
-	}
-	song.live.parked.hold(named);
-	for (const project::TrackId id : held_outputs_) {
-		song.live.parked.release(song, id);
-	}
-	held_outputs_ = std::move(named);
 }
 
 void RecordPairs::drop_passed_drums(const ::Song& song) {
@@ -386,36 +363,8 @@ void RecordPairs::drop_pairs_of_clips(std::span<const project::ClipId> clips) {
 	count();
 }
 
-void RecordPairs::hold_rows(::Song& song) {
-	project::model_vector<project::KitRowId> named;
-	for (const auto& pair : pairs_.of<project::TrackRecords>()) {
-		// A track whose kit the step left gives back the rows it holds (restore3 takes its device as it is): no row
-		// comes back by it
-		if (pair.before && pair.after && pair.before->device == pair.after->device) {
-			continue;
-		}
-		for (const project::Shared<project::Track>* version : {&pair.before, &pair.after}) {
-			if (!*version || !(*version)->device.kit) {
-				continue;
-			}
-			for (const project::KitRow& row : (*version)->device.kit->rows) {
-				if (!std::ranges::contains(named, row.id)) {
-					named.push_back(row.id);
-				}
-			}
-		}
-	}
-	// A drum whose record a pair holds stays while the step does: its record goes back with it there
-	for (const auto& pair : pairs_.of<project::DrumRecords>()) {
-		if (const project::KitRowId id{pair.key}; !std::ranges::contains(named, id)) {
-			named.push_back(id);
-		}
-	}
-	song.live.drum_hibernation.hold(named);
-	for (const project::KitRowId id : held_) {
-		song_->live.drum_hibernation.release(*song_, id);
-	}
-	held_ = std::move(named);
+void RecordPairs::retain(::Song& song) {
+	retain_.take(project::StepRetain{song.live.retains, pairs_}); // retains first: a key both name stays retained
 	song_ = &song;
 }
 
@@ -444,7 +393,7 @@ std::expected<Inverse, Error> RecordPairs::apply(Context& ctx) {
 		restore_and_follow(ctx, next);
 	} catch (deluge::exception&) {
 		// Part restored, with no room for the rest: no step can walk back over it (the empty inverse breaks the
-		// history)
+		// history). The feed is given nothing: no follower hears what was restored before the throw
 		return Inverse{};
 	}
 	Inverse back = make_inverse<RecordPairs>(std::move(next), &ctx.song);
@@ -583,12 +532,12 @@ void RecordPairs::count() noexcept {
 
 std::size_t RecordPairs::memory_bytes() const noexcept {
 	std::size_t bytes = sizeof(*this) + pair_bytes_;
-	// The records of a drum a row it holds names: they stay while this does (the drum itself is not kept)
-	for (const project::KitRowId id : held_) {
+	// The records of a drum a row it retains names: they stay while this does (the drum itself is not kept)
+	for (const project::KitRowId id : retain_.drums()) {
 		bytes += sizeof(id) + song_->live.drum_hibernation.record_bytes(*song_, id);
 	}
 	// An output a track it makes or erases names: it stays while this does
-	for (const project::TrackId id : held_outputs_) {
+	for (const project::TrackId id : retain_.tracks()) {
 		bytes += sizeof(id) + song_->live.parked.memory_bytes(id);
 	}
 	return bytes;
@@ -615,8 +564,7 @@ project::CapturedVersions RecordPairs::fold(project::CapturedVersions newer, ::S
 	});
 	drop_passed_drums(song);
 	count();
-	hold_rows(song);
-	hold_outputs(song);
+	retain(song);
 	return rest;
 }
 

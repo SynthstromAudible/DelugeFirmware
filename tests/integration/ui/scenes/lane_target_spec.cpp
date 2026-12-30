@@ -306,7 +306,7 @@ describe lane_target("a lane target", ${
 			actionLogger.deleteAllLogs();
 			deluge::edits::SetCablePolarity flip{address, Polarity::Unipolar};
 			expect(deluge::edits::apply(ctx, flip)).to_equal(Error::NONE);
-			PatchCableSet& set = *f.clip->getNoteRowForDrum(drum)->paramManager.getPatchCableSet();
+			PatchCableSet& set = *f.clip->getNoteRowForDrum(drum)->params().getPatchCableSet();
 			const uint8_t index = set.getPatchCableIndex(PatchSource::LfoGlobal1, pitch);
 			expect(index).not_().to_equal(uint8_t{255});
 			if (index != 255) {

@@ -59,7 +59,7 @@ void release_expression(NoteRow* row) {
 	if (row == nullptr) {
 		return;
 	}
-	if (ExpressionParamSet* params = row->paramManager.getExpressionParamSet(); params != nullptr) {
+	if (ExpressionParamSet* params = row->params().getExpressionParamSet(); params != nullptr) {
 		params->cancelAllOverriding();
 	}
 }
@@ -183,7 +183,7 @@ bool drum_on(ModelStackWithTimelineCounter& stack, Kit& kit, Drum& drum, const N
 		notify_recorded(*clip);
 	}
 	deluge::contract::check(
-	    !(row != nullptr && drum.type == DrumType::SOUND && !row->paramManager.containsAnyMainParamCollections()),
+	    !(row != nullptr && drum.type == DrumType::SOUND && !row->params().containsAnyMainParamCollections()),
 	    "E326"_f);
 	kit.audition_on(*stack.song, clip, *drum.lane(), on.velocity, on.mpe.data(), on.midi_channel);
 	return true;

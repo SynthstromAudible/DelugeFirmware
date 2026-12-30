@@ -105,7 +105,7 @@ std::optional<project::NoteRowAddress> address_of(const ::InstrumentClip& clip, 
 	::NoteRow* row = clip != nullptr ? clip->getNoteRowForDrum(drum, &index) : nullptr;
 	::ParamManager* params = nullptr;
 	if (row != nullptr) {
-		params = &row->paramManager;
+		params = &row->params();
 	}
 	else if (drum->type == DrumType::SOUND) {
 		params = deluge::bridge::held_params(*drum, nullptr);
