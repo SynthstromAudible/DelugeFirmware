@@ -94,6 +94,10 @@ public:
 	///        in @p song, the clip's.
 	void take_rows(::Song& song, const model::ClipRows* rows, const model::TrackEntry* tracks) noexcept;
 
+	/// @brief [render], or [interaction] with the render held off: each kit row's player finds its drum again in
+	///        @p tracks (its kit's entry in the track table the render reads now; null: none), as take_rows() would.
+	void take_drums(const model::TrackEntry* tracks) noexcept;
+
 	/// @return @p row's player, or null where the clip has none for it (an unbound row, or one made off the render
 	///         and not claimed). The row's place in the clip's row list is the first place looked. [render], or off it
 	///         with the render held: an unheld read off it is counted (rowPlayReadsUnheld()).
@@ -158,11 +162,6 @@ public:
 	/// @return Every row's player, in the published table's order.
 	[[nodiscard]] std::span<RowPlayer> row_players() noexcept { return rows_; }
 	[[nodiscard]] std::span<const RowPlayer> row_players() const noexcept { return rows_; }
-
-	/// @brief [render] The model row @p row plays: the clip's row at the player's index, checked by its id, else found
-	///        by it. Only a clip whose render still walks its row list may ask (render_walks_rows()): any other render
-	///        call is a counted fault (render_row_list_read()) and finds nothing.
-	[[nodiscard]] NoteRow* model_row_of(const RowPlayer& row) noexcept;
 
 	// The rows' playing (row_playing.cpp): each [render], or [interaction] with the render held off. The render plays
 	// a clip whose rows it no longer walks (render_walks_rows()) from their published records; off the render, and for
@@ -256,23 +255,10 @@ private:
 	ProbabilityMemory probability_{};
 };
 
-/// @brief Whether the render still walks @p clip's row list in the model: a kit's (its param managers live in its
-///        rows), or a take an arrangement recording is making (its staged repeats are swapped through its rows).
+/// @brief Whether the render still walks @p clip's row list in the model: a clip being recorded from (its take's
+///        rows are swapped through it), or an arrangement-only take while the arrangement records (its staged repeats
+///        are swapped through its rows). Every other clip, a kit's included, it plays as published.
 [[nodiscard]] bool render_walks_rows(const InstrumentClip& clip);
-
-/// @return Whether the render walks a kit's rows in the model: true, but in a host spec under ScopedKitRowsUnwalked.
-[[nodiscard]] bool kit_rows_walked() noexcept;
-
-#ifdef DELUGE_HOST
-/// @brief Host specs: while it lives, a kit's rows play as published, as a melodic clip's do (kit_rows_walked()).
-class ScopedKitRowsUnwalked {
-public:
-	ScopedKitRowsUnwalked() noexcept;
-	~ScopedKitRowsUnwalked();
-	ScopedKitRowsUnwalked(const ScopedKitRowsUnwalked&) = delete;
-	ScopedKitRowsUnwalked& operator=(const ScopedKitRowsUnwalked&) = delete;
-};
-#endif
 
 /// @brief [render], or off it with the render held: the player of @p row in @p clip, or null (an unbound row, or one
 ///        with no player yet). A reader off the render with the render live reads row_play_view() instead.

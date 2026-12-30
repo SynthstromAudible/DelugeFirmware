@@ -202,7 +202,10 @@ private:
 
 	struct Changed {
 		project::ClipId clip;
-		std::optional<project::NoteRowId> row; ///< none: every row of the clip
+		std::optional<project::NoteRowId> row; ///< none: every row of the clip (but a drums-only mark)
+		/// Only the clip's rows' drums changed (its kit's track entry): its table shares every row, its player finds
+		/// its rows' drums again as it takes it.
+		bool drums{false};
 	};
 	std::vector<Changed> changed_;
 	/// The marked clips whose next events an edit asked for.

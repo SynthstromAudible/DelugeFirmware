@@ -29,6 +29,7 @@
 #include "model/edits/reversible_edit.h"
 #include "model/edits/sample_writes.h"
 #include "model/edits/take_writes.h"
+#include "model/instrument/kit.h"
 #include "model/model_stack.h"
 #include "model/note/note.h"
 #include "model/note/note_row.h"
@@ -154,6 +155,12 @@ void land_note(::Song& song, ::Clip& clip, const RecordingChange& change, DrainS
 		row = instrument_clip.find_row(change.row);
 		if (row == nullptr) {
 			return; // its row went, and the note's undo with it
+		}
+	}
+	else if (instrument_clip.output->type == OutputType::KIT && change.kit_row) {
+		// A kit row named by its drum's kit row: the clip's row of that drum
+		if (Drum* drum = static_cast<Kit*>(instrument_clip.output)->drumWithId(std::to_underlying(*change.kit_row))) {
+			row = instrument_clip.getNoteRowForDrum(drum);
 		}
 	}
 	else if (instrument_clip.output->type == OutputType::KIT) {

@@ -171,6 +171,37 @@ void note_early_note(InstrumentClip& clip, NoteRow& row, int16_t y, uint8_t velo
 	                                        .after = early});
 }
 
+/// [render] As note_early_note(), for @p drum's row of a kit clip the render plays as published: the row its player
+/// plays, else (a row no record holds) the clip row of the drum's kit row, which the drain finds.
+void note_early_kit_note(InstrumentClip& clip, Drum& drum, uint8_t velocity, bool still_active) {
+	Note early;
+	early.pos = 0;
+	early.length = 1;
+	early.velocity = velocity;
+	deluge::players::RowPlayer* player = clip.player().row_player_of(drum);
+	if (player != nullptr && !player->pending && player->record != nullptr) {
+		if (!still_active) {
+			player->set_ignore_note_ons_before(
+			    1); // it sounded from its strike: the take's start does not play it again
+		}
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_ADDED,
+		                                        .clip = deluge::project::ClipId{clip.id()},
+		                                        .row = player->id,
+		                                        .row_defaults = true,
+		                                        .after = early});
+		return;
+	}
+	if (const std::optional<uint32_t> id = drum.id()) {
+		deluge::channel::note_recording_change({.kind = deluge::channel::RecordingChange::Kind::NOTE_DEFERRED,
+		                                        .clip = deluge::project::ClipId{clip.id()},
+		                                        .record = false,
+		                                        .row_defaults = true,
+		                                        .still_active = still_active,
+		                                        .after = early,
+		                                        .kit_row = deluge::project::KitRowId{*id}});
+	}
+}
+
 } // namespace
 
 // Supplying song is optional, and basically only for the purpose of setting yScroll according to root note
@@ -644,6 +675,11 @@ Error InstrumentClip::beginLinearRecording(ModelStackWithTimelineCounter* modelS
 			if (velocity != 0) {
 				thisDrum->earlyNoteVelocity = 0;
 
+				if (player_.plays_published()) {
+					note_early_kit_note(*this, *thisDrum, static_cast<uint8_t>(velocity),
+					                    thisDrum->earlyNoteStillActive);
+					continue;
+				}
 				int32_t noteRowIndex;
 				NoteRow* noteRow = getNoteRowForDrum(
 				    thisDrum, &noteRowIndex); // Remember, I'm planning to introduce a faster search/index for this
@@ -1036,6 +1072,10 @@ NoteRow* InstrumentClip::getNoteRowForYNote(int32_t yNote, int32_t* getIndex) {
 }
 
 NoteRow* InstrumentClip::getNoteRowForDrum(Drum* drum, int32_t* getIndex) {
+	if (deluge::memory::onRenderTier() && !noteRows.render_walks()) {
+		deluge::render_row_list_read(); // the render plays the rows as published: a drum's row is its row player's
+		return nullptr;
+	}
 	const int32_t numRows = static_cast<int32_t>(std::ssize(noteRows));
 
 	// The interaction tier reads the model: the row whose link names the drum. The render reads its own view, the rows'
@@ -1494,8 +1534,8 @@ bool InstrumentClip::seek_published_row_sets() {
 }
 
 bool InstrumentClip::render_needs_row_list() const noexcept {
-	return output == nullptr || (output->type == OutputType::KIT && deluge::players::kit_rows_walked())
-	       || beingRecordedFromClip != nullptr || currentlyRecordingLinearly || isArrangementOnlyClip();
+	return output == nullptr || beingRecordedFromClip != nullptr || currentlyRecordingLinearly
+	       || isArrangementOnlyClip();
 }
 
 void InstrumentClip::sync_row_list_walk(bool take_source) noexcept {

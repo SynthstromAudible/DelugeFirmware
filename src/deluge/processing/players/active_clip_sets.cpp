@@ -597,7 +597,9 @@ std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(
 			return arp_values_of(block.set());
 		}
 	}
-	return std::nullopt;
+	// A list the render does not walk names its rows' blocks by id
+	const std::optional<project::NoteRowId> id = row.heard_row_id();
+	return id ? row_arp_values(*id) : std::nullopt;
 }
 
 std::optional<note_devices::arp::params::Values> ActiveClipSets::row_arp_values(project::NoteRowId id) const {

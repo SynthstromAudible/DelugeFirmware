@@ -22,6 +22,7 @@
 #include "libdeluge/tier.h"
 #include "memory/heaps.h"
 #include "model/clip/clip.h"
+#include "model/clip/clip_array.h"
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/instrument/kit.h"
@@ -38,6 +39,7 @@
 #include "playback/move_section.h"
 #include "processing/engines/audio_engine.h"
 #include "processing/engines/render_domain.h"
+#include "processing/players/clip_player.h"
 #include "project/song.h"
 #include "project/topology/ids.h"
 #include "project/topology/topology.h"
@@ -145,6 +147,26 @@ void retire_swapped_out() {
 }
 } // namespace
 
+namespace {
+/// [interaction] with the render held off, just after a table of @p song is published outside a batch (a direct
+/// publish, a swap's promote): each kit clip's row players find their drums in it. A clip's rows taken before it (at
+/// the incoming song's settle, or under the table it replaces) found their drums in the table then.
+void retake_kit_drums(const ::Song& song) noexcept {
+	const TrackTable* table = published_tracks();
+	if (table == nullptr || table->song != &song) {
+		return;
+	}
+	for (const ClipArray* clips : {&song.live.clips.session_clips, &song.live.clips.arrangement_only_clips}) {
+		for (Clip* clip : *clips) {
+			if (clip->type == ClipType::INSTRUMENT && clip->output != nullptr
+			    && clip->output->type == OutputType::KIT) {
+				static_cast<InstrumentClip*>(clip)->player().take_drums(table->find(*clip->output));
+			}
+		}
+	}
+}
+} // namespace
+
 void publish_tracks(::Song& song) noexcept {
 	// Room on the retire list and the table first, with the render running; on a failure the table is withdrawn, so
 	// readers read the records rather than a table that is no longer theirs
@@ -155,6 +177,7 @@ void publish_tracks(::Song& song) noexcept {
 		g_tracks.reserve_publish(table.get());
 		AudioExcludedSection section; // the render reads the slot: swap it with the render held off
 		g_tracks.publish(std::move(table));
+		retake_kit_drums(song);
 #ifdef DELUGE_HOST
 		g_publishes.fetch_add(1, std::memory_order_relaxed);
 #endif
@@ -282,7 +305,9 @@ void discard_incoming_tracks() {
 void promote_incoming_tracks(const ::Song& song) noexcept {
 	// Not taken (none for @p song, or the last swap's table not yet retired): readers read the records until the next
 	// publish
-	(void)g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; });
+	if (g_tracks.take_staged([&](const TrackTable& in) { return in.song == &song; })) {
+		retake_kit_drums(song);
+	}
 }
 
 #ifdef DELUGE_HOST

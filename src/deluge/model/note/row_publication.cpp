@@ -28,6 +28,7 @@
 #include "model/clip/instrument_clip.h"
 #include "model/drum/drum.h"
 #include "model/note/note_row.h"
+#include "model/output.h"
 #include "model/project_bridge/row_stack.h"
 #include "model/song/song.h"
 #include "model/topology/topology_publication.h"
@@ -114,6 +115,33 @@ void for_each_instrument_clip(::Song& song, Visit visit) {
 			}
 		}
 	}
+}
+
+/// @brief Calls @p mark with each kit clip of @p song whose kit's rows' drums the newest track table names otherwise
+///        than the published one: a clip player finds its rows' drums in the track table as it takes their table
+///        (ClipPlayer::take_rows()), so a table naming other drums must reach each such clip's player with a table.
+template <class Mark>
+void for_each_redrummed_kit_clip(::Song& song, Mark mark) {
+	const TrackTable* newest = newest_tracks(song);
+	const TrackTable* published = published_tracks();
+	if (published != nullptr && published->song != &song) {
+		published = nullptr;
+	}
+	const auto same = [](const TrackEntry* a, const TrackEntry* b) {
+		if (a == nullptr || b == nullptr) {
+			return a == b;
+		}
+		return a->rows == b->rows && a->row_ids == b->row_ids;
+	};
+	for_each_instrument_clip(song, [&](InstrumentClip& clip) {
+		if (clip.output == nullptr || clip.output->type != OutputType::KIT) {
+			return;
+		}
+		if (!same(newest != nullptr ? newest->find(*clip.output) : nullptr,
+		          published != nullptr ? published->find(*clip.output) : nullptr)) {
+			mark(clip);
+		}
+	});
 }
 
 /// @return @p song's instrument clip @p id: listed, or made since the last commit and not yet handed in.
@@ -325,7 +353,7 @@ void RowPublishing::mark(project::ClipId clip, std::optional<project::NoteRowId>
 		return; // the render writes no row: its write is counted where it is made
 	}
 	if (all_marked_ || std::ranges::any_of(changed_, [&](const Changed& c) {
-		    return c.clip == clip && (c.row == row || !c.row);
+		    return c.clip == clip && !c.drums && (c.row == row || !c.row);
 	    })) {
 		return; // marked already, or its clip whole
 	}
@@ -381,6 +409,16 @@ bool RowPublishing::publish(::Song& song) {
 	const bool tracks = held_tracks_for(song) && tracks_slot_free_for(song);
 	const bool settings = held_settings_for(song) && settings_slot_free_for(song);
 	const bool parts = topology || tracks || settings;
+	if (tracks) {
+		// A kit whose rows' drums the table changes: its clips' players take their drums with a table of their rows
+		try {
+			for_each_redrummed_kit_clip(
+			    song, [&](InstrumentClip& clip) { changed_.push_back({.clip = clip_id_of(clip), .drums = true}); });
+		} catch (...) {
+			all_marked_ = true; // no room to note them: the next pass publishes every clip, and the table with them
+			return false;
+		}
+	}
 	if (changed_.empty() && !parts) {
 		expects_.clear(); // an edit that changed no row: its clip's events stand
 		return false;
@@ -400,7 +438,7 @@ bool RowPublishing::publish(::Song& song) {
 				if (it->row) {
 					rows.push_back(*it->row);
 				}
-				else {
+				else if (!it->drums) {
 					all = true;
 				}
 			}

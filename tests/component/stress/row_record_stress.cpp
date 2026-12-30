@@ -246,13 +246,114 @@ void row_walker() {
 	std::fprintf(stderr, "row_record_stress rows: %llu\n", static_cast<unsigned long long>(sum));
 }
 
+/// A kit row's params box: no row-list edit moves it, and it outlives every table naming it (RowParams).
+struct StressBox {
+	uint32_t magic = kMagic;
+	int32_t value = 0;
+};
+
+/// A kit row: a row list's element naming its params box.
+struct StressKitRow {
+	static constexpr bool kRowListElement = true;
+	int32_t pos = 0;
+	StressBox* params = nullptr;
+	uint32_t magic = kMagic;
+};
+
+/// A kit's rows, which the render no longer walks: their edits hold nothing.
+class KitRowList : public deluge::project::OrderedPosVector<StressKitRow> {
+public:
+	KitRowList() { set_walks(false); }
+	using OrderedPosVector::walks;
+};
+
+/// A kit clip's published row table, numbered so the editor knows which tables the render has taken.
+struct KitTable {
+	uint64_t serial = 0;
+	std::vector<StressKitRow> rows;
+};
+
+/// A deleted row's box, freed once the render has taken the table that drops it.
+struct RetiredBox {
+	StressBox* box;
+	uint64_t after;
+};
+
+KitRowList g_kit_rows;
+deluge::base::concurrency::Publication<KitTable, FreeAtOnce<KitTable>> g_kit_tables;
+std::atomic<uint64_t> g_kit_taken{0};
+std::vector<RetiredBox> g_retired;
+
+void kit_editor() {
+	uint64_t serial = 0;
+	for (int32_t round = 0; round < kRounds; ++round) {
+		const int32_t key = (round * 37) % 4096;
+		if (const auto at = g_kit_rows.insertSorted(key)) {
+			g_kit_rows[static_cast<std::size_t>(*at)] = {
+			    .pos = key, .params = new StressBox{.magic = kMagic, .value = round}, .magic = kMagic};
+		}
+		if (g_kit_rows.size() > 1) {
+			const deluge::project::EditGuard guard{deluge::project::ModelEdit::RowList, g_kit_rows.walks()};
+			std::swap(g_kit_rows[0], g_kit_rows[g_kit_rows.size() - 1]); // a row move
+		}
+		while (g_kit_rows.size() > 64) {
+			const auto doomed = g_kit_rows.begin() + static_cast<std::ptrdiff_t>(g_kit_rows.size() / 2);
+			g_retired.push_back({.box = doomed->params, .after = serial + 1}); // the next table drops it
+			g_kit_rows.erase(doomed);
+		}
+		auto table = std::make_unique<KitTable>();
+		table->serial = ++serial;
+		table->rows.assign(g_kit_rows.begin(), g_kit_rows.end());
+		g_kit_tables.reserve_stage();
+		g_kit_tables.stage(std::move(table));
+		const uint64_t taken = g_kit_taken.load(std::memory_order_acquire);
+		std::erase_if(g_retired, [taken](const RetiredBox& retired) {
+			if (retired.after > taken) {
+				return false;
+			}
+			delete retired.box;
+			return true;
+		});
+	}
+	g_done.store(true, std::memory_order_release);
+}
+
+void kit_walker() {
+	uint64_t sum = 0;
+	while (!g_done.load(std::memory_order_acquire)) {
+		const AudioExcludedSection section;
+		(void)g_kit_tables.take_staged([](const KitTable&) { return true; });
+		const KitTable* table = g_kit_tables.current();
+		if (table == nullptr) {
+			continue;
+		}
+		g_kit_taken.store(table->serial, std::memory_order_release);
+		for (const StressKitRow& row : table->rows) {
+			if (row.magic != kMagic || row.params->magic != kMagic) {
+				std::fprintf(stderr, "row_record_stress: a kit row or its params read mid-edit\n");
+				std::abort();
+			}
+			sum += static_cast<uint64_t>(row.params->value);
+		}
+	}
+	std::fprintf(stderr, "row_record_stress kit rows: %llu\n", static_cast<unsigned long long>(sum));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-	const bool rows = argc > 1 && std::string_view{argv[1]} == "rows";
-	std::thread render(rows ? row_walker : walker);
-	std::thread interaction(rows ? row_editor : editor);
+	const std::string_view mode = argc > 1 ? std::string_view{argv[1]} : std::string_view{};
+	const bool rows = mode == "rows";
+	const bool kit = mode == "kit";
+	std::thread render(kit ? kit_walker : rows ? row_walker : walker);
+	std::thread interaction(kit ? kit_editor : rows ? row_editor : editor);
 	interaction.join();
 	render.join();
+	for (const StressKitRow& row : g_kit_rows) {
+		delete row.params;
+	}
+	for (const RetiredBox& retired : g_retired) {
+		delete retired.box;
+	}
 	return 0;
 }

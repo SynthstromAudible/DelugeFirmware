@@ -122,6 +122,15 @@ void ClipPlayer::take_rows(::Song& song, const model::ClipRows* rows, const mode
 	rows_.erase(rows_.begin() + static_cast<std::ptrdiff_t>(kept), rows_.end());
 }
 
+void ClipPlayer::take_drums(const model::TrackEntry* tracks) noexcept {
+	for (RowPlayer& player : rows_) {
+		if (player.record != nullptr && !player.pending) {
+			player.drum =
+			    tracks != nullptr && player.record->kit_row ? tracks->drum_of(*player.record->kit_row) : nullptr;
+		}
+	}
+}
+
 std::size_t ClipPlayer::place_of(const NoteRow& row) const noexcept {
 	const NoteRowVector& rows = clip_.noteRows;
 	const NoteRow* first = rows.size() != 0 ? std::to_address(rows.begin()) : nullptr;
@@ -235,23 +244,6 @@ RowPlayer* ClipPlayer::row_player_of(const Drum& drum) noexcept {
 	return nullptr;
 }
 
-NoteRow* ClipPlayer::model_row_of(const RowPlayer& row) noexcept {
-	if (memory::onRenderTier() && !render_walks_rows(clip_)) {
-		render_row_list_read();
-		return nullptr;
-	}
-	NoteRowVector& rows = clip_.noteRows;
-	if (row.index < rows.size() && rows[row.index].heard_row_id() == row.id) {
-		return &rows[row.index];
-	}
-	for (NoteRow& each : rows) {
-		if (each.heard_row_id() == row.id) {
-			return &each;
-		}
-	}
-	return nullptr;
-}
-
 void RowPlayer::reset(project::NoteRowId row) noexcept {
 	*this = RowPlayer{};
 	id = row;
@@ -298,31 +290,8 @@ uint32_t rowPlayWritesUnheld() noexcept {
 #endif
 }
 
-#ifdef DELUGE_HOST
-namespace {
-std::atomic<int32_t> kit_rows_unwalked{0};
-} // namespace
-
-ScopedKitRowsUnwalked::ScopedKitRowsUnwalked() noexcept {
-	kit_rows_unwalked.fetch_add(1, std::memory_order_relaxed);
-}
-
-ScopedKitRowsUnwalked::~ScopedKitRowsUnwalked() {
-	kit_rows_unwalked.fetch_sub(1, std::memory_order_relaxed);
-}
-#endif
-
-bool kit_rows_walked() noexcept {
-#ifdef DELUGE_HOST
-	return kit_rows_unwalked.load(std::memory_order_relaxed) == 0;
-#else
-	return true;
-#endif
-}
-
 bool render_walks_rows(const InstrumentClip& clip) {
-	const bool walks = (clip.output != nullptr && clip.output->type == OutputType::KIT && kit_rows_walked())
-	                   || clip.beingRecordedFromClip != nullptr
+	const bool walks = clip.beingRecordedFromClip != nullptr
 	                   || (clip.isArrangementOnlyClip() && playbackHandler.recording == RecordingMode::ARRANGEMENT);
 #ifdef DELUGE_HOST
 	if (walks && !clip.noteRows.edits_hold() && memory::onRenderTier()) {

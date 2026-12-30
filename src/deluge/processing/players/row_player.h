@@ -72,7 +72,7 @@ public:
 	/// The record the render plays the row from (the clip's published table's), set at the take; null for a row made
 	/// since the last table the render took.
 	const project::DocNoteRow* record{nullptr};
-	/// The row's entry in the clip's published table: where ClipPlayer::model_row_of() looks first.
+	/// The row's entry in the clip's published table: its place in the table's order.
 	std::size_t index{0};
 	/// A kit row's drum, as the published track table names it by the row's kit row; null for any other row.
 	Drum* drum{nullptr};
